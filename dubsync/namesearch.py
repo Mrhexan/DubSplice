@@ -131,8 +131,9 @@ def find_tags(text, groups=None):
 # ---------------------------------------------------------------------------
 EP_RX = [
     re.compile(r"(?i)(?<![a-z0-9])([SP])(\d{1,4})[ ._-]?E(\d{1,3})(?:[-E]+(\d{1,3}))?(?![0-9])"),
+    re.compile(r"(?i)(?<![a-z0-9])pilot(?:folge|film|episode)?[ ._-]*(?:nr\.?[ ._-]*)?(\d{1,2})(?![0-9])"),
     re.compile(r"(?i)(?<![a-z0-9])(\d{1,2})x(\d{2,3})(?![0-9])"),
-    re.compile(r"(?i)(?<![a-z0-9])(?:folge|episode|ep)[ ._-]?(\d{1,3})(?![0-9])"),
+    re.compile(r"(?i)(?<![a-z0-9])(?:folge|episode|ep|teil)[ ._-]*(?:nr\.?[ ._-]*)?(\d{1,3})(?![0-9])"),
 ]
 YEAR_RX = re.compile(r"(?<![0-9])[(\[]?((?:19|20)\d{2})[)\]]?(?![0-9])")
 
@@ -165,10 +166,16 @@ def parse_release(name, groups=None):
                 out["prefix"] = m.group(1).upper()
                 out["season"], out["episode"] = int(m.group(2)), int(m.group(3))
                 out["episode2"] = int(m.group(4)) if m.group(4) else None
-            elif i == 1:
+            elif i == 1:                       # „Pilotfolge 3“ → P01E03
+                out["prefix"], out["season"], out["episode"] = "P", 1, int(m.group(1))
+                out["code"] = ep_code("P", 1, out["episode"])
+                break
+            elif i == 2:
                 out["prefix"], out["season"], out["episode"] = "S", int(m.group(1)), int(m.group(2))
-            else:
+            else:                              # „Folge 12“, „Teil 2“ – ohne Staffel
                 out["episode"] = int(m.group(1))
+                out["code"] = ep_code(None, None, out["episode"])
+                break
             out["code"] = m.group(0).strip(" ._-")
             break
     tags = [h for h in find_tags(base[:tagtxt_end], groups)]
@@ -209,8 +216,8 @@ def usable_title(name):
     base = re.sub(r"\.[A-Za-z0-9]{2,4}$", "", os.path.basename(name or ""))
     if not base or REC_RX.search(base):
         return False
-    t = parse_release(base)["title"]
-    return len(re.findall(r"[^\W\d_]", t)) >= 3
+    p = parse_release(base)
+    return len(re.findall(r"[^\W\d_]", p["title"] + p["ep_title"])) >= 3 or bool(p["code"])
 
 
 def merge_parsed(ref_name, adj_name="", groups=None):
@@ -222,15 +229,22 @@ def merge_parsed(ref_name, adj_name="", groups=None):
     m = dict(pr)
     m["ep_ref"] = pr["ep_title"]          # Folgentitel der Referenz (oft englisch) – nur zum Suchen
     if pa:
-        m["title"], m["year"] = pa["title"], pa["year"] or pr["year"]
-        m["ep_title"] = pa["ep_title"]
-        if pa["code"]:
+        title, ep = pa["title"], pa["ep_title"]
+        if not pa["code"] and pr["code"]:
+            sp = re.split(r"\s+[-–]\s+", title, maxsplit=1)    # „Serie - Folgentitel“ ohne Nummer
+            if len(sp) == 2:
+                title, ep = sp
+        series = bool(pa["code"] or pr["code"])
+        if series and pr["title"] and not (_stems(title) & _stems(pr["title"])):
+            # Kein Serienname in der anzupassenden Datei („Pilotfolge 3“, „Das Vakuum-WC“):
+            # Serie aus der Referenz, was dort stand ist der Folgentitel
+            if title and not ep:
+                ep = title
+            title = pr["title"]
+        m["title"], m["year"], m["ep_title"] = title, pa["year"] or pr["year"], ep
+        if pa["code"] and (pa["season"] is not None or not pr["code"]):
             for k in ("prefix", "season", "episode", "episode2", "code"):
                 m[k] = pa[k]
-        elif pr["code"]:
-            sp = re.split(r"\s+[-–]\s+", pa["title"], maxsplit=1)
-            if len(sp) == 2:
-                m["title"], m["ep_title"] = sp
     return m, pr, pa
 
 
@@ -241,19 +255,11 @@ def default_base(ref_name, adj_name=""):
     ref_base = os.path.splitext(os.path.basename(ref_name or ""))[0]
     if not adj_name or not usable_title(adj_name):
         return ref_base
-    pr = parse_release(os.path.basename(ref_name or ""))
-    pa = parse_release(os.path.basename(adj_name))
-    code = (pa["code"] or pr["code"]).upper() if (pa["code"] or pr["code"]) else ""
-    ep = pa["ep_title"] if pa["code"] or not pr["code"] else ""
-    title = pa["title"]
-    if not pa["code"] and pr["code"]:
-        sp = re.split(r"\s+[-–]\s+", title, maxsplit=1)    # „Serie - Folgentitel“ ohne Nummer
-        if len(sp) == 2:
-            title, ep = sp
-    year = pa["year"] or pr["year"]
+    m, pr, pa = merge_parsed(ref_name, adj_name)
+    code = (m["code"] or "").upper()
     sep = "." if ref_base.count(".") >= ref_base.count(" ") else " "
-    return build_name(title, year, code, ep, pr["tags"], pr["group"], sep=sep, umlauts=False,
-                      year_brackets=False, movie=not code)
+    return build_name(m["title"], m["year"], code, m["ep_title"], pr["tags"], pr["group"], sep=sep,
+                      umlauts=False, year_brackets=False, movie=not code)
 
 
 # ---------------------------------------------------------------------------
@@ -831,7 +837,7 @@ def match_episode(eps, hint="", season=None, episode=None, prefix=None):
                 s += 0.05
         scored.append((s, e))
     scored.sort(key=lambda x: -x[0])
-    return [x for x in scored[:5] if x[0] > (0.3 if hint else 0.9)]
+    return [x for x in scored[:5] if x[0] > (0.45 if hint else 0.9)]
 
 
 def fernsehserien_url(query):

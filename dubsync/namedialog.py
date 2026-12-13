@@ -14,12 +14,20 @@ KINDS = {"Automatisch": None, "Serie": "tv", "Film": "movie"}
 SEPS = {"Punkt  (Titel.S01E01)": ".", "Leerzeichen  (Titel S01E01)": " ", "Unterstrich  (Titel_S01E01)": "_"}
 NO_TITLE = "(Titel in der MKV nicht ändern)"
 SRC_ORDER = ["TMDB", "Wikipedia DE", "Wikipedia EN", "TVmaze", "Dateiname"]
+SEPCH = ". _-"
 
 
 class NameDialog(tk.Toplevel):
     """ctx: filename, video_path, fmt, channels, adj_lang, other_langs, name, tmdb_key, custom_tags,
-    settings (dict), jobs ([{"key", "filename", "video_path"}] – wartende Aufträge), ffprobe.
-    Ergebnis in self.result: {"name", "mkv_title", "mkv_ids", "settings", "all": [(key, name, title, ids)]}."""
+    settings (dict), jobs ([{"key", "filename", "video_path"}] – wartende Aufträge), ffprobe,
+    name_is_auto (Name im Hauptfenster ist noch der automatische Vorschlag), state (gespeicherter Zustand
+    vom letzten „Übernehmen“ für dieselben Dateien).
+    Ergebnis in self.result: {"name", "mkv_title", "mkv_ids", "settings", "state", "all": [(key, name, title,
+    ids)]}.
+
+    Der Dateiname ist eine frei bearbeitbare Zeile. Titel/Nummer/Folgentitel setzen ihren vorderen Teil,
+    Kennzeichen werden an der Schreibmarke eingefügt (Trenner nur, wo noch keiner steht) und beim zweiten
+    Klick wieder entfernt."""
 
     def __init__(self, master, ctx):
         super().__init__(master)
@@ -62,13 +70,33 @@ class NameDialog(tk.Toplevel):
         self.ids = {}
         self.v_id = {k: tk.BooleanVar(value=st.get(f"id_{k}", True)) for k in ("IMDB", "TMDB", "TVDB")}
         self.tag_vars = {}
+        self.v_name = tk.StringVar()
+        self._front = ""                # zuletzt erzeugter vorderer Teil (Titel.Nummer.Folgentitel)
+        self._grp = ""                  # zuletzt erzeugte Endung „-Gruppe“
+        self._cursor_known = False
+        self._lock = False
         self._build()
         self._prefill_tags()
         self._file_node()
         self._refresh_nums()
-        for v in (self.v_title, self.v_yr, self.v_num, self.v_custom_num, self.v_ep, self.v_group, self.v_with_ep,
-                  self.v_uml, self.v_ybr, self.v_sep, self.v_movie, self.v_mkv):
-            v.trace_add("write", lambda *a: self._preview())
+        state = ctx.get("state")
+        if state:
+            self._restore(state)
+        else:
+            outside = (ctx.get("name") or "").strip()
+            if outside and not ctx.get("name_is_auto"):
+                self._front, self._grp = "", ""
+                self.v_name.set(outside)            # selbst gesetzter Name bleibt der Ausgangspunkt
+            else:
+                self._recompose()
+        for v in (self.v_title, self.v_yr, self.v_num, self.v_custom_num, self.v_ep, self.v_with_ep,
+                  self.v_uml, self.v_ybr, self.v_movie):
+            v.trace_add("write", lambda *a: self._fields_changed())
+        self.v_group.trace_add("write", lambda *a: self._group_changed())
+        self.v_sep.trace_add("write", lambda *a: self._recompose(keep_tags=True))
+        self.v_mkv.trace_add("write", lambda *a: self._preview())
+        self.v_name.trace_add("write", lambda *a: self._name_changed())
+        self._name_changed()
         self._preview()
         self.after(100, self._poll)
         self.geometry("1180x760")
@@ -168,8 +196,9 @@ class NameDialog(tk.Toplevel):
         self.ids_lbl.pack(side="left", padx=8)
 
         # Kennzeichen
-        ttk.Label(right, text="Kennzeichen (vorbelegt aus Datei und Dateiname, zum An-/Abwählen klicken):") \
-            .pack(anchor="w")
+        ttk.Label(right, text="Kennzeichen: Klick fügt an der Schreibmarke im Dateinamen ein, "
+                              "zweiter Klick entfernt (hervorgehoben = steht im Namen):",
+                  wraplength=440, justify="left").pack(anchor="w")
         self.tag_nb = nb = ttk.Notebook(right)
         nb.pack(fill="both", expand=True)
         for g, tags in self.groups.items():
@@ -180,7 +209,8 @@ class NameDialog(tk.Toplevel):
                 v = tk.BooleanVar(value=False)
                 self.tag_vars[t] = v
                 # klassischer Umschalt-Knopf: zeigt „gewählt“ in jedem Windows-Stil zuverlässig farbig
-                b = tk.Checkbutton(fr, text=t, variable=v, indicatoron=False, command=self._preview,
+                b = tk.Checkbutton(fr, text=t, variable=v, indicatoron=False,
+                                   command=lambda t=t: self._tag_click(t),
                                    relief="groove", offrelief="groove", overrelief="ridge", bd=1, padx=4, pady=2,
                                    font="TkDefaultFont")
                 TH.register(b, bg="win", fg="fg", selectcolor="sel", activebackground="field",
@@ -195,9 +225,16 @@ class NameDialog(tk.Toplevel):
         bot.pack(fill="x")
         pv = ttk.Frame(bot)
         pv.pack(fill="x")
-        ttk.Label(pv, text="Vorschau:").pack(side="left")
-        self.pv_lbl = ttk.Label(pv, text="", font="TkHeadingFont")
-        self.pv_lbl.pack(side="left", padx=6)
+        ttk.Label(pv, text="Dateiname:").pack(side="left")
+        self.name_entry = ttk.Entry(pv, textvariable=self.v_name, font="TkHeadingFont")
+        self.name_entry.pack(side="left", fill="x", expand=True, padx=6)
+        ttk.Label(pv, text=".mkv").pack(side="left")
+        ttk.Button(pv, text="Neu zusammensetzen", command=lambda: self._recompose(keep_tags=True)) \
+            .pack(side="left", padx=(8, 0))
+        for ev in ("<KeyRelease>", "<ButtonRelease-1>", "<FocusIn>"):
+            self.name_entry.bind(ev, lambda e: setattr(self, "_cursor_known", True), add="+")
+        self.front_lbl = ttk.Label(bot, text="", style="Hint.TLabel")
+        self.front_lbl.pack(anchor="w")
         bb = ttk.Frame(bot)
         bb.pack(fill="x", pady=(6, 0))
         ttk.Label(bb, text=N.SOURCE_NOTICE, style="Hint.TLabel", wraplength=620, justify="left") \
@@ -329,18 +366,7 @@ class NameDialog(tk.Toplevel):
             cand.episodes = res or []
             self.loaded[cand.source] = (cand, cand.episodes)
             self._ids_from(cand)
-            p = self.parsed
-            hits = N.match_episode(cand.episodes, N.match_hint(p), p["season"], p["episode"], p["prefix"])
-            if not cand.episodes:
-                self.tree.insert(iid, "end", text="(keine Folgenliste gefunden)")
-            for sc, ep in hits:
-                r = self.tree.insert(iid, "end", text=f"→ {ep.code()}  {ep.title}"
-                                     + (f"  ({ep.title_orig})" if ep.title_orig else "")
-                                     + f"   [{int(min(sc, 1) * 100)} %]")
-                self.ep_rows[r] = (cand, ep)
-            r = self.tree.insert(iid, "end", text=f"… alle {len(cand.episodes)} Folgen anzeigen", tags=("all",))
-            self.ep_rows[r] = (cand, None)
-            self.tree.item(iid, open=True)
+            hits = self._fill_eps(iid, cand)
             if hits:
                 self.best[cand.source] = hits[0][1]
             self._refresh_nums()
@@ -349,6 +375,23 @@ class NameDialog(tk.Toplevel):
         elif kind == "ids":
             _, cand = tag
             self._ids_from(cand)
+
+    def _fill_eps(self, iid, cand):
+        """Passende Folgen (und „alle anzeigen“) unter einen Vorschlag hängen."""
+        p = self.parsed
+        hits = N.match_episode(cand.episodes or [], N.match_hint(p), p["season"], p["episode"], p["prefix"])
+        if not cand.episodes:
+            self.tree.insert(iid, "end", text="(keine Folgenliste gefunden)")
+        for sc, ep in hits:
+            r = self.tree.insert(iid, "end", text=f"→ {ep.code()}  {ep.title}"
+                                 + (f"  ({ep.title_orig})" if ep.title_orig else "")
+                                 + f"   [{int(min(sc, 1) * 100)} %]")
+            self.ep_rows[r] = (cand, ep)
+        r = self.tree.insert(iid, "end", text=f"… alle {len(cand.episodes or [])} Folgen anzeigen",
+                             tags=("all",))
+        self.ep_rows[r] = (cand, None)
+        self.tree.item(iid, open=True)
+        return hits
 
     def _ids_from(self, cand):
         for k, v in cand.ids.items():
@@ -452,8 +495,7 @@ class NameDialog(tk.Toplevel):
         self.num_cb.config(values=list(opts))
         lbl = next((k for k, v in opts.items() if v[0] == cur), None)
         if lbl is None:
-            lbl = next(iter(opts)) if p["code"] else ("Keine Nummer (Film)" if self.v_movie.get()
-                                                       else next(iter(opts)))
+            lbl = next(iter(opts)) if p["code"] else "Keine Nummer (Film)"
         self.v_num.set(lbl)
         self._num_changed()
 
@@ -479,7 +521,7 @@ class NameDialog(tk.Toplevel):
                 "year_brackets": self.v_ybr.get(), "with_ep": self.v_with_ep.get(), "group": self.v_group.get(),
                 **{f"id_{k}": v.get() for k, v in self.v_id.items()}}
 
-    def _make_name(self, title=None, code=None, ep_title=None):
+    def _make_name(self, title=None, code=None, ep_title=None, tags=(), group=""):
         st = self._settings()
         try:
             year = int(self.v_yr.get()) if self.v_yr.get().strip() else None
@@ -487,9 +529,108 @@ class NameDialog(tk.Toplevel):
             year = None
         return N.build_name(self.v_title.get() if title is None else title, year,
                             self._code() if code is None else code,
-                            self.v_ep.get() if ep_title is None else ep_title, self._tags(), self.v_group.get(),
+                            self.v_ep.get() if ep_title is None else ep_title, tags, group,
                             st["sep"], st["umlauts"], st["year_brackets"], st["with_ep"], self.v_movie.get(),
                             self.groups)
+
+    def _front_now(self, code=None, ep_title=None):
+        return self._make_name(code=code, ep_title=ep_title)
+
+    def _grp_now(self):
+        g = N.clean_part(self.v_group.get(), "", self.v_uml.get())
+        return f"-{g}" if g else ""
+
+    def _sep(self):
+        return SEPS.get(self.v_sep.get(), ".")
+
+    def _tag_region(self, name):
+        """Bereich des Namens, in dem Kennzeichen gesucht werden (ohne Titelteil und „-Gruppe“)."""
+        a = len(self._front) if self._front and name.startswith(self._front) else 0
+        b = len(name) - len(self._grp) if self._grp and name.endswith(self._grp) else len(name)
+        return a, max(a, b)
+
+    def _present(self, name=None):
+        """[(start, ende, tag)] der Kennzeichen, die im Namen stehen."""
+        name = self.v_name.get() if name is None else name
+        a, b = self._tag_region(name)
+        return [(x + a, y + a, t) for x, y, t in N.find_tags(name[a:b], self.groups)]
+
+    def _recompose(self, keep_tags=False):
+        """Namen komplett neu bilden: Felder + Kennzeichen (bisherige bzw. vorbelegte) + Gruppe."""
+        tags = [t for _, _, t in self._present()] if keep_tags and self.v_name.get() else self._tags()
+        self._front, self._grp = self._front_now(), self._grp_now()
+        self._lock = True
+        try:
+            self.v_name.set(self._make_name(tags=tags, group=self.v_group.get()))
+        finally:
+            self._lock = False
+        self._cursor_known = False
+        self._name_changed()
+
+    def _fields_changed(self):
+        """Titel/Nummer/Folgentitel geändert: nur den vorderen Teil austauschen, Kennzeichen bleiben."""
+        new = self._front_now()
+        name = self.v_name.get()
+        if self._front and name.startswith(self._front):
+            self.v_name.set(new + name[len(self._front):])
+            self._front = new
+        elif not name.strip():
+            self._recompose()
+        self._preview()
+
+    def _group_changed(self):
+        new = self._grp_now()
+        name = self.v_name.get()
+        if self._grp and name.endswith(self._grp):
+            name = name[:-len(self._grp)]
+        elif self._grp:
+            self._grp = new
+            return                                      # Endung von Hand geändert: nicht anfassen
+        self._grp = new
+        self.v_name.set(name + new)
+
+    def _tag_click(self, t):
+        name = self.v_name.get()
+        sep = self._sep()
+        hit = next(((a, b) for a, b, x in self._present(name) if x == t), None)
+        if hit:                                         # steht schon drin: samt einem Trenner entfernen
+            a, b = hit
+            if a > 0 and name[a - 1] in SEPCH and not name[a - 1:].startswith(self._grp or "\0"):
+                a -= 1
+            elif b < len(name) and name[b] in SEPCH and not name[b:].startswith(self._grp or "\0"):
+                b += 1
+            elif a > 0 and name[a - 1] in SEPCH:
+                a -= 1
+            self.v_name.set(name[:a] + name[b:])
+            pos = a
+        else:
+            if self._cursor_known:
+                pos = int(self.name_entry.index("insert"))
+            else:                                       # noch nicht hineingeklickt: ans Ende, vor „-Gruppe“
+                pos = len(name) - len(self._grp) if self._grp and name.endswith(self._grp) else len(name)
+            ins = t
+            if pos > 0 and name[pos - 1] not in SEPCH:
+                ins = sep + ins
+            if pos < len(name) and name[pos] not in SEPCH:
+                ins = ins + sep
+            self.v_name.set(name[:pos] + ins + name[pos:])
+            pos += len(ins)
+            self._cursor_known = True
+        self.name_entry.icursor(pos)
+        self.name_entry.focus_set()
+
+    def _name_changed(self):
+        if self._lock:
+            return
+        present = {t for _, _, t in self._present()}
+        for t, v in self.tag_vars.items():
+            if v.get() != (t in present):
+                v.set(t in present)
+        name = self.v_name.get()
+        self.front_lbl.config(text="" if not name or (self._front and name.startswith(self._front)) else
+                              "Vorderer Teil wurde von Hand geändert – Titel/Folge-Felder ändern ihn nicht mehr; "
+                              "„Neu zusammensetzen“ übernimmt die Felder wieder.")
+        self._preview()
 
     def _mkv_choices(self, code=None, ep_title=None):
         try:
@@ -504,11 +645,10 @@ class NameDialog(tk.Toplevel):
 
     def _preview(self):
         try:
-            self.pv_lbl.config(text=self._make_name() + ".mkv")
             ch = self._mkv_choices()
             self.mkv_cb.config(values=[NO_TITLE] + ch)
             vt, at, lt = getattr(self, "_prefill_info", ([], None, []))
-            self.sel_lbl.config(text="Gewählt: " + (" · ".join(N.order_tags(self._tags(), self.groups)) or "–")
+            self.sel_lbl.config(text="Im Namen: " + (" · ".join(t for _, _, t in self._present()) or "–")
                                 + ("\nAus der Datei erkannt: " + ", ".join(vt + ([at] if at else []) + lt)
                                    if vt or at or lt else ""))
         except tk.TclError:
@@ -519,13 +659,70 @@ class NameDialog(tk.Toplevel):
         return "" if t == NO_TITLE else t
 
     def apply(self):
-        name = self._make_name()
+        name = self.v_name.get().strip()
+        if name.lower().endswith(".mkv"):
+            name = name[:-4]
         if not name.strip(" .-_"):
-            messagebox.showwarning("DubSync", "Bitte einen Titel eintragen.", parent=self)
+            messagebox.showwarning("DubSync", "Bitte einen Namen eintragen.", parent=self)
             return
         self.result = {"name": name, "mkv_title": self._mkv_title(), "mkv_ids": self._sel_ids(),
-                       "settings": self._settings(), "all": []}
+                       "settings": self._settings(), "state": self._snapshot(), "all": []}
         self.destroy()
+
+    # ------------------------------------------------------------------ Zustand merken
+    def _snapshot(self):
+        """Alles, was beim erneuten Öffnen wieder da sein soll (nur im Speicher, solange DubSync läuft)."""
+        srcs = {}
+        for s in SRC_ORDER:
+            if s == "Dateiname":
+                continue
+            srcs[s] = [self.cands[i] if i in self.cands else self.tree.item(i, "text")
+                       for i in self.tree.get_children(self.src_nodes[s])]
+        return dict(srcs=srcs, best=dict(self.best), loaded=dict(self.loaded), sel=self.sel_cand,
+                    ids=dict(self.ids), name=self.v_name.get().strip(), front=self._front, grp=self._grp,
+                    vals={k: getattr(self, k).get() for k in (
+                        "v_query", "v_year", "v_kind", "v_title", "v_yr", "v_custom_num", "v_ep", "v_group",
+                        "v_with_ep", "v_uml", "v_ybr", "v_sep", "v_movie", "v_mkv", "v_num")},
+                    id_on={k: v.get() for k, v in self.v_id.items()})
+
+    def _restore(self, st):
+        for s, items in (st.get("srcs") or {}).items():
+            node = self.src_nodes.get(s)
+            if node is None:
+                continue
+            for ch in self.tree.get_children(node):
+                self.tree.delete(ch)
+            for it in items:
+                if isinstance(it, N.Candidate):
+                    iid = self.tree.insert(node, "end", text=it.label())
+                    self.cands[iid] = it
+                    if it.episodes is not None:
+                        self._fill_eps(iid, it)
+                        self.tree.item(iid, open=it is st.get("sel"))
+                else:
+                    self.tree.insert(node, "end", text=str(it))
+        self.best, self.loaded, self.sel_cand = dict(st["best"]), dict(st["loaded"]), st.get("sel")
+        self.ids = dict(st.get("ids") or {})
+        for k, v in (st.get("id_on") or {}).items():
+            self.v_id[k].set(v)
+        vals = st.get("vals") or {}
+        for k, v in vals.items():
+            if k != "v_num":
+                getattr(self, k).set(v)
+        self._refresh_nums()
+        if vals.get("v_num") in self.num_opts:
+            self.v_num.set(vals["v_num"])
+            self._num_changed()
+        self.ids_lbl.config(text="  ".join(f"{k}: {v}" for k, v in self.ids.items()))
+        outside = (self.ctx.get("name") or "").strip()
+        name = st.get("name") or ""
+        self._front, self._grp = st.get("front", ""), st.get("grp", "")
+        if outside and outside != name and not self.ctx.get("name_is_auto"):
+            name = outside                     # draußen von Hand geändert: das gilt
+        self.v_name.set(name)
+        for iid, c in self.cands.items():      # gewählten Vorschlag wieder markieren (ohne neu zu laden)
+            if c is self.sel_cand:
+                self.tree.see(iid)
 
     def apply_all(self):
         """Gleiche Einstellungen für alle wartenden Aufträge; jede Folge wird über ihren eigenen Dateinamen
@@ -537,6 +734,13 @@ class NameDialog(tk.Toplevel):
         # Folgentitel aus der Quelle, in der die aktuelle Datei gefunden wurde (gewählte zuerst)
         title_src = next((s for s in [src] + SRC_ORDER if s in lists and s in self.best),
                          next((s for s in [src] + SRC_ORDER if s in lists), None))
+        cur = self.v_name.get().strip()
+        if self._front and cur.startswith(self._front):
+            rest = cur[len(self._front):]          # Kennzeichen + Gruppe so, wie sie im Namen stehen
+        else:
+            rest = self._make_name(title="", code="", ep_title="", tags=[t for _, _, t in self._present()],
+                                   group=self.v_group.get()).lstrip(self._sep() + "-")
+            rest = (self._sep() + rest) if rest and not rest.startswith("-") else rest
         mkv_idx = None
         ch = self._mkv_choices()
         if self._mkv_title() in ch:
@@ -569,7 +773,7 @@ class NameDialog(tk.Toplevel):
             found = hit is not None or not title_src
             if not found:
                 missing += 1
-            name = self._make_name(code=code, ep_title=ep_t)
+            name = self._front_now(code, ep_t) + rest
             mt = ""
             if mkv_idx is not None:
                 cc = self._mkv_choices(code, ep_t)
@@ -588,5 +792,5 @@ class NameDialog(tk.Toplevel):
                                    parent=self):
             return
         self.result = {"name": None, "mkv_title": None, "mkv_ids": (), "settings": self._settings(),
-                       "all": [(k, nm, mt, ids) for k, nm, mt, ids, _, _ in rows]}
+                       "state": self._snapshot(), "all": [(k, nm, mt, ids) for k, nm, mt, ids, _, _ in rows]}
         self.destroy()

@@ -615,6 +615,7 @@ class App(tk.Tk):
         self.mkv_title = tk.StringVar(value="")
         self.mkv_ids = ()
         self.name_settings = {}
+        self.name_states = {}      # (Referenz, anzupassende Datei) → Zustand des Namensfensters
         self.mkv_lbl = ttk.Label(nf, text="", style="Hint.TLabel")
         self.mkv_lbl.grid(row=1, column=0, columnspan=3, sticky="w", padx=4)
         self.out_dir = tk.StringVar()
@@ -1136,13 +1137,17 @@ class App(tk.Tk):
                    fmt=self.fmt.get(), channels=ch, adj_lang=self._code(self.adj_lang), other_langs=others,
                    name=self.out_name.get(), tmdb_key=self.tmdb_key.get().strip(),
                    custom_tags=[t for t in self.custom_tags.get().split(",") if t.strip()],
-                   settings=self.name_settings, jobs=jobs, ffprobe=ff.FFPROBE)
+                   settings=self.name_settings, jobs=jobs, ffprobe=ff.FFPROBE,
+                   name_is_auto=self.out_name.get() == self._auto_name,
+                   state=self.name_states.get((en, self.de_path.get().strip())))
         d = ND.NameDialog(self, ctx)
         self.wait_window(d)
         r = d.result
         if not r:
             return
         self.name_settings = r["settings"]
+        if r.get("state"):          # beim nächsten Öffnen für dieselben Dateien wieder herstellen
+            self.name_states[(en, self.de_path.get().strip())] = r["state"]
         if r["all"]:
             for key, name, title, ids in r["all"]:
                 j = next((x for x in self.jobs if x["iid"] == key), None)

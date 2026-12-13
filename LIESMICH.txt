@@ -278,7 +278,9 @@ Reiter "2. Ausgabe" → "Name suchen …". Gesucht wird nur auf Knopfdruck.
 - Links stehen Vorschläge, getrennt nach Quelle: TMDB, Wikipedia (Deutsch und Englisch),
   TVmaze und die Dateinamen (anzupassende Datei und Referenz). Gesucht wird mit dem Titel
   der anzupassenden (z. B. deutschen) Datei; ist ihr Name unbrauchbar (z. B. eine
-  Rekorder-Aufnahme), mit dem der Referenz. "fernsehserien.de im Browser öffnen" zeigt die
+  Rekorder-Aufnahme), mit dem der Referenz. Fehlt der Serienname (z. B. "Pilotfolge 3"
+  oder nur der Folgentitel), kommt er aus der Referenz; "Pilotfolge 3" wird P01E03,
+  "Folge 12" bzw. "Teil 2" die Folgennummer. "fernsehserien.de im Browser öffnen" zeigt die
   Seite dort zum Nachschauen an.
 - TMDB braucht einen eigenen, kostenlosen Schlüssel: Konto auf themoviedb.org anlegen,
   unter Einstellungen → API einen Schlüssel anfordern und unter "3. Optionen" →
@@ -292,8 +294,13 @@ Reiter "2. Ausgabe" → "Name suchen …". Gesucht wird nur auf Knopfdruck.
   "… alle Folgen anzeigen" listet alle Folgen zum Selbstwählen.
 - Nummerierung frei wählbar: wie in der anzupassenden Datei oder der Referenz, wie bei TMDB / Wikipedia /
   TVmaze, eigene oder keine. Titel, Folgentitel und Gruppe bleiben frei änderbar.
-- Rechts die Kennzeichen zum An- und Abwählen (Quelle, Video, Ton, Sprache, Edition,
-  Streaming-Dienst). Vorbelegt aus dem Video (Auflösung, Codec, HDR/DV), aus dem
+- Der Dateiname unten ist eine frei bearbeitbare Zeile. Titel, Nummer und Folgentitel
+  tauschen nur ihren vorderen Teil aus, der Rest bleibt. "Neu zusammensetzen" baut den
+  Namen wieder aus den Feldern (die Kennzeichen im Namen bleiben erhalten).
+- Rechts die Kennzeichen (Quelle, Video, Ton, Sprache, Edition, Streaming-Dienst): Ein
+  Klick fügt das Kennzeichen genau an der Schreibmarke im Dateinamen ein – fehlt davor
+  oder dahinter ein Trenner, kommt der eingestellte dazu. Ohne Schreibmarke landet es am
+  Ende vor "-Gruppe". Hervorgehoben = steht schon im Namen; ein zweiter Klick entfernt es. Vorbelegt aus dem Video (Auflösung, Codec, HDR/DV), aus dem
   Zielformat der neuen Spur (z. B. DDP5.1), aus den Sprachen (GERMAN, DL bei zwei
   Sprachen, ML bei mehr) und aus dem Original-Dateinamen (Quelle, Dienst). Eigene
   Kennzeichen unter "3. Optionen" (mit Komma getrennt).
@@ -301,6 +308,9 @@ Reiter "2. Ausgabe" → "Name suchen …". Gesucht wird nur auf Knopfdruck.
   Klammern bei Filmen. Die Vorschau zeigt den fertigen Namen.
 - "In die MKV schreiben": Titel in der MKV (Vorschläge oder frei) und die Kennungen
   (IMDb-, TMDB-, TVDB-ID) als Datei-Angaben – beides frei wählbar.
+- Beim erneuten Öffnen (für dieselben Dateien) ist alles wieder da wie beim letzten
+  "Übernehmen": Suchergebnisse, gewählte Folge, Felder, Kennzeichen. Wurde der Name im
+  Hauptfenster inzwischen von Hand geändert, gilt dieser.
 - "Für alle Folgen der Staffel": dieselben Einstellungen für alle wartenden Aufträge.
   Jede Folge wird über ihren eigenen Dateinamen in der Folgenliste gesucht. Vorher
   kommt eine Liste zum Bestätigen; unsichere Zuordnungen sind mit "?" markiert.
