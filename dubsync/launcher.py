@@ -4,6 +4,7 @@ import os
 
 def main():
     from . import branding
+    branding.enable_crash_log()          # zuerst: harte Abstürze landen in absturz.log
     branding.windows_app_id()
     if os.name == "nt":
         try:

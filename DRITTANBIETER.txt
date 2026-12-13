@@ -1,5 +1,5 @@
-DubSync by MoMoH – verwendete Fremdsoftware
-===========================================
+DubSync – verwendete Fremdsoftware und Dienste
+==============================================
 
 DubSync liefert diese Programme und Modelle nicht selbst mit, sondern lädt sie beim ersten
 Gebrauch von den offiziellen Quellen herunter. Es gelten die Lizenzen der jeweiligen Projekte.
@@ -29,3 +29,10 @@ Modelle
 Dienste (optional)
 - DeepL API – es gelten die Nutzungsbedingungen von DeepL; der eigene Schlüssel wird nur
   an DeepL gesendet und lokal in den Einstellungen gespeichert.
+- TMDB (The Movie Database) – nur bei „Name suchen“ und nur mit eigenem, kostenlosem Schlüssel.
+  This product uses the TMDB API but is not endorsed or certified by TMDB.   https://www.themoviedb.org
+  Der Schlüssel wird nur an TMDB gesendet und lokal in den Einstellungen gespeichert
+  (nicht im Fehlerbericht).
+- Wikipedia (MediaWiki-API) – Titel und Folgenlisten, Inhalte unter CC BY-SA 4.0   https://www.wikipedia.org
+- TVmaze – Titel und Folgenlisten, Daten unter CC BY-SA 4.0                       https://www.tvmaze.com
+- fernsehserien.de wird nicht ausgelesen, nur auf Wunsch im Browser geöffnet.

@@ -168,8 +168,9 @@ def write_chapters(path, chapters, total):
 # MKV
 # ---------------------------------------------------------------------------
 def mux_mkv(video_info, audios, offset, out_path, keep_orig, default_audio=0, subs=(),
-            chapters_path=None, progress=None):
+            chapters_path=None, progress=None, meta=None):
     """audios: [(pfad, sprache3, titel)] – neue Spuren (erste = Haupt-Spur).
+    meta: zusätzliche Datei-Angaben, z. B. {"title": "…", "IMDB": "tt…", "TMDB": "tv/1428"}.
     default_audio: 0 = erste neue Spur, n = n-te Original-Tonspur (1-basiert).
     subs: [(srt-pfad, sprache3, titel, forced)]; die erste Forced-Spur wird Standard."""
     vp = video_info["path"]
@@ -192,13 +193,14 @@ def mux_mkv(video_info, audios, offset, out_path, keep_orig, default_audio=0, su
             raise
     try:
         _mux(video_info, audios, offset, out_path, keep_orig, default_audio, subs, chapters_path,
-             (lambda f: P(0.3 + 0.7 * f)) if side else P, side)
+             (lambda f: P(0.3 + 0.7 * f)) if side else P, side, meta)
     finally:
         if side and os.path.exists(side):
             os.remove(side)
 
 
-def _mux(video_info, audios, offset, out_path, keep_orig, default_audio, subs, chapters_path, P, side):
+def _mux(video_info, audios, offset, out_path, keep_orig, default_audio, subs, chapters_path, P, side,
+         meta=None):
     vp = video_info["path"]
     cmd = [ff.FFMPEG, "-v", "error", "-y", "-i", vp]
     idx = 1
@@ -249,5 +251,8 @@ def _mux(video_info, audios, offset, out_path, keep_orig, default_audio, subs, c
             disp = ("forced+default" if n == first_forced else "forced") if forced else "0"
             cmd += [f"-disposition:s:{n}", disp, f"-metadata:s:s:{n}", f"language={lang}",
                     f"-metadata:s:s:{n}", f"title={title}"]
+    for k, v in (meta or {}).items():
+        if v:
+            cmd += ["-metadata", f"{k}={v}"]
     cmd += [out_path]
     ff.run_progress(cmd, video_info["duration"], P)

@@ -46,6 +46,8 @@ class Job:
     default_audio: int = 0       # 0 = neue Spur, n = n-te Original-Tonspur
     out_name: str = ""           # "" = <englischer Name>.DE-angepasst
     track_title: str = ""         # "" = "<Sprache> (angepasst)"
+    mkv_title: str = ""           # Titel in der MKV ("" = unverändert)
+    mkv_ids: tuple = ()           # ((Schlüssel, Wert), …) z. B. (("IMDB", "tt0383126"), ("TMDB", "tv/1428"))
     ref_lang: str = "en"          # Sprache der Referenz-Fassung (bestimmt Länge und Bild)
     adj_lang: str = "de"          # Sprache der anzupassenden Fassung
     subs_mode: str = "none"      # none | track | file | auto
@@ -71,12 +73,19 @@ class Job:
     maxshift_min: float = 15.0
 
     def label(self):
-        name = safe_name(self.out_name) or default_name(self.en_path, self.adj_lang)
+        name = safe_name(self.out_name) or default_name(self.en_path, self.adj_lang, self.de_path)
         return f"{os.path.basename(self.en_path)}  ⇐  {os.path.basename(self.de_path)}   →  {name}"
 
 
-def default_name(en_path, adj_lang="de"):
-    return os.path.splitext(os.path.basename(en_path))[0] + f".{adj_lang.upper()}-angepasst"
+def default_name(en_path, adj_lang="de", de_path=""):
+    """Titel aus der anzupassenden (z. B. deutschen) Datei, Kennzeichen aus der Referenz – siehe
+    namesearch.default_base. Ohne brauchbaren Namen der anzupassenden Datei: Name der Referenz."""
+    try:
+        from .namesearch import default_base
+        base = default_base(en_path, de_path) or os.path.splitext(os.path.basename(en_path))[0]
+    except Exception:
+        base = os.path.splitext(os.path.basename(en_path))[0]
+    return base + f".{adj_lang.upper()}-angepasst"
 
 
 TS_FIX = "aresample=async=1:min_hard_comp=0.005"   # Lücken laut Zeitstempel mit Stille füllen
@@ -315,6 +324,11 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
             chunks = A.coarse_offsets(CEu, CGu, maxshift, T.part(0.85, 0.97, "Versatzkurve wird neu berechnet"),
                                       job.allow_reorder)
     runs = A.build_runs(chunks, job.allow_reorder)
+    if runs and vE is not None:
+        runs = _unify_runs(runs, FEf, FGf, vE, vG, log)
+        if len(runs) == 1:
+            log("Bild: keine Schnittunterschiede gefunden – die Spur wird nur im Tempo angepasst und verschoben; "
+                "kleine Ton-Aussetzer der Datei werden ohne Referenz-Ton überbrückt.")
     if not runs:
         raise RuntimeError("Keine Übereinstimmung zwischen den Spuren gefunden. Sind es wirklich "
                            "zwei Fassungen desselben Films?")
@@ -330,6 +344,8 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
     for R in runs:
         plan.append(dict(start=None, end=None, d=R.d / A.FPS, chunks=R.chunks, cut_in=None,
                          cut_out=None, pure_in=False, kind_in=None, reorder=getattr(R, "reorder", False)))
+        if getattr(R, "unified", False):     # Versatz aus Bild+Ton-Abgleich: Feinmessung breiter suchen lassen,
+            plan[-1]["m"], plan[-1]["tol"] = 0.26, 0.24     # damit Sprünge bis 0,2 s im Bereich gefunden werden
     plan[0]["start"] = max(0.0, -plan[0]["d"])
     plan[-1]["end"] = min(E_dur, G_dur - plan[-1]["d"])
     # Filmanfang und -ende: wo passt die anzupassende Spur wirklich? (Studio-Logo, Abspann)
@@ -374,6 +390,112 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
     return dict(plan=plan, ratio=r, tempo_name=tname, E_dur=E_dur, G_dur=G_dur, chunks=chunks,
                 match_frac=good / valid, vE=vE, vG=vG, envE=envE, envG=feats.get("envG"), edge=edge,
                 FE16=FE16, FG16=feats.get("FG16"))
+
+
+UNIFY_MAX = 0.6     # s: nur so kleine Versatzunterschiede zwischen Nachbarbereichen werden geprüft
+UNIFY_CAND = 30     # Suchrand in Frames (±0,3 s) für den Ton-/Bild-Versatz eines Bereichs
+
+
+def _run_curves(R, FEf, FGf, vE, vG, cand):
+    """Ton- und Bild-Übereinstimmung eines Bereichs für jeden Kandidaten-Versatz (Frames)."""
+    x0, x1 = R.e0, min(R.e1, FEf.shape[1])
+    W = 200
+    nwin = int(max(1, min(40, (x1 - x0) // 250)))
+    starts = np.linspace(x0, max(x0, x1 - W), nwin).astype(int)
+    aud = np.array([float(np.mean([A._sim(FEf, FGf, st, st + W, int(d)).mean() for st in starts]))
+                    for d in cand])
+    vid = None
+    if vE is not None:
+        tE = np.concatenate([np.arange(st, st + W, 4) for st in starts]) / A.FPS + A.FRAME_T0
+        vid = []
+        for d in cand:
+            v = vE.sim(vG, tE, tE + d / A.FPS)
+            v = v[np.isfinite(v)]
+            vid.append(float(v.mean()) if len(v) > 10 else np.nan)
+        vid = np.array(vid)
+        if not np.isfinite(vid).any():
+            vid = None
+    return aud, vid
+
+
+def _unify_runs(runs, FEf, FGf, vE, vG, log):
+    """Schein-Sprünge entfernen: Ton und Bild können um einen festen Betrag gegeneinander versetzt sein
+    (z. B. AVI-Aufnahmen: Ton liegt in der Datei 0,1 s hinter dem Bild). Die gemeinsame Grobsuche nimmt dann
+    abschnittsweise mal den Bild-, mal den Ton-Wert – daraus würden lauter kleine „Schnitte“.
+
+    - Für jeden Bereich wird der Versatz getrennt per Ton und per Bild bestimmt.
+    - Der Ton-Bild-Versatz der anzupassenden Datei = Median (Ton − Bild) über die eindeutigen Bereiche.
+    - Wo der Ton nicht eindeutig ist (z. B. nur Sprecher, andere Stimmen), gilt Bild + Ton-Bild-Versatz.
+    - Ein Schnitt bleibt nur, wenn auch das Bild ihn zeigt. Sonst werden die Bereiche zusammengelegt;
+      ein kleiner Ton-Sprung bis 0,2 s (Aussetzer in der Datei) wird in der Feinstufe als Versatzsprung
+      gefunden und wie jeder andere behandelt.
+    Rückgabe: die zusammengelegten Bereiche."""
+    if len(runs) < 2 or vE is None:
+        return runs
+    info = []
+    for R in runs:
+        cand = np.arange(R.d - UNIFY_CAND, R.d + UNIFY_CAND + 1, 1)
+        aud, vid = _run_curves(R, FEf, FGf, vE, vG, cand)
+        ia = int(np.argmax(aud))
+        a_clear = aud[ia] >= 0.12 and aud[ia] - float(np.median(aud)) >= 0.05
+        iv = int(np.nanargmax(vid)) if vid is not None else None
+        info.append(dict(cand=cand, aud=aud, vid=vid, d_aud=int(cand[ia]), a_clear=a_clear,
+                         d_vid=int(cand[iv]) if iv is not None else None,
+                         v_peak=float(vid[iv]) if iv is not None else None))
+    diffs = [x["d_aud"] - x["d_vid"] for x in info if x["a_clear"] and x["d_vid"] is not None]
+    av = int(np.median(diffs)) if len(diffs) >= 2 else (diffs[0] if diffs else 0)
+
+    def vid_at(x, d):
+        if x["vid"] is None:
+            return None
+        j = int(np.clip(d - x["cand"][0], 0, len(x["cand"]) - 1))
+        return float(x["vid"][j])
+
+    def same_picture(i, j):
+        """Zeigt das Bild KEINEN Schnitt zwischen Bereich i und j? Jede Seite muss den Bild-Versatz der
+        anderen fast genauso gut finden wie den eigenen."""
+        a, b = info[i], info[j]
+        if a["d_vid"] is None or b["d_vid"] is None:
+            return False
+        va, vb = vid_at(a, b["d_vid"]), vid_at(b, a["d_vid"])
+        return (va is not None and vb is not None and a["v_peak"] - va <= 0.012 and b["v_peak"] - vb <= 0.012
+                and abs(a["d_vid"] - b["d_vid"]) <= 6)
+
+    for R, x in zip(runs, info):
+        tgt = x["d_aud"] if x["a_clear"] else (x["d_vid"] + av if x["d_vid"] is not None else R.d)
+        x["tgt"] = int(tgt)
+        ff.dbg(f"[Abgleich] EN {R.e0 / A.FPS:7.1f}–{R.e1 / A.FPS:7.1f} s: grob {R.d / A.FPS:+.3f} s, "
+               f"Ton {x['d_aud'] / A.FPS:+.3f} s ({'eindeutig' if x['a_clear'] else 'unklar'}, "
+               f"Gipfel {float(np.max(x['aud'])):.2f}), Bild "
+               f"{(x['d_vid'] / A.FPS) if x['d_vid'] is not None else float('nan'):+.3f} s "
+               f"→ {tgt / A.FPS:+.3f} s")
+    out = []
+    n_phantom = 0
+    for i, R in enumerate(runs):
+        x = info[i]
+        if out:
+            P, px = out[-1]
+            cont = (not getattr(R, "reorder", False) and not getattr(P, "reorder", False)
+                    and abs(x["tgt"] - px["tgt"]) <= UNIFY_MAX * A.FPS and abs(R.d - P.d) <= UNIFY_MAX * A.FPS
+                    and same_picture(px["idx"], i))
+            if cont and abs(x["tgt"] - px["tgt"]) <= SOFT_MAX * A.FPS:
+                # gleicher Versatz oder kleiner Ton-Sprung (bis 0,2 s) ohne Bild-Schnitt: ein Bereich. Den Sprung
+                # findet die Feinstufe als Versatzsprung; er wird dann wie jeder andere behandelt (keine TV-Aufnahme:
+                # mit der deutschen Spur überbrückt; TV-Aufnahme: nach der gewählten Fehler-Behandlung).
+                P.chunks.extend(R.chunks)
+                P.unified = True
+                n_phantom += 1
+                continue
+        if R._d is None and x["tgt"] != R.d:
+            R.unified = True
+        R._d = x["tgt"]
+        out.append((R, dict(x, idx=i)))
+    runs2 = [R for R, _ in out]
+    if n_phantom or av:
+        log(f"Bild und Ton abgeglichen: Ton der anzupassenden Datei liegt {av * 1000 / A.FPS:+.0f} ms gegen "
+            f"das eigene Bild" + (f"; {n_phantom} Schein-Sprung/-Sprünge ohne Bild-Schnitt entfernt"
+                                  if n_phantom else "") + ".")
+    return runs2
 
 
 def _inserts_from_plan(plan, E_dur):
@@ -464,7 +586,8 @@ def _fine(job, ea, da, res, SR, layout, C, log, T, want_speech=False, want_subs=
                 chosen.append(max(inb, key=lambda x: x[1])[0])
         for i, t in enumerate(chosen):
             en_req.append((int(round(t * SR)), int(ANCHOR * SR), ("xc", k, i)))
-            de_req.append((int(round((t + p["d"] - M) * SR)), int((ANCHOR + 2 * M) * SR), ("xc", k, i)))
+            m_ = p.get("m", M)
+            de_req.append((int(round((t + p["d"] - m_) * SR)), int((ANCHOR + 2 * m_) * SR), ("xc", k, i)))
             p["anchors"].append([t, None, None])
     # Schnittstellen-Feinsuche: Ausschnitte um jede reine Einfügung/Entfernung
     cut_req = {}
@@ -547,11 +670,12 @@ def _fine(job, ea, da, res, SR, layout, C, log, T, want_speech=False, want_subs=
             lag, q = A.gcc_lag(e, g)
             if lag < 2 or lag > len(g) - len(e) - 2:   # Treffer am Rand = ungültig
                 q = 0.0
-            df = p["d"] - M + lag / SR
+            df = p["d"] - p.get("m", M) + lag / SR
             an[1], an[2] = df, q
+            tol_ = p.get("tol", 0.045)
             ff.dbg(f"[Fein] Bereich {k}: Messpunkt {an[0]:.1f} s → Versatz {df * 1000:+.3f} ms, Güte {q:.1f}"
-                   + ("" if q > 7 and abs(df - p["d"]) < 0.045 else " (verworfen)"))
-            if q > 7 and abs(df - p["d"]) < 0.045:
+                   + ("" if q > 7 and abs(df - p["d"]) < tol_ else " (verworfen)"))
+            if q > 7 and abs(df - p["d"]) < tol_:
                 vals.append(df)
                 pts.append((k, an[0], df))
         if vals:
@@ -599,7 +723,7 @@ def _fine(job, ea, da, res, SR, layout, C, log, T, want_speech=False, want_subs=
     for k in set(x[0] for x in pts):
         seq = sorted((x[1], x[2]) for x in pts if x[0] == k)
         for (t1, d1), (t2, d2) in zip(seq, seq[1:]):
-            if abs(d2 - d1) < STEP_THR and t2 > t1:
+            if t2 > t1 and abs(d2 - d1) < min(3e-3, STEP_THR + 80e-6 * (t2 - t1)):
                 num += d2 - d1
                 den += t2 - t1
     if den > 300:
@@ -688,7 +812,7 @@ STEP_THR = 0.25e-3      # ab 0,25 ms gilt ein Versatzsprung als Fehler (Zeitverl
 
 def _find_steps(p):
     good = sorted((an[0], an[1]) for an in p.get("anchors", [])
-                  if an[1] is not None and an[2] and an[2] > 7 and abs(an[1] - p["d"]) < 0.045)
+                  if an[1] is not None and an[2] and an[2] > 7 and abs(an[1] - p["d"]) < p.get("tol", 0.045))
     steps = []
     if len(good) < 2:
         return steps
@@ -696,7 +820,14 @@ def _find_steps(p):
     for i in range(1, len(good)):
         t, df = good[i]
         if abs(df - level) > STEP_THR:
-            nxt_ok = i + 1 == len(good) or abs(good[i + 1][1] - df) < 0.15e-3
+            # Bestätigung durch den nächsten Messpunkt; kleine Restdrift (bis 60 ppm) zwischen den Punkten zulassen
+            nxt_ok = i + 1 == len(good) or abs(good[i + 1][1] - df) < min(
+                3e-3, 0.15e-3 + 60e-6 * (good[i + 1][0] - t))
+            # Treppe: der nächste Punkt springt weiter, kehrt aber nicht zum alten Wert zurück (zwei Aussetzer
+            # kurz hintereinander, dazwischen kaum Messpunkte) – dann ist auch dieser Sprung echt
+            if not nxt_ok and i + 1 < len(good):
+                nx = good[i + 1][1]
+                nxt_ok = abs(nx - level) > STEP_THR and (nx - level) * (df - level) > 0
             if nxt_ok:
                 steps.append(dict(t1=good[i - 1][0], t2=t, dA=level, dB=df))
                 level = df
@@ -708,7 +839,7 @@ def _find_steps(p):
 def _run_levels(p, steps):
     """Versatz je Teilbereich (Median der Messpunkte zwischen den Sprüngen)."""
     good = [(an[0], an[1]) for an in p.get("anchors", [])
-            if an[1] is not None and an[2] and an[2] > 7 and abs(an[1] - p["d"]) < 0.045]
+            if an[1] is not None and an[2] and an[2] > 7 and abs(an[1] - p["d"]) < p.get("tol", 0.045)]
     cuts = [st["pe"] for st in steps]
     lv = []
     for i in range(len(cuts) + 1):
@@ -906,8 +1037,9 @@ def _detect_errors(job, ea, da, res, SR, layout, C, log, T, warns):
     res["errors"] = errors
     if not tv:
         if errors:
-            log(f"Kleine Schnittunterschiede (keine TV-Aufnahme): {len(errors)} Versatzsprung/-sprünge gefunden. "
-                "Fehlendes wird mit Referenz-Ton gefüllt, Überzähliges entfernt.")
+            log(f"Kleine Versatzsprünge (keine TV-Aufnahme): {len(errors)} gefunden. Bis "
+                f"{SOFT_MAX * 1000:.0f} ms wird die deutsche Spur ohne Referenz-Ton überbrückt bzw. gekürzt; "
+                "größere Lücken werden mit Referenz-Ton gefüllt.")
             for e in errors[:30]:
                 log(f"  {'fehlt' if e['type'] == 'loss' else 'zu viel'} bei {ff.fmt_time(e['at'])}: {e['ms']:.1f} ms")
             if len(errors) > 30:
@@ -933,6 +1065,7 @@ def _detect_errors(job, ea, da, res, SR, layout, C, log, T, warns):
 # Schnittliste
 # ---------------------------------------------------------------------------
 QUIET_DB = -50.0   # Referenz gilt hier als still (dann darf eine Lücke still bleiben)
+SOFT_MAX = 0.2     # s: so kleine Ton-Sprünge ohne Bild-Schnitt werden ohne Referenz-Ton überbrückt
 
 
 def ref_quiet(res, a, b, pad=0.15):
@@ -959,6 +1092,8 @@ def _segments_sec(res, err_mode="keep"):
             B_["start"] = A_["end"] + max(0.0, A_["d_fine"] - B_["d_fine"])
         elif B_.get("kind_in") == "gain":
             B_["start"] = A_["end"]
+        elif B_.get("kind_in") == "soft":
+            B_["start"] = A_["end"]          # kein Bild-Schnitt: deutsche Spur läuft nahtlos weiter
         elif B_.get("pure_in"):
             if B_.get("kind_in") == "insert":
                 B_["start"] = A_["end"] + max(0.0, A_["d_fine"] - B_["d_fine"])
@@ -972,7 +1107,14 @@ def _segments_sec(res, err_mode="keep"):
             key = "pre" if k == 0 else plan[k - 1]["bid_out"]
             if p.get("kind_in") == "loss":
                 err = p["err"]
-                if err_mode == "keep" and ref_quiet(res, t, st):
+                if res.get("edit_mode") and st - t <= SOFT_MAX and segs and segs[-1]["src"] == "de":
+                    # kleiner Aussetzer der Datei (kein Schnitt): deutsche Spur kurz weiterführen statt
+                    # Referenz-Ton einzusetzen (wiederholt höchstens ein paar Millisekunden, weich überblendet)
+                    segs[-1]["b"] = st
+                    p["xf_in"] = 0.03
+                    err["action"] = "überbrückt (deutsche Spur kurz weitergeführt, kein Referenz-Ton)"
+                    st = t = segs[-1]["b"]
+                elif err_mode == "keep" and ref_quiet(res, t, st):
                     segs.append(dict(src="sil", a=t, b=st, key=key, keep_short=True, err=err))
                     err["action"] = "übernommen (Referenz ist hier auch still)"
                 elif err_mode == "keep":
@@ -993,6 +1135,9 @@ def _segments_sec(res, err_mode="keep"):
         if p["end"] > st:
             segs.append(dict(src="de", a=st, b=p["end"], d=p["d_fine"], run=k, pid=p["pid"], bid=p["bid_out"],
                              reorder=p.get("reorder", False)))
+            if p.get("kind_in") in ("soft", "loss", "gain"):
+                segs[-1]["soft_in"] = True            # kein Bild-Schnitt davor (nur Ton-Sprung)
+                segs[-1].setdefault("xf", 0.03)
             if p.get("xf_in"):
                 segs[-1]["xf"] = p["xf_in"]
             elif p.get("kind_in") == "gain":
@@ -1310,6 +1455,8 @@ def _speech_transitions(job, res, segs, log, T, warns):
                     s["b"] = nxt["a"] = t
                     nxt["xf"] = _xf_for(cg, ce, xmin)
                     s["moved_out"] = info[-1]
+        elif s["src"] == "de" and nxt is not None and nxt["src"] == "de" and nxt.get("soft_in"):
+            pass        # nur ein kleiner Ton-Sprung, kein Schnitt im Bild: nie eine Brücke mit Referenz-Ton
         elif s["src"] == "de" and nxt is not None and nxt["src"] == "de" and abs(nxt["a"] - s["b"]) < 1e-6 \
                 and s.get("bid") is not None:
             # deutsche Szene entfernt: Schnitt Deutsch -> Deutsch
@@ -1676,7 +1823,7 @@ def run_job(job: Job, log, progress, debug=None, ask=None, review=None):
         ff.set_debug(None)
         if job.debug and dbg_lines:
             try:
-                stem = safe_name(job.out_name) or default_name(job.en_path, job.adj_lang)
+                stem = safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path)
                 os.makedirs(job.out_dir, exist_ok=True)
                 with open(os.path.join(job.out_dir, f"{stem}_Debug.log"), "w", encoding="utf-8") as f:
                     f.write(ff.anon("\n".join(dbg_lines)))
@@ -1986,9 +2133,19 @@ def _verify_output(job, final, audio_files, video_info, n_subs, res, segs, log, 
         cand = [sg for sg in segs if sg["src"] in ("de", "en") and sg["b"] - sg["a"] >= 3.0]
         if len(cand) > 40:
             cand = [cand[int(i)] for i in np.linspace(0, len(cand) - 1, 40)]
-        n_ok, worst, bad_c, bad_s = 0, 0, [], []
-        for sg in cand:
-            m = (sg["a"] + sg["b"]) / 2
+        n_ok, worst, bad_c, bad_s, n_quiet = 0, 0, [], [], 0
+
+        def src_level(sg, m):
+            """Pegel der Quelle um m (dB, Median über 2 s) – stille Stellen taugen nicht als Stichprobe."""
+            env = eG if sg["src"] == "de" else eE
+            if env is None:
+                return 0.0
+            sh = sg["d"] if sg["src"] == "de" else 0.0
+            i0, i1 = int((m - 1.0 + sh) * ENV_HZ), int((m + 1.0 + sh) * ENV_HZ)
+            v = env[max(0, i0):max(0, min(len(env), i1))]
+            return float(np.median(v)) if len(v) else -120.0
+
+        def probe(sg, m):
             x0 = int(round((m - 1.0 - A.FRAME_T0) * A.FPS))
             xs = np.arange(max(0, x0), min(FOf.shape[1], x0 + 200))
             S = FGf if sg["src"] == "de" else FEf
@@ -1998,11 +2155,28 @@ def _verify_output(job, final, audio_files, video_info, n_subs, res, segs, log, 
                 gs = xs + dd + k
                 ok = (gs >= 0) & (gs < S.shape[1])
                 vals.append(float((FOf[:, xs[ok]] * S[:, gs[ok]]).sum(0).mean()) if ok.sum() > 100 else -1.0)
-            k = int(np.argmax(vals)) - 8
-            v = max(vals)
-            if v < 0.5:
+            return int(np.argmax(vals)) - 8, max(vals)
+
+        for sg in cand:
+            # Stichproben-Stellen: Mitte zuerst, dann weitere über das Stück verteilt; stille Stellen überspringen
+            ms = [(sg["a"] + sg["b"]) / 2] + list(np.linspace(sg["a"] + 1.2, sg["b"] - 1.2, 5))
+            ms = [m for m in ms if sg["a"] + 1.0 <= m <= sg["b"] - 1.0] or [(sg["a"] + sg["b"]) / 2]
+            loud = [m for m in ms if src_level(sg, m) > -45.0]
+            if not loud:
+                n_quiet += 1          # Stück ist (fast) still: Inhalt nicht prüfbar, kein Fehler
+                continue
+            res_ = None
+            for m in loud[:3]:        # eine unpassende Stelle an einer zweiten bestätigen lassen
+                k, v = probe(sg, m)
+                if v >= 0.5 and abs(k) <= 1:
+                    res_ = ("ok", m, k)
+                    break
+                if res_ is None:
+                    res_ = ("c", m, k) if v < 0.5 else ("s", m, k)
+            kind_, m, k = res_
+            if kind_ == "c":
                 bad_c.append(m)
-            elif abs(k) > 1:
+            elif kind_ == "s":
                 bad_s.append((m, k * 10))
             else:
                 n_ok += 1
@@ -2011,9 +2185,12 @@ def _verify_output(job, final, audio_files, video_info, n_subs, res, segs, log, 
             problems.append(f"Inhalt passt nicht zur Schnittliste bei {ff.fmt_time(m)}")
         for m, ms in bad_s[:5]:
             problems.append(f"Versatz von {ms:+d} ms bei {ff.fmt_time(m)}")
-        if cand and not bad_c and not bad_s:
-            lines.append(f"Inhalt und Synchronität an {len(cand)} Stichproben geprüft – alles passt "
-                         f"(Abweichung ≤ {max(worst, 10)} ms, Messraster 10 ms).")
+        if cand and n_quiet == len(cand):
+            lines.append("Inhalt und Synchronität nicht prüfbar – an den Stichproben ist es überall still.")
+        elif cand and not bad_c and not bad_s:
+            lines.append(f"Inhalt und Synchronität an {len(cand) - n_quiet} Stichproben geprüft – alles passt "
+                         f"(Abweichung ≤ {max(worst, 10)} ms, Messraster 10 ms)"
+                         + (f"; {n_quiet} stille(s) Stück(e) nicht prüfbar." if n_quiet else "."))
     ok = not problems
     for ln in lines:
         log("  ✓ " + ln)
@@ -2352,7 +2529,7 @@ def _frame_info(job, ea, da, en_info, de_info, res):
 # Projekt (gespeicherte Analyse)
 # ---------------------------------------------------------------------------
 PROJECT_VERSION = 1
-SEG_KEYS = ("src", "a", "b", "d", "key", "gain", "xf", "glitch", "bridge", "reorder", "keep_short", "err",
+SEG_KEYS = ("src", "a", "b", "d", "key", "gain", "xf", "glitch", "bridge", "reorder", "keep_short", "err", "soft_in",
             "run", "pid", "bid", "moved_in", "moved_out", "vmatch", "video_bad", "check", "level_jump")
 
 
@@ -2584,7 +2761,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                      "Es wird als PCM verarbeitet; Atmos-/DTS:X-Objektdaten können nicht erhalten werden.")
     _disk_check(job, en_info, ea["duration"] or en_info["duration"], fmt, C, SR, bitrate, log, ask, 1 + len(extra),
                 ea=ea, da=da, review=want_review)
-    stem = safe_name(job.out_name) or default_name(job.en_path, job.adj_lang)
+    stem = safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path)
     os.makedirs(job.out_dir, exist_ok=True)
 
     # Zwischenordner gleich zu Beginn: dort landen auch die Kopien der Tonspuren
@@ -2825,8 +3002,11 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             chap = os.path.join(tmp, "chapters.txt")
             O.write_chapters(chap, chs, video_info["duration"])
         final = os.path.join(job.out_dir, f"{stem}.mkv")
+        meta = dict(job.mkv_ids or ())
+        if job.mkv_title.strip():
+            meta["title"] = job.mkv_title.strip()
         O.mux_mkv(video_info, audio_files, eng_off, final, job.keep_orig, job.default_audio, sub_files,
-                  chap, progress=lambda f: T.update(f))
+                  chap, progress=lambda f: T.update(f), meta=meta)
         T.update(1.0)
         log(f"Fertig: {final}")
     else:

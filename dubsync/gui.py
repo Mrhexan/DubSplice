@@ -9,9 +9,10 @@ import traceback
 import webbrowser
 
 import tkinter as tk
+from tkinter import font as tkfont
 from tkinter import ttk, filedialog, messagebox
 
-from . import ff, output as O, speech as SP, translate as TR, branding as B, tray as TRAY
+from . import ff, output as O, speech as SP, translate as TR, branding as B, tray as TRAY, theme as TH
 from .pipeline import Job, run_job
 
 from .version import VERSION
@@ -38,8 +39,19 @@ AUTO_SUBS = "Automatisch erstellen (Spracherkennung + Übersetzung)"
 
 
 def settings_path():
-    base = os.environ.get("APPDATA") or os.path.expanduser("~/.config")
-    return os.path.join(base, B.DATA_NAME, "einstellungen.json")
+    return os.path.join(B.data_dir(), "einstellungen.json")
+
+
+def _early_setting(key, default):
+    """Einstellung schon vor dem Aufbau des Fensters lesen (Darstellung, Schriftgröße)."""
+    try:
+        with open(settings_path(), encoding="utf-8") as f:
+            v = json.load(f).get(key, default)
+    except Exception:       # noqa: BLE001
+        return default
+    if key == "theme_mode":
+        return TH.MODES.get(v, v if v in ("light", "dark", "system") else default)
+    return v
 
 
 def open_path(p):
@@ -79,7 +91,7 @@ class FormatDialog(tk.Toplevel):
             f = ttk.Frame(self, padding=(16, 2))
             f.pack(fill="x")
             ttk.Radiobutton(f, text=name, variable=self.var, value=name).pack(side="left")
-            ttk.Label(f, text="  " + info.get(name, ""), foreground="#666").pack(side="left")
+            ttk.Label(f, text="  " + info.get(name, ""), style="Hint.TLabel").pack(side="left")
         b = ttk.Frame(self, padding=10)
         b.pack(fill="x")
         ttk.Button(b, text="OK", command=self.ok).pack(side="right")
@@ -103,22 +115,23 @@ class UpdateDialog(tk.Toplevel):
         self.minsize(520, 360)
         fr = ttk.Frame(self, padding=14)
         fr.pack(fill="both", expand=True)
-        ttk.Label(fr, text=f"Neue Version {info['version']} ist da!", font=("Segoe UI", 13, "bold")) \
+        ttk.Label(fr, text=f"Neue Version {info['version']} ist da!", font="DSTitle") \
             .pack(anchor="w")
         sub = f"Du hast {VERSION}."
         if info.get("date"):
             sub += f"   Veröffentlicht: {info['date']}"
-        ttk.Label(fr, text=sub, foreground="#555").pack(anchor="w", pady=(2, 8))
-        ttk.Label(fr, text="Was ist neu?", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(fr, text=sub, style="Hint.TLabel").pack(anchor="w", pady=(2, 8))
+        ttk.Label(fr, text="Was ist neu?", font="DSHead").pack(anchor="w")
         box = ttk.Frame(fr)
         box.pack(fill="both", expand=True, pady=(4, 10))
         txt = tk.Text(box, wrap="word", height=14, width=70, relief="solid", borderwidth=1, padx=8, pady=6,
-                      font=("Segoe UI", 9), cursor="arrow")
+                      font="DSNormal", cursor="arrow")
+        TH.style_text(txt)
         sb = ttk.Scrollbar(box, orient="vertical", command=txt.yview)
         txt.configure(yscrollcommand=sb.set)
         txt.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
-        txt.tag_configure("h", font=("Segoe UI", 10, "bold"), spacing1=6, spacing3=2)
+        txt.tag_configure("h", font="DSHead", spacing1=6, spacing3=2)
         txt.tag_configure("li", lmargin1=6, lmargin2=20, spacing1=1)
         for v, items in info.get("changes") or [(info["version"], [info.get("text", "")])]:
             txt.insert("end", f"Version {v}\n", "h")
@@ -160,10 +173,22 @@ class App(tk.Tk):
         B.set_icon(self)
         self.geometry("1060x980")
         self.minsize(900, 700)
+        TH.init_fonts(self)
+        mode0 = _early_setting("theme_mode", "light")
+        self.theme_mode = tk.StringVar(value=next((k for k, v in TH.MODES.items() if v == mode0), "Hell"))
+        self.font_step = tk.IntVar(value=int(_early_setting("font_step", 0) or 0))
         try:
-            ttk.Style().theme_use("vista" if os.name == "nt" else "clam")
-        except Exception:
-            pass
+            TH.apply(self, mode0)
+            TH.set_step(self, self.font_step.get())
+        except Exception as e:      # noqa: BLE001
+            ff.dbg(f"[Hinweis] Darstellung: {e}")
+        TH.on_change(self._fit_tree_rows)
+        for seq in ("<Control-plus>", "<Control-KP_Add>", "<Control-equal>"):
+            self.bind_all(seq, lambda e: self._font(+1))
+        for seq in ("<Control-minus>", "<Control-KP_Subtract>"):
+            self.bind_all(seq, lambda e: self._font(-1))
+        for seq in ("<Control-0>", "<Control-KP_0>"):
+            self.bind_all(seq, lambda e: self._font(0))
         self.msgs = queue.Queue()
         self.jobs = []        # [Job, status, result]
         self.worker = None
@@ -199,6 +224,14 @@ class App(tk.Tk):
         m.add_separator()
         m.add_command(label="Beenden", command=self._quit)
         mb.add_cascade(label="Datei", menu=m)
+        a = tk.Menu(mb, tearoff=0)
+        for k in TH.MODES:
+            a.add_radiobutton(label=k, value=k, variable=self.theme_mode, command=self._set_theme)
+        a.add_separator()
+        a.add_command(label="Schrift größer", accelerator="Strg +", command=lambda: self._font(+1))
+        a.add_command(label="Schrift kleiner", accelerator="Strg −", command=lambda: self._font(-1))
+        a.add_command(label="Normale Schriftgröße", accelerator="Strg 0", command=lambda: self._font(0))
+        mb.add_cascade(label="Ansicht", menu=a)
         h = tk.Menu(mb, tearoff=0)
         h.add_command(label="Anleitung", command=lambda: open_path(os.path.join(ff.app_dir(), "LIESMICH.txt")))
         h.add_command(label="Selbsttest …", command=self._selftest)
@@ -209,6 +242,8 @@ class App(tk.Tk):
         h.add_separator()
         h.add_command(label=f"Über {APP_FULL}", command=self._about)
         mb.add_cascade(label="Hilfe", menu=h)
+        for menu in (mb, m, a, h):
+            TH.register(menu, background="win", foreground="fg", activebackground="sel", activeforeground="selfg")
         self.config(menu=mb)
         self.after(3000, self._check_update)
         self.after(1200, self._check_python)
@@ -276,6 +311,9 @@ class App(tk.Tk):
             for var, key in ((self.ref_lang, "ref_lang"), (self.adj_lang, "adj_lang")):
                 var.set(TR.lang_name(j.get(key, "en" if key == "ref_lang" else "de")))
             self.out_name.set(j.get("out_name") or "")
+            self.mkv_title.set(j.get("mkv_title") or "")
+            self.mkv_ids = tuple(tuple(x) for x in (j.get("mkv_ids") or ()))
+            self._show_mkv_meta()
             self.extra_tracks = list(j.get("extra_tracks") or [])
             self.project_file = p
             self._update_info()
@@ -324,7 +362,7 @@ class App(tk.Tk):
         tv.pack(fill="both", expand=True, padx=8)
         if only_a or only_b:
             ttk.Label(d, text=f"Ohne Gegenstück: {len(only_a)} Referenz-, {len(only_b)} anzupassende Datei(en).",
-                      foreground="#b35900", padding=(8, 4)).pack(anchor="w")
+                      style="Warn.TLabel", padding=(8, 4)).pack(anchor="w")
 
         def ok():
             sel = [int(x) for x in tv.selection()]
@@ -353,7 +391,7 @@ class App(tk.Tk):
                 ta = next((x["rel"] for x in ia["audio"] if TR.lang_from_tag(x["lang"]) == rc), 0)
                 tb = next((x["rel"] for x in ib["audio"] if TR.lang_from_tag(x["lang"]) == ac), 0)
                 job = self._make_job(override=dict(
-                    en_path=pa, en_track=ta, de_path=pb, de_track=tb, out_name=default_name(pa, ac),
+                    en_path=pa, en_track=ta, de_path=pb, de_track=tb, out_name=default_name(pa, ac, pb),
                     out_dir=self.out_dir.get() or os.path.dirname(pa)))
                 if job is None:
                     break
@@ -456,12 +494,13 @@ class App(tk.Tk):
         files = []
         if j:
             from .pipeline import safe_name, default_name
-            stem = safe_name(j.out_name) or default_name(j.en_path, j.adj_lang)
+            stem = safe_name(j.out_name) or default_name(j.en_path, j.adj_lang, j.de_path)
             for suf in ("_Debug.log", "_Bericht.html", ".dubsync.json"):
                 files.append(os.path.join(j.out_dir, stem + suf))
         try:
             from . import learn
             files += learn.recent(5)       # Lern-Daten (nur Zahlen) helfen bei der Fehlersuche
+            files += B.crash_logs()        # Absturz-Protokoll(e), falls vorhanden
         except Exception as e:      # noqa: BLE001
             ff.dbg(f"[Lernen] Lern-Daten nicht beigelegt: {e}")
         settings = {k: v.get() for k, v in self._settings_vars().items()}
@@ -511,7 +550,7 @@ class App(tk.Tk):
         self.de_track.grid(row=3, column=1, columnspan=2, sticky="ew", padx=4, pady=2)
         ttk.Button(src, text="Weitere Spuren …", command=self._pick_extra).grid(row=3, column=3, columnspan=2,
                                                                                sticky="ew", padx=(4, 0))
-        self.src_info = ttk.Label(src, text="", foreground="#555")
+        self.src_info = ttk.Label(src, text="", style="Hint.TLabel")
         self.src_info.grid(row=4, column=0, columnspan=5, sticky="w", pady=(4, 0))
 
         # Ausgabe
@@ -556,7 +595,7 @@ class App(tk.Tk):
         vf.columnconfigure(0, weight=1)
         ttk.Entry(vf, textvariable=self.video_path).grid(row=0, column=0, sticky="ew", padx=4)
         ttk.Button(vf, text="Andere Datei …", command=lambda: self._pick("video")).grid(row=0, column=1)
-        ttk.Label(vf, text="(leer = Referenz-Fassung)", foreground="#777").grid(row=0, column=2, padx=4)
+        ttk.Label(vf, text="(leer = Referenz-Fassung)", style="Hint.TLabel").grid(row=0, column=2, padx=4)
         ttk.Label(out, text="Name der neuen Spur\n(leer = automatisch):").grid(row=4, column=0, sticky="w", pady=(4, 0))
         te = ttk.Entry(out, textvariable=self.track_title)
         te.grid(row=4, column=1, sticky="ew", padx=4, pady=(4, 0))
@@ -570,8 +609,15 @@ class App(tk.Tk):
         nf.grid(row=6, column=1, columnspan=3, sticky="ew", pady=(6, 0))
         nf.columnconfigure(0, weight=1)
         ttk.Entry(nf, textvariable=self.out_name).grid(row=0, column=0, sticky="ew", padx=4)
-        ttk.Label(nf, text="(ohne Endung – .mkv usw. kommt automatisch)", foreground="#777") \
-            .grid(row=0, column=1, padx=4)
+        ttk.Button(nf, text="Name suchen …", command=self._name_search).grid(row=0, column=1, padx=(0, 4))
+        ttk.Label(nf, text="(ohne Endung – .mkv usw. kommt automatisch)", style="Hint.TLabel") \
+            .grid(row=0, column=2, padx=4)
+        self.mkv_title = tk.StringVar(value="")
+        self.mkv_ids = ()
+        self.name_settings = {}
+        self.name_states = {}      # (Referenz, anzupassende Datei) → Zustand des Namensfensters
+        self.mkv_lbl = ttk.Label(nf, text="", style="Hint.TLabel")
+        self.mkv_lbl.grid(row=1, column=0, columnspan=3, sticky="w", padx=4)
         self.out_dir = tk.StringVar()
         ttk.Label(out, text="Zielordner:").grid(row=5, column=0, sticky="w", pady=(6, 0))
         of = ttk.Frame(out)
@@ -661,6 +707,30 @@ class App(tk.Tk):
         ttk.Label(f, text="Beim Schließen (X):").pack(side="left")
         ttk.Combobox(f, textvariable=self.close_mode, values=list(CLOSE_MODES), state="readonly", width=44) \
             .pack(side="left", padx=(6, 0))
+        ttk.Label(f, text="   Darstellung:").pack(side="left")
+        cb = ttk.Combobox(f, textvariable=self.theme_mode, values=list(TH.MODES), state="readonly", width=12)
+        cb.pack(side="left", padx=(6, 0))
+        cb.bind("<<ComboboxSelected>>", lambda e: self._set_theme())
+        ttk.Label(f, text="  Schrift: Strg + / Strg − / Strg 0", style="Hint.TLabel").pack(side="left")
+        r += 1
+        self.tmdb_key = tk.StringVar()
+        self.custom_tags = tk.StringVar()
+        f = ttk.Frame(opt)
+        f.grid(row=r, column=0, columnspan=2, sticky="ew", pady=(4, 0))
+        f.columnconfigure(1, weight=1)
+        ttk.Label(f, text="TMDB-Schlüssel (für „Name suchen“):").grid(row=0, column=0, sticky="w")
+        self.tmdb_entry = ttk.Entry(f, textvariable=self.tmdb_key, show="•")
+        self.tmdb_entry.grid(row=0, column=1, sticky="ew", padx=4)
+        self.show_tmdb = tk.BooleanVar(value=False)
+        ttk.Checkbutton(f, text="anzeigen", variable=self.show_tmdb,
+                        command=lambda: self.tmdb_entry.config(show="" if self.show_tmdb.get() else "•")) \
+            .grid(row=0, column=2)
+        ttk.Button(f, text="Kostenlosen Schlüssel holen …",
+                   command=lambda: __import__("webbrowser").open("https://www.themoviedb.org/settings/api")) \
+            .grid(row=0, column=3, padx=4)
+        ttk.Label(f, text="Eigene Kennzeichen (mit Komma getrennt):").grid(row=1, column=0, sticky="w", pady=(4, 0))
+        ttk.Entry(f, textvariable=self.custom_tags).grid(row=1, column=1, columnspan=3, sticky="ew", padx=4,
+                                                         pady=(4, 0))
 
         # Warteschlange
         qf = ttk.LabelFrame(outer, text=" 5. Warteschlange ", padding=8)
@@ -691,7 +761,7 @@ class App(tk.Tk):
         self.start_btn.grid(row=0, column=0, rowspan=4, sticky="ns")
         self.stop_btn = ttk.Button(pf, text="■  Abbrechen", command=self._stop, width=14, state="disabled")
         self.stop_btn.grid(row=0, column=2, rowspan=4, sticky="ns")
-        self.status_total = ttk.Label(pf, text="Gesamt: bereit.", font=("Segoe UI", 9, "bold"))
+        self.status_total = ttk.Label(pf, text="Gesamt: bereit.", font="DSNormalBold")
         self.status_total.grid(row=0, column=1, sticky="w", padx=8)
         self.pbar_total = ttk.Progressbar(pf, maximum=1000)
         self.pbar_total.grid(row=1, column=1, sticky="ew", padx=8)
@@ -715,14 +785,19 @@ class App(tk.Tk):
         outer.rowconfigure(6, weight=1)
         lf.columnconfigure(0, weight=1)
         lf.rowconfigure(0, weight=1)
-        self.log_txt = tk.Text(lf, height=8, wrap="word", font=("Consolas", 9))
+        self.log_txt = tk.Text(lf, height=8, wrap="word", font="DSMono")
+        TH.style_text(self.log_txt)
         self.log_txt.grid(row=0, column=0, sticky="nsew")
         sb = ttk.Scrollbar(lf, command=self.log_txt.yview)
         sb.grid(row=0, column=1, sticky="ns")
         self.log_txt.configure(yscrollcommand=sb.set)
-        self.log_txt.tag_configure("dbg", foreground="#6a737d", elide=True)
-        self.log_txt.tag_configure("warn", foreground="#b35900")
-        self.log_txt.tag_configure("err", foreground="#cf222e")
+        def _log_colors():
+            self.log_txt.tag_configure("dbg", foreground=TH.c("log_dbg"))
+            self.log_txt.tag_configure("warn", foreground=TH.c("log_warn"))
+            self.log_txt.tag_configure("err", foreground=TH.c("log_err"))
+        _log_colors()
+        TH.on_change(_log_colors)
+        self.log_txt.tag_configure("dbg", elide=True)
         self._prog = None
 
     def _build_speech_tab(self, sp):
@@ -748,14 +823,14 @@ class App(tk.Tk):
         ttk.Label(f, text=("  ✓ Whisper installiert (Modell wird beim ersten Mal geladen: 0,5–3 GB)" if ok else
                            "  ✗ Whisper nicht installiert – nur einfache Pausenerkennung, keine Untertitel. "
                            "DubSync_starten.bat erneut ausführen."),
-                  foreground="#1a7f37" if ok else "#cf222e").pack(side="left")
+                  style="Ok.TLabel" if ok else "Err.TLabel").pack(side="left")
         self.wdevice = tk.StringVar(value=list(SP.DEVICES)[0])
         ttk.Label(sp, text="Rechnen auf:").grid(row=2, column=0, sticky="w", pady=(6, 0))
         f = ttk.Frame(sp)
         f.grid(row=2, column=1, columnspan=2, sticky="w", pady=(6, 0))
         ttk.Combobox(f, textvariable=self.wdevice, values=list(SP.DEVICES), state="readonly", width=52) \
             .pack(side="left")
-        self.gpu_lbl = ttk.Label(f, text="  Grafikkarte wird geprüft …", foreground="#777", wraplength=480)
+        self.gpu_lbl = ttk.Label(f, text="  Grafikkarte wird geprüft …", style="Hint.TLabel", wraplength=480)
         self.gpu_lbl.pack(side="left")
         if ok:
             threading.Thread(target=lambda: self.msgs.put(("gpu", SP.gpu_info())), daemon=True).start()
@@ -784,7 +859,7 @@ class App(tk.Tk):
         ttk.Checkbutton(f, text="anzeigen", variable=self.show_key,
                         command=lambda: self.deepl_entry.config(show="" if self.show_key.get() else "•")) \
             .grid(row=0, column=1)
-        ttk.Label(f, text="leer = kostenlose Offline-Übersetzung", foreground="#777").grid(row=0, column=2, padx=6)
+        ttk.Label(f, text="leer = kostenlose Offline-Übersetzung", style="Hint.TLabel").grid(row=0, column=2, padx=6)
         ttk.Separator(sp).grid(row=7, column=0, columnspan=3, sticky="ew", pady=8)
         ttk.Label(sp, text="Untertitel der anzupassenden\nFassung mit übertragen:").grid(row=8, column=0, sticky="w")
         self.adj_subs = tk.StringVar(value="Keine")
@@ -989,10 +1064,9 @@ class App(tk.Tk):
                 if which == "en":
                     if not self.out_dir.get():
                         self.out_dir.set(os.path.dirname(p))
-                    from .pipeline import default_name
-                    if not self.out_name.get() or self.out_name.get() == self._auto_name:
-                        self._auto_name = default_name(p, self._code(self.adj_lang))
-                        self.out_name.set(self._auto_name)
+                    self._reset_mkv_meta()
+                if which in ("en", "de"):
+                    self._refresh_auto_name()
                 self._probe(which, p)
 
     # ------------------------------------------------------------- Dateien
@@ -1022,15 +1096,84 @@ class App(tk.Tk):
             self.en_path.set(p)
             if not self.out_dir.get():
                 self.out_dir.set(os.path.dirname(p))
-            from .pipeline import default_name
-            if not self.out_name.get() or self.out_name.get() == self._auto_name:
-                self._auto_name = default_name(p, self._code(self.adj_lang))
-                self.out_name.set(self._auto_name)
+            self._reset_mkv_meta()
+            self._refresh_auto_name()
         elif which == "de":
             self.de_path.set(p)
+            self._refresh_auto_name()
         else:
             self.video_path.set(p)
         self._probe(which, p)
+
+    def _refresh_auto_name(self):
+        """Dateinamen-Vorschlag neu bilden (Titel aus der anzupassenden Datei, Rest aus der Referenz) –
+        nur solange der Nutzer den Namen nicht selbst geändert hat."""
+        from .pipeline import default_name
+        en = self.en_path.get().strip()
+        if en and (not self.out_name.get() or self.out_name.get() == self._auto_name):
+            self._auto_name = default_name(en, self._code(self.adj_lang), self.de_path.get().strip())
+            self.out_name.set(self._auto_name)
+
+    def _name_search(self):
+        from . import namedialog as ND
+        en = self.en_path.get().strip()
+        if not en:
+            messagebox.showinfo(APP, "Bitte zuerst die Referenz-Fassung wählen (Reiter 1).")
+            return
+        ch = {"stereo": 2, "5.1": 6, "7.1": 8, "mono": 1}.get(CHANNEL_CHOICES.get(self.channels.get()), 0)
+        if not ch and self.de_info and self.de_info.get("audio"):
+            try:
+                ch = self.de_info["audio"][max(0, self.de_track.current())]["channels"]
+            except (IndexError, KeyError):
+                ch = 2
+        others = [a.get("lang") for a in (self.en_info or {}).get("audio", [])] \
+            if self.mux.get() and self.keep_orig.get() else []
+        jobs = [{"key": j["iid"], "filename": os.path.basename(j["job"].en_path),
+                 "adj_filename": os.path.basename(j["job"].de_path or ""),
+                 "video_path": j["job"].video_path or j["job"].en_path}
+                for j in self.jobs if j["status"] == "wartet"]
+        ctx = dict(filename=os.path.basename(en), adj_filename=os.path.basename(self.de_path.get().strip()),
+                   video_path=self.video_path.get().strip() or en,
+                   fmt=self.fmt.get(), channels=ch, adj_lang=self._code(self.adj_lang), other_langs=others,
+                   name=self.out_name.get(), tmdb_key=self.tmdb_key.get().strip(),
+                   custom_tags=[t for t in self.custom_tags.get().split(",") if t.strip()],
+                   settings=self.name_settings, jobs=jobs, ffprobe=ff.FFPROBE,
+                   name_is_auto=self.out_name.get() == self._auto_name,
+                   state=self.name_states.get((en, self.de_path.get().strip())))
+        d = ND.NameDialog(self, ctx)
+        self.wait_window(d)
+        r = d.result
+        if not r:
+            return
+        self.name_settings = r["settings"]
+        if r.get("state"):          # beim nächsten Öffnen für dieselben Dateien wieder herstellen
+            self.name_states[(en, self.de_path.get().strip())] = r["state"]
+        if r["all"]:
+            for key, name, title, ids in r["all"]:
+                j = next((x for x in self.jobs if x["iid"] == key), None)
+                if j is None:
+                    continue
+                j["job"].out_name, j["job"].mkv_title, j["job"].mkv_ids = name, title, tuple(ids)
+                self.tree.item(key, values=(j["job"].label(), j["job"].fmt, j["status"]))
+        else:
+            self.out_name.set(r["name"])
+            self.mkv_title.set(r["mkv_title"])
+            self.mkv_ids = tuple(r["mkv_ids"])
+            self._show_mkv_meta()
+        self._save_settings()
+
+    def _show_mkv_meta(self):
+        parts = []
+        if self.mkv_title.get().strip():
+            parts.append(f"MKV-Titel: {self.mkv_title.get().strip()}")
+        parts += [f"{k}: {v}" for k, v in self.mkv_ids]
+        self.mkv_lbl.config(text="   ".join(parts))
+
+    def _reset_mkv_meta(self):
+        self.mkv_title.set("")
+        self.mkv_ids = ()
+        if hasattr(self, "mkv_lbl"):
+            self._show_mkv_meta()
 
     def _pick_dir(self):
         p = filedialog.askdirectory(title="Zielordner wählen",
@@ -1098,10 +1241,7 @@ class App(tk.Tk):
         if self._code(self.ref_lang) == self._code(self.adj_lang):
             messagebox.showwarning(APP, "Referenz- und Zielsprache sind gleich – das ist nur sinnvoll, wenn "
                                         "zwei Fassungen derselben Sprache angeglichen werden sollen.")
-        from .pipeline import default_name
-        if self.en_path.get() and (not self.out_name.get() or self.out_name.get() == self._auto_name):
-            self._auto_name = default_name(self.en_path.get(), self._code(self.adj_lang))
-            self.out_name.set(self._auto_name)
+        self._refresh_auto_name()
         self._langs_changed()
         self._update_default_choices()
         self._update_subs()
@@ -1194,10 +1334,11 @@ class App(tk.Tk):
             de_track=max(0, self.de_track.current()), out_name=self.out_name.get(),
             out_dir=self.out_dir.get() or os.path.dirname(self.en_path.get()),
             extra_tracks=tuple(self.extra_tracks), project_file=self.project_file,
-            adj_subs=self.adj_subs.get(), video_path=self.video_path.get())
+            adj_subs=self.adj_subs.get(), video_path=self.video_path.get(),
+            mkv_title=self.mkv_title.get().strip(), mkv_ids=self.mkv_ids)
 
     def _job_from_settings(self, en_path, en_track, de_path, de_track, out_name, out_dir, extra_tracks=(),
-                           project_file="", adj_subs="Keine", video_path=""):
+                           project_file="", adj_subs="Keine", video_path="", mkv_title="", mkv_ids=()):
         out = out_dir
         sub = self.subs.get()
         subs_mode, subs_track, subs_file = "none", 0, ""
@@ -1238,7 +1379,7 @@ class App(tk.Tk):
                    sensitivity=SENS_MODES.get(self.sensitivity.get(), "normal"),
                    err_mode=ERR_MODES[self.err_mode.get()], extra_tracks=tuple(extra_tracks),
                    project_file=project_file, adj_subs_mode=adj_mode, adj_subs_track=adj_track,
-                   adj_subs_file=adj_file)
+                   adj_subs_file=adj_file, mkv_title=mkv_title, mkv_ids=tuple(mkv_ids))
 
     def _add(self):
         job = self._make_job()
@@ -1420,7 +1561,7 @@ class App(tk.Tk):
                     self._notify_done()
                 elif m[0] == "gpu":
                     n_gpu, txt = m[1]
-                    self.gpu_lbl.config(text="  " + txt, foreground="#1a7f37" if n_gpu else "#777")
+                    self.gpu_lbl.config(text="  " + txt, style="Ok.TLabel" if n_gpu else "Hint.TLabel")
                 elif m[0] == "start":
                     self._prog = None
                 elif m[0] == "prog":
@@ -1524,7 +1665,9 @@ class App(tk.Tk):
                 "ref_lang": self.ref_lang, "adj_lang": self.adj_lang, "reorder": self.reorder,
                 "detect_err": self.detect_err, "err_mode": self.err_mode,
                 "video_match": self.video_match, "video_hw": self.video_hw,
-                "sensitivity": self.sensitivity, "close_mode": self.close_mode, "debug": self.debug}
+                "sensitivity": self.sensitivity, "close_mode": self.close_mode, "theme_mode": self.theme_mode,
+                "font_step": self.font_step, "debug": self.debug, "tmdb_key": self.tmdb_key,
+                "custom_tags": self.custom_tags}
 
     def _save_settings(self):
         try:
@@ -1534,6 +1677,7 @@ class App(tk.Tk):
             data["subs_langs"] = self.subs_langs
             data["skip_version"] = self.skip_version
             data["py_warned"] = getattr(self, "py_warned", "")
+            data["name_settings"] = getattr(self, "name_settings", {})
             with open(settings_path(), "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=1)
         except Exception as e:      # noqa: BLE001
@@ -1550,6 +1694,7 @@ class App(tk.Tk):
             self.subs_langs = list(data.get("subs_langs") or [])
             self.skip_version = str(data.get("skip_version") or "")
             self.py_warned = str(data.get("py_warned") or "")
+            self.name_settings = dict(data.get("name_settings") or {})
             self._langs_changed()
             self._debug_toggled()
             if self.err_mode.get() not in ERR_MODES:
@@ -1558,6 +1703,8 @@ class App(tk.Tk):
                 self.channels.set(list(CHANNEL_CHOICES)[0])
             if self.wdevice.get() not in SP.DEVICES:
                 self.wdevice.set(list(SP.DEVICES)[0])
+            if self.theme_mode.get() not in TH.MODES:
+                self.theme_mode.set("Hell")
             if self.close_mode.get() not in CLOSE_MODES:
                 self.close_mode.set(list(CLOSE_MODES)[0])
             if self.wmodel.get() not in SP.MODELS:
@@ -1565,6 +1712,26 @@ class App(tk.Tk):
             self._fmt_changed()
         except Exception as e:      # noqa: BLE001
             ff.dbg(f"[Hinweis] gui:1519 ignoriert: {e}")
+
+    # ------------------------------------------------------------------ Darstellung
+    def _set_theme(self):
+        TH.apply(self, TH.MODES.get(self.theme_mode.get(), "light"))
+        for w in self.winfo_children():
+            if isinstance(w, tk.Toplevel):
+                TH.title_bar(w)
+        self._save_settings()
+
+    def _font(self, d):
+        self.font_step.set(TH.set_step(self, 0 if d == 0 else TH.step() + d))
+        self._save_settings()
+        return "break"
+
+    def _fit_tree_rows(self):
+        try:
+            h = tkfont.nametofont("TkDefaultFont", root=self).metrics("linespace")
+            ttk.Style(self).configure("Treeview", rowheight=h + 6)
+        except Exception:       # noqa: BLE001
+            pass
 
     # ------------------------------------------------------------------ Schließen / Infobereich
     def _close(self):
@@ -1592,10 +1759,9 @@ class App(tk.Tk):
         box = {"v": None}
         fr = ttk.Frame(dlg, padding=16)
         fr.pack(fill="both", expand=True)
-        ttk.Label(fr, text="Was soll beim Schließen passieren?", font=("Segoe UI", 11, "bold")
-                  if os.name == "nt" else ("DejaVu Sans", 11, "bold")).pack(anchor="w")
+        ttk.Label(fr, text="Was soll beim Schließen passieren?", font="DSBig").pack(anchor="w")
         ttk.Label(fr, text="Deine Wahl wird gespeichert und gilt ab jetzt immer.\nÄndern kannst du sie jederzeit "
-                           "unter „3. Optionen“, Zeile „Beim Schließen (X)“.", foreground="#555",
+                           "unter „3. Optionen“, Zeile „Beim Schließen (X)“.", style="Hint.TLabel",
                   justify="left").pack(anchor="w", pady=(4, 12))
 
         def pick(v):
@@ -1671,7 +1837,7 @@ class App(tk.Tk):
             j = next(j for j in self.jobs if j.get("status") not in (None, "wartet"))
             from .pipeline import safe_name, default_name
             jb = j["job"]
-            msg = f"{safe_name(jb.out_name) or default_name(jb.en_path, jb.adj_lang)}: {sts[0]}"
+            msg = f"{safe_name(jb.out_name) or default_name(jb.en_path, jb.adj_lang, jb.de_path)}: {sts[0]}"
         else:
             n_ok = sum(1 for x in sts if x.startswith("fertig"))
             msg = f"{n_ok} von {len(sts)} Aufträgen fertig."
@@ -1704,12 +1870,14 @@ class App(tk.Tk):
             ttk.Label(fr, image=self._about_img).grid(row=0, column=0, rowspan=3, padx=(0, 18), sticky="n")
         except tk.TclError:
             pass
-        big = ("Segoe UI", 16, "bold") if os.name == "nt" else ("DejaVu Sans", 16, "bold")
-        ttk.Label(fr, text=APP_FULL, font=big).grid(row=0, column=1, sticky="w")
-        ttk.Label(fr, text=f"Version {VERSION}", foreground="#555").grid(row=1, column=1, sticky="w")
+        ttk.Label(fr, text=APP_FULL, font="DSHuge").grid(row=0, column=1, sticky="w")
+        ttk.Label(fr, text=f"Version {VERSION}", style="Hint.TLabel").grid(row=1, column=1, sticky="w")
         ttk.Label(fr, text="Passt Tonspuren automatisch an andere Schnittfassungen an.\n\n"
                            "Lizenz: GNU GPL v3 (siehe LICENSE)\n"
-                           "Verwendete Fremdsoftware: siehe DRITTANBIETER.txt", justify="left") \
+                           "Verwendete Fremdsoftware: siehe DRITTANBIETER.txt\n\n"
+                           "„Name suchen“ nutzt TMDB, Wikipedia und TVmaze.\n"
+                           "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+                  justify="left") \
             .grid(row=2, column=1, sticky="w", pady=(10, 0))
         bf = ttk.Frame(fr)
         bf.grid(row=3, column=0, columnspan=2, sticky="e", pady=(16, 0))

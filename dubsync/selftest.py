@@ -271,10 +271,10 @@ def run(log, progress=None, debug=None):
     # Player im Kontrollfenster: Tonausgang und Bildanzeige
     try:
         from . import player as PL
-        if PL.sd is None:
+        if PL.audio_module() is None:
             lines.append("– Ton im Kontrollfenster fehlt (Paket sounddevice) – DubSync_starten.bat neu starten")
         else:
-            dev = PL.sd.query_devices(kind="output")
+            dev = PL.audio_module().query_devices(kind="output")
             lines.append(f"✓ Ton im Kontrollfenster: {dev.get('name', 'Standardausgabe')}")
         if PL.Image is None:
             lines.append("– Bildanzeige im Kontrollfenster ohne Pillow (langsamer) – DubSync_starten.bat neu starten")

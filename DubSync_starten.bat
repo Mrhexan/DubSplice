@@ -202,11 +202,8 @@ set "SAMMELN="
 for /f "usebackq delims=" %%A in (`.venv\Scripts\python.exe tools\exe_pakete.py`) do set "SAMMELN=%%A"
 if exist "exe_bau" rmdir /s /q "exe_bau"
 set "PYIOPT=--noconfirm --windowed --name "%EXENAME%" --icon "%~dp0dubsync\res\icon.ico" --add-data "%~dp0dubsync\res;dubsync\res" --hidden-import pystray._win32 --distpath "exe_bau\dist" --workpath "exe_bau\work" --specpath "exe_bau" %SAMMELN%"
-"%VPY%" -m PyInstaller %PYIOPT% --splash "%~dp0dubsync\res\splash_exe.png" DubSync.pyw
-if errorlevel 1 (
-    echo Startbild der EXE nicht moeglich - neuer Versuch ohne fruehes Startbild ...
-    "%VPY%" -m PyInstaller %PYIOPT% DubSync.pyw || exit /b 1
-)
+rem Ohne "--splash": das PyInstaller-Startbild startet eine zweite Tk-Instanz und kann DubSync abstuerzen lassen.
+"%VPY%" -m PyInstaller %PYIOPT% DubSync.pyw || exit /b 1
 set "ZIEL=exe_bau\dist\%EXENAME%"
 if not exist "%ZIEL%\%EXENAME%.exe" exit /b 1
 if exist ".venv\Lib\site-packages\nvidia" (

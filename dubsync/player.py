@@ -21,10 +21,23 @@ import numpy as np
 
 from . import ff
 
-try:
-    import sounddevice as sd
-except Exception:            # noqa: BLE001 – auch OSError, wenn PortAudio fehlt
-    sd = None
+sd = None                    # sounddevice wird erst im Kontrollfenster geladen (im Hauptthread, siehe audio_module)
+_sd_tried = False
+
+
+def audio_module():
+    """Lädt die Tonausgabe (sounddevice/PortAudio) beim ersten Bedarf – bewusst nicht beim Programmstart in
+    einem Hintergrund-Thread, weil PortAudio dabei Windows-Systemdienste einrichtet."""
+    global sd, _sd_tried
+    if not _sd_tried:
+        _sd_tried = True
+        try:
+            import sounddevice as _sd
+            sd = _sd
+        except Exception:    # noqa: BLE001 – auch OSError, wenn PortAudio fehlt
+            sd = None
+    return sd
+
 try:
     from PIL import Image, ImageTk
 except Exception:            # noqa: BLE001
@@ -123,7 +136,7 @@ class MediaPlayer:
         if os.environ.get("DUBSYNC_NO_AUDIO"):
             self.note = "Ton abgeschaltet (Test)."
             return
-        if sd is None:
+        if audio_module() is None:
             self.note = "Kein Tonausgang (Paket sounddevice fehlt) – Bild läuft ohne Ton."
             return
         try:

@@ -347,9 +347,12 @@ def estimate_drift(chunks):
 class Run:
     def __init__(self, e, d, c):
         self.chunks = [(e, d, c)]
+        self._d = None          # fest gesetzter Versatz (nach dem Abgleich Bild/Ton), sonst Median
 
     @property
     def d(self):
+        if self._d is not None:
+            return self._d
         return int(np.median([c[1] for c in self.chunks]))
 
     @property

@@ -47,6 +47,7 @@ def make_zip(path, log_text, settings=None, files=()):
         if settings:
             st = dict(settings)
             st.pop("deepl_key", None)
+            st.pop("tmdb_key", None)
             st.pop("last_dirs", None)
             z.writestr("einstellungen.json", ff.anon(json.dumps(st, ensure_ascii=False, indent=1)))
         for f in files:
