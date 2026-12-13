@@ -249,6 +249,34 @@ def small_refs_to_de(segs, limit=3.0):
     return merge_same(out), n
 
 
+def stretch_only(segs, G_dur=None):
+    """Notlösung „nur gedehnt“: die ganze Spur mit EINEM Versatz durchlaufen lassen (keine Schnitte).
+    Versatz = der Wert, der zeitlich am meisten vorkommt. Nur wo die anzupassende Spur gar keinen Ton hat
+    (Anfang/Ende), bleibt die Referenz."""
+    des = [s for s in segs if s["src"] == "de"]
+    if not des:
+        return segs, None
+    w = {}
+    for s in des:
+        k = round(s["d"], 3)
+        w[k] = w.get(k, 0.0) + s["b"] - s["a"]
+    d = max(w, key=w.get)
+    E = segs[-1]["b"]
+    base = max(des, key=lambda s: s["b"] - s["a"])
+    a0 = max(0.0, -d)
+    b0 = E if G_dur is None else max(a0, min(E, G_dur - d))
+    out = []
+    if a0 > MIN_S:
+        out.append(dict(src="en", a=0.0, b=a0, d=0.0, xf=0.03, manual=True, edited_src=True))
+    de = dict(src="de", a=a0 if a0 > MIN_S else 0.0, b=b0 if E - b0 > MIN_S else E, d=d, xf=0.03,
+              run=base.get("run"), pid=base.get("pid"), bid=base.get("bid"), gain=base.get("gain", 0.0),
+              manual=True, edited_src=True)
+    out.append(de)
+    if E - b0 > MIN_S:
+        out.append(dict(src="en", a=b0, b=E, d=0.0, xf=0.03, manual=True, edited_src=True))
+    return out, d
+
+
 # ---------------------------------------------------------------------------
 # Fenster
 # ---------------------------------------------------------------------------
@@ -374,6 +402,8 @@ class EditorDialog(tk.Toplevel):
                    command=self.small_refs).pack(anchor="w")
         ttk.Button(rt, text="Pegel an allen Übergängen angleichen", command=self.fix_levels).pack(anchor="w",
                                                                                                pady=(4, 0))
+        ttk.Button(rt, text="Ganze Spur nur gedehnt verwenden (keine Schnitte)",
+                   command=self.use_stretch_only).pack(anchor="w", pady=(4, 0))
         ttk.Label(rt, text="„Stelle“ = alles, was nicht einfach durchläuft (Referenz, Stille, gedehnt, Prüfpunkt).",
                   style="Hint.TLabel", wraplength=600).pack(anchor="w", pady=(8, 0))
 
@@ -1010,6 +1040,22 @@ class EditorDialog(tk.Toplevel):
         self._changed(0.0, self.E)
         messagebox.showinfo("DubSync", f"{n} kleine Stück(e) auf {self.an} gestellt. Mit „Rückgängig“ "
                             "lässt sich das zurücknehmen.", parent=self)
+
+    def use_stretch_only(self):
+        if not messagebox.askyesno(
+                "DubSync", f"Die ganze {self.an}-Spur ohne Schnitte verwenden – nur gedehnt und mit einem "
+                "festen Versatz?\n\nDas ist richtig, wenn beide Fassungen denselben Schnitt haben (z. B. nur "
+                f"anderes Tempo). Fehlt in einer Fassung eine Szene, läuft {self.an} danach versetzt.\n\n"
+                "Mit „Rückgängig“ lässt sich das zurücknehmen.", parent=self):
+            return
+        segs, d = stretch_only(self.segs, self.res.get("G_dur"))
+        if d is None:
+            messagebox.showinfo("DubSync", f"Keine {self.an}-Stücke vorhanden.", parent=self)
+            return
+        self._push()
+        self.segs = segs
+        self._changed(0.0, self.E)
+        messagebox.showinfo("DubSync", f"Ganze Spur mit festem Versatz {d * 1000:+.0f} ms gesetzt.", parent=self)
 
     # ------------------------------------------------------------------ Schnelldurchlauf
     def tour_toggle(self):

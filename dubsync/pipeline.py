@@ -318,6 +318,9 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
     soft = set()
     if runs and vE is not None:
         runs, soft = _unify_runs(runs, FEf, FGf, vE, vG, log)
+        if runs and len(runs) - 1 == len(soft):
+            log("Bild: keine Schnittunterschiede gefunden – die Spur wird nur im Tempo angepasst und verschoben; "
+                "kleine Ton-Aussetzer der Datei werden ohne Referenz-Ton überbrückt.")
     if not runs:
         raise RuntimeError("Keine Übereinstimmung zwischen den Spuren gefunden. Sind es wirklich "
                            "zwei Fassungen desselben Films?")
@@ -1023,8 +1026,9 @@ def _detect_errors(job, ea, da, res, SR, layout, C, log, T, warns):
     res["errors"] = errors
     if not tv:
         if errors:
-            log(f"Kleine Schnittunterschiede (keine TV-Aufnahme): {len(errors)} Versatzsprung/-sprünge gefunden. "
-                "Fehlendes wird mit Referenz-Ton gefüllt, Überzähliges entfernt.")
+            log(f"Kleine Versatzsprünge (keine TV-Aufnahme): {len(errors)} gefunden. Bis "
+                f"{SOFT_MAX * 1000:.0f} ms wird die deutsche Spur ohne Referenz-Ton überbrückt bzw. gekürzt; "
+                "größere Lücken werden mit Referenz-Ton gefüllt.")
             for e in errors[:30]:
                 log(f"  {'fehlt' if e['type'] == 'loss' else 'zu viel'} bei {ff.fmt_time(e['at'])}: {e['ms']:.1f} ms")
             if len(errors) > 30:
@@ -2118,9 +2122,19 @@ def _verify_output(job, final, audio_files, video_info, n_subs, res, segs, log, 
         cand = [sg for sg in segs if sg["src"] in ("de", "en") and sg["b"] - sg["a"] >= 3.0]
         if len(cand) > 40:
             cand = [cand[int(i)] for i in np.linspace(0, len(cand) - 1, 40)]
-        n_ok, worst, bad_c, bad_s = 0, 0, [], []
-        for sg in cand:
-            m = (sg["a"] + sg["b"]) / 2
+        n_ok, worst, bad_c, bad_s, n_quiet = 0, 0, [], [], 0
+
+        def src_level(sg, m):
+            """Pegel der Quelle um m (dB, Median über 2 s) – stille Stellen taugen nicht als Stichprobe."""
+            env = eG if sg["src"] == "de" else eE
+            if env is None:
+                return 0.0
+            sh = sg["d"] if sg["src"] == "de" else 0.0
+            i0, i1 = int((m - 1.0 + sh) * ENV_HZ), int((m + 1.0 + sh) * ENV_HZ)
+            v = env[max(0, i0):max(0, min(len(env), i1))]
+            return float(np.median(v)) if len(v) else -120.0
+
+        def probe(sg, m):
             x0 = int(round((m - 1.0 - A.FRAME_T0) * A.FPS))
             xs = np.arange(max(0, x0), min(FOf.shape[1], x0 + 200))
             S = FGf if sg["src"] == "de" else FEf
@@ -2130,11 +2144,28 @@ def _verify_output(job, final, audio_files, video_info, n_subs, res, segs, log, 
                 gs = xs + dd + k
                 ok = (gs >= 0) & (gs < S.shape[1])
                 vals.append(float((FOf[:, xs[ok]] * S[:, gs[ok]]).sum(0).mean()) if ok.sum() > 100 else -1.0)
-            k = int(np.argmax(vals)) - 8
-            v = max(vals)
-            if v < 0.5:
+            return int(np.argmax(vals)) - 8, max(vals)
+
+        for sg in cand:
+            # Stichproben-Stellen: Mitte zuerst, dann weitere über das Stück verteilt; stille Stellen überspringen
+            ms = [(sg["a"] + sg["b"]) / 2] + list(np.linspace(sg["a"] + 1.2, sg["b"] - 1.2, 5))
+            ms = [m for m in ms if sg["a"] + 1.0 <= m <= sg["b"] - 1.0] or [(sg["a"] + sg["b"]) / 2]
+            loud = [m for m in ms if src_level(sg, m) > -45.0]
+            if not loud:
+                n_quiet += 1          # Stück ist (fast) still: Inhalt nicht prüfbar, kein Fehler
+                continue
+            res_ = None
+            for m in loud[:3]:        # eine unpassende Stelle an einer zweiten bestätigen lassen
+                k, v = probe(sg, m)
+                if v >= 0.5 and abs(k) <= 1:
+                    res_ = ("ok", m, k)
+                    break
+                if res_ is None:
+                    res_ = ("c", m, k) if v < 0.5 else ("s", m, k)
+            kind_, m, k = res_
+            if kind_ == "c":
                 bad_c.append(m)
-            elif abs(k) > 1:
+            elif kind_ == "s":
                 bad_s.append((m, k * 10))
             else:
                 n_ok += 1
@@ -2144,8 +2175,9 @@ def _verify_output(job, final, audio_files, video_info, n_subs, res, segs, log, 
         for m, ms in bad_s[:5]:
             problems.append(f"Versatz von {ms:+d} ms bei {ff.fmt_time(m)}")
         if cand and not bad_c and not bad_s:
-            lines.append(f"Inhalt und Synchronität an {len(cand)} Stichproben geprüft – alles passt "
-                         f"(Abweichung ≤ {max(worst, 10)} ms, Messraster 10 ms).")
+            lines.append(f"Inhalt und Synchronität an {len(cand) - n_quiet} Stichproben geprüft – alles passt "
+                         f"(Abweichung ≤ {max(worst, 10)} ms, Messraster 10 ms)"
+                         + (f"; {n_quiet} stille(s) Stück(e) nicht prüfbar." if n_quiet else "."))
     ok = not problems
     for ln in lines:
         log("  ✓ " + ln)
