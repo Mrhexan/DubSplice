@@ -196,6 +196,11 @@ Vor dem Schreiben öffnet sich das Kontrollfenster:
 - "Übernehmen und schreiben" erstellt die Datei. Die Änderungen stehen auch in der
   Projektdatei.
 
+DARSTELLUNG UND SCHRIFTGRÖSSE (neu in 2.1)
+Menü "Ansicht" (oder "3. Optionen" → "Darstellung"): Hell, Dunkel oder Wie Windows
+(folgt der Windows-Einstellung "App-Modus"). Gilt auch für das Kontrollfenster.
+Schrift größer/kleiner: Strg + / Strg − ; Strg 0 = normale Größe. Beides wird gespeichert.
+
 SCHLIESSEN, TASKLEISTE UND INFOBEREICH (neu in 2.0)
 Beim ersten Klick auf das X fragt DubSync, was passieren soll:
 - In die Taskleiste verkleinern
@@ -318,6 +323,10 @@ BEKANNTE GRENZEN
 - Die Offline-Übersetzung der Untertitel ist ordentlich, aber nicht perfekt.
 - Die Vulkan-Spracherkennung (AMD/Intel) ist neu und noch wenig getestet.
 
+
+Stürzt DubSync einmal ganz ab (z. B. Windows-Meldung "unhandled win32 exception"),
+steht der genaue Ort in "%APPDATA%\DubSync by MoMoH\absturz.log". Nach dem nächsten
+Start einfach einen Fehlerbericht erstellen – das Absturz-Protokoll kommt automatisch mit.
 
 HÄUFIGE PROBLEME
 ----------------

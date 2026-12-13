@@ -12,6 +12,78 @@ APP_ID = "MoMoH.DubSync"           # Windows: eigenes Taskleisten-Symbol statt d
 RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "res")
 
 
+def data_dir():
+    """Ordner für Einstellungen, Lern-Daten und Absturz-Protokoll (%APPDATA%\\DubSync by MoMoH)."""
+    base = os.environ.get("APPDATA") or os.path.expanduser("~/.config")
+    return os.path.join(base, DATA_NAME)
+
+
+def crash_log_path():
+    return os.path.join(data_dir(), "absturz.log")
+
+
+_crash_file = None
+
+
+def enable_crash_log():
+    """Schreibt bei einem harten Absturz (auch in Systembibliotheken) den genauen Ort aller Threads in
+    absturz.log. Python-Fehler, die sonst niemand sieht (z. B. in Hintergrund-Threads), landen ebenfalls dort.
+    Die Datei wird bei jedem Start neu begonnen; ist sie nach einem Absturz gefüllt, legt der Fehlerbericht
+    sie bei."""
+    global _crash_file
+    import faulthandler
+    import threading
+    import time
+    import traceback
+    try:
+        os.makedirs(data_dir(), exist_ok=True)
+        path = crash_log_path()
+        old = path + ".vorher"
+        if os.path.exists(path) and os.path.getsize(path) > 200:      # letzten Absturz aufheben
+            try:
+                os.replace(path, old)
+            except OSError:
+                pass
+        _crash_file = open(path, "w", encoding="utf-8", buffering=1)
+        _crash_file.write(f"DubSync {VERSION} – gestartet {time.strftime('%Y-%m-%d %H:%M:%S')}\n"
+                          f"Python {sys.version.split()[0]}, {'EXE' if frozen() else 'Python-Fassung'}\n\n")
+        faulthandler.enable(file=_crash_file, all_threads=True)
+    except Exception:          # noqa: BLE001 – Protokoll ist Hilfe, kein Muss
+        return
+
+    def write(kind, et, ev, tb):
+        try:
+            _crash_file.write(f"\n[{time.strftime('%H:%M:%S')}] {kind}:\n")
+            _crash_file.write("".join(traceback.format_exception(et, ev, tb)))
+            _crash_file.flush()
+        except Exception:      # noqa: BLE001
+            pass
+
+    prev = sys.excepthook
+
+    def hook(et, ev, tb):
+        write("Unbehandelter Fehler", et, ev, tb)
+        if prev:
+            prev(et, ev, tb)
+    sys.excepthook = hook
+
+    def thook(a):
+        write(f"Fehler im Thread {getattr(a.thread, 'name', '?')}", a.exc_type, a.exc_value, a.exc_traceback)
+    threading.excepthook = thook
+
+
+def crash_logs():
+    """Vorhandene Absturz-Protokolle mit Inhalt (für den Fehlerbericht)."""
+    out = []
+    for p in (crash_log_path() + ".vorher", crash_log_path()):
+        try:
+            if os.path.getsize(p) > 200:
+                out.append(p)
+        except OSError:
+            pass
+    return out
+
+
 def res(name):
     return os.path.join(RES, name)
 
