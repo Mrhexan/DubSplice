@@ -324,10 +324,9 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
             chunks = A.coarse_offsets(CEu, CGu, maxshift, T.part(0.85, 0.97, "Versatzkurve wird neu berechnet"),
                                       job.allow_reorder)
     runs = A.build_runs(chunks, job.allow_reorder)
-    soft = set()
     if runs and vE is not None:
-        runs, soft = _unify_runs(runs, FEf, FGf, vE, vG, log)
-        if runs and len(runs) - 1 == len(soft):
+        runs = _unify_runs(runs, FEf, FGf, vE, vG, log)
+        if len(runs) == 1:
             log("Bild: keine Schnittunterschiede gefunden – die Spur wird nur im Tempo angepasst und verschoben; "
                 "kleine Ton-Aussetzer der Datei werden ohne Referenz-Ton überbrückt.")
     if not runs:
@@ -345,8 +344,8 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
     for R in runs:
         plan.append(dict(start=None, end=None, d=R.d / A.FPS, chunks=R.chunks, cut_in=None,
                          cut_out=None, pure_in=False, kind_in=None, reorder=getattr(R, "reorder", False)))
-        if getattr(R, "unified", False):     # Versatz aus Bild+Ton-Abgleich: Feinmessung breiter suchen lassen
-            plan[-1]["m"], plan[-1]["tol"] = 0.16, 0.13
+        if getattr(R, "unified", False):     # Versatz aus Bild+Ton-Abgleich: Feinmessung breiter suchen lassen,
+            plan[-1]["m"], plan[-1]["tol"] = 0.26, 0.24     # damit Sprünge bis 0,2 s im Bereich gefunden werden
     plan[0]["start"] = max(0.0, -plan[0]["d"])
     plan[-1]["end"] = min(E_dur, G_dur - plan[-1]["d"])
     # Filmanfang und -ende: wo passt die anzupassende Spur wirklich? (Studio-Logo, Abspann)
@@ -371,11 +370,9 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
         c1, c2, conf = A.find_cut(FEf, FGf, RA, RB, L0=L0, vsim=vsim)
         pure = abs((c2 - c1) - L0) <= 50   # reine Einfügung bzw. reine Entfernung / Sprung
         kind = "jump" if jump else ("insert" if L0 > 0 else "remove") if pure else "replace"
-        if k in soft:                       # kleiner Ton-Sprung ohne Bild-Schnitt: nahtlos weiter
-            kind, pure, c2 = "soft", True, c1
         ff.dbg(f"[Schnitt] Bereich {k}→{k + 1}: Art {kind}, Versatz {RA.d / A.FPS:+.2f} → {RB.d / A.FPS:+.2f} s")
         plan[k + 1]["kind_in"] = kind
-        if pure and kind != "soft":
+        if pure:
             c2 = c1 + L0
         plan[k]["end"] = c1 / A.FPS + A.FRAME_T0 - 0.5 / A.FPS
         plan[k + 1]["start"] = c2 / A.FPS + A.FRAME_T0 - 0.5 / A.FPS
@@ -395,7 +392,7 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
                 FE16=FE16, FG16=feats.get("FG16"))
 
 
-UNIFY_MAX = 0.6     # s: kleinere Versatzunterschiede zwischen Nachbarbereichen können Schein-Sprünge sein
+UNIFY_MAX = 0.6     # s: nur so kleine Versatzunterschiede zwischen Nachbarbereichen werden geprüft
 UNIFY_CAND = 30     # Suchrand in Frames (±0,3 s) für den Ton-/Bild-Versatz eines Bereichs
 
 
@@ -430,10 +427,11 @@ def _unify_runs(runs, FEf, FGf, vE, vG, log):
     - Der Ton-Bild-Versatz der anzupassenden Datei = Median (Ton − Bild) über die eindeutigen Bereiche.
     - Wo der Ton nicht eindeutig ist (z. B. nur Sprecher, andere Stimmen), gilt Bild + Ton-Bild-Versatz.
     - Ein Schnitt bleibt nur, wenn auch das Bild ihn zeigt. Sonst werden die Bereiche zusammengelegt;
-      bleibt ein kleiner Ton-Sprung (Aussetzer in der Datei), wird er „weich“ übergangen – ohne Referenz-Ton.
-    Rückgabe: (runs, weiche Grenzen als Menge von Indizes k = Grenze zwischen runs[k] und runs[k+1])."""
+      ein kleiner Ton-Sprung bis 0,2 s (Aussetzer in der Datei) wird in der Feinstufe als Versatzsprung
+      gefunden und wie jeder andere behandelt.
+    Rückgabe: die zusammengelegten Bereiche."""
     if len(runs) < 2 or vE is None:
-        return runs, set()
+        return runs
     info = []
     for R in runs:
         cand = np.arange(R.d - UNIFY_CAND, R.d + UNIFY_CAND + 1, 1)
@@ -471,7 +469,7 @@ def _unify_runs(runs, FEf, FGf, vE, vG, log):
                f"Gipfel {float(np.max(x['aud'])):.2f}), Bild "
                f"{(x['d_vid'] / A.FPS) if x['d_vid'] is not None else float('nan'):+.3f} s "
                f"→ {tgt / A.FPS:+.3f} s")
-    out, soft = [], set()
+    out = []
     n_phantom = 0
     for i, R in enumerate(runs):
         x = info[i]
@@ -480,15 +478,14 @@ def _unify_runs(runs, FEf, FGf, vE, vG, log):
             cont = (not getattr(R, "reorder", False) and not getattr(P, "reorder", False)
                     and abs(x["tgt"] - px["tgt"]) <= UNIFY_MAX * A.FPS and abs(R.d - P.d) <= UNIFY_MAX * A.FPS
                     and same_picture(px["idx"], i))
-            if cont:
-                if abs(x["tgt"] - px["tgt"]) <= A.TOL:
-                    P.chunks.extend(R.chunks)            # gleicher Versatz: ein Bereich
-                    P.unified = True
-                    n_phantom += 1
-                    continue
-                soft.add(len(out) - 1)                   # kleiner Ton-Sprung ohne Bild-Schnitt
-                P.unified = R.unified = True
+            if cont and abs(x["tgt"] - px["tgt"]) <= SOFT_MAX * A.FPS:
+                # gleicher Versatz oder kleiner Ton-Sprung (bis 0,2 s) ohne Bild-Schnitt: ein Bereich. Den Sprung
+                # findet die Feinstufe als Versatzsprung; er wird dann wie jeder andere behandelt (keine TV-Aufnahme:
+                # mit der deutschen Spur überbrückt; TV-Aufnahme: nach der gewählten Fehler-Behandlung).
+                P.chunks.extend(R.chunks)
+                P.unified = True
                 n_phantom += 1
+                continue
         if R._d is None and x["tgt"] != R.d:
             R.unified = True
         R._d = x["tgt"]
@@ -498,7 +495,7 @@ def _unify_runs(runs, FEf, FGf, vE, vG, log):
         log(f"Bild und Ton abgeglichen: Ton der anzupassenden Datei liegt {av * 1000 / A.FPS:+.0f} ms gegen "
             f"das eigene Bild" + (f"; {n_phantom} Schein-Sprung/-Sprünge ohne Bild-Schnitt entfernt"
                                   if n_phantom else "") + ".")
-    return runs2, soft
+    return runs2
 
 
 def _inserts_from_plan(plan, E_dur):
@@ -826,6 +823,11 @@ def _find_steps(p):
             # Bestätigung durch den nächsten Messpunkt; kleine Restdrift (bis 60 ppm) zwischen den Punkten zulassen
             nxt_ok = i + 1 == len(good) or abs(good[i + 1][1] - df) < min(
                 3e-3, 0.15e-3 + 60e-6 * (good[i + 1][0] - t))
+            # Treppe: der nächste Punkt springt weiter, kehrt aber nicht zum alten Wert zurück (zwei Aussetzer
+            # kurz hintereinander, dazwischen kaum Messpunkte) – dann ist auch dieser Sprung echt
+            if not nxt_ok and i + 1 < len(good):
+                nx = good[i + 1][1]
+                nxt_ok = abs(nx - level) > STEP_THR and (nx - level) * (df - level) > 0
             if nxt_ok:
                 steps.append(dict(t1=good[i - 1][0], t2=t, dA=level, dB=df))
                 level = df
@@ -2183,7 +2185,9 @@ def _verify_output(job, final, audio_files, video_info, n_subs, res, segs, log, 
             problems.append(f"Inhalt passt nicht zur Schnittliste bei {ff.fmt_time(m)}")
         for m, ms in bad_s[:5]:
             problems.append(f"Versatz von {ms:+d} ms bei {ff.fmt_time(m)}")
-        if cand and not bad_c and not bad_s:
+        if cand and n_quiet == len(cand):
+            lines.append("Inhalt und Synchronität nicht prüfbar – an den Stichproben ist es überall still.")
+        elif cand and not bad_c and not bad_s:
             lines.append(f"Inhalt und Synchronität an {len(cand) - n_quiet} Stichproben geprüft – alles passt "
                          f"(Abweichung ≤ {max(worst, 10)} ms, Messraster 10 ms)"
                          + (f"; {n_quiet} stille(s) Stück(e) nicht prüfbar." if n_quiet else "."))

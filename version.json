@@ -1,9 +1,23 @@
 {
-  "version": "2.0 Beta",
+  "version": "2.1 Beta",
   "url": "https://github.com/xXMoMoHXx/DubSync/releases",
-  "date": "2026-12-12",
-  "text": "Großes Update: Kontrollfenster mit eigenem Player und Timeline zum Anschauen und Bearbeiten, Originalton nur noch mit Beweis, gründlichere Übergänge, automatischer Lautstärke-Ausgleich, schneller, Einrichtung ganz ohne vorinstalliertes Python, optionale EXE, Infobereich und neues Logo.",
+  "date": "2026-12-13",
+  "text": "Neue Namenssuche (TMDB, Wikipedia, TVmaze) mit Kennzeichen-Knöpfen, MKV-Titel und IDs; das Bild entscheidet jetzt über Schnitte – kein unnötiger Originalton mehr bei nur gedehnten Fassungen; Feinziehen mit Strg; dunkler Modus und Schriftgröße; Absturz beim EXE-Start behoben.",
   "changes": {
+    "2.1 Beta": [
+      "Neu: „Name suchen …“ neben dem Dateinamen (Reiter 2. Ausgabe): Vorschläge von TMDB (eigener, kostenloser Schlüssel unter Optionen), Wikipedia Deutsch/Englisch, TVmaze und aus den Dateinamen; fernsehserien.de zum Nachschauen im Browser.",
+      "Neu: Folgen werden über den Titel gefunden, nicht nur über die Nummer – die Zählweisen unterscheiden sich (z. B. S2003E02, S01E02, P01E02). Nummerierung frei wählbar; deutsche Folgentitel aus der deutschen Wikipedia-Episodenliste.",
+      "Neu: Frei bearbeitbare Namenszeile. Kennzeichen-Knöpfe (Quelle, Video, Ton, Sprache, Edition, Streaming-Dienst) fügen an der Schreibmarke ein, zweiter Klick entfernt. Vorbelegt aus Video, Zielformat und Sprachen; eigene Kennzeichen möglich.",
+      "Neu: Titel in der MKV und IMDb-/TMDB-/TVDB-ID frei wählbar; „Für alle Folgen der Staffel“; beim erneuten Öffnen ist alles wieder da.",
+      "Neu: Der Dateinamen-Vorschlag nimmt den Titel aus der anzupassenden (deutschen) Datei, Kennzeichen aus der Referenz.",
+      "Verbessert: Das Bild entscheidet über Schnitte. Liegt der Ton einer Datei gegen ihr eigenes Bild versetzt (typisch bei AVI-Aufnahmen), wird das gemessen und ausgeglichen – keine Schein-Schnitte und kein unnötiger Originalton mehr bei Fassungen, die nur gedehnt sind.",
+      "Verbessert: Kleine Ton-Aussetzer der Datei (bis 0,2 s) ohne Bild-Schnitt werden mit der anzupassenden Spur überbrückt statt mit Originalton. Meldung, wenn es gar keine Schnittunterschiede gibt.",
+      "Neu: Kontrollfenster-Knopf „Ganze Spur nur gedehnt verwenden (keine Schnitte)“.",
+      "Neu: Feinziehen im Kontrollfenster – Strg gedrückt halten: 1 ms je Bildpunkt, ohne Einrasten. Anzeige in Millisekunden.",
+      "Verbessert: Die Schlusskontrolle überspringt stille Stellen (z. B. stummer Vorspann) und bestätigt Abweichungen an einer zweiten Stelle – keine falsche rote Ampel mehr.",
+      "Neu: Dunkler Modus (Hell / Dunkel / Wie Windows) im Menü Ansicht, auch für das Kontrollfenster; Schriftgröße mit Strg + / Strg − / Strg 0.",
+      "Behoben: Absturz „unhandled win32 exception“ beim Start der EXE. Harte Abstürze landen jetzt in absturz.log und kommen in den Fehlerbericht."
+    ],
     "2.0 Beta": [
       "Neu: Kontrollfenster mit eigenem Player und Timeline – vor dem Schreiben den ganzen Film anschauen und anhören. Kein zusätzliches Programm nötig; das Bild nutzt die Grafikkarte (auch 4K/HEVC), HDR wird in normale Farben umgerechnet.",
       "Neu: Umschalten ohne Versatz zwischen Ergebnis [1], nur Referenz [2] und nur anzupassender Spur [3] – per Taste oder Klick auf die Spur. Leertaste = Play/Pause, Pfeiltasten = 5 s.",

@@ -1,6 +1,7 @@
 """Fenster „Name suchen …“ (Reiter 2. Ausgabe → Dateiname)."""
 import os
 import queue
+import re
 import threading
 import tkinter as tk
 import webbrowser
@@ -93,7 +94,8 @@ class NameDialog(tk.Toplevel):
                   self.v_uml, self.v_ybr, self.v_movie):
             v.trace_add("write", lambda *a: self._fields_changed())
         self.v_group.trace_add("write", lambda *a: self._group_changed())
-        self.v_sep.trace_add("write", lambda *a: self._recompose(keep_tags=True))
+        self._sep_cur = self._sep()
+        self.v_sep.trace_add("write", lambda *a: self._sep_changed())
         self.v_mkv.trace_add("write", lambda *a: self._preview())
         self.v_name.trace_add("write", lambda *a: self._name_changed())
         self._name_changed()
@@ -321,13 +323,16 @@ class NameDialog(tk.Toplevel):
 
     def _poll(self):
         try:
+            if not self.winfo_exists():
+                return
             while True:
                 tag, res, err = self.q.get_nowait()
                 self._on_result(tag, res, err)
         except queue.Empty:
             pass
-        if self.winfo_exists():
-            self.after(100, self._poll)
+        except tk.TclError:        # Fenster wurde geschlossen, während noch gesucht wurde
+            return
+        self.after(100, self._poll)
 
     @staticmethod
     def _err_text(err):
@@ -553,6 +558,8 @@ class NameDialog(tk.Toplevel):
         """[(start, ende, tag)] der Kennzeichen, die im Namen stehen."""
         name = self.v_name.get() if name is None else name
         a, b = self._tag_region(name)
+        if a == 0:          # Titelteil unbekannt (von Hand geändert): Titelwörter wie „One“ nicht mitzählen
+            return N.tag_hits(name[:b], self.groups)
         return [(x + a, y + a, t) for x, y, t in N.find_tags(name[a:b], self.groups)]
 
     def _recompose(self, keep_tags=False):
@@ -578,14 +585,49 @@ class NameDialog(tk.Toplevel):
             self._recompose()
         self._preview()
 
+    def _sep_changed(self):
+        """Trenner gewechselt: nur die Trenner austauschen – Handänderungen und Kennzeichen bleiben
+        (Punkte innerhalb von Kennzeichen wie „H.264“ oder „DDP5.1“ bleiben natürlich)."""
+        old, new = self._sep_cur, self._sep()
+        self._sep_cur = new
+        if old == new:
+            return
+        name = self.v_name.get()
+        a, b = self._tag_region(name)
+        hits = self._present(name)
+        if a > 0:                                       # vorderer Teil aus den Feldern: neu bilden
+            front_new = self._front_now()
+        else:                                           # von Hand geändert: dort Trenner tauschen
+            stop = hits[0][0] if hits else b
+            front_new, a = name[:stop].replace(old, new), stop
+        out, last = [front_new], a
+        for x, y, t in hits:
+            gap = name[last:x]
+            out.append(gap.replace(old, new) if re.fullmatch(r"[ ._\-]*", gap) else gap)
+            out.append(name[x:y])
+            last = y
+        rest = name[last:]
+        if self._grp and rest.endswith(self._grp):
+            mid = rest[:-len(self._grp)]
+            rest = (mid.replace(old, new) if re.fullmatch(r"[ ._\-]*", mid) else mid) + self._grp
+        out.append(rest)
+        if self._front and name.startswith(self._front):
+            self._front = front_new
+        self.v_name.set("".join(out))
+
     def _group_changed(self):
         new = self._grp_now()
         name = self.v_name.get()
         if self._grp and name.endswith(self._grp):
             name = name[:-len(self._grp)]
-        elif self._grp:
-            self._grp = new
-            return                                      # Endung von Hand geändert: nicht anfassen
+        else:
+            # steht am Ende schon eine (von Hand eingetragene) Gruppe „-XYZ“, wird sie ersetzt statt angehängt
+            m = re.search(r"-[A-Za-z0-9]{1,30}$", name)
+            hits = self._present(name)
+            after_tags = hits and m and m.start() >= hits[-1][1]
+            after_front = m and self._front and name.startswith(self._front) and m.start() >= len(self._front)
+            if m and (after_tags or after_front) and not any(x <= m.start() < y for x, y, _ in hits):
+                name = name[:m.start()]
         self._grp = new
         self.v_name.set(name + new)
 

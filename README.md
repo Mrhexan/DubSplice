@@ -14,6 +14,15 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur passend zurecht, f
 
 👉 **[Neueste Version herunterladen](https://github.com/xXMoMoHXx/DubSync/releases)** (ZIP unter „Assets“)
 
+## Neu in 2.1
+
+- **Name suchen:** Neben dem Dateinamen sucht ein Knopf passende Namen bei TMDB (eigener, kostenloser Schlüssel), Wikipedia (Deutsch und Englisch) und TVmaze; fernsehserien.de öffnet sich zum Nachschauen im Browser. Folgen werden über den Titel gefunden, auch wenn die Nummerierung abweicht (S2003E02 / S01E02 / P01E02)
+- **Kennzeichen-Knöpfe** (Quelle, Video, Ton, Sprache, Edition, Streaming-Dienst) fügen an der Schreibmarke im frei bearbeitbaren Namen ein, zweiter Klick entfernt – vorbelegt aus Video, Zielformat und Sprachen; MKV-Titel und IMDb-/TMDB-/TVDB-ID wählbar; „Für alle Folgen der Staffel“
+- **Das Bild entscheidet über Schnitte:** Liegt der Ton einer Datei gegen ihr eigenes Bild versetzt (z. B. AVI-Aufnahmen), wird das gemessen und ausgeglichen – keine Schein-Schnitte und kein unnötiger Originalton mehr bei Fassungen, die nur gedehnt sind. Kleine Ton-Aussetzer werden mit der eigenen Spur überbrückt
+- **Kontrollfenster:** Feinziehen mit Strg (1 ms je Bildpunkt), Notknopf „Ganze Spur nur gedehnt verwenden“
+- **Dunkler Modus** und **Schriftgröße** (Strg + / − / 0)
+- **Behoben:** Absturz „unhandled win32 exception“ beim Start der EXE; falsche rote Ampel bei stummem Vorspann
+
 ## Neu in 2.0
 
 - **Kontrollfenster mit Player und Timeline:** Vor dem Schreiben den ganzen Film anschauen und anhören – mit eigenem Player (kein zusätzliches Programm nötig, Grafikkarte, auch 4K/HDR). Die Timeline zeigt farbig, wo welche Fassung verwendet wird, dazu Vorschaubilder, Wellenformen und beide kompletten Spuren. Mausrad = zoomen

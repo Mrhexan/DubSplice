@@ -126,6 +126,33 @@ def find_tags(text, groups=None):
     return sorted(out)
 
 
+# Eindeutige Kennzeichen: mit Ziffer (1080p, H.264, DDP5.1 …) oder aus dieser Liste. Kurze oder alltägliche
+# Wörter (ONE, NOW, MAX, SKY, Proper, Extended …) können auch im Titel stehen und zählen nur direkt vor oder
+# nach einem eindeutigen Kennzeichen.
+STRONG_TAGS = {"VHSRip", "LDRip", "DVDRip", "DVD", "DVBRip", "SATRip", "TVRip", "SDTV", "PDTV", "HDTV", "HDTVRip",
+               "HDRip", "WEBRip", "WEB-DL", "WEB", "BDRip", "BluRay", "UHD.BluRay", "REMUX", "AVC", "HEVC", "XviD",
+               "DivX", "TrueHD", "TrueHD.Atmos", "DTS", "DTS-ES", "DTS-HD.HRA", "DTS-HD.MA", "DTS-X", "LPCM",
+               "GERMAN", "ENGLISH", "FRENCH", "SPANISH", "ITALIAN", "JAPANESE", "MULTi", "DUBBED", "SUBBED",
+               "AMZN", "DSNP", "ATVP", "HMAX", "PCOK", "PMTP", "PMNP", "iNTERNAL", "READNFO", "HDR", "SDR"}
+
+
+def _strong(t):
+    return t in STRONG_TAGS or any(c.isdigit() for c in t)
+
+
+def tag_hits(text, groups=None):
+    """Kennzeichen im Kennzeichen-Teil eines Namens: ab dem ersten eindeutigen Kennzeichen, dazu die direkt
+    davor stehenden (z. B. „Extended.Cut.GERMAN.1080p“). Was weiter vorn steht, gehört zum Titel
+    („Friends.S01E01.The.One.Where…“ – „One“ ist dort kein Kennzeichen)."""
+    hits = find_tags(text, groups)
+    i0 = next((i for i, h in enumerate(hits) if _strong(h[2]) and h[0] > 0), None)
+    if i0 is None:
+        return []
+    while i0 > 0 and re.fullmatch(r"[ ._\-]*", text[hits[i0 - 1][1]:hits[i0][0]]) and hits[i0 - 1][0] > 0:
+        i0 -= 1
+    return hits[i0:]
+
+
 # ---------------------------------------------------------------------------
 # Dateiname zerlegen
 # ---------------------------------------------------------------------------
@@ -154,7 +181,7 @@ def parse_release(name, groups=None):
     gm = re.search(r"-([A-Za-z0-9]{2,20})$", base)
     tagtxt_end = len(base)
     known = {_norm_tag(t) for tags in groups.values() for t in tags} | {"dl", "hd", "ma", "rip"}
-    if gm and _norm_tag(gm.group(1)) not in known and find_tags(base[:gm.start()], groups):
+    if gm and _norm_tag(gm.group(1)) not in known and tag_hits(base[:gm.start()], groups):
         # Gruppe nur, wenn davor Kennzeichen stehen (sonst ist z. B. „Vakuum-WC“ ein Folgentitel)
         out["group"] = gm.group(1)
         tagtxt_end = gm.start()
@@ -178,7 +205,7 @@ def parse_release(name, groups=None):
                 break
             out["code"] = m.group(0).strip(" ._-")
             break
-    tags = [h for h in find_tags(base[:tagtxt_end], groups)]
+    tags = tag_hits(base[:tagtxt_end], groups)
     if m:
         head, tail_start = base[:m.start()], m.end()
     else:
@@ -234,10 +261,12 @@ def merge_parsed(ref_name, adj_name="", groups=None):
             sp = re.split(r"\s+[-–]\s+", title, maxsplit=1)    # „Serie - Folgentitel“ ohne Nummer
             if len(sp) == 2:
                 title, ep = sp
-        series = bool(pa["code"] or pr["code"])
-        if series and pr["title"] and not (_stems(title) & _stems(pr["title"])):
-            # Kein Serienname in der anzupassenden Datei („Pilotfolge 3“, „Das Vakuum-WC“):
-            # Serie aus der Referenz, was dort stand ist der Folgentitel
+        # Kein Serienname in der anzupassenden Datei: „Pilotfolge 3“ (nichts vor der Nummer) oder nur ein
+        # Folgentitel ohne Nummer („Das Vakuum-WC.avi“). Dann Serie aus der Referenz, der Rest ist der
+        # Folgentitel. Steht vor der Nummer ein Name, ist das der (deutsche) Serienname und bleibt.
+        no_series = (pa["code"] and not title.strip()) or (not pa["code"] and pr["code"] and title
+                                                            and not (_stems(title) & _stems(pr["title"])))
+        if no_series and pr["title"]:
             if title and not ep:
                 ep = title
             title = pr["title"]

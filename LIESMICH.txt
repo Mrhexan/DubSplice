@@ -1,4 +1,4 @@
-DubSync – Version 2.0 Beta
+DubSync – Version 2.1 Beta
 =====================================
 Tonspuren automatisch an andere Schnittfassungen von Filmen und Serien anpassen.
 
@@ -31,7 +31,8 @@ SO ARBEITET DUBSYNC
    Bild ihn zeigt. Liegt der Ton einer Datei gegen ihr eigenes Bild versetzt (typisch
    bei AVI-Aufnahmen, z. B. 0,1 s), misst DubSync das und gleicht es aus. Kleine
    Ton-Aussetzer der Datei (bis 0,2 s) ohne Bild-Schnitt werden mit der anzupassenden
-   Spur überbrückt, nicht mit Referenz-Ton. Gibt es gar keinen Bild-Schnitt, steht im
+   Spur überbrückt, nicht mit Referenz-Ton (bei TV-Aufnahmen gilt die gewählte
+   Empfangsfehler-Behandlung). Gibt es gar keinen Bild-Schnitt, steht im
    Protokoll "keine Schnittunterschiede gefunden – nur Tempo angepasst".
 3. Szenen: Fehlende, zusätzliche und umgestellte Szenen (andere Reihenfolge) werden
    erkannt – auf Wunsch im ganzen Film. Werbeblöcke in TV-Aufnahmen werden entfernt.
