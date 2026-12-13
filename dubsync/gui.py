@@ -311,6 +311,9 @@ class App(tk.Tk):
             for var, key in ((self.ref_lang, "ref_lang"), (self.adj_lang, "adj_lang")):
                 var.set(TR.lang_name(j.get(key, "en" if key == "ref_lang" else "de")))
             self.out_name.set(j.get("out_name") or "")
+            self.mkv_title.set(j.get("mkv_title") or "")
+            self.mkv_ids = tuple(tuple(x) for x in (j.get("mkv_ids") or ()))
+            self._show_mkv_meta()
             self.extra_tracks = list(j.get("extra_tracks") or [])
             self.project_file = p
             self._update_info()
@@ -606,8 +609,14 @@ class App(tk.Tk):
         nf.grid(row=6, column=1, columnspan=3, sticky="ew", pady=(6, 0))
         nf.columnconfigure(0, weight=1)
         ttk.Entry(nf, textvariable=self.out_name).grid(row=0, column=0, sticky="ew", padx=4)
+        ttk.Button(nf, text="Name suchen …", command=self._name_search).grid(row=0, column=1, padx=(0, 4))
         ttk.Label(nf, text="(ohne Endung – .mkv usw. kommt automatisch)", style="Hint.TLabel") \
-            .grid(row=0, column=1, padx=4)
+            .grid(row=0, column=2, padx=4)
+        self.mkv_title = tk.StringVar(value="")
+        self.mkv_ids = ()
+        self.name_settings = {}
+        self.mkv_lbl = ttk.Label(nf, text="", style="Hint.TLabel")
+        self.mkv_lbl.grid(row=1, column=0, columnspan=3, sticky="w", padx=4)
         self.out_dir = tk.StringVar()
         ttk.Label(out, text="Zielordner:").grid(row=5, column=0, sticky="w", pady=(6, 0))
         of = ttk.Frame(out)
@@ -702,6 +711,25 @@ class App(tk.Tk):
         cb.pack(side="left", padx=(6, 0))
         cb.bind("<<ComboboxSelected>>", lambda e: self._set_theme())
         ttk.Label(f, text="  Schrift: Strg + / Strg − / Strg 0", style="Hint.TLabel").pack(side="left")
+        r += 1
+        self.tmdb_key = tk.StringVar()
+        self.custom_tags = tk.StringVar()
+        f = ttk.Frame(opt)
+        f.grid(row=r, column=0, columnspan=2, sticky="ew", pady=(4, 0))
+        f.columnconfigure(1, weight=1)
+        ttk.Label(f, text="TMDB-Schlüssel (für „Name suchen“):").grid(row=0, column=0, sticky="w")
+        self.tmdb_entry = ttk.Entry(f, textvariable=self.tmdb_key, show="•")
+        self.tmdb_entry.grid(row=0, column=1, sticky="ew", padx=4)
+        self.show_tmdb = tk.BooleanVar(value=False)
+        ttk.Checkbutton(f, text="anzeigen", variable=self.show_tmdb,
+                        command=lambda: self.tmdb_entry.config(show="" if self.show_tmdb.get() else "•")) \
+            .grid(row=0, column=2)
+        ttk.Button(f, text="Kostenlosen Schlüssel holen …",
+                   command=lambda: __import__("webbrowser").open("https://www.themoviedb.org/settings/api")) \
+            .grid(row=0, column=3, padx=4)
+        ttk.Label(f, text="Eigene Kennzeichen (mit Komma getrennt):").grid(row=1, column=0, sticky="w", pady=(4, 0))
+        ttk.Entry(f, textvariable=self.custom_tags).grid(row=1, column=1, columnspan=3, sticky="ew", padx=4,
+                                                         pady=(4, 0))
 
         # Warteschlange
         qf = ttk.LabelFrame(outer, text=" 5. Warteschlange ", padding=8)
@@ -1038,6 +1066,7 @@ class App(tk.Tk):
                     from .pipeline import default_name
                     if not self.out_name.get() or self.out_name.get() == self._auto_name:
                         self._auto_name = default_name(p, self._code(self.adj_lang))
+                        self._reset_mkv_meta()
                         self.out_name.set(self._auto_name)
                 self._probe(which, p)
 
@@ -1071,12 +1100,68 @@ class App(tk.Tk):
             from .pipeline import default_name
             if not self.out_name.get() or self.out_name.get() == self._auto_name:
                 self._auto_name = default_name(p, self._code(self.adj_lang))
+                self._reset_mkv_meta()
                 self.out_name.set(self._auto_name)
         elif which == "de":
             self.de_path.set(p)
         else:
             self.video_path.set(p)
         self._probe(which, p)
+
+    def _name_search(self):
+        from . import namedialog as ND
+        en = self.en_path.get().strip()
+        if not en:
+            messagebox.showinfo(APP, "Bitte zuerst die Referenz-Fassung wählen (Reiter 1).")
+            return
+        ch = {"stereo": 2, "5.1": 6, "7.1": 8, "mono": 1}.get(CHANNEL_CHOICES.get(self.channels.get()), 0)
+        if not ch and self.de_info and self.de_info.get("audio"):
+            try:
+                ch = self.de_info["audio"][max(0, self.de_track.current())]["channels"]
+            except (IndexError, KeyError):
+                ch = 2
+        others = [a.get("lang") for a in (self.en_info or {}).get("audio", [])] \
+            if self.mux.get() and self.keep_orig.get() else []
+        jobs = [{"key": j["iid"], "filename": os.path.basename(j["job"].en_path),
+                 "video_path": j["job"].video_path or j["job"].en_path}
+                for j in self.jobs if j["status"] == "wartet"]
+        ctx = dict(filename=os.path.basename(en), video_path=self.video_path.get().strip() or en,
+                   fmt=self.fmt.get(), channels=ch, adj_lang=self._code(self.adj_lang), other_langs=others,
+                   name=self.out_name.get(), tmdb_key=self.tmdb_key.get().strip(),
+                   custom_tags=[t for t in self.custom_tags.get().split(",") if t.strip()],
+                   settings=self.name_settings, jobs=jobs, ffprobe=ff.FFPROBE)
+        d = ND.NameDialog(self, ctx)
+        self.wait_window(d)
+        r = d.result
+        if not r:
+            return
+        self.name_settings = r["settings"]
+        if r["all"]:
+            for key, name, title, ids in r["all"]:
+                j = next((x for x in self.jobs if x["iid"] == key), None)
+                if j is None:
+                    continue
+                j["job"].out_name, j["job"].mkv_title, j["job"].mkv_ids = name, title, tuple(ids)
+                self.tree.item(key, values=(j["job"].label(), j["job"].fmt, j["status"]))
+        else:
+            self.out_name.set(r["name"])
+            self.mkv_title.set(r["mkv_title"])
+            self.mkv_ids = tuple(r["mkv_ids"])
+            self._show_mkv_meta()
+        self._save_settings()
+
+    def _show_mkv_meta(self):
+        parts = []
+        if self.mkv_title.get().strip():
+            parts.append(f"MKV-Titel: {self.mkv_title.get().strip()}")
+        parts += [f"{k}: {v}" for k, v in self.mkv_ids]
+        self.mkv_lbl.config(text="   ".join(parts))
+
+    def _reset_mkv_meta(self):
+        self.mkv_title.set("")
+        self.mkv_ids = ()
+        if hasattr(self, "mkv_lbl"):
+            self._show_mkv_meta()
 
     def _pick_dir(self):
         p = filedialog.askdirectory(title="Zielordner wählen",
@@ -1240,10 +1325,11 @@ class App(tk.Tk):
             de_track=max(0, self.de_track.current()), out_name=self.out_name.get(),
             out_dir=self.out_dir.get() or os.path.dirname(self.en_path.get()),
             extra_tracks=tuple(self.extra_tracks), project_file=self.project_file,
-            adj_subs=self.adj_subs.get(), video_path=self.video_path.get())
+            adj_subs=self.adj_subs.get(), video_path=self.video_path.get(),
+            mkv_title=self.mkv_title.get().strip(), mkv_ids=self.mkv_ids)
 
     def _job_from_settings(self, en_path, en_track, de_path, de_track, out_name, out_dir, extra_tracks=(),
-                           project_file="", adj_subs="Keine", video_path=""):
+                           project_file="", adj_subs="Keine", video_path="", mkv_title="", mkv_ids=()):
         out = out_dir
         sub = self.subs.get()
         subs_mode, subs_track, subs_file = "none", 0, ""
@@ -1284,7 +1370,7 @@ class App(tk.Tk):
                    sensitivity=SENS_MODES.get(self.sensitivity.get(), "normal"),
                    err_mode=ERR_MODES[self.err_mode.get()], extra_tracks=tuple(extra_tracks),
                    project_file=project_file, adj_subs_mode=adj_mode, adj_subs_track=adj_track,
-                   adj_subs_file=adj_file)
+                   adj_subs_file=adj_file, mkv_title=mkv_title, mkv_ids=tuple(mkv_ids))
 
     def _add(self):
         job = self._make_job()
@@ -1571,7 +1657,8 @@ class App(tk.Tk):
                 "detect_err": self.detect_err, "err_mode": self.err_mode,
                 "video_match": self.video_match, "video_hw": self.video_hw,
                 "sensitivity": self.sensitivity, "close_mode": self.close_mode, "theme_mode": self.theme_mode,
-                "font_step": self.font_step, "debug": self.debug}
+                "font_step": self.font_step, "debug": self.debug, "tmdb_key": self.tmdb_key,
+                "custom_tags": self.custom_tags}
 
     def _save_settings(self):
         try:
@@ -1581,6 +1668,7 @@ class App(tk.Tk):
             data["subs_langs"] = self.subs_langs
             data["skip_version"] = self.skip_version
             data["py_warned"] = getattr(self, "py_warned", "")
+            data["name_settings"] = getattr(self, "name_settings", {})
             with open(settings_path(), "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=1)
         except Exception as e:      # noqa: BLE001
@@ -1597,6 +1685,7 @@ class App(tk.Tk):
             self.subs_langs = list(data.get("subs_langs") or [])
             self.skip_version = str(data.get("skip_version") or "")
             self.py_warned = str(data.get("py_warned") or "")
+            self.name_settings = dict(data.get("name_settings") or {})
             self._langs_changed()
             self._debug_toggled()
             if self.err_mode.get() not in ERR_MODES:
@@ -1776,7 +1865,10 @@ class App(tk.Tk):
         ttk.Label(fr, text=f"Version {VERSION}", style="Hint.TLabel").grid(row=1, column=1, sticky="w")
         ttk.Label(fr, text="Passt Tonspuren automatisch an andere Schnittfassungen an.\n\n"
                            "Lizenz: GNU GPL v3 (siehe LICENSE)\n"
-                           "Verwendete Fremdsoftware: siehe DRITTANBIETER.txt", justify="left") \
+                           "Verwendete Fremdsoftware: siehe DRITTANBIETER.txt\n\n"
+                           "„Name suchen“ nutzt TMDB, Wikipedia und TVmaze.\n"
+                           "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+                  justify="left") \
             .grid(row=2, column=1, sticky="w", pady=(10, 0))
         bf = ttk.Frame(fr)
         bf.grid(row=3, column=0, columnspan=2, sticky="e", pady=(16, 0))

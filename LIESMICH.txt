@@ -27,6 +27,12 @@ SO ARBEITET DUBSYNC
    Bild-Fingerabdrücke. So werden Schnitte auch in langen Dialogszenen ohne Musik
    gefunden und auf den Kameraschnitt gelegt. Auflösung, schwarze Balken, Senderlogos
    und NTSC/PAL (auch 3:2-Pulldown) spielen dabei keine Rolle.
+   Das Bild ist der Schiedsrichter (neu in 2.1): Ein Schnitt zählt nur, wenn auch das
+   Bild ihn zeigt. Liegt der Ton einer Datei gegen ihr eigenes Bild versetzt (typisch
+   bei AVI-Aufnahmen, z. B. 0,1 s), misst DubSync das und gleicht es aus. Kleine
+   Ton-Aussetzer der Datei (bis 0,2 s) ohne Bild-Schnitt werden mit der anzupassenden
+   Spur überbrückt, nicht mit Referenz-Ton. Gibt es gar keinen Bild-Schnitt, steht im
+   Protokoll "keine Schnittunterschiede gefunden – nur Tempo angepasst".
 3. Szenen: Fehlende, zusätzliche und umgestellte Szenen (andere Reihenfolge) werden
    erkannt – auf Wunsch im ganzen Film. Werbeblöcke in TV-Aufnahmen werden entfernt.
 4. Feinabgleich: Der Versatz wird alle 20 Sekunden auf Bruchteile einer Millisekunde
@@ -110,6 +116,7 @@ BEDIENUNG
    - Zielformat (wird beim Start abgefragt), Bitrate, Kanäle, Abtastrate.
    - Als MKV mit Video ausgeben, Original-Spuren behalten, Name der neuen Spur,
      Haupt-Tonspur (spielt der Player automatisch), Dateiname, Zielordner.
+   - "Name suchen …" neben dem Dateinamen (neu in 2.1), siehe NAME SUCHEN.
 
 3. Optionen
    - Lautstärke angleichen, Tempo (PAL) erkennen, Kapitelmarken, Hörproben + Bericht.
@@ -193,6 +200,9 @@ Vor dem Schreiben öffnet sich das Kontrollfenster:
 - Rechtsklick: Quelle wählen (anzupassende Spur / Referenz / Stille), Stück teilen.
 - "Alle kleinen Referenz-Stücke (unter 3 s) auf …": schnell alles zurück auf die
   anzupassende Spur. Strg+Z / Strg+Y = rückgängig / wiederholen.
+- "Ganze Spur nur gedehnt verwenden (keine Schnitte)" (neu in 2.1): Notknopf für
+  Fassungen mit gleichem Schnitt. Die ganze anzupassende Spur läuft mit einem festen
+  Versatz durch, nur Anfang/Ende ohne Ton bleiben Referenz. Mit "Rückgängig" zurück.
 - "Übernehmen und schreiben" erstellt die Datei. Die Änderungen stehen auch in der
   Projektdatei.
 
@@ -255,13 +265,45 @@ AMPEL
          oder die Kontrolle der fertigen Datei hat ein Problem gefunden
 Die Ampel steht im Prüf-Fenster, im Protokoll, im Bericht und in der Warteschlange.
 
+NAME SUCHEN (neu in 2.1)
+------------------------
+Reiter "2. Ausgabe" → "Name suchen …". Gesucht wird nur auf Knopfdruck.
+- Links stehen Vorschläge, getrennt nach Quelle: TMDB, Wikipedia (Deutsch und Englisch),
+  TVmaze und der Original-Dateiname. "fernsehserien.de im Browser öffnen" zeigt die
+  Seite dort zum Nachschauen an.
+- TMDB braucht einen eigenen, kostenlosen Schlüssel: Konto auf themoviedb.org anlegen,
+  unter Einstellungen → API einen Schlüssel anfordern und unter "3. Optionen" →
+  "TMDB-Schlüssel" eintragen (API-Schlüssel oder Lesezugriffs-Token). Er wird nur an
+  TMDB gesendet, lokal gespeichert und nicht in den Fehlerbericht gepackt.
+- Bei Serien die Serie anklicken: Die Folgenliste wird geladen und die passende Folge
+  wird über den TITEL gesucht (erst danach über die Nummer), denn die Zählweisen
+  unterscheiden sich (z. B. S2003E02 in der Datei, S01E02 bei TMDB, P01E02 bei Wikipedia).
+  "… alle Folgen anzeigen" listet alle Folgen zum Selbstwählen.
+- Nummerierung frei wählbar: wie in der Original-Datei, wie bei TMDB / Wikipedia /
+  TVmaze, eigene oder keine. Titel, Folgentitel und Gruppe bleiben frei änderbar.
+- Rechts die Kennzeichen zum An- und Abwählen (Quelle, Video, Ton, Sprache, Edition,
+  Streaming-Dienst). Vorbelegt aus dem Video (Auflösung, Codec, HDR/DV), aus dem
+  Zielformat der neuen Spur (z. B. DDP5.1), aus den Sprachen (GERMAN, DL bei zwei
+  Sprachen, ML bei mehr) und aus dem Original-Dateinamen (Quelle, Dienst). Eigene
+  Kennzeichen unter "3. Optionen" (mit Komma getrennt).
+- Trenner (Punkt, Leerzeichen, Unterstrich), Umlaute ersetzen (ä → ae), Jahr in
+  Klammern bei Filmen. Die Vorschau zeigt den fertigen Namen.
+- "In die MKV schreiben": Titel in der MKV (Vorschläge oder frei) und die Kennungen
+  (IMDb-, TMDB-, TVDB-ID) als Datei-Angaben – beides frei wählbar.
+- "Für alle Folgen der Staffel": dieselben Einstellungen für alle wartenden Aufträge.
+  Jede Folge wird über ihren eigenen Dateinamen in der Folgenliste gesucht. Vorher
+  kommt eine Liste zum Bestätigen; unsichere Zuordnungen sind mit "?" markiert.
+Daten: TMDB, Wikipedia (CC BY-SA), TVmaze (CC BY-SA).
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+
 KONTROLLE DER FERTIGEN DATEI
 ----------------------------
 Nach dem Schreiben liest DubSync die fertige Datei noch einmal ein und prüft:
 - Sind alle Spuren da und keine überflüssigen (z. B. Coverbilder als Videospur)?
 - Ist genau eine Tonspur als Standard markiert?
 - Ist die neue Tonspur genau so lang wie der Film und überall hörbar?
-- Stimmen Inhalt und Synchronität an Stichproben?
+- Stimmen Inhalt und Synchronität an Stichproben? (Stille Stellen, z. B. ein stummer
+  Vorspann, werden dabei übersprungen – dort lässt sich nichts vergleichen.)
 - Sind die Zeitstempel der neuen Tonspur(en) lückenlos, beginnen sie zur richtigen Zeit
   und enden sie mit dem Film? Wenn nicht, fügt DubSync die MKV automatisch neu zusammen
   (der Ton selbst bleibt unverändert) und prüft noch einmal.

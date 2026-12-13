@@ -46,6 +46,8 @@ class Job:
     default_audio: int = 0       # 0 = neue Spur, n = n-te Original-Tonspur
     out_name: str = ""           # "" = <englischer Name>.DE-angepasst
     track_title: str = ""         # "" = "<Sprache> (angepasst)"
+    mkv_title: str = ""           # Titel in der MKV ("" = unverändert)
+    mkv_ids: tuple = ()           # ((Schlüssel, Wert), …) z. B. (("IMDB", "tt0383126"), ("TMDB", "tv/1428"))
     ref_lang: str = "en"          # Sprache der Referenz-Fassung (bestimmt Länge und Bild)
     adj_lang: str = "de"          # Sprache der anzupassenden Fassung
     subs_mode: str = "none"      # none | track | file | auto
@@ -2989,8 +2991,11 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             chap = os.path.join(tmp, "chapters.txt")
             O.write_chapters(chap, chs, video_info["duration"])
         final = os.path.join(job.out_dir, f"{stem}.mkv")
+        meta = dict(job.mkv_ids or ())
+        if job.mkv_title.strip():
+            meta["title"] = job.mkv_title.strip()
         O.mux_mkv(video_info, audio_files, eng_off, final, job.keep_orig, job.default_audio, sub_files,
-                  chap, progress=lambda f: T.update(f))
+                  chap, progress=lambda f: T.update(f), meta=meta)
         T.update(1.0)
         log(f"Fertig: {final}")
     else:

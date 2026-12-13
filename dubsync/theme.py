@@ -177,6 +177,10 @@ def _clam(st, p, light):
     st.map("TCheckbutton", background=[("active", bg)], indicatorbackground=[("selected", p["accent"])])
     st.configure("TRadiobutton", background=bg, foreground=fg, indicatorbackground=field)
     st.map("TRadiobutton", background=[("active", bg)], indicatorbackground=[("selected", p["accent"])])
+    # Umschalt-Knöpfe (z. B. Kennzeichen bei „Name suchen“): gewählt = deutlich farbig
+    st.configure("Tag.Toolbutton", padding=(4, 2), anchor="center")
+    st.map("Tag.Toolbutton", background=[("selected", p["sel"]), ("active", p["field"])],
+           foreground=[("selected", p["selfg"])], relief=[("selected", "sunken")])
     st.configure("TNotebook", background=bg, bordercolor=line)
     st.configure("TNotebook.Tab", background=btn, foreground=fg, padding=(10, 3))
     st.map("TNotebook.Tab", background=[("selected", bg)], expand=[("selected", (1, 1, 1, 0))])
