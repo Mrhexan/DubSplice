@@ -3,7 +3,8 @@
 - Player: Bild der Referenz, Ton = Vorschau der zusammengesetzten Spur (eigener Player, siehe player.py)
 - Timeline: Zoom mit dem Mausrad, Vorschaubilder, Farbbänder (Blau = anzupassende Fassung, Hellblau = gedehnt/
   verschoben, Rot = Referenz, Gelb = Stille), Übergänge, Prüfpunkte, Sicherheit, Übersicht über den ganzen Film
-- Bearbeiten: Kanten ziehen (Nachbar passt sich an, rastet an leisen Stellen ein, Alt = frei), Umschalt + ziehen =
+- Bearbeiten: Kanten ziehen (Nachbar passt sich an, rastet an leisen Stellen ein, Alt = frei, Strg = fein),
+  Umschalt + ziehen =
   Ton im Stück verschieben, Rechtsklick = Quelle wählen / teilen, Strg+Z / Strg+Y
 """
 import os
@@ -27,6 +28,8 @@ F8 = "DSSmall"          # benannte Schriften (theme.py) – wachsen mit Strg +
 F9 = "DSNormal"
 ALT_MASK = 0x20000 if sys.platform == "win32" else 0x0008
 SHIFT_MASK = 0x0001
+CTRL_MASK = 0x0004
+FINE_MS_PER_PX = 0.001  # Feinziehen (Strg): 1 Bildpunkt Mausweg = 1 ms, egal wie weit gezoomt ist
 
 
 def _wave(cv, x0, step, pk, mid, hh, color):
@@ -409,7 +412,7 @@ class EditorDialog(tk.Toplevel):
 
         tlf = ttk.LabelFrame(self, text=" Timeline – Mausrad = zoomen · ziehen = verschieben · Klick = hinspringen · "
                                         "Kante ziehen = Stück länger/kürzer · Umschalt+ziehen = Ton im Stück "
-                                        "verschieben · Alt = ohne Einrasten · Rechtsklick = Quelle / teilen ",
+                                        "verschieben · Strg = fein (1 ms) · Alt = ohne Einrasten · Rechtsklick = Quelle / teilen ",
                              padding=4)
         self._tlf = tlf
         self.cv = tk.Canvas(tlf, height=356, highlightthickness=1)
@@ -1205,7 +1208,8 @@ class EditorDialog(tk.Toplevel):
         self.focus_set()
         lane = self._lane(e.y)
         t = self.x2t(e.x)
-        self.drag = dict(x=e.x, t=t, lane=lane, moved=False, v0=self.v0, v1=self.v1)
+        self.drag = dict(x=e.x, t=t, lane=lane, moved=False, v0=self.v0, v1=self.v1, x_eff=float(e.x),
+                         fine=False, ax=e.x, ax_eff=float(e.x), f=1.0)
         if lane == "over":
             self.drag["mode"] = "over"
             self._over_to(e.x)
@@ -1230,6 +1234,17 @@ class EditorDialog(tk.Toplevel):
         else:
             self.drag["mode"] = "pan"
 
+    def _drag_x(self, e, d):
+        """Mausposition für Kante/Ton ziehen. Mit gedrückter Strg-Taste bewegt sich die Stelle langsamer
+        (1 Bildpunkt = 1 ms) und rastet nicht ein; beim Drücken/Loslassen von Strg springt nichts."""
+        fine = bool(e.state & CTRL_MASK)
+        if d.get("fine") != fine:
+            d["fine"], d["ax"], d["ax_eff"] = fine, e.x, d.get("x_eff", float(e.x))
+            spp = (self.v1 - self.v0) / max(1, self.W() - self.X0 - 8)      # Sekunden pro Bildpunkt
+            d["f"] = min(1.0, max(0.002, FINE_MS_PER_PX / max(spp, 1e-9))) if fine else 1.0
+        d["x_eff"] = d["ax_eff"] + (e.x - d["ax"]) * d["f"]
+        return d["x_eff"]
+
     def _motion(self, e):
         d = self.drag
         if not d:
@@ -1246,8 +1261,9 @@ class EditorDialog(tk.Toplevel):
             self.v1 = self.v0 + span
             self.redraw()
         elif d["mode"] == "roll" and d["moved"]:
-            t = self.x2t(e.x)
-            if not (e.state & ALT_MASK):
+            t = self.x2t(self._drag_x(e, d))
+            free = e.state & (ALT_MASK | CTRL_MASK)
+            if not free:
                 t = self._snap(d["orig"], d["k"], t)
             segs, k = roll(d["orig"], d["k"], t)
             if k is not None:
@@ -1256,23 +1272,26 @@ class EditorDialog(tk.Toplevel):
                 dt = t - d["t0"]
                 nl = {"de": self.an, "en": self.rn, "sil": "Stille"}
                 if dt >= 0:
-                    tip = f"{nl[L['src']]} +{dt:.2f} s  ·  {nl[R['src']]} −{dt:.2f} s"
+                    tip = f"{nl[L['src']]} +{dt:.3f} s  ·  {nl[R['src']]} −{dt:.3f} s"
                 else:
-                    tip = f"{nl[L['src']]} −{-dt:.2f} s  ·  {nl[R['src']]} +{-dt:.2f} s"
-                tip += "  ·  frei (Alt)" if e.state & ALT_MASK else "  ·  eingerastet an leiser Stelle"
+                    tip = f"{nl[L['src']]} −{-dt:.3f} s  ·  {nl[R['src']]} +{-dt:.3f} s"
+                tip += ("  ·  fein, 1 ms je Bildpunkt (Strg)" if e.state & CTRL_MASK else
+                        "  ·  frei (Alt)" if e.state & ALT_MASK else
+                        "  ·  eingerastet an leiser Stelle – Strg = fein")
                 d["tip"] = (self.t2x(t), tip)
                 d["reveal"] = (d["t0"], t) if d.get("lane_d") is not None else None
                 d["last_k"], d["last_t"] = k, t
             self.redraw()
         elif d["mode"] == "slip" and d["moved"]:
-            dt = self.x2t(e.x) - d["t"]
+            dt = self.x2t(self._drag_x(e, d)) - d["t"]
             segs = [dict(s) for s in d["orig"]]
             s = segs[d["i"]]
             s["d"] = d["d0"] - dt
             s["manual"] = True
             self.segs = segs
             d["lane_d"] = s["d"]
-            d["tip"] = (e.x, f"Ton im Stück {'später' if dt > 0 else 'früher'} um {abs(dt) * 1000:.0f} ms")
+            d["tip"] = (e.x, f"Ton im Stück {'später' if dt > 0 else 'früher'} um {abs(dt) * 1000:.0f} ms"
+                        + ("  ·  fein (Strg)" if e.state & CTRL_MASK else "  ·  Strg = fein"))
             self.redraw()
 
     def _release(self, e):

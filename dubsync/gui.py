@@ -391,7 +391,7 @@ class App(tk.Tk):
                 ta = next((x["rel"] for x in ia["audio"] if TR.lang_from_tag(x["lang"]) == rc), 0)
                 tb = next((x["rel"] for x in ib["audio"] if TR.lang_from_tag(x["lang"]) == ac), 0)
                 job = self._make_job(override=dict(
-                    en_path=pa, en_track=ta, de_path=pb, de_track=tb, out_name=default_name(pa, ac),
+                    en_path=pa, en_track=ta, de_path=pb, de_track=tb, out_name=default_name(pa, ac, pb),
                     out_dir=self.out_dir.get() or os.path.dirname(pa)))
                 if job is None:
                     break
@@ -494,7 +494,7 @@ class App(tk.Tk):
         files = []
         if j:
             from .pipeline import safe_name, default_name
-            stem = safe_name(j.out_name) or default_name(j.en_path, j.adj_lang)
+            stem = safe_name(j.out_name) or default_name(j.en_path, j.adj_lang, j.de_path)
             for suf in ("_Debug.log", "_Bericht.html", ".dubsync.json"):
                 files.append(os.path.join(j.out_dir, stem + suf))
         try:
@@ -1063,11 +1063,9 @@ class App(tk.Tk):
                 if which == "en":
                     if not self.out_dir.get():
                         self.out_dir.set(os.path.dirname(p))
-                    from .pipeline import default_name
-                    if not self.out_name.get() or self.out_name.get() == self._auto_name:
-                        self._auto_name = default_name(p, self._code(self.adj_lang))
-                        self._reset_mkv_meta()
-                        self.out_name.set(self._auto_name)
+                    self._reset_mkv_meta()
+                if which in ("en", "de"):
+                    self._refresh_auto_name()
                 self._probe(which, p)
 
     # ------------------------------------------------------------- Dateien
@@ -1097,16 +1095,23 @@ class App(tk.Tk):
             self.en_path.set(p)
             if not self.out_dir.get():
                 self.out_dir.set(os.path.dirname(p))
-            from .pipeline import default_name
-            if not self.out_name.get() or self.out_name.get() == self._auto_name:
-                self._auto_name = default_name(p, self._code(self.adj_lang))
-                self._reset_mkv_meta()
-                self.out_name.set(self._auto_name)
+            self._reset_mkv_meta()
+            self._refresh_auto_name()
         elif which == "de":
             self.de_path.set(p)
+            self._refresh_auto_name()
         else:
             self.video_path.set(p)
         self._probe(which, p)
+
+    def _refresh_auto_name(self):
+        """Dateinamen-Vorschlag neu bilden (Titel aus der anzupassenden Datei, Rest aus der Referenz) –
+        nur solange der Nutzer den Namen nicht selbst geändert hat."""
+        from .pipeline import default_name
+        en = self.en_path.get().strip()
+        if en and (not self.out_name.get() or self.out_name.get() == self._auto_name):
+            self._auto_name = default_name(en, self._code(self.adj_lang), self.de_path.get().strip())
+            self.out_name.set(self._auto_name)
 
     def _name_search(self):
         from . import namedialog as ND
@@ -1123,9 +1128,11 @@ class App(tk.Tk):
         others = [a.get("lang") for a in (self.en_info or {}).get("audio", [])] \
             if self.mux.get() and self.keep_orig.get() else []
         jobs = [{"key": j["iid"], "filename": os.path.basename(j["job"].en_path),
+                 "adj_filename": os.path.basename(j["job"].de_path or ""),
                  "video_path": j["job"].video_path or j["job"].en_path}
                 for j in self.jobs if j["status"] == "wartet"]
-        ctx = dict(filename=os.path.basename(en), video_path=self.video_path.get().strip() or en,
+        ctx = dict(filename=os.path.basename(en), adj_filename=os.path.basename(self.de_path.get().strip()),
+                   video_path=self.video_path.get().strip() or en,
                    fmt=self.fmt.get(), channels=ch, adj_lang=self._code(self.adj_lang), other_langs=others,
                    name=self.out_name.get(), tmdb_key=self.tmdb_key.get().strip(),
                    custom_tags=[t for t in self.custom_tags.get().split(",") if t.strip()],
@@ -1229,10 +1236,7 @@ class App(tk.Tk):
         if self._code(self.ref_lang) == self._code(self.adj_lang):
             messagebox.showwarning(APP, "Referenz- und Zielsprache sind gleich – das ist nur sinnvoll, wenn "
                                         "zwei Fassungen derselben Sprache angeglichen werden sollen.")
-        from .pipeline import default_name
-        if self.en_path.get() and (not self.out_name.get() or self.out_name.get() == self._auto_name):
-            self._auto_name = default_name(self.en_path.get(), self._code(self.adj_lang))
-            self.out_name.set(self._auto_name)
+        self._refresh_auto_name()
         self._langs_changed()
         self._update_default_choices()
         self._update_subs()
@@ -1828,7 +1832,7 @@ class App(tk.Tk):
             j = next(j for j in self.jobs if j.get("status") not in (None, "wartet"))
             from .pipeline import safe_name, default_name
             jb = j["job"]
-            msg = f"{safe_name(jb.out_name) or default_name(jb.en_path, jb.adj_lang)}: {sts[0]}"
+            msg = f"{safe_name(jb.out_name) or default_name(jb.en_path, jb.adj_lang, jb.de_path)}: {sts[0]}"
         else:
             n_ok = sum(1 for x in sts if x.startswith("fertig"))
             msg = f"{n_ok} von {len(sts)} Aufträgen fertig."

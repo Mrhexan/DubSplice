@@ -11,6 +11,7 @@ Folgen werden zuerst über den TITEL zugeordnet und erst dann über die Nummer, 
 unterscheiden sich (z. B. TVDB S2003E02, TMDB S01E02, Wikipedia P02)."""
 import difflib
 import json
+import os
 import re
 import subprocess
 import unicodedata
@@ -198,6 +199,63 @@ def parse_release(name, groups=None):
     return out
 
 
+REC_RX = re.compile(r"(?i)(\d{1,2}[._-]\d{1,2}[._-]\d{2,4}|\d{2}[._-]\d{2}[._ -]\d{2}[-_]\d{2}|tvoon|otrkey|"
+                    r"\.mpg\.|_tvoon_|\bhq\b\.avi|^\d+$|^(video|film|aufnahme|rec|track|title|vts)[ _.-]*[a-z]?\d*$)")
+
+
+def usable_title(name):
+    """Taugt der Dateiname als Titel-Quelle? (Nicht bei Rekorder-Namen wie
+    „MythBusters_14.03.10_20-15_dmax_60_TVOON_DE.mpg.HQ.avi“ oder „title_t00.mkv“.)"""
+    base = re.sub(r"\.[A-Za-z0-9]{2,4}$", "", os.path.basename(name or ""))
+    if not base or REC_RX.search(base):
+        return False
+    t = parse_release(base)["title"]
+    return len(re.findall(r"[^\W\d_]", t)) >= 3
+
+
+def merge_parsed(ref_name, adj_name="", groups=None):
+    """Angaben beider Dateinamen zusammenführen: Titel/Folgentitel/Jahr aus der anzupassenden Datei
+    (sofern brauchbar), Nummer aus ihr oder sonst aus der Referenz, Kennzeichen und Gruppe aus der Referenz.
+    Rückgabe: (zusammengeführt, Referenz, anzupassende oder None)."""
+    pr = parse_release(os.path.basename(ref_name or ""), groups)
+    pa = parse_release(os.path.basename(adj_name), groups) if adj_name and usable_title(adj_name) else None
+    m = dict(pr)
+    m["ep_ref"] = pr["ep_title"]          # Folgentitel der Referenz (oft englisch) – nur zum Suchen
+    if pa:
+        m["title"], m["year"] = pa["title"], pa["year"] or pr["year"]
+        m["ep_title"] = pa["ep_title"]
+        if pa["code"]:
+            for k in ("prefix", "season", "episode", "episode2", "code"):
+                m[k] = pa[k]
+        elif pr["code"]:
+            sp = re.split(r"\s+[-–]\s+", pa["title"], maxsplit=1)
+            if len(sp) == 2:
+                m["title"], m["ep_title"] = sp
+    return m, pr, pa
+
+
+def default_base(ref_name, adj_name=""):
+    """Vorschlag für den Dateinamen: Titel (und Folgentitel) aus der anzupassenden Fassung – sie ist die
+    deutsche –, Nummer notfalls und Kennzeichen (Auflösung, Quelle, Gruppe) aus der Referenz, denn Bild
+    und Datei stammen von dort. Taugt der Name der anzupassenden Datei nicht, bleibt der Referenz-Name."""
+    ref_base = os.path.splitext(os.path.basename(ref_name or ""))[0]
+    if not adj_name or not usable_title(adj_name):
+        return ref_base
+    pr = parse_release(os.path.basename(ref_name or ""))
+    pa = parse_release(os.path.basename(adj_name))
+    code = (pa["code"] or pr["code"]).upper() if (pa["code"] or pr["code"]) else ""
+    ep = pa["ep_title"] if pa["code"] or not pr["code"] else ""
+    title = pa["title"]
+    if not pa["code"] and pr["code"]:
+        sp = re.split(r"\s+[-–]\s+", title, maxsplit=1)    # „Serie - Folgentitel“ ohne Nummer
+        if len(sp) == 2:
+            title, ep = sp
+    year = pa["year"] or pr["year"]
+    sep = "." if ref_base.count(".") >= ref_base.count(" ") else " "
+    return build_name(title, year, code, ep, pr["tags"], pr["group"], sep=sep, umlauts=False,
+                      year_brackets=False, movie=not code)
+
+
 # ---------------------------------------------------------------------------
 # Kennzeichen aus der Datei selbst
 # ---------------------------------------------------------------------------
@@ -286,6 +344,7 @@ def clean_part(s, sep=".", umlauts=True):
         s = "".join(c for c in s if not unicodedata.combining(c))
     s = s.replace("&", " und ")
     s = re.sub(r"[\"'´`’‘“”„«»]", "", s)
+    s = re.sub(r"\s+[-–—]+\s+|[–—]", " ", s)          # „Serie – Untertitel“: Gedankenstrich weg
     s = re.sub(r"[<>:/\\|?*,;!]+", " ", s)
     s = re.sub(r"[ ._]+", " ", s).strip(" -")
     return s.replace(" ", sep) if sep != " " else s
@@ -484,7 +543,7 @@ def wiki_search(lang, query, kind=None):
     data = _wiki(lang, action="query", list="search", srsearch=query, srlimit=8)
     for r in (data.get("query") or {}).get("search") or []:
         t = r.get("title", "")
-        if re.match(r"(?i)^(liste der|list of)", t):
+        if _is_list_page(t):
             continue                    # Episodenlisten werden zur Serie nachgeladen
         snip = re.sub(r"<[^>]+>", "", r.get("snippet", ""))
         k = "movie" if re.search(r"(?i)\b(film|movie)\b", t + " " + snip) and not \
@@ -518,16 +577,24 @@ def _season_of(head):
     if re.search(r"pilot", h):
         m = re.search(r"(\d+)", re.sub(r"(19|20)\d{2}", "", h))
         return "P", int(m.group(1)) if m else 1
-    m = re.search(r"(?:staffel|season|series|serie)\s*(\d{1,4})", h) or re.search(r"(\d{1,4})\.\s*staffel", h)
+    m = re.search(r"(?:staffel|season|series|serie)\s*(\d{1,3})(?!\d)", h) or \
+        re.search(r"(\d{1,3})\.\s*staffel", h)
     if m:
         return "S", int(m.group(1))
     if re.search(r"special|sonder", h):
         return "S", 0
+    # Staffel nach Erscheinungsjahr: „2003“, „2003 season“, „Staffel 2003“, „Folgen 2003“
+    m = re.fullmatch(r"(?:(?:staffel|season|jahr|folgen|episoden)\s*)?((?:19|20)\d{2})(?:\s*(?:season|staffel))?",
+                     h.strip())
+    if m:
+        return "S", int(m.group(1))
     return None
 
 
-NUM_KEYS = ("episodenumber2", "nr_st", "nr_staffel", "nrst", "nr_s", "folge_st", "st_nr", "episodenumber")
-TITLE_KEYS = ("dt", "deutscher_titel", "titel_de", "title", "titel")
+NUM_KEYS = ("episodenumber2", "nrst", "nr_st", "nr_staffel", "nr_s", "folge_st", "st_nr", "episodenumber", "nr")
+# deutsche Titel zuerst ({{Episodenliste|Titel = Original|TitelDE = deutsch}}), sonst der normale Titel
+DE_TITLE_KEYS = ("titelde", "titel_de", "dt", "deutscher_titel")
+TITLE_KEYS = ("title", "titel")
 ORIG_KEYS = ("ot", "originaltitel", "original_titel", "altitle", "originaltitle")
 
 
@@ -574,21 +641,30 @@ def _templates(text):
             k += 1
         parts.append(cur)
         f = {}
+        pos = []
         for kv in parts[1:]:
             if "=" in kv:
                 key, v = kv.split("=", 1)
                 f[key.strip().lower().replace(" ", "_")] = v.strip()
-        if f:
+            else:
+                pos.append(kv.strip())
+        raw = parts[0].strip()
+        name = raw.lower()
+        if f or pos or name.startswith(":"):
+            f["_name"], f["_raw"], f["_pos"], f["_at"] = name, raw, pos, i
             out.append(f)
         if "{{" in body:
             out += _templates(body)        # z. B. {{Episode list}} innerhalb von {{Episode table|episodes=…}}
 
 
-def parse_episode_wikitext(text, source=""):
-    """Folgen aus einer Wikipedia-Episodenliste (englische {{Episode list}}-Vorlagen und deutsche Tabellen)."""
+def parse_episode_wikitext(text, source="", season=None, refs=None):
+    """Folgen aus einer Wikipedia-Episodenliste (Vorlagen {{Episode list}}, {{Episodenliste}} und Tabellen).
+    season: Staffel, falls die Seite selbst eine Staffel ist (ohne passende Überschriften).
+    refs: Liste, in die Verweise auf eigene Staffel-Seiten eingetragen werden ((Seite, Staffel), …)."""
     eps = []
+    refs = [] if refs is None else refs
     sections = re.split(r"(?m)^(={2,5}[^=\n]+={2,5})\s*$", text)
-    cur = None
+    cur = season
     for part in sections:
         mh = re.match(r"^={2,5}\s*([^=\n]+?)\s*={2,5}$", part.strip())
         if mh:
@@ -600,10 +676,19 @@ def parse_episode_wikitext(text, source=""):
             continue
         # Vorlagen: {{Episode list|EpisodeNumber2=…|Title=…}} (en), {{Episodenlisteneintrag|NR_ST=…|DT=…}} u. Ä.
         for f in _templates(part):
+            if f["_name"].startswith("episodenliste/verweis") and f["_pos"]:
+                refs.append((f["_pos"][0], cur))          # Staffel steht auf eigener Seite
+                continue
+            if f["_name"].startswith(":") and len(f["_raw"]) > 1:
+                refs.append((f["_raw"][1:].strip(), cur))  # {{:List of … pilot episodes}} wird eingebunden
+                continue
             n = next((f[k] for k in NUM_KEYS if f.get(k)), None)
             n = int(re.search(r"\d+", n).group(0)) if n and re.search(r"\d+", n) else None
+            de_t = _strip_wiki(next((f[k] for k in DE_TITLE_KEYS if f.get(k)), ""))
             t = _strip_wiki(next((f[k] for k in TITLE_KEYS if f.get(k)), ""))
             o = _strip_wiki(next((f[k] for k in ORIG_KEYS if f.get(k)), ""))
+            if de_t:
+                t, o = de_t, o or t
             if n is not None and (t or o):
                 eps.append(Episode(cur[0], cur[1], n, t or o, o if t else "", source))
         # deutsche Tabellen
@@ -650,28 +735,47 @@ def parse_episode_wikitext(text, source=""):
     return eps
 
 
+def _is_list_page(t):
+    return bool(re.match(r"(?i)^(liste der|list of)", t) or re.search(r"(?i)/(episodenliste|staffel \d+)$", t))
+
+
 def wiki_episodes(lang, cand):
-    """Folgen zur Serie: zuerst die eigene Episodenliste, sonst die Seite selbst."""
-    title = cand.title
-    pages = ([f"Liste der {title}-Episoden", f"Liste der Episoden von {title}"] if lang == "de"
-             else [f"List of {title} episodes"])
+    """Folgen zur Serie: zuerst die Episodenliste (de: „<Artikel>/Episodenliste“ oder „Liste der …-Episoden“,
+    en: „List of … episodes“), sonst die Seite selbst. Ausgelagerte Staffel-Seiten werden nachgeladen."""
+    title, art = cand.title, cand.sid or cand.title
+    if lang == "de":
+        pages = [f"{art}/Episodenliste", f"{title}/Episodenliste", f"Liste der {title}-Episoden",
+                 f"Liste der Episoden von {title}"]
+    else:
+        pages = [f"List of {art} episodes", f"List of {title} episodes"]
     try:
-        d = _wiki(lang, action="query", list="search", srlimit=5,
-                  srsearch=("Liste der Episoden " if lang == "de" else "List of episodes ") + title)
+        d = _wiki(lang, action="query", list="search", srlimit=8,
+                  srsearch=("Episodenliste " if lang == "de" else "List of episodes ") + title)
         for r in (d.get("query") or {}).get("search") or []:
             t = r.get("title", "")
-            if re.match(r"(?i)^(liste der|list of)", t) and t not in pages and \
-                    _norm(title)[:6] in _norm(t):
+            if _is_list_page(t) and t not in pages and _norm(title)[:6] in _norm(t):
                 pages.append(t)
     except Exception:
         pass
-    pages.append(cand.sid or title)
+    pages.append(art)
+    seen = set()
     for pg in pages:
+        if pg in seen:
+            continue
+        seen.add(pg)
         try:
             txt = _wikitext(lang, pg)
         except Exception:
             continue
-        eps = parse_episode_wikitext(txt, f"Wikipedia {lang.upper()}")
+        refs = []
+        eps = parse_episode_wikitext(txt, f"Wikipedia {lang.upper()}", refs=refs)
+        for sub, cur in refs[:40]:
+            sm = re.search(r"(?i)(?:staffel|season)\s*(\d{1,4})", sub)
+            season = ("S", int(sm.group(1))) if sm else cur
+            try:
+                eps += parse_episode_wikitext(_wikitext(lang, sub), f"Wikipedia {lang.upper()}", season)
+            except Exception:
+                pass
         if eps:
             cand.extra["episode_page"] = pg
             return eps
@@ -705,6 +809,11 @@ def title_score(a, b):
     jac = len(sa & sb) / max(1, min(len(sa), len(sb))) if sa and sb else 0.0
     seq = difflib.SequenceMatcher(None, na, nb).ratio()
     return max(jac * 0.95, seq)
+
+
+def match_hint(p):
+    """Suchtext für die Folge: deutscher Folgentitel, sonst der der Referenz."""
+    return p.get("ep_title") or p.get("ep_ref") or ""
 
 
 def match_episode(eps, hint="", season=None, episode=None, prefix=None):

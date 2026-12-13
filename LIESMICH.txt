@@ -117,6 +117,10 @@ BEDIENUNG
    - Als MKV mit Video ausgeben, Original-Spuren behalten, Name der neuen Spur,
      Haupt-Tonspur (spielt der Player automatisch), Dateiname, Zielordner.
    - "Name suchen …" neben dem Dateinamen (neu in 2.1), siehe NAME SUCHEN.
+   - Vorschlag für den Dateinamen (neu in 2.1): Titel und Folgentitel aus der
+     anzupassenden Datei, Nummer notfalls und Kennzeichen (Auflösung, Quelle, Gruppe)
+     aus der Referenz. Ist der Name der anzupassenden Datei unbrauchbar, bleibt der der
+     Referenz.
 
 3. Optionen
    - Lautstärke angleichen, Tempo (PAL) erkennen, Kapitelmarken, Hörproben + Bericht.
@@ -197,6 +201,9 @@ Vor dem Schreiben öffnet sich das Kontrollfenster:
 - Kante eines Stücks ziehen: das Stück wird länger, der Nachbar kürzer. Die Kante
   rastet an der leisesten Stelle ein, mit gedrückter Alt-Taste geht es frei.
 - Umschalt + ziehen: den Ton innerhalb eines Stücks früher/später schieben.
+- Feinziehen (neu in 2.1): Strg dazu gedrückt halten (auch mitten im Ziehen). Dann
+  bewegt sich Kante bzw. Ton nur 1 ms je Bildpunkt Mausweg – egal wie weit gezoomt ist –
+  und rastet nicht ein. So lässt sich jede Stelle millisekundengenau treffen.
 - Rechtsklick: Quelle wählen (anzupassende Spur / Referenz / Stille), Stück teilen.
 - "Alle kleinen Referenz-Stücke (unter 3 s) auf …": schnell alles zurück auf die
   anzupassende Spur. Strg+Z / Strg+Y = rückgängig / wiederholen.
@@ -269,7 +276,9 @@ NAME SUCHEN (neu in 2.1)
 ------------------------
 Reiter "2. Ausgabe" → "Name suchen …". Gesucht wird nur auf Knopfdruck.
 - Links stehen Vorschläge, getrennt nach Quelle: TMDB, Wikipedia (Deutsch und Englisch),
-  TVmaze und der Original-Dateiname. "fernsehserien.de im Browser öffnen" zeigt die
+  TVmaze und die Dateinamen (anzupassende Datei und Referenz). Gesucht wird mit dem Titel
+  der anzupassenden (z. B. deutschen) Datei; ist ihr Name unbrauchbar (z. B. eine
+  Rekorder-Aufnahme), mit dem der Referenz. "fernsehserien.de im Browser öffnen" zeigt die
   Seite dort zum Nachschauen an.
 - TMDB braucht einen eigenen, kostenlosen Schlüssel: Konto auf themoviedb.org anlegen,
   unter Einstellungen → API einen Schlüssel anfordern und unter "3. Optionen" →
@@ -278,8 +287,10 @@ Reiter "2. Ausgabe" → "Name suchen …". Gesucht wird nur auf Knopfdruck.
 - Bei Serien die Serie anklicken: Die Folgenliste wird geladen und die passende Folge
   wird über den TITEL gesucht (erst danach über die Nummer), denn die Zählweisen
   unterscheiden sich (z. B. S2003E02 in der Datei, S01E02 bei TMDB, P01E02 bei Wikipedia).
+  Wikipedia: deutsche Folgentitel aus der deutschen Episodenliste ("…/Episodenliste"),
+  Staffeln nach Überschrift – auch Jahre (2003 → S2003) und Pilotfolgen (P01).
   "… alle Folgen anzeigen" listet alle Folgen zum Selbstwählen.
-- Nummerierung frei wählbar: wie in der Original-Datei, wie bei TMDB / Wikipedia /
+- Nummerierung frei wählbar: wie in der anzupassenden Datei oder der Referenz, wie bei TMDB / Wikipedia /
   TVmaze, eigene oder keine. Titel, Folgentitel und Gruppe bleiben frei änderbar.
 - Rechts die Kennzeichen zum An- und Abwählen (Quelle, Video, Ton, Sprache, Edition,
   Streaming-Dienst). Vorbelegt aus dem Video (Auflösung, Codec, HDR/DV), aus dem

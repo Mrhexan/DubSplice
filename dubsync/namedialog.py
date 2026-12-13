@@ -33,7 +33,8 @@ class NameDialog(tk.Toplevel):
         self.q = queue.Queue()
         self.groups = N.all_tags(ctx.get("custom_tags") or ())
         st = ctx.get("settings") or {}
-        self.parsed = N.parse_release(ctx.get("filename") or "", self.groups)
+        self.parsed, self.p_ref, self.p_adj = N.merge_parsed(ctx.get("filename") or "",
+                                                             ctx.get("adj_filename") or "", self.groups)
         self.cands = {}                 # Baum-iid → Candidate
         self.ep_rows = {}               # Baum-iid → (Candidate, Episode)
         self.loaded = {}                # Quelle → (Candidate, [Episode]) zuletzt geladene Serie
@@ -234,13 +235,18 @@ class NameDialog(tk.Toplevel):
         self._prefill_info = (vt, at, lt)
 
     def _file_node(self):
-        p = self.parsed
         node = self.src_nodes["Dateiname"]
-        c = N.Candidate("Dateiname", p["title"], p["year"], "tv" if p["code"] else "movie")
-        iid = self.tree.insert(node, "end", text=f"{p['title'] or '(kein Titel erkannt)'}"
-                               + (f"  {p['code']}" if p["code"] else "") + (f" – {p['ep_title']}" if p["ep_title"]
-                                                                              else ""))
-        self.cands[iid] = c
+        rows = []
+        if self.p_adj:
+            rows.append(("Anzupassende Datei", self.p_adj))
+        rows.append(("Referenz-Datei", self.p_ref))
+        for lbl, p in rows:
+            c = N.Candidate("Dateiname", p["title"], p["year"], "tv" if p["code"] else "movie",
+                            extra={"parsed": p})
+            iid = self.tree.insert(node, "end", text=f"{lbl}: {p['title'] or '(kein Titel erkannt)'}"
+                                   + (f"  {p['code']}" if p["code"] else "")
+                                   + (f" – {p['ep_title']}" if p["ep_title"] else ""))
+            self.cands[iid] = c
 
     # ------------------------------------------------------------------ Suche
     def search(self):
@@ -324,7 +330,7 @@ class NameDialog(tk.Toplevel):
             self.loaded[cand.source] = (cand, cand.episodes)
             self._ids_from(cand)
             p = self.parsed
-            hits = N.match_episode(cand.episodes, p["ep_title"], p["season"], p["episode"], p["prefix"])
+            hits = N.match_episode(cand.episodes, N.match_hint(p), p["season"], p["episode"], p["prefix"])
             if not cand.episodes:
                 self.tree.insert(iid, "end", text="(keine Folgenliste gefunden)")
             for sc, ep in hits:
@@ -367,8 +373,10 @@ class NameDialog(tk.Toplevel):
             self.v_movie.set(c.kind == "movie")
             self._ids_from(c)
             if c.source == "Dateiname":
-                self.v_ep.set(self.parsed["ep_title"])
-                self.v_num.set(self._num_label("file"))
+                p = c.extra.get("parsed") or self.parsed
+                self.v_ep.set(p["ep_title"])
+                self.v_num.set(self._num_label("file_adj" if p is self.p_adj else "file"))
+                self._num_changed()
                 return
             if c.kind == "tv" and c.episodes is None:
                 self.tree.insert(iid, "end", text="… Folgen werden geladen")
@@ -429,8 +437,10 @@ class NameDialog(tk.Toplevel):
     def _refresh_nums(self):
         p = self.parsed
         opts = {}
-        if p["code"]:
-            opts[f"Original-Datei ({p['code']})"] = ("file", p["code"].upper())
+        if self.p_adj and self.p_adj["code"]:
+            opts[f"Anzupassende Datei ({self.p_adj['code'].upper()})"] = ("file_adj", self.p_adj["code"].upper())
+        if self.p_ref["code"]:
+            opts[f"Referenz-Datei ({self.p_ref['code'].upper()})"] = ("file", self.p_ref["code"].upper())
         for s in SRC_ORDER:
             ep = self.best.get(s)
             if ep is not None:
@@ -533,16 +543,20 @@ class NameDialog(tk.Toplevel):
             mkv_idx = ch.index(self._mkv_title())
         rows, missing = [], 0
         for j in jobs:
-            p = N.parse_release(j["filename"], self.groups)
+            p, pr, pa = N.merge_parsed(j["filename"], j.get("adj_filename") or "", self.groups)
             ep_t, code = p["ep_title"], p["code"].upper() if p["code"] else ""
+            if kind == "file" and pr["code"]:
+                code = pr["code"].upper()
+            elif kind == "file_adj" and pa and pa["code"]:
+                code = pa["code"].upper()
             hit = None
             if title_src:
-                h = N.match_episode(lists[title_src], p["ep_title"], p["season"], p["episode"], p["prefix"])
+                h = N.match_episode(lists[title_src], N.match_hint(p), p["season"], p["episode"], p["prefix"])
                 hit = h[0][1] if h else None
                 if hit:
                     ep_t = hit.title or hit.title_orig
             if kind in lists:
-                h = N.match_episode(lists[kind], hit.title_orig or hit.title if hit else p["ep_title"],
+                h = N.match_episode(lists[kind], hit.title_orig or hit.title if hit else N.match_hint(p),
                                     p["season"], p["episode"], p["prefix"])
                 if not h and hit:
                     h = N.match_episode(lists[kind], hit.title, None, None)

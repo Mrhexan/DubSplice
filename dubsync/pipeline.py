@@ -73,12 +73,19 @@ class Job:
     maxshift_min: float = 15.0
 
     def label(self):
-        name = safe_name(self.out_name) or default_name(self.en_path, self.adj_lang)
+        name = safe_name(self.out_name) or default_name(self.en_path, self.adj_lang, self.de_path)
         return f"{os.path.basename(self.en_path)}  ⇐  {os.path.basename(self.de_path)}   →  {name}"
 
 
-def default_name(en_path, adj_lang="de"):
-    return os.path.splitext(os.path.basename(en_path))[0] + f".{adj_lang.upper()}-angepasst"
+def default_name(en_path, adj_lang="de", de_path=""):
+    """Titel aus der anzupassenden (z. B. deutschen) Datei, Kennzeichen aus der Referenz – siehe
+    namesearch.default_base. Ohne brauchbaren Namen der anzupassenden Datei: Name der Referenz."""
+    try:
+        from .namesearch import default_base
+        base = default_base(en_path, de_path) or os.path.splitext(os.path.basename(en_path))[0]
+    except Exception:
+        base = os.path.splitext(os.path.basename(en_path))[0]
+    return base + f".{adj_lang.upper()}-angepasst"
 
 
 TS_FIX = "aresample=async=1:min_hard_comp=0.005"   # Lücken laut Zeitstempel mit Stille füllen
@@ -1814,7 +1821,7 @@ def run_job(job: Job, log, progress, debug=None, ask=None, review=None):
         ff.set_debug(None)
         if job.debug and dbg_lines:
             try:
-                stem = safe_name(job.out_name) or default_name(job.en_path, job.adj_lang)
+                stem = safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path)
                 os.makedirs(job.out_dir, exist_ok=True)
                 with open(os.path.join(job.out_dir, f"{stem}_Debug.log"), "w", encoding="utf-8") as f:
                     f.write(ff.anon("\n".join(dbg_lines)))
@@ -2750,7 +2757,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                      "Es wird als PCM verarbeitet; Atmos-/DTS:X-Objektdaten können nicht erhalten werden.")
     _disk_check(job, en_info, ea["duration"] or en_info["duration"], fmt, C, SR, bitrate, log, ask, 1 + len(extra),
                 ea=ea, da=da, review=want_review)
-    stem = safe_name(job.out_name) or default_name(job.en_path, job.adj_lang)
+    stem = safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path)
     os.makedirs(job.out_dir, exist_ok=True)
 
     # Zwischenordner gleich zu Beginn: dort landen auch die Kopien der Tonspuren
