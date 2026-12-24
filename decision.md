@@ -1,0 +1,163 @@
+# Entscheidungen
+
+Hier steht, warum DubSync so gebaut ist. Neue Einträge kommen ans Ende. Wird eine Entscheidung geändert, bleibt die alte stehen und bekommt den Vermerk **Ersetzt durch Nr. …**. Wie gearbeitet wird, steht in [agent.md](agent.md).
+
+Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir dafür in Kauf nehmen).
+
+## Grundlagen
+
+### 1. Ein Kern für alle Oberflächen
+24.12.2026
+- **Lage:** App, Browser und Kommandozeile sollen dasselbe Ergebnis liefern.
+- **Entscheidung:** Alles läuft über `pipeline.run_job`. Oberflächen sammeln nur Einstellungen und zeigen Ergebnisse.
+- **Preis:** Jede neue Einstellung muss an mehreren Stellen eingetragen werden.
+
+### 2. ffmpeg und numpy, sonst nichts
+24.12.2026
+- **Lage:** Die Einrichtung soll mit einem Doppelklick gelingen, auf Mac und Windows.
+- **Entscheidung:** Medien liest und schreibt ausschließlich ffmpeg, gerechnet wird mit numpy. Kein scipy, kein MKVToolNix.
+- **Preis:** Einiges ist selbst geschrieben, zum Beispiel die Prüfung der Verzahnung in `filecheck.py`.
+
+### 3. Browser-Oberfläche ohne Framework und nur für den eigenen Rechner
+24.12.2026
+- **Lage:** Filme sind groß und privat, eine Cloud kommt nicht in Frage.
+- **Entscheidung:** Ein kleiner Server aus der Standardbibliothek, nur unter `127.0.0.1` erreichbar und mit Schlüssel. HTML, CSS und JavaScript ohne Build-Schritt.
+- **Preis:** Kein Zugriff von anderen Geräten. Die Timeline mit Player gibt es nur in der App.
+
+### 4. Erst prüfen, dann an den Platz legen
+24.12.2026
+- **Lage:** Ein Abbruch beim Zusammenfügen konnte eine vorhandene Datei zerstören.
+- **Entscheidung:** Alles entsteht in einem Zwischenordner. Die fertige Datei wird neu eingelesen und kontrolliert, erst dann ersetzt sie eine ältere.
+- **Preis:** Vorübergehend etwa doppelter Speicherbedarf.
+
+## Zuordnen
+
+### 5. Das Bild entscheidet über Schnitte, der Ton über die genaue Lage
+24.12.2026
+- **Lage:** Reine Tonsuche fand Schnitte, wo keine waren. Reine Bildsuche ist nur auf ein Einzelbild genau, und in alten Aufnahmen liegt der Ton gegen das eigene Bild versetzt.
+- **Entscheidung:** Das Bild sagt, *ob* geschnitten wurde, der Ton, *wo genau* er liegt. Widersprechen sie sich bei einem kurzen Stück, entscheidet der Ton zwischen dem eigenen Versatz und dem der Nachbarn (`_ask_neighbours`).
+- **Preis:** Ohne gemeinsame Geräusche und ohne brauchbares Bild bleibt die Lage unsicher. Das wird gemeldet.
+
+### 6. Kein Treffer zählt allein
+24.12.2026
+- **Lage:** Filmmusik wiederholt sich. Einzelne sehr gute Treffer lagen am falschen Ort.
+- **Entscheidung:** Jede Messung braucht eine zweite, unabhängige Bestätigung. Überlappende Fenster gelten nicht als unabhängig. Wo möglich, wird zwischen bekannten Werten entschieden statt frei gesucht.
+- **Preis:** Manche richtige Stelle bleibt unbestätigt und wird vorsichtig behandelt.
+
+### 7. Verlorenen Ton aus der Datei lesen statt schätzen
+24.12.2026
+- **Lage:** Eine VHS-Digitalisierung verlor über den Film verteilt 33 Sekunden Ton. Nach dem Bild ausgerichtet, lag die Spur bis zu 29 Sekunden falsch.
+- **Entscheidung:** Aufnahmeprogramme hinterlassen in AVI-Dateien leere Ton-Blöcke. Diese werden an ihren Platz zurückgesetzt, danach läuft alles normal. Nur ohne solche Marken wird der Verlauf am Ton gemessen, mit dem Wissen, dass der Versatz dabei nur in eine Richtung wandern kann.
+- **Preis:** Zwei Wege für dasselbe Problem. Die Messung lag im Vergleich zu 97 % innerhalb von 0,15 s richtig und bleibt deshalb die Reserve.
+
+### 8. Originalton nur, wenn wirklich etwas fehlt
+24.12.2026
+- **Lage:** Der Benutzer will die Synchronfassung hören, nicht einen Wechsel der Sprache.
+- **Entscheidung:** Vor dem Einsetzen wird in der ersten und dann in der zweiten Fassung nachgesucht. Lücken bis 0,2 s werden mit der eigenen Spur überbrückt. Stille gibt es nur, wo auch die Referenz still ist. Läuft eine Fassung bei gleichem Versatz durch, bleibt sie, auch wenn ihr Bild gestört ist.
+- **Preis:** Im Zweifel bleibt Ton stehen, der vielleicht nicht ganz passt. Solche Stellen nennt die Diagnose.
+
+## Ton
+
+### 9. Nichts darf den Ton verschieben
+24.12.2026
+- **Lage:** Der Entrauscher von ffmpeg verschob den Ton um 25 ms.
+- **Entscheidung:** `restore.py` hat ein eigenes Verfahren ohne Versatz, `match.py` arbeitet mit symmetrischen Filtern. Tests prüfen das auf den Tonwert genau.
+- **Preis:** Eigener Code für etwas, das es fertig gäbe.
+
+### 10. Kopieren statt neu kodieren, wenn nichts zu schneiden ist
+24.12.2026
+- **Lage:** Jedes Neukodieren kostet Qualität.
+- **Entscheidung:** Gibt es nur einen Versatz und keine Änderung am Ton, werden die Pakete unverändert übernommen, und nur ihr Zeitstempel ändert sich.
+- **Preis:** Nur für AC3, E-AC3 und DTS und nur in MKV. Schwankt der Versatz um mehr als 10 ms, wird neu kodiert.
+
+### 11. Lauter ja, übersteuern nein
+24.12.2026
+- **Lage:** Synchronspuren sind oft viel leiser als das Original.
+- **Entscheidung:** Die Lautheit wird nach EBU R128 gemessen. Angehoben wird nur, soweit kein Wert übersteuert. Wird das Ziel nicht erreicht, steht es in der Diagnose.
+- **Preis:** Manchmal fehlen einige dB. Ein Limiter ist geplant.
+
+### 12. Eingesetzte Stücke klingen wie ihre Umgebung
+25.12.2026
+- **Lage:** Auch bei gleicher Lautstärke fällt ein Stück durch seine Klangfarbe auf.
+- **Entscheidung:** Der Unterschied wird an gemeinsamen Szenen gelernt, als Median über viele Stellen. Angewendet wird nur, was zwei unabhängige Hälften bestätigen. Ein erster Versuch mit Mittelwerten machte einen Film schlechter.
+- **Preis:** Kleine Unterschiede bleiben bestehen. Hall wird nicht angeglichen.
+
+## Prüfen und berichten
+
+### 13. Diagnose statt Warnliste
+24.12.2026
+- **Lage:** Ein guter Film konnte zwanzig Einzelwarnungen haben. Niemand wusste, was davon wichtig ist.
+- **Entscheidung:** `diagnose.py` fasst zusammen: was es ist, woran es liegt, was zu tun ist. Die Ampel folgt daraus. Grün heißt nichts zu tun, Gelb anhören, Rot so nicht verwenden.
+- **Preis:** Neue Hinweise müssen dort eingeordnet werden.
+
+### 14. Fehlalarme sind Fehler
+24.12.2026
+- **Lage:** Von 36 gemeldeten Pegelsprüngen waren 30 keine: Dieselbe Aufnahme lief weiter, nur der Film wurde lauter.
+- **Entscheidung:** Gemeldet wird nur, was an guten Filmen praktisch nie vorkommt. Was auch im Originalton steckt, zählt nicht.
+- **Preis:** Sehr kleine Mängel bleiben unerwähnt.
+
+### 15. Noten bestehen aus begründeten Abzügen
+25.12.2026
+- **Lage:** Eine nackte Zahl hilft nicht weiter.
+- **Entscheidung:** `quality.py` und `doctor.py` ziehen für jeden Befund Punkte ab und nennen ihn mit Zeit und Folge. Eine schlechte Teilnote lässt sich nicht wegmitteln.
+- **Preis:** Die Gewichte sind Ermessenssache. Eine Note ersetzt das Anhören nicht.
+
+### 16. Der Dub Doctor vergleicht mit dem Originalton
+25.12.2026
+- **Lage:** Ohne Vergleich lässt sich nicht sagen, ob Stille, Knacken oder Lautstärke zum Film gehören.
+- **Entscheidung:** Geprüft wird gegen die Originalspur derselben Datei. Fehlt sie, gibt es nur Noten für das, was sich allein messen lässt.
+- **Preis:** Filme mit nur einer Tonspur bekommen eine unvollständige Prüfung.
+
+### 17. Der Testclip ist ein echter kleiner Auftrag
+24.12.2026
+- **Lage:** Eine vereinfachte Vorschau hätte anders geklungen als später der Film.
+- **Entscheidung:** Es werden zwei Ausschnitte geschnitten, und der normale Ablauf rechnet darüber, mit allen Einstellungen.
+- **Preis:** Etwa eine halbe Minute Wartezeit. Lautstärke-Ziele gelten nur für den Ausschnitt.
+
+## Tests
+
+### 18. Künstliche Filme mit bekannter Wahrheit, dann echte
+24.12.2026
+- **Lage:** An echten Filmen kennt niemand den richtigen Versatz, künstliche verhalten sich zu brav.
+- **Entscheidung:** Tests erzeugen Filme mit eingebauten Fehlern und prüfen, ob sie gefunden werden. Schwellen werden zusätzlich an echten Filmen geeicht. Verwendet wird `unittest`, damit nichts installiert werden muss.
+- **Preis:** Die Tests rechnen einige Minuten. Echte Filme können aus rechtlichen Gründen nicht beiliegen.
+
+## Projekt
+
+### 19. Nur ungeschützte Quellen
+24.12.2026
+- **Entscheidung:** DVD-Ordner werden gelesen, verschlüsselte erkannt und abgelehnt. DubSync umgeht keinen Kopierschutz.
+
+### 20. Dateinamen erfinden nichts
+24.12.2026
+- **Lage:** Namen nach den „DL / Multi Audio Release Rules“ enthalten Angaben zu Quelle und Synchronfassung.
+- **Entscheidung:** Was nicht belegt ist, fehlt im Namen und heißt in der NFO „unknown“.
+
+### 21. Eigener Fork, klar gekennzeichnet
+24.12.2026
+- **Lage:** Die GPL verlangt, dass veränderte Fassungen als solche erkennbar sind.
+- **Entscheidung:** README und Fehlermeldungen von Benutzern gehören in dieses Repository, das Original wird genannt. Von dort wird nur abgeholt.
+- **Preis:** Der Update-Hinweis im Programm bezieht sich noch auf das Original.
+
+### 22. Öffentlich, aber nichts Persönliches
+24.12.2026
+- **Lage:** Jeder Commit wird sofort hochgeladen.
+- **Entscheidung:** Zwei Kontrollen vor Commit und Hochladen stoppen Filme, Protokolle und persönliche Angaben. Die gesuchten Wörter werden auf dem jeweiligen Rechner abgefragt und stehen nicht im Projekt.
+- **Preis:** Gelegentlich muss ein Muster nachgebessert werden. Text in Bildern erkennt die Sperre nicht.
+
+### 23. Eine Ideenliste als Quelle, die Webseite entsteht daraus
+24.12.2026
+- **Entscheidung:** Gepflegt wird nur `movie-dub-feature-audit.md`. Die HTML-Seite wird bei jedem Commit erzeugt. Ein Status gilt erst, wenn er am Code belegt ist.
+
+## Bewusst nicht gebaut
+
+Stand 25.12.2026. Neue Argumente sind willkommen.
+
+| Idee | Grund |
+|---|---|
+| Lippen mit dem Bild vergleichen | Bei Synchronfassungen passen sie nie ganz, das Ergebnis wäre unzuverlässig |
+| Dialog und Musik per KI trennen | Hinterlässt hörbare Reste und braucht ein großes Modell |
+| Hall entfernen | Klingt schnell künstlich |
+| Mehrere Rechner gleichzeitig | Ein Film dauert Minuten, der Aufwand lohnt sich nicht |
+| Dubletten suchen, Mediathek verwalten | Dafür gibt es bessere Programme |
+| Datenbank für Projekte | Erst sinnvoll, wenn sehr viele Filme verwaltet werden |

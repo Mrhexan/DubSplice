@@ -1,0 +1,103 @@
+# Arbeitsanleitung für KI-Helfer
+
+Diese Datei sagt, wie in diesem Projekt gearbeitet wird. Sie gilt für jeden Assistenten und hilft auch Menschen beim Einstieg. **Warum** etwas so ist, steht in [decision.md](decision.md), was schon geht und was fehlt, in der [Ideenliste](movie-dub-feature-audit.md).
+
+## Worum es geht
+
+DubSync setzt die Tonspur einer Filmfassung (meist Deutsch) auf das Bild einer anderen. Dies ist ein Fork von [xXMoMoHXx/DubSync](https://github.com/xXMoMoHXx/DubSync) unter der GPL v3, entwickelt auf dem Mac, Arbeitsbranch `macos`.
+
+| Begriff | Bedeutung |
+|---|---|
+| **Referenz** (`en`) | Fassung mit dem guten Bild. Sie bestimmt Bild und Länge. Die Sprache ist frei, `en` ist nur der Name im Code |
+| **Anzupassende Fassung** (`de`) | Datei mit dem gewünschten Ton |
+| **Zweite Fassung** (`alt`, `de2`) | füllt Szenen, die der ersten fehlen |
+| **Schnittliste** (`segs`) | Stücke der neuen Spur auf der Zeitachse der Referenz: `src` (`de`, `en`, `sil`), `a`, `b` in Sekunden, `gain` in dB |
+| **Versatz** (`d`) | Zeit in der anzupassenden Fassung = Zeit in der Referenz + `d` |
+
+## Regeln
+
+1. **Sprache:** Oberfläche, Kommentare, Fehlermeldungen, Commits und Dokumente sind deutsch. Texte sind kurz, ohne Fachjargon, und sagen, was zu tun ist.
+2. **Quelldateien nie verändern.** Alles entsteht in `_<Name>_tmp` neben dem Ziel und kommt erst nach der Schlusskontrolle an seinen Platz.
+3. **Nichts behaupten, was nicht geprüft ist.** Grenzen und ungetestete Fälle nennen, auch wenn das Ergebnis schlecht aussieht.
+4. **Erst messen, dann Schwellen setzen.** Jede Schwelle wird an künstlichen Filmen mit bekannter Wahrheit *und* an echten Filmen geeicht. Gute Filme müssen ohne Befund bleiben.
+5. **Commits nur auf ausdrücklichen Wunsch.** Ein Commit ist hier sofort öffentlich (siehe [Commit](#commit)).
+6. **Keine persönlichen Angaben** in Dateien, Beispielen, Commits oder Protokollen: keine echten Namen, Mailadressen, Benutzerordner. Auch keine Filme, Tondateien oder Berichte.
+7. **Keinen Kopierschutz umgehen.** Verschlüsselte DVDs werden erkannt und abgelehnt.
+8. **Neue Abhängigkeiten vermeiden.** Erlaubt sind Standardbibliothek, numpy, Pillow, ffmpeg und die vorhandene Spracherkennung. Kein scipy, kein Web-Framework, kein Build-Schritt für den Browser.
+
+## Befehle
+
+```bash
+./DubSync_starten.command --nur-einrichten      # .venv anlegen
+.venv/bin/python tests                          # alle Tests, Dateien laufen gleichzeitig
+.venv/bin/python tests sync doctor              # nur einzelne Gruppen
+.venv/bin/python tools/genauigkeit.py           # Messstand: wie genau wird zugeordnet?
+.venv/bin/python -m dubsync --help              # Kommandozeile
+.venv/bin/python -m dubsync --doctor film.mkv   # fertigen Film prüfen
+./DubSync_App_bauen.command </dev/null          # dist/DubSync.app bauen
+node --check dubsync/web/app.js                 # Syntax der Browser-Oberfläche
+```
+
+Eigene Browser-Sitzung zum Ausprobieren, getrennt von echten Einstellungen und Aufträgen:
+
+```bash
+APPDATA=/tmp/probe .venv/bin/python -c "from dubsync import webapp; webapp.main(['--no-open'])"
+```
+
+## Aufbau
+
+Alle Oberflächen rufen dieselbe Funktion auf: `pipeline.run_job(Job, log, progress, ask=…, review=…)`.
+
+```
+gui.py (tkinter) ─┐
+webapp.py + web/ ─┼─> pipeline.run_job ─> MKV, Bericht, Projektdatei
+cli.py ───────────┘
+```
+
+**Ablauf eines Auftrags** in `pipeline._run_job`: Dateien prüfen und Sprache hören, Ton und Bild einlesen, grobe Zuordnung (`_analyze`), Feinabgleich (`_fine`), Nachführung und Gegenproben (`_follow_*`, `_confirm_by_sound`, `_ask_neighbours`), Schnittliste (`_segments_sec`), Prüfpunkte (`checks.py`), Übergänge in Sprechpausen, Kontrolle durch den Benutzer, Schreiben (`_assemble`), Zusammenfügen (`output.py`), Schlusskontrolle (`_verify_output`), Diagnose und Bericht.
+
+| Bereich | Dateien |
+|---|---|
+| Zuordnen | `analysis.py` (Ton), `video.py` (Bild), `track.py` (wandernder Ton), `losses.py` (fehlender Ton), `anchor.py` (von Hand) |
+| Prüfen | `checks.py` (Prüfpunkte), `control.py` (Dialoge, Lücken), `diagnose.py` (Ursache und Empfehlung), `doctor.py` (fertige Filme), `quality.py` (Tonspuren bewerten), `filecheck.py` (Zeitstempel) |
+| Ton | `loudness.py`, `match.py` (Klangfarbe), `restore.py` (auffrischen), `speech.py` (Spracherkennung) |
+| Ein- und Ausgabe | `ff.py` (ffmpeg), `dvd.py`, `output.py`, `techinfo.py`, `release.py`, `report.py`, `clip.py` (Testclip), `compare.py` |
+| Oberflächen | `gui.py`, `editor.py`, `review.py`, `player.py`, `webapp.py`, `web/`, `cli.py`, `mac.py` |
+| Merken | `store.py` (Warteschlange, Verlauf, Profile) |
+
+## So wird etwas Neues eingebaut
+
+1. Verhalten zuerst an echten oder künstlichen Daten messen, dann bauen.
+2. Neue Einstellung: Feld in `pipeline.Job` mit Vorgabe, dann `cli.py`, `gui.py` (auch `_profile_vars` und gespeicherte Einstellungen), `webapp.py` (`SWITCHES` oder `CHOICES`), `web/index.html`, `web/app.js` (`BOXES` oder `SELECTS`) und `store.PROFILE`.
+3. Neuer Hinweis an den Benutzer: `warns.append(…)` **und** ein Eintrag in `diagnose.findings` mit Ursache und Empfehlung. Was dort niemand einordnet, erscheint im Wortlaut.
+4. Test schreiben. Er muss ohne die Änderung durchfallen, sonst prüft er nichts.
+5. Oberfläche ansehen: hell, dunkel, 390 Pixel breit.
+6. `README.md`, `LIESMICH.txt`, `movie-dub-feature-audit.md` und bei Grundsätzlichem `decision.md` nachführen.
+7. **Alle** Tests laufen lassen, nach der *letzten* Änderung. Dann App bauen.
+
+## Stolperfallen
+
+- **`ff.PCMStream.read`** hält nur einen Ringpuffer. Wer mehr als dessen Länge auf einmal liest, bekommt Nullen.
+- **Zeitversatz durch Filter:** `afftdn` und Kodierer verschieben den Ton. Nach jedem neuen Filter den Versatz auf den Tonwert genau prüfen.
+- **AC3 und MKV:** Der Kodierer-Vorlauf (256 Werte) steht im Container und geht beim Kopieren des Rohstroms verloren (`output._skipped`).
+- **Musik wiederholt sich.** Ein einzelner guter Treffer kann Zufall sein. Es braucht immer eine zweite, unabhängige Bestätigung.
+- **Gegenphasige Kanäle** löschen sich beim Mischen auf Mono aus. Pegel je Kanal messen.
+- **Browser:** Bei Auswahlfeldern kommt `input` vor `change`. Der Formular-Handler zeichnet bei `input` neu.
+- **Gemerkte Warteschlange:** Abgebrochene Testläufe hinterlassen Aufträge. Immer ein eigenes `APPDATA` verwenden.
+- **macOS:** `bash` ist Version 3.2. Zeilenenden nicht ändern, die `.bat`-Dateien brauchen CRLF.
+- **Abbruch:** Lange Schleifen fragen `ff.CANCEL` ab und werfen `ff.Cancelled`.
+- **Protokolle** laufen durch `ff.anon`, bevor sie gespeichert oder angezeigt werden.
+
+## Commit
+
+Einmalig je Arbeitskopie:
+
+```bash
+git config core.hooksPath tools/hooks
+```
+
+- `pre-commit` erneuert `movie-dub-feature-audit.html` (nie von Hand ändern) und lässt `tools/pruefen.py` laufen. Die Sperre stoppt Filme, Protokolle, persönliche Angaben, Zugangsdaten und Dateien über 3 MB.
+- `pre-push` prüft alles noch einmal. `post-commit` lädt den Branch hoch, wenn `dubsync.autopush` gesetzt ist.
+- Die Sperre nie mit `--no-verify` umgehen. Meldet sie etwas zu Unrecht, wird das Muster genauer gemacht.
+- Nachricht: eine Zeile, was sich für den Benutzer ändert, darunter Stichpunkte. Keine Mitautor-Zeilen und keine Werbung für Werkzeuge.
+- `upstream` ist das Original und nur zum Abholen da. Dorthin wird nichts hochgeladen.

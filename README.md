@@ -174,10 +174,12 @@ Fehler in dieser Fassung bitte [hier melden](https://github.com/Mrhexan/DubSync/
 ## Entwicklung
 
 ```bash
-.venv/bin/python tests          # alle Tests, etwa 6 Minuten
+.venv/bin/python tests          # alle Tests, 2 bis 3 Minuten
 .venv/bin/python tests sync     # nur eine Gruppe
 .venv/bin/python tools/genauigkeit.py   # misst, wie genau zugeordnet wird
 ```
+
+Wie hier gearbeitet wird, steht in [agent.md](agent.md), warum etwas so gebaut ist, in [decision.md](decision.md).
 
 Wer selbst Commits macht, schaltet am besten die Git-Hooks ein. Sie erneuern die Ideenliste und halten Filme, Protokolle und persönliche Angaben aus dem Repository heraus:
 
