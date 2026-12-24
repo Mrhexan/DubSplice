@@ -330,3 +330,63 @@ def track_offset(vE, vG, a, b, d):
         out.pop(0)
     out[-1] = (out[-1][0], b) + out[-1][2:]
     return out
+
+
+# ---------------------------------------------------------------------------
+# Umgeschnittene Fassungen: Einstellung für Einstellung zuordnen
+# ---------------------------------------------------------------------------
+SHOT_JUMP = 9.0         # Hürde für einen Wechsel des Versatzes (in „Bildern, die klar passen“)
+SHOT_NONE = 0.30        # so viel zählt ein Bild, das nirgends passt (dann bleibt die Referenz)
+
+
+def align_shots(vE, vG, a, b, lo, hi):
+    """Referenz a..b Bild für Bild den Stellen der anzupassenden Datei mit Versatz lo..hi zuordnen.
+
+    Die grobe Suche vergleicht 10-s-Blöcke; in umgeschnittenen Fassungen haben kurze Einstellungen aber eigene Versätze.
+    Gesucht ist die beste Folge über alle Bilder: Aussehen und Bewegung müssen passen, jeder Wechsel kostet etwas, und
+    wo nichts passt, ist „nicht vorhanden“ besser als ein falscher Treffer.
+    Rückgabe: [(von, bis, Versatz oder None, Güte 0..1)]"""
+    step = 1.0 / VFPS
+    t = np.arange(a, b, step)
+    off = np.arange(lo, hi + step / 2, step)
+    if len(t) < 5 or len(off) < 1:
+        return []
+    tg = np.arange(len(t) + len(off) - 1) * step + a + lo        # Bild n bei Versatz m = Rasterbild n + m
+    iE, iG = vE.idx(t), vG.idx(tg)
+    XE, XG = vE.vec[np.maximum(iE, 0)] * (iE >= 0)[:, None], vG.vec[np.maximum(iG, 0)] * (iG >= 0)[:, None]
+    ME, MG = _motion(vE, t), _motion(vG, tg)
+    look = XE @ XG.T
+    nE, nG = (ME ** 2).sum(1), (MG ** 2).sum(1)
+    k = VFPS
+    smooth = lambda x: np.convolve(np.pad(x, (k, k), mode="edge"), np.ones(2 * k + 1) / (2 * k + 1), mode="valid")
+    move = (ME @ MG.T) / (0.5 * (nE[:, None] + nG[None, :]) + smooth(nE)[:, None] + 2e-3)
+    rows = np.arange(len(t))[:, None]
+    cols = rows + np.arange(len(off))[None, :]
+    # Aussehen: gleiche Einstellung hat meist > 0,9; Bewegung entscheidet zwischen ähnlichen Einstellungen
+    score = np.clip((look[rows, cols] - 0.70) / 0.25, -1.0, 1.0) + 1.5 * move[rows, cols]
+    n = len(off)
+    S = np.concatenate([score[0], [SHOT_NONE]])
+    back = np.zeros((len(t), n + 1), np.int32)
+    here = np.arange(n + 1)
+    for i in range(1, len(t)):
+        m = int(np.argmax(S))
+        up = S[m] - SHOT_JUMP > S
+        back[i] = np.where(up, m, here)
+        S = np.where(up, S[m] - SHOT_JUMP, S)
+        S[:n] += score[i]
+        S[n] += SHOT_NONE
+    path = np.empty(len(t), int)
+    path[-1] = int(np.argmax(S))
+    for i in range(len(t) - 1, 0, -1):
+        path[i - 1] = back[i, path[i]]
+    cut = np.concatenate([[0], np.flatnonzero(np.diff(path)) + 1, [len(t)]])
+    out = []
+    for i, j in zip(cut, cut[1:]):
+        m = path[i]
+        x, y = float(t[i]), float(t[j - 1] + step)
+        if m == n:
+            out.append((x, y, None, 0.0))
+        else:
+            q = float(np.median(look[np.arange(i, j), np.arange(i, j) + m]))
+            out.append((x, y, float(off[m]), max(0.0, q)))
+    return out

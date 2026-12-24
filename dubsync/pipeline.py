@@ -1126,6 +1126,7 @@ def _detect_errors(job, ea, da, res, SR, layout, C, log, T, warns):
 
 
 SOUND_SHARE = 0.5      # ab diesem Anteil sicher verfolgter Zeit bestimmt der Ton den Versatz, sonst das Bild
+SOUND_WIDE = 1.3       # s: Suchbereich für Stücke, bei denen in der Nähe gar nichts passt
 SOUND_STEP = 0.024     # s: so fein wird eine Drift in kleine, unhörbare Schritte aufgeteilt
 SOUND_FAR = 40.0       # s: so weit gilt eine Linie über ihre letzte sichere Messung hinaus
 
@@ -1136,6 +1137,153 @@ def _read_sound(job, ea, da, res, T):
     return (ff.read_all_mono(job.en_path, ea["rel"], TK.SR, en_pre(job), progress=T.part(0.9, 0.93, "Tonverlauf: Referenz")),
             ff.read_all_mono(job.de_path, da["rel"], TK.SR, de_pre(job, res["ratio"], da),
                              progress=T.part(0.93, 0.96, "Tonverlauf: anzupassende Spur")))
+
+
+SHOT_SIDE = 25.0       # s: so weit wird links und rechts eines Schnitts Einstellung für Einstellung geprüft
+SHOT_SAME = 0.3        # s: so nah am bekannten Versatz gilt ein Bildtreffer als „dieselbe Stelle“
+
+
+def _fill_from_shots(res, sound, log):
+    """Rund um jeden Schnitt Einstellung für Einstellung nachsehen (video.align_shots).
+
+    In umgeschnittenen Fassungen liegen zwischen zwei erkannten Szenen oft kurze Einstellungen mit eigenem Versatz.
+    Ohne diesen Schritt würden sie mit Referenz-Ton gefüllt oder einer Nachbarszene zugeschlagen, obwohl der passende
+    Ton in der anzupassenden Fassung vorhanden ist."""
+    from . import track as TK
+    vE, vG = res.get("vE"), res.get("vG")
+    if vE is None or vG is None:
+        return
+    plan = [dict(p) for p in res["plan"]]
+    new, n_found, sec = [plan[0]], 0, 0.0
+
+    def heard(a, b, d):
+        """Bestätigt der Ton diesen Versatz im Bereich a..b? Dann hat er Vorrang vor dem Bild."""
+        m = TK.measure(*sound, [(a, b, d)])[0]
+        if m is None:
+            return False
+        mid = (m[1].shape[1] - 1) // 2
+        return int((m[1][:, mid - 20:mid + 21].max(1) >= TK.STRONG).sum()) >= 3
+    for B_ in plan[1:]:
+        A_ = new[-1]
+        dA, dB = A_["d_fine"], B_["d_fine"]
+        if B_.get("kind_in") in ("soft", "loss", "gain") or (B_["start"] - A_["end"] < 0.1 and abs(dB - dA) <= SHOT_SAME):
+            new.append(B_)
+            continue
+        a, b = max(A_["start"], A_["end"] - SHOT_SIDE), min(B_["end"], B_["start"] + SHOT_SIDE)
+        found = VID.align_shots(vE, vG, a, b, min(dA, dB) - 1.5, max(dA, dB) + 1.5)
+        near = lambda x, d: x[2] is not None and abs(x[2] - d) <= SHOT_SAME
+        ia = max((i for i, x in enumerate(found) if near(x, dA)), default=None)
+        ib = min((i for i, x in enumerate(found) if near(x, dB) and (ia is None or i > ia)), default=None)
+        if ia is None and ib is None:
+            new.append(B_)
+            continue
+        # fester Abstand Ton − Bild an dieser Stelle: aus den Nachbarn, deren Versatz schon stimmt
+        av = [d - found[i][2] for i, d in ((ia, dA), (ib, dB)) if i is not None]
+        av = float(np.mean(av))
+        left = found[ia][1] if ia is not None else A_["end"]
+        right = found[ib][0] if ib is not None else B_["start"]
+        if left < A_["end"] - 0.3 and heard(left, A_["end"], dA):
+            left = A_["end"]
+        if right > B_["start"] + 0.3 and heard(B_["start"], right, dB):
+            right = B_["start"]
+        left, right = max(left, A_["start"] + 0.1), min(right, B_["end"] - 0.1)
+        # In Dialogen mit Schnitt und Gegenschnitt sehen sich Einstellungen zum Verwechseln ähnlich. Deshalb zählt nur
+        # Material, das noch nirgends verwendet wird, und die Nachbarn dürfen einander nicht überlappen.
+        if right < left or (dB < dA and dA - dB < 60 and left + dA > right + dB + 0.1):
+            left, right = A_["end"], B_["start"]
+        used = [(q["start"] + q["d_fine"], q["end"] + q["d_fine"]) for q in new[:-1] + plan if q is not A_ and q is not B_
+                and q.get("pid") != A_.get("pid")]
+        used += [(A_["start"] + dA, left + dA), (right + dB, B_["end"] + dB)]
+        free = lambda x, y, d: sum(max(0.0, min(y + d, v) - max(x + d, u)) for u, v in used) <= 0.15
+        mids = []
+        for x, y, d, q in found:
+            x, y = max(x, left), min(y, right)
+            if d is None or y - x < 0.4 or q < 0.8 or not free(x, y, d + av):
+                continue
+            mids.append([x, y, d + av])
+        # Nie Ton wegnehmen, der schon zugeordnet war, ohne besseren dafür zu haben: Zeigt die Referenz dort nur ein
+        # anderes Bild, kann der Ton trotzdem stimmen
+        first = mids[0][0] if mids else B_["start"]
+        last = mids[-1][1] if mids else A_["end"]
+        left, right = max(left, min(A_["end"], first)), min(right, max(B_["start"], last))
+        if right < left:
+            left = right = A_["end"] if not mids else left
+        # Reste unter 0,3 s nicht mit Referenz-Ton füllen, sondern dem Nachbarn geben
+        pos = left
+        for m in mids:
+            if m[0] - pos < 0.3:
+                m[0] = pos
+            pos = m[1]
+        if right - pos < 0.3:
+            if mids:
+                mids[-1][1] = right
+            else:
+                left = right
+        A_["end"] = left
+        for x, y, d in mids:
+            new.append(dict(B_, start=x, end=y, d=d, d_fine=d, anchors=[], n_anchor=0, by_picture=True, kind_in="replace",
+                            pure_in=False, err=None, pid=1000 + len(new), bid_out=1000 + len(new), reorder=False))
+            n_found += 1
+            sec += y - x
+            ff.dbg(f"[Einstellungen] {ff.fmt_time(x)}–{ff.fmt_time(y)}: gefunden bei Versatz {d:+.2f} s "
+                   f"(Nachbarn {dA:+.2f} / {dB:+.2f})")
+        B_["start"] = right
+        if mids or right - left > 0.3:
+            B_["kind_in"], B_["pure_in"] = "replace", False
+        new.append(B_)
+    res["plan"] = [p for p in new if p["end"] - p["start"] > 0.05]
+    if n_found:
+        log(f"Umgeschnittene Stellen: {n_found} kurze Einstellung(en), zusammen {sec:.1f} s, in der anzupassenden Fassung "
+            "nachgefunden.")
+
+
+SENTENCE_MAX = 2.5     # s: so weit darf ein Schnitt verschoben werden, damit ein Satz ganz bleibt
+
+
+def _keep_sentences(res, sound, log):
+    """Schnitte zwischen zwei Stücken der anzupassenden Spur nicht mitten in einen Satz legen: Läuft links ein Satz über
+    den Schnitt, darf er ausreden; hat rechts einer schon begonnen, kommt er von Anfang an – sofern der andere dort
+    schweigt."""
+    from . import track as TK
+    try:
+        from faster_whisper.vad import VadOptions, get_speech_timestamps
+    except Exception:      # noqa: BLE001 – ohne Spracherkennung bleiben die Schnitte, wo das Bild sie zeigt
+        return
+    G, plan, moved = sound[1], res["plan"], 0
+    opt = VadOptions(min_silence_duration_ms=250, speech_pad_ms=60)
+
+    def talk(c, d):
+        """Sprachabschnitte um den Schnitt (Sekunden relativ zu c)."""
+        w = SENTENCE_MAX + 4.0
+        i0 = int((c + d - w) * TK.SR)
+        x = G[max(0, i0):int((c + d + w) * TK.SR)].astype(np.float32)
+        if len(x) < TK.SR:
+            return []
+        x = np.interp(np.arange(2 * len(x)) / 2, np.arange(len(x)), x).astype(np.float32)      # 8 -> 16 kHz
+        x /= max(0.05, float(np.abs(x).max()))
+        o = (max(0, i0) - (c + d) * TK.SR) / TK.SR
+        return [(v["start"] / 16000 + o, v["end"] / 16000 + o) for v in get_speech_timestamps(x, opt)]
+    for A_, B_ in zip(plan, plan[1:]):
+        if abs(B_["start"] - A_["end"]) > 0.02 or abs(A_["d_fine"] - B_["d_fine"]) <= SOFT_MAX:
+            continue
+        c = A_["end"]
+        L, R = talk(c, A_["d_fine"]), talk(c, B_["d_fine"])
+        busy = lambda V, u, v: sum(max(0.0, min(v, y) - max(u, x)) for x, y in V)
+        t = 0.0
+        over = next((v for v in L if v[0] < -0.15 and v[1] > 0.1), None)
+        early = next((v for v in R if v[0] < -0.1 and v[1] > 0.15), None)
+        if over and over[1] <= SENTENCE_MAX and busy(R, -0.1, over[1]) < 0.25:
+            t = over[1] + 0.05
+        elif early and -early[0] <= SENTENCE_MAX and busy(L, early[0], 0.1) < 0.25:
+            t = early[0] - 0.05
+        t = min(max(t, A_["start"] + 0.3 - c), B_["end"] - 0.3 - c)
+        if abs(t) > 0.1:
+            ff.dbg(f"[Satz] Schnitt bei {ff.fmt_time(c)} um {t:+.2f} s verschoben, damit ein Satz ganz bleibt")
+            A_["end"] = B_["start"] = c + t
+            B_["pure_in"], B_["kind_in"] = False, "replace"
+            moved += 1
+    if moved:
+        log(f"{moved} Schnitt(e) verschoben, damit Sätze ganz bleiben.")
 
 
 def _confirm_by_sound(res, sound, log):
@@ -1151,6 +1299,26 @@ def _confirm_by_sound(res, sound, log):
     ff.dbg(f"[Tonkontrolle] sicher verfolgt {share * 100:.0f} % der Zeit")
     if share < SOUND_SHARE:
         return
+    # Stücke ganz ohne Treffer: weiter weg suchen. Auf alten Bändern kann der Ton fast eine Sekunde gegen das Bild
+    # verschoben sein; dann stimmt der Bildabgleich, und der Ton ist trotzdem falsch. Meist gilt der Versatz des Nachbarn.
+    far = [k for k, ls in enumerate(lines) if not ls and plan[k]["end"] - plan[k]["start"] > 6]
+    wide = TK.measure(*sound, [(plan[k]["start"], plan[k]["end"], plan[k]["d_fine"]) for k in far], reach=SOUND_WIDE)
+    for k, m in zip(far, wide):
+        if m is None:
+            continue
+        d = plan[k]["d_fine"]
+        found = [x for x in TK.follow(m, 0.0, d) if x["sure"] and x["n"] >= 4]
+        if not found:
+            mid = (m[1].shape[1] - 1) // 2
+            for nb in (k - 1, k + 1):
+                if 0 <= nb < len(plan) and 0.02 < abs(plan[nb]["d_fine"] - d) < SOUND_WIDE - 0.01:
+                    i = mid + int(round((plan[nb]["d_fine"] - d) * 1000))
+                    hit = m[0][m[1][:, i - 3:i + 4].max(1) >= TK.STRONG] + TK.WIN / 2
+                    if len(hit) >= 3:
+                        found = [dict(a=plan[k]["start"], b=plan[k]["end"], t0=0.0, d0=plan[nb]["d_fine"], slope=0.0,
+                                      n=len(hit), sure=True, first=float(hit[0]), last=float(hit[-1]))]
+                        break
+        lines[k] = found
     new, fixed = [], []
     for p, ls in zip(plan, lines):
         parts = []
@@ -1523,7 +1691,9 @@ def seg_gain(res, segs, i):
         vals = [min(vals, key=lambda v: abs(v[0] - gg))] if gg is not None else vals
     if vals:
         g = float(np.average([v for v, n in vals], weights=[n for v, n in vals]))
-        if gg is not None and abs(g - gg) > 10:      # unplausibel weit weg vom ganzen Film
+        # Unplausibel weit weg vom ganzen Film – aber nur, wenn wenig gemessen wurde: Die Lautstärke alter Aufnahmen
+        # schwankt über den Film stark, und Einschübe müssen zu ihrer direkten Umgebung passen
+        if gg is not None and abs(g - gg) > 10 and sum(n for _, n in vals) < 100:
             ff.dbg(f"[Lautheit] {ff.fmt_time(s['a'])}: Messung {g:+.1f} dB unplausibel – Grundunterschied "
                    f"{gg:+.1f} dB")
             g = gg
@@ -1752,7 +1922,10 @@ def _speech_transitions(job, res, segs, log, T, warns):
             c0 = s["b"]
             ivA, ivB = masks.get(("deA", k)), masks.get(("deB", k))
             ivE = (masks.get(("enA", k)) or []) + (masks.get(("enB", k)) or [])
-            if ivA is not None and ivB is not None:
+            if res.get("vE") is not None:
+                # Der Schnitt sitzt am Bild; Referenz-Ton würde hier nur vorhandenen Ton überdecken
+                nxt["xf"] = max(nxt.get("xf", xmin), 0.08)
+            elif ivA is not None and ivB is not None:
                 inA, inB = _clear(ivA, c0 - 0.02) == 0, _clear(ivB, c0 + 0.02) == 0
                 if inA or inB:
                     t1, c1, g1, e1 = _best_cut(max(s["a"] + 0.5, c0 - ext), c0, c0, ivA, ivE)
@@ -3096,7 +3269,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         _detect_errors(job, ea, da, res, SR, layout, C, log, T, warns)
         if not drifting:
             _follow_picture(res, log)
+            _fill_from_shots(res, sound, log)
             _confirm_by_sound(res, sound, log)
+        _keep_sentences(res, sound, log)
         del sound
         for p in res["plan"]:
             if p["n_anchor"] == 0 and not p.get("by_picture"):

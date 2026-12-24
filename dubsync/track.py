@@ -19,10 +19,10 @@ STRONG = 6.0            # ab dieser Güte bestätigt ein Fenster die Linie einde
 SLOPES = np.concatenate([[0.0], np.arange(-1200, 1201, 100) * 1e-6])    # Steigungen, die probiert werden
 
 
-def _curves(E, G, ts, d):
+def _curves(E, G, ts, d, reach=REACH):
     """Güte je Fenster und Versatz (Raster 1 ms): float32[Fenster, Versatz]."""
-    n_off = int(round(2 * REACH * 1000)) + 1
-    L, M = int(WIN * SR), int(REACH * SR)
+    n_off = int(round(2 * reach * 1000)) + 1
+    L, M = int(WIN * SR), int(reach * SR)
     N = 1 << int(np.ceil(np.log2(2 * L + 2 * M)))
     f = np.fft.rfftfreq(N, 1 / SR)
     band = (f >= 80) & (f <= 3800)
@@ -84,12 +84,12 @@ def _path(C):
     return float(S.max()), p
 
 
-def measure(E, G, ranges):
+def measure(E, G, ranges, reach=REACH):
     """Messkurven je Bereich. ranges: [(von, bis, bekannter Versatz)]"""
     out = []
     for a, b, d in ranges:
         ts = np.arange(a + 0.1, b - WIN - 0.1, HOP)
-        out.append((ts, _curves(E, G, ts, d)) if len(ts) >= 3 else None)
+        out.append((ts, _curves(E, G, ts, d, reach)) if len(ts) >= 3 else None)
     return out
 
 
@@ -121,7 +121,7 @@ def follow(meas, slope, d):
     _, p = _path(Z)
     sh = np.round((ts - ts[0]) * slope * 1000).astype(int)
     col = (p + sh) % n                                  # zurück auf das Raster der Messung
-    off = d - REACH + col / 1000
+    off = d - (n - 1) / 2000 + col / 1000
     z = C[np.arange(len(ts)), col]
     # Sprung: Wechsel um mehr als 2 ms gegenüber der Linie (auch wenn sie am Rand des Suchbereichs umläuft)
     dev = np.abs(np.diff(off) - slope * np.diff(ts))
