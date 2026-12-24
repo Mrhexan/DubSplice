@@ -42,6 +42,7 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur passend zurecht, f
 - **Fehlende, zusätzliche und umgestellte Szenen** werden erkannt – auch Werbeblöcke in TV-Aufnahmen
 - **Bildabgleich** *(neu in 1.8)*: Haben beide Dateien ein Video, vergleicht DubSync auch das Bild – Schnitte werden so auch in langen Dialogszenen ohne Musik gefunden und auf den Kameraschnitt gelegt. Andere Auflösung, schwarze Balken und Senderlogos stören nicht
 - **NTSC und PAL** *(neu in 1.8)*: 3:2-Pulldown, Halbbilder und variable Bildraten werden berücksichtigt – eine PAL-Fassung lässt sich an eine NTSC-Quelle anpassen und umgekehrt
+- **Versatz wird am Bild nachgeführt:** Fehlen in einer alten Kopie an Klebestellen einzelne Bilder samt Ton, gleicht DubSync das aus – auch wenn der Ton beider Fassungen zu verschieden zum Messen ist
 - **Auf Bruchteile einer Millisekunde synchron**, PAL-Fassungen (4 % schneller) werden ausgeglichen
 - **Empfangsfehler** in TV-Aufnahmen (fehlende Millisekunden, Aussetzer, Knackser): übernehmen, ersetzen oder glätten – DubSync fragt beim Start, ob es eine TV-Aufnahme ist *(neu in 1.9)*
 - **Nie einfach Stille:** Fehlt etwas, wird erst nachgesucht, dann Referenz-Ton eingesetzt – Stille nur, wo die Referenz selbst still ist *(neu in 1.9)*
@@ -75,6 +76,21 @@ Voraussetzung: **Windows 10/11 (64 Bit)**. Python muss nicht vorher installiert 
    - Spracherkennung und ffmpeg
    - auf Nachfrage: GPU-Unterstützung (nur NVIDIA) und eine eigenständige `DubSync.exe` – danach kann alles nicht mehr Benötigte gelöscht werden
 3. Empfohlen: Menü **Hilfe → Selbsttest**
+
+### Im Browser
+
+`DubSync_Browser.command` (macOS) bzw. `DubSync_Browser.bat` (Windows, nach der Einrichtung) öffnet DubSync als Seite im Browser. Gerechnet wird auf dem eigenen Rechner, nichts wird hochgeladen, und aus dem Netzwerk ist die Seite nicht erreichbar.
+
+Enthalten sind Dateiauswahl, die wichtigsten Einstellungen, Warteschlange, Fortschritt und die Kontrolle unsicherer Stellen mit Bild und Hörprobe. Timeline, Staffeln, „Name suchen“, weitere Spuren und das Laden von Projekten gibt es nur in der Desktop-App.
+
+### macOS
+
+Voraussetzung: Python 3.11 bis 3.13 mit Tk (z. B. von [python.org](https://www.python.org/downloads/macos/)) und ffmpeg (`brew install ffmpeg`). Mit [Homebrew](https://brew.sh) bietet die Startdatei an, beides zu installieren.
+
+1. `DubSync_starten.command` doppelklicken – richtet alles ein und startet DubSync. Blockiert macOS die Datei: Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“
+2. Optional: `DubSync_App_bauen.command` baut eine eigenständige `dist/DubSync.app` (ffmpeg muss installiert bleiben)
+
+Unterschiede zu Windows: Cmd statt Strg, Option statt Alt, Ctrl+Klick = Rechtsklick; Mitteilungen und Dock statt Infobereich; die Spracherkennung rechnet auf dem Prozessor.
 
 Ausführliche Anleitung: [LIESMICH.txt](LIESMICH.txt)
 

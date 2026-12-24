@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DubSync</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="top">
+  <img src="/icon.png" alt="" width="36" height="36">
+  <h1>DubSync</h1>
+  <span id="version" class="soft"></span>
+  <button id="quit" class="quiet">DubSync beenden</button>
+</header>
+<main>
+  <p id="banner" class="banner" role="alert" hidden></p>
+  <section id="attention" aria-live="polite"></section>
+
+  <form id="new" autocomplete="off">
+    <h2>Neuer Auftrag</h2>
+    <div class="lanes">
+      <div class="lane ref" id="lane-en"></div>
+      <div class="lane adj" id="lane-de"></div>
+    </div>
+    <p id="compare" class="soft"></p>
+
+    <div class="grid">
+      <label class="wide">Name der neuen Datei
+        <input id="out_name" type="text" spellcheck="false"></label>
+      <label class="wide">Zielordner
+        <span class="with-button"><input id="out_dir" type="text" spellcheck="false">
+        <button type="button" id="pick-dir">Ordner wählen</button></span></label>
+      <label>Tonformat <select id="fmt"></select></label>
+      <label>Kanäle <select id="channels">
+        <option value="auto">Wie anzupassende Spur</option><option value="stereo">Stereo</option>
+        <option value="5.1">5.1</option><option value="7.1">7.1</option><option value="mono">Mono</option></select></label>
+    </div>
+
+    <fieldset class="tv">
+      <legend>Ist die anzupassende Fassung eine TV-Aufnahme?</legend>
+      <label><input type="radio" name="tv" value="1"> Ja, mit dem Receiver aufgenommen</label>
+      <label><input type="radio" name="tv" value="0" checked> Nein (DVD, Blu-ray, Streaming)</label>
+      <span id="tv-hint" class="soft"></span>
+    </fieldset>
+
+    <details>
+      <summary>Weitere Einstellungen</summary>
+      <div class="checks">
+        <label><input type="checkbox" id="review"> Vor dem Schreiben unsichere Stellen zeigen</label>
+        <label><input type="checkbox" id="mux_mkv"> Als MKV mit Bild speichern</label>
+        <label><input type="checkbox" id="keep_orig"> Originalton und Untertitel behalten</label>
+        <label><input type="checkbox" id="loudness"> Lautstärke angleichen</label>
+        <label><input type="checkbox" id="speech_cuts"> Übergänge in Sprechpausen legen</label>
+        <label><input type="checkbox" id="video_match"> Auch das Bild vergleichen</label>
+      </div>
+      <div class="grid">
+        <label>Empfindlichkeit <select id="sensitivity"><option value="normal">Normal</option>
+          <option value="tolerant">Tolerant, für alte Filme</option></select></label>
+        <label>Untertitel für eingefügte Stellen <select id="subs_mode"><option value="none">Keine</option>
+          <option value="auto">Automatisch erstellen</option></select></label>
+      </div>
+    </details>
+    <div class="go"><button class="primary" id="start">Tonspur anpassen</button>
+      <p id="form-error" class="error" role="alert"></p></div>
+  </form>
+
+  <section>
+    <h2>Aufträge</h2>
+    <p id="empty" class="soft">Noch keine Aufträge. Wähle oben zwei Fassungen desselben Films.</p>
+    <ul id="jobs"></ul>
+  </section>
+  <details id="logbox"><summary>Protokoll</summary><pre id="log" tabindex="0"></pre></details>
+</main>
+
+<dialog id="files" aria-labelledby="files-title">
+  <h2 id="files-title"></h2>
+  <nav id="places" aria-label="Orte"></nav>
+  <form id="goto"><input id="path" type="text" aria-label="Pfad" spellcheck="false"><button>Öffnen</button></form>
+  <p id="files-error" class="error" role="alert"></p>
+  <ul id="entries"></ul>
+  <div class="row end"><button type="button" id="files-close">Abbrechen</button>
+    <button type="button" class="primary" id="use-dir">Diesen Ordner nehmen</button></div>
+</dialog>
+<script src="/app.js"></script>
+</body>
+</html>

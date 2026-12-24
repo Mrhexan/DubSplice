@@ -104,6 +104,36 @@ DubSync_starten.bat ausführen. ffmpeg und geladene Modelle werden übernommen (
 einem aufgeräumten EXE-Ordner), die Einstellungen bleiben erhalten.
 
 
+DUBSYNC IM BROWSER
+------------------
+DubSync_Browser.command (Mac) oder DubSync_Browser.bat (Windows, nach der Einrichtung)
+doppelklicken: DubSync öffnet sich als Seite im Browser. Gerechnet wird auf deinem
+Rechner, nichts wird hochgeladen, und andere Geräte kommen nicht darauf.
+
+Unsichere Stellen zeigt die Seite vor dem Schreiben mit Bild, Hörprobe und Auswahl.
+Scheitert erst das Schreiben, setzt "Noch einmal versuchen" auf der fertigen Analyse auf.
+Beenden: oben rechts "DubSync beenden". Nur den Tab zu schließen beendet DubSync nicht.
+Timeline, Staffeln, "Name suchen", weitere Spuren und "Projekt laden" gibt es nur in der
+Desktop-App.
+
+
+DUBSYNC AUF DEM MAC
+-------------------
+Benötigt werden Python 3.11 bis 3.13 mit Tk (z. B. von python.org) und ffmpeg. Mit
+Homebrew (brew.sh) bietet die Startdatei an, beides zu installieren.
+
+1. DubSync_starten.command doppelklicken: richtet alles ein und startet DubSync.
+   Blockiert macOS die Datei: Systemeinstellungen → Datenschutz & Sicherheit →
+   "Dennoch öffnen".
+2. Auf Wunsch DubSync_App_bauen.command: baut dist/DubSync.app. ffmpeg muss
+   installiert bleiben.
+
+Was in dieser Anleitung anders ist: Cmd statt Strg, Option statt Alt, Ctrl+Klick =
+Rechtsklick, Dock und Mitteilungen statt Infobereich. Die Spracherkennung rechnet auf
+dem Prozessor. Einstellungen liegen in ~/Library/Application Support/DubSync by MoMoH,
+bei der App auch die geladenen Modelle.
+
+
 BEDIENUNG
 ---------
 1. Quellen
