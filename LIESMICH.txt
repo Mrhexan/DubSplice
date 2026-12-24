@@ -116,7 +116,8 @@ allen Unterordnern. Mehrere Wörter müssen alle im Namen vorkommen.
 
 Unsichere Stellen zeigt die Seite vor dem Schreiben mit Bild, Hörprobe und Auswahl. Unter
 "Alle Schnitte ansehen und verschieben" lässt sich jeder Schnitt um bis zu 4 s verschieben.
-"Zwei fertige Fassungen vergleichen" zeigt, wo sich zwei Tonspuren zum selben Film
+Oben liegen beide Fassungen als Filmstreifen mit Bildern aus den Dateien, die Länge im
+richtigen Verhältnis. "Fassungen vergleichen" zeigt, wo sich zwei Tonspuren zum selben Film
 unterscheiden und welche dort besser ist (Desktop-App: Menü Datei).
 Scheitert erst das Schreiben, setzt "Noch einmal versuchen" auf der fertigen Analyse auf.
 Beenden: oben rechts "DubSync beenden". Nur den Tab zu schließen beendet DubSync nicht.
@@ -167,7 +168,7 @@ BEDIENUNG
      anzupassenden Datei, Nummer notfalls und Kennzeichen (Auflösung, Quelle, Gruppe)
      aus der Referenz. Ist der Name der anzupassenden Datei unbrauchbar, bleibt der der
      Referenz.
-   - "Release-Regeln …" (im Browser: "Name nach Release-Regeln"): bildet den Dateinamen nach
+   - "Release-Regeln …" (im Browser: Reiter "Release-Regeln"): bildet den Dateinamen nach
      den "DL / Multi Audio Release Rules" und schreibt neben die MKV eine NFO und die
      Spurdaten (.release.json). Bild- und Tonquelle liest DubSync aus den Dateinamen, sonst
      bitte auswählen. Was unbekannt bleibt, fehlt im Namen und heißt in der NFO "unknown".
@@ -175,7 +176,7 @@ BEDIENUNG
      {resolution} {source} {codec} {dl} {language} {processing} {group}.
    - "Spuren auswählen …": Originalton und Untertitel einzeln übernehmen, in eine andere
      Reihenfolge bringen, umbenennen und kennzeichnen (Standard im Player, Forced,
-     Kommentar, Hörgeschädigte, Audiodeskription). Im Browser: "Spuren der neuen Datei".
+     Kommentar, Hörgeschädigte, Audiodeskription). Im Browser: Reiter "Spuren".
 
    Schnelltest: Datei → "Ist das derselbe Film?" sagt in etwa 20 Sekunden, ob die beiden
    Dateien zusammenpassen. Beim Start prüft DubSync das ebenfalls und fragt nach.

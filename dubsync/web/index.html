@@ -7,51 +7,83 @@
 <link rel="icon" href="/icon.png">
 <link rel="stylesheet" href="/app.css">
 </head>
-<body>
+<body data-mode="adapt">
 <header class="top">
-  <img src="/icon.png" alt="" width="36" height="36">
+  <img src="/icon.png" alt="" width="32" height="32">
   <h1>DubSync</h1>
-  <span id="version" class="soft"></span>
+  <nav aria-label="Ansicht"><button type="button" id="mode-adapt" aria-current="page">Tonspur anpassen</button><button type="button" id="mode-compare">Fassungen vergleichen</button></nav>
   <button id="quit" class="quiet">DubSync beenden</button>
 </header>
 <main>
-  <p id="banner" class="banner" role="alert" hidden></p>
+  <p id="banner" role="alert" hidden></p>
   <section id="attention" aria-live="polite"></section>
 
   <form id="new" autocomplete="off">
-    <h2>Neuer Auftrag</h2>
-    <div class="lanes">
+    <section class="table adapt" aria-label="Die zwei Fassungen">
       <div class="lane ref" id="lane-en"></div>
       <div class="lane adj" id="lane-de"></div>
-    </div>
-    <div class="row"><p id="compare" class="soft"></p>
-      <button type="button" id="pair" hidden>Ist das derselbe Film?</button>
-      <progress id="pair-bar" class="short" max="1" value="0" aria-label="Fortschritt" hidden></progress><span id="pair-text" role="status"></span></div>
-    <div id="second" class="second"></div>
+      <div class="ruler" id="ruler" aria-hidden="true"></div>
+      <div class="tools">
+        <div class="row"><p id="compare"></p>
+          <button type="button" id="pair" hidden>Ist das derselbe Film?</button>
+          <progress id="pair-bar" class="short" max="1" value="0" aria-label="Fortschritt" hidden></progress><span id="pair-text" role="status"></span></div>
+        <div id="second" class="second"></div>
+      </div>
+    </section>
 
-    <div class="grid">
-      <label class="wide">Name der neuen Datei
-        <input id="out_name" type="text" spellcheck="false"></label>
-      <label class="wide">Zielordner
+    <div class="settings adapt">
+      <div class="tabs" role="tablist" aria-label="Einstellungen">
+        <button type="button" role="tab" id="tab-file" aria-controls="p-file" aria-selected="true">Neue Datei</button>
+        <button type="button" role="tab" id="tab-tracks" aria-controls="p-tracks" aria-selected="false" tabindex=-1>Spuren</button>
+        <button type="button" role="tab" id="tab-sound" aria-controls="p-sound" aria-selected="false" tabindex=-1>Ton</button>
+        <button type="button" role="tab" id="tab-check" aria-controls="p-check" aria-selected="false" tabindex=-1>Genauigkeit</button>
+        <button type="button" role="tab" id="tab-rules" aria-controls="p-rules" aria-selected="false" tabindex=-1>Release-Regeln <span id="rules-sum"></span></button>
+      </div>
+<div class="sheet" role="tabpanel" id="p-file" aria-labelledby="tab-file">
+<div class="grid"><label class="wide">Name der neuen Datei
+        <input id="out_name" type="text" spellcheck="false"></label><label class="wide">Zielordner
         <span class="with-button"><input id="out_dir" type="text" spellcheck="false">
-        <button type="button" id="pick-dir">Ordner wählen</button></span></label>
-      <label>Tonformat <select id="fmt"></select></label>
-      <label>Kanäle <select id="channels">
+        <button type="button" id="pick-dir">Ordner wählen</button></span></label><label>Tonformat <select id="fmt"></select></label><label>Kanäle <select id="channels">
         <option value="auto">Wie anzupassende Spur</option><option value="stereo">Stereo</option>
-        <option value="5.1">5.1</option><option value="7.1">7.1</option><option value="mono">Mono</option></select></label>
-    </div>
-
-    <fieldset class="tv">
+        <option value="5.1">5.1</option><option value="7.1">7.1</option><option value="mono">Mono</option></select></label></div>
+<fieldset class="tv">
       <legend>Ist die anzupassende Fassung eine TV-Aufnahme?</legend>
       <label><input type="radio" name="tv" value="1"> Ja, mit dem Receiver aufgenommen</label>
       <label><input type="radio" name="tv" value="0" checked> Nein (DVD, Blu-ray, Streaming)</label>
       <span id="tv-hint" class="soft"></span>
     </fieldset>
-
-    <details id="rules">
-      <summary>Name nach Release-Regeln <span id="rules-sum" class="soft"></span></summary>
-      <label class="switch"><input type="checkbox" id="rules-on"> Dateinamen nach den „DL / Multi Audio Release Rules“ bilden und NFO mit Spurdaten schreiben</label>
-      <div id="rules-body" class="grid">
+</div>
+<div class="sheet" role="tabpanel" id="p-tracks" aria-labelledby="tab-tracks" hidden>
+<div class="checks"><label><input type="checkbox" id="mux_mkv"> Als MKV mit Bild speichern</label><label><input type="checkbox" id="keep_orig"> Originalton und Untertitel behalten</label></div>
+<div class="grid"><label class="wide">Tonspuren benennen <select id="track_names">
+          <option value="">Namen lassen, neue Spur heißt „… (angepasst)“</option>
+          <option value="german">Nach Sprache: Deutsch, Englisch …</option>
+          <option value="native">Nach Sprache, jeweils in ihr selbst: Deutsch, English …</option></select></label></div>
+<div id="tracks-box" hidden><h3>In der neuen Datei <span id="tracks-sum" class="soft"></span></h3><ul id="tracks"></ul></div>
+<button type="button" class="quiet" id="tracks-reset" hidden>Zurück zur Vorgabe</button>
+<p id="tracks-none" class="soft">Wähle oben den Film mit dem Bild, dann stehen hier seine Spuren.</p>
+</div>
+<div class="sheet" role="tabpanel" id="p-sound" aria-labelledby="tab-sound" hidden>
+<div class="grid"><label class="wide">Lautstärke der neuen Spur <select id="boost">
+          <option value="">Unverändert</option>
+          <option value="max">So laut wie möglich, ohne zu übersteuern</option>
+          <option value="3">3 dB lauter</option><option value="6">6 dB lauter</option>
+          <option value="9">9 dB lauter</option></select></label><div class="wide field restore"><label for="restore">Alten Ton auffrischen: Rauschen, Brummen, Knackser</label>
+          <span class="with-button"><select id="restore"><option value="">Nein</option>
+            <option value="light">Vorsichtig</option><option value="strong">Kräftig, für sehr verrauschte Aufnahmen</option></select>
+          <button type="button" id="hear-before">Vorher anhören</button>
+          <button type="button" id="hear-after">Nachher anhören</button></span></div><label>Ganze Spur verschieben (ms, + ist später) <input type="number" id="shift_ms" min="-2000" max="2000" step="10" value="0"></label></div>
+<div class="checks"><label><input type="checkbox" id="loudness"> Eingefügte Stellen in der Lautstärke angleichen</label></div>
+</div>
+<div class="sheet" role="tabpanel" id="p-check" aria-labelledby="tab-check" hidden>
+<div class="checks"><label><input type="checkbox" id="review"> Vor dem Schreiben unsichere Stellen zeigen</label><label><input type="checkbox" id="dialog_check"> Dialoge und eingefügte Stellen einzeln nachprüfen</label><label><input type="checkbox" id="video_match"> Auch das Bild vergleichen</label><label><input type="checkbox" id="speech_cuts"> Übergänge in Sprechpausen legen</label></div>
+<div class="grid"><label>Empfindlichkeit <select id="sensitivity"><option value="normal">Normal</option>
+          <option value="tolerant">Tolerant, für alte Filme</option></select></label><label>Untertitel für eingefügte Stellen <select id="subs_mode"><option value="none">Keine</option>
+          <option value="auto">Automatisch erstellen</option></select></label></div>
+</div>
+<div class="sheet" role="tabpanel" id="p-rules" aria-labelledby="tab-rules" hidden>
+<label class="switch"><input type="checkbox" id="rules-on"> Dateinamen nach den „DL / Multi Audio Release Rules“ bilden und NFO mit Spurdaten schreiben</label>
+<div id="rules-body" class="grid">
         <label>Videoquelle <select id="r-video_source"></select></label>
         <label>Gruppe <input type="text" id="r-group" spellcheck="false"></label>
         <label>Ursprüngliche Tonquelle <select id="r-audio_source"></select></label>
@@ -64,55 +96,19 @@
         <label class="wide">Aufbau des Namens <input type="text" id="r-template" spellcheck="false"></label>
         <p id="rules-note" class="wide soft" role="status"></p>
       </div>
-    </details>
-    <details id="tracks-box" hidden>
-      <summary>Spuren der neuen Datei <span id="tracks-sum" class="soft"></span></summary>
-      <ul id="tracks"></ul>
-      <button type="button" class="quiet" id="tracks-reset" hidden>Zurück zur Vorgabe</button>
-    </details>
-    <details id="more">
-      <summary>Weitere Einstellungen</summary>
-      <div class="checks">
-        <label><input type="checkbox" id="review"> Vor dem Schreiben unsichere Stellen zeigen</label>
-        <label><input type="checkbox" id="mux_mkv"> Als MKV mit Bild speichern</label>
-        <label><input type="checkbox" id="keep_orig"> Originalton und Untertitel behalten</label>
-        <label><input type="checkbox" id="loudness"> Eingefügte Stellen in der Lautstärke angleichen</label>
-        <label><input type="checkbox" id="speech_cuts"> Übergänge in Sprechpausen legen</label>
-        <label><input type="checkbox" id="video_match"> Auch das Bild vergleichen</label>
-        <label><input type="checkbox" id="dialog_check"> Dialoge und eingefügte Stellen einzeln nachprüfen</label>
-      </div>
-      <div class="grid">
-        <label>Empfindlichkeit <select id="sensitivity"><option value="normal">Normal</option>
-          <option value="tolerant">Tolerant, für alte Filme</option></select></label>
-        <label>Untertitel für eingefügte Stellen <select id="subs_mode"><option value="none">Keine</option>
-          <option value="auto">Automatisch erstellen</option></select></label>
-        <label class="wide">Tonspuren benennen <select id="track_names">
-          <option value="">Namen lassen, neue Spur heißt „… (angepasst)“</option>
-          <option value="german">Nach Sprache: Deutsch, Englisch …</option>
-          <option value="native">Nach Sprache, jeweils in ihr selbst: Deutsch, English …</option></select></label>
-        <label class="wide">Lautstärke der neuen Spur <select id="boost">
-          <option value="">Unverändert</option>
-          <option value="max">So laut wie möglich, ohne zu übersteuern</option>
-          <option value="3">3 dB lauter</option><option value="6">6 dB lauter</option>
-          <option value="9">9 dB lauter</option></select></label>
-        <label>Ganze Spur verschieben (ms, + ist später) <input type="number" id="shift_ms" min="-2000" max="2000" step="10" value="0"></label>
-        <div class="wide restore"><label for="restore">Alten Ton auffrischen: Rauschen, Brummen, Knackser</label>
-          <span class="with-button"><select id="restore"><option value="">Nein</option>
-            <option value="light">Vorsichtig</option><option value="strong">Kräftig, für sehr verrauschte Aufnahmen</option></select>
-          <button type="button" id="hear-before">Vorher anhören</button>
-          <button type="button" id="hear-after">Nachher anhören</button></span></div>
-      </div>
-    </details>
-    <div class="go"><button class="primary" id="start">Tonspur anpassen</button>
-      <p id="form-error" class="error" role="alert"></p></div>
+</div>
+      <div class="go"><button class="primary" id="start">Tonspur anpassen</button>
+        <p id="form-error" class="error" role="alert"></p></div>
+    </div>
   </form>
 
-  <section>
+  <section class="jobs adapt">
     <h2>Aufträge</h2>
-    <p id="empty" class="soft">Noch keine Aufträge. Wähle oben zwei Fassungen desselben Films.</p>
+    <p id="empty" class="soft">Hier erscheinen deine Filme, während DubSync rechnet und wenn sie fertig sind.</p>
     <ul id="jobs"></ul>
   </section>
-  <section id="versus">
+
+  <section class="versus">
     <h2>Zwei fertige Fassungen vergleichen</h2>
     <p class="soft">Zeigt, wo sich zwei Tonspuren zum selben Film unterscheiden und welche dort besser ist.</p>
     <div class="row"><button type="button" id="vs-a">Fassung A wählen</button><button type="button" id="vs-b">Fassung B wählen</button>

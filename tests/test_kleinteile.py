@@ -1,6 +1,7 @@
 """Dialog-Kontrolle, Auffrischen, DVD-Zeiten und die Browser-Schnittstelle."""
 import json
 import os
+import re
 import threading
 import urllib.error
 import urllib.request
@@ -126,6 +127,21 @@ class Browser(Fall):
         self.assertEqual(self.ask("config")[0], 200)
         self.assertEqual(self.ask("config", **{"X-DubSync": "falsch"})[0], 403)
         self.assertEqual(self.ask("config", Host="boese.example")[0], 403)
+
+    def test_bild_fuer_den_filmstreifen(self):
+        q = self.path("q.mkv")
+        rich_file(q, self.dir)
+        self.assertEqual(WA.still(q, 2)[:2], b"\xff\xd8")             # JPEG
+        for path, t in ((q, 999), (q, "x"), (self.path("fehlt.mkv"), 1)):
+            with self.assertRaises(WA.Problem):
+                WA.still(path, t)
+
+    def test_oberflaeche_vollstaendig(self):
+        """Jedes Element, das app.js anspricht, muss es in der Seite genau einmal geben."""
+        read = lambda n: open(os.path.join(WA.WEB, n), encoding="utf-8").read()
+        ids = re.findall(r'id="([^"]+)"', read("index.html"))
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(set(re.findall(r'\$\("([\w-]+)"\)', read("app.js"))) - set(ids), set())
 
     def test_suche(self):
         os.makedirs(self.path("Filme", "Tief"))

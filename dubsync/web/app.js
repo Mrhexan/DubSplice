@@ -41,30 +41,54 @@ const left = s => s == null ? "" : s < 60 ? "noch unter 1 Minute" : `noch etwa $
 // ---------------------------------------------------------------- Zwei Fassungen
 let conf = { langs: [], formats: [], settings: {} };
 const pick = { en: null, de: null, de2: null };
-const LANE = { en: { title: "Referenz", hint: "bestimmt Länge und Bild", lang: "ref_lang" },
-               de: { title: "Anzupassende Fassung", hint: "ihr Ton wird passend geschnitten", lang: "adj_lang" } };
+const LANE = { en: { title: "Referenz", hint: "Bestimmt Länge und Bild", pick: "Film mit dem guten Bild wählen" },
+               de: { title: "Anzupassende Fassung", hint: "Ihr Ton wird passend geschnitten", pick: "Fassung mit dem gewünschten Ton wählen" } };
 const lang = {}, track = { en: 0, de: 0, de2: 0 };
 let nameTouched = false, dirTouched = false;
 
+// Zwölf Bilder aus dem Film, gleichmäßig verteilt; sie erscheinen, sobald sie da sind
+const STILLS = 12, stills = new Map();
+function filmstrip(w, f) {
+  const box = h("span", { className: "stills", "aria-hidden": "true" });
+  if (!f.video) return box;
+  const had = stills.get(w);
+  if (had?.path !== f.path) {
+    had?.pics.forEach(p => p.then(URL.revokeObjectURL, () => {}));
+    stills.set(w, { path: f.path, pics: Array.from({ length: STILLS }, (_, i) =>
+      get("still", { path: f.path, t: (f.duration * (i + .5) / STILLS).toFixed(1) }).then(b => URL.createObjectURL(b))) });
+  }
+  for (const pic of stills.get(w).pics) {
+    const gap = h("i");
+    box.append(gap);
+    pic.then(u => gap.replaceWith(h("img", { src: u, alt: "" })), () => {});
+  }
+  return box;
+}
+function drawRuler(longest) {
+  const step = [30, 60, 300, 600, 900, 1800, 3600].find(s => longest / s <= ($("ruler").clientWidth < 640 ? 4 : 10)) || 7200;
+  $("ruler").replaceChildren(...Array.from({ length: longest ? Math.floor(longest * .97 / step) + 1 : 0 }, (_, i) => {
+    const e = h("span", {}, clock(i * step).replace(/:00$/, longest > 1200 ? "" : ":00"));
+    e.style.left = `${i * step / longest * 100}%`;
+    return e;
+  }));
+}
 function drawLanes() {
   const longest = Math.max(pick.en?.duration || 0, pick.de?.duration || 0);
   for (const w of ["en", "de"]) {
     const f = pick[w], L = LANE[w];
     const open = () => browse("file", `${L.title} wählen`, (f || pick.en || pick.de)?.dir || conf.last_dir, p => choose(w, p));
-    let main;
-    if (f) {
-      main = h("button", { type: "button", className: "lane-fill", title: `${f.path}\nKlicken, um eine andere Datei zu wählen`, onclick: open }, f.name);
-      main.style.width = `${longest ? Math.max(5, f.duration / longest * 100) : 100}%`;
-    } else main = h("button", { type: "button", className: "lane-pick", onclick: open }, "Datei wählen");
+    const strip = f ? h("button", { type: "button", className: "strip", title: f.path, "aria-label": `${L.title}: ${f.name}. Andere Datei wählen`, onclick: open },
+      filmstrip(w, f), h("span", { className: "edge" }, f.name))
+      : h("button", { type: "button", className: "strip blank", onclick: open }, h("strong", {}, L.pick));
+    if (f) strip.style.width = `${Math.max(5, f.duration / longest * 100)}%`;
     const sel = h("select", { "aria-label": `Sprache der Fassung: ${L.title}`, onchange: e => { lang[w] = e.target.value; suggest(); } },
       ...conf.langs.map(([c, n]) => h("option", { value: c, selected: c === lang[w] }, n)));
     const tr = h("select", { "aria-label": `Tonspur: ${L.title}`, disabled: !f, onchange: e => { track[w] = +e.target.value; } },
       ...(f ? f.audio.map(a => h("option", { value: a.rel, selected: a.rel === track[w] }, "Tonspur " + a.text)) : [h("option", {}, "Tonspur")]));
-    $("lane-" + w).replaceChildren(
-      h("div", { className: "lane-head" }, h("h3", {}, L.title),
-        h("span", { className: "soft" }, f ? [clock(f.duration), f.video || "nur Ton"].join(", ") : L.hint)),
-      h("div", { className: "lane-track" }, main), h("div", { className: "lane-set" }, sel, tr));
+    $("lane-" + w).replaceChildren(h("div", { className: "plate" }, h("h3", {}, L.title),
+      h("p", { className: "soft" }, f ? [clock(f.duration), f.video || "nur Ton"].join(", ") : L.hint), sel, tr), h("div", { className: "lane-track" }, strip));
   }
+  drawRuler(longest);
   let t = "";
   if (pick.en && pick.de) {
     const d = pick.en.duration - pick.de.duration;
@@ -101,9 +125,11 @@ function resetTracks() {
 }
 function drawTracks(focus) {
   $("tracks-box").hidden = !tracks.length || !$("mux_mkv").checked;
+  $("tracks-none").hidden = !$("tracks-box").hidden;
+  $("tracks-none").textContent = $("mux_mkv").checked ? "Wähle oben den Film mit dem Bild, dann stehen hier seine Spuren." : "Ohne MKV entsteht nur die neue Tonspur als eigene Datei.";
   const n = k => tracks.filter(t => t.on && t.kind !== "sub" === k).length;
   $("tracks-sum").textContent = `${n(true)} Ton, ${n(false)} Untertitel${tracksTouched ? ", eigene Auswahl" : ""}`;
-  $("tracks-reset").hidden = !tracksTouched;
+  $("tracks-reset").hidden = !tracksTouched || $("tracks-box").hidden;
   const change = (fn, key) => () => { fn(); tracksTouched = true; drawTracks(key); };
   $("tracks").replaceChildren(...tracks.map((t, i) => {
     const sub = t.kind === "sub", isNew = t.kind === "new", id = t.kind + t.rel, same = o => o && (o.kind === "sub") === sub;
@@ -163,7 +189,7 @@ async function suggest() {
   clearTimeout(nameTimer);
   $("rules-body").classList.toggle("off", !$("rules-on").checked);
   document.querySelectorAll(".r2").forEach(e => { e.hidden = !pick.de2; });
-  $("rules-sum").textContent = $("rules-on").checked ? "eingeschaltet" : "";
+  $("rules-sum").textContent = $("rules-on").checked ? "(an)" : "";
   if (!(pick.en && pick.de)) return;
   const no = ++nameNo;
   let r;
@@ -173,8 +199,8 @@ async function suggest() {
   } catch (e) { if (no === nameNo) $("rules-note").textContent = e.message; return; }
   if (no !== nameNo) return;
   if (!nameTouched) $("out_name").value = r.name;
-  $("rules-note").textContent = !release() ? "" : (r.missing.length ? `Noch unbekannt und deshalb nicht im Namen: ${r.missing.join(", ")}. ` : "") +
-    (nameTouched ? `Vorschlag: ${r.name}. Du hast den Namen selbst geändert; leere das Feld, um ihn zu übernehmen.` : "");
+  $("rules-note").replaceChildren(...!release() ? [] : [h("strong", {}, r.name), (r.missing.length ? `Noch unbekannt und deshalb nicht im Namen: ${r.missing.join(", ")}. ` : "") +
+    (nameTouched ? "Du hast den Namen unter „Neue Datei“ selbst geändert; leere das Feld dort, um diesen zu übernehmen." : "")]);
   for (const [id, found] of [["r-video_source", r.video_source], ["r-audio_source", r.audio_source]])
     $(id).options[0].textContent = found ? `Erkannt: ${found}` : "Unbekannt";
 }
@@ -357,7 +383,7 @@ function cutLane(segs, dur, refName, adjName, marks = []) {
   // kurze Stücke zuletzt und mindestens sichtbar breit zeichnen
   for (const s of [...segs].sort((x, y) => (y.b - y.a) - (x.b - x.a))) svg.append(rect(s.a, s.b, s.src, 2));
   for (const m of marks) svg.append(rect(m.a, m.b, "mark", 6));
-  return [svg, h("div", { className: "key" }, ...parts.map(([s, n]) => h("span", { className: s }, `${n} ${clock(sum(s), sum(s) < 60)}`)))];
+  return [h("div", { className: "cutstrip" }, svg), h("div", { className: "key" }, ...parts.map(([s, n]) => h("span", { className: s }, `${n} ${clock(sum(s), sum(s) < 60)}`)))];
 }
 const coarse = ([n, all]) => n ? h("p", { className: "light gelb" }, (n === all ? "Der Feinabgleich hat bei keinem Stück gegriffen." :
   `Der Feinabgleich hat bei ${n} von ${all} Stücken nicht gegriffen.`) + " Der Ton kann dort hörbar neben dem Bild liegen, bitte Dialoge prüfen.") : null;
@@ -525,6 +551,26 @@ $("vs-go").addEventListener("click", async () => {
   $("vs-go").disabled = false; $("vs-busy").hidden = $("vs-stop").hidden = true;
 });
 
+addEventListener("resize", () => drawRuler(Math.max(pick.en?.duration || 0, pick.de?.duration || 0)));
+
+// ---------------------------------------------------------------- Ansichten und Reiter
+for (const m of ["adapt", "compare"]) $("mode-" + m).addEventListener("click", () => {
+  document.body.dataset.mode = m;
+  for (const x of ["adapt", "compare"]) $("mode-" + x).toggleAttribute("aria-current", false);
+  $("mode-" + m).setAttribute("aria-current", "page");
+});
+const TABS = [...document.querySelectorAll("[role=tab]")];
+function openTab(t) {
+  for (const x of TABS) { x.setAttribute("aria-selected", x === t); x.tabIndex = x === t ? 0 : -1; $(x.getAttribute("aria-controls")).hidden = x !== t; }
+}
+TABS.forEach((t, i) => {
+  t.addEventListener("click", () => openTab(t));
+  t.addEventListener("keydown", e => {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (d) { const n = TABS[(i + d + TABS.length) % TABS.length]; openTab(n); n.focus(); }
+  });
+});
+
 // ---------------------------------------------------------------- Laufend aktualisieren
 let logNo = 0, sigs = new Map(), stopped = false, polling = null;
 function poll() { return polling ||= refresh().finally(() => { polling = null; }); }
@@ -564,13 +610,13 @@ $("quit").addEventListener("click", attempt(async () => {
   if (!confirm(s.busy ? "Es läuft noch ein Auftrag. Trotzdem abbrechen und DubSync beenden?" : "DubSync beenden?")) return;
   stopped = true;
   await post("quit", { force: true });
-  document.querySelector("main").replaceChildren(h("p", { className: "banner" }, "DubSync ist beendet. Du kannst diese Seite schließen."));
+  document.querySelector("main").replaceChildren(h("p", { id: "banner" }, "DubSync ist beendet. Du kannst diese Seite schließen."));
   $("quit").hidden = true;
 }));
 (async () => {
   try { conf = await get("config"); }
   catch (e) { $("new").hidden = true; return banner(e.message); }
-  $("version").textContent = "Version " + conf.version;
+  document.querySelector("h1").title = "Version " + conf.version;
   $("fmt").replaceChildren(...conf.formats.map(f => h("option", { value: f }, f)));
   lang.en = conf.settings.ref_lang; lang.de = conf.settings.adj_lang;
   for (const k of SELECTS) $(k).value = conf.settings[k];

@@ -208,6 +208,27 @@ def inspect(path):
                        for a in info["audio"]], tracks=O.track_list(info) if v else [])
 
 
+_stills = threading.Semaphore(4)
+
+
+def still(path, t):
+    """Kleines Bild aus einem Film für den Filmstreifen."""
+    path = os.path.abspath(os.path.expanduser(str(path or "")))
+    try:
+        t = float(t)
+    except (TypeError, ValueError):
+        raise Problem("Ungültige Zeitangabe.") from None
+    if not os.path.isfile(path) or not 0 <= t < 1e6:
+        raise Problem("An dieser Stelle gibt es kein Bild.")
+    with _stills:
+        p = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{t:.1f}", "-i", path, "-map", "0:V:0", "-frames:v", "1", "-vf",
+                            "scale=w='trunc(180*dar/2)*2':h=180", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "5", "pipe:1"],
+                           capture_output=True, check=False, timeout=60, **ff._POPEN_KW)
+    if not p.stdout:
+        raise Problem("An dieser Stelle gibt es kein Bild.")
+    return p.stdout
+
+
 def open_path(path, reveal=False):
     if not os.path.exists(path):
         raise Problem("Diese Datei gibt es nicht mehr.")
@@ -879,6 +900,7 @@ ROUTES = {
     ("GET", "browse"): lambda s, q: browse(q.get("path")),
     ("GET", "search"): lambda s, q: search(q.get("path"), q.get("q"), q.get("kind") == "dir"),
     ("GET", "inspect"): lambda s, q: inspect(q.get("path")),
+    ("GET", "still"): lambda s, q: (still(q.get("path"), q.get("t")), "image/jpeg"),
     ("POST", "name"): lambda s, q: suggest_name(q),
     ("POST", "pair"): lambda s, q: s.queue.pair_start(q),
     ("GET", "sound"): lambda s, q: (s.queue.sound(q.get("t")), "audio/wav"),
