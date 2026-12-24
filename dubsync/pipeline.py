@@ -1,5 +1,6 @@
 """Gesamtablauf eines Auftrags: Analyse -> Feinabgleich -> Zusammenbau -> Ausgabe."""
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -122,17 +123,22 @@ def track_title(job):
     return f"{AN(job)} (angepasst)"
 
 
+TECH_NAME = re.compile(r"(?i)[\s\d.,/()\-+@]*((stereo|mono|surround|dolby|digital|plus|truehd|atmos|dts|hd|ma|e?-?ac-?3|"
+                       r"aac|mp[23]|flac|opus|l?pcm|ch|khz|kbps|kbit)[\s\d.,/()\-+@]*)*")
+
+
 def orig_names(job, audio):
     """Sprache und Name der Original-Tonspuren: {rel: (Sprachkürzel, Name)}, None = unverändert lassen.
     Die Referenz-Spur bekommt die eingestellte Sprache. Andere Spuren behalten vorhandene Namen (z. B.
-    „Kommentar“) und werden nur benannt, wenn sie keinen haben und ihre Sprache bekannt ist."""
+    „Kommentar“) und werden nur benannt, wenn sie keinen oder nur einen technischen haben („Stereo“, „AC3 5.1“) und
+    ihre Sprache bekannt ist."""
     out = {}
     if not job.track_names:
         return out
     for a in audio:
         if not job.video_path and a["rel"] == job.en_track:
             out[a["rel"]] = (TR.iso3(job.ref_lang), name_by_lang(job, job.ref_lang))
-        elif not a["title"]:
+        elif TECH_NAME.fullmatch(a["title"]):
             code = TR.lang_from_tag(a["lang"])
             if code:
                 out[a["rel"]] = (None, name_by_lang(job, code))
@@ -1124,17 +1130,70 @@ SOUND_STEP = 0.024     # s: so fein wird eine Drift in kleine, unhörbare Schrit
 SOUND_FAR = 40.0       # s: so weit gilt eine Linie über ihre letzte sichere Messung hinaus
 
 
-def _follow_sound(job, ea, da, res, log, T):
+def _read_sound(job, ea, da, res, T):
+    """Beide Tonspuren (mono, klein) für die Verfolgung des Versatzes."""
+    from . import track as TK
+    return (ff.read_all_mono(job.en_path, ea["rel"], TK.SR, en_pre(job), progress=T.part(0.9, 0.93, "Tonverlauf: Referenz")),
+            ff.read_all_mono(job.de_path, da["rel"], TK.SR, de_pre(job, res["ratio"], da),
+                             progress=T.part(0.93, 0.96, "Tonverlauf: anzupassende Spur")))
+
+
+def _confirm_by_sound(res, sound, log):
+    """Letzte Kontrolle am Ton: Stimmt der Versatz jedes Stücks? Die Messpunkte davor suchen nur nahe am groben Wert;
+    liegt der weit daneben, bleibt ein Stück sonst um Zehntelsekunden falsch. Nur bei Filmen, deren Ton überwiegend
+    sicher vergleichbar ist – sonst wären es Zufallstreffer."""
+    from . import track as TK
+    plan = res["plan"]
+    meas = TK.measure(*sound, [(p["start"], p["end"], p["d_fine"]) for p in plan])
+    lines = [[x for x in TK.follow(m, 0.0, p["d_fine"]) if x["sure"]] if m is not None else [] for m, p in zip(meas, plan)]
+    total = sum(p["end"] - p["start"] for p in plan) or 1.0
+    share = sum(x["b"] - x["a"] for ls in lines for x in ls) / total
+    ff.dbg(f"[Tonkontrolle] sicher verfolgt {share * 100:.0f} % der Zeit")
+    if share < SOUND_SHARE:
+        return
+    new, fixed = [], []
+    for p, ls in zip(plan, lines):
+        parts = []
+        for x in ls:
+            d = p["d_fine"] if abs(x["d0"] - p["d_fine"]) < 0.005 else x["d0"]     # Messpunkte sind genauer als 1 ms
+            if parts and abs(parts[-1][1] - d) < 0.005:
+                parts[-1][2] = x["last"]
+            else:
+                parts.append([x["first"], d, x["last"], x["a"], x["n"]])
+        if not parts:
+            new.append(p)
+            continue
+        at = [p["start"]]
+        for u, v in zip(parts, parts[1:]):
+            lo, hi = u[2] + TK.WIN / 2, v[0] - TK.WIN / 2
+            c = float(np.clip(v[3], min(lo, hi), max(lo, hi)))
+            c = min(max(_quiet_cut(res, c - 0.7, c + 0.7, u[1], v[1], c), at[-1] + 0.1), p["end"] - 0.1)
+            at.append(c)
+        at.append(p["end"])
+        for i, x in enumerate(parts):
+            q = dict(p, start=at[i], end=at[i + 1], d_fine=x[1], n_anchor=max(p.get("n_anchor") or 0, x[4]))
+            if i:
+                q.update(kind_in="soft", pure_in=True, err=None)
+            if i < len(parts) - 1:
+                q["bid_out"] = None
+            if abs(x[1] - p["d_fine"]) >= 0.005:
+                fixed.append(abs(x[1] - p["d_fine"]) * 1000)
+                ff.dbg(f"[Tonkontrolle] {at[i]:.1f}–{at[i + 1]:.1f} s: {p['d_fine'] * 1000:+.0f} → {x[1] * 1000:+.0f} ms "
+                       f"({x[4]} sichere Messungen)")
+            new.append(q)
+    if fixed:
+        res["plan"] = new
+        log(f"Versatz am Ton kontrolliert ({share * 100:.0f} % sicher): {len(fixed)} Stück(e) um bis zu {max(fixed):.0f} ms "
+            "berichtigt.")
+
+
+def _follow_sound(res, sound, log, T):
     """Versatz durchgehend am Ton verfolgen (track.py), auch wenn er gleichmäßig wandert und zurückspringt.
     Rückgabe True, wenn der Ton wandert und genug sichere Messungen da sind – dann ersetzt das Ergebnis die einzelnen Messpunkte."""
     from . import track as TK
     plan = res["plan"]
-    E = ff.read_all_mono(job.en_path, ea["rel"], TK.SR, en_pre(job), progress=T.part(0.9, 0.93, "Tonverlauf: Referenz"))
-    G = ff.read_all_mono(job.de_path, da["rel"], TK.SR, de_pre(job, res["ratio"], da),
-                         progress=T.part(0.93, 0.96, "Tonverlauf: anzupassende Spur"))
     T.update(0.96, "Tonverlauf wird verfolgt")
-    meas = TK.measure(E, G, [(p["start"], p["end"], p["d"]) for p in plan])
-    del E, G
+    meas = TK.measure(*sound, [(p["start"], p["end"], p["d"]) for p in plan])
     slope = TK.find_slope(meas)
     if not slope:           # kein Wandern: die einzelnen Messpunkte sind genauer und erkennen auch Empfangsfehler
         ff.dbg("[Tonverlauf] Ton wandert nicht")
@@ -3032,10 +3091,13 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         if abs(slope) > 4e-6:
             warns.append(f"Restliche Tempoabweichung von {slope * 1e6:+.1f} ppm (≈ "
                          f"{abs(slope) * res['E_dur'] * 1000:.0f} ms über den Film).")
-        by_ear = _follow_sound(job, ea, da, res, log, T)
+        sound = _read_sound(job, ea, da, res, T)
+        drifting = _follow_sound(res, sound, log, T)
         _detect_errors(job, ea, da, res, SR, layout, C, log, T, warns)
-        if not by_ear:
+        if not drifting:
             _follow_picture(res, log)
+            _confirm_by_sound(res, sound, log)
+        del sound
         for p in res["plan"]:
             if p["n_anchor"] == 0 and not p.get("by_picture"):
                 warns.append(f"Bereich ab {ff.fmt_time(p['start'])}: Feinabgleich nicht möglich, "
