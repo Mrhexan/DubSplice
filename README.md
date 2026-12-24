@@ -58,6 +58,7 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur passend zurecht, f
 - **Technischer Vergleich** beider Quellen (Auflösung, Bildrate, HDR, Bitraten, Ton, Untertitel) mit Hinweisen, was das bedeutet, etwa wenn die anzupassende Fassung das bessere Bild hat. Steht auch im Bericht
 - **Schnelltest „Ist das derselbe Film?“:** in etwa 20 Sekunden, vor der langen Analyse; beim Start prüft DubSync das auch selbst
 - **Ganze Spur verschieben** um einen festen Wert in Millisekunden
+- **Von Hand zuordnen:** Liegt ein Satz in einer stark umgeschnittenen Szene falsch, schlägt DubSync passende Stellen vor (nach Bild und Sprechrhythmus) und zeigt sie als kurze Filmvorschau mit dem neuen Ton (im Browser)
 - **Spuren auswählen:** Originalton und Untertitel einzeln übernehmen, ordnen, umbenennen und kennzeichnen (Standard, Forced, Kommentar, Hörgeschädigte)
 - **Beschädigte oder unvollständige Quellen** werden beim Einlesen gemeldet
 - **Zweite anzupassende Fassung:** füllt Szenen, die in der ersten fehlen, mit passender Lautstärke

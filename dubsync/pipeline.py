@@ -3181,6 +3181,7 @@ def _control(job, ea, da, res, sound, T, log):
         log("Dialoge nachgeprüft: " + (f"{n} Stelle(n) wirken versetzt – " + ", ".join(
             ff.fmt_time(x["a"], ms=False) for x in res["dialog"][:8]) if n else "alle passen zum Original.") if ok else
             "Dialoge nicht nachgeprüft: Dafür wird die Spracherkennung (faster-whisper) gebraucht.")
+    run.sound, run.voices = sound, (pE, pG) if pE is not None and pG is not None else None      # für Ankerpunkte
     return run
 
 
@@ -3304,7 +3305,7 @@ def _frame_info(job, ea, da, en_info, de_info, res):
 # ---------------------------------------------------------------------------
 PROJECT_VERSION = 1
 SEG_KEYS = ("src", "a", "b", "d", "key", "gain", "xf", "glitch", "bridge", "reorder", "keep_short", "err", "soft_in",
-            "run", "pid", "bid", "moved_in", "moved_out", "vmatch", "video_bad", "check", "level_jump")
+            "run", "pid", "bid", "moved_in", "moved_out", "vmatch", "video_bad", "check", "level_jump", "manual", "edited_src", "anchor")
 
 
 def _fileinfo(path):

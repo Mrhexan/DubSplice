@@ -525,7 +525,7 @@ function drawCuts(p) {
   const fill = () => ul.replaceChildren(...p.view.cuts.map(c => {
     const li = h("li", {}, h("div", { className: "row" }, h("time", {}, clock(c.t, true)),
       h("span", {}, c.left === c.right ? `${name(c.left)}, anderer Versatz` : `${name(c.left)} zu ${name(c.right)}`, c.moved ? h("strong", {}, " verschoben") : null),
-      h("button", { type: "button", "aria-expanded": String(openCut === c.org), onclick: () => { openCut = openCut === c.org ? null : c.org; redraw(); } },
+      c.fixed ? h("span", { className: "soft" }, "von Hand zugeordnet") : h("button", { type: "button", "aria-expanded": String(openCut === c.org), onclick: () => { openCut = openCut === c.org ? null : c.org; redraw(); } },
         openCut === c.org ? "Schließen" : "Verschieben")),
       c.why ? h("p", { className: "soft" }, c.why) : null);
     if (openCut === c.org) get("wave", { cut: c.i }).then(w => li.append(trimmer(p, c, w, redraw)), e => banner(e.message));
@@ -533,6 +533,75 @@ function drawCuts(p) {
   }));
   fill();
   return h("details", { open: openCut !== null }, h("summary", {}, p.view.cuts.length === 1 ? "Den Schnitt verschieben" : `Alle ${p.view.cuts.length} Schnitte ansehen und verschieben`), ul);
+}
+// ---- Von Hand zuordnen: Bild der Referenz mit dem Ton einer anderen Stelle ansehen, vergleichen, übernehmen
+let anc = null, ancNo = 0, ancUrl = null;
+const parseClock = s => s.trim().replace(",", ".").split(":").reduce((n, x) => n * 60 + Number(x), 0);
+const WHY = { now: "Wie jetzt", speech: "Gleicher Sprechrhythmus", picture: "Gleiches Bild", own: "Eigene Einstellung" };
+async function openAnchor(p, t) {
+  anc = { ...await get("anchor_at", { t }), items: null, sel: 0 };
+  drawAttention(p, true);
+  $("anchor")?.scrollIntoView({ block: "start" });
+  await findAnchor(p);
+}
+async function findAnchor(p) {
+  const no = ++ancNo;
+  anc.items = null; fillAnchor(p);
+  const r = await get("anchor_find", { a: anc.a, b: anc.b });
+  if (no !== ancNo || !anc) return;
+  anc.items = r.items; anc.sel = 0; anc.nowSrc = r.now_src;
+  fillAnchor(p);
+}
+function anchorBox(p) {
+  const v = p.view, time = h("input", { type: "text", size: 9, placeholder: "0:19:33", "aria-label": "Zeit im Film" });
+  const go = attempt(async () => { const t = parseClock(time.value); if (!time.value || Number.isNaN(t)) throw new Error("Gib die Zeit im Film an, zum Beispiel 0:19:33."); await openAnchor(p, t); });
+  time.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+  return h("div", { className: "spot" }, h("h3", {}, "Von Hand zuordnen"),
+    h("p", { className: "soft" }, "Liegt ein Satz falsch, suchst du hier seine richtige Stelle. DubSync macht Vorschläge, du siehst sie im Film."),
+    ...v.anchors.map(k => h("div", { className: "row" }, h("strong", {}, `${clock(k.a, true)} bis ${clock(k.b, true)}`), h("span", {}, "von Hand zugeordnet"),
+      h("button", { type: "button", onclick: attempt(() => openAnchor(p, (k.a + k.b) / 2)) }, "Ändern"),
+      h("button", { type: "button", className: "quiet", onclick: attempt(async () => { p.view = await post("anchor_drop", { a: k.a }); drawAttention(p, true); }) }, "Zurücknehmen"))),
+    h("div", { className: "row" }, h("label", { className: "row" }, "Stelle im Film", time), h("button", { type: "button", onclick: go }, "Satz suchen")),
+    h("div", { id: "anchor", className: "anchor", hidden: !anc }));
+}
+function fillAnchor(p) {
+  const box = $("anchor");
+  if (!box) return;
+  box.hidden = !anc;
+  if (!anc) return box.replaceChildren();
+  const edge = (k, name) => h("label", { className: "row" }, name, h("input", { type: "text", size: 9, value: clock(anc[k], true), onchange: attempt(async e => {
+    const t = parseClock(e.target.value);
+    if (Number.isNaN(t)) throw new Error("Zeit bitte wie 0:19:33,5 angeben.");
+    anc[k] = t; await findAnchor(p); }) }));
+  const cur = anc.items?.[anc.sel], base = anc.items?.[0].d;
+  const video = h("video", { controls: true, playsInline: true });
+  const show = attempt(async () => {
+    const no = ++ancNo;
+    note.textContent = "Vorschau wird gerechnet …";
+    const b = await get("anchor_clip", { a: anc.a, b: anc.b, d: cur.d });
+    if (no !== ancNo) return;
+    URL.revokeObjectURL(ancUrl); video.src = ancUrl = URL.createObjectURL(b);
+    note.textContent = "";
+    if (player) player.pause();
+    await video.play().catch(() => {});
+  });
+  const pickIt = i => { anc.sel = i; fillAnchor(p); };
+  const nudge = x => { const d = cur.d + x, own = { d, why: "own", score: null };
+    if (cur.why === "own") anc.items[anc.sel] = own; else anc.sel = anc.items.push(own) - 1;
+    fillAnchor(p); };
+  const far = d => { const x = d - base; return Math.abs(x) < .005 ? "" : `${Math.abs(x).toFixed(2).replace(".", ",")} s ${x > 0 ? "weiter hinten" : "weiter vorn"} in der anderen Fassung`; };
+  const note = h("p", { className: "soft", role: "status" });
+  box.replaceChildren(h("div", { className: "row" }, edge("a", "Von"), edge("b", "bis"), sound("Jetzigen Ton anhören", (anc.a + anc.b) / 2)),
+    !anc.items ? h("p", { className: "soft", role: "status" }, "Passende Stellen werden gesucht …") : h("div", { className: "anchor-grid" },
+      h("div", { className: "field" }, h("ul", { className: "picks" }, ...anc.items.map((x, i) => h("li", {}, h("label", {}, h("input", { type: "radio", name: "anc", checked: i === anc.sel, onchange: () => pickIt(i) }),
+        h("span", {}, h("strong", {}, i === 0 && anc.nowSrc === "en" ? `${p.view.adj_name} mit dem Versatz daneben` : WHY[x.why]), h("span", { className: "soft" }, " " + far(x.d))))))),
+        anc.items.length === 1 ? h("p", { className: "soft" }, "Keine Vorschläge gefunden. Verschiebe den Ton mit den Knöpfen.") : null,
+        h("div", { className: "row" }, ...[[-1, "1 s"], [-.1, "0,1 s"]].map(([x, t]) => h("button", { type: "button", onclick: () => nudge(-x) }, `Ton ${t} früher`)),
+          ...[[.1, "0,1 s"], [1, "1 s"]].map(([x, t]) => h("button", { type: "button", onclick: () => nudge(-x) }, `Ton ${t} später`)))),
+      h("div", { className: "field" }, video, note, h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: attempt(async () => {
+        p.view = await post("anchor_set", { a: anc.a, b: anc.b, d: cur.d }); anc = null; drawAttention(p, true); }) }, "Diese Stelle nehmen"),
+        h("button", { type: "button", className: "quiet", onclick: () => { anc = null; ancNo++; fillAnchor(p); } }, "Schließen")))));
+  if (cur) show();
 }
 function drawReview(p) {
   const v = p.view, open = v.checks.length + v.spots.length;
@@ -555,7 +624,9 @@ function drawReview(p) {
       h("div", { className: "row" }, sound("Anfang anhören", c.a), sound("Ende anhören", c.b))));
   }
   if (v.spots.length) box.append(h("div", { className: "spot" }, h("h3", {}, "Auffällige Stellen"),
-    ...v.spots.map(s => h("div", { className: "row" }, sound(`Bei ${clock(s.t, true)} anhören`, s.t), h("span", {}, s.why)))));
+    ...v.spots.map(s => h("div", { className: "row" }, sound(`Bei ${clock(s.t, true)} anhören`, s.t),
+      v.can_anchor ? h("button", { type: "button", onclick: attempt(() => openAnchor(p, s.t)) }, "Zuordnen") : null, h("span", {}, s.why)))));
+  if (v.can_anchor) box.append(anchorBox(p));
   if (v.cuts.length) box.append(drawCuts(p));
   box.append(h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: send("accept") }, "Übernehmen und schreiben"),
     h("button", { type: "button", onclick: attempt(async () => { if (confirm("Diesen Auftrag abbrechen?")) await send("cancel", { job: p.job })(); }) }, "Auftrag abbrechen")));
@@ -565,12 +636,12 @@ let shown = null;
 function drawAttention(p, force) {
   if (!force && (p?.id || null) === shown) return;      // nicht neu zeichnen, während jemand auswählt
   if ((p?.id || null) !== shown) { for (const s of shotCache.values()) s.then(URL.revokeObjectURL, () => {}); shotCache.clear(); }
-  if ((p?.id || null) !== shown) openCut = null;
+  if ((p?.id || null) !== shown) openCut = anc = null;
   shown = p?.id || null;
   document.title = p ? "Bitte prüfen: DubSync" : "DubSync";
   const box = $("attention");
   if (!p) return box.replaceChildren();
-  if (p.kind === "review") box.replaceChildren(drawReview(p));
+  if (p.kind === "review") { box.replaceChildren(drawReview(p)); if (anc) fillAnchor(p); }
   else {
     const yes = v => attempt(async () => { await post("answer", { id: p.id, value: v }); await poll(); });
     box.replaceChildren(h("div", { className: "panel" }, h("h2", {}, "DubSync braucht eine Entscheidung"),

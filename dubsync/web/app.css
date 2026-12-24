@@ -175,6 +175,14 @@ pre { background: var(--sheet); border-radius: 4px; padding: 1rem; margin: 0; ma
 .cuts .row { align-items: baseline; }
 .cuts time { min-width: 6rem; }
 .cuts .row button { margin-left: auto; }
+.spot input[type=text] { width: 7.5rem; }
+.anchor { background: var(--page); padding: 1.25rem; display: grid; gap: 1rem; }
+.anchor-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 1.5rem; }
+.anchor .field { gap: .9rem; }
+.anchor video { width: 100%; aspect-ratio: 4 / 3; background: var(--film); display: block; }
+.picks { display: grid; gap: .5rem; }
+.picks label { display: flex; gap: .6rem; align-items: baseline; }
+.picks .soft { display: block; font-size: .9rem; }
 .trim { display: grid; gap: .5rem; padding-bottom: .5rem; }
 .trim .row button { margin-left: 0; }
 .trim svg { width: 100%; height: 7rem; background: var(--film); border-radius: 2px; display: block; }
@@ -225,7 +233,7 @@ dialog::backdrop { background: rgb(13 20 17 / .65); }
   .list button[aria-selected=true] { border-top-color: var(--ink); }
 }
 @media (max-width: 40rem) {
-  .grid, .shots { grid-template-columns: minmax(0, 1fr); }
+  .grid, .shots, .anchor-grid { grid-template-columns: minmax(0, 1fr); }
   .sheet, .panel, .versus, #jobs > li, #past > li { padding: 1rem 1.25rem; }
   .top { padding-top: .6rem; } .top nav { margin-left: -1rem; order: 3; width: 100%; min-height: 3rem; }
   #tracks > li { grid-template-columns: auto minmax(0, 1fr) auto; }

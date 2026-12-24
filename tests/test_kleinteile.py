@@ -9,7 +9,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import SR, Fall, film, rich_file
-from dubsync import control as CT, dvd, restore as RS, webapp as WA
+from dubsync import anchor as AN, control as CT, dvd, restore as RS, webapp as WA
 
 
 def talk(seed=0, dur=600):
@@ -73,6 +73,53 @@ class Luecken(Fall):
         a, b, d = self.find(self.E, [dict(s, d=0.0) if s["src"] == "de" else s for s in self.segs])
         self.assertAlmostEqual(d, 0.0, delta=0.002)
         self.assertEqual((a, b), (60.0, 80.0))
+
+
+class Anker(Fall):
+    segs = [dict(src="de", a=0.0, b=50.0, d=0.0), dict(src="en", a=50.0, b=60.0), dict(src="de", a=60.0, b=100.0, d=-8.0, moved_in=dict(x=1))]
+
+    def check(self, segs):
+        self.assertEqual((segs[0]["a"], segs[-1]["b"]), (0.0, 100.0))
+        for x, y in zip(segs, segs[1:]):
+            self.assertAlmostEqual(x["b"], y["a"])
+            self.assertGreater(y["b"], y["a"])
+
+    def test_zuordnung_einsetzen(self):
+        for a, b, want in ((20, 30, "de de de en de"), (48, 62, "de de de"), (50, 60, "de de de"), (0, 5, "de de en de"), (95, 100, "de en de de"),
+                           (49.98, 60.01, "de de de"), (0, 100, "de")):
+            with self.subTest((a, b)):
+                r = AN.apply(self.segs, float(a), float(b), 3.0)
+                self.check(r)
+                self.assertEqual(" ".join(s["src"] for s in r), want)
+                s = next(s for s in r if s.get("anchor"))
+                self.assertEqual((s["a"], s["b"], s["d"]), (a, b, 3.0))
+        self.assertEqual(len(self.segs), 3)                 # die alte Liste bleibt unberührt
+
+    def test_satz_finden(self):
+        p = np.zeros(int(60 * CT.HZ), np.float32)
+        for a, b in ((10, 11), (11.3, 12), (14, 15)):       # kurze Pause gehört dazu, lange trennt
+            p[int(a * CT.HZ):int(b * CT.HZ)] = 1
+        for t in (10.5, 11.1, 8):
+            a, b = AN.sentence(p, t, 60.0)
+            self.assertAlmostEqual(a, 9.8, delta=0.1)
+            self.assertAlmostEqual(b, 12.25, delta=0.1)
+        self.assertEqual(AN.sentence(p, 40, 60.0), (38.5, 41.5))        # dort spricht niemand
+
+    def test_sprechrhythmus(self):
+        p = talk(1, 200)
+        q = np.roll(p, int(7 * CT.HZ))
+        r = AN.rhythm(p, q, 100.0, 108.0, 2.0)
+        self.assertAlmostEqual(r[0][0], 7.0, delta=0.05)
+        self.assertEqual(AN.rhythm(p * 0, q, 100.0, 108.0, 2.0), [])
+
+    def test_vorschau_und_bild(self):
+        rich_file(self.path("q.mkv"), self.dir)             # 8 s Testbild
+        src = AN.Source(self.path("q.mkv"), 0.0)
+        x = np.sin(np.arange(8 * 8000) / 5).astype(np.float32) * 0.2
+        v = AN.clip(src, (x, x), [dict(src="de", a=0.0, b=8.0, d=0.0)], 3.0, 5.0, -1.0)
+        self.assertEqual(v[4:8], b"ftyp")
+        track = src.window(1.0, 7.0)
+        self.assertAlmostEqual(AN.candidates(track, src.window(0.0, 8.0), 3.0, 5.0, -2.0, 2.0)[0][0], 0.0, delta=0.05)
 
 
 class Auffrischen(Fall):
@@ -141,7 +188,9 @@ class Browser(Fall):
         read = lambda n: open(os.path.join(WA.WEB, n), encoding="utf-8").read()
         ids = re.findall(r'id="([^"]+)"', read("index.html"))
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(set(re.findall(r'\$\("([\w-]+)"\)', read("app.js"))) - set(ids), set())
+        js = read("app.js")
+        ids += re.findall(r'id: "([\w-]+)"', js)              # diese entstehen erst beim Zeichnen
+        self.assertEqual(set(re.findall(r'\$\("([\w-]+)"\)', js)) - set(ids), set())
 
     def test_suche(self):
         os.makedirs(self.path("Filme", "Tief"))

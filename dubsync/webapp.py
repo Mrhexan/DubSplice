@@ -21,7 +21,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import branding as B, compare as CP, control as CT, dvd as D, ff, mac as M, output as O, release as RL, restore as RS, store as ST, techinfo as TI, translate as TR
+from . import anchor as AN, branding as B, compare as CP, control as CT, dvd as D, ff, mac as M, output as O, release as RL, restore as RS, store as ST, techinfo as TI, translate as TR
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
 from .version import VERSION
 
@@ -568,7 +568,7 @@ class Queue:
             L, R = segs[i - 1], segs[i]
             lo, hi, org = Queue._span(d, i)
             cuts.append(dict(i=i, t=round(R["a"], 3), org=round(org, 3), lo=round(lo, 3), hi=round(hi, 3), left=L["src"], right=R["src"],
-                             moved=round(R["a"], 3) in moved,
+                             moved=round(R["a"], 3) in moved, fixed=bool(L.get("anchor") or R.get("anchor")),
                              why=next((w["why"] for w in d["res"].get("why") or [] if abs(w["a"] - R["a"]) < 0.05), "")
                              if R["src"] == "en" else ""))
             why = []
@@ -582,7 +582,10 @@ class Queue:
             if why:
                 spots.append(dict(t=R["a"], why=". ".join(why) + "."))
         col, why = d.get("ampel") or ("gelb", "")
-        return dict(dur=d["res"]["E_dur"], segs=_seg_view(segs), spots=sorted(spots, key=lambda s: s["t"]), light=col, why=why, cuts=cuts,
+        hold = d.get("control")
+        return dict(anchors=[dict(a=a, b=b, d=x) for a, b, x in d.get("_anchors") or []],
+                    can_anchor=bool(getattr(hold, "sound", None) and d["frames"].get("en_video")),
+                    dur=d["res"]["E_dur"], segs=_seg_view(segs), spots=sorted(spots, key=lambda s: s["t"]), light=col, why=why, cuts=cuts,
                     second=bool(d.get("second")),
                     ref_name=d["rn"], adj_name=d["an"], coarse=_coarse(d["res"]), editable=d.get("rebuild") is not None,
                     frames=dict(ref=bool(d["frames"].get("en_video")), adj=bool(d["frames"].get("de_video"))),
@@ -605,10 +608,8 @@ class Queue:
                 raise Problem("Bei diesem geladenen Projekt lassen sich die Stellen nicht ändern.")
             old, c["choice"] = c["choice"], key
             try:
-                d["segs"] = d["rebuild"]()
-                self._moves_again(d)
-                if d.get("control"):
-                    d["control"](d["segs"])
+                d["_plain"] = d["rebuild"]()
+                self._redo(d)
             except Exception as e:      # noqa: BLE001
                 c["choice"] = old
                 raise Problem(f"Änderung nicht möglich: {e}") from e
@@ -653,6 +654,100 @@ class Queue:
                 self._set_cut(d["segs"], i, t)
                 d["_moves"][org] = t
 
+    def _redo(self, d):
+        """Schnittliste aus dem Vorschlag, den eigenen Verschiebungen und den Ankerpunkten neu zusammensetzen."""
+        d["segs"] = [dict(s) for s in d["_plain"]]
+        self._moves_again(d)
+        for a, b, x in d.get("_anchors") or []:
+            d["segs"] = AN.apply(d["segs"], a, b, x)
+        if d.get("control"):
+            d["control"](d["segs"])
+
+    # ---- Ankerpunkte
+    def _anchor_data(self, q=None):
+        d = self._cur_review()
+        hold, fi = d.get("control"), d["frames"]
+        if not getattr(hold, "sound", None) or not fi.get("en_video"):
+            raise Problem("Dafür braucht DubSync das Bild der Referenz und die Einstellung „Dialoge und eingefügte Stellen einzeln nachprüfen“.")
+        if d.get("_src") is None:
+            d["_src"] = (AN.Source(fi["en_video"], fi.get("en_off", 0.0)),
+                         AN.Source(fi["de_video"], fi.get("de_off", 0.0), fi.get("ratio") or 1.0) if fi.get("de_video") else None)
+        if q is None:
+            return d, hold
+        a, b = self._time(d, q.get("a")), self._time(d, q.get("b"))
+        if not 0.3 <= b - a <= AN.LONGEST:
+            raise Problem(f"Die Stelle muss zwischen 0,3 und {AN.LONGEST:.0f} Sekunden lang sein.")
+        return d, hold, round(a, 3), round(b, 3)
+
+    @staticmethod
+    def _offset_at(segs, t):
+        s = min((s for s in segs if s["src"] == "de"), key=lambda s: max(s["a"] - t, t - s["b"], 0), default=None)
+        return s["d"] if s else 0.0
+
+    def anchor_at(self, t):
+        """Satz um die Zeit t."""
+        with self.review_lock:
+            d, hold = self._anchor_data()
+            t = self._time(d, t)
+            a, b = AN.sentence(hold.voices[0], t, d["res"]["E_dur"]) if hold.voices else (max(0.0, t - 1.5), min(d["res"]["E_dur"], t + 1.5))
+            return dict(a=round(a, 2), b=round(min(b, a + AN.LONGEST), 2))
+
+    def anchor_find(self, q):
+        with self.review_lock:
+            d, hold, a, b = self._anchor_data(q)
+            now = self._offset_at(d["segs"], (a + b) / 2)
+            r = AN.suggest(*d["_src"], hold.voices, hold.sound, a, b, now, d["res"]["G_dur"])
+            src = next((s["src"] for s in d["segs"] if s["a"] <= (a + b) / 2 < s["b"]), "de")
+            return dict(items=r, now_src=src)
+
+    def _anchor_offset(self, d, a, b, x):
+        try:
+            x = float(x)
+        except (TypeError, ValueError):
+            raise Problem("Ungültiger Versatz.") from None
+        if not (a + x >= 0 and b + x <= d["res"]["G_dur"]):
+            raise Problem("Dort hat die andere Fassung keinen Ton mehr.")
+        return round(x, 4)
+
+    def anchor_clip(self, q):
+        with self.review_lock:
+            d, hold, a, b = self._anchor_data(q)
+            x = self._anchor_offset(d, a, b, q.get("d"))
+            en, segs = d["_src"][0], [dict(s) for s in d["segs"]]
+        return AN.clip(en, hold.sound, segs, a, b, x)
+
+    def anchor_set(self, q):
+        with self.review_lock:
+            d, hold, a, b = self._anchor_data(q)
+            x = self._anchor_offset(d, a, b, q.get("d"))
+            d.setdefault("_plain", [dict(s) for s in d["segs"]])
+            # Überschneidet sich die neue Zuordnung mit einer früheren, gilt dort die neue
+            d["_anchors"] = [k for k in d.get("_anchors") or [] if k[1] <= a or k[0] >= b] + [(a, b, x)]
+            self._anchor_audio(d, hold.sound[1], a, b, x)
+            return self._anchor_done(d)
+
+    def anchor_drop(self, a):
+        with self.review_lock:
+            d, _ = self._anchor_data()
+            d["_anchors"] = [k for k in d.get("_anchors") or [] if abs(k[0] - self._time(d, a)) > 0.002]
+            return self._anchor_done(d)
+
+    def _anchor_done(self, d):
+        self._redo(d)
+        view = self._review_view(d)
+        with self.lock:
+            if self.pending and self.pending["kind"] == "review":
+                self.pending["view"] = view
+        return view
+
+    @staticmethod
+    def _anchor_audio(d, G, a, b, x):
+        """Ton um die neue Stelle für „Anhören“ bereitlegen (dort liegt sonst nur der vorher geladene)."""
+        SR = AN.TK.SR
+        t0 = max(0.0, a - 8.0, -x)
+        w = G[int(round((t0 + x) * SR)):int(round((b + 8.0 + x) * SR))]
+        d["res"].setdefault("bw2", []).append(dict(which="de", d=x, t0=t0, audio=AN.np.repeat(w, 2)))
+
     def _cut(self, d, i):
         try:
             i = int(i)
@@ -667,6 +762,9 @@ class Queue:
         with self.review_lock:
             d = self._cur_review()
             i = self._cut(d, i)
+            if d["segs"][i - 1].get("anchor") or d["segs"][i].get("anchor"):
+                raise Problem("Dieser Schnitt gehört zu einer Zuordnung von Hand. Ändere dort Anfang und Ende.")
+            d.setdefault("_plain", [dict(s) for s in d["segs"]])
             lo, hi, org = self._span(d, i)
             t = round(min(hi, max(lo, org if t is None else self._time(d, t))), 3)
             mv = {k: v for k, v in (d.get("_moves") or {}).items() if k != org}
@@ -987,6 +1085,11 @@ ROUTES = {
     ("POST", "compare_open"): lambda s, q: s.queue.compare_open(),
     ("GET", "restore"): lambda s, q: (s.queue.restore_sample(q), "audio/wav"),
     ("GET", "wave"): lambda s, q: s.queue.wave(q.get("cut")),
+    ("GET", "anchor_at"): lambda s, q: s.queue.anchor_at(q.get("t")),
+    ("GET", "anchor_find"): lambda s, q: s.queue.anchor_find(q),
+    ("GET", "anchor_clip"): lambda s, q: (s.queue.anchor_clip(q), "video/mp4"),
+    ("POST", "anchor_set"): lambda s, q: s.queue.anchor_set(q),
+    ("POST", "anchor_drop"): lambda s, q: s.queue.anchor_drop(q.get("a")),
     ("POST", "move"): lambda s, q: s.queue.move(q["cut"], q.get("t")),
     ("POST", "add"): lambda s, q: dict(id=s.queue.add(q)),
     ("POST", "remove"): lambda s, q: s.queue.remove(q["job"]),

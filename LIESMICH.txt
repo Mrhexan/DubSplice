@@ -116,6 +116,10 @@ allen Unterordnern. Mehrere Wörter müssen alle im Namen vorkommen.
 
 Unsichere Stellen zeigt die Seite vor dem Schreiben mit Bild, Hörprobe und Auswahl. Unter
 "Alle Schnitte ansehen und verschieben" lässt sich jeder Schnitt um bis zu 4 s verschieben.
+"Von Hand zuordnen": Liegt ein Satz falsch, gib seine Zeit im Film ein. DubSync sucht den
+Satz und schlägt Stellen der anderen Fassung vor. Die Vorschau zeigt das Bild mit diesem
+Ton (in einfacher Tonqualität), "Diese Stelle nehmen" übernimmt sie. Geht auch bei einem
+geöffneten Projekt, also nachträglich bei fertigen Filmen.
 Oben liegen beide Fassungen als Filmstreifen mit Bildern aus den Dateien, die Länge im
 richtigen Verhältnis. "Vergleichen" zeigt, wo sich zwei Tonspuren zum selben Film
 unterscheiden und welche dort besser ist (Desktop-App: Menü Datei).
