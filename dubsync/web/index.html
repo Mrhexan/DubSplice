@@ -9,83 +9,45 @@
 </head>
 <body data-mode="adapt">
 <header class="top">
-  <img src="/icon.png" alt="" width="32" height="32">
+  <img src="/icon.png" alt="" width="28" height="28">
   <h1>DubSync</h1>
-  <nav aria-label="Ansicht"><button type="button" id="mode-adapt" aria-current="page">Tonspur anpassen</button><button type="button" id="mode-compare">Fassungen vergleichen</button><button type="button" id="mode-history">Verlauf</button></nav>
+  <nav aria-label="Ansicht"><button type="button" id="mode-adapt" aria-current="page">Neuer Film</button><button type="button" id="mode-jobs">Aufträge<span id="jobs-state"></span></button><button type="button" id="mode-compare">Vergleichen</button></nav>
   <button id="quit" class="quiet">DubSync beenden</button>
 </header>
 <main>
   <p id="banner" role="alert" hidden></p>
-  <section id="attention" aria-live="polite"></section>
 
-  <form id="new" autocomplete="off">
-    <section class="table adapt" aria-label="Die zwei Fassungen">
+  <form id="new" class="adapt" autocomplete="off">
+    <section class="table" aria-label="Fassungen">
       <div class="lane ref" id="lane-en"></div>
       <div class="lane adj" id="lane-de"></div>
+      <div class="lane adj more" id="lane-de2" hidden></div>
       <div class="ruler" id="ruler" aria-hidden="true"></div>
-      <div class="tools">
-        <div class="row"><p id="compare"></p>
-          <button type="button" id="pair" hidden>Ist das derselbe Film?</button>
+      <div class="findings">
+        <div class="row" id="project"></div>
+        <div class="row" id="facts" hidden><p id="compare"></p>
+          <button type="button" id="pair">Ist das derselbe Film?</button>
           <progress id="pair-bar" class="short" max="1" value="0" aria-label="Fortschritt" hidden></progress><span id="pair-text" role="status"></span></div>
-        <div id="second" class="second"></div>
-        <div id="project" class="row"></div>
         <ul id="tech-notes"></ul>
-        <details id="tech" hidden><summary>Technischer Vergleich</summary><table class="vs" id="tech-table"></table></details>
+        <details id="tech" hidden><summary>Technische Daten vergleichen</summary><table class="vs" id="tech-table"></table></details>
       </div>
     </section>
 
-    <div class="settings adapt">
-      <div class="tabs" role="tablist" aria-label="Einstellungen">
-        <button type="button" role="tab" id="tab-file" aria-controls="p-file" aria-selected="true">Neue Datei</button>
-        <button type="button" role="tab" id="tab-tracks" aria-controls="p-tracks" aria-selected="false" tabindex=-1>Spuren</button>
-        <button type="button" role="tab" id="tab-sound" aria-controls="p-sound" aria-selected="false" tabindex=-1>Ton</button>
-        <button type="button" role="tab" id="tab-check" aria-controls="p-check" aria-selected="false" tabindex=-1>Genauigkeit</button>
-        <button type="button" role="tab" id="tab-rules" aria-controls="p-rules" aria-selected="false" tabindex=-1>Release-Regeln <span id="rules-sum"></span></button>
+    <section class="setup" id="setup" aria-label="Einstellungen" hidden>
+      <div class="list" role="tablist" aria-orientation="vertical" aria-label="Einstellungen">
+        <button type="button" role="tab" id="tab-file" aria-controls="p-file" aria-selected="true"><strong>Neue Datei</strong><span id="sum-file"></span></button>
+        <button type="button" role="tab" id="tab-tracks" aria-controls="p-tracks" aria-selected="false" tabindex=-1><strong>Spuren</strong><span id="sum-tracks"></span></button>
+        <button type="button" role="tab" id="tab-sound" aria-controls="p-sound" aria-selected="false" tabindex=-1><strong>Ton</strong><span id="sum-sound"></span></button>
+        <button type="button" role="tab" id="tab-check" aria-controls="p-check" aria-selected="false" tabindex=-1><strong>Analyse</strong><span id="sum-check"></span></button>
       </div>
 <div class="sheet" role="tabpanel" id="p-file" aria-labelledby="tab-file">
 <div class="grid"><label class="wide">Name der neuen Datei
         <input id="out_name" type="text" spellcheck="false"></label><label class="wide">Zielordner
         <span class="with-button"><input id="out_dir" type="text" spellcheck="false">
-        <button type="button" id="pick-dir">Ordner wählen</button></span></label><label>Tonformat <select id="fmt"></select></label><label>Kanäle <select id="channels">
-        <option value="auto">Wie anzupassende Spur</option><option value="stereo">Stereo</option>
-        <option value="5.1">5.1</option><option value="7.1">7.1</option><option value="mono">Mono</option></select></label></div>
-<fieldset class="tv">
-      <legend>Ist die anzupassende Fassung eine TV-Aufnahme?</legend>
-      <label><input type="radio" name="tv" value="1"> Ja, mit dem Receiver aufgenommen</label>
-      <label><input type="radio" name="tv" value="0" checked> Nein (DVD, Blu-ray, Streaming)</label>
-      <span id="tv-hint" class="soft"></span>
-    </fieldset>
-</div>
-<div class="sheet" role="tabpanel" id="p-tracks" aria-labelledby="tab-tracks" hidden>
-<div class="checks"><label><input type="checkbox" id="mux_mkv"> Als MKV mit Bild speichern</label><label><input type="checkbox" id="keep_orig"> Originalton und Untertitel behalten</label></div>
-<div class="grid"><label class="wide">Tonspuren benennen <select id="track_names">
-          <option value="">Namen lassen, neue Spur heißt „… (angepasst)“</option>
-          <option value="german">Nach Sprache: Deutsch, Englisch …</option>
-          <option value="native">Nach Sprache, jeweils in ihr selbst: Deutsch, English …</option></select></label></div>
-<div id="tracks-box" hidden><h3>In der neuen Datei <span id="tracks-sum" class="soft"></span></h3><ul id="tracks"></ul></div>
-<button type="button" class="quiet" id="tracks-reset" hidden>Zurück zur Vorgabe</button>
-<p id="tracks-none" class="soft">Wähle oben den Film mit dem Bild, dann stehen hier seine Spuren.</p>
-</div>
-<div class="sheet" role="tabpanel" id="p-sound" aria-labelledby="tab-sound" hidden>
-<div class="grid"><label class="wide">Lautstärke der neuen Spur <select id="boost">
-          <option value="">Unverändert</option>
-          <option value="max">So laut wie möglich, ohne zu übersteuern</option>
-          <option value="3">3 dB lauter</option><option value="6">6 dB lauter</option>
-          <option value="9">9 dB lauter</option></select></label><div class="wide field restore"><label for="restore">Alten Ton auffrischen: Rauschen, Brummen, Knackser</label>
-          <span class="with-button"><select id="restore"><option value="">Nein</option>
-            <option value="light">Vorsichtig</option><option value="strong">Kräftig, für sehr verrauschte Aufnahmen</option></select>
-          <button type="button" id="hear-before">Vorher anhören</button>
-          <button type="button" id="hear-after">Nachher anhören</button></span></div><label>Ganze Spur verschieben (ms, + ist später) <input type="number" id="shift_ms" min="-2000" max="2000" step="10" value="0"></label></div>
-<div class="checks"><label><input type="checkbox" id="loudness"> Eingefügte Stellen in der Lautstärke angleichen</label></div>
-</div>
-<div class="sheet" role="tabpanel" id="p-check" aria-labelledby="tab-check" hidden>
-<div class="checks"><label><input type="checkbox" id="review"> Vor dem Schreiben unsichere Stellen zeigen</label><label><input type="checkbox" id="dialog_check"> Dialoge und eingefügte Stellen einzeln nachprüfen</label><label><input type="checkbox" id="video_match"> Auch das Bild vergleichen</label><label><input type="checkbox" id="speech_cuts"> Übergänge in Sprechpausen legen</label></div>
-<div class="grid"><label>Empfindlichkeit <select id="sensitivity"><option value="normal">Normal</option>
-          <option value="tolerant">Tolerant, für alte Filme</option></select></label><label>Untertitel für eingefügte Stellen <select id="subs_mode"><option value="none">Keine</option>
-          <option value="auto">Automatisch erstellen</option></select></label></div>
-</div>
-<div class="sheet" role="tabpanel" id="p-rules" aria-labelledby="tab-rules" hidden>
-<label class="switch"><input type="checkbox" id="rules-on"> Dateinamen nach den „DL / Multi Audio Release Rules“ bilden und NFO mit Spurdaten schreiben</label>
+        <button type="button" id="pick-dir">Ordner wählen</button></span></label></div>
+<div class="checks"><label><input type="checkbox" id="mux_mkv"> Als MKV mit Bild speichern</label>
+<label><input type="checkbox" id="rules-on"> Name nach den „DL / Multi Audio Release Rules“ bilden, dazu NFO und Spurdaten schreiben</label></div>
+<p id="rules-note" class="soft" role="status"></p>
 <div id="rules-body" class="grid">
         <label>Videoquelle <select id="r-video_source"></select></label>
         <label>Gruppe <input type="text" id="r-group" spellcheck="false"></label>
@@ -97,25 +59,60 @@
         <label>Jahr <input type="text" id="r-year" inputmode="numeric" maxlength="4" placeholder="Aus dem Dateinamen"></label>
         <label>Edition <input type="text" id="r-edition" placeholder="z. B. Directors.Cut" spellcheck="false"></label>
         <label class="wide">Aufbau des Namens <input type="text" id="r-template" spellcheck="false"></label>
-        <p id="rules-note" class="wide soft" role="status"></p>
       </div>
 </div>
-      <div class="go"><button class="primary" id="start">Tonspur anpassen</button>
-        <p id="form-error" class="error" role="alert"></p></div>
-    </div>
+<div class="sheet" role="tabpanel" id="p-tracks" aria-labelledby="tab-tracks" hidden>
+<div class="checks"><label><input type="checkbox" id="keep_orig"> Originalton und Untertitel behalten</label></div>
+<div id="tracks-box" hidden><ul id="tracks"></ul></div>
+<button type="button" class="quiet" id="tracks-reset" hidden>Zurück zur Vorgabe</button>
+<p id="tracks-none" class="soft"></p>
+<div class="grid"><label class="wide">Tonspuren benennen <select id="track_names">
+          <option value="">Namen lassen, neue Spur heißt „… (angepasst)“</option>
+          <option value="german">Nach Sprache: Deutsch, Englisch …</option>
+          <option value="native">Nach Sprache, jeweils in ihr selbst: Deutsch, English …</option></select></label></div>
+</div>
+<div class="sheet" role="tabpanel" id="p-sound" aria-labelledby="tab-sound" hidden>
+<div class="grid"><label>Tonformat <select id="fmt"></select></label><label>Kanäle <select id="channels">
+        <option value="auto">Wie anzupassende Spur</option><option value="stereo">Stereo</option>
+        <option value="5.1">5.1</option><option value="7.1">7.1</option><option value="mono">Mono</option></select></label><label class="wide">Lautstärke der neuen Spur <select id="boost">
+          <option value="">Unverändert</option>
+          <option value="max">So laut wie möglich, ohne zu übersteuern</option>
+          <option value="3">3 dB lauter</option><option value="6">6 dB lauter</option>
+          <option value="9">9 dB lauter</option></select></label><div class="wide field restore"><label for="restore">Alten Ton auffrischen: Rauschen, Brummen, Knackser</label>
+          <span class="with-button"><select id="restore"><option value="">Nein</option>
+            <option value="light">Vorsichtig</option><option value="strong">Kräftig, für sehr verrauschte Aufnahmen</option></select>
+          <button type="button" id="hear-before">Vorher anhören</button>
+          <button type="button" id="hear-after">Nachher anhören</button></span></div><label>Ganze Spur verschieben (ms, + ist später) <input type="number" id="shift_ms" min="-2000" max="2000" step="10" value="0"></label></div>
+<div class="checks"><label><input type="checkbox" id="loudness"> Eingefügte Stellen in der Lautstärke angleichen</label></div>
+</div>
+<div class="sheet" role="tabpanel" id="p-check" aria-labelledby="tab-check" hidden>
+<fieldset class="tv">
+      <legend>Ist die anzupassende Fassung eine TV-Aufnahme?</legend>
+      <label><input type="radio" name="tv" value="1"> Ja, mit dem Receiver aufgenommen</label>
+      <label><input type="radio" name="tv" value="0" checked> Nein (DVD, Blu-ray, Streaming)</label>
+      <span id="tv-hint" class="soft"></span>
+    </fieldset>
+<div class="checks"><label><input type="checkbox" id="review"> Vor dem Schreiben unsichere Stellen zeigen</label><label><input type="checkbox" id="dialog_check"> Dialoge und eingefügte Stellen einzeln nachprüfen</label><label><input type="checkbox" id="video_match"> Auch das Bild vergleichen</label><label><input type="checkbox" id="speech_cuts"> Übergänge in Sprechpausen legen</label></div>
+<div class="grid"><label>Empfindlichkeit <select id="sensitivity"><option value="normal">Normal</option>
+          <option value="tolerant">Tolerant, für alte Filme</option></select></label><label>Untertitel für eingefügte Stellen <select id="subs_mode"><option value="none">Keine</option>
+          <option value="auto">Automatisch erstellen</option></select></label></div>
+</div>
+    </section>
+    <div class="go" id="go" hidden><p id="will"></p><p id="form-error" class="error" role="alert"></p><button class="primary" id="start">Tonspur anpassen</button></div>
   </form>
 
-  <section class="jobs adapt">
-    <h2>Aufträge</h2>
-    <p id="empty" class="soft">Hier erscheinen deine Filme, während DubSync rechnet und wenn sie fertig sind.</p>
-    <button type="button" class="primary" id="resume" hidden>Alle vom letzten Mal fortsetzen</button>
-    <ul id="jobs"></ul>
-  </section>
-
-  <section class="past">
-    <h2>Verlauf</h2>
-    <p id="past-empty" class="soft">Fertige Filme erscheinen hier, auch nach einem Neustart.</p>
-    <ul id="past"></ul>
+  <section class="jobs">
+    <div id="attention" aria-live="polite"></div>
+    <div id="open" class="stack" hidden>
+      <div class="row"><h2>In Arbeit</h2><button type="button" id="resume" hidden>Alle fortsetzen</button></div>
+      <ul id="jobs"></ul>
+    </div>
+    <div class="stack">
+      <h2>Fertig</h2>
+      <p id="past-empty" class="soft">Noch kein fertiger Film. Wähle unter „Neuer Film“ zwei Fassungen und starte.</p>
+      <ul id="past"></ul>
+    </div>
+    <details id="logbox"><summary>Protokoll</summary><pre id="log" tabindex="0"></pre></details>
   </section>
 
   <section class="versus">
@@ -128,7 +125,6 @@
     <div id="vs-busy" role="status" hidden><p id="vs-text"></p><progress id="vs-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
     <div id="vs-result"></div>
   </section>
-  <details id="logbox"><summary>Protokoll</summary><pre id="log" tabindex="0"></pre></details>
 </main>
 
 <dialog id="files" aria-labelledby="files-title">

@@ -956,6 +956,7 @@ def _history_open(q):
 def _history():
     return dict(items=[dict({k: x[k] for k in ("id", "time", "secs", "light", "why", "ref", "adj", "dur", "segs", "there", "has_report", "has_project",
                                                "project")}, name=os.path.basename(x["output"]), folder=os.path.dirname(x["output"]),
+                            hints=x.get("hints") or [],
                             ref_name=TR.lang_name(x["ref_lang"]), adj_name=TR.lang_name(x["adj_lang"])) for x in ST.history()])
 
 

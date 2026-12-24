@@ -117,11 +117,14 @@ allen Unterordnern. Mehrere Wörter müssen alle im Namen vorkommen.
 Unsichere Stellen zeigt die Seite vor dem Schreiben mit Bild, Hörprobe und Auswahl. Unter
 "Alle Schnitte ansehen und verschieben" lässt sich jeder Schnitt um bis zu 4 s verschieben.
 Oben liegen beide Fassungen als Filmstreifen mit Bildern aus den Dateien, die Länge im
-richtigen Verhältnis. "Fassungen vergleichen" zeigt, wo sich zwei Tonspuren zum selben Film
+richtigen Verhältnis. "Vergleichen" zeigt, wo sich zwei Tonspuren zum selben Film
 unterscheiden und welche dort besser ist (Desktop-App: Menü Datei).
 Scheitert erst das Schreiben, setzt "Noch einmal versuchen" auf der fertigen Analyse auf.
 Beenden: oben rechts "DubSync beenden". Nur den Tab zu schließen beendet DubSync nicht.
 Timeline, Staffeln, "Name suchen" und weitere Spuren gibt es nur in der Desktop-App.
+Aufbau: Unter "Neuer Film" legst du die beiden Fassungen auf den Tisch, darunter erscheinen
+die Einstellungen, jede Zeile mit ihrem aktuellen Wert. "Aufträge" zeigt, was auf dich
+wartet, was läuft und was fertig ist.
 "Projekt öffnen" schreibt einen fertigen Film mit anderen Einstellungen neu, ohne die
 Analyse zu wiederholen.
 
@@ -129,7 +132,7 @@ WARTESCHLANGE UND VERLAUF
 -------------------------
 Beendest du DubSync (oder stürzt der Rechner ab), bleiben unfertige Aufträge erhalten. Beim
 nächsten Start bietet DubSync sie wieder an; war die Analyse schon fertig, geht es dort
-weiter. Fertige Filme stehen im Verlauf (Desktop-App: Menü Datei, Browser: oben "Verlauf"),
+weiter. Fertige Filme stehen im Verlauf (Desktop-App: Menü Datei, Browser: "Aufträge", "Fertig"),
 von dort lassen sie sich abspielen und als Projekt neu schreiben. Gespeichert wird nur auf
 deinem Rechner.
 
@@ -177,7 +180,7 @@ BEDIENUNG
      anzupassenden Datei, Nummer notfalls und Kennzeichen (Auflösung, Quelle, Gruppe)
      aus der Referenz. Ist der Name der anzupassenden Datei unbrauchbar, bleibt der der
      Referenz.
-   - "Release-Regeln …" (im Browser: Reiter "Release-Regeln"): bildet den Dateinamen nach
+   - "Release-Regeln …" (im Browser: unter "Neue Datei"): bildet den Dateinamen nach
      den "DL / Multi Audio Release Rules" und schreibt neben die MKV eine NFO und die
      Spurdaten (.release.json). Bild- und Tonquelle liest DubSync aus den Dateinamen, sonst
      bitte auswählen. Was unbekannt bleibt, fehlt im Namen und heißt in der NFO "unknown".
@@ -185,7 +188,7 @@ BEDIENUNG
      {resolution} {source} {codec} {dl} {language} {processing} {group}.
    - "Spuren auswählen …": Originalton und Untertitel einzeln übernehmen, in eine andere
      Reihenfolge bringen, umbenennen und kennzeichnen (Standard im Player, Forced,
-     Kommentar, Hörgeschädigte, Audiodeskription). Im Browser: Reiter "Spuren".
+     Kommentar, Hörgeschädigte, Audiodeskription). Im Browser: Zeile "Spuren".
 
    Technischer Vergleich: Datei → "Technischer Vergleich der Quellen" stellt beide Dateien
    nebeneinander und weist auf Wichtiges hin, z. B. vertauschte Rollen. Steht auch im
