@@ -139,3 +139,7 @@ Besonders gesucht: Tester mit **AMD-Radeon-Karte** (Vulkan-Spracherkennung).
 Verwendete Fremdsoftware (ffmpeg, Whisper, whisper.cpp …): siehe [DRITTANBIETER.txt](DRITTANBIETER.txt).
 
 Bitte nur mit Filmen, Serien und Tonspuren verwenden, die du rechtmäßig besitzt.
+
+---
+
+**Ideenliste und Stand:** Was DubSync schon kann, was teilweise geht und was noch fehlt, steht in [movie-dub-feature-audit.md](movie-dub-feature-audit.md), als Seite mit Suche und Filter in [movie-dub-feature-audit.html](movie-dub-feature-audit.html) (herunterladen und im Browser öffnen).

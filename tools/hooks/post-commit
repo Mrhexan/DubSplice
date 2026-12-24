@@ -1,0 +1,6 @@
+#!/bin/sh
+# Nach jedem Commit hochladen. Nur wenn eingeschaltet: git config dubsync.autopush macos  (Name des Branches)
+BRANCH=$(git symbolic-ref --quiet --short HEAD) || exit 0      # mitten in einem Rebase: nichts tun
+[ -n "$BRANCH" ] && [ "$(git config dubsync.autopush)" = "$BRANCH" ] || exit 0
+GIT_TERMINAL_PROMPT=0 git push --quiet origin "$BRANCH" && echo "Hochgeladen: $BRANCH" || echo "Nicht hochgeladen. Später nachholen mit: git push origin $BRANCH"
+exit 0
