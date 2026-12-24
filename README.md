@@ -22,6 +22,7 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt ec
 | **Genauigkeit** | Umgeschnittene Szenen werden Einstellung für Einstellung zugeordnet. Widersprechen sich Bild und Ton, entscheidet der Ton |
 | **Quellen** | DVD-Ordner (`VIDEO_TS`), zweite anzupassende Fassung für fehlende Szenen, technischer Vergleich beider Dateien |
 | **Vor dem Start** | Bewertet Tonspuren mit Begründung (Höhen, Rauschen, Übersteuerung, fehlender Ton), die beste zuerst. Hört, welche Sprache wirklich gesprochen wird |
+| **Dub Doctor** | Prüft einen fertigen Film, egal womit er gemacht wurde: Noten für Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke, Problemstellen direkt abspielen |
 | **Kontrolle** | Diagnose mit Ursache und Empfehlung statt einer Liste von Warnungen, Testclip von 30 Sekunden, Dialog-Kontrolle, Sätze von Hand zuordnen, zwei fertige Fassungen vergleichen |
 | **Ausgabe** | Ton ohne Neukodieren, wenn nichts zu schneiden ist. Lautheit nach LUFS, Spuren auswählen und benennen, Namen nach Release-Regeln mit NFO |
 | **Komfort** | Profile, Warteschlange und Verlauf bleiben nach dem Beenden erhalten |
@@ -68,6 +69,7 @@ Die Originaldateien werden nie verändert. Der Menüpunkt **Hilfe → Selbsttest
 | Film anpassen, Testclip, Profile, Warteschlange | ja | ja | ja, ohne Warteschlange |
 | Unsichere Stellen vor dem Schreiben entscheiden | ja | ja | nein |
 | Ganze Timeline bearbeiten, Player | ja | nein | nein |
+| Tonspuren bewerten, Dub Doctor | ja, mit Bericht | ja, mit Abspielen | ja |
 | Sätze von Hand zuordnen, mit Vorschlägen | nein | ja | nein |
 | Ganze Staffeln, „Name suchen“ | ja | nein | nein |
 
@@ -79,6 +81,9 @@ Beispiele für die Kommandozeile:
 
 # erst 30 Sekunden zur Probe
 .venv/bin/python -m dubsync --en film.mkv --de alt.avi --out Zielordner --clip 12:30
+
+# fertigen Film prüfen
+.venv/bin/python -m dubsync --doctor fertig.mkv
 
 # Welche Tonspur ist die beste?
 .venv/bin/python -m dubsync --rate alt.avi andere.mkv
@@ -131,6 +136,7 @@ Beispiele für die Kommandozeile:
 - Liest die fertige Datei noch einmal ein und prüft Spuren, Länge, Synchronität und Zeitstempel
 - Fasst alles Auffällige zu einer Diagnose zusammen: was es ist, woran es liegt, was zu tun ist. Auch Fehlermeldungen von ffmpeg werden erklärt
 - Schreibt einen Bericht mit Hörproben und meldet beschädigte Quellen
+- Dub Doctor: prüft einen fertigen Film mit zwei Tonspuren in etwa einer halben Minute und findet Versatz, Aussetzer, eingesetzten Originalton, Lautstärkesprünge und Knackser
 - Vergleicht zwei fertige Fassungen und zeigt, wo welche besser ist
 
 </details>
@@ -150,6 +156,7 @@ Die ausführliche Anleitung steht in der [LIESMICH.txt](LIESMICH.txt).
 - Kopiergeschützte DVDs kann DubSync nicht lesen
 - In langen Dialogen ohne Musik und Geräusche haben zwei Sprachfassungen kaum etwas gemeinsam. Dort kann der Ton um Zehntelsekunden danebenliegen, vor allem ohne brauchbares Bild
 - Fehlt in der Aufnahme Ton, lässt er sich nicht zurückholen. Ein Wort kann abgeschnitten sein
+- Der Dub Doctor braucht den Originalton in derselben Datei. Eine Note ersetzt das Anhören nicht
 - Umgestellte Szenen unter etwa 10 Sekunden werden eventuell nicht erkannt
 - Bei ganz anderem Bildausschnitt (4:3 gegen 16:9) zählt nur der Ton
 - TrueHD, DTS-HD MA und Atmos werden gelesen, aber nicht in diesen Formaten neu geschrieben

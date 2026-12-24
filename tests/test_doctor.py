@@ -1,0 +1,79 @@
+"""Dub Doctor: eingebaute Schäden müssen gefunden werden, ein guter Film bleibt ohne Befund."""
+from unittest import main, mock
+
+import numpy as np
+from hilfe import SR, Fall, ffmpeg, film, write
+from dubsync import control as CT, doctor as DO, ff
+
+HZ = CT.HZ
+
+
+def pair():
+    """(Original, Synchronfassung): gleiche Geräusche, aber deutlich hörbare eigene Stimmen."""
+    out = []
+    for k, x in enumerate(film(5)):
+        rng = np.random.default_rng(100 + k)
+        n = rng.standard_normal(len(x) // 6 + 1).repeat(6)[:len(x)] * np.repeat(rng.random(len(x) // 4800 + 1), 4800)[:len(x)]
+        out.append(((x + n * x.std() * 1.6) * 0.25).astype(np.float32))
+    return out
+
+
+class Doctor(Fall):
+    def movie(self, name, dub, orig, langs=("ger", "eng")):
+        a, b = write(self.path(name + "1.flac"), dub), write(self.path(name + "2.flac"), orig)
+        ffmpeg("-i", a, "-i", b, "-map", "0:a", "-map", "1:a", "-c", "copy", "-metadata:s:a:0", "language=" + langs[0], "-metadata:s:a:1", "language=" + langs[1],
+               self.path(name + ".mka"))
+        return self.path(name + ".mka")
+
+    def check(self, path, talk=lambda t: True, **k):
+        """Die künstlichen Stimmen erkennt keine Spracherkennung: talk(t) sagt, wo gesprochen wird."""
+        v = lambda x: np.array([float(talk(i / HZ)) for i in range(int(len(x) / 8000 * HZ))], np.float32)
+        with mock.patch.object(CT, "voice", v), mock.patch.object(CT, "dialogs", return_value=[]):
+            return DO.check(path, **k)
+
+    def test_guter_film(self):
+        en, de = pair()
+        r = self.check(self.movie("gut", de, en))
+        self.assertEqual([x["title"] for x in r["items"] if x["level"]], [])
+        self.assertGreaterEqual(r["total"], 95)
+        self.assertEqual((r["dub"], r["orig"], r["dub_name"], r["orig_name"]), (0, 1, "Deutsch", "Englisch"))
+        self.assertIn("sehr gut", DO.lines(r)[0])
+        with open(DO.write_report(r), encoding="utf-8") as f:
+            self.assertIn("Synchronität", f.read())
+
+    def test_schaeden(self):
+        en, de = pair()
+        x, T = de.copy(), lambda t: int(t * SR)
+        x[T(20):T(24)] = en[T(20):T(24)] * 0.5          # Originalton eingesetzt
+        x[T(40):T(42)] = 0                              # Aussetzer
+        x[T(59):T(61)] *= 0.05
+        x[T(60):T(60) + 4] = 0.9                        # Knackser
+        x[T(80):T(120)] = de[T(80) - T(0.3):T(120) - T(0.3)]        # 0,3 s zu spät
+        r = self.check(self.movie("kaputt", x, en))
+        hit = {}
+        for i in r["items"]:
+            for k in ("Originalton", "Aussetzer", "Knackser", "daneben"):
+                if k in i["title"]:
+                    hit[k] = i["places"]
+        near = lambda k, a, b, tol: self.assertTrue(any(abs(p[0] - a) < tol and abs(p[1] - b) < tol for p in hit.get(k, [])), (k, hit.get(k)))
+        near("Originalton", 20, 24, 1.5)
+        near("Aussetzer", 40, 42, 0.3)
+        near("Knackser", 60, 60, 0.1)
+        near("daneben", 80, 120, 14)
+        self.assertLess(r["total"], 78)
+
+    def test_ganze_spur_versetzt_und_sonderfaelle(self):
+        en, de = pair()
+        r = self.check(self.movie("spaet", np.roll(de, int(0.4 * SR)), en))
+        self.assertIn("400 ms zu spät", r["items"][0]["title"])
+        self.assertEqual(r["grade"], "schwach")
+        one = self.check(write(self.path("allein.flac"), de))                       # ohne Originalton: nur, was sich messen lässt
+        self.assertIsNone(one["parts"][0]["points"])
+        self.assertIn("nur eine Tonspur", " ".join(one["notes"]))
+        i = ff.probe(self.movie("andersrum", en, de, ("eng", "ger")))
+        self.assertEqual(DO.tracks(i), (1, 0))                                      # Deutsch steht hinten
+        self.assertTrue(DO.clip(self.path("spaet.mka"), 0, 20.0).startswith(b"\x00\x00\x00"))
+
+
+if __name__ == "__main__":
+    main()

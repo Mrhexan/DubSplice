@@ -215,7 +215,25 @@ pre { background: var(--sheet); border-radius: 4px; padding: 1rem; margin: 0; ma
 
 /* ---------------------------------------------------------------- Vergleichen */
 .versus { margin: 1.75rem var(--side) 4rem; display: grid; gap: 1rem; background: var(--sheet); border-radius: 3px; padding: 1.5rem; }
-#vs-result { display: grid; gap: .75rem; }
+#vs-result, #dr-result { display: grid; gap: .75rem; }
+#dr-result:empty { display: none; }
+#dr-result h3 { overflow-wrap: anywhere; }
+.dr-total { font-size: 1.15rem; }
+.dr-parts { border-collapse: collapse; max-width: 60rem; }
+.dr-parts th, .dr-parts td { text-align: left; font-weight: 400; padding: .3rem 1rem .3rem 0; vertical-align: baseline; }
+.dr-parts td.light { font-weight: 700; text-align: right; }
+.dr-parts progress { width: 9rem; height: .6rem; vertical-align: middle; }
+.dr-parts progress.gelb { accent-color: var(--mid); } .dr-parts progress.rot { accent-color: var(--bad); }
+.dr-play { display: grid; gap: .4rem; max-width: 40rem; position: sticky; top: 0; background: var(--sheet); padding: .5rem 0; z-index: 1; }
+.dr-play video { width: 100%; max-height: 45vh; background: #000; }
+.dr-play button[aria-pressed=true] { background: var(--ink); color: var(--sheet); }
+.places { gap: .35rem; }
+.places button { padding: .15rem .5rem; min-height: 1.9rem; }
+@media (min-width: 64rem) {
+  .dr-body:has(.dr-play:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 34rem); gap: 2.5rem; align-items: start; }
+  .dr-body .dr-play { order: 2; top: 1rem; }
+}
+@media (max-width: 40rem) { .dr-parts td:nth-child(3) { display: none; } }
 .versus h2:not(:first-child) { margin-top: 2.5rem; }
 #rt-result { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; max-width: 60rem; }
 #rt-result:empty { display: none; }

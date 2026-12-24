@@ -11,7 +11,7 @@
 <header class="top">
   <img src="/icon.png" alt="" width="28" height="28">
   <h1>DubSync</h1>
-  <nav aria-label="Ansicht"><button type="button" id="mode-adapt" aria-current="page">Neuer Film</button><button type="button" id="mode-jobs">Aufträge<span id="jobs-state"></span></button><button type="button" id="mode-compare">Vergleichen</button></nav>
+  <nav aria-label="Ansicht"><button type="button" id="mode-adapt" aria-current="page">Neuer Film</button><button type="button" id="mode-jobs">Aufträge<span id="jobs-state"></span></button><button type="button" id="mode-compare">Prüfen</button></nav>
   <button id="quit" class="quiet">DubSync beenden</button>
 </header>
 <main>
@@ -123,6 +123,12 @@
   </section>
 
   <section class="versus">
+    <h2>Dub Doctor</h2>
+    <p class="soft">Prüft einen fertigen Film mit zwei Tonspuren, auch wenn er nicht mit DubSync gemacht ist: Liegt der Ton richtig, fehlt etwas, klingt er gut? Dauert etwa eine halbe Minute.</p>
+    <div class="row"><button type="button" class="primary" id="dr-go">Film wählen und prüfen</button><button type="button" id="dr-stop" hidden>Abbrechen</button></div>
+    <p id="dr-error" class="error" role="alert"></p>
+    <div id="dr-busy" role="status" hidden><p id="dr-text"></p><progress id="dr-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
+    <div id="dr-result"></div>
     <h2>Tonspuren bewerten</h2>
     <p class="soft">Hast du mehrere Fassungen mit dem gewünschten Ton? Hier siehst du vor dem Anpassen, welche am besten klingt und welche Sprache wirklich gesprochen wird.</p>
     <ul id="rt-files" class="notes" hidden></ul>

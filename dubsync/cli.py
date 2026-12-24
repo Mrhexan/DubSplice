@@ -22,6 +22,8 @@ def main(argv=None):
         return check_pair(argv[1:])
     if argv and argv[0] == "--list-tracks":
         return list_tracks(argv[1:])
+    if argv and argv[0] == "--doctor":
+        return doctor(argv[1:])
     if argv and argv[0] == "--rate":
         return rate(argv[1:])
     if argv and argv[0] == "--compare":
@@ -161,6 +163,28 @@ def info(argv):
     ap.add_argument("b")
     a = ap.parse_args(argv)
     print("\n".join(TI.lines(TI.compare(TI.read(a.a), TI.read(a.b)), "Referenz", "Anzupassen")))
+    return 0
+
+
+def doctor(argv):
+    """dubsync --doctor FILM – fertigen Film prüfen."""
+    from . import doctor as DO
+    ap = argparse.ArgumentParser(prog="dubsync --doctor")
+    ap.add_argument("path")
+    ap.add_argument("--dub", type=int, help="Nummer der synchronisierten Tonspur, ab 0")
+    ap.add_argument("--orig", type=int, help="Nummer der Originalspur, ab 0")
+    ap.add_argument("--report", action="store_true", help="Bericht (HTML) neben den Film legen")
+    a = ap.parse_args(argv)
+    n = len(ff.probe(a.path)["audio"])
+    if any(x is not None and not 0 <= x < n for x in (a.dub, a.orig)) or a.dub is not None and a.dub == a.orig:
+        ap.exit(2, f"Diese Tonspur gibt es nicht (vorhanden: 0 bis {n - 1}, beide verschieden).\n")
+    try:
+        r = DO.check(a.path, a.dub, a.orig)
+    except DO.DoctorError as e:
+        ap.exit(2, f"{e}\n")
+    print("\n".join(DO.lines(r)))
+    if a.report:
+        print("Bericht: " + DO.write_report(r))
     return 0
 
 

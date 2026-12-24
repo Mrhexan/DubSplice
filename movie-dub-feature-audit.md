@@ -8,18 +8,17 @@ Die neuen Ideen (Teil A und C) sind am Code nachgesehen und, wo sie dasselbe mei
 | | Implementiert | Teilweise | Nicht implementiert | Nicht relevant |
 |---|---|---|---|---|
 | Teil A, neue Ideen (82) | 33 | 26 | 23 | – |
-| Teil C, Ideen für Synchronisation und Klang (27) | – | 9 | 18 | – |
+| Teil C, Ideen für Synchronisation und Klang (27) | 2 | 11 | 14 | – |
 | Teil B, bisheriger Katalog (161) | 106 | 31 | 23 | 1 |
 
 ## Empfohlene Reihenfolge
 
-1. **Dub Doctor mit Qualitätsbericht.** Einen fertigen Film prüfen, mit Teilnoten für Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke. Die Bausteine sind da, sie müssen zusammengeführt werden. Problemstellen lassen sich direkt abspielen.
-2. **Übergänge am Ergebnis nachmessen:** Knackser, Rauschteppich und Klangfarbe vor und nach jedem Schnitt, mit Angleichen.
-3. **Fehlende Sätze, abgeschnittene Wörter und Sprachwechsel** im Film finden.
-4. **Klang je Szene bewerten** und schlechte Stellen aus einer zweiten Fassung ersetzen.
-5. **Leise Dialoge anheben, mit Limiter.** Löst auch, dass „So laut wie der Originalton“ oft nicht ganz erreicht wird.
-6. **Synchronpunkte auch in der Desktop-App.** Im Browser gibt es sie schon.
-7. **Bildstörungen benennen** (Standbild, Schwarz, durchlaufendes VHS-Bild).
+1. **Übergänge am Ergebnis nachmessen:** Rauschteppich und Klangfarbe vor und nach jedem Schnitt, mit Angleichen.
+2. **Fehlende Sätze und abgeschnittene Wörter** im Film finden.
+3. **Klang je Szene bewerten** und schlechte Stellen aus einer zweiten Fassung ersetzen.
+4. **Leise Dialoge anheben, mit Limiter.** Löst auch, dass „So laut wie der Originalton“ oft nicht ganz erreicht wird.
+5. **Synchronpunkte auch in der Desktop-App.** Im Browser gibt es sie schon.
+6. **Bildstörungen benennen** (Standbild, Schwarz, durchlaufendes VHS-Bild).
 
 Größeres Vorhaben: **Sätze über Übersetzung zuordnen.** Es hilft genau dort, wo zwei Fassungen keine gemeinsamen Geräusche haben, braucht aber viel Rechenzeit.
 
@@ -176,7 +175,7 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 | Fehlende Sätze und Wörter finden | Teilweise | control.py silent | Findet nur ganze Stellen ab 6 s ohne Stimmen | hoch |
 | Abgeschnittene Wörter an Schnitten | Teilweise | pipeline.py _speech_transitions | Schnitte werden in Pausen gelegt, das fertige Ergebnis aber nicht nachgehört | hoch |
 | Sicherheit der Dialog-Zuordnung anzeigen | Nicht implementiert | – | Heute nur auffällig oder nicht | tief |
-| Sprachwechsel mitten im Film | Nicht implementiert | quality.py language prüft die ganze Spur | Eine englische Szene in der deutschen Spur fällt nicht auf | hoch |
+| Sprachwechsel mitten im Film | Teilweise | doctor.py _foreign | Erkennt den eingesetzten Originalton derselben Datei, keine andere Sprache | tief |
 | Lippen-Synchronität am Bild | Nicht implementiert | – | Bei Synchronfassungen passen die Lippen nie ganz, die Messung wäre unzuverlässig | nein |
 
 ### Klang je Szene bewerten
@@ -184,7 +183,7 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
 | Dialogverständlichkeit, Stimme gegen Musik | Nicht implementiert | – | Verhältnis von Sprache zu Hintergrund je Szene | mittel |
-| Zu leise, zu laute oder verzerrte Sprachstellen | Nicht implementiert | quality.py bewertet nur die ganze Spur | Dieselben Messungen je Szene mit Zeitangabe | hoch |
+| Zu leise, zu laute oder verzerrte Sprachstellen | Teilweise | doctor.py check (gegen das Original, mit Zeiten) | Verzerrung nur für die ganze Spur | mittel |
 | Bewertung je Szene | Nicht implementiert | – | Baut auf den zwei Punkten darüber auf | mittel |
 | Bessere Quelle je Szene wählen (Smart Replacement) | Teilweise | pipeline.py _splice_second | Die zweite Fassung füllt nur Lücken, sie ersetzt keine schlechten Stellen | hoch |
 | Wechsel der Stimmqualität erkennen | Nicht implementiert | – | Etwa wenn mitten im Film eine andere Aufnahme beginnt | mittel |
@@ -193,7 +192,7 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
-| Knackser an Schnittstellen im Ergebnis | Nicht implementiert | restore.py entfernt nur Knackser der Quelle | An jeder Schnittstelle der fertigen Datei nachmessen | hoch |
+| Knackser an Schnittstellen im Ergebnis | Teilweise | doctor.py _scan, check | Laute Knackser und Knistern werden gefunden, nicht jeder leise Schnitt | mittel |
 | Rauschen, Raumklang und Hall vor und nach dem Schnitt | Nicht implementiert | checks.py level_jumps vergleicht nur die Lautstärke | Rauschteppich und Klangfarbe vergleichen und angleichen | hoch |
 | Stereo- und Surround-Wechsel | Nicht implementiert | – | Wechsel zwischen Mono und Stereo an Schnitten melden | mittel |
 | Länge der Überblendung passend wählen | Teilweise | pipeline.py _xf_for | Richtet sich nach Sprechpausen, nicht nach dem Klang | tief |
@@ -218,10 +217,10 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
-| Dub Quality Report mit Teilnoten | Teilweise | diagnose.py, quality.py | Diagnose und Tonbewertung gibt es einzeln, keine gemeinsame Note für Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke | hoch |
-| Dub Doctor: fertigen Film von irgendwoher prüfen | Teilweise | compare.py, filecheck.py | Braucht heute eine zweite Fassung zum Vergleich oder prüft nur die Technik | hoch |
-| Problemstellen direkt abspielen | Teilweise | report.py (Hörproben), editor.py | Im Browser stehen in der Diagnose nur Zeiten | hoch |
-| Vorher-/Nachher-Note | Nicht implementiert | – | Quelle und Ergebnis mit derselben Messung vergleichen | tief |
+| Dub Quality Report mit Teilnoten | Implementiert | doctor.py check; tests/test_doctor.py | – | – |
+| Dub Doctor: fertigen Film von irgendwoher prüfen | Implementiert | doctor.py; Browser, App, --doctor | Braucht den Originalton in derselben Datei | – |
+| Problemstellen direkt abspielen | Teilweise | doctor.py clip, web/app.js drawDoctor | Beim Doctor ja, in der Diagnose nach einem Auftrag stehen noch Zeiten | mittel |
+| Vorher-/Nachher-Note | Teilweise | doctor.py, quality.py | Beide Noten gibt es, nebeneinander gestellt werden sie nicht | tief |
 | Drift vorhersagen | Nicht implementiert | – | Unnötig: Der ganze Film wird ohnehin gemessen | nein |
 
 ## Teil B: Bisheriger Katalog

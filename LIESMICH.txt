@@ -198,7 +198,13 @@ BEDIENUNG
    Technischer Vergleich: Datei → "Technischer Vergleich der Quellen" stellt beide Dateien
    nebeneinander und weist auf Wichtiges hin, z. B. vertauschte Rollen. Steht auch im
    Bericht, im Browser unter den Filmstreifen.
-   Tonspuren bewerten: Datei → "Tonspuren bewerten" (im Browser unter "Vergleichen") misst
+   Dub Doctor: Datei → "Dub Doctor" (im Browser unter "Prüfen") prüft einen fertigen Film mit
+   zwei Tonspuren, auch wenn er nicht mit DubSync entstanden ist. Er vergleicht die
+   synchronisierte Spur mit dem Originalton und gibt Noten für Synchronität, Vollständigkeit,
+   Klang, Übergänge und Lautstärke. Zu jedem Befund gibt es Zeit, Ursache und Rat, im Browser
+   lässt sich jede Stelle in beiden Sprachen abspielen. Der Film wird dabei nicht verändert.
+   Kommandozeile: --doctor FILM [--dub NR] [--orig NR] [--report]
+   Tonspuren bewerten: Datei → "Tonspuren bewerten" (im Browser unter "Prüfen") misst
    mehrere Fassungen vor dem Anpassen und stellt die beste nach oben. Jeder Abzug ist
    begründet: fehlende Höhen, Rauschen, Übersteuerung, fehlender Ton, verdrehte Kanäle.
    Dazu hört DubSync, welche Sprache gesprochen wird. Passt sie beim Start eines Auftrags

@@ -486,6 +486,7 @@ class App(tk.Tk):
         m.add_command(label="Technischer Vergleich der Quellen …", command=self._show_tech)
         m.add_command(label="Schnelltest: Ist das derselbe Film? …", command=self._check_pair)
         m.add_command(label="Fertige Datei prüfen und reparieren …", command=self._check_file)
+        m.add_command(label="Dub Doctor: fertigen Film prüfen …", command=self._doctor)
         m.add_command(label="Tonspuren bewerten …", command=self._rate)
         m.add_command(label="Zwei fertige Fassungen vergleichen …", command=self._compare)
         m.add_separator()
@@ -1578,6 +1579,37 @@ class App(tk.Tk):
                 self.msgs.put(("log", "Schnelltest abgebrochen."))
             except Exception as e:      # noqa: BLE001
                 self.msgs.put(("log", f"FEHLER beim Schnelltest: {e}"))
+                self.msgs.put(("ui", lambda e=e: messagebox.showerror(APP, str(e), parent=self), threading.Event(), {}))
+            self.msgs.put(("done",))
+        self.worker = threading.Thread(target=work, daemon=True)
+        self.worker.start()
+
+    def _doctor(self):
+        """Fertigen Film prüfen und den Bericht öffnen."""
+        if self.worker and self.worker.is_alive():
+            messagebox.showinfo(APP, "Bitte warten, bis der laufende Auftrag fertig ist.")
+            return
+        p = filedialog.askopenfilename(title="Fertigen Film wählen", filetypes=MEDIA_TYPES, initialdir=self._initial_dir("out"))
+        if not p:
+            return
+        from . import doctor as DO
+        self.log_txt.insert("end", "\n=== Dub Doctor ===\n")
+        ff.CANCEL.clear()
+        self.start_btn.config(state="disabled")
+        self.stop_btn.config(state="normal")
+
+        def work():
+            try:
+                r = DO.check(os.path.normpath(p), progress=lambda f, t="": self.msgs.put(("prog", dict(
+                    overall=f, step_no=1, n_steps=1, step="Dub Doctor", step_frac=f, detail=t, eta_step=None, eta_total=None), 1, 1)),
+                    log=lambda m: self.msgs.put(("log", m)))
+                rep = DO.write_report(r)
+                self.msgs.put(("ui", lambda: (messagebox.showinfo(APP, f"{r['name']}\n\n{r['total']} von 100, {r['grade']}\n\n" + "\n".join(
+                    f"{x['name']}: {'–' if x['points'] is None else x['points']}" for x in r["parts"]) + "\n\nDer Bericht öffnet sich jetzt.", parent=self), open_path(rep)), threading.Event(), {}))
+            except ff.Cancelled:
+                self.msgs.put(("log", "Prüfung abgebrochen."))
+            except Exception as e:      # noqa: BLE001
+                self.msgs.put(("log", f"FEHLER beim Prüfen: {e}"))
                 self.msgs.put(("ui", lambda e=e: messagebox.showerror(APP, str(e), parent=self), threading.Event(), {}))
             self.msgs.put(("done",))
         self.worker = threading.Thread(target=work, daemon=True)

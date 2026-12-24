@@ -21,7 +21,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import anchor as AN, branding as B, clip as CL, compare as CP, control as CT, diagnose as DG, dvd as D, ff, mac as M, output as O, quality as QL, release as RL, restore as RS, store as ST, techinfo as TI, translate as TR
+from . import anchor as AN, branding as B, clip as CL, compare as CP, control as CT, diagnose as DG, doctor as DO, dvd as D, ff, mac as M, output as O, quality as QL, release as RL, restore as RS, store as ST, techinfo as TI, translate as TR
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
 from .version import VERSION
 
@@ -411,7 +411,7 @@ class Queue:
             end["result"] = fn(lambda f, text="": st.update(progress=f, text=text))
         except ff.Cancelled:
             end["error"] = "Abgebrochen."
-        except (D.DvdError, CP.CompareError) as e:
+        except (D.DvdError, CP.CompareError, DO.DoctorError) as e:
             end["error"] = str(e)
         except Exception as e:      # noqa: BLE001
             self.say(f"FEHLER: {e}\n{traceback.format_exc()}")
@@ -453,6 +453,34 @@ class Queue:
         if not (0 <= te < len(en["audio"]) and 0 <= td < len(de["audio"])):
             raise Problem("Diese Tonspur gibt es nicht.")
         self._side_start("Schnelltest", lambda P: check_pair(en["path"], te, de["path"], td, P))
+
+    def doctor_start(self, path):
+        p = inspect(path)["path"]
+
+        def run(P):
+            r = self.checked = DO.check(p, progress=P, log=self.say)
+            return dict({k: r[k] for k in ("name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes")},
+                        items=[dict(level=DG.NAMES[x["level"]], title=x["title"], cause=x["cause"], advice=x["advice"], places=x["places"]) for x in r["items"]])
+        self._side_start("Dub Doctor", run)
+
+    def _checked(self):
+        r = getattr(self, "checked", None)
+        if not r:
+            raise Problem("Prüfe zuerst einen Film.")
+        return r
+
+    def doctor_clip(self, q):
+        r = self._checked()
+        t = float(q.get("t") or 0)
+        if not 0 <= t <= r["dur"] + 1:
+            raise Problem("Diese Stelle gibt es nicht.")
+        try:
+            return DO.clip(r["path"], r["orig"] if q.get("which") == "orig" and r["orig"] is not None else r["dub"], t)
+        except DO.DoctorError as e:
+            raise Problem(str(e)) from None
+
+    def doctor_report(self):
+        open_path(DO.write_report(self._checked()))
 
     def rate_start(self, paths):
         """Alle Tonspuren der gewählten Dateien bewerten."""
@@ -1100,7 +1128,7 @@ def _history_open(q):
 
 def _history():
     return dict(items=[dict({k: x[k] for k in ("id", "time", "secs", "light", "why", "ref", "adj", "dur", "segs", "there", "has_report", "has_project", "clip",
-                                               "project")}, name=os.path.basename(x["output"]), folder=os.path.dirname(x["output"]),
+                                               "project")}, name=os.path.basename(x["output"]), path=x["output"], folder=os.path.dirname(x["output"]),
                             hints=x.get("hints") or [], verdict=DG.summary(x["diag"]) if x.get("diag") else "",
                             diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12))
                                   for i in x.get("diag") or []],
@@ -1131,6 +1159,9 @@ ROUTES = {
     ("POST", "side_stop"): lambda s, q: s.queue.side_stop(),
     ("POST", "dvd"): lambda s, q: s.queue.dvd_start(q.get("path"), q.get("title")),
     ("POST", "compare"): lambda s, q: s.queue.compare_start(q.get("a"), q.get("b")),
+    ("POST", "doctor"): lambda s, q: s.queue.doctor_start(q.get("path")),
+    ("GET", "doctor_clip"): lambda s, q: (s.queue.doctor_clip(q), "video/mp4"),
+    ("POST", "doctor_report"): lambda s, q: s.queue.doctor_report(),
     ("POST", "rate"): lambda s, q: s.queue.rate_start(q.get("paths")),
     ("POST", "compare_open"): lambda s, q: s.queue.compare_open(),
     ("GET", "restore"): lambda s, q: (s.queue.restore_sample(q), "audio/wav"),
