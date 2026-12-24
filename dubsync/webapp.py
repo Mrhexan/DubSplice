@@ -21,7 +21,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import branding as B, compare as CP, control as CT, dvd as D, ff, mac as M, output as O, release as RL, restore as RS, techinfo as TI, translate as TR
+from . import branding as B, compare as CP, control as CT, dvd as D, ff, mac as M, output as O, release as RL, restore as RS, store as ST, techinfo as TI, translate as TR
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
 from .version import VERSION
 
@@ -111,11 +111,15 @@ def _dvd_titles(path):
         return None
 
 
+def is_project(name):
+    return name.lower().endswith(".dubsync.json")
+
+
 def browse(path):
     path = os.path.abspath(os.path.expanduser(path or "~"))
     if os.path.isfile(path):
         path = os.path.dirname(path)
-    dirs, files = [], []
+    dirs, files, projects = [], [], []
     try:
         with os.scandir(path) as it:
             for e in it:
@@ -126,6 +130,8 @@ def browse(path):
                         dirs.append(e.name)
                     elif os.path.splitext(e.name)[1].lower() in MEDIA:
                         files.append(dict(name=e.name, size=e.stat().st_size))
+                    elif is_project(e.name):
+                        projects.append(dict(name=e.name, size=e.stat().st_size))
                 except OSError:
                     continue
     except PermissionError:
@@ -137,8 +143,8 @@ def browse(path):
     # Nur der geöffnete Ordner wird geprüft: In alle Unterordner zu schauen löst auf dem Mac Rückfragen aus
     return dict(path=path, up=up if up != path else None, places=places(), dvd=_dvd_titles(path),
                 dirs=[dict(name=n, path=os.path.join(path, n)) for n in sorted(dirs, key=str.lower)],
-                files=[dict(f, path=os.path.join(path, f["name"])) for f in
-                       sorted(files, key=lambda f: f["name"].lower())])
+                **{k: [dict(f, path=os.path.join(path, f["name"])) for f in sorted(x, key=lambda f: f["name"].lower())]
+                   for k, x in (("files", files), ("projects", projects))})
 
 
 PACKAGES = (".app", ".photoslibrary", ".musiclibrary", ".tvlibrary", ".fcpbundle", ".bundle", ".framework")
@@ -149,7 +155,7 @@ def _plain(s):
     return unicodedata.normalize("NFC", s).casefold()
 
 
-def search(path, text, only_dirs=False, limit=200, secs=6.0):
+def search(path, text, kind="file", limit=200, secs=6.0):
     """Ordner und Mediendateien, deren Name alle Suchwörter enthält – im Ordner und allen Unterordnern, nahe zuerst."""
     path = os.path.abspath(os.path.expanduser(path or "~"))
     words = _plain(str(text or "")).split()
@@ -180,7 +186,7 @@ def search(path, text, only_dirs=False, limit=200, secs=6.0):
                     # Verknüpfungen nicht folgen (Kreise), Programme und Mediatheken sind keine Ordner für den Benutzer
                     if not e.is_symlink() and e.path != skip and not e.name.lower().endswith(PACKAGES):
                         todo.append(e.path)
-                elif hit and not only_dirs and os.path.splitext(e.name)[1].lower() in MEDIA:
+                elif hit and (is_project(e.name) if kind == "project" else kind == "file" and os.path.splitext(e.name)[1].lower() in MEDIA):
                     files.append(dict(item, size=e.stat().st_size))
             except OSError:
                 continue
@@ -229,6 +235,21 @@ def still(path, t):
     return p.stdout
 
 
+def project(path):
+    """Angaben eines gespeicherten Projekts für das Formular."""
+    path = os.path.abspath(os.path.expanduser(str(path or "").strip().strip('"')))
+    d = _read_json(path)
+    j = d.get("job")
+    if not isinstance(j, dict) or not d.get("segs"):
+        raise Problem("Das ist kein DubSync-Projekt.")
+    for k, who in (("en_path", "Referenz"), ("de_path", "anzupassende Fassung")):
+        if not os.path.isfile(j.get(k) or ""):
+            raise Problem(f"Die {who} dieses Projekts liegt nicht mehr am alten Ort: {j.get(k)}")
+    return dict(path=path, name=os.path.basename(path), created=d.get("created", ""), out_dir=os.path.dirname(path),
+                out_name=os.path.basename(path)[:-len(".dubsync.json")],
+                **{k: j.get(k) for k in ("en_path", "de_path", "en_track", "de_track", "ref_lang", "adj_lang", "tv_recording")})
+
+
 def open_path(path, reveal=False):
     if not os.path.exists(path):
         raise Problem("Diese Datei gibt es nicht mehr.")
@@ -251,6 +272,7 @@ class Queue:
         self.log = []               # [(Nummer, Text)]
         self.n_log = 0
         self.next_id = 1
+        self.closing = False        # beim Beenden bleibt ein laufender Auftrag gemerkt
         self.worker = None
         self.pending = None         # wartet auf den Benutzer: dict(id, kind, …)
         self.review = None          # Daten der laufenden Kontrolle
@@ -259,6 +281,26 @@ class Queue:
         self.side_worker = None
         self.sample = None          # zuletzt gerechnete Hörprobe „auffrischen“: (Schlüssel, {vorher, nachher})
         self.sample_lock = threading.Lock()
+        for job in ST.load_queue("browser"):        # vom letzten Mal; startet erst auf Wunsch
+            self.jobs.append(self._entry(job, "gemerkt"))
+
+    def _entry(self, job, status):
+        self.next_id += 1
+        return dict(id=self.next_id - 1, name=safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path),
+                    ref=os.path.basename(job.en_path), adj=os.path.basename(job.de_path), ref_name=TR.lang_name(job.ref_lang),
+                    adj_name=TR.lang_name(job.adj_lang), status=status, progress=None, error=None, result=None, _job=job)
+
+    def _keep(self):
+        """Unfertige Aufträge merken (bei jeder Änderung, damit auch ein Absturz nichts kostet)."""
+        with self.lock:
+            ST.save_queue("browser", [(j["_job"], j.get("_started")) for j in self.jobs if j["status"] in ("wartet", "läuft", "gemerkt")])
+
+    def resume(self, jid=None):
+        with self.lock:
+            for j in self.jobs:
+                if j["status"] == "gemerkt" and jid in (None, j["id"]):
+                    j["status"] = "wartet"
+        self.start()
 
     # ---- Sicht für den Browser
     def state(self, since=0):
@@ -293,16 +335,14 @@ class Queue:
         with self.lock:
             if self.side and self.side["running"]:
                 raise Problem(f"Es läuft noch etwas anderes ({self.side['what']}). Bitte warte, bis es fertig ist.")
-            j = dict(id=self.next_id, name=safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path),
-                     ref=os.path.basename(job.en_path), adj=os.path.basename(job.de_path), ref_name=TR.lang_name(job.ref_lang),
-                     adj_name=TR.lang_name(job.adj_lang), status="wartet", progress=None, error=None, result=None, _job=job)
+            j = self._entry(job, "wartet")
             target = os.path.normcase(os.path.join(job.out_dir, j["name"]))
             for o in self.jobs:
-                if o["status"] in ("wartet", "läuft") and \
+                if o["status"] in ("wartet", "läuft", "gemerkt") and \
                         os.path.normcase(os.path.join(o["_job"].out_dir, o["name"])) == target:
                     raise Problem("Ein wartender Auftrag schreibt schon in dieselbe Datei. Bitte einen anderen Namen wählen.")
-            self.next_id += 1
             self.jobs.append(j)
+        self._keep()
         self.start()
         return j["id"]
 
@@ -320,6 +360,7 @@ class Queue:
             if j["status"] == "läuft":
                 raise Problem("Der Auftrag läuft gerade. Bitte zuerst abbrechen.")
             self.jobs.remove(j)
+        self._keep()
 
     def cancel(self, jid):
         with self.lock:
@@ -340,6 +381,7 @@ class Queue:
             if os.path.isfile(pj) and os.path.getmtime(pj) >= j.get("_started", float("inf")):
                 job.project_file = pj
             j.update(status="wartet", error=None, progress=None)
+        self._keep()
         self.start()
 
     def answer(self, pid, value):
@@ -462,7 +504,10 @@ class Queue:
                     return
                 ff.CANCEL.clear()
                 j["status"], j["_started"] = "läuft", time.time()
+            self._keep()
             self._run(j)
+            if not self.closing:
+                self._keep()
 
     def _run(self, j):
         self.say(f"\n=== {j['name']} ===")
@@ -480,6 +525,7 @@ class Queue:
                 output=os.path.basename(r["output"]), folder=os.path.dirname(r["output"]), light=col, why=why,
                 warnings=list(r["warnings"]), dur=res["E_dur"], segs=_seg_view(r["segments"]), coarse=_coarse(res)),
                 _output=r["output"], _report=r["report"])
+            ST.add_history(j["_job"], r, time.time() - j["_started"])
         except ff.Cancelled:
             self.say("Abgebrochen.")
             upd = dict(status="abgebrochen")
@@ -767,6 +813,12 @@ def make_job(d):
             kw["tracks"] = O.clean_tracks(d["tracks"], ff.probe(en["path"]))
         except (ValueError, TypeError, AttributeError) as e:
             raise Problem(f"Spuren der neuen Datei: {e}") from None
+    if d.get("project_file"):
+        p = project(d["project_file"])
+        if [os.path.normcase(p[k]) for k in ("en_path", "de_path")] != [os.path.normcase(x["path"]) for x in (en, de)] or \
+                (p["en_track"], p["de_track"]) != (te, td):
+            raise Problem("Das Projekt gehört zu anderen Dateien oder Tonspuren. Wähle es neu oder starte ohne Projekt.")
+        kw["project_file"] = p["path"]
     if d.get("shift_ms"):
         try:
             kw["shift_ms"] = float(d["shift_ms"])
@@ -893,9 +945,24 @@ def _open(srv, q):
     open_path(j["_report"] if what == "report" else j["_output"], reveal=what == "folder")
 
 
+def _history_open(q):
+    e = next((x for x in ST.history() if x["id"] == q.get("id")), None)
+    if e is None:
+        raise Problem("Diesen Eintrag gibt es nicht mehr.")
+    what = q.get("what")
+    open_path(e["report"] if what == "report" else e["output"], reveal=what == "folder")
+
+
+def _history():
+    return dict(items=[dict({k: x[k] for k in ("id", "time", "secs", "light", "why", "ref", "adj", "dur", "segs", "there", "has_report", "has_project",
+                                               "project")}, name=os.path.basename(x["output"]), folder=os.path.dirname(x["output"]),
+                            ref_name=TR.lang_name(x["ref_lang"]), adj_name=TR.lang_name(x["adj_lang"])) for x in ST.history()])
+
+
 def _quit(srv, q):
     if srv.queue.busy() and not q.get("force"):
         raise Problem("Es läuft noch ein Auftrag.")
+    srv.queue.closing = True
     ff.CANCEL.set()
     threading.Timer(0.3, srv.shutdown).start()
 
@@ -904,7 +971,7 @@ ROUTES = {
     ("GET", "config"): lambda s, q: config(),
     ("GET", "state"): lambda s, q: s.queue.state(int(q.get("since", 0))),
     ("GET", "browse"): lambda s, q: browse(q.get("path")),
-    ("GET", "search"): lambda s, q: search(q.get("path"), q.get("q"), q.get("kind") == "dir"),
+    ("GET", "search"): lambda s, q: search(q.get("path"), q.get("q"), q.get("kind") or "file"),
     ("GET", "inspect"): lambda s, q: inspect(q.get("path")),
     ("GET", "tech"): lambda s, q: tech(q),
     ("GET", "still"): lambda s, q: (still(q.get("path"), q.get("t")), "image/jpeg"),
@@ -923,6 +990,11 @@ ROUTES = {
     ("POST", "add"): lambda s, q: dict(id=s.queue.add(q)),
     ("POST", "remove"): lambda s, q: s.queue.remove(q["job"]),
     ("POST", "cancel"): lambda s, q: s.queue.cancel(q["job"]),
+    ("POST", "resume"): lambda s, q: s.queue.resume(q.get("job")),
+    ("GET", "history"): lambda s, q: _history(),
+    ("POST", "history_open"): lambda s, q: _history_open(q),
+    ("POST", "history_drop"): lambda s, q: ST.drop_history(q.get("id")),
+    ("GET", "project"): lambda s, q: project(q.get("path")),
     ("POST", "retry"): lambda s, q: s.queue.retry(q["job"]),
     ("POST", "answer"): lambda s, q: s.queue.answer(q["id"], q["value"]),
     ("POST", "choose"): lambda s, q: s.queue.choose(q["check"], q["key"]),
@@ -988,6 +1060,7 @@ def main(argv=()):
     except KeyboardInterrupt:
         pass
     finally:
+        srv.queue.closing = True
         ff.CANCEL.set()
         w = srv.queue.worker
         if w is not None:

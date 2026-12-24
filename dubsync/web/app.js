@@ -83,12 +83,13 @@ function drawLanes() {
     if (f) strip.style.width = `${Math.max(5, f.duration / longest * 100)}%`;
     const sel = h("select", { "aria-label": `Sprache der Fassung: ${L.title}`, onchange: e => { lang[w] = e.target.value; suggest(); } },
       ...conf.langs.map(([c, n]) => h("option", { value: c, selected: c === lang[w] }, n)));
-    const tr = h("select", { "aria-label": `Tonspur: ${L.title}`, disabled: !f, onchange: e => { track[w] = +e.target.value; drawTech(); } },
+    const tr = h("select", { "aria-label": `Tonspur: ${L.title}`, disabled: !f, onchange: e => { track[w] = +e.target.value; project = null; drawProject(); drawTech(); } },
       ...(f ? f.audio.map(a => h("option", { value: a.rel, selected: a.rel === track[w] }, "Tonspur " + a.text)) : [h("option", {}, "Tonspur")]));
     $("lane-" + w).replaceChildren(h("div", { className: "plate" }, h("h3", {}, L.title),
       h("p", { className: "soft" }, f ? [clock(f.duration), f.video || "nur Ton"].join(", ") : L.hint), sel, tr), h("div", { className: "lane-track" }, strip));
   }
   drawRuler(longest);
+  drawProject();
   let t = "";
   if (pick.en && pick.de) {
     const d = pick.en.duration - pick.de.duration;
@@ -167,9 +168,32 @@ function trackData() {
 $("tracks-reset").addEventListener("click", resetTracks);
 $("keep_orig").addEventListener("change", resetTracks);
 $("mux_mkv").addEventListener("change", () => drawTracks());
+// ---------------------------------------------------------------- Projekt: Analyse übernehmen statt neu rechnen
+let project = null;
+function drawProject() {
+  const open = () => browse("project", "Projekt öffnen", $("out_dir").value || conf.last_dir, openProject);
+  $("project").replaceChildren(...project ? [h("strong", {}, "Projekt"), h("span", { title: project.path }, `${project.name}, vom ${new Date(project.created.replace(" ", "T")).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })}. Die Analyse wird übernommen.`),
+    h("button", { type: "button", className: "quiet", onclick: () => { project = null; drawProject(); } }, "Neu analysieren")]
+    : [h("button", { type: "button", onclick: open }, "Projekt öffnen"), h("span", { className: "soft" }, "Fertigen Film mit anderen Einstellungen neu schreiben, ohne neue Analyse.")]);
+}
+async function openProject(path) {
+  const p = await get("project", { path });
+  project = null;
+  lang.en = p.ref_lang; lang.de = p.adj_lang;
+  pick.en = pick.de = null;
+  await choose("en", p.en_path);
+  await choose("de", p.de_path);
+  track.en = p.en_track; track.de = p.de_track;
+  document.querySelector(`input[name=tv][value="${p.tv_recording ? 1 : 0}"]`).checked = true;
+  $("out_dir").value = p.out_dir; dirTouched = true;
+  $("out_name").value = p.out_name; nameTouched = true;
+  project = p;
+  drawLanes();
+}
 async function choose(w, path) {
   const f = await get("inspect", { path });
   pick[w] = f;
+  project = null;
   if (w === "en") resetTracks();
   track[w] = (f.audio.find(a => a.lang === lang[w]) || f.audio[0]).rel;
   if (w === "de") {
@@ -270,11 +294,12 @@ $("new").addEventListener("submit", async ev => {
   if (pick.de2) { d.de2_path = pick.de2.path; d.de2_track = track.de2; }
   for (const k of SELECTS) d[k] = $(k).value;
   for (const k of BOXES) d[k] = $(k).checked;
+  if (project) d.project_file = project.path;
   d.shift_ms = $("shift_ms").value; d.release = release();
   $("start").disabled = true;
   try {
     await post("add", d);
-    pick.en = pick.de = pick.de2 = null;
+    pick.en = pick.de = pick.de2 = project = null;
     drawTech();
     resetTracks();
     $("shift_ms").value = 0;
@@ -331,7 +356,7 @@ async function list(path) {
   $("files-error").textContent = "";
   here = r.path; $("path").value = r.path; $("find").value = "";
   $("places").replaceChildren(...r.places.map(p => h("button", { type: "button", onclick: () => list(p.path) }, p.label)));
-  const files = browseKind === "file" ? r.files : [];
+  const files = browseKind === "file" ? r.files : browseKind === "project" ? r.projects : [];
   $("entries").replaceChildren(
     ...(r.dvd && browseKind === "file" ? [...r.dvd].sort((a, b) => b.main - a.main).map(t =>
       row("dvd", t.main ? "DVD: Hauptfilm nehmen" : `DVD: Titel ${t.no} nehmen`, clock(t.duration), () => takeDvd(r.path, t.no),
@@ -339,7 +364,7 @@ async function list(path) {
     ...(r.up ? [row("dir", "Übergeordneter Ordner", "", () => list(r.up))] : []),
     ...r.dirs.map(d => row("dir", d.name, "Ordner", () => list(d.path))),
     ...files.map(f => row("", f.name, size(f.size), () => take(f.path))),
-    ...(browseKind === "file" && !files.length && !r.dvd ? [note("In diesem Ordner liegen keine Filme oder Tonspuren.")] : []));
+    ...(browseKind === "file" && !files.length && !r.dvd ? [note("In diesem Ordner liegen keine Filme oder Tonspuren.")] : browseKind === "project" && !files.length ? [note("In diesem Ordner liegen keine Projekte. Sie enden auf .dubsync.json und liegen neben dem fertigen Film.")] : []));
   $("entries").scrollTop = 0;
   return true;
 }
@@ -381,7 +406,7 @@ $("files").addEventListener("cancel", ev => { if (dvdBusy) { ev.preventDefault()
 $("goto").addEventListener("submit", async ev => {
   ev.preventDefault();
   const p = $("path").value.trim();
-  if (browseKind === "file" && /\.[a-z0-9]{2,6}"?$/i.test(p)) return take(p);
+  if (browseKind !== "dir" && /\.[a-z0-9]{2,6}"?$/i.test(p)) return take(p);
   list(p);
 });
 $("use-dir").addEventListener("click", () => take(here));
@@ -429,8 +454,9 @@ function drawJob(j) {
       act("Bericht öffnen", "open", { job: j.id, what: "report" }), act("Aus der Liste entfernen", "remove", { job: j.id }, "quiet"));
   } else {
     if (j.status === "Fehler") li.append(h("p", { className: "error" }, "Fehlgeschlagen: " + j.error));
-    else li.append(h("p", {}, j.status === "wartet" ? "Wartet, bis die Aufträge davor fertig sind." : "Abgebrochen."));
-    if (j.status !== "wartet") row.append(act("Noch einmal versuchen", "retry", { job: j.id }));
+    else li.append(h("p", {}, { wartet: "Wartet, bis die Aufträge davor fertig sind.", gemerkt: "Vom letzten Mal übrig." }[j.status] || "Abgebrochen."));
+    if (j.status === "gemerkt") row.append(act("Fortsetzen", "resume", { job: j.id }));
+    else if (j.status !== "wartet") row.append(act("Noch einmal versuchen", "retry", { job: j.id }));
     row.append(act("Aus der Liste entfernen", "remove", { job: j.id }, "quiet"));
   }
   li.append(row);
@@ -575,11 +601,31 @@ $("vs-go").addEventListener("click", async () => {
 addEventListener("resize", () => drawRuler(Math.max(pick.en?.duration || 0, pick.de?.duration || 0)));
 
 // ---------------------------------------------------------------- Ansichten und Reiter
-for (const m of ["adapt", "compare"]) $("mode-" + m).addEventListener("click", () => {
+const MODES = ["adapt", "compare", "history"];
+function openMode(m) {
   document.body.dataset.mode = m;
-  for (const x of ["adapt", "compare"]) $("mode-" + x).toggleAttribute("aria-current", false);
+  for (const x of MODES) $("mode-" + x).toggleAttribute("aria-current", false);
   $("mode-" + m).setAttribute("aria-current", "page");
-});
+  if (m === "history") attempt(drawPast)();
+}
+for (const m of MODES) $("mode-" + m).addEventListener("click", () => openMode(m));
+$("resume").addEventListener("click", attempt(async () => { await post("resume"); await poll(); }));
+
+async function drawPast() {
+  const { items } = await get("history");
+  $("past-empty").hidden = items.length > 0;
+  $("past").replaceChildren(...items.map(x => {
+    const go = (label, what, ok) => h("button", { type: "button", disabled: !ok, onclick: attempt(() => post("history_open", { id: x.id, what })) }, label);
+    const day = new Date(x.time * 1000).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+    return h("li", {}, h("div", {}, h("h3", {}, x.name), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}`),
+      h("p", {}, h("span", { className: "light " + x.light }, { grün: "Gut", gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), `: ${x.why}`)),
+      h("div", {}, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name)),
+      x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`),
+      h("div", { className: "row" }, go("Abspielen", "file", x.there), go("Im Ordner zeigen", "folder", x.there), go("Bericht öffnen", "report", x.has_report),
+        h("button", { type: "button", disabled: !x.has_project, onclick: attempt(async () => { await openProject(x.project); openMode("adapt"); scrollTo({ top: 0 }); }) }, "Neu schreiben"),
+        h("button", { type: "button", className: "quiet", onclick: attempt(async () => { await post("history_drop", { id: x.id }); await drawPast(); }) }, "Aus dem Verlauf entfernen")));
+  }));
+}
 const TABS = [...document.querySelectorAll("[role=tab]")];
 function openTab(t) {
   for (const x of TABS) { x.setAttribute("aria-selected", x === t); x.tabIndex = x === t ? 0 : -1; $(x.getAttribute("aria-controls")).hidden = x !== t; }
@@ -604,6 +650,7 @@ async function refresh() {
     if (end) l.scrollTop = l.scrollHeight;
   }
   $("empty").hidden = s.jobs.length > 0;
+  $("resume").hidden = s.jobs.filter(j => j.status === "gemerkt").length < 2;
   // nur geänderte Aufträge neu zeichnen, damit Fokus und aufgeklappte Hinweise bleiben
   const ul = $("jobs"), old = new Map([...ul.children].map(e => [e.dataset.id, e]));
   for (const j of s.jobs) {

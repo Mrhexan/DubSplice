@@ -481,6 +481,7 @@ class App(tk.Tk):
         m.add_command(label="Projekt (gespeicherte Analyse) laden …", command=self._load_project)
         m.add_command(label="Staffel / Ordner hinzufügen …", command=self._add_season)
         m.add_separator()
+        m.add_command(label="Verlauf fertiger Filme …", command=self._history)
         m.add_command(label="Technischer Vergleich der Quellen …", command=self._show_tech)
         m.add_command(label="Schnelltest: Ist das derselbe Film? …", command=self._check_pair)
         m.add_command(label="Fertige Datei prüfen und reparieren …", command=self._check_file)
@@ -510,6 +511,7 @@ class App(tk.Tk):
             TH.register(menu, background="win", foreground="fg", activebackground="sel", activeforeground="selfg")
         self.config(menu=mb)
         self.after(3000, self._check_update)
+        self.after(700, self._restore_queue)
         self.after(1200, self._check_python)
 
     def _check_python(self):
@@ -557,8 +559,8 @@ class App(tk.Tk):
         elif manual:
             messagebox.showinfo(APP, f"Du hast die neueste Version ({VERSION}).")
 
-    def _load_project(self):
-        p = filedialog.askopenfilename(title="Projekt laden", initialdir=self._initial_dir("out"),
+    def _load_project(self, path=None):
+        p = path or filedialog.askopenfilename(title="Projekt laden", initialdir=self._initial_dir("out"),
                                        filetypes=[("DubSync-Projekt", "*.dubsync.json"), ("Alle Dateien", "*.*")])
         if not p:
             return
@@ -671,6 +673,7 @@ class App(tk.Tk):
                 for j in self.jobs[-added:]:
                     j["job"].review = False
         self._save_settings()
+        self._keep_queue()
 
     def _selftest(self):
         if self.worker and self.worker.is_alive():
@@ -1949,6 +1952,66 @@ class App(tk.Tk):
                    project_file=project_file, adj_subs_mode=adj_mode, adj_subs_track=adj_track,
                    adj_subs_file=adj_file, mkv_title=mkv_title, mkv_ids=tuple(mkv_ids))
 
+    def _keep_queue(self):
+        """Unfertige Aufträge für den nächsten Start merken."""
+        from . import store as ST
+        ST.save_queue("fenster", [(j["job"], j.get("started")) for j in self.jobs if j["status"] in ("wartet", "läuft")])
+
+    def _restore_queue(self):
+        """Aufträge vom letzten Mal wieder anbieten; sie starten erst mit dem Startknopf."""
+        from . import store as ST
+        old = ST.load_queue("fenster", deepl_key=self.deepl_key.get().strip())
+        if not old:
+            return
+        n = len(old)
+        if messagebox.askyesno(APP, ("Ein Auftrag ist" if n == 1 else f"{n} Aufträge sind") + " vom letzten Mal übrig:\n\n" + "\n".join(
+                "• " + j.label() for j in old[:8]) + ("\n…" if n > 8 else "") + "\n\nWieder in die Warteschlange stellen?", parent=self):
+            for job in old:
+                iid = self.tree.insert("", "end", values=(job.label(), job.fmt, "wartet"))
+                self.jobs.append({"job": job, "iid": iid, "status": "wartet", "result": None})
+        self._keep_queue()
+
+    def _history(self):
+        """Verlauf fertiger Filme (gemeinsam mit der Browser-Version)."""
+        from . import store as ST
+        d = tk.Toplevel(self)
+        d.title("Verlauf")
+        d.transient(self)
+        d.geometry("980x460")
+        tv = ttk.Treeview(d, columns=("time", "light", "adj"), selectmode="browse")
+        for c, t, w in (("#0", "Film", 430), ("time", "Fertig am", 140), ("light", "Ergebnis", 110), ("adj", "Ton aus", 260)):
+            tv.heading(c, text=t)
+            tv.column(c, width=w)
+        items = {}
+
+        def fill():
+            tv.delete(*tv.get_children())
+            items.clear()
+            for x in ST.history():
+                items[x["id"]] = x
+                tv.insert("", "end", iid=x["id"], text=os.path.basename(x["output"]) + ("" if x["there"] else "  (nicht mehr da)"), values=(
+                    time.strftime("%d.%m.%Y %H:%M", time.localtime(x["time"])), x["light"].upper(), x["adj"]))
+        tv.pack(fill="both", expand=True, padx=10, pady=10)
+
+        def act(fn, need):
+            x = items.get((tv.selection() or ("",))[0])
+            if x is None:
+                messagebox.showinfo(APP, "Bitte zuerst einen Film auswählen.", parent=d)
+            elif need and not x[need]:
+                messagebox.showinfo(APP, "Diese Datei gibt es nicht mehr.", parent=d)
+            else:
+                fn(x)
+        b = ttk.Frame(d, padding=(10, 0, 10, 10))
+        b.pack(fill="x")
+        for t, fn, need in (("Abspielen", lambda x: open_path(x["output"]), "there"), ("Ordner öffnen", lambda x: open_path(os.path.dirname(x["output"])), "there"),
+                            ("Bericht", lambda x: open_path(x["report"]), "has_report"),
+                            ("Als Projekt laden", lambda x: (d.destroy(), self._load_project(x["project"])), "has_project"),
+                            ("Aus dem Verlauf entfernen", lambda x: (ST.drop_history(x["id"]), fill()), None)):
+            ttk.Button(b, text=t, command=lambda fn=fn, need=need: act(fn, need)).pack(side="left", padx=(0, 6))
+        ttk.Button(b, text="Schließen", command=d.destroy).pack(side="right")
+        fill()
+        return d, tv
+
     def _add(self):
         job = self._make_job()
         if not job:
@@ -1957,6 +2020,7 @@ class App(tk.Tk):
         self._save_settings()
         self.jobs.append({"job": job, "iid": iid, "status": "wartet", "result": None})
         self._save_settings()
+        self._keep_queue()
         return True
 
     def _remove(self):
@@ -1966,6 +2030,7 @@ class App(tk.Tk):
                 continue
             self.tree.delete(iid)
             self.jobs = [x for x in self.jobs if x["iid"] != iid]
+        self._keep_queue()
 
     def _selected(self):
         sel = self.tree.selection()
@@ -2024,6 +2089,7 @@ class App(tk.Tk):
                 self.msgs.put(("log", "TV-Aufnahme: " + ("ja – Empfangsfehler werden gesucht." if ans else
                                                          "nein – kleine Versatzsprünge gelten als Schnittunterschiede.")))
             done += 1
+            j["started"] = time.time()
             self.msgs.put(("status", j, "läuft"))
             self.msgs.put(("start", time.time()))
             self.msgs.put(("log", f"\n=== {j['job'].label()} ==="))
@@ -2034,6 +2100,8 @@ class App(tk.Tk):
                               ask=lambda q: self._ui_call(lambda: messagebox.askyesno(APP, q)),
                               review=lambda data: self._ui_call(lambda: self._review(data)))
                 j["result"] = res
+                from . import store as ST
+                ST.add_history(j["job"], res, time.time() - j["started"])
                 col = (res.get("ampel") or ("", ""))[0]
                 st = "fertig" + (f" – {col.upper()}" if col else "") + \
                     (f" ({len(res['warnings'])} Hinweise)" if res["warnings"] else "")
@@ -2136,6 +2204,7 @@ class App(tk.Tk):
                     last_prog = m
                 elif m[0] == "status":
                     m[1]["status"] = m[2]
+                    self._keep_queue()
                     vals = list(self.tree.item(m[1]["iid"], "values"))
                     vals[2] = m[2]
                     self.tree.item(m[1]["iid"], values=vals)
@@ -2480,6 +2549,7 @@ class App(tk.Tk):
         if self.worker and self.worker.is_alive():
             if not messagebox.askyesno(APP, "Es läuft noch ein Auftrag. Trotzdem beenden?", parent=self):
                 return
+            self._keep_queue()          # der laufende Auftrag bleibt für das nächste Mal erhalten
             ff.CANCEL.set()
         self._save_settings()
         self.tray.hide()

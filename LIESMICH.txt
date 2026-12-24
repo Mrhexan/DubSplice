@@ -121,8 +121,17 @@ richtigen Verhältnis. "Fassungen vergleichen" zeigt, wo sich zwei Tonspuren zum
 unterscheiden und welche dort besser ist (Desktop-App: Menü Datei).
 Scheitert erst das Schreiben, setzt "Noch einmal versuchen" auf der fertigen Analyse auf.
 Beenden: oben rechts "DubSync beenden". Nur den Tab zu schließen beendet DubSync nicht.
-Timeline, Staffeln, "Name suchen", weitere Spuren und "Projekt laden" gibt es nur in der
-Desktop-App.
+Timeline, Staffeln, "Name suchen" und weitere Spuren gibt es nur in der Desktop-App.
+"Projekt öffnen" schreibt einen fertigen Film mit anderen Einstellungen neu, ohne die
+Analyse zu wiederholen.
+
+WARTESCHLANGE UND VERLAUF
+-------------------------
+Beendest du DubSync (oder stürzt der Rechner ab), bleiben unfertige Aufträge erhalten. Beim
+nächsten Start bietet DubSync sie wieder an; war die Analyse schon fertig, geht es dort
+weiter. Fertige Filme stehen im Verlauf (Desktop-App: Menü Datei, Browser: oben "Verlauf"),
+von dort lassen sie sich abspielen und als Projekt neu schreiben. Gespeichert wird nur auf
+deinem Rechner.
 
 
 DUBSYNC AUF DEM MAC

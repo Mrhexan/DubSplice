@@ -69,6 +69,7 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur passend zurecht, f
 - **Forced-Untertitel** für die eingefügten Stellen: aus vorhandenen Untertiteln oder automatisch erkannt und übersetzt (offline oder mit DeepL)
 - **Untertitel der kurzen Fassung** auf die lange Fassung übertragen
 - **Ganze Staffeln** automatisch zuordnen (S01E02, 1x02, „Folge 2“) und nacheinander abarbeiten
+- **Warteschlange und Verlauf** bleiben nach dem Beenden erhalten: Unfertige Aufträge lassen sich beim nächsten Start fortsetzen, fertige Filme mit Schnittbild, Bericht und „Neu schreiben“ wiederfinden
 - **Projekte:** Analyse speichern und für andere Ausgabeformate wiederverwenden
 - **Grafikkarte:** NVIDIA (CUDA) oder AMD/Intel (Vulkan) für die Spracherkennung
 - **Selbsttest** und **Fehlerbericht** per Klick (ohne persönliche Daten)
@@ -93,7 +94,7 @@ Voraussetzung: **Windows 10/11 (64 Bit)**. Python muss nicht vorher installiert 
 
 `DubSync_Browser.command` (macOS) bzw. `DubSync_Browser.bat` (Windows, nach der Einrichtung) öffnet DubSync als Seite im Browser. Gerechnet wird auf dem eigenen Rechner, nichts wird hochgeladen, und aus dem Netzwerk ist die Seite nicht erreichbar.
 
-Enthalten sind Dateiauswahl mit Suche in Unterordnern, die wichtigsten Einstellungen, Warteschlange, Fortschritt und die Kontrolle unsicherer Stellen mit Bild und Hörprobe, dort lassen sich auch die Schnitte verschieben. Timeline, Staffeln, „Name suchen“, weitere Spuren und das Laden von Projekten gibt es nur in der Desktop-App.
+Enthalten sind Dateiauswahl mit Suche in Unterordnern, die wichtigsten Einstellungen, Warteschlange, Fortschritt und die Kontrolle unsicherer Stellen mit Bild und Hörprobe, dort lassen sich auch die Schnitte verschieben. Timeline, Staffeln, „Name suchen“ und weitere Spuren gibt es nur in der Desktop-App.
 
 ### macOS
 

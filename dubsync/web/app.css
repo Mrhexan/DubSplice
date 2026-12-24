@@ -52,7 +52,7 @@ main > * { grid-column: 2 / 4; min-width: 0; }
 #new { display: contents; }
 #banner { background: var(--sheet); border: 2px solid var(--bad); border-radius: 4px; padding: .75rem 1rem; }
 #attention:empty { display: none; }
-body[data-mode=compare] .adapt, body[data-mode=adapt] .versus { display: none !important; }
+body:not([data-mode=adapt]) .adapt, body:not([data-mode=compare]) .versus, body:not([data-mode=history]) .past { display: none !important; }
 
 /* ---------------------------------------------------------------- Der Tisch: läuft über die ganze Breite */
 .table { grid-column: 1 / -1; background: var(--bed); padding: 1.5rem 0 1rem var(--side); display: grid; gap: 1rem; }
@@ -171,6 +171,15 @@ pre { background: var(--sheet); border-radius: 4px; padding: 1rem; margin: 0; ma
 .trim .off { opacity: .3; }
 .trim line { stroke: var(--pen); stroke-width: 3; vector-effect: non-scaling-stroke; }
 .trim input[type=range] { width: 100%; margin: 0; accent-color: var(--pen); }
+
+/* ---------------------------------------------------------------- Verlauf */
+.past { display: grid; gap: 1rem; }
+#past > li { background: var(--sheet); border-radius: 4px; padding: 1.25rem 1.5rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: .5rem 2rem;
+  align-items: center; margin-bottom: .75rem; }
+#past h3 { overflow-wrap: anywhere; }
+#past .cutstrip { --hole: var(--sheet); }
+#past .row { grid-column: 1 / -1; }
+@media (max-width: 64rem) { #past > li { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------------------------------------------------------------- Vergleichen */
 .versus { display: grid; gap: 1rem; background: var(--sheet); border-radius: 4px; padding: 1.5rem; }
