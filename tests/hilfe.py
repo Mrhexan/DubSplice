@@ -49,6 +49,41 @@ def film(seed=1):
     return (me + GZ.voice(rng, np.random.default_rng(g)), me + GZ.voice(rng, np.random.default_rng(g)))
 
 
+def movie(path, sound, scenes):
+    """Datei mit Bild (25 Bilder/s, alle 1 bis 4 s eine andere Szene) und Ton. scenes: Zufallszahl des Films."""
+    rng, frames = np.random.default_rng(scenes), []
+    while len(frames) < 150 * 25:
+        img = np.kron(rng.integers(20, 235, (9, 16)), np.ones((10, 10))).astype(np.uint8)
+        frames += [img] * int(rng.integers(25, 100))
+    raw = np.stack(frames[:150 * 25]).tobytes()
+    wav = write(path + ".flac", sound)
+    ffmpeg("-f", "rawvideo", "-pix_fmt", "gray", "-s", "160x90", "-r", "25", "-i", "pipe:0", "-i", wav, "-c:v", "libx264", "-preset", "ultrafast",
+           "-pix_fmt", "yuv420p", "-c:a", "copy", path, data=raw)
+    return path
+
+
+def holey_avi(path, source, lost):
+    """AVI wie von einem Aufnahmeprogramm, das Ton verliert: Die Ton-Blöcke mit diesen Nummern sind leer. source: Datei aus movie()."""
+    import struct
+    ffmpeg("-i", source, "-c:v", "mpeg4", "-q:v", "4", "-c:a", "ac3", "-b:a", "256k", path + ".avi")
+    with open(path + ".avi", "rb") as f:
+        x = f.read()
+    m = x.index(b"movi") - 8
+    end, pos, out, k = m + 8 + struct.unpack("<I", x[m + 4:m + 8])[0], m + 12, [b"movi"], 0
+    while pos + 8 <= end:
+        n = struct.unpack("<I", x[pos + 4:pos + 8])[0]
+        nxt = pos + 8 + n + (n & 1)
+        gone = x[pos:pos + 4] == b"01wb" and k in lost
+        k += x[pos:pos + 4] == b"01wb"
+        out.append(x[pos:pos + 4] + bytes(4) if gone else x[pos:nxt])
+        pos = nxt
+    movi = b"".join(out)
+    body = x[8:m] + b"LIST" + struct.pack("<I", len(movi)) + movi
+    with open(path, "wb") as f:
+        f.write(b"RIFF" + struct.pack("<I", len(body)) + body)
+    return k
+
+
 def job(en, de, out, **k):
     d = dict(en_path=en, en_track=0, de_path=de, de_track=0, out_dir=out, mux_mkv=False, fmt=FLAC, speech_cuts=False, review=False,
              previews=False, tv_recording=False, dialog_check=False)

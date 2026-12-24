@@ -1,6 +1,11 @@
 """Zielformate, Encoder-Aufruf, Untertitel, Kapitel und MKV-Mux."""
+import json
+import math
 import os
 import re
+import subprocess
+
+import numpy as np
 
 from . import ff
 
@@ -167,10 +172,65 @@ def write_chapters(path, chapters, total):
 # ---------------------------------------------------------------------------
 # MKV
 # ---------------------------------------------------------------------------
-def mux_mkv(video_info, audios, offset, out_path, plan, subs=(), chapters_path=None, progress=None, meta=None):
+COPY_CODECS = {"ac3": "ac3", "eac3": "eac3", "dts": "dts"}     # jedes Paket für sich lesbar, ohne Vorlauf: lässt sich an Paketgrenzen kürzen
+
+
+def _skipped(path, a_rel, whole):
+    """So viele Sekunden am Anfang lässt die Quelle beim Abspielen weg (Encoder-Vorlauf laut Container). None: nicht derselbe Ton."""
+    def head(p, rel):
+        r = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-i", p, "-map", f"0:a:{rel}", "-t", "40", "-ac", "1", "-ar", "48000", "-f", "f32le",
+                            "pipe:1"], capture_output=True, check=True, **ff._POPEN_KW)
+        return np.frombuffer(r.stdout, np.float32)
+    a, b = head(path, a_rel), head(whole, 0)
+    n = min(len(a), len(b)) - 4096
+    if n < 4096:
+        return None
+    for s in (0, 256, 1536, 512, 1024, 1280, 2048):
+        if np.abs(a[2048:n] - b[2048 + s:n + s]).max() < 2e-3:
+            return s / 48000
+    return None
+
+
+def copy_packets(path, a_rel, codec, d, dur, room, out):
+    """Tonspur ohne Neukodieren übernehmen: die Pakete, die dur Sekunden Film ab Versatz d abdecken. room: so weit (s) darf das erste Paket
+    vor dem Film beginnen. Rückgabe: Beginn des ersten Pakets auf der Zeitachse des Films (s, unter eine Paketlänge) oder None."""
+    whole = out + ".ganz." + COPY_CODECS[codec]
+    try:
+        for cmd in ([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-i", path, "-map", f"0:a:{a_rel}", "-c", "copy", "-f", COPY_CODECS[codec], whole], None):
+            if cmd is None:
+                r = subprocess.run([ff.FFPROBE, "-v", "error", "-select_streams", "a:0", "-read_intervals", "%+#3", "-show_entries",
+                                    "frame=nb_samples:stream=sample_rate", "-of", "json", whole], capture_output=True, text=True, check=True, **ff._POPEN_KW)
+                x = json.loads(r.stdout)
+                n = {int(f["nb_samples"]) for f in x["frames"]}
+                if len(n) != 1:
+                    return None
+                step = n.pop() / int(x["streams"][0]["sample_rate"])
+            else:
+                subprocess.run(cmd, capture_output=True, check=True, **ff._POPEN_KW)
+        skip = _skipped(path, a_rel, whole)
+        if skip is None:
+            ff.dbg("[Kopie] Paketstrom klingt anders als die Quelle, es wird neu kodiert")
+            return None
+        d += skip                       # ab hier: Versatz gegen den Paketstrom
+        first = max(0, math.floor(d / step + 1e-6))
+        if first * step - d < -room:
+            first += 1
+        last = math.ceil((dur + d) / step - 1e-6)
+        subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-i", whole, "-c", "copy", "-bsf:a", f"noise=drop='lt(n,{first})+gte(n,{last})'",
+                        "-f", COPY_CODECS[codec], out], capture_output=True, check=True, **ff._POPEN_KW)
+        return first * step - d
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as e:
+        ff.dbg(f"[Kopie] nicht möglich, es wird neu kodiert: {e}")
+        return None
+    finally:
+        if os.path.exists(whole):
+            os.remove(whole)
+
+
+def mux_mkv(video_info, audios, offset, out_path, plan, subs=(), chapters_path=None, progress=None, meta=None, leads=None):
     """audios: [(pfad, sprache3, titel)] – neue Spuren (erste = Haupt-Spur). plan: siehe plan_tracks.
     meta: zusätzliche Datei-Angaben, z. B. {"title": "…", "IMDB": "tt…", "TMDB": "tv/1428"}.
-    subs: [(srt-pfad, sprache3, titel, forced)]."""
+    subs: [(srt-pfad, sprache3, titel, forced)]. leads: {Nummer der neuen Spur: Beginn in s} für unverändert kopierte Spuren."""
     vp = video_info["path"]
     P = progress or (lambda f: None)
     side = None
@@ -191,7 +251,7 @@ def mux_mkv(video_info, audios, offset, out_path, plan, subs=(), chapters_path=N
             raise
     try:
         _mux(video_info, audios, offset, out_path, plan, subs, chapters_path,
-             (lambda f: P(0.3 + 0.7 * f)) if side else P, side, meta)
+             (lambda f: P(0.3 + 0.7 * f)) if side else P, side, meta, leads or {})
     finally:
         if side and os.path.exists(side):
             os.remove(side)
@@ -304,13 +364,13 @@ def plan_tracks(video_info, audios, subs=(), keep_orig=True, default_audio=0, or
     return A, ns + S
 
 
-def _mux(video_info, audios, offset, out_path, plan, subs, chapters_path, P, side, meta=None):
+def _mux(video_info, audios, offset, out_path, plan, subs, chapters_path, P, side, meta=None, leads={}):
     # AVI (DivX/Xvid mit B-Bildern) hat Bilder ohne Zeitstempel – die nimmt das MKV-Format nicht an
     cmd = [ff.FFMPEG, "-v", "error", "-y", "-fflags", "+genpts", "-i", video_info["path"]]
     n_in = 1
     a0 = n_in
-    for pth, _, _ in audios:
-        cmd += ["-itsoffset", f"{offset:.6f}", "-i", pth]
+    for k, (pth, _, _) in enumerate(audios):
+        cmd += ["-itsoffset", f"{offset + leads.get(k, 0.0):.6f}", "-i", pth]
         n_in += 1
     s0 = n_in
     for sub in subs:

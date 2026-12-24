@@ -332,7 +332,24 @@ def find_checks(job, res, base, log, an="Deutsch", rn="Englisch"):
         nxt = next((s for s in base[i + 1:] if s["src"] == "de"), None)
         return prv, nxt
 
-    for i, sg, am, vm in de_list:
+    def runs_on(k):
+        """Liegt der Abschnitt zwischen zwei Stellen mit gutem Bild und demselben Versatz, ohne Sprung dazwischen? Dann läuft die
+        Fassung hier durch, und nur ihr Bild ist gestört (z. B. durchlaufendes Bild einer VHS-Aufnahme)."""
+        for step in (-1, 1):
+            j = k
+            while True:
+                last, j = de_list[j][1], j + step
+                if not 0 <= j < len(de_list):
+                    return False
+                x, vj = de_list[j][1], de_list[j][3]
+                gap = last["a"] - x["b"] if step < 0 else x["a"] - last["b"]
+                if gap > 1.0 or abs(x["d"] - de_list[k][1]["d"]) > 0.06:
+                    return False
+                if vj is not None and vj >= 0.6 and x["b"] - x["a"] >= 5:
+                    break
+        return True
+
+    for k, (i, sg, am, vm) in enumerate(de_list):
         a, b, d = sg["a"], sg["b"], sg["d"]
         bad_video = vm is not None and vm < 0.4
         prv, nxt = neighbours(i)
@@ -370,8 +387,10 @@ def find_checks(job, res, base, log, an="Deutsch", rn="Englisch"):
                 add("far", a, b, f"Zuordnung {min(dists) / 60:.0f} min von der Umgebung entfernt und nicht "
                                  f"eindeutig ({q})", [keep, take_en], "en" if bad_video else "base")
         elif bad_video:
-            both_bad = vm < 0.3 and (am is None or am < 0.15)
-            add("uncertain", a, b, f"Bild passt nicht ({q})" + ("; Ton passt auch nicht" if both_bad else
+            on = runs_on(k)
+            both_bad = not on and vm < 0.3 and (am is None or am < 0.15)
+            add("uncertain", a, b, f"Bild passt nicht ({q})" + ("; davor und danach passt alles beim selben Versatz, die Fassung läuft also durch"
+                                                                if on else "; Ton passt auch nicht" if both_bad else
                                                                 "; Ton passt – evtl. andere Bildfassung"),
                 [keep, take_en], "en" if both_bad else "base")
 
@@ -698,6 +717,8 @@ def traffic_light(res, segs, checks, warns_extra=()):
     fc = res.get("final_check")
     if fc is not None and not fc.get("ok", True):
         red.append("Kontrolle der fertigen Datei fehlgeschlagen")
+    if res.get("lost"):
+        yellow.append(f"in der Aufnahme fehlt an {res['lost']['steps']} Stellen Ton")
     if checks:
         yellow.append(f"{len(checks)} Prüfpunkt(e)")
     nb = sum(1 for s in segs if s.get("video_bad"))

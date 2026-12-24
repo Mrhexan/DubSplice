@@ -200,6 +200,7 @@ def record(job, res, segs, plan, out_info, video_info, de_info, name, spoken=Tru
                 quality_control=[dict(check=k, result=r) for k, r in qc],
                 extra=[t for t in ("Noise, hum and click reduction" if job.restore else "",
                                    "Volume of the adapted track changed" if job.boost else "",
+                                   "Audio stream copied without re-encoding" if res.get("copied") else "",
                                    f"Whole track shifted by {job.shift_ms:+.0f} ms" if job.shift_ms else "") if t])
 
 

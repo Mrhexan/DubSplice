@@ -1,4 +1,5 @@
 """Gesamtablauf eines Auftrags: Analyse -> Feinabgleich -> Zusammenbau -> Ausgabe."""
+import json
 import os
 import re
 import shutil
@@ -17,6 +18,7 @@ from . import ff, output as O, report, speech as SP, translate as TR, video as V
 from . import control as CT
 from . import filecheck as FC
 from . import learn as LR
+from . import losses as LS
 from . import release as RL
 from . import restore as RS
 from . import techinfo as TI
@@ -375,7 +377,8 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
     if job.tempo_auto:
         drift, npairs = A.estimate_drift(chunks)
         ff.dbg(f"[Tempo] Drift aus Versatzkurve: {drift * 1e6:+.1f} ppm ({npairs} Paare)")
-        if abs(drift) > 5e-5:
+        # Die Kurve hat ein Raster von 10 ms: Bei kurzen Clips täuscht das eine Drift vor. Kleineres misst der Feinabgleich genauer
+        if abs(drift) > max(5e-5, 0.03 / E_dur):
             r = Fraction(float(r) / (1 + drift)).limit_denominator(20000)
             tname = f"{tname}, nachjustiert"
             log(f"Tempo nachjustiert: Faktor {float(r):.6f} (Drift {drift * 1e6:+.0f} ppm)")
@@ -1423,6 +1426,93 @@ def _confirm_by_sound(res, sound, log):
             "berichtigt.")
 
 
+COPY_SPREAD = 0.010     # s: bis zu so kleine Schwankungen im Versatz sind unhörbar und kein Grund, neu zu kodieren
+COPY_EDGE = 0.1         # s: so viel darf am Anfang und Ende fehlen
+
+
+def _copy_offset(job, da, segs, res, SR):
+    """Versatz, wenn sich die Tonspur unverändert übernehmen lässt: gleiches Format, ein Versatz, nichts eingefügt oder verändert. Sonst None."""
+    if job.fmt != O.SAME_AS_GERMAN or da["codec"] not in O.COPY_CODECS or job.bitrate or job.boost or job.restore or res["ratio"] != 1 or res.get("lost") \
+            or getattr(job, "_de_ts", False) or O.resolve_channels(job.channels, da) != da["channels"] or (job.sample_rate or da["sample_rate"]) != da["sample_rate"]:
+        return None
+    de = [s for s in segs if s["src"] == "de" and not s.get("alt")]
+    if not de or de[0]["a"] > COPY_EDGE or segs[-1]["b"] - de[-1]["b"] > COPY_EDGE or any((s["src"] != "de" or s.get("alt")) and de[0]["b"] < s["b"] < de[-1]["b"] for s in segs):
+        return None
+    if any(abs(s.get("gain", 0.0)) > 0.05 for s in de):
+        return None
+    d, w = np.array([s["d"] for s in de]), np.array([s["b"] - s["a"] for s in de])
+    mid = float(d[np.argsort(d)][np.searchsorted(np.cumsum(w[np.argsort(d)]), w.sum() / 2)])
+    return mid if np.abs(d - mid).max() <= COPY_SPREAD else None
+
+
+def _patch_audio(job, de_info, tracks, tmp, log, T, warns):
+    """AVI mit leeren Ton-Blöcken: Ab hier wird die Tonspur mit den Verlusten an ihrem Platz gelesen. Rückgabe: Lücken oder None."""
+    if job.project_file:
+        with open(job.project_file, encoding="utf-8") as f:
+            if not json.load(f).get("patched"):       # ältere Analyse: ihre Zeiten gelten für den zusammengeschobenen Ton
+                return None
+    first = None
+    for k, x in enumerate(tracks):
+        h = LS.avi_holes(job.de_path, de_info, x)
+        if not h:
+            continue
+        out = os.path.join(tmp, f"ton_vollstaendig_{k}.flac")
+        LS.patch(job.de_path, x, h, out, T.part(0.3, 1.0, "Fehlende Ton-Stücke werden an ihren Platz gesetzt"))
+        _use_copy(job.de_path, x["rel"], out)
+        if k == 0:
+            first = h
+            n, total = len(LS.spans(h)), sum(r[1] for r in h["runs"]) * h["step"]
+            log(f"Achtung: In der Aufnahme fehlt laufend Ton ({n} Stelle(n), zusammen {total:.1f} s). Die Datei verrät, wo: Jede Lücke "
+                "wird an ihren Platz gesetzt und gefüllt.")
+            warns.append(f"In der Aufnahme ({AN(job)}) fehlt an {n} Stelle(n) Ton, zusammen {total:.1f} s. Die Lücken sind genau an ihrem Platz "
+                         "gefüllt. Ein Wort kann dort abgeschnitten sein.")
+    return first
+
+
+def _known_losses(job, res, sound, holes):
+    r = float(res["ratio"])
+    sp = LS.spans(holes, r)
+    level = LS._loudness(sound[1])
+    for a, b in sp:                       # eingesetzte Stille ist kein ruhiger Ton
+        level[max(0, int(a * 100) - 2):int(b * 100) + 3] = 1.0
+    return dict(steps=len(sp), total=sum(b - a for a, b in sp), spans=sp, level=level, hop=1 / CT.HZ,
+                voice=CT.voice(sound[0]) if job.dialog_check else None)
+
+
+def _close_losses(job, res, sound, log, T, warns):
+    """Fehlt in der anzupassenden Datei laufend Ton (losses.py)? Dann den Verlauf nur am Ton verfolgen.
+
+    Geprüft wird nur, wenn der Ton der Datei merklich kürzer ist als ihr eigenes Bild. Rückgabe True, wenn es so ist – dann
+    sind Bereiche und Verluste fertig, und das Bild der Datei darf nichts mehr entscheiden."""
+    vE, vG = res.get("vE"), res.get("vG")
+    if vE is None or vG is None:
+        return False
+    lost = float(vG.t[-1]) - res["G_dur"]
+    if not LS.MIN_LOST <= lost <= LS.MAX_LOST:
+        return False
+    d0 = LS.picture_offset(vE, vG, res["E_dur"])
+    ff.dbg(f"[Tonverlust] Ton der Datei {lost:.2f} s kürzer als ihr Bild, gemeinsamer Bildversatz: {d0}")
+    if d0 is None:
+        return False
+    found = LS.trace(*sound, d0, lost, T.part(0.5, 0.96, "Fehlender Ton wird gesucht"))
+    if not found:
+        return False
+    res["plan"], res["errors"] = LS.plan_from(found, res["plan"])
+    res["edit_mode"] = True
+    res["vE"] = res["vG"] = None
+    warns[:] = [w for w in warns if "gegenüber der angegebenen Länge" not in w and not w.startswith("Restliche Tempoabweichung")]
+    voice = CT.voice(sound[0]) if job.dialog_check else None
+    res["lost"] = dict(traced=True, total=found["total"], steps=found["steps"], voice=voice, hop=1 / CT.HZ, level=LS._loudness(sound[1]))
+    warns.append(f"In der Aufnahme ({AN(job)}) fehlt immer wieder Ton, an {found['steps']} Stellen zusammen {found['total']:.0f} s. Die neue Spur "
+                 "ist nur nach dem Ton ausgerichtet und jede Stelle ausgeglichen. Wo etwas fehlt, kann ein Wort abgeschnitten sein.")
+    if found["gaps"]:
+        warns.append("Hier gibt es kaum gemeinsame Geräusche, der Ton kann um Zehntelsekunden daneben liegen: "
+                     + ", ".join(f"{ff.fmt_time(a, ms=False)}–{ff.fmt_time(b, ms=False)}" for a, b in found["gaps"]) + ".")
+    log(f"Achtung: In der Aufnahme fehlt laufend Ton ({found['steps']} Stellen, zusammen {found['total']:.1f} s). "
+        "Ihr Bild taugt deshalb nicht als Maß, ausgerichtet wird nur nach dem Ton.")
+    return True
+
+
 def _follow_sound(res, sound, log, T):
     """Versatz durchgehend am Ton verfolgen (track.py), auch wenn er gleichmäßig wandert und zurückspringt.
     Rückgabe True, wenn der Ton wandert und genug sichere Messungen da sind – dann ersetzt das Ergebnis die einzelnen Messpunkte."""
@@ -2315,7 +2405,9 @@ def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0,
     previews = []
     if job.previews:
         for i in range(1, len(segs)):
-            b = segs[i]["n0"]
+            b, s = segs[i]["n0"], segs[i]
+            if res.get("lost") and (s["src"] == "de" and not s.get("room") and s.get("level_jump") is None or previews and b - previews[-1]["at"] < 4 * SR):
+                continue                # hunderte überbrückte Aussetzer: nur gefüllte und auffällige Stellen, benachbarte zusammen
             previews.append(dict(at=b, lo=max(0, b - 5 * SR), hi=min(total, b + 5 * SR),
                                  data=np.zeros((min(total, b + 5 * SR) - max(0, b - 5 * SR), 2),
                                                np.float32), seg=i))
@@ -2698,7 +2790,8 @@ def _verify_output(job, final, audio_files, video_info, plan, res, segs, log, P,
         titles = {a["rel"]: a.get("title") or f"{a['lang']} {a['codec'].upper()}" for a in info["audio"]}
         titles.update({i: t for i, t in tracks})
         sc = FC.scan(final, lambda f: P(0.15 * f, "Zeitstempel und Verzahnung werden geprüft"))
-        bad, tl = FC.ts_problems(sc, tracks, exp_start, res["E_dur"])
+        late = 0.04 if res.get("copied") else 0.005
+        bad, tl = FC.ts_problems(sc, tracks, exp_start, res["E_dur"], late)
         il = FC.il_problems(sc, titles)
         for a_rel, (title, pr) in bad.items():
             log(f"  ! Zeitstempel von „{title}“: " + "; ".join(pr) + " – wird korrigiert …")
@@ -2720,7 +2813,7 @@ def _verify_output(job, final, audio_files, video_info, plan, res, segs, log, P,
                              lambda f: P(0.15 + 0.15 * f, "Datei wird neu zusammengefügt"), video_info["duration"],
                              sep_audio=list(il))
                     sc2 = FC.scan(tmp)
-                    bad2, tl2 = FC.ts_problems(sc2, tracks, exp_start, res["E_dur"])
+                    bad2, tl2 = FC.ts_problems(sc2, tracks, exp_start, res["E_dur"], late)
                     il2 = FC.il_problems(sc2, titles)
                     moved = [x for x in FC.shifted(sc, sc2) if not any(f"Tonspur {r + 1} " in x for r in bad)]
                     if bad2 or il2 or moved:
@@ -2760,6 +2853,9 @@ def _verify_output(job, final, audio_files, video_info, plan, res, segs, log, P,
                           progress=lambda f: P(0.3 + 0.5 * f, "Neue Tonspur wird eingelesen"))
     if ff.read_note(final, main):
         problems.append("Neue Tonspur: " + ff.read_note(final, main))
+    if res.get("copied"):          # beginnt an einer Paketgrenze, nicht genau am Filmanfang: auf die Zeitachse des Films bringen
+        k_ = int(round((sc["audio"][main]["first"] - exp_start) * A.AN_SR))
+        xo = np.concatenate([np.zeros(k_, xo.dtype), xo]) if k_ > 0 else xo[-k_:]
     dur = len(xo) / A.AN_SR
     if abs(dur - res["E_dur"]) > 0.25:
         problems.append(f"Neue Tonspur ist {ff.fmt_time(dur)} lang, der Film {ff.fmt_time(res['E_dur'])}")
@@ -3176,7 +3272,13 @@ def build_segments(job, res, SR, log):
     segs = CK.apply_checks(res["base"], res.get("checks", []))
     if res.get("masks") is not None:
         segs = _speech_transitions(job, res, segs, log, None, dyn)
-    segs = _transition_check(job, res, segs, log, dyn)
+    lost = res.get("lost") or {}
+    if not lost.get("traced"):      # sonst liegen die Übergänge genau dort, wo der Ton springt: nichts verschieben
+        segs = _transition_check(job, res, segs, log, dyn)
+    if lost.get("spans"):
+        segs, errs = LS.fill_holes(segs, lost, SOFT_MAX)
+        LS.room_tone(segs, lost)
+        res["errors"] = sorted([e for e in res.get("errors", []) if not e.get("hole")] + errs, key=lambda e: e["at"])
     segs = _finalize(segs, res, SR, job.xfade_ms, job.extra_gain_db, job.loudness)
     _video_verify(res, segs, dyn, log)
     if job.loudness:
@@ -3335,7 +3437,7 @@ def _frame_info(job, ea, da, en_info, de_info, res):
 # ---------------------------------------------------------------------------
 PROJECT_VERSION = 1
 SEG_KEYS = ("src", "a", "b", "d", "key", "gain", "xf", "glitch", "bridge", "reorder", "keep_short", "err", "soft_in",
-            "run", "pid", "bid", "moved_in", "moved_out", "vmatch", "video_bad", "check", "level_jump", "manual", "edited_src", "anchor")
+            "run", "pid", "bid", "moved_in", "moved_out", "vmatch", "video_bad", "check", "level_jump", "manual", "edited_src", "anchor", "room")
 
 
 def _fileinfo(path):
@@ -3362,7 +3464,8 @@ def save_project(path, job, res, segs, warns):
                 segs=[{k: s_[k] for k in SEG_KEYS if k in s_} for s_ in segs], warns=warns,
                 base=[{k: s_[k] for k in SEG_KEYS if k in s_} for s_ in (res.get("base") or [])] or None,
                 checks=res.get("checks", []), edit_mode=bool(res.get("edit_mode")),
-                ampel=res.get("ampel"), different=res.get("different") or [])
+                ampel=res.get("ampel"), different=res.get("different") or [], patched=bool((res.get("lost") or {}).get("spans")),
+                lost={k: res["lost"][k] for k in ("steps", "total")} if res.get("lost") else None)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1, default=float)
 
@@ -3384,6 +3487,8 @@ def load_project(path, job, log, warns):
                errors=data.get("errors", []), transitions=data.get("transitions", []), speech_win={}, chunks=[],
                base=data.get("base"), checks=data.get("checks") or [], edit_mode=data.get("edit_mode", False),
                different=data.get("different") or [])
+    if data.get("lost"):
+        res["lost"] = dict(data["lost"], spans=data.get("patched"))
     warns += [w for w in data.get("warns", []) if w not in warns]
     log(f"Projekt geladen ({data.get('created', '?')}): Analyse wird übernommen.")
     return res, data["segs"]
@@ -3589,6 +3694,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     tmp = os.path.join(job.out_dir, f"_{stem}_tmp")
     os.makedirs(tmp, exist_ok=True)
     job._tmp = tmp
+    holes = _patch_audio(job, de_info, [da] + extra, tmp, log, T, warns)
 
     # --- Analyse ---------------------------------------------------------
     if from_project:
@@ -3613,21 +3719,29 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             warns.append(f"Restliche Tempoabweichung von {slope * 1e6:+.1f} ppm (≈ "
                          f"{abs(slope) * res['E_dur'] * 1000:.0f} ms über den Film).")
         sound = _read_sound(job, ea, da, res, T)
-        drifting = _follow_sound(res, sound, log, T)
-        _detect_errors(job, ea, da, res, SR, layout, C, log, T, warns)
+        if holes:
+            res["lost"] = _known_losses(job, res, sound, holes)
+        lossy = not holes and _close_losses(job, res, sound, log, T, warns)
+        drifting = lossy or _follow_sound(res, sound, log, T)
+        if not lossy:
+            _detect_errors(job, ea, da, res, SR, layout, C, log, T, warns)
         if not drifting:
             _follow_picture(res, log)
             _fill_from_shots(res, sound, log)
             _confirm_by_sound(res, sound, log)
-        _keep_sentences(res, sound, log)
+        if not lossy:
+            _keep_sentences(res, sound, log)
         for p in res["plan"]:
             if p["n_anchor"] == 0 and not p.get("by_picture"):
                 warns.append(f"Bereich ab {ff.fmt_time(p['start'])}: Feinabgleich nicht möglich, "
                              "der Ton kann hörbar neben dem Bild liegen – bitte Dialoge prüfen.")
         base = _segments_sec(res, job.err_mode)
         T.begin("check", "Ton und Bild werden gegengeprüft")
-        base = _prefer_de(job, res, base, log)
-        if job.dialog_check:
+        if lossy:
+            LS.room_tone(base, res["lost"])
+        else:
+            base = _prefer_de(job, res, base, log)
+        if job.dialog_check and not lossy:
             base = CT.refill(res, base, sound, log, CK.Ctx(res).video_sim)
         checks = CK.find_checks(job, res, base, log, AN(job), RN(job))
         res["base"], res["checks"] = base, checks
@@ -3636,7 +3750,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                 f"{c['title']} ({ff.fmt_time(c['a'])})" for c in checks[:6]) + (" …" if len(checks) > 6 else ""))
         else:
             log("Prüfrunde: alles eindeutig, keine Prüfpunkte.")
-        if want_speech:
+        if want_speech and not lossy:
             _speech_masks(job, res, log, T, warns)
     if not from_project:
         segs, dyn = build_segments(job, res, SR, log)
@@ -3831,7 +3945,21 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         log(f"Ton der Fassung {AN(job)} aufgefrischt (" + ("vorsichtig" if job.restore == "light" else "kräftig") +
             "): Rauschen, Brummen und Knackser gemindert.")
     b0 = 0.45 if job.restore else 0.0
+    leads = {}
     for ti, (dx, title, lang3) in enumerate(tracks):
+        d_copy = _copy_offset(job, dx, segs if ti == 0 else first_segs, res, SR) if video_info and not holes else None
+        if d_copy is not None:
+            out_x = os.path.join(tmp, f"{stem}.kopie{ti + 1}.{dx['codec']}")
+            T.update(b0 + (1 - b0) * ti / len(tracks), "Tonspur wird unverändert übernommen")
+            lead = O.copy_packets(job.de_path, dx["rel"], dx["codec"], d_copy, res["E_dur"], eng_off, out_x)
+            if lead is not None:
+                leads[ti] = lead
+                audio_files.append((out_x, lang3, title))
+                if ti == 0:
+                    n_out = segs[-1]["n1"]
+                    res["copied"] = True
+                log((f"Spur {ti + 1}: " if len(tracks) > 1 else "") + f"Nichts zu schneiden: Der Ton wird unverändert übernommen, ohne Neukodieren (Versatz {d_copy:+.3f} s).")
+                continue
         sg_x = segs if ti == 0 else first_segs          # weitere Spuren (z. B. Kommentar) gibt es in der zweiten Fassung nicht
         Cx = C if ti == 0 or job.channels != "auto" else min(spec["maxch"], O.resolve_channels("auto", dx))
         layx = O.LAYOUTS[Cx]
@@ -3905,7 +4033,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         meta = dict(job.mkv_ids or ())
         if job.mkv_title.strip():
             meta["title"] = job.mkv_title.strip()
-        O.mux_mkv(video_info, audio_files, eng_off, final, plan, sub_files, chap, progress=lambda f: T.update(f), meta=meta)
+        O.mux_mkv(video_info, audio_files, eng_off, final, plan, sub_files, chap, progress=lambda f: T.update(f), meta=meta, leads=leads)
         T.update(1.0)
 
     # --- Kontrolle der fertigen Datei, unbenutzte Teile, Ampel ---------------
@@ -3974,4 +4102,6 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     res["video_used"] = res.get("vE") is not None
     for k_ in ("FE16", "FG16", "vE", "vG", "bw2", "masks"):    # Speicher freigeben (Warteschlange)
         res.pop(k_, None)
+    for k_ in ("voice", "level", "spans"):
+        (res.get("lost") or {}).pop(k_, None)
     return dict(output=final, report=rep, warnings=warns, segments=segs, res=res, SR=SR, ampel=res["ampel"])

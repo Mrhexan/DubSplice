@@ -1,8 +1,10 @@
 """Synchronisation an künstlichen Filmen mit bekannter Wahrheit (Zeiten in Sekunden)."""
+import os
+import subprocess
 from unittest import main
 
 import numpy as np
-from hilfe import SR, Fall, ff, film, job, run, run_job, write
+from hilfe import FLAC, O, SR, Fall, ff, ffmpeg, film, holey_avi, job, movie, run, run_job, write
 from dubsync.pipeline import check_pair
 
 DUR = 150.0
@@ -73,6 +75,114 @@ class Sync(Fall):
         self.assertAlmostEqual(float(r["res"]["ratio"]), k, delta=2e-5)
         for t in (10, 75, 140):
             self.assertLess(abs(self.at(r, t)["d"]), 0.002)
+
+    def test_laufend_fehlender_ton(self):
+        """Dem Ton der Datei fehlen viele kleine Stücke, ihr Bild ist vollständig: Der Ton entscheidet, nicht das Bild."""
+        en, de = film(8)
+        rng = np.random.default_rng(3)
+        keep, lost, gone = np.ones(len(de), bool), [], 0.0
+        for t in np.arange(12, 140, 8.0):
+            n = float(rng.choice([0.096, 0.192, 0.288, 0.48]))
+            keep[int(t * SR):int((t + n) * SR)] = False
+            gone += n
+            lost.append((t, gone))
+        a, b = movie(self.path("a.mkv"), en, 1), movie(self.path("b.mkv"), de[keep], 1)
+        r, log = run(job(a, b, self.path("out"), save_project=False))
+        self.assertTrue(any("fehlt laufend Ton" in x for x in log), "nicht erkannt")
+        ok = n = 0
+        for (t, g), (t2, _) in zip(lost, lost[1:] + [(148.0, 0)]):
+            for x in np.arange(t + 1.5, t2 - 1.0, 0.5):
+                s = self.at(r, x)
+                n += 1
+                ok += s["src"] == "de" and abs(s["d"] + g) < 0.005
+        self.assertGreater(ok / n, 0.95)
+        self.assertEqual(r["ampel"][0], "gelb")
+
+    def test_avi_mit_leeren_tonbloecken(self):
+        """Die Datei zeigt selbst, wo Ton fehlt: Alles sitzt genau, kleine Lücken deutsch überbrückt, große gefüllt."""
+        en, de = film(8)
+        lost = {b for t, n in ((12, 1), (20, 3), (33, 6), (47, 15), (61, 3), (62, 2), (90, 12), (120, 3)) for b in range(int(t / 0.032), int(t / 0.032) + n)}
+        a = movie(self.path("a.mkv"), en, 1)                        # AC3 verzögert um 256 Werte
+        n = holey_avi(self.path("b.avi"), movie(self.path("b.mkv"), de, 1), lost)
+        self.assertGreater(n, 4600)
+        j = job(a, self.path("b.avi"), self.path("out"))
+        r, log = run(j)
+        self.assertTrue(any("Die Datei verrät" in x for x in log), "nicht erkannt")
+        for t in np.arange(3, 147, 0.25):
+            s = self.at(r, t)
+            if not any(abs(t - b * 0.032) < 0.7 for b in lost):
+                self.assertEqual(s["src"], "de", f"bei {t} s")
+                self.assertAlmostEqual(s["d"], 256 / SR, delta=0.002, msg=f"bei {t} s")
+        self.assertEqual(self.at(r, 47.2)["src"], "en")             # 480 ms: Referenz
+        self.assertEqual(self.at(r, 20.05)["src"], "de")            # 96 ms: überbrückt
+        self.assertEqual(r["ampel"][0], "gelb")
+        x = ff.read_all_mono(r["output"], 0, 8000)
+        level = np.sqrt((x[:len(x) // 80 * 80].reshape(-1, 80) ** 2).mean(1))
+        for b in lost:                                              # nirgends ein Loch
+            self.assertGreater(level[int(b * 3.2) + 1:int(b * 3.2) + 3].max(), 1e-4, f"Loch bei {b * 0.032:.2f} s")
+        # gespeicherte Analyse: gleiche Spur ohne neue Analyse
+        p = next(self.path("out", f) for f in os.listdir(self.path("out")) if f.endswith(".dubsync.json"))
+        r2, _ = run(job(a, self.path("b.avi"), self.path("out2"), project_file=p))
+        y = ff.read_all_mono(r2["output"], 0, 8000)
+        np.testing.assert_allclose(x, y, atol=2e-3)
+        self.assertEqual(r2["ampel"][0], "gelb")
+
+    def test_gestoertes_bild_bei_gleichem_versatz(self):
+        """Bild und Ton passen eine Weile nicht: Bei gleichem Versatz davor und danach läuft die Fassung durch, sonst fehlt die Szene."""
+        from unittest import mock
+        from dubsync import checks as CK
+
+        def choice(d_mid, d_end):
+            base = [dict(src="de", a=x, b=x + 100.0, d=d) for x, d in ((0.0, -5.4), (100.0, d_mid), (200.0, d_mid), (300.0, d_end))]
+            bad = lambda x, y, d: 100 <= x < 300
+            ctx = mock.Mock(ok=True, video=True, envE=None, envG=None, G_dur=400.0)
+            ctx.video_sim.side_effect = lambda x, y, d: 0.15 if bad(x, y, d) else 0.9
+            ctx.audio_sim.side_effect = lambda x, y, d: 0.1 if bad(x, y, d) else 0.5
+            ctx.search.return_value = None
+            with mock.patch.object(CK, "Ctx", return_value=ctx):
+                return [c["choice"] for c in CK.find_checks(job("a", "b", "c"), dict(G_dur=400.0), base, lambda m: None) if c["kind"] == "uncertain"]
+        self.assertEqual(choice(-5.41, -5.4), ["base", "base"])
+        self.assertEqual(choice(-5.4, -9.0), ["en", "en"])
+        self.assertEqual(choice(-7.0, -5.4), ["en", "en"])
+
+    def test_unveraenderter_ton_wird_kopiert(self):
+        """Ist nichts zu schneiden, kommen die Ton-Pakete der Quelle bitgleich in die neue Datei und liegen richtig."""
+        en, de = film(8)
+        a = movie(self.path("a.mkv"), en, 1)
+        cut = lambda p: ffmpeg("-i", p, "-map", "0:a:0", "-c", "copy", "-f", "ac3", p + ".ac3") or open(p + ".ac3", "rb").read()
+
+        def go(name, sound, **k):
+            wav = write(self.path(name + ".flac"), sound)
+            ffmpeg("-i", wav, "-c:a", "ac3", "-b:a", "256k", self.path(name + ".mka"))
+            k.setdefault("fmt", O.SAME_AS_GERMAN)
+            r, log = run(job(a, self.path(name + ".mka"), self.path("o_" + name), mux_mkv=True, save_project=False, out_name=name, **k))
+            return r, any("ohne Neukodieren" in x for x in log)
+        lead = np.random.default_rng(1).standard_normal(int(2.345 * SR)).astype(np.float32) * 0.01
+        r, copied = go("vorlauf", np.concatenate([lead, de]))
+        self.assertTrue(copied)
+        self.assertEqual(r["ampel"][0], "grün", r["warnings"])
+        x, y = cut(self.path("vorlauf.mka")), cut(r["output"])
+        self.assertIn(y, x)                                         # bitgleich, an Paketgrenzen gekürzt
+        self.assertLess(len(y), len(x))
+        # Lage laut Zeitstempeln: Ton der neuen Datei gegen den der Quelle
+        first = float(subprocess.run([ff.FFPROBE, "-v", "error", "-select_streams", "a:0", "-read_intervals", "%+1", "-show_entries", "packet=pts_time",
+                                      "-of", "csv=p=0", r["output"]], capture_output=True, text=True).stdout.split()[0].strip(","))
+        k = x.index(y) // (len(x) // round(len(x) / 1024)) * 1536 / SR
+        self.assertAlmostEqual(k - first, 2.345 + 256 / SR, delta=0.003)
+        for name, sound, kw in (("lauter", np.concatenate([lead, de]), dict(boost="3")), ("flac", de, dict(fmt=FLAC)),
+                                ("fehlt", np.concatenate([de[:60 * SR], de[63 * SR:]]), {})):
+            with self.subTest(name):
+                self.assertFalse(go(name, sound, **kw)[1])
+
+    def test_kurzer_ton_ist_kein_verlust(self):
+        """Der Ton hört nur früher auf als das Bild, oder es fehlt ein einziges Stück: ganz normaler Ablauf."""
+        en, de = film(8)
+        a = movie(self.path("a.mkv"), en, 1)
+        for name, x in (("ende", de[:-6 * SR]), ("schnitt", np.concatenate([de[:60 * SR], de[63 * SR:]]))):
+            with self.subTest(name):
+                r, log = run(job(a, movie(self.path(name + ".mkv"), x, 1), self.path(name), save_project=False))
+                self.assertFalse(any("fehlt laufend Ton" in x for x in log))
+                self.assertLess(abs(self.at(r, 30)["d"]), 0.002)
 
 
 if __name__ == "__main__":

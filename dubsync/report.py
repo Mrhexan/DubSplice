@@ -175,7 +175,7 @@ dt{{font-weight:bold}} audio{{height:28px;width:260px}}
 <dt>Ergebnis</dt><dd>{html.escape(d['out'])}</dd>
 <dt>Referenz ({d['rn']})</dt><dd>{html.escape(job['en_path'])}<br>{html.escape(d['ea'])}</dd>
 <dt>Angepasst ({d['an']})</dt><dd>{html.escape(job['de_path'])}<br>{html.escape(d['da'])}</dd>
-<dt>Zielformat</dt><dd>{html.escape(d['fmt'])}, {d['layout']}, {SR} Hz{', ' + d['bitrate'] if d['bitrate'] else ''}</dd>
+<dt>Zielformat</dt><dd>{html.escape(d['fmt'])}, {d['layout']}, {SR} Hz{', ' + d['bitrate'] if d['bitrate'] else ''}{', unverändert übernommen (nicht neu kodiert)' if res.get('copied') else ''}</dd>
 <dt>Länge</dt><dd>{d['rn']} {fmt_time(res['E_dur'])} · {d['an']} {fmt_time(res['G_dur'] / float(res['ratio']))}
  · neue Spur {fmt_time(d['n_out'] / SR)}</dd>
 {loud}<dt>Tempo-Korrektur</dt><dd>{html.escape(res['tempo_name'])} (Faktor {float(res['ratio']):.6f})</dd>

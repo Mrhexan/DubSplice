@@ -205,6 +205,17 @@ BEDIENUNG
    - Lautstärke der neuen Spur: "So laut wie der Originalton" misst die Lautheit beider
      Spuren (EBU R128) und gleicht sie an, "Fernsehnorm" zielt auf -23 LUFS. Lauter als ohne
      Übersteuern möglich wird es nie; reicht das nicht, steht es im Bericht.
+   - Muss nichts geschnitten werden und steht das Format auf "Wie anzupassende Spur",
+     übernimmt DubSync den Ton unverändert, ohne ihn neu zu kodieren (AC3, E-AC3 und DTS, nur
+     beim Speichern als MKV). Lautstärke ändern, Auffrischen und Tempokorrektur gehen nur mit
+     Neukodieren.
+   - Fehlt in der anzupassenden Datei laufend Ton (typisch für VHS-Digitalisierungen: das Bild
+     ist vollständig, der Ton Stück für Stück kürzer), erkennt DubSync das von selbst und
+     gleicht jede Stelle aus. Kleine Lücken werden überbrückt, größere mit Originalton
+     gefüllt oder, wenn dort gesprochen wird, mit ruhigem Ton der Aufnahme. Die Ampel zeigt
+     dann Gelb. In AVI-Dateien stehen die Stellen meist genau (leere Ton-Blöcke). Sonst wird
+     der Verlauf am Ton gemessen: Dafür müssen beide Dateien Bild haben und gleich
+     geschnitten sein, und an Stellen ohne gemeinsame Geräusche ist es ungenauer.
    - Profile: Menü "Profile" (im Browser: unter der Liste der Einstellungen) speichert alles,
      was nicht vom einzelnen Film abhängt, unter einem Namen. Die Profile gelten für App,
      Browser und Kommandozeile gemeinsam.

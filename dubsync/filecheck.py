@@ -110,8 +110,9 @@ def scan(path, progress=None):
     return dict(audio=A, video=vid is not None, vend=vend)
 
 
-def ts_problems(sc, tracks, exp_start=None, exp_dur=None):
+def ts_problems(sc, tracks, exp_start=None, exp_dur=None, late=0.005):
     """Zeitstempel prüfen. tracks: [(a_rel, titel)]; exp_start/exp_dur None = nur Sprünge prüfen.
+    late: so viel später darf die Spur beginnen (kopierte Pakete lassen sich nicht teilen).
     -> (probleme je Spur {a_rel: (titel, [texte])}, Zeilen)"""
     bad, lines = {}, []
     for a_rel, title in tracks:
@@ -125,7 +126,7 @@ def ts_problems(sc, tracks, exp_start=None, exp_dur=None):
                 pr.append(f"{len(r['jumps'])} Sprung/Sprünge in den Zeitstempeln (erster bei {ff.fmt_time(t0)}: "
                           f"{dj * 1000:+.0f} ms)")
             # AAC und Opus beginnen mit einem Vorlauf-Paket kurz vor der eigentlichen Tonspur – das ist richtig so
-            if exp_start is not None and not -0.05 <= r["first"] - exp_start <= 0.005:
+            if exp_start is not None and not -0.05 <= r["first"] - exp_start <= late:
                 pr.append(f"beginnt bei {r['first']:.3f} s statt {exp_start:.3f} s")
             if exp_start is not None and exp_dur is not None and abs(r["end"] - (exp_start + exp_dur)) > 0.1:
                 pr.append(f"endet bei {ff.fmt_time(r['end'])} statt {ff.fmt_time(exp_start + exp_dur)}")
