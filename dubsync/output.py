@@ -202,7 +202,8 @@ def mux_mkv(video_info, audios, offset, out_path, keep_orig, default_audio=0, su
 def _mux(video_info, audios, offset, out_path, keep_orig, default_audio, subs, chapters_path, P, side,
          meta=None):
     vp = video_info["path"]
-    cmd = [ff.FFMPEG, "-v", "error", "-y", "-i", vp]
+    # AVI (DivX/Xvid mit B-Bildern) hat Bilder ohne Zeitstempel – die nimmt das MKV-Format nicht an
+    cmd = [ff.FFMPEG, "-v", "error", "-y", "-fflags", "+genpts", "-i", vp]
     idx = 1
     a_idx = []
     for pth, lang, title in audios:

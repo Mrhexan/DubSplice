@@ -242,3 +242,82 @@ def verify_segment(vE, vG, a, b, d, every=2.0):
     if len(s) < 3:
         return None
     return float(np.median(s))
+
+
+# ---------------------------------------------------------------------------
+# Versatz laufend nachführen
+# ---------------------------------------------------------------------------
+TRACK_REACH = 0.5       # so weit (s) darf das Bild vom bekannten Versatz abweichen
+TRACK_STAY = 2.5        # Hürde für einen Wechsel: so viel mehr „Bewegung passt“ muss der neue Versatz bieten
+TRACK_MIN = 3.0         # kürzere Teilstücke (s) werden nicht eigens nachgeführt
+
+
+def _motion(track, t):
+    """Änderung des Bildes von t zum nächsten Raster (Bewegung und Schnitte), begrenzt auf Länge 1."""
+    i, j = track.idx(t), track.idx(np.asarray(t) + 1.0 / VFPS)
+    ok = (i >= 0) & (j >= 0)
+    m = np.zeros((len(i), track.vec.shape[1]), np.float32)
+    m[ok] = track.vec[j[ok]] - track.vec[i[ok]]
+    return m
+
+
+def _fit(vE, vG, a, b, d, span=0.06, step=0.01):
+    """Versatz eines Teilstücks feiner als ein Bild: (Versatz, Übereinstimmung der Bewegung -1..1)."""
+    t = np.arange(a, b, 1.0 / VFPS)
+    mE = _motion(vE, t)
+    nE = float((mE ** 2).sum())
+    cand = np.arange(d - span, d + span + step / 2, step)
+    c = []
+    for x in cand:
+        mG = _motion(vG, t + x)
+        c.append(float((mE * mG).sum()) / (np.sqrt(nE * float((mG ** 2).sum())) + 1e-9))
+    c = np.array(c)
+    w = np.maximum(0, c - c.max() + 0.1 * abs(c.max()) + 1e-9)      # Mitte der Kuppe statt zufälliger Spitze
+    return float((cand * w).sum() / w.sum()), float(c.max())
+
+
+def track_offset(vE, vG, a, b, d):
+    """Versatz der anzupassenden Datei im Bereich a..b laufend am Bild verfolgen (d = bekannter Versatz).
+
+    Verglichen wird die Bewegung im Bild, nicht das Bild selbst: Ein stehendes Bild sagt nichts über den Versatz.
+    Gesucht ist die wahrscheinlichste Folge von Versätzen über alle Bilder (Viterbi); ein Wechsel lohnt sich nur,
+    wenn der neue Versatz die folgenden Bewegungen deutlich besser erklärt.
+    Rückgabe: [(von, bis, Versatz, Übereinstimmung)]"""
+    t = np.arange(a, b, 1.0 / VFPS)
+    if len(t) < 2 * VFPS:
+        return []
+    off = np.arange(-round(TRACK_REACH * VFPS), round(TRACK_REACH * VFPS) + 1) / VFPS
+    mE = _motion(vE, t)
+    E = np.stack([(mE * _motion(vG, t + d + o)).sum(1) for o in off])       # Versatz x Bild
+    nE = (mE ** 2).sum(1)
+    # Kleine Bewegungen nicht untergehen lassen, einzelne Schnitte nicht alles bestimmen lassen
+    k = 2 * VFPS
+    loc = np.convolve(np.pad(nE, (k, k), mode="edge"), np.ones(2 * k + 1) / (2 * k + 1), mode="valid")[:len(t)]
+    E = E / (nE + loc + 1e-4)
+    S, back = E[:, 0].copy(), np.zeros((len(t), len(off)), np.int16)
+    here = np.arange(len(off))
+    for n in range(1, len(t)):
+        m = int(np.argmax(S))
+        jump = S[m] - TRACK_STAY > S
+        back[n] = np.where(jump, m, here)
+        S = np.where(jump, S[m] - TRACK_STAY, S) + E[:, n]
+    path = np.empty(len(t), int)
+    path[-1] = int(np.argmax(S))
+    for n in range(len(t) - 1, 0, -1):
+        path[n - 1] = back[n, path[n]]
+    edges = np.concatenate([[0], np.flatnonzero(np.diff(path)) + 1, [len(t)]])
+    out = []
+    for i, j in zip(edges, edges[1:]):
+        x, y = float(t[i]), float(t[j - 1]) + 1.0 / VFPS
+        o, c = _fit(vE, vG, x, y, d + off[path[i]])
+        if out and (abs(o - out[-1][2]) < 0.03 or y - x < TRACK_MIN):       # kein echter Wechsel bzw. zu kurz
+            x = out[-1][0]
+            o, c = _fit(vE, vG, x, y, out[-1][2]) if y - x > 0.2 else out[-1][2:]
+            out[-1] = (x, y, o, c)
+        else:
+            out.append((x, y, o, c))
+    if len(out) > 1 and out[0][1] - out[0][0] < TRACK_MIN:
+        out[1] = (out[0][0],) + out[1][1:]
+        out.pop(0)
+    out[-1] = (out[-1][0], b) + out[-1][2:]
+    return out

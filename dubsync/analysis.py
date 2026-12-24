@@ -516,11 +516,27 @@ def find_cut(FE, FG, A, B, tau=0.15, L0=None, vsim=None):
 # ---------------------------------------------------------------------------
 # GCC-PHAT (Feinabgleich)
 # ---------------------------------------------------------------------------
-def gcc_lag(e, g):
-    """Findet k, so dass g[k:k+len(e)] ≈ e. Liefert (k mit Nachkommastellen, Güte)."""
+def gcc_lag(e, g, sr=48000, band=(80.0, 8000.0), taper=0.05):
+    """Findet k, so dass g[k:k+len(e)] ≈ e. Liefert (k mit Nachkommastellen, Güte).
+
+    Alle Frequenzen zählen gleich viel (Phasen-Korrelation), deshalb zwei Vorkehrungen:
+    - Ränder sanft ausblenden: Sonst sind die harten Kanten beider Ausschnitte das „ähnlichste“ Ereignis, und der
+      Treffer landet am Rand des Suchbereichs (bei alten Aufnahmen war das praktisch immer so).
+    - Nur der Bereich, in dem auch alte Quellen Ton haben: Darüber steht bloß das Rauschen der Kodierung.
+    Güte = Höhe des Gipfels im Verhältnis zum üblichen Auf und Ab daneben."""
+    def spec(x, n):
+        x = x.astype(np.float64)
+        x = x - x.mean()
+        m = min(int(taper * sr), len(x) // 4)
+        if m > 1:
+            r = 0.5 - 0.5 * np.cos(np.pi * np.arange(m) / m)
+            x[:m] *= r
+            x[-m:] *= r[::-1]
+        return np.fft.rfft(x, n)
     n = _np2(len(e) + len(g))
-    X = np.fft.rfft(g.astype(np.float64), n) * np.conj(np.fft.rfft(e.astype(np.float64), n))
-    X /= np.abs(X) + 1e-12
+    X = spec(g, n) * np.conj(spec(e, n))
+    f = np.fft.rfftfreq(n, 1 / sr)
+    X = np.where((f >= band[0]) & (f <= band[1]), X / (np.abs(X) + 1e-12), 0)
     cc = np.fft.irfft(X, n)[:len(g) - len(e) + 1]
     k = int(np.argmax(cc))
     frac = 0.0
@@ -529,7 +545,8 @@ def gcc_lag(e, g):
         den = a - 2 * b + c
         if den != 0:
             frac = 0.5 * (a - c) / den
-    q = float(cc[k] / (np.std(cc) + 1e-12))
+    mid = np.median(cc)
+    q = float((cc[k] - mid) / (1.4826 * np.median(np.abs(cc - mid)) + 1e-12))
     return k + frac, q
 
 

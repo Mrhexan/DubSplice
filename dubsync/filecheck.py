@@ -172,7 +172,7 @@ def remux(path, out, ts_fix=None, progress=None, duration=None, sep_audio=()):
     side = out[:-4] + ".untertitel.mks"
     side_a = out[:-4] + ".ton.mka"
     try:
-        cmd = [ff.FFMPEG, "-v", "error", "-y", "-i", path]
+        cmd = [ff.FFMPEG, "-v", "error", "-y", "-fflags", "+genpts", "-i", path]   # AVI: Bilder ohne Zeitstempel
         n_in, s_in, a_in = 1, None, None
         if subs or sep:
             # Untertitel (und falsch verzahnte Tonspuren) zuerst in Zwischendateien – liest ffmpeg sie aus
