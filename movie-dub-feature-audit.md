@@ -1,26 +1,33 @@
 # Movie Dub Tool: Feature-Ideen und Bestandsaufnahme
 
 **Status:** *Implementiert* = mit der Bedienung verbunden und gelaufen. *Teilweise* = ein Teil geht, das Fehlende steht dabei. *Nicht implementiert* = im Code nichts Passendes gefunden.
-Die neuen Ideen (Teil A) sind am Code nachgesehen und, wo sie dasselbe meinen, zusammengefasst. Teil B ist der ursprüngliche Katalog.
+Die neuen Ideen (Teil A und C) sind am Code nachgesehen und, wo sie dasselbe meinen, zusammengefasst. Teil B ist der ursprüngliche Katalog.
 
 ## Übersicht
 
 | | Implementiert | Teilweise | Nicht implementiert | Nicht relevant |
 |---|---|---|---|---|
-| Teil A, neue Ideen (82) | 29 | 23 | 30 | – |
-| Teil B, bisheriger Katalog (161) | 104 | 33 | 23 | 1 |
+| Teil A, neue Ideen (82) | 33 | 26 | 23 | – |
+| Teil C, Ideen für Synchronisation und Klang (27) | – | 9 | 18 | – |
+| Teil B, bisheriger Katalog (161) | 106 | 31 | 23 | 1 |
 
 ## Empfohlene Reihenfolge
 
-1. **Tonspuren bewerten** (Clipping, Höhen, Dynamik, fehlender Ton, Sprache sicher erkannt). Grundlage für jede automatische Quellenwahl.
-2. **Synchronpunkte auch in der Desktop-App.** Im Browser gibt es sie schon.
-3. **Bildstörungen benennen** (Standbild, Schwarz, durchlaufendes VHS-Bild), damit eine schlechte Stelle nicht wie ein Schnittunterschied aussieht.
+1. **Dub Doctor mit Qualitätsbericht.** Einen fertigen Film prüfen, mit Teilnoten für Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke. Die Bausteine sind da, sie müssen zusammengeführt werden. Problemstellen lassen sich direkt abspielen.
+2. **Übergänge am Ergebnis nachmessen:** Knackser, Rauschteppich und Klangfarbe vor und nach jedem Schnitt, mit Angleichen.
+3. **Fehlende Sätze, abgeschnittene Wörter und Sprachwechsel** im Film finden.
+4. **Klang je Szene bewerten** und schlechte Stellen aus einer zweiten Fassung ersetzen.
+5. **Leise Dialoge anheben, mit Limiter.** Löst auch, dass „So laut wie der Originalton“ oft nicht ganz erreicht wird.
+6. **Synchronpunkte auch in der Desktop-App.** Im Browser gibt es sie schon.
+7. **Bildstörungen benennen** (Standbild, Schwarz, durchlaufendes VHS-Bild).
 
-Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner automatisch paaren, Limiter.
+Größeres Vorhaben: **Sätze über Übersetzung zuordnen.** Es hilft genau dort, wo zwei Fassungen keine gemeinsamen Geräusche haben, braucht aber viel Rechenzeit.
 
-**Eher nicht:** mehrere Rechner, Dubletten-Suche, Container-Overhead, Codec-Artefakte, Kapitelnamen erfinden. Viel Aufwand oder unzuverlässig, und es bringt dem Ton nichts.
+Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner automatisch paaren.
 
-**Zur Architektur** (acht Module, Datenbank, zentrale Warteschlange): Eine gemeinsame Verarbeitung für App, Browser und Kommandozeile gibt es (`pipeline.run_job`), ebenso eine Warteschlange, die einen Neustart übersteht (`store.py`). Eine Datenbank lohnt sich erst, wenn viele Filme verwaltet werden sollen.
+**Eher nicht:** Lippenvergleich am Bild, Dialog und Musik trennen, Hall entfernen, mehrere Rechner, Dubletten-Suche, Codec-Artefakte. Viel Aufwand oder unzuverlässig.
+
+**Zur Architektur:** App, Browser und Kommandozeile benutzen dieselbe Verarbeitung (`pipeline.run_job`), die Warteschlange übersteht einen Neustart (`store.py`). Eine Datenbank lohnt sich erst, wenn viele Filme verwaltet werden sollen.
 
 ## Teil A: Neue Ideen
 
@@ -53,13 +60,13 @@ Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
 | Wellenform-Vergleich | Teilweise | editor.py _wave | Nur im Kontrollfenster | tief |
-| Spektrogramm, Frequenzanalyse | Nicht implementiert | – | Hilfreich zum Erkennen von Quellen mit beschnittenen Höhen | mittel |
-| Phase, vertauschte Kanäle | Nicht implementiert | – | Gegenphasiger Ton verschwindet beim Abmischen auf Mono | mittel |
-| Clipping-Verteilung | Teilweise | pipeline.py _boost_db misst nur den Spitzenwert | Keine Zählung übersteuerter Stellen in der Quelle | hoch |
-| Lautheits-Verteilung, Dynamik, LRA | Teilweise | loudness.py (nur Gesamtwert) | ffmpeg liefert LRA schon mit, wird nicht gezeigt | mittel |
+| Spektrogramm, Frequenzanalyse | Teilweise | quality.py _spectrum (bis wohin die Höhen reichen) | Kein Bild des Spektrums | tief |
+| Phase, vertauschte Kanäle | Teilweise | quality.py measure (gegeneinander verdreht, einseitig, mono) | Links und rechts vertauscht wird nicht erkannt | tief |
+| Clipping-Verteilung | Teilweise | quality.py measure (Häufigkeit je Minute) | Keine Liste der übersteuerten Stellen | mittel |
+| Lautheits-Verteilung, Dynamik, LRA | Teilweise | loudness.py, quality.py _whole | LRA fließt in die Bewertung ein, kein Verlauf über den Film | tief |
 | Stille-Verteilung | Teilweise | checks.py silent, control.py silent | – | – |
 | Transienten, Codec-Artefakte | Nicht implementiert | – | Schwer zuverlässig, wenig Nutzen | nein |
-| Audio Source Quality Score | Nicht implementiert | – | Entscheidungshilfe bei mehreren deutschen Fassungen | hoch |
+| Audio Source Quality Score | Implementiert | quality.py measure, judge; tests/test_bewerten.py | – | – |
 
 ### 4. Video Forensics
 
@@ -132,14 +139,14 @@ Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner
 
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
-| Smart Audio Track Ranking | Nicht implementiert | – | Zusammen mit dem Quality Score | hoch |
-| Language Confidence | Nicht implementiert | translate.py nimmt die Angabe der Datei | Whisper liefert den Wert, er wird nicht genutzt | hoch |
+| Smart Audio Track Ranking | Implementiert | quality.py rate | – | – |
+| Language Confidence | Implementiert | quality.py language, pipeline.py _check_language | – | – |
 | Audio Version Detection | Teilweise | compare.py | – | tief |
 | Commentary Track Detection | Teilweise | output.py FLAG_NAMES | Nur nach Kennzeichen, nicht nach Inhalt | mittel |
 | Trailer Detection | Teilweise | pipeline.py check_pair | Nur als „nicht derselbe Film“ | tief |
 | Sample Rate Checker | Implementiert | techinfo.py compare | – | – |
 | Audio Bit Depth Checker | Nicht implementiert | – | – | tief |
-| True Peak Analyzer, Loudness Range | Nicht implementiert | loudness.py | Beide Werte liefert ffmpeg nebenbei | mittel |
+| True Peak Analyzer, Loudness Range | Teilweise | quality.py _whole | LRA und Sample-Peak werden gemessen, True Peak nicht | tief |
 | Subtitle Font Inspector, Attachment Comparison | Teilweise | output.py übernimmt Schriften und Anhänge | Kein Vergleich | tief |
 | Chapter Name Generator | Nicht implementiert | output.py write_chapters | – | nein |
 | Metadata Consistency | Teilweise | _verify_output prüft die neue Datei | Quellen nur teilweise | tief |
@@ -149,12 +156,73 @@ Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner
 | Audio Resampling Warning | Nicht implementiert | – | Tempo wird genannt, Abtastrate nicht | tief |
 | Codec Profile Inspector | Teilweise | techinfo.py | – | tief |
 | Container Overhead Analyzer | Nicht implementiert | – | – | nein |
-| Source Reliability Score | Nicht implementiert | – | Geht im Quality Score auf | – |
+| Source Reliability Score | Implementiert | quality.py judge, losses.py | Nur für den Ton, nicht für das Bild | – |
 | Automatic Output Verification | Implementiert | pipeline.py _verify_output | – | – |
 | Job Resource Forecast | Teilweise | _disk_check (Platz) | Zeit erst nach dem Start | tief |
 | Processing Benchmark | Nicht implementiert | tools/genauigkeit.py misst Genauigkeit, nicht Tempo | – | nein |
 | Preset Import/Export | Nicht implementiert | store.py | – | tief |
 | Diagnostic Bundle Export | Implementiert | bugreport.py make_zip | – | – |
+
+## Teil C: Ideen für Synchronisation und Klang
+
+Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da ist. **Schon vorhanden** sind: Dialoge und Sprechpausen vergleichen, Szenen nach Bild und Ton zuordnen, fehlende und doppelt verwendete Szenen erkennen, Rauschen, Übersteuerung und Kanalfehler der ganzen Spur bewerten, Rauschen und Knackser mindern, Lautstärkesprünge an Schnitten melden, Übergänge einzeln anhören, fehlende Szenen aus einer zweiten Fassung nehmen.
+
+### Dialoge zuordnen und prüfen
+
+| Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
+|---|---|---|---|---|
+| Sätze über Übersetzung zuordnen (Speech-to-Speech Matching) | Nicht implementiert | anchor.py rhythm vergleicht nur Sprechpausen | Beide Fassungen verschriftlichen und nach Bedeutung zuordnen. Hilft in Szenen ohne gemeinsame Geräusche. Rechnet lange | hoch |
+| Satzanfang und Satzende genau prüfen | Teilweise | control.py dialogs | Meldet erst ab etwa einer halben Sekunde Versatz, prüft keine einzelnen Sätze | mittel |
+| Fehlende Sätze und Wörter finden | Teilweise | control.py silent | Findet nur ganze Stellen ab 6 s ohne Stimmen | hoch |
+| Abgeschnittene Wörter an Schnitten | Teilweise | pipeline.py _speech_transitions | Schnitte werden in Pausen gelegt, das fertige Ergebnis aber nicht nachgehört | hoch |
+| Sicherheit der Dialog-Zuordnung anzeigen | Nicht implementiert | – | Heute nur auffällig oder nicht | tief |
+| Sprachwechsel mitten im Film | Nicht implementiert | quality.py language prüft die ganze Spur | Eine englische Szene in der deutschen Spur fällt nicht auf | hoch |
+| Lippen-Synchronität am Bild | Nicht implementiert | – | Bei Synchronfassungen passen die Lippen nie ganz, die Messung wäre unzuverlässig | nein |
+
+### Klang je Szene bewerten
+
+| Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
+|---|---|---|---|---|
+| Dialogverständlichkeit, Stimme gegen Musik | Nicht implementiert | – | Verhältnis von Sprache zu Hintergrund je Szene | mittel |
+| Zu leise, zu laute oder verzerrte Sprachstellen | Nicht implementiert | quality.py bewertet nur die ganze Spur | Dieselben Messungen je Szene mit Zeitangabe | hoch |
+| Bewertung je Szene | Nicht implementiert | – | Baut auf den zwei Punkten darüber auf | mittel |
+| Bessere Quelle je Szene wählen (Smart Replacement) | Teilweise | pipeline.py _splice_second | Die zweite Fassung füllt nur Lücken, sie ersetzt keine schlechten Stellen | hoch |
+| Wechsel der Stimmqualität erkennen | Nicht implementiert | – | Etwa wenn mitten im Film eine andere Aufnahme beginnt | mittel |
+
+### Übergänge
+
+| Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
+|---|---|---|---|---|
+| Knackser an Schnittstellen im Ergebnis | Nicht implementiert | restore.py entfernt nur Knackser der Quelle | An jeder Schnittstelle der fertigen Datei nachmessen | hoch |
+| Rauschen, Raumklang und Hall vor und nach dem Schnitt | Nicht implementiert | checks.py level_jumps vergleicht nur die Lautstärke | Rauschteppich und Klangfarbe vergleichen und angleichen | hoch |
+| Stereo- und Surround-Wechsel | Nicht implementiert | – | Wechsel zwischen Mono und Stereo an Schnitten melden | mittel |
+| Länge der Überblendung passend wählen | Teilweise | pipeline.py _xf_for | Richtet sich nach Sprechpausen, nicht nach dem Klang | tief |
+
+### Musik und Geräusche
+
+| Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
+|---|---|---|---|---|
+| Musik- und Geräuschwechsel zwischen Quellen erkennen | Nicht implementiert | – | Andere Musik in einer Fassung wird nur als „passt nicht“ sichtbar | mittel |
+| Dialog und Musik getrennt mischen | Nicht implementiert | – | Trennung per KI hinterlässt hörbare Reste und braucht ein großes Modell | nein |
+
+### Reparatur
+
+| Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
+|---|---|---|---|---|
+| Kurze Aussetzer reparieren | Teilweise | losses.py fill_holes, pipeline.py _detect_errors | Verlorene Pakete ja, kurze Einbrüche nur bei TV-Aufnahmen | mittel |
+| Übersteuerung mindern | Nicht implementiert | – | Kann ffmpeg teilweise (adeclip) | mittel |
+| Leise Dialoge gezielt anheben, Pegel über den Film angleichen | Nicht implementiert | pipeline.py _boost_db hebt nur die ganze Spur an | Mit Limiter, abschaltbar, mit Hörprobe | hoch |
+| Hall mindern | Nicht implementiert | – | Klingt schnell künstlich | nein |
+
+### Gesamturteil
+
+| Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
+|---|---|---|---|---|
+| Dub Quality Report mit Teilnoten | Teilweise | diagnose.py, quality.py | Diagnose und Tonbewertung gibt es einzeln, keine gemeinsame Note für Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke | hoch |
+| Dub Doctor: fertigen Film von irgendwoher prüfen | Teilweise | compare.py, filecheck.py | Braucht heute eine zweite Fassung zum Vergleich oder prüft nur die Technik | hoch |
+| Problemstellen direkt abspielen | Teilweise | report.py (Hörproben), editor.py | Im Browser stehen in der Diagnose nur Zeiten | hoch |
+| Vorher-/Nachher-Note | Nicht implementiert | – | Quelle und Ergebnis mit derselben Messung vergleichen | tief |
+| Drift vorhersagen | Nicht implementiert | – | Unnötig: Der ganze Film wird ohnehin gemessen | nein |
 
 ## Teil B: Bisheriger Katalog
 
@@ -184,7 +252,7 @@ Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner
 | MOV-04 | Edition Detection | Teilweise | namesearch.py find_tags, checks.py very_different | Editionen nur aus dem Namen; der gemessene Unterschied wird nicht benannt |
 | MOV-05 | Laufzeitvergleich | Implementiert | gui.py _update_info, web/app.js drawLanes | – |
 | MOV-06 | Filmversionen gruppieren | Nicht implementiert | keine Fundstelle | – |
-| MOV-07 | Quellenbewertung | Teilweise | techinfo.py compare | Hinweis auf das bessere Bild und schwachen Ton, keine Gesamtnote |
+| MOV-07 | Quellenbewertung | Teilweise | quality.py judge, techinfo.py compare | Ton mit Note und Begründung, für das Bild nur Hinweise |
 
 ### Medienanalyse
 
@@ -199,7 +267,7 @@ Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner
 | ANA-07 | HDR-Erkennung | Implementiert | techinfo.py read, namesearch.py video_tags_from_stream, Test: tests/test_spuren.py test_hdr_verlust_faellt_auf | Dolby Vision mangels Datei ungetestet |
 | ANA-08 | Bitrate-Analyse | Implementiert | techinfo.py read | Fehlt die Angabe beim Bild, wird sie geschätzt und so bezeichnet |
 | ANA-09 | Kanal-Erkennung | Implementiert | ff.py probe, output.py resolve_channels | – |
-| ANA-10 | Sprach-Erkennung | Teilweise | translate.py lang_from_tag | Sprachangabe wird geglaubt, nicht am Ton geprüft |
+| ANA-10 | Sprach-Erkennung | Implementiert | quality.py language, pipeline.py _check_language, Test: tests/test_bewerten.py | Braucht die installierte Spracherkennung |
 | ANA-11 | Technischer Vergleichsbericht | Implementiert | techinfo.py compare, report.py write, webapp.py tech | – |
 
 ### Synchronisation
@@ -236,7 +304,7 @@ Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner
 | AUD-03 | Sprach-Erkennung (Anteile) | Implementiert | speech.py vad_intervals, control.py voice | – |
 | AUD-04 | Musik-Erkennung | Nicht implementiert | keine Fundstelle | – |
 | AUD-05 | Soundeffekt-Erkennung | Nicht implementiert | keine Fundstelle | – |
-| AUD-06 | Clipping-Erkennung | Teilweise | pipeline.py _boost_db, pipeline.py _softclip | Nur beim Anheben; übersteuerte Quellen werden nicht gemeldet |
+| AUD-06 | Clipping-Erkennung | Implementiert | quality.py measure, judge; pipeline.py _boost_db | Meldet, wie stark, nicht wo |
 | AUD-07 | Audio-Korruptionsprüfung | Implementiert | ff.py read_note, pipeline.py _detect_errors, Test: tests/test_lesen.py Lesefehler | – |
 | AUD-08 | Loudness-Analyse | Implementiert | loudness.py track_loudness | – |
 | AUD-09 | Loudness-Normalisierung | Implementiert | pipeline.py _boost_db (Ziel „wie Originalton“ oder −23 LUFS) | Kein Limiter: laute Spitzen begrenzen die Anhebung |

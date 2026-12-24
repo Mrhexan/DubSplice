@@ -700,6 +700,41 @@ function drawAttention(p, force) {
   if (!force && document.body.dataset.mode === "jobs") scrollTo({ top: 0 });
 }
 
+// ---------------------------------------------------------------- Tonspuren bewerten
+let rt = [];
+function drawRated() {
+  $("rt-files").hidden = $("rt-clear").hidden = !rt.length;
+  $("rt-files").replaceChildren(...rt.map(f => h("li", {}, f.name + (f.audio.length > 1 ? ` (${f.audio.length} Tonspuren)` : ""))));
+  $("rt-go").disabled = !rt.length;
+}
+$("rt-add").addEventListener("click", () => browse("file", "Datei mit Ton wählen", rt.at(-1)?.dir || conf.last_dir, async p => {
+  const f = await get("inspect", { path: p });
+  if (!rt.some(x => x.path === f.path)) rt.push(f);
+  $("rt-result").replaceChildren();
+  drawRated();
+}));
+$("rt-clear").addEventListener("click", () => { rt = []; $("rt-result").replaceChildren(); drawRated(); });
+$("rt-stop").addEventListener("click", attempt(() => post("side_stop")));
+$("rt-go").addEventListener("click", async () => {
+  $("rt-error").textContent = ""; $("rt-result").replaceChildren(); $("rt-text").textContent = "Startet …";
+  $("rt-go").disabled = $("rt-add").disabled = $("rt-clear").disabled = true; $("rt-busy").hidden = $("rt-stop").hidden = false;
+  try {
+    const r = await side("rate", { paths: rt.map(f => f.path) }, $("rt-bar"), $("rt-text"));
+    $("rt-result").replaceChildren(...r.map(x => h("li", {},
+      h("h3", {}, x.name + (x.tracks > 1 ? `, Tonspur ${x.rel + 1}` : "")),
+      h("p", {}, h("span", { className: "light " + { gut: "grün", brauchbar: "gelb" }[x.grade] || "rot" }, x.grade[0].toUpperCase() + x.grade.slice(1)), ` (${x.points} von 100)`,
+        x.heard ? `, gesprochen wird ${x.heard}` : ", keine Sprache erkannt", x.wrong ? h("strong", {}, `. In der Datei steht ${x.lang}`) : ""),
+      h("ul", { className: "notes" }, ...(x.minus.length ? x.minus : [["Keine Mängel gefunden", ""]]).map(([a, b]) => h("li", {}, `${a}. ${b}`)), ...x.notes.map(t => h("li", {}, t))),
+      h("button", { type: "button", onclick: attempt(async () => {
+        await choose("de", x.path);
+        if (x.rel) { track.de = x.rel; drawLanes(); }
+        openMode("adapt");
+      }) }, "Als anzupassende Fassung verwenden"))));
+  } catch (e) { $("rt-error").textContent = e.message; }
+  $("rt-add").disabled = $("rt-clear").disabled = false; $("rt-busy").hidden = $("rt-stop").hidden = true;
+  drawRated();
+});
+
 // ---------------------------------------------------------------- Zwei Fassungen vergleichen
 const vs = { a: null, b: null };
 for (const k of ["a", "b"]) $("vs-" + k).addEventListener("click", () =>

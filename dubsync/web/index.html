@@ -123,6 +123,16 @@
   </section>
 
   <section class="versus">
+    <h2>Tonspuren bewerten</h2>
+    <p class="soft">Hast du mehrere Fassungen mit dem gewünschten Ton? Hier siehst du vor dem Anpassen, welche am besten klingt und welche Sprache wirklich gesprochen wird.</p>
+    <ul id="rt-files" class="notes" hidden></ul>
+    <div class="row"><button type="button" id="rt-add">Datei hinzufügen</button>
+      <button type="button" class="primary" id="rt-go" disabled>Bewerten</button>
+      <button type="button" class="quiet" id="rt-clear" hidden>Liste leeren</button>
+      <button type="button" id="rt-stop" hidden>Abbrechen</button></div>
+    <p id="rt-error" class="error" role="alert"></p>
+    <div id="rt-busy" role="status" hidden><p id="rt-text"></p><progress id="rt-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
+    <ol id="rt-result"></ol>
     <h2>Zwei fertige Fassungen vergleichen</h2>
     <p class="soft">Zeigt, wo sich zwei Tonspuren zum selben Film unterscheiden und welche dort besser ist.</p>
     <div class="row"><button type="button" id="vs-a">Fassung A wählen</button><button type="button" id="vs-b">Fassung B wählen</button>

@@ -486,6 +486,7 @@ class App(tk.Tk):
         m.add_command(label="Technischer Vergleich der Quellen …", command=self._show_tech)
         m.add_command(label="Schnelltest: Ist das derselbe Film? …", command=self._check_pair)
         m.add_command(label="Fertige Datei prüfen und reparieren …", command=self._check_file)
+        m.add_command(label="Tonspuren bewerten …", command=self._rate)
         m.add_command(label="Zwei fertige Fassungen vergleichen …", command=self._compare)
         m.add_separator()
         m.add_command(label="Beenden", command=self._quit)
@@ -1577,6 +1578,36 @@ class App(tk.Tk):
                 self.msgs.put(("log", "Schnelltest abgebrochen."))
             except Exception as e:      # noqa: BLE001
                 self.msgs.put(("log", f"FEHLER beim Schnelltest: {e}"))
+                self.msgs.put(("ui", lambda e=e: messagebox.showerror(APP, str(e), parent=self), threading.Event(), {}))
+            self.msgs.put(("done",))
+        self.worker = threading.Thread(target=work, daemon=True)
+        self.worker.start()
+
+    def _rate(self):
+        """Tonspuren einer oder mehrerer Dateien bewerten, die beste zuerst."""
+        if self.worker and self.worker.is_alive():
+            messagebox.showinfo(APP, "Bitte warten, bis der laufende Auftrag fertig ist.")
+            return
+        ps = filedialog.askopenfilenames(title="Dateien mit Ton wählen (mehrere mit Cmd oder Strg)", filetypes=MEDIA_TYPES, initialdir=self._initial_dir("de"))
+        if not ps:
+            return
+        from . import quality as QL
+        self.log_txt.insert("end", "\n=== Tonspuren bewerten ===\n")
+        ff.CANCEL.clear()
+        self.start_btn.config(state="disabled")
+        self.stop_btn.config(state="normal")
+
+        def work():
+            try:
+                items = [(os.path.normpath(p), k) for p in ps for k in range(len(ff.probe(p)["audio"]))]
+                text = "\n".join(QL.lines(QL.rate(items, lambda f, t="": self.msgs.put(("prog", dict(
+                    overall=f, step_no=1, n_steps=1, step="Tonspuren bewerten", step_frac=f, detail=t, eta_step=None, eta_total=None), 1, 1)))))
+                self.msgs.put(("log", text))
+                self.msgs.put(("ui", lambda: messagebox.showinfo(APP, text, parent=self), threading.Event(), {}))
+            except ff.Cancelled:
+                self.msgs.put(("log", "Bewertung abgebrochen."))
+            except Exception as e:      # noqa: BLE001
+                self.msgs.put(("log", f"FEHLER beim Bewerten: {e}"))
                 self.msgs.put(("ui", lambda e=e: messagebox.showerror(APP, str(e), parent=self), threading.Event(), {}))
             self.msgs.put(("done",))
         self.worker = threading.Thread(target=work, daemon=True)

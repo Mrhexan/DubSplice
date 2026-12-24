@@ -1,0 +1,254 @@
+"""Tonspuren bewerten: Was taugt diese Spur, und welche von mehreren ist die beste?
+
+Gemessen wird an vielen kurzen Stücken über den ganzen Film verteilt, Lautheit und Dynamik an der ganzen Spur. Jede Bewertung besteht aus
+einzelnen, begründeten Abzügen, damit nachvollziehbar bleibt, warum eine Spur vor einer anderen steht."""
+import re
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+
+from . import ff, losses as LS, translate as TR
+
+SR = 48000
+PIECES, SECS = 36, 6.0
+
+
+def _piece(path, rel, ch, t):
+    r = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{t:.2f}", "-t", str(SECS), "-i", path, "-map", f"0:a:{rel}", "-vn", "-sn", "-dn", "-ar", str(SR),
+                        "-f", "f32le", "pipe:1"], capture_output=True, check=False, **ff._POPEN_KW)
+    if ff.CANCEL.is_set():
+        raise ff.Cancelled()
+    x = np.frombuffer(r.stdout[:len(r.stdout) // (4 * ch) * 4 * ch], np.float32).reshape(-1, ch)
+    return x if len(x) > SR else None
+
+
+def _whole(path, rel):
+    """Lautheit, Dynamik (LRA) und Spitzenpegel der ganzen Spur."""
+    p = subprocess.Popen([ff.FFMPEG, "-hide_banner", "-nostats", "-nostdin", "-i", path, "-map", f"0:a:{rel}", "-vn", "-sn", "-dn", "-af",
+                          "ebur128=framelog=verbose:peak=sample", "-f", "null", "-"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **ff._POPEN_KW)
+    try:
+        while True:
+            try:
+                text = p.communicate(timeout=0.5)[1].decode("utf-8", "replace")
+                break
+            except subprocess.TimeoutExpired:
+                if ff.CANCEL.is_set():
+                    raise ff.Cancelled() from None
+    finally:
+        if p.poll() is None:
+            p.kill()
+            p.wait()
+
+    def last(pat):
+        m = re.findall(pat, text)
+        try:
+            v = float(m[-1])
+            return v if abs(v) < 200 else None
+        except (IndexError, ValueError):
+            return None
+    return last(r"I:\s+(-?[\d.]+) LUFS"), last(r"LRA:\s+([\d.]+) LU"), last(r"Peak:\s+(-?[\d.]+) dBFS")
+
+
+def _spectrum(pieces):
+    """Mittlere Spektren in dB: an lauten Stellen, an leisen Stellen (dort bleibt nur das Rauschen), dazu die Frequenzen."""
+    n, rows = 4096, []
+    w = np.hanning(n).astype(np.float32)
+    for x in pieces:
+        m = x[:, 0] if x.shape[1] == 1 or x[:, 0].std() >= x[:, 1].std() else x[:, 1]       # nicht mischen: verdrehte Kanäle löschen sich aus
+        k = len(m) // n
+        rows.append(np.abs(np.fft.rfft(m[:k * n].reshape(k, n) * w, axis=1)) ** 2)
+    S = np.concatenate(rows)
+    f = np.fft.rfftfreq(n, 1 / SR)
+    e = 10 * np.log10(S[:, (f > 200) & (f < 4000)].mean(1) + 1e-20)
+    ok = e > -80                                                                             # ganz stille Stellen sagen nichts über das Rauschen
+    if ok.sum() < 20:
+        return None
+    S, e = S[ok], e[ok]
+    db = lambda s: np.convolve(10 * np.log10(s.mean(0) + 1e-20), np.ones(9) / 9, "same")
+    return db(S[e >= np.percentile(e, 60)]), db(S[e <= np.percentile(e, 8)]), f
+
+
+def measure(path, rel=0, progress=None):
+    """Messwerte einer Tonspur."""
+    P = progress or (lambda f: None)
+    info = ff.probe(path)
+    a = info["audio"][rel]
+    dur = a["duration"] or info["duration"] or 0.0
+    ts = np.linspace(0.02, 0.96, PIECES) * dur if dur > 60 else np.arange(0, max(dur - SECS, 0.1), SECS)
+    with ThreadPoolExecutor(8) as ex:
+        whole = ex.submit(_whole, path, rel)
+        pieces = []
+        for i, x in enumerate(ex.map(lambda t: _piece(path, rel, a["channels"], t), ts)):
+            P(0.8 * (i + 1) / len(ts))
+            if x is not None:
+                pieces.append(x)
+        lufs, lra, peak = whole.result()
+    r = dict(path=path, rel=rel, codec=a["codec"], channels=a["channels"], sample_rate=a["sample_rate"], bitrate=a.get("bit_rate") or 0, duration=dur, lufs=lufs,
+             lra=lra, peak=peak, lang=TR.lang_from_tag(a["lang"]) or "")
+    if not pieces:
+        return dict(r, silent=True)
+    # Höhen: bis wohin reicht der Ton, bevor er im Nichts verschwindet?
+    # Rauschen reicht immer bis oben. Klang ist nur, was an lauten Stellen mehr wird.
+    sp = _spectrum(pieces)
+    r["treble"], r["hiss"] = 0.0, None
+    if sp:
+        loud, quiet, f = sp
+        mid = loud[(f > 300) & (f < 3000)].mean()
+        up = np.flatnonzero((loud > mid - 60) & (loud > quiet + 6) & (f < 23500))
+        r["treble"] = float(f[up[-1]]) if len(up) else 0.0
+        r["hiss"] = float(quiet[(f > 3000) & (f < 9000)].mean() - mid)          # so weit liegt das Rauschen unter der Sprache
+        # Bandrauschen ist nach oben hin gleich stark, leise Musik wird dünner
+        r["slope"] = float(quiet[(f > 2500) & (f < 4000)].mean() - quiet[(f > 8000) & (f < 11000)].mean())
+    # Rauschen: wie laut ist es in den leisesten Zehntelsekunden, verglichen mit den lauten?
+    n = SR // 10
+    lev = np.concatenate([20 * np.log10(np.sqrt((x[:len(x) // n * n].reshape(-1, n * x.shape[1]) ** 2).mean(1)) + 1e-9) for x in pieces])
+    heard = lev[lev > -90]
+    r["silent"] = len(heard) < 0.1 * len(lev)
+    r["snr"] = float(np.percentile(heard, 95) - np.percentile(heard, 3)) if len(heard) else 0.0
+    # Übersteuerung: Werte dicht an der Grenze, mehrere hintereinander
+    n_clip = 0
+    for x in pieces:
+        hot = (np.abs(x) >= 0.985).any(1)
+        n_clip += int((hot[2:] & hot[1:-1] & hot[:-2] & ~np.concatenate([[False], hot[:-3]])).sum())
+    r["clips"] = 60.0 * n_clip / (sum(len(x) for x in pieces) / SR)
+    # Kanäle: echtes Stereo, zweimal dasselbe, oder gegeneinander verdreht?
+    r["corr"] = None
+    if a["channels"] >= 2:
+        L, R = (np.concatenate([x[::4, c] for x in pieces]) for c in (0, 1))
+        sl, sr = L.std(), R.std()
+        r["corr"] = float(np.corrcoef(L, R)[0, 1]) if min(sl, sr) > 1e-5 else 0.0
+        r["side"] = float(20 * np.log10(((L - R).std() + 1e-9) / ((L + R).std() + 1e-9)))
+        r["lean"] = float(20 * np.log10((sl + 1e-9) / (sr + 1e-9)))
+    # fehlender Ton
+    h = LS.avi_holes(path, info, a)
+    r["lost"] = sum(k for _, k in h["runs"]) * h["step"] if h else 0.0
+    P(1.0)
+    return r
+
+
+LANG_PIECES = 5         # so viele Stellen mit Sprache entscheiden über die Sprache
+
+
+def language(path, rel=0, duration=None, model="small", device="auto", log=lambda m: None):
+    """Gesprochene Sprache am Ton erkennen. Rückgabe: (Kürzel, Sicherheit 0..1) oder None, wenn zu wenig Sprache da oder nichts installiert ist."""
+    from . import speech as SP
+    if not SP.whisper_available():
+        return None
+    m = SP.get_model(model, log, device)
+    if not hasattr(m, "detect_language"):
+        return None
+    dur = duration or ff.probe(path)["audio"][rel]["duration"] or 0.0
+
+    def cut(t):
+        r = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{t:.2f}", "-t", "28", "-i", path, "-map", f"0:a:{rel}", "-vn", "-sn", "-dn", "-ac", "1", "-ar", "16000",
+                            "-f", "f32le", "pipe:1"], capture_output=True, check=False, **ff._POPEN_KW)
+        x = np.frombuffer(r.stdout, np.float32)
+        return x / (np.abs(x).max() + 1e-6) * 0.8 if len(x) > 16000 else None
+    ts = np.linspace(0.08, 0.88, 14) * dur if dur > 300 else [max(0.0, dur / 2 - 14)]
+    with ThreadPoolExecutor(6) as ex:
+        xs = [x for x in ex.map(cut, ts) if x is not None]
+    if ff.CANCEL.is_set():
+        raise ff.Cancelled()
+    talk = [(sum(b - a for a, b in SP.vad_intervals(x) or []), k) for k, x in enumerate(xs)]
+    best = [k for s, k in sorted(talk, reverse=True)[:LANG_PIECES] if s > 5]
+    votes = {}
+    for k in best:
+        code, p = m.detect_language(xs[k])[:2]
+        votes[code] = votes.get(code, 0.0) + float(p)
+    if not votes:
+        return None
+    code = max(votes, key=votes.get)
+    return code, votes[code] / len(best)
+
+
+# ---------------------------------------------------------------------------- Urteil
+LOSSY = ("ac3", "eac3", "mp3", "mp2", "aac", "opus", "vorbis")
+
+
+def judge(r):
+    """Messwerte -> dict(points, grade, minus=[(Abzug, Befund, Folge)], notes=[Text]). points: 100 ohne Mängel."""
+    minus, notes = [], []
+    num = lambda x, u: f"{x:.1f} {u}".replace(".", ",")
+    if r.get("silent"):
+        return dict(points=0, grade="stumm", minus=[(100, "Die Spur ist (fast) stumm", "Unbrauchbar.")], notes=[])
+    if r["lost"] > 0.3:
+        minus.append((min(30, 10 + round(r["lost"] / 2)), f"Es fehlen {num(r['lost'], 's')} Ton", "DubSync gleicht es aus, aber Wörter können abgeschnitten sein."))
+    t = r["treble"]
+    if t < 6000:
+        minus.append((25, f"Klang nur bis {num(t / 1000, 'kHz')}", "Klingt dumpf, wie durch ein Telefon oder eine alte Tonspur."))
+    elif t < 10000:
+        minus.append((12, f"Klang nur bis {num(t / 1000, 'kHz')}", "Etwas dumpf, typisch für alte Lichtton- oder Bandquellen."))
+    elif t < 13500:
+        minus.append((4, f"Klang bis {num(t / 1000, 'kHz')}", "Die obersten Höhen fehlen, das fällt kaum auf."))
+    if r["hiss"] is not None and r["slope"] < 9:
+        if r["hiss"] > -26:
+            minus.append((15, "Deutliches Rauschen", "„Alten Ton auffrischen“ mindert es."))
+        elif r["hiss"] > -34:
+            minus.append((6, "Leichtes Rauschen", "An leisen Stellen hörbar."))
+    if r["clips"] > 200:
+        minus.append((20, "Stark übersteuert", "Laute Stellen verzerren. Das lässt sich nicht mehr reparieren."))
+    elif r["clips"] > 20:
+        minus.append((8, "Laute Stellen sind abgeschnitten", "Kann an lauten Stellen verzerren."))
+    if r["corr"] is not None:
+        if r["corr"] < -0.5:
+            minus.append((30, "Die Kanäle sind gegeneinander verdreht", "Auf Geräten mit einem Lautsprecher wird der Ton fast stumm."))
+        elif r["side"] < -45:
+            notes.append("Mono: Beide Kanäle sind gleich.")
+        if abs(r["lean"]) > 6 and r["corr"] >= -0.5:
+            minus.append((8, f"{'Links' if r['lean'] > 0 else 'Rechts'} ist {abs(r['lean']):.0f} dB lauter", "Der Ton sitzt schief."))
+    if r["bitrate"] and r["codec"] in LOSSY and r["bitrate"] / max(1, r["channels"]) < 48000 and r["codec"] not in ("opus", "aac"):
+        minus.append((8, f"Stark komprimiert ({r['bitrate'] // 1000} kbit/s)", "Kann blechern klingen."))
+    if r["lra"] is not None and r["lra"] < 4.5:
+        minus.append((6, "Kaum Unterschied zwischen laut und leise", "Vermutlich fürs Fernsehen zusammengedrückt."))
+    if r["channels"] >= 6:
+        notes.append(f"Raumklang ({'7.1' if r['channels'] >= 8 else '5.1'}).")
+    if r["lufs"] is not None and r["lufs"] < -28:
+        notes.append(f"Leise aufgenommen ({num(r['lufs'], 'LUFS')}), das lässt sich anheben.")
+    p = max(0, 100 - sum(m[0] for m in minus))
+    return dict(points=p, grade="gut" if p >= 85 else "brauchbar" if p >= 65 else "schwach", minus=sorted(minus, reverse=True), notes=notes)
+
+
+def rate(items, progress=None, lang=True, log=lambda m: None):
+    """Mehrere Spuren bewerten. items: [(Pfad, Spur)]. Rückgabe: Messwerte mit Urteil, die beste zuerst."""
+    P, out = progress or (lambda f, t="": None), []
+    for k, (path, rel) in enumerate(items):
+        say = lambda f, k=k: P((k + f) / len(items), f"Spur {k + 1} von {len(items)} wird gemessen")
+        r = measure(path, rel, lambda f: say(0.8 * f))
+        r.update(judge(r), heard=None)
+        if lang and not r.get("silent"):
+            say(0.82)
+            r["heard"] = language(path, rel, r["duration"], log=log)
+        out.append(r)
+    P(1.0, "Fertig")
+    return sorted(out, key=lambda r: -r["points"])
+
+
+def lines(rated):
+    """Ergebnis als Text (Protokoll, Kommandozeile)."""
+    import os
+    out = []
+    for k, r in enumerate(rated, 1):
+        head = f"{k}. {os.path.basename(r['path'])}, Tonspur {r['rel'] + 1}: {r['grade']} ({r['points']} von 100)"
+        out.append(head + (f", gesprochen wird {TR.lang_name(r['heard'][0])}" if r.get("heard") else ""))
+        out += [f"   - {m[1]}. {m[2]}" for m in r["minus"]] or ["   - Keine Mängel gefunden."]
+        out += [f"   - {n}" for n in r["notes"]]
+    if len(rated) > 1:
+        a, b = rated[0], rated[1]
+        out.append("Beste Wahl: " + (f"{os.path.basename(a['path'])}, Tonspur {a['rel'] + 1}." if a["points"] - b["points"] >= 5 else
+                                     "Die ersten beiden sind gleichwertig, entscheide nach Gehör."))
+    return out
+
+
+# Sprachen, die sich am Klang leicht verwechseln lassen: kein Grund für eine Warnung
+_ALIKE = ({"no", "nn", "da", "sv"}, {"hr", "sr", "bs", "sl"}, {"cs", "sk"}, {"id", "ms"}, {"ru", "uk", "be"}, {"pt", "gl", "es"}, {"zh", "yue"}, {"de", "lb", "af", "nl"})
+
+
+def other_language(heard, want):
+    """Klingt die Spur eindeutig nach einer anderen Sprache als eingestellt? Dann deren Name, sonst None."""
+    if not heard or heard[1] < 0.8 or not want:
+        return None
+    a, b = heard[0], want.split("-")[0].lower()
+    if a == b or any(a in g and b in g for g in _ALIKE):
+        return None
+    return TR.lang_name(a)

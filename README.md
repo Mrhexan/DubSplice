@@ -21,6 +21,7 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt ec
 | **Alte Aufnahmen** | Gleicht laufend fehlenden Ton aus (typisch für VHS-Digitalisierungen), verfolgt wandernden Ton, mindert Rauschen, Brummen und Knackser |
 | **Genauigkeit** | Umgeschnittene Szenen werden Einstellung für Einstellung zugeordnet. Widersprechen sich Bild und Ton, entscheidet der Ton |
 | **Quellen** | DVD-Ordner (`VIDEO_TS`), zweite anzupassende Fassung für fehlende Szenen, technischer Vergleich beider Dateien |
+| **Vor dem Start** | Bewertet Tonspuren mit Begründung (Höhen, Rauschen, Übersteuerung, fehlender Ton), die beste zuerst. Hört, welche Sprache wirklich gesprochen wird |
 | **Kontrolle** | Diagnose mit Ursache und Empfehlung statt einer Liste von Warnungen, Testclip von 30 Sekunden, Dialog-Kontrolle, Sätze von Hand zuordnen, zwei fertige Fassungen vergleichen |
 | **Ausgabe** | Ton ohne Neukodieren, wenn nichts zu schneiden ist. Lautheit nach LUFS, Spuren auswählen und benennen, Namen nach Release-Regeln mit NFO |
 | **Komfort** | Profile, Warteschlange und Verlauf bleiben nach dem Beenden erhalten |
@@ -79,6 +80,9 @@ Beispiele für die Kommandozeile:
 # erst 30 Sekunden zur Probe
 .venv/bin/python -m dubsync --en film.mkv --de alt.avi --out Zielordner --clip 12:30
 
+# Welche Tonspur ist die beste?
+.venv/bin/python -m dubsync --rate alt.avi andere.mkv
+
 # Ist das derselbe Film?
 .venv/bin/python -m dubsync --check-pair film.mkv alt.avi
 ```
@@ -120,6 +124,7 @@ Beispiele für die Kommandozeile:
 </details>
 <details><summary><strong>Prüfen und bearbeiten</strong></summary>
 
+- Bewertet Tonspuren vor dem Anpassen, etwa 10 Sekunden je Spur, und warnt bei falsch eingestellter Sprache
 - Schnelltest „Ist das derselbe Film?“ in etwa 20 Sekunden
 - Kontrollfenster mit Player und Timeline: Schnitte verschieben, Quelle wählen, rückgängig machen
 - Vergleicht am Schluss, wann im Original und in der neuen Spur gesprochen wird

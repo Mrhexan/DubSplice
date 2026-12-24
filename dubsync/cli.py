@@ -22,6 +22,8 @@ def main(argv=None):
         return check_pair(argv[1:])
     if argv and argv[0] == "--list-tracks":
         return list_tracks(argv[1:])
+    if argv and argv[0] == "--rate":
+        return rate(argv[1:])
     if argv and argv[0] == "--compare":
         return compare(argv[1:])
     if argv and argv[0] == "--dvd-list":
@@ -159,6 +161,16 @@ def info(argv):
     ap.add_argument("b")
     a = ap.parse_args(argv)
     print("\n".join(TI.lines(TI.compare(TI.read(a.a), TI.read(a.b)), "Referenz", "Anzupassen")))
+    return 0
+
+
+def rate(argv):
+    """dubsync --rate DATEI … – alle Tonspuren bewerten, die beste zuerst."""
+    from . import quality as QL
+    ap = argparse.ArgumentParser(prog="dubsync --rate")
+    ap.add_argument("path", nargs="+")
+    a = ap.parse_args(argv)
+    print("\n".join(QL.lines(QL.rate([(p, k) for p in a.path for k in range(len(ff.probe(p)["audio"]))]))))
     return 0
 
 

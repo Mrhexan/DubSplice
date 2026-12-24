@@ -20,6 +20,7 @@ from . import diagnose as DG
 from . import filecheck as FC
 from . import learn as LR
 from . import losses as LS
+from . import quality as QL
 from . import release as RL
 from . import restore as RS
 from . import techinfo as TI
@@ -1498,6 +1499,27 @@ def _copy_offset(job, da, segs, res, SR):
     d, w = np.array([s["d"] for s in de]), np.array([s["b"] - s["a"] for s in de])
     mid = float(d[np.argsort(d)][np.searchsorted(np.cumsum(w[np.argsort(d)]), w.sum() / 2)])
     return mid if np.abs(d - mid).max() <= COPY_SPREAD else None
+
+
+def _check_language(job, da, log, warns, ask):
+    """Ist die richtige Tonspur gewählt? Vor der langen Analyse hören, welche Sprache wirklich gesprochen wird."""
+    try:
+        heard = QL.language(job.de_path, da["rel"], da["duration"], job.whisper_model, job.whisper_device, log)
+    except ff.Cancelled:
+        raise
+    except Exception as e:      # noqa: BLE001 – nur eine Zusatzkontrolle
+        ff.dbg(f"[Sprache] Erkennung nicht möglich: {e}")
+        return
+    if heard:
+        log(f"Gesprochen wird {TR.lang_name(heard[0])} ({heard[1] * 100:.0f} % sicher).")
+    other = QL.other_language(heard, job.adj_lang)
+    if not other:
+        return
+    msg = f"Die gewählte Tonspur klingt nach {other}, eingestellt ist {AN(job)}."
+    log("Achtung: " + msg)
+    if ask is not None and not ask(msg + " Vielleicht ist die falsche Spur oder Datei gewählt.\n\nTrotzdem fortfahren?"):
+        raise ff.Cancelled()
+    warns.append(msg)
 
 
 def _patch_audio(job, de_info, tracks, tmp, log, T, warns):
@@ -3726,6 +3748,10 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     log(f"Anzupassen ({AN(job)}): {ff.describe_audio(da)}")
     for x in extra:
         log(f"Zusätzlich anzupassen: {ff.describe_audio(x)}")
+
+    if job.dialog_check and not from_project and not getattr(job, "_lang_ok", False):
+        T.update(0.4, "Gesprochene Sprache wird erkannt")
+        _check_language(job, da, log, warns, ask)
 
     fmt = O.resolve_format(job.fmt, da)
     spec = O.FORMATS[fmt]

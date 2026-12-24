@@ -216,6 +216,12 @@ pre { background: var(--sheet); border-radius: 4px; padding: 1rem; margin: 0; ma
 /* ---------------------------------------------------------------- Vergleichen */
 .versus { margin: 1.75rem var(--side) 4rem; display: grid; gap: 1rem; background: var(--sheet); border-radius: 3px; padding: 1.5rem; }
 #vs-result { display: grid; gap: .75rem; }
+.versus h2:not(:first-child) { margin-top: 2.5rem; }
+#rt-result { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; max-width: 60rem; }
+#rt-result:empty { display: none; }
+#rt-result > li { background: var(--sheet); padding: 1rem 1.25rem; display: grid; gap: .35rem; justify-items: start; }
+#rt-result h3 { overflow-wrap: anywhere; }
+#rt-result .notes { padding-top: 0; margin: 0; }
 .vs { width: 100%; border-collapse: collapse; }
 .vs td, .vs th { text-align: left; padding: .4rem 1rem .4rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 .vs td:first-child { white-space: nowrap; font-family: var(--din); font-weight: 700; }

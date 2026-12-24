@@ -75,6 +75,11 @@ def findings(job, res, segs, warns, rn, an):
         add(LISTEN, "Eine Quelldatei ist beschädigt oder unvollständig", " ".join(noted),
             "Die Datei neu besorgen oder neu kopieren. Sonst das Ende und die gemeldeten Stellen anhören.", covers=["Quelle "])
 
+    odd = [w for w in warns if "klingt nach" in w]
+    if odd:
+        add(LISTEN, odd[0].rstrip("."), "Entweder ist die falsche Tonspur gewählt, oder die Sprache ist falsch eingestellt.",
+            "Kurz hineinhören. Stimmt die Spur, die eingestellte Sprache ändern: Sie steht als Name und Kennzeichen in der neuen Datei.", covers=["klingt nach"])
+
     # --- Ton gegen Bild und Dialog
     dia = res.get("dialog") or []
     if dia:

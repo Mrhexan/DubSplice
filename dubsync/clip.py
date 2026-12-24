@@ -179,7 +179,7 @@ def run(job, log, progress, dbg_lines, t_start, ask):
                   bitrate=rate, mux_mkv=True, video_path="", de2_path="", extra_tracks=() if whole else job.extra_tracks, review=False,
                   previews=False, save_project=False, project_file="", debug=False, chapters=False, release=None,
                   subs_mode="none" if job.subs_mode == "file" else job.subs_mode, adj_subs_mode="none" if job.adj_subs_mode == "file" else job.adj_subs_mode)
-    sub._pair_ok = True
+    sub._pair_ok = sub._lang_ok = True
     r = P._run_job(sub, log, lambda q: progress(dict(q, overall=0.35 + 0.62 * q["overall"], step=q["step"])), dbg_lines, t_start, ask=lambda q: True)
     # genau den Clip herausschneiden (das Bild beginnt am Schlüsselbild davor)
     first = at - _first_video(job.en_path, a) + _first_video(r["output"])

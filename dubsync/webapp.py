@@ -21,7 +21,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import anchor as AN, branding as B, clip as CL, compare as CP, control as CT, diagnose as DG, dvd as D, ff, mac as M, output as O, release as RL, restore as RS, store as ST, techinfo as TI, translate as TR
+from . import anchor as AN, branding as B, clip as CL, compare as CP, control as CT, diagnose as DG, dvd as D, ff, mac as M, output as O, quality as QL, release as RL, restore as RS, store as ST, techinfo as TI, translate as TR
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
 from .version import VERSION
 
@@ -453,6 +453,23 @@ class Queue:
         if not (0 <= te < len(en["audio"]) and 0 <= td < len(de["audio"])):
             raise Problem("Diese Tonspur gibt es nicht.")
         self._side_start("Schnelltest", lambda P: check_pair(en["path"], te, de["path"], td, P))
+
+    def rate_start(self, paths):
+        """Alle Tonspuren der gewählten Dateien bewerten."""
+        files = [inspect(p) for p in dict.fromkeys(paths if isinstance(paths, list) else [])]
+        items = [(f["path"], k) for f in files for k in range(len(f["audio"]))]
+        if not items:
+            raise Problem("Wähle zuerst eine Datei mit Ton.")
+        if len(items) > 16:
+            raise Problem(f"Das sind {len(items)} Tonspuren, auf einmal gehen 16.")
+        count = {f["path"]: len(f["audio"]) for f in files}
+
+        def run(P):
+            return [dict(path=r["path"], name=os.path.basename(r["path"]), rel=r["rel"], tracks=count[r["path"]], points=r["points"], grade=r["grade"],
+                         minus=[m[1:] for m in r["minus"]], notes=r["notes"], heard=TR.lang_name(r["heard"][0]) if r["heard"] else "",
+                         lang=TR.lang_name(r["lang"]) if r["lang"] else "", wrong=bool(r["lang"] and QL.other_language(r["heard"], r["lang"])))
+                    for r in QL.rate(items, P, log=self.say)]
+        self._side_start("Bewertung", run)
 
     def compare_open(self):
         if not getattr(self, "report", None):
@@ -1114,6 +1131,7 @@ ROUTES = {
     ("POST", "side_stop"): lambda s, q: s.queue.side_stop(),
     ("POST", "dvd"): lambda s, q: s.queue.dvd_start(q.get("path"), q.get("title")),
     ("POST", "compare"): lambda s, q: s.queue.compare_start(q.get("a"), q.get("b")),
+    ("POST", "rate"): lambda s, q: s.queue.rate_start(q.get("paths")),
     ("POST", "compare_open"): lambda s, q: s.queue.compare_open(),
     ("GET", "restore"): lambda s, q: (s.queue.restore_sample(q), "audio/wav"),
     ("GET", "wave"): lambda s, q: s.queue.wave(q.get("cut")),
