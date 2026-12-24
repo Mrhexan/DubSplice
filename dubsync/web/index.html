@@ -40,6 +40,9 @@
         <button type="button" role="tab" id="tab-sound" aria-controls="p-sound" aria-selected="false" tabindex=-1><strong>Ton</strong><span id="sum-sound"></span></button>
         <button type="button" role="tab" id="tab-check" aria-controls="p-check" aria-selected="false" tabindex=-1><strong>Analyse</strong><span id="sum-check"></span></button>
       </div>
+      <div class="profile" id="profile-box"><label>Profil <select id="profile"></select></label>
+        <button type="button" id="profile-save">Als Profil speichern</button>
+        <button type="button" class="quiet" id="profile-drop" hidden>Profil löschen</button></div>
 <div class="sheet" role="tabpanel" id="p-file" aria-labelledby="tab-file">
 <div class="grid"><label class="wide">Name der neuen Datei
         <input id="out_name" type="text" spellcheck="false"></label><label class="wide">Zielordner
@@ -76,6 +79,8 @@
         <option value="auto">Wie anzupassende Spur</option><option value="stereo">Stereo</option>
         <option value="5.1">5.1</option><option value="7.1">7.1</option><option value="mono">Mono</option></select></label><label class="wide">Lautstärke der neuen Spur <select id="boost">
           <option value="">Unverändert</option>
+          <option value="ref">So laut wie der Originalton</option>
+          <option value="lufs-23">Fernsehnorm, −23 LUFS (EBU R128)</option>
           <option value="max">So laut wie möglich, ohne zu übersteuern</option>
           <option value="3">3 dB lauter</option><option value="6">6 dB lauter</option>
           <option value="9">9 dB lauter</option></select></label><div class="wide field restore"><label for="restore">Alten Ton auffrischen: Rauschen, Brummen, Knackser</label>

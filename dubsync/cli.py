@@ -4,19 +4,14 @@ import re
 import sys
 
 from . import dvd, ff, output as O, release as RL
-from .pipeline import Job, run_job
+from .pipeline import Job, run_job, valid_boost
 
 
 def boost(x):
-    if x in ("", "max"):
-        return x
-    try:
-        v = float(x.replace(",", "."))
-    except ValueError:
-        v = 99.0
-    if not -20 <= v <= 20:
-        raise argparse.ArgumentTypeError("„max“ oder eine Zahl von -20 bis 20 (dB)")
-    return str(v) if v else ""
+    x = x.replace(",", ".").strip()
+    if not valid_boost(x):
+        raise argparse.ArgumentTypeError("„max“, „ref“, „lufs-23“ (Zielwert von -40 bis -8) oder eine Zahl von -20 bis 20 (dB)")
+    return "" if x in ("0", "0.0") else x
 
 
 def main(argv=None):
@@ -46,8 +41,8 @@ def main(argv=None):
     ap.add_argument("--no-dialog-check", action="store_true", help="Dialoge und Lücken nicht einzeln nachprüfen")
     ap.add_argument("--out", required=True)
     ap.add_argument("--out-name", default="", help="Name der neuen Datei ohne Endung")
-    ap.add_argument("--boost", type=boost, default="", metavar="max|DB",
-                    help="neue Spur lauter: max = so laut wie ohne Übersteuern möglich, oder dB")
+    ap.add_argument("--boost", type=boost, default="", metavar="max|ref|lufs-23|DB",
+                    help="Lautstärke der neuen Spur: max = so laut wie ohne Übersteuern möglich, ref = wie die Referenz, lufs-23 = Zielwert, oder dB")
     ap.add_argument("--format", default="Wie anzupassende Spur (automatisch)")
     ap.add_argument("--ref-lang", default="en")
     ap.add_argument("--adj-lang", default="de")
@@ -60,6 +55,7 @@ def main(argv=None):
                  ("audio-source2", "für --de2"), ("dub-type", "/".join(RL.DUB_TYPES)), ("dub-type2", "für --de2"), ("edition", "z. B. Directors.Cut"),
                  ("title", ""), ("year", ""), ("template", "Aufbau des Namens, z. B. " + RL.TEMPLATE)):
         g.add_argument("--" + k, default="", help=h)
+    ap.add_argument("--profile", default="", metavar="NAME", help="gespeichertes Profil anwenden; andere Angaben hier gehen vor")
     ap.add_argument("--no-mkv", action="store_true")
     ap.add_argument("--tracks", default="", metavar="LISTE",
                     help="nur diese Spuren, in dieser Reihenfolge: neu = neue Tonspur, a0 a1 … Originalton, s0 s1 … Untertitel "
@@ -117,6 +113,15 @@ def main(argv=None):
               video_match=not a.no_video, video_hw=not a.no_video_hw, tv_recording=not a.not_tv,
               sensitivity="tolerant" if a.tolerant else "normal",
               extra_tracks=tuple(int(x) for x in a.extra_tracks.split(",") if x.strip()))
+    if a.profile:
+        from . import store as ST
+        ps = ST.profiles()
+        if a.profile not in ps:
+            ap.exit(2, f"Dieses Profil gibt es nicht. Vorhanden: {', '.join(ps) or 'keine'}\n")
+        first = Job(en_path="", en_track=0, de_path="", de_track=0, out_dir="", review=job.review, tv_recording=job.tv_recording)
+        for k, v in ps[a.profile].items():
+            if k != "release" and getattr(job, k) == getattr(first, k) or k == "fmt" and a.format == ap.get_default("format"):
+                setattr(job, k, v)
     if a.adj_subs_track is not None:
         job.adj_subs_mode, job.adj_subs_track = "track", a.adj_subs_track
     if a.subs_auto:

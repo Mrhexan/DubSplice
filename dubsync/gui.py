@@ -35,7 +35,8 @@ CHANNEL_CHOICES = {"Wie anzupassende Spur": "auto", "Stereo (2.0)": "stereo", "5
 SR_CHOICES = {"Automatisch": 0, "48000 Hz": 48000, "44100 Hz": 44100, "96000 Hz": 96000}
 NAME_CHOICES = {"Namen lassen, neue Spur „… (angepasst)“": "", "Nach Sprache: Deutsch, Englisch …": "german",
                 "Nach Sprache, jeweils in ihr selbst: Deutsch, English …": "native"}
-BOOST_CHOICES = {"Unverändert": "", "So laut wie möglich, ohne zu übersteuern": "max", "3 dB lauter": "3",
+BOOST_CHOICES = {"Unverändert": "", "So laut wie der Originalton": "ref", "Fernsehnorm, −23 LUFS (EBU R128)": "lufs-23",
+                 "So laut wie möglich, ohne zu übersteuern": "max", "3 dB lauter": "3",
                  "6 dB lauter": "6", "9 dB lauter": "9"}
 RESTORE_CHOICES = {"Nein": "", "Vorsichtig": "light", "Kräftig, für sehr verrauschte Aufnahmen": "strong"}
 PLEASE = "— bitte wählen —"
@@ -489,6 +490,8 @@ class App(tk.Tk):
         m.add_separator()
         m.add_command(label="Beenden", command=self._quit)
         mb.add_cascade(label="Datei", menu=m)
+        self.profile_menu = pm = tk.Menu(mb, tearoff=0, postcommand=self._fill_profiles)
+        mb.add_cascade(label="Profile", menu=pm)
         a = tk.Menu(mb, tearoff=0)
         for k in TH.MODES:
             a.add_radiobutton(label=k, value=k, variable=self.theme_mode, command=self._set_theme)
@@ -507,7 +510,7 @@ class App(tk.Tk):
         h.add_separator()
         h.add_command(label=f"Über {APP_FULL}", command=self._about)
         mb.add_cascade(label="Hilfe", menu=h)
-        for menu in (mb, m, a, h):
+        for menu in (mb, m, pm, a, h):
             TH.register(menu, background="win", foreground="fg", activebackground="sel", activeforeground="selfg")
         self.config(menu=mb)
         self.after(3000, self._check_update)
@@ -1489,6 +1492,65 @@ class App(tk.Tk):
             ttk.Label(d, text=n, wraplength=840, padding=(12, 2)).pack(anchor="w")
         ttk.Button(d, text="Schließen", command=d.destroy).pack(anchor="e", padx=10, pady=10)
         return d
+
+    # ---- Profile (gemeinsam mit der Browser-Version)
+    def _profile_vars(self):
+        """Feld in Job -> (Variable, {Beschriftung: Wert} oder None)"""
+        return dict(fmt=(self.fmt, None), channels=(self.channels, CHANNEL_CHOICES), boost=(self.boost, BOOST_CHOICES), restore=(self.restore, RESTORE_CHOICES),
+                    loudness=(self.loud, None), mux_mkv=(self.mux, None), keep_orig=(self.keep_orig, None), track_names=(self.track_names, NAME_CHOICES),
+                    sensitivity=(self.sensitivity, SENS_MODES), video_match=(self.video_match, None), speech_cuts=(self.speech_cuts, None),
+                    dialog_check=(self.dialog_check, None), review=(self.review_var, None))
+
+    def _fill_profiles(self):
+        from . import store as ST
+        m, ps = self.profile_menu, ST.profiles()
+        m.delete(0, "end")
+        for n in ps:
+            m.add_command(label=n, command=lambda n=n: self._apply_profile(n))
+        if ps:
+            m.add_separator()
+        m.add_command(label="Einstellungen als Profil speichern …", command=self._save_profile)
+        if ps:
+            d = tk.Menu(m, tearoff=0)
+            for n in ps:
+                d.add_command(label=n, command=lambda n=n: messagebox.askyesno(APP, f"Das Profil „{n}“ löschen?", parent=self) and ST.drop_profile(n))
+            m.add_cascade(label="Profil löschen", menu=d)
+
+    def _apply_profile(self, name):
+        from . import store as ST
+        p = ST.profiles().get(name)
+        if p is None:
+            return
+        for k, (var, names) in self._profile_vars().items():
+            if k in p:
+                v = next((n for n, x in names.items() if x == p[k]), None) if names else p[k]
+                if v is not None and (k != "fmt" or v in O.FORMAT_NAMES):
+                    var.set(v)
+        if p.get("subs_mode") in ("none", "auto"):
+            self.subs.set(AUTO_SUBS if p["subs_mode"] == "auto" else "Keine")
+        self._set_tracks(())
+        self._set_release(dict(p["release"]) if p["release"] else None)
+        if p["release"]:
+            self.release_saved = dict(p["release"])
+        self._fmt_changed()
+        self._update_default_choices()
+        self._refresh_auto_name()
+        self.log_txt.insert("end", f"Profil „{name}“ angewendet.\n")
+
+    def _save_profile(self):
+        from tkinter import simpledialog
+        from . import store as ST
+        name = simpledialog.askstring(APP, "Name des Profils, zum Beispiel „VHS auf DVD“:", parent=self)
+        if not name or not name.strip():
+            return
+        if " ".join(name.split()) in ST.profiles() and not messagebox.askyesno(APP, "Dieses Profil gibt es schon. Überschreiben?", parent=self):
+            return
+        v = {k: names.get(var.get(), "") if names else var.get() for k, (var, names) in self._profile_vars().items()}
+        if v["fmt"] not in O.FORMAT_NAMES:
+            v.pop("fmt")                    # noch nicht gewählt: gehört dann nicht zum Profil
+        v["subs_mode"] = "auto" if self.subs.get() == AUTO_SUBS else "none"
+        v["release"] = self.release
+        ST.save_profile(name, v)
 
     def _check_pair(self):
         """Schnelltest der beiden gewählten Dateien."""

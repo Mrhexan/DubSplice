@@ -4,7 +4,9 @@ import subprocess
 from unittest import main
 
 import numpy as np
-from hilfe import SR, Fall, O, ff, film, write
+from hilfe import SR, Fall, O, ff, film, job, run, write
+from dubsync.loudness import track_loudness
+from dubsync.pipeline import valid_boost
 
 TONES = {1: [200], 2: [200, 400], 6: [200, 400, 800, 50, 1600, 3200], 8: [200, 400, 800, 50, 1600, 3200, 600, 1200]}
 
@@ -23,6 +25,43 @@ class Kanaele(Fall):
                     got = subprocess.run(ff.decode_cmd(p, 0, SR, layout=O.LAYOUTS[ch]), capture_output=True, check=True).stdout
                     x = np.frombuffer(got, np.float32).reshape(-1, ch)[SR:2 * SR]
                     self.assertEqual([int(np.abs(np.fft.rfft(x[:, c])).argmax()) for c in range(ch)], TONES[ch])
+
+
+class Lautheit(Fall):
+    def rate(self, db, name="t.flac"):
+        t = np.arange(20 * SR) / SR
+        x = 10 ** (db / 20) * np.sin(2 * np.pi * 997 * t)
+        return write(self.path(name), np.stack([x, x], 1))
+
+    def test_messwert(self):
+        # Normsignal nach EBU Tech 3341: 1-kHz-Ton in beiden Kanälen mit −23 dBFS hat −23 LUFS
+        for db in (-23, -33):
+            self.assertAlmostEqual(track_loudness(self.rate(db), 0), db, delta=0.2)
+        self.assertIsNone(track_loudness(write(self.path("s.flac"), np.zeros((5 * SR, 2))), 0))
+
+    def test_ziele(self):
+        en, de = film(5)
+        a, b = write(self.path("en.flac"), en * 0.5), write(self.path("de.flac"), de * 0.1)
+        want = track_loudness(a, 0)
+        for boost, aim in (("ref", want), ("lufs-30", -30.0), ("lufs-9", None)):
+            with self.subTest(boost):
+                r, log = run(job(a, b, self.path("o"), out_name=boost, boost=boost, save_project=False))
+                got = track_loudness(r["output"], 0)
+                self.assertAlmostEqual(r["res"]["loud"]["new"], got, delta=0.05)
+                if aim is None:                         # geht nicht ohne Übersteuern: so weit wie möglich, und es wird gesagt
+                    self.assertLess(got, -9.5)
+                    self.assertLess(float(np.abs(ff.read_all_mono(r["output"], 0, SR)).max()), 0.86)
+                    self.assertIn("Lautheitsziel", " ".join(r["warnings"]))
+                else:
+                    self.assertAlmostEqual(got, aim, delta=0.3)
+        r, _ = run(job(a, b, self.path("o"), out_name="ohne", save_project=False))
+        self.assertIn("leiser als der Originalton", " ".join(r["warnings"]))
+
+    def test_angaben(self):
+        for x in ("", "max", "ref", "lufs-23", "3", "-6.5"):
+            self.assertTrue(valid_boost(x), x)
+        for x in ("laut", "lufs", "lufs-5", "lufs-50", "25", "nan"):
+            self.assertFalse(valid_boost(x), x)
 
 
 class Lesefehler(Fall):

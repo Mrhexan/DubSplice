@@ -107,3 +107,37 @@ def history():
 
 def drop_history(hid):
     _write("verlauf.json", [x for x in _read("verlauf.json") if x.get("id") != hid])
+
+
+# ---------------------------------------------------------------------------- Profile
+# Was zu einem Profil gehört: alles, was nicht vom einzelnen Film abhängt
+PROFILE = ("fmt", "channels", "boost", "restore", "loudness", "mux_mkv", "keep_orig", "track_names", "sensitivity", "video_match", "speech_cuts",
+           "dialog_check", "review", "subs_mode")
+
+
+def _clean_profile(v):
+    """Nur Bekanntes mit passendem Typ; die Release-Regeln (Gruppe und Aufbau) gehören dazu."""
+    kinds = {f.name: type(f.default) for f in dataclasses.fields(Job)}
+    out = {k: v[k] for k in PROFILE if k in v and isinstance(v[k], kinds[k])}
+    r = v.get("release")
+    out["release"] = {k: str(r.get(k) or "") for k in ("group", "template")} if isinstance(r, dict) else None
+    return out
+
+
+def profiles():
+    """{Name: Werte}, alphabetisch."""
+    d = {x["name"]: _clean_profile(x["values"]) for x in _read("profile.json") if isinstance(x, dict) and x.get("name") and isinstance(x.get("values"), dict)}
+    return dict(sorted(d.items(), key=lambda x: x[0].lower()))
+
+
+def save_profile(name, values):
+    name = " ".join(str(name or "").split())[:60]
+    if not name:
+        raise ValueError("Das Profil braucht einen Namen.")
+    d = dict(profiles(), **{name: _clean_profile(values)})
+    _write("profile.json", [dict(name=k, values=v) for k, v in d.items()])
+    return name
+
+
+def drop_profile(name):
+    _write("profile.json", [dict(name=k, values=v) for k, v in profiles().items() if k != name])

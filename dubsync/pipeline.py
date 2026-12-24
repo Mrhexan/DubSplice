@@ -20,7 +20,7 @@ from . import learn as LR
 from . import release as RL
 from . import restore as RS
 from . import techinfo as TI
-from .loudness import integrated_loudness
+from .loudness import Meter, integrated_loudness, track_loudness
 
 
 @dataclass
@@ -38,7 +38,8 @@ class Job:
     extra_gain_db: float = 0.0
     shift_ms: float = 0.0        # Ton der anzupassenden Fassung insgesamt verschieben (+ = später), höchstens ±2 s
     release: dict = None         # Angaben für NFO und Spurdaten nach release.py, None = nicht schreiben
-    boost: str = ""              # neue Spur lauter: "" = nein | "max" (bis kurz vor Übersteuern) | Zahl in dB
+    boost: str = ""              # Lautstärke der neuen Spur: "" = nein | "max" (bis kurz vor Übersteuern) | Zahl in dB |
+    #                              "ref" (so laut wie die Referenz) | "lufs-23" (Zielwert nach EBU R128)
     tempo_auto: bool = True
     allow_reorder: bool = True   # umgestellte Szenen erkennen (Suche im ganzen Film)
     video_match: bool = True     # Bildabgleich zusätzlich nutzen (wenn beide Dateien ein Video haben)
@@ -2222,6 +2223,16 @@ class _Sink:
             self.written = self.total
 
 
+def valid_boost(x):
+    """Ist das eine gültige Angabe für Job.boost?"""
+    if x in ("", "max", "ref"):
+        return True
+    try:
+        return -40 <= float(x[4:]) <= -8 if x.startswith("lufs") else -20 <= float(x) <= 20
+    except ValueError:
+        return False
+
+
 BOOST_PEAK, BOOST_MAX = -1.5, 20.0      # dB: höchster Pegel nach dem Anheben (Reserve für den Encoder), größte Anhebung
 
 
@@ -2237,7 +2248,16 @@ def _alt_stream(alt, SR, layout, C, ring):
 
 
 def _boost_db(job, ea, da, res, segs, SR, layout, C, P, alt=None):
-    """Anhebung der neuen Spur in dB und ihr höchster Pegel vorher – gemessen genau an den verwendeten Stücken."""
+    """(Änderung der neuen Spur in dB, ihr höchster Pegel vorher, Ziel in LUFS oder None, Lautheit vorher) – gemessen genau
+    an den verwendeten Stücken. Ein Lautheitsziel wird nur so weit verfolgt, wie es ohne Übersteuern geht."""
+    aim = None
+    if job.boost == "ref":
+        aim = track_loudness(job.en_path, ea["rel"], en_pre(job))
+        if aim is None:
+            return 0.0, -99.0, None, None
+    elif job.boost.startswith("lufs"):
+        aim = float(job.boost[4:])
+    meter = Meter(SR, C, layout) if aim is not None else None
     BLK = SR * 5
     en = ff.SeekStream(ff.decode_cmd(job.en_path, ea["rel"], SR, layout=layout, pre_filters=en_pre(job)), C, BLK, "Referenz")
     de = ff.SeekStream(ff.decode_cmd(job.de_path, da["rel"], SR, layout=layout, pre_filters=de_pre(job, res["ratio"], da)),
@@ -2248,24 +2268,34 @@ def _boost_db(job, ea, da, res, segs, SR, layout, C, P, alt=None):
         for s in segs:
             stream = al if s.get("alt") else {"de": de, "en": en}.get(s["src"])
             if stream is None:
+                if meter:
+                    for j in range(0, s["n1"] - s["n0"], BLK):
+                        meter.put(np.zeros((min(BLK, s["n1"] - s["n0"] - j), C), np.float32))
                 continue
             n, g = s["n1"] - s["n0"], 10 ** (s["gain"] / 20)
             for j in range(0, n, BLK):
                 x = stream.read(s["src0"] + j, min(BLK, n - j))
                 if len(x):
                     top = max(top, g * float(max(x.max(), -x.min())))
+                    if meter:
+                        meter.put(x * np.float32(g))
                 P((s["n0"] + j) / segs[-1]["n1"])
+        have = meter.finish() if meter else None
     finally:
         en.close()
         de.close()
         if al:
             al.close()
+        if meter:
+            meter.close()
     peak = 20 * np.log10(max(top, 1e-9))
-    if peak < -80:                      # praktisch stumm
-        return 0.0, peak
+    if peak < -80 or meter and have is None:                      # praktisch stumm
+        return 0.0, peak, aim, have
     if job.boost == "max":
-        return float(min(BOOST_MAX, max(0.0, BOOST_PEAK - peak))), peak
-    return float(job.boost), peak
+        return float(min(BOOST_MAX, max(0.0, BOOST_PEAK - peak))), peak, None, None
+    if aim is not None:
+        return float(np.clip(aim - have, -BOOST_MAX, max(0.0, min(BOOST_MAX, BOOST_PEAK - peak)))), peak, aim, have
+    return float(job.boost), peak, None, None
 
 
 def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0, boost=0.0, alt=None):
@@ -3814,12 +3844,16 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         up = 0.0
         if job.boost:
             mid = a_ + (b_ - a_) * 0.35
-            up, peak = _boost_db(job, ea, dx, res, sg_x, SR, layx, Cx,
+            up, peak, aim, have = _boost_db(job, ea, dx, res, sg_x, SR, layx, Cx,
                                  lambda f, a_=a_, mid=mid: T.update(a_ + (mid - a_) * f, "Pegel der neuen Spur wird gemessen"),
                                  alt)
             a_ = mid
             which = f"Spur {ti + 1}: " if len(tracks) > 1 else ""
-            if up:
+            if aim is not None and have is not None:
+                log(f"{which}Lautheit {have:.1f} → {have + up:.1f} LUFS (Ziel {aim:.1f}), Änderung {up:+.1f} dB.")
+                if aim - have - up > 0.5:
+                    warns.append(f"{which}Das Lautheitsziel von {aim:.1f} LUFS geht nicht ohne Übersteuern. Die neue Spur hat {have + up:.1f} LUFS.")
+            elif up:
                 log(f"{which}Neue Spur um {up:+.1f} dB geändert (höchster Pegel {peak:.1f} → {min(0.0, peak + up):.1f} dB).")
             else:
                 log(f"{which}Lautstärke bleibt: Die neue Spur ist schon voll ausgesteuert (höchster Pegel {peak:.1f} dB).")
@@ -3836,6 +3870,15 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             n_out, prev_files = nx, pf
         audio_files.append((out_x, lang3, title))
     log(f"Länge neue Spur: {ff.fmt_time(n_out / SR)} (Referenz: {ff.fmt_time(res['E_dur'])})")
+    with ThreadPoolExecutor(2) as ex:
+        fs = ex.submit(track_loudness, audio_files[0][0], 0), ex.submit(track_loudness, job.en_path, ea["rel"], en_pre(job))
+        res["loud"] = dict(new=fs[0].result(), ref=fs[1].result())
+    if None not in res["loud"].values():
+        gap = res["loud"]["new"] - res["loud"]["ref"]
+        log(f"Lautheit: neue Spur {res['loud']['new']:.1f} LUFS, Referenz {res['loud']['ref']:.1f} LUFS.")
+        if abs(gap) >= 4 and not job.boost:
+            warns.append(f"Die neue Spur ist {abs(gap):.0f} dB {'lauter' if gap > 0 else 'leiser'} als der Originalton. Mit der Einstellung "
+                         "„So laut wie der Originalton“ gleicht DubSync das an.")
 
     # --- Kapitel + MKV -----------------------------------------------------
     final, plan = audio_files[0][0], None

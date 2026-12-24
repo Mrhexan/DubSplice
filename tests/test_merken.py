@@ -6,7 +6,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import FLAC, SR, Fall, ff, film, job, write
-from dubsync import store as ST, webapp as WA
+from dubsync import cli, store as ST, webapp as WA
 
 
 class Merken(Fall):
@@ -98,6 +98,29 @@ class Merken(Fall):
         self.assertEqual(ST.load_queue("test")[0].project_file, self.path("x.dubsync.json"))
         ST.save_queue("test", [(j, time.time() + 5)])           # Projekt ist älter als der Auftrag: gehört nicht dazu
         self.assertEqual(ST.load_queue("test")[0].project_file, "")
+
+    def test_profile(self):
+        self.assertEqual(ST.profiles(), {})
+        ST.save_profile("  VHS  auf DVD ", dict(boost="ref", review=False, fmt=FLAC, en_path="/geheim", loudness="ja", release=dict(group="G", title="Film")))
+        ST.save_profile("Alt", dict(sensitivity="tolerant", boost="7.5"))
+        p = ST.profiles()
+        self.assertEqual(list(p), ["Alt", "VHS auf DVD"])
+        # nur bekannte Felder mit passendem Typ, nichts vom einzelnen Film
+        self.assertEqual(p["VHS auf DVD"], dict(boost="ref", review=False, fmt=FLAC, release=dict(group="G", template="")))
+        self.assertNotIn("boost", WA.config()["profiles"]["Alt"])           # 7,5 dB kennt die Auswahl im Browser nicht
+        ST.drop_profile("Alt")
+        self.assertEqual(list(ST.profiles()), ["VHS auf DVD"])
+        with self.assertRaises(WA.Problem):
+            WA._profile_save(dict(name=" ", values={}))
+
+    def test_profil_in_der_kommandozeile(self):
+        ST.save_profile("P", dict(boost="ref", keep_orig=False, sensitivity="tolerant", fmt=FLAC, release=None))
+        seen = []
+        with mock.patch.object(cli, "run_job", lambda j, *a, **k: seen.append(j)):
+            cli.main(["--en", "a.mkv", "--de", "b.mkv", "--out", self.dir, "--profile", "P"])
+            cli.main(["--en", "a.mkv", "--de", "b.mkv", "--out", self.dir, "--profile", "P", "--boost", "max"])
+        self.assertEqual((seen[0].boost, seen[0].keep_orig, seen[0].sensitivity, seen[0].fmt), ("ref", False, "tolerant", FLAC))
+        self.assertEqual(seen[1].boost, "max")
 
     def test_projekt_pruefen(self):
         p = self.path("p.dubsync.json")

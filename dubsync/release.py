@@ -196,6 +196,7 @@ def record(job, res, segs, plan, out_info, video_info, de_info, name, spoken=Tru
                             removed_segments=len(res.get("unused_de") or []), inserted_segments=len(ref) + len(alt),
                             inserted_original_language_seconds=round(sum(s["b"] - s["a"] for s in ref), 1),
                             manually_corrected_segments=manual),
+                loudness_lufs=dict(adapted=(res.get("loud") or {}).get("new"), reference=(res.get("loud") or {}).get("ref")),
                 quality_control=[dict(check=k, result=r) for k, r in qc],
                 extra=[t for t in ("Noise, hum and click reduction" if job.restore else "",
                                    "Volume of the adapted track changed" if job.boost else "",
@@ -251,6 +252,8 @@ def nfo(r):
                  ("Original language inserted", f"{tm['inserted_original_language_seconds']} s"),
                  ("Manually Corrected Segments", tm["manually_corrected_segments"])):
         add(k, v)
+    if (r.get("loudness_lufs") or {}).get("adapted") is not None:
+        add("Loudness (EBU R128)", f"{r['loudness_lufs']['adapted']:.1f} LUFS")
     head("QUALITY CONTROL")
     L += ["  Automatic checks by DubSync, not a complete viewing.", ""]
     for q in r["quality_control"]:

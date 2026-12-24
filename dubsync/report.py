@@ -141,6 +141,9 @@ def write(path, d):
                     f"<td><b>{html.escape(chosen)}</b>{dflt}</td></tr>")
     ck_html = (f"<table><tr><th>#</th><th>Art</th><th>von</th><th>bis</th><th>Befund</th><th>Entscheidung</th></tr>"
                f"{ck_rows}</table>") if ck_rows else "<p>Keine – alles eindeutig.</p>"
+    lu = res.get("loud") or {}
+    loud = "" if lu.get("new") is None else (f"<dt>Lautheit</dt><dd>neue Spur {lu['new']:.1f} LUFS" + (
+        f" · {html.escape(d['rn'])} {lu['ref']:.1f} LUFS" if lu.get("ref") is not None else "") + "</dd>").replace(".", ",")
     tc, tech = res.get("tech"), ""
     if tc:
         tech = ("<h2>Die beiden Quellen</h2><table><tr><th></th>" + f"<th>Referenz ({html.escape(d['rn'])})</th><th>Angepasst ({html.escape(d['an'])})</th></tr>" +
@@ -175,7 +178,7 @@ dt{{font-weight:bold}} audio{{height:28px;width:260px}}
 <dt>Zielformat</dt><dd>{html.escape(d['fmt'])}, {d['layout']}, {SR} Hz{', ' + d['bitrate'] if d['bitrate'] else ''}</dd>
 <dt>Länge</dt><dd>{d['rn']} {fmt_time(res['E_dur'])} · {d['an']} {fmt_time(res['G_dur'] / float(res['ratio']))}
  · neue Spur {fmt_time(d['n_out'] / SR)}</dd>
-<dt>Tempo-Korrektur</dt><dd>{html.escape(res['tempo_name'])} (Faktor {float(res['ratio']):.6f})</dd>
+{loud}<dt>Tempo-Korrektur</dt><dd>{html.escape(res['tempo_name'])} (Faktor {float(res['ratio']):.6f})</dd>
 <dt>Eingefügt ({d['rn']})</dt><dd>{len(ins)} Stück, zusammen {sum((s['n1'] - s['n0']) for s in ins) / SR:.1f} s</dd>
 <dt>Forced-Untertitel</dt><dd>{d['n_forced']} Zeilen</dd>
 <dt>Dauer der Verarbeitung</dt><dd>{d['secs'] / 60:.1f} min</dd>

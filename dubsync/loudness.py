@@ -2,7 +2,12 @@
 
 Die K-Filterung wird im Frequenzbereich angewendet (nur Betrag – für die Leistungsmessung
 genügt das), danach Blöcke à 400 ms mit 75 % Überlappung und Gating (-70 LUFS / -10 LU)."""
+import re
+import subprocess
+
 import numpy as np
+
+from . import ff
 
 
 def _k_weight_mag2(freqs, fs):
@@ -63,3 +68,54 @@ def integrated_loudness(x, fs):
     if len(gated2) == 0:
         return None
     return float(-0.691 + 10 * np.log10(gated2.mean()))
+
+
+# ---------------------------------------------------------------------------
+# Lautheit einer ganzen Spur (EBU R128, gemessen von ffmpeg)
+# ---------------------------------------------------------------------------
+def _result(text):
+    """Integrierte Lautheit in LUFS aus der Ausgabe des Filters ebur128, None wenn (fast) still."""
+    m = re.findall(r"I:\s+(-?[\d.]+|-?inf|nan) LUFS", text)
+    try:
+        v = float(m[-1]) if m else -70.0
+    except ValueError:
+        return None
+    return v if -69.9 < v < 20 else None
+
+
+def track_loudness(path, a_rel, pre=()):
+    """LUFS einer Tonspur (rund 4 s für einen Film)."""
+    path, a_rel = ff.cached_audio(path, a_rel)
+    p = subprocess.Popen([ff.FFMPEG, "-hide_banner", "-nostats", "-nostdin", "-i", path, "-map", f"0:a:{a_rel}", "-vn", "-sn", "-dn", "-af",
+                          ",".join([*pre, "ebur128=framelog=verbose"]), "-f", "null", "-"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **ff._POPEN_KW)
+    try:
+        while True:
+            try:
+                return _result(p.communicate(timeout=0.5)[1].decode("utf-8", "replace"))
+            except subprocess.TimeoutExpired:
+                if ff.CANCEL.is_set():
+                    raise ff.Cancelled() from None
+    finally:
+        if p.poll() is None:
+            p.kill()
+            p.wait()
+
+
+class Meter:
+    """Lautheit eines Stroms, der gerade berechnet wird: put(Blöcke), dann finish() -> LUFS."""
+
+    def __init__(self, sr, channels, layout):
+        self.p = subprocess.Popen([ff.FFMPEG, "-hide_banner", "-nostats", "-f", "f32le", "-ar", str(sr), "-ac", str(channels), "-i", "pipe:0", "-af",
+                                   f"aformat=channel_layouts={layout},ebur128=framelog=verbose", "-f", "null", "-"],
+                                  stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **ff._POPEN_KW)
+
+    def put(self, x):
+        self.p.stdin.write(np.ascontiguousarray(x, np.float32).tobytes())
+
+    def finish(self):
+        return _result(self.p.communicate()[1].decode("utf-8", "replace"))
+
+    def close(self):
+        if self.p.poll() is None:
+            self.p.kill()
+            self.p.wait()

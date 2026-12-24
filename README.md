@@ -50,7 +50,8 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur passend zurecht, f
 - **Ampel** (grün/gelb/rot) und **Kontrolle der fertigen Datei** (Spuren, Länge, überall Ton, Synchronität, lückenlose Zeitstempel – werden bei Bedarf automatisch korrigiert) *(neu in 1.9)*
 - **Spuren richtig verzahnt:** Die Kontrolle prüft, ob jede Tonspur in der Datei beim passenden Bild liegt, und repariert das automatisch; über *Datei → Fertige Datei prüfen und reparieren* auch für ältere Dateien *(neu in 1.9.2)*
 - **Übergänge in Sprechpausen** dank Spracherkennung (Whisper) – kein Umschalten mitten im Wort
-- **Lautstärke** der eingefügten Stellen wird angeglichen (EBU R128); auf Wunsch wird die ganze neue Spur lauter – fest um einige dB oder so weit, wie es ohne Übersteuern geht
+- **Lautstärke** der eingefügten Stellen wird angeglichen (EBU R128); auf Wunsch wird die ganze neue Spur lauter – fest um einige dB, so laut wie der Originalton, auf −23 LUFS oder so weit, wie es ohne Übersteuern geht. Der Bericht nennt die Lautheit beider Spuren in LUFS
+- **Profile:** Einstellungen unter einem Namen speichern und wieder anwenden, gemeinsam für App, Browser und Kommandozeile
 - **DVD-Ordner** (`VIDEO_TS`) als Quelle: Der Hauptfilm wird samt Tonspuren und Kapiteln verlustfrei in eine MKV neben dem Ordner ausgelesen. Untertitel kommen mit den richtigen Farben mit, und bei mehreren Titeln (Serien, Doppelprogramme) ist wählbar, welcher. Nur ungeschützte DVDs
 - **Dialog-Kontrolle:** Zum Schluss wird Stelle für Stelle verglichen, wann im Original und in der neuen Spur gesprochen wird. Dialoge, die ab etwa einer halben Sekunde daneben liegen, stehen mit Zeit und Hörprobe im Bericht
 - **Eingefügte Stellen** werden noch einmal gezielt nachgesucht; zu jeder steht im Bericht, warum dort Referenz-Ton nötig war

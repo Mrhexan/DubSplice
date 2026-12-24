@@ -202,6 +202,12 @@ BEDIENUNG
 
 3. Optionen
    - Lautstärke angleichen, Tempo (PAL) erkennen, Kapitelmarken, Hörproben + Bericht.
+   - Lautstärke der neuen Spur: "So laut wie der Originalton" misst die Lautheit beider
+     Spuren (EBU R128) und gleicht sie an, "Fernsehnorm" zielt auf -23 LUFS. Lauter als ohne
+     Übersteuern möglich wird es nie; reicht das nicht, steht es im Bericht.
+   - Profile: Menü "Profile" (im Browser: unter der Liste der Einstellungen) speichert alles,
+     was nicht vom einzelnen Film abhängt, unter einem Namen. Die Profile gelten für App,
+     Browser und Kommandozeile gemeinsam.
    - Verschieben um … ms: legt den Ton der anzupassenden Fassung im ganzen Film später (+)
      oder früher (-), höchstens 2 s. Praktisch zusammen mit "Projekt laden": Die Analyse
      muss dafür nicht wiederholt werden.
@@ -504,6 +510,7 @@ KOMMANDOZEILE (ohne Fenster)
         --format "AC3 (Dolby Digital)" [--ref-lang en --adj-lang de] [--err-mode keep]
         [--subs-auto de,fr] [--extra-tracks 1] [--project Name.dubsync.json]
         [--no-video] [--no-video-hw] [--not-tv] [--debug]
+        [--boost max|ref|lufs-23|DB] [--profile "Name"]  (einzelne Angaben gehen dem Profil vor)
    Fertige Datei prüfen (und mit --repair eine reparierte Kopie anlegen):
    .venv\Scripts\python.exe -m dubsync --check-file film.mkv [--repair]
 

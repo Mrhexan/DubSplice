@@ -34,7 +34,7 @@ MEDIA = set(".mkv .mp4 .m4v .avi .mov .ts .m2ts .mts .vob .mpg .mpeg .wmv .webm 
             ".wv .tta .mpa".split())
 # Vom Browser einstellbar: Feld -> erlaubte Werte bzw. Typ. Alles andere behält die Vorgabe von Job.
 CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": ("normal", "tolerant"),
-           "subs_mode": ("none", "auto"), "track_names": ("", "german", "native"), "boost": ("", "max", "3", "6", "9"),
+           "subs_mode": ("none", "auto"), "track_names": ("", "german", "native"), "boost": ("", "ref", "lufs-23", "max", "3", "6", "9"),
            "restore": ("", "light", "strong"),
            "fmt": tuple(O.FORMAT_NAMES),
            "ref_lang": tuple(TR.BY_CODE), "adj_lang": tuple(TR.BY_CODE)}
@@ -939,6 +939,24 @@ def make_job(d):
     return Job(en_path=en["path"], en_track=te, de_path=de["path"], de_track=td, out_dir=out, out_name=name, **kw)
 
 
+def _profiles():
+    """Profile mit Werten, die diese Oberfläche kennt (andere, etwa freie dB-Werte aus der Kommandozeile, bleiben weg)."""
+    return {n: {k: x for k, x in v.items() if k not in CHOICES or x in CHOICES[k]} for n, v in ST.profiles().items()}
+
+
+def _profile_save(q):
+    try:
+        name = ST.save_profile(q.get("name"), q.get("values") or {})
+    except (ValueError, AttributeError) as e:
+        raise Problem(str(e)) from None
+    return dict(name=name, profiles=_profiles())
+
+
+def _profile_drop(q):
+    ST.drop_profile(q.get("name"))
+    return dict(profiles=_profiles())
+
+
 def config():
     saved = _read_json(_data_file("browser_einstellungen.json"))
     dflt = {f.name: f.default for f in dataclasses.fields(Job)}
@@ -952,7 +970,7 @@ def config():
     except RuntimeError as e:
         problem = str(e)
     return dict(version=VERSION, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES,
-                langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES,
+                langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
                 release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
                              audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem)
 
@@ -1094,6 +1112,8 @@ ROUTES = {
     ("POST", "add"): lambda s, q: dict(id=s.queue.add(q)),
     ("POST", "remove"): lambda s, q: s.queue.remove(q["job"]),
     ("POST", "cancel"): lambda s, q: s.queue.cancel(q["job"]),
+    ("POST", "profile_save"): lambda s, q: _profile_save(q),
+    ("POST", "profile_drop"): lambda s, q: _profile_drop(q),
     ("POST", "resume"): lambda s, q: s.queue.resume(q.get("job")),
     ("GET", "history"): lambda s, q: _history(),
     ("POST", "history_open"): lambda s, q: _history_open(q),

@@ -113,19 +113,55 @@ async function chooseSecond(path) {
 // Jede Zeile der Einstellungen nennt, was gerade gilt
 function summary() {
   if ($("setup").hidden) return;
+  drawProfiles();
   const text = id => $(id).selectedOptions[0]?.textContent || "", list = (...x) => x.filter(Boolean).join(", ");
   const mkv = $("mux_mkv").checked, n = sub => tracks.filter(t => t.on && (t.kind === "sub") === sub).length;
   $("sum-file").textContent = $("out_name").value || "Name wird vorgeschlagen";
   $("sum-tracks").textContent = !mkv ? "Nur die neue Tonspur" : list(`${n(false)} Ton`, `${n(true)} Untertitel`, tracksTouched && "eigene Auswahl");
   const shift = +$("shift_ms").value;
   $("sum-sound").textContent = list($("fmt").selectedIndex ? text("fmt").replace(/ \(.*/, "") : "Format wie Quelle", $("channels").value !== "auto" && text("channels"),
-    $("boost").value === "max" ? "so laut wie möglich" : $("boost").value && text("boost"), $("restore").value && "aufgefrischt",
+    { max: "so laut wie möglich", ref: "laut wie Original", "lufs-23": "−23 LUFS" }[$("boost").value] || $("boost").value && text("boost"), $("restore").value && "aufgefrischt",
     shift && `${Math.abs(shift)} ms ${shift > 0 ? "später" : "früher"}`);
   $("sum-check").textContent = list(document.querySelector("input[name=tv]:checked").value === "1" ? "TV-Aufnahme" : "Keine TV-Aufnahme",
     $("sensitivity").value === "tolerant" && "tolerant", $("review").checked ? "mit Kontrolle" : "ohne Kontrolle");
   $("will").replaceChildren("Schreibt ", h("strong", {}, ($("out_name").value || "die neue Datei") + (mkv ? ".mkv" : "")), ` nach ${$("out_dir").value || "…"}`);
 }
 for (const t of ["input", "change"]) $("new").addEventListener(t, summary);
+// ---------------------------------------------------------------- Profile: alles, was nicht vom einzelnen Film abhängt
+const profileNow = () => ({ ...Object.fromEntries([...SELECTS.map(k => [k, $(k).value]), ...BOXES.map(k => [k, $(k).checked])]),
+  release: $("rules-on").checked ? { group: $("r-group").value, template: $("r-template").value } : null });
+// Vergleichbar machen: ein Profil gilt nur als gewählt, solange alles noch so eingestellt ist
+const same = v => { const n = profileNow(); return Object.entries(v).every(([k, x]) => JSON.stringify(k === "release" && x && !x.template ? { ...x, template: conf.release.template } : x) === JSON.stringify(n[k])); };
+function drawProfiles() {
+  const names = Object.keys(conf.profiles), cur = names.find(n => same(conf.profiles[n])) || "";
+  $("profile").replaceChildren(h("option", { value: "" }, names.length ? "Eigene Einstellungen" : "Noch keine Profile"), ...names.map(n => h("option", { value: n, selected: n === cur }, n)));
+  $("profile").disabled = !names.length;
+  $("profile-drop").hidden = !cur; $("profile-save").hidden = !!cur;
+}
+// "input" kommt vor "change" und zeichnet die Liste neu; die Wahl muss vorher angewendet sein
+$("profile").addEventListener("input", e => {
+  e.stopPropagation();
+  const v = conf.profiles[$("profile").value];
+  if (!v) return;
+  for (const [k, x] of Object.entries(v)) if (k !== "release") { if (typeof x === "boolean") $(k).checked = x; else $(k).value = x; }
+  $("rules-on").checked = !!v.release;
+  if (v.release) { $("r-group").value = v.release.group; $("r-template").value = v.release.template || conf.release.template; }
+  resetTracks();
+  suggest();
+});
+$("profile-save").addEventListener("click", attempt(async () => {
+  const name = prompt("Name des Profils, zum Beispiel „VHS auf DVD“:");
+  if (!name?.trim()) return;
+  if (conf.profiles[name.trim()] && !confirm(`Das Profil „${name.trim()}“ gibt es schon. Überschreiben?`)) return;
+  conf.profiles = (await post("profile_save", { name, values: profileNow() })).profiles;
+  drawProfiles();
+}));
+$("profile-drop").addEventListener("click", attempt(async () => {
+  const name = $("profile").value;
+  if (!confirm(`Das Profil „${name}“ löschen? Die Einstellungen bleiben, wie sie sind.`)) return;
+  conf.profiles = (await post("profile_drop", { name })).profiles;
+  drawProfiles();
+}));
 // ---------------------------------------------------------------- Spuren der neuen Datei
 let tracks = [], tracksTouched = false;
 function resetTracks() {
