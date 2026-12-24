@@ -1,145 +1,182 @@
-# DubSync
+# DubSync, Fassung für Mac und Browser
 
 <img src="dubsync/res/icon_256.png" width="96" align="right" alt="DubSync-Logo">
 
-**Tonspuren automatisch an andere Schnittfassungen von Filmen und Serien anpassen.**
+**Setzt die Tonspur einer Filmfassung passend auf das Bild einer anderen.**
 
-Du hast einen Film oder eine Serienfolge in einer längeren Fassung (z. B. Extended Cut, Director's Cut, Uncut) mit englischem Ton – die deutsche Tonspur stammt aber von der kürzeren Kino-, TV- oder DVD-Fassung? Einfach drüberlegen geht nicht: Nach der ersten fehlenden Szene ist alles asynchron.
+Du hast einen Film in guter Bildqualität, aber nur mit englischem Ton. Die deutsche Tonspur steckt in einer alten DVD, VHS- oder TV-Aufnahme mit anderem Schnitt. Einfach darüberlegen geht nicht: Nach der ersten fehlenden Szene ist alles asynchron.
 
-DubSync findet die Unterschiede selbst, schneidet die Tonspur passend zurecht, füllt Lücken mit dem Originalton und gibt eine Spur aus, die exakt so lang ist wie die Referenz und durchgehend synchron läuft. Funktioniert mit Filmen, Serien, Anime und Dokus, in beliebiger Sprachrichtung.
+DubSync findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt echte Lücken mit dem Originalton und schreibt eine fertige MKV. Das geht mit Filmen, Serien, Anime und Dokus und in jeder Sprachrichtung.
 
-> ⚠️ **Testversion (Beta).** Rückmeldungen sind sehr willkommen – siehe [Fehler melden](#fehler-melden).
+> **Dies ist eine veränderte Fassung (Fork)** von [DubSync by xXMoMoHXx](https://github.com/xXMoMoHXx/DubSync), Stand Version 2.1 Beta, erweitert seit Dezember 2026. Die Grundlage und die Windows-Version stammen von dort. Entwickelt und geprüft wird hier auf dem Mac, **unter Windows sind die Erweiterungen nicht getestet**. Wer Windows nutzt, ist mit den [Veröffentlichungen des Originals](https://github.com/xXMoMoHXx/DubSync/releases) besser bedient.
 
-## Download
+**Inhalt:** [Was hier dazukommt](#was-hier-dazukommt) · [Installation](#installation) · [Der erste Film](#der-erste-film) · [App, Browser, Kommandozeile](#app-browser-oder-kommandozeile) · [Alle Funktionen](#alle-funktionen) · [Grenzen](#grenzen) · [Fehler melden](#fehler-melden) · [Entwicklung](#entwicklung) · [Lizenz](#lizenz)
 
-👉 **[Neueste Version herunterladen](https://github.com/xXMoMoHXx/DubSync/releases)** (ZIP unter „Assets“)
+## Was hier dazukommt
 
-## Neu in 2.1
+| Bereich | Neu gegenüber dem Original |
+|---|---|
+| **Mac** | Läuft auf macOS, auf Wunsch als eigenständige `DubSync.app` |
+| **Browser** | Bedienung als Seite im Browser. Gerechnet wird nur auf dem eigenen Rechner |
+| **Alte Aufnahmen** | Gleicht laufend fehlenden Ton aus (typisch für VHS-Digitalisierungen), verfolgt wandernden Ton, mindert Rauschen, Brummen und Knackser |
+| **Genauigkeit** | Umgeschnittene Szenen werden Einstellung für Einstellung zugeordnet. Widersprechen sich Bild und Ton, entscheidet der Ton |
+| **Quellen** | DVD-Ordner (`VIDEO_TS`), zweite anzupassende Fassung für fehlende Szenen, technischer Vergleich beider Dateien |
+| **Kontrolle** | Testclip von 30 Sekunden, Dialog-Kontrolle, Sätze von Hand zuordnen, zwei fertige Fassungen vergleichen |
+| **Ausgabe** | Ton ohne Neukodieren, wenn nichts zu schneiden ist. Lautheit nach LUFS, Spuren auswählen und benennen, Namen nach Release-Regeln mit NFO |
+| **Komfort** | Profile, Warteschlange und Verlauf bleiben nach dem Beenden erhalten |
 
-- **Name suchen:** Neben dem Dateinamen sucht ein Knopf passende Namen bei TMDB (eigener, kostenloser Schlüssel), Wikipedia (Deutsch und Englisch) und TVmaze; fernsehserien.de öffnet sich zum Nachschauen im Browser. Folgen werden über den Titel gefunden, auch wenn die Nummerierung abweicht (S2003E02 / S01E02 / P01E02)
-- **Kennzeichen-Knöpfe** (Quelle, Video, Ton, Sprache, Edition, Streaming-Dienst) fügen an der Schreibmarke im frei bearbeitbaren Namen ein, zweiter Klick entfernt – vorbelegt aus Video, Zielformat und Sprachen; MKV-Titel und IMDb-/TMDB-/TVDB-ID wählbar; „Für alle Folgen der Staffel“
-- **Das Bild entscheidet über Schnitte:** Liegt der Ton einer Datei gegen ihr eigenes Bild versetzt (z. B. AVI-Aufnahmen), wird das gemessen und ausgeglichen – keine Schein-Schnitte und kein unnötiger Originalton mehr bei Fassungen, die nur gedehnt sind. Kleine Ton-Aussetzer werden mit der eigenen Spur überbrückt
-- **Kontrollfenster:** Feinziehen mit Strg (1 ms je Bildpunkt), Notknopf „Ganze Spur nur gedehnt verwenden“
-- **Dunkler Modus** und **Schriftgröße** (Strg + / − / 0)
-- **Behoben:** Absturz „unhandled win32 exception“ beim Start der EXE; falsche rote Ampel bei stummem Vorspann
-
-## Neu in 2.0
-
-- **Kontrollfenster mit Player und Timeline:** Vor dem Schreiben den ganzen Film anschauen und anhören – mit eigenem Player (kein zusätzliches Programm nötig, Grafikkarte, auch 4K/HDR). Die Timeline zeigt farbig, wo welche Fassung verwendet wird, dazu Vorschaubilder, Wellenformen und beide kompletten Spuren. Mausrad = zoomen
-- **Selbst bearbeiten:** Übergänge mit der Maus verschieben (rastet an leisen Stellen ein), Ton innerhalb eines Stücks verschieben, Quelle per Rechtsklick wählen, Stücke teilen, Rückgängig/Wiederholen – Änderungen landen auch in der Projektdatei
-- **„Alle Übergänge anhören“:** Schnelldurchlauf durch jeden Übergang (N = nächster, M = markieren)
-- **Gründliche Übergangsprüfung:** Läuft eine Szene in der anzupassenden Fassung weiter, bleibt sie erhalten – der Wechsel kommt auf den Bildschnitt statt mitten in einen Satz
-- **Empfindlichkeit** (Normal / Tolerant): wie schnell die Referenz statt der anzupassenden Fassung genommen wird
-- **Lautstärke:** robustere Messung, Pegelsprünge an Übergängen werden automatisch ausgeglichen; im Kontrollfenster pro Stück einstellbar
-- **Schneller:** große Dateien werden nur einmal gelesen, Tempo-Erkennung und Suche laufen parallel
-- **Einrichtung ohne Vorwissen:** Python muss nicht installiert sein – die Startdatei lädt es bei Bedarf selbst (nur in den DubSync-Ordner), fragt nach GPU-Unterstützung und baut auf Wunsch eine eigenständige `DubSync.exe`
-- **ffmpeg** wird über GitHub geladen (deutlich schneller), mit Ersatzquellen
-- **Infobereich:** Beim Schließen wahlweise in Taskleiste oder Infobereich verkleinern; Windows-Meldung, wenn alle Aufträge fertig sind
-- **Neues Logo und Ladefenster**
-
-## Funktionen
-
-- **Fehlende, zusätzliche und umgestellte Szenen** werden erkannt – auch Werbeblöcke in TV-Aufnahmen
-- **Bildabgleich** *(neu in 1.8)*: Haben beide Dateien ein Video, vergleicht DubSync auch das Bild – Schnitte werden so auch in langen Dialogszenen ohne Musik gefunden und auf den Kameraschnitt gelegt. Andere Auflösung, schwarze Balken und Senderlogos stören nicht
-- **NTSC und PAL** *(neu in 1.8)*: 3:2-Pulldown, Halbbilder und variable Bildraten werden berücksichtigt – eine PAL-Fassung lässt sich an eine NTSC-Quelle anpassen und umgekehrt
-- **Versatz wird am Bild nachgeführt:** Fehlen in einer alten Kopie an Klebestellen einzelne Bilder samt Ton, gleicht DubSync das aus – auch wenn der Ton beider Fassungen zu verschieden zum Messen ist
-- **Auf Bruchteile einer Millisekunde synchron**, PAL-Fassungen (4 % schneller) werden ausgeglichen
-- **Empfangsfehler** in TV-Aufnahmen (fehlende Millisekunden, Aussetzer, Knackser): übernehmen, ersetzen oder glätten – DubSync fragt beim Start, ob es eine TV-Aufnahme ist *(neu in 1.9)*
-- **Nie einfach Stille:** Fehlt etwas, wird erst nachgesucht, dann Referenz-Ton eingesetzt – Stille nur, wo die Referenz selbst still ist *(neu in 1.9)*
-- **Prüfrunde** *(neu in 1.9)*: Vor dem Schreiben wird alles mit Ton und Bild gegengeprüft – fehlendes Studio-Logo, stummer Abspann, scheinbar fehlende Szenen an anderer Stelle, falsche weite Zuordnungen, doppelt verwendete Stücke und Pegelsprünge werden erkannt und als Prüfpunkte vorgelegt
-- **Ampel** (grün/gelb/rot) und **Kontrolle der fertigen Datei** (Spuren, Länge, überall Ton, Synchronität, lückenlose Zeitstempel – werden bei Bedarf automatisch korrigiert) *(neu in 1.9)*
-- **Spuren richtig verzahnt:** Die Kontrolle prüft, ob jede Tonspur in der Datei beim passenden Bild liegt, und repariert das automatisch; über *Datei → Fertige Datei prüfen und reparieren* auch für ältere Dateien *(neu in 1.9.2)*
-- **Übergänge in Sprechpausen** dank Spracherkennung (Whisper) – kein Umschalten mitten im Wort
-- **Lautstärke** der eingefügten Stellen wird angeglichen (EBU R128); auf Wunsch wird die ganze neue Spur lauter – fest um einige dB, so laut wie der Originalton, auf −23 LUFS oder so weit, wie es ohne Übersteuern geht. Der Bericht nennt die Lautheit beider Spuren in LUFS
-- **Aufnahmen mit laufend fehlendem Ton** (typisch für VHS-Digitalisierungen): Verliert die Datei immer wieder ein paar Zehntelsekunden Ton, wird jede Stelle gefunden und ausgeglichen. AVI-Dateien verraten die Stellen meist selbst (leere Ton-Blöcke), sonst wird der Verlauf am Ton gemessen
-- **Ohne Qualitätsverlust, wenn nichts zu schneiden ist:** Passt die Spur mit einem einzigen Versatz und bleibt das Format gleich (AC3, E-AC3, DTS), wird sie unverändert übernommen statt neu kodiert
-- **Testclip:** 30 Sekunden zur Probe, bevor der ganze Film gerechnet wird, in etwa einer halben Minute und mit genau den gewählten Einstellungen
-- **Der Ton hat das letzte Wort:** Liegt ein kurzes Stück anders als seine Nachbarn, prüft DubSync am Ton nach, ob das stimmt, und berichtigt es sonst
-- **Profile:** Einstellungen unter einem Namen speichern und wieder anwenden, gemeinsam für App, Browser und Kommandozeile
-- **DVD-Ordner** (`VIDEO_TS`) als Quelle: Der Hauptfilm wird samt Tonspuren und Kapiteln verlustfrei in eine MKV neben dem Ordner ausgelesen. Untertitel kommen mit den richtigen Farben mit, und bei mehreren Titeln (Serien, Doppelprogramme) ist wählbar, welcher. Nur ungeschützte DVDs
-- **Dialog-Kontrolle:** Zum Schluss wird Stelle für Stelle verglichen, wann im Original und in der neuen Spur gesprochen wird. Dialoge, die ab etwa einer halben Sekunde daneben liegen, stehen mit Zeit und Hörprobe im Bericht
-- **Eingefügte Stellen** werden noch einmal gezielt nachgesucht; zu jeder steht im Bericht, warum dort Referenz-Ton nötig war
-- **Name nach Release-Regeln:** Bildet den Dateinamen nach den „DL / Multi Audio Release Rules“ (z. B. `Movie.Title.2026.1080p.BluRay.x264.DL.GERMAN.AI-ADAPT-GROUP`) und schreibt eine NFO und die Spurdaten als JSON. Der Aufbau ist frei änderbar, Unbekanntes wird nie erfunden
-- **Technischer Vergleich** beider Quellen (Auflösung, Bildrate, HDR, Bitraten, Ton, Untertitel) mit Hinweisen, was das bedeutet, etwa wenn die anzupassende Fassung das bessere Bild hat. Steht auch im Bericht
-- **Schnelltest „Ist das derselbe Film?“:** in etwa 20 Sekunden, vor der langen Analyse; beim Start prüft DubSync das auch selbst
-- **Ganze Spur verschieben** um einen festen Wert in Millisekunden
-- **Von Hand zuordnen:** Liegt ein Satz in einer stark umgeschnittenen Szene falsch, schlägt DubSync passende Stellen vor (nach Bild und Sprechrhythmus) und zeigt sie als kurze Filmvorschau mit dem neuen Ton (im Browser)
-- **Spuren auswählen:** Originalton und Untertitel einzeln übernehmen, ordnen, umbenennen und kennzeichnen (Standard, Forced, Kommentar, Hörgeschädigte)
-- **Beschädigte oder unvollständige Quellen** werden beim Einlesen gemeldet
-- **Zweite anzupassende Fassung:** füllt Szenen, die in der ersten fehlen, mit passender Lautstärke
-- **Alten Ton auffrischen:** mindert Rauschen, Brummen und Knackser in zwei Stufen, mit Hörprobe vorher/nachher und ohne den Ton zu verschieben
-- **Zwei fertige Fassungen vergleichen:** zeigt, wo sie sich unterscheiden und welche dort besser ist (*Datei → Zwei fertige Fassungen vergleichen*)
-- **Prüf-Fenster:** Prüfpunkte entscheiden, jeden Übergang anhören und verschieben – mit Standbildern beider Fassungen nebeneinander
-- **Alle gängigen Formate** lesen (MKV, MP4, AVI, M2TS, TS …; AC3, E-AC3, DTS, DTS-HD, TrueHD, AAC, MP3, FLAC …)
-- **Ausgabe** als FLAC, AC3, E-AC3, DTS, AAC, Opus, MP3 oder WAV – in Stereo, 5.1 oder 7.1 – oder als fertige **MKV**
-- **Forced-Untertitel** für die eingefügten Stellen: aus vorhandenen Untertiteln oder automatisch erkannt und übersetzt (offline oder mit DeepL)
-- **Untertitel der kurzen Fassung** auf die lange Fassung übertragen
-- **Ganze Staffeln** automatisch zuordnen (S01E02, 1x02, „Folge 2“) und nacheinander abarbeiten
-- **Warteschlange und Verlauf** bleiben nach dem Beenden erhalten: Unfertige Aufträge lassen sich beim nächsten Start fortsetzen, fertige Filme mit Schnittbild, Bericht und „Neu schreiben“ wiederfinden
-- **Projekte:** Analyse speichern und für andere Ausgabeformate wiederverwenden
-- **Grafikkarte:** NVIDIA (CUDA) oder AMD/Intel (Vulkan) für die Spracherkennung
-- **Selbsttest** und **Fehlerbericht** per Klick (ohne persönliche Daten)
-- **Update-Hinweis** mit Liste, was neu ist
-
-## So funktioniert es
-
-Musik und Geräusche sind in beiden Sprachfassungen fast immer identisch – nur die Stimmen unterscheiden sich. DubSync vergleicht die Spuren daran abschnittsweise, erkennt, wo Szenen fehlen, hinzukommen oder umgestellt sind, misst den Versatz auf Bruchteile einer Millisekunde und setzt die Spur sample-genau neu zusammen. Haben beide Dateien ein Video, kommen kleine Bild-Fingerabdrücke dazu: Sie helfen dort, wo der Ton allein nicht eindeutig ist (Dialoge ohne Musik), legen Schnitte auf den Kameraschnitt und prüfen zum Schluss jeden Abschnitt gegen. Eine Spracherkennung legt die Übergänge in Sprechpausen.
+Was es schon gibt, was teilweise geht und was noch fehlt, zeigt die **[Ideenliste mit Suche und Filter](https://mrhexan.github.io/DubSync/movie-dub-feature-audit.html)**.
 
 ## Installation
 
-Voraussetzung: **Windows 10/11 (64 Bit)**. Python muss nicht vorher installiert sein.
+### Mac
 
-1. ZIP aus den [Releases](https://github.com/xXMoMoHXx/DubSync/releases) entpacken (z. B. nach `C:\Tools\`)
-2. `DubSync_starten.bat` doppelklicken. Beim ersten Start wird automatisch eingerichtet:
-   - Python 3.12, falls kein passendes vorhanden ist (nur in den DubSync-Ordner, mit Fortschrittsanzeige)
-   - Spracherkennung und ffmpeg
-   - auf Nachfrage: GPU-Unterstützung (nur NVIDIA) und eine eigenständige `DubSync.exe` – danach kann alles nicht mehr Benötigte gelöscht werden
-3. Empfohlen: Menü **Hilfe → Selbsttest**
+Nötig sind Python 3.11 bis 3.13 mit Tk und ffmpeg. Mit [Homebrew](https://brew.sh) bietet die Startdatei an, beides zu installieren.
 
-### Im Browser
+1. [ZIP herunterladen](https://github.com/Mrhexan/DubSync/archive/refs/heads/macos.zip) und entpacken, oder:
+   ```bash
+   git clone https://github.com/Mrhexan/DubSync.git
+   ```
+2. Eine der beiden Dateien doppelklicken. Beim ersten Mal wird alles eingerichtet.
+   - `DubSync_starten.command` öffnet die Desktop-App
+   - `DubSync_Browser.command` öffnet die Bedienung im Browser
+3. Wer mag, baut mit `DubSync_App_bauen.command` eine eigenständige `dist/DubSync.app`. ffmpeg muss dafür installiert bleiben.
 
-`DubSync_Browser.command` (macOS) bzw. `DubSync_Browser.bat` (Windows, nach der Einrichtung) öffnet DubSync als Seite im Browser. Gerechnet wird auf dem eigenen Rechner, nichts wird hochgeladen, und aus dem Netzwerk ist die Seite nicht erreichbar.
+Blockiert macOS die Datei: *Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“*.
 
-Enthalten sind Dateiauswahl mit Suche in Unterordnern, die wichtigsten Einstellungen, Warteschlange, Fortschritt und die Kontrolle unsicherer Stellen mit Bild und Hörprobe, dort lassen sich auch die Schnitte verschieben. Timeline, Staffeln, „Name suchen“ und weitere Spuren gibt es nur in der Desktop-App.
+Eine fertige App zum Herunterladen gibt es noch nicht.
 
-### macOS
+### Windows
 
-Voraussetzung: Python 3.11 bis 3.13 mit Tk (z. B. von [python.org](https://www.python.org/downloads/macos/)) und ffmpeg (`brew install ffmpeg`). Mit [Homebrew](https://brew.sh) bietet die Startdatei an, beides zu installieren.
+`DubSync_starten.bat` richtet Python, Spracherkennung und ffmpeg selbst ein, `DubSync_Browser.bat` öffnet danach die Browser-Bedienung. Bitte den Hinweis oben beachten: Diese Fassung ist unter Windows nicht getestet.
 
-1. `DubSync_starten.command` doppelklicken – richtet alles ein und startet DubSync. Blockiert macOS die Datei: Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“
-2. Optional: `DubSync_App_bauen.command` baut eine eigenständige `dist/DubSync.app` (ffmpeg muss installiert bleiben)
+## Der erste Film
 
-Unterschiede zu Windows: Cmd statt Strg, Option statt Alt, Ctrl+Klick = Rechtsklick; Mitteilungen und Dock statt Infobereich; die Spracherkennung rechnet auf dem Prozessor.
+1. **Referenz wählen:** der Film mit dem guten Bild. Er bestimmt Bild und Länge.
+2. **Anzupassende Fassung wählen:** die Datei mit dem gewünschten Ton, zum Beispiel Deutsch.
+3. **Testclip rechnen:** Eine Stelle wie `12:30` angeben. Nach etwa einer halben Minute gibt es 30 Sekunden mit Bild und neuem Ton. Klang und Lautstärke passen? Dann weiter.
+4. **Tonspur anpassen:** Ein ganzer Film dauert meist 6 bis 10 Minuten (gemessen auf einem Apple M4 Pro).
+5. **Ergebnis ansehen:** Eine Ampel sagt, wie sicher alles zugeordnet ist, und nennt die Stellen zum Nachhören.
 
-Ausführliche Anleitung: [LIESMICH.txt](LIESMICH.txt)
+Die Originaldateien werden nie verändert. Der Menüpunkt **Hilfe → Selbsttest** in der App zeigt, ob alles richtig eingerichtet ist.
+
+## App, Browser oder Kommandozeile
+
+| | App | Browser | Kommandozeile |
+|---|---|---|---|
+| Film anpassen, Testclip, Profile, Warteschlange | ja | ja | ja, ohne Warteschlange |
+| Unsichere Stellen vor dem Schreiben entscheiden | ja | ja | nein |
+| Ganze Timeline bearbeiten, Player | ja | nein | nein |
+| Sätze von Hand zuordnen, mit Vorschlägen | nein | ja | nein |
+| Ganze Staffeln, „Name suchen“ | ja | nein | nein |
+
+Beispiele für die Kommandozeile:
+
+```bash
+# Film anpassen, Tonspuren „Deutsch“ und „Englisch“ nennen
+.venv/bin/python -m dubsync --en film.mkv --de alt.avi --out Zielordner --not-tv --track-names german
+
+# erst 30 Sekunden zur Probe
+.venv/bin/python -m dubsync --en film.mkv --de alt.avi --out Zielordner --clip 12:30
+
+# Ist das derselbe Film?
+.venv/bin/python -m dubsync --check-pair film.mkv alt.avi
+```
+
+`--not-tv` heißt: Die anzupassende Fassung ist keine TV-Aufnahme. Alle Schalter zeigt `--help`.
+
+## Alle Funktionen
+
+<details><summary><strong>Zuordnen und synchronisieren</strong></summary>
+
+- Erkennt fehlende, zusätzliche und umgestellte Szenen, auch Werbeblöcke
+- Vergleicht Ton und Bild. Andere Auflösung, schwarze Balken und Senderlogos stören nicht
+- Gleicht PAL-Fassungen (4 % schneller), NTSC mit 3:2-Pulldown und variable Bildraten aus
+- Misst den Versatz auf Bruchteile einer Millisekunde und führt ihn über den ganzen Film nach
+- Setzt verlorenen Ton an seinen Platz: AVI-Dateien verraten die Stellen meist selbst (leere Ton-Blöcke), sonst wird der Verlauf am Ton gemessen
+- Prüft kurze Stücke, die anders liegen als ihre Nachbarn, am Ton nach
+- Verschiebt auf Wunsch die ganze Spur um einen festen Wert
+
+</details>
+<details><summary><strong>Lücken und Übergänge</strong></summary>
+
+- Sucht fehlende Stellen erst gezielt nach, dann in einer zweiten Fassung, und nimmt erst zuletzt den Originalton
+- Setzt nie einfach Stille ein, außer die Referenz ist dort selbst still
+- Legt Übergänge in Sprechpausen (Spracherkennung mit Whisper)
+- Behandelt Empfangsfehler in TV-Aufnahmen: übernehmen, ersetzen oder glätten
+- Erstellt Forced-Untertitel für eingefügte Stellen, auf Wunsch übersetzt (offline oder mit DeepL)
+
+</details>
+<details><summary><strong>Ton und Ausgabe</strong></summary>
+
+- Schreibt FLAC, AC3, E-AC3, DTS, AAC, Opus, MP3 oder WAV in Stereo, 5.1 oder 7.1, oder eine fertige MKV
+- Übernimmt AC3, E-AC3 und DTS unverändert, wenn nichts geschnitten werden muss
+- Gleicht die Lautstärke eingefügter Stellen an. Die ganze Spur geht auf Wunsch so laut wie das Original, auf −23 LUFS oder so weit es ohne Übersteuern geht
+- Frischt alten Ton in zwei Stufen auf, mit Hörprobe vorher und nachher
+- Wählt, ordnet, benennt und kennzeichnet Tonspuren und Untertitel
+- Überträgt Untertitel der anzupassenden Fassung auf die neue Länge
+- Bildet Namen nach den „DL / Multi Audio Release Rules“ und schreibt NFO und Spurdaten
+
+</details>
+<details><summary><strong>Prüfen und bearbeiten</strong></summary>
+
+- Schnelltest „Ist das derselbe Film?“ in etwa 20 Sekunden
+- Kontrollfenster mit Player und Timeline: Schnitte verschieben, Quelle wählen, rückgängig machen
+- Vergleicht am Schluss, wann im Original und in der neuen Spur gesprochen wird
+- Liest die fertige Datei noch einmal ein und prüft Spuren, Länge, Synchronität und Zeitstempel
+- Schreibt einen Bericht mit Hörproben und meldet beschädigte Quellen
+- Vergleicht zwei fertige Fassungen und zeigt, wo welche besser ist
+
+</details>
+<details><summary><strong>Arbeiten mit vielen Filmen</strong></summary>
+
+- Ordnet Staffeln automatisch zu (S01E02, 1x02, „Folge 2“) und arbeitet sie nacheinander ab
+- Merkt sich unfertige Aufträge und den Verlauf
+- Speichert Analysen als Projekt, zum Beispiel für ein anderes Ausgabeformat
+- Speichert Einstellungen als Profil, gemeinsam für App, Browser und Kommandozeile
+
+</details>
+
+Die ausführliche Anleitung steht in der [LIESMICH.txt](LIESMICH.txt).
+
+## Grenzen
+
+- Kopiergeschützte DVDs kann DubSync nicht lesen
+- In langen Dialogen ohne Musik und Geräusche haben zwei Sprachfassungen kaum etwas gemeinsam. Dort kann der Ton um Zehntelsekunden danebenliegen, vor allem ohne brauchbares Bild
+- Fehlt in der Aufnahme Ton, lässt er sich nicht zurückholen. Ein Wort kann abgeschnitten sein
+- Umgestellte Szenen unter etwa 10 Sekunden werden eventuell nicht erkannt
+- Bei ganz anderem Bildausschnitt (4:3 gegen 16:9) zählt nur der Ton
+- TrueHD, DTS-HD MA und Atmos werden gelesen, aber nicht in diesen Formaten neu geschrieben
+- Der Hinweis auf neue Versionen in der App bezieht sich auf das Original. Ein Update von dort enthält die Erweiterungen dieser Fassung nicht
 
 ## Fehler melden
 
-1. Haken **Debug-Modus** setzen und den Auftrag wiederholen
-2. Menü **Hilfe → Fehlerbericht erstellen** (Benutzername und persönliche Ordner werden automatisch entfernt)
-3. Ein **[Issue eröffnen](https://github.com/xXMoMoHXx/DubSync/issues)** und die ZIP anhängen – mit Angabe der Formate und der Stelle im Film
+Fehler in dieser Fassung bitte [hier melden](https://github.com/Mrhexan/DubSync/issues), nicht beim Original:
 
-Besonders gesucht: Tester mit **AMD-Radeon-Karte** (Vulkan-Spracherkennung).
+1. **Debug-Modus** einschalten und den Auftrag wiederholen
+2. In der App *Hilfe → Fehlerbericht erstellen* wählen. Benutzername und persönliche Ordner entfernt DubSync dabei selbst, Dateinamen von Filmen können enthalten sein
+3. Die ZIP anhängen und dazuschreiben, um welche Formate und welche Stelle im Film es geht
 
-## Bekannte Grenzen
+## Entwicklung
 
-- Ohne Video: bei langen Dialogen ohne Hintergrundgeräusche kann ein Übergang ungenauer werden (wird markiert) – mit Bildabgleich gelöst
-- Fassungen mit völlig anderem Bildausschnitt (4:3 „Open Matte“ gegen 16:9) werden nur über den Ton verglichen
-- Sehr kurze umgestellte Szenen (unter ca. 10 s) werden eventuell nicht erkannt
-- TrueHD, DTS-HD MA und Atmos werden gelesen, aber nicht in diesen Formaten ausgegeben
+```bash
+.venv/bin/python tests          # alle Tests, etwa 4 Minuten
+.venv/bin/python tests sync     # nur eine Gruppe
+.venv/bin/python tools/genauigkeit.py   # misst, wie genau zugeordnet wird
+```
 
-## Tests
+Wer selbst Commits macht, schaltet am besten die Git-Hooks ein. Sie erneuern die Ideenliste und halten Filme, Protokolle und persönliche Angaben aus dem Repository heraus:
 
-`python tests` führt alle automatischen Tests aus (etwa eine Minute, nur ffmpeg nötig), `python tests sync` nur eine Gruppe. Wie genau die Zuordnung arbeitet, misst `python tools/genauigkeit.py`.
+```bash
+git config core.hooksPath tools/hooks
+```
 
 ## Lizenz
 
-[GNU General Public License v3](LICENSE) – frei nutzen, weitergeben und verändern; veränderte Versionen müssen ebenfalls unter der GPL v3 mit Quelltext weitergegeben werden.
+[GNU General Public License v3](LICENSE). Du darfst DubSync frei nutzen, weitergeben und verändern. Veränderte Fassungen müssen ebenfalls unter der GPL v3 und mit Quelltext weitergegeben werden.
 
-Verwendete Fremdsoftware (ffmpeg, Whisper, whisper.cpp …): siehe [DRITTANBIETER.txt](DRITTANBIETER.txt).
+- Original: DubSync by MoMoH, von xXMoMoHXx, [github.com/xXMoMoHXx/DubSync](https://github.com/xXMoMoHXx/DubSync)
+- Diese Fassung: verändert und erweitert von MrHexan, seit Dezember 2026. Alle Änderungen stehen in der [Commit-Liste](https://github.com/Mrhexan/DubSync/commits/macos)
+- Fremdsoftware (ffmpeg, Whisper, whisper.cpp und weitere): siehe [DRITTANBIETER.txt](DRITTANBIETER.txt)
 
 Bitte nur mit Filmen, Serien und Tonspuren verwenden, die du rechtmäßig besitzt.
-
----
-
-**Ideenliste und Stand:** Was DubSync schon kann, was teilweise geht und was noch fehlt, steht in [movie-dub-feature-audit.md](movie-dub-feature-audit.md), oder [als Seite mit Suche und Filter](https://mrhexan.github.io/DubSync/movie-dub-feature-audit.html).
