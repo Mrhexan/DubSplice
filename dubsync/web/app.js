@@ -93,7 +93,7 @@ $("out_dir").addEventListener("input", e => { dirTouched = e.target.value !== ""
 $("pick-dir").addEventListener("click", () => browse("dir", "Zielordner wählen", $("out_dir").value || conf.last_dir,
   p => { $("out_dir").value = p; dirTouched = true; }));
 
-const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names"];
+const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "boost"];
 const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "speech_cuts", "video_match"];
 $("new").addEventListener("submit", async ev => {
   ev.preventDefault();
@@ -140,10 +140,11 @@ async function list(path) {
   const row = (cls, name, info, fn) => h("li", {}, h("button", { type: "button", className: cls, onclick: fn }, h("span", {}, name), h("span", { className: "soft" }, info)));
   const files = browseKind === "file" ? r.files : [];
   $("entries").replaceChildren(
+    ...(r.dvd && browseKind === "file" ? [row("dvd", "Diese DVD nehmen", "Hauptfilm", () => takeDvd(r.path))] : []),
     ...(r.up ? [row("dir", "Übergeordneter Ordner", "", () => list(r.up))] : []),
     ...r.dirs.map(d => row("dir", d.name, "Ordner", () => list(d.path))),
     ...files.map(f => row("", f.name, size(f.size), () => take(f.path))),
-    ...(browseKind === "file" && !files.length ? [h("li", {}, h("p", { className: "soft" }, "In diesem Ordner liegen keine Filme oder Tonspuren."))] : []));
+    ...(browseKind === "file" && !files.length && !r.dvd ? [h("li", {}, h("p", { className: "soft" }, "In diesem Ordner liegen keine Filme oder Tonspuren."))] : []));
   $("entries").scrollTop = 0;
   return true;
 }
@@ -151,6 +152,32 @@ async function take(path) {
   try { await browseDone(path); $("files").close(); }
   catch (e) { $("files-error").textContent = e.message; }
 }
+let dvdBusy = false;
+async function takeDvd(path) {
+  const done = browseDone;
+  $("files-error").textContent = "";
+  try {
+    await post("dvd", { path });
+    dvdBusy = true;
+    $("dvd-text").textContent = "Der Hauptfilm wird ohne Qualitätsverlust in eine MKV-Datei ausgelesen …";
+    $("dvd-bar").value = 0;
+    $("dvd-busy").hidden = false; $("entries").hidden = $("places").hidden = $("goto").hidden = true;
+    let s;
+    while ((s = await get("dvd")).running) {
+      $("dvd-bar").value = s.progress;
+      await new Promise(r => setTimeout(r, 400));
+    }
+    if (s.error) throw new Error(s.error);
+    await done(s.path);
+    $("files").close();
+  } catch (e) { $("files-error").textContent = e.message; }
+  finally {
+    dvdBusy = false;
+    $("dvd-busy").hidden = true; $("entries").hidden = $("places").hidden = $("goto").hidden = false;
+  }
+}
+const stopDvd = attempt(() => post("dvd_stop"));
+$("files").addEventListener("cancel", ev => { if (dvdBusy) { ev.preventDefault(); stopDvd(); } });
 $("goto").addEventListener("submit", async ev => {
   ev.preventDefault();
   const p = $("path").value.trim();
@@ -158,7 +185,7 @@ $("goto").addEventListener("submit", async ev => {
   list(p);
 });
 $("use-dir").addEventListener("click", () => take(here));
-$("files-close").addEventListener("click", () => $("files").close());
+$("files-close").addEventListener("click", () => dvdBusy ? stopDvd() : $("files").close());
 
 // ---------------------------------------------------------------- Ergebnis-Spur
 const NS = "http://www.w3.org/2000/svg";

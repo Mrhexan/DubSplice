@@ -31,6 +31,7 @@ class Job:
     sample_rate: int = 0         # 0 = automatisch (48 kHz bzw. wie Quelle)
     loudness: bool = True
     extra_gain_db: float = 0.0
+    boost: str = ""              # neue Spur lauter: "" = nein | "max" (bis kurz vor Übersteuern) | Zahl in dB
     tempo_auto: bool = True
     allow_reorder: bool = True   # umgestellte Szenen erkennen (Suche im ganzen Film)
     video_match: bool = True     # Bildabgleich zusätzlich nutzen (wenn beide Dateien ein Video haben)
@@ -2155,7 +2156,39 @@ class _Sink:
             self.written = self.total
 
 
-def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0):
+BOOST_PEAK, BOOST_MAX = -1.5, 20.0      # dB: höchster Pegel nach dem Anheben (Reserve für den Encoder), größte Anhebung
+
+
+def _boost_db(job, ea, da, res, segs, SR, layout, C, P):
+    """Anhebung der neuen Spur in dB und ihr höchster Pegel vorher – gemessen genau an den verwendeten Stücken."""
+    BLK = SR * 5
+    en = ff.SeekStream(ff.decode_cmd(job.en_path, ea["rel"], SR, layout=layout, pre_filters=en_pre(job)), C, BLK, "Referenz")
+    de = ff.SeekStream(ff.decode_cmd(job.de_path, da["rel"], SR, layout=layout, pre_filters=de_pre(job, res["ratio"], da)),
+                       C, BLK, "Anzupassen")
+    top = 0.0
+    try:
+        for s in segs:
+            stream = {"de": de, "en": en}.get(s["src"])
+            if stream is None:
+                continue
+            n, g = s["n1"] - s["n0"], 10 ** (s["gain"] / 20)
+            for j in range(0, n, BLK):
+                x = stream.read(s["src0"] + j, min(BLK, n - j))
+                if len(x):
+                    top = max(top, g * float(max(x.max(), -x.min())))
+                P((s["n0"] + j) / segs[-1]["n1"])
+    finally:
+        en.close()
+        de.close()
+    peak = 20 * np.log10(max(top, 1e-9))
+    if peak < -80:                      # praktisch stumm
+        return 0.0, peak
+    if job.boost == "max":
+        return float(min(BOOST_MAX, max(0.0, BOOST_PEAK - peak))), peak
+    return float(job.boost), peak
+
+
+def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0, boost=0.0):
     hs = [0] + [int(s.get("xf", job.xfade_ms / 1000) * SR / 2) for s in segs[1:]]
     de_flt = de_pre(job, res["ratio"], da)
     BLK = SR * 5
@@ -2194,7 +2227,7 @@ def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0)
                 fin = np.sin(np.pi / 2 * kk).astype(np.float32)[:, None]
                 fout = np.cos(np.pi / 2 * kk).astype(np.float32)[:, None]
             stream = {"de": de, "en": en}.get(s["src"])
-            g = np.float32(10 ** (s["gain"] / 20))
+            g = np.float32(10 ** ((s["gain"] + boost) / 20))
             ff.dbg(f"[Zusammenbau] Stück {i + 1}/{len(segs)}: {s['src'].upper()} {ff.fmt_time(s['a'])}–"
                    f"{ff.fmt_time(s['b'])}, Quelle ab Sample {s['src0'] - pre}, {n_total} Samples, "
                    f"Überblendung ein {ov_in} / aus {ov_out} Samples, Faktor {float(g):.4f}")
@@ -3459,12 +3492,26 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                              f"{stem}.{spec['ext']}" if ti == 0 else f"{stem}.spur{ti + 1}.{spec['ext']}")
         wcmd = O.writer_cmd(fmt, Cx, SR, brx, out_x, lang=lang3, title=title)
         a_, b_ = ti / len(tracks), (ti + 1) / len(tracks)
+        up = 0.0
+        if job.boost:
+            mid = a_ + (b_ - a_) * 0.35
+            up, peak = _boost_db(job, ea, dx, res, segs, SR, layx, Cx,
+                                 lambda f, a_=a_, mid=mid: T.update(a_ + (mid - a_) * f, "Pegel der neuen Spur wird gemessen"))
+            a_ = mid
+            which = f"Spur {ti + 1}: " if len(tracks) > 1 else ""
+            if up:
+                log(f"{which}Neue Spur um {up:+.1f} dB geändert (höchster Pegel {peak:.1f} → {min(0.0, peak + up):.1f} dB).")
+            else:
+                log(f"{which}Lautstärke bleibt: Die neue Spur ist schon voll ausgesteuert (höchster Pegel {peak:.1f} dB).")
+            if peak + up > -0.3 and up > 0:
+                warns.append(f"{which}Die Anhebung um {up:.1f} dB übersteuert laute Stellen, sie wurden begrenzt. Ohne "
+                             f"Übersteuern gehen höchstens {max(0.0, BOOST_PEAK - peak):.1f} dB.")
 
         def prog_build(f, a_=a_, b_=b_, ti=ti):
             T.update(a_ + (b_ - a_) * f, (f"Spur {ti + 1}/{len(tracks)}: " if len(tracks) > 1 else "") +
                      f"{ff.fmt_time(f * total_s, ms=False)} von {ff.fmt_time(total_s, ms=False)} geschrieben")
         nx, pf = _assemble(job, ea, dx, res, segs, SR, layx, Cx, wcmd, prev_dir if ti == 0 else None,
-                           prog_build, dl)
+                           prog_build, dl, up)
         if ti == 0:
             n_out, prev_files = nx, pf
         audio_files.append((out_x, lang3, title))

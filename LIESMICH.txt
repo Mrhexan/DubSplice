@@ -45,7 +45,8 @@ SO ARBEITET DUBSYNC
 6. Sprechpausen: Eine Spracherkennung (Whisper) legt jeden Sprachwechsel in eine Pause,
    damit nicht mitten im Wort umgeschaltet wird.
 7. Lautstärke: Eingefügte Stellen werden an den Pegel der angepassten Spur angeglichen
-   (EBU R128).
+   (EBU R128). Unter "Optionen" lässt sich zusätzlich die ganze neue Spur lauter machen:
+   fest um 3, 6 oder 9 dB oder so weit, wie es ohne Übersteuern geht.
 8. Prüfrunde: Die fertige Schnittliste wird mit Ton und Bild gegengeprüft. Was nicht
    eindeutig ist, wird ein Prüfpunkt (siehe unten). Im Prüf-Fenster entscheidest du,
    hörst jeden Übergang an und siehst Standbilder beider Fassungen.
@@ -142,6 +143,10 @@ BEDIENUNG
    - Tonspur jeweils im Auswahlfeld wählen. Pfade können auch eingefügt werden.
    - "Weitere Spuren …": zusätzliche Spuren derselben Datei (z. B. Stereo-Fassung,
      Kommentar) mit derselben Schnittliste anpassen.
+   - DVD-Ordner: Datei → "DVD-Ordner als … wählen" (im Browser: Ordner öffnen, dann "Diese
+     DVD nehmen"). Der Hauptfilm wird mit allen Tonspuren und Kapiteln verlustfrei in eine
+     MKV neben dem Ordner ausgelesen. Kopiergeschützte DVDs werden abgelehnt,
+     DVD-Untertitel nicht übernommen.
 
 2. Ausgabe
    - Zielformat (wird beim Start abgefragt), Bitrate, Kanäle, Abtastrate.

@@ -50,7 +50,8 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur passend zurecht, f
 - **Ampel** (grün/gelb/rot) und **Kontrolle der fertigen Datei** (Spuren, Länge, überall Ton, Synchronität, lückenlose Zeitstempel – werden bei Bedarf automatisch korrigiert) *(neu in 1.9)*
 - **Spuren richtig verzahnt:** Die Kontrolle prüft, ob jede Tonspur in der Datei beim passenden Bild liegt, und repariert das automatisch; über *Datei → Fertige Datei prüfen und reparieren* auch für ältere Dateien *(neu in 1.9.2)*
 - **Übergänge in Sprechpausen** dank Spracherkennung (Whisper) – kein Umschalten mitten im Wort
-- **Lautstärke** der eingefügten Stellen wird angeglichen (EBU R128)
+- **Lautstärke** der eingefügten Stellen wird angeglichen (EBU R128); auf Wunsch wird die ganze neue Spur lauter – fest um einige dB oder so weit, wie es ohne Übersteuern geht
+- **DVD-Ordner** (`VIDEO_TS`) als Quelle: Der Hauptfilm wird samt Tonspuren und Kapiteln verlustfrei in eine MKV neben dem Ordner ausgelesen. Nur ungeschützte DVDs; DVD-Untertitel werden nicht übernommen
 - **Prüf-Fenster:** Prüfpunkte entscheiden, jeden Übergang anhören und verschieben – mit Standbildern beider Fassungen nebeneinander
 - **Alle gängigen Formate** lesen (MKV, MP4, AVI, M2TS, TS …; AC3, E-AC3, DTS, DTS-HD, TrueHD, AAC, MP3, FLAC …)
 - **Ausgabe** als FLAC, AC3, E-AC3, DTS, AAC, Opus, MP3 oder WAV – in Stereo, 5.1 oder 7.1 – oder als fertige **MKV**

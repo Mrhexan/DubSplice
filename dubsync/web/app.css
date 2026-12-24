@@ -109,7 +109,8 @@ dialog::backdrop { background: rgb(23 22 58 / .6); }
   border-radius: 6px; background: none; padding: .45rem .6rem; }
 #entries button:hover { background: var(--lane); }
 #entries span:first-child { overflow-wrap: anywhere; }
-#entries .dir { font-weight: 600; }
+#entries .dir, #entries .dvd { font-weight: 600; }
+#entries .dvd { background: var(--lane); }
 #entries li > p { padding: .45rem .6rem; }
 @media (max-width: 40rem) {
   .grid, .checks, .lane-set { grid-template-columns: minmax(0, 1fr); }

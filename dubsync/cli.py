@@ -2,7 +2,20 @@
 import argparse
 import sys
 
+from . import dvd
 from .pipeline import Job, run_job
+
+
+def boost(x):
+    if x in ("", "max"):
+        return x
+    try:
+        v = float(x.replace(",", "."))
+    except ValueError:
+        v = 99.0
+    if not -20 <= v <= 20:
+        raise argparse.ArgumentTypeError("„max“ oder eine Zahl von -20 bis 20 (dB)")
+    return str(v) if v else ""
 
 
 def main(argv=None):
@@ -10,11 +23,14 @@ def main(argv=None):
     if argv and argv[0] == "--check-file":
         return check_file(argv[1:])
     ap = argparse.ArgumentParser(prog="dubsync", description="Deutsche Tonspur an englische Fassung anpassen")
-    ap.add_argument("--en", required=True)
+    ap.add_argument("--en", required=True, help="Referenz: Datei oder DVD-Ordner")
     ap.add_argument("--en-track", type=int, default=0)
-    ap.add_argument("--de", required=True)
+    ap.add_argument("--de", required=True, help="anzupassende Fassung: Datei oder DVD-Ordner")
     ap.add_argument("--de-track", type=int, default=0)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--out-name", default="", help="Name der neuen Datei ohne Endung")
+    ap.add_argument("--boost", type=boost, default="", metavar="max|DB",
+                    help="neue Spur lauter: max = so laut wie ohne Übersteuern möglich, oder dB")
     ap.add_argument("--format", default="Wie anzupassende Spur (automatisch)")
     ap.add_argument("--ref-lang", default="en")
     ap.add_argument("--adj-lang", default="de")
@@ -44,7 +60,11 @@ def main(argv=None):
     ap.add_argument("--extra-tracks", default="", help="weitere Spuren der anzupassenden Datei, z. B. 1,2")
     ap.add_argument("--adj-subs-track", type=int, default=None)
     a = ap.parse_args(argv)
-    job = Job(en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
+    try:
+        a.en, a.de = dvd.resolve(a.en, print), dvd.resolve(a.de, print)
+    except dvd.DvdError as e:
+        ap.exit(2, f"{e}\n")
+    job = Job(out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
               fmt=a.format, channels=a.channels, bitrate=a.bitrate, mux_mkv=not a.no_mkv,
               speech_cuts=not a.no_speech, speech_ext_s=a.ext, whisper_model=a.whisper_model,
               deepl_key=a.deepl_key, ref_lang=a.ref_lang, adj_lang=a.adj_lang, track_names=a.track_names, err_mode=a.err_mode,

@@ -35,6 +35,8 @@ CHANNEL_CHOICES = {"Wie anzupassende Spur": "auto", "Stereo (2.0)": "stereo", "5
 SR_CHOICES = {"Automatisch": 0, "48000 Hz": 48000, "44100 Hz": 44100, "96000 Hz": 96000}
 NAME_CHOICES = {"Namen lassen, neue Spur „… (angepasst)“": "", "Nach Sprache: Deutsch, Englisch …": "german",
                 "Nach Sprache, jeweils in ihr selbst: Deutsch, English …": "native"}
+BOOST_CHOICES = {"Unverändert": "", "So laut wie möglich, ohne zu übersteuern": "max", "3 dB lauter": "3",
+                 "6 dB lauter": "6", "9 dB lauter": "9"}
 PLEASE = "— bitte wählen —"
 SENS_MODES = {"Normal": "normal",
               "Tolerant – alte Filme, schwankende Geschwindigkeit, andere Abmischung": "tolerant"}
@@ -225,6 +227,9 @@ class App(tk.Tk):
     def _build_menu(self):
         mb = tk.Menu(self)
         m = tk.Menu(mb, tearoff=0)
+        m.add_command(label="DVD-Ordner als Referenz wählen …", command=lambda: self._pick_dvd("en"))
+        m.add_command(label="DVD-Ordner als anzupassende Fassung wählen …", command=lambda: self._pick_dvd("de"))
+        m.add_separator()
         m.add_command(label="Projekt (gespeicherte Analyse) laden …", command=self._load_project)
         m.add_command(label="Staffel / Ordner hinzufügen …", command=self._add_season)
         m.add_separator()
@@ -664,6 +669,13 @@ class App(tk.Tk):
         ttk.Label(f, text="   zusätzlich:").pack(side="left")
         ttk.Spinbox(f, from_=-12, to=12, increment=0.5, width=5, textvariable=self.extra_db).pack(side="left")
         ttk.Label(f, text="dB").pack(side="left")
+        r += 1
+        self.boost = tk.StringVar(value=list(BOOST_CHOICES)[0])
+        f = ttk.Frame(opt)
+        f.grid(row=r, column=0, columnspan=2, sticky="w", pady=2)
+        ttk.Label(f, text="Lautstärke der ganzen neuen Spur:").pack(side="left")
+        ttk.Combobox(f, textvariable=self.boost, values=list(BOOST_CHOICES), state="readonly", width=40) \
+            .pack(side="left", padx=4)
         r += 1
         f = ttk.Frame(opt)
         f.grid(row=r, column=0, columnspan=2, sticky="w")
@@ -1105,7 +1117,46 @@ class App(tk.Tk):
                                        initialdir=self._initial_dir(which, cur))
         if not p:
             return
-        p = os.path.normpath(p)
+        self._take(which, os.path.normpath(p))
+
+    def _pick_dvd(self, which):
+        p = filedialog.askdirectory(title="DVD-Ordner wählen (enthält den Ordner VIDEO_TS)", mustexist=True,
+                                    initialdir=self._initial_dir(which))
+        if p:
+            self._read_dvd(which, os.path.normpath(p))
+
+    def _read_dvd(self, which, path):
+        """Hauptfilm einer DVD im Hintergrund in eine MKV auslesen und diese als Datei übernehmen."""
+        from . import dvd
+        if not dvd.is_dvd(path):
+            messagebox.showwarning(APP, "In diesem Ordner ist keine DVD. Bitte den Ordner wählen, in dem VIDEO_TS liegt.")
+            return
+        if self.worker and self.worker.is_alive():
+            messagebox.showinfo(APP, "Bitte warten, bis der laufende Auftrag fertig ist.")
+            return
+        self.log_txt.insert("end", "\n=== DVD auslesen ===\n")
+        ff.CANCEL.clear()
+        self.start_btn.config(state="disabled")
+        self.stop_btn.config(state="normal")
+
+        def prog(f):
+            self.msgs.put(("prog", dict(overall=f, step_no=1, n_steps=1, step="DVD auslesen", step_frac=f, detail="",
+                                        eta_step=None, eta_total=None), 1, 1))
+
+        def work():
+            try:
+                out = dvd.convert(path, lambda m: self.msgs.put(("log", m)), prog)
+                self.msgs.put(("ui", lambda: self._take(which, out), threading.Event(), {}))
+            except ff.Cancelled:
+                self.msgs.put(("log", "Auslesen abgebrochen."))
+            except Exception as e:      # noqa: BLE001
+                self.msgs.put(("log", f"FEHLER beim Auslesen der DVD: {e}"))
+                self.msgs.put(("ui", lambda e=e: messagebox.showerror(APP, str(e), parent=self), threading.Event(), {}))
+            self.msgs.put(("done",))
+        self.worker = threading.Thread(target=work, daemon=True)
+        self.worker.start()
+
+    def _take(self, which, p):
         self.last_dirs[which] = os.path.dirname(p)
         if which == "en":
             self.en_path.set(p)
@@ -1323,6 +1374,9 @@ class App(tk.Tk):
         # von Hand eingetippte/eingefügte Pfade einlesen
         for which, var, info in (("en", self.en_path, self.en_info), ("de", self.de_path, self.de_info)):
             p = var.get().strip().strip('"')
+            if p and os.path.isdir(p):
+                self._read_dvd(which, os.path.normpath(p))
+                return None
             if p and os.path.isfile(p) and (not info or os.path.normcase(info["path"]) != os.path.normcase(p)):
                 var.set(os.path.normpath(p))
                 self._probe(which, os.path.normpath(p))
@@ -1380,7 +1434,7 @@ class App(tk.Tk):
         return Job(en_path=en_path, en_track=en_track, de_path=de_path, de_track=de_track, out_dir=out,
                    fmt=self.fmt.get(), bitrate="" if self.bitrate.get() == "Automatisch" else self.bitrate.get(),
                    channels=CHANNEL_CHOICES[self.channels.get()], sample_rate=SR_CHOICES[self.srate.get()],
-                   loudness=self.loud.get(), extra_gain_db=extra, tempo_auto=self.tempo.get(),
+                   loudness=self.loud.get(), extra_gain_db=extra, boost=BOOST_CHOICES.get(self.boost.get(), ""), tempo_auto=self.tempo.get(),
                    keep_pitch=self.keep_pitch.get(), mux_mkv=self.mux.get(), video_path=video_path,
                    keep_orig=self.keep_orig.get(), default_audio=max(0, self.default_cb.current()),
                    out_name=out_name, track_title=self.track_title.get().strip(),
@@ -1676,7 +1730,7 @@ class App(tk.Tk):
     def _settings_vars(self):
         return {"channels": self.channels, "srate": self.srate,
                 "mux": self.mux, "keep_orig": self.keep_orig, "track_title": self.track_title,
-                "track_names": self.track_names,
+                "track_names": self.track_names, "boost": self.boost,
                 "loud": self.loud, "extra_db": self.extra_db, "tempo": self.tempo, "keep_pitch": self.keep_pitch,
                 "chapters": self.chapters, "previews": self.previews, "review": self.review_var, "xfade": self.xfade,
                 "maxshift": self.maxshift, "speech_cuts": self.speech_cuts, "speech_ext": self.speech_ext,
@@ -1720,6 +1774,8 @@ class App(tk.Tk):
                 self.err_mode.set(list(ERR_MODES)[0])
             if self.track_names.get() not in NAME_CHOICES:
                 self.track_names.set(list(NAME_CHOICES)[0])
+            if self.boost.get() not in BOOST_CHOICES:
+                self.boost.set(list(BOOST_CHOICES)[0])
             if self.channels.get() not in CHANNEL_CHOICES:
                 self.channels.set(list(CHANNEL_CHOICES)[0])
             if self.wdevice.get() not in SP.DEVICES:

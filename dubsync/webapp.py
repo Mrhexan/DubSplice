@@ -20,7 +20,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import branding as B, ff, mac as M, output as O, translate as TR
+from . import branding as B, dvd as D, ff, mac as M, output as O, translate as TR
 from .pipeline import Job, default_name, guess_tv, render_at, run_job, safe_name
 from .version import VERSION
 
@@ -33,7 +33,8 @@ MEDIA = set(".mkv .mp4 .m4v .avi .mov .ts .m2ts .mts .vob .mpg .mpeg .wmv .webm 
             ".wv .tta .mpa".split())
 # Vom Browser einstellbar: Feld -> erlaubte Werte bzw. Typ. Alles andere behält die Vorgabe von Job.
 CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": ("normal", "tolerant"),
-           "subs_mode": ("none", "auto"), "track_names": ("", "german", "native"), "fmt": tuple(O.FORMAT_NAMES),
+           "subs_mode": ("none", "auto"), "track_names": ("", "german", "native"), "boost": ("", "max", "3", "6", "9"),
+           "fmt": tuple(O.FORMAT_NAMES),
            "ref_lang": tuple(TR.BY_CODE), "adj_lang": tuple(TR.BY_CODE)}
 SWITCHES = ("mux_mkv", "keep_orig", "loudness", "speech_cuts", "video_match", "tv_recording", "review")
 KEEP = tuple(CHOICES) + tuple(s for s in SWITCHES if s != "tv_recording")
@@ -121,7 +122,8 @@ def browse(path):
     except OSError:
         raise Problem("Diesen Ordner gibt es nicht (mehr).") from None
     up = os.path.dirname(path)
-    return dict(path=path, up=up if up != path else None, places=places(),
+    # Nur der geöffnete Ordner wird geprüft: In alle Unterordner zu schauen löst auf dem Mac Rückfragen aus
+    return dict(path=path, up=up if up != path else None, places=places(), dvd=D.is_dvd(path),
                 dirs=[dict(name=n, path=os.path.join(path, n)) for n in sorted(dirs, key=str.lower)],
                 files=[dict(f, path=os.path.join(path, f["name"])) for f in
                        sorted(files, key=lambda f: f["name"].lower())])
@@ -172,6 +174,8 @@ class Queue:
         self.pending = None         # wartet auf den Benutzer: dict(id, kind, …)
         self.review = None          # Daten der laufenden Kontrolle
         self.review_lock = threading.Lock()
+        self.dvd_worker = None
+        self.dvd = None             # laufendes oder letztes Auslesen: dict(running, progress, path, error)
 
     # ---- Sicht für den Browser
     def state(self, since=0):
@@ -204,6 +208,8 @@ class Queue:
     def add(self, d):
         job = make_job(d)
         with self.lock:
+            if self.dvd and self.dvd["running"]:
+                raise Problem("Es wird gerade eine DVD ausgelesen. Bitte warte, bis sie fertig ist.")
             j = dict(id=self.next_id, name=safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path),
                      ref=os.path.basename(job.en_path), adj=os.path.basename(job.de_path), ref_name=TR.lang_name(job.ref_lang),
                      adj_name=TR.lang_name(job.adj_lang), status="wartet", progress=None, error=None, result=None, _job=job)
@@ -260,6 +266,44 @@ class Queue:
                 raise Problem("Diese Frage ist schon beantwortet.")
             p["_answer"] = bool(value)
             p["_event"].set()
+
+    # ---- DVD auslesen (nie gleichzeitig mit einem Auftrag: beide teilen sich den Abbruch-Schalter)
+    def dvd_start(self, path):
+        path = os.path.abspath(os.path.expanduser(str(path or "").strip().strip('"')))
+        if not D.is_dvd(path):
+            raise Problem("In diesem Ordner ist keine DVD.")
+        with self.lock:
+            if self.busy():
+                raise Problem("Es läuft noch ein Auftrag. Die DVD kann danach ausgelesen werden.")
+            if self.dvd and self.dvd["running"]:
+                raise Problem("Es wird schon eine DVD ausgelesen.")
+            ff.CANCEL.clear()
+            self.dvd = st = dict(running=True, progress=0.0, path=None, error=None)
+        self.dvd_worker = threading.Thread(target=self._dvd, args=(path, st), daemon=True)
+        self.dvd_worker.start()
+
+    def _dvd(self, path, st):
+        end = {}
+        try:
+            end["path"] = D.convert(path, self.say, lambda f: st.update(progress=f))
+        except ff.Cancelled:
+            end["error"] = "Abgebrochen."
+        except D.DvdError as e:
+            end["error"] = str(e)
+        except Exception as e:      # noqa: BLE001
+            self.say(f"FEHLER: {e}\n{traceback.format_exc()}")
+            end["error"] = f"Die DVD konnte nicht ausgelesen werden: {ff.anon(str(e))[:300]}"
+        with self.lock:
+            st.update(end, running=False)
+
+    def dvd_state(self):
+        with self.lock:
+            return dict(self.dvd or dict(running=False, progress=0.0, path=None, error="Es wird keine DVD ausgelesen."))
+
+    def dvd_stop(self):
+        with self.lock:
+            if self.dvd and self.dvd["running"]:
+                ff.CANCEL.set()
 
     # ---- Arbeits-Thread
     def _wait(self, **p):
@@ -576,6 +620,9 @@ ROUTES = {
     ("GET", "name"): lambda s, q: dict(name=default_name(q["en"], q["lang"], q["de"])),
     ("GET", "sound"): lambda s, q: (s.queue.sound(q.get("t")), "audio/wav"),
     ("GET", "frame"): lambda s, q: (s.queue.frame(q.get("t"), q.get("side")), "image/jpeg"),
+    ("GET", "dvd"): lambda s, q: s.queue.dvd_state(),
+    ("POST", "dvd"): lambda s, q: s.queue.dvd_start(q.get("path")),
+    ("POST", "dvd_stop"): lambda s, q: s.queue.dvd_stop(),
     ("POST", "add"): lambda s, q: dict(id=s.queue.add(q)),
     ("POST", "remove"): lambda s, q: s.queue.remove(q["job"]),
     ("POST", "cancel"): lambda s, q: s.queue.cancel(q["job"]),
@@ -650,6 +697,8 @@ def main(argv=()):
             for j in srv.queue.jobs:
                 srv.queue.cancel(j["id"])
             w.join(10)                          # Zwischendateien aufräumen lassen
+        if srv.queue.dvd_worker is not None:
+            srv.queue.dvd_worker.join(10)
         srv.server_close()
         if _read_json(path).get("key") == srv.key:
             os.remove(path)
