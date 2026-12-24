@@ -1562,8 +1562,10 @@ def _speech_transitions(job, res, segs, log, T, warns):
                     s["b"] = nxt["a"] = t
                     nxt["xf"] = _xf_for(cg, ce, xmin)
                     s["moved_out"] = info[-1]
-        elif s["src"] == "de" and nxt is not None and nxt["src"] == "de" and nxt.get("soft_in"):
-            pass        # nur ein kleiner Ton-Sprung, kein Schnitt im Bild: nie eine Brücke mit Referenz-Ton
+        elif s["src"] == "de" and nxt is not None and nxt["src"] == "de" \
+                and (nxt.get("soft_in") or abs(nxt["d"] - s["d"]) <= SOFT_MAX):
+            # nur ein kleiner Ton-Sprung: nie eine Brücke mit Referenz-Ton (sekundenlang für ein paar Millisekunden)
+            nxt["xf"] = max(nxt.get("xf", xmin), 0.03)
         elif s["src"] == "de" and nxt is not None and nxt["src"] == "de" and abs(nxt["a"] - s["b"]) < 1e-6 \
                 and s.get("bid") is not None:
             # deutsche Szene entfernt: Schnitt Deutsch -> Deutsch
@@ -2338,11 +2340,14 @@ def _quiet_cut(res, lo, hi, d1, d2, pref):
 
 
 def _prefer_de(job, res, segs, log):
-    """Ohne TV-Aufnahme: Referenz-Ton zwischen zwei deutschen Abschnitten nur behalten, wenn wirklich etwas fehlt.
+    """Referenz-Ton zwischen zwei deutschen Abschnitten nur behalten, wenn wirklich etwas fehlt.
+    Gilt auch für TV-Aufnahmen: Sonst wächst eine Lücke von ein paar Millisekunden beim Verschieben in die nächste
+    Sprechpause auf mehrere Sekunden Referenz-Ton an. Dort bleiben nur die Empfangsfehler selbst („glitch“) bei der
+    gewählten Fehler-Behandlung.
     Zeigt das Bild (oder deutlich der Ton), dass die Szene in der deutschen Fassung vorhanden ist, bleibt der
     deutsche Ton – der Sprung im Versatz wird in eine leise Stelle gelegt. Sehr kurze Lücken (z. B. durch
     schwankende Geschwindigkeit) werden immer so geschlossen."""
-    if not res.get("edit_mode") or len(segs) < 3:
+    if len(segs) < 3:
         return segs
     cfg = PREFER.get(job.sensitivity, PREFER["normal"])
     ctx = CK.Ctx(res)
@@ -2352,7 +2357,8 @@ def _prefer_de(job, res, segs, log):
     i = 1
     while i < len(out) - 1:
         p_, s_, n_ = out[i - 1], out[i], out[i + 1]
-        if s_["src"] != "en" or p_["src"] != "de" or n_["src"] != "de" or s_.get("check") is not None:
+        if s_["src"] != "en" or p_["src"] != "de" or n_["src"] != "de" or s_.get("check") is not None \
+                or (s_.get("glitch") and not res.get("edit_mode")):
             i += 1
             continue
         a, b = s_["a"], s_["b"]
@@ -2407,6 +2413,7 @@ def _prefer_de(job, res, segs, log):
         n_["a"] = t
         n_["xf"] = 0.06
         n_.pop("kind_in", None)
+        n_["soft_in"] = True             # der deutsche Ton läuft weiter: später keine Brücke darüberlegen
         n_["rescue_at"] = t              # nur zur Anzeige im Kontrollfenster
         if s_.get("err"):
             s_["err"]["action"] = "deutscher Ton behalten (" + why + ")"
