@@ -111,7 +111,7 @@ def drop_history(hid):
 
 # ---------------------------------------------------------------------------- Profile
 # Was zu einem Profil gehört: alles, was nicht vom einzelnen Film abhängt
-PROFILE = ("fmt", "channels", "boost", "restore", "loudness", "mux_mkv", "keep_orig", "track_names", "sensitivity", "video_match", "speech_cuts",
+PROFILE = ("fmt", "channels", "boost", "restore", "loudness", "match_sound", "mux_mkv", "keep_orig", "track_names", "sensitivity", "video_match", "speech_cuts",
            "dialog_check", "review", "subs_mode")
 
 

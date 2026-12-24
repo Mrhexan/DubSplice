@@ -185,7 +185,7 @@ dt{{font-weight:bold}} audio{{height:28px;width:260px}}
 <dt>Länge</dt><dd>{d['rn']} {fmt_time(res['E_dur'])} · {d['an']} {fmt_time(res['G_dur'] / float(res['ratio']))}
  · neue Spur {fmt_time(d['n_out'] / SR)}</dd>
 {loud}<dt>Tempo-Korrektur</dt><dd>{html.escape(res['tempo_name'])} (Faktor {float(res['ratio']):.6f})</dd>
-<dt>Eingefügt ({d['rn']})</dt><dd>{len(ins)} Stück, zusammen {sum((s['n1'] - s['n0']) for s in ins) / SR:.1f} s</dd>
+<dt>Eingefügt ({d['rn']})</dt><dd>{len(ins)} Stück, zusammen {sum((s['n1'] - s['n0']) for s in ins) / SR:.1f} s{'. Im Klang angeglichen (' + html.escape(res['tone']) + ')' if res.get('tone') else ''}</dd>
 <dt>Forced-Untertitel</dt><dd>{d['n_forced']} Zeilen</dd>
 <dt>Dauer der Verarbeitung</dt><dd>{d['secs'] / 60:.1f} min</dd>
 </dl>

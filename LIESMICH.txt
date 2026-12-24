@@ -214,6 +214,11 @@ BEDIENUNG
 
 3. Optionen
    - Lautstärke angleichen, Tempo (PAL) erkennen, Kapitelmarken, Hörproben + Bericht.
+   - Klang der eingefügten Stellen: Kommt ein Stück aus der Referenz oder der zweiten Fassung,
+     vergleicht DubSync beide Quellen an rund 110 Stellen und gleicht die Klangfarbe an
+     (höchstens 12 dB leiser, 6 dB lauter je Tonhöhe). Rauscht die anzupassende Aufnahme
+     deutlich stärker, bekommt das Stück dasselbe Rauschen. Ist der Unterschied klein oder
+     nicht eindeutig, bleibt alles, wie es ist. Abschaltbar, Kommandozeile: --no-match-sound
    - Lautstärke der neuen Spur: "So laut wie der Originalton" misst die Lautheit beider
      Spuren (EBU R128) und gleicht sie an, "Fernsehnorm" zielt auf -23 LUFS. Lauter als ohne
      Übersteuern möglich wird es nie; reicht das nicht, steht es im Bericht.

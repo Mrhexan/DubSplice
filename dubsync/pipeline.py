@@ -20,6 +20,7 @@ from . import diagnose as DG
 from . import filecheck as FC
 from . import learn as LR
 from . import losses as LS
+from . import match as MA
 from . import quality as QL
 from . import release as RL
 from . import restore as RS
@@ -39,6 +40,7 @@ class Job:
     channels: str = "auto"       # auto | stereo | 5.1 | 7.1 | mono
     sample_rate: int = 0         # 0 = automatisch (48 kHz bzw. wie Quelle)
     loudness: bool = True
+    match_sound: bool = True     # eingefügte Stücke in Klangfarbe und Rauschen an die Umgebung angleichen
     extra_gain_db: float = 0.0
     shift_ms: float = 0.0        # Ton der anzupassenden Fassung insgesamt verschieben (+ = später), höchstens ±2 s
     release: dict = None         # Angaben für NFO und Spurdaten nach release.py, None = nicht schreiben
@@ -2465,7 +2467,42 @@ def _boost_db(job, ea, da, res, segs, SR, layout, C, P, alt=None):
     return float(job.boost), peak, None, None
 
 
-def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0, boost=0.0, alt=None):
+def _tones(job, ea, da, res, segs, SR, layout, C, alt):
+    """Klangunterschied der Quellen lernen, aus denen Stücke eingesetzt werden: {"en": Tone, "alt": Tone}."""
+    if not job.match_sound:
+        return {}
+    kind = lambda s: "alt" if s.get("alt") else s["src"]
+    need = [k for k in ("en", "alt") if sum(s["b"] - s["a"] for s in segs if kind(s) == k) >= 0.5]
+    places = MA.spots(segs)
+    if not need or len(places) < 6:
+        return {}
+
+    def read(cmd, starts):
+        """Alle Stellen in einem Durchgang vorwärts lesen."""
+        st, out, n = ff.SeekStream(cmd, C, int(SR * (MA.SECS + 6)), "Klang"), {}, int(MA.SECS * SR)
+        try:
+            for t in sorted(starts):
+                out[t] = st.read(int(round(t * SR)), n)
+        finally:
+            st.close()
+        return out
+    cmds = {"en": lambda: ff.decode_cmd(job.en_path, ea["rel"], SR, layout=layout, pre_filters=en_pre(job)),
+            "alt": lambda: ff.decode_cmd(alt, 0, SR, layout=layout)}
+    try:
+        with ThreadPoolExecutor(3) as ex:
+            fd = ex.submit(read, ff.decode_cmd(job.de_path, da["rel"], SR, layout=layout, pre_filters=de_pre(job, res["ratio"], da)), {t + d for t, d in places})
+            fs = {k: ex.submit(read, cmds[k](), {t for t, _ in places}) for k in need}
+            D, S = fd.result(), {k: f.result() for k, f in fs.items()}
+        out = {k: MA.learn(lambda t, n: D[t], lambda t, n, k=k: S[k][t], places, SR) for k in need}
+    except ff.Cancelled:
+        raise
+    except Exception as e:      # noqa: BLE001 – ohne Angleichen geht es auch
+        ff.dbg(f"[Klang] Angleichen nicht möglich: {e}")
+        return {}
+    return {k: t for k, t in out.items() if t is not None}
+
+
+def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0, boost=0.0, alt=None, tones=None):
     hs = [0] + [int(s.get("xf", job.xfade_ms / 1000) * SR / 2) for s in segs[1:]]
     de_flt = de_pre(job, res["ratio"], da)
     BLK = SR * 5
@@ -2507,6 +2544,7 @@ def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0,
                 fin = np.sin(np.pi / 2 * kk).astype(np.float32)[:, None]
                 fout = np.cos(np.pi / 2 * kk).astype(np.float32)[:, None]
             stream = al if s.get("alt") else {"de": de, "en": en}.get(s["src"])
+            tone = (tones or {}).get("alt" if s.get("alt") else s["src"])
             g = np.float32(10 ** ((s["gain"] + boost) / 20))
             ff.dbg(f"[Zusammenbau] Stück {i + 1}/{len(segs)}: {s['src'].upper()} {ff.fmt_time(s['a'])}–"
                    f"{ff.fmt_time(s['b'])}, Quelle ab Sample {s['src0'] - pre}, {n_total} Samples, "
@@ -2516,9 +2554,15 @@ def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0,
             j = 0
             while j < n_total:
                 m = min(BLK, n_total - j)
-                blk = stream.read(src0 + j, m) if stream is not None else np.zeros((m, C), np.float32)
+                if tone is not None:
+                    blk = tone.shape(stream.read(src0 + j - tone.half, m + 2 * tone.half))
+                else:
+                    blk = stream.read(src0 + j, m) if stream is not None else np.zeros((m, C), np.float32)
                 if g != 1:
                     blk *= g
+                if tone is not None and tone.noise is not None:
+                    blk += (tone.hum(s["n0"] - pre + j, m) * np.float32(10 ** (boost / 20)))[:, None]
+                if g != 1 or tone is not None:
                     _softclip(blk)
                 if j < ov_in:
                     e = min(ov_in, j + m)
@@ -4083,8 +4127,12 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         def prog_build(f, a_=a_, b_=b_, ti=ti):
             T.update(a_ + (b_ - a_) * f, (f"Spur {ti + 1}/{len(tracks)}: " if len(tracks) > 1 else "") +
                      f"{ff.fmt_time(f * total_s, ms=False)} von {ff.fmt_time(total_s, ms=False)} geschrieben")
+        tones = _tones(job, ea, dx, res, sg_x, SR, layx, Cx, alt)
+        if tones and ti == 0:
+            res["tone"] = "; ".join((f"Stücke aus der zweiten Fassung: " if k == "alt" else f"Stücke aus {RN(job)}: ") + t.text() for k, t in tones.items())
+            log("Eingesetzte Stücke im Klang angeglichen. " + res["tone"] + ".")
         nx, pf = _assemble(job, ea, dx, res, sg_x, SR, layx, Cx, wcmd, prev_dir if ti == 0 else None,
-                           prog_build, dl, up, alt)
+                           prog_build, dl, up, alt, tones)
         if ti == 0:
             n_out, prev_files = nx, pf
         audio_files.append((out_x, lang3, title))

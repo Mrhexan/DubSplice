@@ -924,6 +924,7 @@ class App(tk.Tk):
         self._build_speech_tab(spf)
         opt.columnconfigure(1, weight=1)
         self.loud = tk.BooleanVar(value=True)
+        self.match_sound = tk.BooleanVar(value=True)
         self.extra_db = tk.DoubleVar(value=0.0)
         self.tempo = tk.BooleanVar(value=True)
         self.keep_pitch = tk.BooleanVar(value=False)
@@ -940,6 +941,8 @@ class App(tk.Tk):
         ttk.Label(f, text="   zusätzlich:").pack(side="left")
         ttk.Spinbox(f, from_=-12, to=12, increment=0.5, width=5, textvariable=self.extra_db).pack(side="left")
         ttk.Label(f, text="dB").pack(side="left")
+        r += 1
+        ttk.Checkbutton(opt, text="Eingefügte Stellen auch in Klangfarbe und Rauschen angleichen", variable=self.match_sound).grid(row=r, column=0, columnspan=2, sticky="w")
         r += 1
         self.boost = tk.StringVar(value=list(BOOST_CHOICES)[0])
         f = ttk.Frame(opt)
@@ -1499,7 +1502,7 @@ class App(tk.Tk):
     def _profile_vars(self):
         """Feld in Job -> (Variable, {Beschriftung: Wert} oder None)"""
         return dict(fmt=(self.fmt, None), channels=(self.channels, CHANNEL_CHOICES), boost=(self.boost, BOOST_CHOICES), restore=(self.restore, RESTORE_CHOICES),
-                    loudness=(self.loud, None), mux_mkv=(self.mux, None), keep_orig=(self.keep_orig, None), track_names=(self.track_names, NAME_CHOICES),
+                    loudness=(self.loud, None), match_sound=(self.match_sound, None), mux_mkv=(self.mux, None), keep_orig=(self.keep_orig, None), track_names=(self.track_names, NAME_CHOICES),
                     sensitivity=(self.sensitivity, SENS_MODES), video_match=(self.video_match, None), speech_cuts=(self.speech_cuts, None),
                     dialog_check=(self.dialog_check, None), review=(self.review_var, None))
 
@@ -2055,7 +2058,7 @@ class App(tk.Tk):
         return Job(en_path=en_path, en_track=en_track, de_path=de_path, de_track=de_track, out_dir=out,
                    fmt=self.fmt.get(), bitrate="" if self.bitrate.get() == "Automatisch" else self.bitrate.get(),
                    channels=CHANNEL_CHOICES[self.channels.get()], sample_rate=SR_CHOICES[self.srate.get()],
-                   loudness=self.loud.get(), extra_gain_db=extra, boost=BOOST_CHOICES.get(self.boost.get(), ""),
+                   loudness=self.loud.get(), match_sound=self.match_sound.get(), extra_gain_db=extra, boost=BOOST_CHOICES.get(self.boost.get(), ""),
                    restore=RESTORE_CHOICES.get(self.restore.get(), ""), dialog_check=self.dialog_check.get(),
                    de2_path=de2[0], de2_track=de2[1], tracks=tuple(tracks), shift_ms=shift,
                    release=dict(self.release) if self.release and mkv_rules else None, tempo_auto=self.tempo.get(),
@@ -2451,7 +2454,7 @@ class App(tk.Tk):
                 "mux": self.mux, "keep_orig": self.keep_orig, "track_title": self.track_title,
                 "track_names": self.track_names, "boost": self.boost,
                 "restore": self.restore, "dialog_check": self.dialog_check,
-                "loud": self.loud, "extra_db": self.extra_db, "tempo": self.tempo, "keep_pitch": self.keep_pitch,
+                "loud": self.loud, "match_sound": self.match_sound, "extra_db": self.extra_db, "tempo": self.tempo, "keep_pitch": self.keep_pitch,
                 "chapters": self.chapters, "previews": self.previews, "review": self.review_var, "xfade": self.xfade,
                 "maxshift": self.maxshift, "speech_cuts": self.speech_cuts, "speech_ext": self.speech_ext,
                 "wmodel": self.wmodel, "deepl_key": self.deepl_key, "wdevice": self.wdevice,

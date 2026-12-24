@@ -8,17 +8,16 @@ Die neuen Ideen (Teil A und C) sind am Code nachgesehen und, wo sie dasselbe mei
 | | Implementiert | Teilweise | Nicht implementiert | Nicht relevant |
 |---|---|---|---|---|
 | Teil A, neue Ideen (82) | 33 | 26 | 23 | – |
-| Teil C, Ideen für Synchronisation und Klang (27) | 2 | 11 | 14 | – |
+| Teil C, Ideen für Synchronisation und Klang (27) | 2 | 12 | 13 | – |
 | Teil B, bisheriger Katalog (161) | 106 | 31 | 23 | 1 |
 
 ## Empfohlene Reihenfolge
 
-1. **Übergänge am Ergebnis nachmessen:** Rauschteppich und Klangfarbe vor und nach jedem Schnitt, mit Angleichen.
-2. **Fehlende Sätze und abgeschnittene Wörter** im Film finden.
-3. **Klang je Szene bewerten** und schlechte Stellen aus einer zweiten Fassung ersetzen.
-4. **Leise Dialoge anheben, mit Limiter.** Löst auch, dass „So laut wie der Originalton“ oft nicht ganz erreicht wird.
-5. **Synchronpunkte auch in der Desktop-App.** Im Browser gibt es sie schon.
-6. **Bildstörungen benennen** (Standbild, Schwarz, durchlaufendes VHS-Bild).
+1. **Fehlende Sätze und abgeschnittene Wörter** im Film finden.
+2. **Klang je Szene bewerten** und schlechte Stellen aus einer zweiten Fassung ersetzen.
+3. **Leise Dialoge anheben, mit Limiter.** Löst auch, dass „So laut wie der Originalton“ oft nicht ganz erreicht wird.
+4. **Synchronpunkte auch in der Desktop-App.** Im Browser gibt es sie schon.
+5. **Bildstörungen benennen** (Standbild, Schwarz, durchlaufendes VHS-Bild).
 
 Größeres Vorhaben: **Sätze über Übersetzung zuordnen.** Es hilft genau dort, wo zwei Fassungen keine gemeinsamen Geräusche haben, braucht aber viel Rechenzeit.
 
@@ -193,7 +192,7 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
 | Knackser an Schnittstellen im Ergebnis | Teilweise | doctor.py _scan, check | Laute Knackser und Knistern werden gefunden, nicht jeder leise Schnitt | mittel |
-| Rauschen, Raumklang und Hall vor und nach dem Schnitt | Nicht implementiert | checks.py level_jumps vergleicht nur die Lautstärke | Rauschteppich und Klangfarbe vergleichen und angleichen | hoch |
+| Rauschen, Raumklang und Hall vor und nach dem Schnitt | Teilweise | match.py learn, Tone; pipeline.py _tones; tests/test_klang.py | Klangfarbe und Rauschen werden angeglichen, Hall nicht. Der Doctor meldet Klangwechsel fremder Filme noch nicht | mittel |
 | Stereo- und Surround-Wechsel | Nicht implementiert | – | Wechsel zwischen Mono und Stereo an Schnitten melden | mittel |
 | Länge der Überblendung passend wählen | Teilweise | pipeline.py _xf_for | Richtet sich nach Sprechpausen, nicht nach dem Klang | tief |
 

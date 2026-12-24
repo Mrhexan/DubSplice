@@ -317,7 +317,7 @@ $("pick-dir").addEventListener("click", () => browse("dir", "Zielordner wählen"
   p => { $("out_dir").value = p; dirTouched = true; }));
 
 const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "boost", "restore"];
-const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "speech_cuts", "video_match", "dialog_check"];
+const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check"];
 for (const [id, which] of [["hear-before", "vorher"], ["hear-after", "nachher"]]) $(id).addEventListener("click", async ev => {
   const b = ev.currentTarget;
   $("form-error").textContent = "";

@@ -24,7 +24,7 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt ec
 | **Vor dem Start** | Bewertet Tonspuren mit Begründung (Höhen, Rauschen, Übersteuerung, fehlender Ton), die beste zuerst. Hört, welche Sprache wirklich gesprochen wird |
 | **Dub Doctor** | Prüft einen fertigen Film, egal womit er gemacht wurde: Noten für Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke, Problemstellen direkt abspielen |
 | **Kontrolle** | Diagnose mit Ursache und Empfehlung statt einer Liste von Warnungen, Testclip von 30 Sekunden, Dialog-Kontrolle, Sätze von Hand zuordnen, zwei fertige Fassungen vergleichen |
-| **Ausgabe** | Ton ohne Neukodieren, wenn nichts zu schneiden ist. Lautheit nach LUFS, Spuren auswählen und benennen, Namen nach Release-Regeln mit NFO |
+| **Ausgabe** | Ton ohne Neukodieren, wenn nichts zu schneiden ist. Eingesetzte Stücke klingen wie ihre Umgebung. Lautheit nach LUFS, Spuren auswählen und benennen, Namen nach Release-Regeln mit NFO |
 | **Komfort** | Profile, Warteschlange und Verlauf bleiben nach dem Beenden erhalten |
 
 Was es schon gibt, was teilweise geht und was noch fehlt, zeigt die **[Ideenliste mit Suche und Filter](https://mrhexan.github.io/DubSync/movie-dub-feature-audit.html)**.
@@ -120,7 +120,8 @@ Beispiele für die Kommandozeile:
 
 - Schreibt FLAC, AC3, E-AC3, DTS, AAC, Opus, MP3 oder WAV in Stereo, 5.1 oder 7.1, oder eine fertige MKV
 - Übernimmt AC3, E-AC3 und DTS unverändert, wenn nichts geschnitten werden muss
-- Gleicht die Lautstärke eingefügter Stellen an. Die ganze Spur geht auf Wunsch so laut wie das Original, auf −23 LUFS oder so weit es ohne Übersteuern geht
+- Gleicht eingefügte Stellen in Lautstärke und Klangfarbe an ihre Umgebung an, bei stark rauschenden Aufnahmen auch im Rauschen. Der übrige Ton bleibt unberührt
+- Hebt auf Wunsch die ganze Spur an: so laut wie das Original, auf −23 LUFS oder so weit es ohne Übersteuern geht
 - Frischt alten Ton in zwei Stufen auf, mit Hörprobe vorher und nachher
 - Wählt, ordnet, benennt und kennzeichnet Tonspuren und Untertitel
 - Überträgt Untertitel der anzupassenden Fassung auf die neue Länge
@@ -173,7 +174,7 @@ Fehler in dieser Fassung bitte [hier melden](https://github.com/Mrhexan/DubSync/
 ## Entwicklung
 
 ```bash
-.venv/bin/python tests          # alle Tests, etwa 4 Minuten
+.venv/bin/python tests          # alle Tests, etwa 6 Minuten
 .venv/bin/python tests sync     # nur eine Gruppe
 .venv/bin/python tools/genauigkeit.py   # misst, wie genau zugeordnet wird
 ```
