@@ -48,6 +48,7 @@ class Job:
     mux_mkv: bool = True
     video_path: str = ""         # "" = englische Quelle
     keep_orig: bool = True
+    tracks: tuple = ()           # Track Manager: gewünschte Spuren in Reihenfolge (siehe output.plan_tracks), leer = keep_orig
     default_audio: int = 0       # 0 = neue Spur, n = n-te Original-Tonspur
     out_name: str = ""           # "" = <englischer Name>.DE-angepasst
     track_title: str = ""         # "" = "<Sprache> (angepasst)"
@@ -2543,7 +2544,7 @@ def _first_picture(path, default):
     return min(ts) if ts else default
 
 
-def _verify_output(job, final, audio_files, video_info, n_subs, res, segs, log, P, eng_off=0.0):
+def _verify_output(job, final, audio_files, video_info, plan, res, segs, log, P, eng_off=0.0):
     """Die fertige Datei noch einmal einlesen und prüfen. Gibt dict(ok, lines, problems) zurück."""
     lines, problems = [], []
     try:
@@ -2552,8 +2553,7 @@ def _verify_output(job, final, audio_files, video_info, n_subs, res, segs, log, 
         return dict(ok=False, lines=[], problems=[f"Fertige Datei nicht lesbar: {e}"])
     if video_info is not None:
         exp_v = len(video_info["video"])
-        exp_a = len(audio_files) + (len(video_info["audio"]) if job.keep_orig else 0)
-        exp_s = n_subs + (len(video_info["subs"]) if job.keep_orig else 0)
+        exp_a, exp_s = len(plan[0]), len(plan[1])
         if len(info["video"]) != exp_v:
             pics = sum(1 for v in info["video"] if v["codec"] in ("mjpeg", "png", "bmp", "gif", "webp"))
             problems.append(f"{len(info['video'])} Videospur(en) statt {exp_v}" +
@@ -2566,15 +2566,20 @@ def _verify_output(job, final, audio_files, video_info, n_subs, res, segs, log, 
             problems.append(f"{len(info['audio'])} Tonspur(en) statt {exp_a}")
         if len(info["subs"]) != exp_s:
             problems.append(f"{len(info['subs'])} Untertitelspur(en) statt {exp_s}")
-        if job.keep_orig:           # Kennzeichen und Sprache der Originalspuren müssen erhalten sein
-            keep_ = {"forced", "comment", "hearing_impaired", "visual_impaired"}
-            for kind_, k0, what in (("audio", len(audio_files), "Tonspur"), ("subs", n_subs, "Untertitelspur")):
-                for o_, n_ in zip(video_info[kind_], info[kind_][k0:]):
-                    lost = keep_ & (set(o_.get("flags", ())) ^ set(n_.get("flags", ())))
-                    if lost:
-                        problems.append(f"{what} {o_['rel'] + 1} der Bildquelle: Kennzeichen verändert ({', '.join(sorted(lost))})")
-                    if TR.lang_from_tag(n_["lang"]) != TR.lang_from_tag(o_["lang"]) and o_["lang"] != "und" and not job.track_names:
-                        problems.append(f"{what} {o_['rel'] + 1} der Bildquelle: Sprache {n_['lang']} statt {o_['lang']}")
+        # Kennzeichen, Sprache und Name jeder Spur müssen so sein wie vorgesehen
+        keep_ = {"forced", "comment", "hearing_impaired", "visual_impaired"}
+        for kind_, xs, what in (("audio", plan[0], "Tonspur"), ("subs", plan[1], "Untertitelspur")):
+            for k_, (x_, n_) in enumerate(zip(xs, info[kind_]), 1):
+                o_ = video_info[kind_][x_["rel"]] if x_["new"] is None else {}
+                diff = keep_ & (set(x_["flags"]) ^ set(n_.get("flags", ())))
+                if diff:
+                    problems.append(f"{what} {k_}: Kennzeichen falsch ({', '.join(O.FLAG_NAMES[d_] for d_ in sorted(diff))})")
+                want = x_["lang"] or o_.get("lang", "und")
+                if want != "und" and TR.lang_from_tag(n_["lang"]) != TR.lang_from_tag(want):
+                    problems.append(f"{what} {k_}: Sprache {n_['lang']} statt {want}")
+                name_ = o_.get("title", "") if x_["title"] is None else x_["title"]
+                if n_["title"].strip() != name_.strip():
+                    problems.append(f"{what} {k_}: Name „{n_['title']}“ statt „{name_}“")
         nd = sum(1 for a in info["audio"] if a.get("default"))
         if nd != 1:
             problems.append(f"{nd} Tonspuren als Standard markiert (richtig wäre genau eine)")
@@ -2584,7 +2589,7 @@ def _verify_output(job, final, audio_files, video_info, n_subs, res, segs, log, 
     # Ein Durchlauf über alle Pakete: Zeitstempel der neuen Tonspur(en) (lückenlos, Beginn, Ende) und
     # Verzahnung aller Tonspuren mit dem Bild – bei Fehlern einmal neu zusammenfügen und erneut prüfen
     P(0.0, "Zeitstempel und Verzahnung werden geprüft")
-    tracks = [(i, a[2]) for i, a in enumerate(audio_files)]
+    tracks = [(i, x["title"]) for i, x in enumerate(plan[0]) if x["new"] is not None] if video_info is not None else [(0, "")]
     if video_info is not None:
         exp_start = eng_off
         vs0 = video_info["video"][0]["start_time"] - video_info["start_time"] if video_info["video"] else 0.0
@@ -2653,8 +2658,11 @@ def _verify_output(job, final, audio_files, video_info, n_subs, res, segs, log, 
             for a_rel, (t, pr) in bad.items():
                 problems.append(f"Zeitstempel von „{t}“: " + "; ".join(pr))
             lines += tl
-    xo = ff.read_all_mono(final, 0, A.AN_SR, expected_dur=res["E_dur"],
+    main = tracks[0][0]
+    xo = ff.read_all_mono(final, main, A.AN_SR, expected_dur=res["E_dur"],
                           progress=lambda f: P(0.3 + 0.5 * f, "Neue Tonspur wird eingelesen"))
+    if ff.read_note(final, main):
+        problems.append("Neue Tonspur: " + ff.read_note(final, main))
     dur = len(xo) / A.AN_SR
     if abs(dur - res["E_dur"]) > 0.25:
         problems.append(f"Neue Tonspur ist {ff.fmt_time(dur)} lang, der Film {ff.fmt_time(res['E_dur'])}")
@@ -2662,6 +2670,13 @@ def _verify_output(job, final, audio_files, video_info, n_subs, res, segs, log, 
         lines.append(f"Länge der neuen Tonspur stimmt ({ff.fmt_time(dur)}).")
     # überall Ton, wo welcher sein muss?
     envO = _envelope(xo)
+    if res.get("envE") is None or res.get("FE16") is None:       # Auftrag aus einem Projekt: Vergleichsdaten neu lesen
+        ea, da = (ff.probe(p_)["audio"][t_] for p_, t_ in ((job.en_path, job.en_track), (job.de_path, job.de_track)))
+        for k_, p_, a_, flt in (("E", job.en_path, ea, en_pre(job)), ("G", job.de_path, da, de_pre(job, res["ratio"], da))):
+            P(0.8 if k_ == "E" else 0.9, "Quellen werden zum Vergleich gelesen")
+            x_ = ff.read_all_mono(p_, a_["rel"], A.AN_SR, pre_filters=flt)
+            res["env" + k_], res["F" + k_ + "16"] = _envelope(x_), A.features(x_).astype(np.float16)
+        del x_
     eE, eG = res.get("envE"), res.get("envG")
     if eE is not None and eG is not None and len(envO):
         exp = np.full(len(envO), -120.0, np.float32)
@@ -3479,6 +3494,10 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             res = _analyze(job, ea, da, log, T, forced_ratio=newr)
             res["tempo_name"] = f"individuell ({float(newr):.6f})"
             slope = _fine(job, ea, da, res, SR, layout, C, log, T, want_speech, want_subs)
+        for p_, r_, n_ in ((job.en_path, ea["rel"], RN(job)), (job.de_path, da["rel"], AN(job))):
+            if ff.read_note(p_, r_):
+                warns.append(f"Quelle {n_} ({os.path.basename(p_)}): {ff.read_note(p_, r_)}.")
+                log("Achtung: " + warns[-1])
         if abs(slope) > 4e-6:
             warns.append(f"Restliche Tempoabweichung von {slope * 1e6:+.1f} ppm (≈ "
                          f"{abs(slope) * res['E_dur'] * 1000:.0f} ms über den Film).")
@@ -3735,9 +3754,13 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     log(f"Länge neue Spur: {ff.fmt_time(n_out / SR)} (Referenz: {ff.fmt_time(res['E_dur'])})")
 
     # --- Kapitel + MKV -----------------------------------------------------
-    final = audio_files[0][0]
+    final, plan = audio_files[0][0], None
     if video_info:
         T.begin("mux", "Video, Ton und Untertitel werden zusammengefügt")
+        plan = O.plan_tracks(video_info, audio_files, sub_files, job.keep_orig, job.default_audio,
+                             orig_names(job, video_info["audio"]), job.tracks)
+        if job.tracks:
+            log(f"Spuren nach Auswahl: {len(plan[0])} Ton, {len(plan[1])} Untertitel.")
         chap = None
         if job.chapters and inserts:
             chs = [(c["start"] - video_info["start_time"], c["title"] or f"Kapitel {i + 1}")
@@ -3755,15 +3778,14 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         meta = dict(job.mkv_ids or ())
         if job.mkv_title.strip():
             meta["title"] = job.mkv_title.strip()
-        O.mux_mkv(video_info, audio_files, eng_off, final, job.keep_orig, job.default_audio, sub_files,
-                  chap, progress=lambda f: T.update(f), meta=meta, orig_names=orig_names(job, video_info["audio"]))
+        O.mux_mkv(video_info, audio_files, eng_off, final, plan, sub_files, chap, progress=lambda f: T.update(f), meta=meta)
         T.update(1.0)
 
     # --- Kontrolle der fertigen Datei, unbenutzte Teile, Ampel ---------------
     T.begin("verify", "Fertige Datei wird eingelesen")
     log("Kontrolle der fertigen Datei:")
     try:
-        fc = _verify_output(job, final, audio_files, video_info, len(sub_files), res, segs, log,
+        fc = _verify_output(job, final, audio_files, video_info, plan, res, segs, log,
                             lambda f, txt="Fertige Datei wird geprüft": T.update(f, txt), eng_off)
     except ff.Cancelled:
         raise
@@ -3779,7 +3801,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         os.makedirs(prev_dir, exist_ok=True)
         for n, x_ in enumerate(res["dialog"][:20], 1):
             f_ = os.path.join(prev_dir, f"Dialog_{n:02d}.wav")
-            if CT.snippet(final, 0, (x_["a"] + x_["b"]) / 2, f_, start=eng_off if video_info else 0.0):
+            if CT.snippet(final, next(i_ for i_, p_ in enumerate(plan[0]) if p_["new"] == 0) if plan else 0, (x_["a"] + x_["b"]) / 2, f_, start=eng_off if video_info else 0.0):
                 x_["wav"] = f_
     done = [final] if video_info else [a[0] for a in audio_files] + [s_[0] for s_ in sub_files]
     done = [_deliver(p_, os.path.join(job.out_dir, os.path.basename(p_)), not fc["ok"]) for p_ in done]

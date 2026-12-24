@@ -278,6 +278,22 @@ def describe_sub(s):
 # Kopien der Tonspuren in kleinen Zwischendateien: (Pfad, Spur) -> Zwischendatei.
 # Die großen Videodateien werden so nur einmal gelesen; alle weiteren Durchgänge lesen die kleine Kopie.
 AUDIO_CACHE = {}
+# Was beim Lesen einer Tonspur auffiel: (Pfad, Spur) -> dict(n=Fehlermeldungen, sample=Beispiel, missing=fehlende Sekunden)
+READ_NOTES = {}
+
+
+def read_note(path, a_rel):
+    """Lesefehler einer Tonspur als Satz oder None."""
+    r = READ_NOTES.get(_cache_key(path, a_rel))
+    if not r:
+        return None
+    out = []
+    if r["missing"]:
+        out.append(f"am Ende fehlen {fmt_time(r['missing'], ms=False)} gegenüber der angegebenen Länge, die Datei ist vermutlich unvollständig")
+    if r["n"]:
+        n = f"mindestens {r['n']}" if r["n"] >= 200 else str(r["n"])
+        out.append(f"{n} beschädigte Stelle(n) beim Lesen des Tons (ffmpeg: „{r['sample']}“)")
+    return " und ".join(out)
 
 
 def _cache_key(path, a_rel):
@@ -469,6 +485,14 @@ def read_all_mono(path, a_rel, sr, pre_filters=(), expected_dur=None, progress=N
     finally:
         err = st.errors()
         st.close()
+    lines = [x.strip() for x in err.splitlines() if x.strip()]
+    miss = (expected_dur or 0) - total / sr
+    miss = miss if miss > max(5.0, 0.005 * (expected_dur or 0)) else 0.0
+    if copy_to is not None or cached_audio(path, a_rel)[0] == path:     # eine Kopie hat ihre Fehler schon gemeldet
+        if lines or miss:
+            READ_NOTES[_cache_key(path, a_rel)] = dict(n=len(lines), missing=miss, sample=anon(lines[0])[:120] if lines else "")
+        else:
+            READ_NOTES.pop(_cache_key(path, a_rel), None)
     if total == 0:
         raise RuntimeError(f"Konnte keine Tondaten aus {os.path.basename(path)} lesen.\n{err}")
     dbg(f"[Lesen] {os.path.basename(path)} Spur a:{a_rel}: {total} Samples @ {sr} Hz = {total / sr:.3f} s"

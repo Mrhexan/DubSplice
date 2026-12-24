@@ -167,17 +167,14 @@ def write_chapters(path, chapters, total):
 # ---------------------------------------------------------------------------
 # MKV
 # ---------------------------------------------------------------------------
-def mux_mkv(video_info, audios, offset, out_path, keep_orig, default_audio=0, subs=(),
-            chapters_path=None, progress=None, meta=None, orig_names=None):
-    """audios: [(pfad, sprache3, titel)] – neue Spuren (erste = Haupt-Spur).
+def mux_mkv(video_info, audios, offset, out_path, plan, subs=(), chapters_path=None, progress=None, meta=None):
+    """audios: [(pfad, sprache3, titel)] – neue Spuren (erste = Haupt-Spur). plan: siehe plan_tracks.
     meta: zusätzliche Datei-Angaben, z. B. {"title": "…", "IMDB": "tt…", "TMDB": "tv/1428"}.
-    orig_names: {rel: (sprache3 oder None, titel)} – Original-Tonspuren umbenennen.
-    default_audio: 0 = erste neue Spur, n = n-te Original-Tonspur (1-basiert).
-    subs: [(srt-pfad, sprache3, titel, forced)]; die erste Forced-Spur wird Standard."""
+    subs: [(srt-pfad, sprache3, titel, forced)]."""
     vp = video_info["path"]
     P = progress or (lambda f: None)
     side = None
-    if keep_orig and video_info["subs"]:
+    if any(x["new"] is None for x in plan[1]):
         # Original-Untertitel zuerst in eine kleine Zwischendatei: Liest ffmpeg sie aus der großen
         # Videodatei, wartet es dort auf den nächsten Untertitel und schreibt die neue Tonspur als
         # Block weit hinten in die Datei – Player bleiben dann hängen (Fehler bis 1.9.1).
@@ -193,83 +190,155 @@ def mux_mkv(video_info, audios, offset, out_path, keep_orig, default_audio=0, su
                 os.remove(side)
             raise
     try:
-        _mux(video_info, audios, offset, out_path, keep_orig, default_audio, subs, chapters_path,
-             (lambda f: P(0.3 + 0.7 * f)) if side else P, side, meta, orig_names)
+        _mux(video_info, audios, offset, out_path, plan, subs, chapters_path,
+             (lambda f: P(0.3 + 0.7 * f)) if side else P, side, meta)
     finally:
         if side and os.path.exists(side):
             os.remove(side)
 
 
 def _flags(stream, default):
-    """Kennzeichen einer Originalspur (Kommentar, Forced, Hörgeschädigte …) für ffmpeg, Standard neu festgelegt."""
-    f = [x for x in stream.get("flags", ()) if x not in ("default", "attached_pic")] + (["default"] if default else [])
-    return "+".join(f) or "0"
+    """Kennzeichen einer Originalspur (Kommentar, Forced, Hörgeschädigte …), Standard neu festgelegt."""
+    return [x for x in stream.get("flags", ()) if x not in ("default", "attached_pic")] + (["default"] if default else [])
 
 
-def _mux(video_info, audios, offset, out_path, keep_orig, default_audio, subs, chapters_path, P, side,
-         meta=None, orig_names=None):
-    vp = video_info["path"]
+FLAG_NAMES = {"comment": "Kommentar", "forced": "Forced", "hearing_impaired": "Hörgeschädigte", "visual_impaired": "Audiodeskription"}
+
+
+def clean_tracks(raw, info):
+    """Auswahl aus Browser, Fenster oder Kommandozeile prüfen und vereinheitlichen (siehe plan_tracks). ValueError bei Unsinn."""
+    from . import translate as TR
+    out, seen = [], set()
+    for t in raw or ():
+        kind = t.get("kind")
+        n = {"new": 1, "audio": len(info["audio"]), "sub": len(info["subs"])}.get(kind)
+        rel = int(t.get("rel") or 0)
+        if n is None or not 0 <= rel < n:
+            raise ValueError("Diese Spur gibt es nicht.")
+        if (kind, rel) in seen:
+            raise ValueError("Eine Spur ist doppelt ausgewählt.")
+        seen.add((kind, rel))
+        x = dict(kind=kind, rel=rel, default=bool(t.get("default")))
+        if t.get("title") is not None:
+            x["title"] = " ".join(str(t["title"]).split())[:200]
+        if t.get("lang"):
+            if t["lang"] not in TR.BY_CODE:
+                raise ValueError("Unbekannte Sprache.")
+            x["lang"] = TR.iso3(t["lang"])
+        if t.get("flags") is not None:
+            if any(f not in FLAG_NAMES for f in t["flags"]):
+                raise ValueError("Unbekanntes Kennzeichen.")
+            # was hier nicht einstellbar ist (z. B. „Originalsprache“), bleibt erhalten
+            old = info["audio" if kind == "audio" else "subs"][rel]["flags"] if kind != "new" else []
+            x["flags"] = [f for f in old if f not in FLAG_NAMES and f not in ("default", "attached_pic")] + list(dict.fromkeys(t["flags"]))
+        out.append(x)
+    if out and ("new", 0) not in seen:
+        raise ValueError("Die neue Tonspur muss dabei sein.")
+    return tuple(out)
+
+
+def track_list(info):
+    """Spuren einer Datei für die Auswahl: [dict(kind, rel, text, title, lang, flags, default)]"""
+    from . import translate as TR
+    out = []
+    for kind, xs in (("audio", info["audio"]), ("sub", info["subs"])):
+        for x in xs:
+            ch = {1: "Mono", 2: "Stereo", 6: "5.1", 8: "7.1"}.get(x.get("channels"), "")
+            what = {"subrip": "Text (SRT)", "ass": "Text (ASS)", "mov_text": "Text", "dvd_subtitle": "Bild (DVD)",
+                    "hdmv_pgs_subtitle": "Bild (Blu-ray)"}.get(x["codec"], x["codec"].upper())
+            out.append(dict(kind=kind, rel=x["rel"], text=f"{what} {ch}".strip(), title=x["title"], lang=TR.lang_from_tag(x["lang"]) or "",
+                            flags=[f for f in x["flags"] if f in FLAG_NAMES], default=x["default"]))
+    return out
+
+
+def plan_tracks(video_info, audios, subs=(), keep_orig=True, default_audio=0, orig_names=None, tracks=()):
+    """Welche Spuren die Datei in welcher Reihenfolge bekommt: (Ton, Untertitel), je Spur
+    dict(new=Nummer der neuen Spur oder None, rel=Originalspur oder None, lang, title, flags). lang/title None = wie im Original.
+
+    tracks: Auswahl aus dem Track Manager, in der gewünschten Reihenfolge: dict(kind="new"|"audio"|"sub", rel, title, lang,
+    flags, default). Nur Genanntes kommt mit; neue Untertitel stehen immer vorn, weitere neue Tonspuren direkt hinter der ersten."""
+    new = [dict(new=n, rel=None, lang=a[1], title=a[2], flags=[]) for n, a in enumerate(audios)]
+    A, S = [], []
+    if tracks:
+        dflt = None
+        for t in tracks:
+            if t["kind"] == "new":
+                if new[0] in A:
+                    continue
+                new[0].update({k: t[k] for k in ("title", "lang") if t.get(k)})
+                new[0]["flags"] = [f for f in t.get("flags") or () if f != "default"]
+                A += new
+                got = new[0]
+            else:
+                src = video_info["audio" if t["kind"] == "audio" else "subs"]
+                if not 0 <= t["rel"] < len(src) or any(x["rel"] == t["rel"] for x in (A if t["kind"] == "audio" else S)):
+                    continue
+                o = src[t["rel"]]
+                lang, title = (orig_names or {}).get(t["rel"], (None, None)) if t["kind"] == "audio" else (None, None)
+                got = dict(new=None, rel=t["rel"], lang=t.get("lang") or lang, title=title if t.get("title") is None else t["title"],
+                           flags=[f for f in t["flags"] if f != "default"] if t.get("flags") is not None else _flags(o, False))
+                (A if t["kind"] == "audio" else S).append(got)
+            if t.get("default"):
+                if t["kind"] == "sub":
+                    got["flags"].append("default")
+                elif dflt is None:
+                    dflt = got
+        if new[0] not in A:
+            A = new + A
+        (dflt or new[0])["flags"].append("default")
+    else:
+        A = list(new)
+        if keep_orig:
+            for a in video_info["audio"]:
+                lang, title = (orig_names or {}).get(a["rel"], (None, None))
+                A.append(dict(new=None, rel=a["rel"], lang=lang, title=title, flags=_flags(a, False)))
+            S = [dict(new=None, rel=s["rel"], lang=None, title=None, flags=_flags(s, s["default"])) for s in video_info["subs"]]
+        k = len(audios) + default_audio - 1 if default_audio else 0
+        A[k if 0 <= k < len(A) else 0]["flags"].append("default")
+    ns = [dict(new=n, rel=None, lang=x[1], title=x[2], flags=["forced"] if x[3] else []) for n, x in enumerate(subs)]
+    first = next((x for x in ns if x["flags"]), None)
+    if first:                           # eine neue Forced-Spur ist der Standard, sonst bleibt er, wo er war
+        first["flags"].append("default")
+        for x in S:
+            x["flags"] = [f for f in x["flags"] if f != "default"]
+    return A, ns + S
+
+
+def _mux(video_info, audios, offset, out_path, plan, subs, chapters_path, P, side, meta=None):
     # AVI (DivX/Xvid mit B-Bildern) hat Bilder ohne Zeitstempel – die nimmt das MKV-Format nicht an
-    cmd = [ff.FFMPEG, "-v", "error", "-y", "-fflags", "+genpts", "-i", vp]
-    idx = 1
-    a_idx = []
-    for pth, lang, title in audios:
+    cmd = [ff.FFMPEG, "-v", "error", "-y", "-fflags", "+genpts", "-i", video_info["path"]]
+    n_in = 1
+    a0 = n_in
+    for pth, _, _ in audios:
         cmd += ["-itsoffset", f"{offset:.6f}", "-i", pth]
-        a_idx.append(idx)
-        idx += 1
-    s_idx = []
+        n_in += 1
+    s0 = n_in
     for sub in subs:
         cmd += ["-itsoffset", f"{offset:.6f}", "-i", sub[0]]
-        s_idx.append(idx)
-        idx += 1
-    side_idx = None
+        n_in += 1
+    side_idx = chap_idx = None
     if side:
         cmd += ["-i", side]
-        side_idx = idx
-        idx += 1
-    chap_idx = None
+        side_idx, n_in = n_in, n_in + 1
     if chapters_path:
         cmd += ["-i", chapters_path]
-        chap_idx = idx
-        idx += 1
+        chap_idx, n_in = n_in, n_in + 1
     cmd += ["-map", "0:V?"]   # V = echtes Video, ohne Coverbilder (sonst bleibt der Ton in Playern stumm)
-    for ai in a_idx:
-        cmd += ["-map", f"{ai}:a"]
-    if keep_orig:
-        cmd += ["-map", "0:a?"]
-    for si in s_idx:
-        cmd += ["-map", f"{si}:s"]
-    if side_idx is not None:
-        cmd += ["-map", f"{side_idx}:s"]
+    A, S = plan
+    for x in A:
+        cmd += ["-map", f"0:a:{x['rel']}" if x["new"] is None else f"{a0 + x['new']}:a"]
+    for x in S:
+        cmd += ["-map", f"{side_idx}:s:{x['rel']}" if x["new"] is None else f"{s0 + x['new']}:s"]
     cmd += ["-map", "0:t?", "-c", "copy"]
     if chap_idx is not None:
         cmd += ["-map_chapters", str(chap_idx)]
-    for n in range(len(audios)):
-        cmd += [f"-disposition:a:{n}", "0"]
-    for n, (pth, lang, title) in enumerate(audios):
-        cmd += [f"-metadata:s:a:{n}", f"language={lang}", f"-metadata:s:a:{n}", f"title={title}"]
-    n_orig = len(video_info["audio"]) if keep_orig else 0
-    for rel, (lang, title) in (orig_names or {}).items():
-        if rel < n_orig:
-            n = len(audios) + rel
-            cmd += ([f"-metadata:s:a:{n}", f"language={lang}"] if lang else []) + [f"-metadata:s:a:{n}", f"title={title}"]
-    if not (0 <= default_audio <= n_orig):
-        default_audio = 0
-    out_a = 0 if default_audio == 0 else len(audios) + default_audio - 1
-    for a in video_info["audio"][:n_orig]:
-        n = len(audios) + a["rel"]
-        cmd += [f"-disposition:a:{n}", _flags(a, n == out_a)]
-    if out_a < len(audios):
-        cmd += [f"-disposition:a:{out_a}", "default"]
-    if side_idx is not None:
-        for s in video_info["subs"]:        # Standard bleibt, außer eine neue Forced-Spur übernimmt das
-            cmd += [f"-disposition:s:{len(subs) + s['rel']}", _flags(s, s["default"] and not any(x[3] for x in subs))]
-    if s_idx:
-        first_forced = next((n for n, x in enumerate(subs) if x[3]), None)
-        for n, (pth, lang, title, forced) in enumerate(subs):
-            disp = ("forced+default" if n == first_forced else "forced") if forced else "0"
-            cmd += [f"-disposition:s:{n}", disp, f"-metadata:s:s:{n}", f"language={lang}",
-                    f"-metadata:s:s:{n}", f"title={title}"]
+    for kind, xs in (("a", A), ("s", S)):
+        for n, x in enumerate(xs):
+            cmd += [f"-disposition:{kind}:{n}", "+".join(dict.fromkeys(x["flags"])) or "0"]
+            if x["lang"]:
+                cmd += [f"-metadata:s:{kind}:{n}", f"language={x['lang']}"]
+            if x["title"] is not None:
+                cmd += [f"-metadata:s:{kind}:{n}", f"title={x['title']}"]
     for k, v in (meta or {}).items():
         if v:
             cmd += ["-metadata", f"{k}={v}"]

@@ -89,9 +89,60 @@ function drawSecond() {
     h("button", { type: "button", onclick: open }, "Andere wählen"),
     h("button", { type: "button", className: "quiet", onclick: () => { pick.de2 = null; drawSecond(); } }, "Entfernen")));
 }
+// ---------------------------------------------------------------- Spuren der neuen Datei
+let tracks = [], tracksTouched = false;
+function resetTracks() {
+  tracksTouched = false;
+  const on = $("keep_orig").checked;
+  tracks = !pick.en?.tracks.length ? [] : [{ kind: "new", rel: 0, on: true, title: "", lang: "", flags: [], default: true, src: {} },
+    ...pick.en.tracks.map(t => ({ ...t, flags: [...t.flags], on, default: t.kind === "sub" && t.default, src: t }))];
+  drawTracks();
+}
+function drawTracks(focus) {
+  $("tracks-box").hidden = !tracks.length || !$("mux_mkv").checked;
+  const n = k => tracks.filter(t => t.on && t.kind !== "sub" === k).length;
+  $("tracks-sum").textContent = `${n(true)} Ton, ${n(false)} Untertitel${tracksTouched ? ", eigene Auswahl" : ""}`;
+  $("tracks-reset").hidden = !tracksTouched;
+  const change = (fn, key) => () => { fn(); tracksTouched = true; drawTracks(key); };
+  $("tracks").replaceChildren(...tracks.map((t, i) => {
+    const sub = t.kind === "sub", isNew = t.kind === "new", id = t.kind + t.rel, same = o => o && (o.kind === "sub") === sub;
+    const name = isNew ? "Neue Tonspur" : `${sub ? "Untertitel" : "Originalton"} ${t.rel + 1}`;
+    // Verschieben nur unter seinesgleichen: Ton steht in der Datei immer vor den Untertiteln
+    const go = d => { [tracks[i], tracks[i + d]] = [tracks[i + d], tracks[i]]; };
+    const btn = (d, label, sign) => h("button", { type: "button", id: `mv${d}-${id}`, disabled: !same(tracks[i + d]), "aria-label": `${name} ${label}`, title: label,
+      onclick: change(() => go(d), `mv${d}-${id}`) }, sign);
+    const flag = f => h("label", {}, h("input", { type: "checkbox", id: `${f}-${id}`, checked: t.flags.includes(f), disabled: !t.on,
+      onchange: change(() => { t.flags = t.flags.includes(f) ? t.flags.filter(x => x !== f) : [...t.flags, f]; }, `${f}-${id}`) }), conf.flags[f]);
+    return h("li", { className: [isNew ? "new" : "", t.on ? "" : "out"].join(" ").trim() },
+      h("input", { type: "checkbox", id: "on-" + id, checked: t.on, disabled: isNew, "aria-label": `${name} übernehmen`,
+        onchange: change(() => { t.on = !t.on; if (!t.on && t.default) { t.default = false; if (!sub) tracks.find(x => x.kind === "new").default = true; } }, "on-" + id) }),
+      h("span", {}, h("strong", {}, name), " ", h("span", { className: "soft" }, isNew ? "" : t.text)),
+      h("input", { type: "text", value: t.title, disabled: !t.on, spellcheck: false, placeholder: isNew ? "Name wie eingestellt" : "Ohne Namen", "aria-label": `Name: ${name}`,
+        oninput: e => { t.title = e.target.value; tracksTouched = true; $("tracks-reset").hidden = false; } }),
+      h("select", { disabled: !t.on, "aria-label": `Sprache: ${name}`, onchange: e => { t.lang = e.target.value; tracksTouched = true; $("tracks-reset").hidden = false; } },
+        ...(isNew ? [h("option", { value: "" }, "Wie oben")] : t.src.lang ? [] : [h("option", { value: "" }, "Unbekannt")]),
+        ...(isNew ? [] : conf.langs).map(([c, l]) => h("option", { value: c, selected: c === t.lang }, l))),
+      h("span", { className: "move" }, btn(-1, "nach oben", "↑"), btn(1, "nach unten", "↓")),
+      h("div", { className: "flags" }, h("label", {}, h("input", { type: "checkbox", id: "std-" + id, checked: t.default, disabled: !t.on || (!sub && t.default),
+        onchange: change(() => { const v = !t.default; tracks.filter(same).forEach(o => { o.default = false; }); t.default = v; }, "std-" + id) }), "Standard im Player"),
+        ...(isNew ? [] : sub ? ["forced", "hearing_impaired", "comment"] : ["comment", "visual_impaired"]).map(flag)));
+  }));
+  if (focus) { const e = $(focus); if (e && !e.disabled) e.focus(); else if (focus.startsWith("mv")) $(focus.replace(/^mv(-?)1/, (m, s) => s ? "mv1" : "mv-1"))?.focus(); }
+}
+// Nur Geändertes mitschicken: Was unverändert ist, übernimmt DubSync Bit für Bit aus der Quelle
+function trackData() {
+  const s = JSON.stringify;
+  return tracks.filter(t => t.on).map(t => ({ kind: t.kind, rel: t.rel, default: t.default,
+    title: t.kind === "new" ? t.title || null : t.title === t.src.title ? null : t.title,
+    lang: t.kind === "new" || t.lang === t.src.lang ? null : t.lang, flags: t.kind === "new" || s(t.flags) === s(t.src.flags) ? null : t.flags }));
+}
+$("tracks-reset").addEventListener("click", resetTracks);
+$("keep_orig").addEventListener("change", resetTracks);
+$("mux_mkv").addEventListener("change", () => drawTracks());
 async function choose(w, path) {
   const f = await get("inspect", { path });
   pick[w] = f;
+  if (w === "en") resetTracks();
   track[w] = (f.audio.find(a => a.lang === lang[w]) || f.audio[0]).rel;
   if (w === "de") {
     document.querySelector(`input[name=tv][value="${f.tv ? 1 : 0}"]`).checked = true;
@@ -130,6 +181,7 @@ $("new").addEventListener("submit", async ev => {
   const d = { en_path: pick.en.path, de_path: pick.de.path, en_track: track.en, de_track: track.de, ref_lang: lang.en, adj_lang: lang.de,
     out_name: $("out_name").value, out_dir: $("out_dir").value,
     tv_recording: document.querySelector("input[name=tv]:checked").value === "1" };
+  if (tracksTouched && tracks.length) d.tracks = trackData();
   if (pick.de2) { d.de2_path = pick.de2.path; d.de2_track = track.de2; }
   for (const k of SELECTS) d[k] = $(k).value;
   for (const k of BOXES) d[k] = $(k).checked;
@@ -137,6 +189,7 @@ $("new").addEventListener("submit", async ev => {
   try {
     await post("add", d);
     pick.en = pick.de = pick.de2 = null;
+    resetTracks();
     nameTouched = dirTouched = false;
     $("out_name").value = $("out_dir").value = $("tv-hint").textContent = "";
     conf.last_dir = (await get("config")).last_dir;

@@ -1,8 +1,9 @@
 """Kommandozeile (für Tests und Stapelbetrieb ohne Fenster)."""
 import argparse
+import re
 import sys
 
-from . import dvd, ff
+from . import dvd, ff, output as O
 from .pipeline import Job, run_job
 
 
@@ -20,6 +21,8 @@ def boost(x):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
+    if argv and argv[0] == "--list-tracks":
+        return list_tracks(argv[1:])
     if argv and argv[0] == "--compare":
         return compare(argv[1:])
     if argv and argv[0] == "--dvd-list":
@@ -47,6 +50,9 @@ def main(argv=None):
     ap.add_argument("--channels", default="auto")
     ap.add_argument("--bitrate", default="")
     ap.add_argument("--no-mkv", action="store_true")
+    ap.add_argument("--tracks", default="", metavar="LISTE",
+                    help="nur diese Spuren, in dieser Reihenfolge: neu = neue Tonspur, a0 a1 … Originalton, s0 s1 … Untertitel "
+                         "(Nummern: --list-tracks DATEI). Stern = Standard, =Name umbenennen. Beispiel: neu*,a0=Englisch,s2")
     ap.add_argument("--subs-file", default="")
     ap.add_argument("--subs-track", type=int, default=None)
     ap.add_argument("--subs-auto", default="", help="Sprachen für automatische Untertitel, z. B. de,fr")
@@ -75,7 +81,13 @@ def main(argv=None):
         a.de2 = dvd.resolve(a.de2, print)
     except dvd.DvdError as e:
         ap.exit(2, f"{e}\n")
-    job = Job(de2_path=a.de2, de2_track=a.de2_track, restore=a.restore, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
+    tracks = ()
+    if a.tracks:
+        try:
+            tracks = O.clean_tracks(parse_tracks(a.tracks), ff.probe(a.en))
+        except ValueError as e:
+            ap.exit(2, f"--tracks: {e}\n")
+    job = Job(tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, restore=a.restore, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
               fmt=a.format, channels=a.channels, bitrate=a.bitrate, mux_mkv=not a.no_mkv,
               speech_cuts=not a.no_speech, speech_ext_s=a.ext, whisper_model=a.whisper_model,
               deepl_key=a.deepl_key, ref_lang=a.ref_lang, adj_lang=a.adj_lang, track_names=a.track_names, err_mode=a.err_mode,
@@ -102,6 +114,28 @@ def main(argv=None):
     job.debug = a.debug
     r = run_job(job, print, prog, debug=(lambda m: print(m, file=sys.stderr)) if a.debug else None)
     return r
+
+
+def parse_tracks(text):
+    out = []
+    for part in text.split(","):
+        m = re.fullmatch(r"(?:(neu)|([as])(\d+))(\*?)(?:=(.*))?", part.strip())
+        if not m:
+            raise ValueError(f"„{part.strip()}“ verstehe ich nicht (erlaubt: neu, a0, s0, mit * und =Name).")
+        out.append(dict(kind="new" if m[1] else "audio" if m[2] == "a" else "sub", rel=int(m[3] or 0), default=bool(m[4]), title=m[5]))
+    return out
+
+
+def list_tracks(argv):
+    """dubsync --list-tracks DATEI – Spuren für --tracks anzeigen."""
+    ap = argparse.ArgumentParser(prog="dubsync --list-tracks")
+    ap.add_argument("path")
+    a = ap.parse_args(argv)
+    for t in O.track_list(ff.probe(a.path)):
+        more = [t["lang"] or "Sprache unbekannt", f"„{t['title']}“" if t["title"] else "", *(O.FLAG_NAMES[f] for f in t["flags"]),
+                "Standard" if t["default"] else ""]
+        print(f"{'a' if t['kind'] == 'audio' else 's'}{t['rel']}  {t['text']}, {', '.join(x for x in more if x)}")
+    return 0
 
 
 def dvd_list(argv):

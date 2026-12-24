@@ -205,7 +205,7 @@ def inspect(path):
     return dict(path=path, name=os.path.basename(path), dir=os.path.dirname(path), duration=info["duration"],
                 video=f"{v['codec'].upper()}, {v['width']} × {v['height']}" if v else None, tv=tv, tv_why=why,
                 audio=[dict(rel=a["rel"], text=ff.describe_audio(a), lang=TR.lang_from_tag(a["lang"]))
-                       for a in info["audio"]])
+                       for a in info["audio"]], tracks=O.track_list(info) if v else [])
 
 
 def open_path(path, reveal=False):
@@ -709,6 +709,11 @@ def make_job(d):
         raise Problem("Der Dateiname ist ungültig.")
     if kw.get("mux_mkv", True) and not en["video"]:
         kw["mux_mkv"] = False           # Referenz ist nur eine Tonspur
+    if d.get("tracks") and kw.get("mux_mkv", True):
+        try:
+            kw["tracks"] = O.clean_tracks(d["tracks"], ff.probe(en["path"]))
+        except (ValueError, TypeError, AttributeError) as e:
+            raise Problem(f"Spuren der neuen Datei: {e}") from None
     data = _read_json(_data_file("browser_einstellungen.json"))
     data.update({k: kw[k] for k in KEEP if k in kw and k in d}, last_dir=en["dir"])
     if "mux_mkv" in d:
@@ -730,7 +735,7 @@ def config():
     except RuntimeError as e:
         problem = str(e)
     return dict(version=VERSION, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES,
-                langs=[[l[1], l[0]] for l in TR.LANGS], problem=problem)
+                langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, problem=problem)
 
 
 # ---------------------------------------------------------------------------- Server

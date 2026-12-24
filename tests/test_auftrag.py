@@ -1,0 +1,102 @@
+"""Ganze Aufträge mit Bild: Abbruch, Fehler, Mängel und die Schlusskontrolle."""
+import os
+from unittest import main, mock
+
+import numpy as np
+from hilfe import FLAC, SR, Fall, O, ff, ffmpeg, film, job, run, write
+from dubsync import pipeline as PL
+
+
+class Auftrag(Fall):
+    def setUp(self):
+        super().setUp()
+        en, de = film(3)
+        en, de = en[:40 * SR], de[:40 * SR]
+        write(self.path("en.flac"), en)
+        self.de = write(self.path("de.flac"), np.concatenate([de[:20 * SR], de[24 * SR:]]))
+        with open(self.path("u.srt"), "w", encoding="utf-8") as f:
+            f.write("1\n00:00:01,000 --> 00:00:02,000\nText\n")
+        self.en = self.path("film.mkv")
+        ffmpeg("-f", "lavfi", "-i", "testsrc=s=160x120:r=25:d=40", "-i", self.path("en.flac"), "-i", self.path("en.flac"), "-i",
+               self.path("u.srt"), "-map", "0", "-map", "1", "-map", "2", "-map", "3", "-c:v", "libx264", "-preset", "ultrafast", "-c:a",
+               "copy", "-disposition:a:1", "comment", "-disposition:s:0", "hearing_impaired", "-metadata:s:a:0", "language=eng",
+               "-default_mode", "infer_no_subs", self.en)
+        self.out = self.path("ziel")
+        os.makedirs(self.out)
+        run(self.job(out_name="plan"))              # einmal analysieren, danach nur noch schreiben
+        self.plan = self.path("plan.dubsync.json")
+        os.replace(os.path.join(self.out, "plan.dubsync.json"), self.plan)
+        for n in os.listdir(self.out):
+            os.remove(os.path.join(self.out, n))
+        self.old = os.path.join(self.out, "x.mkv")
+        with open(self.old, "w", encoding="utf-8") as f:
+            f.write("alt")
+
+    def job(self, **k):
+        return job(self.en, self.de, self.out, **dict(dict(mux_mkv=True, out_name="x"), **k))
+
+    def alt_heil(self):
+        with open(self.old, "rb") as f:
+            self.assertEqual(f.read(3), b"alt")
+
+    def test_abbruch_laesst_alles_wie_es_war(self):
+        for step in ("Neue Tonspur", "MKV erstellen", "Fertige Datei"):
+            with self.subTest(step):
+                with self.assertRaises(ff.Cancelled):
+                    run(self.job(project_file=self.plan), step)
+                ff.CANCEL.clear()
+                self.alt_heil()
+                self.assertEqual(os.listdir(self.out), ["x.mkv"])
+
+    def test_schreibfehler(self):
+        with mock.patch.object(O, "mux_mkv", side_effect=RuntimeError("Platte voll")), self.assertRaises(RuntimeError):
+            run(self.job(project_file=self.plan))
+        self.alt_heil()
+        self.assertEqual(os.listdir(self.out), ["x.mkv"])
+
+    def test_maengel_ersetzen_nichts(self):
+        with mock.patch.object(PL, "_verify_output", return_value=dict(ok=False, lines=[], problems=["Test"])):
+            r, _ = run(self.job(project_file=self.plan))
+        self.alt_heil()
+        self.assertEqual(os.path.basename(r["output"]), "x (neu).mkv")
+
+    def test_name_wie_quelle(self):
+        with self.assertRaisesRegex(RuntimeError, "derselbe"):
+            run(self.job(project_file=self.plan, out_dir=self.dir, out_name="film"))
+
+    def test_fertige_datei(self):
+        r, log = run(self.job(project_file=self.plan))
+        self.assertTrue(r["res"]["final_check"]["ok"], r["res"]["final_check"]["problems"])
+        self.assertEqual(r["output"], self.old)
+        info = ff.probe(self.old)
+        self.assertEqual([sorted(a["flags"]) for a in info["audio"]], [["default"], [], ["comment"]])
+        self.assertEqual([s["flags"] for s in info["subs"]], [["hearing_impaired"]])
+
+    def test_auswahl_neue_spur_hinten(self):
+        """Steht die neue Spur nicht vorn, muss die Schlusskontrolle trotzdem die richtige prüfen."""
+        r, _ = run(self.job(project_file=self.plan, tracks=(dict(kind="audio", rel=0), dict(kind="new", title="Neu", default=True))))
+        self.assertTrue(r["res"]["final_check"]["ok"], r["res"]["final_check"]["problems"])
+        self.assertEqual([(a["title"], a["default"]) for a in ff.probe(self.old)["audio"]], [("", False), ("Neu", True)])
+
+    def test_kontrolle_findet_fehler(self):
+        """Absichtlich falsch geschriebene Dateien müssen auffallen."""
+        mux = O.mux_mkv
+
+        def spoil(change):
+            def f(info, audios, off, path, plan, *a, **k):
+                return mux(info, *change(audios, off, plan)[:2], path, change(audios, off, plan)[2], *a, **k)
+            return f
+        strip = lambda p: ([dict(x, flags=[f for f in x["flags"] if f == "default"]) for x in p[0]], p[1])
+        silent = self.path("stumm.flac")
+        ffmpeg("-i", self.path("en.flac"), "-af", "volume=0:enable='between(t,8,12)'", silent)
+        for name, change, text in (("Kennzeichen", lambda a, o, p: (a, o, strip(p)), "Kennzeichen"),
+                                   ("Spur fehlt", lambda a, o, p: (a, o, (p[0][:-1], p[1])), "statt 3"),
+                                   ("falscher Ton", lambda a, o, p: ([(silent, *a[0][1:])], o, p), "Stumm|passt nicht")):
+            with self.subTest(name), mock.patch.object(O, "mux_mkv", spoil(change)):
+                r, _ = run(self.job(project_file=self.plan, out_name="y"))
+                self.assertRegex("; ".join(r["res"]["final_check"]["problems"]), text)
+                self.assertEqual(r["ampel"][0], "rot")
+
+
+if __name__ == "__main__":
+    main()

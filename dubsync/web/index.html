@@ -46,7 +46,12 @@
       <span id="tv-hint" class="soft"></span>
     </fieldset>
 
-    <details>
+    <details id="tracks-box" hidden>
+      <summary>Spuren der neuen Datei <span id="tracks-sum" class="soft"></span></summary>
+      <ul id="tracks"></ul>
+      <button type="button" class="quiet" id="tracks-reset" hidden>Zurück zur Vorgabe</button>
+    </details>
+    <details id="more">
       <summary>Weitere Einstellungen</summary>
       <div class="checks">
         <label><input type="checkbox" id="review"> Vor dem Schreiben unsichere Stellen zeigen</label>

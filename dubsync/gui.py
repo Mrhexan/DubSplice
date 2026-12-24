@@ -107,6 +107,158 @@ class TitleDialog(tk.Toplevel):
             self.destroy()
 
 
+class TracksDialog(tk.Toplevel):
+    """Track Manager: Spuren der neuen Datei wählen, ordnen, benennen und kennzeichnen. result: Auswahl für
+    output.plan_tracks, () = Vorgabe, None = abgebrochen."""
+
+    def __init__(self, master, info, chosen, keep_orig, default_audio):
+        super().__init__(master)
+        self.title("Spuren der neuen Datei")
+        self.result, self.info, self.busy = None, info, False
+        self.transient(master)
+        self.start = (keep_orig, default_audio)
+        self.names = {c: n for n, c, *_ in TR.LANGS}
+        self._fill(chosen)
+        ttk.Label(self, text="Häkchen setzen mit Doppelklick oder Leertaste. Ton steht in der Datei immer vor den Untertiteln.",
+                  padding=(10, 10, 10, 4)).pack(anchor="w")
+        self.tree = ttk.Treeview(self, columns=("what", "name", "lang", "flags"), height=min(14, len(self.rows) + 1), selectmode="browse")
+        for c, t, w in (("#0", "Übernehmen", 90), ("what", "Spur", 250), ("name", "Name", 230), ("lang", "Sprache", 110), ("flags", "Kennzeichen", 230)):
+            self.tree.heading(c, text=t)
+            self.tree.column(c, width=w, stretch=c in ("name", "flags"))
+        self.tree.pack(fill="both", expand=True, padx=10)
+        self.tree.bind("<<TreeviewSelect>>", lambda e: self._show())
+        self.tree.bind("<Double-1>", lambda e: self._toggle())
+        self.tree.bind("<space>", lambda e: self._toggle())
+        f = ttk.Frame(self, padding=10)
+        f.pack(fill="x")
+        f.columnconfigure(1, weight=1)
+        self.v_name, self.v_lang = tk.StringVar(), tk.StringVar()
+        ttk.Label(f, text="Name:").grid(row=0, column=0, sticky="w")
+        self.e_name = ttk.Entry(f, textvariable=self.v_name)
+        self.e_name.grid(row=0, column=1, sticky="ew", padx=4)
+        ttk.Label(f, text="Sprache:").grid(row=0, column=2, padx=(8, 0))
+        self.c_lang = ttk.Combobox(f, textvariable=self.v_lang, values=list(self.names.values()), state="readonly", width=16)
+        self.c_lang.grid(row=0, column=3, padx=4)
+        ttk.Button(f, text="Nach oben", command=lambda: self._move(-1)).grid(row=0, column=4, padx=(8, 2))
+        ttk.Button(f, text="Nach unten", command=lambda: self._move(1)).grid(row=0, column=5)
+        g = ttk.Frame(f)
+        g.grid(row=1, column=0, columnspan=6, sticky="w", pady=(6, 0))
+        self.v_flags = {}
+        for k, t in (("default", "Standard im Player"), *O.FLAG_NAMES.items()):
+            self.v_flags[k] = tk.BooleanVar()
+            ttk.Checkbutton(g, text=t, variable=self.v_flags[k], command=lambda k=k: self._flag(k)).pack(side="left", padx=(0, 12))
+        self.v_name.trace_add("write", lambda *a: self._edit(title=self.v_name.get()))
+        self.c_lang.bind("<<ComboboxSelected>>", lambda e: self._edit(
+            lang=next((c for c, n in self.names.items() if n == self.v_lang.get()), "")))
+        b = ttk.Frame(self, padding=(10, 0, 10, 10))
+        b.pack(fill="x")
+        ttk.Button(b, text="Zurück zur Vorgabe", command=self._reset).pack(side="left")
+        ttk.Button(b, text="Übernehmen", command=self.ok).pack(side="right")
+        ttk.Button(b, text="Abbrechen", command=self.destroy).pack(side="right", padx=6)
+        self._draw(0)
+        self.grab_set()
+        self.wait_window(self)
+
+    def _fill(self, chosen):
+        keep, dflt = self.start
+        rows = [dict(kind="new", rel=0, text="", title="", lang="", flags=[], default=dflt == 0, on=True)]
+        rows += [dict(t, flags=list(t["flags"]), on=keep, default=t["default"] if t["kind"] == "sub" else dflt == t["rel"] + 1)
+                 for t in O.track_list(self.info)]
+        self.orig = {(r["kind"], r["rel"]): dict(r, flags=list(r["flags"])) for r in rows}
+        if chosen:
+            by, first = {(r["kind"], r["rel"]): r for r in rows}, []
+            for t in chosen:
+                r = by.pop((t["kind"], t["rel"]))
+                r.update(on=True, default=t["default"], title=r["title"] if t.get("title") is None else t["title"],
+                         lang=TR.lang_from_tag(t["lang"]) if t.get("lang") else r["lang"],
+                         flags=r["flags"] if t.get("flags") is None else [f for f in t["flags"] if f in O.FLAG_NAMES])
+                first.append(r)
+            for r in by.values():
+                r.update(on=False, default=False)
+            rows = first + list(by.values())
+        self.rows = [r for r in rows if r["kind"] != "sub"] + [r for r in rows if r["kind"] == "sub"]
+
+    def _draw(self, sel=None):
+        sel = self._i() if sel is None else sel
+        self.busy = True
+        self.tree.delete(*self.tree.get_children())
+        for i, r in enumerate(self.rows):
+            what = "Neue Tonspur" if r["kind"] == "new" else f"{'Untertitel' if r['kind'] == 'sub' else 'Originalton'} {r['rel'] + 1}: {r['text']}"
+            marks = (["Standard"] if r["default"] and r["on"] else []) + [O.FLAG_NAMES[f] for f in r["flags"]]
+            self.tree.insert("", "end", iid=str(i), text="☑" if r["on"] else "☐", values=(
+                what, r["title"] or ("(wie eingestellt)" if r["kind"] == "new" else ""), self.names.get(r["lang"], ""), ", ".join(marks)))
+        self.tree.selection_set(str(sel))
+        self.tree.focus(str(sel))
+        self.busy = False
+        self._show()
+
+    def _i(self):
+        return int(self.tree.selection()[0]) if self.tree.selection() else 0
+
+    def _show(self):
+        if self.busy or not self.tree.selection():
+            return
+        r = self.rows[self._i()]
+        self.busy = True
+        if self.v_name.get() != r["title"]:
+            self.v_name.set(r["title"])
+        self.v_lang.set(self.names.get(r["lang"], ""))
+        self.c_lang.config(state="disabled" if r["kind"] == "new" else "readonly")
+        for k, v in self.v_flags.items():
+            v.set(r["default"] if k == "default" else k in r["flags"])
+        self.busy = False
+
+    def _edit(self, **k):
+        if not self.busy:
+            self.rows[self._i()].update(k)
+            self._draw()
+
+    def _toggle(self):
+        r = self.rows[self._i()]
+        if r["kind"] != "new":              # die neue Tonspur ist immer dabei
+            r["on"] = not r["on"]
+            if not r["on"] and r["default"]:
+                r["default"] = False
+                if r["kind"] == "audio":
+                    next(x for x in self.rows if x["kind"] == "new")["default"] = True
+            self._draw()
+        return "break"
+
+    def _flag(self, k):
+        r = self.rows[self._i()]
+        if k == "default":
+            sub, on = r["kind"] == "sub", not r["default"] or r["kind"] != "sub"        # beim Ton ist immer genau eine Standard
+            for x in self.rows:
+                if (x["kind"] == "sub") == sub:
+                    x["default"] = False
+            r["default"], r["on"] = on, r["on"] or on
+        elif r["kind"] != "new":
+            r["flags"] = [f for f in r["flags"] if f != k] if k in r["flags"] else r["flags"] + [k]
+        self._draw()
+
+    def _move(self, d):
+        i = self._i()
+        j = i + d
+        if 0 <= j < len(self.rows) and (self.rows[i]["kind"] == "sub") == (self.rows[j]["kind"] == "sub"):
+            self.rows[i], self.rows[j] = self.rows[j], self.rows[i]
+            self._draw(j)
+
+    def _reset(self):
+        self.result = ()
+        self.destroy()
+
+    def ok(self):
+        out = []
+        for r in self.rows:
+            if r["on"]:
+                o, new = self.orig[(r["kind"], r["rel"])], r["kind"] == "new"
+                out.append(dict(kind=r["kind"], rel=r["rel"], default=r["default"],
+                                title=(r["title"] or None) if new else None if r["title"] == o["title"] else r["title"],
+                                lang=None if r["lang"] == o["lang"] else r["lang"], flags=None if r["flags"] == o["flags"] else r["flags"]))
+        self.result = O.clean_tracks(out, self.info)
+        self.destroy()
+
+
 class FormatDialog(tk.Toplevel):
     """Fragt nach dem Zielformat."""
 
@@ -641,7 +793,7 @@ class App(tk.Tk):
         ttk.Checkbutton(out, text="Ergebnis als MKV mit Video ausgeben", variable=self.mux) \
             .grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
         ttk.Checkbutton(out, text="Original-Ton und -Untertitel behalten", variable=self.keep_orig,
-                        command=self._update_default_choices) \
+                        command=lambda: (self._set_tracks(()), self._update_default_choices())) \
             .grid(row=2, column=2, columnspan=2, sticky="w", pady=(6, 0))
         ttk.Label(out, text="Video aus:").grid(row=3, column=0, sticky="w")
         vf = ttk.Frame(out)
@@ -658,6 +810,10 @@ class App(tk.Tk):
                                                                          padx=(12, 0), pady=(4, 0))
         self.default_cb = ttk.Combobox(out, textvariable=self.default_track, state="readonly")
         self.default_cb.grid(row=4, column=3, sticky="ew", padx=4, pady=(4, 0))
+        self.tracks = ()            # eigene Auswahl aus dem Track Manager, leer = Vorgabe
+        self.tracks_btn = ttk.Button(out, text="Spuren auswählen …", command=self._pick_tracks)
+        self.video_path.trace_add("write", lambda *a: self._set_tracks(()))      # die Auswahl gilt für eine bestimmte Datei
+        self.tracks_btn.grid(row=7, column=3, sticky="ew", padx=4, pady=(6, 0))
         ttk.Label(out, text="Dateiname:").grid(row=6, column=0, sticky="w", pady=(6, 0))
         nf = ttk.Frame(out)
         nf.grid(row=6, column=1, columnspan=3, sticky="ew", pady=(6, 0))
@@ -683,7 +839,7 @@ class App(tk.Tk):
         ttk.Label(out, text="Tonspuren benennen:").grid(row=7, column=0, sticky="w", pady=(6, 0))
         self.track_names = tk.StringVar(value=list(NAME_CHOICES)[0])
         tn = ttk.Combobox(out, textvariable=self.track_names, values=list(NAME_CHOICES), state="readonly")
-        tn.grid(row=7, column=1, columnspan=3, sticky="ew", padx=4, pady=(6, 0))
+        tn.grid(row=7, column=1, columnspan=2, sticky="ew", padx=4, pady=(6, 0))
         tn.bind("<<ComboboxSelected>>", lambda e: self._update_default_choices())
 
         # Optionen
@@ -1418,6 +1574,7 @@ class App(tk.Tk):
             return
         if which == "en":
             self.en_info = info
+            self._set_tracks(())
             self.en_track["values"] = [ff.describe_audio(a) for a in info["audio"]]
             pick = next((a["rel"] for a in info["audio"] if TR.lang_from_tag(a["lang"]) == self._code(self.ref_lang)), 0)
             self.en_track.current(pick)
@@ -1428,6 +1585,7 @@ class App(tk.Tk):
             self.de_track.current(pick)
         else:
             self.vid_info = info
+            self._set_tracks(())
         if which == "de":
             self.extra_tracks = []
             self._update_adj_subs()
@@ -1465,6 +1623,20 @@ class App(tk.Tk):
         self._langs_changed()
         self._update_default_choices()
         self._update_subs()
+
+    def _set_tracks(self, tracks):
+        self.tracks = tuple(tracks)
+        self.tracks_btn.config(text=f"Eigene Auswahl: {len(self.tracks)} Spuren …" if self.tracks else "Spuren auswählen …")
+        self.default_cb.config(state="disabled" if self.tracks else "readonly")
+
+    def _pick_tracks(self):
+        src = self._sub_source()
+        if not src or not src["video"]:
+            messagebox.showinfo(APP, "Bitte zuerst eine Referenz-Fassung mit Bild wählen.")
+            return
+        d = TracksDialog(self, src, self.tracks, self.keep_orig.get(), max(0, self.default_cb.current()))
+        if d.result is not None:
+            self._set_tracks(d.result)
 
     def _update_default_choices(self):
         from .pipeline import track_title
@@ -1562,11 +1734,12 @@ class App(tk.Tk):
             out_dir=self.out_dir.get() or os.path.dirname(self.en_path.get()),
             extra_tracks=tuple(self.extra_tracks), project_file=self.project_file,
             adj_subs=self.adj_subs.get(), video_path=self.video_path.get(),
+            tracks=self.tracks if self.mux.get() else (),
             de2=(self.de2_info["path"], max(0, self.de2_track.current())) if self.de2_info else ("", 0),
             mkv_title=self.mkv_title.get().strip(), mkv_ids=self.mkv_ids)
 
     def _job_from_settings(self, en_path, en_track, de_path, de_track, out_name, out_dir, extra_tracks=(),
-                           project_file="", adj_subs="Keine", video_path="", mkv_title="", mkv_ids=(), de2=("", 0)):
+                           project_file="", adj_subs="Keine", video_path="", mkv_title="", mkv_ids=(), de2=("", 0), tracks=()):
         out = out_dir
         sub = self.subs.get()
         subs_mode, subs_track, subs_file = "none", 0, ""
@@ -1593,7 +1766,7 @@ class App(tk.Tk):
                    channels=CHANNEL_CHOICES[self.channels.get()], sample_rate=SR_CHOICES[self.srate.get()],
                    loudness=self.loud.get(), extra_gain_db=extra, boost=BOOST_CHOICES.get(self.boost.get(), ""),
                    restore=RESTORE_CHOICES.get(self.restore.get(), ""), dialog_check=self.dialog_check.get(),
-                   de2_path=de2[0], de2_track=de2[1], tempo_auto=self.tempo.get(),
+                   de2_path=de2[0], de2_track=de2[1], tracks=tuple(tracks), tempo_auto=self.tempo.get(),
                    keep_pitch=self.keep_pitch.get(), mux_mkv=self.mux.get(), video_path=video_path,
                    keep_orig=self.keep_orig.get(), default_audio=max(0, self.default_cb.current()),
                    out_name=out_name, track_title=self.track_title.get().strip(),

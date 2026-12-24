@@ -54,6 +54,8 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur passend zurecht, f
 - **DVD-Ordner** (`VIDEO_TS`) als Quelle: Der Hauptfilm wird samt Tonspuren und Kapiteln verlustfrei in eine MKV neben dem Ordner ausgelesen. Untertitel kommen mit den richtigen Farben mit, und bei mehreren Titeln (Serien, Doppelprogramme) ist wählbar, welcher. Nur ungeschützte DVDs
 - **Dialog-Kontrolle:** Zum Schluss wird Stelle für Stelle verglichen, wann im Original und in der neuen Spur gesprochen wird. Dialoge, die ab etwa einer halben Sekunde daneben liegen, stehen mit Zeit und Hörprobe im Bericht
 - **Eingefügte Stellen** werden noch einmal gezielt nachgesucht; zu jeder steht im Bericht, warum dort Referenz-Ton nötig war
+- **Spuren auswählen:** Originalton und Untertitel einzeln übernehmen, ordnen, umbenennen und kennzeichnen (Standard, Forced, Kommentar, Hörgeschädigte)
+- **Beschädigte oder unvollständige Quellen** werden beim Einlesen gemeldet
 - **Zweite anzupassende Fassung:** füllt Szenen, die in der ersten fehlen, mit passender Lautstärke
 - **Alten Ton auffrischen:** mindert Rauschen, Brummen und Knackser in zwei Stufen, mit Hörprobe vorher/nachher und ohne den Ton zu verschieben
 - **Zwei fertige Fassungen vergleichen:** zeigt, wo sie sich unterscheiden und welche dort besser ist (*Datei → Zwei fertige Fassungen vergleichen*)
@@ -114,6 +116,10 @@ Besonders gesucht: Tester mit **AMD-Radeon-Karte** (Vulkan-Spracherkennung).
 - Fassungen mit völlig anderem Bildausschnitt (4:3 „Open Matte“ gegen 16:9) werden nur über den Ton verglichen
 - Sehr kurze umgestellte Szenen (unter ca. 10 s) werden eventuell nicht erkannt
 - TrueHD, DTS-HD MA und Atmos werden gelesen, aber nicht in diesen Formaten ausgegeben
+
+## Tests
+
+`python tests` führt alle automatischen Tests aus (etwa eine halbe Minute, nur ffmpeg nötig), `python tests sync` nur eine Gruppe. Wie genau die Zuordnung arbeitet, misst `python tools/genauigkeit.py`.
 
 ## Lizenz
 

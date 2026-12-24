@@ -167,6 +167,9 @@ BEDIENUNG
      anzupassenden Datei, Nummer notfalls und Kennzeichen (Auflösung, Quelle, Gruppe)
      aus der Referenz. Ist der Name der anzupassenden Datei unbrauchbar, bleibt der der
      Referenz.
+   - "Spuren auswählen …": Originalton und Untertitel einzeln übernehmen, in eine andere
+     Reihenfolge bringen, umbenennen und kennzeichnen (Standard im Player, Forced,
+     Kommentar, Hörgeschädigte, Audiodeskription). Im Browser: "Spuren der neuen Datei".
 
 3. Optionen
    - Lautstärke angleichen, Tempo (PAL) erkennen, Kapitelmarken, Hörproben + Bericht.
