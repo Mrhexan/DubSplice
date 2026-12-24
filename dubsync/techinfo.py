@@ -116,7 +116,10 @@ def compare(a, b, ta=0, tb=0):
             ntsc = (24000 / 1001, 30000 / 1001)
             if any(abs(q / r - 1) < 0.002 for n in ntsc for r in (25 / n, n / 25)):
                 fast = "anzupassende Fassung" if abs(vb["fps"] - 25) < 0.05 else "Referenz"
-                notes.append(f"Die {fast} läuft wegen der PAL-Bildrate vermutlich 4 % schneller. DubSync misst das und gleicht es aus.")
+                if a["duration"] and b["duration"] and abs(a["duration"] / b["duration"] - 1) < 0.015:
+                    notes.append("Die Bildraten sind verschieden, die Laufzeiten aber fast gleich. Das Tempo passt also vermutlich schon, DubSync misst es nach.")
+                else:
+                    notes.append(f"Die {fast} läuft wegen der PAL-Bildrate vermutlich 4 % schneller. DubSync misst das und gleicht es aus.")
         if va["dar"] and vb["dar"] and abs(va["dar"] / vb["dar"] - 1) > 0.08:        # 5:4 statt 4:3 ist meist nur eine fehlende Angabe
             notes.append("Das Seitenverhältnis ist verschieden, das Bild ist also anders beschnitten. Für den Bildvergleich ist das kein Problem.")
     if xb and xb["bitrate"] and xb["codec"] in ("mp3", "mp2", "ac3", "aac") and xb["bitrate"] / max(1, xb["channels"]) < 48000:

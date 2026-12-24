@@ -205,6 +205,10 @@ BEDIENUNG
    - Lautstärke der neuen Spur: "So laut wie der Originalton" misst die Lautheit beider
      Spuren (EBU R128) und gleicht sie an, "Fernsehnorm" zielt auf -23 LUFS. Lauter als ohne
      Übersteuern möglich wird es nie; reicht das nicht, steht es im Bericht.
+   - Testclip: rechnet nur 30 Sekunden ab einer gewählten Stelle (zum Beispiel 12:30), mit Bild,
+     neuem Ton und allen Einstellungen. So hörst du Klang, Lautstärke und Synchronität, bevor
+     der ganze Film läuft. Lautstärke-Ziele gelten dabei nur für den Ausschnitt, eine zweite
+     Fassung bleibt weg.
    - Muss nichts geschnitten werden und steht das Format auf "Wie anzupassende Spur",
      übernimmt DubSync den Ton unverändert, ohne ihn neu zu kodieren (AC3, E-AC3 und DTS, nur
      beim Speichern als MKV). Lautstärke ändern, Auffrischen und Tempokorrektur gehen nur mit
@@ -522,6 +526,7 @@ KOMMANDOZEILE (ohne Fenster)
         [--subs-auto de,fr] [--extra-tracks 1] [--project Name.dubsync.json]
         [--no-video] [--no-video-hw] [--not-tv] [--debug]
         [--boost max|ref|lufs-23|DB] [--profile "Name"]  (einzelne Angaben gehen dem Profil vor)
+        [--clip 12:30]  (nur einen Testclip rechnen)
    Fertige Datei prüfen (und mit --repair eine reparierte Kopie anlegen):
    .venv\Scripts\python.exe -m dubsync --check-file film.mkv [--repair]
 

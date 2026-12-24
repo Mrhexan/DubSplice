@@ -4,7 +4,7 @@ import os
 from unittest import main, mock
 
 import numpy as np
-from hilfe import FLAC, SR, Fall, O, ff, ffmpeg, film, job, run, write
+from hilfe import FLAC, SR, Fall, O, ff, ffmpeg, film, job, movie, run, write
 from dubsync import pipeline as PL
 
 
@@ -119,6 +119,57 @@ class Auftrag(Fall):
                 r, _ = run(self.job(project_file=self.plan, out_name="y"))
                 self.assertRegex("; ".join(r["res"]["final_check"]["problems"]), text)
                 self.assertEqual(r["ampel"][0], "rot")
+
+
+class Testclip(Fall):
+    def sources(self):
+        """20 s Rauschen davor in der anzupassenden Fassung: Die Stelle liegt dort ganz woanders."""
+        en, de = film(8)
+        lead = np.random.default_rng(1).standard_normal(20 * SR).astype(np.float32) * 0.01
+        a = movie(self.path("a.mkv"), en, 1)
+        wav = write(self.path("b.flac"), np.concatenate([lead, de]))
+        ffmpeg("-i", wav, "-c:a", "ac3", "-b:a", "192k", self.path("b.mka"))
+        return a, self.path("b.mka"), en, de
+
+    def test_clip(self):
+        from dubsync import clip as CL
+        a, b, en, de = self.sources()
+        base = job(a, b, self.path("out"), mux_mkv=True, fmt=O.SAME_AS_GERMAN, out_name="Film")
+        r, log = run(CL.make(base, "Film", CL.parse("1:10"), 20))
+        self.assertEqual(os.listdir(self.path("out")), ["Film Testclip 0.01.10.mkv"])         # nur der Clip, keine Reste
+        i = ff.probe(r["output"])
+        self.assertEqual((len(i["video"]), len(i["audio"])), (1, 2))
+        self.assertAlmostEqual(i["duration"], 20, delta=12)                                    # beginnt am Schlüsselbild davor
+        # beide Tonspuren müssen dieselbe Filmstelle zeigen
+        x, y = (ff.read_all_mono(r["output"], k, 8000) for k in (0, 1))
+        e8, d8 = (ff.read_all_mono(p, 0, 8000) for p in (write(self.path("e.flac"), en), write(self.path("d.flac"), de)))
+
+        def place(part, full):
+            p = part[8000:13 * 8000]
+            n = 1 << 21
+            c = np.fft.irfft(np.fft.rfft(full, n) * np.conj(np.fft.rfft(p, n)), n)[:len(full)]
+            return int(c.argmax()) / 8000 - 1
+        # jede Spur beginnt an ihrer Paketgrenze, die Startzeiten gleichen das aus
+        pe, pd = (place(p, q) - i["audio"][k]["start_time"] for p, q, k in ((y, e8, 1), (x, d8, 0)))
+        self.assertAlmostEqual(pe, pd, delta=0.012)
+        self.assertTrue(55 < pe < 71, pe)
+        from dubsync import store as ST
+        self.assertEqual(r["report"], "")
+
+    def test_stelle_waehlen_und_fehler(self):
+        from dubsync import clip as CL
+        self.assertEqual([CL.parse(x) for x in ("", "90", "1:30", "1:02:03", "0:05,5")], [None, 90, 90, 3723, 5.5])
+        for x in ("abc", "1:2:3:4", "-5"):
+            self.assertRaises(ValueError, CL.parse, x)
+        a, b, *_ = self.sources()
+        base = job(a, b, self.path("out"), mux_mkv=True, out_name="Film")
+        self.assertTrue(run(CL.make(base, "Film", None, 20))[0]["output"].endswith("Film Testclip.mkv"))
+        with self.assertRaisesRegex(RuntimeError, "nur 0:02:30 lang"):
+            run(CL.make(base, "Film", 900, 20))
+        other = write(self.path("c.flac"), film(99)[1])
+        with self.assertRaisesRegex(RuntimeError, "kein gemeinsamer Ton"):
+            run(CL.make(job(a, other, self.path("out"), mux_mkv=True, out_name="Falsch"), "Falsch", 60, 20))
+        self.assertEqual(os.listdir(self.path("out")), ["Film Testclip.mkv"])
 
 
 if __name__ == "__main__":

@@ -90,18 +90,18 @@ def add_history(job, r, secs):
     col, why = r.get("ampel") or ("gelb", "")
     pj = job.project_file
     for p in (os.path.splitext(r["report"])[0].removesuffix("_Bericht") + ".dubsync.json",):
-        if os.path.isfile(p):
+        if r["report"] and os.path.isfile(p):
             pj = p
     e = dict(id=secrets.token_hex(6), time=time.time(), secs=round(secs), output=r["output"], report=r["report"], project=pj, light=col, why=why,
              ref=os.path.basename(job.en_path), adj=os.path.basename(job.de_path), ref_lang=job.ref_lang, adj_lang=job.adj_lang,
-             dur=r["res"]["E_dur"], segs=_merged(r["segments"]), hints=[ff.anon(w) for w in r["warnings"][:40]])
+             dur=r["res"]["E_dur"], segs=_merged(r["segments"]), clip=bool(job.clip), hints=[ff.anon(w) for w in r["warnings"][:40]])
     # Dieselbe Datei neu geschrieben: der alte Eintrag wäre falsch
     _write("verlauf.json", [e] + [x for x in _read("verlauf.json") if x.get("output") != e["output"]][:MAX_HISTORY - 1])
 
 
 def history():
     """Einträge, neueste zuerst; dazu, was davon noch da ist."""
-    return [dict(x, there=os.path.isfile(x["output"]), has_report=os.path.isfile(x.get("report") or ""),
+    return [dict(x, clip=bool(x.get("clip")), there=os.path.isfile(x["output"]), has_report=os.path.isfile(x.get("report") or ""),
                  has_project=os.path.isfile(x.get("project") or "")) for x in _read("verlauf.json") if x.get("id") and x.get("output")]
 
 

@@ -4,7 +4,7 @@ import re
 import sys
 
 from . import dvd, ff, output as O, release as RL
-from .pipeline import Job, run_job, valid_boost
+from .pipeline import Job, default_name, run_job, safe_name, valid_boost
 
 
 def boost(x):
@@ -80,6 +80,8 @@ def main(argv=None):
                     help="Empfindlichkeit tolerant (alte Filme, schwankende Geschwindigkeit, andere Abmischung)")
     ap.add_argument("--debug", action="store_true", help="Diagnose-Ausgaben anzeigen und als Datei speichern")
     ap.add_argument("--project", default="")
+    ap.add_argument("--clip", nargs="?", const="", metavar="ZEIT",
+                    help="nur einen Testclip von 30 s rechnen, z. B. --clip 12:30; ohne Zeit sucht DubSync die Stelle selbst aus")
     ap.add_argument("--extra-tracks", default="", help="weitere Spuren der anzupassenden Datei, z. B. 1,2")
     ap.add_argument("--adj-subs-track", type=int, default=None)
     a = ap.parse_args(argv)
@@ -130,6 +132,12 @@ def main(argv=None):
         job.subs_mode, job.subs_file = "file", a.subs_file
     elif a.subs_track is not None:
         job.subs_mode, job.subs_track = "track", a.subs_track
+    if a.clip is not None:
+        from . import clip as CL
+        try:
+            job = CL.make(job, safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path), CL.parse(a.clip))
+        except ValueError as e:
+            ap.exit(2, f"{e}\n")
     last = [-1]
 
     def prog(d):

@@ -21,7 +21,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import anchor as AN, branding as B, compare as CP, control as CT, dvd as D, ff, mac as M, output as O, release as RL, restore as RS, store as ST, techinfo as TI, translate as TR
+from . import anchor as AN, branding as B, clip as CL, compare as CP, control as CT, dvd as D, ff, mac as M, output as O, release as RL, restore as RS, store as ST, techinfo as TI, translate as TR
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
 from .version import VERSION
 
@@ -936,7 +936,18 @@ def make_job(d):
     if "mux_mkv" in d:
         data["mux_mkv"] = bool(d["mux_mkv"])
     _write_json(_data_file("browser_einstellungen.json"), data)
-    return Job(en_path=en["path"], en_track=te, de_path=de["path"], de_track=td, out_dir=out, out_name=name, **kw)
+    job = Job(en_path=en["path"], en_track=te, de_path=de["path"], de_track=td, out_dir=out, out_name=name, **kw)
+    if d.get("clip") is not None:
+        if not en["video"]:
+            raise Problem("Für einen Testclip braucht die Referenz ein Bild.")
+        try:
+            at = CL.parse(d["clip"])
+        except ValueError as e:
+            raise Problem(str(e)) from None
+        if at is not None and en["duration"] and at >= en["duration"] - 1:
+            raise Problem(f"Der Film ist nur {ff.fmt_time(en['duration'], ms=False)} lang. Bitte eine frühere Stelle wählen.")
+        job = CL.make(job, safe_name(name) or default_name(job.en_path, job.adj_lang, job.de_path), at)
+    return job
 
 
 def _profiles():
@@ -1070,7 +1081,7 @@ def _history_open(q):
 
 
 def _history():
-    return dict(items=[dict({k: x[k] for k in ("id", "time", "secs", "light", "why", "ref", "adj", "dur", "segs", "there", "has_report", "has_project",
+    return dict(items=[dict({k: x[k] for k in ("id", "time", "secs", "light", "why", "ref", "adj", "dur", "segs", "there", "has_report", "has_project", "clip",
                                                "project")}, name=os.path.basename(x["output"]), folder=os.path.dirname(x["output"]),
                             hints=x.get("hints") or [],
                             ref_name=TR.lang_name(x["ref_lang"]), adj_name=TR.lang_name(x["adj_lang"])) for x in ST.history()])

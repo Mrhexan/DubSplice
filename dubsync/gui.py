@@ -1060,7 +1060,7 @@ class App(tk.Tk):
         self.tree.bind("<Double-1>", lambda e: self._open_report())
         bf = ttk.Frame(qf)
         bf.grid(row=1, column=0, sticky="w", pady=(4, 0))
-        for txt, cmd in (("Hinzufügen", self._add), ("Entfernen", self._remove), ("Bericht öffnen", self._open_report),
+        for txt, cmd in (("Hinzufügen", self._add), ("Testclip …", self._add_clip), ("Entfernen", self._remove), ("Bericht öffnen", self._open_report),
                          ("Ordner öffnen", self._open_folder)):
             ttk.Button(bf, text=txt, command=cmd, width=16).pack(side="left", padx=(0, 6))
 
@@ -2074,8 +2074,34 @@ class App(tk.Tk):
         fill()
         return d, tv
 
-    def _add(self):
+    def _add_clip(self):
+        """Kurzen Ausschnitt zur Probe rechnen, mit genau diesen Einstellungen."""
+        from tkinter import simpledialog
+        from . import clip as CL
+        from .pipeline import default_name, safe_name
+        if self.worker and self.worker.is_alive():
+            messagebox.showinfo(APP, "Es läuft gerade ein Auftrag. Der Testclip geht danach.")
+            return
+        if self.en_info and not self.en_info.get("video"):
+            messagebox.showinfo(APP, "Für einen Testclip braucht die Referenz ein Bild.")
+            return
         job = self._make_job()
+        if not job:
+            return
+        while True:
+            t = simpledialog.askstring(APP, "30 Sekunden zur Probe ab (Minuten:Sekunden, zum Beispiel 12:30).\nLeer: DubSync wählt die Stelle.", parent=self)
+            if t is None:
+                return
+            try:
+                at = CL.parse(t)
+                break
+            except ValueError as e:
+                messagebox.showwarning(APP, str(e), parent=self)
+        self._add(CL.make(job, safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path), at))
+        self._start(only=self.jobs[-1])     # nur den Clip, wartende ganze Filme starten nicht mit
+
+    def _add(self, job=None):
+        job = job or self._make_job()
         if not job:
             return False
         iid = self.tree.insert("", "end", values=(job.label(), job.fmt, "wartet"))
@@ -2104,7 +2130,7 @@ class App(tk.Tk):
     def _open_report(self):
         j = self._selected()
         if j and j["result"]:
-            open_path(j["result"]["report"])
+            open_path(j["result"]["report"] or j["result"]["output"])       # ein Testclip hat keinen Bericht: gleich abspielen
 
     def _open_folder(self):
         j = self._selected()
@@ -2112,7 +2138,7 @@ class App(tk.Tk):
             open_path(j["job"].out_dir)
 
     # ------------------------------------------------------------- Ablauf
-    def _start(self):
+    def _start(self, only=None):
         if self.worker and self.worker.is_alive():
             return
         if not any(j["status"] == "wartet" for j in self.jobs):
@@ -2121,19 +2147,19 @@ class App(tk.Tk):
         ff.CANCEL.clear()
         self.start_btn.config(state="disabled")
         self.stop_btn.config(state="normal")
-        self.worker = threading.Thread(target=self._work, daemon=True)
+        self.worker = threading.Thread(target=self._work, args=(only,), daemon=True)
         self.worker.start()
 
     def _stop(self):
         if messagebox.askyesno(APP, "Laufenden Auftrag abbrechen?"):
             ff.CANCEL.set()
 
-    def _work(self):
-        todo = [j for j in self.jobs if j["status"] == "wartet"]
+    def _work(self, only=None):
+        todo = [j for j in self.jobs if j["status"] == "wartet" and only in (None, j)]
         n_jobs = len(todo)
         done = 0
         while True:
-            j = next((j for j in self.jobs if j["status"] == "wartet"), None)
+            j = next((j for j in self.jobs if j["status"] == "wartet" and only in (None, j)), None)
             if j is None or ff.CANCEL.is_set():
                 break
             if j not in todo:

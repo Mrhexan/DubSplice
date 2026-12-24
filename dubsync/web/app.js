@@ -327,8 +327,11 @@ for (const [id, which] of [["hear-before", "vorher"], ["hear-after", "nachher"]]
   catch (e) { $("form-error").textContent = e.message; }
   b.disabled = false;
 });
-$("new").addEventListener("submit", async ev => {
-  ev.preventDefault();
+$("new").addEventListener("submit", ev => { ev.preventDefault(); begin(null); });
+$("clip").addEventListener("click", () => begin($("clip-at").value));
+$("clip-at").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); begin(e.target.value); } });
+// clip: null = ganzer Film, sonst die Stelle für den Testclip
+async function begin(clip) {
   $("form-error").textContent = "";
   if (!pick.en || !pick.de) {
     $("form-error").textContent = pick.en ? "Wähle noch die anzupassende Fassung." : "Wähle zuerst die Referenz.";
@@ -343,9 +346,15 @@ $("new").addEventListener("submit", async ev => {
   for (const k of BOXES) d[k] = $(k).checked;
   if (project) d.project_file = project.path;
   d.shift_ms = $("shift_ms").value; d.release = release();
-  $("start").disabled = true;
+  if (clip !== null) d.clip = clip;
+  $("start").disabled = $("clip").disabled = true;
   try {
     await post("add", d);
+    if (clip !== null) {                        // alles bleibt eingestellt: nach dem Hören geht es hier weiter
+      await poll();
+      openMode("jobs");
+      return;
+    }
     pick.en = pick.de = pick.de2 = project = null;
     drawTech();
     resetTracks();
@@ -359,8 +368,8 @@ $("new").addEventListener("submit", async ev => {
     await poll();
     openMode("jobs");
   } catch (e) { $("form-error").textContent = e.message; }
-  $("start").disabled = false;
-});
+  finally { $("start").disabled = $("clip").disabled = false; }
+}
 
 // ---------------------------------------------------------------- Dateiauswahl
 let browseDone = null, browseKind = "file", here = "";
@@ -736,8 +745,8 @@ async function drawPast() {
       h("div", {}, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name)),
       x.hints?.length ? h("details", {}, h("summary", {}, x.hints.length === 1 ? "1 Hinweis" : `${x.hints.length} Hinweise`), h("ul", { className: "notes" }, ...x.hints.map(t => h("li", {}, t)))) : null,
       x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`),
-      h("div", { className: "row" }, go("Abspielen", "file", x.there), go("Im Ordner zeigen", "folder", x.there), go("Bericht öffnen", "report", x.has_report),
-        h("button", { type: "button", disabled: !x.has_project, onclick: attempt(async () => { await openProject(x.project); openMode("adapt"); }) }, "Neu schreiben"),
+      h("div", { className: "row" }, go("Abspielen", "file", x.there), go("Im Ordner zeigen", "folder", x.there), ...x.clip ? [] : [go("Bericht öffnen", "report", x.has_report),
+        h("button", { type: "button", disabled: !x.has_project, onclick: attempt(async () => { await openProject(x.project); openMode("adapt"); }) }, "Neu schreiben")],
         h("button", { type: "button", className: "quiet", onclick: attempt(async () => { await post("history_drop", { id: x.id }); await drawPast(); }) }, "Aus der Liste entfernen")));
   }));
 }

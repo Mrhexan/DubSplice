@@ -103,7 +103,9 @@
           <option value="auto">Automatisch erstellen</option></select></label></div>
 </div>
     </section>
-    <div class="go" id="go" hidden><p id="will"></p><p id="form-error" class="error" role="alert"></p><button class="primary" id="start">Tonspur anpassen</button></div>
+    <div class="go" id="go" hidden><p id="will"></p><p id="form-error" class="error" role="alert"></p>
+      <div class="clip" id="clip-box"><label for="clip-at">Probe ab</label> <input id="clip-at" type="text" inputmode="numeric" placeholder="12:30" size="7" spellcheck="false" aria-describedby="clip-help"> <button type="button" id="clip">Testclip rechnen</button><span id="clip-help" class="soft">30 Sekunden Film. Leer: DubSync wählt die Stelle</span></div>
+      <button class="primary" id="start">Tonspur anpassen</button></div>
   </form>
 
   <section class="jobs">

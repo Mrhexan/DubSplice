@@ -89,6 +89,7 @@ class Job:
     previews: bool = True
     xfade_ms: float = 20.0
     maxshift_min: float = 15.0
+    clip: tuple = ()              # nur einen Testclip rechnen: (Beginn in s oder -1, Länge in s), siehe clip.py
 
     def label(self):
         name = safe_name(self.out_name) or default_name(self.en_path, self.adj_lang, self.de_path)
@@ -2506,6 +2507,9 @@ def run_job(job: Job, log, progress, debug=None, ask=None, review=None):
             debug(line)
     ff.set_debug(_dbg)
     try:
+        if job.clip:
+            from . import clip
+            return clip.run(job, log, progress, dbg_lines, t_start, ask)
         return _run_job(job, log, progress, dbg_lines, t_start, ask, review)
     except Exception:
         import traceback
