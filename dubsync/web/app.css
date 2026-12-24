@@ -154,6 +154,14 @@ body:not([data-mode=adapt]) .adapt, body:not([data-mode=compare]) .versus, body:
 #jobs h3 { overflow-wrap: anywhere; }
 .light { font-weight: 600; }
 .light.grün { color: var(--good); } .light.gelb { color: var(--mid); } .light.rot { color: var(--bad); }
+.diag { margin: .75rem 0 0; display: grid; gap: .15rem; max-width: 46rem; }
+.diag dt { font-weight: 600; margin-top: .6rem; }
+.diag dd { margin: 0; }
+.diag dd p { margin: .1rem 0; }
+.lv { font-weight: 400; color: var(--soft); }
+.lv::after { content: ":"; }
+.lv.handeln { color: var(--bad, #b3261e); font-weight: 600; }
+.raw { overflow-wrap: anywhere; white-space: pre-wrap; font-size: .9rem; }
 .notes { padding: .5rem 0 0 1.1rem; list-style: disc; display: grid; gap: .25rem; overflow-wrap: anywhere; }
 #logbox pre { margin: .75rem 0 0; }
 pre { background: var(--sheet); border-radius: 4px; padding: 1rem; margin: 0; max-height: 24rem; overflow: auto; white-space: pre-wrap;

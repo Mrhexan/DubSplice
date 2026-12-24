@@ -21,7 +21,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import anchor as AN, branding as B, clip as CL, compare as CP, control as CT, dvd as D, ff, mac as M, output as O, release as RL, restore as RS, store as ST, techinfo as TI, translate as TR
+from . import anchor as AN, branding as B, clip as CL, compare as CP, control as CT, diagnose as DG, dvd as D, ff, mac as M, output as O, release as RL, restore as RS, store as ST, techinfo as TI, translate as TR
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
 from .version import VERSION
 
@@ -380,7 +380,7 @@ class Queue:
             # Analyse war schon fertig (z. B. Fehler erst beim MKV): nicht noch einmal rechnen
             if os.path.isfile(pj) and os.path.getmtime(pj) >= j.get("_started", float("inf")):
                 job.project_file = pj
-            j.update(status="wartet", error=None, progress=None)
+            j.update(status="wartet", error=None, why=None, progress=None)
         self._keep()
         self.start()
 
@@ -531,7 +531,8 @@ class Queue:
             upd = dict(status="abgebrochen")
         except Exception as e:      # noqa: BLE001 – jeder Fehler gehört zum Auftrag, die Warteschlange läuft weiter
             self.say(f"FEHLER: {e}\n{traceback.format_exc()}")
-            upd = dict(status="Fehler", error=ff.anon(str(e)).strip()[:1500])
+            why = DG.explain(str(e))
+            upd = dict(status="Fehler", why=why, error=ff.anon(str(e)).strip()[:1500])
         finally:
             with self.lock:
                 self.review = self.pending = None
@@ -1083,7 +1084,9 @@ def _history_open(q):
 def _history():
     return dict(items=[dict({k: x[k] for k in ("id", "time", "secs", "light", "why", "ref", "adj", "dur", "segs", "there", "has_report", "has_project", "clip",
                                                "project")}, name=os.path.basename(x["output"]), folder=os.path.dirname(x["output"]),
-                            hints=x.get("hints") or [],
+                            hints=x.get("hints") or [], verdict=DG.summary(x["diag"]) if x.get("diag") else "",
+                            diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12))
+                                  for i in x.get("diag") or []],
                             ref_name=TR.lang_name(x["ref_lang"]), adj_name=TR.lang_name(x["adj_lang"])) for x in ST.history()])
 
 

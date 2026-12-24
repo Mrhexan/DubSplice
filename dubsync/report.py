@@ -3,6 +3,7 @@ import html
 import os
 
 from . import control as CT
+from . import diagnose as DG
 from .ff import fmt_time
 from .version import VERSION
 
@@ -130,6 +131,11 @@ def write(path, d):
     ampel_html = (f"<div style='border-left:10px solid {colors.get(col, '#888')};padding:8px 14px;"
                   f"background:#f6f8fa;margin:1em 0'><b style='color:{colors.get(col, '#888')};font-size:1.2em'>"
                   f"Ergebnis: {html.escape(col.upper())}</b><br>{html.escape(why)}</div>")
+    diag = res.get("diagnose") or []
+    diag_html = f"<h2>Diagnose</h2><p>{html.escape(DG.summary(diag))}</p>" + "".join(
+        f"<div style='margin:.8em 0;padding-left:14px;border-left:4px solid {('#8c959f', '#bf8700', '#cf222e')[x['level']]}'><b>{html.escape(x['title'])}</b>"
+        + (f"<br>Stellen: {html.escape(DG.where(x['places'], 20))}" if x["places"] else "") + (f"<br>Ursache: {html.escape(x['cause'])}" if x["cause"] else "")
+        + (f"<br>Was tun: {html.escape(x['advice'])}" if x["advice"] else "") + "</div>" for x in diag)
     names_opt = {}
     ck_rows = ""
     for c in res.get("checks", []):
@@ -184,6 +190,7 @@ dt{{font-weight:bold}} audio{{height:28px;width:260px}}
 <dt>Dauer der Verarbeitung</dt><dd>{d['secs'] / 60:.1f} min</dd>
 </dl>
 {ampel_html}
+{diag_html}
 {tech}
 <h2>Prüfpunkte</h2>
 <p>Stellen, die DubSync nicht eindeutig entscheiden konnte, mit Befund und Entscheidung.</p>
@@ -199,7 +206,7 @@ Versatz; kleinere Unterschiede kommen auch in guten Synchronfassungen vor.</p>
 {err_html}
 <h2>Nicht verwendete Teile der angepassten Fassung ({d['an']}, Zeit dieser Fassung, ab 5 s)</h2>
 {un_html}
-<h2>Hinweise</h2><ul>{warns}</ul>
+<h2>Alle Einzelhinweise</h2><ul>{warns}</ul>
 <h2>Schnittliste</h2>
 <p>Zeiten beziehen sich auf die Referenz-Spur (= neue Spur). Die Hörproben gehen von 5 s vor bis 5 s nach dem
 jeweiligen Übergang (Stereo-Mischung).</p>

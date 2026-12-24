@@ -54,7 +54,8 @@ SO ARBEITET DUBSYNC
    Untertiteln, Kapitelmarken und einem Bericht.
 10. Schlusskontrolle: Die fertige Datei wird noch einmal eingelesen und geprüft (Spuren,
    Länge, überall Ton, Inhalt und Synchronität, Zeitstempel, Verzahnung). Zum Schluss gibt
-   es eine Ampel.
+   es eine Ampel und eine Diagnose: was aufgefallen ist, woran es liegt und was zu tun ist.
+   Grün = nichts zu tun, Gelb = ein paar Stellen anhören, Rot = so noch nicht verwenden.
 
 
 VORAUSSETZUNGEN

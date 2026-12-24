@@ -196,6 +196,7 @@ def run(job, log, progress, dbg_lines, t_start, ask):
         warns.append("Die Lautstärke ist hier nur am Ausschnitt gemessen. Im ganzen Film kann sie um ein paar dB anders ausfallen.")
     if job.de2_path:
         warns.append("Die zweite Fassung ist im Testclip nicht berücksichtigt.")
+    r["res"]["diagnose"] = []           # Zeiten und Befunde des Ausschnitts sagen nichts über den Film
     segs = [dict(s, a=max(0.0, s["a"] - first), b=min(secs, s["b"] - first)) for s in r["segments"] if s["b"] > first and s["a"] < first + secs]
     log(f"Testclip fertig: {final}")
     progress(dict(overall=1.0, step="Testclip", step_no=2, n_steps=2, step_frac=1.0, detail="Fertig", eta_step=None, eta_total=None))

@@ -16,6 +16,7 @@ import numpy as np
 from . import analysis as A
 from . import ff, output as O, report, speech as SP, translate as TR, video as VID, checks as CK
 from . import control as CT
+from . import diagnose as DG
 from . import filecheck as FC
 from . import learn as LR
 from . import losses as LS
@@ -1529,7 +1530,7 @@ def _known_losses(job, res, sound, holes):
     level = LS._loudness(sound[1])
     for a, b in sp:                       # eingesetzte Stille ist kein ruhiger Ton
         level[max(0, int(a * 100) - 2):int(b * 100) + 3] = 1.0
-    return dict(steps=len(sp), total=sum(b - a for a, b in sp), spans=sp, level=level, hop=1 / CT.HZ,
+    return dict(steps=len(sp), total=sum(n for _, n in holes["runs"]) * holes["step"] * r, spans=sp, level=level, hop=1 / CT.HZ,
                 voice=CT.voice(sound[0]) if job.dialog_check else None)
 
 
@@ -2564,9 +2565,12 @@ def run_job(job: Job, log, progress, debug=None, ask=None, review=None):
             from . import clip
             return clip.run(job, log, progress, dbg_lines, t_start, ask)
         return _run_job(job, log, progress, dbg_lines, t_start, ask, review)
-    except Exception:
+    except Exception as e:
         import traceback
         _dbg("[Fehler] " + traceback.format_exc())
+        why = DG.explain(str(e)) if not isinstance(e, ff.Cancelled) else None
+        if why:
+            log(f"{why['title']}. {why['cause']} Was tun: {why['advice']}")
         raise
     finally:
         for f_ in list(ff.AUDIO_CACHE.values()):   # Kopien gehören zu diesem Auftrag (auch bei Abbruch löschen)
@@ -3546,6 +3550,9 @@ def load_project(path, job, log, warns):
                different=data.get("different") or [])
     if data.get("lost"):
         res["lost"] = dict(data["lost"], spans=data.get("patched"))
+    for L_, R_ in zip(data["segs"], data["segs"][1:]):          # Meldungen älterer Versionen, die keine sind
+        if CK.goes_on(L_, R_):
+            R_.pop("level_jump", None)
     warns += [w for w in data.get("warns", []) if w not in warns]
     log(f"Projekt geladen ({data.get('created', '?')}): Analyse wird übernommen.")
     return res, data["segs"]
@@ -4140,12 +4147,12 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         for x_ in res.get("dialog") or []:
             if x_.get("wav"):
                 x_["wav"] = os.path.join(old_prev, os.path.basename(x_["wav"]))
-    col, why = CK.traffic_light(res, segs, res.get("checks", []), _control_words(res))
-    res["ampel"] = (col, why)
-    log(f"Ergebnis: {col.upper()} – {why}")
 
-    # --- Bericht -------------------------------------------------------------
+    # --- Diagnose, Ampel, Bericht ----------------------------------------------
     warns = warns + [w_ for w_ in dyn if w_ not in warns]
+    res["diagnose"] = DG.findings(job, res, segs, warns, RN(job), AN(job))
+    res["ampel"] = col, why = DG.light(res["diagnose"])
+    log(f"Ergebnis: {col.upper()} – {why}")
     rep = os.path.join(job.out_dir, f"{stem}_Bericht.html")
     res["tech"] = tech
     jd = asdict(job)
@@ -4155,8 +4162,10 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                            previews=prev_files, out=final, n_out=n_out, n_forced=n_forced,
                            secs=time.time() - t_start, report_dir=job.out_dir))
     shutil.rmtree(tmp, ignore_errors=True)
-    for w_ in warns:
-        log("Hinweis: " + w_)
+    for x_ in DG.lines(res["diagnose"]):
+        log(x_)
+    if warns:
+        log("Alle Einzelhinweise stehen im Bericht.")
     res["video_used"] = res.get("vE") is not None
     for k_ in ("FE16", "FG16", "vE", "vG", "bw2", "masks"):    # Speicher freigeben (Warteschlange)
         res.pop(k_, None)

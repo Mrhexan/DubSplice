@@ -7,15 +7,14 @@ Die neuen Ideen (Teil A) sind am Code nachgesehen und, wo sie dasselbe meinen, z
 
 | | Implementiert | Teilweise | Nicht implementiert | Nicht relevant |
 |---|---|---|---|---|
-| Teil A, neue Ideen (82) | 27 | 25 | 30 | – |
+| Teil A, neue Ideen (82) | 29 | 23 | 30 | – |
 | Teil B, bisheriger Katalog (161) | 104 | 33 | 23 | 1 |
 
 ## Empfohlene Reihenfolge
 
-1. **Diagnose mit Ursache und Empfehlung.** Die Befunde sind vorhanden, sie stehen nur verstreut. Dazu gehört, Fehlalarme bei „Pegelsprung“ zu senken.
-2. **Tonspuren bewerten** (Clipping, Höhen, Dynamik, fehlender Ton, Sprache sicher erkannt). Grundlage für jede automatische Quellenwahl.
-3. **Synchronpunkte auch in der Desktop-App.** Im Browser gibt es sie schon.
-4. **Bildstörungen benennen** (Standbild, Schwarz, durchlaufendes VHS-Bild), damit eine schlechte Stelle nicht wie ein Schnittunterschied aussieht.
+1. **Tonspuren bewerten** (Clipping, Höhen, Dynamik, fehlender Ton, Sprache sicher erkannt). Grundlage für jede automatische Quellenwahl.
+2. **Synchronpunkte auch in der Desktop-App.** Im Browser gibt es sie schon.
+3. **Bildstörungen benennen** (Standbild, Schwarz, durchlaufendes VHS-Bild), damit eine schlechte Stelle nicht wie ein Schnittunterschied aussieht.
 
 Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner automatisch paaren, Limiter.
 
@@ -45,7 +44,7 @@ Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner
 |---|---|---|---|---|
 | Segmentweise Komposition aus mehreren Quellen | Implementiert | pipeline.py _second_source, _splice_second | Höchstens zwei anzupassende Fassungen | – |
 | Fehlende Abschnitte finden und füllen | Implementiert | control.py refill, losses.py fill_holes | – | – |
-| Übergänge prüfen, überblenden, markieren | Implementiert | pipeline.py _transition_check, checks.py level_jumps | Zu viele Meldungen „Pegelsprung“ | hoch |
+| Übergänge prüfen, überblenden, markieren | Implementiert | pipeline.py _transition_check, checks.py level_jumps | – | – |
 | Freigabe vor dem Einsetzen | Implementiert | review.py, editor.py, web/app.js | – | – |
 | Originalton als Backup | Implementiert | output.py plan_tracks | – | – |
 
@@ -90,8 +89,8 @@ Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner
 
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
-| Ursache und Folge erklären | Teilweise | pipeline.py warns, techinfo.py notes, losses.py | Gute Einzeltexte, keine gemeinsame Diagnose mit Empfehlung | hoch |
-| FFmpeg-Fehler verständlich | Teilweise | ff.py read_note | Bei Abbrüchen steht oft nur der Text von ffmpeg da | hoch |
+| Ursache und Folge erklären | Implementiert | diagnose.py findings; tests/test_diagnose.py | – | – |
+| FFmpeg-Fehler verständlich | Implementiert | diagnose.py explain | Die häufigsten Ursachen, Unbekanntes bleibt im Wortlaut | – |
 | Fehlende Spur, defekte Quelle | Implementiert | pipeline.py _verify_output, ff.py read_note | – | – |
 | Speicherplatz-Warnung | Implementiert | pipeline.py _disk_check | – | – |
 | Metadaten-Verlust | Implementiert | techinfo.py lost_hdr, _verify_output | – | – |

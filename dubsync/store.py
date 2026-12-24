@@ -94,7 +94,7 @@ def add_history(job, r, secs):
             pj = p
     e = dict(id=secrets.token_hex(6), time=time.time(), secs=round(secs), output=r["output"], report=r["report"], project=pj, light=col, why=why,
              ref=os.path.basename(job.en_path), adj=os.path.basename(job.de_path), ref_lang=job.ref_lang, adj_lang=job.adj_lang,
-             dur=r["res"]["E_dur"], segs=_merged(r["segments"]), clip=bool(job.clip), hints=[ff.anon(w) for w in r["warnings"][:40]])
+             dur=r["res"]["E_dur"], segs=_merged(r["segments"]), clip=bool(job.clip), diag=[dict(x, title=ff.anon(x["title"]), cause=ff.anon(x["cause"])) for x in r["res"].get("diagnose") or []], hints=[ff.anon(w) for w in r["warnings"][:40]])
     # Dieselbe Datei neu geschrieben: der alte Eintrag wäre falsch
     _write("verlauf.json", [e] + [x for x in _read("verlauf.json") if x.get("output") != e["output"]][:MAX_HISTORY - 1])
 

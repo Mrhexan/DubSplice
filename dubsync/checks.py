@@ -613,6 +613,12 @@ def level_fix(res, segs, log=None):
     return n
 
 
+def goes_on(L, R):
+    """Läuft hier dieselbe Aufnahme weiter, nur um Millisekunden versetzt? Dann wird der Film lauter oder leiser, nicht der Übergang."""
+    return L["src"] == R["src"] == "de" and bool(L.get("alt")) == bool(R.get("alt")) and abs(L["d"] - R["d"]) < 0.5 \
+        and abs(L.get("gain", 0.0) - R.get("gain", 0.0)) < 1.0
+
+
 def level_jumps(res, segs, warns):
     """Hörbare Pegelsprünge an den Übergängen (die es in der Referenz an der Stelle nicht gibt)."""
     eE, eG = res.get("envE"), res.get("envG")
@@ -632,6 +638,8 @@ def level_jumps(res, segs, warns):
         L, R = segs[i - 1], segs[i]
         R.pop("level_jump", None)
         t = R["a"]
+        if goes_on(L, R):
+            continue
         if t - L["a"] < 0.6 or R["b"] - t < 0.6:
             continue
         lb, la = side(L, t - 1.0, t - 0.15), side(R, t + 0.15, t + 1.0)

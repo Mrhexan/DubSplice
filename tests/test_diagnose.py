@@ -1,0 +1,62 @@
+"""Diagnose: Befunde zusammenfassen, Fehlermeldungen erklären, keine Fehlalarme bei der Lautstärke."""
+from unittest import TestCase, main
+
+import numpy as np
+from hilfe import job
+from dubsync import checks as CK, diagnose as DG
+
+
+def de(a, b, d, **k):
+    return dict(src="de", a=a, b=b, d=d, gain=0.0, **k)
+
+
+class Befunde(TestCase):
+    def find(self, res, segs=None, warns=(), **k):
+        r = dict(E_dur=1000.0, G_dur=1000.0, ratio=1, final_check=dict(ok=True, problems=[]))
+        return DG.findings(job("a", "b", "c", **k), dict(r, **res), segs or [de(0, 1000, 0)], list(warns), "Englisch", "Deutsch")
+
+    def test_alles_gut(self):
+        self.assertEqual(self.find({}, warns=["Restliche Tempoabweichung von +5.0 ppm (≈ 20 ms über den Film)."]), [])
+        self.assertIn("nichts zu tun", DG.lines([])[0])
+
+    def test_gestoertes_bild_ist_kein_grund_zur_sorge(self):
+        c = dict(kind="uncertain", title="Abschnitt passt nicht sicher", a=100.0, b=200.0, choice="base", detail="Bild passt nicht; davor und danach passt alles beim "
+                 "selben Versatz, die Fassung läuft also durch")
+        segs = [de(0, 100, 0), de(100, 150, 0, video_bad=True), de(150, 200, 0, video_bad=True), de(200, 1000, 0)]
+        w = ["Bildkontrolle: 0:01:40.000–0:02:30.000 zeigt im Bild nicht dasselbe wie die Referenz (Übereinstimmung 9 %) – bitte prüfen."] * 2
+        x = self.find(dict(checks=[c]), segs, w)
+        self.assertEqual([(i["level"], i["places"]) for i in x], [(DG.INFO, [[100.0, 200.0]])])
+
+    def test_wichtiges_zuerst_und_nichts_geht_verloren(self):
+        x = self.find(dict(final_check=dict(ok=False, problems=["Stumm bei 0:10"]), dialog=[dict(a=50, b=60, lag=0.7, sure=False)], loud=dict(new=-26.0, ref=-17.0)),
+                      warns=["Etwas ganz Neues ist passiert – bitte prüfen."])
+        self.assertEqual([i["level"] for i in x], [2, 1, 1, 0])
+        self.assertIn("Etwas ganz Neues", " ".join(i["title"] for i in x))
+        self.assertIn("0,7 s", " ".join(i["title"] for i in x))
+        self.assertTrue(DG.summary(x).startswith("So noch nicht"))
+        self.assertEqual([DG.light(i)[0] for i in (x, x[1:], x[3:], [])], ["rot", "gelb", "grün", "grün"])
+        self.assertEqual(self.find(dict(loud=dict(new=-26.0, ref=-17.0)), boost="3"), [])
+
+    def test_fehler_erklaeren(self):
+        cmd = 'ffmpeg-Fehler:\nffmpeg -i "Permission denied (1990).mkv" out.mkv\n'
+        for text, part in (("av_interleaved_write_frame(): No space left on device", "Speicherplatz"), ("x.mp4: moov atom not found", "unvollständig"),
+                           ("Unknown encoder 'libopus'", "Baustein"), ("[Errno 1] Operation not permitted: '/x'", "gesperrt")):
+            self.assertIn(part, DG.explain(cmd + text)["title"])
+        self.assertIsNone(DG.explain(cmd + "etwas Unbekanntes"))
+        self.assertIsNone(DG.explain(""))
+
+
+class Lautstaerke(TestCase):
+    def test_pegelsprung_nur_an_echten_schnitten(self):
+        """Der Film wird bei 50 s lauter. Läuft dieselbe Aufnahme weiter, ist das kein Fehler, an einem Schnitt oder zur Referenz schon."""
+        hz = CK.ENV_HZ
+        eG = np.where(np.arange(200 * hz) < 100 * hz, -45.0, -20.0).astype(np.float32)
+        res = dict(envE=np.full(200 * hz, -30.0, np.float32), envG=eG)
+        for d, n in ((50.02, 0), (70.0, 1)):
+            segs = [de(0, 50, 50.0), de(50, 100, d)]
+            self.assertEqual(CK.level_jumps(res, segs, []), n)
+            self.assertEqual("level_jump" in segs[1], bool(n))
+
+
+if __name__ == "__main__":
+    main()

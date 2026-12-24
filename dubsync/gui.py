@@ -2202,8 +2202,11 @@ class App(tk.Tk):
                 self.msgs.put(("status", j, "Fehler"))
                 self.msgs.put(("log", f"FEHLER: {e}\n{traceback.format_exc()}"))
                 jj = j["job"]
-                self.msgs.put(("ui", lambda jj=jj, e=e: messagebox.askyesno(
-                    APP, f"Beim Auftrag ist ein Fehler aufgetreten:\n\n{e}\n\nFehlerbericht für das Forum "
+                from .diagnose import explain
+                x = explain(str(e))
+                said = f"{x['title']}.\n\n{x['cause']}\n\nWas tun: {x['advice']}" if x else str(e)[-1500:]
+                self.msgs.put(("ui", lambda jj=jj, said=said: messagebox.askyesno(
+                    APP, f"Der Auftrag ist fehlgeschlagen.\n\n{said}\n\nFehlerbericht "
                          "erstellen?") and self._bugreport(jj), threading.Event(), {}))
         self.msgs.put(("notify",))
         self.msgs.put(("done",))

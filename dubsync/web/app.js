@@ -502,7 +502,9 @@ function drawJob(j) {
       h("p", {}, p ? `${Math.round(p.overall * 100)} %: ${p.step}` : "Startet …", " ", h("span", { className: "soft" }, p ? [p.detail, left(p.eta_total)].filter(Boolean).join(", ") : "")));
     row.append(h("button", { type: "button", onclick: attempt(async () => { if (confirm("Diesen Auftrag abbrechen?")) await post("cancel", { job: j.id }); }) }, "Auftrag abbrechen"));
   } else {
-    if (j.status === "Fehler") li.append(h("p", { className: "error" }, "Fehlgeschlagen: " + j.error));
+    if (j.status === "Fehler" && j.why) li.append(h("p", { className: "error" }, `Fehlgeschlagen: ${j.why.title}.`), h("p", {}, `${j.why.cause} ${j.why.advice}`),
+      h("details", {}, h("summary", {}, "Genaue Meldung"), h("p", { className: "raw" }, j.error)));
+    else if (j.status === "Fehler") li.append(h("p", { className: "error" }, "Fehlgeschlagen: " + j.error));
     else li.append(h("p", {}, { wartet: "Wartet, bis die Aufträge davor fertig sind.", gemerkt: "Vom letzten Mal übrig." }[j.status] || "Abgebrochen."));
     if (j.status === "gemerkt") row.append(act("Fortsetzen", "resume", { job: j.id }));
     else if (j.status !== "wartet") row.append(act("Noch einmal versuchen", "retry", { job: j.id }));
@@ -743,6 +745,9 @@ async function drawPast() {
     return h("li", {}, h("div", {}, h("h3", {}, x.name), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}`),
       h("p", {}, h("span", { className: "light " + x.light }, { grün: "Gut", gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), `: ${x.why}`)),
       h("div", {}, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name)),
+      x.diag.length ? h("details", { open: x.diag.some(d => d.level === "Bitte handeln") }, h("summary", {}, "Ursachen und Empfehlungen"),
+        h("dl", { className: "diag" }, ...x.diag.flatMap(d => [h("dt", {}, h("span", { className: "lv " + d.level.split(" ").pop() }, d.level), " ", d.title),
+          h("dd", {}, d.where ? h("p", {}, "Stellen: " + d.where) : null, d.cause ? h("p", {}, "Ursache: " + d.cause) : null, d.advice ? h("p", {}, "Was tun: " + d.advice) : null)]))) :
       x.hints?.length ? h("details", {}, h("summary", {}, x.hints.length === 1 ? "1 Hinweis" : `${x.hints.length} Hinweise`), h("ul", { className: "notes" }, ...x.hints.map(t => h("li", {}, t)))) : null,
       x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`),
       h("div", { className: "row" }, go("Abspielen", "file", x.there), go("Im Ordner zeigen", "folder", x.there), ...x.clip ? [] : [go("Bericht öffnen", "report", x.has_report),

@@ -21,7 +21,7 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt ec
 | **Alte Aufnahmen** | Gleicht laufend fehlenden Ton aus (typisch für VHS-Digitalisierungen), verfolgt wandernden Ton, mindert Rauschen, Brummen und Knackser |
 | **Genauigkeit** | Umgeschnittene Szenen werden Einstellung für Einstellung zugeordnet. Widersprechen sich Bild und Ton, entscheidet der Ton |
 | **Quellen** | DVD-Ordner (`VIDEO_TS`), zweite anzupassende Fassung für fehlende Szenen, technischer Vergleich beider Dateien |
-| **Kontrolle** | Testclip von 30 Sekunden, Dialog-Kontrolle, Sätze von Hand zuordnen, zwei fertige Fassungen vergleichen |
+| **Kontrolle** | Diagnose mit Ursache und Empfehlung statt einer Liste von Warnungen, Testclip von 30 Sekunden, Dialog-Kontrolle, Sätze von Hand zuordnen, zwei fertige Fassungen vergleichen |
 | **Ausgabe** | Ton ohne Neukodieren, wenn nichts zu schneiden ist. Lautheit nach LUFS, Spuren auswählen und benennen, Namen nach Release-Regeln mit NFO |
 | **Komfort** | Profile, Warteschlange und Verlauf bleiben nach dem Beenden erhalten |
 
@@ -124,6 +124,7 @@ Beispiele für die Kommandozeile:
 - Kontrollfenster mit Player und Timeline: Schnitte verschieben, Quelle wählen, rückgängig machen
 - Vergleicht am Schluss, wann im Original und in der neuen Spur gesprochen wird
 - Liest die fertige Datei noch einmal ein und prüft Spuren, Länge, Synchronität und Zeitstempel
+- Fasst alles Auffällige zu einer Diagnose zusammen: was es ist, woran es liegt, was zu tun ist. Auch Fehlermeldungen von ffmpeg werden erklärt
 - Schreibt einen Bericht mit Hörproben und meldet beschädigte Quellen
 - Vergleicht zwei fertige Fassungen und zeigt, wo welche besser ist
 
