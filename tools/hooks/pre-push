@@ -1,0 +1,5 @@
+#!/bin/sh
+# Zweite Kontrolle, auch für Commits, die an der ersten vorbeigingen
+cd "$(git rev-parse --show-toplevel)" || exit 1
+PY=.venv/bin/python; [ -x "$PY" ] || PY=python3
+exec "$PY" tools/pruefen.py push "$1"
