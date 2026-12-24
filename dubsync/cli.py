@@ -3,7 +3,7 @@ import argparse
 import re
 import sys
 
-from . import dvd, ff, output as O
+from . import dvd, ff, output as O, release as RL
 from .pipeline import Job, run_job
 
 
@@ -21,6 +21,8 @@ def boost(x):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
+    if argv and argv[0] == "--check-pair":
+        return check_pair(argv[1:])
     if argv and argv[0] == "--list-tracks":
         return list_tracks(argv[1:])
     if argv and argv[0] == "--compare":
@@ -49,6 +51,13 @@ def main(argv=None):
     ap.add_argument("--adj-lang", default="de")
     ap.add_argument("--channels", default="auto")
     ap.add_argument("--bitrate", default="")
+    ap.add_argument("--shift", type=float, default=0.0, metavar="MS", help="ganze neue Spur verschieben, + = später (höchstens 2000 ms)")
+    g = ap.add_argument_group("Release-Regeln", "Name nach den „DL / Multi Audio Release Rules“, dazu NFO und Spurdaten")
+    g.add_argument("--rules", action="store_true", help="einschalten (mit --out-name bleibt der eigene Name)")
+    for k, h in (("group", "Gruppe am Ende des Namens"), ("video-source", "/".join(RL.VIDEO_SOURCES)), ("audio-source", "/".join(RL.AUDIO_SOURCES)),
+                 ("audio-source2", "für --de2"), ("dub-type", "/".join(RL.DUB_TYPES)), ("dub-type2", "für --de2"), ("edition", "z. B. Directors.Cut"),
+                 ("title", ""), ("year", ""), ("template", "Aufbau des Namens, z. B. " + RL.TEMPLATE)):
+        g.add_argument("--" + k, default="", help=h)
     ap.add_argument("--no-mkv", action="store_true")
     ap.add_argument("--tracks", default="", metavar="LISTE",
                     help="nur diese Spuren, in dieser Reihenfolge: neu = neue Tonspur, a0 a1 … Originalton, s0 s1 … Untertitel "
@@ -87,7 +96,18 @@ def main(argv=None):
             tracks = O.clean_tracks(parse_tracks(a.tracks), ff.probe(a.en))
         except ValueError as e:
             ap.exit(2, f"--tracks: {e}\n")
-    job = Job(tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, restore=a.restore, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
+    rules = None
+    if a.rules:
+        try:
+            rules = {k: getattr(a, k) for k in ("group", "video_source", "audio_source", "audio_source2", "dub_type", "dub_type2",
+                                               "edition", "title", "year", "template")}
+            s = RL.suggest(a.en, a.de, ff.probe(a.en), rules, ref_track=a.en_track, ref_lang=a.ref_lang, adj_lang=a.adj_lang, tracks=tracks,
+                           mux=not a.no_mkv)
+        except ValueError as e:
+            ap.exit(2, f"{e}\n")
+        a.out_name = a.out_name or s["name"]
+        print(f"Name: {a.out_name}" + (f"  (unbekannt und deshalb nicht im Namen: {', '.join(s['missing'])})" if s["missing"] else ""))
+    job = Job(release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, restore=a.restore, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
               fmt=a.format, channels=a.channels, bitrate=a.bitrate, mux_mkv=not a.no_mkv,
               speech_cuts=not a.no_speech, speech_ext_s=a.ext, whisper_model=a.whisper_model,
               deepl_key=a.deepl_key, ref_lang=a.ref_lang, adj_lang=a.adj_lang, track_names=a.track_names, err_mode=a.err_mode,
@@ -114,6 +134,18 @@ def main(argv=None):
     job.debug = a.debug
     r = run_job(job, print, prog, debug=(lambda m: print(m, file=sys.stderr)) if a.debug else None)
     return r
+
+
+def check_pair(argv):
+    """dubsync --check-pair A B – Schnelltest: derselbe Film?"""
+    from .pipeline import check_pair as cp
+    ap = argparse.ArgumentParser(prog="dubsync --check-pair")
+    ap.add_argument("a")
+    ap.add_argument("b")
+    a = ap.parse_args(argv)
+    r = cp(a.a, 0, a.b, 0)
+    print(r["text"])
+    return {"same": 0, "different": 1, "unsure": 2}[r["verdict"]]
 
 
 def parse_tracks(text):
@@ -179,4 +211,5 @@ def check_file(argv):
 
 
 if __name__ == "__main__":
-    main()
+    rc = main()
+    sys.exit(rc if isinstance(rc, int) else 0)

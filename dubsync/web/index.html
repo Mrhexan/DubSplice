@@ -24,7 +24,9 @@
       <div class="lane ref" id="lane-en"></div>
       <div class="lane adj" id="lane-de"></div>
     </div>
-    <p id="compare" class="soft"></p>
+    <div class="row"><p id="compare" class="soft"></p>
+      <button type="button" id="pair" hidden>Ist das derselbe Film?</button>
+      <progress id="pair-bar" class="short" max="1" value="0" aria-label="Fortschritt" hidden></progress><span id="pair-text" role="status"></span></div>
     <div id="second" class="second"></div>
 
     <div class="grid">
@@ -46,6 +48,23 @@
       <span id="tv-hint" class="soft"></span>
     </fieldset>
 
+    <details id="rules">
+      <summary>Name nach Release-Regeln <span id="rules-sum" class="soft"></span></summary>
+      <label class="switch"><input type="checkbox" id="rules-on"> Dateinamen nach den „DL / Multi Audio Release Rules“ bilden und NFO mit Spurdaten schreiben</label>
+      <div id="rules-body" class="grid">
+        <label>Videoquelle <select id="r-video_source"></select></label>
+        <label>Gruppe <input type="text" id="r-group" spellcheck="false"></label>
+        <label>Ursprüngliche Tonquelle <select id="r-audio_source"></select></label>
+        <label>Art der Synchronfassung <select id="r-dub_type"></select></label>
+        <label class="r2">Tonquelle der zweiten Fassung <select id="r-audio_source2"></select></label>
+        <label class="r2">Synchronfassung der zweiten Fassung <select id="r-dub_type2"></select></label>
+        <label>Titel <input type="text" id="r-title" placeholder="Aus dem Dateinamen" spellcheck="false"></label>
+        <label>Jahr <input type="text" id="r-year" inputmode="numeric" maxlength="4" placeholder="Aus dem Dateinamen"></label>
+        <label>Edition <input type="text" id="r-edition" placeholder="z. B. Directors.Cut" spellcheck="false"></label>
+        <label class="wide">Aufbau des Namens <input type="text" id="r-template" spellcheck="false"></label>
+        <p id="rules-note" class="wide soft" role="status"></p>
+      </div>
+    </details>
     <details id="tracks-box" hidden>
       <summary>Spuren der neuen Datei <span id="tracks-sum" class="soft"></span></summary>
       <ul id="tracks"></ul>
@@ -76,6 +95,7 @@
           <option value="max">So laut wie möglich, ohne zu übersteuern</option>
           <option value="3">3 dB lauter</option><option value="6">6 dB lauter</option>
           <option value="9">9 dB lauter</option></select></label>
+        <label>Ganze Spur verschieben (ms, + ist später) <input type="number" id="shift_ms" min="-2000" max="2000" step="10" value="0"></label>
         <div class="wide restore"><label for="restore">Alten Ton auffrischen: Rauschen, Brummen, Knackser</label>
           <span class="with-button"><select id="restore"><option value="">Nein</option>
             <option value="light">Vorsichtig</option><option value="strong">Kräftig, für sehr verrauschte Aufnahmen</option></select>

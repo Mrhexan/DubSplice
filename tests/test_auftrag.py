@@ -1,4 +1,5 @@
 """Ganze Aufträge mit Bild: Abbruch, Fehler, Mängel und die Schlusskontrolle."""
+import json
 import os
 from unittest import main, mock
 
@@ -11,13 +12,13 @@ class Auftrag(Fall):
     def setUp(self):
         super().setUp()
         en, de = film(3)
-        en, de = en[:40 * SR], de[:40 * SR]
+        en, de = en[:70 * SR], de[:70 * SR]
         write(self.path("en.flac"), en)
-        self.de = write(self.path("de.flac"), np.concatenate([de[:20 * SR], de[24 * SR:]]))
+        self.de = write(self.path("de.flac"), np.concatenate([de[:30 * SR], de[34 * SR:]]))
         with open(self.path("u.srt"), "w", encoding="utf-8") as f:
             f.write("1\n00:00:01,000 --> 00:00:02,000\nText\n")
         self.en = self.path("film.mkv")
-        ffmpeg("-f", "lavfi", "-i", "testsrc=s=160x120:r=25:d=40", "-i", self.path("en.flac"), "-i", self.path("en.flac"), "-i",
+        ffmpeg("-f", "lavfi", "-i", "testsrc=s=160x120:r=25:d=70", "-i", self.path("en.flac"), "-i", self.path("en.flac"), "-i",
                self.path("u.srt"), "-map", "0", "-map", "1", "-map", "2", "-map", "3", "-c:v", "libx264", "-preset", "ultrafast", "-c:a",
                "copy", "-disposition:a:1", "comment", "-disposition:s:0", "hearing_impaired", "-metadata:s:a:0", "language=eng",
                "-default_mode", "infer_no_subs", self.en)
@@ -77,6 +78,28 @@ class Auftrag(Fall):
         r, _ = run(self.job(project_file=self.plan, tracks=(dict(kind="audio", rel=0), dict(kind="new", title="Neu", default=True))))
         self.assertTrue(r["res"]["final_check"]["ok"], r["res"]["final_check"]["problems"])
         self.assertEqual([(a["title"], a["default"]) for a in ff.probe(self.old)["audio"]], [("", False), ("Neu", True)])
+
+    def test_nfo_und_spurdaten(self):
+        opt = dict(group="GRP", video_source="BluRay", audio_source="VHS", dub_type="THEATRICAL")
+        r, _ = run(self.job(project_file=self.plan, release=opt, out_name="Film.2026.BluRay.DL.GERMAN.AI-ADAPT-GRP"))
+        base = r["output"][:-4]
+        with open(base + ".release.json", encoding="utf-8") as f:
+            d = json.load(f)
+        new, ref, comment = d["audio"]
+        self.assertEqual((new["language"], new["original_source"], new["dub_type"], new["processing_tag"]), ("German", "VHS", "THEATRICAL", "AI-ADAPT"))
+        self.assertEqual(new["processing"], dict(ai_match=True, ai_sync=True, ai_edit=True, ai_voice=False, manual_corrections=False))
+        self.assertEqual((ref["dub_type"], ref["original_source"], ref["processing_tag"]), ("Original", "BluRay", "Original"))
+        self.assertEqual((comment["dub_type"], comment["flags"]), ("UNKNOWN", ["comment"]))
+        self.assertEqual(new["synchronization_status"], "not_fully_checked")        # Dialog-Kontrolle war aus: nichts behaupten
+        self.assertEqual((d["timing"]["inserted_segments"], d["timing"]["target_video_duration"]), (1, 70.0))
+        with open(base + ".nfo", encoding="utf-8") as f:
+            text = f.read()
+        for part in ("AUDIO PROCESSING INFORMATION", "Original Audio Source:          VHS", "- Audio Cutting", "not checked"):
+            self.assertIn(part, text)
+
+    def test_ohne_regeln_keine_nfo(self):
+        run(self.job(project_file=self.plan))
+        self.assertFalse([n for n in os.listdir(self.out) if n.endswith((".nfo", ".release.json"))])
 
     def test_kontrolle_findet_fehler(self):
         """Absichtlich falsch geschriebene Dateien müssen auffallen."""

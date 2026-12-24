@@ -2,7 +2,8 @@
 from unittest import main
 
 import numpy as np
-from hilfe import SR, Fall, film, job, run, write
+from hilfe import SR, Fall, ff, film, job, run, run_job, write
+from dubsync.pipeline import check_pair
 
 DUR = 150.0
 
@@ -26,6 +27,33 @@ class Sync(Fall):
                     self.assertEqual(s["src"], "de")
                     self.assertAlmostEqual(s["d"], off, delta=0.001)
                 self.assertEqual(r["segments"][-1]["n1"], len(en))
+
+    def test_ganze_spur_verschieben(self):
+        en, de = film(5)
+        a = self.sync(en, de)
+        x = ff.read_all_mono(a["output"], 0, SR)
+        b = self.sync(en, de, shift_ms=250, out_name="v")
+        y = ff.read_all_mono(b["output"], 0, SR)
+        self.assertAlmostEqual(self.at(b, 60)["d"], self.at(a, 60)["d"] - 0.25, delta=1e-6)
+        n = SR // 4
+        np.testing.assert_allclose(y[20 * SR + n:100 * SR + n], x[20 * SR:100 * SR], atol=1e-5)
+        self.assertEqual(len(x), len(y))
+        with self.assertRaisesRegex(RuntimeError, "2000"):
+            self.sync(en, de, shift_ms=3000)
+
+    def test_gleicher_film(self):
+        en, de = film(5)
+        p = [write(self.path(n), x) for n, x in (("a.flac", en), ("b.flac", de), ("c.flac", film(6)[1]))]
+        self.assertEqual(check_pair(p[0], 0, p[1], 0)["verdict"], "same")
+        self.assertEqual(check_pair(p[0], 0, p[2], 0)["verdict"], "different")
+
+    def test_falsches_paar_fragt_vor_der_analyse(self):
+        a, b = write(self.path("a.flac"), film(5)[0]), write(self.path("b.flac"), film(6)[1])
+        asked, steps = [], []
+        with self.assertRaises(ff.Cancelled):
+            run_job(job(a, b, self.path("o")), lambda m: None, lambda d: steps.append(d["step"]), ask=lambda q: asked.append(q))
+        self.assertIn("nicht derselbe Film", asked[0])
+        self.assertNotIn("Fehlende Szenen suchen", steps)
 
     def test_anderes_logo_und_anderer_abspann(self):
         en, de = film(6)

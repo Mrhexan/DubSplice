@@ -17,6 +17,7 @@ from . import ff, output as O, report, speech as SP, translate as TR, video as V
 from . import control as CT
 from . import filecheck as FC
 from . import learn as LR
+from . import release as RL
 from . import restore as RS
 from .loudness import integrated_loudness
 
@@ -34,6 +35,8 @@ class Job:
     sample_rate: int = 0         # 0 = automatisch (48 kHz bzw. wie Quelle)
     loudness: bool = True
     extra_gain_db: float = 0.0
+    shift_ms: float = 0.0        # Ton der anzupassenden Fassung insgesamt verschieben (+ = später), höchstens ±2 s
+    release: dict = None         # Angaben für NFO und Spurdaten nach release.py, None = nicht schreiben
     boost: str = ""              # neue Spur lauter: "" = nein | "max" (bis kurz vor Übersteuern) | Zahl in dB
     tempo_auto: bool = True
     allow_reorder: bool = True   # umgestellte Szenen erkennen (Suche im ganzen Film)
@@ -285,6 +288,20 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
         if r != 1:
             CG, FGf, G_dur = load_de(r, T.part(0.55, 1, "Spur wird mit Tempokorrektur neu gelesen"))
             maxshift = int(max(job.maxshift_min * 60, abs(E_dur - G_dur) + 120) * A.FPS)
+    if forced_ratio is None and not getattr(job, "_pair_ok", False):
+        hit, n_ = A.pair_score(CE, CG, maxshift)
+        verdict = A.pair_verdict(hit, n_)
+        ff.dbg(f"[Gleicher Film?] {hit} von {n_} Stellen bestätigt: {verdict}")
+        if verdict == "different":
+            msg = (f"Diese beiden Dateien scheinen nicht derselbe Film zu sein: Von {n_} geprüften Stellen passt "
+                   f"{'keine' if not hit else 'nur eine'} zusammen.")
+            log("Achtung: " + msg)
+            ask = getattr(job, "_ask", None)
+            if ask is not None and not ask(msg + "\n\nTrotzdem weitermachen? Die ganze Analyse dauert mehrere Minuten."):
+                raise ff.Cancelled()
+        elif verdict == "same":
+            log("Schnelltest: Beide Dateien enthalten denselben Film.")
+        job._pair_ok = True
     vE = vG = None
     CEu, CGu = CE, CG
     if getattr(job, "_vid_ok", False):
@@ -437,6 +454,45 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
 
 UNIFY_MAX = 0.6     # s: nur so kleine Versatzunterschiede zwischen Nachbarbereichen werden geprüft
 UNIFY_CAND = 30     # Suchrand in Frames (±0,3 s) für den Ton-/Bild-Versatz eines Bereichs
+
+
+def check_pair(en_path, en_track, de_path, de_track, progress=None, maxshift_min=15.0):
+    """Schnelltest vor dem Auftrag, etwa 20 s: Sind das zwei Fassungen desselben Films?
+    Rückgabe: dict(verdict="same"|"different"|"unsure", hit, n, text, tempo)."""
+    P = progress or (lambda f, t="": None)
+    a, b = ff.probe(en_path), ff.probe(de_path)
+    P(0.02, "Beide Tonspuren werden gelesen")
+    done = [0.0, 0.0]
+
+    def rd(i, path, rel, dur):
+        def pg(f):
+            done[i] = f
+            P(0.02 + 0.68 * min(done), "Beide Tonspuren werden gelesen")
+        return A.coarse_feat(A.features(ff.read_all_mono(path, rel, A.AN_SR, expected_dur=dur, progress=pg)))
+    with ThreadPoolExecutor(2) as ex:
+        fs = [ex.submit(rd, i, p, r, x["audio"][r]["duration"]) for i, (p, r, x) in enumerate(((en_path, en_track, a), (de_path, de_track, b)))]
+        CE, CG = fs[0].result(), fs[1].result()
+    hint = _fps_ratio(a, b)
+    pal = float(A.TEMPO_CANDIDATES[1][0])
+    cands = sorted((1.0, pal, 1 / pal), key=lambda r: abs(r - float(hint)) if hint else abs(r - 1))
+    best = (0, 0, 1.0)
+    for k, r in enumerate(cands):
+        P(0.7 + 0.1 * k, "Stellen werden verglichen")
+        G = CG if r == 1 else A._resample_feat(CG, r)
+        ms = int(max(maxshift_min * 60, abs(CE.shape[1] - G.shape[1]) / A.FPS + 120) * A.FPS)
+        hit, n = A.pair_score(CE, G, ms)
+        if hit > best[0] or not best[1]:
+            best = (hit, n, r)
+        if n and hit / n >= 0.15:
+            break
+    hit, n, r = best
+    v = A.pair_verdict(hit, n)
+    text = {"same": "Das ist derselbe Film.", "different": "Das scheinen zwei verschiedene Filme zu sein.",
+            "unsure": "Das lässt sich im Schnelltest nicht sicher sagen."}[v] + f" {hit} von {n} geprüften Stellen passen zusammen."
+    if v == "same" and r != 1:
+        text += " Die Fassungen laufen verschieden schnell (PAL), das gleicht DubSync aus."
+    P(1.0, "Fertig")
+    return dict(verdict=v, hit=hit, n=n, text=text, tempo=round(r, 6))
 
 
 def _run_curves(R, FEf, FGf, vE, vG, cand):
@@ -2168,6 +2224,13 @@ class _Sink:
 BOOST_PEAK, BOOST_MAX = -1.5, 20.0      # dB: höchster Pegel nach dem Anheben (Reserve für den Encoder), größte Anhebung
 
 
+def shifted(segs, ms):
+    """Ton der anzupassenden Fassung in allen Stücken um ms Millisekunden verschieben (+ = später). Die Schnitte bleiben."""
+    if not ms:
+        return segs
+    return [dict(s, d=s["d"] - ms / 1000) if s["src"] == "de" else dict(s) for s in segs]
+
+
 def _alt_stream(alt, SR, layout, C, ring):
     return ff.SeekStream(ff.decode_cmd(alt, 0, SR, layout=layout), C, ring, "Zweite Fassung") if alt else None
 
@@ -2394,7 +2457,7 @@ def _fetch_boundary_audio(job, ea, da, res, segs, SR, layout, C, T):
         for sg in (segs[i - 1], segs[i]):
             if sg["src"] == "de":
                 need("de", sg["d"], t)
-    base = res.get("base") or []
+    base, sh = res.get("base") or [], job.shift_ms / 1000
     for t in [(x["a"] + x["b"]) / 2 for x in res.get("dialog") or []] + [(a + b) / 2 for a, b in res.get("silent") or []]:
         need("en", 0.0, t)
         for sg in segs:
@@ -2405,10 +2468,10 @@ def _fetch_boundary_audio(job, ea, da, res, segs, SR, layout, C, T):
             need("en", 0.0, t)
             for o in c["opts"]:
                 if o["src"] == "de":
-                    need("de", o["d"], t)
+                    need("de", o["d"] - sh, t)
             for sg in base:
                 if sg["src"] == "de" and sg["a"] - W <= t <= sg["b"] + W:
-                    need("de", sg["d"], t)
+                    need("de", sg["d"] - sh, t)
     en_req, de_req, keys = [], [], list(want.items())
     for n, (k, (t0, t1, d)) in enumerate(keys):
         lst = en_req if k[0] == "en" else de_req
@@ -3208,6 +3271,9 @@ def _splice_second(job, da, res, segs, second, SR, log):
         if s["b"] - pos > 1e-4:
             out.append(dict(s, a=pos, xf=s.get("xf", 0.02) if pos == s["a"] else 0.02))
     out = _to_samples(fix_edited(out, res, job), SR)
+    for s in out:
+        if s.get("alt"):
+            s["src0"] = s["n0"] - int(round(job.shift_ms / 1000 * SR))
     log(f"Zweite Fassung: {n} Stelle(n), zusammen {sec:.1f} s, statt Referenz-Ton eingesetzt (Pegel {gain:+.1f} dB)." if n else
         "Zweite Fassung: Die fehlenden Stellen gibt es auch dort nicht.")
     return out
@@ -3402,6 +3468,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     want_subs = job.subs_mode == "auto"
     want_review = bool(job.review and review)
     second = ["second"] if job.de2_path else []
+    job._ask = ask
+    if abs(job.shift_ms) > 2000:
+        raise RuntimeError("Der Versatz der ganzen Spur darf höchstens 2000 ms betragen.")
     if from_project:
         keys = ["probe"] + second + (["subs"] if want_subs else []) + (["review"] if want_review else []) + \
             ["build"] + (["mux"] if job.mux_mkv else []) + ["verify"]
@@ -3531,6 +3600,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         segs, dyn = build_segments(job, res, SR, log)
     else:                     # Projekt: gespeicherte Schnittliste unverändert übernehmen
         dyn = []
+    if job.shift_ms:
+        segs = _to_samples(shifted(segs, job.shift_ms), SR)
+        log(f"Ganze Spur um {abs(job.shift_ms):.0f} ms {'später' if job.shift_ms > 0 else 'früher'} gelegt.")
     control = _control(job, ea, da, res, None if from_project else sound, T, log) if job.dialog_check else None
     if not from_project:
         del sound
@@ -3585,7 +3657,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         def rebuild():
             sg, dy = build_segments(job, res, SR, lambda m: None)
             state["dyn"] = dy
-            return sg
+            return _to_samples(shifted(sg, job.shift_ms), SR)
         col, why = CK.traffic_light(res, segs, res.get("checks", []), _control_words(res))
         edited = review(dict(job=job, res=res, segs=segs, rn=RN(job), an=AN(job), SR=SR,
                              checks=res.get("checks", []), rebuild=rebuild if res.get("base") is not None else None,
@@ -3626,7 +3698,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     if job.save_project and not from_project:
         try:
             pj = os.path.join(job.out_dir, f"{stem}.dubsync.json")
-            save_project(pj, job, res, first_segs, warns)
+            save_project(pj, job, res, shifted(first_segs, -job.shift_ms), warns)     # der Versatz gilt nur für diese Ausgabe
             log(f"Analyse gespeichert: {os.path.basename(pj)} (über „Projekt laden“ wiederverwendbar)")
         except Exception as e:
             ff.dbg(f"[Projekt] Speichern fehlgeschlagen: {e}")
@@ -3810,6 +3882,13 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             warns.append(f"Die neue Datei heißt „{os.path.basename(p_)}“: Die vorhandene Datei " +
                          ("ist gerade geöffnet." if fc["ok"] else "wurde nicht ersetzt, weil die neue bei der Kontrolle auffiel."))
     final = done[0]
+    if job.release is not None and video_info:
+        rec = RL.record(job, res, segs, plan, ff.probe(final), video_info, de_info, os.path.splitext(os.path.basename(final))[0])
+        tag = rec["audio"][next(i_ for i_, p_ in enumerate(plan[0]) if p_["new"] == 0)]["processing_tag"]
+        if "AI-ADAPT" in rec["release_name"] and tag != "AI-ADAPT":      # der Name darf nur nennen, was wirklich geschah
+            final = _deliver(final, final.replace("AI-ADAPT", tag), False)
+            rec["release_name"] = os.path.splitext(os.path.basename(final))[0]
+        log("NFO und Spurdaten: " + ", ".join(os.path.basename(p_) for p_ in RL.write(final, rec)))
     log("Fertig: " + (final if video_info else ", ".join(os.path.basename(p_) for p_ in done)))
     old_prev = os.path.join(job.out_dir, f"{stem}_Hoerproben")
     if prev_dir:

@@ -72,13 +72,14 @@ function drawLanes() {
       : `Die anzupassende Fassung ist ${clock(Math.abs(d))} ${d > 0 ? "kürzer" : "länger"} als die Referenz.`;
   }
   $("compare").textContent = t;
+  $("pair").hidden = !(pick.en && pick.de);
   drawSecond();
 }
 function drawSecond() {
   const f = pick.de2, open = () => browse("file", "Zweite Fassung wählen", (f || pick.de || pick.en)?.dir || conf.last_dir, async p => {
     const x = await get("inspect", { path: p });
     pick.de2 = x; track.de2 = (x.audio.find(a => a.lang === lang.de) || x.audio[0]).rel;
-    drawSecond();
+    drawSecond(); suggest();
   });
   if (!f) return $("second").replaceChildren(h("div", { className: "row" },
     h("button", { type: "button", onclick: open }, "Zweite anzupassende Fassung hinzufügen"),
@@ -87,7 +88,7 @@ function drawSecond() {
     h("select", { "aria-label": "Tonspur der zweiten Fassung", onchange: e => { track.de2 = +e.target.value; } },
       ...f.audio.map(a => h("option", { value: a.rel, selected: a.rel === track.de2 }, "Tonspur " + a.text))),
     h("button", { type: "button", onclick: open }, "Andere wählen"),
-    h("button", { type: "button", className: "quiet", onclick: () => { pick.de2 = null; drawSecond(); } }, "Entfernen")));
+    h("button", { type: "button", className: "quiet", onclick: () => { pick.de2 = null; drawSecond(); suggest(); } }, "Entfernen")));
 }
 // ---------------------------------------------------------------- Spuren der neuen Datei
 let tracks = [], tracksTouched = false;
@@ -127,6 +128,7 @@ function drawTracks(focus) {
         onchange: change(() => { const v = !t.default; tracks.filter(same).forEach(o => { o.default = false; }); t.default = v; }, "std-" + id) }), "Standard im Player"),
         ...(isNew ? [] : sub ? ["forced", "hearing_impaired", "comment"] : ["comment", "visual_impaired"]).map(flag)));
   }));
+  if (release()) later();
   if (focus) { const e = $(focus); if (e && !e.disabled) e.focus(); else if (focus.startsWith("mv")) $(focus.replace(/^mv(-?)1/, (m, s) => s ? "mv1" : "mv-1"))?.focus(); }
 }
 // Nur Geändertes mitschicken: Was unverändert ist, übernimmt DubSync Bit für Bit aus der Quelle
@@ -148,14 +150,51 @@ async function choose(w, path) {
     document.querySelector(`input[name=tv][value="${f.tv ? 1 : 0}"]`).checked = true;
     $("tv-hint").textContent = f.tv === null ? "DubSync kann das am Dateinamen nicht erkennen." : `Vorschlag wegen: ${f.tv_why}`;
   } else if (!dirTouched) $("out_dir").value = f.dir;
+  $("pair-text").textContent = "";
   drawLanes();
   await suggest();
 }
+// ---------------------------------------------------------------- Name, auf Wunsch nach Release-Regeln
+const RULES = ["video_source", "group", "audio_source", "dub_type", "audio_source2", "dub_type2", "title", "year", "edition", "template"];
+const release = () => $("rules-on").checked ? Object.fromEntries(RULES.map(k => [k, $("r-" + k).value])) : null;
+const source = () => ({ en_path: pick.en.path, de_path: pick.de.path, en_track: track.en, de_track: track.de, ref_lang: lang.en, adj_lang: lang.de });
+let nameNo = 0, nameTimer = null;
 async function suggest() {
-  if (pick.en && pick.de && !nameTouched)
-    $("out_name").value = (await get("name", { en: pick.en.path, de: pick.de.path, lang: lang.de })).name;
+  clearTimeout(nameTimer);
+  $("rules-body").classList.toggle("off", !$("rules-on").checked);
+  document.querySelectorAll(".r2").forEach(e => { e.hidden = !pick.de2; });
+  $("rules-sum").textContent = $("rules-on").checked ? "eingeschaltet" : "";
+  if (!(pick.en && pick.de)) return;
+  const no = ++nameNo;
+  let r;
+  try {
+    r = await post("name", { ...source(), release: release(), keep_orig: $("keep_orig").checked, mux_mkv: $("mux_mkv").checked,
+      tracks: tracksTouched ? trackData() : [] });
+  } catch (e) { if (no === nameNo) $("rules-note").textContent = e.message; return; }
+  if (no !== nameNo) return;
+  if (!nameTouched) $("out_name").value = r.name;
+  $("rules-note").textContent = !release() ? "" : (r.missing.length ? `Noch unbekannt und deshalb nicht im Namen: ${r.missing.join(", ")}. ` : "") +
+    (nameTouched ? `Vorschlag: ${r.name}. Du hast den Namen selbst geändert; leere das Feld, um ihn zu übernehmen.` : "");
+  for (const [id, found] of [["r-video_source", r.video_source], ["r-audio_source", r.audio_source]])
+    $(id).options[0].textContent = found ? `Erkannt: ${found}` : "Unbekannt";
 }
-$("out_name").addEventListener("input", e => { nameTouched = e.target.value !== ""; });
+const later = () => { clearTimeout(nameTimer); nameTimer = setTimeout(suggest, 300); };
+for (const k of RULES) $("r-" + k).addEventListener("input", later);
+$("rules-on").addEventListener("change", suggest);
+function setupRules() {
+  const R = conf.release, fill = (id, list, first) => $(id).replaceChildren(h("option", { value: "" }, first), ...list.map(v => h("option", { value: v }, v)));
+  fill("r-video_source", R.video, "Unbekannt");
+  for (const n of ["", "2"]) { fill("r-audio_source" + n, R.audio, "Unbekannt"); fill("r-dub_type" + n, R.dub, "Unbekannt"); }
+  $("rules-on").checked = R.on; $("r-group").value = R.saved.group || ""; $("r-template").value = R.saved.template || R.template;
+  suggest();
+}
+$("pair").addEventListener("click", async () => {
+  $("pair").disabled = true; $("pair-bar").hidden = false; $("pair-text").textContent = "";
+  try { $("pair-text").textContent = (await side("pair", source(), $("pair-bar"), $("pair-text"))).text; }
+  catch (e) { $("pair-text").textContent = e.message; }
+  $("pair").disabled = false; $("pair-bar").hidden = true;
+});
+$("out_name").addEventListener("input", e => { nameTouched = e.target.value !== ""; later(); });
 $("out_dir").addEventListener("input", e => { dirTouched = e.target.value !== ""; });
 $("pick-dir").addEventListener("click", () => browse("dir", "Zielordner wählen", $("out_dir").value || conf.last_dir,
   p => { $("out_dir").value = p; dirTouched = true; }));
@@ -185,11 +224,14 @@ $("new").addEventListener("submit", async ev => {
   if (pick.de2) { d.de2_path = pick.de2.path; d.de2_track = track.de2; }
   for (const k of SELECTS) d[k] = $(k).value;
   for (const k of BOXES) d[k] = $(k).checked;
+  d.shift_ms = $("shift_ms").value; d.release = release();
   $("start").disabled = true;
   try {
     await post("add", d);
     pick.en = pick.de = pick.de2 = null;
     resetTracks();
+    $("shift_ms").value = 0;
+    for (const k of RULES) if (!["group", "template"].includes(k)) $("r-" + k).value = "";
     nameTouched = dirTouched = false;
     $("out_name").value = $("out_dir").value = $("tv-hint").textContent = "";
     conf.last_dir = (await get("config")).last_dir;
@@ -534,6 +576,7 @@ $("quit").addEventListener("click", attempt(async () => {
   for (const k of SELECTS) $(k).value = conf.settings[k];
   for (const k of BOXES) $(k).checked = conf.settings[k];
   if (conf.problem) banner(conf.problem);
+  setupRules();
   drawLanes();
   loop();
 })();

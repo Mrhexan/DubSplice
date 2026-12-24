@@ -210,7 +210,7 @@ def probe(path):
     fstart = float(fmt.get("start_time", 0) or 0)
     info = {"path": path, "duration": fdur, "start_time": fstart, "audio": [], "subs": [],
             "format_name": fmt.get("format_name", ""), "size": int(fmt.get("size", 0) or 0),
-            "video": [], "chapters": [], "covers": 0}
+            "video": [], "chapters": [], "covers": 0, "tags": {k.upper(): v for k, v in (fmt.get("tags") or {}).items()}}
     for s in data.get("streams", []):
         tags = s.get("tags", {}) or {}
         lang = tags.get("language", "und")

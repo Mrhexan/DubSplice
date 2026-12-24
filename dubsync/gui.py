@@ -107,6 +107,68 @@ class TitleDialog(tk.Toplevel):
             self.destroy()
 
 
+class RulesDialog(tk.Toplevel):
+    """Angaben für Name, NFO und Spurdaten nach release.py. result: Angaben, {} = ausschalten, None = abgebrochen."""
+
+    def __init__(self, master, opt, on):
+        super().__init__(master)
+        from . import release as RL
+        self.RL, self.result, self.app = RL, None, master
+        self.title("Name nach Release-Regeln")
+        self.transient(master)
+        f = ttk.Frame(self, padding=12)
+        f.pack(fill="both", expand=True)
+        f.columnconfigure(1, weight=1)
+        ttk.Label(f, text="Der Dateiname folgt den „DL / Multi Audio Release Rules“. Neben die MKV kommen eine NFO und die Spurdaten (JSON).\n"
+                          "Was unbekannt ist, bleibt im Namen weg und steht in der NFO als „unknown“.").grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
+        found = {"video_source": RL.video_source(master._sub_source()["path"], master._sub_source()),
+                 "audio_source": RL.audio_source(master.de_path.get().strip(), master.de_info),
+                 "audio_source2": RL.audio_source(master.de2_path.get().strip(), master.de2_info)}
+        self.v, self.auto = {}, {}
+        rows = [("video_source", "Videoquelle:", RL.VIDEO_SOURCES), ("audio_source", "Ursprüngliche Tonquelle:", RL.AUDIO_SOURCES),
+                ("dub_type", "Art der Synchronfassung:", RL.DUB_TYPES)]
+        if master.de2_path.get().strip():
+            rows += [("audio_source2", "Tonquelle der zweiten Fassung:", RL.AUDIO_SOURCES), ("dub_type2", "Synchronfassung der zweiten:", RL.DUB_TYPES)]
+        rows += [("group", "Gruppe:", None), ("title", "Titel (leer = Dateiname):", None), ("year", "Jahr (leer = Dateiname):", None),
+                 ("edition", "Edition:", None), ("template", "Aufbau des Namens:", None)]
+        for i, (k, text, choices) in enumerate(rows, 1):
+            ttk.Label(f, text=text).grid(row=i, column=0, sticky="w", pady=2)
+            self.auto[k] = f"Erkannt: {found[k]}" if found.get(k) else "Unbekannt"
+            v = self.v[k] = tk.StringVar(value=opt.get(k) or (RL.TEMPLATE if k == "template" else self.auto[k] if choices else ""))
+            w = ttk.Combobox(f, textvariable=v, values=[self.auto[k], *choices], state="readonly") if choices else ttk.Entry(f, textvariable=v, width=80)
+            w.grid(row=i, column=1, sticky="ew", padx=(8, 0), pady=2)
+            v.trace_add("write", lambda *a: self._show())
+        self.lbl = ttk.Label(f, text="", wraplength=760, justify="left")
+        self.lbl.grid(row=20, column=0, columnspan=2, sticky="w", pady=(10, 0))
+        b = ttk.Frame(self, padding=(12, 0, 12, 12))
+        b.pack(fill="x")
+        ttk.Button(b, text="Verwenden", command=self.ok).pack(side="right")
+        ttk.Button(b, text="Abbrechen", command=self.destroy).pack(side="right", padx=6)
+        if on:
+            ttk.Button(b, text="Ausschalten", command=lambda: (setattr(self, "result", {}), self.destroy())).pack(side="left")
+        self._show()
+        self.grab_set()
+        self.wait_window(self)
+
+    def _get(self):
+        return self.RL.check({k: "" if v.get() == self.auto[k] else v.get() for k, v in self.v.items()})
+
+    def _show(self):
+        try:
+            r = self.app._rules_name(self._get(), full=True)
+            self.lbl.config(text=f"Name: {r['name']}" + (f"\nNoch unbekannt: {', '.join(r['missing'])}" if r["missing"] else ""))
+        except ValueError as e:
+            self.lbl.config(text=str(e))
+
+    def ok(self):
+        try:
+            self.result = self._get()
+        except ValueError as e:
+            messagebox.showwarning(APP, str(e), parent=self)
+            return
+        self.destroy()
+
+
 class TracksDialog(tk.Toplevel):
     """Track Manager: Spuren der neuen Datei wählen, ordnen, benennen und kennzeichnen. result: Auswahl für
     output.plan_tracks, () = Vorgabe, None = abgebrochen."""
@@ -419,6 +481,7 @@ class App(tk.Tk):
         m.add_command(label="Projekt (gespeicherte Analyse) laden …", command=self._load_project)
         m.add_command(label="Staffel / Ordner hinzufügen …", command=self._add_season)
         m.add_separator()
+        m.add_command(label="Schnelltest: Ist das derselbe Film? …", command=self._check_pair)
         m.add_command(label="Fertige Datei prüfen und reparieren …", command=self._check_file)
         m.add_command(label="Zwei fertige Fassungen vergleichen …", command=self._compare)
         m.add_separator()
@@ -820,8 +883,10 @@ class App(tk.Tk):
         nf.columnconfigure(0, weight=1)
         ttk.Entry(nf, textvariable=self.out_name).grid(row=0, column=0, sticky="ew", padx=4)
         ttk.Button(nf, text="Name suchen …", command=self._name_search).grid(row=0, column=1, padx=(0, 4))
-        ttk.Label(nf, text="(ohne Endung – .mkv usw. kommt automatisch)", style="Hint.TLabel") \
-            .grid(row=0, column=2, padx=4)
+        self.release = None         # Angaben nach den Release-Regeln, None = aus
+        self.release_saved = {}     # Gruppe und Vorlage bleiben für den nächsten Film
+        self.rules_btn = ttk.Button(nf, text="Release-Regeln …", command=self._pick_rules)
+        self.rules_btn.grid(row=0, column=2, padx=(0, 4))
         self.mkv_title = tk.StringVar(value="")
         self.mkv_ids = ()
         self.name_settings = {}
@@ -871,20 +936,24 @@ class App(tk.Tk):
         f = ttk.Frame(opt)
         f.grid(row=r, column=0, columnspan=2, sticky="w", pady=2)
         ttk.Label(f, text="Lautstärke der ganzen neuen Spur:").pack(side="left")
-        ttk.Combobox(f, textvariable=self.boost, values=list(BOOST_CHOICES), state="readonly", width=40) \
+        ttk.Combobox(f, textvariable=self.boost, values=list(BOOST_CHOICES), state="readonly", width=34) \
             .pack(side="left", padx=4)
+        ttk.Label(f, text="   verschieben um:").pack(side="left")
+        self.shift = tk.StringVar(value="0")
+        ttk.Spinbox(f, from_=-2000, to=2000, increment=10, width=6, textvariable=self.shift).pack(side="left", padx=2)
+        ttk.Label(f, text="ms (+ = später)").pack(side="left")
         self.dialog_check = tk.BooleanVar(value=True)
-        ttk.Checkbutton(f, text="Dialoge und eingefügte Stellen einzeln nachprüfen", variable=self.dialog_check) \
-            .pack(side="left", padx=12)
+        self._dialog_box = lambda parent: ttk.Checkbutton(parent, text="Dialoge und Stellen nachprüfen", variable=self.dialog_check)
         r += 1
         self.restore = tk.StringVar(value=list(RESTORE_CHOICES)[0])
         f = ttk.Frame(opt)
         f.grid(row=r, column=0, columnspan=2, sticky="w", pady=2)
-        ttk.Label(f, text="Alten Ton auffrischen (Rauschen, Brummen, Knackser):").pack(side="left")
-        ttk.Combobox(f, textvariable=self.restore, values=list(RESTORE_CHOICES), state="readonly", width=36) \
+        ttk.Label(f, text="Alten Ton auffrischen (Rauschen, Brummen):").pack(side="left")
+        ttk.Combobox(f, textvariable=self.restore, values=list(RESTORE_CHOICES), state="readonly", width=30) \
             .pack(side="left", padx=4)
         ttk.Button(f, text="Vorher", command=lambda: self._hear_restore(0)).pack(side="left", padx=(4, 0))
         ttk.Button(f, text="Nachher", command=lambda: self._hear_restore(1)).pack(side="left", padx=4)
+        self._dialog_box(f).pack(side="left", padx=12)
         r += 1
         f = ttk.Frame(opt)
         f.grid(row=r, column=0, columnspan=2, sticky="w")
@@ -1391,6 +1460,36 @@ class App(tk.Tk):
                 self.config(cursor="")
         play_wav(self._restore_wavs[after])
 
+    def _check_pair(self):
+        """Schnelltest der beiden gewählten Dateien."""
+        if self.worker and self.worker.is_alive():
+            messagebox.showinfo(APP, "Bitte warten, bis der laufende Auftrag fertig ist.")
+            return
+        if not self.en_info or not self.de_info:
+            messagebox.showinfo(APP, "Bitte zuerst die Referenz und die anzupassende Fassung wählen.")
+            return
+        from .pipeline import check_pair
+        a = (self.en_info["path"], max(0, self.en_track.current()), self.de_info["path"], max(0, self.de_track.current()))
+        ff.CANCEL.clear()
+        self.start_btn.config(state="disabled")
+        self.stop_btn.config(state="normal")
+
+        def work():
+            try:
+                r = check_pair(*a, lambda f, t="": self.msgs.put(("prog", dict(
+                    overall=f, step_no=1, n_steps=1, step="Schnelltest", step_frac=f, detail=t, eta_step=None, eta_total=None), 1, 1)))
+                self.msgs.put(("log", "Schnelltest: " + r["text"]))
+                show = messagebox.showwarning if r["verdict"] == "different" else messagebox.showinfo
+                self.msgs.put(("ui", lambda: show(APP, r["text"], parent=self), threading.Event(), {}))
+            except ff.Cancelled:
+                self.msgs.put(("log", "Schnelltest abgebrochen."))
+            except Exception as e:      # noqa: BLE001
+                self.msgs.put(("log", f"FEHLER beim Schnelltest: {e}"))
+                self.msgs.put(("ui", lambda e=e: messagebox.showerror(APP, str(e), parent=self), threading.Event(), {}))
+            self.msgs.put(("done",))
+        self.worker = threading.Thread(target=work, daemon=True)
+        self.worker.start()
+
     def _compare(self):
         """Zwei fertige Fassungen vergleichen und den Bericht öffnen."""
         if self.worker and self.worker.is_alive():
@@ -1487,8 +1586,37 @@ class App(tk.Tk):
         from .pipeline import default_name
         en = self.en_path.get().strip()
         if en and (not self.out_name.get() or self.out_name.get() == self._auto_name):
-            self._auto_name = default_name(en, self._code(self.adj_lang), self.de_path.get().strip())
+            self._auto_name = self._rules_name(self.release) or default_name(en, self._code(self.adj_lang), self.de_path.get().strip())
             self.out_name.set(self._auto_name)
+
+    def _rules_name(self, opt, full=False):
+        """Name nach den Release-Regeln, "" wenn ausgeschaltet oder noch nicht möglich. full: ganze Rückgabe von suggest."""
+        from . import release as RL
+        src = self._sub_source()
+        if opt is None or not src or not src["video"]:
+            return "" if not full else None
+        r = RL.suggest(src["path"], self.de_path.get().strip(), src, opt, ref_track=max(0, self.en_track.current()),
+                       ref_lang=self._code(self.ref_lang), adj_lang=self._code(self.adj_lang), keep_orig=self.keep_orig.get(),
+                       tracks=self.tracks, mux=self.mux.get())
+        return r if full else r["name"]
+
+    def _pick_rules(self):
+        if not self.en_info or not self.en_info["video"]:
+            messagebox.showinfo(APP, "Bitte zuerst eine Referenz-Fassung mit Bild wählen.")
+            return
+        d = RulesDialog(self, dict(self.release_saved, **(self.release or {})), self.release is not None)
+        if d.result is None:
+            return
+        self._set_release(d.result or None)
+        if d.result:
+            self.release_saved = {k: d.result[k] for k in ("group", "template")}
+        self.out_name.set("")
+        self._refresh_auto_name()
+        self._save_settings()
+
+    def _set_release(self, opt):
+        self.release = opt
+        self.rules_btn.config(text="Release-Regeln: an …" if opt else "Release-Regeln …")
 
     def _name_search(self):
         from . import namedialog as ND
@@ -1575,6 +1703,10 @@ class App(tk.Tk):
         if which == "en":
             self.en_info = info
             self._set_tracks(())
+            self.shift.set("0")
+            if self.release:            # Quelle, Titel usw. gehören zum vorigen Film
+                self._set_release({k: self.release[k] for k in ("group", "template")})
+            self._refresh_auto_name()
             self.en_track["values"] = [ff.describe_audio(a) for a in info["audio"]]
             pick = next((a["rel"] for a in info["audio"] if TR.lang_from_tag(a["lang"]) == self._code(self.ref_lang)), 0)
             self.en_track.current(pick)
@@ -1637,6 +1769,7 @@ class App(tk.Tk):
         d = TracksDialog(self, src, self.tracks, self.keep_orig.get(), max(0, self.default_cb.current()))
         if d.result is not None:
             self._set_tracks(d.result)
+            self._refresh_auto_name()
 
     def _update_default_choices(self):
         from .pipeline import track_title
@@ -1734,12 +1867,12 @@ class App(tk.Tk):
             out_dir=self.out_dir.get() or os.path.dirname(self.en_path.get()),
             extra_tracks=tuple(self.extra_tracks), project_file=self.project_file,
             adj_subs=self.adj_subs.get(), video_path=self.video_path.get(),
-            tracks=self.tracks if self.mux.get() else (),
+            tracks=self.tracks if self.mux.get() else (), mkv_rules=self.mux.get(),
             de2=(self.de2_info["path"], max(0, self.de2_track.current())) if self.de2_info else ("", 0),
             mkv_title=self.mkv_title.get().strip(), mkv_ids=self.mkv_ids)
 
     def _job_from_settings(self, en_path, en_track, de_path, de_track, out_name, out_dir, extra_tracks=(),
-                           project_file="", adj_subs="Keine", video_path="", mkv_title="", mkv_ids=(), de2=("", 0), tracks=()):
+                           project_file="", adj_subs="Keine", video_path="", mkv_title="", mkv_ids=(), de2=("", 0), tracks=(), mkv_rules=False):
         out = out_dir
         sub = self.subs.get()
         subs_mode, subs_track, subs_file = "none", 0, ""
@@ -1751,6 +1884,9 @@ class App(tk.Tk):
         elif sub.startswith("Datei:"):
             subs_mode, subs_file = "file", self.subs_file
         try:
+            shift = float(self.shift.get().replace(",", ".") or 0)
+            if not abs(shift) <= 2000:
+                raise ValueError
             extra, xf, ms = float(self.extra_db.get()), float(self.xfade.get()), float(self.maxshift.get())
             ext = float(self.speech_ext.get())
         except (tk.TclError, ValueError):
@@ -1766,7 +1902,8 @@ class App(tk.Tk):
                    channels=CHANNEL_CHOICES[self.channels.get()], sample_rate=SR_CHOICES[self.srate.get()],
                    loudness=self.loud.get(), extra_gain_db=extra, boost=BOOST_CHOICES.get(self.boost.get(), ""),
                    restore=RESTORE_CHOICES.get(self.restore.get(), ""), dialog_check=self.dialog_check.get(),
-                   de2_path=de2[0], de2_track=de2[1], tracks=tuple(tracks), tempo_auto=self.tempo.get(),
+                   de2_path=de2[0], de2_track=de2[1], tracks=tuple(tracks), shift_ms=shift,
+                   release=dict(self.release) if self.release and mkv_rules else None, tempo_auto=self.tempo.get(),
                    keep_pitch=self.keep_pitch.get(), mux_mkv=self.mux.get(), video_path=video_path,
                    keep_orig=self.keep_orig.get(), default_audio=max(0, self.default_cb.current()),
                    out_name=out_name, track_title=self.track_title.get().strip(),
@@ -2084,6 +2221,7 @@ class App(tk.Tk):
             data["skip_version"] = self.skip_version
             data["py_warned"] = getattr(self, "py_warned", "")
             data["name_settings"] = getattr(self, "name_settings", {})
+            data["release"] = dict(self.release_saved, on=self.release is not None)
             with open(settings_path(), "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=1)
         except Exception as e:      # noqa: BLE001
@@ -2101,6 +2239,11 @@ class App(tk.Tk):
             self.skip_version = str(data.get("skip_version") or "")
             self.py_warned = str(data.get("py_warned") or "")
             self.name_settings = dict(data.get("name_settings") or {})
+            rl = dict(data.get("release") or {})
+            on = rl.pop("on", False)
+            self.release_saved = {k: str(rl.get(k) or "") for k in ("group", "template")}
+            if on:
+                self._set_release(dict(self.release_saved))
             self._langs_changed()
             self._debug_toggled()
             if self.err_mode.get() not in ERR_MODES:

@@ -101,6 +101,10 @@ pre { background: var(--sheet); border-radius: 8px; padding: 1rem; margin: 0; ma
 .second { display: grid; gap: .5rem; }
 .second .row { align-items: center; }
 .second select { width: auto; max-width: 24rem; }
+.switch { display: flex; gap: .5rem; align-items: center; margin-bottom: 1rem; }
+#rules-body.off { opacity: .5; }
+progress.short { width: 10rem; }
+input[type=number] { width: 100%; min-width: 0; background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: .4rem .6rem; }
 #tracks { list-style: none; margin: 0; padding: 0; }
 #tracks > li { display: grid; grid-template-columns: auto minmax(8rem, 1fr) minmax(9rem, 1.4fr) 9rem auto; gap: .4rem .75rem; align-items: center;
   border-bottom: 1px solid var(--line); padding: .55rem 0; }

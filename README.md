@@ -54,6 +54,9 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur passend zurecht, f
 - **DVD-Ordner** (`VIDEO_TS`) als Quelle: Der Hauptfilm wird samt Tonspuren und Kapiteln verlustfrei in eine MKV neben dem Ordner ausgelesen. Untertitel kommen mit den richtigen Farben mit, und bei mehreren Titeln (Serien, Doppelprogramme) ist wählbar, welcher. Nur ungeschützte DVDs
 - **Dialog-Kontrolle:** Zum Schluss wird Stelle für Stelle verglichen, wann im Original und in der neuen Spur gesprochen wird. Dialoge, die ab etwa einer halben Sekunde daneben liegen, stehen mit Zeit und Hörprobe im Bericht
 - **Eingefügte Stellen** werden noch einmal gezielt nachgesucht; zu jeder steht im Bericht, warum dort Referenz-Ton nötig war
+- **Name nach Release-Regeln:** Bildet den Dateinamen nach den „DL / Multi Audio Release Rules“ (z. B. `Movie.Title.2026.1080p.BluRay.x264.DL.GERMAN.AI-ADAPT-GROUP`) und schreibt eine NFO und die Spurdaten als JSON. Der Aufbau ist frei änderbar, Unbekanntes wird nie erfunden
+- **Schnelltest „Ist das derselbe Film?“:** in etwa 20 Sekunden, vor der langen Analyse; beim Start prüft DubSync das auch selbst
+- **Ganze Spur verschieben** um einen festen Wert in Millisekunden
 - **Spuren auswählen:** Originalton und Untertitel einzeln übernehmen, ordnen, umbenennen und kennzeichnen (Standard, Forced, Kommentar, Hörgeschädigte)
 - **Beschädigte oder unvollständige Quellen** werden beim Einlesen gemeldet
 - **Zweite anzupassende Fassung:** füllt Szenen, die in der ersten fehlen, mit passender Lautstärke
@@ -119,7 +122,7 @@ Besonders gesucht: Tester mit **AMD-Radeon-Karte** (Vulkan-Spracherkennung).
 
 ## Tests
 
-`python tests` führt alle automatischen Tests aus (etwa eine halbe Minute, nur ffmpeg nötig), `python tests sync` nur eine Gruppe. Wie genau die Zuordnung arbeitet, misst `python tools/genauigkeit.py`.
+`python tests` führt alle automatischen Tests aus (etwa eine Minute, nur ffmpeg nötig), `python tests sync` nur eine Gruppe. Wie genau die Zuordnung arbeitet, misst `python tools/genauigkeit.py`.
 
 ## Lizenz
 

@@ -167,12 +167,24 @@ BEDIENUNG
      anzupassenden Datei, Nummer notfalls und Kennzeichen (Auflösung, Quelle, Gruppe)
      aus der Referenz. Ist der Name der anzupassenden Datei unbrauchbar, bleibt der der
      Referenz.
+   - "Release-Regeln …" (im Browser: "Name nach Release-Regeln"): bildet den Dateinamen nach
+     den "DL / Multi Audio Release Rules" und schreibt neben die MKV eine NFO und die
+     Spurdaten (.release.json). Bild- und Tonquelle liest DubSync aus den Dateinamen, sonst
+     bitte auswählen. Was unbekannt bleibt, fehlt im Namen und heißt in der NFO "unknown".
+     Der Aufbau des Namens ist änderbar: {title} {year} {episode} {edition} {multi}
+     {resolution} {source} {codec} {dl} {language} {processing} {group}.
    - "Spuren auswählen …": Originalton und Untertitel einzeln übernehmen, in eine andere
      Reihenfolge bringen, umbenennen und kennzeichnen (Standard im Player, Forced,
      Kommentar, Hörgeschädigte, Audiodeskription). Im Browser: "Spuren der neuen Datei".
 
+   Schnelltest: Datei → "Ist das derselbe Film?" sagt in etwa 20 Sekunden, ob die beiden
+   Dateien zusammenpassen. Beim Start prüft DubSync das ebenfalls und fragt nach.
+
 3. Optionen
    - Lautstärke angleichen, Tempo (PAL) erkennen, Kapitelmarken, Hörproben + Bericht.
+   - Verschieben um … ms: legt den Ton der anzupassenden Fassung im ganzen Film später (+)
+     oder früher (-), höchstens 2 s. Praktisch zusammen mit "Projekt laden": Die Analyse
+     muss dafür nicht wiederholt werden.
    - Alten Ton auffrischen: mindert Rauschen, Brummen und Knackser der anzupassenden Spur.
      "Vorher" und "Nachher" spielen eine Hörprobe. Kostet je Film etwa zwei Minuten.
    - Dialoge und eingefügte Stellen nachprüfen: vergleicht, wann im Original und in der

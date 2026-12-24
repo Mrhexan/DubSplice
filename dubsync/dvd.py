@@ -378,7 +378,7 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None):
                 cmd += [f"-metadata:s:a:{i}", f"language={ISO3.get(a['lang'], 'und')}"]
             if a["extra"] in (3, 4):
                 cmd += [f"-metadata:s:a:{i}", "title=Kommentar"]
-        cmd += ["-f", "matroska", tmp]
+        cmd += ["-metadata", "SOURCE_MEDIUM=DVD", "-f", "matroska", tmp]
         ff.dbg(f"[DVD] {ff.cmd_str(cmd)}")
         p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **ff._POPEN_KW)
         err = []

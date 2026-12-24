@@ -21,8 +21,8 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import branding as B, compare as CP, control as CT, dvd as D, ff, mac as M, output as O, restore as RS, translate as TR
-from .pipeline import Job, _bw_find, default_name, guess_tv, render_at, run_job, safe_name
+from . import branding as B, compare as CP, control as CT, dvd as D, ff, mac as M, output as O, release as RL, restore as RS, translate as TR
+from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
 from .version import VERSION
 
 PORT = 8765
@@ -384,6 +384,13 @@ class Queue:
                         rows=[dict(a=x["a"], b=x["b"], why=x["why"], better=x["better"]) for x in r["rows"][:200]])
         self._side_start("Vergleich", run)
 
+    def pair_start(self, q):
+        en, de = inspect(q.get("en_path")), inspect(q.get("de_path"))
+        te, td = int(q.get("en_track") or 0), int(q.get("de_track") or 0)
+        if not (0 <= te < len(en["audio"]) and 0 <= td < len(de["audio"])):
+            raise Problem("Diese Tonspur gibt es nicht.")
+        self._side_start("Schnelltest", lambda P: check_pair(en["path"], te, de["path"], td, P))
+
     def compare_open(self):
         if not getattr(self, "report", None):
             raise Problem("Es gibt noch keinen Vergleich.")
@@ -674,6 +681,25 @@ class Queue:
         return p.stdout
 
 
+def suggest_name(d):
+    """Vorschlag für den Dateinamen, auf Wunsch nach den Release-Regeln."""
+    en, de = str(d.get("en_path") or ""), str(d.get("de_path") or "")
+    plain = dict(name=default_name(en, d.get("adj_lang") or "de", de), missing=[], video_source="", audio_source="")
+    if d.get("release") is None:
+        return plain
+    info = ff.probe(inspect(en)["path"])
+    if not info["video"]:
+        return plain
+    try:
+        s = RL.suggest(en, de, info, d["release"], ref_track=int(d.get("en_track") or 0), ref_lang=d.get("ref_lang") or "en",
+                       adj_lang=d.get("adj_lang") or "de", keep_orig=bool(d.get("keep_orig", True)), mux=bool(d.get("mux_mkv", True)),
+                       tracks=O.clean_tracks(d.get("tracks"), info))
+    except ValueError as e:
+        raise Problem(str(e)) from None
+    return dict(name=s["name"], missing=s["missing"], video_source=RL.video_source(en, info),
+                audio_source=RL.audio_source(de, ff.probe(de)) if os.path.isfile(de) else "")
+
+
 def make_job(d):
     kw = {}
     for k, allowed in CHOICES.items():
@@ -714,7 +740,21 @@ def make_job(d):
             kw["tracks"] = O.clean_tracks(d["tracks"], ff.probe(en["path"]))
         except (ValueError, TypeError, AttributeError) as e:
             raise Problem(f"Spuren der neuen Datei: {e}") from None
+    if d.get("shift_ms"):
+        try:
+            kw["shift_ms"] = float(d["shift_ms"])
+        except (TypeError, ValueError):
+            raise Problem("Der Versatz muss eine Zahl sein.") from None
+        if not abs(kw["shift_ms"]) <= 2000:
+            raise Problem("Der Versatz der ganzen Spur darf höchstens 2000 ms betragen.")
     data = _read_json(_data_file("browser_einstellungen.json"))
+    if d.get("release") is not None:
+        try:
+            kw["release"] = RL.check(d["release"])
+        except (ValueError, AttributeError) as e:
+            raise Problem(str(e)) from None
+        data["release"] = {k: kw["release"][k] for k in ("group", "template")}
+    data["release_on"] = d.get("release") is not None
     data.update({k: kw[k] for k in KEEP if k in kw and k in d}, last_dir=en["dir"])
     if "mux_mkv" in d:
         data["mux_mkv"] = bool(d["mux_mkv"])
@@ -735,7 +775,9 @@ def config():
     except RuntimeError as e:
         problem = str(e)
     return dict(version=VERSION, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES,
-                langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, problem=problem)
+                langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES,
+                release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
+                             audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem)
 
 
 # ---------------------------------------------------------------------------- Server
@@ -837,7 +879,8 @@ ROUTES = {
     ("GET", "browse"): lambda s, q: browse(q.get("path")),
     ("GET", "search"): lambda s, q: search(q.get("path"), q.get("q"), q.get("kind") == "dir"),
     ("GET", "inspect"): lambda s, q: inspect(q.get("path")),
-    ("GET", "name"): lambda s, q: dict(name=default_name(q["en"], q["lang"], q["de"])),
+    ("POST", "name"): lambda s, q: suggest_name(q),
+    ("POST", "pair"): lambda s, q: s.queue.pair_start(q),
     ("GET", "sound"): lambda s, q: (s.queue.sound(q.get("t")), "audio/wav"),
     ("GET", "frame"): lambda s, q: (s.queue.frame(q.get("t"), q.get("side")), "image/jpeg"),
     ("GET", "side"): lambda s, q: s.queue.side_state(),

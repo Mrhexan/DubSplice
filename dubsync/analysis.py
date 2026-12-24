@@ -218,6 +218,39 @@ def detect_tempo(CE, CG, maxshift, log, hint=None):
 
 
 # ---------------------------------------------------------------------------
+# Ist es überhaupt derselbe Film?
+# ---------------------------------------------------------------------------
+def pair_score(CE, CG, maxshift, n=60):
+    """(bestätigte, geprüfte) Stellen: Zwei aufeinanderfolgende 10-s-Stücke der Referenz werden getrennt gesucht. Landen
+    beide beim selben Versatz, ist das kein Zufall – jeder Einzeltreffer für sich könnte einer sein."""
+    from concurrent.futures import ThreadPoolExecutor
+    nE = CE.shape[1]
+    pos = np.unique(np.linspace(0, max(0, nE - 2 * CHUNK), min(n, max(1, (nE - 2 * CHUNK) // CHUNK + 1))).astype(int))
+
+    def one(e):
+        d = []
+        for p in (e, e + CHUNK):
+            c = _chunk(CE, p) if p + CHUNK <= nE and not ff.CANCEL.is_set() else None
+            r = ncc_search(c, CG, p - maxshift, p + maxshift) if c is not None else None
+            if r is None:
+                return None
+            d.append(r[0] - p)
+        return abs(d[0] - d[1]) <= TOL
+    with ThreadPoolExecutor(_workers()) as ex:
+        v = [x for x in ex.map(one, pos) if x is not None]
+    if ff.CANCEL.is_set():
+        raise ff.Cancelled()
+    return sum(v), len(v)
+
+
+def pair_verdict(hit, n):
+    """„same“, „different“ oder „unsure“. An echten Filmen gemessen: gleiche 27–33 %, falsche Paare 0–2 %."""
+    if n < 8:                   # nur wenige Minuten lang
+        return "same" if hit >= 2 and hit / n >= 0.25 else "unsure"
+    return "same" if hit >= 2 and hit / n >= 0.06 else "different" if hit <= 1 and hit / n <= 0.02 else "unsure"
+
+
+# ---------------------------------------------------------------------------
 # Versatzkurve und Läufe
 # ---------------------------------------------------------------------------
 class GlobalSearch:
