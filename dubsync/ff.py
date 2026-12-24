@@ -147,6 +147,7 @@ def run_progress(cmd, duration, progress):
     for line in p.stdout:
         if CANCEL.is_set():
             p.kill()
+            p.wait()                # erst danach ist die unfertige Datei frei und lässt sich löschen
             raise Cancelled()
         line = line.decode("utf-8", "replace").strip()
         if line.startswith("out_time_us=") or line.startswith("out_time_ms="):
@@ -220,7 +221,8 @@ def probe(path):
         st = float(st) if st not in (None, "N/A") else fstart
         kind = s.get("codec_type")
         base = {"index": s["index"], "codec": s.get("codec_name", "?"), "lang": lang, "title": title,
-                "duration": dur, "start_time": st, "default": bool((s.get("disposition") or {}).get("default"))}
+                "duration": dur, "start_time": st, "default": bool((s.get("disposition") or {}).get("default")),
+                "flags": [k for k, v in (s.get("disposition") or {}).items() if v]}
         if kind == "audio":
             base.update(channels=int(s.get("channels", 2) or 2),
                         layout=s.get("channel_layout", ""),

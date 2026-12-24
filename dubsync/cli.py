@@ -2,7 +2,7 @@
 import argparse
 import sys
 
-from . import dvd
+from . import dvd, ff
 from .pipeline import Job, run_job
 
 
@@ -20,6 +20,10 @@ def boost(x):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
+    if argv and argv[0] == "--compare":
+        return compare(argv[1:])
+    if argv and argv[0] == "--dvd-list":
+        return dvd_list(argv[1:])
     if argv and argv[0] == "--check-file":
         return check_file(argv[1:])
     ap = argparse.ArgumentParser(prog="dubsync", description="Deutsche Tonspur an englische Fassung anpassen")
@@ -27,6 +31,12 @@ def main(argv=None):
     ap.add_argument("--en-track", type=int, default=0)
     ap.add_argument("--de", required=True, help="anzupassende Fassung: Datei oder DVD-Ordner")
     ap.add_argument("--de-track", type=int, default=0)
+    ap.add_argument("--en-title", type=int, default=None, help="DVD-Titel statt des längsten (siehe --dvd-list ORDNER)")
+    ap.add_argument("--de-title", type=int, default=None)
+    ap.add_argument("--de2", default="", help="zweite anzupassende Fassung: füllt, was in der ersten fehlt")
+    ap.add_argument("--de2-track", type=int, default=0)
+    ap.add_argument("--restore", default="", choices=["", "light", "strong"], help="Rauschen, Brummen und Knackser mindern")
+    ap.add_argument("--no-dialog-check", action="store_true", help="Dialoge und Lücken nicht einzeln nachprüfen")
     ap.add_argument("--out", required=True)
     ap.add_argument("--out-name", default="", help="Name der neuen Datei ohne Endung")
     ap.add_argument("--boost", type=boost, default="", metavar="max|DB",
@@ -61,10 +71,11 @@ def main(argv=None):
     ap.add_argument("--adj-subs-track", type=int, default=None)
     a = ap.parse_args(argv)
     try:
-        a.en, a.de = dvd.resolve(a.en, print), dvd.resolve(a.de, print)
+        a.en, a.de = dvd.resolve(a.en, print, title=a.en_title), dvd.resolve(a.de, print, title=a.de_title)
+        a.de2 = dvd.resolve(a.de2, print)
     except dvd.DvdError as e:
         ap.exit(2, f"{e}\n")
-    job = Job(out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
+    job = Job(de2_path=a.de2, de2_track=a.de2_track, restore=a.restore, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
               fmt=a.format, channels=a.channels, bitrate=a.bitrate, mux_mkv=not a.no_mkv,
               speech_cuts=not a.no_speech, speech_ext_s=a.ext, whisper_model=a.whisper_model,
               deepl_key=a.deepl_key, ref_lang=a.ref_lang, adj_lang=a.adj_lang, track_names=a.track_names, err_mode=a.err_mode,
@@ -91,6 +102,34 @@ def main(argv=None):
     job.debug = a.debug
     r = run_job(job, print, prog, debug=(lambda m: print(m, file=sys.stderr)) if a.debug else None)
     return r
+
+
+def dvd_list(argv):
+    """dubsync --dvd-list ORDNER – Titel einer DVD anzeigen."""
+    ap = argparse.ArgumentParser(prog="dubsync --dvd-list")
+    ap.add_argument("path")
+    a = ap.parse_args(argv)
+    if not dvd.is_dvd(a.path):
+        ap.exit(2, "In diesem Ordner ist keine DVD.\n")
+    for t in dvd.describe(a.path):
+        print(f"{t['no']:3d}  {ff.fmt_time(t['duration'], ms=False)}  {t['chapters']:2d} Kapitel  Ton: {', '.join(t['audio']) or '–'}" +
+              (f"  Untertitel: {', '.join(t['subs'])}" if t["subs"] else "") + ("  (Hauptfilm)" if t["main"] else ""))
+    return 0
+
+
+def compare(argv):
+    """dubsync --compare A.mkv B.mkv – zwei fertige Fassungen vergleichen."""
+    from . import compare as CP
+    ap = argparse.ArgumentParser(prog="dubsync --compare")
+    ap.add_argument("a")
+    ap.add_argument("b")
+    ap.add_argument("--out", default=None, help="Ordner für Bericht und Hörproben")
+    a = ap.parse_args(argv)
+    try:
+        CP.compare(a.a, a.b, print, out=a.out)
+    except CP.CompareError as e:
+        ap.exit(2, f"{e}\n")
+    return 0
 
 
 def check_file(argv):

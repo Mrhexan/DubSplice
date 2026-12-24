@@ -51,7 +51,12 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur passend zurecht, f
 - **Spuren richtig verzahnt:** Die Kontrolle prüft, ob jede Tonspur in der Datei beim passenden Bild liegt, und repariert das automatisch; über *Datei → Fertige Datei prüfen und reparieren* auch für ältere Dateien *(neu in 1.9.2)*
 - **Übergänge in Sprechpausen** dank Spracherkennung (Whisper) – kein Umschalten mitten im Wort
 - **Lautstärke** der eingefügten Stellen wird angeglichen (EBU R128); auf Wunsch wird die ganze neue Spur lauter – fest um einige dB oder so weit, wie es ohne Übersteuern geht
-- **DVD-Ordner** (`VIDEO_TS`) als Quelle: Der Hauptfilm wird samt Tonspuren und Kapiteln verlustfrei in eine MKV neben dem Ordner ausgelesen. Nur ungeschützte DVDs; DVD-Untertitel werden nicht übernommen
+- **DVD-Ordner** (`VIDEO_TS`) als Quelle: Der Hauptfilm wird samt Tonspuren und Kapiteln verlustfrei in eine MKV neben dem Ordner ausgelesen. Untertitel kommen mit den richtigen Farben mit, und bei mehreren Titeln (Serien, Doppelprogramme) ist wählbar, welcher. Nur ungeschützte DVDs
+- **Dialog-Kontrolle:** Zum Schluss wird Stelle für Stelle verglichen, wann im Original und in der neuen Spur gesprochen wird. Dialoge, die ab etwa einer halben Sekunde daneben liegen, stehen mit Zeit und Hörprobe im Bericht
+- **Eingefügte Stellen** werden noch einmal gezielt nachgesucht; zu jeder steht im Bericht, warum dort Referenz-Ton nötig war
+- **Zweite anzupassende Fassung:** füllt Szenen, die in der ersten fehlen, mit passender Lautstärke
+- **Alten Ton auffrischen:** mindert Rauschen, Brummen und Knackser in zwei Stufen, mit Hörprobe vorher/nachher und ohne den Ton zu verschieben
+- **Zwei fertige Fassungen vergleichen:** zeigt, wo sie sich unterscheiden und welche dort besser ist (*Datei → Zwei fertige Fassungen vergleichen*)
 - **Prüf-Fenster:** Prüfpunkte entscheiden, jeden Übergang anhören und verschieben – mit Standbildern beider Fassungen nebeneinander
 - **Alle gängigen Formate** lesen (MKV, MP4, AVI, M2TS, TS …; AC3, E-AC3, DTS, DTS-HD, TrueHD, AAC, MP3, FLAC …)
 - **Ausgabe** als FLAC, AC3, E-AC3, DTS, AAC, Opus, MP3 oder WAV – in Stereo, 5.1 oder 7.1 – oder als fertige **MKV**
@@ -82,7 +87,7 @@ Voraussetzung: **Windows 10/11 (64 Bit)**. Python muss nicht vorher installiert 
 
 `DubSync_Browser.command` (macOS) bzw. `DubSync_Browser.bat` (Windows, nach der Einrichtung) öffnet DubSync als Seite im Browser. Gerechnet wird auf dem eigenen Rechner, nichts wird hochgeladen, und aus dem Netzwerk ist die Seite nicht erreichbar.
 
-Enthalten sind Dateiauswahl mit Suche in Unterordnern, die wichtigsten Einstellungen, Warteschlange, Fortschritt und die Kontrolle unsicherer Stellen mit Bild und Hörprobe. Timeline, Staffeln, „Name suchen“, weitere Spuren und das Laden von Projekten gibt es nur in der Desktop-App.
+Enthalten sind Dateiauswahl mit Suche in Unterordnern, die wichtigsten Einstellungen, Warteschlange, Fortschritt und die Kontrolle unsicherer Stellen mit Bild und Hörprobe, dort lassen sich auch die Schnitte verschieben. Timeline, Staffeln, „Name suchen“, weitere Spuren und das Laden von Projekten gibt es nur in der Desktop-App.
 
 ### macOS
 

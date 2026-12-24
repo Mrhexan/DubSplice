@@ -2,6 +2,7 @@
 import html
 import os
 
+from . import control as CT
 from .ff import fmt_time
 from .version import VERSION
 
@@ -35,6 +36,7 @@ def write(path, d):
     plan = res["plan"]
     segs = d["segs"]
     SR = d["sr"]
+    rel = lambda f: os.path.relpath(f, os.path.dirname(path)).replace("\\", "/")
     prev = {i: os.path.relpath(f, os.path.dirname(path)).replace("\\", "/") for i, f in d["previews"]}
     rows = []
     chk = {c["id"]: c for c in res.get("checks", [])}
@@ -62,6 +64,8 @@ def write(path, d):
             detail = (f"Empfangsfehler übernommen: {s['err']['ms']:.1f} ms fehlen in der Aufnahme" if s.get("err")
                       else "Stille")
             gain = ""
+        elif s.get("alt"):
+            src, detail, gain = f"{d['an']} (zweite Fassung)", "fehlt in der ersten Fassung", f"{s['gain']:+.1f} dB"
         else:
             src = f"<b>{d['rn']}</b>"
             detail = f"Brücke über Schnitt ({d['an']})" if s.get("bridge") else "eingefügt"
@@ -81,6 +85,9 @@ def write(path, d):
                     st = f"mitten in Sprache ({d['an']})!" if m["de_speech"] else "in Sprechpause"
                     detail += f"<br>{lab}: {st}" + (f", um {abs(m['moved']) * 1000:.0f} ms verschoben"
                                                      if abs(m["moved"]) > 0.005 else "")
+            w = next((w for w in res.get("why") or [] if abs(w["a"] - s["a"]) < 0.05), None)
+            if w:
+                detail += f"<br>{html.escape(w['why'])}" + (" – <b>bitte nachhören</b>" if w["open"] else "")
             gain = f"{s['gain']:+.1f} dB"
         if s.get("manual"):
             detail += "<br><i>im Kontrollfenster von Hand geändert</i>"
@@ -93,7 +100,14 @@ def write(path, d):
                     f"<td>{fmt_time(s['b'])}</td><td>{ln:.3f} s</td><td>{detail}</td><td>{gain}</td>"
                     f"<td class='{cls}'>{conf}</td><td>{audio}</td></tr>")
     warns = "".join(f"<li>{html.escape(w)}</li>" for w in d["warns"]) or "<li>Keine.</li>"
-    ins = [s for s in segs if s["src"] == "en" and not s.get("glitch")]
+    ins = [s for s in segs if s["src"] == "en" and not s.get("glitch") and not s.get("alt")]
+    talk = "".join(f"<tr><td>{fmt_time(x['a'], ms=False)}</td><td>{fmt_time(x['b'], ms=False)}</td><td>{html.escape(CT.text(x, d['an']))}"
+                   "</td><td>" + (f'<audio controls preload="none" src="{html.escape(rel(x["wav"]))}"></audio>' if x.get("wav") else "")
+                   + "</td></tr>" for x in res.get("dialog") or [])
+    talk += "".join(f"<tr><td>{fmt_time(a, ms=False)}</td><td>{fmt_time(b, ms=False)}</td><td>Im Original wird gesprochen, in der "
+                    "neuen Spur nicht</td><td></td></tr>" for a, b in res.get("silent") or [])
+    talk = (f"<table><tr><th>von</th><th>bis</th><th>Befund</th><th>Hörprobe</th></tr>{talk}</table>" if talk else
+            "<p>Alle Dialoge passen zum Original.</p>" if "dialog" in res else "<p>Nicht durchgeführt.</p>")
     job = d["job"]
     errs = res.get("errors", [])
     err_rows = "".join(
@@ -166,6 +180,10 @@ dt{{font-weight:bold}} audio{{height:28px;width:260px}}
 {ck_html}
 <h2>Kontrolle der fertigen Datei</h2>
 {fc_html}
+<h2>Dialog-Kontrolle</h2>
+<p>Verglichen wird, wann im Original und in der neuen Spur gesprochen wird. Gemeldet wird ab etwa einer halben Sekunde
+Versatz; kleinere Unterschiede kommen auch in guten Synchronfassungen vor.</p>
+{talk}
 <h2>{err_head}</h2>
 <p>{err_expl}</p>
 {err_html}

@@ -1,0 +1,289 @@
+"""Kontrolle der Schnittliste aus Sicht des Zuschauers: Liegen die Dialoge auf den Lippen, und muss der Referenz-Ton sein?
+
+Dialoge: Synchronsprecher setzen fast gleichzeitig mit dem Original ein. Der Verlauf „spricht jemand?“ ist deshalb in
+beiden Sprachen sehr ähnlich, auch wenn Stimmen und Wörter verschieden sind. Passt er deutlich besser, wenn man ihn um
+Zehntelsekunden verschiebt, liegt der Dialog wahrscheinlich falsch.
+
+Lücken: Für jede Stelle mit Referenz-Ton wird in allen noch unbenutzten Teilen der anzupassenden Fassung nach demselben
+Ton gesucht – und wenn nichts da ist, der Grund genannt.
+"""
+import os
+
+import numpy as np
+
+from . import ff, track as TK
+from .ff import fmt_time
+
+HZ = 16000 / 512            # Messwerte der Spracherkennung je Sekunde
+WIN, HOP, REACH = 24.0, 4.0, 2.0
+TOP, GAIN, LAG = 0.45, 0.15, 0.3        # Mindestgüte, Vorsprung vor „richtig“, ab dieser Verschiebung (s) wird gemeldet
+OK_LAG = 6                  # Messwerte (0,2 s): so ungenau dürfen Sprecher einsetzen
+SEARCH_Z = 9.0              # Güte, ab der ein Tonstück als wiedergefunden gilt
+
+
+def voice(x8):
+    """Wahrscheinlichkeit für Sprache, 31,25 Werte je Sekunde, aus Ton mit 8 kHz. None ohne Spracherkennung."""
+    try:
+        from faster_whisper.vad import get_vad_model
+    except ImportError:
+        return None
+    n = len(x8) // 256 * 256
+    if n < 256:
+        return np.zeros(0, np.float32)
+    y = np.zeros(2 * n, np.float32)         # auf 16 kHz: dazwischen interpolieren
+    y[::2] = x8[:n]
+    y[1:-1:2] = 0.5625 * (x8[:n - 1] + x8[1:n])
+    y[3:-3:2] -= 0.0625 * (x8[:n - 3] + x8[3:n])
+    try:
+        return np.asarray(get_vad_model()(y), np.float32).ravel()
+    except Exception as e:      # noqa: BLE001 – andere faster-whisper-Fassung
+        ff.dbg(f"[Dialoge] Spracherkennung nicht nutzbar: {e}")
+        return None
+
+
+def joined(pE, pG, segs):
+    """Sprachverlauf der neuen Spur aus denen der Quellen (dazu muss sie nicht geschrieben sein)."""
+    out = np.zeros(len(pE), np.float32)
+    for s in segs:
+        i = np.arange(max(0, int(s["a"] * HZ)), min(len(out), int(s["b"] * HZ)))
+        if s["src"] == "de":
+            j = i + int(round(s["d"] * HZ))
+            ok = (j >= 0) & (j < len(pG))
+            out[i[ok]] = pG[j[ok]]
+        elif s["src"] == "en":
+            out[i] = pE[i]
+    return out
+
+
+def lags(pE, pN):
+    """Je Fenster mit Dialog in beiden Spuren: (Zeiten, bester Versatz in s, Güte dort, Güte bei „richtig“)."""
+    w, h, r = int(WIN * HZ), int(HOP * HZ), int(REACH * HZ)
+    ts, out = [], []
+    for i in range(0, min(len(pE), len(pN)) - w, h):
+        e = pE[i:i + w]
+        g = pN[max(0, i - r):i + w + r]
+        if (e > .5).sum() < 4 * HZ or (pN[i:i + w] > .5).sum() < 4 * HZ or e.std() < 0.15:
+            continue
+        g = np.pad(g, (max(0, r - i), max(0, i + w + r - len(pN))))
+        z = np.lib.stride_tricks.sliding_window_view(g, w)
+        m = z.mean(1)
+        sd = np.sqrt(np.maximum((z ** 2).mean(1) - m ** 2, 1e-6))
+        c = (z @ (e - e.mean())) / (w * e.std() * sd)
+        k = int(np.argmax(c))
+        ts.append(i / HZ)
+        out.append(((k - r) / HZ, float(c[k]), float(c[r - OK_LAG:r + OK_LAG + 1].max())))
+    a = np.array(out).reshape(-1, 3)
+    return np.array(ts), a[:, 0], a[:, 1], a[:, 2]
+
+
+def _bed(sound, segs, a, b, reach):
+    """Was sagt die Geräuschkulisse in a..b? Versätze (s) der sicheren Messungen gegenüber der Schnittliste."""
+    out = []
+    for s in segs:
+        x, y = max(a, s["a"]), min(b, s["b"])
+        if s["src"] != "de" or y - x < 6:
+            continue
+        m = TK.measure(*sound, [(x, y, s["d"])], reach=reach)[0]
+        if m is not None:
+            z = m[1]
+            out += [(k - (z.shape[1] - 1) // 2) / 1000 for k in z.argmax(1)[z.max(1) >= TK.STRONG]]
+    return np.array(out)
+
+
+def dialogs(pE, pG, segs, sound=None):
+    """Verdächtige Dialogstellen: [dict(a, b, lag, sure)]. lag > 0: Ton kommt zu spät."""
+    ts, lag, top, near = lags(pE, joined(pE, pG, segs))
+    bad = (np.abs(lag) >= LAG) & (top >= TOP) & (top - near >= GAIN)
+    out = []
+    for t, g in zip(ts[bad], lag[bad]):
+        if out and t - out[-1]["t1"] <= 2 * HOP and abs(g - np.median(out[-1]["g"])) < 0.35:
+            out[-1]["t1"] = t
+            out[-1]["g"].append(g)
+        else:
+            out.append(dict(t0=t, t1=t, g=[g]))
+    res = []
+    for o in out:
+        n, a, b = len(o["g"]), o["t0"], o["t1"] + WIN
+        if n > 2:                               # die äußeren Fenster reichen in richtige Teile hinein
+            a, b = a + 6, b - 6
+        g, sure = float(np.median(o["g"])), False
+        if sound is not None:
+            m = _bed(sound, segs, a, b, 1.3)
+            right, there = int((np.abs(m) < 0.03).sum()), int((np.abs(m - g) < 0.12).sum()) if len(m) else 0
+            if right >= 3 and right > there:    # Geräusche liegen richtig: So wurde synchronisiert
+                ff.dbg(f"[Dialoge] {fmt_time(a)}: Stimmen {g:+.2f} s, Geräusche liegen aber richtig – so synchronisiert")
+                continue
+            sure = there >= 3
+        if n < 2 and not sure:
+            continue
+        if res and a < res[-1]["b"] and abs(res[-1]["lag"] - g) < 0.25:
+            res[-1].update(b=max(float(b), res[-1]["b"]), sure=res[-1]["sure"] or sure)
+            continue
+        res.append(dict(a=float(a), b=float(b), lag=round(g, 2), sure=sure))
+    return res
+
+
+def silent(pE, pG, segs, least=6.0):
+    """Stellen, an denen im Original länger gesprochen wird, in der anzupassenden Fassung aber niemand spricht."""
+    pN = joined(pE, pG, segs)
+    k = int(3 * HZ)
+    flat = lambda x: np.convolve(x, np.ones(k) / k, mode="same")
+    mask = (flat((pE > .5).astype(np.float32)) > 0.6) & (flat((pN > .3).astype(np.float32)) < 0.05)
+    out = []
+    edge = np.flatnonzero(np.diff(np.concatenate([[0], mask.astype(np.int8), [0]])))
+    for i, j in zip(edge[::2], edge[1::2]):
+        if (j - i) / HZ >= least:
+            out.append((float(i / HZ), float(j / HZ)))
+    return out
+
+
+# ---------------------------------------------------------------------------- Lücken
+def _free(segs, G_dur, least=0.6):
+    """Teile der anzupassenden Fassung, die noch nirgends verwendet werden (Zeit dieser Fassung)."""
+    used = sorted((s["a"] + s["d"], s["b"] + s["d"]) for s in segs if s["src"] == "de")
+    out, pos = [], 0.0
+    for a, b in used + [(G_dur, G_dur)]:
+        if a - pos >= least:
+            out.append((pos, a))
+        pos = max(pos, b)
+    return out
+
+
+def _locate(E, G, a, b, u, v):
+    """Ton der Referenz a..b in G zwischen u und v suchen: [(Zeit, Versatz)] der eindeutigen Fenster."""
+    L = int(TK.WIN * TK.SR)
+    j0, j1 = max(0, int(u * TK.SR)), min(len(G), int(v * TK.SR))
+    if j1 - j0 < L:
+        return []
+    N = 1 << int(np.ceil(np.log2(j1 - j0 + L)))
+    f = np.fft.rfftfreq(N, 1 / TK.SR)
+    band = (f >= 80) & (f <= 3800)
+    g = G[j0:j1].astype(np.float64)
+    if g.std() < 1e-4:
+        return []
+    FG, out = np.fft.rfft(g - g.mean(), N), []
+    for t in np.arange(a, b - TK.WIN + 0.01, TK.HOP):
+        i = int(t * TK.SR)
+        e = E[i:i + L].astype(np.float64)
+        if len(e) < L or e.std() < 1e-3:
+            continue
+        X = FG * np.conj(np.fft.rfft((e - e.mean()) * np.hanning(L), N))
+        cc = np.fft.irfft(np.where(band, X / (np.abs(X) + 1e-12), 0), N)[:j1 - j0 - L + 1]
+        k = int(np.argmax(cc))
+        z = (cc[k] - np.median(cc)) / (1.4826 * np.median(np.abs(cc - np.median(cc))) + 1e-12)
+        if z >= SEARCH_Z:
+            out.append((float(t), (j0 + k) / TK.SR - i / TK.SR))
+    return out
+
+
+def _find(sound, G_dur, segs, a, b, picture=None):
+    """Derselbe Ton in unbenutztem Material? (von, bis, Versatz) oder None. Mindestens zwei Fenster müssen übereinstimmen.
+
+    Gleicher Ton heißt nicht gleiche Szene: Filmmusik kehrt wieder. Deshalb zählt nur, was genau zwischen den Nachbarn
+    liegt, oder was auch das Bild bestätigt."""
+    E, G = sound
+    left = max((s["b"] + s["d"] for s in segs if s["src"] == "de" and s["b"] <= a + 0.01), default=0.0)
+    right = min((s["a"] + s["d"] for s in segs if s["src"] == "de" and s["a"] >= b - 0.01), default=G_dur)
+    if b - a < TK.WIN + 0.3:
+        return None
+    # Versatz der direkten Nachbarn: Geht einer mit demselben Versatz weiter, reicht der Fund bis zu ihm
+    dl = next((s["d"] for s in segs if s["src"] == "de" and abs(s["b"] - a) < 0.01), None)
+    dr = next((s["d"] for s in segs if s["src"] == "de" and abs(s["a"] - b) < 0.01), None)
+    best = None
+    for u, v in _free(segs, G_dur):
+        hits = _locate(E, G, a, b, u, v)
+        for _, d in hits:
+            same = [t for t, x in hits if abs(x - d) < 0.004]
+            if len(same) >= 2 and (best is None or len(same) > best[0]):
+                # Nur das wiedergefundene Stück zählt. Am Rand kann ein Fenster schon zur nächsten Szene gehören
+                x = a if dl is not None and abs(dl - d) < 0.005 else min(same) + 0.6
+                y = b if dr is not None and abs(dr - d) < 0.005 else max(same) + TK.WIN - 0.6
+                x, y = max(a, u - d, x), min(b, v - d, y)
+                sim = picture(x, y, d) if picture and y - x >= 1.0 else None
+                # Überlappende Fenster auf einem gehaltenen Akkord können sich gemeinsam irren: Ein Versatz, den keiner der
+                # Nachbarn hat, braucht deutlich mehr Treffer
+                known = any(q is not None and abs(q - d) < 0.2 for q in (dl, dr))
+                if len(same) < (2 if known else 4 if sim is not None else 6):
+                    continue
+                near = left - 0.5 <= x + d and y + d <= right + 0.5
+                if y - x >= 1.0 and ((near and (sim is None or sim >= 0.3)) or (sim is not None and sim >= 0.7)):
+                    best = (len(same), x, y, float(np.median([q for _, q in hits if abs(q - d) < 0.004])))
+    return best[1:] if best else None
+
+
+def refill(res, segs, sound, log, picture=None):
+    """Referenz-Stellen durch wiedergefundenen Ton der anzupassenden Fassung ersetzen (nur bei eindeutigem Treffer)."""
+    out, n, sec = [dict(s) for s in segs], 0, 0.0
+    i = 0
+    while i < len(out):
+        s = out[i]
+        if s["src"] != "en" or s.get("glitch"):
+            i += 1
+            continue
+        hit = _find(sound, res["G_dur"], out, s["a"], s["b"], picture)
+        if hit is None:
+            i += 1
+            continue
+        x, y, d = hit
+        x, y = (s["a"] if x - s["a"] < 0.3 else x), (s["b"] if s["b"] - y < 0.3 else y)
+        plain = {k: v for k, v in s.items() if k not in ("bridge", "check", "moved_in", "moved_out", "gain", "run", "err")}
+        new = [dict(s, b=x)] if x > s["a"] else []
+        new.append(dict(plain, src="de", a=x, b=y, d=d, found=True))
+        if y < s["b"]:
+            new.append(dict(s, a=y))
+        out[i:i + 1] = new
+        n, sec = n + 1, sec + y - x
+        ff.dbg(f"[Lücken] {fmt_time(x)}–{fmt_time(y)}: derselbe Ton unbenutzt gefunden bei Versatz {d:+.3f} s")
+        i += len(new)
+    if n:
+        log(f"Lücken nachgeprüft: {n} Stelle(n), zusammen {sec:.1f} s, am Ton doch noch in der anzupassenden Fassung gefunden.")
+    return out
+
+
+def reasons(res, segs, sound, pE, pG, an):
+    """Warum steht hier Referenz-Ton? [dict(a, b, why, open, talk)] – open: bitte nachhören, es könnte passendes Material geben."""
+    out = []
+    for i, s in enumerate(segs):
+        ln = s["b"] - s["a"]
+        if s["src"] != "en" or s.get("glitch") or ln < 0.5:
+            continue
+        L = next((x for x in reversed(segs[:i]) if x["src"] == "de"), None)
+        R = next((x for x in segs[i + 1:] if x["src"] == "de"), None)
+        talk = float((pE[int(s["a"] * HZ):int(s["b"] * HZ)] > .5).sum() / HZ) if pE is not None else None
+        r = dict(a=float(s["a"]), b=float(s["b"]), open=False, talk=None if talk is None else round(talk, 1))
+        u = L["b"] + L["d"] if L else 0.0
+        v = R["a"] + R["d"] if R else res["G_dur"]
+        have = v - u
+        if s.get("check"):
+            r["why"] = "So entschieden (Prüfpunkt)"
+        elif s.get("edited_src"):
+            r["why"] = "Von Hand so gewählt"
+        elif L and R and have < -0.5:
+            r["why"] = f"Die Szenen stehen in der Fassung {an} in anderer Reihenfolge, diese hier kommt dort nicht vor"
+        elif have <= 0.35:
+            r["why"] = f"Fehlt in der Fassung {an}: " + (
+                "Sie schneidet hier direkt weiter" if L and R else "Sie beginnt erst danach" if R else "Sie endet hier")
+        else:
+            g = sound[1][int(u * TK.SR):int(v * TK.SR)] if sound is not None else np.ones(1)
+            if len(g) and float(np.sqrt(np.mean(np.square(g, dtype=np.float64)))) < 10 ** (-55 / 20):
+                r["why"] = f"Die Fassung {an} ist hier stumm ({have:.1f} s)"
+            else:
+                r["open"] = ln >= 1.5 and 0.8 * ln <= have <= 1.25 * ln and (talk is None or talk >= 0.7)
+                r["why"] = (f"Die Fassung {an} hat hier {have:.1f} s eigenen Ton (gebraucht {ln:.1f} s), aber weder Bild noch "
+                            "Geräusche passen zur Referenz")
+        out.append(r)
+    return out
+
+
+def snippet(path, a_rel, t, out, length=12.0, start=0.0):
+    """Hörprobe (Stereo) aus einer fertigen Datei."""
+    ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-ss", f"{max(0.0, t + start - length / 2):.3f}", "-i", path, "-t",
+            f"{length}", "-map", f"0:a:{a_rel}", "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", out])
+    return os.path.isfile(out)
+
+
+def text(x, an):
+    """Dialogstelle als Satz."""
+    way = "zu spät" if x["lag"] > 0 else "zu früh"
+    return (f"Dialog ({an}) vermutlich um {abs(x['lag']):.1f} s {way}".replace(".", ",") +
+            (", die Geräusche bestätigen das" if x["sure"] else ""))

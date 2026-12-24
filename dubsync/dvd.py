@@ -1,6 +1,6 @@
-"""DVD-Ordner (VIDEO_TS) verlustfrei in eine MKV auslesen: Hauptfilm, alle Tonspuren, Kapitel.
+"""DVD-Ordner (VIDEO_TS) verlustfrei in eine MKV auslesen: ein Titel mit allen Tonspuren, Untertiteln und Kapiteln.
 
-Die Struktur steht in den IFO-Dateien. Gelesen werden genau die Abschnitte („Zellen“) des längsten Titels, in der
+Die Struktur steht in den IFO-Dateien. Gelesen werden genau die Abschnitte („Zellen“) des gewählten (sonst des längsten) Titels, in der
 Reihenfolge, in der ein DVD-Player sie abspielt – nicht einfach alle VOB-Dateien hintereinander, denn darin können auch
 Trailer oder andere Blickwinkel stecken. Kopiergeschützte DVDs werden erkannt und abgelehnt.
 """
@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import threading
 
-from . import ff
+from . import ff, translate as TR
 
 SECTOR = 2048
 MIN_TITLE = 60.0        # s: kürzere Titel sind Menüs und Vorspänne
@@ -54,12 +54,25 @@ def _ls(d):
 
 def _time(b):
     bcd = lambda x: (x >> 4) * 10 + (x & 15)      # noqa: E731
-    fps = 25.0 if b[3] >> 6 == 1 else 30000 / 1001
-    return bcd(b[0]) * 3600 + bcd(b[1]) * 60 + bcd(b[2]) + bcd(b[3] & 0x3F) / fps
+    pal = b[3] >> 6 == 1
+    t = bcd(b[0]) * 3600 + bcd(b[1]) * 60 + bcd(b[2]) + bcd(b[3] & 0x3F) / (25 if pal else 30)
+    return t if pal else t * 1.001              # NTSC zählt 30 Bilder je Sekunde, gespielt werden 29,97
+
+
+def _palette(b, o):
+    """16 Farben der Untertitel aus der Programmkette (YCrCb) als „rrggbb“."""
+    out = []
+    for i in range(16):
+        _, y, cr, cb = b[o + 0xA4 + 4 * i:o + 0xA8 + 4 * i]
+        y, cr, cb = (y - 16) * 1.164, cr - 128, cb - 128
+        rgb = (y + 1.596 * cr, y - 0.813 * cr - 0.391 * cb, y + 2.018 * cb)
+        out.append("".join(f"{int(min(255, max(0, round(c)))):02x}" for c in rgb))
+    return out
 
 
 def titles(folder):
-    """Alle Titel über MIN_TITLE: [dict(vts, duration, cells=[(erster, letzter Sektor, Dauer, Kapitelanfang)], audio)]"""
+    """Alle Titel über MIN_TITLE: [dict(vts, duration, cells=[(erster, letzter Sektor, Dauer, Kapitelanfang)], audio, subs,
+    palette, height)]"""
     out = []
     names = {n.upper(): n for n in _ls(folder)}
     for n in sorted(names):
@@ -77,6 +90,13 @@ def titles(folder):
                 a = b[0x204 + 8 * i:0x20C + 8 * i]
                 lang = a[2:4].decode("ascii", "replace").lower() if (a[0] >> 2) & 3 == 1 else ""
                 tracks.append(dict(i=i, kind=a[0] >> 5, lang=lang if lang.isalpha() else "", extra=a[5]))
+            wide = (b[0x200] >> 2) & 3 == 3                 # 16:9: eigene Untertitel-Kennungen
+            height = 576 if (b[0x200] >> 4) & 3 == 1 else 480
+            stracks = []
+            for i in range(min(32, u16(0x254))):
+                a = b[0x256 + 6 * i:0x25C + 6 * i]
+                lang = a[2:4].decode("ascii", "replace").lower() if a[0] & 3 == 1 else ""
+                stracks.append(dict(i=i, lang=lang if lang.isalpha() else "", extra=a[5]))
             table = u32(0xCC) * SECTOR
             for k in range(u16(table)):
                 o = table + u32(table + 12 + 8 * k)
@@ -96,12 +116,32 @@ def titles(folder):
                     w = u16(o + 0x0C + 2 * t["i"])
                     if w & 0x8000 and t["kind"] in AUDIO_ID:
                         au.append(dict(t, id=AUDIO_ID[t["kind"]] + ((w >> 8) & 7)))
+                su = []
+                for t in stracks:
+                    w = u32(o + 0x1C + 4 * t["i"])
+                    if w & 0x80000000:
+                        sid = 0x20 + ((w >> (16 if wide else 24)) & 31)
+                        if sid not in [x["id"] for x in su]:
+                            su.append(dict(t, id=sid))
                 dur = sum(c[2] for c in cs)
-                if dur >= MIN_TITLE:
-                    out.append(dict(vts=m.group(1), duration=dur, cells=cs, audio=au))
+                same = any(x["vts"] == m.group(1) and [c[:2] for c in x["cells"]] == [c[:2] for c in cs] for x in out)
+                if dur >= MIN_TITLE and not same:
+                    out.append(dict(vts=m.group(1), duration=dur, cells=cs, audio=au, subs=su, palette=_palette(b, o),
+                                    height=height))
         except (struct.error, IndexError):
             ff.dbg(f"[DVD] {n} ist beschädigt")
     return out
+
+
+def describe(path):
+    """Titel zur Auswahl, in der Reihenfolge der DVD: [dict(no, duration, chapters, audio, subs, main)]"""
+    ts = titles(video_ts(path))
+    top = max((t["duration"] for t in ts), default=0)
+    names = lambda xs: [TR.lang_name(x["lang"]) if x["lang"] in TR.BY_CODE else (x["lang"] or "unbekannt") for x in xs]
+    first = next((i for i, t in enumerate(ts) if t["duration"] == top), 0)
+    return [dict(no=i + 1, duration=t["duration"], chapters=sum(c[3] for c in t["cells"]), main=i == first,
+                 audio=[f"{n} ({AUDIO_NAME[a['kind']]})" + (", Kommentar" if a["extra"] in (3, 4) else "")
+                        for n, a in zip(names(t["audio"]), t["audio"])], subs=names(t["subs"])) for i, t in enumerate(ts)]
 
 
 class _Vobs:
@@ -159,6 +199,68 @@ def target(path):
     return os.path.join(where, name + ".mkv")
 
 
+SUB_NAME = {5: "Hörgeschädigte", 6: "Hörgeschädigte", 7: "Hörgeschädigte", 9: "Forced", 13: "Kommentar", 14: "Kommentar",
+            15: "Kommentar"}
+
+
+def _pts(x):
+    return ((x[0] >> 1) & 7) << 30 | x[1] << 22 | (x[2] >> 1) << 15 | x[3] << 7 | x[4] >> 1
+
+
+def _subs(vobs, t, folder):
+    """Untertitel als VobSub (.idx/.sub) herausschreiben: Dort stehen auch die Farben, die dem Datenstrom fehlen.
+    Rückgabe: (idx-Datei, [Spuren mit Inhalt]). Zeiten zählen ab Filmbeginn und laufen über Abschnittsgrenzen weiter."""
+    want = {s["id"]: s for s in t["subs"]}
+    base = os.path.join(folder, "untertitel")
+    marks, pos, shift, last, start = {k: [] for k in want}, 0, 0.0, None, 0.0
+    # Filmbeginn wie bei ffmpeg: kleinster Zeitstempel von Bild und Ton am Anfang (das erste Bild im Strom ist oft
+    # nicht das erste, das gezeigt wird)
+    a, b, _, _ = t["cells"][0]
+    head = b"".join(vobs.read(a, min(b, a + 1000)))
+    begin = [_pts(head[o + 23:o + 28]) / 90000 for o in range(0, len(head), SECTOR)
+             if head[o + 21] & 0x80 and (0xE0 <= head[o + 17] <= 0xEF or 0xC0 <= head[o + 17] <= 0xDF or
+                                         (head[o + 17] == 0xBD and head[o + 23 + head[o + 22]] >= 0x80))]
+    if not begin:
+        return None, []
+    begin = min(begin)
+    with open(base + ".sub", "wb") as f:
+        for first, end, dur, _ in t["cells"]:
+            fresh = True
+            for blk in vobs.read(first, end):
+                for o in range(0, len(blk), SECTOR):
+                    if ff.CANCEL.is_set():
+                        raise ff.Cancelled()
+                    kind = blk[o + 17]
+                    if 0xE0 <= kind <= 0xEF and blk[o + 21] & 0x80 and fresh:
+                        v = _pts(blk[o + 23:o + 28]) / 90000
+                        if last is not None and abs(v + shift - (begin + start)) > 5:    # Uhr beginnt in diesem Abschnitt neu
+                            shift = begin + start - v
+                        last, fresh = v, False
+                    if kind != 0xBD:
+                        continue
+                    n = blk[o + 22]
+                    sid = blk[o + 23 + n]
+                    if sid not in want:
+                        continue
+                    if blk[o + 21] & 0x80:
+                        ms = round((_pts(blk[o + 23:o + 28]) / 90000 + shift - begin) * 1000)
+                        if ms >= 0 and (not marks[sid] or ms > marks[sid][-1][0]):
+                            marks[sid].append((ms, pos))
+                    f.write(blk[o:o + SECTOR])
+                    pos += SECTOR
+            start += dur
+    found = [want[k] for k in want if marks[k]]
+    with open(base + ".idx", "w", encoding="ascii") as f:
+        f.write(f"# VobSub index file, v7 (do not modify this line!)\nsize: 720x{t['height']}\n"
+                f"palette: {', '.join(t['palette'])}\n")
+        for n, s in enumerate(found):
+            f.write(f"\nid: {s['lang'] or '--'}, index: {s['id'] - 0x20}\n")
+            for ms, p in marks[s["id"]]:
+                h, m, sec = ms // 3600000, ms // 60000 % 60, ms // 1000 % 60
+                f.write(f"timestamp: {h:02d}:{m:02d}:{sec:02d}:{ms % 1000:03d}, filepos: {p:09x}\n")
+    return base + ".idx", found
+
+
 def _feed(proc, blocks, total, progress):
     done = 0
     try:
@@ -178,8 +280,9 @@ def _feed(proc, blocks, total, progress):
             pass
 
 
-def convert(path, log=lambda m: None, progress=None, out=None):
-    """Hauptfilm auslesen. Rückgabe: Pfad der MKV. Eine schon vorhandene, passende MKV wird wiederverwendet."""
+def convert(path, log=lambda m: None, progress=None, out=None, title=None):
+    """Einen Titel auslesen (title: Nummer aus describe, sonst der längste). Rückgabe: Pfad der MKV. Eine schon
+    vorhandene, passende MKV wird wiederverwendet."""
     ff.check_tools()
     folder = video_ts(path)
     if folder is None:
@@ -188,6 +291,13 @@ def convert(path, log=lambda m: None, progress=None, out=None):
     if not ts:
         raise DvdError("Auf dieser DVD wurde kein Film gefunden.")
     t = max(ts, key=lambda t: t["duration"])
+    if title:
+        if not 1 <= title <= len(ts):
+            raise DvdError(f"Titel {title} gibt es auf dieser DVD nicht (vorhanden: 1 bis {len(ts)}).")
+        if ts[title - 1] is not t and out is None:
+            out = target(path)[:-4] + f" Titel {title:02d}.mkv"
+        t = ts[title - 1]
+    what = "Hauptfilm" if t["duration"] == max(x["duration"] for x in ts) else f"Titel {title}"
     vobs = _Vobs(folder, t["vts"])
     if not t["cells"] or max(c[1] for c in t["cells"]) >= vobs.total:
         raise DvdError("Die DVD-Dateien sind unvollständig – es fehlen VOB-Dateien des Hauptfilms.")
@@ -208,8 +318,8 @@ def convert(path, log=lambda m: None, progress=None, out=None):
                        "verschieben.")
     if shutil.disk_usage(os.path.dirname(out)).free < size * 1.05:
         raise DvdError(f"Zu wenig freier Speicher: Für die DVD werden {size / 1e9:.1f} GB gebraucht.")
-    log(f"DVD: Hauptfilm {ff.fmt_time(t['duration'], ms=False)}, {sum(c[3] for c in t['cells'])} Kapitel, "
-        f"{len(t['audio'])} Tonspur(en) – wird verlustfrei ausgelesen …")
+    log(f"DVD: {what} {ff.fmt_time(t['duration'], ms=False)}, {sum(c[3] for c in t['cells'])} Kapitel, "
+        f"{len(t['audio'])} Tonspur(en), {len(t['subs'])} Untertitel – wird verlustfrei ausgelesen …")
     # Welche der angegebenen Tonspuren gibt es wirklich?
     head = subprocess.Popen([ff.FFPROBE, "-v", "error", "-f", "mpeg", "-probesize", "80M", "-analyzeduration", "80M",
                              "-show_entries", "stream=id,codec_type", "-of", "csv=p=0", "pipe:0"], stdin=subprocess.PIPE,
@@ -230,6 +340,7 @@ def convert(path, log=lambda m: None, progress=None, out=None):
     if ff.CANCEL.is_set():
         raise ff.Cancelled()
     audio = [a for a in t["audio"] if a["id"] in ids]
+    subs = t["subs"]
     if not audio:
         raise DvdError("Auf der DVD wurde keine lesbare Tonspur gefunden.")
     tmp = out + ".teil"
@@ -247,11 +358,19 @@ def convert(path, log=lambda m: None, progress=None, out=None):
             for i, a in enumerate(marks):
                 b = marks[i + 1] if i + 1 < len(marks) else pos
                 f.write(f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={int(a * 1000)}\nEND={int(b * 1000)}\ntitle=Kapitel {i + 1}\n")
+        # Untertitel erscheinen oft erst nach vielen Minuten – ihre Spuren stehen deshalb in einer eigenen kleinen Datei
+        sub_file, found = _subs(vobs, t, td) if subs else (None, [])
         cmd = [ff.FFMPEG, "-v", "error", "-y", "-fflags", "+genpts", "-f", "mpeg", "-probesize", "80M", "-analyzeduration",
-               "80M", "-i", "pipe:0", "-i", meta, "-map", "0:v:0"]
+               "80M", "-i", "pipe:0", "-i", meta] + (["-i", sub_file] if found else []) + ["-map", "0:v:0"]
         for a in audio:
             cmd += ["-map", f"0:i:{a['id']:#x}"]
+        for i in range(len(found)):
+            cmd += ["-map", f"2:s:{i}"]
         cmd += ["-c", "copy", "-map_chapters", "1"]
+        for i, s in enumerate(found):
+            cmd += [f"-metadata:s:s:{i}", f"language={ISO3.get(s['lang'], 'und')}", f"-disposition:s:{i}", "0"]
+            if s["extra"] in SUB_NAME:
+                cmd += [f"-metadata:s:s:{i}", f"title={SUB_NAME[s['extra']]}"]
         for i, a in enumerate(audio):
             if a["kind"] == 4:
                 cmd += [f"-c:a:{i}", "flac"]               # DVD-PCM gibt es im MKV nicht
@@ -293,6 +412,6 @@ def is_dvd(path):
     return bool(path) and (os.path.isdir(path) or path.lower().endswith(".ifo")) and video_ts(path) is not None
 
 
-def resolve(path, log=lambda m: None, progress=None):
+def resolve(path, log=lambda m: None, progress=None, title=None):
     """Pfad unverändert zurückgeben – oder, wenn es ein DVD-Ordner ist, die daraus ausgelesene MKV."""
-    return convert(path, log, progress) if is_dvd(path) else path
+    return convert(path, log, progress, title=title) if is_dvd(path) else path

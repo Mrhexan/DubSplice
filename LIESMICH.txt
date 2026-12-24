@@ -114,7 +114,10 @@ Rechner, nichts wird hochgeladen, und andere Geräte kommen nicht darauf.
 Das Suchfeld in der Dateiauswahl findet Ordner und Filme im geöffneten Ordner und in
 allen Unterordnern. Mehrere Wörter müssen alle im Namen vorkommen.
 
-Unsichere Stellen zeigt die Seite vor dem Schreiben mit Bild, Hörprobe und Auswahl.
+Unsichere Stellen zeigt die Seite vor dem Schreiben mit Bild, Hörprobe und Auswahl. Unter
+"Alle Schnitte ansehen und verschieben" lässt sich jeder Schnitt um bis zu 4 s verschieben.
+"Zwei fertige Fassungen vergleichen" zeigt, wo sich zwei Tonspuren zum selben Film
+unterscheiden und welche dort besser ist (Desktop-App: Menü Datei).
 Scheitert erst das Schreiben, setzt "Noch einmal versuchen" auf der fertigen Analyse auf.
 Beenden: oben rechts "DubSync beenden". Nur den Tab zu schließen beendet DubSync nicht.
 Timeline, Staffeln, "Name suchen", weitere Spuren und "Projekt laden" gibt es nur in der
@@ -148,8 +151,12 @@ BEDIENUNG
      Kommentar) mit derselben Schnittliste anpassen.
    - DVD-Ordner: Datei → "DVD-Ordner als … wählen" (im Browser: Ordner öffnen, dann "Diese
      DVD nehmen"). Der Hauptfilm wird mit allen Tonspuren und Kapiteln verlustfrei in eine
-     MKV neben dem Ordner ausgelesen. Kopiergeschützte DVDs werden abgelehnt,
-     DVD-Untertitel nicht übernommen.
+     MKV neben dem Ordner ausgelesen, auch die Untertitel. Hat die DVD mehrere Titel
+     (Serienfolgen, zwei Filme), fragt DubSync, welcher. Kopiergeschützte DVDs werden
+     abgelehnt.
+   - Zweite Fassung (optional): eine weitere Aufnahme in derselben Sprache. Szenen, die in
+     der ersten fehlen, kommen dann von dort statt aus der Referenz. DubSync rechnet dafür
+     beide Fassungen durch, das dauert ungefähr doppelt so lange.
 
 2. Ausgabe
    - Zielformat (wird beim Start abgefragt), Bitrate, Kanäle, Abtastrate.
@@ -163,6 +170,12 @@ BEDIENUNG
 
 3. Optionen
    - Lautstärke angleichen, Tempo (PAL) erkennen, Kapitelmarken, Hörproben + Bericht.
+   - Alten Ton auffrischen: mindert Rauschen, Brummen und Knackser der anzupassenden Spur.
+     "Vorher" und "Nachher" spielen eine Hörprobe. Kostet je Film etwa zwei Minuten.
+   - Dialoge und eingefügte Stellen nachprüfen: vergleicht, wann im Original und in der
+     neuen Spur gesprochen wird, und meldet Dialoge, die ab etwa einer halben Sekunde
+     daneben liegen (mit Hörprobe im Bericht). Zu jeder Stelle mit Referenz-Ton steht dort
+     auch der Grund.
    - Vor dem Schreiben prüfen: öffnet das Prüf-Fenster (siehe unten).
    - Umgestellte Szenen erkennen: sucht jede Szene im ganzen Film.
    - Bildabgleich (Standard: an): wird automatisch genutzt, wenn Referenz und

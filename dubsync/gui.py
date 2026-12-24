@@ -37,6 +37,7 @@ NAME_CHOICES = {"Namen lassen, neue Spur „… (angepasst)“": "", "Nach Sprac
                 "Nach Sprache, jeweils in ihr selbst: Deutsch, English …": "native"}
 BOOST_CHOICES = {"Unverändert": "", "So laut wie möglich, ohne zu übersteuern": "max", "3 dB lauter": "3",
                  "6 dB lauter": "6", "9 dB lauter": "9"}
+RESTORE_CHOICES = {"Nein": "", "Vorsichtig": "light", "Kräftig, für sehr verrauschte Aufnahmen": "strong"}
 PLEASE = "— bitte wählen —"
 SENS_MODES = {"Normal": "normal",
               "Tolerant – alte Filme, schwankende Geschwindigkeit, andere Abmischung": "tolerant"}
@@ -71,6 +72,39 @@ def open_path(p):
             webbrowser.open("file://" + os.path.abspath(p))
     except Exception as e:
         messagebox.showerror(APP, str(e))
+
+
+class TitleDialog(tk.Toplevel):
+    """Fragt, welcher Titel einer DVD gelesen werden soll (Serienfolgen, Doppelprogramme, Fassungen)."""
+
+    def __init__(self, master, titles):
+        super().__init__(master)
+        self.title("DVD-Titel wählen")
+        self.result, self.titles = None, titles
+        self.transient(master)
+        self.grab_set()
+        ttk.Label(self, text="Auf dieser DVD gibt es mehrere Titel. Welcher soll ausgelesen werden?", padding=10).pack(anchor="w")
+        self.tree = ttk.Treeview(self, columns=("dur", "chap", "audio", "subs"), height=min(12, len(titles)), selectmode="browse")
+        for c, t, w in (("#0", "Titel", 150), ("dur", "Länge", 80), ("chap", "Kapitel", 70), ("audio", "Ton", 330),
+                        ("subs", "Untertitel", 200)):
+            self.tree.heading(c, text=t)
+            self.tree.column(c, width=w, stretch=c in ("audio", "subs"))
+        for t in titles:
+            self.tree.insert("", "end", iid=str(t["no"]), text=f"{t['no']}" + (" (Hauptfilm)" if t["main"] else ""), values=(
+                ff.fmt_time(t["duration"], ms=False), t["chapters"], ", ".join(t["audio"]) or "–", ", ".join(t["subs"]) or "–"))
+        self.tree.pack(fill="both", expand=True, padx=10)
+        self.tree.selection_set(str(next(t["no"] for t in titles if t["main"])))
+        self.tree.bind("<Double-1>", lambda e: self.ok())
+        b = ttk.Frame(self, padding=10)
+        b.pack(fill="x")
+        ttk.Button(b, text="Auslesen", command=self.ok).pack(side="right")
+        ttk.Button(b, text="Abbrechen", command=self.destroy).pack(side="right", padx=6)
+        self.wait_window(self)
+
+    def ok(self):
+        if self.tree.selection():
+            self.result = int(self.tree.selection()[0])
+            self.destroy()
 
 
 class FormatDialog(tk.Toplevel):
@@ -234,6 +268,7 @@ class App(tk.Tk):
         m.add_command(label="Staffel / Ordner hinzufügen …", command=self._add_season)
         m.add_separator()
         m.add_command(label="Fertige Datei prüfen und reparieren …", command=self._check_file)
+        m.add_command(label="Zwei fertige Fassungen vergleichen …", command=self._compare)
         m.add_separator()
         m.add_command(label="Beenden", command=self._quit)
         mb.add_cascade(label="Datei", menu=m)
@@ -563,8 +598,14 @@ class App(tk.Tk):
         self.de_track.grid(row=3, column=1, columnspan=2, sticky="ew", padx=4, pady=2)
         ttk.Button(src, text="Weitere Spuren …", command=self._pick_extra).grid(row=3, column=3, columnspan=2,
                                                                                sticky="ew", padx=(4, 0))
+        self.de2_path, self.de2_info = tk.StringVar(), None
+        ttk.Label(src, text="Zweite Fassung (optional,\nfüllt fehlende Szenen):").grid(row=4, column=0, sticky="w", pady=(6, 0))
+        ttk.Entry(src, textvariable=self.de2_path).grid(row=4, column=1, sticky="ew", padx=4, pady=(6, 0))
+        ttk.Button(src, text="Durchsuchen …", command=self._pick_second).grid(row=4, column=2, pady=(6, 0))
+        self.de2_track = ttk.Combobox(src, state="readonly")
+        self.de2_track.grid(row=4, column=3, columnspan=2, sticky="ew", padx=(4, 0), pady=(6, 0))
         self.src_info = ttk.Label(src, text="", style="Hint.TLabel")
-        self.src_info.grid(row=4, column=0, columnspan=5, sticky="w", pady=(4, 0))
+        self.src_info.grid(row=6, column=0, columnspan=5, sticky="w", pady=(4, 0))
 
         # Ausgabe
         self.nb = ttk.Notebook(outer)
@@ -676,6 +717,18 @@ class App(tk.Tk):
         ttk.Label(f, text="Lautstärke der ganzen neuen Spur:").pack(side="left")
         ttk.Combobox(f, textvariable=self.boost, values=list(BOOST_CHOICES), state="readonly", width=40) \
             .pack(side="left", padx=4)
+        self.dialog_check = tk.BooleanVar(value=True)
+        ttk.Checkbutton(f, text="Dialoge und eingefügte Stellen einzeln nachprüfen", variable=self.dialog_check) \
+            .pack(side="left", padx=12)
+        r += 1
+        self.restore = tk.StringVar(value=list(RESTORE_CHOICES)[0])
+        f = ttk.Frame(opt)
+        f.grid(row=r, column=0, columnspan=2, sticky="w", pady=2)
+        ttk.Label(f, text="Alten Ton auffrischen (Rauschen, Brummen, Knackser):").pack(side="left")
+        ttk.Combobox(f, textvariable=self.restore, values=list(RESTORE_CHOICES), state="readonly", width=36) \
+            .pack(side="left", padx=4)
+        ttk.Button(f, text="Vorher", command=lambda: self._hear_restore(0)).pack(side="left", padx=(4, 0))
+        ttk.Button(f, text="Nachher", command=lambda: self._hear_restore(1)).pack(side="left", padx=4)
         r += 1
         f = ttk.Frame(opt)
         f.grid(row=r, column=0, columnspan=2, sticky="w")
@@ -1125,8 +1178,102 @@ class App(tk.Tk):
         if p:
             self._read_dvd(which, os.path.normpath(p))
 
+    def _pick_second(self):
+        p = filedialog.askopenfilename(title="Zweite anzupassende Fassung wählen", filetypes=MEDIA_TYPES,
+                                       initialdir=self._initial_dir("de", self.de2_path.get()))
+        if p:
+            self.de2_path.set(os.path.normpath(p))
+            self._probe_second()
+
+    def _probe_second(self):
+        """Zweite Fassung einlesen. True, wenn sie leer oder brauchbar ist."""
+        p = self.de2_path.get().strip().strip('"')
+        if not p:
+            self.de2_info, self.de2_track["values"] = None, []
+            self.de2_track.set("")
+            return True
+        if self.de2_info and os.path.normcase(self.de2_info["path"]) == os.path.normcase(p):
+            return True
+        try:
+            info = ff.probe(p)
+        except Exception as e:      # noqa: BLE001
+            messagebox.showerror(APP, f"Die zweite Fassung kann nicht gelesen werden:\n{e}")
+            return False
+        if not info["audio"]:
+            messagebox.showerror(APP, "Die zweite Fassung enthält keine Tonspur.")
+            return False
+        self.de2_path.set(p)
+        self.de2_info = info
+        self.de2_track["values"] = [ff.describe_audio(a) for a in info["audio"]]
+        self.de2_track.current(next((a["rel"] for a in info["audio"] if TR.lang_from_tag(a["lang"]) == self._code(self.adj_lang)), 0))
+        return True
+
+    def _hear_restore(self, after):
+        """Hörprobe der anzupassenden Fassung vor bzw. nach dem Auffrischen."""
+        import tempfile
+        from . import restore as RS
+        from .review import play_wav
+        if not self.de_info:
+            messagebox.showinfo(APP, "Bitte zuerst die anzupassende Fassung wählen.")
+            return
+        rel = max(0, self.de_track.current())
+        level = RESTORE_CHOICES.get(self.restore.get()) or "light"
+        key = (self.de_info["path"], rel, level)
+        if getattr(self, "_restore_key", None) != key:
+            self.config(cursor="watch")
+            self.update_idletasks()
+            try:
+                td = getattr(self, "_restore_dir", None) or tempfile.TemporaryDirectory(prefix="dubsync_")
+                self._restore_dir = td          # wird beim Beenden gelöscht
+                self._restore_wavs = RS.sample(self.de_info["path"], rel, self.de_info["audio"][rel], level,
+                                               self.de_info["duration"] * 0.3, td.name)
+                self._restore_key = key
+            except Exception as e:      # noqa: BLE001
+                messagebox.showerror(APP, f"Hörprobe nicht möglich:\n{e}")
+                return
+            finally:
+                self.config(cursor="")
+        play_wav(self._restore_wavs[after])
+
+    def _compare(self):
+        """Zwei fertige Fassungen vergleichen und den Bericht öffnen."""
+        if self.worker and self.worker.is_alive():
+            messagebox.showinfo(APP, "Bitte warten, bis der laufende Auftrag fertig ist.")
+            return
+        ps = []
+        for n in "AB":
+            p = filedialog.askopenfilename(title=f"Fassung {n} wählen", filetypes=MEDIA_TYPES,
+                                           initialdir=os.path.dirname(ps[0]) if ps else self._initial_dir("out"))
+            if not p:
+                return
+            ps.append(os.path.normpath(p))
+        if os.path.normcase(ps[0]) == os.path.normcase(ps[1]):
+            messagebox.showinfo(APP, "Das ist zweimal dieselbe Datei.")
+            return
+        from . import compare as CP
+        self.log_txt.insert("end", "\n=== Zwei Fassungen vergleichen ===\n")
+        ff.CANCEL.clear()
+        self.start_btn.config(state="disabled")
+        self.stop_btn.config(state="normal")
+
+        def work():
+            try:
+                r = CP.compare(ps[0], ps[1], lambda m: self.msgs.put(("log", m)), lambda f, t="": self.msgs.put(("prog", dict(
+                    overall=f, step_no=1, n_steps=1, step="Fassungen vergleichen", step_frac=f, detail=t, eta_step=None,
+                    eta_total=None), 1, 1)))
+                self.msgs.put(("ui", lambda: (messagebox.showinfo(APP, f"A: {r['names'][0]}\nB: {r['names'][1]}\n\n{r['summary']}",
+                                                                  parent=self), open_path(r["report"])), threading.Event(), {}))
+            except ff.Cancelled:
+                self.msgs.put(("log", "Vergleich abgebrochen."))
+            except Exception as e:      # noqa: BLE001
+                self.msgs.put(("log", f"FEHLER beim Vergleich: {e}"))
+                self.msgs.put(("ui", lambda e=e: messagebox.showerror(APP, str(e), parent=self), threading.Event(), {}))
+            self.msgs.put(("done",))
+        self.worker = threading.Thread(target=work, daemon=True)
+        self.worker.start()
+
     def _read_dvd(self, which, path):
-        """Hauptfilm einer DVD im Hintergrund in eine MKV auslesen und diese als Datei übernehmen."""
+        """Einen Titel einer DVD im Hintergrund in eine MKV auslesen und diese als Datei übernehmen."""
         from . import dvd
         if not dvd.is_dvd(path):
             messagebox.showwarning(APP, "In diesem Ordner ist keine DVD. Bitte den Ordner wählen, in dem VIDEO_TS liegt.")
@@ -1134,6 +1281,13 @@ class App(tk.Tk):
         if self.worker and self.worker.is_alive():
             messagebox.showinfo(APP, "Bitte warten, bis der laufende Auftrag fertig ist.")
             return
+        title = None
+        ts = dvd.describe(path)
+        if len(ts) > 1:
+            d = TitleDialog(self, ts)
+            if d.result is None:
+                return
+            title = d.result
         self.log_txt.insert("end", "\n=== DVD auslesen ===\n")
         ff.CANCEL.clear()
         self.start_btn.config(state="disabled")
@@ -1145,7 +1299,7 @@ class App(tk.Tk):
 
         def work():
             try:
-                out = dvd.convert(path, lambda m: self.msgs.put(("log", m)), prog)
+                out = dvd.convert(path, lambda m: self.msgs.put(("log", m)), prog, title=title)
                 self.msgs.put(("ui", lambda: self._take(which, out), threading.Event(), {}))
             except ff.Cancelled:
                 self.msgs.put(("log", "Auslesen abgebrochen."))
@@ -1396,6 +1550,8 @@ class App(tk.Tk):
                 return None
             self.fmt.set(d.result)
             self._fmt_changed()
+        if not self._probe_second():
+            return None
         from .pipeline import safe_name
         if self.out_name.get().strip() and not safe_name(self.out_name.get()):
             messagebox.showwarning(APP, "Der Dateiname ist ungültig.")
@@ -1406,10 +1562,11 @@ class App(tk.Tk):
             out_dir=self.out_dir.get() or os.path.dirname(self.en_path.get()),
             extra_tracks=tuple(self.extra_tracks), project_file=self.project_file,
             adj_subs=self.adj_subs.get(), video_path=self.video_path.get(),
+            de2=(self.de2_info["path"], max(0, self.de2_track.current())) if self.de2_info else ("", 0),
             mkv_title=self.mkv_title.get().strip(), mkv_ids=self.mkv_ids)
 
     def _job_from_settings(self, en_path, en_track, de_path, de_track, out_name, out_dir, extra_tracks=(),
-                           project_file="", adj_subs="Keine", video_path="", mkv_title="", mkv_ids=()):
+                           project_file="", adj_subs="Keine", video_path="", mkv_title="", mkv_ids=(), de2=("", 0)):
         out = out_dir
         sub = self.subs.get()
         subs_mode, subs_track, subs_file = "none", 0, ""
@@ -1434,7 +1591,9 @@ class App(tk.Tk):
         return Job(en_path=en_path, en_track=en_track, de_path=de_path, de_track=de_track, out_dir=out,
                    fmt=self.fmt.get(), bitrate="" if self.bitrate.get() == "Automatisch" else self.bitrate.get(),
                    channels=CHANNEL_CHOICES[self.channels.get()], sample_rate=SR_CHOICES[self.srate.get()],
-                   loudness=self.loud.get(), extra_gain_db=extra, boost=BOOST_CHOICES.get(self.boost.get(), ""), tempo_auto=self.tempo.get(),
+                   loudness=self.loud.get(), extra_gain_db=extra, boost=BOOST_CHOICES.get(self.boost.get(), ""),
+                   restore=RESTORE_CHOICES.get(self.restore.get(), ""), dialog_check=self.dialog_check.get(),
+                   de2_path=de2[0], de2_track=de2[1], tempo_auto=self.tempo.get(),
                    keep_pitch=self.keep_pitch.get(), mux_mkv=self.mux.get(), video_path=video_path,
                    keep_orig=self.keep_orig.get(), default_audio=max(0, self.default_cb.current()),
                    out_name=out_name, track_title=self.track_title.get().strip(),
@@ -1731,6 +1890,7 @@ class App(tk.Tk):
         return {"channels": self.channels, "srate": self.srate,
                 "mux": self.mux, "keep_orig": self.keep_orig, "track_title": self.track_title,
                 "track_names": self.track_names, "boost": self.boost,
+                "restore": self.restore, "dialog_check": self.dialog_check,
                 "loud": self.loud, "extra_db": self.extra_db, "tempo": self.tempo, "keep_pitch": self.keep_pitch,
                 "chapters": self.chapters, "previews": self.previews, "review": self.review_var, "xfade": self.xfade,
                 "maxshift": self.maxshift, "speech_cuts": self.speech_cuts, "speech_ext": self.speech_ext,
@@ -1774,6 +1934,8 @@ class App(tk.Tk):
                 self.err_mode.set(list(ERR_MODES)[0])
             if self.track_names.get() not in NAME_CHOICES:
                 self.track_names.set(list(NAME_CHOICES)[0])
+            if self.restore.get() not in RESTORE_CHOICES:
+                self.restore.set(list(RESTORE_CHOICES)[0])
             if self.boost.get() not in BOOST_CHOICES:
                 self.boost.set(list(BOOST_CHOICES)[0])
             if self.channels.get() not in CHANNEL_CHOICES:

@@ -40,10 +40,10 @@ const left = s => s == null ? "" : s < 60 ? "noch unter 1 Minute" : `noch etwa $
 
 // ---------------------------------------------------------------- Zwei Fassungen
 let conf = { langs: [], formats: [], settings: {} };
-const pick = { en: null, de: null };
+const pick = { en: null, de: null, de2: null };
 const LANE = { en: { title: "Referenz", hint: "bestimmt Länge und Bild", lang: "ref_lang" },
                de: { title: "Anzupassende Fassung", hint: "ihr Ton wird passend geschnitten", lang: "adj_lang" } };
-const lang = {}, track = { en: 0, de: 0 };
+const lang = {}, track = { en: 0, de: 0, de2: 0 };
 let nameTouched = false, dirTouched = false;
 
 function drawLanes() {
@@ -72,6 +72,22 @@ function drawLanes() {
       : `Die anzupassende Fassung ist ${clock(Math.abs(d))} ${d > 0 ? "kürzer" : "länger"} als die Referenz.`;
   }
   $("compare").textContent = t;
+  drawSecond();
+}
+function drawSecond() {
+  const f = pick.de2, open = () => browse("file", "Zweite Fassung wählen", (f || pick.de || pick.en)?.dir || conf.last_dir, async p => {
+    const x = await get("inspect", { path: p });
+    pick.de2 = x; track.de2 = (x.audio.find(a => a.lang === lang.de) || x.audio[0]).rel;
+    drawSecond();
+  });
+  if (!f) return $("second").replaceChildren(h("div", { className: "row" },
+    h("button", { type: "button", onclick: open }, "Zweite anzupassende Fassung hinzufügen"),
+    h("span", { className: "soft" }, "Sie füllt Szenen, die in der ersten fehlen.")));
+  $("second").replaceChildren(h("div", { className: "row" }, h("strong", {}, "Zweite Fassung"), h("span", { title: f.path }, f.name),
+    h("select", { "aria-label": "Tonspur der zweiten Fassung", onchange: e => { track.de2 = +e.target.value; } },
+      ...f.audio.map(a => h("option", { value: a.rel, selected: a.rel === track.de2 }, "Tonspur " + a.text))),
+    h("button", { type: "button", onclick: open }, "Andere wählen"),
+    h("button", { type: "button", className: "quiet", onclick: () => { pick.de2 = null; drawSecond(); } }, "Entfernen")));
 }
 async function choose(w, path) {
   const f = await get("inspect", { path });
@@ -93,8 +109,17 @@ $("out_dir").addEventListener("input", e => { dirTouched = e.target.value !== ""
 $("pick-dir").addEventListener("click", () => browse("dir", "Zielordner wählen", $("out_dir").value || conf.last_dir,
   p => { $("out_dir").value = p; dirTouched = true; }));
 
-const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "boost"];
-const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "speech_cuts", "video_match"];
+const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "boost", "restore"];
+const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "speech_cuts", "video_match", "dialog_check"];
+for (const [id, which] of [["hear-before", "vorher"], ["hear-after", "nachher"]]) $(id).addEventListener("click", async ev => {
+  const b = ev.currentTarget;
+  $("form-error").textContent = "";
+  if (!pick.de) { $("form-error").textContent = "Wähle zuerst die anzupassende Fassung."; return; }
+  b.disabled = true;
+  try { await play(await get("restore", { path: pick.de.path, track: track.de, level: $("restore").value || "light", which })); }
+  catch (e) { $("form-error").textContent = e.message; }
+  b.disabled = false;
+});
 $("new").addEventListener("submit", async ev => {
   ev.preventDefault();
   $("form-error").textContent = "";
@@ -105,12 +130,13 @@ $("new").addEventListener("submit", async ev => {
   const d = { en_path: pick.en.path, de_path: pick.de.path, en_track: track.en, de_track: track.de, ref_lang: lang.en, adj_lang: lang.de,
     out_name: $("out_name").value, out_dir: $("out_dir").value,
     tv_recording: document.querySelector("input[name=tv]:checked").value === "1" };
+  if (pick.de2) { d.de2_path = pick.de2.path; d.de2_track = track.de2; }
   for (const k of SELECTS) d[k] = $(k).value;
   for (const k of BOXES) d[k] = $(k).checked;
   $("start").disabled = true;
   try {
     await post("add", d);
-    pick.en = pick.de = null;
+    pick.en = pick.de = pick.de2 = null;
     nameTouched = dirTouched = false;
     $("out_name").value = $("out_dir").value = $("tv-hint").textContent = "";
     conf.last_dir = (await get("config")).last_dir;
@@ -165,7 +191,9 @@ async function list(path) {
   $("places").replaceChildren(...r.places.map(p => h("button", { type: "button", onclick: () => list(p.path) }, p.label)));
   const files = browseKind === "file" ? r.files : [];
   $("entries").replaceChildren(
-    ...(r.dvd && browseKind === "file" ? [row("dvd", "Diese DVD nehmen", "Hauptfilm", () => takeDvd(r.path))] : []),
+    ...(r.dvd && browseKind === "file" ? [...r.dvd].sort((a, b) => b.main - a.main).map(t =>
+      row("dvd", t.main ? "DVD: Hauptfilm nehmen" : `DVD: Titel ${t.no} nehmen`, clock(t.duration), () => takeDvd(r.path, t.no),
+        [`${t.chapters} Kapitel`, "Ton: " + (t.audio.join(", ") || "keiner"), t.subs.length ? "Untertitel: " + t.subs.join(", ") : ""].filter(Boolean).join(". "))) : []),
     ...(r.up ? [row("dir", "Übergeordneter Ordner", "", () => list(r.up))] : []),
     ...r.dirs.map(d => row("dir", d.name, "Ordner", () => list(d.path))),
     ...files.map(f => row("", f.name, size(f.size), () => take(f.path))),
@@ -178,22 +206,27 @@ async function take(path) {
   catch (e) { $("files-error").textContent = e.message; }
 }
 let dvdBusy = false;
-async function takeDvd(path) {
+// Nebenaufgabe starten und bis zum Ende verfolgen
+async function side(path, data, bar, text) {
+  await post(path, data);
+  bar.value = 0;
+  let s;
+  while ((s = await get("side")).running) {
+    bar.value = s.progress;
+    if (s.text) text.textContent = s.text + " …";
+    await new Promise(r => setTimeout(r, 400));
+  }
+  if (s.error) throw new Error(s.error);
+  return s.result;
+}
+async function takeDvd(path, title) {
   const done = browseDone;
   $("files-error").textContent = "";
   try {
-    await post("dvd", { path });
     dvdBusy = true;
-    $("dvd-text").textContent = "Der Hauptfilm wird ohne Qualitätsverlust in eine MKV-Datei ausgelesen …";
-    $("dvd-bar").value = 0;
+    $("dvd-text").textContent = "Der Film wird ohne Qualitätsverlust in eine MKV-Datei ausgelesen …";
     $("dvd-busy").hidden = false; $("entries").hidden = $("places").hidden = $("goto").hidden = $("find").hidden = true;
-    let s;
-    while ((s = await get("dvd")).running) {
-      $("dvd-bar").value = s.progress;
-      await new Promise(r => setTimeout(r, 400));
-    }
-    if (s.error) throw new Error(s.error);
-    await done(s.path);
+    await done(await side("dvd", { path, title }, $("dvd-bar"), $("dvd-text")));
     $("files").close();
   } catch (e) { $("files-error").textContent = e.message; }
   finally {
@@ -201,7 +234,7 @@ async function takeDvd(path) {
     $("dvd-busy").hidden = true; $("entries").hidden = $("places").hidden = $("goto").hidden = $("find").hidden = false;
   }
 }
-const stopDvd = attempt(() => post("dvd_stop"));
+const stopDvd = attempt(() => post("side_stop"));
 $("files").addEventListener("cancel", ev => { if (dvdBusy) { ev.preventDefault(); stopDvd(); } });
 $("goto").addEventListener("submit", async ev => {
   ev.preventDefault();
@@ -224,7 +257,7 @@ function cutLane(segs, dur, refName, adjName, marks = []) {
   svg.setAttribute("viewBox", `0 0 ${W} 40`); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("class", "cut");
   svg.setAttribute("role", "img");
   const sum = s => segs.filter(x => x.src === s).reduce((n, x) => n + x.b - x.a, 0);
-  const parts = [["de", adjName], ["en", refName], ["sil", "Stille"]].filter(([s]) => sum(s) > 0);
+  const parts = [["de", adjName], ["alt", `${adjName} aus der zweiten Fassung`], ["en", refName], ["sil", "Stille"]].filter(([s]) => sum(s) > 0);
   svg.setAttribute("aria-label", "Zusammensetzung: " + parts.map(([s, n]) => `${n} ${clock(sum(s))}`).join(", "));
   // kurze Stücke zuletzt und mindestens sichtbar breit zeichnen
   for (const s of [...segs].sort((x, y) => (y.b - y.a) - (x.b - x.a))) svg.append(rect(s.a, s.b, s.src, 2));
@@ -264,14 +297,14 @@ function drawJob(j) {
 
 // ---------------------------------------------------------------- Fragen und Kontrolle
 let player = null, playUrl = null;
+async function play(blob) {
+  if (player) { player.pause(); URL.revokeObjectURL(playUrl); }
+  player = new Audio(playUrl = URL.createObjectURL(blob));
+  await player.play();
+}
 async function listen(t, btn) {
   btn.disabled = true;
-  try {
-    const url = URL.createObjectURL(await get("sound", { t }));
-    if (player) { player.pause(); URL.revokeObjectURL(playUrl); }
-    player = new Audio(playUrl = url);
-    await player.play();
-  } finally { btn.disabled = false; }
+  try { await play(await get("sound", { t })); } finally { btn.disabled = false; }
 }
 const sound = (label, t) => h("button", { type: "button", onclick: attempt(e => listen(t, e.currentTarget)) }, label);
 const shotCache = new Map();
@@ -281,13 +314,62 @@ function shot(side, t, name) {
   shotCache.get(k).then(u => { img.src = u; }, () => { img.hidden = true; cap.textContent = `${name}: hier gibt es kein Bild`; });
   return h("figure", {}, img, cap);
 }
+// Einen Schnitt verschieben: oben der Ton vor dem Schnitt, unten der danach. Kräftig ist, was zu hören sein wird
+let openCut = null;
+function trimmer(p, c, wave, redraw) {
+  const svg = document.createElementNS(NS, "svg"), X = t => (t - wave.a) / (wave.b - wave.a) * 1000;
+  svg.setAttribute("viewBox", "0 0 1000 100"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("aria-hidden", "true");
+  const el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const bars = [[wave.left, c.left, 25], [wave.right, c.right, 75]].map(([w, src, mid]) => w.map((v, i) =>
+    el("rect", { x: i * 2.5, width: 2, y: mid - Math.max(.6, v * 22), height: Math.max(1.2, v * 44), class: "w-" + src })));
+  bars.forEach(b => svg.append(...b));
+  const line = el("line", { y1: 0, y2: 100 });
+  svg.append(line);
+  const label = h("strong", {}), slider = h("input", { type: "range", min: c.lo, max: c.hi, step: 0.01, value: c.t, "aria-label": "Schnitt verschieben" });
+  // Der Regler soll genau unter dem Bild laufen, auch wenn der Schnitt nicht über die ganze Breite darf
+  slider.style.width = `${(X(c.hi) - X(c.lo)) / 10}%`; slider.style.marginLeft = `${X(c.lo) / 10}%`;
+  const show = t => {
+    line.setAttribute("x1", X(t)); line.setAttribute("x2", X(t));
+    bars[0].forEach((b, i) => b.classList.toggle("off", i * 2.5 > X(t)));
+    bars[1].forEach((b, i) => b.classList.toggle("off", i * 2.5 < X(t)));
+    const d = t - c.org;
+    label.textContent = Math.abs(d) < .005 ? "Vorschlag von DubSync" : `${Math.abs(d).toFixed(2).replace(".", ",")} s ${d > 0 ? "später" : "früher"} als vorgeschlagen`;
+  };
+  const go = attempt(async t => { p.view = await post("move", { cut: c.i, t }); redraw(); });
+  slider.addEventListener("input", () => show(+slider.value));
+  slider.addEventListener("change", () => go(+slider.value));
+  show(c.t);
+  const name = s => ({ de: p.view.adj_name, en: p.view.ref_name, sil: "Stille" }[s]);
+  return h("div", { className: "trim" }, h("span", { className: "soft" }, `Oben ${name(c.left)} vor dem Schnitt, unten ${name(c.right)} danach`), svg, slider,
+    h("div", { className: "row" }, label, sound("Anhören", c.t),
+      h("button", { type: "button", onclick: () => go(Math.max(c.lo, c.t - .1)) }, "0,1 s früher"),
+      h("button", { type: "button", onclick: () => go(Math.min(c.hi, c.t + .1)) }, "0,1 s später"),
+      c.moved ? h("button", { type: "button", className: "quiet", onclick: () => go(null) }, "Zurück zum Vorschlag") : null));
+}
+function drawCuts(p) {
+  const name = s => ({ de: p.view.adj_name, en: p.view.ref_name, sil: "Stille" }[s]);
+  const ul = h("ul", { className: "cuts" });
+  const redraw = () => { const y = ul.scrollTop; fill(); ul.scrollTop = y; };
+  const fill = () => ul.replaceChildren(...p.view.cuts.map(c => {
+    const li = h("li", {}, h("div", { className: "row" }, h("time", {}, clock(c.t, true)),
+      h("span", {}, c.left === c.right ? `${name(c.left)}, anderer Versatz` : `${name(c.left)} zu ${name(c.right)}`, c.moved ? h("strong", {}, " verschoben") : null),
+      h("button", { type: "button", "aria-expanded": String(openCut === c.org), onclick: () => { openCut = openCut === c.org ? null : c.org; redraw(); } },
+        openCut === c.org ? "Schließen" : "Verschieben")),
+      c.why ? h("p", { className: "soft" }, c.why) : null);
+    if (openCut === c.org) get("wave", { cut: c.i }).then(w => li.append(trimmer(p, c, w, redraw)), e => banner(e.message));
+    return li;
+  }));
+  fill();
+  return h("details", { open: openCut !== null }, h("summary", {}, p.view.cuts.length === 1 ? "Den Schnitt verschieben" : `Alle ${p.view.cuts.length} Schnitte ansehen und verschieben`), ul);
+}
 function drawReview(p) {
   const v = p.view, open = v.checks.length + v.spots.length;
   const send = (path, data) => attempt(async () => { if (player) player.pause(); await post(path, data); await poll(); });
   const box = h("div", { className: "panel" },
     h("h2", {}, open ? `Bitte ${open === 1 ? "eine Stelle" : open + " Stellen"} prüfen` : "Alles eindeutig, bereit zum Schreiben"),
     h("p", {}, h("span", { className: "light " + v.light }, { grün: "Gut", gelb: "Bitte prüfen", rot: "Unsicher" }[v.light] || v.light), `: ${v.why}`),
-    ...cutLane(v.segs, v.dur, v.ref_name, v.adj_name, v.checks), coarse(v.coarse));
+    ...cutLane(v.segs, v.dur, v.ref_name, v.adj_name, v.checks), coarse(v.coarse),
+    v.second && v.segs.some(s => s.src === "en") ? h("p", {}, `Stellen mit ${v.ref_name} werden beim Schreiben noch aus der zweiten Fassung gefüllt, soweit sie dort vorkommen.`) : null);
   for (const c of v.checks) {
     const mid = (c.a + c.b) / 2;
     box.append(h("div", { className: "spot" + (c.choice !== c.default ? " changed" : "") }, h("h3", {}, c.title),
@@ -300,8 +382,9 @@ function drawReview(p) {
         }) }), o.label + (o.key === c.default ? " (Vorschlag)" : "")))),
       h("div", { className: "row" }, sound("Anfang anhören", c.a), sound("Ende anhören", c.b))));
   }
-  if (v.spots.length) box.append(h("div", { className: "spot" }, h("h3", {}, "Auffällige Übergänge"),
+  if (v.spots.length) box.append(h("div", { className: "spot" }, h("h3", {}, "Auffällige Stellen"),
     ...v.spots.map(s => h("div", { className: "row" }, sound(`Bei ${clock(s.t, true)} anhören`, s.t), h("span", {}, s.why)))));
+  if (v.cuts.length) box.append(drawCuts(p));
   box.append(h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: send("accept") }, "Übernehmen und schreiben"),
     h("button", { type: "button", onclick: attempt(async () => { if (confirm("Diesen Auftrag abbrechen?")) await send("cancel", { job: p.job })(); }) }, "Auftrag abbrechen")));
   return box;
@@ -310,6 +393,7 @@ let shown = null;
 function drawAttention(p, force) {
   if (!force && (p?.id || null) === shown) return;      // nicht neu zeichnen, während jemand auswählt
   if ((p?.id || null) !== shown) { for (const s of shotCache.values()) s.then(URL.revokeObjectURL, () => {}); shotCache.clear(); }
+  if ((p?.id || null) !== shown) openCut = null;
   shown = p?.id || null;
   document.title = p ? "Bitte prüfen: DubSync" : "DubSync";
   const box = $("attention");
@@ -323,6 +407,28 @@ function drawAttention(p, force) {
   }
   if (!force) scrollTo({ top: 0 });
 }
+
+// ---------------------------------------------------------------- Zwei Fassungen vergleichen
+const vs = { a: null, b: null };
+for (const k of ["a", "b"]) $("vs-" + k).addEventListener("click", () =>
+  browse("file", `Fassung ${k.toUpperCase()} wählen`, (vs[k] || vs.a || vs.b)?.dir || conf.last_dir, async p => {
+    vs[k] = await get("inspect", { path: p });
+    $("vs-" + k).textContent = `${k.toUpperCase()}: ${vs[k].name}`;
+    $("vs-go").disabled = !(vs.a && vs.b);
+  }));
+$("vs-stop").addEventListener("click", attempt(() => post("side_stop")));
+$("vs-go").addEventListener("click", async () => {
+  $("vs-error").textContent = ""; $("vs-result").replaceChildren(); $("vs-text").textContent = "Startet …";
+  $("vs-go").disabled = true; $("vs-busy").hidden = $("vs-stop").hidden = false;
+  try {
+    const r = await side("compare", { a: vs.a.path, b: vs.b.path }, $("vs-bar"), $("vs-text"));
+    $("vs-result").replaceChildren(h("p", {}, h("strong", {}, r.summary)),
+      ...(r.rows.length ? [h("table", { className: "vs" }, h("thead", {}, h("tr", {}, ...["Stelle", "Unterschied", "Besser"].map(t => h("th", {}, t)))),
+        h("tbody", {}, ...r.rows.map(x => h("tr", {}, h("td", {}, `${clock(x.a)} bis ${clock(x.b)}`), h("td", {}, x.why), h("td", {}, x.better || "unklar")))))] : []),
+      h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(() => post("compare_open")) }, "Bericht mit Hörproben öffnen")));
+  } catch (e) { $("vs-error").textContent = e.message; }
+  $("vs-go").disabled = false; $("vs-busy").hidden = $("vs-stop").hidden = true;
+});
 
 // ---------------------------------------------------------------- Laufend aktualisieren
 let logNo = 0, sigs = new Map(), stopped = false, polling = null;

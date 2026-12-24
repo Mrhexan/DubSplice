@@ -185,7 +185,7 @@ def mux_mkv(video_info, audios, offset, out_path, keep_orig, default_audio=0, su
         xc = [ff.FFMPEG, "-v", "error", "-y", "-i", vp, "-map", "0:s", "-c", "copy"]
         if any(s["codec"] == "mov_text" for s in video_info["subs"]):
             xc += ["-c:s", "srt"]  # MP4-Untertitel können nicht 1:1 ins MKV
-        xc += ["-f", "matroska", side]
+        xc += ["-default_mode", "infer_no_subs", "-f", "matroska", side]
         try:
             ff.run_progress(xc, video_info["duration"], lambda f: P(0.3 * f))
         except Exception:
@@ -198,6 +198,12 @@ def mux_mkv(video_info, audios, offset, out_path, keep_orig, default_audio=0, su
     finally:
         if side and os.path.exists(side):
             os.remove(side)
+
+
+def _flags(stream, default):
+    """Kennzeichen einer Originalspur (Kommentar, Forced, Hörgeschädigte …) für ffmpeg, Standard neu festgelegt."""
+    f = [x for x in stream.get("flags", ()) if x not in ("default", "attached_pic")] + (["default"] if default else [])
+    return "+".join(f) or "0"
 
 
 def _mux(video_info, audios, offset, out_path, keep_orig, default_audio, subs, chapters_path, P, side,
@@ -238,7 +244,8 @@ def _mux(video_info, audios, offset, out_path, keep_orig, default_audio, subs, c
     cmd += ["-map", "0:t?", "-c", "copy"]
     if chap_idx is not None:
         cmd += ["-map_chapters", str(chap_idx)]
-    cmd += ["-disposition:a", "0"]
+    for n in range(len(audios)):
+        cmd += [f"-disposition:a:{n}", "0"]
     for n, (pth, lang, title) in enumerate(audios):
         cmd += [f"-metadata:s:a:{n}", f"language={lang}", f"-metadata:s:a:{n}", f"title={title}"]
     n_orig = len(video_info["audio"]) if keep_orig else 0
@@ -249,9 +256,15 @@ def _mux(video_info, audios, offset, out_path, keep_orig, default_audio, subs, c
     if not (0 <= default_audio <= n_orig):
         default_audio = 0
     out_a = 0 if default_audio == 0 else len(audios) + default_audio - 1
-    cmd += [f"-disposition:a:{out_a}", "default"]
+    for a in video_info["audio"][:n_orig]:
+        n = len(audios) + a["rel"]
+        cmd += [f"-disposition:a:{n}", _flags(a, n == out_a)]
+    if out_a < len(audios):
+        cmd += [f"-disposition:a:{out_a}", "default"]
+    if side_idx is not None:
+        for s in video_info["subs"]:        # Standard bleibt, außer eine neue Forced-Spur übernimmt das
+            cmd += [f"-disposition:s:{len(subs) + s['rel']}", _flags(s, s["default"] and not any(x[3] for x in subs))]
     if s_idx:
-        cmd += ["-disposition:s", "0"]
         first_forced = next((n for n, x in enumerate(subs) if x[3]), None)
         for n, (pth, lang, title, forced) in enumerate(subs):
             disp = ("forced+default" if n == first_forced else "forced") if forced else "0"
@@ -260,5 +273,5 @@ def _mux(video_info, audios, offset, out_path, keep_orig, default_audio, subs, c
     for k, v in (meta or {}).items():
         if v:
             cmd += ["-metadata", f"{k}={v}"]
-    cmd += [out_path]
+    cmd += ["-default_mode", "infer_no_subs", out_path]     # sonst erklärt ffmpeg eine Forced-Spur zum Standard
     ff.run_progress(cmd, video_info["duration"], P)

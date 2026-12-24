@@ -21,8 +21,8 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import branding as B, dvd as D, ff, mac as M, output as O, translate as TR
-from .pipeline import Job, default_name, guess_tv, render_at, run_job, safe_name
+from . import branding as B, compare as CP, control as CT, dvd as D, ff, mac as M, output as O, restore as RS, translate as TR
+from .pipeline import Job, _bw_find, default_name, guess_tv, render_at, run_job, safe_name
 from .version import VERSION
 
 PORT = 8765
@@ -35,11 +35,13 @@ MEDIA = set(".mkv .mp4 .m4v .avi .mov .ts .m2ts .mts .vob .mpg .mpeg .wmv .webm 
 # Vom Browser einstellbar: Feld -> erlaubte Werte bzw. Typ. Alles andere behält die Vorgabe von Job.
 CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": ("normal", "tolerant"),
            "subs_mode": ("none", "auto"), "track_names": ("", "german", "native"), "boost": ("", "max", "3", "6", "9"),
+           "restore": ("", "light", "strong"),
            "fmt": tuple(O.FORMAT_NAMES),
            "ref_lang": tuple(TR.BY_CODE), "adj_lang": tuple(TR.BY_CODE)}
-SWITCHES = ("mux_mkv", "keep_orig", "loudness", "speech_cuts", "video_match", "tv_recording", "review")
+SWITCHES = ("mux_mkv", "keep_orig", "loudness", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check")
 KEEP = tuple(CHOICES) + tuple(s for s in SWITCHES if s != "tv_recording")
 MAX_LOG = 5000
+MOVE = 4.0              # s: so weit lässt sich ein Schnitt im Browser verschieben (mehr Ton ist nicht geladen)
 
 
 class Problem(Exception):
@@ -69,7 +71,7 @@ def _write_json(path, data):
 
 
 def _seg_view(segs):
-    return [dict(src=s["src"], a=round(s["a"], 3), b=round(s["b"], 3)) for s in segs]
+    return [dict(src="alt" if s.get("alt") else s["src"], a=round(s["a"], 3), b=round(s["b"], 3)) for s in segs]
 
 
 def _coarse(res):
@@ -100,6 +102,15 @@ def places():
     return [dict(label=a, path=b) for a, b in out]
 
 
+def _dvd_titles(path):
+    if not D.is_dvd(path):
+        return None
+    try:
+        return D.describe(path)
+    except (OSError, ValueError):
+        return None
+
+
 def browse(path):
     path = os.path.abspath(os.path.expanduser(path or "~"))
     if os.path.isfile(path):
@@ -124,7 +135,7 @@ def browse(path):
         raise Problem("Diesen Ordner gibt es nicht (mehr).") from None
     up = os.path.dirname(path)
     # Nur der geöffnete Ordner wird geprüft: In alle Unterordner zu schauen löst auf dem Mac Rückfragen aus
-    return dict(path=path, up=up if up != path else None, places=places(), dvd=D.is_dvd(path),
+    return dict(path=path, up=up if up != path else None, places=places(), dvd=_dvd_titles(path),
                 dirs=[dict(name=n, path=os.path.join(path, n)) for n in sorted(dirs, key=str.lower)],
                 files=[dict(f, path=os.path.join(path, f["name"])) for f in
                        sorted(files, key=lambda f: f["name"].lower())])
@@ -223,8 +234,10 @@ class Queue:
         self.pending = None         # wartet auf den Benutzer: dict(id, kind, …)
         self.review = None          # Daten der laufenden Kontrolle
         self.review_lock = threading.Lock()
-        self.dvd_worker = None
-        self.dvd = None             # laufendes oder letztes Auslesen: dict(running, progress, path, error)
+        self.side = None            # laufende oder letzte Nebenaufgabe: dict(what, running, progress, text, result, error)
+        self.side_worker = None
+        self.sample = None          # zuletzt gerechnete Hörprobe „auffrischen“: (Schlüssel, {vorher, nachher})
+        self.sample_lock = threading.Lock()
 
     # ---- Sicht für den Browser
     def state(self, since=0):
@@ -257,8 +270,8 @@ class Queue:
     def add(self, d):
         job = make_job(d)
         with self.lock:
-            if self.dvd and self.dvd["running"]:
-                raise Problem("Es wird gerade eine DVD ausgelesen. Bitte warte, bis sie fertig ist.")
+            if self.side and self.side["running"]:
+                raise Problem(f"Es läuft noch etwas anderes ({self.side['what']}). Bitte warte, bis es fertig ist.")
             j = dict(id=self.next_id, name=safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path),
                      ref=os.path.basename(job.en_path), adj=os.path.basename(job.de_path), ref_name=TR.lang_name(job.ref_lang),
                      adj_name=TR.lang_name(job.adj_lang), status="wartet", progress=None, error=None, result=None, _job=job)
@@ -316,43 +329,86 @@ class Queue:
             p["_answer"] = bool(value)
             p["_event"].set()
 
-    # ---- DVD auslesen (nie gleichzeitig mit einem Auftrag: beide teilen sich den Abbruch-Schalter)
-    def dvd_start(self, path):
-        path = os.path.abspath(os.path.expanduser(str(path or "").strip().strip('"')))
-        if not D.is_dvd(path):
-            raise Problem("In diesem Ordner ist keine DVD.")
+    # ---- Nebenaufgaben (nie gleichzeitig mit einem Auftrag: beide teilen sich den Abbruch-Schalter)
+    def _side_start(self, what, fn):
+        """fn(Fortschritt) im Hintergrund; der Browser fragt side_state ab."""
         with self.lock:
             if self.busy():
-                raise Problem("Es läuft noch ein Auftrag. Die DVD kann danach ausgelesen werden.")
-            if self.dvd and self.dvd["running"]:
-                raise Problem("Es wird schon eine DVD ausgelesen.")
+                raise Problem("Es läuft noch ein Auftrag. Das geht erst danach.")
+            if self.side and self.side["running"]:
+                raise Problem(f"Es läuft schon etwas anderes ({self.side['what']}).")
             ff.CANCEL.clear()
-            self.dvd = st = dict(running=True, progress=0.0, path=None, error=None)
-        self.dvd_worker = threading.Thread(target=self._dvd, args=(path, st), daemon=True)
-        self.dvd_worker.start()
+            self.side = st = dict(what=what, running=True, progress=0.0, text="", result=None, error=None)
+            self.side_worker = threading.Thread(target=self._side, args=(fn, st), daemon=True)
+            self.side_worker.start()
 
-    def _dvd(self, path, st):
+    def _side(self, fn, st):
         end = {}
         try:
-            end["path"] = D.convert(path, self.say, lambda f: st.update(progress=f))
+            end["result"] = fn(lambda f, text="": st.update(progress=f, text=text))
         except ff.Cancelled:
             end["error"] = "Abgebrochen."
-        except D.DvdError as e:
+        except (D.DvdError, CP.CompareError) as e:
             end["error"] = str(e)
         except Exception as e:      # noqa: BLE001
             self.say(f"FEHLER: {e}\n{traceback.format_exc()}")
-            end["error"] = f"Die DVD konnte nicht ausgelesen werden: {ff.anon(str(e))[:300]}"
+            end["error"] = f"Das hat nicht geklappt: {ff.anon(str(e))[:300]}"
         with self.lock:
             st.update(end, running=False)
 
-    def dvd_state(self):
+    def side_state(self):
         with self.lock:
-            return dict(self.dvd or dict(running=False, progress=0.0, path=None, error="Es wird keine DVD ausgelesen."))
+            return dict(self.side or dict(what="", running=False, progress=0.0, text="", result=None, error="Es läuft nichts."))
 
-    def dvd_stop(self):
+    def side_stop(self):
         with self.lock:
-            if self.dvd and self.dvd["running"]:
+            if self.side and self.side["running"]:
                 ff.CANCEL.set()
+
+    def dvd_start(self, path, title=None):
+        path = os.path.abspath(os.path.expanduser(str(path or "").strip().strip('"')))
+        if not D.is_dvd(path):
+            raise Problem("In diesem Ordner ist keine DVD.")
+        title = int(title) if title else None
+        self._side_start("DVD auslesen", lambda P: D.convert(path, self.say, P, title=title))
+
+    def compare_start(self, a, b):
+        a, b = inspect(a)["path"], inspect(b)["path"]
+        if os.path.normcase(a) == os.path.normcase(b):
+            raise Problem("Das ist zweimal dieselbe Datei.")
+
+        def run(P):
+            r = CP.compare(a, b, self.say, P)
+            self.report = r["report"]
+            return dict(summary=r["summary"], better=r["better"], names=r["names"], n=len(r["rows"]),
+                        rows=[dict(a=x["a"], b=x["b"], why=x["why"], better=x["better"]) for x in r["rows"][:200]])
+        self._side_start("Vergleich", run)
+
+    def compare_open(self):
+        if not getattr(self, "report", None):
+            raise Problem("Es gibt noch keinen Vergleich.")
+        open_path(self.report)
+
+    def restore_sample(self, q):
+        """Hörprobe vor und nach dem Auffrischen."""
+        f = inspect(q.get("path"))
+        rel, level = int(q.get("track") or 0), q.get("level")
+        if level not in RS.LEVELS or q.get("which") not in ("vorher", "nachher") or not 0 <= rel < len(f["audio"]):
+            raise Problem("Ungültige Einstellung.")
+        t = float(q.get("t") or 0) or f["duration"] * 0.3
+        key = (f["path"], rel, level, round(t))
+        with self.sample_lock:
+            if self.sample is None or self.sample[0] != key:
+                with tempfile.TemporaryDirectory(prefix="dubsync_") as td:
+                    try:
+                        ps = RS.sample(f["path"], rel, ff.probe(f["path"])["audio"][rel], level, t, td)
+                    except RuntimeError as e:
+                        raise Problem(str(e)) from None
+                    self.sample = (key, {})
+                    for p in ps:
+                        with open(p, "rb") as h:
+                            self.sample[1][os.path.splitext(os.path.basename(p))[0]] = h.read()
+            return self.sample[1][q["which"]]
 
     # ---- Arbeits-Thread
     def _wait(self, **p):
@@ -425,8 +481,22 @@ class Queue:
     @staticmethod
     def _review_view(d):
         segs, spots = d["segs"], []
+        for x in d["res"].get("dialog") or []:
+            spots.append(dict(t=round((x["a"] + x["b"]) / 2, 1), why=CT.text(x, d["an"]) + "."))
+        for a, b in d["res"].get("silent") or []:
+            spots.append(dict(t=round((a + b) / 2, 1), why="Im Original wird hier gesprochen, in der neuen Spur nicht."))
+        for x in d["res"].get("why") or []:
+            if x["open"]:
+                spots.append(dict(t=x["a"], why=x["why"] + "."))
+        moved = {v: k for k, v in (d.get("_moves") or {}).items()}
+        cuts = []
         for i in range(1, len(segs)):
             L, R = segs[i - 1], segs[i]
+            lo, hi, org = Queue._span(d, i)
+            cuts.append(dict(i=i, t=round(R["a"], 3), org=round(org, 3), lo=round(lo, 3), hi=round(hi, 3), left=L["src"], right=R["src"],
+                             moved=round(R["a"], 3) in moved,
+                             why=next((w["why"] for w in d["res"].get("why") or [] if abs(w["a"] - R["a"]) < 0.05), "")
+                             if R["src"] == "en" else ""))
             why = []
             m = R.get("moved_in") or L.get("moved_out")
             if m and m.get("de_speech"):
@@ -438,7 +508,8 @@ class Queue:
             if why:
                 spots.append(dict(t=R["a"], why=". ".join(why) + "."))
         col, why = d.get("ampel") or ("gelb", "")
-        return dict(dur=d["res"]["E_dur"], segs=_seg_view(segs), spots=spots, light=col, why=why,
+        return dict(dur=d["res"]["E_dur"], segs=_seg_view(segs), spots=sorted(spots, key=lambda s: s["t"]), light=col, why=why, cuts=cuts,
+                    second=bool(d.get("second")),
                     ref_name=d["rn"], adj_name=d["an"], coarse=_coarse(d["res"]), editable=d.get("rebuild") is not None,
                     frames=dict(ref=bool(d["frames"].get("en_video")), adj=bool(d["frames"].get("de_video"))),
                     checks=[dict(id=c["id"], title=c["title"], detail=c["detail"], a=c["a"], b=c["b"], choice=c["choice"],
@@ -461,6 +532,9 @@ class Queue:
             old, c["choice"] = c["choice"], key
             try:
                 d["segs"] = d["rebuild"]()
+                self._moves_again(d)
+                if d.get("control"):
+                    d["control"](d["segs"])
             except Exception as e:      # noqa: BLE001
                 c["choice"] = old
                 raise Problem(f"Änderung nicht möglich: {e}") from e
@@ -469,6 +543,89 @@ class Queue:
                 if self.pending and self.pending["kind"] == "review":
                     self.pending["view"] = view
             return view
+
+    # ---- Schnitte verschieben
+    @staticmethod
+    def _span(d, i):
+        """(kleinste, größte Zeit, ursprüngliche Zeit) für den Schnitt vor Stück i."""
+        segs, res = d["segs"], d["res"]
+        L, R = segs[i - 1], segs[i]
+        t = R["a"]
+        org = next((k for k, v in (d.get("_moves") or {}).items() if abs(v - t) < 0.0015), t)
+        lo, hi = max(org - MOVE, L["a"] + 0.1), min(org + MOVE, R["b"] - 0.1)
+        if L["src"] == "de":                    # so weit reicht der Ton dieser Fassung
+            hi = min(hi, res["G_dur"] - L["d"])
+        if R["src"] == "de":
+            lo = max(lo, -R["d"])
+        return min(lo, t), max(hi, t), org
+
+    @staticmethod
+    def _set_cut(segs, i, t):
+        L, R = dict(segs[i - 1]), dict(segs[i])
+        L["b"] = R["a"] = t
+        L["manual"] = R["manual"] = True
+        for s, k in ((L, "moved_out"), (R, "moved_in"), (R, "level_jump")):
+            s.pop(k, None)
+        segs[i - 1], segs[i] = L, R
+
+    def _moves_again(self, d):
+        """Nach einer neuen Entscheidung wird die Schnittliste neu gebaut: eigene Verschiebungen wieder anbringen."""
+        old, d["_moves"] = d.get("_moves") or {}, {}
+        for org, t in old.items():
+            i = next((i for i in range(1, len(d["segs"])) if abs(d["segs"][i]["a"] - org) < 0.02), None)
+            if i is not None:
+                lo, hi, _ = self._span(d, i)
+                t = round(min(hi, max(lo, t)), 3)
+                self._set_cut(d["segs"], i, t)
+                d["_moves"][org] = t
+
+    def _cut(self, d, i):
+        try:
+            i = int(i)
+        except (TypeError, ValueError):
+            raise Problem("Diesen Schnitt gibt es nicht.") from None
+        if not 1 <= i < len(d["segs"]):
+            raise Problem("Diesen Schnitt gibt es nicht.")
+        return i
+
+    def move(self, i, t):
+        """Schnitt i auf die Zeit t legen; t = None: zurück auf den Vorschlag."""
+        with self.review_lock:
+            d = self._cur_review()
+            i = self._cut(d, i)
+            lo, hi, org = self._span(d, i)
+            t = round(min(hi, max(lo, org if t is None else self._time(d, t))), 3)
+            mv = {k: v for k, v in (d.get("_moves") or {}).items() if k != org}
+            self._set_cut(d["segs"], i, t)
+            if abs(t - org) > 0.0015:
+                mv[org] = t
+            d["_moves"] = mv
+            view = self._review_view(d)
+            with self.lock:
+                if self.pending and self.pending["kind"] == "review":
+                    self.pending["view"] = view
+            return view
+
+    def wave(self, i):
+        """Lautstärkeverlauf beider Seiten rund um den Schnitt: links und rechts je 400 Werte von 0 bis 1."""
+        with self.review_lock:
+            d = self._cur_review()
+            i = self._cut(d, i)
+            _, _, org = self._span(d, i)
+            a, b, n, out = org - MOVE, org + MOVE, 400, []
+            for s in (d["segs"][i - 1], d["segs"][i]):
+                w = _bw_find(d["res"], s["src"], s.get("d", 0.0), a, b) if s["src"] != "sil" else None
+                pk = [0.0] * n
+                if w is not None:
+                    x = w["audio"]
+                    for k in range(n):
+                        j0 = int((a + (b - a) * k / n - w["t0"]) * 16000)
+                        j1 = j0 + int((b - a) / n * 16000)
+                        if j1 > 0 and j0 < len(x):
+                            pk[k] = float(abs(x[max(0, j0):j1]).max())
+                top = max(max(pk), 0.02)
+                out.append([round(v / top, 3) for v in pk])
+            return dict(a=round(a, 3), b=round(b, 3), left=out[0], right=out[1])
 
     def accept(self):
         with self.review_lock, self.lock:
@@ -536,6 +693,14 @@ def make_job(d):
         raise Problem("Diese Tonspur gibt es nicht.")
     if os.path.normcase(en["path"]) == os.path.normcase(de["path"]) and te == td:
         raise Problem("Referenz und anzupassende Fassung sind dieselbe Tonspur.")
+    if d.get("de2_path"):
+        d2 = inspect(d["de2_path"])
+        t2 = int(d.get("de2_track") or 0)
+        if not 0 <= t2 < len(d2["audio"]):
+            raise Problem("Diese Tonspur gibt es nicht.")
+        if (os.path.normcase(d2["path"]), t2) in ((os.path.normcase(de["path"]), td), (os.path.normcase(en["path"]), te)):
+            raise Problem("Die zweite Fassung ist dieselbe Tonspur wie eine der anderen.")
+        kw["de2_path"], kw["de2_track"] = d2["path"], t2
     out = os.path.abspath(os.path.expanduser(str(d.get("out_dir") or en["dir"])))
     if not os.path.isdir(out):
         raise Problem("Den Zielordner gibt es nicht.")
@@ -670,9 +835,14 @@ ROUTES = {
     ("GET", "name"): lambda s, q: dict(name=default_name(q["en"], q["lang"], q["de"])),
     ("GET", "sound"): lambda s, q: (s.queue.sound(q.get("t")), "audio/wav"),
     ("GET", "frame"): lambda s, q: (s.queue.frame(q.get("t"), q.get("side")), "image/jpeg"),
-    ("GET", "dvd"): lambda s, q: s.queue.dvd_state(),
-    ("POST", "dvd"): lambda s, q: s.queue.dvd_start(q.get("path")),
-    ("POST", "dvd_stop"): lambda s, q: s.queue.dvd_stop(),
+    ("GET", "side"): lambda s, q: s.queue.side_state(),
+    ("POST", "side_stop"): lambda s, q: s.queue.side_stop(),
+    ("POST", "dvd"): lambda s, q: s.queue.dvd_start(q.get("path"), q.get("title")),
+    ("POST", "compare"): lambda s, q: s.queue.compare_start(q.get("a"), q.get("b")),
+    ("POST", "compare_open"): lambda s, q: s.queue.compare_open(),
+    ("GET", "restore"): lambda s, q: (s.queue.restore_sample(q), "audio/wav"),
+    ("GET", "wave"): lambda s, q: s.queue.wave(q.get("cut")),
+    ("POST", "move"): lambda s, q: s.queue.move(q["cut"], q.get("t")),
     ("POST", "add"): lambda s, q: dict(id=s.queue.add(q)),
     ("POST", "remove"): lambda s, q: s.queue.remove(q["job"]),
     ("POST", "cancel"): lambda s, q: s.queue.cancel(q["job"]),
@@ -747,8 +917,8 @@ def main(argv=()):
             for j in srv.queue.jobs:
                 srv.queue.cancel(j["id"])
             w.join(10)                          # Zwischendateien aufräumen lassen
-        if srv.queue.dvd_worker is not None:
-            srv.queue.dvd_worker.join(10)
+        if srv.queue.side_worker is not None:
+            srv.queue.side_worker.join(10)
         srv.server_close()
         if _read_json(path).get("key") == srv.key:
             os.remove(path)

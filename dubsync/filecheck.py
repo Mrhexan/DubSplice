@@ -180,7 +180,7 @@ def remux(path, out, ts_fix=None, progress=None, duration=None, sep_audio=()):
             # der großen Datei, schreibt es sie wieder an die falsche Stelle
             xc = [ff.FFMPEG, "-v", "error", "-y", "-i", path]
             if subs:
-                xc += ["-map", "0:s", "-c", "copy", "-f", "matroska", side]
+                xc += ["-map", "0:s", "-c", "copy", "-default_mode", "infer_no_subs", "-f", "matroska", side]
             if sep:
                 for r in sep:
                     xc += ["-map", f"0:a:{r}"]
@@ -208,7 +208,7 @@ def remux(path, out, ts_fix=None, progress=None, duration=None, sep_audio=()):
             s0 = f"{start:.6f}/TB"
             cmd += [f"-bsf:a:{a_rel}", f"setts=pts=if(N\\,PREV_OUTPTS+PREV_OUTDURATION\\,{s0})"
                                        f":dts=if(N\\,PREV_OUTDTS+PREV_OUTDURATION\\,{s0})"]
-        cmd += [out]
+        cmd += ["-default_mode", "infer_no_subs", out]
         a0 = 0.3 if (subs or sep) else 0.0
         ff.run_progress(cmd, duration, lambda f: P(a0 + (1 - a0) * f))
     except Exception:
