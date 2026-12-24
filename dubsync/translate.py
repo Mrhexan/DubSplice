@@ -90,7 +90,7 @@ _argos_cache = {}
 
 
 def _argos_dir():
-    return os.path.join(ff.app_dir(), "modelle", "uebersetzung")
+    return os.path.join(ff.data_root(), "modelle", "uebersetzung")
 
 
 def _download(url, path, log, progress=None):

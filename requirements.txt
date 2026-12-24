@@ -1,4 +1,4 @@
 numpy
 sounddevice
 pillow
-pystray
+pystray; sys_platform != "darwin"

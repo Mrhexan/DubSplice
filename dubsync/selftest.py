@@ -7,7 +7,7 @@ import time
 
 import numpy as np
 
-from . import ff, analysis as A
+from . import ff, analysis as A, mac as M
 from .pipeline import Job, run_job
 
 SR = 48000
@@ -272,12 +272,14 @@ def run(log, progress=None, debug=None):
     try:
         from . import player as PL
         if PL.audio_module() is None:
-            lines.append("– Ton im Kontrollfenster fehlt (Paket sounddevice) – DubSync_starten.bat neu starten")
+            lines.append("– Ton im Kontrollfenster fehlt (Paket sounddevice) – "
+                         + M.t("DubSync_starten.bat neu starten"))
         else:
             dev = PL.audio_module().query_devices(kind="output")
             lines.append(f"✓ Ton im Kontrollfenster: {dev.get('name', 'Standardausgabe')}")
         if PL.Image is None:
-            lines.append("– Bildanzeige im Kontrollfenster ohne Pillow (langsamer) – DubSync_starten.bat neu starten")
+            lines.append("– Bildanzeige im Kontrollfenster ohne Pillow (langsamer) – "
+                         + M.t("DubSync_starten.bat neu starten"))
     except Exception as e:      # noqa: BLE001 – z. B. keine Soundkarte
         lines.append(f"– Kein Tonausgang für das Kontrollfenster gefunden ({e}) – Bild läuft dann ohne Ton")
     import sys as _sys

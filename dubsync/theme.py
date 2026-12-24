@@ -13,7 +13,9 @@ import tkinter as tk
 from tkinter import font as tkfont
 from tkinter import ttk
 
-MODES = {"Hell": "light", "Dunkel": "dark", "Wie Windows": "system"}
+from . import mac as M
+
+MODES = {"Hell": "light", "Dunkel": "dark", M.t("Wie Windows"): "system"}
 
 PAL = {
     "light": dict(
@@ -53,7 +55,9 @@ def dark():
 
 
 def windows_dark():
-    """Windows-Einstellung „App-Modus dunkel“."""
+    """Windows-Einstellung „App-Modus dunkel“ bzw. dunkles Erscheinungsbild von macOS."""
+    if M.MAC:
+        return M.system_dark()
     if os.name != "nt":
         return False
     try:
@@ -98,6 +102,9 @@ def style_text(t):
 
 def title_bar(win):
     """Windows 10/11: dunkle bzw. helle Titelleiste."""
+    if M.MAC:
+        M.title_bar(win, dark())
+        return
     if os.name != "nt":
         return
     try:
@@ -199,14 +206,14 @@ def _clam(st, p, light):
 # ---------------------------------------------------------------------------- Schriftgröße
 def init_fonts(root):
     """Eigene benannte Schriften anlegen und Grundgrößen merken."""
-    fam = "Segoe UI" if sys.platform == "win32" else "DejaVu Sans"
-    mono = "Consolas" if sys.platform == "win32" else "DejaVu Sans Mono"
+    fam = "Segoe UI" if sys.platform == "win32" else M.FONT if M.MAC else "DejaVu Sans"
+    mono = "Consolas" if sys.platform == "win32" else M.MONO if M.MAC else "DejaVu Sans Mono"
     own = dict(DSSmall=(fam, 8, "normal"), DSSmallBold=(fam, 8, "bold"), DSNormal=(fam, 9, "normal"),
                DSNormalBold=(fam, 9, "bold"), DSHead=(fam, 10, "bold"), DSBig=(fam, 11, "bold"),
                DSTitle=(fam, 13, "bold"), DSHuge=(fam, 16, "bold"), DSMono=(mono, 9, "normal"))
     for name, (f, size, w) in own.items():
         if name not in tkfont.names(root):
-            _FONTS.append(tkfont.Font(root=root, name=name, family=f, size=size, weight=w))
+            _FONTS.append(tkfont.Font(root=root, name=name, family=f, size=M.pt(size), weight=w))
     for name in tkfont.names(root):
         if name not in FONT_BASE:
             try:

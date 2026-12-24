@@ -9,6 +9,8 @@ import threading
 from . import branding as B
 
 try:
+    if B.M.MAC:                # pystray braucht dort den Hauptthread, den schon Tk belegt -> Absturz
+        raise ImportError
     import pystray
     from PIL import Image
 except Exception:          # noqa: BLE001

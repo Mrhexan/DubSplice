@@ -2,6 +2,7 @@
 import os
 import sys
 
+from . import mac as M
 from .version import VERSION
 
 APP = "DubSync"                    # Name überall im Programm
@@ -13,8 +14,9 @@ RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "res")
 
 
 def data_dir():
-    """Ordner für Einstellungen, Lern-Daten und Absturz-Protokoll (%APPDATA%\\DubSync by MoMoH)."""
-    base = os.environ.get("APPDATA") or os.path.expanduser("~/.config")
+    """Ordner für Einstellungen, Lern-Daten und Absturz-Protokoll (%APPDATA%\\DubSync by MoMoH,
+    auf dem Mac ~/Library/Application Support/DubSync by MoMoH)."""
+    base = os.environ.get("APPDATA") or (M.support_dir() if M.MAC else os.path.expanduser("~/.config"))
     return os.path.join(base, DATA_NAME)
 
 
@@ -178,6 +180,9 @@ def set_native_icon(win):
 
 def flash_taskbar(win, times=5):
     """Taskleisten-Knopf orange blinken lassen (Windows), z. B. wenn ein Auftrag fertig ist."""
+    if M.MAC:
+        M.bounce(win)
+        return
     if os.name != "nt":
         return
     try:

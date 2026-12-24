@@ -11,15 +11,12 @@ import os
 import time
 import uuid
 
-from . import ff
+from . import branding, ff
 from .version import VERSION
-
-APP = "DubSync by MoMoH"      # Ordnername unter %APPDATA% – bleibt gleich (wie die Einstellungen)
 
 
 def data_dir():
-    base = os.environ.get("APPDATA") or os.path.expanduser("~/.config")
-    d = os.path.join(base, APP, "lerndaten")
+    d = os.path.join(branding.data_dir(), "lerndaten")
     os.makedirs(d, exist_ok=True)
     return d
 

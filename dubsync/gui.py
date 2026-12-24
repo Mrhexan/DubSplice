@@ -4,6 +4,7 @@ import time
 import os
 import sys
 import queue
+import subprocess
 import threading
 import traceback
 import webbrowser
@@ -12,14 +13,16 @@ import tkinter as tk
 from tkinter import font as tkfont
 from tkinter import ttk, filedialog, messagebox
 
-from . import ff, output as O, speech as SP, translate as TR, branding as B, tray as TRAY, theme as TH
+from . import ff, output as O, speech as SP, translate as TR, branding as B, tray as TRAY, theme as TH, mac as M
 from .pipeline import Job, run_job
 
 from .version import VERSION
 APP = B.APP                 # „DubSync“ – überall im Programm
 APP_FULL = B.APP_FULL       # „DubSync by MoMoH“ – nur im Über-Fenster
-CLOSE_MODES = {"Jedes Mal fragen": "ask", "In die Taskleiste verkleinern": "taskbar",
+CLOSE_MODES = {"Jedes Mal fragen": "ask", M.t("In die Taskleiste verkleinern"): "taskbar",
                "In den Infobereich verkleinern (neben der Uhr)": "tray", "DubSync beenden": "quit"}
+if M.MAC:                   # kein Infobereich (siehe tray.py)
+    CLOSE_MODES = {k: v for k, v in CLOSE_MODES.items() if v != "tray"}
 MEDIA_TYPES = [
     ("Video- und Audiodateien", "*.mkv *.mp4 *.m4v *.avi *.mov *.ts *.m2ts *.mts *.vob *.mpg *.mpeg *.wmv "
                                 "*.webm *.flv *.ogm *.ogv *.3gp *.ac3 *.eac3 *.ec3 *.dts *.dtshd *.thd *.truehd "
@@ -58,6 +61,8 @@ def open_path(p):
     try:
         if os.name == "nt":
             os.startfile(p)  # noqa
+        elif M.MAC:
+            subprocess.run(["/usr/bin/open", p], check=True)
         else:
             webbrowser.open("file://" + os.path.abspath(p))
     except Exception as e:
@@ -171,7 +176,7 @@ class App(tk.Tk):
         super().__init__()
         self.title(B.title())
         B.set_icon(self)
-        self.geometry("1060x980")
+        M.fit(self, 1160 if M.MAC else 1060, 980)
         self.minsize(900, 700)
         TH.init_fonts(self)
         mode0 = _early_setting("theme_mode", "light")
@@ -183,11 +188,11 @@ class App(tk.Tk):
         except Exception as e:      # noqa: BLE001
             ff.dbg(f"[Hinweis] Darstellung: {e}")
         TH.on_change(self._fit_tree_rows)
-        for seq in ("<Control-plus>", "<Control-KP_Add>", "<Control-equal>"):
+        for seq in (f"<{M.CMD}-plus>", f"<{M.CMD}-KP_Add>", f"<{M.CMD}-equal>"):
             self.bind_all(seq, lambda e: self._font(+1))
-        for seq in ("<Control-minus>", "<Control-KP_Subtract>"):
+        for seq in (f"<{M.CMD}-minus>", f"<{M.CMD}-KP_Subtract>"):
             self.bind_all(seq, lambda e: self._font(-1))
-        for seq in ("<Control-0>", "<Control-KP_0>"):
+        for seq in (f"<{M.CMD}-Key-0>", f"<{M.CMD}-KP_0>"):
             self.bind_all(seq, lambda e: self._font(0))
         self.msgs = queue.Queue()
         self.jobs = []        # [Job, status, result]
@@ -208,10 +213,11 @@ class App(tk.Tk):
         self._tray_hint = False
         self.after(100, self._poll)
         self.protocol("WM_DELETE_WINDOW", self._close)
+        M.install_app_menu(self, self._quit, self._about, self._restore)
         if not ff.FFMPEG or not ff.FFPROBE:
-            messagebox.showwarning(APP, "ffmpeg wurde nicht gefunden.\n\nBitte DubSync_starten.bat verwenden "
+            messagebox.showwarning(APP, M.t("ffmpeg wurde nicht gefunden.\n\nBitte DubSync_starten.bat verwenden "
                                         "(lädt ffmpeg automatisch) oder ffmpeg.exe und ffprobe.exe in den "
-                                        "Unterordner 'ffmpeg\\bin' legen.")
+                                        "Unterordner 'ffmpeg\\bin' legen."))
 
     # ------------------------------------------------------------------ Menü
     def _build_menu(self):
@@ -228,12 +234,12 @@ class App(tk.Tk):
         for k in TH.MODES:
             a.add_radiobutton(label=k, value=k, variable=self.theme_mode, command=self._set_theme)
         a.add_separator()
-        a.add_command(label="Schrift größer", accelerator="Strg +", command=lambda: self._font(+1))
-        a.add_command(label="Schrift kleiner", accelerator="Strg −", command=lambda: self._font(-1))
-        a.add_command(label="Normale Schriftgröße", accelerator="Strg 0", command=lambda: self._font(0))
+        a.add_command(label="Schrift größer", accelerator=M.acc("+"), command=lambda: self._font(+1))
+        a.add_command(label="Schrift kleiner", accelerator=M.acc("−"), command=lambda: self._font(-1))
+        a.add_command(label="Normale Schriftgröße", accelerator=M.acc("0"), command=lambda: self._font(0))
         mb.add_cascade(label="Ansicht", menu=a)
         h = tk.Menu(mb, tearoff=0)
-        h.add_command(label="Anleitung", command=lambda: open_path(os.path.join(ff.app_dir(), "LIESMICH.txt")))
+        h.add_command(label="Anleitung", command=lambda: open_path(ff.doc_path("LIESMICH.txt")))
         h.add_command(label="Selbsttest …", command=self._selftest)
         h.add_command(label="Fehlerbericht erstellen …", command=self._bugreport)
         h.add_command(label="Nach neuer Version suchen", command=lambda: self._check_update(manual=True))
@@ -258,11 +264,11 @@ class App(tk.Tk):
             return
         self.py_warned = pv
         self._save_settings()
-        messagebox.showwarning(APP, f"DubSync läuft mit Python {pv}.\n\nEmpfohlen ist Python 3.12 – nur dafür gibt es "
+        messagebox.showwarning(APP, M.t(f"DubSync läuft mit Python {pv}.\n\nEmpfohlen ist Python 3.12 – nur dafür gibt es "
                                "alle Zusatzpakete fertig (Spracherkennung, Offline-Übersetzung der Untertitel). "
                                "Mit anderen Versionen kann z. B. die Übersetzung fehlen.\n\nAbhilfe: DubSync schließen und "
                                "DubSync_starten.bat neu starten – sie richtet die Umgebung dann selbst mit "
-                               "Python 3.12 neu ein (wird bei Bedarf automatisch heruntergeladen).",
+                               "Python 3.12 neu ein (wird bei Bedarf automatisch heruntergeladen)."),
                                parent=self)
 
     # ------------------------------------------------------------------ Zusatzfunktionen
@@ -711,7 +717,7 @@ class App(tk.Tk):
         cb = ttk.Combobox(f, textvariable=self.theme_mode, values=list(TH.MODES), state="readonly", width=12)
         cb.pack(side="left", padx=(6, 0))
         cb.bind("<<ComboboxSelected>>", lambda e: self._set_theme())
-        ttk.Label(f, text="  Schrift: Strg + / Strg − / Strg 0", style="Hint.TLabel").pack(side="left")
+        ttk.Label(f, text=M.t("  Schrift: Strg + / Strg − / Strg 0"), style="Hint.TLabel").pack(side="left")
         r += 1
         self.tmdb_key = tk.StringVar()
         self.custom_tags = tk.StringVar()
@@ -777,7 +783,7 @@ class App(tk.Tk):
                                  "<Name>_Debug.log)", variable=self.debug,
                         command=self._debug_toggled).pack(side="left", padx=8)
         ttk.Button(df, text="Protokoll speichern …", command=self._save_log).pack(side="right")
-        ttk.Button(df, text="Anleitung", command=lambda: open_path(os.path.join(ff.app_dir(), "LIESMICH.txt"))) \
+        ttk.Button(df, text="Anleitung", command=lambda: open_path(ff.doc_path("LIESMICH.txt"))) \
             .pack(side="right", padx=4)
         ttk.Button(df, text="Leeren", command=lambda: self.log_txt.delete("1.0", "end")).pack(side="right", padx=4)
         lf = ttk.Frame(outer)
@@ -822,7 +828,7 @@ class App(tk.Tk):
             .pack(side="left")
         ttk.Label(f, text=("  ✓ Whisper installiert (Modell wird beim ersten Mal geladen: 0,5–3 GB)" if ok else
                            "  ✗ Whisper nicht installiert – nur einfache Pausenerkennung, keine Untertitel. "
-                           "DubSync_starten.bat erneut ausführen."),
+                           + M.t("DubSync_starten.bat erneut ausführen.")),
                   style="Ok.TLabel" if ok else "Err.TLabel").pack(side="left")
         self.wdevice = tk.StringVar(value=list(SP.DEVICES)[0])
         ttk.Label(sp, text="Rechnen auf:").grid(row=2, column=0, sticky="w", pady=(6, 0))
@@ -960,9 +966,10 @@ class App(tk.Tk):
         menu = tk.Menu(self, tearoff=0)
         self._ctx_menu = menu
         for cls in ("TEntry", "Entry", "TCombobox", "TSpinbox", "Spinbox", "Text"):
-            self.bind_class(cls, "<Button-3>", self._show_context_menu, add="+")
-            self.bind_class(cls, "<Control-a>", self._select_all, add="+")
-            self.bind_class(cls, "<Control-A>", self._select_all, add="+")
+            for seq in M.RIGHT_CLICK:
+                self.bind_class(cls, seq, self._show_context_menu, add="+")
+            self.bind_class(cls, f"<{M.CMD}-a>", self._select_all, add="+")
+            self.bind_class(cls, f"<{M.CMD}-A>", self._select_all, add="+")
 
     def _readonly(self, w):
         try:
@@ -1011,14 +1018,14 @@ class App(tk.Tk):
         m = self._ctx_menu
         m.delete(0, "end")
         st = lambda ok: "normal" if ok else "disabled"
-        m.add_command(label="Ausschneiden", accelerator="Strg+X", state=st(has_sel and not ro),
+        m.add_command(label="Ausschneiden", accelerator=M.acc("X"), state=st(has_sel and not ro),
                       command=lambda: w.event_generate("<<Cut>>"))
-        m.add_command(label="Kopieren", accelerator="Strg+C", state=st(has_sel),
+        m.add_command(label="Kopieren", accelerator=M.acc("C"), state=st(has_sel),
                       command=lambda: self._copy(w))
-        m.add_command(label="Einfügen", accelerator="Strg+V", state=st(clip and not ro),
+        m.add_command(label="Einfügen", accelerator=M.acc("V"), state=st(clip and not ro),
                       command=lambda: self._paste(w))
         m.add_separator()
-        m.add_command(label="Alles markieren", accelerator="Strg+A",
+        m.add_command(label="Alles markieren", accelerator=M.acc("A"),
                       command=lambda: self._select_all(type("E", (), {"widget": w})()))
         if not ro and not isinstance(w, tk.Text):
             m.add_command(label="Feld leeren", command=lambda: w.delete(0, "end"))
@@ -1767,7 +1774,7 @@ class App(tk.Tk):
         def pick(v):
             box["v"] = v
             dlg.destroy()
-        for txt, v in (("In die Taskleiste verkleinern", "taskbar"),
+        for txt, v in ((M.t("In die Taskleiste verkleinern"), "taskbar"),
                        ("In den Infobereich verkleinern (neben der Uhr)", "tray"),
                        ("DubSync beenden", "quit")):
             if v == "tray" and not TRAY.available():
@@ -1825,6 +1832,7 @@ class App(tk.Tk):
         in_tray = self.tray.visible
         if in_tray:
             self.tray.notify(APP, "DubSync braucht eine Entscheidung von dir.")
+        M.notify(APP, "DubSync braucht eine Entscheidung von dir.")
         self._restore()
         B.flash_taskbar(self)
 
@@ -1854,6 +1862,7 @@ class App(tk.Tk):
                 focused = False
             if self._hidden() or not focused:
                 B.flash_taskbar(self)
+                M.notify(title, msg)
                 if self._hidden() and TRAY.available() and self.tray.show():   # kurz ein Symbol für die Meldung
                     self.tray.notify(title, msg)
                     self.after(12000, lambda: (self.state() != "withdrawn") and self.tray.hide())

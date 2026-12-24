@@ -7,7 +7,7 @@ import os
 
 import numpy as np
 
-from . import ff
+from . import ff, mac as M
 
 SR16 = 16000
 
@@ -30,7 +30,7 @@ def whisper_available():
 
 
 def models_dir():
-    return os.path.join(ff.app_dir(), "modelle")
+    return os.path.join(ff.data_root(), "modelle")
 
 
 def resample_to_16k(x, sr):
@@ -57,6 +57,8 @@ DEVICES = {
     "Grafikkarte AMD / Intel / NVIDIA (Vulkan, whisper.cpp)": "vulkan",
     "Prozessor (CPU)": "cpu",
 }
+if M.MAC:      # CUDA gibt es dort nicht, das fertige Vulkan-Paket ist nur für Windows
+    DEVICES = {"Automatisch": "auto", "Prozessor (CPU)": "cpu"}
 
 # whisper.cpp mit Vulkan (läuft auf AMD, Intel und NVIDIA); fertig gebaute Windows-Version
 WCPP_URL = ("https://github.com/lemonade-sdk/whisper.cpp-rocm/releases/download/v1.8.4/"
@@ -145,6 +147,8 @@ def list_gpus():
 
 def gpu_info():
     """(hat_beschleunigung, Text) für die Anzeige im Fenster."""
+    if M.MAC:
+        return False, f"{M.chip() or 'Mac'} – Spracherkennung rechnet auf dem Prozessor"
     names = list_gpus()
     parts = []
     if names:

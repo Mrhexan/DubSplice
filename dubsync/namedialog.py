@@ -8,6 +8,7 @@ import webbrowser
 from tkinter import messagebox, ttk
 
 from . import branding as B
+from . import mac as M
 from . import namesearch as N
 from . import theme as TH
 
@@ -101,7 +102,7 @@ class NameDialog(tk.Toplevel):
         self._name_changed()
         self._preview()
         self.after(100, self._poll)
-        self.geometry("1180x760")
+        M.fit(self, 1180, 760)
         self.minsize(980, 620)
         self.grab_set()
         self.protocol("WM_DELETE_WINDOW", self.destroy)
@@ -210,6 +211,11 @@ class NameDialog(tk.Toplevel):
             for i, t in enumerate(tags):
                 v = tk.BooleanVar(value=False)
                 self.tag_vars[t] = v
+                if M.MAC:       # der klassische Knopf ist dort ein Systemknopf und ignoriert die Farben
+                    ttk.Checkbutton(fr, text=t, variable=v, style="Tag.Toolbutton",
+                                    command=lambda t=t: self._tag_click(t)) \
+                        .grid(row=i // cols, column=i % cols, sticky="ew", padx=1, pady=1)
+                    continue
                 # klassischer Umschalt-Knopf: zeigt „gewählt“ in jedem Windows-Stil zuverlässig farbig
                 b = tk.Checkbutton(fr, text=t, variable=v, indicatoron=False,
                                    command=lambda t=t: self._tag_click(t),

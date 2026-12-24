@@ -9,6 +9,8 @@ import threading
 
 import numpy as np
 
+from . import mac as M
+
 
 class Cancelled(Exception):
     pass
@@ -52,6 +54,22 @@ def cmd_str(cmd):
     return " ".join(f'"{c}"' if (" " in str(c) or not str(c)) else str(c) for c in cmd)
 
 
+def data_root():
+    """Ordner für große Downloads (ffmpeg, modelle): neben dem Programm. Nur bei der fertigen Mac-App nicht –
+    Änderungen im App-Paket zerstören die Signatur und wären beim nächsten Update weg."""
+    if M.MAC and getattr(sys, "frozen", False):
+        from . import branding
+        return branding.data_dir()
+    return app_dir()
+
+
+def doc_path(name):
+    """Mitgelieferte Datei, z. B. die Anleitung."""
+    if M.MAC and getattr(sys, "frozen", False):
+        return os.path.join(sys._MEIPASS, name)
+    return os.path.join(app_dir(), name)
+
+
 def app_dir():
     if getattr(sys, "frozen", False):
         return os.path.dirname(sys.executable)
@@ -60,12 +78,12 @@ def app_dir():
 
 def _find_tool(name):
     exe = name + (".exe" if os.name == "nt" else "")
-    base = app_dir()
+    base = data_root()
     for cand in (os.path.join(base, "ffmpeg", "bin", exe), os.path.join(base, "ffmpeg", exe),
                  os.path.join(base, exe)):
         if os.path.isfile(cand):
             return cand
-    return shutil.which(name)
+    return shutil.which(name) or next((p for d in M.TOOL_DIRS if os.path.isfile(p := os.path.join(d, name))), None)
 
 
 FFMPEG = _find_tool("ffmpeg")
@@ -78,8 +96,8 @@ if os.name == "nt":
 
 def check_tools():
     if not FFMPEG or not FFPROBE:
-        raise RuntimeError("ffmpeg/ffprobe wurde nicht gefunden. Bitte DubSync_starten.bat ausführen "
-                           "(lädt ffmpeg automatisch) oder ffmpeg in den Ordner 'ffmpeg' legen.")
+        raise RuntimeError(M.t("ffmpeg/ffprobe wurde nicht gefunden. Bitte DubSync_starten.bat ausführen "
+                               "(lädt ffmpeg automatisch) oder ffmpeg in den Ordner 'ffmpeg' legen."))
 
 
 _SOXR = None

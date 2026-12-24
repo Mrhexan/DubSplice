@@ -19,7 +19,7 @@ import tkinter as tk
 
 import numpy as np
 
-from . import ff
+from . import ff, mac as M
 
 sd = None                    # sounddevice wird erst im Kontrollfenster geladen (im Hauptthread, siehe audio_module)
 _sd_tried = False
@@ -47,7 +47,7 @@ SR = 24000
 FPS_MAX = 30.0
 MAX_W = 1280
 HDR_TRC = ("smpte2084", "arib-std-b67")
-F8 = ("Segoe UI", 9) if sys.platform == "win32" else ("DejaVu Sans", 9)
+F8 = ("Segoe UI", 9) if sys.platform == "win32" else (M.FONT, 12) if M.MAC else ("DejaVu Sans", 9)
 
 
 def _rate(s):

@@ -10,7 +10,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk
 
-from . import ff
+from . import ff, mac as M
 from .pipeline import render_at, set_error_action
 
 ERR_NAMES = {"loss": "Zeitverlust", "gain": "Zusatzdaten", "dropout": "Aussetzer", "click": "Knackser"}
@@ -18,7 +18,9 @@ AMPEL = {"grün": ("#1a7f37", "#e6f4ea"), "gelb": ("#8a6100", "#fff4d6"), "rot":
 
 
 def play_wav(path):
-    """WAV abspielen (Windows: winsound, sonst ffplay/aplay)."""
+    """WAV abspielen (Windows: winsound, macOS: afplay, sonst ffplay/aplay)."""
+    if M.MAC:
+        return M.play_wav(path)
     if os.name == "nt":
         import winsound
         winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC)
@@ -33,6 +35,8 @@ def play_wav(path):
 
 
 def stop_wav():
+    if M.MAC:
+        M.stop_wav()
     if os.name == "nt":
         import winsound
         winsound.PlaySound(None, winsound.SND_PURGE)
@@ -90,7 +94,7 @@ class ReviewDialog(tk.Toplevel):
         self.imgs = {}
         self.img_tag = {}
         self.title("Kontrolle vor dem Schreiben")
-        self.geometry("1180x860")
+        M.fit(self, 1180, 860)
         self.minsize(980, 700)
         self.transient(master)
         self.protocol("WM_DELETE_WINDOW", self.cancel)
@@ -116,11 +120,11 @@ class ReviewDialog(tk.Toplevel):
     def _build(self):
         top = ttk.Frame(self, padding=8)
         top.pack(fill="both", expand=True)
-        ttk.Label(top, text=os.path.basename(self.data["job"].en_path), font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(top, text=os.path.basename(self.data["job"].en_path), font="DSHead").pack(anchor="w")
         col, why = self.data.get("ampel") or ("gelb", "")
         fg, bg = AMPEL.get(col, AMPEL["gelb"])
         self.ampel = tk.Label(top, text=f"● {col.upper()}:  {why}", fg=fg, bg=bg, anchor="w", justify="left",
-                              font=("Segoe UI", 10, "bold"), padx=8, pady=5, wraplength=1120)
+                              font="DSHead", padx=8, pady=5, wraplength=1120)
         self.ampel.pack(fill="x", pady=(4, 2))
         diff = self.data.get("different") or []
         if diff:
@@ -203,11 +207,11 @@ class ReviewDialog(tk.Toplevel):
         ttk.Button(eb, text="Zur Stelle springen", command=self.goto_err, width=20).pack(pady=1)
 
         # Standbilder
-        self.cap_e = ttk.Label(right, text=f"Referenz ({self.rn})", font=("Segoe UI", 9, "bold"))
+        self.cap_e = ttk.Label(right, text=f"Referenz ({self.rn})", font="DSNormalBold")
         self.cap_e.pack(anchor="w")
         self.img_e = tk.Label(right, text="—", width=46, height=12, bg="#222", fg="#ddd")
         self.img_e.pack(pady=(2, 8))
-        self.cap_g = ttk.Label(right, text=f"Anzupassen ({self.an})", font=("Segoe UI", 9, "bold"))
+        self.cap_g = ttk.Label(right, text=f"Anzupassen ({self.an})", font="DSNormalBold")
         self.cap_g.pack(anchor="w")
         self.img_g = tk.Label(right, text="—", width=46, height=12, bg="#222", fg="#ddd")
         self.img_g.pack(pady=(2, 4))

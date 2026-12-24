@@ -15,7 +15,7 @@ import time
 import tkinter as tk
 from tkinter import ttk, messagebox
 
-from . import ff, branding as B, theme as TH
+from . import ff, branding as B, theme as TH, mac as M
 from .player import MediaPlayer
 from .preview import Preview
 
@@ -26,9 +26,9 @@ MIN_S = 0.04           # kürzestes Stück
 WAVE_SPAN = 90.0       # Wellenformen im Detail und Bearbeiten der ganzen Spuren ab dieser Zoomstufe (Sekunden)
 F8 = "DSSmall"          # benannte Schriften (theme.py) – wachsen mit Strg +
 F9 = "DSNormal"
-ALT_MASK = 0x20000 if sys.platform == "win32" else 0x0008
+ALT_MASK = 0x20000 if sys.platform == "win32" else 0x0010 if M.MAC else 0x0008   # Mac: Option
 SHIFT_MASK = 0x0001
-CTRL_MASK = 0x0004
+CTRL_MASK = 0x0008 if M.MAC else 0x0004      # Mac: Cmd (Ctrl+Klick ist dort der Rechtsklick)
 FINE_MS_PER_PX = 0.001  # Feinziehen (Strg): 1 Bildpunkt Mausweg = 1 ms, egal wie weit gezoomt ist
 
 
@@ -322,7 +322,7 @@ class EditorDialog(tk.Toplevel):
         self.pv = Preview(self.job, data["ea"], data["da"], self.res, tmp)
         self.thumbs = Thumbs(self.video, self.voff, self.pv.dir, 96)
         self._build()
-        self.geometry("1420x980")
+        M.fit(self, 1420, 980)
         self.minsize(1100, 760)
         self.protocol("WM_DELETE_WINDOW", self.cancel)
         self.pv.start()
@@ -368,7 +368,7 @@ class EditorDialog(tk.Toplevel):
                 .pack(side="left", padx=5)
         self.hear.pack(anchor="w", pady=(4, 0))
         ttk.Label(pl, text="Leertaste = Play/Pause · Pfeiltasten = 5 s · 1/2/3 oder Klick auf eine Zeile der "
-                  "Timeline = diese Spur hören · Strg+Z/Y", style="Hint.TLabel", wraplength=560).pack(anchor="w")
+                  "Timeline = diese Spur hören · " + M.t("Strg+Z/Y"), style="Hint.TLabel", wraplength=560).pack(anchor="w")
         self.status = ttk.Label(pl, text="Vorschau wird erstellt …", style="Warn.TLabel")
         self.status.pack(anchor="w", pady=(6, 0))
         self.pnote = ttk.Label(pl, text="", style="Err.TLabel", wraplength=560)
@@ -410,9 +410,9 @@ class EditorDialog(tk.Toplevel):
         ttk.Label(rt, text="„Stelle“ = alles, was nicht einfach durchläuft (Referenz, Stille, gedehnt, Prüfpunkt).",
                   style="Hint.TLabel", wraplength=600).pack(anchor="w", pady=(8, 0))
 
-        tlf = ttk.LabelFrame(self, text=" Timeline – Mausrad = zoomen · ziehen = verschieben · Klick = hinspringen · "
+        tlf = ttk.LabelFrame(self, text=M.t(" Timeline – Mausrad = zoomen · ziehen = verschieben · Klick = hinspringen · "
                                         "Kante ziehen = Stück länger/kürzer · Umschalt+ziehen = Ton im Stück "
-                                        "verschieben · Strg = fein (1 ms) · Alt = ohne Einrasten · Rechtsklick = Quelle / teilen ",
+                                        "verschieben · Strg = fein (1 ms) · Alt = ohne Einrasten · Rechtsklick = Quelle / teilen "),
                              padding=4)
         self._tlf = tlf
         self.cv = tk.Canvas(tlf, height=356, highlightthickness=1)
@@ -424,8 +424,9 @@ class EditorDialog(tk.Toplevel):
         self.cv.bind("<B1-Motion>", self._motion)
         self.cv.bind("<ButtonRelease-1>", self._release)
         self.cv.bind("<Motion>", self._hover)
-        self.cv.bind("<Button-3>", self._menu)
-        self.cv.bind("<MouseWheel>", lambda e: self._zoom(e, 1 if e.delta > 0 else -1))
+        for seq in M.RIGHT_CLICK:
+            self.cv.bind(seq, self._menu)
+        self.cv.bind("<MouseWheel>", self._wheel)
         self.cv.bind("<Button-4>", lambda e: self._zoom(e, 1))
         self.cv.bind("<Button-5>", lambda e: self._zoom(e, -1))
 
@@ -448,7 +449,8 @@ class EditorDialog(tk.Toplevel):
         for k, f in (("<space>", lambda e: self.toggle()), ("<Left>", lambda e: self.jump(-5)),
                      ("<Right>", lambda e: self.jump(5)), ("1", lambda e: self._set_audio("dub")),
                      ("2", lambda e: self._set_audio("ref")), ("3", lambda e: self._set_audio("de")),
-                     ("<Control-z>", lambda e: self.do_undo()), ("<Control-y>", lambda e: self.do_redo()),
+                     (f"<{M.CMD}-z>", lambda e: self.do_undo()), (f"<{M.CMD}-y>", lambda e: self.do_redo()),
+                     (f"<{M.CMD}-Shift-z>", lambda e: self.do_redo()), (f"<{M.CMD}-Shift-Z>", lambda e: self.do_redo()),
                      ("n", lambda e: self.tour_next()), ("m", lambda e: self.tour_mark()),
                      ("<Escape>", lambda e: self.tour_stop())):
             self.bind(k, f)
@@ -1275,7 +1277,7 @@ class EditorDialog(tk.Toplevel):
                     tip = f"{nl[L['src']]} +{dt:.3f} s  ·  {nl[R['src']]} −{dt:.3f} s"
                 else:
                     tip = f"{nl[L['src']]} −{-dt:.3f} s  ·  {nl[R['src']]} +{-dt:.3f} s"
-                tip += ("  ·  fein, 1 ms je Bildpunkt (Strg)" if e.state & CTRL_MASK else
+                tip += M.t("  ·  fein, 1 ms je Bildpunkt (Strg)" if e.state & CTRL_MASK else
                         "  ·  frei (Alt)" if e.state & ALT_MASK else
                         "  ·  eingerastet an leiser Stelle – Strg = fein")
                 d["tip"] = (self.t2x(t), tip)
@@ -1291,7 +1293,7 @@ class EditorDialog(tk.Toplevel):
             self.segs = segs
             d["lane_d"] = s["d"]
             d["tip"] = (e.x, f"Ton im Stück {'später' if dt > 0 else 'früher'} um {abs(dt) * 1000:.0f} ms"
-                        + ("  ·  fein (Strg)" if e.state & CTRL_MASK else "  ·  Strg = fein"))
+                        + M.t("  ·  fein (Strg)" if e.state & CTRL_MASK else "  ·  Strg = fein"))
             self.redraw()
 
     def _release(self, e):
@@ -1354,10 +1356,14 @@ class EditorDialog(tk.Toplevel):
         self.v1 = self.v0 + span
         self.redraw()
 
-    def _zoom(self, e, direction):
+    def _wheel(self, e):
+        # Trackpad und Magic Mouse schicken auf dem Mac viele kleine Schritte statt einzelner Rasten
+        self._zoom(e, 1 if e.delta > 0 else -1, min(abs(e.delta), 5) / 5 if M.MAC else 1)
+
+    def _zoom(self, e, direction, amount=1):
         t = self.x2t(e.x) if e.x > self.X0 else (self.v0 + self.v1) / 2
         span = self.v1 - self.v0
-        ns = max(2.0, min(self.E, span * (0.7 if direction > 0 else 1 / 0.7)))
+        ns = max(2.0, min(self.E, span * (0.7 if direction > 0 else 1 / 0.7) ** amount))
         f = (t - self.v0) / span
         self.v0 = max(0.0, min(self.E - ns, t - f * ns))
         self.v1 = self.v0 + ns
