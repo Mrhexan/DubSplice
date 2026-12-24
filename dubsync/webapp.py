@@ -15,6 +15,7 @@ import tempfile
 import threading
 import time
 import traceback
+import unicodedata
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -127,6 +128,54 @@ def browse(path):
                 dirs=[dict(name=n, path=os.path.join(path, n)) for n in sorted(dirs, key=str.lower)],
                 files=[dict(f, path=os.path.join(path, f["name"])) for f in
                        sorted(files, key=lambda f: f["name"].lower())])
+
+
+PACKAGES = (".app", ".photoslibrary", ".musiclibrary", ".tvlibrary", ".fcpbundle", ".bundle", ".framework")
+
+
+def _plain(s):
+    """Vergleichsform: Groß/klein und die Mac-Schreibweise von Umlauten spielen keine Rolle."""
+    return unicodedata.normalize("NFC", s).casefold()
+
+
+def search(path, text, only_dirs=False, limit=200, secs=6.0):
+    """Ordner und Mediendateien, deren Name alle Suchwörter enthält – im Ordner und allen Unterordnern, nahe zuerst."""
+    path = os.path.abspath(os.path.expanduser(path or "~"))
+    words = _plain(str(text or "")).split()
+    if not os.path.isdir(path):
+        raise Problem("Diesen Ordner gibt es nicht (mehr).")
+    if not words:
+        raise Problem("Gib einen Suchbegriff ein.")
+    skip = os.path.expanduser("~/Library") if M.MAC else None
+    end, todo, dirs, files, more = time.monotonic() + secs, [path], [], [], False
+    for d in todo:                  # wächst beim Durchlaufen: Ebene für Ebene
+        if time.monotonic() > end or len(dirs) + len(files) >= limit:
+            more = True
+            break
+        try:
+            with os.scandir(d) as it:
+                entries = sorted(it, key=lambda e: e.name.lower())
+        except OSError:
+            continue                # kein Zugriff auf diesen Unterordner
+        for e in entries:
+            if e.name.startswith((".", "$")):
+                continue
+            try:
+                hit = all(w in _plain(e.name) for w in words)
+                item = dict(name=e.name, path=e.path, where=os.path.relpath(d, path) if d != path else "")
+                if e.is_dir():
+                    if hit:
+                        dirs.append(item)
+                    # Verknüpfungen nicht folgen (Kreise), Programme und Mediatheken sind keine Ordner für den Benutzer
+                    if not e.is_symlink() and e.path != skip and not e.name.lower().endswith(PACKAGES):
+                        todo.append(e.path)
+                elif hit and not only_dirs and os.path.splitext(e.name)[1].lower() in MEDIA:
+                    files.append(dict(item, size=e.stat().st_size))
+            except OSError:
+                continue
+    more = more or len(dirs) + len(files) > limit
+    dirs = dirs[:limit]
+    return dict(dirs=dirs, files=files[:limit - len(dirs)], more=more)
 
 
 def inspect(path):
@@ -616,6 +665,7 @@ ROUTES = {
     ("GET", "config"): lambda s, q: config(),
     ("GET", "state"): lambda s, q: s.queue.state(int(q.get("since", 0))),
     ("GET", "browse"): lambda s, q: browse(q.get("path")),
+    ("GET", "search"): lambda s, q: search(q.get("path"), q.get("q"), q.get("kind") == "dir"),
     ("GET", "inspect"): lambda s, q: inspect(q.get("path")),
     ("GET", "name"): lambda s, q: dict(name=default_name(q["en"], q["lang"], q["de"])),
     ("GET", "sound"): lambda s, q: (s.queue.sound(q.get("t")), "audio/wav"),

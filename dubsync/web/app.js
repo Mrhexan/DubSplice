@@ -130,21 +130,46 @@ function browse(kind, title, start, done) {
   $("files").showModal();
   list(start).then(ok => { if (!ok) list(""); });
 }
+const row = (cls, name, info, fn, where) => h("li", {}, h("button", { type: "button", className: cls, onclick: fn },
+  h("span", {}, name, where ? h("span", { className: "soft where" }, where) : null), h("span", { className: "soft" }, info)));
+const note = text => h("li", {}, h("p", { className: "soft" }, text));
+let findNo = 0, findTimer = null;       // nur die Antwort auf die letzte Eingabe zählt
+async function find() {
+  const q = $("find").value.trim(), no = ++findNo;
+  if (!q) return list(here);
+  $("files-error").textContent = "";
+  $("entries").replaceChildren(note("Suche läuft …"));
+  let r;
+  try { r = await get("search", { path: here, q, kind: browseKind }); }
+  catch (e) { if (no === findNo) { $("entries").replaceChildren(); $("files-error").textContent = e.message; } return; }
+  if (no !== findNo) return;
+  $("entries").replaceChildren(
+    ...r.dirs.map(d => row("dir", d.name, "Ordner", () => list(d.path), d.where)),
+    ...r.files.map(f => row("", f.name, size(f.size), () => take(f.path), f.where)),
+    ...(r.more ? [note("Es wurde nicht alles durchsucht. Öffne einen Unterordner oder gib mehr vom Namen ein.")]
+      : r.dirs.length + r.files.length ? [] : [note(`Hier gibt es nichts mit „${q}“ im Namen.`)]));
+  $("entries").scrollTop = 0;
+}
+$("find").addEventListener("input", () => { clearTimeout(findTimer); findNo++; findTimer = setTimeout(find, 300); });
+$("find").addEventListener("keydown", ev => {
+  if (ev.key === "Enter") { ev.preventDefault(); clearTimeout(findTimer); find(); }
+  if (ev.key === "Escape" && $("find").value) { ev.preventDefault(); clearTimeout(findTimer); $("find").value = ""; find(); }
+});
 async function list(path) {
+  clearTimeout(findTimer); findNo++;
   let r;
   try { r = await get("browse", { path: path || "" }); }
   catch (e) { $("files-error").textContent = e.message; return false; }
   $("files-error").textContent = "";
-  here = r.path; $("path").value = r.path;
+  here = r.path; $("path").value = r.path; $("find").value = "";
   $("places").replaceChildren(...r.places.map(p => h("button", { type: "button", onclick: () => list(p.path) }, p.label)));
-  const row = (cls, name, info, fn) => h("li", {}, h("button", { type: "button", className: cls, onclick: fn }, h("span", {}, name), h("span", { className: "soft" }, info)));
   const files = browseKind === "file" ? r.files : [];
   $("entries").replaceChildren(
     ...(r.dvd && browseKind === "file" ? [row("dvd", "Diese DVD nehmen", "Hauptfilm", () => takeDvd(r.path))] : []),
     ...(r.up ? [row("dir", "Übergeordneter Ordner", "", () => list(r.up))] : []),
     ...r.dirs.map(d => row("dir", d.name, "Ordner", () => list(d.path))),
     ...files.map(f => row("", f.name, size(f.size), () => take(f.path))),
-    ...(browseKind === "file" && !files.length && !r.dvd ? [h("li", {}, h("p", { className: "soft" }, "In diesem Ordner liegen keine Filme oder Tonspuren."))] : []));
+    ...(browseKind === "file" && !files.length && !r.dvd ? [note("In diesem Ordner liegen keine Filme oder Tonspuren.")] : []));
   $("entries").scrollTop = 0;
   return true;
 }
@@ -161,7 +186,7 @@ async function takeDvd(path) {
     dvdBusy = true;
     $("dvd-text").textContent = "Der Hauptfilm wird ohne Qualitätsverlust in eine MKV-Datei ausgelesen …";
     $("dvd-bar").value = 0;
-    $("dvd-busy").hidden = false; $("entries").hidden = $("places").hidden = $("goto").hidden = true;
+    $("dvd-busy").hidden = false; $("entries").hidden = $("places").hidden = $("goto").hidden = $("find").hidden = true;
     let s;
     while ((s = await get("dvd")).running) {
       $("dvd-bar").value = s.progress;
@@ -173,7 +198,7 @@ async function takeDvd(path) {
   } catch (e) { $("files-error").textContent = e.message; }
   finally {
     dvdBusy = false;
-    $("dvd-busy").hidden = true; $("entries").hidden = $("places").hidden = $("goto").hidden = false;
+    $("dvd-busy").hidden = true; $("entries").hidden = $("places").hidden = $("goto").hidden = $("find").hidden = false;
   }
 }
 const stopDvd = attempt(() => post("dvd_stop"));

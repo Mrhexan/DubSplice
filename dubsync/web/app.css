@@ -29,7 +29,7 @@ button:disabled { opacity: .5; cursor: default; }
 button.primary { background: var(--night); border-color: var(--night); color: var(--on-night); font-weight: 600; }
 button.quiet { background: none; border-color: transparent; color: var(--soft); }
 button.quiet:hover { color: var(--ink); text-decoration: underline; }
-input[type=text], select { width: 100%; min-width: 0; background: var(--field); border: 1px solid var(--line);
+input[type=text], input[type=search], select { width: 100%; min-width: 0; background: var(--field); border: 1px solid var(--line);
   border-radius: 6px; padding: .4rem .6rem; }
 input[type=checkbox], input[type=radio] { accent-color: var(--night); width: 1.05rem; height: 1.05rem; margin: 0; flex: none; }
 :focus-visible { outline: 3px solid var(--adj); outline-offset: 2px; }
@@ -109,6 +109,7 @@ dialog::backdrop { background: rgb(23 22 58 / .6); }
   border-radius: 6px; background: none; padding: .45rem .6rem; }
 #entries button:hover { background: var(--lane); }
 #entries span:first-child { overflow-wrap: anywhere; }
+#entries .where { display: block; font-weight: 400; font-size: .85rem; }
 #entries .dir, #entries .dvd { font-weight: 600; }
 #entries .dvd { background: var(--lane); }
 #entries li > p { padding: .45rem .6rem; }

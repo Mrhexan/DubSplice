@@ -111,6 +111,9 @@ DubSync_Browser.command (Mac) oder DubSync_Browser.bat (Windows, nach der Einric
 doppelklicken: DubSync öffnet sich als Seite im Browser. Gerechnet wird auf deinem
 Rechner, nichts wird hochgeladen, und andere Geräte kommen nicht darauf.
 
+Das Suchfeld in der Dateiauswahl findet Ordner und Filme im geöffneten Ordner und in
+allen Unterordnern. Mehrere Wörter müssen alle im Namen vorkommen.
+
 Unsichere Stellen zeigt die Seite vor dem Schreiben mit Bild, Hörprobe und Auswahl.
 Scheitert erst das Schreiben, setzt "Noch einmal versuchen" auf der fertigen Analyse auf.
 Beenden: oben rechts "DubSync beenden". Nur den Tab zu schließen beendet DubSync nicht.

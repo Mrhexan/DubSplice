@@ -82,7 +82,7 @@ Voraussetzung: **Windows 10/11 (64 Bit)**. Python muss nicht vorher installiert 
 
 `DubSync_Browser.command` (macOS) bzw. `DubSync_Browser.bat` (Windows, nach der Einrichtung) öffnet DubSync als Seite im Browser. Gerechnet wird auf dem eigenen Rechner, nichts wird hochgeladen, und aus dem Netzwerk ist die Seite nicht erreichbar.
 
-Enthalten sind Dateiauswahl, die wichtigsten Einstellungen, Warteschlange, Fortschritt und die Kontrolle unsicherer Stellen mit Bild und Hörprobe. Timeline, Staffeln, „Name suchen“, weitere Spuren und das Laden von Projekten gibt es nur in der Desktop-App.
+Enthalten sind Dateiauswahl mit Suche in Unterordnern, die wichtigsten Einstellungen, Warteschlange, Fortschritt und die Kontrolle unsicherer Stellen mit Bild und Hörprobe. Timeline, Staffeln, „Name suchen“, weitere Spuren und das Laden von Projekten gibt es nur in der Desktop-App.
 
 ### macOS
 
