@@ -54,6 +54,7 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur passend zurecht, f
 - **Aufnahmen mit laufend fehlendem Ton** (typisch für VHS-Digitalisierungen): Verliert die Datei immer wieder ein paar Zehntelsekunden Ton, wird jede Stelle gefunden und ausgeglichen. AVI-Dateien verraten die Stellen meist selbst (leere Ton-Blöcke), sonst wird der Verlauf am Ton gemessen
 - **Ohne Qualitätsverlust, wenn nichts zu schneiden ist:** Passt die Spur mit einem einzigen Versatz und bleibt das Format gleich (AC3, E-AC3, DTS), wird sie unverändert übernommen statt neu kodiert
 - **Testclip:** 30 Sekunden zur Probe, bevor der ganze Film gerechnet wird, in etwa einer halben Minute und mit genau den gewählten Einstellungen
+- **Der Ton hat das letzte Wort:** Liegt ein kurzes Stück anders als seine Nachbarn, prüft DubSync am Ton nach, ob das stimmt, und berichtigt es sonst
 - **Profile:** Einstellungen unter einem Namen speichern und wieder anwenden, gemeinsam für App, Browser und Kommandozeile
 - **DVD-Ordner** (`VIDEO_TS`) als Quelle: Der Hauptfilm wird samt Tonspuren und Kapiteln verlustfrei in eine MKV neben dem Ordner ausgelesen. Untertitel kommen mit den richtigen Farben mit, und bei mehreren Titeln (Serien, Doppelprogramme) ist wählbar, welcher. Nur ungeschützte DVDs
 - **Dialog-Kontrolle:** Zum Schluss wird Stelle für Stelle verglichen, wann im Original und in der neuen Spur gesprochen wird. Dialoge, die ab etwa einer halben Sekunde daneben liegen, stehen mit Zeit und Hörprobe im Bericht

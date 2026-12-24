@@ -1427,6 +1427,59 @@ def _confirm_by_sound(res, sound, log):
             "berichtigt.")
 
 
+NB_FAR = 0.03           # s: ab dieser Abweichung vom Nachbarn wird ein Stück gegengeprüft
+NB_MIN = 4.5            # so gut muss der Versatz des Nachbarn am Ton belegt sein,
+NB_BETTER = 1.5         # so viel besser als der eigene
+NB_CLEAR = 1.15         # und so viel besser als jeder andere im Umkreis (sonst ist es Zufall)
+NB_AGREE = 0.9          # Sind sich beide direkten Nachbarn einig, genügt gleichauf: Musik wiederholt sich oft im Takt
+
+
+def _ask_neighbours(res, sound, log):
+    """Stücke, die anders liegen als ihre Nachbarn, am Ton gegenprüfen: Gilt hier doch der Versatz des Nachbarn?
+
+    Läuft immer, auch wenn der Ton nur an wenigen Stellen vergleichbar ist. Gefahrlos ist das, weil nicht frei gesucht wird, sondern
+    nur zwischen zwei bekannten Werten entschieden: Ein Zufallstreffer genau beim Nachbarn ist sehr unwahrscheinlich."""
+    snd, plan, fixed = LS._Sound(*sound), res["plan"], []
+
+    def score(a, b, ds):
+        """Güte je Versatz, über das ganze Stück zusammengezählt."""
+        win = min(4.0, b - a)
+        ts = np.arange(a, max(a + 0.1, b - win + 0.01), max(1.0, (b - a) / 40))
+        lo, hi = min(ds) - 0.5, max(ds) + 0.5
+        s = 0
+        for t in ts:
+            c, l0 = snd.curve(t, win, lo, hi)
+            s = s + np.minimum(c, 30)
+        s = s / len(ts)
+        at = [int(round((d - l0) * LS.SR)) for d in ds]
+        out = [float(s[max(0, i - 80):i + 81].max()) for i in at]
+        for i in at:
+            s[max(0, i - 160):i + 161] = 0
+        return out, float(s.max())
+    for k, p in enumerate(plan):
+        a, b, d = p["start"], p["end"], p["d_fine"]
+        if b - a < 2.5 or b - a > 120:
+            continue
+        near = []
+        for step in (-1, 1):
+            for j in (k + step, k + 2 * step):
+                if 0 <= j < len(plan) and NB_FAR < abs(plan[j]["d_fine"] - d) < 1.0 and not plan[j].get("reorder") \
+                        and all(abs(plan[j]["d_fine"] - x) > 0.01 for x in near):
+                    near.append(plan[j]["d_fine"])
+        if not near or p.get("reorder"):
+            continue
+        g, other = score(a, b, [d] + near)
+        i = int(np.argmax(g[1:]))
+        ff.dbg(f"[Nachbarn] {ff.fmt_time(a)}–{ff.fmt_time(b)}: eigener Versatz {d:+.3f} s Güte {g[0]:.1f}, "
+               f"Nachbar {near[i]:+.3f} s Güte {g[1 + i]:.1f}, sonst höchstens {other:.1f}")
+        both = 0 < k < len(plan) - 1 and all(abs(plan[j]["d_fine"] - near[i]) < 0.02 for j in (k - 1, k + 1))
+        if g[1 + i] >= max(NB_MIN, NB_BETTER * g[0], (NB_AGREE if both else NB_CLEAR) * other):
+            fixed.append(abs(near[i] - d) * 1000)
+            p.update(d_fine=near[i], by_picture=None, by_sound=True)
+    if fixed:
+        log(f"Ton gegen Bild geprüft: {len(fixed)} Stück(e) liegen wie ihre Nachbarn, um bis zu {max(fixed):.0f} ms berichtigt.")
+
+
 COPY_SPREAD = 0.010     # s: bis zu so kleine Schwankungen im Versatz sind unhörbar und kein Grund, neu zu kodieren
 COPY_EDGE = 0.1         # s: so viel darf am Anfang und Ende fehlen
 
@@ -3733,6 +3786,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             _follow_picture(res, log)
             _fill_from_shots(res, sound, log)
             _confirm_by_sound(res, sound, log)
+            _ask_neighbours(res, sound, log)
         if not lossy:
             _keep_sentences(res, sound, log)
         for p in res["plan"]:

@@ -95,8 +95,10 @@ class Technik(Fall):
         self.assertEqual(row["Bilder je Sekunde"], ("23,976", "25"))
         self.assertEqual(row["Dateiformat"], ("MKV", "MP4/MOV"))
         text = " ".join(c["notes"])
-        for part in ("vertauscht", "Die anzupassende Fassung läuft wegen der PAL", "Seitenverhältnis", "weniger Kanäle"):
+        for part in ("vertauscht", "Laufzeiten aber fast gleich", "Seitenverhältnis", "weniger Kanäle"):
             self.assertIn(part, text)
+        a["duration"], b["duration"] = 6000.0, 6000.0 * 24000 / 1001 / 25           # PAL: 25 Bilder/s und 4 % kürzer
+        self.assertIn("Die anzupassende Fassung läuft wegen der PAL", " ".join(TI.compare(a, b)["notes"]))
         same = TI.compare(a, a)
         self.assertTrue(all(r["same"] for r in same["rows"]))
         self.assertEqual(same["notes"], [])

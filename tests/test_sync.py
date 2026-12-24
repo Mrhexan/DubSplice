@@ -174,6 +174,19 @@ class Sync(Fall):
             with self.subTest(name):
                 self.assertFalse(go(name, sound, **kw)[1])
 
+    def test_ton_entscheidet_gegen_falschen_versatz(self):
+        """Ein Stück liegt anders als seine Nachbarn: Der Ton stellt es richtig, einen echten Sprung lässt er stehen."""
+        from dubsync import pipeline as PL
+        en, de = film(8)
+        de = np.concatenate([de[:80 * SR], np.zeros(int(0.2 * SR), np.float32), de[80 * SR:]])          # ab 80 s wirklich 0,2 s später
+        snd = [x[:len(x) // 6 * 6].reshape(-1, 6).mean(1) for x in (en, de)]
+        cut = [(0, 30, 0.0), (30, 37, 0.25), (37, 80, 0.0), (80, 100, 0.2), (100, 108, 0.0), (108, 150, 0.2)]
+        plan = [dict(start=float(a), end=float(b), d_fine=d) for a, b, d in cut]
+        log = []
+        PL._ask_neighbours(dict(plan=plan), snd, log.append)
+        self.assertEqual([round(p["d_fine"], 3) for p in plan], [0.0, 0.0, 0.0, 0.2, 0.2, 0.2])
+        self.assertIn("2 Stück(e)", log[0])
+
     def test_kurzer_ton_ist_kein_verlust(self):
         """Der Ton hört nur früher auf als das Bild, oder es fehlt ein einziges Stück: ganz normaler Ablauf."""
         en, de = film(8)
