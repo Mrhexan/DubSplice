@@ -124,7 +124,8 @@ def ts_problems(sc, tracks, exp_start=None, exp_dur=None):
                 t0, dj = r["jumps"][0]
                 pr.append(f"{len(r['jumps'])} Sprung/Sprünge in den Zeitstempeln (erster bei {ff.fmt_time(t0)}: "
                           f"{dj * 1000:+.0f} ms)")
-            if exp_start is not None and abs(r["first"] - exp_start) > 0.005:
+            # AAC und Opus beginnen mit einem Vorlauf-Paket kurz vor der eigentlichen Tonspur – das ist richtig so
+            if exp_start is not None and not -0.05 <= r["first"] - exp_start <= 0.005:
                 pr.append(f"beginnt bei {r['first']:.3f} s statt {exp_start:.3f} s")
             if exp_start is not None and exp_dur is not None and abs(r["end"] - (exp_start + exp_dur)) > 0.1:
                 pr.append(f"endet bei {ff.fmt_time(r['end'])} statt {ff.fmt_time(exp_start + exp_dur)}")

@@ -46,6 +46,7 @@ class Job:
     default_audio: int = 0       # 0 = neue Spur, n = n-te Original-Tonspur
     out_name: str = ""           # "" = <englischer Name>.DE-angepasst
     track_title: str = ""         # "" = "<Sprache> (angepasst)"
+    track_names: str = ""         # Tonspuren nach Sprache benennen: "" = nein | german („Englisch“) | native („English“)
     mkv_title: str = ""           # Titel in der MKV ("" = unverändert)
     mkv_ids: tuple = ()           # ((Schlüssel, Wert), …) z. B. (("IMDB", "tt0383126"), ("TMDB", "tv/1428"))
     ref_lang: str = "en"          # Sprache der Referenz-Fassung (bestimmt Länge und Bild)
@@ -108,8 +109,34 @@ def AN(job):
     return TR.lang_name(job.adj_lang)
 
 
+def name_by_lang(job, code):
+    """Spurname nur aus der Sprache, z. B. „Englisch“ bzw. „English“."""
+    return TR.NATIVE.get(code) if job.track_names == "native" else TR.lang_name(code)
+
+
 def track_title(job):
-    return job.track_title.strip() or f"{AN(job)} (angepasst)"
+    if job.track_title.strip():
+        return job.track_title.strip()
+    if job.track_names and job.adj_lang != job.ref_lang:      # gleiche Sprache: sonst hießen beide Spuren gleich
+        return name_by_lang(job, job.adj_lang)
+    return f"{AN(job)} (angepasst)"
+
+
+def orig_names(job, audio):
+    """Sprache und Name der Original-Tonspuren: {rel: (Sprachkürzel, Name)}, None = unverändert lassen.
+    Die Referenz-Spur bekommt die eingestellte Sprache. Andere Spuren behalten vorhandene Namen (z. B.
+    „Kommentar“) und werden nur benannt, wenn sie keinen haben und ihre Sprache bekannt ist."""
+    out = {}
+    if not job.track_names:
+        return out
+    for a in audio:
+        if not job.video_path and a["rel"] == job.en_track:
+            out[a["rel"]] = (TR.iso3(job.ref_lang), name_by_lang(job, job.ref_lang))
+        elif not a["title"]:
+            code = TR.lang_from_tag(a["lang"])
+            if code:
+                out[a["rel"]] = (None, name_by_lang(job, code))
+    return out
 
 
 def safe_name(name):
@@ -491,6 +518,7 @@ def _unify_runs(runs, FEf, FGf, vE, vG, log):
         R._d = x["tgt"]
         out.append((R, dict(x, idx=i)))
     runs2 = [R for R, _ in out]
+    vG.shift(av / A.FPS)            # ab hier gilt überall: Versatz des Tons = Versatz des Bildes
     if n_phantom or av:
         log(f"Bild und Ton abgeglichen: Ton der anzupassenden Datei liegt {av * 1000 / A.FPS:+.0f} ms gegen "
             f"das eigene Bild" + (f"; {n_phantom} Schein-Sprung/-Sprünge ohne Bild-Schnitt entfernt"
@@ -1089,6 +1117,98 @@ def _detect_errors(job, ea, da, res, SR, layout, C, log, T, warns):
     else:
         log("Keine Empfangsfehler gefunden.")
     T.update(1.0)
+
+
+SOUND_SHARE = 0.5      # ab diesem Anteil sicher verfolgter Zeit bestimmt der Ton den Versatz, sonst das Bild
+SOUND_STEP = 0.024     # s: so fein wird eine Drift in kleine, unhörbare Schritte aufgeteilt
+SOUND_FAR = 40.0       # s: so weit gilt eine Linie über ihre letzte sichere Messung hinaus
+
+
+def _follow_sound(job, ea, da, res, log, T):
+    """Versatz durchgehend am Ton verfolgen (track.py), auch wenn er gleichmäßig wandert und zurückspringt.
+    Rückgabe True, wenn der Ton wandert und genug sichere Messungen da sind – dann ersetzt das Ergebnis die einzelnen Messpunkte."""
+    from . import track as TK
+    plan = res["plan"]
+    E = ff.read_all_mono(job.en_path, ea["rel"], TK.SR, en_pre(job), progress=T.part(0.9, 0.93, "Tonverlauf: Referenz"))
+    G = ff.read_all_mono(job.de_path, da["rel"], TK.SR, de_pre(job, res["ratio"], da),
+                         progress=T.part(0.93, 0.96, "Tonverlauf: anzupassende Spur"))
+    T.update(0.96, "Tonverlauf wird verfolgt")
+    meas = TK.measure(E, G, [(p["start"], p["end"], p["d"]) for p in plan])
+    del E, G
+    slope = TK.find_slope(meas)
+    if not slope:           # kein Wandern: die einzelnen Messpunkte sind genauer und erkennen auch Empfangsfehler
+        ff.dbg("[Tonverlauf] Ton wandert nicht")
+        return False
+    lines = [TK.follow(m, slope, p["d"]) if m is not None else [] for m, p in zip(meas, plan)]
+    total = sum(p["end"] - p["start"] for p in plan) or 1.0
+    share = sum(x["b"] - x["a"] for ls in lines for x in ls if x["sure"]) / total
+    ff.dbg(f"[Tonverlauf] Steigung {slope * 1e6:+.0f} ppm, sicher verfolgt {share * 100:.0f} % der Zeit")
+    if share < SOUND_SHARE:
+        return False
+    new, resets = [], 0
+    for p, ls in zip(plan, lines):
+        good = []
+        for x in ls:
+            if not x["sure"]:
+                continue
+            if good and abs(TK.at(good[-1], x["t0"]) - x["d0"]) < 0.008:        # dieselbe Linie geht weiter
+                good[-1].update(b=x["b"], last=x["last"], n=good[-1]["n"] + x["n"])
+            else:
+                good.append(dict(x))
+        if not good:
+            new.append(dict(p, anchors=[]))
+            continue
+        # weit weg von jeder sicheren Messung: mittlerer Wert statt einer Linie, die davonläuft
+        mid = float(np.median([TK.at(x, t) for x in good for t in np.arange(x["first"], x["last"] + 1, 5.0)]))
+        parts = []                      # (von, bis, Linie oder None)
+        pos = p["start"]
+        for i, x in enumerate(good):
+            a, b = x["first"] - TK.WIN / 2, x["last"] + TK.WIN / 2
+            nxt = good[i + 1]["first"] - TK.WIN / 2 if i + 1 < len(good) else p["end"]
+            if a - pos > SOUND_FAR:
+                parts.append((pos, a - SOUND_FAR, None))
+                pos = a - SOUND_FAR
+            if nxt - b > (2 if i + 1 < len(good) else 1) * SOUND_FAR:
+                end = b + SOUND_FAR
+            elif i + 1 < len(good):     # Rücksprung: dort, wo die Verfolgung ihn sieht, aber zwischen den Messungen
+                end = float(np.clip(good[i + 1]["a"], min(b, nxt), max(b, nxt)))
+            else:
+                end = p["end"]
+            end = min(max(end, pos), p["end"])
+            parts.append((pos, end, x))
+            pos = end
+        if p["end"] - pos > 1e-6:
+            parts.append((pos, p["end"], None))
+        pieces = []
+        for a, b, x in parts:
+            if b - a < 1e-3:
+                continue
+            k = max(1, int(np.ceil(abs(slope) * (b - a) / SOUND_STEP))) if x is not None else 1
+            for u, v in zip(np.linspace(a, b, k + 1), np.linspace(a, b, k + 1)[1:]):
+                pieces.append([float(u), float(v), mid if x is None else TK.at(x, (u + v) / 2), 0 if x is None else x["n"]])
+        for i in range(1, len(pieces)):
+            c, room = pieces[i][0], 0.3 * min(pieces[i][1] - pieces[i][0], pieces[i - 1][1] - pieces[i - 1][0])
+            w = min(1.5, room)
+            c = _quiet_cut(res, c - w, c + w, pieces[i - 1][2], pieces[i][2], c)
+            pieces[i - 1][1] = pieces[i][0] = c
+        for i, (a, b, d, n) in enumerate(pieces):
+            q = dict(p, start=p["start"] if i == 0 else a, end=p["end"] if i == len(pieces) - 1 else b, d_fine=d,
+                     anchors=[], n_anchor=n, by_sound=True)
+            if i:
+                q.update(kind_in="soft", pure_in=True, err=None)
+                resets += abs(d - pieces[i - 1][2]) > 1.5 * SOUND_STEP
+            if i < len(pieces) - 1:
+                q["bid_out"] = None
+            new.append(q)
+            ff.dbg(f"[Tonverlauf] {q['start']:.1f}–{q['end']:.1f} s: Versatz {d * 1000:+.0f} ms, {n} sichere Messungen")
+    res["plan"] = new
+    vG = res.get("vG")
+    if vG is not None:
+        vG.loose = 0.24             # der Ton wandert gegen das Bild: Bildkontrolle entsprechend großzügig
+    log(f"Versatz am Ton verfolgt ({share * 100:.0f} % sicher): "
+        + f"Ton wandert um {slope * 1000:+.2f} ms je Sekunde, "
+        + f"{resets} Rücksprung/-sprünge ausgeglichen.")
+    return True
 
 
 FOLLOW_TOL = 0.045     # s: das Bild ist nur auf etwa ein Einzelbild genau – kleinere Abweichungen ändern nichts
@@ -2671,7 +2791,7 @@ def save_project(path, job, res, segs, warns):
     jd = asdict(job)
     jd["deepl_key"] = ""
     jd["project_file"] = ""
-    plan = [{k: p.get(k) for k in ("start", "end", "d", "d_fine", "ncc", "n_anchor", "by_picture", "d_spread_ms", "cut_in",
+    plan = [{k: p.get(k) for k in ("start", "end", "d", "d_fine", "ncc", "n_anchor", "by_picture", "by_sound", "d_spread_ms", "cut_in",
                                     "cut_out", "reorder", "kind_in", "pid", "extra", "cut_video_ms")}
             for p in res["plan"]]
     data = dict(version=PROJECT_VERSION, program="DubSync", created=time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -2912,8 +3032,10 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         if abs(slope) > 4e-6:
             warns.append(f"Restliche Tempoabweichung von {slope * 1e6:+.1f} ppm (≈ "
                          f"{abs(slope) * res['E_dur'] * 1000:.0f} ms über den Film).")
+        by_ear = _follow_sound(job, ea, da, res, log, T)
         _detect_errors(job, ea, da, res, SR, layout, C, log, T, warns)
-        _follow_picture(res, log)
+        if not by_ear:
+            _follow_picture(res, log)
         for p in res["plan"]:
             if p["n_anchor"] == 0 and not p.get("by_picture"):
                 warns.append(f"Bereich ab {ff.fmt_time(p['start'])}: Feinabgleich nicht möglich, "
@@ -3132,7 +3254,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         if job.mkv_title.strip():
             meta["title"] = job.mkv_title.strip()
         O.mux_mkv(video_info, audio_files, eng_off, final, job.keep_orig, job.default_audio, sub_files,
-                  chap, progress=lambda f: T.update(f), meta=meta)
+                  chap, progress=lambda f: T.update(f), meta=meta, orig_names=orig_names(job, video_info["audio"]))
         T.update(1.0)
         log(f"Fertig: {final}")
     else:

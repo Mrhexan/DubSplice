@@ -37,6 +37,10 @@ LANGS = [
     ("Chinesisch", "zh", "chi", "ZH-HANS"),
 ]
 BY_CODE = {l[1]: l for l in LANGS}
+NATIVE = {"de": "Deutsch", "en": "English", "fr": "Français", "es": "Español", "it": "Italiano", "nl": "Nederlands",
+          "pl": "Polski", "pt": "Português", "tr": "Türkçe", "ru": "Русский", "uk": "Українська", "cs": "Čeština",
+          "sk": "Slovenčina", "hu": "Magyar", "ro": "Română", "bg": "Български", "el": "Ελληνικά", "sv": "Svenska",
+          "da": "Dansk", "nb": "Norsk", "fi": "Suomi", "ar": "العربية", "ja": "日本語", "ko": "한국어", "zh": "中文"}
 ARGOS_INDEX = "https://raw.githubusercontent.com/argosopentech/argospm-index/main/index.json"
 
 

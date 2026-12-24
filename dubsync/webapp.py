@@ -33,7 +33,7 @@ MEDIA = set(".mkv .mp4 .m4v .avi .mov .ts .m2ts .mts .vob .mpg .mpeg .wmv .webm 
             ".wv .tta .mpa".split())
 # Vom Browser einstellbar: Feld -> erlaubte Werte bzw. Typ. Alles andere behält die Vorgabe von Job.
 CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": ("normal", "tolerant"),
-           "subs_mode": ("none", "auto"), "fmt": tuple(O.FORMAT_NAMES),
+           "subs_mode": ("none", "auto"), "track_names": ("", "german", "native"), "fmt": tuple(O.FORMAT_NAMES),
            "ref_lang": tuple(TR.BY_CODE), "adj_lang": tuple(TR.BY_CODE)}
 SWITCHES = ("mux_mkv", "keep_orig", "loudness", "speech_cuts", "video_match", "tv_recording", "review")
 KEEP = tuple(CHOICES) + tuple(s for s in SWITCHES if s != "tv_recording")

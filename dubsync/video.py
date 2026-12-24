@@ -147,6 +147,13 @@ class VideoTrack:
         self.vec = block_vectors(fp["frames"])
         self.reg = region_series(fp["frames"], self.vec)
         self.cuts = (shot_cuts(self.vec, fp["times"]) - audio_start_rel) * self.ratio
+        self.loose = 0.0        # so weit (s) kann der Ton der Datei zusätzlich um ihr Bild schwanken
+
+    def shift(self, dt):
+        """Bild auf den Ton der Datei beziehen: Liegt ihr Ton fest um dt gegen das Bild versetzt, würden sonst alle
+        Bildvergleiche beim (richtigen) Versatz des Tons das falsche Bild prüfen."""
+        self.t = self.t + dt
+        self.cuts = self.cuts + dt
 
     def idx(self, t):
         """Bild-Index zur Zeit t (Tonspur-Zeit), -1 wenn außerhalb."""
@@ -237,11 +244,13 @@ def verify_segment(vE, vG, a, b, d, every=2.0):
     if b - a < 1.0:
         return None
     ts = np.arange(a + 0.3, b - 0.3, min(every, max(0.2, (b - a) / 10)))
-    s = vE.sim(vG, ts, ts + d)
-    s = s[np.isfinite(s)]
-    if len(s) < 3:
-        return None
-    return float(np.median(s))
+    best = None
+    for o in (0.0,) if not vG.loose else np.linspace(-vG.loose, vG.loose, 7):
+        s = vE.sim(vG, ts, ts + d + o)
+        s = s[np.isfinite(s)]
+        if len(s) >= 3:
+            best = max(float(np.median(s)), -1.0 if best is None else best)
+    return best
 
 
 # ---------------------------------------------------------------------------

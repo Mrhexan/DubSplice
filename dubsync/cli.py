@@ -24,6 +24,8 @@ def main(argv=None):
     ap.add_argument("--subs-file", default="")
     ap.add_argument("--subs-track", type=int, default=None)
     ap.add_argument("--subs-auto", default="", help="Sprachen für automatische Untertitel, z. B. de,fr")
+    ap.add_argument("--track-names", default="", choices=["", "german", "native"],
+                    help="Tonspuren nach Sprache benennen: german = „Englisch“, native = „English“")
     ap.add_argument("--deepl-key", default="")
     ap.add_argument("--whisper-model", default="small")
     ap.add_argument("--no-speech", action="store_true", help="Übergänge nicht in Sprechpausen legen")
@@ -45,7 +47,7 @@ def main(argv=None):
     job = Job(en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
               fmt=a.format, channels=a.channels, bitrate=a.bitrate, mux_mkv=not a.no_mkv,
               speech_cuts=not a.no_speech, speech_ext_s=a.ext, whisper_model=a.whisper_model,
-              deepl_key=a.deepl_key, ref_lang=a.ref_lang, adj_lang=a.adj_lang, err_mode=a.err_mode,
+              deepl_key=a.deepl_key, ref_lang=a.ref_lang, adj_lang=a.adj_lang, track_names=a.track_names, err_mode=a.err_mode,
               detect_errors=not a.no_errors, allow_reorder=not a.no_reorder, project_file=a.project,
               video_match=not a.no_video, video_hw=not a.no_video_hw, tv_recording=not a.not_tv,
               sensitivity="tolerant" if a.tolerant else "normal",

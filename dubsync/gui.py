@@ -33,6 +33,8 @@ MEDIA_TYPES = [
 CHANNEL_CHOICES = {"Wie anzupassende Spur": "auto", "Stereo (2.0)": "stereo", "5.1": "5.1", "7.1": "7.1",
                    "Mono": "mono"}
 SR_CHOICES = {"Automatisch": 0, "48000 Hz": 48000, "44100 Hz": 44100, "96000 Hz": 96000}
+NAME_CHOICES = {"Namen lassen, neue Spur „… (angepasst)“": "", "Nach Sprache: Deutsch, Englisch …": "german",
+                "Nach Sprache, jeweils in ihr selbst: Deutsch, English …": "native"}
 PLEASE = "— bitte wählen —"
 SENS_MODES = {"Normal": "normal",
               "Tolerant – alte Filme, schwankende Geschwindigkeit, andere Abmischung": "tolerant"}
@@ -631,6 +633,12 @@ class App(tk.Tk):
         of.columnconfigure(0, weight=1)
         ttk.Entry(of, textvariable=self.out_dir).grid(row=0, column=0, sticky="ew", padx=4)
         ttk.Button(of, text="Durchsuchen …", command=self._pick_dir).grid(row=0, column=1)
+
+        ttk.Label(out, text="Tonspuren benennen:").grid(row=7, column=0, sticky="w", pady=(6, 0))
+        self.track_names = tk.StringVar(value=list(NAME_CHOICES)[0])
+        tn = ttk.Combobox(out, textvariable=self.track_names, values=list(NAME_CHOICES), state="readonly")
+        tn.grid(row=7, column=1, columnspan=3, sticky="ew", padx=4, pady=(6, 0))
+        tn.bind("<<ComboboxSelected>>", lambda e: self._update_default_choices())
 
         # Optionen
         opt = ttk.Frame(self.nb, padding=8)
@@ -1254,7 +1262,9 @@ class App(tk.Tk):
         self._update_subs()
 
     def _update_default_choices(self):
-        name = self.track_title.get().strip() or f"{self.adj_lang.get()} (angepasst)"
+        from .pipeline import track_title
+        name = track_title(Job("", 0, "", 0, "", track_title=self.track_title.get(), ref_lang=self._code(self.ref_lang),
+                               adj_lang=self._code(self.adj_lang), track_names=NAME_CHOICES.get(self.track_names.get(), "")))
         vals = [f"Neue Spur: {name}"]
         src = self._sub_source()
         if src and self.keep_orig.get():
@@ -1374,6 +1384,7 @@ class App(tk.Tk):
                    keep_pitch=self.keep_pitch.get(), mux_mkv=self.mux.get(), video_path=video_path,
                    keep_orig=self.keep_orig.get(), default_audio=max(0, self.default_cb.current()),
                    out_name=out_name, track_title=self.track_title.get().strip(),
+                   track_names=NAME_CHOICES.get(self.track_names.get(), ""),
                    ref_lang=self._code(self.ref_lang), adj_lang=self._code(self.adj_lang),
                    subs_mode=subs_mode, subs_langs=tuple(self.subs_langs), deepl_key=self.deepl_key.get().strip(),
                    speech_cuts=self.speech_cuts.get(), speech_ext_s=ext,
@@ -1665,6 +1676,7 @@ class App(tk.Tk):
     def _settings_vars(self):
         return {"channels": self.channels, "srate": self.srate,
                 "mux": self.mux, "keep_orig": self.keep_orig, "track_title": self.track_title,
+                "track_names": self.track_names,
                 "loud": self.loud, "extra_db": self.extra_db, "tempo": self.tempo, "keep_pitch": self.keep_pitch,
                 "chapters": self.chapters, "previews": self.previews, "review": self.review_var, "xfade": self.xfade,
                 "maxshift": self.maxshift, "speech_cuts": self.speech_cuts, "speech_ext": self.speech_ext,
@@ -1706,6 +1718,8 @@ class App(tk.Tk):
             self._debug_toggled()
             if self.err_mode.get() not in ERR_MODES:
                 self.err_mode.set(list(ERR_MODES)[0])
+            if self.track_names.get() not in NAME_CHOICES:
+                self.track_names.set(list(NAME_CHOICES)[0])
             if self.channels.get() not in CHANNEL_CHOICES:
                 self.channels.set(list(CHANNEL_CHOICES)[0])
             if self.wdevice.get() not in SP.DEVICES:

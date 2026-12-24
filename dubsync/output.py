@@ -168,9 +168,10 @@ def write_chapters(path, chapters, total):
 # MKV
 # ---------------------------------------------------------------------------
 def mux_mkv(video_info, audios, offset, out_path, keep_orig, default_audio=0, subs=(),
-            chapters_path=None, progress=None, meta=None):
+            chapters_path=None, progress=None, meta=None, orig_names=None):
     """audios: [(pfad, sprache3, titel)] – neue Spuren (erste = Haupt-Spur).
     meta: zusätzliche Datei-Angaben, z. B. {"title": "…", "IMDB": "tt…", "TMDB": "tv/1428"}.
+    orig_names: {rel: (sprache3 oder None, titel)} – Original-Tonspuren umbenennen.
     default_audio: 0 = erste neue Spur, n = n-te Original-Tonspur (1-basiert).
     subs: [(srt-pfad, sprache3, titel, forced)]; die erste Forced-Spur wird Standard."""
     vp = video_info["path"]
@@ -193,14 +194,14 @@ def mux_mkv(video_info, audios, offset, out_path, keep_orig, default_audio=0, su
             raise
     try:
         _mux(video_info, audios, offset, out_path, keep_orig, default_audio, subs, chapters_path,
-             (lambda f: P(0.3 + 0.7 * f)) if side else P, side, meta)
+             (lambda f: P(0.3 + 0.7 * f)) if side else P, side, meta, orig_names)
     finally:
         if side and os.path.exists(side):
             os.remove(side)
 
 
 def _mux(video_info, audios, offset, out_path, keep_orig, default_audio, subs, chapters_path, P, side,
-         meta=None):
+         meta=None, orig_names=None):
     vp = video_info["path"]
     # AVI (DivX/Xvid mit B-Bildern) hat Bilder ohne Zeitstempel – die nimmt das MKV-Format nicht an
     cmd = [ff.FFMPEG, "-v", "error", "-y", "-fflags", "+genpts", "-i", vp]
@@ -241,6 +242,10 @@ def _mux(video_info, audios, offset, out_path, keep_orig, default_audio, subs, c
     for n, (pth, lang, title) in enumerate(audios):
         cmd += [f"-metadata:s:a:{n}", f"language={lang}", f"-metadata:s:a:{n}", f"title={title}"]
     n_orig = len(video_info["audio"]) if keep_orig else 0
+    for rel, (lang, title) in (orig_names or {}).items():
+        if rel < n_orig:
+            n = len(audios) + rel
+            cmd += ([f"-metadata:s:a:{n}", f"language={lang}"] if lang else []) + [f"-metadata:s:a:{n}", f"title={title}"]
     if not (0 <= default_audio <= n_orig):
         default_audio = 0
     out_a = 0 if default_audio == 0 else len(audios) + default_audio - 1

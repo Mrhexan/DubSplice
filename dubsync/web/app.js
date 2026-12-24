@@ -93,7 +93,7 @@ $("out_dir").addEventListener("input", e => { dirTouched = e.target.value !== ""
 $("pick-dir").addEventListener("click", () => browse("dir", "Zielordner wählen", $("out_dir").value || conf.last_dir,
   p => { $("out_dir").value = p; dirTouched = true; }));
 
-const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode"];
+const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names"];
 const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "speech_cuts", "video_match"];
 $("new").addEventListener("submit", async ev => {
   ev.preventDefault();
