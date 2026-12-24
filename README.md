@@ -142,4 +142,4 @@ Bitte nur mit Filmen, Serien und Tonspuren verwenden, die du rechtmäßig besitz
 
 ---
 
-**Ideenliste und Stand:** Was DubSync schon kann, was teilweise geht und was noch fehlt, steht in [movie-dub-feature-audit.md](movie-dub-feature-audit.md), als Seite mit Suche und Filter in [movie-dub-feature-audit.html](movie-dub-feature-audit.html) (herunterladen und im Browser öffnen).
+**Ideenliste und Stand:** Was DubSync schon kann, was teilweise geht und was noch fehlt, steht in [movie-dub-feature-audit.md](movie-dub-feature-audit.md), oder [als Seite mit Suche und Filter](https://mrhexan.github.io/DubSync/movie-dub-feature-audit.html).
