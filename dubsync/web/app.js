@@ -83,7 +83,7 @@ function drawLanes() {
     if (f) strip.style.width = `${Math.max(5, f.duration / longest * 100)}%`;
     const sel = h("select", { "aria-label": `Sprache der Fassung: ${L.title}`, onchange: e => { lang[w] = e.target.value; suggest(); } },
       ...conf.langs.map(([c, n]) => h("option", { value: c, selected: c === lang[w] }, n)));
-    const tr = h("select", { "aria-label": `Tonspur: ${L.title}`, disabled: !f, onchange: e => { track[w] = +e.target.value; } },
+    const tr = h("select", { "aria-label": `Tonspur: ${L.title}`, disabled: !f, onchange: e => { track[w] = +e.target.value; drawTech(); } },
       ...(f ? f.audio.map(a => h("option", { value: a.rel, selected: a.rel === track[w] }, "Tonspur " + a.text)) : [h("option", {}, "Tonspur")]));
     $("lane-" + w).replaceChildren(h("div", { className: "plate" }, h("h3", {}, L.title),
       h("p", { className: "soft" }, f ? [clock(f.duration), f.video || "nur Ton"].join(", ") : L.hint), sel, tr), h("div", { className: "lane-track" }, strip));
@@ -178,7 +178,27 @@ async function choose(w, path) {
   } else if (!dirTouched) $("out_dir").value = f.dir;
   $("pair-text").textContent = "";
   drawLanes();
+  drawTech();
   await suggest();
+}
+// ---------------------------------------------------------------- Technischer Vergleich
+let techNo = 0;
+async function drawTech() {
+  const no = ++techNo, both = pick.en && pick.de;
+  $("tech").hidden = true; $("tech-notes").replaceChildren();
+  if (!both) return;
+  const t = await get("tech", source()).catch(() => null);
+  if (!t || no !== techNo) return;
+  $("tech").hidden = false;
+  $("tech-notes").replaceChildren(...t.notes.map(n => h("li", {}, n, /vertauscht/.test(n) ? h("button", { type: "button", onclick: attempt(swap) }, "Rollen tauschen") : null)));
+  $("tech-table").replaceChildren(h("thead", {}, h("tr", {}, h("th", {}), h("th", {}, "Referenz"), h("th", {}, "Anzupassende Fassung"))),
+    h("tbody", {}, ...t.rows.map(r => h("tr", { className: r.same ? "same" : "" }, h("td", {}, r.label), h("td", {}, r.a), h("td", {}, r.b)))));
+}
+async function swap() {
+  const [a, b] = [pick.en.path, pick.de.path];      // die Sprachen gehören zur Rolle, nicht zur Datei
+  pick.de = null;
+  await choose("en", b);
+  await choose("de", a);
 }
 // ---------------------------------------------------------------- Name, auf Wunsch nach Release-Regeln
 const RULES = ["video_source", "group", "audio_source", "dub_type", "audio_source2", "dub_type2", "title", "year", "edition", "template"];
@@ -255,6 +275,7 @@ $("new").addEventListener("submit", async ev => {
   try {
     await post("add", d);
     pick.en = pick.de = pick.de2 = null;
+    drawTech();
     resetTracks();
     $("shift_ms").value = 0;
     for (const k of RULES) if (!["group", "template"].includes(k)) $("r-" + k).value = "";

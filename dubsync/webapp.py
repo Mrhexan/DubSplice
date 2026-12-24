@@ -21,7 +21,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import branding as B, compare as CP, control as CT, dvd as D, ff, mac as M, output as O, release as RL, restore as RS, translate as TR
+from . import branding as B, compare as CP, control as CT, dvd as D, ff, mac as M, output as O, release as RL, restore as RS, techinfo as TI, translate as TR
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
 from .version import VERSION
 
@@ -721,6 +721,12 @@ def suggest_name(d):
                 audio_source=RL.audio_source(de, ff.probe(de)) if os.path.isfile(de) else "")
 
 
+def tech(q):
+    """Technischer Vergleich der beiden gewählten Dateien."""
+    a, b = inspect(q.get("en_path")), inspect(q.get("de_path"))
+    return TI.compare(TI.read(a["path"]), TI.read(b["path"]), int(q.get("en_track") or 0), int(q.get("de_track") or 0))
+
+
 def make_job(d):
     kw = {}
     for k, allowed in CHOICES.items():
@@ -900,6 +906,7 @@ ROUTES = {
     ("GET", "browse"): lambda s, q: browse(q.get("path")),
     ("GET", "search"): lambda s, q: search(q.get("path"), q.get("q"), q.get("kind") == "dir"),
     ("GET", "inspect"): lambda s, q: inspect(q.get("path")),
+    ("GET", "tech"): lambda s, q: tech(q),
     ("GET", "still"): lambda s, q: (still(q.get("path"), q.get("t")), "image/jpeg"),
     ("POST", "name"): lambda s, q: suggest_name(q),
     ("POST", "pair"): lambda s, q: s.queue.pair_start(q),

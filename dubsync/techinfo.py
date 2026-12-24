@@ -1,0 +1,139 @@
+"""Technische Daten zweier Quellen nebeneinander: was sie unterscheidet und was das für den Auftrag bedeutet."""
+import json
+from fractions import Fraction
+
+from . import ff, namesearch as N, translate as TR
+
+
+def _num(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _rate(v):
+    try:
+        return float(Fraction(v)) or None
+    except (TypeError, ValueError, ZeroDivisionError):
+        return None
+
+
+def _bps(s):
+    t = {k.upper(): v for k, v in (s.get("tags") or {}).items()}
+    return _num(s.get("bit_rate")) or _num(t.get("BPS")) or _num(t.get("BPS-ENG"))
+
+
+def read(path):
+    """Technische Daten einer Datei. Was die Datei nicht verrät, ist None."""
+    d = json.loads(ff.run([ff.FFPROBE, "-v", "error", "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", path]).stdout)
+    f, streams = d.get("format", {}), d.get("streams", [])
+    kind = lambda k: [s for s in streams if s.get("codec_type") == k and not (s.get("disposition") or {}).get("attached_pic")]
+    dur = _num(f.get("duration"))
+    out = dict(path=path, container=f.get("format_name", ""), size=int(_num(f.get("size")) or 0), duration=dur, chapters=len(d.get("chapters", [])),
+               subs=[TR.lang_from_tag((s.get("tags") or {}).get("language", "und")) for s in kind("subtitle")], video=None, audio=[])
+    for s in kind("audio"):
+        t = s.get("tags") or {}
+        out["audio"].append(dict(codec=s.get("codec_name", "?"), profile=s.get("profile") or "", channels=int(s.get("channels") or 0),
+                                 sample_rate=int(s.get("sample_rate") or 0), bitrate=_bps(s), lang=TR.lang_from_tag(t.get("language", "und")),
+                                 title=t.get("title", "")))
+    v = next(iter(kind("video")), None)
+    if v:
+        fixed, avg = _rate(v.get("r_frame_rate")), _rate(v.get("avg_frame_rate"))
+        w, h = int(v.get("width") or 0), int(v.get("height") or 0)
+        sar = _rate((v.get("sample_aspect_ratio") or "1:1").replace(":", "/")) or 1.0
+        rate, about = _bps(v), False
+        if rate is None and out["size"] and dur:          # Rest der Dateigröße, wenn der Ton bekannt ist
+            known = [a["bitrate"] for a in out["audio"]]
+            if None not in known:
+                rate, about = max(0.0, out["size"] * 8 / dur - sum(known)) or None, True
+        out["video"] = dict(codec=v.get("codec_name", "?"), profile=v.get("profile") or "", width=w, height=h, dar=w * sar / h if h else None,
+                            fps=avg or fixed, fps_varies=bool(fixed and avg and abs(fixed / avg - 1) > 0.005),
+                            interlaced=(v.get("field_order") or "progressive") not in ("progressive", "unknown"),
+                            bits=10 if "10" in (v.get("pix_fmt") or "") else 12 if "12" in (v.get("pix_fmt") or "") else 8,
+                            hdr=[t for t in N.video_tags_from_stream(v) if t in N.HDR_TAGS], bitrate=rate, bitrate_estimated=about)
+    return out
+
+
+def de(x, digits=2):
+    return f"{x:.{digits}f}".rstrip("0").rstrip(".").replace(".", ",")
+
+
+def _codec(s):
+    return {"h264": "H.264", "hevc": "H.265", "mpeg2video": "MPEG-2", "mpeg4": "MPEG-4 (DivX/Xvid)", "av1": "AV1", "vc1": "VC-1", "ac3": "AC3",
+            "eac3": "E-AC3", "truehd": "TrueHD", "aac": "AAC", "mp3": "MP3", "mp2": "MP2", "flac": "FLAC", "opus": "Opus",
+            "dts": s.get("profile") or "DTS"}.get(s["codec"], s["codec"].upper())
+
+
+def _kbit(b, about=False):
+    if not b:
+        return "unbekannt"
+    return ("etwa " if about else "") + (f"{de(b / 1e6, 1)} Mbit/s" if b >= 1e6 else f"{b / 1000:.0f} kbit/s")
+
+
+def _audio(a):
+    ch = {1: "Mono", 2: "Stereo", 6: "5.1", 8: "7.1"}.get(a["channels"], f"{a['channels']} Kanäle")
+    return f"{_codec(a)} {ch}, {de(a['sample_rate'] / 1000, 1)} kHz, {_kbit(a['bitrate'])}" + (f", {TR.lang_name(a['lang'])}" if a["lang"] else "")
+
+
+def compare(a, b, ta=0, tb=0):
+    """rows: [dict(label, a, b, same)], notes: [Satz] – a ist die Referenz, b die anzupassende Fassung."""
+    rows, notes = [], []
+
+    def add(label, x, y):
+        rows.append(dict(label=label, a=x, b=y, same=x == y))
+    box = lambda i: {"matroska": "MKV", "mov": "MP4/MOV", "avi": "AVI", "mpegts": "MPEG-TS", "mpeg": "MPEG"}.get(i["container"].split(",")[0], i["container"].split(",")[0].upper())
+    add("Dateiformat", box(a), box(b))
+    gb = lambda n: f"{de(n / 1e9, 1)} GB" if n >= 1e9 else f"{n / 1e6:.0f} MB"
+    add("Größe", gb(a["size"]), gb(b["size"]))
+    add("Länge", ff.fmt_time(a["duration"], ms=False) if a["duration"] else "unbekannt", ff.fmt_time(b["duration"], ms=False) if b["duration"] else "unbekannt")
+    va, vb = a["video"], b["video"]
+    if va or vb:
+        no = "kein Bild"
+        row = lambda label, fn: add(label, fn(va) if va else no, fn(vb) if vb else no)
+        row("Bildcodec", lambda v: _codec(v) + (f", {v['bits']} Bit" if v["bits"] > 8 else ""))
+        row("Auflösung", lambda v: f"{v['width']} × {v['height']}" + (" (Halbbilder)" if v["interlaced"] else ""))
+        row("Seitenverhältnis", lambda v: f"{de(v['dar'])}:1" if v["dar"] else "unbekannt")
+        row("Bilder je Sekunde", lambda v: (("schwankend, im Mittel " if v["fps_varies"] else "") + de(v["fps"], 3)) if v["fps"] else "unbekannt")
+        row("Farbumfang", lambda v: " und ".join({"HDR": "HDR10", "DV": "Dolby Vision"}.get(t, t) for t in v["hdr"]) or "SDR")
+        row("Bitrate des Bildes", lambda v: _kbit(v["bitrate"], v["bitrate_estimated"]))
+    xa, xb = (x["audio"][t] if t < len(x["audio"]) else None for x, t in ((a, ta), (b, tb)))
+    if xa and xb:
+        add("Verwendete Tonspur", _audio(xa), _audio(xb))
+    count = lambda n, one, many: f"{n} {one if n == 1 else many}"
+    add("Tonspuren", *(count(len(x["audio"]), "Spur", "Spuren") for x in (a, b)))
+    subs = lambda x: ", ".join(TR.lang_name(c) if c else "unbekannt" for c in x["subs"]) or "keine"
+    add("Untertitel", subs(a), subs(b))
+    add("Kapitel", str(a["chapters"] or "keine"), str(b["chapters"] or "keine"))
+
+    if va and vb:
+        if vb["width"] * vb["height"] > 1.4 * va["width"] * va["height"]:
+            notes.append("Die anzupassende Fassung hat das deutlich schärfere Bild. Das Bild kommt aber aus der Referenz: Sind die Rollen vertauscht?")
+        elif vb["hdr"] and not va["hdr"]:
+            notes.append("Nur die anzupassende Fassung hat HDR. Das Bild kommt aus der Referenz und bleibt SDR.")
+        if va["fps"] and vb["fps"]:
+            q = vb["fps"] / va["fps"]
+            ntsc = (24000 / 1001, 30000 / 1001)
+            if any(abs(q / r - 1) < 0.002 for n in ntsc for r in (25 / n, n / 25)):
+                fast = "anzupassende Fassung" if abs(vb["fps"] - 25) < 0.05 else "Referenz"
+                notes.append(f"Die {fast} läuft wegen der PAL-Bildrate vermutlich 4 % schneller. DubSync misst das und gleicht es aus.")
+        if va["dar"] and vb["dar"] and abs(va["dar"] / vb["dar"] - 1) > 0.08:        # 5:4 statt 4:3 ist meist nur eine fehlende Angabe
+            notes.append("Das Seitenverhältnis ist verschieden, das Bild ist also anders beschnitten. Für den Bildvergleich ist das kein Problem.")
+    if xb and xb["bitrate"] and xb["codec"] in ("mp3", "mp2", "ac3", "aac") and xb["bitrate"] / max(1, xb["channels"]) < 48000:
+        notes.append("Der Ton der anzupassenden Fassung ist stark komprimiert. Mit FLAC als Zielformat kommt kein weiterer Verlust dazu.")
+    if xa and xb and xb["channels"] < xa["channels"]:
+        notes.append("Die neue Tonspur hat weniger Kanäle als der Originalton. Aus Stereo wird kein echter Raumklang.")
+    return dict(rows=rows, notes=notes)
+
+
+def lost_hdr(src, dst):
+    """HDR-Angaben der Bildquelle, die in der fertigen Datei fehlen (beide aus read)."""
+    v, w = src["video"], dst["video"]
+    return [t for t in (v["hdr"] if v else ()) if not w or t not in w["hdr"]]
+
+
+def lines(c, na, nb):
+    """Vergleich als Text für Protokoll und Kommandozeile."""
+    wide = max(len(r["a"]) for r in c["rows"] + [dict(a=na)])
+    out = [f"  {'':22}{na:<{wide + 3}}{nb}"] + [f"{'  ' if r['same'] else '≠ '}{r['label']:22}{r['a']:<{wide + 3}}{r['b']}" for r in c["rows"]]
+    return out + ["Hinweis: " + n for n in c["notes"]]

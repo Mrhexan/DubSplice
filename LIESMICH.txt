@@ -178,6 +178,9 @@ BEDIENUNG
      Reihenfolge bringen, umbenennen und kennzeichnen (Standard im Player, Forced,
      Kommentar, Hörgeschädigte, Audiodeskription). Im Browser: Reiter "Spuren".
 
+   Technischer Vergleich: Datei → "Technischer Vergleich der Quellen" stellt beide Dateien
+   nebeneinander und weist auf Wichtiges hin, z. B. vertauschte Rollen. Steht auch im
+   Bericht, im Browser unter den Filmstreifen.
    Schnelltest: Datei → "Ist das derselbe Film?" sagt in etwa 20 Sekunden, ob die beiden
    Dateien zusammenpassen. Beim Start prüft DubSync das ebenfalls und fragt nach.
 

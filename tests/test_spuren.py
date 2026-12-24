@@ -4,7 +4,7 @@ import subprocess
 from unittest import main
 
 from hilfe import Fall, O, ff, ffmpeg, rich_file
-from dubsync import cli, filecheck as FC
+from dubsync import cli, filecheck as FC, techinfo as TI
 
 
 def tracks(path, kind="audio"):
@@ -79,6 +79,38 @@ class Spuren(Fall):
         FC.remux(z, self.path("r.mkv"), sep_audio=[1])
         for kind in ("audio", "subs"):
             self.assertEqual(tracks(self.path("r.mkv"), kind), tracks(z, kind))
+
+
+class Technik(Fall):
+    def make(self, name, size, rate, *extra):
+        ffmpeg("-f", "lavfi", "-i", f"testsrc=s={size}:d=2:r={rate}", "-f", "lavfi", "-i", "sine=d=2", "-c:v", "libx264", "-preset", "ultrafast", "-c:a",
+               "ac3", "-b:a", "448k", "-pix_fmt", "yuv420p", *extra, self.path(name))
+        return TI.read(self.path(name))
+
+    def test_vergleich(self):
+        a, b = self.make("a.mkv", "640x480", "24000/1001", "-ac", "6"), self.make("b.mp4", "1920x1080", "25", "-ac", "1")
+        c = TI.compare(a, b)
+        row = {r["label"]: (r["a"], r["b"]) for r in c["rows"]}
+        self.assertEqual(row["Auflösung"], ("640 × 480", "1920 × 1080"))
+        self.assertEqual(row["Bilder je Sekunde"], ("23,976", "25"))
+        self.assertEqual(row["Dateiformat"], ("MKV", "MP4/MOV"))
+        text = " ".join(c["notes"])
+        for part in ("vertauscht", "Die anzupassende Fassung läuft wegen der PAL", "Seitenverhältnis", "weniger Kanäle"):
+            self.assertIn(part, text)
+        same = TI.compare(a, a)
+        self.assertTrue(all(r["same"] for r in same["rows"]))
+        self.assertEqual(same["notes"], [])
+
+    def test_hdr_verlust_faellt_auf(self):
+        hdr = self.make("h.mkv", "320x240", "25", "-color_trc", "smpte2084", "-color_primaries", "bt2020", "-colorspace", "bt2020nc", "-x264-params",
+                        "transfer=smpte2084:colorprim=bt2020:colormatrix=bt2020nc")
+        sdr = self.make("s.mkv", "320x240", "25")
+        self.assertEqual(hdr["video"]["hdr"], ["HDR"])
+        i = ff.probe(self.path("h.mkv"))                    # beim Zusammenfügen bleibt HDR10 erhalten
+        new = [(self.path("s.mkv"), "ger", "Neu")]
+        O.mux_mkv(i, new, 0.0, self.path("z.mkv"), O.plan_tracks(i, new))
+        self.assertEqual(TI.lost_hdr(hdr, TI.read(self.path("z.mkv"))), [])
+        self.assertEqual((TI.lost_hdr(hdr, hdr), TI.lost_hdr(hdr, sdr), TI.lost_hdr(sdr, hdr)), ([], ["HDR"], []))
 
 
 if __name__ == "__main__":

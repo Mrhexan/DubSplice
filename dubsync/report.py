@@ -141,6 +141,12 @@ def write(path, d):
                     f"<td><b>{html.escape(chosen)}</b>{dflt}</td></tr>")
     ck_html = (f"<table><tr><th>#</th><th>Art</th><th>von</th><th>bis</th><th>Befund</th><th>Entscheidung</th></tr>"
                f"{ck_rows}</table>") if ck_rows else "<p>Keine – alles eindeutig.</p>"
+    tc, tech = res.get("tech"), ""
+    if tc:
+        tech = ("<h2>Die beiden Quellen</h2><table><tr><th></th>" + f"<th>Referenz ({html.escape(d['rn'])})</th><th>Angepasst ({html.escape(d['an'])})</th></tr>" +
+                "".join(f"<tr><td>{html.escape(r['label'])}</td>" + "".join(f"<td>{html.escape(r[k]) if r['same'] else '<b>' + html.escape(r[k]) + '</b>'}</td>"
+                                                                           for k in "ab") + "</tr>" for r in tc["rows"]) +
+                "</table><p>Unterschiede sind fett.</p>" + "".join(f"<p>{html.escape(n)}</p>" for n in tc["notes"]))
     fc = res.get("final_check")
     if fc:
         fc_html = "<ul>" + "".join(f"<li class='ok'>✓ {html.escape(x)}</li>" for x in fc["lines"]) + \
@@ -175,6 +181,7 @@ dt{{font-weight:bold}} audio{{height:28px;width:260px}}
 <dt>Dauer der Verarbeitung</dt><dd>{d['secs'] / 60:.1f} min</dd>
 </dl>
 {ampel_html}
+{tech}
 <h2>Prüfpunkte</h2>
 <p>Stellen, die DubSync nicht eindeutig entscheiden konnte, mit Befund und Entscheidung.</p>
 {ck_html}

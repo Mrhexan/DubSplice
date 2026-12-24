@@ -84,6 +84,13 @@ body[data-mode=compare] .adapt, body[data-mode=adapt] .versus { display: none !i
 .tools { display: flex; flex-wrap: wrap; gap: .6rem 2rem; padding-right: var(--side); }
 .tools .row { gap: .5rem .75rem; }
 .tools > .row:has(#pair[hidden]) { display: none; }
+.tools > ul, .tools > details { flex: 1 0 100%; }
+#tech-notes { display: grid; gap: .5rem; max-width: 60rem; }
+#tech-notes:empty { display: none; }
+#tech-notes li { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; }
+.vs .same { color: color-mix(in srgb, var(--ink) 70%, var(--bed)); }
+.table .vs { max-width: 60rem; margin-top: .5rem; }
+.table .vs td, .table .vs th { border-color: color-mix(in srgb, var(--ink) 25%, var(--bed)); }
 #compare { font-weight: 600; }
 #compare:empty, #pair-text:empty { display: none; }
 .second select { width: auto; max-width: 24rem; }

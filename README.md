@@ -55,6 +55,7 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur passend zurecht, f
 - **Dialog-Kontrolle:** Zum Schluss wird Stelle für Stelle verglichen, wann im Original und in der neuen Spur gesprochen wird. Dialoge, die ab etwa einer halben Sekunde daneben liegen, stehen mit Zeit und Hörprobe im Bericht
 - **Eingefügte Stellen** werden noch einmal gezielt nachgesucht; zu jeder steht im Bericht, warum dort Referenz-Ton nötig war
 - **Name nach Release-Regeln:** Bildet den Dateinamen nach den „DL / Multi Audio Release Rules“ (z. B. `Movie.Title.2026.1080p.BluRay.x264.DL.GERMAN.AI-ADAPT-GROUP`) und schreibt eine NFO und die Spurdaten als JSON. Der Aufbau ist frei änderbar, Unbekanntes wird nie erfunden
+- **Technischer Vergleich** beider Quellen (Auflösung, Bildrate, HDR, Bitraten, Ton, Untertitel) mit Hinweisen, was das bedeutet, etwa wenn die anzupassende Fassung das bessere Bild hat. Steht auch im Bericht
 - **Schnelltest „Ist das derselbe Film?“:** in etwa 20 Sekunden, vor der langen Analyse; beim Start prüft DubSync das auch selbst
 - **Ganze Spur verschieben** um einen festen Wert in Millisekunden
 - **Spuren auswählen:** Originalton und Untertitel einzeln übernehmen, ordnen, umbenennen und kennzeichnen (Standard, Forced, Kommentar, Hörgeschädigte)

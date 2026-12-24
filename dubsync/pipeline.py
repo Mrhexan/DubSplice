@@ -19,6 +19,7 @@ from . import filecheck as FC
 from . import learn as LR
 from . import release as RL
 from . import restore as RS
+from . import techinfo as TI
 from .loudness import integrated_loudness
 
 
@@ -2643,6 +2644,9 @@ def _verify_output(job, final, audio_files, video_info, plan, res, segs, log, P,
                 name_ = o_.get("title", "") if x_["title"] is None else x_["title"]
                 if n_["title"].strip() != name_.strip():
                     problems.append(f"{what} {k_}: Name „{n_['title']}“ statt „{name_}“")
+        gone = TI.lost_hdr(TI.read(video_info["path"]), TI.read(final))
+        if gone:
+            problems.append(f"Farbangaben der Bildquelle fehlen ({', '.join(gone)}): Das Bild kann blass oder verfärbt wirken")
         nd = sum(1 for a in info["audio"] if a.get("default"))
         if nd != 1:
             problems.append(f"{nd} Tonspuren als Standard markiert (richtig wäre genau eine)")
@@ -3511,6 +3515,13 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             job._da_off = da["start_time"] - de_info["start_time"]
         else:
             log("Bildabgleich nicht möglich (eine der Dateien hat kein Video) – es wird nur der Ton verglichen.")
+    try:
+        tech = TI.compare(TI.read(job.en_path), TI.read(job.de_path), job.en_track, job.de_track)
+        for n_ in tech["notes"]:
+            log("Quellen: " + n_)
+    except (RuntimeError, ValueError, KeyError) as e:       # nur eine Zusatzangabe für den Bericht
+        ff.dbg(f"[Quellen] Vergleich nicht möglich: {e}")
+        tech = None
     log(f"Referenz ({RN(job)}): {ff.describe_audio(ea)}")
     log(f"Anzupassen ({AN(job)}): {ff.describe_audio(da)}")
     for x in extra:
@@ -3906,6 +3917,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     # --- Bericht -------------------------------------------------------------
     warns = warns + [w_ for w_ in dyn if w_ not in warns]
     rep = os.path.join(job.out_dir, f"{stem}_Bericht.html")
+    res["tech"] = tech
     jd = asdict(job)
     jd["deepl_key"] = "***" if job.deepl_key else ""
     report.write(rep, dict(job=jd, rn=RN(job), an=AN(job), ea=ff.describe_audio(ea), da=ff.describe_audio(da),

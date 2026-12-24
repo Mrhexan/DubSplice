@@ -481,6 +481,7 @@ class App(tk.Tk):
         m.add_command(label="Projekt (gespeicherte Analyse) laden …", command=self._load_project)
         m.add_command(label="Staffel / Ordner hinzufügen …", command=self._add_season)
         m.add_separator()
+        m.add_command(label="Technischer Vergleich der Quellen …", command=self._show_tech)
         m.add_command(label="Schnelltest: Ist das derselbe Film? …", command=self._check_pair)
         m.add_command(label="Fertige Datei prüfen und reparieren …", command=self._check_file)
         m.add_command(label="Zwei fertige Fassungen vergleichen …", command=self._compare)
@@ -1459,6 +1460,32 @@ class App(tk.Tk):
             finally:
                 self.config(cursor="")
         play_wav(self._restore_wavs[after])
+
+    def _show_tech(self):
+        """Technische Daten beider Quellen nebeneinander."""
+        if not self.en_info or not self.de_info:
+            messagebox.showinfo(APP, "Bitte zuerst die Referenz und die anzupassende Fassung wählen.")
+            return
+        from . import techinfo as TI
+        try:
+            c = TI.compare(TI.read(self.en_info["path"]), TI.read(self.de_info["path"]), max(0, self.en_track.current()), max(0, self.de_track.current()))
+        except (RuntimeError, ValueError, KeyError) as e:
+            messagebox.showerror(APP, f"Vergleich nicht möglich:\n{e}")
+            return
+        d = tk.Toplevel(self)
+        d.title("Technischer Vergleich der Quellen")
+        d.transient(self)
+        tv = ttk.Treeview(d, columns=("a", "b"), height=len(c["rows"]), selectmode="none")
+        for col, t, w in (("#0", "", 180), ("a", "Referenz", 340), ("b", "Anzupassende Fassung", 340)):
+            tv.heading(col, text=t)
+            tv.column(col, width=w)
+        for r in c["rows"]:
+            tv.insert("", "end", text=("" if r["same"] else "≠ ") + r["label"], values=(r["a"], r["b"]))
+        tv.pack(fill="both", expand=True, padx=10, pady=10)
+        for n in c["notes"]:
+            ttk.Label(d, text=n, wraplength=840, padding=(12, 2)).pack(anchor="w")
+        ttk.Button(d, text="Schließen", command=d.destroy).pack(anchor="e", padx=10, pady=10)
+        return d
 
     def _check_pair(self):
         """Schnelltest der beiden gewählten Dateien."""

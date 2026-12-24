@@ -21,6 +21,8 @@ def boost(x):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
+    if argv and argv[0] == "--info":
+        return info(argv[1:])
     if argv and argv[0] == "--check-pair":
         return check_pair(argv[1:])
     if argv and argv[0] == "--list-tracks":
@@ -134,6 +136,17 @@ def main(argv=None):
     job.debug = a.debug
     r = run_job(job, print, prog, debug=(lambda m: print(m, file=sys.stderr)) if a.debug else None)
     return r
+
+
+def info(argv):
+    """dubsync --info REFERENZ ANDERE – technische Daten beider Dateien vergleichen."""
+    from . import techinfo as TI
+    ap = argparse.ArgumentParser(prog="dubsync --info")
+    ap.add_argument("a")
+    ap.add_argument("b")
+    a = ap.parse_args(argv)
+    print("\n".join(TI.lines(TI.compare(TI.read(a.a), TI.read(a.b)), "Referenz", "Anzupassen")))
+    return 0
 
 
 def check_pair(argv):
