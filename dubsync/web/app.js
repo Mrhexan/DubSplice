@@ -1447,7 +1447,7 @@ async function drawPlaces() {
   $("sk-places").replaceChildren(...places.map(p => h("li", {}, h("span", {}, p.path, h("span", { className: "soft" }, ` ${p.films === 1 ? "1 Film" : p.films + " Filme"}${p.here ? "" : ", nicht angeschlossen"}`)),
     h("button", { type: "button", title: "Aus dem Bestand nehmen, die Dateien bleiben", onclick: attempt(async () => { await post("stock_forget", { folder: p.path }); await drawPlaces(); }) }, "Vergessen"))));
   $("sk-read").textContent = places.length && !$("sk-folder").value ? "Alle auffrischen" : "Einlesen";
-  $("sk-pairs").disabled = !places.length;
+  $("sk-pairs").disabled = !places.length || !$("sk-busy").hidden;
   if (!$("sk-lang").options.length) $("sk-lang").replaceChildren(...conf.langs.map(([c, n]) => h("option", { value: c, selected: c === lang.de }, n)));
 }
 async function stock(what, done, running) {

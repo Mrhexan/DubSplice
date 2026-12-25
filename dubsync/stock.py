@@ -295,7 +295,7 @@ def _films(c, prints=False):
 
 
 def name(x):
-    return x["title"] + (f" ({x['year']})" if x["year"] else "")
+    return x["title"].strip(" [(-_") + (f" ({x['year']})" if x["year"] else "")
 
 
 def line(x):
