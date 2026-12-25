@@ -37,6 +37,10 @@ class Befunde(TestCase):
         self.assertEqual([DG.light(i)[0] for i in (x, x[1:], x[3:], [])], ["rot", "gelb", "grün", "grün"])
         self.assertEqual(self.find(dict(loud=dict(new=-26.0, ref=-17.0)), boost="3"), [])
 
+    def test_zerteiltes_wort_und_fehlender_satz(self):
+        x = self.find(dict(silent=[(100.0, 102.0)], chopped=[300.0, 500.0], transitions=[dict(at=300.1, de_speech=True)]))
+        self.assertEqual(sorted((i["level"], i["places"]) for i in x), [(DG.LISTEN, [[100.0, 102.0]]), (DG.LISTEN, [[300.1, 300.1], [500.0, 500.0]])])
+
     def test_fehler_erklaeren(self):
         cmd = 'ffmpeg-Fehler:\nffmpeg -i "Permission denied (1990).mkv" out.mkv\n'
         for text, part in (("av_interleaved_write_frame(): No space left on device", "Speicherplatz"), ("x.mp4: moov atom not found", "unvollständig"),

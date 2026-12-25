@@ -35,10 +35,10 @@ MEDIA = set(".mkv .mp4 .m4v .avi .mov .ts .m2ts .mts .vob .mpg .mpeg .wmv .webm 
 # Vom Browser einstellbar: Feld -> erlaubte Werte bzw. Typ. Alles andere behält die Vorgabe von Job.
 CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": ("normal", "tolerant"),
            "subs_mode": ("none", "auto"), "track_names": ("", "german", "native"), "boost": ("", "ref", "lufs-23", "max", "3", "6", "9"),
-           "restore": ("", "light", "strong"),
+           "restore": ("", "light", "strong"), "dynamics": ("", "speech", "night"),
            "fmt": tuple(O.FORMAT_NAMES),
            "ref_lang": tuple(TR.BY_CODE), "adj_lang": tuple(TR.BY_CODE)}
-SWITCHES = ("mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check")
+SWITCHES = ("mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "de2_better")
 KEEP = tuple(CHOICES) + tuple(s for s in SWITCHES if s != "tv_recording")
 MAX_LOG = 5000
 MOVE = 4.0              # s: so weit lässt sich ein Schnitt im Browser verschieben (mehr Ton ist nicht geladen)
@@ -454,12 +454,12 @@ class Queue:
             raise Problem("Diese Tonspur gibt es nicht.")
         self._side_start("Schnelltest", lambda P: check_pair(en["path"], te, de["path"], td, P))
 
-    def doctor_start(self, path):
+    def doctor_start(self, path, picture=False):
         p = inspect(path)["path"]
 
         def run(P):
-            r = self.checked = DO.check(p, progress=P, log=self.say)
-            return dict({k: r[k] for k in ("name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes")},
+            r = self.checked = DO.check(p, progress=P, log=self.say, picture=picture)
+            return dict({k: r[k] for k in ("name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes")},
                         items=[dict(level=DG.NAMES[x["level"]], title=x["title"], cause=x["cause"], advice=x["advice"], places=x["places"]) for x in r["items"]])
         self._side_start("Dub Doctor", run)
 
@@ -605,6 +605,8 @@ class Queue:
             spots.append(dict(t=round((x["a"] + x["b"]) / 2, 1), why=CT.text(x, d["an"]) + "."))
         for a, b in d["res"].get("silent") or []:
             spots.append(dict(t=round((a + b) / 2, 1), why="Im Original wird hier gesprochen, in der neuen Spur nicht."))
+        for t in d["res"].get("chopped") or []:
+            spots.append(dict(t=round(t, 1), why="Am Schnitt wird gerade gesprochen, ein Wort kann abgeschnitten sein."))
         for x in d["res"].get("why") or []:
             if x["open"]:
                 spots.append(dict(t=x["a"], why=x["why"] + "."))
@@ -1159,7 +1161,7 @@ ROUTES = {
     ("POST", "side_stop"): lambda s, q: s.queue.side_stop(),
     ("POST", "dvd"): lambda s, q: s.queue.dvd_start(q.get("path"), q.get("title")),
     ("POST", "compare"): lambda s, q: s.queue.compare_start(q.get("a"), q.get("b")),
-    ("POST", "doctor"): lambda s, q: s.queue.doctor_start(q.get("path")),
+    ("POST", "doctor"): lambda s, q: s.queue.doctor_start(q.get("path"), bool(q.get("picture"))),
     ("GET", "doctor_clip"): lambda s, q: (s.queue.doctor_clip(q), "video/mp4"),
     ("POST", "doctor_report"): lambda s, q: s.queue.doctor_report(),
     ("POST", "rate"): lambda s, q: s.queue.rate_start(q.get("paths")),

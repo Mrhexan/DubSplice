@@ -42,6 +42,9 @@ def main(argv=None):
     ap.add_argument("--de2", default="", help="zweite anzupassende Fassung: füllt, was in der ersten fehlt")
     ap.add_argument("--de2-track", type=int, default=0)
     ap.add_argument("--restore", default="", choices=["", "light", "strong"], help="Rauschen, Brummen und Knackser mindern")
+    ap.add_argument("--declip", action="store_true", help="übersteuerte Spitzen der anzupassenden Fassung rekonstruieren")
+    ap.add_argument("--dynamics", default="", choices=["", "speech", "night"], help="speech = leise Dialoge anheben, night = dazu laute Stellen zurücknehmen")
+    ap.add_argument("--de2-better", action="store_true", help="Stellen aus der zweiten Fassung nehmen, an denen sie deutlich besser klingt")
     ap.add_argument("--no-dialog-check", action="store_true", help="Dialoge und Lücken nicht einzeln nachprüfen")
     ap.add_argument("--out", required=True)
     ap.add_argument("--out-name", default="", help="Name der neuen Datei ohne Endung")
@@ -112,7 +115,7 @@ def main(argv=None):
             ap.exit(2, f"{e}\n")
         a.out_name = a.out_name or s["name"]
         print(f"Name: {a.out_name}" + (f"  (unbekannt und deshalb nicht im Namen: {', '.join(s['missing'])})" if s["missing"] else ""))
-    job = Job(match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, restore=a.restore, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
+    job = Job(match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, restore=a.restore, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
               fmt=a.format, channels=a.channels, bitrate=a.bitrate, mux_mkv=not a.no_mkv,
               speech_cuts=not a.no_speech, speech_ext_s=a.ext, whisper_model=a.whisper_model,
               deepl_key=a.deepl_key, ref_lang=a.ref_lang, adj_lang=a.adj_lang, track_names=a.track_names, err_mode=a.err_mode,
@@ -175,12 +178,13 @@ def doctor(argv):
     ap.add_argument("--dub", type=int, help="Nummer der synchronisierten Tonspur, ab 0")
     ap.add_argument("--orig", type=int, help="Nummer der Originalspur, ab 0")
     ap.add_argument("--report", action="store_true", help="Bericht (HTML) neben den Film legen")
+    ap.add_argument("--picture", action="store_true", help="auch jedes Bild prüfen: Standbild, Schwarzbild, durchlaufendes Bild (dauert länger)")
     a = ap.parse_args(argv)
     n = len(ff.probe(a.path)["audio"])
     if any(x is not None and not 0 <= x < n for x in (a.dub, a.orig)) or a.dub is not None and a.dub == a.orig:
         ap.exit(2, f"Diese Tonspur gibt es nicht (vorhanden: 0 bis {n - 1}, beide verschieden).\n")
     try:
-        r = DO.check(a.path, a.dub, a.orig)
+        r = DO.check(a.path, a.dub, a.orig, picture=a.picture)
     except DO.DoctorError as e:
         ap.exit(2, f"{e}\n")
     print("\n".join(DO.lines(r)))

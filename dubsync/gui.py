@@ -39,6 +39,7 @@ BOOST_CHOICES = {"Unverändert": "", "So laut wie der Originalton": "ref", "Fern
                  "So laut wie möglich, ohne zu übersteuern": "max", "3 dB lauter": "3",
                  "6 dB lauter": "6", "9 dB lauter": "9"}
 RESTORE_CHOICES = {"Nein": "", "Vorsichtig": "light", "Kräftig, für sehr verrauschte Aufnahmen": "strong"}
+DYNAMICS_CHOICES = {"Lassen, wie sie sind": "", "Anheben": "speech", "Anheben und laute Stellen zurücknehmen": "night"}
 PLEASE = "— bitte wählen —"
 SENS_MODES = {"Normal": "normal",
               "Tolerant – alte Filme, schwankende Geschwindigkeit, andere Abmischung": "tolerant"}
@@ -967,6 +968,14 @@ class App(tk.Tk):
         ttk.Button(f, text="Nachher", command=lambda: self._hear_restore(1)).pack(side="left", padx=4)
         self._dialog_box(f).pack(side="left", padx=12)
         r += 1
+        self.dynamics, self.declip, self.de2_better = tk.StringVar(value=list(DYNAMICS_CHOICES)[0]), tk.BooleanVar(value=False), tk.BooleanVar(value=False)
+        f = ttk.Frame(opt)
+        f.grid(row=r, column=0, columnspan=2, sticky="w", pady=2)
+        ttk.Label(f, text="Leise Dialoge:").pack(side="left")
+        ttk.Combobox(f, textvariable=self.dynamics, values=list(DYNAMICS_CHOICES), state="readonly", width=36).pack(side="left", padx=4)
+        ttk.Checkbutton(f, text="Übersteuerung mindern", variable=self.declip).pack(side="left", padx=12)
+        ttk.Checkbutton(f, text="Bessere Stellen aus der zweiten Fassung nehmen", variable=self.de2_better).pack(side="left")
+        r += 1
         f = ttk.Frame(opt)
         f.grid(row=r, column=0, columnspan=2, sticky="w")
         ttk.Checkbutton(f, text="Tempo automatisch erkennen und angleichen (PAL u. a.)",
@@ -1502,6 +1511,7 @@ class App(tk.Tk):
     def _profile_vars(self):
         """Feld in Job -> (Variable, {Beschriftung: Wert} oder None)"""
         return dict(fmt=(self.fmt, None), channels=(self.channels, CHANNEL_CHOICES), boost=(self.boost, BOOST_CHOICES), restore=(self.restore, RESTORE_CHOICES),
+                    dynamics=(self.dynamics, DYNAMICS_CHOICES), declip=(self.declip, None), de2_better=(self.de2_better, None),
                     loudness=(self.loud, None), match_sound=(self.match_sound, None), mux_mkv=(self.mux, None), keep_orig=(self.keep_orig, None), track_names=(self.track_names, NAME_CHOICES),
                     sensitivity=(self.sensitivity, SENS_MODES), video_match=(self.video_match, None), speech_cuts=(self.speech_cuts, None),
                     dialog_check=(self.dialog_check, None), review=(self.review_var, None))
@@ -1595,6 +1605,9 @@ class App(tk.Tk):
         p = filedialog.askopenfilename(title="Fertigen Film wählen", filetypes=MEDIA_TYPES, initialdir=self._initial_dir("out"))
         if not p:
             return
+        pic = messagebox.askyesnocancel(APP, "Auch jedes einzelne Bild prüfen?\n\nDas findet Standbilder, Schwarzbilder und durchlaufende Bilder, dauert aber ein bis zwei Minuten länger.", parent=self)
+        if pic is None:
+            return
         from . import doctor as DO
         self.log_txt.insert("end", "\n=== Dub Doctor ===\n")
         ff.CANCEL.clear()
@@ -1605,7 +1618,7 @@ class App(tk.Tk):
             try:
                 r = DO.check(os.path.normpath(p), progress=lambda f, t="": self.msgs.put(("prog", dict(
                     overall=f, step_no=1, n_steps=1, step="Dub Doctor", step_frac=f, detail=t, eta_step=None, eta_total=None), 1, 1)),
-                    log=lambda m: self.msgs.put(("log", m)))
+                    log=lambda m: self.msgs.put(("log", m)), picture=pic)
                 rep = DO.write_report(r)
                 self.msgs.put(("ui", lambda: (messagebox.showinfo(APP, f"{r['name']}\n\n{r['total']} von 100, {r['grade']}\n\n" + "\n".join(
                     f"{x['name']}: {'–' if x['points'] is None else x['points']}" for x in r["parts"]) + "\n\nDer Bericht öffnet sich jetzt.", parent=self), open_path(rep)), threading.Event(), {}))
@@ -2059,7 +2072,8 @@ class App(tk.Tk):
                    fmt=self.fmt.get(), bitrate="" if self.bitrate.get() == "Automatisch" else self.bitrate.get(),
                    channels=CHANNEL_CHOICES[self.channels.get()], sample_rate=SR_CHOICES[self.srate.get()],
                    loudness=self.loud.get(), match_sound=self.match_sound.get(), extra_gain_db=extra, boost=BOOST_CHOICES.get(self.boost.get(), ""),
-                   restore=RESTORE_CHOICES.get(self.restore.get(), ""), dialog_check=self.dialog_check.get(),
+                   restore=RESTORE_CHOICES.get(self.restore.get(), ""), dynamics=DYNAMICS_CHOICES.get(self.dynamics.get(), ""), declip=self.declip.get(),
+                   de2_better=self.de2_better.get(), dialog_check=self.dialog_check.get(),
                    de2_path=de2[0], de2_track=de2[1], tracks=tuple(tracks), shift_ms=shift,
                    release=dict(self.release) if self.release and mkv_rules else None, tempo_auto=self.tempo.get(),
                    keep_pitch=self.keep_pitch.get(), mux_mkv=self.mux.get(), video_path=video_path,
@@ -2453,7 +2467,7 @@ class App(tk.Tk):
         return {"channels": self.channels, "srate": self.srate,
                 "mux": self.mux, "keep_orig": self.keep_orig, "track_title": self.track_title,
                 "track_names": self.track_names, "boost": self.boost,
-                "restore": self.restore, "dialog_check": self.dialog_check,
+                "restore": self.restore, "dynamics": self.dynamics, "declip": self.declip, "de2_better": self.de2_better, "dialog_check": self.dialog_check,
                 "loud": self.loud, "match_sound": self.match_sound, "extra_db": self.extra_db, "tempo": self.tempo, "keep_pitch": self.keep_pitch,
                 "chapters": self.chapters, "previews": self.previews, "review": self.review_var, "xfade": self.xfade,
                 "maxshift": self.maxshift, "speech_cuts": self.speech_cuts, "speech_ext": self.speech_ext,
@@ -2505,6 +2519,8 @@ class App(tk.Tk):
                 self.track_names.set(list(NAME_CHOICES)[0])
             if self.restore.get() not in RESTORE_CHOICES:
                 self.restore.set(list(RESTORE_CHOICES)[0])
+            if self.dynamics.get() not in DYNAMICS_CHOICES:
+                self.dynamics.set(list(DYNAMICS_CHOICES)[0])
             if self.boost.get() not in BOOST_CHOICES:
                 self.boost.set(list(BOOST_CHOICES)[0])
             if self.channels.get() not in CHANNEL_CHOICES:

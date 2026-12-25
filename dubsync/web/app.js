@@ -120,7 +120,7 @@ function summary() {
   $("sum-tracks").textContent = !mkv ? "Nur die neue Tonspur" : list(`${n(false)} Ton`, `${n(true)} Untertitel`, tracksTouched && "eigene Auswahl");
   const shift = +$("shift_ms").value;
   $("sum-sound").textContent = list($("fmt").selectedIndex ? text("fmt").replace(/ \(.*/, "") : "Format wie Quelle", $("channels").value !== "auto" && text("channels"),
-    { max: "so laut wie möglich", ref: "laut wie Original", "lufs-23": "−23 LUFS" }[$("boost").value] || $("boost").value && text("boost"), $("restore").value && "aufgefrischt",
+    { max: "so laut wie möglich", ref: "laut wie Original", "lufs-23": "−23 LUFS" }[$("boost").value] || $("boost").value && text("boost"), $("restore").value && "aufgefrischt", $("declip").checked && "entzerrt", $("dynamics").value && "Dialoge angehoben",
     shift && `${Math.abs(shift)} ms ${shift > 0 ? "später" : "früher"}`);
   $("sum-check").textContent = list(document.querySelector("input[name=tv]:checked").value === "1" ? "TV-Aufnahme" : "Keine TV-Aufnahme",
     $("sensitivity").value === "tolerant" && "tolerant", $("review").checked ? "mit Kontrolle" : "ohne Kontrolle");
@@ -316,8 +316,8 @@ $("out_dir").addEventListener("input", e => { dirTouched = e.target.value !== ""
 $("pick-dir").addEventListener("click", () => browse("dir", "Zielordner wählen", $("out_dir").value || conf.last_dir,
   p => { $("out_dir").value = p; dirTouched = true; }));
 
-const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "boost", "restore"];
-const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check"];
+const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "boost", "restore", "dynamics"];
+const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "de2_better"];
 for (const [id, which] of [["hear-before", "vorher"], ["hear-after", "nachher"]]) $(id).addEventListener("click", async ev => {
   const b = ev.currentTarget;
   $("form-error").textContent = "";
@@ -705,9 +705,22 @@ const mark = p => p === null ? "" : p >= 78 ? "grün" : p >= 60 ? "gelb" : "rot"
 async function doctor(path) {
   $("dr-error").textContent = ""; $("dr-result").replaceChildren(); $("dr-text").textContent = "Startet …";
   $("dr-go").disabled = true; $("dr-busy").hidden = $("dr-stop").hidden = false;
-  try { drawDoctor(await side("doctor", { path }, $("dr-bar"), $("dr-text"))); }
+  try { drawDoctor(await side("doctor", { path, picture: $("dr-pic").checked }, $("dr-bar"), $("dr-text"))); }
   catch (e) { $("dr-error").textContent = e.message; }
   $("dr-go").disabled = false; $("dr-busy").hidden = $("dr-stop").hidden = true;
+}
+// Klangnote über den Film: ein Balken je zehn Sekunden, ein Klick spielt die Stelle
+function drStrip(r, play) {
+  const p = r.scenes ? r.scenes.points : [];
+  if (!p.length) return "";
+  const c = h("canvas", { className: "dr-strip", title: "Stelle anklicken und anhören" }), css = getComputedStyle(document.documentElement);
+  const paint = () => {
+    const w = c.width = c.clientWidth * devicePixelRatio, y = c.height = c.clientHeight * devicePixelRatio, g = c.getContext("2d"), s = w / p.length;
+    p.forEach((v, i) => { if (v === null) return; g.fillStyle = css.getPropertyValue({ "grün": "--good", gelb: "--mid", rot: "--bad" }[mark(v)]).trim() || "gray"; g.fillRect(i * s, y * (1 - v / 100), Math.max(1, s), y * v / 100); });
+  };
+  c.addEventListener("click", e => play(Math.floor(e.offsetX / c.clientWidth * p.length) * r.scenes.step));
+  new ResizeObserver(paint).observe(c);
+  return h("figure", {}, h("figcaption", { className: "soft" }, "Klang im Verlauf: je höher, desto besser. Klick spielt die Stelle."), c);
 }
 function drawDoctor(r) {
   const video = h("video", { controls: true, playsInline: true }), cap = h("p", { className: "soft" });
@@ -734,6 +747,7 @@ function drawDoctor(r) {
     h("table", { className: "dr-parts" }, h("tbody", {}, ...r.parts.map(p => h("tr", {}, h("th", { scope: "row" }, p.name),
       h("td", { className: "light " + mark(p.points) }, p.points === null ? "–" : String(p.points)),
       h("td", {}, h("progress", { className: mark(p.points), max: 100, value: p.points || 0, "aria-hidden": "true" })), h("td", {}, p.text))))),
+    drStrip(r, t => { at = t; show(); }),
     h("div", { className: "dr-body" }, box, r.items.length ? h("dl", { className: "diag" }, ...r.items.flatMap(d => [h("dt", {}, h("span", { className: "lv " + d.level.split(" ").pop() }, d.level), " ", d.title),
       h("dd", {}, d.places.length ? h("div", { className: "row places" }, ...d.places.slice(0, 14).map(([a]) => h("button", { type: "button", title: "Stelle abspielen", onclick: () => { at = a; show(); } }, clock(a))),
         d.places.length > 14 ? h("span", { className: "soft" }, `und ${d.places.length - 14} weitere im Bericht`) : null) : null,

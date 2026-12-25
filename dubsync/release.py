@@ -182,7 +182,7 @@ def record(job, res, segs, plan, out_info, video_info, de_info, name, spoken=Tru
           ("No unintended dropouts", ok("Stumm" not in lines and not res.get("silent"), bool(fc))),
           ("No duplicated dialogue", ok("dup" not in kinds)),
           ("Clean transitions", ok(not any(s.get("level_jump") is not None or s.get("video_bad") for s in segs))),
-          ("No words cut off", ok(not any(x.get("de_speech") for x in res.get("transitions") or []), talked or not edit)),
+          ("No words cut off", ok(not res.get("chopped") and not any(x.get("de_speech") for x in res.get("transitions") or []), talked or "chopped" in res or not edit)),
           ("Track assignment correct", ok(not re.search(r"spur\(en\)|Kennzeichen|Inhalt", lines), bool(fc))),
           ("Audio duration correct", ok("lang, der Film" not in lines, bool(fc))),
           ("Language tags correct", ok("Sprache" not in lines, bool(fc)))]

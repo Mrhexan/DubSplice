@@ -64,7 +64,10 @@ def findings(job, res, segs, warns, rn, an):
 
     # --- Schäden an der Quelle
     lost = res.get("lost")
-    if lost:
+    if lost and lost["total"] < 0.5:
+        add(INFO, f"In der Aufnahme fehlt an {lost['steps']} Stellen ein winziges Stück Ton, zusammen {lost['total'] * 1000:.0f} ms", "Beim Digitalisieren sind einzelne Ton-Pakete verloren gegangen.",
+            "Nichts zu tun: DubSync hat es ausgeglichen.", covers=["In der Aufnahme ("])
+    elif lost:
         add(LISTEN, f"In der Aufnahme fehlt an {lost['steps']} Stellen Ton, zusammen {lost['total']:.0f} s",
             "Beim Digitalisieren sind Ton-Pakete verloren gegangen, das passiert vor allem bei VHS. DubSync hat jede Stelle ausgeglichen, der "
             "verlorene Ton selbst ist aber nicht mehr da.",
@@ -93,7 +96,7 @@ def findings(job, res, segs, warns, rn, an):
             [(x["a"], x["b"]) for x in dia], ["Dialog ("])
     sil = res.get("silent") or []
     if sil:
-        add(LISTEN, _n(len(sil), "An einer Stelle", "An {} Stellen") + " fehlen Stimmen", "Im Original wird dort gesprochen, in der neuen Spur nicht. Entweder ist die Fassung dort stumm, oder "
+        add(LISTEN, _n(len(_join(sil)), "An einer Stelle", "An {} Stellen") + " fehlen Stimmen", "Im Original wird dort gesprochen, in der neuen Spur nicht. Entweder ist die Fassung dort stumm, oder "
             "die Szene wurde nicht synchronisiert.", f"Anhören. Fehlt wirklich etwas, dort {rn} einsetzen.", sil, ["Im Original wird hier gesprochen"])
 
     # --- Bild
@@ -110,6 +113,7 @@ def findings(job, res, segs, warns, rn, an):
             "Entweder ist dort eine andere Einstellung oder Szene zu sehen, oder das Bild ist gestört.",
             f"Ansehen. Passt der Ton nicht zur Szene, dort im Kontrollfenster {rn} wählen.", other)
     used.append("Bildkontrolle:")
+    out += res.get("picture") or []
 
     # --- Entscheidungen
     edge = [c for c in checks if c["kind"] in ("head", "tail")]
@@ -135,9 +139,14 @@ def findings(job, res, segs, warns, rn, an):
             "Kurz hineinhören. In der App lässt sich die Lautstärke je Stück anpassen.", [(t, t) for t in jump])
     used.append("Pegelsprung")
     talk = [x["at"] for x in res.get("transitions") or [] if x.get("de_speech")]
+    talk += [t for t in res.get("chopped") or [] if not any(abs(t - x) < 0.3 for x in talk)]
     if talk:
-        add(LISTEN, _n(len(talk), "Ein Übergang liegt", "{} Übergänge liegen") + " mitten in einem Satz", "In der Nähe gab es keine Sprechpause.",
+        add(LISTEN, _n(len(talk), "Ein Übergang liegt", "{} Übergänge liegen") + " mitten in einem Satz", "In der Nähe gab es keine Sprechpause. Ein Wort kann abgeschnitten sein.",
             "Anhören. Im Kontrollfenster lässt sich der Übergang verschieben.", [(t, t) for t in talk], ["liegt mitten in Sprache"])
+
+    if res.get("better"):
+        add(INFO, _n(len(res["better"]), "Eine Stelle kommt", "{} Stellen kommen") + " aus der zweiten Fassung, weil sie dort besser klingt", "Die erste Aufnahme ist dort dumpf, verrauscht oder verzerrt.",
+            "Kurz in die Übergänge hineinhören.", res["better"])
 
     # --- Lautstärke
     lu = res.get("loud") or {}

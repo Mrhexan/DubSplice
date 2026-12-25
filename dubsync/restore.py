@@ -15,6 +15,7 @@ from . import ff
 
 LEVELS = {"light": (9.0, 1.6), "strong": (16.0, 2.2)}       # größte Absenkung in dB, wie entschieden abgezogen wird
 CLICKS = "adeclick=w=55:o=75:t=4"      # nur deutliche Knackser; verzögert nicht
+CLIPS = "adeclip=w=55:o=75:t=10:m=s"        # übersteuerte Spitzen; verzögert nicht
 BLOCK, SIDE = 60.0, 20.0               # Rechenstück und Umgebung zum Lernen des Rauschens (s)
 
 
@@ -66,6 +67,60 @@ def _decode(path, rel, sr, ch, pre=(), start=None, length=None):
     p, r = ff.cached_audio(path, rel)
     return [ff.FFMPEG, "-v", "error", "-nostdin", *cut, "-i", p, "-map", f"0:a:{r}", "-vn", "-sn", "-dn", "-af",
             ",".join([*pre, CLICKS]), "-ar", str(sr), "-ac", str(ch), "-f", "f32le", "pipe:1"]
+
+
+def declip(path, rel, info, out, pre=(), progress=None):
+    """Abgeschnittene Spitzen aus ihrer Umgebung rekonstruieren. Das Ergebnis darf über 0 dB gehen und wird deshalb mit Kommazahlen gespeichert.
+    Rückgabe: Sekunden, die bearbeitet wurden."""
+    sr, ch = info["sample_rate"], info["channels"]
+    p, r = ff.cached_audio(path, rel)
+    src = ff.PCMStream([ff.FFMPEG, "-v", "error", "-nostdin", "-i", p, "-map", f"0:a:{r}", "-vn", "-sn", "-dn", *(["-af", ",".join(pre)] if pre else []),
+                        "-ar", str(sr), "-ac", str(ch), "-f", "f32le", "pipe:1"], ch, sr)
+    w = subprocess.Popen([ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", str(ch), "-i", "pipe:0", "-c:a", "pcm_f32le", out],
+                         stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
+    B, S = 10 * sr, sr                          # Stücke von 10 s mit einer Sekunde Umgebung
+    fix = [ff.FFMPEG, "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", str(ch), "-i", "pipe:0", "-af", "aformat=sample_fmts=fltp," + CLIPS, "-f", "f32le", "pipe:1"]
+
+    def work(x, a, n):
+        """x: Stück mit Umgebung, davon zählen n Werte ab a. Der Filter ist langsam, deshalb nur, wo wirklich etwas abgeschnitten ist."""
+        hot = (np.abs(x) >= 0.985).any(1)
+        if ff.CANCEL.is_set() or not (hot[2:] & hot[1:-1] & hot[:-2]).any():
+            return x[a:a + n], 0
+        y = np.frombuffer(subprocess.run(fix, input=x.tobytes(), capture_output=True, check=False, **ff._POPEN_KW).stdout, np.float32).reshape(-1, ch)
+        return (y[a:a + n], 1) if len(y) == len(x) else (x[a:a + n], 0)
+    buf, base, pos, end, hits = np.zeros((0, ch), np.float32), 0, 0, None, 0
+    try:
+        with ThreadPoolExecutor(min(8, os.cpu_count() or 4)) as ex:
+            while end is None or pos < end:
+                while end is None and base + len(buf) < pos + 24 * B + S:
+                    x = src._pull(30 * sr)
+                    buf = np.concatenate([buf, x])
+                    if src.eof:
+                        end = base + len(buf)
+                if ff.CANCEL.is_set():
+                    raise ff.Cancelled()
+                jobs = []
+                for a in range(pos, min(pos + 24 * B, end if end is not None else pos + 24 * B), B):
+                    lo, n = max(0, a - S), min(B, (end if end is not None else a + B) - a)
+                    jobs.append(ex.submit(work, buf[lo - base:a + n + S - base], a - lo, n))
+                for j in jobs:
+                    y, k = j.result()
+                    hits += k
+                    w.stdin.write(np.ascontiguousarray(y).tobytes())
+                pos += 24 * B
+                drop = max(0, pos - S - base)
+                buf, base = buf[drop:], base + drop
+                if progress:
+                    progress(min(1.0, pos / sr / max(1.0, info.get("duration") or 1.0)))
+        w.stdin.close()
+        if w.wait():
+            raise RuntimeError("Die entzerrte Tonspur konnte nicht geschrieben werden.")
+    finally:
+        src.close()
+        if w.poll() is None:
+            w.kill()
+            w.wait()
+    return hits * 10.0
 
 
 def clean(path, rel, info, out, level, pre=(), progress=None):

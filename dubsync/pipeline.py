@@ -17,13 +17,16 @@ from . import analysis as A
 from . import ff, output as O, report, speech as SP, translate as TR, video as VID, checks as CK
 from . import control as CT
 from . import diagnose as DG
+from . import dynamics as DY
 from . import filecheck as FC
 from . import learn as LR
 from . import losses as LS
 from . import match as MA
+from . import picture as PIC
 from . import quality as QL
 from . import release as RL
 from . import restore as RS
+from . import scenes as SC
 from . import techinfo as TI
 from .loudness import Meter, integrated_loudness, track_loudness
 
@@ -78,9 +81,12 @@ class Job:
     whisper_model: str = "small"
     whisper_device: str = "auto"  # auto | cuda | cpu | vulkan
     restore: str = ""             # alten Ton auffrischen: "" = nein | light | strong
+    declip: bool = False          # übersteuerte Spitzen der anzupassenden Fassung rekonstruieren
+    dynamics: str = ""            # Lautstärke im Verlauf: "" = nein | speech (leise Dialoge anheben) | night (dazu laute Stellen zurücknehmen)
     dialog_check: bool = True     # Dialoge und eingefügte Stellen zum Schluss einzeln nachprüfen
     de2_path: str = ""            # zweite anzupassende Fassung: füllt Stellen, die in der ersten fehlen
     de2_track: int = 0
+    de2_better: bool = False      # auch Stellen ersetzen, an denen die zweite Fassung deutlich besser klingt
     extra_tracks: tuple = ()      # weitere Spuren der anzupassenden Datei (rel. Index), gleiche Schnittliste
     adj_subs_mode: str = "none"   # Untertitel der anzupassenden Fassung mit anpassen: none | track | file
     adj_subs_track: int = 0
@@ -1490,7 +1496,7 @@ COPY_EDGE = 0.1         # s: so viel darf am Anfang und Ende fehlen
 
 def _copy_offset(job, da, segs, res, SR):
     """Versatz, wenn sich die Tonspur unverändert übernehmen lässt: gleiches Format, ein Versatz, nichts eingefügt oder verändert. Sonst None."""
-    if job.fmt != O.SAME_AS_GERMAN or da["codec"] not in O.COPY_CODECS or job.bitrate or job.boost or job.restore or res["ratio"] != 1 or res.get("lost") \
+    if job.fmt != O.SAME_AS_GERMAN or da["codec"] not in O.COPY_CODECS or job.bitrate or job.boost or job.restore or job.declip or job.dynamics or res["ratio"] != 1 or res.get("lost") \
             or getattr(job, "_de_ts", False) or O.resolve_channels(job.channels, da) != da["channels"] or (job.sample_rate or da["sample_rate"]) != da["sample_rate"]:
         return None
     de = [s for s in segs if s["src"] == "de" and not s.get("alt")]
@@ -2416,14 +2422,27 @@ def _alt_stream(alt, SR, layout, C, ring):
     return ff.SeekStream(ff.decode_cmd(alt, 0, SR, layout=layout), C, ring, "Zweite Fassung") if alt else None
 
 
-def _boost_db(job, ea, da, res, segs, SR, layout, C, P, alt=None):
-    """(Änderung der neuen Spur in dB, ihr höchster Pegel vorher, Ziel in LUFS oder None, Lautheit vorher) – gemessen genau
-    an den verwendeten Stücken. Ein Lautheitsziel wird nur so weit verfolgt, wie es ohne Übersteuern geht."""
+def _spoken(job, ea, da, res, segs):
+    """Sprechwahrscheinlichkeit der neuen Spur (CT.HZ Werte je Sekunde) oder None."""
+    v = res.get("voices")
+    if not v:
+        with ThreadPoolExecutor(2) as ex:
+            a = ex.submit(lambda: CT.voice(ff.read_all_mono(job.en_path, ea["rel"], 8000, en_pre(job))))
+            b = ex.submit(lambda: CT.voice(ff.read_all_mono(job.de_path, da["rel"], 8000, de_pre(job, res["ratio"], da))))
+            v = a.result(), b.result()
+    return None if v[0] is None or v[1] is None else CT.joined(v[0], v[1], segs)
+
+
+def _level_plan(job, ea, da, res, segs, SR, layout, C, P, alt=None, speech=True):
+    """Lautstärke der neuen Spur planen, gemessen genau an den verwendeten Stücken. Rückgabe: dict(up=Änderung in dB, peak=höchster Pegel
+    vorher, aim=Ziel in LUFS oder None, have=Lautheit vorher, lifted=angehobene Äußerungen, cut=stärkster Eingriff des Begrenzers in dB,
+    curve=dynamics.Curve oder None)."""
+    none = dict(up=0.0, peak=-99.0, aim=None, have=None, lifted=0, cut=0.0, curve=None, after=None)
     aim = None
     if job.boost == "ref":
         aim = track_loudness(job.en_path, ea["rel"], en_pre(job))
         if aim is None:
-            return 0.0, -99.0, None, None
+            return none
     elif job.boost.startswith("lufs"):
         aim = float(job.boost[4:])
     meter = Meter(SR, C, layout) if aim is not None else None
@@ -2432,7 +2451,8 @@ def _boost_db(job, ea, da, res, segs, SR, layout, C, P, alt=None):
     de = ff.SeekStream(ff.decode_cmd(job.de_path, da["rel"], SR, layout=layout, pre_filters=de_pre(job, res["ratio"], da)),
                        C, BLK, "Anzupassen")
     al = _alt_stream(alt, SR, layout, C, BLK)
-    top = 0.0
+    hop = int(SR * DY.HOP)
+    top, tall, power = 0.0, np.zeros(segs[-1]["n1"] // hop + 2), np.zeros(segs[-1]["n1"] // hop + 2)
     try:
         for s in segs:
             stream = al if s.get("alt") else {"de": de, "en": en}.get(s["src"])
@@ -2446,6 +2466,13 @@ def _boost_db(job, ea, da, res, segs, SR, layout, C, P, alt=None):
                 x = stream.read(s["src0"] + j, min(BLK, n - j))
                 if len(x):
                     top = max(top, g * float(max(x.max(), -x.min())))
+                    i0 = s["n0"] + j
+                    at = np.arange(0, len(x), hop)
+                    k = (i0 + at) // hop                          # ein Wert zählt für beide Rasterfelder, die er berührt
+                    hi, sq = np.maximum.reduceat(np.abs(x).max(1), at) * g, np.add.reduceat((x * x).mean(1), at) / hop * g * g
+                    np.maximum.at(tall, k, hi)
+                    np.maximum.at(tall, np.minimum(k + 1, len(tall) - 1), hi)
+                    np.add.at(power, k, sq)
                     if meter:
                         meter.put(x * np.float32(g))
                 P((s["n0"] + j) / segs[-1]["n1"])
@@ -2459,12 +2486,26 @@ def _boost_db(job, ea, da, res, segs, SR, layout, C, P, alt=None):
             meter.close()
     peak = 20 * np.log10(max(top, 1e-9))
     if peak < -80 or meter and have is None:                      # praktisch stumm
-        return 0.0, peak, aim, have
+        return dict(none, peak=peak, aim=aim, have=have)
+    gain, lifted = np.zeros(len(tall)), 0
+    if job.dynamics and speech:
+        v = _spoken(job, ea, da, res, segs)
+        if v is not None and len(v):
+            gain, lifted = DY.lift(np.sqrt(power), v, CT.HZ, job.dynamics)
     if job.boost == "max":
-        return float(min(BOOST_MAX, max(0.0, BOOST_PEAK - peak))), peak, None, None
-    if aim is not None:
-        return float(np.clip(aim - have, -BOOST_MAX, max(0.0, min(BOOST_MAX, BOOST_PEAK - peak)))), peak, aim, have
-    return float(job.boost), peak, None, None
+        up = float(min(BOOST_MAX, max(0.0, BOOST_PEAK - peak)))
+    elif aim is not None:
+        want = aim - have - DY.change(np.sqrt(power), gain)
+        up = float(np.clip(want, -BOOST_MAX, max(0.0, min(BOOST_MAX, DY.headroom(tall, gain, BOOST_PEAK)))))
+    else:
+        up = float(job.boost or 0.0)
+    red = DY.limit(tall, gain + up, BOOST_PEAK) if job.boost != "max" or lifted else np.zeros(len(tall))
+    if job.boost not in ("ref", "") and not job.boost.startswith("lufs") and not job.dynamics and up <= 0:
+        red[:] = 0                                              # nur leiser gestellt: nichts zu begrenzen
+    total = gain - red
+    after = have + up + DY.change(np.sqrt(power), total) if have is not None else None
+    busy = bool(np.abs(total).max() > 0.05)
+    return dict(up=up, peak=peak, aim=aim, have=have, lifted=lifted, cut=float(red.max()), after=after, curve=DY.Curve(total, SR) if busy else None)
 
 
 def _tones(job, ea, da, res, segs, SR, layout, C, alt):
@@ -2502,7 +2543,7 @@ def _tones(job, ea, da, res, segs, SR, layout, C, alt):
     return {k: t for k, t in out.items() if t is not None}
 
 
-def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0, boost=0.0, alt=None, tones=None):
+def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0, boost=0.0, alt=None, tones=None, curve=None):
     hs = [0] + [int(s.get("xf", job.xfade_ms / 1000) * SR / 2) for s in segs[1:]]
     de_flt = de_pre(job, res["ratio"], da)
     BLK = SR * 5
@@ -2562,7 +2603,9 @@ def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0,
                     blk *= g
                 if tone is not None and tone.noise is not None:
                     blk += (tone.hum(s["n0"] - pre + j, m) * np.float32(10 ** (boost / 20)))[:, None]
-                if g != 1 or tone is not None:
+                if curve is not None:
+                    blk *= curve.at(s["n0"] - pre + j, m)[:, None]
+                if g != 1 or tone is not None or curve is not None:
                     _softclip(blk)
                 if j < ov_in:
                     e = min(ov_in, j + m)
@@ -3406,6 +3449,10 @@ def build_segments(job, res, SR, log):
         segs, errs = LS.fill_holes(segs, lost, SOFT_MAX)
         LS.room_tone(segs, lost)
         res["errors"] = sorted([e for e in res.get("errors", []) if not e.get("hole")] + errs, key=lambda e: e["at"])
+    if res.get("voices") and not lost.get("traced"):     # sonst sitzt der Sprung genau dort, wo die Aufnahme springt
+        n = CT.whole_words(segs, res["voices"][1], SOFT_MAX)
+        if n:
+            log(f"{n} Schnitt(e) in eine Sprechpause verlegt, damit kein Wort zerteilt wird.")
     segs = _finalize(segs, res, SR, job.xfade_ms, job.extra_gain_db, job.loudness)
     _video_verify(res, segs, dyn, log)
     if job.loudness:
@@ -3424,7 +3471,7 @@ def _control(job, ea, da, res, sound, T, log):
                 a = ex.submit(ff.read_all_mono, job.en_path, ea["rel"], TK.SR, en_pre(job))
                 b = ex.submit(ff.read_all_mono, job.de_path, da["rel"], TK.SR, de_pre(job, res["ratio"], da))
                 sound = (a.result(), b.result())
-        pE, pG = CT.voice(sound[0]), CT.voice(sound[1])
+        pE, pG = res.get("voices") or (CT.voice(sound[0]), CT.voice(sound[1]))
     except ff.Cancelled:
         raise
     except Exception as e:      # noqa: BLE001 – eine Zusatzkontrolle darf den Auftrag nicht scheitern lassen
@@ -3434,8 +3481,13 @@ def _control(job, ea, da, res, sound, T, log):
     def run(segs):
         ok = pE is not None and pG is not None
         res["dialog"] = CT.dialogs(pE, pG, segs, sound) if ok else []
-        res["silent"] = CT.silent(pE, pG, segs) if ok else []
+        res["silent"] = CT.missing(pE, pG, segs, sound) if ok else []
+        res["chopped"] = CT.chopped(segs, pG) if ok and not (res.get("lost") or {}).get("traced") else []
         res["why"] = CT.reasons(res, segs, sound, pE if ok else None, pG, AN(job))
+        if ok:
+            log("Sätze nachgeprüft: " + (f"An {len(res['silent'])} Stelle(n) fehlen Stimmen – " + ", ".join(ff.fmt_time(a, ms=False) for a, _ in res["silent"][:8])
+                                         if res["silent"] else "keiner fehlt.") +
+                (f" {len(res['chopped'])} Schnitt(e) liegen mitten im Wort." if res["chopped"] else ""))
         n = len(res["dialog"])
         log("Dialoge nachgeprüft: " + (f"{n} Stelle(n) wirken versetzt – " + ", ".join(
             ff.fmt_time(x["a"], ms=False) for x in res["dialog"][:8]) if n else "alle passen zum Original.") if ok else
@@ -3444,12 +3496,48 @@ def _control(job, ea, da, res, sound, T, log):
     return run
 
 
+def _look_at_pictures(en_info, de_info):
+    """Einzelbilder beider Fassungen nebenher ansehen. Rückgabe: Liste, die sich füllt, und der Faden dazu."""
+    out = [None, None]
+
+    def run():
+        for i, x in enumerate((en_info, de_info)):
+            try:
+                if x["video"]:
+                    out[i] = PIC.look(x["path"], x)
+                    out[i]["lost"] = PIC.zero_frames(x["path"], x)
+            except Exception as e:      # noqa: BLE001 – eine Zugabe, daran scheitert kein Auftrag
+                ff.dbg(f"[Bildprüfung] {e}")
+    th = threading.Thread(target=run, daemon=True)
+    th.start()
+    return out, th
+
+
+def _picture_findings(job, pics, en_info, de_info):
+    """Befunde zum Bild beider Fassungen für die Diagnose."""
+    if not pics:
+        return []
+    pics[1].join(60)
+    fps = getattr(job, "_vfp", None) or (None, None)
+    out = []
+    for i, (info, who) in enumerate(((en_info, "der Referenz"), (de_info, "der anzupassenden Fassung"))):
+        if job.video_path and i == 0:
+            continue
+        try:
+            out += PIC.findings(who, PIC.faults(fps[i]) if fps[i] else (), pics[0][i], i == 0, info["duration"])
+        except Exception as e:      # noqa: BLE001
+            ff.dbg(f"[Bildprüfung] {e}")
+    return out
+
+
 def _control_words(res):
     out = []
     if res.get("dialog"):
         out.append(f"{len(res['dialog'])} Dialogstelle(n) wirken versetzt")
     if res.get("silent"):
         out.append(f"{len(res['silent'])} Stelle(n) ohne Stimmen, wo im Original gesprochen wird")
+    if res.get("chopped"):
+        out.append(f"{len(res['chopped'])} Schnitt(e) mitten im Wort")
     n = sum(1 for x in res.get("why") or [] if x["open"])
     if n:
         out.append(f"{n} eingefügte Stelle(n), zu denen es vielleicht doch passenden Ton gibt")
@@ -3476,7 +3564,7 @@ def _second_source(job, res, C, SR, tmp, log, T, warns):
     name = {1: "mono", 2: "stereo", 6: "5.1", 8: "7.1"}[C]
     sub = replace(job, de_path=job.de2_path, de_track=job.de2_track, de2_path="", out_dir=os.path.join(tmp, "zweite"),
                   out_name="zweite", mux_mkv=False, fmt=next(n for n in O.FORMAT_NAMES if n.startswith("FLAC")), bitrate="",
-                  channels=name, sample_rate=SR, boost="", extra_tracks=(), subs_mode="none", adj_subs_mode="none", review=False,
+                  channels=name, sample_rate=SR, boost="", dynamics="", extra_tracks=(), subs_mode="none", adj_subs_mode="none", review=False,
                   previews=False, save_project=False, project_file="", debug=False, chapters=False, track_title="")
     log(f"--- Zweite Fassung: {os.path.basename(job.de2_path)} ---")
     try:
@@ -3492,7 +3580,66 @@ def _second_source(job, res, C, SR, tmp, log, T, warns):
     return dict(path=r["output"], segs=r["segments"], light=r["ampel"][0])
 
 
-def _splice_second(job, da, res, segs, second, SR, log):
+def _take_better(job, da, res, segs, second, have, gain, log):
+    """Längere Stellen, an denen die erste Fassung schlecht und die zweite deutlich besser klingt, aus der zweiten nehmen."""
+    pG = (res.get("voices") or (None, None))[1]
+    with ThreadPoolExecutor(2) as ex:
+        one = ex.submit(SC.measure, job.de_path, da["rel"], pG, CT.HZ, None, de_pre(job, res["ratio"], da))
+        two = ex.submit(SC.measure, second["path"], 0)
+        one, two = one.result(), two.result()
+    a, b = SC.points(one), SC.points(two)
+    if pG is not None:                                      # die Verständlichkeit kennt nur die erste Messung
+        one["clear"][:] = np.nan
+        a = SC.points(one)
+    n = len(b)
+    gap, low = np.full(n, np.nan), np.full(n, np.nan)
+    for s in segs:
+        if s["src"] != "de" or s.get("room") or s.get("edited_src"):
+            continue
+        for i in range(max(0, int(np.ceil(s["a"] / SC.WIN - 0.5))), min(n, int(np.ceil(s["b"] / SC.WIN - 0.5)))):
+            j = int(round(i + s["d"] / SC.WIN))
+            if 0 <= j < len(a):
+                gap[i], low[i] = b[i] - a[j], a[j]
+    good = (np.nan_to_num(SC._med(gap, 1)) >= BETTER_LEAD) & (np.nan_to_num(SC._med(low, 1), nan=100) <= BETTER_BELOW)
+    places = []
+    for i, j in SC._runs(good, 3):
+        x, y = i * SC.WIN, j * SC.WIN
+        h = next(((u, v) for u, v in have if u <= x + 5 and v >= y - 5), None)
+        if h:
+            places.append((max(x, h[0]), min(y, h[1])))
+    out, sec = [dict(s) for s in segs], 0.0
+    for x, y in places:
+        new = []
+        for s in out:
+            u, v = max(x, s["a"]), min(y, s["b"])
+            if s["src"] != "de" or s.get("room") or v - u < 5:
+                new.append(s)
+                continue
+            u, v = (CT.pause_near(pG, t + s["d"], 4.0) - s["d"] if s["a"] + 1 < t < s["b"] - 1 else t for t in (u, v))
+            plain = {k: z for k, z in s.items() if k not in ("check", "bridge", "level_jump", "moved_in", "moved_out")}
+            if u > s["a"]:
+                new.append(dict(s, b=u))
+            if new and new[-1].get("better") and abs(new[-1]["b"] - u) < 1e-6:          # dieselbe Aufnahme läuft einfach weiter
+                new[-1]["b"] = v
+            else:
+                new.append(dict({k: z for k, z in plain.items() if k != "d"}, src="en", key=None, a=u, b=v, alt=True, better=True, gain=gain, xf=0.06))
+            if v < s["b"]:
+                new.append(dict(plain, a=v, xf=0.06))
+            sec += v - u
+        out = new
+    if sec:
+        res["better"] = [(s["a"], s["b"]) for s in out if s.get("better")]
+        log(f"Bessere Aufnahme: An {len(res['better'])} Stelle(n), zusammen {sec:.0f} s, klingt die zweite Fassung deutlich besser und wird genommen ("
+            + ", ".join(ff.fmt_time(x, ms=False) for x, _ in res["better"][:8]) + ").")
+    else:
+        log("Bessere Aufnahme: Die zweite Fassung klingt nirgends deutlich besser.")
+    return out
+
+
+BETTER_LEAD, BETTER_BELOW = 25, 75       # Punkte (scenes.points): so viel besser muss die zweite klingen, so schlecht die erste
+
+
+def _splice_second(job, da, res, segs, second, SR, log, T):
     """Stellen mit Referenz-Ton durch die zweite Fassung ersetzen, soweit sie dort vorhanden sind."""
     have = [(s["a"], s["b"]) for s in second["segs"] if s["src"] == "de" and not s.get("video_bad")]
     # Pegel: beide Fassungen dort vergleichen, wo sie dieselbe Stelle haben
@@ -3534,6 +3681,9 @@ def _splice_second(job, da, res, segs, second, SR, log):
             n, sec, pos = n + 1, sec + b - a, b
         if s["b"] - pos > 1e-4:
             out.append(dict(s, a=pos, xf=s.get("xf", 0.02) if pos == s["a"] else 0.02))
+    if job.de2_better:
+        T.update(0.98, "Klang beider Fassungen wird verglichen")
+        out = _take_better(job, da, res, out, second, have, gain, log)
     out = _to_samples(fix_edited(out, res, job), SR)
     for s in out:
         if s.get("alt"):
@@ -3788,6 +3938,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     except (RuntimeError, ValueError, KeyError) as e:       # nur eine Zusatzangabe für den Bericht
         ff.dbg(f"[Quellen] Vergleich nicht möglich: {e}")
         tech = None
+    pics = _look_at_pictures(en_info, de_info) if job.video_match else None
     log(f"Referenz ({RN(job)}): {ff.describe_audio(ea)}")
     log(f"Anzupassen ({AN(job)}): {ff.describe_audio(da)}")
     for x in extra:
@@ -3888,6 +4039,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         if want_speech and not lossy:
             _speech_masks(job, res, log, T, warns)
     if not from_project:
+        if job.dialog_check:
+            v_ = [CT.voice(x_) for x_ in sound]
+            res["voices"] = tuple(v_) if all(x_ is not None for x_ in v_) else None
         segs, dyn = build_segments(job, res, SR, log)
     else:                     # Projekt: gespeicherte Schnittliste unverändert übernehmen
         dyn = []
@@ -3973,7 +4127,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     control = None                       # gibt den Ton im Speicher frei
     first_segs = segs
     if second:
-        segs = _splice_second(job, da, res, segs, second, SR, log)
+        segs = _splice_second(job, da, res, segs, second, SR, log, T)
     inserts = ins_list()
     log(f"{len(inserts)} Stelle(n) mit Ton der Referenz ({RN(job)}), insgesamt "
         f"{sum((s_['n1'] - s_['n0']) for s_ in inserts) / SR:.1f} s.")
@@ -4071,10 +4225,17 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     prev_files = []
     n_out = 0
     alt = second["path"] if second else None
+    if job.declip:
+        for ti, (dx, *_) in enumerate(tracks):
+            o_ = os.path.join(tmp, f"entzerrt_{ti}.mka")
+            s_ = RS.declip(job.de_path, dx["rel"], dx, o_, [TS_FIX] if job._de_ts else (),
+                           lambda f: T.update(0.0, f"Übersteuerte Spitzen werden rekonstruiert ({f * 100:.0f} %)"))
+            _use_copy(job.de_path, dx["rel"], o_)
+            log(f"Übersteuerung der Fassung {AN(job)}: " + (f"abgeschnittene Spitzen an Stellen von zusammen {s_:.0f} s rekonstruiert." if s_ else "keine gefunden."))
     if job.restore:
         for ti, (dx, *_) in enumerate(tracks):
             o_ = os.path.join(tmp, f"aufgefrischt_{ti}.flac")
-            RS.clean(job.de_path, dx["rel"], dx, o_, job.restore, [TS_FIX] if job._de_ts else (),
+            RS.clean(job.de_path, dx["rel"], dx, o_, job.restore, [TS_FIX] if job._de_ts and not job.declip else (),
                      lambda f, ti=ti: T.update(0.45 * (ti + f) / len(tracks), "Alter Ton wird aufgefrischt"))
             _use_copy(job.de_path, dx["rel"], o_)
         log(f"Ton der Fassung {AN(job)} aufgefrischt (" + ("vorsichtig" if job.restore == "light" else "kräftig") +
@@ -4104,25 +4265,31 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                              f"{stem}.{spec['ext']}" if ti == 0 else f"{stem}.spur{ti + 1}.{spec['ext']}")
         wcmd = O.writer_cmd(fmt, Cx, SR, brx, out_x, lang=lang3, title=title)
         a_, b_ = b0 + (1 - b0) * ti / len(tracks), b0 + (1 - b0) * (ti + 1) / len(tracks)
-        up = 0.0
-        if job.boost:
+        up, curve = 0.0, None
+        if job.boost or job.dynamics or job.declip:
             mid = a_ + (b_ - a_) * 0.35
-            up, peak, aim, have = _boost_db(job, ea, dx, res, sg_x, SR, layx, Cx,
+            lp = _level_plan(job, ea, dx, res, sg_x, SR, layx, Cx,
                                  lambda f, a_=a_, mid=mid: T.update(a_ + (mid - a_) * f, "Pegel der neuen Spur wird gemessen"),
-                                 alt)
+                                 alt, ti == 0)
+            up, peak, aim, have, curve = (lp[k] for k in ("up", "peak", "aim", "have", "curve"))
             a_ = mid
             which = f"Spur {ti + 1}: " if len(tracks) > 1 else ""
             if aim is not None and have is not None:
-                log(f"{which}Lautheit {have:.1f} → {have + up:.1f} LUFS (Ziel {aim:.1f}), Änderung {up:+.1f} dB.")
-                if aim - have - up > 0.5:
-                    warns.append(f"{which}Das Lautheitsziel von {aim:.1f} LUFS geht nicht ohne Übersteuern. Die neue Spur hat {have + up:.1f} LUFS.")
+                log(f"{which}Lautheit {have:.1f} → {lp['after']:.1f} LUFS (Ziel {aim:.1f}), Änderung {up:+.1f} dB.")
+                if aim - lp["after"] > 1.0:
+                    warns.append(f"{which}Das Lautheitsziel von {aim:.1f} LUFS geht nicht ohne hörbares Übersteuern. Die neue Spur hat {lp['after']:.1f} LUFS.")
             elif up:
-                log(f"{which}Neue Spur um {up:+.1f} dB geändert (höchster Pegel {peak:.1f} → {min(0.0, peak + up):.1f} dB).")
-            else:
+                log(f"{which}Neue Spur um {up:+.1f} dB geändert (höchster Pegel {peak:.1f} → {min(BOOST_PEAK if curve else 0.0, peak + up):.1f} dB).")
+            elif job.boost:
                 log(f"{which}Lautstärke bleibt: Die neue Spur ist schon voll ausgesteuert (höchster Pegel {peak:.1f} dB).")
-            if peak + up > -0.3 and up > 0:
-                warns.append(f"{which}Die Anhebung um {up:.1f} dB übersteuert laute Stellen, sie wurden begrenzt. Ohne "
-                             f"Übersteuern gehen höchstens {max(0.0, BOOST_PEAK - peak):.1f} dB.")
+            if job.dynamics and ti == 0:
+                log(f"{which}Leise Dialoge: {lp['lifted']} Äußerungen angehoben." if lp["lifted"] else f"{which}Leise Dialoge: nichts anzuheben, alle Stimmen sind ähnlich laut.")
+                res["lifted"] = lp["lifted"]
+            if lp["cut"] >= 0.5:
+                log(f"{which}Einzelne Spitzen um bis zu {lp['cut']:.1f} dB begrenzt, damit nichts übersteuert.")
+            if lp["cut"] > DY.LIMIT_MAX + 2:
+                warns.append(f"{which}Die Anhebung um {up:.1f} dB übersteuert laute Stellen, sie wurden um bis zu {lp['cut']:.0f} dB begrenzt. Ohne "
+                             f"Begrenzen gehen höchstens {max(0.0, BOOST_PEAK - peak):.1f} dB.")
 
         def prog_build(f, a_=a_, b_=b_, ti=ti):
             T.update(a_ + (b_ - a_) * f, (f"Spur {ti + 1}/{len(tracks)}: " if len(tracks) > 1 else "") +
@@ -4132,7 +4299,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             res["tone"] = "; ".join((f"Stücke aus der zweiten Fassung: " if k == "alt" else f"Stücke aus {RN(job)}: ") + t.text() for k, t in tones.items())
             log("Eingesetzte Stücke im Klang angeglichen. " + res["tone"] + ".")
         nx, pf = _assemble(job, ea, dx, res, sg_x, SR, layx, Cx, wcmd, prev_dir if ti == 0 else None,
-                           prog_build, dl, up, alt, tones)
+                           prog_build, dl, up, alt, tones, curve)
         if ti == 0:
             n_out, prev_files = nx, pf
         audio_files.append((out_x, lang3, title))
@@ -4224,6 +4391,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
 
     # --- Diagnose, Ampel, Bericht ----------------------------------------------
     warns = warns + [w_ for w_ in dyn if w_ not in warns]
+    res["picture"] = _picture_findings(job, pics, en_info, de_info)
     res["diagnose"] = DG.findings(job, res, segs, warns, RN(job), AN(job))
     res["ampel"] = col, why = DG.light(res["diagnose"])
     log(f"Ergebnis: {col.upper()} – {why}")

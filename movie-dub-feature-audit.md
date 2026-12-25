@@ -7,17 +7,14 @@ Die neuen Ideen (Teil A und C) sind am Code nachgesehen und, wo sie dasselbe mei
 
 | | Implementiert | Teilweise | Nicht implementiert | Nicht relevant |
 |---|---|---|---|---|
-| Teil A, neue Ideen (82) | 33 | 26 | 23 | – |
-| Teil C, Ideen für Synchronisation und Klang (27) | 2 | 12 | 13 | – |
-| Teil B, bisheriger Katalog (161) | 106 | 31 | 23 | 1 |
+| Teil A, neue Ideen (82) | 40 | 24 | 18 | – |
+| Teil C, Ideen für Synchronisation und Klang (27) | 12 | 9 | 6 | – |
+| Teil B, bisheriger Katalog (161) | 107 | 32 | 21 | 1 |
 
 ## Empfohlene Reihenfolge
 
-1. **Fehlende Sätze und abgeschnittene Wörter** im Film finden.
-2. **Klang je Szene bewerten** und schlechte Stellen aus einer zweiten Fassung ersetzen.
-3. **Leise Dialoge anheben, mit Limiter.** Löst auch, dass „So laut wie der Originalton“ oft nicht ganz erreicht wird.
-4. **Synchronpunkte auch in der Desktop-App.** Im Browser gibt es sie schon.
-5. **Bildstörungen benennen** (Standbild, Schwarz, durchlaufendes VHS-Bild).
+1. **Bild-Untertitel** der anzupassenden Fassung übernehmen, **Filmordner** automatisch paaren und überwachen.
+2. **Sätze über Übersetzung zuordnen.**
 
 Größeres Vorhaben: **Sätze über Übersetzung zuordnen.** Es hilft genau dort, wo zwei Fassungen keine gemeinsamen Geräusche haben, braucht aber viel Rechenzeit.
 
@@ -40,8 +37,8 @@ Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner
 | Version Confidence | Teilweise | checks.py very_different, traffic_light | Als Ampel und Text, nicht als Wert | tief |
 | Opening / Ending Sequence Matcher | Implementiert | checks.py find_checks (head, tail) | – | – |
 | Credits Matcher | Teilweise | checks.py find_checks (tail) | Abspann nur als „Filmende passt nicht“ | tief |
-| Aspect Ratio Change Detection | Nicht implementiert | video.py detect_crop misst einmal je Film | Wechsel im Film (IMAX) fallen nicht auf | mittel |
-| Source Anomaly Detection | Teilweise | losses.py, ff.py read_note, techinfo.py notes | Fehlender Ton und Lesefehler ja, Bildfehler nein | hoch |
+| Aspect Ratio Change Detection | Implementiert | picture.py look, findings; Test: tests/test_bild.py | Stichproben über den Film, nicht jedes Bild | – |
+| Source Anomaly Detection | Implementiert | losses.py, picture.py findings, ff.py read_note, techinfo.py notes | – | – |
 
 ### 2. Intelligent Audio Replacement
 
@@ -60,7 +57,7 @@ Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner
 | Wellenform-Vergleich | Teilweise | editor.py _wave | Nur im Kontrollfenster | tief |
 | Spektrogramm, Frequenzanalyse | Teilweise | quality.py _spectrum (bis wohin die Höhen reichen) | Kein Bild des Spektrums | tief |
 | Phase, vertauschte Kanäle | Teilweise | quality.py measure (gegeneinander verdreht, einseitig, mono) | Links und rechts vertauscht wird nicht erkannt | tief |
-| Clipping-Verteilung | Teilweise | quality.py measure (Häufigkeit je Minute) | Keine Liste der übersteuerten Stellen | mittel |
+| Clipping-Verteilung | Implementiert | scenes.py distorted, doctor.py check | – | – |
 | Lautheits-Verteilung, Dynamik, LRA | Teilweise | loudness.py, quality.py _whole | LRA fließt in die Bewertung ein, kein Verlauf über den Film | tief |
 | Stille-Verteilung | Teilweise | checks.py silent, control.py silent | – | – |
 | Transienten, Codec-Artefakte | Nicht implementiert | – | Schwer zuverlässig, wenig Nutzen | nein |
@@ -70,11 +67,11 @@ Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner
 
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
-| Defekte Bilder, Blockbildung, Banding | Nicht implementiert | – | ffmpeg-Filter nur teilweise verlässlich | mittel |
-| Standbild, schwarze Bilder | Nicht implementiert | – | ffmpeg freezedetect, blackdetect | mittel |
-| Doppelte / fehlende Bilder | Nicht implementiert | – | Wäre bei Digitalisierungen nützlich | mittel |
-| Bildstörung (durchlaufendes VHS-Bild) | Teilweise | checks.py runs_on | Führt nicht mehr zu falschem Ton, wird aber nicht benannt | mittel |
-| Hochskaliertes 4K erkennen | Nicht implementiert | namesearch.py liest nur den Tag UPSCALED | Messbar an fehlenden feinen Details | mittel |
+| Defekte Bilder, Blockbildung, Banding | Teilweise | picture.py blocks | Klötzchen ja, Farbabstufungen (Banding) nicht | tief |
+| Standbild, schwarze Bilder | Implementiert | picture.py faults; Test: tests/test_bild.py | Ab 8 s mitten im Film | – |
+| Doppelte / fehlende Bilder | Teilweise | picture.py zero_frames | Bei AVI-Aufnahmen aus den leeren Bild-Blöcken, sonst nicht | tief |
+| Bildstörung (durchlaufendes VHS-Bild) | Implementiert | picture.py _rolling; checks.py runs_on; Test: tests/test_bild.py | – | – |
+| Hochskaliertes 4K erkennen | Implementiert | picture.py detail | Gemessen wird ab 700 Zeilen. Weiche alte Filme können ebenso aussehen, deshalb nur ein Hinweis | – |
 | Variable Bildrate | Teilweise | techinfo.py, video.py | Wird verarbeitet, aber nicht eigens gemeldet | tief |
 | Farbraum und Farbbereich vergleichen | Teilweise | techinfo.py read, lost_hdr | Prüft HDR-Angaben, nicht den Farbbereich | tief |
 | HDR-Metadaten prüfen | Implementiert | techinfo.py lost_hdr, tests/ | Dolby Vision nur Vorhandensein | – |
@@ -118,7 +115,7 @@ Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner
 | Abspielen, Quelle wechseln, Stellen markieren | Implementiert | editor.py, player.py | Voll nur in der Desktop-App | – |
 | A/B-Vergleich zweier fertiger Dateien | Implementiert | compare.py | – | – |
 | Vorher-/Nachher bei der Auffrischung | Implementiert | web/app.js, restore.py | – | – |
-| Synchronpunkte setzen | Teilweise | anchor.py | Nur im Browser | hoch |
+| Synchronpunkte setzen | Implementiert | anchor.py, anchordialog.py, web/app.js anchorBox | – | – |
 | Versatz live verändern | Teilweise | pipeline.py shifted, preview.py | Einstellbar, aber nicht während des Abspielens | mittel |
 | Kanäle einzeln abhören | Nicht implementiert | – | – | tief |
 | 30-Sekunden-Testexport | Implementiert | clip.py; tests/test_auftrag.py Testclip | – | – |
@@ -171,8 +168,8 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 |---|---|---|---|---|
 | Sätze über Übersetzung zuordnen (Speech-to-Speech Matching) | Nicht implementiert | anchor.py rhythm vergleicht nur Sprechpausen | Beide Fassungen verschriftlichen und nach Bedeutung zuordnen. Hilft in Szenen ohne gemeinsame Geräusche. Rechnet lange | hoch |
 | Satzanfang und Satzende genau prüfen | Teilweise | control.py dialogs | Meldet erst ab etwa einer halben Sekunde Versatz, prüft keine einzelnen Sätze | mittel |
-| Fehlende Sätze und Wörter finden | Teilweise | control.py silent | Findet nur ganze Stellen ab 6 s ohne Stimmen | hoch |
-| Abgeschnittene Wörter an Schnitten | Teilweise | pipeline.py _speech_transitions | Schnitte werden in Pausen gelegt, das fertige Ergebnis aber nicht nachgehört | hoch |
+| Fehlende Sätze und Wörter finden | Teilweise | control.py sentences, missing; doctor.py check; Test: tests/test_kleinteile.py Saetze | Sätze ab 1 s ja, einzelne kurze Wörter und Ausrufe nein | tief |
+| Abgeschnittene Wörter an Schnitten | Implementiert | control.py whole_words, chopped; pipeline.py _speech_transitions, _keep_sentences; Test: tests/test_kleinteile.py Saetze | Nicht bei Aufnahmen mit verlorenem Ton und nicht im Dub Doctor: Er sieht nur die fertige Spur | – |
 | Sicherheit der Dialog-Zuordnung anzeigen | Nicht implementiert | – | Heute nur auffällig oder nicht | tief |
 | Sprachwechsel mitten im Film | Teilweise | doctor.py _foreign | Erkennt den eingesetzten Originalton derselben Datei, keine andere Sprache | tief |
 | Lippen-Synchronität am Bild | Nicht implementiert | – | Bei Synchronfassungen passen die Lippen nie ganz, die Messung wäre unzuverlässig | nein |
@@ -181,26 +178,26 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
-| Dialogverständlichkeit, Stimme gegen Musik | Nicht implementiert | – | Verhältnis von Sprache zu Hintergrund je Szene | mittel |
-| Zu leise, zu laute oder verzerrte Sprachstellen | Teilweise | doctor.py check (gegen das Original, mit Zeiten) | Verzerrung nur für die ganze Spur | mittel |
-| Bewertung je Szene | Nicht implementiert | – | Baut auf den zwei Punkten darüber auf | mittel |
-| Bessere Quelle je Szene wählen (Smart Replacement) | Teilweise | pipeline.py _splice_second | Die zweite Fassung füllt nur Lücken, sie ersetzt keine schlechten Stellen | hoch |
-| Wechsel der Stimmqualität erkennen | Nicht implementiert | – | Etwa wenn mitten im Film eine andere Aufnahme beginnt | mittel |
+| Dialogverständlichkeit, Stimme gegen Musik | Implementiert | scenes.py unclear; Test: tests/test_dynamik.py Stellen | Gemeldet wird nur, was im Original deutlich besser zu verstehen ist | – |
+| Zu leise, zu laute oder verzerrte Sprachstellen | Implementiert | doctor.py check, scenes.py distorted | – | – |
+| Bewertung je Szene | Implementiert | scenes.py measure, points; doctor.py _strip; web/app.js drStrip | Fenster von zehn Sekunden statt Szenen | – |
+| Bessere Quelle je Szene wählen (Smart Replacement) | Implementiert | pipeline.py _take_better; Test: tests/test_dynamik.py Auftrag | Abschaltbar, ab 30 s Länge. Bisher nur an künstlichen Filmen geprüft | – |
+| Wechsel der Stimmqualität erkennen | Implementiert | scenes.py timbre_changes | Braucht den Originalton zum Vergleich | – |
 
 ### Übergänge
 
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
 | Knackser an Schnittstellen im Ergebnis | Teilweise | doctor.py _scan, check | Laute Knackser und Knistern werden gefunden, nicht jeder leise Schnitt | mittel |
-| Rauschen, Raumklang und Hall vor und nach dem Schnitt | Teilweise | match.py learn, Tone; pipeline.py _tones; tests/test_klang.py | Klangfarbe und Rauschen werden angeglichen, Hall nicht. Der Doctor meldet Klangwechsel fremder Filme noch nicht | mittel |
-| Stereo- und Surround-Wechsel | Nicht implementiert | – | Wechsel zwischen Mono und Stereo an Schnitten melden | mittel |
+| Rauschen, Raumklang und Hall vor und nach dem Schnitt | Teilweise | match.py learn, Tone; scenes.py timbre_changes; Tests: test_klang.py, test_dynamik.py | Klangfarbe und Rauschen ja, Hall nicht | tief |
+| Stereo- und Surround-Wechsel | Implementiert | scenes.py width_changes | Mono und Stereo, nicht einzelne Raumklang-Kanäle | – |
 | Länge der Überblendung passend wählen | Teilweise | pipeline.py _xf_for | Richtet sich nach Sprechpausen, nicht nach dem Klang | tief |
 
 ### Musik und Geräusche
 
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
-| Musik- und Geräuschwechsel zwischen Quellen erkennen | Nicht implementiert | – | Andere Musik in einer Fassung wird nur als „passt nicht“ sichtbar | mittel |
+| Musik- und Geräuschwechsel zwischen Quellen erkennen | Implementiert | scenes.py other_music | Im Dub Doctor, ab 30 s ohne Stimmen | – |
 | Dialog und Musik getrennt mischen | Nicht implementiert | – | Trennung per KI hinterlässt hörbare Reste und braucht ein großes Modell | nein |
 
 ### Reparatur
@@ -208,8 +205,8 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
 | Kurze Aussetzer reparieren | Teilweise | losses.py fill_holes, pipeline.py _detect_errors | Verlorene Pakete ja, kurze Einbrüche nur bei TV-Aufnahmen | mittel |
-| Übersteuerung mindern | Nicht implementiert | – | Kann ffmpeg teilweise (adeclip) | mittel |
-| Leise Dialoge gezielt anheben, Pegel über den Film angleichen | Nicht implementiert | pipeline.py _boost_db hebt nur die ganze Spur an | Mit Limiter, abschaltbar, mit Hörprobe | hoch |
+| Übersteuerung mindern | Implementiert | restore.py declip; Test: tests/test_dynamik.py | – | – |
+| Leise Dialoge gezielt anheben, Pegel über den Film angleichen | Implementiert | dynamics.py lift, limit; pipeline.py _level_plan; Test: tests/test_dynamik.py Kurve | Ohne eigene Hörprobe vorab, dafür gibt es den Testclip | – |
 | Hall mindern | Nicht implementiert | – | Klingt schnell künstlich | nein |
 
 ### Gesamturteil
@@ -288,7 +285,7 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 | SYN-14 | Geschwindigkeitskorrektur | Implementiert | analysis.py tempo_filters | – |
 | SYN-15 | Sync Confidence | Implementiert | report.py _conf, checks.py traffic_light | – |
 | SYN-16 | Sync Confidence Map | Teilweise | editor.py EditorDialog._conf, web/app.js cutLane | Sicherheit je Stück, kein durchgehender Verlauf |
-| SYN-17 | Manuelle Sync-Punkte | Implementiert | anchor.py suggest, webapp.py anchor_set, webapp.py move, editor.py roll, Test: tests/test_kleinteile.py Anker | Zuordnen mit Vorschlägen nur im Browser; Punkte wirken auf die Schnittliste, nicht auf die Analyse davor |
+| SYN-17 | Manuelle Sync-Punkte | Implementiert | anchor.py suggest, anchordialog.py, webapp.py anchor_set, webapp.py move, editor.py roll, Test: tests/test_kleinteile.py Anker | – |
 | SYN-18 | Offset-Einstellung | Implementiert | pipeline.py shifted, Test: tests/test_sync.py test_ganze_spur_verschieben | – |
 | SYN-19 | Sync-Vorschau | Implementiert | pipeline.py render_at, editor.py EditorDialog.tour_start, webapp.py sound | – |
 | SYN-20 | Sync-Bericht | Implementiert | report.py write | – |
@@ -300,12 +297,12 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 | AUD-01 | Stille-Erkennung | Implementiert | pipeline.py ref_quiet, checks.py find_checks, control.py silent | – |
 | AUD-02 | Audio-Gap-Detection | Implementiert | losses.py avi_holes, trace; pipeline.py _control | – |
 | AUD-03 | Sprach-Erkennung (Anteile) | Implementiert | speech.py vad_intervals, control.py voice | – |
-| AUD-04 | Musik-Erkennung | Nicht implementiert | keine Fundstelle | – |
+| AUD-04 | Musik-Erkennung | Teilweise | scenes.py other_music | Nur im Vergleich mit dem Original, keine eigene Erkennung |
 | AUD-05 | Soundeffekt-Erkennung | Nicht implementiert | keine Fundstelle | – |
-| AUD-06 | Clipping-Erkennung | Implementiert | quality.py measure, judge; pipeline.py _boost_db | Meldet, wie stark, nicht wo |
+| AUD-06 | Clipping-Erkennung | Implementiert | quality.py measure, judge; scenes.py distorted | – |
 | AUD-07 | Audio-Korruptionsprüfung | Implementiert | ff.py read_note, pipeline.py _detect_errors, Test: tests/test_lesen.py Lesefehler | – |
 | AUD-08 | Loudness-Analyse | Implementiert | loudness.py track_loudness | – |
-| AUD-09 | Loudness-Normalisierung | Implementiert | pipeline.py _boost_db (Ziel „wie Originalton“ oder −23 LUFS) | Kein Limiter: laute Spitzen begrenzen die Anhebung |
+| AUD-09 | Loudness-Normalisierung | Implementiert | pipeline.py _level_plan, dynamics.py limit | – |
 | AUD-10 | Audio-Gain | Teilweise | pipeline.py _boost_db, editor.py EditorDialog.change_gain | Nur die neue Spur, nicht die Originale |
 | AUD-11 | Audio-Fade | Teilweise | pipeline.py _assemble | Überblendung an Schnitten, keine frei gesetzten Blenden |
 | AUD-12 | Pitch-Korrektur | Implementiert | analysis.py tempo_filters | – |
@@ -348,7 +345,7 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 |---|---|---|---|---|
 | VID-01 | Scene Detection | Implementiert | video.py shot_cuts | – |
 | VID-02 | Frame Difference | Teilweise | webapp.py frame, review.py FrameGrabber | Standbilder nebeneinander an Prüfpunkten, keine Differenzansicht |
-| VID-03 | Black Frame Detection | Nicht implementiert | video.py detect_crop | Nur schwarze Balken, keine Schwarzbilder |
+| VID-03 | Black Frame Detection | Implementiert | picture.py faults | – |
 | VID-04 | Cut Detection | Implementiert | video.py locate_cut, video.py align_shots | – |
 | VID-05 | Duplicate Scene Detection | Teilweise | checks.py find_checks | Doppelt verwendetes Material ja, Wiederholungen im Film nicht |
 | VID-06 | Auflösungsvergleich | Implementiert | techinfo.py compare | Bildqualität nur über Auflösung, Bitrate und HDR |

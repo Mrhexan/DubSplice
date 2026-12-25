@@ -73,8 +73,8 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 ### 11. Lauter ja, übersteuern nein
 24.12.2026
 - **Lage:** Synchronspuren sind oft viel leiser als das Original.
-- **Entscheidung:** Die Lautheit wird nach EBU R128 gemessen. Angehoben wird nur, soweit kein Wert übersteuert. Wird das Ziel nicht erreicht, steht es in der Diagnose.
-- **Preis:** Manchmal fehlen einige dB. Ein Limiter ist geplant.
+- **Entscheidung:** Die Lautheit wird nach EBU R128 gemessen. Seit dem 25.12.2026 fängt ein Limiter seltene Spitzen ab (höchstens 0,4 % der Spur, bis 8 dB). Die Verstärkung wird vorab für die ganze Spur berechnet und sinkt schon vor einer Spitze. Wird das Ziel trotzdem nicht erreicht, steht es in der Diagnose.
+- **Preis:** Die lautesten Momente verlieren etwas Wucht. „So laut wie möglich“ kommt weiter ohne Limiter aus.
 
 ### 12. Eingesetzte Stücke klingen wie ihre Umgebung
 25.12.2026
@@ -113,6 +113,24 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Eine vereinfachte Vorschau hätte anders geklungen als später der Film.
 - **Entscheidung:** Es werden zwei Ausschnitte geschnitten, und der normale Ablauf rechnet darüber, mit allen Einstellungen.
 - **Preis:** Etwa eine halbe Minute Wartezeit. Lautstärke-Ziele gelten nur für den Ausschnitt.
+
+### 24. Leere Stellen werden zweimal angehört
+25.12.2026
+- **Lage:** Die Spracherkennung überhört leise Sätze. Ein einfacher Vergleich meldete deshalb zur Hälfte Sätze, die gar nicht fehlten.
+- **Entscheidung:** Jede Stelle ohne Stimme wird einzeln und auf gleichen Pegel gebracht noch einmal geprüft. Erst wenn auch dann niemand spricht, gilt der Satz als fehlend. Whisper bleibt dabei außen vor, es würde Minuten kosten.
+- **Preis:** Sätze unter einer Sekunde werden nicht beurteilt. Sprechen andere Figuren zur selben Zeit, bleibt ein fehlender Satz unbemerkt.
+
+### 25. Lieber kurz etwas daneben als ein zerteiltes Wort
+25.12.2026
+- **Lage:** Das Bild zeigt genau, wo eine Fassung geschnitten ist. Springt der Ton dort um Zehntelsekunden, während jemand spricht, fehlt oder doppelt sich ein Stück Wort.
+- **Entscheidung:** Bei Sprüngen bis 0,2 s wandert der Schnitt bis zu 1,5 s weit in die nächste Sprechpause. Größere Sprünge folgen dem Bild oder behalten den ganzen Satz.
+- **Preis:** Bis zum neuen Schnitt liegt der Ton um den kleinen Sprung daneben, also höchstens 0,2 s.
+
+### 26. Klang wird in festen Fenstern bewertet
+25.12.2026
+- **Lage:** Eine Note für den ganzen Film verdeckt, wo es schlecht klingt. Szenengrenzen aus dem Bild sind oft nur wenige Sekunden lang.
+- **Entscheidung:** `scenes.py` misst je zehn Sekunden. Gemeldet wird nur, was im Original an derselben Stelle nicht auch so ist. Eine zweite Fassung ersetzt nur ab 30 Sekunden, ab 25 Punkten Vorsprung und nur, wenn die erste dort schlecht ist.
+- **Preis:** Kurze Störungen fallen im Fenster nicht auf.
 
 ## Tests
 

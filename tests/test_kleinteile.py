@@ -46,6 +46,63 @@ class Dialoge(Fall):
         self.assertEqual(len(CT.silent(p, q, self.whole)), 1)
 
 
+class Saetze(Fall):
+    """Töne statt Stimmen: 500 Hz heißt „hier spricht jemand“. Leise Stellen überhört das erste Anhören."""
+
+    def sound(self, says, dur=60, quiet=()):
+        t = np.arange(dur * 8000) / 8000
+        x = np.random.default_rng(3).standard_normal(len(t)) * 0.0003
+        for a, b in says:
+            m = (t >= a) & (t < b)
+            x[m] += np.sin(2 * np.pi * 500 * t[m]) * (0.004 if (a, b) in quiet else 0.2)
+        return x.astype(np.float32)
+
+    @staticmethod
+    def voice(x):
+        f = np.abs(np.fft.rfft(x[:len(x) // 256 * 256].reshape(-1, 256)))
+        return ((f[:, 16] > 0.4 * f.sum(1)) & (f[:, 16] > 128 * 0.01)).astype(np.float32)
+
+    def missing(self, en, de, segs=None, quiet=()):
+        E, G = self.sound(en), self.sound(de, quiet=quiet)
+        with mock.patch.object(CT, "voice", self.voice):
+            return CT.missing(CT.voice(E), CT.voice(G), segs or [dict(src="de", a=0.0, b=60.0, d=0.0)], (E, G))
+
+    def test_fehlender_satz(self):
+        en = [(5, 7), (20, 22), (30, 30.5), (40, 42)]
+        r = self.missing(en, [(5.2, 7), (40, 42.3)])
+        self.assertEqual(len(r), 1, r)                                  # der Ausruf bei 30 s ist zu kurz für eine Aussage
+        self.assertAlmostEqual(r[0][0], 20, delta=0.1)
+        self.assertAlmostEqual(r[0][1], 22, delta=0.1)
+        self.assertEqual(self.missing(en, en), [])
+
+    def test_leiser_satz_fehlt_nicht(self):
+        en = [(5, 7), (20, 22)]
+        self.assertEqual(self.missing(en, en, quiet=[(20, 22)]), [])
+
+    def test_versatz_und_referenzton(self):
+        en = [(5, 7), (20, 22), (40, 42)]
+        segs = [dict(src="de", a=0.0, b=15.0, d=2.0), dict(src="en", a=15.0, b=25.0), dict(src="de", a=25.0, b=58.0, d=2.0)]
+        self.assertEqual(self.missing(en, [(7, 9), (42, 44)], segs), [])    # dort läuft der Originalton, es fehlt nichts
+        self.assertEqual(len(self.missing(en, [(7, 9)], segs)), 1)
+
+    def test_schnitt_mitten_im_wort(self):
+        p = self.voice(self.sound([(10, 12), (12.6, 20)]))
+        cut = lambda t, jump, **k: [dict(src="de", a=0.0, b=t, d=0.0), dict(dict(src="de", a=t, b=60.0, d=jump), **k)]
+        s = cut(11.5, 0.12)
+        self.assertEqual(CT.chopped(s, p), [11.5])
+        self.assertEqual(CT.whole_words(s, p, 0.2), 1)
+        self.assertTrue(12.0 < s[0]["b"] < 12.5 and s[0]["b"] == s[1]["a"], s)      # in der Pause, für beide Stücke
+        self.assertEqual(CT.chopped(s, p), [])
+        far = cut(17, 0.12)
+        self.assertEqual((CT.whole_words(far, p, 0.2), far[0]["b"], CT.chopped(far, p)), (0, 17, [17.0]))       # keine Pause in der Nähe: melden
+        for s in (cut(11.5, 0.02), cut(12.3, 0.12), cut(11.5, 0.12, keep_short=True)):
+            self.assertEqual((CT.whole_words(s, p, 0.2), CT.chopped(s, p)), (0, []))
+        self.assertEqual(CT.whole_words(cut(11.5, 0.12, check=1), p, 0.2), 0)       # vom Benutzer entschieden
+        self.assertEqual(CT.whole_words(cut(11.5, 5.0), p, 0.2), 0)                 # große Sprünge folgen dem Bild
+        en = [dict(src="de", a=0.0, b=11.5, d=0.0), dict(src="en", a=11.5, b=30.0)]
+        self.assertEqual(CT.chopped(en, p), [11.5])
+
+
 class Luecken(Fall):
     """Eine Szene von 20 s fehlt; ihr Ton kommt in der anderen Fassung noch einmal vor."""
 

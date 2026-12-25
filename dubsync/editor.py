@@ -15,7 +15,7 @@ import time
 import tkinter as tk
 from tkinter import ttk, messagebox
 
-from . import ff, branding as B, theme as TH, mac as M
+from . import anchor as AN, anchordialog as AD, ff, branding as B, theme as TH, mac as M
 from .player import MediaPlayer
 from .preview import Preview
 
@@ -400,6 +400,8 @@ class EditorDialog(tk.Toplevel):
         ttk.Button(bb, text="Stück abspielen", command=self.play_sel).pack(side="left")
         ttk.Button(bb, text="< vorherige Stelle", command=lambda: self.goto_next(-1)).pack(side="left", padx=4)
         ttk.Button(bb, text="nächste Stelle >", command=lambda: self.goto_next(1)).pack(side="left")
+        if AD.possible(self.data):
+            ttk.Button(bb, text="Satz zuordnen …", command=lambda: self.assign(self._now())).pack(side="left", padx=4)
         ttk.Separator(rt).pack(fill="x", pady=6)
         ttk.Button(rt, text=f"Alle kleinen {self.rn}-Stücke (unter 3 s) auf {self.an}",
                    command=self.small_refs).pack(anchor="w")
@@ -1392,9 +1394,32 @@ class EditorDialog(tk.Toplevel):
                               command=lambda v=v: self.set_src(i, v))
         m.add_separator()
         m.add_command(label=f"Hier teilen ({fmt(t)})", command=lambda: self.split(t))
+        if AD.possible(self.data):
+            m.add_command(label="Satz hier zuordnen …", command=lambda: self.assign(t))
         if s["src"] == "de" and abs(s["d"] - s.get("orig_d", s["d"])) > 1e-6:
             m.add_command(label="Verschiebung zurücksetzen", command=lambda: self._reset_slip(i))
         m.tk_popup(e.x_root, e.y_root)
+
+    def _now(self):
+        """Stelle, an der gerade abgespielt wird, sonst die Mitte des gewählten Stücks."""
+        t = self._p().time() if self._started else None
+        if t:
+            return float(t)
+        s = self.segs[self.sel or 0]
+        return (s["a"] + s["b"]) / 2
+
+    def assign(self, t):
+        """Satz bei t von Hand einer Stelle der anzupassenden Fassung zuordnen."""
+        def take(a, b, d):
+            self._push()
+            self.segs = AN.apply(self.segs, a, b, d)
+            for s in self.segs:
+                if s["src"] == "de":
+                    s.setdefault("orig_d", s["d"])
+            self._changed(a, b, keep_t=(a + b) / 2, play_after=max(0.0, a - 1.5))
+        w = AD.AnchorDialog(self, self.data, self.segs, t, take, self.pv.dir)
+        w.transient(self)
+        w.grab_set()
 
     def _reset_slip(self, i):
         self._push()

@@ -87,9 +87,12 @@
           <span class="with-button"><select id="restore"><option value="">Nein</option>
             <option value="light">Vorsichtig</option><option value="strong">Kräftig, für sehr verrauschte Aufnahmen</option></select>
           <button type="button" id="hear-before">Vorher anhören</button>
-          <button type="button" id="hear-after">Nachher anhören</button></span></div><label>Ganze Spur verschieben (ms, + ist später) <input type="number" id="shift_ms" min="-2000" max="2000" step="10" value="0"></label></div>
+          <button type="button" id="hear-after">Nachher anhören</button></span></div><label class="wide">Leise Dialoge <select id="dynamics"><option value="">Lassen, wie sie sind</option>
+            <option value="speech">Anheben</option><option value="night">Anheben und laute Stellen zurücknehmen (zum leisen Hören)</option></select></label><label>Ganze Spur verschieben (ms, + ist später) <input type="number" id="shift_ms" min="-2000" max="2000" step="10" value="0"></label></div>
 <div class="checks"><label><input type="checkbox" id="loudness"> Eingefügte Stellen in der Lautstärke angleichen</label>
-<label><input type="checkbox" id="match_sound"> Eingefügte Stellen in Klangfarbe und Rauschen angleichen</label></div>
+<label><input type="checkbox" id="match_sound"> Eingefügte Stellen in Klangfarbe und Rauschen angleichen</label>
+<label><input type="checkbox" id="declip"> Übersteuerung mindern: abgeschnittene Spitzen rekonstruieren</label>
+<label><input type="checkbox" id="de2_better"> Mit zweiter Fassung: auch Stellen nehmen, an denen sie deutlich besser klingt</label></div>
 </div>
 <div class="sheet" role="tabpanel" id="p-check" aria-labelledby="tab-check" hidden>
 <fieldset class="tv">
@@ -126,6 +129,7 @@
   <section class="versus">
     <h2>Dub Doctor</h2>
     <p class="soft">Prüft einen fertigen Film mit zwei Tonspuren, auch wenn er nicht mit DubSync gemacht ist: Liegt der Ton richtig, fehlt etwas, klingt er gut? Dauert etwa eine halbe Minute.</p>
+    <div class="checks"><label><input type="checkbox" id="dr-pic"> Auch jedes Bild prüfen (Standbild, Schwarzbild, durchlaufendes Bild), dauert ein bis zwei Minuten länger</label></div>
     <div class="row"><button type="button" class="primary" id="dr-go">Film wählen und prüfen</button><button type="button" id="dr-stop" hidden>Abbrechen</button></div>
     <p id="dr-error" class="error" role="alert"></p>
     <div id="dr-busy" role="status" hidden><p id="dr-text"></p><progress id="dr-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>

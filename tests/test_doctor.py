@@ -31,6 +31,13 @@ class Doctor(Fall):
         with mock.patch.object(CT, "voice", v), mock.patch.object(CT, "dialogs", return_value=[]):
             return DO.check(path, **k)
 
+    def test_stimmen_bleiben_klar(self):
+        """Vor der Spracherkennung wird auf 8 kHz verkleinert: Zischlaute müssen bleiben, was darüber liegt, darf nicht zurückklappen."""
+        db = lambda f: 20 * np.log10(abs((DO._lowpass() * np.exp(-2j * np.pi * f * np.arange(95) / DO.FINE)).sum()) + 1e-9)
+        for f in (300, 1000, 2000, 3000):
+            self.assertGreater(db(f), -1, f)
+        self.assertLess(db(5000), -50)
+
     def test_guter_film(self):
         en, de = pair()
         r = self.check(self.movie("gut", de, en))

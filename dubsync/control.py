@@ -4,6 +4,11 @@ Dialoge: Synchronsprecher setzen fast gleichzeitig mit dem Original ein. Der Ver
 beiden Sprachen sehr ähnlich, auch wenn Stimmen und Wörter verschieden sind. Passt er deutlich besser, wenn man ihn um
 Zehntelsekunden verschiebt, liegt der Dialog wahrscheinlich falsch.
 
+Fehlende Sätze: Wo im Original jemand einen Satz spricht, muss auch in der neuen Spur jemand sprechen. Die Spracherkennung überhört leise
+Stimmen, deshalb wird jede leere Stelle einzeln und auf gleichen Pegel gebracht ein zweites Mal angehört.
+
+Abgeschnittene Wörter: Spricht in der Quelle jemand über die Schnittkante hinweg, wird das Wort dort zerteilt.
+
 Lücken: Für jede Stelle mit Referenz-Ton wird in allen noch unbenutzten Teilen der anzupassenden Fassung nach demselben
 Ton gesucht – und wenn nichts da ist, der Grund genannt.
 """
@@ -18,6 +23,8 @@ HZ = 16000 / 512            # Messwerte der Spracherkennung je Sekunde
 WIN, HOP, REACH = 24.0, 4.0, 2.0
 TOP, GAIN, LAG = 0.45, 0.15, 0.3        # Mindestgüte, Vorsprung vor „richtig“, ab dieser Verschiebung (s) wird gemeldet
 OK_LAG = 6                  # Messwerte (0,2 s): so ungenau dürfen Sprecher einsetzen
+SAY, SAY_GAP, SAY_SIDE = 1.0, 0.25, 0.4      # Satz ab dieser Länge (s), Pausen darin bis, Spielraum davor und danach
+SOFT, SHIFT = 0.06, 1.5     # ab diesem Sprung (s) hört man ein zerteiltes Wort; so weit darf der Schnitt in eine Pause wandern
 SEARCH_Z = 9.0              # Güte, ab der ein Tonstück als wiedergefunden gilt
 
 
@@ -134,6 +141,132 @@ def silent(pE, pG, segs, least=6.0):
     for i, j in zip(edge[::2], edge[1::2]):
         if (j - i) / HZ >= least:
             out.append((float(i / HZ), float(j / HZ)))
+    return out
+
+
+def _sound_of(sound, segs, a, b):
+    """Ton der neuen Spur in a..b, aus den Quellen zusammengesetzt (8 kHz)."""
+    E, G = sound
+    i0, i1 = int(a * TK.SR), int(b * TK.SR)
+    out = np.zeros(max(0, i1 - i0), np.float32)
+    for s in segs:
+        u, v = max(i0, int(s["a"] * TK.SR)), min(i1, int(s["b"] * TK.SR))
+        if v <= u or s["src"] == "sil":
+            continue
+        X, o = (G, int(round(s["d"] * TK.SR))) if s["src"] == "de" else (E, 0)
+        x = X[max(0, u + o):max(0, v + o)]
+        at = u - i0 + max(0, -(u + o))
+        out[at:at + len(x)] = x
+    return out
+
+
+def _speaks(x, u, v):
+    """Spricht jemand zwischen u und v (s) in x? Zweites Anhören mit angeglichenem Pegel. Rückgabe: Sekunden mit Stimme."""
+    i, j = int(max(0.0, u) * TK.SR), int(v * TK.SR)
+    r = float(np.sqrt(np.mean(np.square(x[i:j], dtype=np.float64)))) if j > i else 0.0
+    if r < 1e-4:
+        return 0.0
+    best = 0.0
+    for want in (0.05, 0.15):
+        p = voice(np.clip(x * (want / r), -1, 1).astype(np.float32))
+        if p is not None:
+            best = max(best, float((p[int(max(0.0, u) * HZ):int(v * HZ)] > 0.35).sum() / HZ))
+    return best
+
+
+def sentences(pE, pG, segs, sound):
+    """Einzelne Sätze des Originals, zu denen die neue Spur nichts sagt: [(von, bis)]."""
+    pN = joined(pE, pG, segs)
+    own = np.zeros(len(pE), bool)               # nur, wo die anzupassende Fassung läuft
+    for s in segs:
+        if s["src"] == "de" and not s.get("room"):
+            own[max(0, int(s["a"] * HZ)):int(s["b"] * HZ)] = True
+    say = []
+    e = np.flatnonzero(np.diff(np.concatenate([[0], (pE > .5).astype(np.int8), [0]])))
+    for i, j in zip(e[::2], e[1::2]):
+        if say and i - say[-1][1] <= SAY_GAP * HZ:
+            say[-1][1] = j
+        else:
+            say.append([i, j])
+    out, side = [], int(SAY_SIDE * HZ)
+    for i, j in say:
+        if ff.CANCEL.is_set():
+            raise ff.Cancelled()
+        if (j - i) / HZ < SAY or not own[i:j].all() or (pN[max(0, i - side):j + side] > .35).sum() / HZ >= 0.1:
+            continue
+        a, b = i / HZ, j / HZ
+        t = max(0.0, a - 3)                     # mit etwas Umgebung, sonst fehlt der Erkennung der Zusammenhang
+        if _speaks(_sound_of(sound, segs, t, b + 3), a - SAY_SIDE - t, b + SAY_SIDE - t) >= 0.25:
+            continue
+        if _speaks(sound[0][int(t * TK.SR):int((b + 3) * TK.SR)], a - t, b - t) < 0.6 * (b - a):        # Geräusch, keine Stimme
+            continue
+        out.append((float(a), float(b)))
+    return out
+
+
+def missing(pE, pG, segs, sound):
+    """Alle Stellen ohne Stimmen: lange (silent) und einzelne Sätze, ohne Überschneidung."""
+    out = silent(pE, pG, segs)
+    return sorted(out + [(a, b) for a, b in sentences(pE, pG, segs, sound) if not any(a < y and b > x for x, y in out)])
+
+
+def _through(p, t):
+    """Spricht zur Zeit t jemand durchgehend, also davor und danach?"""
+    i = int(round(t * HZ))
+    return i >= 4 and i + 4 <= len(p) and bool((p[i - 4:i + 4] > .5).all())
+
+
+def pause_near(p, t, reach):
+    """Nächste Sprechpause um t (Zeit in p); t selbst, wenn es keine gibt oder p fehlt. Rückgabe: Zeit in p."""
+    if p is None:
+        return t
+    for k in np.arange(0, int(reach * HZ) + 1) / HZ:
+        for x in (t + k, t - k):
+            i = int(round(x * HZ))
+            if i >= 3 and i + 4 <= len(p) and (p[i - 3:i + 4] < .35).all():
+                return float(x)
+    return t
+
+
+def _hard(L, R):
+    """Schnitt, der ein Wort zerteilen kann: beide Stücke nach Plan aneinandergesetzt, der Ton springt hörbar."""
+    return (L["src"] == "de" and R["src"] == "de" and abs(R["a"] - L["b"]) < 1e-3 and abs(R["d"] - L["d"]) >= SOFT
+            and not any(s.get(k) for s in (L, R) for k in ("room", "keep_short", "glitch", "alt", "err")))
+
+
+def whole_words(segs, pG, most):
+    """Kleine Sprünge (bis most Sekunden) mitten im Wort in die nächste Sprechpause legen. Bis dahin liegt der Ton höchstens um den
+    Sprung daneben, das fällt weniger auf als ein zerteiltes Wort. Rückgabe: Zahl der verlegten Schnitte."""
+    n = 0
+    for L, R in zip(segs, segs[1:]):
+        t = L["b"]
+        if not _hard(L, R) or abs(R["d"] - L["d"]) > most or L.get("check") or R.get("check") \
+                or not (_through(pG, t + L["d"]) or _through(pG, t + R["d"])):
+            continue
+        quiet = lambda x: all(0 <= int(round((x + s["d"]) * HZ)) - 2 and (pG[int(round((x + s["d"]) * HZ)) - 2:int(round((x + s["d"]) * HZ)) + 3] < .35).all()
+                              for s in (L, R))
+        steps = np.arange(1, int(SHIFT * HZ) + 1) / HZ
+        to = next((x for k in steps for x in (t + k, t - k) if L["a"] + 0.5 < x < R["b"] - 0.5 and quiet(x)), None)
+        if to is None:
+            continue
+        ff.dbg(f"[Wort] Schnitt bei {fmt_time(t)} um {to - t:+.2f} s in eine Sprechpause verlegt (Sprung {R['d'] - L['d']:+.3f} s)")
+        L["b"] = R["a"] = float(to)
+        n += 1
+    return n
+
+
+def chopped(segs, pG):
+    """Schnitte, an denen ein Wort zerteilt bleibt: [Zeit]."""
+    out = []
+    for L, R in zip(segs, segs[1:]):
+        t = R["a"]
+        if _hard(L, R):
+            hit = _through(pG, t + L["d"]) or _through(pG, t + R["d"])
+        else:                                   # Wechsel zur Referenz und zurück
+            hit = any(s["src"] == "de" and o["src"] in ("en", "sil") and not any(q.get(k) for q in (s, o) for k in ("room", "glitch", "alt", "err", "keep_short"))
+                      and _through(pG, t + s["d"]) for s, o in ((L, R), (R, L)))
+        if hit:
+            out.append(float(t))
     return out
 
 

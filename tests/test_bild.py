@@ -1,0 +1,65 @@
+"""Bildstörungen: eingebaute Fehler müssen gefunden werden, ein sauberer Film bleibt ohne Befund."""
+from unittest import main
+
+import numpy as np
+from hilfe import Fall, ffmpeg
+from dubsync import diagnose as DG, ff, picture as PI, video as VID
+
+
+def scenes(n, seed=0):
+    """Fingerabdrücke eines Films: Szenen mit Struktur und langsamer Bewegung."""
+    rng, out = np.random.default_rng(seed), []
+    while len(out) < n:
+        a, b = (rng.uniform(40, 200, (VID.H, VID.W)) for _ in range(2))
+        k = int(rng.integers(40, 200))
+        out += [a + (b - a) * i / k for i in range(k)]
+    return np.array(out[:n]).round().astype(np.uint8)
+
+
+class Bild(Fall):
+    def fp(self, F):
+        return dict(frames=F, times=np.arange(len(F)) / VID.VFPS)
+
+    def test_sauberer_film(self):
+        self.assertEqual(PI.faults(self.fp(scenes(6000))), [])
+
+    def test_stoerungen(self):
+        F = scenes(6000)
+        F[1000:1300] = 16                                               # 12 s schwarz ab 40 s
+        F[2500:2800] = F[2500]                                          # 12 s Standbild ab 100 s
+        for i in range(100):
+            F[4000 + i] = np.roll(F[4000 + i], i % VID.H, axis=0)       # 4 s durchlaufend ab 160 s
+        got = {x["kind"]: x for x in PI.faults(self.fp(F))}
+        for kind, a, b in (("black", 40, 52), ("still", 100, 112), ("roll", 160, 164)):
+            self.assertAlmostEqual(got[kind]["a"], a, delta=0.6, msg=kind)
+            self.assertAlmostEqual(got[kind]["b"], b, delta=0.8, msg=kind)
+
+    def test_wortlaut(self):
+        seen = [dict(kind="roll", a=200, b=204), dict(kind="black", a=5, b=20), dict(kind="black", a=300, b=303)]
+        x = PI.findings("der Referenz", seen, None, True, 5000)
+        self.assertEqual([(i["level"], i["places"]) for i in x], [(DG.LISTEN, [[200, 204]])])        # Vorspann und kurze Schwarzblenden sind normal
+        self.assertEqual([i["level"] for i in PI.findings("der anzupassenden Fassung", seen, None, False, 5000)], [DG.INFO])
+        r = dict(height=1080, shapes=[(10, 1000, 2.39), (1100, 1500, 1.78), (1600, 5000, 2.39)], detail=0.28, blocks=2.1, lost=12)
+        self.assertEqual(len(PI.findings("der Referenz", (), r)), 4)
+        self.assertEqual(PI.findings("der Referenz", (), dict(r, shapes=[(10, 5000, 2.39)], detail=0.45, blocks=1.3, lost=0)), [])
+
+    def clip(self, name, vf, *codec):
+        ffmpeg("-f", "lavfi", "-i", "mandelbrot=s=1280x720:r=2:start_scale=1.2:end_scale=0.02:end_pts=300", "-t", "60", "-vf", vf + ",format=yuv420p", *codec, self.path(name))
+        return PI.look(self.path(name))
+
+    def test_volle_groesse(self):
+        x264 = ("-c:v", "libx264", "-crf", "12", "-preset", "ultrafast")
+        noise = "noise=alls=24:allf=t"
+        sharp = self.clip("scharf.mkv", noise, *x264)
+        soft = self.clip("hoch.mkv", noise + ",scale=320:180,scale=1280:720:flags=lanczos", *x264)
+        self.assertTrue(sharp["detail"] is None or sharp["detail"] > 0.4, sharp)
+        self.assertLess(soft["detail"], 0.33)
+        poor = self.clip("grob.avi", "gblur=8", "-c:v", "mpeg4", "-q:v", "31")
+        self.assertGreater(poor["blocks"], 1.6)
+        self.assertLess(sharp["blocks"], 1.3)
+        two = self.clip("imax.mkv", "drawbox=0:0:iw:92:black:fill:enable='lt(t,30)',drawbox=0:ih-92:iw:92:black:fill:enable='lt(t,30)'", *x264)
+        self.assertEqual([round(q, 1) for *_, q in two["shapes"]], [2.4, 1.8], two)
+
+
+if __name__ == "__main__":
+    main()

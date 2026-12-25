@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from . import control as CT, diagnose as DG, ff, losses as LS, quality as QL, translate as TR
+from . import control as CT, diagnose as DG, ff, losses as LS, picture as PIC, quality as QL, scenes as SC, translate as TR, video as VID
 from .ff import fmt_time
 
 SR, FINE = 8000, 24000
@@ -46,14 +46,20 @@ def _db(x):
     return 20 * np.log10(np.asarray(x) + 1e-7)
 
 
+def _lowpass(taps=95, edge=3600.0):
+    """Filter vor dem Verkleinern auf 8 kHz. Er muss die Stimmen bis über 3 kHz durchlassen, sonst überhört die Spracherkennung Sätze."""
+    t = np.arange(taps) - taps // 2
+    k = np.sinc(2 * edge / FINE * t) * np.blackman(taps)
+    return (k / k.sum()).astype(np.float32)
+
+
 def _scan(path, rel, say):
     """Ganze Spur lesen: Ton mit 8 kHz, Pegel je 0,1 s, Knackser [(Zeit, Stärke)]."""
     n, w = FINE // 10, FINE // 100
     st = ff.PCMStream(ff.decode_cmd(path, rel, FINE, mono=True), 1, 1)
     low, lev, clicks, t0 = [], [], [], 0.0
     rest = np.zeros(0, np.float32)
-    k = np.hanning(25).astype(np.float32)
-    k /= k.sum()
+    k = _lowpass()
     while not st.eof:
         x = np.concatenate([rest, st._pull(FINE * 60)[:, 0]])
         if ff.CANCEL.is_set():
@@ -143,8 +149,17 @@ def _foreign(D, O, pO):
     return [(a / 2, b / 2 + 2) for a, b in _runs(r[:, 0], 1) if r[a:b, 1].any()]
 
 
-def check(path, dub=None, orig=None, progress=None, log=lambda m: None):
-    """Film prüfen. Rückgabe: dict(total, grade, parts=[dict(name, points, text)], items=[wie diagnose.findings], …)."""
+def _picture(path, info, full):
+    """Befunde zum Bild. full: jedes Bild ansehen (Standbild, Schwarzbild, durchlaufendes Bild), sonst nur Stichproben."""
+    if not info["video"]:
+        return []
+    r = PIC.look(path, info)
+    seen = PIC.faults(VID.fingerprints(path, info)) if full else ()
+    return PIC.findings("diesem Film", seen, r, True, info["duration"])
+
+
+def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=False):
+    """Film prüfen, mit picture auch jedes einzelne Bild. Rückgabe: dict(total, grade, parts=[dict(name, points, text)], items=[wie diagnose.findings], …)."""
     P = progress or (lambda f, t="": None)
     ff.check_tools()
     info = ff.probe(path)
@@ -166,16 +181,30 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None):
         pts[part] -= cost
         items.append(dict(level=level, part=part, title=title, cause=cause, advice=advice, places=DG._join(places, 1.0)))
     n_ = DG._n
-    with ThreadPoolExecutor(3) as ex:
+    with ThreadPoolExecutor(4) as ex:
+        pic = ex.submit(_picture, path, info, picture)
         jobs = [ex.submit(scan, 0, dub)] + ([ex.submit(scan, 1, orig)] if orig is not None else [])
         q = ex.submit(QL.measure, path, dub)
         (D, lD, cD), *rest = [j.result() for j in jobs]
         q = q.result()
+        if picture:
+            P(0.31, "Bilder werden geprüft")
+        try:
+            items += [dict(x, part="Bild") for x in pic.result()]
+        except (RuntimeError, ValueError, OSError) as e:
+            notes.append("Das Bild ließ sich nicht prüfen.")
+            ff.dbg(f"[Doctor] Bild: {e}")
     O, lO, cO = rest[0] if rest else (None, None, [])
     sec = len(D) / SR
     P(0.32, "Stimmen werden gesucht")
     pD = CT.voice(D)
     pO = CT.voice(O) if O is not None else None
+
+    P(0.36, "Klang wird Stelle für Stelle gemessen")
+    with ThreadPoolExecutor(2) as ex:
+        fd = ex.submit(SC.measure, path, dub, pD)
+        fo = ex.submit(SC.measure, path, orig, pO) if orig is not None else None
+        sD, sO = fd.result(), fo.result() if fo else None
 
     # --- Klang
     v = QL.judge(q)
@@ -184,6 +213,24 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None):
         items.append(dict(level=DG.LISTEN if cost >= 12 else DG.INFO, part="Klang", title=what, cause=why,
                           advice="Eine andere Aufnahme suchen oder in DubSync „Alten Ton auffrischen“ probieren." if cost >= 12 else "", places=[]))
     notes += v["notes"]
+
+    bad = SC.distorted(sD)
+    if bad and v["points"] >= 80:                       # sonst steht die Übersteuerung schon für die ganze Spur da
+        add(DG.LISTEN, "Klang", min(15, 3 * len(bad)), n_(len(DG._join(bad, 1.0)), "Eine Stelle ist", "{} Stellen sind") + " übersteuert", "Die lautesten Töne sind dort abgeschnitten und können verzerren.",
+            "Anhören. „Übersteuerung mindern“ in DubSync glättet das zum Teil.", bad)
+    if sO is not None:
+        mud = SC.unclear(sD, sO)
+        if mud:
+            add(DG.LISTEN, "Klang", min(15, 4 * len(mud)), n_(len(mud), "An einer Stelle", "An {} Stellen") + " sind die Stimmen schlecht zu verstehen", "Sie gehen dort im Hintergrund unter, im Original nicht.",
+                "Anhören. „Leise Dialoge anheben“ kann helfen.", mud)
+        turn = [t for t in SC.width_changes(sD) if not any(abs(t - x) < 60 for x in SC.width_changes(sO))]
+        if turn:
+            add(DG.LISTEN, "Übergänge", min(20, 6 * len(turn)), n_(len(turn), "Einmal wechselt", "{} Mal wechselt") + " der Ton zwischen Mono und Stereo", "Dort beginnt vermutlich ein Stück aus einer anderen Aufnahme.",
+                "Über Kopfhörer anhören, dort fällt es am meisten auf.", [(t, t) for t in turn])
+        tint = SC.timbre_changes(sD, sO)
+        if tint:
+            add(DG.LISTEN, "Übergänge", min(20, 6 * len(tint)), n_(len(tint), "Einmal ändert", "{} Mal ändert") + " sich der Klang der neuen Spur dauerhaft", "Ab dort klingt sie heller oder dumpfer als vorher, das Original aber nicht. So klingt es, wenn "
+                "eine andere Aufnahme beginnt.", "Anhören. DubSync gleicht den Klang eingesetzter Stücke an.", [(t, t) for t, _ in tint])
 
     # --- Knackser: nur, wenn es viel mehr sind als im Original
     near = np.array([t for t, _ in cO])
@@ -233,7 +280,8 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None):
         whole = 0.0
         # --- Lage
         P(0.45, "Lage der Tonspur wird gemessen")
-        good = _agree(_offsets(D, O, min(sec, len(O) / SR), lambda f: P(0.45 + 0.35 * f, "Lage der Tonspur wird gemessen")))
+        raw = _offsets(D, O, min(sec, len(O) / SR), lambda f: P(0.45 + 0.35 * f, "Lage der Tonspur wird gemessen"))
+        good = _agree(raw)
         n_ok = sum(k for *_, k in good)
         if n_ok < 12:
             pts["Synchronität"] = None
@@ -257,13 +305,17 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None):
         P(0.82, "Stimmen beider Fassungen werden verglichen")
         if pO is not None and pD is not None:
             for_ = _foreign(D, O, pO)
+            tune = SC.other_music(sD, sO, raw, (pD, pO)) if n_ok >= 12 else []
+            if tune:
+                items.append(dict(level=DG.INFO, part="Klang", title=n_(len(tune), "An einer Stelle", "An {} Stellen") + " läuft andere Musik als im Original",
+                                  cause="Beide Spuren sind dort laut, haben aber nichts gemeinsam. Manche Synchronfassungen bekamen eine eigene Musik.", advice="", places=DG._join(tune, 1.0)))
             if for_:
                 s = sum(w - u for u, w in for_)
                 add(DG.LISTEN, "Vollständigkeit", min(60, 2 * len(for_) + s / 6), n_(len(for_), "An einer Stelle", "An {} Stellen") + f" läuft der Originalton mitsamt Stimmen, zusammen {s:.0f} s",
                     "Dort fehlt die Synchronfassung, zum Beispiel weil die Szene für sie nie vertont wurde.", "Mit einer anderen Aufnahme als zweiter Fassung lassen sich solche Stellen vielleicht füllen.", for_)
-            still = [(u, w) for u, w in CT.silent(pO, pD, [dict(src="de", a=0.0, b=sec, d=whole)]) if not any(u < y and w > x for x, y in gone)]
+            still = [(u, w) for u, w in CT.missing(pO, pD, [dict(src="de", a=0.0, b=sec, d=whole)], (O, D)) if not any(u < y and w > x for x, y in list(gone) + for_)]
             if still:
-                add(DG.LISTEN, "Vollständigkeit", min(40, 6 * len(still)), n_(len(still), "An einer Stelle", "An {} Stellen") + " fehlen Stimmen",
+                add(DG.LISTEN, "Vollständigkeit", min(40, sum(6 if w - u >= 6 else 2 for u, w in still)), n_(len(DG._join(still, 1.0)), "An einer Stelle", "An {} Stellen") + " fehlen Stimmen",
                     "Im Original wird gesprochen, in der neuen Spur ist nur Hintergrund zu hören.", "Anhören. Vielleicht wurde hier nicht synchronisiert.", still)
             late = CT.dialogs(pO, pD, [dict(src="de", a=0.0, b=sec, d=whole)], (O, D))
             if late:
@@ -284,7 +336,8 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None):
     P(1.0, "Fertig")
     items.sort(key=lambda x: -x["level"])
     r = dict(path=path, dub=dub, orig=orig, name=os.path.basename(path), dub_name=_name(info, dub), orig_name=_name(info, orig) if orig is not None else "", dur=sec, total=total,
-             grade=grade, parts=[dict(name=p, points=pts[p], text=text.get(p, "")) for p in PARTS], items=items, notes=notes)
+             grade=grade, parts=[dict(name=p, points=pts[p], text=text.get(p, "")) for p in PARTS], items=items, notes=notes,
+             scenes=dict(step=SC.WIN, points=[None if not np.isfinite(x) else int(x) for x in SC.points(sD)]))
     for x in lines(r):
         log(x)
     return r
@@ -322,6 +375,17 @@ def clip(path, rel, t, length=10.0):
     return p.stdout
 
 
+def _strip(r, col):
+    """Verlauf der Klangnote über den Film als kleine Grafik (SVG)."""
+    p = (r.get("scenes") or {}).get("points") or []
+    if not p:
+        return ""
+    w = 900 / len(p)
+    bars = "".join(f"<rect x='{i * w:.2f}' y='{60 - 0.6 * v:.1f}' width='{w + 0.3:.2f}' height='{0.6 * v:.1f}' fill='{col(v)}'><title>{fmt_time(i * r['scenes']['step'], ms=False)}: {v}</title></rect>"
+                   for i, v in enumerate(p) if v is not None)
+    return f"<h2>Klang im Verlauf</h2><p>Jeder Strich steht für {r['scenes']['step']:.0f} Sekunden, je höher, desto besser.</p><svg viewBox='0 0 900 60' style='width:100%;height:5em;background:#f6f8fa' role='img' aria-label='Klangnote über den Film'>{bars}</svg>"
+
+
 def write_report(r, out=None):
     """Bericht (HTML) neben den Film legen. Rückgabe: Pfad."""
     e = html.escape
@@ -336,6 +400,6 @@ def write_report(r, out=None):
         f.write(f"<!DOCTYPE html><html lang='de'><meta charset='utf-8'><title>Dub Doctor: {e(r['name'])}</title><style>body{{font-family:Segoe UI,Avenir Next,Arial,sans-serif;"
                 f"margin:2em;max-width:60em;color:#222;line-height:1.5}}td{{padding:.3em 1em .3em 0;vertical-align:top}}</style><h1>{e(r['name'])}</h1>"
                 f"<p style='font-size:1.4em'><b style='color:{col(r['total'])}'>{r['total']} von 100</b>, {r['grade']}</p><p>Geprüft: {e(r['dub_name'])}"
-                + (f", verglichen mit {e(r['orig_name'])}" if r["orig_name"] else "") + f". Länge {fmt_time(r['dur'], ms=False)}.</p><table>{bars}</table><h2>Befunde</h2>"
+                + (f", verglichen mit {e(r['orig_name'])}" if r["orig_name"] else "") + f". Länge {fmt_time(r['dur'], ms=False)}.</p><table>{bars}</table>{_strip(r, col)}<h2>Befunde</h2>"
                 + (it or "<p>Nichts gefunden.</p>") + "".join(f"<p>{e(n)}</p>" for n in r["notes"]) + "</html>")
     return out

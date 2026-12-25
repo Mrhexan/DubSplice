@@ -20,11 +20,11 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt ec
 | **Browser** | Bedienung als Seite im Browser. Gerechnet wird nur auf dem eigenen Rechner |
 | **Alte Aufnahmen** | Gleicht laufend fehlenden Ton aus (typisch für VHS-Digitalisierungen), verfolgt wandernden Ton, mindert Rauschen, Brummen und Knackser |
 | **Genauigkeit** | Umgeschnittene Szenen werden Einstellung für Einstellung zugeordnet. Widersprechen sich Bild und Ton, entscheidet der Ton |
-| **Quellen** | DVD-Ordner (`VIDEO_TS`), zweite anzupassende Fassung für fehlende Szenen, technischer Vergleich beider Dateien |
+| **Quellen** | DVD-Ordner (`VIDEO_TS`), zweite anzupassende Fassung für fehlende und auf Wunsch schlecht klingende Szenen, technischer Vergleich beider Dateien |
 | **Vor dem Start** | Bewertet Tonspuren mit Begründung (Höhen, Rauschen, Übersteuerung, fehlender Ton), die beste zuerst. Hört, welche Sprache wirklich gesprochen wird |
-| **Dub Doctor** | Prüft einen fertigen Film, egal womit er gemacht wurde: Noten für Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke, Problemstellen direkt abspielen |
+| **Dub Doctor** | Prüft einen fertigen Film, egal womit er gemacht wurde: Noten für Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke, Klang im Verlauf, auf Wunsch jedes Bild, Problemstellen direkt abspielen |
 | **Kontrolle** | Diagnose mit Ursache und Empfehlung statt einer Liste von Warnungen, Testclip von 30 Sekunden, Dialog-Kontrolle, Sätze von Hand zuordnen, zwei fertige Fassungen vergleichen |
-| **Ausgabe** | Ton ohne Neukodieren, wenn nichts zu schneiden ist. Eingesetzte Stücke klingen wie ihre Umgebung. Lautheit nach LUFS, Spuren auswählen und benennen, Namen nach Release-Regeln mit NFO |
+| **Ausgabe** | Ton ohne Neukodieren, wenn nichts zu schneiden ist. Eingesetzte Stücke klingen wie ihre Umgebung. Lautheit nach LUFS mit Limiter, leise Dialoge anheben, Spuren auswählen und benennen, Namen nach Release-Regeln mit NFO |
 | **Komfort** | Profile, Warteschlange und Verlauf bleiben nach dem Beenden erhalten |
 
 Was es schon gibt, was teilweise geht und was noch fehlt, zeigt die **[Ideenliste mit Suche und Filter](https://mrhexan.github.io/DubSync/movie-dub-feature-audit.html)**.
@@ -70,7 +70,7 @@ Die Originaldateien werden nie verändert. Der Menüpunkt **Hilfe → Selbsttest
 | Unsichere Stellen vor dem Schreiben entscheiden | ja | ja | nein |
 | Ganze Timeline bearbeiten, Player | ja | nein | nein |
 | Tonspuren bewerten, Dub Doctor | ja, mit Bericht | ja, mit Abspielen | ja |
-| Sätze von Hand zuordnen, mit Vorschlägen | nein | ja | nein |
+| Sätze von Hand zuordnen, mit Vorschlägen | ja | ja | nein |
 | Ganze Staffeln, „Name suchen“ | ja | nein | nein |
 
 Beispiele für die Kommandozeile:
@@ -111,7 +111,7 @@ Beispiele für die Kommandozeile:
 
 - Sucht fehlende Stellen erst gezielt nach, dann in einer zweiten Fassung, und nimmt erst zuletzt den Originalton
 - Setzt nie einfach Stille ein, außer die Referenz ist dort selbst still
-- Legt Übergänge in Sprechpausen (Spracherkennung mit Whisper)
+- Legt Übergänge in Sprechpausen (Spracherkennung mit Whisper) und meldet Schnitte, an denen ein Wort zerteilt bleibt
 - Behandelt Empfangsfehler in TV-Aufnahmen: übernehmen, ersetzen oder glätten
 - Erstellt Forced-Untertitel für eingefügte Stellen, auf Wunsch übersetzt (offline oder mit DeepL)
 
@@ -121,7 +121,10 @@ Beispiele für die Kommandozeile:
 - Schreibt FLAC, AC3, E-AC3, DTS, AAC, Opus, MP3 oder WAV in Stereo, 5.1 oder 7.1, oder eine fertige MKV
 - Übernimmt AC3, E-AC3 und DTS unverändert, wenn nichts geschnitten werden muss
 - Gleicht eingefügte Stellen in Lautstärke und Klangfarbe an ihre Umgebung an, bei stark rauschenden Aufnahmen auch im Rauschen. Der übrige Ton bleibt unberührt
-- Hebt auf Wunsch die ganze Spur an: so laut wie das Original, auf −23 LUFS oder so weit es ohne Übersteuern geht
+- Hebt auf Wunsch die ganze Spur an: so laut wie das Original, auf −23 LUFS oder so weit es ohne Übersteuern geht. Seltene Spitzen fängt ein Limiter ab
+- Hebt auf Wunsch leise Dialoge an, für den Abend auch mit zurückgenommenen lauten Stellen
+- Rekonstruiert auf Wunsch übersteuerte, abgeschnittene Spitzen
+- Nimmt auf Wunsch Stellen aus einer zweiten Fassung, an denen diese deutlich besser klingt
 - Frischt alten Ton in zwei Stufen auf, mit Hörprobe vorher und nachher
 - Wählt, ordnet, benennt und kennzeichnet Tonspuren und Untertitel
 - Überträgt Untertitel der anzupassenden Fassung auf die neue Länge
@@ -133,11 +136,12 @@ Beispiele für die Kommandozeile:
 - Bewertet Tonspuren vor dem Anpassen, etwa 10 Sekunden je Spur, und warnt bei falsch eingestellter Sprache
 - Schnelltest „Ist das derselbe Film?“ in etwa 20 Sekunden
 - Kontrollfenster mit Player und Timeline: Schnitte verschieben, Quelle wählen, rückgängig machen
-- Vergleicht am Schluss, wann im Original und in der neuen Spur gesprochen wird
+- Vergleicht am Schluss, wann im Original und in der neuen Spur gesprochen wird, und meldet Sätze, die in der neuen Spur fehlen
 - Liest die fertige Datei noch einmal ein und prüft Spuren, Länge, Synchronität und Zeitstempel
 - Fasst alles Auffällige zu einer Diagnose zusammen: was es ist, woran es liegt, was zu tun ist. Auch Fehlermeldungen von ffmpeg werden erklärt
 - Schreibt einen Bericht mit Hörproben und meldet beschädigte Quellen
-- Dub Doctor: prüft einen fertigen Film mit zwei Tonspuren in etwa einer halben Minute und findet Versatz, Aussetzer, eingesetzten Originalton, Lautstärkesprünge und Knackser
+- Dub Doctor: prüft einen fertigen Film mit zwei Tonspuren in etwa einer halben Minute und findet Versatz, Aussetzer, fehlende Sätze, eingesetzten Originalton, Lautstärkesprünge und Knackser
+- Benennt Bildstörungen: durchlaufendes Bild alter Videobänder, Standbild, langes Schwarzbild, Klötzchen, wechselndes Seitenverhältnis, hochgerechnete Auflösung
 - Vergleicht zwei fertige Fassungen und zeigt, wo welche besser ist
 
 </details>
@@ -157,6 +161,7 @@ Die ausführliche Anleitung steht in der [LIESMICH.txt](LIESMICH.txt).
 - Kopiergeschützte DVDs kann DubSync nicht lesen
 - In langen Dialogen ohne Musik und Geräusche haben zwei Sprachfassungen kaum etwas gemeinsam. Dort kann der Ton um Zehntelsekunden danebenliegen, vor allem ohne brauchbares Bild
 - Fehlt in der Aufnahme Ton, lässt er sich nicht zurückholen. Ein Wort kann abgeschnitten sein
+- Fehlende Sätze werden ab etwa einer Sekunde Länge gemeldet, einzelne kurze Wörter und Ausrufe nicht
 - Der Dub Doctor braucht den Originalton in derselben Datei. Eine Note ersetzt das Anhören nicht
 - Umgestellte Szenen unter etwa 10 Sekunden werden eventuell nicht erkannt
 - Bei ganz anderem Bildausschnitt (4:3 gegen 16:9) zählt nur der Ton
@@ -174,7 +179,7 @@ Fehler in dieser Fassung bitte [hier melden](https://github.com/Mrhexan/DubSync/
 ## Entwicklung
 
 ```bash
-.venv/bin/python tests          # alle Tests, 2 bis 3 Minuten
+.venv/bin/python tests          # alle Tests, etwa 3 Minuten
 .venv/bin/python tests sync     # nur eine Gruppe
 .venv/bin/python tools/genauigkeit.py   # misst, wie genau zugeordnet wird
 ```

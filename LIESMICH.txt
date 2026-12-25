@@ -203,7 +203,8 @@ BEDIENUNG
    synchronisierte Spur mit dem Originalton und gibt Noten für Synchronität, Vollständigkeit,
    Klang, Übergänge und Lautstärke. Zu jedem Befund gibt es Zeit, Ursache und Rat, im Browser
    lässt sich jede Stelle in beiden Sprachen abspielen. Der Film wird dabei nicht verändert.
-   Kommandozeile: --doctor FILM [--dub NR] [--orig NR] [--report]
+   Auf Wunsch sieht er auch jedes Bild an (Standbild, Schwarzbild, durchlaufendes Bild).
+   Kommandozeile: --doctor FILM [--dub NR] [--orig NR] [--report] [--picture]
    Tonspuren bewerten: Datei → "Tonspuren bewerten" (im Browser unter "Prüfen") misst
    mehrere Fassungen vor dem Anpassen und stellt die beste nach oben. Jeder Abzug ist
    begründet: fehlende Höhen, Rauschen, Übersteuerung, fehlender Ton, verdrehte Kanäle.
@@ -245,10 +246,18 @@ BEDIENUNG
      muss dafür nicht wiederholt werden.
    - Alten Ton auffrischen: mindert Rauschen, Brummen und Knackser der anzupassenden Spur.
      "Vorher" und "Nachher" spielen eine Hörprobe. Kostet je Film etwa zwei Minuten.
+   - Leise Dialoge anheben: macht Sätze lauter, die deutlich leiser sind als die übrigen.
+     Mit "laute Stellen zurücknehmen" wird der Film abends angenehmer. Ein Begrenzer sorgt
+     dafür, dass dabei und bei "So laut wie der Originalton" nichts übersteuert.
+   - Übersteuerung mindern: rekonstruiert abgeschnittene Spitzen der anzupassenden Spur.
+   - Bessere Stellen aus der zweiten Fassung nehmen: ersetzt Stellen ab 30 Sekunden, an
+     denen die erste Fassung schlecht und die zweite deutlich besser klingt.
    - Dialoge und eingefügte Stellen nachprüfen: vergleicht, wann im Original und in der
      neuen Spur gesprochen wird, und meldet Dialoge, die ab etwa einer halben Sekunde
      daneben liegen (mit Hörprobe im Bericht). Zu jeder Stelle mit Referenz-Ton steht dort
-     auch der Grund.
+     auch der Grund. Gemeldet werden auch Sätze ab etwa einer Sekunde, die in der neuen
+     Spur fehlen, und Schnitte, an denen ein Wort zerteilt bleibt. Springt der Ton nur
+     wenig, wandert der Schnitt von selbst in die nächste Sprechpause.
    - Vor dem Schreiben prüfen: öffnet das Prüf-Fenster (siehe unten).
    - Umgestellte Szenen erkennen: sucht jede Szene im ganzen Film.
    - Bildabgleich (Standard: an): wird automatisch genutzt, wenn Referenz und
