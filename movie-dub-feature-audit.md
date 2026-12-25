@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 13 | 0 | 3 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (35) | 8 | 3 | 24 | – |
+| Teil M, als Nächstes (36) | 8 | 3 | 25 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 26 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
+Bis auf 28 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
 
 1. **Satzliste zum Nachbessern** (Teil M), vor allem für Filme aus anderen Aufnahmen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -424,7 +424,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Betriebsart „Keine Schnitte“: nur Tempo und Beginn angleichen | Implementiert | edits.py line, straight; pipeline.py _one_piece; Test: tests/test_sync.py test_keine_schnitte | Dreimal so schnell. Meldet, wenn die Fassungen doch verschieden geschnitten sind. Bei schwankenden Bändern ungenauer als die normale Zuordnung (78 statt 92 Punkte im Dub Doctor) | – |
 | Alle kurzen Einfügungen auf einmal zurücknehmen (zum Beispiel unter 3 Sekunden) | Implementiert | edits.py small_refs_to_de, webapp.py edit; Test: tests/test_sync.py test_kurze_einfuegungen_weglassen | In der Kontrolle per Knopf, vorab als Einstellung, `--min-insert`. Gefüllte Aussetzer bleiben gefüllt | – |
 | Stark schwankendes Tempo ausgleichen (Aufnahme läuft mal mit 25, mal mit 27 Bildern) | Nicht implementiert | align.py, track.py folgen nur kleinem Wandern | Das Tempo müsste laufend mitgeführt werden statt einmal je Film. Selten, aber heute gar nicht lösbar | hoch |
-| Ungeschnittene Fassung zusammensetzen: gutes Bild der geschnittenen Fassung, fehlende Szenen samt Bild und Ton aus der anderen | Implementiert | longcut.py; cli.py --long-cut; webapp.py long_start; Test: tests/test_langfassung.py | Schneidet auf das Bild genau, gleicht Ausschnitt, Bildrate und Farben an und kodiert den ganzen Film neu. Die eingesetzten Szenen sind auf jeder Tonspur in der Sprache der anderen Fassung | – |
+| Ungeschnittene Fassung zusammensetzen: gutes Bild der geschnittenen Fassung, fehlende Szenen samt Bild und Ton aus der anderen | Implementiert | longcut.py; cli.py --long-cut; webapp.py long_start; Test: tests/test_langfassung.py | Auf Wunsch auch nur die zusätzlichen Szenen als eigene Datei (`--scenes-only`). Schneidet auf das Bild genau, gleicht Ausschnitt, Bildrate und Farben an und kodiert den ganzen Film neu. Die eingesetzten Szenen sind auf jeder Tonspur in der Sprache der anderen Fassung | – |
 | Bild auf die Länge der Synchronfassung kürzen: Film ohne Einfügungen in der anderen Sprache | Nicht implementiert | pipeline.py plan | Zweite Ausgabe neben der langen Fassung. Bildgenau nur mit Neukodieren an den Schnitten | hoch |
 | Fertige Tonspur behalten, wenn das Zusammenfügen mit dem Bild scheitert | Nicht implementiert | pipeline.py _run_job räumt auf | Die Rechenzeit ginge sonst verloren. Danach ein zweiter Versuch mit neu verpacktem Bild | mittel |
 | Je Stück zeigen, was geschah: verschoben um, Lautstärke, von Hand geändert | Implementiert | web/app.js pieceText | Unter der Zeitleiste für das Stück an der gewählten Stelle | – |
@@ -441,6 +441,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Tonformat passend zum Abspielgerät wählen | Nicht implementiert | output.py, release.py | FLAC bleibt auf manchen Fernsehern stumm. Ein Profil je Gerät genügt | mittel |
 | Zwischen Referenz, anderer Fassung und fertigem Film an derselben Stelle umschalten | Nicht implementiert | web/app.js, compare.py | Heute nur für den Ton und für Standbilder | mittel |
 | Im Filmbestand vor defekten Dateien warnen und zeigen, wo eine bessere Fassung liegt | Nicht implementiert | stock.py, archive.py | Lesefehler fallen beim Einlesen schon auf, werden aber nicht gemerkt | mittel |
+| Deutsches 5.1 aus englischem 5.1 und deutschem Stereo erzeugen: Musik und Geräusche aus dem Original, Stimmen aus der Synchronfassung | Nicht implementiert | takes.py, output.py resolve_channels, restore.py | Wunsch eines Nutzers, vor allem für Serien, die in Deutschland nur mit Stereo erscheinen. Beide Spuren liegen nach dem Anpassen schon genau übereinander. Nötig ist eine KI-Trennung von Stimme und Geräuschen, im Center beider Fassungen. Leise Reste und Stimmen in den hinteren Kanälen bleiben ein Risiko, deshalb zuerst ein Versuch an einer Folge | hoch |
 | Prognose vor dem Rechnen: Wie viel wird Deutsch, wie viele Wechsel, lohnt es sich? | Nicht implementiert | align.py check_pair, coarse_offsets | Fall aus der Praxis: 92 von 139 Minuten blieben im Original, das zeigte sich erst nach einer halben Stunde | hoch |
 | Fassungsvergleich im Filmbestand: Welche Datei ist die längste, die schärfste, die mit dem besten Ton? | Nicht implementiert | stock.py, picture.py, quality.py | Hätte die längere VHS von selbst gemeldet | hoch |
 | Serienfolgen in den Filmbestand aufnehmen | Nicht implementiert | stock.py find lässt sie aus, season.py | Folge und Staffel müssten mit in den Vergleich | mittel |
