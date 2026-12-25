@@ -238,6 +238,16 @@ pre { background: var(--sheet); border-radius: 4px; padding: 1rem; margin: 0; ma
 .trim line, .tl line { stroke: var(--sig); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
 .trim input[type=range] { width: 100%; margin: 0; }
 .tl { display: block; width: 100%; height: 9.5rem; background: var(--track); cursor: crosshair; touch-action: none; }
+.ask { border: 1px solid var(--line); padding: 1.1rem 1.25rem 1.25rem; display: grid; gap: .85rem; grid-template-columns: minmax(0, 1fr); }
+.ask:focus { outline: none; }
+.ask h3 { margin: 0; font-size: 1.15rem; } .ask h3 .soft { font-weight: 400; font-size: 1rem; }
+.ask-top { justify-content: space-between; font-variant-numeric: tabular-nums; color: var(--soft); }
+.answers { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+.answer { display: grid; gap: .1rem; text-align: left; padding: .75rem 1rem; align-content: start; }
+.answer span { color: var(--soft); font-size: .9rem; }
+.answer[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink); }
+.own > summary { font-weight: 600; } .own[open] > summary { margin-bottom: .75rem; } .own > * + .spot, .own > .spot { margin-top: 1.25rem; }
+.mark { cursor: pointer; }
 .sentences { list-style: none; padding: 0; margin: .75rem 0 0; display: grid; gap: .75rem; }
 .sentences > li { border-top: 1px solid var(--line); padding-top: .7rem; display: grid; gap: .45rem; }
 .sentences dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .2rem .9rem; } .sentences dt { color: var(--soft); } .sentences dd { margin: 0; }
