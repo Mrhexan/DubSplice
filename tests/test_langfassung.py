@@ -61,6 +61,12 @@ class LangeFassung(Fall):
         self.assertEqual((r["scenes"], [round(w["at"], 1) for w in r["where"]]), (2, [round(t[0], 1), round(t[2], 1)]))
         self.assertIn("2 Szenen eingesetzt", LC.told(r))
 
+        b = LC.build(self.path("Film.dubsync.json"), around=1.0)
+        i = ff.probe(b["out"])
+        self.assertIn("eigene Datei", LC.told(b))
+        self.assertAlmostEqual(i["duration"], ga + gb + 4, delta=0.2)
+        self.assertEqual([c["title"] for c in i["chapters"]], [f"Szene 1, im Film bei {ff.fmt_time(t[0], ms=False)}", f"Szene 2, im Film bei {ff.fmt_time(t[2] - ga, ms=False)}"])
+
         X = self.lesen(r["out"])
         W = F.reshape(len(F), 90, 160)[:, :90, :].reshape(len(F), 6, 15, 8, 20).mean((2, 4)).reshape(len(F), 48)
         self.assertEqual(len(X), len(F))

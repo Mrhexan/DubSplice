@@ -1159,13 +1159,13 @@ function cutsPick(id) {
     if (!v) return;
     bar.hidden = false; s.disabled = true;
     if (v.startsWith("long")) {
-      try { said.textContent = `${(await side("long", { id, sure: v === "long-sure" }, bar, said)).text} Gespeichert neben dem Film.`; } catch (x) { said.textContent = x.message; }
+      try { said.textContent = `${(await side("long", { id, sure: v === "long-sure", scenes: v === "long-scenes" }, bar, said)).text} Gespeichert neben dem Film.`; } catch (x) { said.textContent = x.message; }
       bar.hidden = true; s.disabled = false; return;
     }
     try { const r = await side("cuts", { id, texts: v === "texts" }, bar, said); said.textContent = `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich${v === "texts" ? `, ${r.texts} Stellen mit anderer Schrift` : ""}. Der Bericht ist geöffnet.`; } catch (x) { said.textContent = x.message; }
     bar.hidden = true; s.disabled = false;
   } }, ...[["", "Schnitte …"], ["cuts", "Fehlende und zusätzliche Szenen mit Bild"], ["texts", "Dazu abweichende Schrift im Bild (dauert einige Minuten)"],
-    ["long", "Lange Fassung: zusätzliche Szenen samt Bild einsetzen"], ["long-sure", "Lange Fassung, nur auf das Bild genau verortete Szenen"]].map(([v, t]) => h("option", { value: v }, t)));
+    ["long", "Lange Fassung: zusätzliche Szenen samt Bild einsetzen"], ["long-sure", "Lange Fassung, nur auf das Bild genau verortete Szenen"], ["long-scenes", "Nur die zusätzlichen Szenen als eigene Datei"]].map(([v, t]) => h("option", { value: v }, t)));
   return h("span", { className: "row" }, s, bar, said);
 }
 // Paket zum Weitergeben

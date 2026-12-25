@@ -405,13 +405,16 @@ def repair(argv):
 
 
 def long_cut(argv):
-    """dubsync --long-cut PROJEKT.dubsync.json [--sure] [--least S] – Szenen, die es nur in der anderen Fassung gibt, samt Bild und Ton in den fertigen Film einsetzen.
-    --sure: nur bildgenau verortete, --least: nur Szenen ab so vielen Sekunden. Schreibt eine neue Datei daneben."""
+    """dubsync --long-cut PROJEKT.dubsync.json [--sure] [--least S] [--scenes-only [--around S]] – Szenen, die es nur in der anderen Fassung gibt, samt Bild und Ton in den fertigen Film einsetzen.
+    --sure: nur bildgenau verortete, --least: nur Szenen ab so vielen Sekunden.
+    --scenes-only: nur die zusätzlichen Szenen als eigene Datei, mit --around Sekunden Film davor und danach. Schreibt eine neue Datei daneben."""
     from . import longcut as LC
     p = argparse.ArgumentParser(prog="dubsync --long-cut")
     p.add_argument("project")
     p.add_argument("--sure", action="store_true")
     p.add_argument("--least", type=float, default=LC.LEAST)
+    p.add_argument("--scenes-only", action="store_true")
+    p.add_argument("--around", type=float, default=2.0)
     a = p.parse_args(argv)
     last = [""]
 
@@ -420,7 +423,7 @@ def long_cut(argv):
             last[:] = [t or last[0], int(f * 20)]
             print(f"[{f * 100:3.0f}%] {last[0]}", flush=True)
     try:
-        r = LC.build(a.project, least=max(0.5, a.least), sure=a.sure, say=say)
+        r = LC.build(a.project, least=max(0.5, a.least), sure=a.sure, say=say, around=min(30.0, max(0.0, a.around)) if a.scenes_only else None)
     except (RuntimeError, ValueError, KeyError, OSError) as e:
         print(str(e).splitlines()[0])
         return 1

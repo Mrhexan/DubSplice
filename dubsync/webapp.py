@@ -636,7 +636,7 @@ class Queue:
 
         def run(P):
             try:
-                r = LC.build(e["project"], sure=bool(q.get("sure")), say=P)
+                r = LC.build(e["project"], sure=bool(q.get("sure")), say=P, around=2.0 if q.get("scenes") else None)
             except ValueError as x:
                 raise D.DvdError(str(x)) from None
             return dict(name=os.path.basename(r["out"]), text=LC.told(r))

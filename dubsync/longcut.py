@@ -312,6 +312,18 @@ def timeline(xs, dur, fps):
     return out
 
 
+def reel(xs, dur, fps, around):
+    """Nur die zusätzlichen Szenen hintereinander, mit so vielen Sekunden Film davor und danach. Wie timeline"""
+    out, n = [], 0
+    for k, x in enumerate(xs):
+        for kind, a, b in (("ref", max(0.0, x["cut"] - around), x["cut"]), ("adj", x["u"], x["v"]), ("ref", x["cut"], min(dur, x["cut"] + around))):
+            m = int(round((b - a) * float(fps)))
+            if m > 0:
+                out.append(dict(kind=kind, a=a, b=b, n0=n, n1=n + m, x=k if kind == "adj" else None, scene=k))
+                n += m
+    return out
+
+
 def _video(p, line, xs, look, box, cols, out, say):
     fps = look["fps"]
     v = p["ie"]["video"][0]
@@ -464,8 +476,9 @@ def _moved(t, line, fps):
     return line[-1]["n1"] / fps
 
 
-def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, only=None):
+def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, only=None, around=None):
     """Lange Fassung schreiben. least: nur Szenen ab dieser Länge (s). sure: nur bildgenau verortete. only: (von, bis) der Referenz als Probe.
+    around: statt des ganzen Films nur die zusätzlichen Szenen als eigene Datei, mit so vielen Sekunden davor und danach und einem Kapitel je Szene.
     Rückgabe: dict(out, scenes, seconds, skipped, report)"""
     p = load(project)
     xs, _, _ = scenes(p, lambda f, t="": say(0.12 * f, t), least)
@@ -484,7 +497,7 @@ def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, 
     box, like = framing(got) if len(got) >= 8 else ((0.0, 0.0, 1.0, 1.0), 0.0)
     cols = colours(got, box, len(xs)) if got else [np.hstack([np.eye(3), np.zeros((3, 1))])] * len(xs)
     fps = float(look["fps"])
-    line = timeline(xs, p["data"]["E_dur"], look["fps"])
+    line = timeline(xs, p["data"]["E_dur"], look["fps"]) if around is None else reel(xs, p["data"]["E_dur"], look["fps"], around)
     if only:
         line = [s for s in line if s["b"] > only[0] and (s["kind"] == "adj" or s["a"] < only[1])]
         line[0].update(a=max(line[0]["a"], only[0]))
@@ -494,7 +507,7 @@ def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, 
             k = int(round((s["b"] - s["a"]) * fps))
             s.update(n0=n, n1=n + k)
             n += k
-    out = out or project[:-len(".dubsync.json")] + " - Lange Fassung.mkv"
+    out = out or project[:-len(".dubsync.json")] + (" - Lange Fassung.mkv" if around is None else " - Zusätzliche Szenen.mkv")
     tmp = tempfile.mkdtemp(prefix="_lang_", dir=os.path.dirname(os.path.abspath(out)))
     try:
         vid = os.path.join(tmp, "bild.mkv")
@@ -524,7 +537,10 @@ def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, 
         chap = os.path.join(tmp, "kapitel.txt")
         with open(chap, "w", encoding="utf-8") as f:
             f.write(";FFMETADATA1\n")
-            for c in p["ie"]["chapters"] if not only else []:
+            for k, x in enumerate(xs) if around is not None else []:
+                own = [s for s in line if s["scene"] == k]
+                f.write(f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={int(own[0]['n0'] / fps * 1000)}\nEND={int(own[-1]['n1'] / fps * 1000)}\ntitle=Szene {k + 1}, im Film bei {ff.fmt_time(x['cut'], ms=False)}\n")
+            for c in p["ie"]["chapters"] if not only and around is None else []:
                 a, b = (_moved(max(0.0, c[x] - p["oe"]), line, fps) for x in ("start", "end"))
                 if b > a:
                     f.write(f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={int(a * 1000)}\nEND={int(b * 1000)}\ntitle={c['title']}\n")
@@ -534,11 +550,11 @@ def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, 
         cmd += ["-i", chap, "-i", p["ref"], "-map", "0:v"]
         for k in range(len(files)):
             cmd += ["-map", f"{k + 1}:a"]
-        subs = p["ie"]["subs"] if not only else []
+        subs = p["ie"]["subs"] if not only and around is None else []
         jump = "+".join(f"gte(TS*TB,{s['a']:.3f})*{s['n0'] / fps - s['a'] - (o['n0'] / fps - o['a'] if o else 0):.3f}" for o, s in _steps(line))
         for _ in subs[:1]:
             cmd += ["-map", f"{len(files) + 2}:s", "-c:s", "copy"] + (["-bsf:s", f"setts=ts='TS+({jump})/TB'"] if jump else [])
-        cmd += ["-map_chapters", str(len(files) + 1), "-map_metadata", "-1", "-c:v", "copy", "-c:a", "copy"]
+        cmd += ["-map_chapters", str(len(files) + 1), "-map_metadata:g", "-1", "-c:v", "copy", "-c:a", "copy"]
         other = TR.lang_name(p["job"].get("adj_lang") or "de")
         for k, (_, t) in enumerate(files):
             cmd += [f"-metadata:s:a:{k}", f"language={t['lang']}", f"-metadata:s:a:{k}", "title=" + ((t["title"] or TR.lang_name(TR.lang_from_tag(t["lang"]) or "en")) + ("" if k == 0 else f", eingesetzte Szenen {other}"))]
@@ -552,12 +568,14 @@ def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, 
     say(1.0, "Fertig")
     secs = sum((s["n1"] - s["n0"]) / fps for s in line if s["kind"] == "adj")
     where = [dict(at=_out_at(line, k, fps), secs=x["v"] - x["u"], sure=x["sure"] and x["exact"] >= 2) for k, x in enumerate(xs)]
-    return dict(out=out, scenes=len(xs), seconds=secs, skipped=len(skipped), where=where, like=like, dur=line[-1]["n1"] / fps)
+    return dict(out=out, reel=around is not None, scenes=len(xs), seconds=secs, skipped=len(skipped), where=where, like=like, dur=line[-1]["n1"] / fps)
 
 
 def told(r):
     """Das Ergebnis in einem Satz"""
     n, m = r["scenes"], sum(not w["sure"] for w in r["where"])
+    if r["reel"]:
+        return f"{n} zusätzliche Szene{'n' if n != 1 else ''} als eigene Datei gespeichert, zusammen {ff.fmt_time(r['seconds'], ms=False)}. Die Kapitel nennen die Stelle im Film."
     return (f"{n} Szene{'n' if n != 1 else ''} eingesetzt, zusammen {ff.fmt_time(r['seconds'], ms=False)}. Der Film ist jetzt {ff.fmt_time(r['dur'], ms=False)} lang."
             + (f" Bei {m} davon ließ sich der Schnitt nicht auf das Bild genau bestimmen." if m else "") + (f" {r['skipped']} unsichere blieben draußen." if r["skipped"] else ""))
 
