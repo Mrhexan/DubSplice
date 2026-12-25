@@ -181,7 +181,8 @@ Beispiele für die Kommandozeile:
 - Rechnet fertige Filme nach: Kommt mit dieser Programmfassung noch dieselbe Schnittliste heraus? (`--golden`)
 - Zeigt, welche Tonquelle zu welchem Film passt (`--fit-matrix`)
 - **Lange Fassung:** setzt Szenen, die es nur in der anderen Fassung gibt, samt Bild und Ton in den fertigen Film ein, bildgenau und mit angeglichenem Ausschnitt und Farben. Der ganze Film wird dafür neu kodiert (`--long-cut`). Die Szenen gibt es auch als eigene Datei, ein Kapitel je Szene (`--scenes-only`)
-- **Filmbestand:** merkt sich Filme aus beliebig vielen Ordnern und Festplatten und schlägt vor, welche zwei Dateien zusammen einen Film mit beiden Sprachen ergeben, auch bei völlig verschiedenen Namen (`--stock-read`, `--stock-pairs`, `--stock-list`)
+- **Filmbestand:** merkt sich Filme aus beliebig vielen Ordnern und Festplatten und schlägt vor, welche zwei Dateien zusammen einen Film mit beiden Sprachen ergeben, auch bei völlig verschiedenen Namen (`--stock-read`, `--stock-pairs`, `--stock-list`). Vergleicht Fassungen desselben Films, warnt vor beschädigten Dateien und rechnet auf Wunsch alle sicheren Paare über Nacht (`--stock-versions`, `--stock-run`)
+- Sagt schon vor dem Rechnen, wie viel im Original bleiben wird und ob es sich lohnt (`--check-pair`)
 - Behält Ordner im Blick: beschädigte, veränderte, verschwundene und doppelte Dateien, und Namen, die nicht stimmen (`--archive`). Der Bestand lässt sich danach auch ohne Laufwerk durchsuchen (`--catalog`)
 - Findet denselben Film unter verschiedenen Namen (`--same-films`)
 - Hält den Rechner wach, solange gerechnet wird, und beginnt Aufträge auf Wunsch nur nachts

@@ -1452,12 +1452,12 @@ async function drawPlaces() {
   $("sk-places").replaceChildren(...places.map(p => h("li", {}, h("span", {}, p.path, h("span", { className: "soft" }, ` ${p.films === 1 ? "1 Film" : p.films + " Filme"}${p.here ? "" : ", nicht angeschlossen"}`)),
     h("button", { type: "button", title: "Aus dem Bestand nehmen, die Dateien bleiben", onclick: attempt(async () => { await post("stock_forget", { folder: p.path }); await drawPlaces(); }) }, "Vergessen"))));
   $("sk-read").textContent = places.length && !$("sk-folder").value ? "Alle auffrischen" : "Einlesen";
-  $("sk-pairs").disabled = !places.length || !$("sk-busy").hidden;
+  for (const id of ["sk-pairs", "sk-news", "sk-versions"]) $(id).disabled = !places.length || !$("sk-busy").hidden;
   if (!$("sk-lang").options.length) $("sk-lang").replaceChildren(...conf.langs.map(([c, n]) => h("option", { value: c, selected: c === lang.de }, n)));
 }
 async function stock(what, done, running) {
-  $("sk-error").textContent = ""; $("sk-text").textContent = "Startet …"; $("sk-read").disabled = $("sk-pairs").disabled = true; $("sk-busy").hidden = $("sk-stop").hidden = false;
-  try { done(await (running ? follow($("sk-bar"), $("sk-text")) : side("stock", { what, folder: $("sk-folder").value, lang: $("sk-lang").value, eye: $("sk-eye").checked }, $("sk-bar"), $("sk-text")))); }
+  $("sk-error").textContent = ""; $("sk-text").textContent = "Startet …"; for (const id of ["sk-read", "sk-pairs", "sk-news", "sk-versions"]) $(id).disabled = true; $("sk-all").hidden = true; $("sk-busy").hidden = $("sk-stop").hidden = false;
+  try { done(await (running ? follow($("sk-bar"), $("sk-text")) : side("stock", { what, folder: $(what === "imdb" ? "sk-imdb" : "sk-folder").value, lang: $("sk-lang").value, eye: $("sk-eye").checked }, $("sk-bar"), $("sk-text")))); }
   catch (e) { $("sk-error").textContent = e.message; }
   $("sk-read").disabled = false; $("sk-busy").hidden = $("sk-stop").hidden = true;
   await drawPlaces().catch(() => {});
@@ -1474,22 +1474,41 @@ const stockPairs = r => {
     const use = h("button", { type: "button", className: "primary", disabled: !p.here || p.disc, onclick: attempt(async () => {
       lang.de = p.langs[0]; lang.en = p.langs[1] || lang.en; openMode("adapt"); await choose("en", p.ref); await choose("de", p.adj);
     }) }, "Übernehmen");
-    return h("li", {}, h("h3", {}, p.name), h("p", {}, `${p.langs.map(names).join(" und ")}, Passung ${p.fit} %${p.sure ? "" : ", bitte prüfen"}${p.how === "Bild" ? ", am Bild erkannt" : ""}`),
+    return h("li", {}, h("h3", {}, p.name), p.also.length ? h("p", { className: "soft" }, p.also.join(", ")) : "", h("p", {}, `${p.langs.map(names).join(" und ")}, Passung ${p.fit} %${p.sure ? "" : ", bitte prüfen"}${p.how === "Bild" ? ", am Bild erkannt" : ""}`),
       h("dl", {}, h("dt", {}, "Bild und Originalton"), h("dd", {}, p.ref, h("div", { className: "soft" }, p.ref_text)),
         h("dt", {}, `Ton in ${names(p.langs[0])}`), h("dd", {}, p.adj, h("div", { className: "soft" }, p.adj_text)),
         ...(p.more.length && !p.done ? [h("dt", {}, "Auch möglich"), h("dd", {}, ...p.more.map(x => h("div", {}, x)))] : []),
+        ...(p.warn.length ? [h("dt", {}, "Achtung"), h("dd", { className: "error" }, ...p.warn.map(x => h("div", {}, x)))] : []),
         ...(p.done ? [h("dt", {}, "Schon fertig"), h("dd", {}, p.done)] : [])),
       p.done ? "" : h("div", { className: "row" }, use, h("span", { className: "soft" }, !p.here ? "Eine Festplatte ist gerade nicht angeschlossen." : p.disc ? "DVD oder Blu-ray: Wähle sie unter „Neuer Film“, dort wird sie ausgelesen." : "")));
   };
-  $("sk-result").replaceChildren(open.length ? h("ul", { className: "duo" }, ...open.map(card)) : h("p", {}, "Keine neuen Paare gefunden."),
+  $("sk-result").replaceChildren(open.length ? h("ul", { className: "duo" }, ...open.map(card)) : h("p", {}, r.news ? "Nichts Neues seit dem letzten Mal." : "Keine neuen Paare gefunden."),
+    ...((stockOpen = open.filter(p => p.sure && p.here && !p.disc).map(p => ({ ref: p.ref, adj: p.adj }))), ($("sk-all").hidden = stockOpen.length < 2), []),
     done.length ? h("details", {}, h("summary", {}, `Schon fertig (${done.length})`), h("ul", { className: "duo" }, ...done.map(card))) : "");
 };
+const stockVersions = r => $("sk-result").replaceChildren(r.versions.length ? h("ul", { className: "duo" }, ...r.versions.map(g => h("li", {}, h("h3", {}, g.name),
+  h("ul", { className: "lines" }, ...g.films.map(f => h("li", {}, f.path, h("div", { className: "soft" }, f.text + (f.here ? "" : ", nicht angeschlossen")), f.best.length ? h("strong", {}, f.best.join(", ")) : "",
+    f.copies.length ? h("div", { className: "soft" }, `Dieselbe Datei noch einmal: ${f.copies.join(", ")}`) : ""))),
+  ...g.tips.map(t => h("p", {}, t))))) : h("p", {}, "Kein Film liegt in mehreren Fassungen vor."));
+$("sk-news").addEventListener("click", () => stock("news", stockPairs));
+$("sk-imdb-go").addEventListener("click", () => stock("imdb", stockRead));
+$("sk-versions").addEventListener("click", () => stock("versions", stockVersions));
+let stockOpen = [];
+$("sk-queue").addEventListener("click", async () => {
+  $("sk-error").textContent = "";
+  try {
+    const a = await post("pairs_add", { pairs: stockOpen, out: $("sk-out").value, settings: settingsNow() });
+    $("sk-all").hidden = true;
+    $("sk-result").replaceChildren(h("p", {}, a.added === 1 ? "Ein Film wurde eingereiht." : `${a.added} Filme wurden eingereiht.`), ...a.errors.map(t => h("p", { className: "error" }, t)));
+    await poll();
+  } catch (e) { $("sk-error").textContent = e.message; }
+});
 $("sk-read").addEventListener("click", () => stock("read", stockRead));
 $("sk-pairs").addEventListener("click", () => stock("pairs", stockPairs));
 // Läuft noch etwas vom letzten Besuch? Dann wieder anzeigen
 async function stockResume() {
   const s = await get("side");
-  if (s.running && s.what === "Filmbestand" && $("sk-busy").hidden) stock("", r => (r.pairs ? stockPairs : stockRead)(r), true);
+  if (s.running && s.what === "Filmbestand" && $("sk-busy").hidden) stock("", r => (r.pairs ? stockPairs : r.versions ? stockVersions : stockRead)(r), true);
 }
 let stockTimer;
 $("sk-find").addEventListener("input", () => { clearTimeout(stockTimer); stockTimer = setTimeout(attempt(async () => {

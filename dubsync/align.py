@@ -271,6 +271,77 @@ UNIFY_MAX = 0.6     # s: nur so kleine Versatzunterschiede zwischen Nachbarberei
 UNIFY_CAND = 30     # Suchrand in Frames (±0,3 s) für den Ton-/Bild-Versatz eines Bereichs
 
 
+def anchors(CE, CG, maxshift, step=8.0):
+    """Schnelle Übersicht über den ganzen Film: [(Zeit, Versatz)] in s, nur wo zwei benachbarte Stücke denselben Versatz bestätigen"""
+    n, W = CE.shape[1], A.CHUNK
+    pos = np.arange(0, max(1, n - W), int(step * A.FPS))
+
+    def one(p):
+        c = A._chunk(CE, int(p))
+        r = A.ncc_search(c, CG, int(p) - maxshift, int(p) + maxshift) if c is not None else None
+        return (p, r[0] - p, r[1]) if r else None
+    with ThreadPoolExecutor(A._workers()) as ex:
+        got = [x for x in ex.map(one, pos) if x and x[2] >= A.THR]
+    out = []
+    for i, (p, d, _) in enumerate(got):
+        near = [q for q in got[max(0, i - 3):i + 4] if q[0] != p and abs(q[0] - p) <= 3.1 * step * A.FPS]
+        if any(abs(q[1] - d) <= A.TOL + 2 for q in near):
+            out.append(((p + W / 2) / A.FPS, d / A.FPS))
+    return out
+
+
+def forecast(points, E_dur, G_dur):
+    """Prognose aus den Versatzsprüngen: Springt der Versatz zurück, hat die Referenz dort mehr, und das bleibt im Original.
+    Rückgabe: dict(orig = Sekunden im Original, extra = nicht gebrauchte Sekunden, cuts = Zahl der Wechsel, seen = Anteil des Films, für den das belegt ist, worth) oder None"""
+    if len(points) < 8:
+        return None
+    runs = []                                       # Stücke mit gleichem Versatz: [Versatz, Punkte]
+    for t, d in points:
+        if runs and abs(d - runs[-1][0]) < 0.5:
+            runs[-1][1].append(t)
+            runs[-1][0] = d
+        else:
+            runs.append([d, [t]])
+    k = 1
+    while k < len(runs) - 1:                        # kurz hin und wieder zurück: wiederkehrende Musik, kein anderer Schnitt
+        a, b, c = runs[k - 1:k + 2]
+        if len(b[1]) <= 5 and abs(a[0] - c[0]) < 0.6 * min(abs(b[0] - a[0]), abs(b[0] - c[0])):
+            del runs[k]
+            if abs(a[0] - c[0]) < 0.5:
+                a[1] += c[1]
+                a[0] = c[0]
+                del runs[k]
+            k = max(1, k - 1)
+        else:
+            k += 1
+    for end in (0, -1):                             # ein einzelner Ausreißer ganz am Rand
+        while len(runs) > 2 and len(runs[end][1]) <= 2 and abs(runs[end][0] - runs[1 if end == 0 else -2][0]) > 60:
+            del runs[end]
+    t, d = np.array([(x, r[0]) for r in runs for x in r[1]]).T
+    orig = min(t[0], max(0.0, -d[0])) + min(E_dur - t[-1], max(0.0, E_dur + d[-1] - G_dur))
+    extra = max(0.0, d[0]) + max(0.0, G_dur - E_dur - d[-1])
+    cuts = 0
+    for a, b, u, v in zip(d, d[1:], t, t[1:]):
+        if abs(b - a) < 0.5:
+            continue
+        cuts += 1
+        orig += min(v - u, max(0.0, a - b))         # umgestellte Szenen springen weit zurück, ohne dass etwas fehlt
+        extra += max(0.0, b - a)
+    orig = min(orig, E_dur)
+    seen = len({int(x // 60) for x in t}) / max(1, int(np.ceil(E_dur / 60)))
+    share = orig / E_dur
+    worth = "gut" if share < 0.05 else "mittel" if share < 0.2 else "schlecht"
+    return dict(orig=float(orig), extra=float(extra), cuts=cuts, seen=float(seen), share=float(share), worth=worth)
+
+
+def forecast_text(f, other="der anzupassenden Fassung"):
+    if f is None:
+        return "Wie viel davon in der neuen Sprache läuft, lässt sich vorab nicht sagen: Beide Fassungen haben zu wenig gemeinsame Geräusche."
+    word = {"gut": "Das lohnt sich.", "mittel": "Das geht, einige Szenen bleiben aber im Original.", "schlecht": "Überlege dir das: Ein großer Teil bleibt im Original, der Ton wechselt oft."}[f["worth"]]
+    return (f"Prognose: Etwa {ff.fmt_time(f['orig'], ms=False)} bleiben im Original ({100 * f['share']:.0f} %), {f['cuts']} Schnitte sind anders" +
+            (f", {ff.fmt_time(f['extra'], ms=False)} gibt es nur in {other}" if f["extra"] >= 20 else "") + f". {word}")
+
+
 def check_pair(en_path, en_track, de_path, de_track, progress=None, maxshift_min=15.0):
     """Schnelltest vor dem Auftrag, etwa 20 s: Sind das zwei Fassungen desselben Films?
     Rückgabe: dict(verdict="same"|"different"|"unsure", hit, n, text, tempo)."""
@@ -313,8 +384,14 @@ def check_pair(en_path, en_track, de_path, de_track, progress=None, maxshift_min
     fit = dict(ton=int(round(sound)), länge=int(round(length)), gesamt=int(round((0.75 * sound + 0.25 * length) if v != "different" else 0.3 * sound)))
     if v != "different":
         text += f" Passung {fit['gesamt']} % (Ton {fit['ton']} %, Länge {fit['länge']} %)."
+    look = None
+    if v == "same":
+        P(0.92, "Prognose wird berechnet")
+        G = CG if r == 1 else A._resample_feat(CG, r)
+        look = forecast(anchors(CE, G, int(max(maxshift_min * 60, abs(CE.shape[1] - G.shape[1]) / A.FPS + 120) * A.FPS)), CE.shape[1] / A.FPS, G.shape[1] / A.FPS)
+        text += " " + forecast_text(look)
     P(1.0, "Fertig")
-    return dict(verdict=v, hit=hit, n=n, text=text, tempo=round(r, 6), fit=fit)
+    return dict(verdict=v, hit=hit, n=n, text=text, tempo=round(r, 6), fit=fit, forecast=look)
 
 
 def _run_curves(R, FEf, FGf, vE, vG, cand):

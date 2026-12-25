@@ -46,7 +46,7 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `POST cuts` | Schnittbericht zu einem fertigen Film (`id`, `texts`) |
 | `POST repair` | Den zuletzt geprüften Film als Auftrag zum Reparieren einreihen |
 | `POST collection` | Werkzeuge für Ordner (`what`: archive, catalog, doctor, same, matrix, find; `folder`, `folder2`, `text`) |
-| `GET stock`, `POST stock` | Filmbestand: Ordner darin; einlesen und Paare vorschlagen (`what`: read, pairs; `folder`, `lang`, `eye`). Ergebnis über `GET side` |
+| `GET stock`, `POST stock` | Filmbestand: Ordner darin; einlesen und Paare vorschlagen (`what`: read, pairs, news, versions, imdb; `folder`, `lang`, `eye`). Ergebnis über `GET side` |
 | `POST stock_find`, `stock_forget` | Bestand durchsuchen (`text`), Ordner herausnehmen (`folder`) |
 | `POST subs` | Untertitel ausrichten und prüfen (`film`, `paths`). Ergebnis über `GET side` |
 | `POST markers` | Befunde als Marker-Datei (`id`, `kind`: audacity, edl oder csv) |

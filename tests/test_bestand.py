@@ -14,9 +14,10 @@ class Bestand(Fall):
         p = mock.patch.dict(os.environ, APPDATA=self.path("app"), HOME=self.path("heim"))
         p.start()
         self.addCleanup(p.stop)
-        q = mock.patch.object(S, "SHORT", 60)
-        q.start()
-        self.addCleanup(q.stop)
+        for name, v in (("SHORT", 60), ("LONGER", 20)):
+            q = mock.patch.object(S, name, v)
+            q.start()
+            self.addCleanup(q.stop)
 
     def movie(self, folder, name, sound, lang, height=90, tempo=1.0):
         """Kleiner Film mit stehendem Bild. tempo > 1: läuft schneller (PAL)"""
@@ -74,10 +75,104 @@ class Bestand(Fall):
             os.makedirs(os.path.dirname(self.path("o", p)), exist_ok=True)
             with open(self.path("o", p), "wb") as f:
                 f.write(b"x")
-        self.assertEqual([os.path.basename(p) for p in S.find(self.path("o"))], ["DVD", "Film.mkv"])
-        r = S.read([self.path("o")], langs=False)                       # beides unlesbar: gemeldet, nicht abgebrochen
-        self.assertEqual((r["new"], len(r["bad"])), (2, 2))
+        self.assertEqual([os.path.basename(p) for p in S.find(self.path("o"))], ["DVD", "Film.mkv", "Serie.S01E02.mkv"])
+        r = S.read([self.path("o")], langs=False)                       # alles unlesbar: gemeldet, nicht abgebrochen
+        self.assertEqual((r["new"], len(r["bad"])), (3, 3))
         self.assertEqual(S.pairs("de"), [])
+
+    def test_folgen_einer_serie(self):
+        """Folgen sind gleich lang und heißen gleich: Nur dieselbe Folge wird verglichen."""
+        for k in (5, 6):
+            en, de = film(k)
+            self.movie("a", f"Show.S01E0{k}.1080p.mkv", en, "eng")
+            self.movie("b", f"Die.Show.1x0{k}.mkv", de, "ger")
+        S.read([self.path("a"), self.path("b")], langs=False)
+        with mock.patch.object(S, "_compare", wraps=S._compare) as c:
+            ps = S.pairs("de")
+        self.assertEqual({(os.path.basename(p["ref"]), os.path.basename(p["adj"])) for p in ps}, {("Show.S01E05.1080p.mkv", "Die.Show.1x05.mkv"), ("Show.S01E06.1080p.mkv", "Die.Show.1x06.mkv")})
+        self.assertEqual(c.call_count, 2)
+
+    def test_fassungen_vergleichen(self):
+        """Die längere Fassung hat das schlechtere Bild, eine Datei ist abgeschnitten."""
+        en, de = film(5)
+        scharf = self.movie("a", "Film.1990.1080p.mkv", en[:120 * SR], "eng", 720)
+        lang = self.movie("a", "Film.1990.VHS.mkv", de, "ger")
+        self.movie("a", "Anderer.1991.mkv", film(6)[0], "eng")
+        kaputt = self.movie("b", "Film.1990.defekt.mkv", en, "eng")
+        os.truncate(kaputt, os.path.getsize(kaputt) // 2)
+        shutil.copy2(scharf, self.path("b", "Kopie (1990).mkv"))
+        r = S.read([self.path("a"), self.path("b")], langs=False)
+        self.assertEqual([n for n, w in r["bad"] if w.startswith(S.DAMAGED)], ["Film.1990.defekt.mkv"])
+        g, = S.versions()
+        by = {x["path"]: x for x in g["films"]}
+        self.assertEqual(set(by), {scharf, lang, kaputt} if scharf in by else {os.path.realpath(self.path("b", "Kopie (1990).mkv")), lang, kaputt})
+        self.assertIn("bestes Bild", next(x for p, x in by.items() if p not in (lang, kaputt))["best"])
+        self.assertTrue(by[lang]["best"][0].startswith("am längsten"))
+        self.assertTrue(any("Lange Fassung" in t for t in g["tips"]))
+        self.assertTrue(any("defekt" in t and "Besser" in t for t in g["tips"]))
+        self.assertIn("Dieselbe Datei noch einmal", S.tell_versions(g))
+        self.assertEqual(S.versions(), [g])                             # beim zweiten Mal aus dem Gedächtnis
+
+    def test_neues_und_nachtlauf(self):
+        en, de = film(5)
+        self.movie("a", "Film.1990.mkv", en, "eng")
+        self.assertFalse(S.add(self.path("a", "Film.1990.mkv")))        # ohne Bestand passiert nichts
+        S.read([self.path("a")], langs=False)
+        self.assertEqual(S.news("de"), [])
+        self.movie("a", "Dub.1990.mkv", de, "ger")
+        p, = S.news("de")
+        self.assertEqual(S.news("de"), [])                              # nur einmal gemeldet
+
+        def work(x, out):
+            if x["name"] == "kaputt":
+                raise RuntimeError("geht nicht")
+            f = os.path.join(out, "Fertig (1990).mkv")
+            ffmpeg("-i", x["ref"], "-i", x["adj"], "-map", "0", "-map", "1:a", "-c", "copy", f)
+            return dict(output=f, grade=dict(total=91), why="Alles in Ordnung")
+        os.makedirs(self.path("fertig"))
+        u = S.night([p, dict(p, name="kaputt"), dict(p, sure=False), dict(p, done="x")], self.path("fertig"), work, spare=0, say=lambda t: None)
+        with open(u, encoding="utf-8") as f:
+            page = f.read()
+        self.assertIn("1 von 2 Filmen fertig", page)
+        self.assertIn(">91<", page)
+        self.assertIn("geht nicht", page)
+        self.assertTrue(S.add(self.path("fertig", "Fertig (1990).mkv")))
+        self.assertTrue(S.pairs("de")[0]["done"])
+        u = S.night([p], self.path("fertig"), work, spare=1e18, say=lambda t: None)
+        with open(u, encoding="utf-8") as f:
+            self.assertIn("Speicherplatz wird knapp", f.read())
+
+    def test_titel_aus_den_imdb_listen(self):
+        """Zwei Dateien mit ganz verschiedenen Namen sind laut Liste derselbe Film."""
+        import gzip
+        from dubsync import imdb
+        os.makedirs(self.path("imdb"))
+
+        def tsv(name, head, rows):
+            with gzip.open(self.path("imdb", name), "wt", encoding="utf-8") as f:
+                f.write("\n".join("\t".join(r) for r in [head, *rows]) + "\n")
+        N = "\\N"
+        with self.assertRaisesRegex(ValueError, "title.basics.tsv.gz"):
+            imdb.load(self.path("imdb"))
+        tsv("title.basics.tsv.gz", ["tconst", "titleType", "primaryTitle", "originalTitle", "isAdult", "startYear", "endYear", "runtimeMinutes", "genres"],
+            [["tt1", "movie", "The Apostate", "Michael Angel", "0", "1998", N, "94", "Thriller"], ["tt2", "tvEpisode", "The Apostate", "The Apostate", "0", "2001", N, "45", "Drama"],
+             ["tt3", "movie", "Apostate", "Apostate", "0", "2015", N, "80", "Horror"]])
+        tsv("title.akas.tsv.gz", ["titleId", "ordering", "title", "region", "language", "types", "attributes", "isOriginalTitle"],
+            [["tt1", "1", "Im Namen des Mörders", "DE", N, "imdbDisplay", N, "0"], ["tt1", "2", "Az aposztata", "HU", N, "imdbDisplay", N, "0"]])
+        self.assertIsNone(imdb.lookup("The Apostate", "1998"))
+        self.assertEqual(imdb.load(self.path("imdb")), 2)
+        self.assertEqual(imdb.lookup("The Apostate", "2000", 94 * 60)["id"], "tt1")
+        self.assertEqual(imdb.lookup("Michael Angel - Im Namen des Mörders", "1998")["id"], "tt1")
+        self.assertEqual(imdb.lookup("im namen des moerders", "")["de"], "Im Namen des Mörders")
+        self.assertIsNone(imdb.lookup("Ganz anderer Film", "1998"))
+        en, de = film(5)
+        self.movie("a", "The.Apostate.2000.mkv", en, "eng")
+        self.movie("b", "Im.Namen.des.Mörders.1998.mkv", de, "ger")
+        S.read([self.path("a"), self.path("b")], langs=False)
+        with mock.patch.object(imdb, "TIME", 1.0):
+            p, = S.pairs("de")
+        self.assertEqual(p["name"], "The Apostate (1998)")
+        self.assertIn("Im Namen des Mörders", p["also"])
 
     def test_fremde_filme(self):
         a, b = (np.round(np.random.default_rng(k).standard_normal((30000, 8)) * 20).astype(np.int8) for k in (1, 2))

@@ -40,7 +40,7 @@ def main(argv=None):
         return join(argv[1:])
     if argv and argv[0] == "--golden":
         return golden(argv[1:])
-    if argv and argv[0] in ("--stock-read", "--stock-list", "--stock-pairs", "--stock-forget"):
+    if argv and argv[0] in ("--stock-read", "--stock-list", "--stock-pairs", "--stock-forget", "--stock-versions", "--stock-news", "--stock-run", "--imdb-load"):
         return stock(argv[0], argv[1:])
     if argv and argv[0] in ("--archive", "--fit-matrix", "--same-films", "--catalog", "--check-tools", "--backup", "--restore-backup"):
         return archive(argv[0], argv[1:])
@@ -474,7 +474,10 @@ def golden(argv):
 
 def stock(what, argv):
     """Filmbestand über mehrere Ordner und Festplatten: --stock-read [ORDNER …] (ohne Ordner: alle bekannten auffrischen) | --stock-list [SUCHWORTE] |
-    --stock-pairs [de] [--eye] (passende Fassungen vorschlagen, --eye auch am Bild suchen) | --stock-forget ORDNER"""
+    --stock-pairs [de] [--eye] (passende Fassungen vorschlagen, --eye auch am Bild suchen) | --stock-forget ORDNER |
+    --stock-versions (Fassungen desselben Films vergleichen) | --stock-news [de] (Ordner auffrischen, nur neue Paare nennen) |
+    --stock-run ZIELORDNER [de] [ZAHL] (alle sicheren Vorschläge nacheinander rechnen, höchstens ZAHL, mit Übersicht am Schluss) |
+    --imdb-load ORDNER (Titel aus title.basics.tsv.gz und title.akas.tsv.gz übernehmen, selbst zu laden von datasets.imdbws.com, nur für private Nutzung)"""
     from . import stock as ST
     last = []
 
@@ -494,6 +497,22 @@ def stock(what, argv):
         elif what == "--stock-pairs" and len([x for x in argv if x != "--eye"]) <= 1:
             lang = next((x for x in argv if x != "--eye"), "de")
             print("\n\n".join(map(ST.tell, ST.pairs(lang, say, "--eye" in argv))) or "Keine passenden Fassungen gefunden.")
+        elif what == "--imdb-load" and len(argv) == 1:
+            from . import imdb
+            print(f"{imdb.load(argv[0], say)} Filme übernommen. Die Listen in diesem Ordner werden nicht mehr gebraucht.")
+        elif what == "--stock-versions" and not argv:
+            print("\n\n".join(map(ST.tell_versions, ST.versions(say))) or "Kein Film liegt in mehreren Fassungen vor.")
+        elif what == "--stock-news" and len(argv) <= 1:
+            print("\n\n".join(map(ST.tell, ST.news(argv[0] if argv else "de", say))) or "Nichts Neues.")
+        elif what == "--stock-run" and argv and os.path.isdir(argv[0]) and all(x.isdigit() or len(x) == 2 for x in argv[1:]):
+            lang = next((x for x in argv[1:] if not x.isdigit()), "de")
+
+            def work(p, out):
+                r = main(["--en", p["ref"], "--de", p["adj"], "--out", out, "--out-name", safe_name(p["name"]), "--ref-lang", next((x for x in p["langs"] if x != lang), "en"), "--adj-lang", lang])
+                if not isinstance(r, dict):
+                    raise RuntimeError("Der Film ließ sich nicht rechnen.")
+                return dict(output=r["output"], grade=r.get("grade"), why=(r.get("ampel") or ("", ""))[1])
+            print("Übersicht: " + ST.night(ST.pairs(lang, say), argv[0], work, next((int(x) for x in argv[1:] if x.isdigit()), 20)))
         elif what == "--stock-forget" and len(argv) == 1:
             print(f"{ST.forget(argv[0])} Filme aus dem Bestand genommen. Die Dateien sind unverändert.")
         else:

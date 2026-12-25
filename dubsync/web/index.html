@@ -168,14 +168,19 @@
       <p class="soft">DubSplice merkt sich die Filme aus beliebig vielen Ordnern und Festplatten und findet am Ton heraus, welche zwei Dateien zusammen einen Film mit beiden Sprachen ergeben. Der Bestand bleibt auf diesem Rechner. Filme werden nur gelesen, etwa drei Sekunden je Film.</p>
       <ul id="sk-places" class="places"></ul>
       <div class="grid"><label class="wide">Ordner oder Festplatte hinzufügen <span class="with-button"><input type="text" id="sk-folder" spellcheck="false"><button type="button" data-pick="sk-folder">Wählen</button></span></label></div>
-      <div class="row"><button type="button" id="sk-read">Einlesen</button><button type="button" class="primary" id="sk-pairs">Paare vorschlagen</button>
+      <div class="row"><button type="button" id="sk-read">Einlesen</button><button type="button" class="primary" id="sk-pairs">Paare vorschlagen</button><button type="button" id="sk-news">Auffrischen, nur Neues zeigen</button><button type="button" id="sk-versions">Fassungen vergleichen</button>
         <label>Gesucht wird Ton in <select id="sk-lang"></select></label>
         <label title="Hilft bei stark gekürzten Fassungen ohne gemeinsamen Ton. Dauert ein bis zwei Minuten je Film."><input type="checkbox" id="sk-eye"> Auch am Bild suchen (langsam)</label><button type="button" id="sk-stop" hidden>Abbrechen</button></div>
       <p id="sk-error" class="error" role="alert"></p>
       <div id="sk-busy" role="status" hidden><p id="sk-text"></p><progress id="sk-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
       <div id="sk-result"></div>
+      <div id="sk-all" hidden><label class="wide">Zielordner für alle <span class="with-button"><input type="text" id="sk-out" spellcheck="false"><button type="button" data-pick="sk-out">Wählen</button></span></label>
+        <div class="row"><button type="button" id="sk-queue">Alle sicheren einreihen</button><span class="soft">Für die Nacht: Unter „Aufträge“ lässt sich die Rechenzeit eingrenzen. Die Noten stehen dort am Morgen bei jedem Film.</span></div></div>
       <label class="wide">Bestand durchsuchen, auch abgezogene Festplatten <input type="search" id="sk-find" spellcheck="false" placeholder="Titel, Jahr, Sprache oder Größe, zum Beispiel deutsch 1080p"></label>
       <ul id="sk-films" class="lines"></ul>
+      <details><summary>Titel aus den IMDb-Listen übernehmen</summary>
+        <p class="soft">Damit nennt der Bestand Originaltitel und deutschen Titel, ganz ohne Internet. IMDb stellt die Listen nur für private, nicht kommerzielle Nutzung bereit. Lade title.basics.tsv.gz und title.akas.tsv.gz selbst von datasets.imdbws.com und wähle den Ordner. Das Einlesen dauert einige Minuten.</p>
+        <div class="row"><span class="with-button"><input type="text" id="sk-imdb" spellcheck="false" aria-label="Ordner mit den IMDb-Listen"><button type="button" data-pick="sk-imdb">Wählen</button></span><button type="button" id="sk-imdb-go">Einlesen</button></div></details>
     </div>
 
     <div id="folders" class="card"><h2>Ganze Ordner anpassen</h2>

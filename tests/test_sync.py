@@ -218,6 +218,23 @@ class Sync(Fall):
                 self.assertLess(abs(self.at(r, 30)["d"]), 0.002)
 
 
+class Prognose(Fall):
+    def test_wie_viel_bleibt_im_original(self):
+        """40 s fehlen in der Mitte, 30 s gibt es zusätzlich, eine Szene ist umgestellt, dazu ein Fehltreffer durch wiederkehrende Musik."""
+        from dubsync.align import forecast, forecast_text
+        p = [(t, 2.0) for t in range(5, 1000, 8)] + [(t, -38.0) for t in range(1048, 2000, 8)] + [(t, -8.0) for t in range(2008, 3000, 8)]
+        p += [(t, -400.0) for t in range(3008, 3080, 8)] + [(t, -8.0) for t in range(3088, 3600, 8)]
+        p = [(t, 700.0) if t in (501, 509) else (t, d) for t, d in p]
+        f = forecast(p, 3600.0, 3592.0)
+        self.assertAlmostEqual(f["orig"], 40, delta=18)
+        self.assertEqual(f["cuts"], 4)
+        self.assertEqual(f["worth"], "gut")
+        self.assertIn("lohnt sich", forecast_text(f))
+        self.assertIsNone(forecast(p[:5], 3600.0, 3592.0))
+        q = forecast([(t, 0.0 if t < 900 else -1500.0) for t in [*range(5, 900, 8), *range(2408, 3600, 8)]], 3600.0, 2100.0)
+        self.assertEqual(q["worth"], "schlecht")
+
+
 class TonUeberMinuten(Fall):
     """Schwach vergleichbarer Ton, dazu ein Bild, das ständig um 80 ms springt."""
 

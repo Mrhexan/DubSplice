@@ -7,9 +7,11 @@ Bestand und lässt sich weiter durchsuchen.
 Der Fingerabdruck ist der Klangverlauf in acht Lagen, zehn Werte je Sekunde (rund 0,4 MB je Film). Verglichen werden 60 Stellen: Landen zwei aufeinander
 folgende 10-s-Stücke beim selben Versatz, ist es gemeinsamer Ton. An 36 echten Dateien kamen zusammengehörige auf 10 bis 24 Treffer, fremde auf höchstens 2."""
 import contextlib
+import html
 import json
 import os
 import re
+import shutil
 import sqlite3
 import threading
 import time
@@ -17,7 +19,8 @@ from concurrent.futures import as_completed, ThreadPoolExecutor
 
 import numpy as np
 
-from . import analysis as A, bluray as BR, branding as B, cache as CA, dvd as D, ff, library as LI, quality as QL, translate as TR
+from .season import episode_key
+from . import analysis as A, bluray as BR, branding as B, cache as CA, dvd as D, ff, imdb as IM, library as LI, quality as QL, translate as TR
 
 HZ, BANDS = 10, 8
 PIECE, SPOTS, BACK = 10, 60, 900        # s je Stück, geprüfte Stellen, so weit darf der Versatz reichen (s)
@@ -25,6 +28,8 @@ SURE, MAYBE = 4, 3                      # Treffer von 60
 PAL = 25025 / 24000
 SHORT = 1200                            # s: Kürzeres ist kein Film
 LENGTHS, LENGTHS_YEAR = 0.12, 0.45      # so weit dürfen die Laufzeiten auseinanderliegen, die zweite Zahl bei gleichem Jahr
+LONGER = 60                             # s: ab diesem Vorsprung gilt eine Fassung als länger
+DAMAGED = "beschädigt"
 MANY = 3000                             # ab so vielen möglichen Paaren zählt auch das Jahr aus dem Namen
 
 
@@ -39,7 +44,8 @@ def _db():
         create table if not exists films(path text primary key, place text, size integer, mtime integer, sign text, dur real, height integer, codec text, rate real,
             audio text, subs text, langs text, heard integer, title text, year text, note text, print blob);
         create index if not exists films_sign on films(sign);
-        create table if not exists same(a text, b text, how text, hit integer, n integer, tempo real, primary key(a, b, how));""")
+        create table if not exists same(a text, b text, how text, hit integer, n integer, tempo real, primary key(a, b, how));
+        create table if not exists meta(key text primary key, value text);""")
     return c
 
 
@@ -55,22 +61,20 @@ def _open():
 
 # ---------------------------------------------------------------------------- Einlesen
 def find(folder):
-    """Filme eines Ordners in jeder Tiefe: Dateien und ganze DVD- und Blu-ray-Ordner. Serienfolgen und Verweise bleiben weg."""
+    """Filme und Serienfolgen eines Ordners in jeder Tiefe: Dateien und ganze DVD- und Blu-ray-Ordner. Verweise und Testclips bleiben weg."""
     out, root = [], os.path.realpath(folder)
-    skip = set()
-    for d, subs, _ in os.walk(root):
+    for d, subs, fs in os.walk(root):
         up = {s.upper(): s for s in subs}
         if "VIDEO_TS" in up or "BDMV" in up:
             out.append(d)
             subs[:] = []
-            skip.add(d)
-        else:
-            subs[:] = sorted(s for s in subs if not s.startswith((".", "_", "$")) and s.upper() != "SYSTEM VOLUME INFORMATION")
-    for p in LI.films(root, deep=99):
-        d = os.path.dirname(p)
-        if os.path.islink(p) or any(d == s or d.startswith(s + os.sep) for s in skip) or re.fullmatch(r"(?i)(vts_\d\d_\d|video_ts)\.vob|\d{5}\.m2ts", os.path.basename(p)):
             continue
-        out.append(p)
+        subs[:] = sorted(s for s in subs if not s.startswith((".", "_", "$")) and s.upper() != "SYSTEM VOLUME INFORMATION")
+        for n in fs:
+            p = os.path.join(d, n)
+            if os.path.splitext(n)[1].lower() in LI.VIDEO_EXT and not n.startswith(".") and "_Testclip" not in n and not re.search(r"(?i)(^|[ ._-])sample([ ._-]|$)", n) \
+                    and not os.path.islink(p) and not re.fullmatch(r"(?i)(vts_\d\d_\d|video_ts)\.vob|\d{5}\.m2ts", n):
+                out.append(p)
     return sorted(out)
 
 
@@ -103,7 +107,7 @@ def _stat(path):
 
 
 def sound_print(source):
-    """Klangverlauf als int8[Zeit, 8]. Lesefehler zählen hier nicht, dafür wird jede Datei nur einmal gelesen."""
+    """(Klangverlauf als int8[Zeit, 8], Zahl der Lesefehler, gelesene Länge in s). Jede Datei wird nur einmal gelesen."""
     st, xs = ff.PCMStream(ff.decode_cmd(source, 0, A.AN_SR, mono=True), 1, 1), []
     try:
         while not st.eof:
@@ -113,10 +117,11 @@ def sound_print(source):
     x = np.concatenate(xs)
     if len(x) < 4 * PIECE * A.AN_SR:
         raise RuntimeError("Der Ton lässt sich nicht lesen.")
+    bad = sum("non monotonically" not in t and "Last message repeated" not in t for t in st.errors().splitlines() if t.strip())
     F = A.features(x)
     k = A.FPS // HZ
     n = len(F) // k
-    return np.clip(np.round(F[:n * k].reshape(n, k, BANDS, -1).mean((1, 3)) * 12), -127, 127).astype(np.int8)
+    return np.clip(np.round(F[:n * k].reshape(n, k, BANDS, -1).mean((1, 3)) * 12), -127, 127).astype(np.int8), bad, len(x) / A.AN_SR
 
 
 _ear = threading.Lock()
@@ -138,7 +143,9 @@ def _read_one(path, langs):
         if info["duration"] < SHORT or not info["audio"] or not info["video"]:
             r["note"] = "ohne Ton" if not info["audio"] else "ohne Bild" if not info["video"] else "zu kurz für einen Film"
             return r
-        r["print"] = sound_print(src)
+        r["print"], bad, secs = sound_print(src)
+        if os.path.isfile(path) and (bad >= 20 or secs < 0.97 * info["duration"] - 5):
+            r["note"] = DAMAGED + (f": {ff.fmt_time(info['duration'] - secs, ms=False)} fehlen am Ende" if secs < 0.97 * info["duration"] - 5 else f": mindestens {bad} Lesefehler im Ton")
         for k, a in enumerate(r["audio"]):
             if not a["lang"] and langs and os.path.isfile(path) and k < 3:
                 with _ear:                          # ein Sprachmodell für alle
@@ -300,7 +307,7 @@ def name(x):
 
 def line(x):
     langs = ", ".join(TR.lang_name(a["lang"]) if a["lang"] else "unbekannt" for a in x["audio"]) or "kein Ton"
-    return f"{name(x)}: {picture(x)}, {ff.fmt_time(x['dur'] or 0, ms=False)}, Ton: {langs}"
+    return f"{name(x)}: {'BESCHÄDIGT, ' if (x.get('note') or '').startswith(DAMAGED) else ''}{picture(x)}, {ff.fmt_time(x['dur'] or 0, ms=False)}, Ton: {langs}"
 
 
 def picture(x):
@@ -409,6 +416,9 @@ def _by_eye(a, b, say):
 
 
 def _lengths(a, b):
+    ka, kb = episode_key(a["path"]), episode_key(b["path"])
+    if ka and kb and ka != kb or bool(ka) != bool(kb) and (ka or kb)[0] and max(a["dur"], b["dur"]) < 4200:     # Folgen einer Serie sind alle gleich lang
+        return False
     gap = min(abs(a["dur"] * r / b["dur"] - 1) for r in (1.0, PAL, 1 / PAL))
     return gap <= (LENGTHS_YEAR if a["year"] and a["year"] == b["year"] else LENGTHS)
 
@@ -419,54 +429,64 @@ def _rank(x):
     return (h // 100, (x["rate"] or 6e6) * {"hevc": 2, "av1": 2.5, "h264": 1.5}.get(x["codec"], 1))
 
 
+def _known(c):
+    return {(r["a"], r["b"], r["how"]): (r["hit"], r["n"], r["tempo"]) for r in c.execute("select * from same")}
+
+
+def _measure(c, want, old, got, say):
+    """Paare [(a, b)] am Ton vergleichen, Bekanntes nicht noch einmal. Füllt got[(Kennung a, Kennung b)] = (Treffer, geprüft, Tempo, "Ton")"""
+    by_ref, count = {}, 0
+    for r, d in want:
+        k = (r["sign"], d["sign"], "Ton")
+        if k in old:
+            got[k[:2]] = (*old[k], "Ton")
+        else:
+            by_ref.setdefault(r["sign"], (r, []))[1].append(d)
+            count += 1
+
+    def work(x):
+        r, ds = x
+        test, res = _compare(r["print"]), []
+        for d in ds:
+            if ff.CANCEL.is_set():
+                return r, None
+            res.append((d, test(d["print"])))
+        return r, res
+    n = 0
+    with ThreadPoolExecutor(min(6, max(2, ff.cores() // 2))) as ex:
+        for r, res in ex.map(work, by_ref.values()):
+            if res is None:
+                raise ff.Cancelled()
+            for d, v in res:
+                got[r["sign"], d["sign"]] = (*v, "Ton")
+                c.execute("insert or replace into same values(?, ?, 'Ton', ?, ?, ?)", (r["sign"], d["sign"], *v))
+            c.commit()
+            n += len(res)
+            say(n / count, f"{n} von {count} möglichen Paaren am Ton verglichen")
+
+
+def _unique(fs):
+    """Derselbe Inhalt an zwei Orten zählt einmal, der erreichbare Ort zuerst"""
+    one = {}
+    for x in fs:
+        if x["print"] is not None and x["dur"] and (x["sign"] not in one or not os.path.exists(one[x["sign"]]["path"])):
+            one[x["sign"]] = x
+    return list(one.values())
+
+
 def pairs(lang="de", say=lambda f, t: None, eye=False):
     """Welche Dateien ergeben zusammen einen Film mit der Sprache lang und dem Originalton?
     Rückgabe: [dict(name, ref, adj, ref_text, adj_text, fit, sure, how, tempo, done, here, more)], das Sicherste zuerst."""
     with _open() as c:
-        fs = [x for x in _films(c, True) if x["print"] is not None and x["dur"]]
-        one = {}
-        for x in fs:                                # derselbe Inhalt an zwei Orten zählt einmal, der erreichbare Ort zuerst
-            if x["sign"] not in one or not os.path.exists(one[x["sign"]]["path"]):
-                one[x["sign"]] = x
-        fs = list(one.values())
+        fs = _unique(_films(c, True))
         dub = [x for x in fs if lang in x["langs"]]
         rest = [x for x in fs if lang not in x["langs"] and x["langs"]]
         both = [x for x in dub if len(x["langs"]) > 1]
         want = [(r, d) for d in dub for r in rest + [b for b in both if b is not d] if _lengths(r, d)]
         if len(want) > MANY:
             want = [(r, d) for r, d in want if not (r["year"] and d["year"]) or abs(int(r["year"]) - int(d["year"])) <= 2]
-        old = {(r["a"], r["b"], r["how"]): (r["hit"], r["n"], r["tempo"]) for r in c.execute("select * from same")}
-        got, todo = {}, []
-        for r, d in want:
-            k = (r["sign"], d["sign"], "Ton")
-            if k in old:
-                got[k[:2]] = (*old[k], "Ton")
-            else:
-                todo.append((r, d))
-
-        by_ref = {}
-        for r, d in todo:
-            by_ref.setdefault(r["sign"], (r, []))[1].append(d)
-
-        def work(x):
-            r, ds = x
-            test, res = _compare(r["print"]), []
-            for d in ds:
-                if ff.CANCEL.is_set():
-                    return r, None
-                res.append((d, test(d["print"])))
-            return r, res
-        n = 0
-        with ThreadPoolExecutor(min(6, max(2, ff.cores() // 2))) as ex:
-            for r, res in ex.map(work, by_ref.values()):
-                if res is None:
-                    raise ff.Cancelled()
-                for d, v in res:
-                    got[r["sign"], d["sign"]] = (*v, "Ton")
-                    c.execute("insert or replace into same values(?, ?, 'Ton', ?, ?, ?)", (r["sign"], d["sign"], *v))
-                c.commit()
-                n += len(res)
-                say(0.9 * n / len(todo), f"{n} von {len(todo)} möglichen Paaren am Ton verglichen")
+        old, got = _known(c), {}
+        _measure(c, want, old, got, lambda f, t: say(0.9 * f, t))
         if eye:
             lone = lambda x, i: not any(v[0] >= SURE for k, v in got.items() if k[i] == x["sign"])
             cand = [(r, d) for r in rest for d in dub if r["year"] and r["year"] == d["year"] and lone(r, 0) and lone(d, 1)
@@ -492,26 +512,171 @@ def pairs(lang="de", say=lambda f, t: None, eye=False):
         if not refs:
             continue
         ready = [by[r] for r in hits if lang in by[r]["langs"]] + ([d] if len(d["langs"]) > 1 else [])
-        ref = max(refs, key=lambda r: (os.path.exists(r["path"]), hits[r["sign"]][0] >= SURE, _rank(r)))
+        ref = max(refs, key=lambda r: (os.path.exists(r["path"]), not (r["note"] or "").startswith(DAMAGED), hits[r["sign"]][0] >= SURE, _rank(r)))
         if len(d["langs"]) > 1 and _rank(d)[0] >= _rank(ref)[0]:
             continue                                # hat schon beide Sprachen und ein mindestens so gutes Bild
         hit, n, tempo, how = hits[ref["sign"]]
         done = next((x for x in ready if _rank(x)[0] >= _rank(ref)[0]), None)
         titled = max((ref, d), key=lambda x: (bool(x["year"]) + (" " in x["title"]), len(x["title"])))
-        out.append(dict(name=name(titled), ref=ref["path"], adj=d["path"], ref_text=line(ref), adj_text=line(d), sure=hit >= SURE, how=how, hit=hit, n=n, tempo=round(tempo, 6),
-                        fit=int(round(100 * (1 - np.exp(-(hit / n) / 0.12)))), langs=[lang, *[x for x in ref["langs"] if x != lang]], done=done["path"] if done else "",
+        known = _title(titled) or _title(d) or _title(ref)
+        out.append(dict(name=f"{known['title']} ({known['year']})" if known else name(titled), also=[t for t in dict.fromkeys((known["de"], known["orig"])) if t and t != known["title"]] if known else [], ref=ref["path"], adj=d["path"], ref_text=line(ref), adj_text=line(d), sure=hit >= SURE, how=how, hit=hit, n=n, tempo=round(tempo, 6),
+                        fit=int(round(100 * (1 - np.exp(-(hit / n) / 0.12)))), warn=[f"{os.path.basename(x['path'])} ist {x['note']}" for x in (ref, d) if (x["note"] or "").startswith(DAMAGED)], langs=[lang, *[x for x in ref["langs"] if x != lang]], done=done["path"] if done else "",
                         here=os.path.exists(ref["path"]) and os.path.exists(d["path"]), more=[r["path"] for r in refs if r is not ref]))
     return sorted(out, key=lambda x: (bool(x["done"]), not x["sure"], not x["here"], -x["hit"]))
+
+
+def _title(x):
+    return IM.lookup(x["title"], x["year"], x["dur"])
 
 
 def tell(p):
     """Ein Vorschlag als Text"""
     langs = " + ".join(TR.lang_name(x) for x in p["langs"])
-    out = [f"{p['name']}: {langs}, Passung {p['fit']} % ({p['hit']} von {p['n']} Stellen am {p['how']})" + ("" if p["sure"] else ", unsicher"),
+    out = [f"{p['name']}{' / ' + ' / '.join(p['also']) if p['also'] else ''}: {langs}, Passung {p['fit']} % ({p['hit']} von {p['n']} Stellen am {p['how']})" + ("" if p["sure"] else ", unsicher"),
            f"   Bild und Originalton: {p['ref']}", f"   {TR.lang_name(p['langs'][0])}: {p['adj']}"]
-    out += [f"   Auch möglich: {x}" for x in p["more"]]
+    out += [f"   Auch möglich: {x}" for x in p["more"]] + [f"   Achtung: {x}" for x in p["warn"]]
     if p["done"]:
         out.append(f"   Schon fertig: {p['done']}")
     elif not p["here"]:
         out.append("   Eine der Festplatten ist gerade nicht angeschlossen.")
     return "\n".join(out)
+
+
+# ---------------------------------------------------------------------------- Fassungen desselben Films
+SOUND = {"truehd": 5, "flac": 5, "dts": 4, "eac3": 3, "ac3": 3, "aac": 2, "opus": 2, "mp2": 1, "mp3": 1}
+
+
+def versions(say=lambda f, t: None):
+    """Welche Dateien sind Fassungen desselben Films, und was kann welche am besten?
+    Rückgabe: [dict(name, films=[dict(path, text, best=[…], warn, here)], tips=[Text])], nur Filme mit mindestens zwei verschiedenen Dateien"""
+    words = lambda x: LI._words(x["title"])
+    with _open() as c:
+        everything = _films(c, True)
+        fs = _unique(everything)
+        want, old, got = [], _known(c), {}
+        for i, a in enumerate(fs):
+            for b in fs[:i]:                        # Name oder Jahr müssen passen. Paare mit ganz anderem Namen kennt der Bestand schon aus den Vorschlägen
+                if (words(a) & words(b) or a["year"] and a["year"] == b["year"]) and _lengths(a, b):
+                    want.append((a, b) if a["sign"] < b["sign"] else (b, a))
+        for a, b in want:                           # schon einmal in der anderen Richtung verglichen?
+            if (a["sign"], b["sign"], "Ton") not in old and (b["sign"], a["sign"], "Ton") in old:
+                hit, n, t = old[b["sign"], a["sign"], "Ton"]
+                old[a["sign"], b["sign"], "Ton"] = (hit, n, 1 / t)
+        _measure(c, want, old, got, say)
+        for (a, b, how), v in old.items():
+            if v[0] >= (1 if how == "Bild" else SURE):
+                got[a, b] = (*v, how)
+    root = {x["sign"]: x["sign"] for x in fs}
+
+    def top(k):
+        while root[k] != k:
+            k = root[k]
+        return k
+    tempo = {}
+    for (a, b), v in got.items():
+        if v[0] >= SURE and a in root and b in root:
+            root[top(a)] = top(b)
+            tempo[a, b] = v[2]
+    groups = {}
+    for x in fs:
+        groups.setdefault(top(x["sign"]), []).append(x)
+    out = []
+    for g in groups.values():
+        if len(g) < 2:
+            continue
+        pal = {x["sign"]: x["dur"] for x in g}                      # Laufzeit im Tempo der ersten Datei, sonst wirkt PAL kürzer
+        for (a, b), t in tempo.items():
+            if a in pal and b in pal and abs(t - 1) > 0.01:
+                slow, fast = (a, b) if t > 1 else (b, a)
+                if pal[fast] == next(x["dur"] for x in g if x["sign"] == fast):
+                    pal[fast] *= PAL
+        good = [x for x in g if not (x["note"] or "").startswith(DAMAGED)] or g
+        longest, sharp = max(good, key=lambda x: pal[x["sign"]]), max(good, key=_rank)
+        tone = lambda x: max(((a["channels"] or 0) >= 6, SOUND.get(a["codec"], 1), a["channels"] or 0) for a in x["audio"])
+        sound = max(good, key=tone)
+        best = {x["sign"]: [] for x in g}
+        second = sorted((pal[x["sign"]] for x in good), reverse=True)
+        if len(second) > 1 and second[0] - second[1] > LONGER:
+            best[longest["sign"]].append(f"am längsten (+{ff.fmt_time(second[0] - second[1], ms=False)})")
+        if len({_rank(x) for x in good}) > 1:
+            best[sharp["sign"]].append("bestes Bild")
+        if len({tone(x) for x in good}) > 1:
+            best[sound["sign"]].append("bester Ton")
+        tips = []
+        if longest is not sharp and best[longest["sign"]] and any("längsten" in b for b in best[longest["sign"]]):
+            tips.append("Die längste Fassung hat nicht das beste Bild. Mit „Lange Fassung“ lassen sich ihre zusätzlichen Szenen einsetzen.")
+        for x in g:
+            if (x["note"] or "").startswith(DAMAGED):
+                tips.append(f"{os.path.basename(x['path'])} ist {x['note']}." + (f" Besser: {sharp['path']}" if sharp is not x else ""))
+        named = max(g, key=lambda x: (bool(x["year"]) + (" " in x["title"]), len(x["title"])))
+        copies = lambda x: [y["path"] for y in everything if y["sign"] == x["sign"] and y["path"] != x["path"]]
+        out.append(dict(name=name(named), tips=tips, films=[dict(path=x["path"], text=line(x), best=best[x["sign"]], here=os.path.exists(x["path"]), copies=copies(x)) for x in sorted(g, key=_rank, reverse=True)]))
+    return sorted(out, key=lambda g: (not g["tips"], g["name"].lower()))
+
+
+def tell_versions(g):
+    out = [g["name"]]
+    for x in g["films"]:
+        out.append(f"   {x['path']}" + ("" if x["here"] else "  (nicht angeschlossen)") + f"\n      {x['text']}" + (f"  →  {', '.join(x['best'])}" if x["best"] else "") + (f"\n      Dieselbe Datei noch einmal: {', '.join(x['copies'])}" if x["copies"] else ""))
+    return "\n".join(out + [f"   Tipp: {t}" for t in g["tips"]])
+
+
+# ---------------------------------------------------------------------------- Von selbst
+def add(path):
+    """Einen eben fertigen Film aufnehmen, wenn es schon einen Bestand gibt."""
+    p = os.path.realpath(path)
+    known = places()
+    if not known or not os.path.isfile(p):
+        return False
+    place = max((x["path"] for x in known if p.startswith(x["path"].rstrip(os.sep) + os.sep)), key=len, default=None)
+    r = _read_one(p, False)
+    with _open() as c:
+        if place is None:
+            place = os.path.dirname(p)
+            c.execute("insert or ignore into places values(?, ?)", (place, time.time()))
+        _put(c, r, place)
+    return True
+
+
+def news(lang="de", say=lambda f, t: None):
+    """Bekannte Ordner auffrischen und nur melden, was seit dem letzten Mal neu passt. Rückgabe: [Vorschlag]"""
+    here = [p["path"] for p in places() if p["here"]]
+    if here:
+        read(here, lambda f, t: say(0.8 * f, t))
+    now = [p for p in pairs(lang, lambda f, t: say(0.8 + 0.2 * f, t)) if p["sure"] and not p["done"]]
+    key = lambda p: f"{p['ref']}|{p['adj']}"
+    with _open() as c:
+        row = c.execute("select value from meta where key='gesehen'").fetchone()
+        seen = set(json.loads(row["value"])) if row else set()
+        c.execute("insert or replace into meta values('gesehen', ?)", (json.dumps(sorted(seen | {key(p) for p in now})),))
+    return [p for p in now if key(p) not in seen]
+
+
+def night(ps, out_dir, work, most=20, spare=20e9, say=print):
+    """Vorgeschlagene Paare nacheinander rechnen: nur sichere, die es noch nicht gibt. work(Vorschlag, Zielordner) -> dict(output, grade, light, why).
+    Hört auf, wenn weniger als spare Bytes frei wären. Rückgabe: Pfad der Übersicht"""
+    rows, todo = [], [p for p in ps if p["sure"] and not p["done"] and p["here"]][:most]
+    for n, p in enumerate(todo, 1):
+        size = _stat(p["ref"])[1] if os.path.exists(p["ref"]) else 0
+        if shutil.disk_usage(out_dir).free < spare + 1.5 * size:
+            rows.append((p, None, "Übersprungen: Der Speicherplatz wird knapp."))
+            continue
+        say(f"[{n}/{len(todo)}] {p['name']}")
+        t = time.time()
+        try:
+            r = work(p, out_dir)
+            rows.append((p, dict(r, secs=time.time() - t), ""))
+        except ff.Cancelled:
+            rows.append((p, None, "Abgebrochen."))
+            break
+        except Exception as e:      # noqa: BLE001 – ein Film darf die Nacht nicht beenden
+            rows.append((p, None, ff.anon(str(e)).strip().splitlines()[0][:200] if str(e).strip() else type(e).__name__))
+    esc, mins = html.escape, lambda r: f"{r['secs'] / 60:.0f} min" if r else ""
+    body = "".join(f"<tr><td>{esc(p['name'])}</td><td class=n>{(r['grade'] or {}).get('total', '–') if r else '–'}</td><td>{esc(r['why'] if r else bad)}</td><td>{mins(r)}</td><td class=p>{esc(r['output'] if r else '')}</td></tr>"
+                   for p, r, bad in rows)
+    path = os.path.join(out_dir, f"DubSplice_Uebersicht_{time.strftime('%Y-%m-%d')}.html")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("<!doctype html><html lang=de><meta charset=utf-8><title>DubSplice Übersicht</title><style>body{font:16px/1.5 system-ui;margin:2rem auto;max-width:70rem;padding:0 1rem}table{border-collapse:collapse;width:100%}"
+                "td,th{padding:.5rem .6rem;border-bottom:1px solid #ccc;text-align:left;vertical-align:top}.n{font-weight:700;font-size:1.2rem}.p{overflow-wrap:anywhere;font-size:.85rem}</style>"
+                f"<h1>{sum(r is not None for _, r, _ in rows)} von {len(todo)} Filmen fertig</h1><table><tr><th>Film<th>Note<th>Ergebnis<th>Dauer<th>Datei</tr>{body}</table></html>")
+    return path

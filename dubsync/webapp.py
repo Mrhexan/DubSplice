@@ -25,7 +25,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, handoff as HO, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, techinfo as TI, titles as TT, transcript as TS, translate as TR
+from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, techinfo as TI, titles as TT, transcript as TS, translate as TR
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
@@ -828,8 +828,22 @@ class Queue:
                 r = SO.read(todo, P)
                 return dict(text=SO.told(r), bad=[f"{n}: {w}" for n, w in r["bad"]][:200])
             return self._side_start("Filmbestand", run)
-        if what != "pairs" or lang not in TR.BY_CODE:
+        if what == "imdb":
+            if not folder or not os.path.isdir(os.path.expanduser(folder)):
+                raise Problem("Wähle den Ordner, in dem die beiden IMDb-Dateien liegen.")
+
+            def titles(P):
+                try:
+                    return dict(text=f"{IM.load(os.path.expanduser(folder), P)} Filme übernommen. Der Bestand nennt jetzt Originaltitel und deutschen Titel.", bad=[])
+                except ValueError as e:
+                    raise D.DvdError(str(e)) from None
+            return self._side_start("Filmbestand", titles)
+        if what == "versions":
+            return self._side_start("Filmbestand", lambda P: dict(versions=SO.versions(P)))
+        if what not in ("pairs", "news") or lang not in TR.BY_CODE:
             raise Problem("Das gibt es nicht.")
+        if what == "news":
+            return self._side_start("Filmbestand", lambda P: dict(news=True, pairs=[dict(p, disc=os.path.isdir(p["ref"]) or os.path.isdir(p["adj"])) for p in SO.news(lang, P)]))
         self._side_start("Filmbestand", lambda P: dict(pairs=[dict(p, disc=os.path.isdir(p["ref"]) or os.path.isdir(p["adj"])) for p in SO.pairs(lang, P, bool(q.get("eye")))]))
 
     def subs_start(self, film, paths):
@@ -968,6 +982,11 @@ class Queue:
                 warnings=list(r["warnings"]), dur=res["E_dur"], segs=_seg_view(r["segments"]), coarse=_coarse(res)),
                 _output=r["output"], _report=r["report"])
             ST.add_history(j["_job"], r, time.time() - j["_started"])
+            if not j["_job"].clip:
+                try:
+                    SO.add(r["output"])             # der Filmbestand kennt fertige Filme sofort
+                except Exception as e:      # noqa: BLE001 – Zugabe
+                    ff.dbg(f"[Bestand] {e}")
             if r.get("grade"):              # „Doctor fragen“ zeigt dieselbe Prüfung, ohne noch einmal zu rechnen
                 self.graded = dict(path=r["output"], stamp=_stamp(r["output"]), full=r["grade"]["full"])
             if not j["_job"].clip:
