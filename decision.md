@@ -351,6 +351,13 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Aus den sicher zugeordneten Bildern wird eine lineare Abbildung der 144 Bildblöcke gelernt und an anderen Stellen geprüft. Hilft sie, werden die Lücken Bild für Bild durchsucht, bis zu zwei Minuten verschoben. Eine Stichprobe von 24 neuen Treffern zeigte durchweg dieselben Szenen.
 - **Nicht gewählt:** Zuschnitt und Streckung einzeln schätzen. Das hilft nicht gegen feste Einblendungen und braucht mehr Rechenzeit.
 
+### 59. Der Filmbestand merkt sich einen kleinen Fingerabdruck des ganzen Tons
+25.12.2026
+- **Lage:** Passende Fassungen heißen oft völlig verschieden, zum Beispiel ein Kürzel gegen den Originaltitel. Zweimal lag ein passender Ton unbemerkt im Ordner, einmal passte ein vermutetes Paar nicht.
+- **Entscheidung:** Je Film acht Klanglagen mit zehn Werten je Sekunde, in einer SQLite-Datei im Einstellungsordner. Länge und Jahr grenzen ein, der Ton entscheidet. Ein Vergleich dauert 45 ms, das Ergebnis wird gemerkt.
+- **Nicht gewählt:** Nur Stichproben lesen (die Stellen liegen bei anderem Schnitt nicht übereinander) und Bild-Fingerabdrücke für alle (ein bis zwei Minuten je Film). Am Bild wird nur auf Wunsch gesucht, für Fassungen, die am Ton kein Gegenstück haben.
+- **Preis:** Jede Datei wird einmal ganz gelesen.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

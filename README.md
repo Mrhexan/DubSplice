@@ -180,6 +180,7 @@ Beispiele für die Kommandozeile:
 - Eigene Seite „Sammlung“ im Browser für die folgenden Werkzeuge
 - Rechnet fertige Filme nach: Kommt mit dieser Programmfassung noch dieselbe Schnittliste heraus? (`--golden`)
 - Zeigt, welche Tonquelle zu welchem Film passt (`--fit-matrix`)
+- **Filmbestand:** merkt sich Filme aus beliebig vielen Ordnern und Festplatten und schlägt vor, welche zwei Dateien zusammen einen Film mit beiden Sprachen ergeben, auch bei völlig verschiedenen Namen (`--stock-read`, `--stock-pairs`, `--stock-list`)
 - Behält Ordner im Blick: beschädigte, veränderte, verschwundene und doppelte Dateien, und Namen, die nicht stimmen (`--archive`). Der Bestand lässt sich danach auch ohne Laufwerk durchsuchen (`--catalog`)
 - Findet denselben Film unter verschiedenen Namen (`--same-films`)
 - Hält den Rechner wach, solange gerechnet wird, und beginnt Aufträge auf Wunsch nur nachts

@@ -38,6 +38,8 @@ def main(argv=None):
         return join(argv[1:])
     if argv and argv[0] == "--golden":
         return golden(argv[1:])
+    if argv and argv[0] in ("--stock-read", "--stock-list", "--stock-pairs", "--stock-forget"):
+        return stock(argv[0], argv[1:])
     if argv and argv[0] in ("--archive", "--fit-matrix", "--same-films", "--catalog", "--check-tools", "--backup", "--restore-backup"):
         return archive(argv[0], argv[1:])
     if argv and argv[0] == "--meta-diff":
@@ -438,6 +440,39 @@ def golden(argv):
         print("Aufruf: --golden ORDNER_ODER_PROJEKTDATEI")
         return 2
     print("\n".join(GO.run(argv[0], lambda t: print(t, flush=True))))
+    return 0
+
+
+def stock(what, argv):
+    """Filmbestand über mehrere Ordner und Festplatten: --stock-read [ORDNER …] (ohne Ordner: alle bekannten auffrischen) | --stock-list [SUCHWORTE] |
+    --stock-pairs [de] [--eye] (passende Fassungen vorschlagen, --eye auch am Bild suchen) | --stock-forget ORDNER"""
+    from . import stock as ST
+    last = []
+
+    def say(f, t):                                  # jede Datei einmal nennen, wenn sie an der Reihe ist
+        head, *busy = t.split("\n")
+        for x in [x for x in busy if x not in last] or ([] if busy else [""]):
+            print(f"[{f * 100:3.0f}%] {head}{': ' if x else ''}{x}", file=sys.stderr, flush=True)
+        last[:] = busy
+    try:
+        if what == "--stock-read":
+            r = ST.read(argv or [p["path"] for p in ST.places() if p["here"]], say)
+            print(ST.told(r))
+            print(*(f"  {n}: {w}" for n, w in r["bad"]), sep="\n")
+        elif what == "--stock-list":
+            xs = ST.search(" ".join(argv))
+            print("\n".join(f"{x['text']}\n   {x['path']}" + ("" if x["here"] else "  (nicht angeschlossen)") for x in xs) or "Nichts gefunden.")
+        elif what == "--stock-pairs" and len([x for x in argv if x != "--eye"]) <= 1:
+            lang = next((x for x in argv if x != "--eye"), "de")
+            print("\n\n".join(map(ST.tell, ST.pairs(lang, say, "--eye" in argv))) or "Keine passenden Fassungen gefunden.")
+        elif what == "--stock-forget" and len(argv) == 1:
+            print(f"{ST.forget(argv[0])} Filme aus dem Bestand genommen. Die Dateien sind unverändert.")
+        else:
+            print(stock.__doc__)
+            return 2
+    except (ValueError, OSError) as e:
+        print(e)
+        return 1
     return 0
 
 

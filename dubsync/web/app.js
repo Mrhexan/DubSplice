@@ -587,6 +587,10 @@ let dvdBusy = false;
 // Nebenaufgabe starten und bis zum Ende verfolgen
 async function side(path, data, bar, text) {
   await post(path, data);
+  return follow(bar, text);
+}
+// Fortschritt einer laufenden Arbeit zeigen, auch nach dem Neuladen der Seite
+async function follow(bar, text) {
   bar.value = 0;
   let s;
   while ((s = await get("side")).running) {
@@ -1275,6 +1279,7 @@ function openMode(m) {
   $("mode-" + m).setAttribute("aria-current", "page");
   if (m === "jobs") attempt(drawPast)();
   if (m === "program") cacheSize();
+  if (m === "collection") { attempt(drawPlaces)(); stockResume().catch(() => {}); }
   scrollTo({ top: 0 });
 }
 for (const m of MODES) $("mode-" + m).addEventListener("click", () => openMode(m));
@@ -1436,6 +1441,58 @@ for (const [id, fn] of [["update", async () => {
   b.disabled = false;
 });
 
+// ---------------------------------------------------------------- Filmbestand
+async function drawPlaces() {
+  const { places } = await get("stock");
+  $("sk-places").replaceChildren(...places.map(p => h("li", {}, h("span", {}, p.path, h("span", { className: "soft" }, ` ${p.films === 1 ? "1 Film" : p.films + " Filme"}${p.here ? "" : ", nicht angeschlossen"}`)),
+    h("button", { type: "button", title: "Aus dem Bestand nehmen, die Dateien bleiben", onclick: attempt(async () => { await post("stock_forget", { folder: p.path }); await drawPlaces(); }) }, "Vergessen"))));
+  $("sk-read").textContent = places.length && !$("sk-folder").value ? "Alle auffrischen" : "Einlesen";
+  $("sk-pairs").disabled = !places.length;
+  if (!$("sk-lang").options.length) $("sk-lang").replaceChildren(...conf.langs.map(([c, n]) => h("option", { value: c, selected: c === lang.de }, n)));
+}
+async function stock(what, done, running) {
+  $("sk-error").textContent = ""; $("sk-text").textContent = "Startet …"; $("sk-read").disabled = $("sk-pairs").disabled = true; $("sk-busy").hidden = $("sk-stop").hidden = false;
+  try { done(await (running ? follow($("sk-bar"), $("sk-text")) : side("stock", { what, folder: $("sk-folder").value, lang: $("sk-lang").value, eye: $("sk-eye").checked }, $("sk-bar"), $("sk-text")))); }
+  catch (e) { $("sk-error").textContent = e.message; }
+  $("sk-read").disabled = false; $("sk-busy").hidden = $("sk-stop").hidden = true;
+  await drawPlaces().catch(() => {});
+}
+$("sk-folder").addEventListener("input", () => { $("sk-read").textContent = "Einlesen"; });
+$("sk-stop").addEventListener("click", attempt(() => post("side_stop")));
+const stockRead = r => {
+  $("sk-folder").value = "";
+  $("sk-result").replaceChildren(h("p", {}, r.text), r.bad.length ? h("details", {}, h("summary", {}, "Hinweise"), h("ul", { className: "lines" }, ...r.bad.map(t => h("li", {}, t)))) : "");
+};
+const stockPairs = r => {
+  const names = c => conf.langs.find(l => l[0] === c)?.[1] || c, open = r.pairs.filter(p => !p.done), done = r.pairs.filter(p => p.done);
+  const card = p => {
+    const use = h("button", { type: "button", className: "primary", disabled: !p.here || p.disc, onclick: attempt(async () => {
+      lang.de = p.langs[0]; lang.en = p.langs[1] || lang.en; openMode("adapt"); await choose("en", p.ref); await choose("de", p.adj);
+    }) }, "Übernehmen");
+    return h("li", {}, h("h3", {}, p.name), h("p", {}, `${p.langs.map(names).join(" und ")}, Passung ${p.fit} %${p.sure ? "" : ", bitte prüfen"}${p.how === "Bild" ? ", am Bild erkannt" : ""}`),
+      h("dl", {}, h("dt", {}, "Bild und Originalton"), h("dd", {}, p.ref, h("div", { className: "soft" }, p.ref_text)),
+        h("dt", {}, `Ton in ${names(p.langs[0])}`), h("dd", {}, p.adj, h("div", { className: "soft" }, p.adj_text)),
+        ...(p.more.length && !p.done ? [h("dt", {}, "Auch möglich"), h("dd", {}, ...p.more.map(x => h("div", {}, x)))] : []),
+        ...(p.done ? [h("dt", {}, "Schon fertig"), h("dd", {}, p.done)] : [])),
+      p.done ? "" : h("div", { className: "row" }, use, h("span", { className: "soft" }, !p.here ? "Eine Festplatte ist gerade nicht angeschlossen." : p.disc ? "DVD oder Blu-ray: Wähle sie unter „Neuer Film“, dort wird sie ausgelesen." : "")));
+  };
+  $("sk-result").replaceChildren(open.length ? h("ul", { className: "duo" }, ...open.map(card)) : h("p", {}, "Keine neuen Paare gefunden."),
+    done.length ? h("details", {}, h("summary", {}, `Schon fertig (${done.length})`), h("ul", { className: "duo" }, ...done.map(card))) : "");
+};
+$("sk-read").addEventListener("click", () => stock("read", stockRead));
+$("sk-pairs").addEventListener("click", () => stock("pairs", stockPairs));
+// Läuft noch etwas vom letzten Besuch? Dann wieder anzeigen
+async function stockResume() {
+  const s = await get("side");
+  if (s.running && s.what === "Filmbestand" && $("sk-busy").hidden) stock("", r => (r.pairs ? stockPairs : stockRead)(r), true);
+}
+let stockTimer;
+$("sk-find").addEventListener("input", () => { clearTimeout(stockTimer); stockTimer = setTimeout(attempt(async () => {
+  const text = $("sk-find").value.trim();
+  const { films } = text ? await post("stock_find", { text }) : { films: [] };
+  $("sk-films").replaceChildren(...(text && !films.length ? [h("li", {}, "Nichts gefunden.")] : films.map(f => h("li", {}, f.text, h("div", { className: "soft" }, f.path + (f.here ? "" : " (nicht angeschlossen)"))))));
+}), 250); });
+
 // ---------------------------------------------------------------- Sammlung
 const CO = { archive: ["Diese Sprachen soll jeder Film haben (Kürzel, darf leer bleiben)", "Liest jede Datei ganz, das dauert bei großen Ordnern. Beim nächsten Mal zeigt sich, was sich verändert hat."],
   catalog: ["Suchworte", "Durchsucht, was beim letzten „Bestand prüfen“ gefunden wurde."], doctor: ["", "Etwa eine halbe Minute je Film. Nennt Ausreißer und was schlechter wurde."],
@@ -1583,4 +1640,6 @@ $("quit").addEventListener("click", attempt(async () => {
   drawServer();
   drawLanes();
   loop();
+  const s = await get("side").catch(() => ({}));
+  if (s.running && s.what === "Filmbestand") openMode("collection");
 })();

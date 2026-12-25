@@ -164,6 +164,20 @@
   </section>
 
   <section class="collection">
+    <div id="stock" class="card"><h2>Welche Fassungen passen zusammen?</h2>
+      <p class="soft">DubSplice merkt sich die Filme aus beliebig vielen Ordnern und Festplatten und findet am Ton heraus, welche zwei Dateien zusammen einen Film mit beiden Sprachen ergeben. Der Bestand bleibt auf diesem Rechner. Filme werden nur gelesen, etwa drei Sekunden je Film.</p>
+      <ul id="sk-places" class="places"></ul>
+      <div class="grid"><label class="wide">Ordner oder Festplatte hinzufügen <span class="with-button"><input type="text" id="sk-folder" spellcheck="false"><button type="button" data-pick="sk-folder">Wählen</button></span></label></div>
+      <div class="row"><button type="button" id="sk-read">Einlesen</button><button type="button" class="primary" id="sk-pairs">Paare vorschlagen</button>
+        <label>Gesucht wird Ton in <select id="sk-lang"></select></label>
+        <label title="Hilft bei stark gekürzten Fassungen ohne gemeinsamen Ton. Dauert ein bis zwei Minuten je Film."><input type="checkbox" id="sk-eye"> Auch am Bild suchen (langsam)</label><button type="button" id="sk-stop" hidden>Abbrechen</button></div>
+      <p id="sk-error" class="error" role="alert"></p>
+      <div id="sk-busy" role="status" hidden><p id="sk-text"></p><progress id="sk-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
+      <div id="sk-result"></div>
+      <label class="wide">Bestand durchsuchen, auch abgezogene Festplatten <input type="search" id="sk-find" spellcheck="false" placeholder="Titel, Jahr, Sprache oder Größe, zum Beispiel deutsch 1080p"></label>
+      <ul id="sk-films" class="lines"></ul>
+    </div>
+
     <div id="folders" class="card"><h2>Ganze Ordner anpassen</h2>
       <p class="soft">DubSplice ordnet Filme zweier Ordner einander zu, auch bei verschiedenen Titeln: Länge und Jahr grenzen ein, der Ton entscheidet. Es gelten die Einstellungen unter „Neuer Film“, ohne Kontrolle vor dem Schreiben.</p>
       <div class="grid three"><label>Referenz (Bild und Länge)<span class="with-button"><input type="text" id="fo-ref" spellcheck="false"><button type="button" data-pick="fo-ref">Wählen</button></span></label>

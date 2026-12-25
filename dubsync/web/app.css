@@ -281,6 +281,16 @@ pre { background: var(--sheet); border-radius: 4px; padding: 1rem; margin: 0; ma
 .pairs label { display: flex; gap: .7rem; align-items: baseline; }
 .pairs label > span { display: grid; overflow-wrap: anywhere; min-width: 0; }
 
+#sk-text { white-space: pre-line; overflow-wrap: anywhere; }
+#sk-places:empty, #sk-result:empty, #sk-films:empty { display: none; }
+#sk-places li { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; justify-content: space-between; overflow-wrap: anywhere; }
+.duo { display: grid; gap: .75rem; }
+.duo > li { border: 1px solid var(--line); padding: .8rem 1rem; display: grid; gap: .6rem; }
+.duo h3 { margin: 0; font-size: 1.05rem; }
+.duo dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .3rem 1rem; }
+.duo dt { color: var(--soft); } .duo dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 40rem) { .duo dl { grid-template-columns: minmax(0, 1fr); gap: .1rem; } .duo dd { margin-bottom: .4rem; } }
+
 /* ---------------------------------------------------------------- Dateiauswahl */
 dialog { width: min(48rem, calc(100vw - 2rem)); max-height: calc(100vh - 3rem); border: 0; border-radius: 6px; padding: 1.5rem 1.75rem; background: var(--sheet); color: var(--ink); }
 dialog[open] { display: flex; flex-direction: column; gap: .75rem; }

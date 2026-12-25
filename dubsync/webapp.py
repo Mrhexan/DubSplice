@@ -25,7 +25,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, handoff as HO, issues as IS, library as LI, mac as M, markers as MK, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, subsync as SS, techinfo as TI, titles as TT, transcript as TS, translate as TR
+from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, handoff as HO, issues as IS, library as LI, mac as M, markers as MK, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, techinfo as TI, titles as TT, transcript as TS, translate as TR
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
@@ -802,6 +802,22 @@ class Queue:
         self._side_start("Sammlung", lambda P: dict(lines=run(P)))
         return dict(started=True)
 
+    def stock_start(self, q):
+        """Filmbestand: einlesen, Paare vorschlagen."""
+        what, folder, lang = q.get("what"), str(q.get("folder") or "").strip(), str(q.get("lang") or "de")
+        if what == "read":
+            todo = [os.path.abspath(os.path.expanduser(folder))] if folder else [p["path"] for p in SO.places() if p["here"]]
+            if not todo or any(not os.path.isdir(p) for p in todo):
+                raise Problem("Wähle zuerst einen Ordner oder eine Festplatte.")
+
+            def run(P):
+                r = SO.read(todo, P)
+                return dict(text=SO.told(r), bad=[f"{n}: {w}" for n, w in r["bad"]][:200])
+            return self._side_start("Filmbestand", run)
+        if what != "pairs" or lang not in TR.BY_CODE:
+            raise Problem("Das gibt es nicht.")
+        self._side_start("Filmbestand", lambda P: dict(pairs=[dict(p, disc=os.path.isdir(p["ref"]) or os.path.isdir(p["adj"])) for p in SO.pairs(lang, P, bool(q.get("eye")))]))
+
     def subs_start(self, film, paths):
         """Untertitel-Dateien an einem Film ausrichten und prüfen."""
         f = inspect(film)
@@ -1456,6 +1472,14 @@ def tech(q):
     return TI.compare(TI.read(a["path"]), TI.read(b["path"]), int(q.get("en_track") or 0), int(q.get("de_track") or 0))
 
 
+def _told(fn, *a):
+    """Aufruf, dessen Fehlertext für den Benutzer gedacht ist"""
+    try:
+        return fn(*a)
+    except ValueError as e:
+        raise Problem(str(e)) from None
+
+
 def _number(v, lo, hi):
     try:
         x = float(str(v).replace(",", "."))
@@ -1951,6 +1975,10 @@ ROUTES = {
     ("POST", "issue"): lambda s, q: _issue(s, q),
     ("POST", "handoff"): lambda s, q: s.queue.handoff_start(q),
     ("POST", "repair"): lambda s, q: s.queue.repair(),
+    ("GET", "stock"): lambda s, q: dict(places=SO.places()),
+    ("POST", "stock"): lambda s, q: s.queue.stock_start(q),
+    ("POST", "stock_find"): lambda s, q: dict(films=SO.search(str(q.get("text") or ""))[:300]),
+    ("POST", "stock_forget"): lambda s, q: dict(n=_told(SO.forget, str(q.get("folder") or ""))),
     ("POST", "collection"): lambda s, q: s.queue.collection_start(q),
     ("POST", "subs"): lambda s, q: s.queue.subs_start(q.get("film"), q.get("paths")),
     ("POST", "anchor_drop"): lambda s, q: s.queue.anchor_drop(q.get("a")),
