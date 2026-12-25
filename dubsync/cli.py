@@ -24,6 +24,8 @@ def main(argv=None):
         return list_tracks(argv[1:])
     if argv and argv[0] == "--doctor":
         return doctor(argv[1:])
+    if argv and argv[0] in ("--transcript", "--find-text", "--find-sound", "--same-dub"):
+        return listen(argv[0], argv[1:])
     if argv and argv[0] == "--doctor-folder":
         return doctor_folder(argv[1:])
     if argv and argv[0] == "--sync-subs":
@@ -223,6 +225,40 @@ def doctor_folder(argv):
         print("Aufruf: --doctor-folder ORDNER")
         return 2
     print("\n".join(DO.many(argv[0], lambda n, k, name: print(f"[{n}/{k}] {name}", flush=True))))
+    return 0
+
+
+def _films(places):
+    from . import library as LI
+    return [f for p in places for f in ([p] if os.path.isfile(p) else [os.path.join(d, x) for d, _, xs in os.walk(p) for x in sorted(xs) if os.path.splitext(x)[1].lower() in LI.VIDEO_EXT and "_tmp" not in d])]
+
+
+def listen(what, argv):
+    """Mitschrift und Suche: --transcript FILM | --find-text "SATZ" ORT … | --find-sound TON ORT … | --same-dub FILM1 FILM2 (ORT = Film oder Ordner)"""
+    from . import dna, transcript as TS
+    name = os.path.basename
+    try:
+        if what == "--transcript" and len(argv) == 1:
+            r = TS.report(argv[0], progress=lambda f, t="": print(f"[{f * 100:3.0f}%] {t}", flush=True))
+            print(f"Mitschrift: {r['report']}")
+            if r["subs"] and r["subs"][0] is not None:
+                print(f"Untertitel und gesprochener Text stimmen zu {r['subs'][0] * 100:.0f} % überein.")
+        elif what == "--find-text" and len(argv) >= 2:
+            hits = TS.search(_films(argv[1:]), argv[0])
+            print("\n".join(f"{q * 100:3.0f} %  {ff.fmt_time(t, ms=False)}  {name(p)}, Tonspur {k + 1}: {line}" for q, p, k, t, line in hits) or "Nichts gefunden.")
+        elif what == "--find-sound" and len(argv) >= 2:
+            hits = dna.search(argv[0], _films(argv[1:]))
+            print("\n".join(f"{q * 100:3.0f} %  {ff.fmt_time(t, ms=False)}  {name(p)}, Tonspur {k + 1}" for q, p, k, t in hits) or "Nichts gefunden.")
+        elif what == "--same-dub" and len(argv) == 2:
+            for a in ff.probe(argv[1])["audio"]:
+                share, n = dna.same_dub(argv[0], 0, argv[1], a["rel"])
+                print(f"{name(argv[1])}, Tonspur {a['rel'] + 1}: " + ("dieselbe Sprachaufnahme" if share >= 0.5 else "eine andere Sprachaufnahme" if n >= 6 else "zu wenig Sprache für ein Urteil") + f" ({share * 100:.0f} % von {n} Stellen wiedergefunden)")
+        else:
+            print(listen.__doc__)
+            return 2
+    except RuntimeError as e:
+        print(str(e).splitlines()[0])
+        return 1
     return 0
 
 

@@ -206,6 +206,9 @@ BEDIENUNG
    Auf Wunsch sieht er auch jedes Bild an (Standbild, Schwarzbild, durchlaufendes Bild).
    Kommandozeile: --doctor FILM [--dub NR] [--orig NR] [--report] [--picture]
                     [--markers audacity|edl|csv]
+   Mitschrift:      --transcript FILM schreibt Original und Synchronfassung nebeneinander
+   Suchen:          --find-text "SATZ" ORDNER   --find-sound TON.mp3 ORDNER
+   Gleiche Fassung? --same-dub FILM1 FILM2
    Ganzer Ordner:   --doctor-folder ORDNER nennt Ausreißer und was schlechter wurde
    Tonspuren bewerten: Datei → "Tonspuren bewerten" (im Browser unter "Prüfen") misst
    mehrere Fassungen vor dem Anpassen und stellt die beste nach oben. Jeder Abzug ist

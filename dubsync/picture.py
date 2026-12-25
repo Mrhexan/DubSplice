@@ -4,6 +4,7 @@ Klötzchen, doppelte und fehlende Bilder.
 faults() braucht nur die kleinen Fingerabdrücke aus video.py, die ein Auftrag ohnehin rechnet. look() liest einzelne Bilder in voller Größe."""
 import re
 import subprocess
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -209,4 +210,55 @@ def findings(who, seen=(), r=None, reference=True, dur=None):
             add(DG.LISTEN if reference else DG.INFO, f"In {who} lassen sich Bilder nicht fehlerfrei lesen", f"ffmpeg meldet {r['faulty']} beschädigte Stellen im Videostrom.", "Die Datei neu besorgen oder neu auslesen." if reference else "")
         if r.get("lost"):
             add(DG.INFO, f"In {who} fehlen {r['lost']} Bilder", "Das Aufnahmeprogramm hat sie verloren und das vorige Bild stehen lassen.", "" if reference else "Nichts zu tun: DubSync vergleicht nach Zeit, nicht nach Bildnummern.")
+    return out
+
+
+# ---------------------------------------------------------------------------- im Auftrag
+def look_both(en_info, de_info):
+    """Einzelbilder beider Fassungen nebenher ansehen. Rückgabe: Liste, die sich füllt, und der Faden dazu."""
+    out = [None, None]
+
+    def run():
+        for i, x in enumerate((en_info, de_info)):
+            try:
+                if x["video"]:
+                    out[i] = look(x["path"], x)
+                    out[i]["lost"] = zero_frames(x["path"], x)
+            except Exception as e:      # noqa: BLE001 – eine Zugabe, daran scheitert kein Auftrag
+                ff.dbg(f"[Bildprüfung] {e}")
+    th = threading.Thread(target=run, daemon=True)
+    th.start()
+    return out, th
+
+
+def shared(seen, segs, ratio, offs):
+    """Was in beiden Fassungen an derselben Stelle zu sehen ist, gehört zum Film: aus beiden Listen streichen."""
+    def ref_time(t):
+        g = (t - offs[1]) * float(ratio)
+        s = next((s for s in segs if s["src"] == "de" and s["a"] + s["d"] - 2 <= g <= s["b"] + s["d"] + 2), None)
+        return None if s is None else g - s["d"] + offs[0]
+    E, G = seen
+    pairs = [(x, y) for x in E for y in G if x["kind"] == y["kind"] and (m := ref_time((y["a"] + y["b"]) / 2)) is not None and x["a"] - 3 <= m <= x["b"] + 3]
+    return [x for x in E if not any(x is p for p, _ in pairs)], [y for y in G if not any(y is q for _, q in pairs)]
+
+
+def job_findings(job, pics, en_info, de_info, segs, ratio, offs):
+    """Befunde zum Bild beider Fassungen für die Diagnose."""
+    if not pics:
+        return []
+    pics[1].join(60)
+    fps = getattr(job, "_vfp", None) or (None, None)
+    out = []
+    try:
+        seen = shared([faults(f) if f else [] for f in fps], segs, ratio, offs)
+    except Exception as e:      # noqa: BLE001
+        ff.dbg(f"[Bildprüfung] {e}")
+        seen = [], []
+    for i, (info, who) in enumerate(((en_info, "der Referenz"), (de_info, "der anzupassenden Fassung"))):
+        if job.video_path and i == 0:
+            continue
+        try:
+            out += findings(who, seen[i], pics[0][i], i == 0, info["duration"])
+        except Exception as e:      # noqa: BLE001
+            ff.dbg(f"[Bildprüfung] {e}")
     return out

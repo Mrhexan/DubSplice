@@ -286,6 +286,30 @@ def plan_from(found, plan):
     return out, errs
 
 
+def dropouts(E, G, segs, sr=8000, least=0.04, most=2.0):
+    """Kurze Aussetzer der anzupassenden Spur: Der Ton bricht schlagartig ab und kommt ebenso zurück, während im Original etwas zu hören ist.
+    Rückgabe: [(von, bis)] in der Zeit dieser Spur. Stille mit weichem Übergang gehört zur Mischung und zählt nicht."""
+    h = sr // 200                                               # 5 ms
+    lev = lambda x: 20 * np.log10(np.sqrt((x[:len(x) // h * h].reshape(-1, h).astype(np.float64) ** 2).mean(1)) + 1e-9)
+    g, e = lev(G), lev(E)
+    e_run = np.flatnonzero(np.diff(np.concatenate([[0], (g < -75).astype(np.int8), [0]])))
+    out = []
+    for i, j in zip(e_run[::2], e_run[1::2]):
+        a, b = i * h / sr, j * h / sr
+        if not least <= b - a <= most or i < 40 or j + 40 > len(g):
+            continue
+        # unmittelbar davor und danach (25 ms) laut: ein Abriss, kein Ausklingen
+        if min(g[i - 5:i].max(), g[j:j + 5].max()) < -45:
+            continue
+        s = next((s for s in segs if s["src"] == "de" and s["a"] + s["d"] <= a and b <= s["b"] + s["d"]), None)
+        if s is None:
+            continue
+        k0, k1 = int((a - s["d"]) * sr / h), int((b - s["d"]) * sr / h) + 1
+        if k0 >= 0 and k1 <= len(e) and np.median(e[k0:k1]) > -50:
+            out.append((float(a), float(b)))
+    return out
+
+
 def room_tone(segs, found):
     """Fehlende Stücke, in denen die Referenz spricht, mit ruhigem Ton der eigenen Aufnahme füllen: ein fremdes halbes Wort stört mehr
     als eine kurze Pause. voice: Sprechwahrscheinlichkeit der Referenz (control.voice), level: Pegel der anzupassenden Spur."""

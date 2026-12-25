@@ -59,15 +59,18 @@ cli.py ───────────┘
 | Bereich | Dateien |
 |---|---|
 | Zuordnen | `analysis.py` (Ton), `video.py` (Bild), `track.py` (wandernder Ton), `losses.py` (fehlender Ton), `anchor.py` (von Hand), `meaning.py` (Bedeutung) |
-| Prüfen | `checks.py` (Prüfpunkte), `control.py` (Dialoge, Lücken), `diagnose.py` (Ursache und Empfehlung), `doctor.py` (fertige Filme), `quality.py` (Tonspuren bewerten), `scenes.py` (Klang je Stelle), `picture.py` (Bildstörungen), `dubs.py` (Synchronfassungen), `transitions.py` (Übergangsnoten), `spectrum.py` (Spektrogramm), `filecheck.py` (Zeitstempel), `markers.py` (Befunde für andere Programme) |
+| Prüfen | `checks.py` (Prüfpunkte), `control.py` (Dialoge, Lücken), `diagnose.py` (Ursache und Empfehlung), `doctor.py` (fertige Filme), `quality.py` (Tonspuren bewerten), `scenes.py` (Klang je Stelle), `picture.py` (Bildstörungen), `dubs.py` (Synchronfassungen), `transitions.py` (Übergangsnoten), `spectrum.py` (Spektrogramm), `transcript.py` (Mitschrift), `dna.py` (Ton wiederfinden), `filecheck.py` (Zeitstempel), `markers.py` (Befunde für andere Programme) |
 | Ton | `loudness.py`, `match.py` (Klangfarbe), `dynamics.py` (leise Dialoge, Limiter), `restore.py` (auffrischen, Übersteuerung), `speech.py` (Spracherkennung) |
 | Ein- und Ausgabe | `ff.py` (ffmpeg), `dvd.py`, `output.py`, `techinfo.py`, `release.py`, `report.py`, `clip.py` (Testclip), `compare.py` |
 | Oberflächen | `gui.py`, `editor.py`, `review.py`, `player.py`, `webapp.py`, `web/`, `cli.py`, `mac.py` |
+| Weitere Fassungen | `versions.py` |
 | Merken | `store.py` (Warteschlange, Verlauf, Profile, Medienserver), `cache.py` (Messungen) |
 | Viele Filme | `season.py` (Serienfolgen), `library.py` (Filme zuordnen, überwachen, Zielordner, MP4, Prüfsumme, Medienserver) |
 | Untertitel | `subsync.py` (Bild-Untertitel und Kapitel übertragen, SRT ausrichten), `translate.py` |
 
 ## So wird etwas Neues eingebaut
+
+0. Gibt es das schon? In der [Ideenliste](movie-dub-feature-audit.md) nachsehen. Dort steht auch, was bewusst nicht gebaut wird und warum.
 
 1. Verhalten zuerst an echten oder künstlichen Daten messen, dann bauen.
 2. Neue Einstellung: Feld in `pipeline.Job` mit Vorgabe, dann `cli.py`, `gui.py` (auch `_profile_vars` und gespeicherte Einstellungen), `webapp.py` (`SWITCHES` oder `CHOICES`), `web/index.html`, `web/app.js` (`BOXES` oder `SELECTS`) und `store.PROFILE`.

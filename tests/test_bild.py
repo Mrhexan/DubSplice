@@ -51,7 +51,7 @@ class Bild(Fall):
         segs = [dict(src="de", a=0.0, b=300.0, d=5.0), dict(src="de", a=300.0, b=900.0, d=65.0)]
         E = [dict(kind="roll", a=100, b=102), dict(kind="black", a=500, b=510)]
         G = [dict(kind="roll", a=105.5, b=107), dict(kind="roll", a=400, b=402), dict(kind="black", a=505, b=515)]
-        e, g = PL._shared((E, G), segs, 1, (0.0, 0.0))
+        e, g = PI.shared((E, G), segs, 1, (0.0, 0.0))
         self.assertEqual(([x["a"] for x in e], [x["a"] for x in g]), ([500], [400, 505]))
 
     def clip(self, name, vf, *codec):

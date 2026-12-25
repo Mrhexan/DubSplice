@@ -219,6 +219,18 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Aufgenommen wird, was es noch nicht gibt, was sich ohne großes Modell zuverlässig messen lässt und was beim Anpassen eines Films hilft.
 - **Preis:** Stimmprofile, Gefühle, Laute und Lippen bleiben draußen.
 
+### 36. Ton an seiner Form wiedererkennen
+25.12.2026
+- **Lage:** Dieselbe Synchronfassung liegt oft in ganz verschiedener Qualität vor, verrauscht, dumpf oder im PAL-Tempo.
+- **Entscheidung:** `dna.py` vergleicht den Verlauf von sechs Sprachbändern statt der Töne selbst und probiert die üblichen Tempi. An echten Filmen fand es alle Stellen derselben Fassung und keine einer anderen.
+- **Preis:** Etwa 30 Sekunden je Film beim ersten Mal, danach unter einer Sekunde.
+
+### 37. pipeline.py wird schrittweise kleiner
+25.12.2026
+- **Lage:** Die Datei hat über 4000 Zeilen. Ein Umbau auf einmal wäre riskant.
+- **Entscheidung:** Neues entsteht in eigenen Dateien. Ausgelagert wird, was ohnehin geändert wird, zuerst `versions.py` und die Bildbefunde. `run_job` bleibt, wie es ist.
+- **Preis:** Der Umbau dauert.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

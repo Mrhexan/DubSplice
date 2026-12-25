@@ -116,6 +116,8 @@ Beispiele für die Kommandozeile:
 - Sucht fehlende Stellen erst gezielt nach, dann in einer zweiten Fassung, und nimmt erst zuletzt den Originalton
 - Setzt nie einfach Stille ein, außer die Referenz ist dort selbst still
 - Legt Übergänge in Sprechpausen (Spracherkennung mit Whisper) und meldet Schnitte, an denen ein Wort zerteilt bleibt
+- Füllt kurze Aussetzer der Aufnahme
+- Blendet länger über, wenn der Hintergrund am Schnitt springt
 - Behandelt Empfangsfehler in TV-Aufnahmen: übernehmen, ersetzen oder glätten
 - Erstellt Forced-Untertitel für eingefügte Stellen, auf Wunsch übersetzt (offline oder mit DeepL)
 - Nimmt Untertitel der anzupassenden Fassung mit, als Text oder Bild (Blu-ray, DVD), und ihre Kapitel, falls die Referenz keine hat
@@ -148,6 +150,8 @@ Beispiele für die Kommandozeile:
 - Benotet jeden Übergang: Springt der Hintergrund oder die Klangfarbe, obwohl im Original nichts wechselt?
 - Zeigt Befunde als Marken auf dem Filmstreifen, ein Klick spielt die Stelle in jeder Sprache (Browser)
 - Spektrogramm, einzelne Kanäle und verschobener Ton zur Probe an jeder Stelle, vergleicht alle Sprachen einer Datei
+- Schreibt Original und Synchronfassung nebeneinander mit und prüft, ob die Untertitel zum Gesprochenen passen (`--transcript`)
+- Findet einen Satz oder ein Tonstück in der ganzen Sammlung (`--find-text`, `--find-sound`) und erkennt dieselbe Synchronfassung wieder (`--same-dub`)
 - Gibt Befunde als Marker für Audacity, DaVinci Resolve und als Tabelle aus
 - Schreibt einen Bericht mit Hörproben und meldet beschädigte Quellen
 - Dub Doctor: prüft einen fertigen Film mit zwei Tonspuren in etwa einer Minute und findet Versatz, Aussetzer, fehlende Sätze, eingesetzten Originalton, fremde Sprachen, Lautstärkesprünge und Knackser
@@ -198,6 +202,7 @@ Fehler in dieser Fassung bitte [hier melden](https://github.com/Mrhexan/DubSync/
 ```bash
 .venv/bin/python tests          # alle Tests, etwa 3 Minuten
 .venv/bin/python tests sync     # nur eine Gruppe
+.venv/bin/python tools/tempo.py # wie schnell ist dieser Rechner?
 .venv/bin/python tools/genauigkeit.py   # misst, wie genau zugeordnet wird
 ```
 

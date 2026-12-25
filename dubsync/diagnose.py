@@ -36,6 +36,22 @@ def _num(x, unit):
     return f"{x:.1f} {unit}".replace(".", ",")
 
 
+def _edition(alone, ends, res):
+    """Welche Art Fassung ist die anzupassende vermutlich? Satz oder ''."""
+    r = float(res["ratio"])
+    less = [p for p in alone if p not in ends and p[1] - p[0] >= 4 and p[0] > 60]
+    more = [(a / r, b / r) for a, b in res.get("unused_de") or [] if b - a >= 4]
+    more = [p for p in more if p[0] > 60 and p[1] < float(res["G_dur"]) - 120]
+    s, m = sum(b - a for a, b in less), sum(b - a for a, b in more)
+    if len(less) >= 3 and s > 3 * m:
+        return f"Die anzupassende Fassung ist gekürzt: {len(less)} Szenen fehlen, zusammen {s:.0f} s. So sehen oft Fernseh- oder Jugendfassungen aus"
+    if len(more) >= 3 and m > 3 * s:
+        return f"Die anzupassende Fassung ist länger: {len(more)} zusätzliche Szenen, zusammen {m:.0f} s. Vermutlich eine Langfassung, oder die Referenz ist gekürzt"
+    if len(less) >= 3 and len(more) >= 3:
+        return f"Beide Fassungen sind verschieden geschnitten: {len(less)} Szenen fehlen, {len(more)} sind zusätzlich"
+    return ""
+
+
 def findings(job, res, segs, warns, rn, an):
     """[dict(level, title, cause, advice, places=[[von, bis]])], das Wichtigste zuerst."""
     out, used = [], []
@@ -191,6 +207,13 @@ def findings(job, res, segs, warns, rn, an):
                 "Wen es beim Umschalten stört: Lautstärke „So laut wie der Originalton“ wählen und neu schreiben.")
     used += ["Lautheitsziel", "als der Originalton"]
 
+    if res.get("grades"):
+        a, b = res["grades"]
+        add(INFO, f"Klangnote nach der Bearbeitung: {b} statt {a} von 100" if b != a else f"Die Bearbeitung ändert die Klangnote nicht ({a} von 100)", "Verglichen sind die anzupassende Tonspur und die fertige.",
+            "" if b >= a else "Kurz vergleichen, ob es ohne die Bearbeitung besser klingt.")
+    kind = _edition(alone, ends, res)
+    if kind:
+        add(INFO, kind, "Geschlossen aus fehlenden und zusätzlichen Szenen.", "")
     un = res.get("unused_de") or []
     if un:
         r = float(res["ratio"])
