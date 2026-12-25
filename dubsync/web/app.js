@@ -706,9 +706,16 @@ async function play(blob) {
   player = new Audio(playUrl = URL.createObjectURL(blob));
   await player.play();
 }
+// Der Knopf wird beim Abspielen zu „Anhalten“, ein zweiter Klick stoppt
+let playing = null;
 async function listen(t, btn) {
+  if (playing?.btn === btn) return player.pause();
   btn.disabled = true;
   try { await play(await get("sound", { t })); } finally { btn.disabled = false; }
+  const my = { btn, label: btn.textContent, p: player };
+  const stop = () => { if (my.done) return; my.done = true; btn.textContent = my.label; btn.removeAttribute("aria-pressed"); if (playing === my) playing = null; };
+  playing = my; btn.textContent = "Anhalten"; btn.setAttribute("aria-pressed", "true");
+  my.p.addEventListener("pause", stop); my.p.addEventListener("ended", stop);
 }
 const sound = (label, t) => h("button", { type: "button", onclick: attempt(e => listen(t, e.currentTarget)) }, label);
 const shotCache = new Map();
@@ -835,6 +842,15 @@ function timeline(p) {
   svg.addEventListener("pointerup", e => { if (down === null) return; const t = T(e), click = Math.abs(X(t) - X(down)) <= 6; tl.at = click ? t : tl.sel[0]; if (click) tl.sel = null; down = null; mark(); look(); });
   svg.addEventListener("pointercancel", () => { down = null; });
   svg.addEventListener("wheel", e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoom(e.deltaY > 0 ? 1.25 : .8, T(e)); }, { passive: false });
+  // Direkt zu einer Zeit springen: Ist gerade der ganze Film zu sehen, wird dabei auf eine Minute vergrößert
+  const goto = h("input", { type: "text", size: 9, placeholder: "0:19:33", "aria-label": "Gehe zu Zeit" });
+  const jump = attempt(async () => {
+    const t = parseClock(goto.value);
+    if (!goto.value.trim() || Number.isNaN(t) || t < 0 || t > v.dur) throw new Error(`Gib eine Zeit im Film an, zum Beispiel 0:19:33. Er ist ${clock(v.dur)} lang.`);
+    const n = Math.min(tl.b - tl.a, 60);
+    tl.sel = null; tl.at = t; view(t - n / 2, t + n / 2); look();
+  });
+  goto.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); jump(); } });
   const typed = attempt(async () => {
     const a = parseClock(from.value), b = parseClock(to.value);
     if (!from.value || !to.value) return;
@@ -855,7 +871,7 @@ function timeline(p) {
   const box = h("details", { className: "spot tlbox", open: tl.open || false }, h("summary", {}, "Zeitleiste: hineinzoomen, anhören, Bereiche ändern"),
     h("p", { className: "soft" }, `Oben ${v.ref_name}, unten ${v.adj_name}. Kräftig ist, was zu hören sein wird. Klicken setzt die Stelle, Ziehen wählt einen Bereich.`), h("div", { className: "tl-wrap" }, svg, ticks, here),
     h("div", { className: "row" }, btn("−", () => zoom(2), "Verkleinern"), btn("+", () => zoom(.5), "Vergrößern"), btn("◀", () => view(tl.a - (tl.b - tl.a) * .7, tl.b - (tl.b - tl.a) * .7), "Früher"),
-      btn("▶", () => view(tl.a + (tl.b - tl.a) * .7, tl.b + (tl.b - tl.a) * .7), "Später"), btn("Ganzer Film", () => view(0, v.dur)), range),
+      btn("▶", () => view(tl.a + (tl.b - tl.a) * .7, tl.b + (tl.b - tl.a) * .7), "Später"), btn("Ganzer Film", () => view(0, v.dur)), h("label", { className: "row" }, "Gehe zu", goto), btn("Los", jump, "Zu dieser Zeit springen"), range),
     h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(e => listen(tl.at, e.currentTarget)) }, "Stelle anhören"), h("label", { className: "row" }, "Bereich von", from), h("label", { className: "row" }, "bis", to), btn("Ganzes Stück", () => { const s = pieceAt(v, tl.at); if (s) { tl.sel = [s.a, s.b]; mark(); } }), other), about,
     h("div", { className: "row" }, h("span", {}, "Im Bereich gilt:"), ...acts.slice(0, 3)), h("div", { className: "row" }, h("span", {}, "Lautstärke:"), ...acts.slice(3)), shots);
   box.addEventListener("toggle", () => { tl.open = box.open; if (box.open) { mark(); attempt(load)(); } });
