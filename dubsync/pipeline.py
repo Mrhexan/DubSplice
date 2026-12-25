@@ -9,7 +9,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 
-from . import checks as CK, control as CT, diagnose as DG, dynamics as DY, ff, learn as LR, library as LI, losses as LS, manifest as MF, output as O, picture as PIC, quality as QL, release as RL, report, restore as RS, speech as SP, subsync as SS, techinfo as TI, trackrules as TRR, transitions as TN, translate as TR
+import numpy as np
+
+from . import azimuth as AZ, checks as CK, control as CT, diagnose as DG, dynamics as DY, ff, learn as LR, library as LI, losses as LS, manifest as MF, output as O, picture as PIC, pitch as PT, quality as QL, release as RL, report, restore as RS, speech as SP, subsync as SS, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, check_pair, ENV_HZ
 from .assemble import _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -39,8 +41,10 @@ def run_job(job: Job, log, progress, debug=None, ask=None, review=None):
     try:
         if job.clip:
             from . import clip
-            return clip.run(job, log, progress, dbg_lines, t_start, ask)
-        return _run_job(job, log, progress, dbg_lines, t_start, ask, review)
+            with ff.awake():
+                return clip.run(job, log, progress, dbg_lines, t_start, ask)
+        with ff.awake():
+            return _run_job(job, log, progress, dbg_lines, t_start, ask, review)
     except Exception as e:
         import traceback
         _dbg("[Fehler] " + traceback.format_exc())
@@ -138,6 +142,36 @@ def _disk_check(job, en_info, dur, fmt, C, SR, bitrate, log, ask, n_tracks, ea=N
             raise RuntimeError(msg + " Bitte Platz schaffen oder einen anderen Zielordner wählen.")
 
 
+def _pitch(job, res, sound, log, warns, ask):
+    """Klingt gemeinsame Musik gleich hoch wie im Original? True, wenn die Einstellung zur Tonhöhe falsch war und neu gerechnet werden soll."""
+    if getattr(job, "_pitch_ok", False):
+        return False
+    job._pitch_ok = True
+    try:
+        p = PT.compare(sound[1], sound[0], lambda t: next((x["d"] for x in res["plan"] if x["start"] <= t < x["end"] - 5), None), 70)
+    except (ValueError, IndexError, FloatingPointError) as e:
+        ff.dbg(f"[Tonhöhe] nicht messbar: {e}")
+        return False
+    ff.dbg(f"[Tonhöhe] {p}")
+    res["pitch"] = p
+    if p["wow"] is not None and p["wow"] >= PT.WOW:
+        warns.append(f"Die Aufnahme leiert: Die Tonhöhe schwankt gegenüber dem Original um etwa {p['wow']:.1f} %".replace(".", ",") + ". Das hört man an langen Tönen. Ausgleichen kann DubSync es nicht.")
+    if not p["sure"]:
+        return False
+    r, tempo = p["ratio"], float(res["ratio"])
+    if abs(r - 1) < 0.012:
+        log(f"Tonhöhe: stimmt mit dem Original überein (an {p['n']} Stellen mit Musik verglichen).")
+        return False
+    if abs(tempo - 1) > 0.02 and abs(np.log(r) + (-1 if job.keep_pitch else 1) * np.log(tempo)) < 0.012:
+        msg = f"Die Fassung {AN(job)} klänge mit der jetzigen Einstellung {PT.words(r)}. " + ("Ihre Tonhöhe wurde nie berichtigt, das muss DubSync tun." if job.keep_pitch else "Ihre Tonhöhe wurde schon einmal berichtigt.")
+        if ask is None or ask(msg + "\n\nEinstellung ändern und neu rechnen? Das dauert einige Minuten länger."):
+            log("Tonhöhe: " + msg + " Die Einstellung wird geändert, die Analyse beginnt noch einmal.")
+            job.keep_pitch = not job.keep_pitch
+            return True
+    warns.append(f"Die neue Spur klingt gegenüber dem Original {PT.words(r)} (an gemeinsamer Musik gemessen).")
+    return False
+
+
 def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     from . import versions as VS                # erst hier: versions.py ruft für jede weitere Fassung wieder diesen Auftrag auf
     from_project = bool(job.project_file)
@@ -200,6 +234,11 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     except ValueError as e:
         raise RuntimeError(str(e)) from None
     pics = PIC.look_both(en_info, de_info) if job.video_match else None
+    if job.azimuth and da["channels"] == 2 and getattr(job, "_skew", None) is None:
+        T.update(0.2, "Tonkopf: links und rechts werden verglichen")
+        job._skew = AZ.measure(job.de_path, da) or 0.0
+        log(f"Schiefer Tonkopf: {'links' if job._skew > 0 else 'rechts'} lag {abs(job._skew) * 1000:.2f} ms zurück, beide Kanäle sind jetzt zeitgleich." if job._skew else
+            "Schiefer Tonkopf: nichts auszugleichen (die Kanäle sind zeitgleich, oder es ist echtes Stereo).")
     log(f"Referenz ({RN(job)}): {ff.describe_audio(ea)}")
     log(f"Anzupassen ({AN(job)}): {ff.describe_audio(da)}")
     for x in extra:
@@ -266,6 +305,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             warns.append(f"Restliche Tempoabweichung von {slope * 1e6:+.1f} ppm (≈ "
                          f"{abs(slope) * res['E_dur'] * 1000:.0f} ms über den Film).")
         sound = _read_sound(job, ea, da, res, T)
+        if _pitch(job, res, sound, log, warns, ask):
+            ff.AUDIO_CACHE.clear()
+            return _run_job(job, log, progress, dbg_lines, t_start, ask, review)
         if holes:
             res["lost"] = _known_losses(job, res, sound, holes)
         lossy = not holes and _close_losses(job, res, sound, log, T, warns)
@@ -492,6 +534,18 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                 warns.append("Die Untertitel der anzupassenden Fassung passten an keiner Stelle.")
         except Exception as e:
             warns.append(f"Untertitel der anzupassenden Fassung konnten nicht übertragen werden: {e}")
+    if job.dub_subs and job.adj_subs_mode == "none" and not job.clip:
+        try:
+            T.update(0.0, "Der Dialog wird mitgeschrieben")
+            said = TS.write(job.de_path, da["rel"], job.adj_lang, job.whisper_model, log, lambda f: T.update(f, f"Der Dialog wird mitgeschrieben ({f * 100:.0f} %)"))
+            mc = map_adj_cues(said, segs, res["ratio"], 0.0)
+            if mc:
+                sub_sets.append((mc, TR.iso3(job.adj_lang), f"{AN(job)} (automatisch)", False))
+                log(f"Untertitel aus der Synchronspur: {len(mc)} Zeilen, von der Spracherkennung und mit Hörfehlern.")
+        except ff.Cancelled:
+            raise
+        except Exception as e:      # noqa: BLE001 – eine Zugabe
+            warns.append(f"Untertitel aus der Synchronspur gingen nicht: {str(e).splitlines()[0]}")
     sub_files = []
     for n, (cues, lang3, title, forced) in enumerate(sub_sets):
         if video_info:
@@ -521,6 +575,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                        x["lang"] if x["lang"] != "und" else TR.iso3(job.adj_lang)))
     audio_files = []
     prev_files = []
+    norm = O.dialnorm(job.en_path, ea["rel"], ea["codec"])          # dieselbe Angabe wie die Referenz: Der Verstärker behandelt dann beide gleich
+    if norm and spec["codec"] in ("ac3", "eac3"):
+        ff.dbg(f"[Dialnorm] Referenz und neue Spur: {norm} dB")
     n_out = 0
     alt = [x_["path"] for x_ in second]
     if job.declip:
@@ -561,7 +618,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         dl = delay if Cx == C else calibrate_delay(fmt, Cx, SR, brx, tmp, video_info is not None)
         out_x = os.path.join(tmp,
                              f"{stem}.{spec['ext']}" if ti == 0 else f"{stem}.spur{ti + 1}.{spec['ext']}")
-        wcmd = O.writer_cmd(fmt, Cx, SR, brx, out_x, lang=lang3, title=title)
+        wcmd = O.writer_cmd(fmt, Cx, SR, brx, out_x, lang=lang3, title=title, norm=norm)
         a_, b_ = b0 + (1 - b0) * ti / len(tracks), b0 + (1 - b0) * (ti + 1) / len(tracks)
         up, curve = 0.0, None
         if job.boost or job.dynamics or job.declip:

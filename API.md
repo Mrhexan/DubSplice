@@ -40,6 +40,9 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `GET history` | Fertige Filme mit Diagnose |
 | `POST issue` | Stand oder Notiz eines Befunds (`id`, `issue`, `state`: open, done, later, wrong, `note`) |
 | `POST handoff` | Paket zum Weitergeben (`id`, `sources`). Ergebnis über `GET side` |
+| `POST hours` | Rechenzeit (`on`, `from`, `to` in vollen Stunden) |
+| `POST join` | Teile einer Aufnahme verbinden (`path`). Ergebnis über `GET side` |
+| `POST cuts` | Schnittbericht zu einem fertigen Film (`id`, `texts`) |
 | `POST repair` | Den zuletzt geprüften Film als Auftrag zum Reparieren einreihen |
 | `POST collection` | Werkzeuge für Ordner (`what`: archive, catalog, doctor, same, matrix, find; `folder`, `folder2`, `text`) |
 | `POST subs` | Untertitel ausrichten und prüfen (`film`, `paths`). Ergebnis über `GET side` |

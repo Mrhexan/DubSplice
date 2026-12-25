@@ -1,7 +1,7 @@
 # Movie Dub Tool: Feature-Ideen und Bestandsaufnahme
 
 **Status:** *Implementiert* = mit der Bedienung verbunden und gelaufen. *Teilweise* = ein Teil geht, das Fehlende steht dabei. *Nicht implementiert* = im Code nichts Passendes gefunden.
-Die neuen Ideen (Teil A und C bis K) sind am Code nachgesehen und, wo sie dasselbe meinen, zusammengefasst. Teil B ist der ursprüngliche Katalog.
+Die neuen Ideen (Teil A und C bis L) sind am Code nachgesehen und, wo sie dasselbe meinen, zusammengefasst. Teil B ist der ursprüngliche Katalog.
 
 ## Übersicht
 
@@ -17,6 +17,7 @@ Die neuen Ideen (Teil A und C bis K) sind am Code nachgesehen und, wo sie dassel
 | Teil I, eigene Sammlung prüfen (8) | 6 | 0 | 2 | – |
 | Teil J, Werkzeuge für Erfahrene (16) | 13 | 0 | 3 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
+| Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -382,6 +383,27 @@ Neu aufgenommen am 25.12.2026.
 | Sammlung im Browser | Implementiert | web/index.html, webapp.py collection_start; Test: tests/test_begutachten.py | Bestand, Suche, Dub Doctor für Ordner, Doppelte, Zuordnung, Satz finden | – |
 | Untertitel mit anderem Schnitt abschnittsweise ausrichten | Implementiert | subsync.py pieces, align_cut; Test: tests/test_untertitel.py | Findet Sprünge am Sprechrhythmus. Nur an nachgebildeten Untertiteln geprüft | – |
 | Wissen aus früheren Folgen einer Staffel nutzen | Implementiert | store.py season_ratio, align.py _analyze; Test: tests/test_begutachten.py | Das Tempo, mit Gegenprobe am Ton. Versatz und Vorspann bestimmt jede Folge selbst, das kostet kaum Zeit | – |
+
+## Teil L: Alte Aufnahmen und Alltag
+
+Neu aufgenommen am 25.12.2026.
+
+| Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
+|---|---|---|---|---|
+| Tonhöhe bei PAL automatisch prüfen | Implementiert | pitch.py compare; pipeline.py _pitch; doctor.py; Test: tests/test_quellen.py | An gemeinsamer Musik. An acht echten Filmen auf 0,1 % genau. Fragt nach, bevor es die Einstellung ändert | – |
+| Mehrteilige Quellen verbinden (CD1/CD2, Band 1/2) | Implementiert | parts.py; cli.py --join; Test: tests/test_quellen.py | Ohne Neukodieren, nur bei gleichem Format. Überlappung oder Lücke gleicht die Analyse aus | – |
+| Schiefen Tonkopf ausgleichen (Azimut) | Implementiert | azimuth.py; quality.py; Test: tests/test_quellen.py | Nur, wenn beide Kanäle dieselbe Aufnahme sind. Keine der 17 geprüften Aufnahmen hatte das Problem | – |
+| Gleichlaufschwankungen melden (Leiern) | Implementiert | pitch.py compare; Test: tests/test_quellen.py | Nur messen und melden, keine Korrektur | – |
+| Blu-ray-Ordner (BDMV) lesen | Implementiert | bluray.py; Test: tests/test_quellen.py | Nur ungeschützte. An einem nachgebauten Ordner geprüft, noch an keiner echten Scheibe | – |
+| Untertitel aus der Synchronspur mitschreiben | Implementiert | pipeline.py (dub_subs), transcript.py write; Test: tests/test_quellen.py | Mit Hörfehlern, die Spur heißt „(automatisch)“ | – |
+| Weitere Tonspuren auch im Browser mitnehmen | Implementiert | web/app.js, webapp.py make_job; Test: tests/test_quellen.py | – | – |
+| Lautstärke-Angabe in AC3 beachten (Dialnorm) | Implementiert | output.py dialnorm; doctor.py; Test: tests/test_quellen.py | Die neue Spur bekommt die Angabe der Referenz. Unverändert übernommener Ton behält seine | – |
+| Rechner wach halten | Implementiert | ff.py awake; Test: tests/test_quellen.py | Auf dem Mac geprüft | – |
+| Zeitfenster für die Warteschlange | Implementiert | webapp.py in_hours, set_hours; Test: tests/test_quellen.py | Im Browser. Ein laufender Auftrag wird zu Ende gerechnet | – |
+| Deutsche Texttafeln finden | Implementiert | texts.py; cutreport.py; Test: tests/test_quellen.py | Mit beiden Standbildern im Schnittbericht. Liest den Text nicht, einzelne Fehlalarme sind möglich | – |
+| Eingebrannte Untertitel erkennen | Implementiert | texts.py find; Test: tests/test_quellen.py | Als Hinweis im selben Bericht. Noch an keinem echten Film mit solchen Untertiteln geprüft | – |
+| Schnittbericht mit Bildern | Implementiert | cutreport.py; cli.py --cut-report; Test: tests/test_quellen.py | Aus der Projektdatei, in wenigen Sekunden | – |
+| Einfache Ansicht | Implementiert | web/index.html, web/app.js drawView | Zwei Dateien, ein Knopf. Nur im Browser, dort die Vorgabe | – |
 
 ## Teil B: Bisheriger Katalog
 

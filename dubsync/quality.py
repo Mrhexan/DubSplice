@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from . import ff, losses as LS, translate as TR
+from . import azimuth as AZ, ff, losses as LS, translate as TR
 
 SR = 48000
 PIECES, SECS = 36, 6.0
@@ -119,6 +119,7 @@ def measure(path, rel=0, progress=None):
         sl, sr = L.std(), R.std()
         r["corr"] = float(np.corrcoef(L, R)[0, 1]) if min(sl, sr) > 1e-5 else 0.0
         r["side"] = float(20 * np.log10(((L - R).std() + 1e-9) / ((L + R).std() + 1e-9)))
+        r["skew"] = AZ.skew(pieces, SR)
         r["lean"] = float(20 * np.log10((sl + 1e-9) / (sr + 1e-9)))
     r["surround"] = _surround(pieces) if a["channels"] == 6 else None
     r["hum"] = _hum(pieces)
@@ -242,6 +243,8 @@ def judge(r):
             notes.append("Mono: Beide Kanäle sind gleich.")
         if abs(r["lean"]) > 6 and r["corr"] >= -0.5:
             minus.append((8, f"{'Links' if r['lean'] > 0 else 'Rechts'} ist {abs(r['lean']):.0f} dB lauter", "Der Ton sitzt schief."))
+    if r.get("skew"):
+        minus.append((6, f"Schiefer Tonkopf: {'links' if r['skew'] > 0 else 'rechts'} liegt {abs(r['skew']) * 1000:.2f} ms zurück", "Zusammengemischt klingt es dumpf. „Schiefen Tonkopf ausgleichen“ behebt es."))
     s = r.get("surround")
     if s:
         if s["bass"] > 3:

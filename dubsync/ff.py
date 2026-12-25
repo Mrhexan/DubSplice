@@ -136,6 +136,32 @@ def set_gentle(on):
         dbg(f"[Rücksicht] Priorität nicht geändert: {e}")
 
 
+class awake:
+    """Solange ein Auftrag läuft, geht der Rechner nicht in den Ruhezustand. Der Bildschirm darf ausgehen."""
+
+    def __enter__(self):
+        self.p = None
+        try:
+            if os.name == "nt":
+                import ctypes
+                ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
+            else:
+                cmd = ["/usr/bin/caffeinate", "-i", "-w", str(os.getpid())] if sys.platform == "darwin" else ["systemd-inhibit", "--what=sleep", "--who=DubSync", "--why=Auftrag", "sleep", "infinity"]
+                if shutil.which(cmd[0]):
+                    self.p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except (OSError, AttributeError) as e:
+            dbg(f"[Wach halten] nicht möglich: {e}")
+        return self
+
+    def __exit__(self, *a):
+        if self.p:
+            self.p.terminate()
+            self.p.wait()
+        elif os.name == "nt":
+            import ctypes
+            ctypes.windll.kernel32.SetThreadExecutionState(0x80000000)
+
+
 def cores():
     """So viele Kerne darf DubSync benutzen."""
     n = os.cpu_count() or 4

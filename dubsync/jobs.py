@@ -5,7 +5,7 @@ import time
 from dataclasses import dataclass
 from fractions import Fraction
 
-from . import analysis as A, ff, output as O, translate as TR
+from . import analysis as A, azimuth as AZ, ff, output as O, translate as TR
 
 
 @dataclass
@@ -41,6 +41,8 @@ class Job:
     film_folder: bool = False    # im Zielordner einen eigenen Ordner „Titel (Jahr)“ anlegen
     trim: bool = False           # fremden Anfang und Schluss der Referenz (Trailer, Hinweise) abschneiden
     checksum: bool = False       # SHA-256-Prüfsumme neben die fertige Datei schreiben
+    azimuth: bool = False        # schiefen Tonkopf ausgleichen: links und rechts zeitgleich machen (azimuth.py)
+    dub_subs: bool = False       # Untertitel aus der anzupassenden Spur selbst mitschreiben (Spracherkennung)
     manifest: bool = False       # Herkunft und Änderungen als JSON neben die fertige Datei schreiben (manifest.py)
     channel_map: str = ""        # Kanäle der anzupassenden Spur umsortieren: je Zielkanal die Nummer des Quellkanals ab 0, z. B. "1,0"
     video_path: str = ""         # "" = englische Quelle
@@ -126,7 +128,7 @@ def channel_filter(text, a):
 
 
 def de_pre(job, r, da):
-    return ([TS_FIX] if getattr(job, "_de_ts", False) else []) + (channel_filter(job.channel_map, da) if da["rel"] == job.de_track else []) + \
+    return ([TS_FIX] if getattr(job, "_de_ts", False) else []) + (channel_filter(job.channel_map, da) + AZ.filters(getattr(job, "_skew", None) or 0.0) if da["rel"] == job.de_track else []) + \
         A.tempo_filters(r, da["sample_rate"], job.keep_pitch)
 
 

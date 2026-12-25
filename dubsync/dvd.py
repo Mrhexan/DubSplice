@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import threading
 
-from . import ff, translate as TR
+from . import bluray as BR, ff, translate as TR
 
 SECTOR = 2048
 MIN_TITLE = 60.0        # s: kürzere Titel sind Menüs und Vorspänne
@@ -189,6 +189,8 @@ def titles(folder):
 
 def describe(path):
     """Titel zur Auswahl, in der Reihenfolge der DVD: [dict(no, duration, chapters, audio, subs, main)]"""
+    if BR.root(path):
+        return BR.describe(path)
     ts = titles(video_ts(path))
     top = max((t["duration"] for t in ts), default=0)
     names = lambda xs: [TR.lang_name(x["lang"]) if x["lang"] in TR.BY_CODE else (x["lang"] or "unbekannt") for x in xs]
@@ -340,6 +342,11 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None):
     """Einen Titel auslesen (title: Nummer aus describe, sonst der längste). Rückgabe: Pfad der MKV. Eine schon
     vorhandene, passende MKV wird wiederverwendet."""
     ff.check_tools()
+    if BR.root(path):
+        try:
+            return BR.convert(path, log, progress, out, title)
+        except BR.BlurayError as e:
+            raise DvdError(str(e)) from None
     folder = video_ts(path)
     if folder is None:
         raise DvdError("Hier ist keine DVD (Ordner VIDEO_TS mit IFO- und VOB-Dateien, oder ein Abbild davon).")
@@ -464,8 +471,8 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None):
 
 
 def is_dvd(path):
-    """DVD-Ordner, Abbild (ISO) oder IFO-Datei. Eine einzelne VOB-Datei bleibt eine normale Videodatei."""
-    return bool(path) and (os.path.isdir(path) or is_iso(path) or path.lower().endswith(".ifo")) and video_ts(path) is not None
+    """DVD-Ordner, Abbild (ISO), IFO-Datei oder Blu-ray-Ordner. Eine einzelne VOB-Datei bleibt eine normale Videodatei."""
+    return bool(path) and (os.path.isdir(path) or is_iso(path) or path.lower().endswith(".ifo")) and (video_ts(path) is not None or BR.root(path) is not None)
 
 
 def resolve(path, log=lambda m: None, progress=None, title=None):

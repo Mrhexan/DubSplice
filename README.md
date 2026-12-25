@@ -20,7 +20,7 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt ec
 | **Browser** | Bedienung als Seite im Browser. Gerechnet wird nur auf dem eigenen Rechner |
 | **Alte Aufnahmen** | Gleicht laufend fehlenden Ton aus (typisch für VHS-Digitalisierungen), verfolgt wandernden Ton, mindert Rauschen, Brummen und Knackser |
 | **Genauigkeit** | Umgeschnittene Szenen werden Einstellung für Einstellung zugeordnet. Widersprechen sich Bild und Ton, entscheidet der Ton |
-| **Quellen** | DVD-Ordner (`VIDEO_TS`) und DVD-Abbilder (ISO), beliebig viele weitere Fassungen für fehlende und auf Wunsch schlecht klingende Szenen, technischer Vergleich beider Dateien |
+| **Quellen** | DVD-Ordner (`VIDEO_TS`), DVD-Abbilder (ISO) und Blu-ray-Ordner (`BDMV`), mehrteilige Aufnahmen (CD1/CD2), beliebig viele weitere Fassungen für fehlende und auf Wunsch schlecht klingende Szenen, technischer Vergleich beider Dateien |
 | **Vor dem Start** | Bewertet Tonspuren mit Begründung (Höhen, Rauschen, Übersteuerung, fehlender Ton), die beste zuerst. Hört, welche Sprache wirklich gesprochen wird |
 | **Dub Doctor** | Prüft einen fertigen Film, egal womit er gemacht wurde: Noten für Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke, Klang im Verlauf, auf Wunsch jedes Bild, Problemstellen direkt abspielen. **Beheben** richtet die Synchronspur derselben Datei neu aus |
 | **Kontrolle** | Diagnose mit Ursache und Empfehlung statt einer Liste von Warnungen, Testclip von 30 Sekunden, Dialog-Kontrolle, Zeitleiste zum Hineinzoomen im Browser, Sätze von Hand zuordnen, Befunde mit Stand und Notiz |
@@ -134,6 +134,10 @@ Beispiele für die Kommandozeile:
 - Rekonstruiert auf Wunsch übersteuerte, abgeschnittene Spitzen
 - Nimmt auf Wunsch Stellen aus einer weiteren Fassung, an denen diese deutlich besser klingt. Mit Kontrolle fragt DubSync vorher
 - Frischt alten Ton in zwei Stufen auf, mit Hörprobe vorher und nachher
+- Prüft an gemeinsamer Musik, ob die Tonhöhe stimmt: Manche PAL-Fassungen klingen zu hoch, andere sind schon berichtigt. Meldet auch leiernde Bänder
+- Gleicht auf Wunsch einen schiefen Tonkopf aus (links und rechts um Bruchteile einer Millisekunde versetzt)
+- Übernimmt bei AC3 die Lautstärke-Angabe des Originals, damit der Verstärker beide Spuren gleich behandelt
+- Schreibt auf Wunsch Untertitel aus der Synchronspur mit
 - Wählt, ordnet, benennt und kennzeichnet Tonspuren und Untertitel, sortiert Kanäle um (links und rechts, Kino-Reihenfolge)
 - Schreibt auf Wunsch ein Manifest: Quellen, Einstellungen, Werkzeuge und zu jedem Stück der Spur, warum es dort liegt
 - Überträgt Untertitel der anzupassenden Fassung auf die neue Länge
@@ -159,6 +163,7 @@ Beispiele für die Kommandozeile:
 - Schreibt Original und Synchronfassung nebeneinander mit und prüft, ob die Untertitel zum Gesprochenen passen (`--transcript`)
 - Findet einen Satz oder ein Tonstück in der ganzen Sammlung (`--find-text`, `--find-sound`) und erkennt dieselbe Synchronfassung wieder (`--same-dub`)
 - Gibt Befunde als Marker für Audacity, DaVinci Resolve und als Tabelle aus
+- Schnittbericht mit Standbildern: Was fehlt in der deutschen Fassung, was hat sie zusätzlich? Auf Wunsch auch abweichende Schrift im Bild, etwa deutsche Tafeln (`--cut-report`)
 - Schreibt einen Bericht mit Hörproben und meldet beschädigte Quellen
 - Dub Doctor: prüft einen fertigen Film mit zwei Tonspuren in etwa einer Minute und findet Versatz, Aussetzer, fehlende Sätze, eingesetzten Originalton, fremde Sprachen, Lautstärkesprünge und Knackser
 - Benennt Bildstörungen: durchlaufendes Bild alter Videobänder, Standbild, langes Schwarzbild, Klötzchen, wechselndes Seitenverhältnis, hochgerechnete Auflösung
@@ -173,6 +178,7 @@ Beispiele für die Kommandozeile:
 - Zeigt, welche Tonquelle zu welchem Film passt (`--fit-matrix`)
 - Behält Ordner im Blick: beschädigte, veränderte, verschwundene und doppelte Dateien, und Namen, die nicht stimmen (`--archive`). Der Bestand lässt sich danach auch ohne Laufwerk durchsuchen (`--catalog`)
 - Findet denselben Film unter verschiedenen Namen (`--same-films`)
+- Hält den Rechner wach, solange gerechnet wird, und beginnt Aufträge auf Wunsch nur nachts
 - Meldet im Browser, wenn ein Film fertig ist oder eine Entscheidung wartet
 - Merkt sich Messungen: Ein zweiter Lauf mit demselben Film muss die Bilder nicht neu lesen
 - Ordnet die Filme zweier Ordner einander zu: Länge und Jahr grenzen ein, der Ton entscheidet
@@ -191,7 +197,7 @@ Die ausführliche Anleitung steht in der [LIESMICH.txt](LIESMICH.txt), die Schni
 
 ## Grenzen
 
-- Kopiergeschützte DVDs kann DubSync nicht lesen, auch nicht als ISO
+- Kopiergeschützte DVDs und Blu-rays kann DubSync nicht lesen, auch nicht als ISO
 - In langen Dialogen ohne Musik und Geräusche haben zwei Sprachfassungen kaum etwas gemeinsam. Dort kann der Ton um Zehntelsekunden danebenliegen, vor allem ohne brauchbares Bild
 - Fehlt in der Aufnahme Ton, lässt er sich nicht zurückholen. Ein Wort kann abgeschnitten sein
 - Fehlende Sätze werden ab etwa einer Sekunde Länge gemeldet, einzelne kurze Wörter und Ausrufe nicht
@@ -212,7 +218,7 @@ Fehler in dieser Fassung bitte [hier melden](https://github.com/Mrhexan/DubSync/
 ## Entwicklung
 
 ```bash
-.venv/bin/python tests          # alle Tests, etwa 3 Minuten
+.venv/bin/python tests          # alle Tests, etwa 2 Minuten
 .venv/bin/python tests sync     # nur eine Gruppe
 .venv/bin/python tools/tempo.py # wie schnell ist dieser Rechner?
 .venv/bin/python tools/genauigkeit.py   # misst, wie genau zugeordnet wird

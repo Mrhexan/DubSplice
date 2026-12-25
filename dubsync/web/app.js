@@ -91,6 +91,12 @@ function drawLanes() {
       if (f.audio.length > 1) plate.append(h("select", { "aria-label": `Tonspur: ${L.title}`, onchange: e => { track[w] = +e.target.value; if (!second) { project = null; drawProject(); drawTech(); } } },
         ...f.audio.map(a => h("option", { value: a.rel, selected: a.rel === track[w] }, "Tonspur " + a.text))));
       if (second) plate.append(h("button", { type: "button", onclick: () => { pick.de2 = null; drawLanes(); suggest(); } }, "Zweite Fassung entfernen"));
+      if (w === "de" && f.audio.length > 1) plate.append(h("details", { className: "also" }, h("summary", {}, "Weitere Tonspuren mitnehmen"), ...f.audio.filter(a => a.rel !== track.de).map(a =>
+        h("label", {}, h("input", { type: "checkbox", checked: extraDe.has(a.rel), onchange: e => { extraDe[e.target.checked ? "add" : "delete"](a.rel); } }), " " + a.text))));
+      if (f.parts?.length) plate.append(h("button", { type: "button", title: f.parts.join(", "), onclick: async e => {
+        const b = e.currentTarget; b.disabled = true; $("form-error").textContent = "";
+        try { const p = await side("join", { path: f.path }, h("progress", {}), b); await (second ? chooseSecond(p) : choose(w, p)); } catch (x) { $("form-error").textContent = x.message; drawLanes(); }
+      } }, `Alle ${f.parts.length} Teile verbinden`));
     }
     $("lane-" + w).replaceChildren(plate, h("div", { className: "lane-track" }, strip));
   }
@@ -103,7 +109,8 @@ function drawLanes() {
   $("more-box").hidden = !both || !pick.de2;
   $("more").replaceChildren(...more.map((m, i) => h("li", {}, `${i + 3}. Fassung: ${m.name} `, h("button", { type: "button", className: "quiet", onclick: () => { more.splice(i, 1); drawLanes(); } }, "Entfernen"))));
   $("lane-de2").hidden = !both;
-  $("facts").hidden = $("setup").hidden = $("go").hidden = !both;
+  $("facts").hidden = $("simple").hidden = $("setup").hidden = $("go").hidden = !both;
+  drawView();
   drawRuler(longest);
   drawProject();
   if (both) {
@@ -126,6 +133,19 @@ async function chooseSecond(path) {
   suggest();
 }
 // Jede Zeile der Einstellungen nennt, was gerade gilt
+// Einfache Ansicht: zwei Dateien, ein Knopf. Gefragt wird nur, was DubSync nicht selbst herausfindet
+const simpleView = () => localStorage.getItem("view") !== "full";
+const extraDe = new Set();
+function drawView() {
+  document.body.dataset.view = simpleView() ? "simple" : "full";
+  $("view").textContent = simpleView() ? "Alle Einstellungen zeigen" : "Nur das Nötige zeigen"; $("view").setAttribute("aria-expanded", String(!simpleView()));
+  const tv = document.querySelector("input[name=tv]:checked").value === "1";
+  $("simple-tv").hidden = !simpleView() || !pick.de || pick.de.tv !== null;
+  $("simple-tv-yes").setAttribute("aria-pressed", String(tv)); $("simple-tv-no").setAttribute("aria-pressed", String(!tv));
+  $("simple-text").hidden = !simpleView();
+}
+$("view").addEventListener("click", () => { localStorage.setItem("view", simpleView() ? "full" : "simple"); drawView(); });
+for (const [id, v] of [["simple-tv-yes", 1], ["simple-tv-no", 0]]) $(id).addEventListener("click", () => { document.querySelector(`input[name=tv][value="${v}"]`).checked = true; drawView(); summary(); });
 function summary() {
   if ($("setup").hidden) return;
   drawProfiles();
@@ -139,6 +159,7 @@ function summary() {
     shift && `${Math.abs(shift)} ms ${shift > 0 ? "später" : "früher"}`);
   $("sum-check").textContent = list(document.querySelector("input[name=tv]:checked").value === "1" ? "TV-Aufnahme" : "Keine TV-Aufnahme",
     $("sensitivity").value === "tolerant" && "tolerant", $("review").checked ? "mit Kontrolle" : "ohne Kontrolle");
+  $("simple-text").textContent = `Bild und Länge aus der Referenz, Ton aus der anderen Fassung. ${$("review").checked ? "Vor dem Schreiben zeigt dir DubSync unsichere Stellen." : "Läuft ohne Rückfragen durch."} Übrige Einstellungen: ${[$("sum-tracks"), $("sum-sound")].map(e => e.textContent).join(", ")}.`;
   $("will").replaceChildren("Schreibt ", h("strong", {}, ($("out_name").value || "die neue Datei") + (mkv ? "." + $("container").value : "")), ` nach ${$("out_dir").value || "…"}`, conf.pace && pick.en ? `, dauert etwa ${Math.max(1, Math.round(pick.en.duration * conf.pace / 60))} Minuten` : "");
 }
 for (const t of ["input", "change"]) $("new").addEventListener(t, summary);
@@ -270,6 +291,7 @@ async function choose(w, path) {
   const f = await get("inspect", { path });
   pick[w] = f;
   project = null;
+  if (w === "de") extraDe.clear();
   if (w === "en") resetTracks();
   track[w] = (f.audio.find(a => a.lang === lang[w]) || f.audio[0]).rel;
   if (w === "de") {
@@ -346,7 +368,7 @@ $("pick-dir").addEventListener("click", () => browse("dir", "Zielordner wählen"
   p => { $("out_dir").value = p; dirTouched = true; }));
 
 const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "boost", "restore", "dynamics", "container"];
-const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle"];
+const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "azimuth"];
 for (const [id, which] of [["hear-before", "vorher"], ["hear-after", "nachher"]]) $(id).addEventListener("click", async ev => {
   const b = ev.currentTarget;
   $("form-error").textContent = "";
@@ -375,7 +397,7 @@ async function begin(clip) {
   for (const k of BOXES) d[k] = $(k).checked;
   if (project) d.project_file = project.path;
   d.adj_subs = $("adj_subs").value; d.adj_srt = $("adj_srt").value.trim(); d.keep_langs = $("keep_langs").value;
-  d.shift_ms = $("shift_ms").value; d.channel_map = $("channel_map").value; d.release = release();
+  d.extra_tracks = [...extraDe]; d.shift_ms = $("shift_ms").value; d.channel_map = $("channel_map").value; d.release = release();
   if (clip !== null) d.clip = clip;
   $("start").disabled = $("clip").disabled = true;
   try {
@@ -935,6 +957,18 @@ function tour(items, load, mark, done) {
   start.addEventListener("click", () => { start.hidden = true; box.hidden = false; i = 0; next = null; said.clear(); box.focus(); show(); });
   return h("div", {}, start, box);
 }
+// Schnittbericht mit Standbildern
+function cutsPick(id) {
+  const said = h("span", { className: "soft", role: "status" }), bar = h("progress", { max: 1, value: 0, className: "short", hidden: true });
+  const s = h("select", { "aria-label": "Schnittbericht", onchange: async e => {
+    const v = e.target.value; e.target.selectedIndex = 0;
+    if (!v) return;
+    bar.hidden = false; s.disabled = true;
+    try { const r = await side("cuts", { id, texts: v === "texts" }, bar, said); said.textContent = `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich${v === "texts" ? `, ${r.texts} Stellen mit anderer Schrift` : ""}. Der Bericht ist geöffnet.`; } catch (x) { said.textContent = x.message; }
+    bar.hidden = true; s.disabled = false;
+  } }, ...[["", "Schnittbericht …"], ["cuts", "Fehlende und zusätzliche Szenen mit Bild"], ["texts", "Dazu abweichende Schrift im Bild (dauert einige Minuten)"]].map(([v, t]) => h("option", { value: v }, t)));
+  return h("span", { className: "row" }, s, bar, said);
+}
 // Paket zum Weitergeben
 function handoff(where, sources) {
   const said = h("span", { className: "soft", role: "status" }), bar = h("progress", { max: 1, value: 0, className: "short", hidden: true });
@@ -1069,7 +1103,7 @@ async function drawPast() {
       h("div", { className: "row" }, go("Abspielen", "file", x.there), go("Im Ordner zeigen", "folder", x.there),
         ...x.clip || !/\.mkv$/i.test(x.name) ? [] : [h("button", { type: "button", disabled: !x.there, onclick: () => { openMode("compare"); scrollTo({ top: 0 }); doctor(x.path); } }, "Doctor fragen")], ...x.clip ? [] : [go("Bericht öffnen", "report", x.has_report),
         h("button", { type: "button", disabled: !x.has_project, onclick: attempt(async () => { await openProject(x.project); openMode("adapt"); }) }, "Neu schreiben")],
-        x.there && spots.length ? markerPick({ id: x.id }) : null, x.there && !x.clip ? handoff({ id: x.id }, x.has_project) : null,
+        x.there && spots.length ? markerPick({ id: x.id }) : null, x.there && !x.clip ? handoff({ id: x.id }, x.has_project) : null, x.has_project && !x.clip ? cutsPick(x.id) : null,
         h("button", { type: "button", className: "quiet", onclick: attempt(async () => { await post("history_drop", { id: x.id }); await drawPast(); }) }, "Aus der Liste entfernen")));
     li.querySelectorAll(".cut .mark").forEach((r, i) => r.addEventListener("click", () => play(spots[i].a)));
     return li;
@@ -1206,6 +1240,9 @@ function watchJobs(s) {
   if (s.pending && s.pending.id !== askedFor) tell("DubSync braucht dich", s.pending.kind === "review" ? "Bitte die Stellen prüfen." : "Eine Entscheidung wartet.");
   known = now; askedFor = s.pending?.id ?? null;
 }
+// Rechenzeit
+const sendHours = attempt(async () => { await post("hours", { on: $("hours").checked, from: $("hours-from").value, to: $("hours-to").value }); await poll(); });
+for (const id of ["hours", "hours-from", "hours-to"]) $(id).addEventListener("change", () => { if (id === "hours" || $("hours").checked) sendHours(); });
 $("notify").checked = wantsNote();
 $("notify").addEventListener("change", async e => {
   const say = t => { $("notify-text").textContent = t; };
@@ -1261,6 +1298,7 @@ async function refresh() {
   if (document.activeElement !== $("fo-watch")) $("fo-watch").checked = s.watch.on;
   $("fo-watch-text").textContent = s.watch.on ? `Überwacht: ${s.watch.text || "schaut nach …"}` : "";
   for (const k of ["ref", "adj", "out"]) if (s.watch.on && !$("fo-" + k).value) $("fo-" + k).value = s.watch[k];
+  $("hours-text").textContent = s.resting ? `Wartende Aufträge beginnen um ${s.hours[0]} Uhr. Ein laufender Auftrag wird immer zu Ende gerechnet.` : "";
   $("resume").hidden = s.jobs.filter(j => j.status === "gemerkt").length < 2;
   // nur geänderte Aufträge neu zeichnen, damit Fokus und aufgeklappte Hinweise bleiben
   const ul = $("jobs"), old = new Map([...ul.children].map(e => [e.dataset.id, e]));
@@ -1302,6 +1340,7 @@ $("quit").addEventListener("click", attempt(async () => {
   for (const k of BOXES) $(k).checked = conf.settings[k];
   if (conf.problem) banner(conf.problem);
   setupRules();
+  if (conf.hours) { $("hours").checked = true; [$("hours-from").value, $("hours-to").value] = conf.hours; }
   drawServer();
   drawLanes();
   loop();

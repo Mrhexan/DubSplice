@@ -60,6 +60,30 @@ def resolve_channels(choice, de_stream):
     return {"mono": 1, "stereo": 2, "2.0": 2, "5.1": 6, "7.1": 8}[choice]
 
 
+def dialnorm(path, rel, codec):
+    """Lautstärke-Angabe einer AC3- oder E-AC3-Spur (−1 bis −31 dB). Der Verstärker senkt die Spur danach um 31 + Angabe dB ab. None, wenn es keine gibt."""
+    if codec not in ("ac3", "eac3"):
+        return None
+    p = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-i", path, "-map", f"0:a:{rel}", "-c", "copy", "-t", "2", "-f", codec, "pipe:1"], capture_output=True, check=False, **ff._POPEN_KW)
+    i = p.stdout.find(b"\x0b\x77")
+    b = p.stdout[i:i + 16]
+    if i < 0 or len(b) < 16:
+        return None
+    bits, pos = int.from_bytes(b, "big"), 0
+
+    def get(n):
+        nonlocal pos
+        pos += n
+        return bits >> (128 - pos) & ((1 << n) - 1)
+    if codec == "ac3":
+        get(16 + 16 + 8 + 5 + 3)
+        m = get(3)
+        get((2 if m & 1 and m != 1 else 0) + (2 if m & 4 else 0) + (2 if m == 2 else 0) + 1)
+    else:
+        get(16 + 2 + 3 + 11 + 2 + 2 + 3 + 1 + 5)
+    return -(get(5) or 31)
+
+
 def default_bitrate(fmt, ch, de_stream=None, same_codec=False):
     spec = FORMATS[fmt]
     if not spec.get("rates"):
@@ -71,12 +95,14 @@ def default_bitrate(fmt, ch, de_stream=None, same_codec=False):
     return spec["rates"][key]
 
 
-def writer_cmd(fmt, ch, sr, bitrate, out_path, lang="ger", title="Deutsch (angepasst)"):
+def writer_cmd(fmt, ch, sr, bitrate, out_path, lang="ger", title="Deutsch (angepasst)", norm=None):
     spec = FORMATS[fmt]
     cmd = [ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", str(ch), "-i", "pipe:0",
            "-c:a", spec["codec"]] + spec["args"]
     if bitrate:
         cmd += ["-b:a", bitrate]
+    if norm and spec["codec"] in ("ac3", "eac3"):
+        cmd += ["-dialnorm", str(norm)]
     if spec["codec"] == "libopus" and ch > 2:
         cmd += ["-mapping_family", "1"]
     cmd += ["-metadata:s:a:0", f"language={lang}", "-metadata:s:a:0", f"title={title}", out_path]

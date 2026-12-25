@@ -22,7 +22,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import anchor as AN, archive as AR, branding as B, cache as CA, clip as CL, compare as CP, control as CT, diagnose as DG, doctor as DO, dvd as D, ff, handoff as HO, issues as IS, library as LI, mac as M, markers as MK, output as O, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, store as ST, subcheck as SK, subsync as SS, techinfo as TI, transcript as TS, translate as TR
+from . import anchor as AN, archive as AR, branding as B, cache as CA, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, ff, handoff as HO, issues as IS, library as LI, mac as M, markers as MK, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, store as ST, subcheck as SK, subsync as SS, techinfo as TI, transcript as TS, translate as TR
 from .jobs import channel_filter
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
 from .version import VERSION
@@ -40,7 +40,7 @@ CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": 
            "restore": ("", "light", "strong"), "dynamics": ("", "speech", "night"),
            "fmt": tuple(O.FORMAT_NAMES), "container": ("mkv", "mp4"),
            "ref_lang": tuple(TR.BY_CODE), "adj_lang": tuple(TR.BY_CODE)}
-SWITCHES = ("mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle")
+SWITCHES = ("mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "azimuth")
 KEEP = tuple(CHOICES) + tuple(s for s in SWITCHES if s != "tv_recording")
 MAX_LOG = 5000
 MOVE = 4.0              # s: so weit lässt sich ein Schnitt im Browser verschieben (mehr Ton ist nicht geladen)
@@ -83,6 +83,15 @@ def _coarse(res):
 
 
 # ---------------------------------------------------------------------------- Dateien
+def _hours(v):
+    """[von, bis] geprüft oder None"""
+    try:
+        a, b = int(v[0]), int(v[1])
+    except (TypeError, ValueError, IndexError, KeyError):
+        return None
+    return (a, b) if a != b and 0 <= a < 24 and 0 <= b < 24 else None
+
+
 def places():
     home = os.path.expanduser("~")
     out = [("Benutzerordner", home)]
@@ -217,7 +226,7 @@ def inspect(path):
         raise Problem("Diese Datei enthält keine Tonspur.")
     tv, why = guess_tv(path)
     v = info["video"][0] if info["video"] else None
-    return dict(path=path, name=os.path.basename(path), dir=os.path.dirname(path), duration=info["duration"],
+    return dict(parts=[os.path.basename(p) for p in PA.siblings(path)], path=path, name=os.path.basename(path), dir=os.path.dirname(path), duration=info["duration"],
                 video=f"{v['codec'].upper()}, {v['width']} × {v['height']}" if v else None, tv=tv, tv_why=why,
                 audio=[dict(rel=a["rel"], text=ff.describe_audio(a), lang=TR.lang_from_tag(a["lang"]))
                        for a in info["audio"]], tracks=O.track_list(info) if v else [])
@@ -290,6 +299,8 @@ class Queue:
         self.side_worker = None
         self.sample = None          # zuletzt gerechnete Hörprobe „auffrischen“: (Schlüssel, {vorher, nachher})
         self.sample_lock = threading.Lock()
+        self.hours = _hours(_read_json(_data_file("browser_einstellungen.json")).get("hours"))
+        self.alarm = None
         self.watch = ST.load_watch()
         self._watch_start()
         for job in ST.load_queue("browser"):        # vom letzten Mal; startet erst auf Wunsch
@@ -317,7 +328,7 @@ class Queue:
     def state(self, since=0):
         with self.lock:
             p = self.pending
-            return dict(jobs=[self._view(j) for j in self.jobs], busy=self.busy(), paused=ff.CANCEL.paused, watch=self.watch_view(),
+            return dict(jobs=[self._view(j) for j in self.jobs], busy=self.busy(), paused=ff.CANCEL.paused, watch=self.watch_view(), hours=self.hours, resting=not self.in_hours(),
                         pending={k: v for k, v in p.items() if not k.startswith("_")} if p else None,
                         log=[t for n, t in self.log if n > since], log_no=self.n_log)
 
@@ -357,9 +368,32 @@ class Queue:
         self.start()
         return j["id"]
 
+    def in_hours(self, now=None):
+        """Darf jetzt gerechnet werden? hours = (von, bis) in vollen Stunden, auch über Mitternacht, oder None."""
+        if not self.hours:
+            return True
+        a, b = self.hours
+        h = time.localtime(now).tm_hour
+        return a <= h < b if a < b else h >= a or h < b
+
+    def set_hours(self, q):
+        h = _hours([q.get("from"), q.get("to")]) if q.get("on") else None
+        if q.get("on") and h is None:
+            raise Problem("Gib zwei verschiedene volle Stunden an, zum Beispiel 23 und 7.")
+        self.hours = h
+        d = _read_json(_data_file("browser_einstellungen.json"))
+        _write_json(_data_file("browser_einstellungen.json"), dict(d, hours=list(h) if h else None))
+        self.start()
+
     def start(self):
         with self.lock:
             if self.busy() or not any(j["status"] == "wartet" for j in self.jobs):
+                return
+            if not self.in_hours():                 # später noch einmal nachsehen
+                if not self.closing and not (self.alarm and self.alarm.is_alive() and self.alarm is not threading.current_thread()):
+                    self.alarm = threading.Timer(30, self.start)
+                    self.alarm.daemon = True
+                    self.alarm.start()
                 return
             ff.CANCEL.clear()
             self.worker = threading.Thread(target=self._work, daemon=True)
@@ -549,6 +583,31 @@ class Queue:
         title = int(title) if title else None
         self._side_start("DVD auslesen", lambda P: D.convert(path, self.say, P, title=title))
 
+    def cuts_start(self, q):
+        """Schnittbericht mit Standbildern zu einem fertigen Film."""
+        e = _past(q)
+        if not e["has_project"]:
+            raise Problem("Zu diesem Film gibt es keine Projektdatei mehr.")
+
+        def run(P):
+            r = CR.build(e["project"], progress=P, find_texts=bool(q.get("texts")))
+            open_path(r["report"])
+            return dict(name=os.path.basename(r["report"]), missing=len(r["missing"]), extra=len(r["extra"]), texts=len(r["texts"]))
+        self._side_start("Schnittbericht", run)
+
+    def join_start(self, path):
+        """Alle Teile einer mehrteiligen Aufnahme (CD1, CD2 …) verbinden. Ergebnis: Pfad der neuen Datei."""
+        ps = PA.siblings(os.path.abspath(str(path or "")))
+        if not ps:
+            raise Problem("Zu dieser Datei wurde kein zweiter Teil gefunden.")
+
+        def run(P):
+            try:
+                return PA.join(ps, self.say, P)
+            except PA.PartError as e:
+                raise D.DvdError(str(e)) from None
+        self._side_start("Teile verbinden", run)
+
     def compare_start(self, a, b):
         a, b = inspect(a)["path"], inspect(b)["path"]
         if os.path.normcase(a) == os.path.normcase(b):
@@ -737,8 +796,10 @@ class Queue:
         while True:
             with self.lock:
                 j = next((j for j in self.jobs if j["status"] == "wartet"), None)
-                if j is None:
+                if j is None or not self.in_hours():
                     self.worker = None      # unter der Sperre: ein neuer Auftrag startet sicher einen neuen Thread
+                    if j is not None:
+                        self.start()        # außerhalb der Rechenzeit: Wecker stellen
                     return
                 ff.CANCEL.clear()
                 j["status"], j["_started"] = "läuft", time.time()
@@ -1271,6 +1332,10 @@ def make_job(d, keep=True):
             raise Problem("Der Versatz muss eine Zahl sein.") from None
         if not abs(kw["shift_ms"]) <= 2000:
             raise Problem("Der Versatz der ganzen Spur darf höchstens 2000 ms betragen.")
+    xs = [int(x) for x in d.get("extra_tracks") or [] if str(x).isdigit()]
+    if any(not 0 <= x < len(de["audio"]) for x in xs):
+        raise Problem("Diese Tonspur gibt es nicht.")
+    kw["extra_tracks"] = tuple(dict.fromkeys(x for x in xs if x != td))
     if d.get("channel_map"):
         kw["channel_map"] = str(d["channel_map"])
         try:
@@ -1344,7 +1409,7 @@ def config():
         problem = str(e)
     return dict(version=VERSION, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES,
                 langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
-                pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
+                hours=_hours(saved.get("hours")), pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
                              audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem)
 
 
@@ -1613,6 +1678,9 @@ ROUTES = {
     ("POST", "pairs_add"): lambda s, q: dict(zip(("added", "errors"), s.queue.pairs_add(q["pairs"], q.get("out"), q.get("settings")))),
     ("POST", "watch"): lambda s, q: s.queue.watch_set(q),
     ("POST", "server"): lambda s, q: _server(q),
+    ("POST", "hours"): lambda s, q: s.queue.set_hours(q),
+    ("POST", "cuts"): lambda s, q: s.queue.cuts_start(q),
+    ("POST", "join"): lambda s, q: s.queue.join_start(q.get("path")),
     ("POST", "gentle"): lambda s, q: _gentle(q),
     ("GET", "cache"): lambda s, q: dict(bytes=CA.size()),
     ("POST", "cache_clear"): lambda s, q: _cache_clear(),

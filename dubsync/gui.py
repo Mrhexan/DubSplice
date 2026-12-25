@@ -485,6 +485,7 @@ class App(tk.Tk):
         m.add_command(label="DVD-Ordner als anzupassende Fassung wählen …", command=lambda: self._pick_dvd("de"))
         m.add_command(label="DVD-Abbild (ISO) als Referenz wählen …", command=lambda: self._pick_dvd("en", True))
         m.add_command(label="DVD-Abbild (ISO) als anzupassende Fassung wählen …", command=lambda: self._pick_dvd("de", True))
+        m.add_command(label="Mehrteilige Aufnahme (CD1, CD2 …) als anzupassende Fassung …", command=self._join_parts)
         m.add_separator()
         m.add_command(label="Projekt (gespeicherte Analyse) laden …", command=self._load_project)
         m.add_command(label="Staffel / Ordner hinzufügen …", command=self._add_season)
@@ -929,6 +930,7 @@ class App(tk.Tk):
         self.trim = tk.BooleanVar(value=False)
         self.manifest, self.channel_map = tk.BooleanVar(value=False), tk.StringVar(value=list(CHANNEL_MAPS)[0])
         ttk.Checkbutton(f, text="Manifest dazu", variable=self.manifest).pack(side="left", padx=(12, 0))
+        self.azimuth, self.dub_subs = tk.BooleanVar(value=False), tk.BooleanVar(value=False)
         self.keep_langs, self.gentle = tk.StringVar(), tk.BooleanVar(value=False)
         f = ttk.Frame(out)
         f.grid(row=30, column=0, columnspan=5, sticky="w", pady=(6, 0))
@@ -1051,6 +1053,8 @@ class App(tk.Tk):
         f.grid(row=r, column=0, columnspan=2, sticky="w", pady=2)
         ttk.Label(f, text="Kanäle der anzupassenden Spur:").pack(side="left")
         ttk.Combobox(f, textvariable=self.channel_map, values=list(CHANNEL_MAPS), state="readonly", width=36).pack(side="left", padx=4)
+        ttk.Checkbutton(f, text="Schiefen Tonkopf ausgleichen", variable=self.azimuth).pack(side="left", padx=12)
+        ttk.Checkbutton(f, text="Dialog als Untertitel mitschreiben", variable=self.dub_subs).pack(side="left")
         r += 1
         f = ttk.Frame(opt)
         f.grid(row=r, column=0, columnspan=2, sticky="w")
@@ -1502,6 +1506,28 @@ class App(tk.Tk):
         if p:
             self._read_dvd(which, os.path.normpath(p))
 
+    def _join_parts(self):
+        """Teile einer Aufnahme verbinden und als anzupassende Fassung nehmen."""
+        from . import parts as PA
+        if self.worker and self.worker.is_alive():
+            messagebox.showinfo(APP, "Bitte warten, bis der laufende Auftrag fertig ist.")
+            return
+        ps = [os.path.normpath(p) for p in filedialog.askopenfilenames(title="Einen Teil oder alle Teile der Reihe nach wählen", filetypes=MEDIA_TYPES, initialdir=self._initial_dir("de")) or ()]
+        ps = PA.siblings(ps[0]) if len(ps) == 1 else sorted(ps)
+        if not ps:
+            return
+        self.start_btn.config(state="disabled")
+
+        def work():
+            try:
+                p = PA.join(ps, lambda m: self.msgs.put(("log", m)), lambda f, t="": self.msgs.put(("prog", dict(overall=f, step_no=1, n_steps=1, step="Teile verbinden", step_frac=f, detail=t, eta_step=None, eta_total=None), 1, 1)))
+                self.msgs.put(("ui", lambda: (self.de_path.set(p), self._probe("de", p)), threading.Event(), {}))
+            except Exception as e:      # noqa: BLE001
+                self.msgs.put(("ui", lambda e=e: messagebox.showerror(APP, str(e), parent=self), threading.Event(), {}))
+            self.msgs.put(("done",))
+        self.worker = threading.Thread(target=work, daemon=True)
+        self.worker.start()
+
     def _pick_second(self):
         p = filedialog.askopenfilename(title="Zweite anzupassende Fassung wählen", filetypes=MEDIA_TYPES,
                                        initialdir=self._initial_dir("de", self.de2_path.get()))
@@ -1610,7 +1636,7 @@ class App(tk.Tk):
     def _profile_vars(self):
         """Feld in Job -> (Variable, {Beschriftung: Wert} oder None)"""
         return dict(fmt=(self.fmt, None), channels=(self.channels, CHANNEL_CHOICES), boost=(self.boost, BOOST_CHOICES), restore=(self.restore, RESTORE_CHOICES),
-                    container=(self.container, CONTAINERS), film_folder=(self.film_folder, None), checksum=(self.checksum, None), manifest=(self.manifest, None), trim=(self.trim, None), gentle=(self.gentle, None), keep_langs=(self.keep_langs, None),
+                    container=(self.container, CONTAINERS), film_folder=(self.film_folder, None), checksum=(self.checksum, None), manifest=(self.manifest, None), azimuth=(self.azimuth, None), dub_subs=(self.dub_subs, None), trim=(self.trim, None), gentle=(self.gentle, None), keep_langs=(self.keep_langs, None),
                     dynamics=(self.dynamics, DYNAMICS_CHOICES), declip=(self.declip, None), de2_better=(self.de2_better, None),
                     loudness=(self.loud, None), match_sound=(self.match_sound, None), mux_mkv=(self.mux, None), keep_orig=(self.keep_orig, None), track_names=(self.track_names, NAME_CHOICES),
                     sensitivity=(self.sensitivity, SENS_MODES), video_match=(self.video_match, None), speech_cuts=(self.speech_cuts, None),
@@ -2250,7 +2276,7 @@ class App(tk.Tk):
                    de2_better=self.de2_better.get(), dialog_check=self.dialog_check.get(),
                    de2_path=de2[0], de2_track=de2[1], de_more=tuple(self.de_more) if de2[0] else (), tracks=tuple(tracks), shift_ms=shift,
                    release=dict(self.release) if self.release and mkv_rules else None, tempo_auto=self.tempo.get(),
-                   keep_pitch=self.keep_pitch.get(), mux_mkv=self.mux.get(), container=CONTAINERS.get(self.container.get(), "mkv"), film_folder=self.film_folder.get(), checksum=self.checksum.get(), manifest=self.manifest.get(), channel_map=CHANNEL_MAPS.get(self.channel_map.get(), ""), trim=self.trim.get(), gentle=self.gentle.get(),
+                   keep_pitch=self.keep_pitch.get(), mux_mkv=self.mux.get(), container=CONTAINERS.get(self.container.get(), "mkv"), film_folder=self.film_folder.get(), checksum=self.checksum.get(), manifest=self.manifest.get(), azimuth=self.azimuth.get(), dub_subs=self.dub_subs.get(), channel_map=CHANNEL_MAPS.get(self.channel_map.get(), ""), trim=self.trim.get(), gentle=self.gentle.get(),
                    keep_langs=",".join(x for x in self.keep_langs.get().replace(" ", "").lower().split(",") if x in TR.BY_CODE), video_path=video_path,
                    keep_orig=self.keep_orig.get(), default_audio=max(0, self.default_cb.current()),
                    out_name=out_name, track_title=self.track_title.get().strip(),
@@ -2711,7 +2737,7 @@ class App(tk.Tk):
     # ------------------------------------------------------------- Einstellungen
     def _settings_vars(self):
         return {"channels": self.channels, "srate": self.srate,
-                "mux": self.mux, "container": self.container, "film_folder": self.film_folder, "checksum": self.checksum, "manifest": self.manifest, "trim": self.trim, "gentle": self.gentle, "keep_langs": self.keep_langs, "keep_orig": self.keep_orig, "track_title": self.track_title,
+                "mux": self.mux, "container": self.container, "film_folder": self.film_folder, "checksum": self.checksum, "manifest": self.manifest, "azimuth": self.azimuth, "dub_subs": self.dub_subs, "trim": self.trim, "gentle": self.gentle, "keep_langs": self.keep_langs, "keep_orig": self.keep_orig, "track_title": self.track_title,
                 "track_names": self.track_names, "boost": self.boost,
                 "restore": self.restore, "dynamics": self.dynamics, "declip": self.declip, "de2_better": self.de2_better, "dialog_check": self.dialog_check,
                 "loud": self.loud, "match_sound": self.match_sound, "extra_db": self.extra_db, "tempo": self.tempo, "keep_pitch": self.keep_pitch,

@@ -32,6 +32,10 @@ def main(argv=None):
         return doctor_folder(argv[1:])
     if argv and argv[0] == "--repair":
         return repair(argv[1:])
+    if argv and argv[0] == "--cut-report":
+        return cut_report(argv[1:])
+    if argv and argv[0] == "--join":
+        return join(argv[1:])
     if argv and argv[0] == "--golden":
         return golden(argv[1:])
     if argv and argv[0] in ("--archive", "--fit-matrix", "--same-films", "--catalog", "--check-tools", "--backup", "--restore-backup"):
@@ -90,6 +94,8 @@ def main(argv=None):
     ap.add_argument("--gentle", action="store_true", help="andere Programme vorlassen: niedrige Priorität, halbe Kerne")
     ap.add_argument("--trim", action="store_true", help="Anfang und Schluss der Referenz abschneiden, die es in der anderen Fassung nicht gibt (Trailer, ab 60 s)")
     ap.add_argument("--checksum", action="store_true", help="SHA-256-Prüfsumme neben die fertige Datei schreiben")
+    ap.add_argument("--azimuth", action="store_true", help="schiefen Tonkopf ausgleichen: links und rechts zeitgleich machen (nur, wenn beide dieselbe Aufnahme sind)")
+    ap.add_argument("--dub-subs", action="store_true", help="Untertitel aus der anzupassenden Spur mitschreiben (Spracherkennung, mit Hörfehlern)")
     ap.add_argument("--manifest", action="store_true", help="Herkunft, Einstellungen und Änderungen als JSON neben die fertige Datei schreiben")
     ap.add_argument("--channel-map", default="", metavar="1,0", help="Kanäle der anzupassenden Spur umsortieren: je Zielkanal die Nummer des Quellkanals ab 0 (1,0 = links und rechts tauschen)")
     ap.add_argument("--no-mkv", action="store_true")
@@ -144,7 +150,7 @@ def main(argv=None):
             ap.exit(2, f"{e}\n")
         a.out_name = a.out_name or s["name"]
         print(f"Name: {a.out_name}" + (f"  (unbekannt und deshalb nicht im Namen: {', '.join(s['missing'])})" if s["missing"] else ""))
-    job = Job(match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, de_more=tuple(_version(x) for x in a.de_more), container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, manifest=a.manifest, channel_map=a.channel_map, trim=a.trim, keep_langs=a.keep_langs, gentle=a.gentle, restore=a.restore, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
+    job = Job(match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, de_more=tuple(_version(x) for x in a.de_more), container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, manifest=a.manifest, channel_map=a.channel_map, azimuth=a.azimuth, dub_subs=a.dub_subs, trim=a.trim, keep_langs=a.keep_langs, gentle=a.gentle, restore=a.restore, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
               fmt=a.format, channels=a.channels, bitrate=a.bitrate, mux_mkv=not a.no_mkv,
               speech_cuts=not a.no_speech, speech_ext_s=a.ext, whisper_model=a.whisper_model,
               deepl_key=a.deepl_key, ref_lang=a.ref_lang, adj_lang=a.adj_lang, track_names=a.track_names, err_mode=a.err_mode,
@@ -294,6 +300,37 @@ def repair(argv):
             return 0
         out = run_job(RP.job(argv[0], r["items"], r["dub"], r["orig"], review=False), print, lambda d: None)
         print(f"Vorher {r['total']}, nachher {DO.check(out['output'])['total']} von 100: {out['output']}")
+    except RuntimeError as e:
+        print(str(e).splitlines()[0])
+        return 1
+    return 0
+
+
+def cut_report(argv):
+    """dubsync --cut-report PROJEKT.dubsync.json [--texts] – Was fehlt, was ist zusätzlich? Mit Standbildern. --texts sucht auch abweichende Schrift im Bild."""
+    from . import cutreport as CR
+    ps = [x for x in argv if x != "--texts"]
+    if len(ps) != 1 or not os.path.isfile(ps[0]):
+        print("Aufruf: --cut-report PROJEKT.dubsync.json [--texts]")
+        return 2
+    try:
+        r = CR.build(ps[0], find_texts="--texts" in argv)
+    except (RuntimeError, ValueError, KeyError) as e:
+        print(str(e).splitlines()[0])
+        return 1
+    print(f"{len(r['missing'])} Szenen fehlen, {len(r['extra'])} sind zusätzlich" + (f", {len(r['texts'])} Stellen mit anderer Schrift" if "--texts" in argv else "") + f": {r['report']}")
+    return 0
+
+
+def join(argv):
+    """dubsync --join TEIL1 [TEIL2 …] – mehrteilige Aufnahme verbinden, ohne neu zu kodieren. Mit einem Teil sucht DubSync die übrigen selbst."""
+    from . import parts as PA
+    ps = PA.siblings(argv[0]) if len(argv) == 1 else argv
+    if len(ps) < 2:
+        print("Aufruf: --join TEIL1 [TEIL2 …]" if not argv else "Zu dieser Datei wurde kein zweiter Teil gefunden.")
+        return 2
+    try:
+        print(PA.join(ps, print))
     except RuntimeError as e:
         print(str(e).splitlines()[0])
         return 1

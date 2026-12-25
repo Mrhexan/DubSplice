@@ -255,6 +255,17 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Referenz und anzupassende Fassung sind zwei Spuren derselben Datei. Das Bild ist dabei ausgeschaltet: Es ist für beide dasselbe und würde jeden Versatz für richtig halten.
 - **Preis:** Die Synchronspur wird neu kodiert, wenn etwas zu schneiden ist.
 
+### 42. Tonhöhe wird gemessen, nicht gefragt
+25.12.2026
+- **Lage:** Ob eine PAL-Fassung schon berichtigt ist, sollte der Benutzer wissen. Das weiß fast niemand.
+- **Entscheidung:** Die Frequenzen gemeinsamer Musiktöne werden verglichen. Passt die Einstellung nicht, fragt DubSync und rechnet neu.
+- **Preis:** Einige Sekunden je Film, im Fehlerfall eine zweite Analyse.
+
+### 43. Die einfache Ansicht ist die Vorgabe
+25.12.2026
+- **Lage:** Über siebzig Einstellungen verdecken, dass zwei Dateien und ein Knopf meist genügen.
+- **Entscheidung:** Der Browser zeigt nur das Nötige und fragt nach, was er nicht erkennt. Ein Knopf öffnet alles Übrige, die Wahl bleibt gemerkt.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

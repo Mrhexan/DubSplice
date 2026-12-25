@@ -313,3 +313,7 @@ input[type=password] { min-height: 2.375rem; border-radius: 3px; border: 1px sol
 .versus .row > select, .jobs .row select { width: auto; }
 .lines { display: grid; gap: .35rem; white-space: pre-wrap; overflow-wrap: anywhere; } .lines .bad { color: var(--bad); }
 .tour { display: grid; gap: .6rem; margin: .5rem 0; padding: 1rem; border: 2px solid var(--pen); border-radius: 3px; } .tour video { width: 100%; max-width: 40rem; background: #000; cursor: pointer; }
+body[data-view=simple] #setup, body[data-view=simple] #facts { display: none; }
+.simple { margin: 0 var(--side); padding: 1.25rem 1.5rem; background: var(--sheet); display: grid; gap: .75rem; justify-items: start; } .simple p { max-width: 60rem; }
+.simple [aria-pressed=true] { background: var(--adj); border-color: var(--adj); color: var(--sheet); }
+.also label { display: block; } .hours input[type=number] { width: 4.5rem; } .hours label { display: flex; gap: .6rem; align-items: baseline; }

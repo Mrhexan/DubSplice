@@ -170,7 +170,7 @@ def drop_history(hid):
 # ---------------------------------------------------------------------------- Profile
 # Was zu einem Profil gehört: alles, was nicht vom einzelnen Film abhängt
 PROFILE = ("fmt", "channels", "boost", "restore", "declip", "dynamics", "de2_better", "loudness", "match_sound", "mux_mkv", "keep_orig", "track_names", "sensitivity", "video_match", "speech_cuts",
-           "dialog_check", "review", "subs_mode", "container", "film_folder", "checksum", "manifest", "trim", "keep_langs", "gentle", "ref_lang", "adj_lang")
+           "dialog_check", "review", "subs_mode", "container", "film_folder", "checksum", "manifest", "azimuth", "dub_subs", "trim", "keep_langs", "gentle", "ref_lang", "adj_lang")
 
 
 def _clean_profile(v):

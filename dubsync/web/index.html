@@ -34,6 +34,12 @@
       </div>
     </section>
 
+    <section class="simple" id="simple" aria-label="Kurzfassung" hidden>
+      <p id="simple-text"></p>
+      <div class="row" id="simple-tv" hidden><span>Ist die anzupassende Fassung eine Aufnahme vom Fernseher? DubSync erkennt das hier nicht selbst.</span>
+        <button type="button" id="simple-tv-yes" aria-pressed="false">Ja</button><button type="button" id="simple-tv-no" aria-pressed="true">Nein</button></div>
+      <button type="button" class="quiet" id="view" aria-expanded="false">Alle Einstellungen zeigen</button>
+    </section>
     <section class="setup" id="setup" aria-label="Einstellungen" hidden>
       <div class="list" role="tablist" aria-orientation="vertical" aria-label="Einstellungen">
         <button type="button" role="tab" id="tab-file" aria-controls="p-file" aria-selected="true"><strong>Neue Datei</strong><span id="sum-file"></span></button>
@@ -100,6 +106,7 @@
             <option value="speech">Anheben</option><option value="night">Anheben und laute Stellen zurücknehmen (zum leisen Hören)</option></select></label><label class="wide">Kanäle der anzupassenden Spur <select id="channel_map"><option value="">Lassen, wie sie sind</option><option value="1,0">Links und rechts tauschen</option><option value="0,0">Nur den linken Kanal, auf beiden Seiten</option><option value="1,1">Nur den rechten Kanal, auf beiden Seiten</option><option value="0,2,1,5,3,4">5.1 aus der Kino-Reihenfolge (L C R) umsortieren</option></select></label><label>Ganze Spur verschieben (ms, + ist später) <input type="number" id="shift_ms" min="-2000" max="2000" step="10" value="0"></label></div>
 <div class="checks"><label><input type="checkbox" id="loudness"> Eingefügte Stellen in der Lautstärke angleichen</label>
 <label><input type="checkbox" id="match_sound"> Eingefügte Stellen in Klangfarbe und Rauschen angleichen</label>
+<label><input type="checkbox" id="azimuth"> Schiefen Tonkopf ausgleichen (Bandaufnahmen: links und rechts zeitgleich)</label>
 <label><input type="checkbox" id="declip"> Übersteuerung mindern: abgeschnittene Spitzen rekonstruieren</label>
 <label><input type="checkbox" id="de2_better"> Mit zweiter Fassung: auch Stellen nehmen, an denen sie deutlich besser klingt</label></div>
 </div>
@@ -114,6 +121,7 @@
 <div class="grid"><label>Empfindlichkeit <select id="sensitivity"><option value="normal">Normal</option>
           <option value="tolerant">Tolerant, für alte Filme</option></select></label><label id="adj-subs-box" hidden>Untertitel der anzupassenden Fassung <select id="adj_subs"></select></label><label>Eigene Untertitel-Datei (SRT) zur anzupassenden Fassung<span class="with-button"><input type="text" id="adj_srt" spellcheck="false" placeholder="keine"><button type="button" id="pick-srt">Wählen</button></span></label><label>Untertitel für eingefügte Stellen <select id="subs_mode"><option value="none">Keine</option>
           <option value="auto">Automatisch erstellen</option></select></label></div>
+<div class="checks"><label><input type="checkbox" id="dub_subs"> Untertitel aus der Synchronspur mitschreiben (Spracherkennung, dauert einige Minuten)</label></div>
 </div>
     </section>
     <div class="go" id="go" hidden><p id="will"></p><p id="form-error" class="error" role="alert"></p>
@@ -157,6 +165,8 @@
     </details>
     <details id="gentlebox"><summary>Rücksicht auf andere Programme</summary>
       <div class="checks"><label><input type="checkbox" id="gentle"> Nur die halben Kerne und niedrige Priorität verwenden. Dauert länger, der Rechner bleibt flüssig</label></div>
+      <div class="row hours"><label><input type="checkbox" id="hours"> Neue Aufträge nur beginnen zwischen</label> <input type="number" id="hours-from" min="0" max="23" value="23" aria-label="von (Stunde)"> und <input type="number" id="hours-to" min="0" max="23" value="7" aria-label="bis (Stunde)"> Uhr</div>
+      <p id="hours-text" class="soft" role="status"></p>
     </details>
     <details id="cachebox"><summary>Gespeicherte Messungen</summary>
       <p class="soft">DubSync hebt Messwerte bereits gelesener Filme auf, damit ein zweiter Lauf schneller geht. Kein Ton, kein Bild, keine Namen. Das Älteste wird von selbst gelöscht.</p>

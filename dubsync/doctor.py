@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from . import control as CT, diagnose as DG, dubs as DU, ff, losses as LS, picture as PIC, quality as QL, scenes as SC, subcheck as SK, trackrules as TRR, translate as TR, video as VID
+from . import control as CT, diagnose as DG, dubs as DU, ff, losses as LS, output as OP, picture as PIC, pitch as PT, quality as QL, scenes as SC, subcheck as SK, trackrules as TRR, translate as TR, video as VID
 from .ff import fmt_time
 
 SR, FINE = 8000, 24000
@@ -336,6 +336,18 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
             text["Synchronität"] = f"{100 * np.mean(np.abs(t_off - whole) <= 0.04):.0f} % der sicheren Messungen auf 40 ms genau"
         if info["audio"][dub]["channels"] == info["audio"][orig]["channels"] == 2 and _swapped(path, dub, orig, sec, whole):
             add(DG.LISTEN, "Klang", 12, "Links und rechts sind vertauscht", "Was im Original von links kommt, kommt in der neuen Spur von rechts.", "Über Kopfhörer prüfen. Die Kanäle lassen sich beim Umwandeln tauschen.")
+        # --- Tonhöhe und Leiern, Lautstärke-Angabe für den Verstärker
+        P(0.81, "Tonhöhe wird mit dem Original verglichen")
+        ph = PT.compare(D, O, whole, 60)
+        if ph["sure"] and abs(ph["ratio"] - 1) >= 0.012:
+            add(DG.LISTEN, "Klang", 15, f"Die neue Spur klingt {PT.words(ph['ratio'])}", "Gemessen an Musik, die in beiden Spuren zugleich läuft. Typisch ist eine PAL-Fassung, deren Tonhöhe beim Anpassen falsch behandelt wurde.",
+                "Den Film mit DubSync neu anpassen: Die Tonhöhe wird dabei geprüft.")
+        if ph["wow"] is not None and ph["wow"] >= PT.WOW:
+            add(DG.LISTEN, "Klang", 8, f"Die Aufnahme leiert, die Tonhöhe schwankt um etwa {ph['wow']:.1f} %".replace(".", ","), "Das kommt von ungleichmäßig laufenden Bändern.", "An langen Tönen anhören. Beheben kann DubSync es nicht.")
+        dn = [OP.dialnorm(path, k, info["audio"][k]["codec"]) for k in (dub, orig)]
+        if None not in dn and abs(dn[0] - dn[1]) >= 3:
+            items.append(dict(level=DG.INFO, part="Lautstärke", title=f"Über einen Verstärker spielt die neue Spur {abs(dn[0] - dn[1])} dB {'leiser' if dn[0] > dn[1] else 'lauter'} als gemessen",
+                              cause=f"In den Tonspuren stehen verschiedene Lautstärke-Angaben (Dialnorm {dn[0]} und {dn[1]} dB), nach denen sich manche Geräte richten.", advice="Beim neuen Schreiben übernimmt DubSync die Angabe des Originals.", places=[]))
         # --- Vollständigkeit
         P(0.82, "Stimmen beider Fassungen werden verglichen")
         if pO is not None and pD is not None:
