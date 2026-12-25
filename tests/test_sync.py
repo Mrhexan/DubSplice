@@ -239,6 +239,23 @@ class TonUeberMinuten(Fall):
         self.assertLess(max(abs(x["d_fine"] - 0.08) for x in p), 0.004)
         self.assertLess(len(p), 6)
 
+    def test_weit_daneben_und_mitten_im_stueck(self):
+        """Der Ton liegt 0,3 s neben dem Bild und springt mitten in einem langen Stück: Es wird geteilt."""
+        from dubsync import refine as R, track as TK
+        r, n = np.random.default_rng(6), 900 * TK.SR
+        gemeinsam, a, b = (np.convolve(r.standard_normal(n), [1, -0.6], "same").astype(np.float32) for _ in range(3))
+        en, de = 0.35 * gemeinsam + a, b.copy()
+        for i, j, d in ((0, 450, 0.3), (450, 900, 0.1)):
+            x, y, s = i * TK.SR, j * TK.SR, int(d * TK.SR)
+            de[x + s:y + s] += 0.35 * gemeinsam[x:y][:len(de[x + s:y + s])]
+        zeiten = [0, 100, 200, 800, 900]
+        res = dict(plan=[dict(start=float(u), end=float(v), d_fine=0.0, by_picture=True, kind_in="soft" if u else None, pure_in=bool(u)) for u, v in zip(zeiten, zeiten[1:])])
+        R._pool_sound(res, (en, de), lambda t: None)
+        for p in res["plan"]:
+            for t in np.arange(p["start"] + 40, p["end"] - 40, 20):
+                if abs(t - 450) > 40:
+                    self.assertAlmostEqual(p["d_fine"], 0.3 if t < 450 else 0.1, delta=0.004)
+
     def test_der_ton_springt_mit(self):
         p = self._plan(folgt=True)
         self.assertEqual([round(x["d_fine"], 3) for x in p], [0.08 if k % 2 else 0.0 for k in range(30)])

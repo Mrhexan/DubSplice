@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 13 | 0 | 3 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (19) | 7 | 2 | 10 | – |
+| Teil M, als Nächstes (20) | 7 | 2 | 11 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 12 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
+Bis auf 13 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
 
 1. **Satzliste zum Nachbessern** (Teil M), vor allem für Filme aus anderen Aufnahmen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -432,6 +432,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Fertige App zum Herunterladen | Nicht implementiert | DubSplice_App_bauen.command | Ohne Apple-Entwicklerkonto warnt macOS beim ersten Öffnen. Aufwand mittel | mittel |
 | Filmbestand über mehrere Ordner und Festplatten merken (SQLite): Pfade, Länge, Spuren, Sprachen, Fingerabdruck des Tons | Implementiert | stock.py read, search; cli.py --stock-read, --stock-list; webapp.py stock_start; Test: tests/test_bestand.py | Nur Neues wird gelesen, Umbenanntes wiedererkannt, abgezogene Platten bleiben durchsuchbar. Auch DVD- und Blu-ray-Ordner, keine ISO-Dateien. Etwa drei Sekunden und 0,4 MB je Film | – |
 | Daraus Paare vorschlagen: „Diese Datei (bestes Bild, Englisch) und diese (Deutsch) ergeben Film XY mit beiden Tonspuren“ | Implementiert | stock.py pairs, compare; cli.py --stock-pairs; Test: tests/test_bestand.py | An 36 echten Dateien alle 10 Paare gefunden, keines falsch (echte ab 10 Treffer, fremde höchstens 1). Fassungen ohne gemeinsamen Ton nur mit der langsamen Suche am Bild und nur bei gleichem Jahr im Namen. Titel noch nicht aus der Filmdatenbank | – |
+| Titel im Filmbestand über die frei ladbaren IMDb-Listen zuordnen (Originaltitel, Titel je Land, Jahr, Laufzeit), ohne Internet | Nicht implementiert | stock.py describe über library.py, titles.py | „Im Namen des Mörders“ und „The Apostate“ wären sofort als derselbe Film erkannt. Nur für private Nutzung frei, deshalb lädt jeder die Listen selbst. Bei Kürzeln entscheidet weiter der Ton. Für die OFDb ist weder eine offizielle Schnittstelle noch ein Download bekannt, höchstens ein Link zur Suche | mittel |
 
 ## Teil B: Bisheriger Katalog
 

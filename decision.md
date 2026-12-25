@@ -342,7 +342,7 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 ### 57. Bild und Ton prüfen sich gegenseitig, in beide Richtungen
 25.12.2026
 - **Lage:** Zwei echte Filme zeigten das gleiche Muster. Bei einem ruckelte das Bild einer WEB-Fassung um 60 bis 100 ms, und DubSplice zog den Ton über 48 Minuten mit. Beim anderen hatte der Ton nichts Gemeinsames, das PAL-Tempo blieb unerkannt und die ganze Zuordnung war Zufall.
-- **Entscheidung:** Folgt der Versatz vielen kleinen Bildsprüngen, wird der Ton über vier Minuten zusammengezählt. Dort ragt der wahre Versatz auch bei schwachem Ton heraus. Umgestellt wird nur, wenn der Ton an genau diesen Stellen deutlich dagegen spricht. Umgekehrt entscheidet das Bild über Tempo und „derselbe Film“, wenn der Ton nichts bestätigt.
+- **Entscheidung:** Folgt der Versatz vielen kleinen Bildsprüngen, wird der Ton über vier Minuten zusammengezählt. Dort ragt der wahre Versatz auch bei schwachem Ton heraus. Umgestellt wird nur, wenn der Ton an genau diesen Stellen deutlich dagegen spricht. Gesucht wird bis 0,45 s neben dem bisherigen Versatz, wo es reicht in Fenstern von zwei Minuten, und lange Stücke werden dabei geteilt (ein Film lag mit dem engeren Bereich sechs Minuten lang 0,26 s daneben). Umgekehrt entscheidet das Bild über Tempo und „derselbe Film“, wenn der Ton nichts bestätigt.
 - **Preis:** Die Frage „Ist das wirklich derselbe Film?“ kommt bei Dateien mit Bild erst, wenn beide Videos gelesen sind, rund eine Minute später.
 
 ### 58. Verschiedene Bildausschnitte werden gelernt, nicht gerechnet

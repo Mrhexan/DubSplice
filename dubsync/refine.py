@@ -565,8 +565,10 @@ def _ask_neighbours(res, sound, log):
         log(f"Ton gegen Bild geprüft: {len(fixed)} Stück(e) liegen wie ihre Nachbarn, um bis zu {max(fixed):.0f} ms berichtigt.")
 
 
-LONG_WIN, LONG_HOP = 240.0, 60.0    # s: über so lange Stücke wird der Ton gemeinsam ausgewertet
-LONG_REACH = 0.25                   # s: Suchbereich
+LONG_WIN, LONG_HOP = 240.0, 60.0    # s: über so lange Stücke wird der Ton gemeinsam ausgewertet,
+LONG_FINE = 120.0, 30.0             # und wo es reicht, über kürzere: Der Versatz kann sich alle paar Minuten ändern
+LONG_REACH = 0.45                   # s: Suchbereich um den Versatz, der an der Stelle bisher gilt
+LONG_STEP = 0.4                     # s: ein größerer Sprung trennt zwei Stücke, die nichts miteinander zu tun haben
 LONG_SURE = 5.0                     # so weit muss ein Versatz aus dem Zufall ragen
 LONG_CLEAR = 1.4                    # und so viel höher sein als jeder andere
 LONG_FAR = 0.02                     # s: kleinere Unterschiede bleiben, wie sie sind
@@ -583,70 +585,120 @@ def _pool_sound(res, sound, log):
     runs, cur = [], []
     for k, p in enumerate(plan):
         q = plan[k - 1] if k else None
-        if cur and (p.get("reorder") or q.get("reorder") or abs(p["start"] - q["end"]) > 1.0 or abs(p["d_fine"] - q["d_fine"]) > LONG_REACH):
+        if cur and (p.get("reorder") or q.get("reorder") or abs(p["start"] - q["end"]) > 1.0 or abs(p["d_fine"] - q["d_fine"]) > LONG_STEP):
             runs.append(cur)
             cur = []
         cur.append(k)
     runs.append(cur)
-    fixed, secs = [], 0.0
+    fixed = []
     for run in runs:
         soft = [k for k in run if plan[k].get("by_picture")]
         if len(soft) < 3 or sum(plan[k]["end"] - plan[k]["start"] for k in soft) < LONG_WIN / 2:
             continue
         a, b = plan[run[0]]["start"], plan[run[-1]]["end"]
-        base = float(np.median([plan[k]["d_fine"] for k in soft]))
-        ts, C = TK.measure(*sound, [(a, b, base)], reach=LONG_REACH)[0]
+        # Über einen langen Bereich wandert der Versatz weiter, als der Suchbereich reicht: je Stück um seinen eigenen Versatz messen
+        parts = [(k, m) for k, m in zip(run, TK.measure(*sound, [(plan[k]["start"], plan[k]["end"], plan[k]["d_fine"]) for k in run], reach=LONG_REACH)) if m is not None]
+        if not parts:
+            continue
         K = np.hanning(11)[1:-1]
-        V = np.stack([np.convolve(r, K / K.sum(), "same") for r in np.clip(C - TK.FLOOR, 0, TK.TOP)])
-        col = lambda d: int(np.clip(round((d - base + LONG_REACH) * 1000), 0, V.shape[1] - 1))
+        V = np.concatenate([np.stack([np.convolve(r, K / K.sum(), "same") for r in np.clip(m[1] - TK.FLOOR, 0, TK.TOP)]) for _, m in parts])
+        mid = np.concatenate([m[0] for _, m in parts]) + TK.WIN / 2
+        owner = np.concatenate([np.full(len(m[0]), k) for k, m in parts])
+        own = np.array([plan[k]["d_fine"] for k in owner])
+        n = V.shape[1]
 
-        def rate(rows):
-            s = V[rows].sum(0)
-            m = np.median(s)
-            return (s - m) / (1.4826 * np.median(np.abs(s - m)) + 1e-9)
-        mid = ts + TK.WIN / 2
-        owner = np.full(len(ts), -1)
-        for k in run:
-            owner[(mid >= plan[k]["start"]) & (mid < plan[k]["end"])] = k
-        found = []
-        for t in np.arange(a + LONG_WIN / 2, max(a + LONG_WIN / 2 + 1, b - LONG_WIN / 2 + LONG_HOP), LONG_HOP):
-            z = rate(np.abs(mid - t) <= LONG_WIN / 2)
-            i = int(z.argmax())
-            rest = max(z[:max(0, i - 25)].max(initial=0), z[i + 26:].max(initial=0))
-            if z[i] >= LONG_SURE and z[i] >= LONG_CLEAR * rest:
-                found.append((t, base - LONG_REACH + i / 1000))
-                ff.dbg(f"[Ton über Minuten] um {ff.fmt_time(t)}: {found[-1][1] * 1000:+.0f} ms, Güte {z[i]:.1f}, sonst höchstens {rest:.1f}")
+        def rate(rows, base):
+            """Güte je Versatz base − Reichweite … base + Reichweite, über alle Zeilen zusammengezählt"""
+            s, w = np.zeros(n), np.zeros(n)
+            for d in np.unique(own[rows]):
+                g = V[rows & (own == d)]
+                o = int(round((d - base) * 1000))
+                i, j = max(0, o), min(n, n + o)
+                if j > i:
+                    s[i:j] += g[:, i - o:j - o].sum(0)
+                    w[i:j] += len(g)
+            ok = w >= 0.5 * max(1, rows.sum())
+            if ok.sum() < 100:
+                return np.zeros(n)
+            s = np.where(ok, s / np.maximum(w, 1), 0)
+            m = np.median(s[ok])
+            return np.where(ok, (s - m) / (1.4826 * np.median(np.abs(s[ok] - m)) + 1e-9), 0)
+        col = lambda d, base: int(np.clip(round((d - base + LONG_REACH) * 1000), 0, n - 1))
+        found = {}
+        for win, hop in ((LONG_WIN, LONG_HOP), LONG_FINE):          # das genauere Ergebnis ersetzt das gröbere
+            for t in np.arange(a + win / 2, max(a + win / 2 + 1, b - win / 2 + hop), hop):
+                rows = np.abs(mid - t) <= win / 2
+                if rows.sum() < 0.3 * win / TK.HOP:
+                    continue
+                base = float(np.median(own[rows]))
+                z = rate(rows, base)
+                i = int(z.argmax())
+                rest = max(z[:max(0, i - 25)].max(initial=0), z[i + 26:].max(initial=0))
+                if z[i] >= LONG_SURE and z[i] >= LONG_CLEAR * rest:
+                    if win < LONG_WIN:
+                        found = {u: v for u, v in found.items() if v[1] < LONG_WIN or abs(u - t) > win / 2}
+                    found[float(t)] = (base - LONG_REACH + i / 1000, win)
+                    ff.dbg(f"[Ton über Minuten] {win:.0f} s um {ff.fmt_time(t)}: {found[t][0] * 1000:+.0f} ms, Güte {z[i]:.1f}, sonst höchstens {rest:.1f}")
         if not found:
             continue
-        at, val, weak = np.array([f[0] for f in found]), np.array([f[1] for f in found]), []
-        for k in soft:
+        at = np.array(sorted(found))
+        val, weak = np.array([found[t][0] for t in at]), []
+        for k in run:                               # auch Stücke, die von einem Nachbarn übernommen haben
             p = plan[k]
-            m, d = (p["start"] + p["end"]) / 2, p["d_fine"]
-            near = np.abs(at - m)
-            if near.min() > LONG_WIN:
-                continue
-            new = float(val[near.argmin()])
-            left, right = val[at <= m][-1:], val[at >= m][:1]
-            if near.min() > LONG_WIN / 2 and not (len(left) and len(right) and abs(left[0] - right[0]) < 2 * LONG_FAR):
-                continue
-            if abs(new - d) < LONG_FAR:
-                continue
-            same = [j for j in soft if abs(plan[j]["d_fine"] - d) < 0.01 and abs((plan[j]["start"] + plan[j]["end"]) / 2 - m) < LONG_WIN]
-            z = rate(np.isin(owner, same))
-            i, o = col(new), col(d)
-            zn, zo = z[max(0, i - 8):i + 9].max(), z[max(0, o - 8):o + 9].max()
-            if zn >= 2.5 and zn >= zo + 1.0:
-                fixed.append((k, new))
-            elif zo < 2.5:
-                weak.append((k, new))
-        done = {k for k, _ in fixed}
-        fixed += [(k, new) for k, new in weak if plan[k]["end"] - plan[k]["start"] < 30 and {k - 1, k + 1} <= done]     # zwischen zwei berichtigten Nachbarn
-        secs += sum(plan[k]["end"] - plan[k]["start"] for k, _ in fixed if k in run)
+            d = p["d_fine"]
+            marks = [i for i in range(len(at)) if p["start"] + 30 <= at[i] <= p["end"] - 30]
+            cuts = [(at[i] + at[j]) / 2 for i, j in zip(marks, marks[1:]) if abs(val[i] - val[j]) >= LONG_FAR]
+            spans = list(zip([p["start"], *cuts], [*cuts, p["end"]]))
+            for x, y in spans:
+                m = (x + y) / 2
+                near = np.abs(at - m)
+                if near.min() > max(LONG_WIN, (y - x) / 2):
+                    continue
+                new = float(val[near.argmin()])
+                left, right = val[at <= m][-1:], val[at >= m][:1]
+                if near.min() > LONG_WIN / 2 and not (len(left) and len(right) and abs(left[0] - right[0]) < 2 * LONG_FAR):
+                    continue
+                if abs(new - d) < LONG_FAR:
+                    continue
+                if y - x >= 60:
+                    rows = (owner == k) & (mid >= x) & (mid < y)
+                else:
+                    same = [j for j in run if abs(plan[j]["d_fine"] - d) < 0.01 and abs((plan[j]["start"] + plan[j]["end"]) / 2 - m) < LONG_WIN]
+                    rows = np.isin(owner, same)
+                z = rate(rows, d)
+                i, o = col(new, d), col(d, d)
+                zn, zo = z[max(0, i - 8):i + 9].max(), z[max(0, o - 8):o + 9].max()
+                if zn >= 2.5 and zn >= zo + 1.0:
+                    fixed.append((k, x, y, new))
+                elif zo < 2.5 and len(spans) == 1:
+                    weak.append((k, x, y, new))
+        done = {f[0] for f in fixed}
+        fixed += [f for f in weak if f[2] - f[1] < 30 and {f[0] - 1, f[0] + 1} <= done]        # zwischen zwei berichtigten Nachbarn
     if not fixed:
         return
-    far = max(abs(plan[k]["d_fine"] - d) for k, d in fixed)
-    for k, d in fixed:
-        plan[k].update(d_fine=d, by_picture=None, by_sound=True)
+    secs, far = sum(y - x for _, x, y, _ in fixed), max(abs(plan[k]["d_fine"] - d) for k, _, _, d in fixed)
+    split = []
+    for k, p in enumerate(plan):
+        mine = sorted(f[1:] for f in fixed if f[0] == k)
+        pos, pieces = p["start"], []
+        for x, y, d in mine:
+            if x - pos > 1:
+                pieces.append((pos, x, p["d_fine"], False))
+            pieces.append((x if x - pos > 1 else pos, y, d, True))
+            pos = y
+        if p["end"] - pos > 1 or not pieces:
+            pieces.append((pos, p["end"], p["d_fine"], False))
+        cut = [p["start"], *(_quiet_cut(res, v[0] - 0.7, v[0] + 0.7, u[2], v[2], v[0]) for u, v in zip(pieces, pieces[1:])), p["end"]]
+        for n, (_, _, d, new) in enumerate(pieces):
+            q = dict(p, start=cut[n], end=cut[n + 1], d_fine=d)
+            if new:
+                q.update(by_picture=None, by_sound=True)
+            if n:
+                q.update(kind_in="soft", pure_in=True, err=None)
+            if n < len(pieces) - 1:
+                q["bid_out"] = None
+            split.append(q)
+    plan = split
     out = plan[:1]
     for p in plan[1:]:                          # gleicher Versatz wie davor: kein Schnitt mehr
         q = out[-1]
