@@ -56,12 +56,13 @@ def moved(d, t, spans):
 
 
 def compare(old, new, dur, spans=()):
-    """dict(share=Anteil gleich, places=[(von, bis)]) – gleich heißt: dieselbe Quelle und derselbe Versatz auf ein Bild genau."""
+    """dict(share=Anteil gleich, places=[(von, bis, wie weit daneben)]) – gleich heißt: dieselbe Quelle und derselbe Versatz auf ein Bild genau."""
     (a, x), (b, y) = grid(old, dur), grid(new, dur)
     x = np.where(a == 1, moved(x, np.arange(len(x)) * STEP, spans), 0.0)
     ok = (a == b) & (np.abs(x - y) <= NEAR)
     z = np.flatnonzero(np.diff(np.concatenate([[0], (~ok).astype(int), [0]])))
-    return dict(share=float(ok.mean()) if len(ok) else 1.0, ok=ok, places=[(i * STEP, j * STEP) for i, j in zip(z[::2], z[1::2]) if (j - i) * STEP >= 1.0])
+    how = lambda i, j: f"{1000 * float(np.median(np.abs(x[i:j] - y[i:j]))):.0f} ms" if (a[i:j] == b[i:j]).mean() > 0.5 else "andere Quelle"
+    return dict(share=float(ok.mean()) if len(ok) else 1.0, ok=ok, places=[(i * STEP, j * STEP, how(i, j)) for i, j in zip(z[::2], z[1::2]) if (j - i) * STEP >= 1.0])
 
 
 def sure(segs, plan, ok, tally):
@@ -114,7 +115,7 @@ def run(place, say=lambda t: None):
         now[name] = round(100 * r["share"], 2)
         o = was.get(name)
         out.append(f"{100 * r['share']:6.2f} %  {name}" + (f"  (zuletzt {o:.2f} %)" if o is not None and abs(o - now[name]) >= 0.01 else "")
-                   + (": anders bei " + ", ".join(f"{ff.fmt_time(a, ms=False)} ({b - a:.0f} s)" for a, b in r["places"][:8]) + (f" und {len(r['places']) - 8} weiteren" if len(r["places"]) > 8 else "") if r["places"] else ""))
+                   + (": anders bei " + ", ".join(f"{ff.fmt_time(a, ms=False)} ({b - a:.0f} s, {w})" for a, b, w in r["places"][:8]) + (f" und {len(r['places']) - 8} weiteren" if len(r["places"]) > 8 else "") if r["places"] else ""))
         if o is not None and now[name] < o - 0.5:
             out.append(f"         Schlechter als beim letzten Mal: {name}")
     if tally:

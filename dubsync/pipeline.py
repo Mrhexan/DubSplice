@@ -287,8 +287,10 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     if from_project:
         res, segs = load_project(job.project_file, job, log, warns)
         _to_samples(segs, SR)
+        ff.prepare(job.de_path, da["rel"], de_pre(job, res["ratio"], da), SR, os.path.join(tmp, "tempo.flac"))
     else:
         res = _analyze(job, ea, da, log, T)
+        ff.prepare(job.de_path, da["rel"], de_pre(job, res["ratio"], da), SR, os.path.join(tmp, "tempo.flac"))
         slope = _fine(job, ea, da, res, SR, layout, C, log, T, want_speech, want_subs)
         newr = _better_tempo(res["ratio"], slope) if job.tempo_auto else None
         if newr is not None:
@@ -296,6 +298,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                 f"{float(newr):.7f} wiederholt.")
             res = _analyze(job, ea, da, log, T, forced_ratio=newr)
             res["tempo_name"] = f"individuell ({float(newr):.6f})"
+            ff.prepare(job.de_path, da["rel"], de_pre(job, res["ratio"], da), SR, os.path.join(tmp, "tempo2.flac"))
             slope = _fine(job, ea, da, res, SR, layout, C, log, T, want_speech, want_subs)
         for p_, r_, n_ in ((job.en_path, ea["rel"], RN(job)), (job.de_path, da["rel"], AN(job))):
             if ff.read_note(p_, r_):

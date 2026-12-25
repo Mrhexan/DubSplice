@@ -375,7 +375,21 @@ def describe_sub(s):
 # ---------------------------------------------------------------------------
 # Kopien der Tonspuren in kleinen Zwischendateien: (Pfad, Spur) -> Zwischendatei.
 # Die großen Videodateien werden so nur einmal gelesen; alle weiteren Durchgänge lesen die kleine Kopie.
-AUDIO_CACHE = {}
+class _Copies(dict):
+    """Bekommt eine Spur eine neue Kopie, gilt auch ihre fertig umgerechnete Fassung (READY) nicht mehr."""
+
+    def __setitem__(self, k, v):
+        super().__setitem__(k, v)
+        for x in [x for x in READY if x[0] == k]:
+            del READY[x]
+
+    def clear(self):
+        super().clear()
+        READY.clear()
+
+
+READY = {}          # (Spur, Filter) -> Datei: dieselbe Spur, schon im Tempo der Referenz und mit der Abtastrate des Auftrags
+AUDIO_CACHE = _Copies()
 # Was beim Lesen einer Tonspur auffiel: (Pfad, Spur) -> dict(n=Fehlermeldungen, sample=Beispiel, missing=fehlende Sekunden)
 READ_NOTES = {}
 
@@ -409,9 +423,17 @@ def cached_audio(path, a_rel):
 def decode_cmd(path, a_rel, sr, layout=None, mono=False, pre_filters=(), copy_to=None):
     """ffmpeg-Befehl zum Dekodieren. copy_to: im selben Durchgang die Tonspur unverändert in diese
     (kleine) Datei kopieren – danach liest DubSplice nur noch die Kopie."""
+    pre = list(pre_filters)
     if copy_to is None:
-        path, a_rel = cached_audio(path, a_rel)
-    filters = list(pre_filters) + [resample_filter(sr)]
+        ready = READY.get((_cache_key(path, a_rel), tuple(pre))) if pre else None
+        if ready and os.path.exists(ready):
+            path, a_rel, pre = ready, 0, ["volume=2"]
+        else:
+            path, a_rel = cached_audio(path, a_rel)
+    k = next((i for i in range(len(pre) - 1) if pre[i + 1].startswith("asetrate")), None)
+    if mono and k is not None:                  # erst mischen, dann umrechnen: gleiches Ergebnis in der halben Zeit
+        pre.insert(k, "aformat=sample_fmts=flt:channel_layouts=mono")
+    filters = pre + [resample_filter(sr)]
     if mono:
         filters.append("aformat=sample_fmts=flt:channel_layouts=mono")
     elif layout:
@@ -422,6 +444,23 @@ def decode_cmd(path, a_rel, sr, layout=None, mono=False, pre_filters=(), copy_to
     if copy_to is not None:
         cmd += ["-y", "-map", f"0:a:{a_rel}", "-vn", "-sn", "-dn", "-c:a", "copy", "-f", "matroska", copy_to]
     return cmd + ["-map", f"0:a:{a_rel}", "-vn", "-sn", "-dn", "-af", ",".join(filters), "-f", "f32le", "pipe:1"]
+
+
+def prepare(path, a_rel, pre_filters, sr, out):
+    """Die Tempo-Umrechnung kostet je Durchgang bis zu einer Minute und wird für jeden Arbeitsschritt gebraucht. Hier läuft sie einmal, danach
+    lesen alle die fertige Datei (FLAC, 24 Bit, mit 6 dB Abstand, damit nichts übersteuert)."""
+    pre = list(pre_filters)
+    if not any(f.startswith(("asetrate", "atempo")) for f in pre):
+        return
+    try:
+        if shutil.disk_usage(os.path.dirname(out)).free < 6e9:
+            return
+        src, rel = cached_audio(path, a_rel)
+        run([FFMPEG, "-v", "error", "-nostdin", "-y", "-i", src, "-map", f"0:a:{rel}", "-vn", "-sn", "-dn", "-af", ",".join(pre + [resample_filter(sr), "volume=0.5:precision=double", "aformat=sample_fmts=s32"]),
+             "-c:a", "flac", "-compression_level", "0", out])
+        READY[(_cache_key(path, a_rel), tuple(pre))] = out
+    except (OSError, RuntimeError) as e:
+        dbg(f"[Tempo] Zwischendatei nicht angelegt: {e}")
 
 
 class PCMStream:

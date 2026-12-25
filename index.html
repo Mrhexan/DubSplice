@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DubSplice: Synchronton auf einen anderen Schnitt zuschneiden</title>
+<meta name="description" content="DubSplice setzt die Tonspur einer Filmfassung passend auf das Bild einer anderen. Kostenlos, quelloffen, rechnet auf dem eigenen Rechner.">
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #edf0ed; --sheet: #fff; --ink: #15211c; --soft: #53635a; --line: #ccd4ce;
+  --bench: #1a201d; --bench-ink: #dfe6e2; --bench-soft: #93a199; --sound: #45a884; --ref: #e0614a; --tape: #f5c61c; --go: #17503d; --go-ink: #fff;
+  --din: "DIN Alternate", "Bahnschrift", "Avenir Next", "Segoe UI", sans-serif;
+  --side: max(1.25rem, calc(50vw - 36rem));
+}
+@media (prefers-color-scheme: dark) {
+  :root { --page: #151a18; --sheet: #1f2623; --ink: #e9eeeb; --soft: #a3b1a9; --line: #35403a; --bench: #0c0f0e; --go: #45a884; --go-ink: #0c0f0e; }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 1.0625rem/1.6 "Avenir Next", "Segoe UI Variable Text", "Segoe UI", "Noto Sans", sans-serif; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+h1, h2, h3 { font-family: var(--din); line-height: 1.12; text-wrap: balance; }
+h1 { font-size: clamp(2.2rem, 5.4vw, 4rem); max-width: 17ch; }
+h2 { font-size: clamp(1.6rem, 3vw, 2.3rem); max-width: 24ch; }
+h3 { font-size: 1.2rem; }
+p { max-width: 62ch; }
+a { color: inherit; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--tape); outline-offset: 3px; }
+.soft { color: var(--soft); }
+.button { display: inline-block; padding: .7rem 1.3rem; border-radius: 3px; background: var(--go); color: var(--go-ink); font-weight: 600; text-decoration: none; }
+.button.plain { background: none; color: inherit; box-shadow: inset 0 0 0 1px currentColor; }
+.row { display: flex; flex-wrap: wrap; gap: .8rem 1rem; align-items: center; }
+
+.top { display: flex; flex-wrap: wrap; gap: .3rem 1.6rem; align-items: baseline; padding: 1.1rem var(--side); }
+.top strong { font: 700 1.3rem/1 var(--din); margin-right: auto; }
+.intro { padding: clamp(2rem, 6vw, 4.5rem) var(--side) 2.2rem; display: grid; gap: 1.4rem; }
+.intro p { font-size: 1.2rem; }
+
+/* Der Schneidetisch */
+.bench { background: var(--bench); color: var(--bench-ink); padding: 1.6rem var(--side) 2rem; }
+.switch { display: inline-flex; border: 1px solid var(--bench-soft); border-radius: 3px; overflow: hidden; }
+.switch button { font: 600 1rem/1.3 inherit; font-family: inherit; color: inherit; background: none; border: 0; padding: .6rem 1.1rem; cursor: pointer; }
+.switch button[aria-pressed=true] { background: var(--tape); color: #15211c; }
+.lane { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1rem; align-items: center; margin-top: 1.3rem; }
+.lane span { color: var(--bench-soft); font-size: .95rem; line-height: 1.35; }
+.lane b { display: block; color: var(--bench-ink); font-family: var(--din); font-size: 1.05rem; }
+.track { position: relative; height: 5.4rem; overflow: hidden; }
+.piece { position: absolute; top: 0; height: 100%; display: flex; align-items: center; gap: 2px; padding: 0 3px; border-left: 2px solid var(--bench); transition: left .9s cubic-bezier(.6, .05, .25, 1), opacity .5s .4s; }
+.piece i { flex: 1; min-width: 1px; background: currentColor; border-radius: 1px; }
+.film .piece { background: #29312d; color: var(--bench-soft); }
+.film .piece::before, .film .piece::after { content: ""; position: absolute; left: 4px; right: 4px; height: 4px; background: repeating-linear-gradient(90deg, var(--bench) 0 6px, transparent 6px 14px); }
+.film .piece::before { top: 5px; } .film .piece::after { bottom: 5px; }
+.dub .piece { color: var(--sound); } .dub .fill { color: var(--ref); }
+.seam { position: absolute; top: 0; bottom: 0; width: 7px; margin-left: -3px; background: var(--tape); transform: skewX(-14deg); opacity: 0; transition: opacity .3s 1s; }
+[data-state=over] .fill { opacity: 0; }
+[data-state=cut] .seam { opacity: 1; }
+.say { margin-top: 1.3rem; min-height: 3.2em; }
+
+section { padding: clamp(3rem, 7vw, 5.5rem) var(--side); display: grid; gap: 1.6rem; }
+.sheet { background: var(--sheet); }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 2rem 2.5rem; counter-reset: s; }
+.steps li { counter-increment: s; border-top: 3px solid var(--ink); padding-top: .9rem; display: grid; gap: .4rem; align-content: start; }
+.steps h3::before { content: counter(s) ". "; }
+.pair { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 2rem 4rem; align-items: start; }
+.pair > div { display: grid; gap: 1rem; }
+.marks { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.marks th { text-align: left; font-weight: 500; } .marks th, .marks td { padding: .55rem .8rem .55rem 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.marks td:nth-child(2) { font: 700 1.2rem var(--din); width: 3rem; }
+.meter { height: .5rem; background: var(--line); } .meter div { height: 100%; background: var(--go); }
+.find { border-left: 4px solid var(--tape); padding-left: 1rem; }
+.many { columns: 2 19rem; column-gap: 4rem; }
+.many li { break-inside: avoid; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+pre { margin: 0; padding: 1rem 1.2rem; background: var(--bench); color: var(--bench-ink); border-radius: 3px; overflow-x: auto; font: .95rem/1.6 ui-monospace, Menlo, Consolas, monospace; }
+footer { padding: 2rem var(--side) 3rem; border-top: 1px solid var(--line); display: grid; gap: .6rem; }
+@media (max-width: 46rem) {
+  .pair { grid-template-columns: 1fr; }
+  .lane { grid-template-columns: 1fr; gap: .4rem; }
+  .track { height: 4.4rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header class="top"><strong>DubSplice</strong><a href="#installieren">Installieren</a><a href="movie-dub-feature-audit.html">Alle Funktionen</a><a href="https://github.com/Mrhexan/DubSplice">GitHub</a></header>
+
+<main>
+<div class="intro">
+  <h1>Der deutsche Ton passt nicht zu diesem Film. Noch nicht.</h1>
+  <p>Du hast einen Film in guter Bildqualität, aber der Synchronton steckt in einer alten DVD oder VHS-Aufnahme mit anderem Schnitt. DubSplice schneidet ihn auf das neue Bild zu.</p>
+  <div class="row"><a class="button" href="#installieren">Kostenlos installieren</a><a class="button plain" href="#wie">So arbeitet es</a></div>
+</div>
+
+<div class="bench" id="bench" data-state="over" role="group" aria-label="Schneidetisch zum Ausprobieren">
+  <div class="switch"><button type="button" data-to="over" aria-pressed="true">Nur darübergelegt</button><button type="button" data-to="cut" aria-pressed="false">Zugeschnitten</button></div>
+  <div class="lane film"><span><b>Film</b>gutes Bild, Originalton</span><div class="track" aria-hidden="true"></div></div>
+  <div class="lane dub"><span><b>Synchronton</b>aus der alten Aufnahme</span><div class="track" aria-hidden="true"></div></div>
+  <p class="say" aria-live="polite"></p>
+</div>
+
+<section class="sheet" id="wie">
+  <h2>Zwei Dateien wählen, einen Knopf drücken</h2>
+  <ol class="steps">
+    <li><h3>Vergleichen</h3><p>DubSplice hört Musik und Geräusche, die in beiden Fassungen gleich sind, und vergleicht die Bilder. So findet es, welche Szene wohin gehört.</p></li>
+    <li><h3>Zuschneiden</h3><p>Fehlt etwas, bleibt dort der Originalton. Schnitte liegen möglichst in Sprechpausen, und eingesetzte Stücke klingen wie ihre Umgebung.</p></li>
+    <li><h3>Kontrollieren</h3><p>Unsichere Stellen zeigt es dir vorher, mit Bild und Ton. Danach liest es die fertige Datei noch einmal und prüft sie.</p></li>
+  </ol>
+  <p class="soft">Alles läuft auf deinem Rechner. Kein Konto, nichts wird hochgeladen, die Originaldateien bleiben unverändert.</p>
+</section>
+
+<section>
+  <div class="pair">
+    <div>
+      <h2>Der Dub Doctor prüft auch fremde Filme</h2>
+      <p>Läuft der Ton irgendwo daneben, fehlt ein Satz, springt die Lautstärke? Der Dub Doctor untersucht jeden Film mit zwei Tonspuren in etwa einer Minute und sagt, woran es liegt.</p>
+      <p>Vieles behebt er auf Knopfdruck: Die Synchronspur wird neu am Originalton ausgerichtet, das Ergebnis liegt neben dem Original.</p>
+    </div>
+    <figure aria-label="Beispiel für ein Prüfergebnis">
+      <table class="marks"><tbody>
+        <tr><th scope="row">Synchronität</th><td>62</td><td><div class="meter"><div style="width:62%"></div></div></td></tr>
+        <tr><th scope="row">Vollständigkeit</th><td>91</td><td><div class="meter"><div style="width:91%"></div></div></td></tr>
+        <tr><th scope="row">Klang</th><td>84</td><td><div class="meter"><div style="width:84%"></div></div></td></tr>
+        <tr><th scope="row">Übergänge</th><td>95</td><td><div class="meter"><div style="width:95%"></div></div></td></tr>
+      </tbody></table>
+      <p class="find" style="margin-top:1.2rem"><strong>An einer Stelle liegt der Ton daneben, bis zu 350 ms</strong><br>Ab 0:41:12 fehlt in einer Fassung ein Stück. <span class="soft">Beispiel</span></p>
+    </figure>
+  </div>
+</section>
+
+<section class="sheet">
+  <h2>Gebaut für alte Aufnahmen</h2>
+  <ul class="many">
+    <li>Liest DVD-Ordner, DVD-Abbilder, Blu-ray-Ordner und Aufnahmen in mehreren Teilen, soweit sie nicht kopiergeschützt sind</li>
+    <li>Gleicht PAL-Tempo aus und prüft an der Musik, ob die Tonhöhe stimmt</li>
+    <li>Setzt fehlende Tonstücke an ihren Platz, typisch für VHS-Digitalisierungen</li>
+    <li>Mindert Rauschen, Brummen und Knackser, mit Hörprobe vorher und nachher</li>
+    <li>Füllt Lücken aus einer zweiten oder dritten Aufnahme</li>
+    <li>Zeigt im Schnittbericht mit Standbildern, was in der Synchronfassung fehlt</li>
+    <li>Richtet Untertitel aus, auch wenn sie zu einem anderen Schnitt gehören</li>
+    <li>Arbeitet ganze Staffeln und Filmordner ab, auf Wunsch nur nachts</li>
+  </ul>
+  <p><a href="movie-dub-feature-audit.html">Alle Funktionen mit Suche und Filter</a>, auch das, was bewusst fehlt.</p>
+</section>
+
+<section id="installieren">
+  <div class="pair">
+    <div>
+      <h2>Auf dem Mac installieren</h2>
+      <p>Nötig sind Python 3.11 bis 3.13 und ffmpeg. Mit <a href="https://brew.sh">Homebrew</a> bietet die Startdatei an, beides einzurichten.</p>
+      <p class="soft">Unter Windows startet <code>DubSplice_Browser.bat</code>. Dort bestehen die automatischen Tests, im Alltag ist die Fassung noch wenig erprobt.</p>
+    </div>
+    <div>
+      <pre><code>git clone https://github.com/Mrhexan/DubSplice.git
+cd DubSplice
+./DubSplice_Browser.command</code></pre>
+      <div class="row"><a class="button" href="https://github.com/Mrhexan/DubSplice/archive/refs/heads/macos.zip">ZIP herunterladen</a><a href="https://github.com/Mrhexan/DubSplice#der-erste-film">Anleitung zum ersten Film</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="sheet">
+  <h2>Was es nicht kann</h2>
+  <ul class="many">
+    <li>Kopierschutz umgehen</li>
+    <li>Ton zurückholen, der in der Aufnahme fehlt</li>
+    <li>In langen Dialogen ganz ohne Musik und Geräusche immer auf das Bild genau treffen. Solche Stellen meldet es zum Nachhören</li>
+    <li>Eine Synchronfassung erfinden: DubSplice übersetzt nicht und erzeugt keine Stimmen</li>
+  </ul>
+</section>
+</main>
+
+<footer>
+  <p>DubSplice ist freie Software unter der <a href="https://github.com/Mrhexan/DubSplice/blob/macos/LICENSE">GNU GPL v3</a>. Es baut auf <a href="https://github.com/xXMoMoHXx/DubSync">DubSync von xXMoMoHXx</a> auf.</p>
+  <p class="soft">Fehler gefunden? <a href="https://github.com/Mrhexan/DubSplice/issues">Auf GitHub melden</a></p>
+</footer>
+
+<script>
+"use strict";
+// Szenen des Films mit Länge in Prozent; der Synchronfassung fehlt die dritte
+const scenes = [["a", 21], ["b", 17], ["c", 15], ["d", 26], ["e", 21]], missing = "c";
+const bench = document.getElementById("bench"), [film, dub] = bench.querySelectorAll(".track");
+const start = {}; let at = 0;
+for (const [k, n] of scenes) { start[k] = at; at += n; }
+// Jede Szene hat ihr eigenes Muster: So sieht man, ob oben und unten dasselbe läuft
+const wave = (k, n) => { let x = k.charCodeAt(0) * 7919 % 233; return Array.from({ length: Math.round(n * 1.5) }, (_, i) => { x = (x * 137 + 71) % 233; return Math.round(18 + 34 * (x / 233) + 26 * Math.abs(Math.sin((i + x / 90) * (.23 + k.charCodeAt(0) % 5 * .06)))); }); };
+function piece(track, k, n, left, cls = "") {
+  const e = document.createElement("div");
+  e.className = "piece " + cls; e.style.width = n + "%"; e.style.left = left + "%";
+  for (const v of wave(k, n)) { const i = document.createElement("i"); i.style.height = v + "%"; e.append(i); }
+  track.append(e);
+  return e;
+}
+for (const [k, n] of scenes) piece(film, k, n, start[k]);
+const moving = []; at = 0;
+for (const [k, n] of scenes) {
+  if (k === missing) piece(dub, k, n, start[k], "fill");
+  else { moving.push([piece(dub, k, n, at), at, start[k]]); at += n; }
+}
+for (const x of [start[missing], start.d]) { const s = document.createElement("div"); s.className = "seam"; s.style.left = x + "%"; dub.append(s); }
+const TEXT = { over: "Bis zur fehlenden Szene passt alles. Danach läuft jeder Satz zu früh, bis zum Schluss des Films.",
+  cut: "DubSplice hat die Lücke gefunden, den Rest nach hinten geschoben und die fehlende Szene mit dem Originalton gefüllt (rot). Gelb sind die Klebestellen." };
+function show(state) {
+  bench.dataset.state = state;
+  for (const [e, a, b] of moving) e.style.left = (state === "cut" ? b : a) + "%";
+  for (const b of bench.querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.to === state);
+  bench.querySelector(".say").textContent = TEXT[state];
+}
+let touched = false;
+for (const b of bench.querySelectorAll("button")) b.addEventListener("click", () => { touched = true; show(b.dataset.to); });
+show("over");
+// Einmal vorführen, sobald der Tisch zu sehen ist
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) new IntersectionObserver((x, o) => { if (x[0].isIntersecting) { o.disconnect(); setTimeout(() => touched || show("cut"), 2200); } }, { threshold: .6 }).observe(bench);
+</script>
+</body>
+</html>

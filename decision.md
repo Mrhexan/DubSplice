@@ -272,6 +272,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Sichtbar heißt alles DubSplice (Splice: die Klebestelle im Film). Intern bleiben das Python-Paket `dubsync`, der Einstellungsordner „DubSync by MoMoH“, die Endung `.dubsync.json` und der Kopfteil `X-DubSync`: So gehen keine Einstellungen verloren, und Änderungen des Originals lassen sich weiter übernehmen. Der Urheber steht in README, „Über“ und LICENSE.
 - **Preis:** Wer in den Code schaut, sieht zwei Namen.
 
+### 45. Tempo-Umrechnung nur einmal
+25.12.2026
+- **Lage:** Bei PAL-Fassungen las jeder Arbeitsschritt die ganze Spur neu und rechnete sie um, je 25 bis 47 Sekunden.
+- **Entscheidung:** `ff.prepare` schreibt die umgerechnete Spur einmal als FLAC in den Zwischenordner, danach dauert ein Durchgang 2 bis 5 Sekunden. Für Mono wird erst gemischt, dann umgerechnet.
+- **Preis:** Knapp 1 GB Platz im Zielordner, solange der Auftrag läuft. Sind weniger als 6 GB frei, bleibt es beim alten Weg.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

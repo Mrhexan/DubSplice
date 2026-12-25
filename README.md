@@ -28,7 +28,7 @@ DubSplice findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt 
 | **Komfort** | Profile mit Vorlagen, Warteschlange und Verlauf bleiben nach dem Beenden erhalten. Pause, Reihenfolge ändern, MP4, Prüfsummen |
 | **Viele Filme** | Ordnet ganze Filmordner einander zu, auch bei verschiedenen Titeln. Überwacht Ordner, gibt Jellyfin, Emby und Plex Bescheid |
 
-Was es schon gibt, was teilweise geht und was noch fehlt, zeigt die **[Ideenliste mit Suche und Filter](https://mrhexan.github.io/DubSplice/movie-dub-feature-audit.html)**.
+Eine kurze Vorstellung zum Ausprobieren steht auf der **[Website](https://mrhexan.github.io/DubSplice/)**. Was es schon gibt, was teilweise geht und was noch fehlt, zeigt die **[Ideenliste mit Suche und Filter](https://mrhexan.github.io/DubSplice/movie-dub-feature-audit.html)**.
 
 ## Installation
 
