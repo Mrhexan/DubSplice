@@ -317,6 +317,10 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Im alten Fenster ließ sich ein Stück teilen, um die Hälften verschieden zu behandeln. Die Teile wurden aber sofort wieder verbunden, weil sie gleich waren. Mehrere Benutzer hielten das zu Recht für einen Fehler.
 - **Entscheidung:** Im Browser markiert man einen Bereich und sagt, was dort gelten soll. Geteilt wird dabei von selbst. Jede Änderung wird als Schritt gemerkt und auf den Vorschlag neu angewendet, so geht „zurücknehmen“ für alles.
 
+### 53. Projektseite zeigt den Schnitt statt Bildschirmfotos
+25.12.2026
+- **Entscheidung:** Die Seite hat denselben Stil wie die Weboberfläche. Bewegt wird nur, was etwas erklärt: der Schnitt und die Schrittliste, beide einmal. Bei „Bewegung reduzieren“ steht gleich das Ergebnis da. Filme und Bilder sind erfunden, echte Filmbilder gehören nicht auf eine öffentliche Seite.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

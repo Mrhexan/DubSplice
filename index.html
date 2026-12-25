@@ -10,78 +10,98 @@
 <style>
 :root {
   color-scheme: light dark;
-  --page: #edf0ed; --sheet: #fff; --ink: #15211c; --soft: #53635a; --line: #ccd4ce;
-  --bench: #1a201d; --bench-ink: #dfe6e2; --bench-soft: #93a199; --sound: #45a884; --ref: #e0614a; --tape: #f5c61c; --go: #17503d; --go-ink: #fff;
+  --page: #f3f4f5; --sheet: #fff; --ink: #0a0a0a; --soft: #5b6167; --line: #d9dcdf; --edge: #a9afb5; --pick: #e6e8ea;
+  --track: #1b1d1f; --wave: #f3f4f5; --fill: #0a0a0a; --on: #fff; --sig: #ffc400;
   --din: "DIN Alternate", "Bahnschrift", "Avenir Next", "Segoe UI", sans-serif;
-  --side: max(1.25rem, calc(50vw - 36rem));
+  --side: max(1.25rem, calc(50vw - 38rem)); --k: 1.5rem;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --page: #151a18; --sheet: #1f2623; --ink: #e9eeeb; --soft: #a3b1a9; --line: #35403a; --bench: #0c0f0e; --go: #45a884; --go-ink: #0c0f0e; }
+  :root { --page: #161718; --sheet: #1f2123; --ink: #f2f3f4; --soft: #a4aab0; --line: #34383b; --edge: #6b7278; --pick: #2e3235; --track: #000; --wave: #e9ebec; --fill: #f2f3f4; --on: #0a0a0a; }
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 1.0625rem/1.6 "Avenir Next", "Segoe UI Variable Text", "Segoe UI", "Noto Sans", sans-serif; }
 h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
-h1, h2, h3 { font-family: var(--din); line-height: 1.12; text-wrap: balance; }
-h1 { font-size: clamp(2.2rem, 5.4vw, 4rem); max-width: 17ch; }
-h2 { font-size: clamp(1.6rem, 3vw, 2.3rem); max-width: 24ch; }
-h3 { font-size: 1.2rem; }
-p { max-width: 62ch; }
-a { color: inherit; text-underline-offset: .2em; }
-:focus-visible { outline: 3px solid var(--tape); outline-offset: 3px; }
+h1, h2, h3, .num { font-family: var(--din); font-weight: 700; line-height: 1.12; text-wrap: balance; }
+h1 { font-size: clamp(2.2rem, 4.6vw, 3.6rem); max-width: 22ch; }
+h2 { font-size: clamp(1.7rem, 3.2vw, 2.5rem); max-width: 22ch; }
+h3 { font-size: 1.25rem; }
+p { max-width: 60ch; }
+a { color: inherit; text-underline-offset: .22em; text-decoration-color: var(--edge); }
+a:hover { text-decoration-color: currentColor; }
+:focus-visible { outline: 3px solid var(--sig); outline-offset: 3px; }
 .soft { color: var(--soft); }
-.button { display: inline-block; padding: .7rem 1.3rem; border-radius: 3px; background: var(--go); color: var(--go-ink); font-weight: 600; text-decoration: none; }
-.button.plain { background: none; color: inherit; box-shadow: inset 0 0 0 1px currentColor; }
-.row { display: flex; flex-wrap: wrap; gap: .8rem 1rem; align-items: center; }
+.button { display: inline-block; padding: .7rem 1.4rem; border-radius: 4px; background: var(--fill); color: var(--on); font-weight: 600; text-decoration: none; }
+.button:hover { background: color-mix(in srgb, var(--fill) 82%, var(--page)); }
+.row { display: flex; flex-wrap: wrap; gap: .8rem 1.4rem; align-items: center; }
 
-.top { display: flex; flex-wrap: wrap; gap: .3rem 1.6rem; align-items: center; padding: 1.1rem var(--side); }
+.top { display: flex; flex-wrap: wrap; gap: .3rem 1.8rem; align-items: center; padding: 1.1rem var(--side); }
 .top .brand { margin-right: auto; } .top img { display: block; }
-.intro { padding: clamp(2rem, 6vw, 4.5rem) var(--side) 2.2rem; display: grid; gap: 1.4rem; }
+.intro { padding: clamp(1.6rem, 4vw, 3rem) var(--side) 2.4rem; display: grid; gap: 1.3rem; }
 .intro p { font-size: 1.2rem; }
 
-/* Der Schneidetisch */
-.bench { background: var(--bench); color: var(--bench-ink); padding: 1.6rem var(--side) 2rem; }
-.switch { display: inline-flex; border: 1px solid var(--bench-soft); border-radius: 3px; overflow: hidden; }
-.switch button { font: 600 1rem/1.3 inherit; font-family: inherit; color: inherit; background: none; border: 0; padding: .6rem 1.1rem; cursor: pointer; }
-.switch button[aria-pressed=true] { background: var(--tape); color: #15211c; }
-.lane { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1rem; align-items: center; margin-top: 1.3rem; }
-.lane span { color: var(--bench-soft); font-size: .95rem; line-height: 1.35; }
-.lane b { display: block; color: var(--bench-ink); font-family: var(--din); font-size: 1.05rem; }
-.track { position: relative; height: 5.4rem; overflow: hidden; }
-.piece { position: absolute; top: 0; height: 100%; display: flex; align-items: center; gap: 2px; padding: 0 3px; border-left: 2px solid var(--bench); transition: left .9s cubic-bezier(.6, .05, .25, 1), opacity .5s .4s; }
-.piece i { flex: 1; min-width: 1px; background: currentColor; border-radius: 1px; }
-.film .piece { background: #29312d; color: var(--bench-soft); }
-.film .piece::before, .film .piece::after { content: ""; position: absolute; left: 4px; right: 4px; height: 4px; background: repeating-linear-gradient(90deg, var(--bench) 0 6px, transparent 6px 14px); }
-.film .piece::before { top: 5px; } .film .piece::after { bottom: 5px; }
-.dub .piece { color: var(--sound); } .dub .fill { color: var(--ref); }
-.seam { position: absolute; top: 0; bottom: 0; width: 7px; margin-left: -3px; background: var(--tape); transform: skewX(-14deg); opacity: 0; transition: opacity .3s 1s; }
-[data-state=over] .fill { opacity: 0; }
-[data-state=cut] .seam { opacity: 1; }
-.say { margin-top: 1.3rem; min-height: 3.2em; }
+/* Der Schnitt: oben der Film, unten der Synchronton, dem eine Szene fehlt */
+.bench { padding: 0 var(--side) 1rem; }
+.lane { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1.5rem; align-items: center; margin-bottom: .5rem; }
+.lane > span { color: var(--soft); font-size: .95rem; line-height: 1.35; }
+.lane b { display: block; color: var(--ink); font: 700 1.0625rem/1.3 var(--din); }
+.track { position: relative; height: 7.5rem; overflow: hidden; }
+.piece { position: absolute; top: 0; height: 100%; background: var(--track); color: var(--wave); --l: var(--k); --r: var(--k); clip-path: polygon(var(--l) 0, 100% 0, calc(100% - var(--r)) 100%, 0 100%); }
+.piece:first-child { --l: 0px; } .piece.last { --r: 0px; }
+.piece small { position: absolute; left: calc(var(--k) + .3rem); top: .35rem; font-size: .8125rem; line-height: 1.3; background: var(--track); color: var(--wave); padding: 0 .35rem; white-space: nowrap; }
+.piece:first-child small { left: .3rem; }
+.film .piece > div { display: flex; height: 100%; gap: 2px; } .film svg { flex: 1; min-width: 0; height: 100%; display: block; }
+.dub .piece { transition: transform 1s cubic-bezier(.6, .05, .2, 1) .5s; transform: translateX(var(--from)); }
+.dub .piece > div { display: flex; align-items: center; gap: 2px; height: 100%; padding: 1.4rem .4rem .4rem; }
+.dub i { flex: 1; min-width: 1px; background: currentColor; }
+.dub .fill { background: repeating-linear-gradient(-45deg, var(--soft) 0 2px, var(--pick) 2px 8px); opacity: 0; transition: opacity .5s 1.35s; transform: none; }
+.dub .fill small { background: var(--pick); color: var(--ink); }
+.knife { position: absolute; top: -10%; height: 120%; width: 4px; margin-left: calc(var(--k) / 2 - 2px); background: var(--page); transform: rotate(var(--a, 11deg)) scaleY(0); transform-origin: top; transition: transform .4s ease-in; }
+[data-state=cut] .piece { transform: none; } [data-state=cut] .fill { opacity: 1; } [data-state=cut] .knife { transform: rotate(var(--a, 11deg)) scaleY(1); }
+[data-state=over] .piece, [data-state=over] .fill, [data-state=over] .knife { transition-duration: .5s; transition-delay: 0s; }
+.under { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1.5rem; margin-top: 1.2rem; }
+.seg { display: inline-flex; background: var(--pick); border-radius: 4px; padding: 3px; }
+.seg button { font: inherit; color: inherit; background: none; border: 0; border-radius: 3px; padding: .4rem 1rem; cursor: pointer; }
+.seg [aria-pressed=true] { background: var(--sheet); font-weight: 600; }
+.say { min-height: 3.3em; margin-top: .8rem; }
 
-section { padding: clamp(3rem, 7vw, 5.5rem) var(--side); display: grid; gap: 1.6rem; }
+section { padding: clamp(3rem, 7vw, 5.5rem) var(--side); display: grid; gap: 2rem; }
 .sheet { background: var(--sheet); }
-.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 2rem 2.5rem; counter-reset: s; }
-.steps li { counter-increment: s; border-top: 3px solid var(--ink); padding-top: .9rem; display: grid; gap: .4rem; align-content: start; }
-.steps h3::before { content: counter(s) ". "; }
-.pair { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 2rem 4rem; align-items: start; }
-.pair > div { display: grid; gap: 1rem; }
-.marks { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.marks th { text-align: left; font-weight: 500; } .marks th, .marks td { padding: .55rem .8rem .55rem 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
-.marks td:nth-child(2) { font: 700 1.2rem var(--din); width: 3rem; }
-.meter { height: .5rem; background: var(--line); } .meter div { height: 100%; background: var(--go); }
-.find { border-left: 4px solid var(--tape); padding-left: 1rem; }
-.counts { display: grid; } .counts div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
-.counts dd { font: 700 2rem/1 var(--din); font-variant-numeric: tabular-nums; }
+.three { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 2rem 3rem; }
+.three li { display: grid; gap: .5rem; align-content: start; }
+.pair { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 2rem 4rem; align-items: start; }
+.pair > div { display: grid; gap: 1.1rem; justify-items: start; }
+
+/* Ein Auftrag bei der Arbeit */
+.pair > .app { display: block; justify-items: stretch; } .app { border: 1px solid var(--line); border-radius: 6px; background: var(--page); overflow: hidden; width: 100%; }
+.app header { display: flex; gap: 1.2rem; align-items: center; background: var(--sheet); border-bottom: 1px solid var(--line); padding: 0 1.2rem; font-size: .9rem; color: var(--soft); min-height: 3rem; }
+.app header img { width: 22px; height: 22px; } .app header b { color: var(--ink); border-block: 3px solid transparent; border-bottom-color: var(--ink); padding: .5rem 0; }
+.app article { background: var(--sheet); margin: 1.2rem; border-radius: 4px; padding: 1.2rem 1.4rem; display: grid; gap: .7rem; font-size: .95rem; }
+.bar { height: .4rem; background: var(--line); } .bar div { height: 100%; background: var(--ink); width: 0; transition: width .5s linear; }
+.steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: 0 2rem; }
+.steps li { display: flex; gap: .7rem; align-items: center; padding: .4rem 0; border-top: 1px solid var(--line); color: var(--soft); line-height: 1.35; }
+.steps li::before { content: ""; flex: none; width: 1rem; height: 1rem; border: 2px solid var(--edge); border-radius: 50%; }
+.steps .now { color: var(--ink); font-weight: 600; } .steps .now::before { border-color: var(--ink); background: linear-gradient(var(--ink), var(--ink)) center / 45% 45% no-repeat; }
+.steps .done { color: var(--ink); } .steps .done::before { border: 0; border-radius: 0; background: var(--ink); clip-path: polygon(8% 52%, 22% 38%, 40% 57%, 79% 14%, 93% 28%, 40% 86%); }
+
+.note { display: flex; justify-content: space-between; align-items: end; gap: 1rem; } .note .num { font-size: 4.5rem; line-height: .8; }
+.marks { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 1.4rem; margin-top: 1.8rem; }
+.marks li { border-top: 4px solid var(--line); position: relative; padding-top: .5rem; line-height: 1.35; }
+.marks li::before { content: ""; position: absolute; left: 0; top: -4px; height: 4px; width: var(--v); background: var(--ink); }
+.marks .num { display: block; font-size: 1.6rem; }
+.find { margin-top: 1.8rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.find strong { background: var(--sig); color: #0a0a0a; padding: .05rem .4rem; border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.counts div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .8rem 0; border-bottom: 1px solid var(--line); }
+.counts dd { font: 700 2.2rem/1 var(--din); font-variant-numeric: tabular-nums; }
 .many { columns: 2 19rem; column-gap: 4rem; }
-.many li { break-inside: avoid; padding: .5rem 0; border-bottom: 1px solid var(--line); }
-pre { margin: 0; padding: 1rem 1.2rem; background: var(--bench); color: var(--bench-ink); border-radius: 3px; overflow-x: auto; font: .95rem/1.6 ui-monospace, Menlo, Consolas, monospace; }
+.many li { break-inside: avoid; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+pre { margin: 0; padding: 1.1rem 1.3rem; background: var(--track); color: var(--wave); border-radius: 4px; overflow-x: auto; font: .95rem/1.6 ui-monospace, Menlo, Consolas, monospace; width: 100%; }
 footer { padding: 2rem var(--side) 3rem; border-top: 1px solid var(--line); display: grid; gap: .6rem; }
-@media (max-width: 46rem) {
-  .pair { grid-template-columns: 1fr; }
-  .lane { grid-template-columns: 1fr; gap: .4rem; }
-  .track { height: 4.4rem; }
+@media (max-width: 52rem) {
+  .pair, .lane, .under { grid-template-columns: minmax(0, 1fr); } .lane { gap: .4rem; margin-bottom: 1rem; } .under > :first-child:empty { display: none; }
+  .track { height: 6rem; } :root { --k: 1rem; } .piece small { font-size: .75rem; } .film svg:nth-child(even), .dub .fill small { display: none; }
+  .app article { margin: .7rem; padding: 1rem; } .app header span:nth-of-type(n+3) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 </style>
@@ -93,27 +113,40 @@ footer { padding: 2rem var(--side) 3rem; border-top: 1px solid var(--line); disp
 <div class="intro">
   <h1>Der deutsche Ton passt nicht zu diesem Film. Noch nicht.</h1>
   <p>Du hast einen Film in guter Bildqualität, aber der Synchronton steckt in einer alten DVD oder VHS-Aufnahme mit anderem Schnitt. DubSplice schneidet ihn auf das neue Bild zu.</p>
-  <div class="row"><a class="button" href="#installieren">Kostenlos installieren</a><a class="button plain" href="#wie">So arbeitet es</a></div>
+  <div class="row"><a class="button" href="#installieren">Kostenlos installieren</a><a href="#wie">So arbeitet es</a></div>
 </div>
 
-<div class="bench" id="bench" data-state="over" role="group" aria-label="Schneidetisch zum Ausprobieren">
-  <div class="switch"><button type="button" data-to="over" aria-pressed="true">Nur darübergelegt</button><button type="button" data-to="cut" aria-pressed="false">Zugeschnitten</button></div>
+<div class="bench" id="bench" data-state="over" role="group" aria-label="Zum Ausprobieren: Ton zuschneiden">
   <div class="lane film"><span><b>Film</b>gutes Bild, Originalton</span><div class="track" aria-hidden="true"></div></div>
   <div class="lane dub"><span><b>Synchronton</b>aus der alten Aufnahme</span><div class="track" aria-hidden="true"></div></div>
-  <p class="say" aria-live="polite"></p>
+  <div class="under"><div></div><div><div class="seg"><button type="button" data-to="over" aria-pressed="true">Nur darübergelegt</button><button type="button" data-to="cut" aria-pressed="false">Zugeschnitten</button></div>
+  <p class="say" aria-live="polite"></p></div></div>
 </div>
 
 <section class="sheet" id="wie">
   <h2>Zwei Dateien wählen, einen Knopf drücken</h2>
-  <ol class="steps">
+  <ol class="three">
     <li><h3>Vergleichen</h3><p>DubSplice hört Musik und Geräusche, die in beiden Fassungen gleich sind, und vergleicht die Bilder. So findet es, welche Szene wohin gehört.</p></li>
     <li><h3>Zuschneiden</h3><p>Fehlt etwas, bleibt dort der Originalton. Schnitte liegen möglichst in Sprechpausen, und eingesetzte Stücke klingen wie ihre Umgebung.</p></li>
     <li><h3>Kontrollieren</h3><p>Unsichere Stellen zeigt es dir vorher, mit Bild und Ton. Danach liest es die fertige Datei noch einmal und prüft sie.</p></li>
   </ol>
-  <p class="soft">Alles läuft auf deinem Rechner. Kein Konto, nichts wird hochgeladen, die Originaldateien bleiben unverändert.</p>
 </section>
 
 <section>
+  <div class="pair">
+    <div>
+      <h2>Du siehst, was gerade geschieht</h2>
+      <p>DubSplice bedienst du im Browser, gerechnet wird auf deinem Rechner. Kein Konto, nichts wird hochgeladen, die Originaldateien bleiben unverändert.</p>
+      <p>Ein ganzer Film dauert auf einem aktuellen Mac meist fünf bis zehn Minuten. Wer es lieber automatisiert, nimmt die Kommandozeile: Sie kennt dieselben Einstellungen.</p>
+    </div>
+    <div class="app" id="app" role="img" aria-label="Oberfläche von DubSplice: Ein Auftrag arbeitet zwölf Schritte ab, erledigte sind abgehakt">
+      <header><img src="dubsync/res/icon.svg" alt=""><span>Neuer Film</span><b>Aufträge</b><span>Prüfen</span><span>Sammlung</span></header>
+      <article><h3>Nordlicht (1987)</h3><div class="bar"><div></div></div><p class="soft" id="what"></p><ol class="steps"><li>Dateien prüfen</li><li>Originalton einlesen</li><li>Synchronton einlesen, Tempo prüfen</li><li>Bilder vergleichen</li><li>Fehlende Szenen suchen</li><li>Auf die Millisekunde ausrichten</li><li>Sprünge und Aussetzer prüfen</li><li>Ton und Bild gegenprüfen</li><li>Sprechpausen erkennen</li><li>Neue Tonspur zusammensetzen</li><li>Mit dem Bild verbinden</li><li>Fertige Datei kontrollieren</li></ol></article>
+    </div>
+  </div>
+</section>
+
+<section class="sheet">
   <div class="pair">
     <div>
       <h2>Der Dub Doctor prüft auch fremde Filme</h2>
@@ -121,18 +154,14 @@ footer { padding: 2rem var(--side) 3rem; border-top: 1px solid var(--line); disp
       <p>Vieles behebt er auf Knopfdruck: Die Synchronspur wird neu am Originalton ausgerichtet, das Ergebnis liegt neben dem Original.</p>
     </div>
     <figure aria-label="Beispiel für ein Prüfergebnis">
-      <table class="marks"><tbody>
-        <tr><th scope="row">Synchronität</th><td>62</td><td><div class="meter"><div style="width:62%"></div></div></td></tr>
-        <tr><th scope="row">Vollständigkeit</th><td>91</td><td><div class="meter"><div style="width:91%"></div></div></td></tr>
-        <tr><th scope="row">Klang</th><td>84</td><td><div class="meter"><div style="width:84%"></div></div></td></tr>
-        <tr><th scope="row">Übergänge</th><td>95</td><td><div class="meter"><div style="width:95%"></div></div></td></tr>
-      </tbody></table>
-      <p class="find" style="margin-top:1.2rem"><strong>An einer Stelle liegt der Ton daneben, bis zu 350 ms</strong><br>Ab 0:41:12 fehlt in einer Fassung ein Stück. <span class="soft">Beispiel</span></p>
+      <div class="note"><div><h3>Sommer am Kanal (1991)</h3><p class="soft">Beispiel</p></div><span class="num">81</span></div>
+      <ul class="marks"><li style="--v:62%"><span class="num">62</span>Synchronität</li><li style="--v:91%"><span class="num">91</span>Vollständigkeit</li><li style="--v:84%"><span class="num">84</span>Klang</li><li style="--v:95%"><span class="num">95</span>Übergänge</li></ul>
+      <p class="find"><strong>Ab 0:41:12 liegt der Ton 350 ms daneben</strong><br>In einer Fassung fehlt dort ein Stück.</p>
     </figure>
   </div>
 </section>
 
-<section class="sheet">
+<section>
   <h2>Gebaut für alte Aufnahmen</h2>
   <ul class="many">
     <li>Liest DVD-Ordner, DVD-Abbilder, Blu-ray-Ordner und Aufnahmen in mehreren Teilen, soweit sie nicht kopiergeschützt sind</li>
@@ -146,7 +175,7 @@ footer { padding: 2rem var(--side) 3rem; border-top: 1px solid var(--line); disp
   </ul>
 </section>
 
-<section class="list" id="liste">
+<section class="sheet" id="liste">
   <div class="pair">
     <div>
       <h2>Was es kann und was noch kommt</h2>
@@ -157,7 +186,7 @@ footer { padding: 2rem var(--side) 3rem; border-top: 1px solid var(--line); disp
   </div>
 </section>
 
-<section class="sheet" id="installieren">
+<section id="installieren">
   <div class="pair">
     <div>
       <h2>Auf dem Mac installieren</h2>
@@ -173,7 +202,7 @@ cd DubSplice
   </div>
 </section>
 
-<section>
+<section class="sheet">
   <h2>Was es nicht kann</h2>
   <ul class="many">
     <li>Kopierschutz umgehen</li>
@@ -191,40 +220,49 @@ cd DubSplice
 
 <script>
 "use strict";
-// Szenen des Films mit Länge in Prozent; der Synchronfassung fehlt die dritte
-const scenes = [["a", 21], ["b", 17], ["c", 15], ["d", 26], ["e", 21]], missing = "c";
+// Szenen mit Länge in Prozent. In der Synchronfassung fehlt die dritte
+const scenes = [["Hafen", 21], ["Küche", 17], ["Auto", 15], ["Konzert", 26], ["Ende", 21]], gone = 2;
 const bench = document.getElementById("bench"), [film, dub] = bench.querySelectorAll(".track");
-const start = {}; let at = 0;
-for (const [k, n] of scenes) { start[k] = at; at += n; }
-// Jede Szene hat ihr eigenes Muster: So sieht man, ob oben und unten dasselbe läuft
-const wave = (k, n) => { let x = k.charCodeAt(0) * 7919 % 233; return Array.from({ length: Math.round(n * 1.5) }, (_, i) => { x = (x * 137 + 71) % 233; return Math.round(18 + 34 * (x / 233) + 26 * Math.abs(Math.sin((i + x / 90) * (.23 + k.charCodeAt(0) % 5 * .06)))); }); };
-function piece(track, k, n, left, cls = "") {
-  const e = document.createElement("div");
-  e.className = "piece " + cls; e.style.width = n + "%"; e.style.left = left + "%";
-  for (const v of wave(k, n)) { const i = document.createElement("i"); i.style.height = v + "%"; e.append(i); }
-  track.append(e);
-  return e;
-}
-for (const [k, n] of scenes) piece(film, k, n, start[k]);
-const moving = []; at = 0;
-for (const [k, n] of scenes) {
-  if (k === missing) piece(dub, k, n, start[k], "fill");
-  else { moving.push([piece(dub, k, n, at), at, start[k]]); at += n; }
-}
-for (const x of [start[missing], start.d]) { const s = document.createElement("div"); s.className = "seam"; s.style.left = x + "%"; dub.append(s); }
+let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, g = v => `rgb(${v | 0},${v | 0},${v | 0})`;
+const still = a => { const h = 45 + rnd() * 25, x = 25 + rnd() * 110, s = .8 + rnd() * .8, v = Math.max(45, Math.min(215, a + rnd() * 30 - 15));
+  return `<svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice"><rect width="160" height="90" fill="${g(v)}"/><circle cx="${160 - x}" cy="${h - 18}" r="${6 + rnd() * 9}" fill="${g(Math.min(245, v + 45))}"/><path d="M0 ${h}L${40 + rnd() * 30} ${h - 12 * rnd()}L160 ${h + 6 * rnd()}V90H0Z" fill="${g(v * .55)}"/><g fill="${g(v * .2)}" transform="translate(${x} 90) scale(${s})"><circle cy="-46" r="7"/><path d="M-13 0C-13-26-9-37 0-37S13-26 13 0Z"/></g></svg>`; };
+let at = 0;
+scenes.forEach(([name, n], i) => {
+  const box = (track, cls) => { const e = document.createElement("div"); e.className = "piece " + cls + (i === scenes.length - 1 ? " last" : ""); e.style.left = at + "%"; e.style.width = i === scenes.length - 1 ? n + "%" : `calc(${n}% + var(--k))`; const d = document.createElement("div"), t = document.createElement("small"); t.textContent = name; e.append(d, t); track.append(e); return [e, d, t]; };
+  const [, pics] = box(film, ""); const tone = 60 + rnd() * 140;
+  pics.innerHTML = Array.from({ length: Math.round(n / 6) }, () => still(tone)).join("");
+  const [piece, wave, label] = box(dub, i === gone ? "fill" : "");
+  if (i === gone) label.textContent = "Original";
+  else { let v = .5; for (let k = 0; k < n * 1.6; k++) { v = Math.max(.12, Math.min(1, v + (rnd() - .5) * .6)); const b = document.createElement("i"); b.style.height = v * 100 + "%"; wave.append(b); } }
+  // Ohne Schnitt liegt alles nach der fehlenden Szene um ihre Länge zu weit vorn
+  piece.style.setProperty("--from", i > gone ? `calc(-1 * var(--w) * ${scenes[gone][1] / 100})` : "0px");
+  at += n;
+});
+const start = scenes.slice(0, gone).reduce((n, x) => n + x[1], 0);
+for (const x of [start, start + scenes[gone][1]]) { const k = document.createElement("div"); k.className = "knife"; k.style.left = x + "%"; dub.append(k); }
+new ResizeObserver(() => { const k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--k")) * parseFloat(getComputedStyle(document.documentElement).fontSize); dub.style.setProperty("--w", dub.clientWidth + "px"); dub.style.setProperty("--a", Math.atan(k / dub.clientHeight) + "rad"); }).observe(dub);
 const TEXT = { over: "Bis zur fehlenden Szene passt alles. Danach läuft jeder Satz zu früh, bis zum Schluss des Films.",
-  cut: "DubSplice hat die Lücke gefunden, den Rest nach hinten geschoben und die fehlende Szene mit dem Originalton gefüllt (rot). Gelb sind die Klebestellen." };
+  cut: "DubSplice hat die Lücke gefunden, den Rest nach hinten geschoben und die fehlende Szene mit dem Originalton gefüllt." };
 function show(state) {
   bench.dataset.state = state;
-  for (const [e, a, b] of moving) e.style.left = (state === "cut" ? b : a) + "%";
   for (const b of bench.querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.to === state);
   bench.querySelector(".say").textContent = TEXT[state];
 }
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const once = (e, share, fn) => new IntersectionObserver((x, o) => { if (x[0].isIntersecting) { o.disconnect(); fn(); } }, { threshold: share }).observe(e);
 let touched = false;
 for (const b of bench.querySelectorAll("button")) b.addEventListener("click", () => { touched = true; show(b.dataset.to); });
-show("over");
-// Einmal vorführen, sobald der Tisch zu sehen ist
-if (!matchMedia("(prefers-reduced-motion: reduce)").matches) new IntersectionObserver((x, o) => { if (x[0].isIntersecting) { o.disconnect(); setTimeout(() => touched || show("cut"), 2200); } }, { threshold: .6 }).observe(bench);
+show(calm ? "cut" : "over");
+if (!calm) once(bench, .6, () => setTimeout(() => touched || show("cut"), 1800));
+// Der Auftrag läuft einmal durch, sobald er zu sehen ist
+const app = document.getElementById("app"), steps = [...app.querySelectorAll("li")], bar = app.querySelector(".bar div"), what = document.getElementById("what");
+function step(n) {
+  steps.forEach((e, i) => { e.className = i < n ? "done" : i === n ? "now" : ""; });
+  bar.style.width = n / steps.length * 100 + "%";
+  what.textContent = n < steps.length ? `${Math.round(n / steps.length * 100)} %: ${steps[n].textContent}` : "Fertig. Alles in Ordnung, nichts zu tun.";
+}
+step(calm ? steps.length : 0);
+if (!calm) once(app, .5, () => { let n = 0; const t = setInterval(() => { step(++n); if (n === steps.length) clearInterval(t); }, 650); });
 </script>
 </body>
 </html>
