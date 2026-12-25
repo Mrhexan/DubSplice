@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 13 | 0 | 3 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (36) | 28 | 2 | 6 | – |
+| Teil M, als Nächstes (36) | 29 | 2 | 5 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 8 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
+Bis auf 7 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
 
 1. **Satzliste zum Nachbessern** (Teil M), vor allem für Filme aus anderen Aufnahmen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -416,7 +416,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Jeden fertigen Film automatisch mit dem Dub Doctor prüfen und die Note zeigen | Implementiert | pipeline.py _grade; Test: tests/test_auftrag.py Note | Etwa eine Minute je Film, abschaltbar (`--no-grade`). Unter 70 Punkten steht das auch bei den Befunden | – |
 | Satzliste zum Nachbessern: Original und Synchronfassung nebeneinander, Sätze per Klick verschieben | Implementiert | anchor.py sentences, spoken; webapp.py sentences; web/app.js sentences; Test: tests/test_kleinteile.py Satzliste | In der Kontrolle vor dem Schreiben: jeder Satz mit Zustand, auf Wunsch mit Text beider Fassungen, verschieben per Knopf. Für fertige Filme über „Projekt laden“ | – |
 | Bei schwierigen Filmen mehrere Verfahren rechnen und das beste nehmen | Teilweise | takes.py rebuild | Satz für Satz tritt gegen die übliche Zuordnung an und gewinnt nur, wenn deutlich mehr Sätze richtig liegen. Nur bei englischer Referenz | hoch |
-| Werbung mitten im Referenzfilm herausschneiden | Nicht implementiert | pipeline.py _foreign_ends | Heute nur Fremdes am Anfang und Schluss. In der anzupassenden Fassung fällt Werbung von selbst weg. Vor dem Schneiden müsste DubSplice nachfragen, sonst verschwindet eine Szene, die dort nur fehlt | mittel |
+| Werbung mitten im Referenzfilm herausschneiden | Implementiert | longcut.py ads, shorten; cli.py --cut-ads; Test: tests/test_langfassung.py test_werbung_im_bild | Nennt nur Verdachtsstellen und schneidet erst nach Bestätigung, in eine neue Datei. Erkannt an schnellen Schnitten und Schwarzbild. An echter Fernsehwerbung noch nicht erprobt | – |
 | Alle Kerne besser auslasten | Teilweise | ff.py prepare, analysis.py _spread, control.py _locate | Szenensuche 2,7-mal so schnell, ein Lesedurchgang bei PAL 2 bis 5 statt 25 bis 47 s. Ein ganzer Film dauerte zuletzt trotzdem länger als im Original (288 statt 237 s), weil DubSplice mehr prüft | hoch |
 | Bild-Untertitel von DVD und Blu-ray in Text umwandeln (OCR) | Nicht implementiert | subcheck.py prüft nur Text | Braucht eine Texterkennung als Zusatzprogramm. Danach ließen sich auch diese Untertitel prüfen und durchsuchen. Aufwand mittel | mittel |
 | Leiernden Ton ausgleichen | Nicht implementiert | pitch.py misst und meldet | Der Verlauf müsste viel feiner gemessen werden, bei Sprache ohne Musik geht das nicht. Aufwand hoch, bisher war keine Aufnahme betroffen | tief |

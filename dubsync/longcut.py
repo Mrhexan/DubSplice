@@ -589,7 +589,7 @@ def _render(p, line, xs, look, box, cols, out, say, names=None, extras=True):
 def told(r):
     """Das Ergebnis in einem Satz"""
     if "cut" in r:
-        return f"{r['cut']} Stelle{'n' if r['cut'] != 1 else ''} im Original herausgenommen, zusammen {ff.fmt_time(r['seconds'], ms=False)}. Der Film ist jetzt {ff.fmt_time(r['dur'], ms=False)} lang."
+        return f"{r['cut']} Stelle{'n' if r['cut'] != 1 else ''} herausgenommen, zusammen {ff.fmt_time(r['seconds'], ms=False)}. Der Film ist jetzt {ff.fmt_time(r['dur'], ms=False)} lang."
     if "spans" in r:
         return f"Gestörtes Bild an {len(r['spans'])} Stelle{'n' if len(r['spans']) != 1 else ''} ersetzt, zusammen {r['seconds']:.0f} s (bei {', '.join(ff.fmt_time(a, ms=False) for a, _ in r['spans'][:8])}). Der Ton ist unverändert."
     n, m = r["scenes"], sum(not w["sure"] for w in r["where"])
@@ -610,12 +610,44 @@ def _out_at(line, k, fps):
 
 
 # ---------------------------------------------------------------------------- Film auf die Synchronfassung kürzen
-def shorten(project, out=None, least=LEAST, say=lambda f, t="": None):
-    """Kurze Fassung: alles weglassen, was im Original läuft. Übrig bleibt der Film so, wie ihn die Synchronfassung kennt.
+AD_LEAST, AD_MOST = 40.0, 900.0         # s: so lang ist ein Werbeblock
+
+
+def ads(project, say=lambda f, t="": None):
+    """Werbeblöcke mitten im Bild der Referenz: Stellen, die der Synchronfassung fehlen, mit auffällig schnellen Schnitten und Schwarzbild am Rand.
+    Nur ein Verdacht, entscheiden muss ein Mensch: Eine Szene, die der anderen Fassung fehlt, sieht ähnlich aus. Rückgabe: [dict(a, b, cuts, dark)]"""
+    p = load(project)
+    fe = VID.fingerprints(p["ref"], p["ie"], lambda f: say(f, "Bild der Referenz wird gelesen"))
+    vE = VID.VideoTrack(fe, p["oe"], 1)
+    dur, bright = p["data"]["E_dur"], fe["frames"].reshape(len(fe["frames"]), -1).mean(1)
+    usual = len(vE.cuts) / dur * 60
+    out, gone = [], []
+    for s in p["data"]["segs"]:
+        if s["src"] == "en" and not s.get("glitch"):
+            if gone and s["a"] - gone[-1][1] < 0.5:
+                gone[-1][1] = s["b"]
+            else:
+                gone.append([s["a"], s["b"]])
+
+    def dark(t):
+        i, j = np.searchsorted(vE.t, (t - 2.5, t + 2.5))
+        return bool(j > i and bright[i:j].min() < 20)
+    for a, b in gone:
+        if not AD_LEAST <= b - a <= AD_MOST or a < 60 or b > dur - 60:
+            continue
+        rate = float(((vE.cuts > a) & (vE.cuts < b)).sum() / (b - a) * 60)
+        edges = dark(a) + dark(b)
+        if rate > 1.8 * usual and rate > 12 or rate > 1.3 * usual and edges == 2:
+            out.append(dict(a=float(a), b=float(b), cuts=rate / max(usual, 0.1), dark=edges))
+    return out
+
+
+def shorten(project, out=None, least=LEAST, say=lambda f, t="": None, spans=None):
+    """Kurze Fassung: alles weglassen, was im Original läuft. Übrig bleibt der Film so, wie ihn die Synchronfassung kennt. spans: nur diese Stellen (Werbung).
     Rückgabe: dict(out, cut, seconds, dur)"""
     p = load(project)
-    gone = []
-    for s in p["data"]["segs"]:
+    gone = [list(x) for x in spans or ()]
+    for s in p["data"]["segs"] if spans is None else ():
         if s["src"] == "en" and not s.get("glitch"):
             if gone and s["a"] - gone[-1][1] < 0.3:
                 gone[-1][1] = s["b"]
@@ -642,7 +674,7 @@ def shorten(project, out=None, least=LEAST, say=lambda f, t="": None):
         pos = max(pos, b)
     if not line:
         raise ValueError("Von diesem Film bliebe nichts übrig.")
-    out = out or project[:-len(".dubsync.json")] + " - Kurze Fassung.mkv"
+    out = out or project[:-len(".dubsync.json")] + (" - Kurze Fassung.mkv" if spans is None else " - ohne Werbung.mkv")
     _render(p, line, [], look, (0.0, 0.0, 1.0, 1.0), [], out, say)
     return dict(out=out, cut=len(gone), seconds=sum(b - a for a, b in gone), dur=line[-1]["n1"] / float(fps))
 

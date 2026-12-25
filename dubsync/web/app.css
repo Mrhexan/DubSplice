@@ -238,6 +238,12 @@ pre { background: var(--sheet); border-radius: 4px; padding: 1rem; margin: 0; ma
 .trim line, .tl line { stroke: var(--sig); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
 .trim input[type=range] { width: 100%; margin: 0; }
 .tl { display: block; width: 100%; height: 9.5rem; background: var(--track); cursor: crosshair; touch-action: none; }
+.run { display: inline-flex; align-items: center; gap: .6rem; font-variant-numeric: tabular-nums; } .run progress { width: 8rem; }
+.pins { position: relative; height: 1.9rem; margin-bottom: -.75rem; }
+.pin { position: absolute; top: 0; transform: translateX(-50%); min-width: 1.5rem; min-height: 1.5rem; height: 1.5rem; padding: 0 .3rem; font-size: .8125rem; font-weight: 600; line-height: 1; border: 1px solid var(--edge); background: var(--sheet); color: var(--ink); font-variant-numeric: tabular-nums; }
+.pin.done { color: var(--soft); border-color: var(--line); font-weight: 400; }
+.pin.now { background: var(--sig); border-color: var(--sig); color: #0a0a0a; }
+.cut .mark.done { opacity: .35; } .cut .mark.now { background: var(--sig); opacity: 1; z-index: 1; }
 .ask { border: 1px solid var(--line); padding: 1.1rem 1.25rem 1.25rem; display: grid; gap: .85rem; grid-template-columns: minmax(0, 1fr); }
 .ask:focus { outline: none; }
 .ask h3 { margin: 0; font-size: 1.15rem; } .ask h3 .soft { font-weight: 400; font-size: 1rem; }

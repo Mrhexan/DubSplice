@@ -103,10 +103,37 @@ class LangeFassung(Fall):
         W = W.reshape(len(W), 6, 15, 8, 20).mean((2, 4)).reshape(len(W), 48)
         self.assertEqual(len(X), len(W))
         self.assertLess(np.quantile(np.abs(X - W).mean(1), 0.99), 4)
-        self.assertIn("1 Stelle im Original herausgenommen", LC.told(r))
+        self.assertIn("1 Stelle herausgenommen", LC.told(r))
         y, z = ff.read_all_mono(r["out"], 0, 8000), ff.read_all_mono(self.path("Film.mkv"), 0, 8000)
         at, src = 100, 100 + (b - a) / FPS
         self.assertLess(abs(int(np.argmax(np.correlate(z[int((src - 0.1) * 8000):int((src + 2.1) * 8000)], y[at * 8000:(at + 2) * 8000], "valid"))) - 800), 40)
+
+    def test_werbung_im_bild(self):
+        """Ein Block mit schnellen Schnitten, der der Synchronfassung fehlt, ist verdächtig. Eine ruhige fehlende Szene ist es nicht."""
+        from unittest import mock
+        rng, F, marks = np.random.default_rng(9), [], []
+
+        def shots(n, lo, hi):
+            while n > 0:
+                k = min(n, int(rng.integers(lo, hi)))
+                F.extend([np.kron(rng.integers(40, 200, (6, 8)), np.ones((15, 20))).astype(np.uint8)] * k)
+                n -= k
+        for n, lo, hi in ((60 * FPS, 60, 150), (30 * FPS, 12, 30), (60 * FPS, 60, 150), (30 * FPS, 60, 150), (60 * FPS, 60, 150)):
+            marks.append(len(F) / FPS)
+            shots(n, lo, hi)
+        en, de = film(4)
+        ton = np.concatenate([de, de])[:240 * SR]
+        self.datei("Film.mkv", np.stack(F), [ton, ton])
+        adj = self.datei("alt.mkv", np.stack(F[:50]), [ton[:2 * SR]])
+        with open(self.path("Film.dubsync.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(job=dict(en_path="weg", en_track=0, de_path=adj, de_track=0, adj_lang="de"), ratio=[1, 1], E_dur=240.0, G_dur=180.0,
+                           segs=[dict(src="de", a=0.0, b=60.0, d=0.0), dict(src="en", a=60.0, b=90.0), dict(src="de", a=90.0, b=150.0, d=-30.0), dict(src="en", a=150.0, b=180.0), dict(src="de", a=180.0, b=240.0, d=-60.0)]), f)
+        with mock.patch.object(LC, "AD_LEAST", 20.0):
+            got = LC.ads(self.path("Film.dubsync.json"))
+        self.assertEqual([(x["a"], x["b"]) for x in got], [(60.0, 90.0)])
+        r = LC.shorten(self.path("Film.dubsync.json"), spans=[(60.0, 90.0)])
+        self.assertTrue(r["out"].endswith("ohne Werbung.mkv"))
+        self.assertAlmostEqual(r["dur"], 210, delta=0.2)
 
     def test_fehlende_bilder_verschieben_nichts(self):
         """Der Quelle fehlen mitten im Film Bilder (die Zeitstempel springen). Danach muss trotzdem alles an seinem Platz sein."""

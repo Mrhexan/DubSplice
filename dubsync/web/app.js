@@ -662,12 +662,22 @@ function cutLane(segs, dur, refName, adjName, marks = [], wave = null) {
   for (const m of marks) {
     const b = h("button", { type: "button", className: "mark", title: `${clock(m.a)}: ${m.title || ""}`, "aria-label": `${clock(m.a)}: ${m.title || "Stelle"}`, tabIndex: -1 });
     if (m.on) b.addEventListener("click", m.on);
+    if (m.now) b.classList.add("now"); if (m.done) b.classList.add("done");
     b.style.left = `${m.a / dur * 100}%`; b.style.width = `${(m.b - m.a) / dur * 100}%`;
     box.append(b);
   }
   const ticks = h("div", { className: "ticks", "aria-hidden": "true" });
   new ResizeObserver(() => scale(ticks, 0, dur)).observe(ticks);
-  return [box, ticks, h("div", { className: "key" }, ...parts.map(([s, n]) => h("span", { className: s }, `${n} ${clock(sum(s), sum(s) < 60)}`)), marks.length ? h("span", { className: "you" }, "Zum Anhören") : null)];
+  // Nummern über der Leiste. Liegen Stellen dicht beieinander, rücken die Nummern auseinander, ein Strich zeigt auf die Stelle
+  const pins = marks.some(m => m.on) ? h("div", { className: "pins" }, ...marks.map((m, i) => h("button", { type: "button", className: "pin" + (m.now ? " now" : "") + (m.done ? " done" : ""), "aria-current": m.now ? "step" : null,
+    "aria-label": `Stelle ${i + 1} bei ${clock(m.a)}${m.done ? ", erledigt" : ""}`, title: `${clock(m.a)}: ${m.title}`, onclick: m.on }, String(i + 1)))) : null;
+  if (pins) new ResizeObserver(() => {
+    const W = pins.clientWidth, w = marks.length > 9 ? 30 : 26, x = marks.map(m => m.a / dur * W);
+    for (let i = 1; i < x.length; i++) x[i] = Math.max(x[i], x[i - 1] + w);
+    for (let i = x.length - 1; i >= 0; i--) x[i] = Math.min(x[i], (i === x.length - 1 ? W - w / 2 : x[i + 1] - w));
+    [...pins.children].forEach((e, i) => { e.style.left = `${Math.max(w / 2, x[i])}px`; });
+  }).observe(pins);
+  return [...(pins ? [pins] : []), box, ticks, h("div", { className: "key" }, ...parts.map(([s, n]) => h("span", { className: s }, `${n} ${clock(sum(s), sum(s) < 60)}`)), marks.length ? h("span", { className: "you" }, "Zum Anhören") : null)];
 }
 const coarse = ([n, all]) => n ? h("p", { className: "light gelb" }, (n === all ? "Der Feinabgleich hat bei keinem Stück gegriffen." :
   `Der Feinabgleich hat bei ${n} von ${all} Stücken nicht gegriffen.`) + " Der Ton kann dort hörbar neben dem Bild liegen, bitte Dialoge prüfen.") : null;
@@ -714,7 +724,12 @@ async function listen(t, btn) {
   btn.disabled = true;
   try { await play(await get("sound", { t })); } finally { btn.disabled = false; }
   const my = { btn, label: btn.textContent, p: player };
-  const stop = () => { if (my.done) return; my.done = true; btn.textContent = my.label; btn.removeAttribute("aria-pressed"); if (playing === my) playing = null; };
+  // Wie lange noch? Laufende Zeit und Balken neben dem Knopf
+  const bar = h("progress", { max: 1, value: 0, "aria-label": "Fortschritt der Hörprobe" }), time = h("span", {}), mini = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const run = h("span", { className: "run" }, bar, time);
+  const tick = () => { if (my.done) return; const d = my.p.duration; if (Number.isFinite(d)) { bar.value = my.p.currentTime / d; time.textContent = `${mini(my.p.currentTime)} von ${mini(Math.round(d))}`; } requestAnimationFrame(tick); };
+  btn.after(run); tick();
+  const stop = () => { if (my.done) return; my.done = true; run.remove(); btn.textContent = my.label; btn.removeAttribute("aria-pressed"); if (playing === my) playing = null; };
   playing = my; btn.textContent = "Anhalten"; btn.setAttribute("aria-pressed", "true");
   my.p.addEventListener("pause", stop); my.p.addEventListener("ended", stop);
 }
@@ -1020,7 +1035,7 @@ function drawReview(p) {
   if (rv?.id !== p.id) rv = { id: p.id, at: 0, seen: new Set(), own: false, left: 0 };
   const v = p.view, all = questions(p), left = all.filter(q => !rv.seen.has(q.key)).length;
   const send = (path, data) => attempt(async () => { banner(""); if (player) player.pause(); await post(path, data); await poll(); });
-  const marks = all.map((q, i) => ({ a: q.a, b: Math.max(q.b, q.a), title: q.title, on: () => { rv.at = i; drawAttention(p, true); document.querySelector(".ask")?.scrollIntoView({ block: "nearest" }); } }));
+  const marks = all.map((q, i) => ({ a: q.a, b: Math.max(q.b, q.a), title: q.title, now: i === Math.min(rv.at, all.length - 1), done: rv.seen.has(q.key), on: () => { rv.at = i; drawAttention(p, true); document.querySelector(".ask")?.scrollIntoView({ block: "nearest" }); } }));
   const own = h("details", { className: "own", open: rv.own }, h("summary", {}, "Selbst bearbeiten"),
     h("p", { className: "soft" }, "Zeitleiste, einzelne Sätze, Schnitte und Lautstärke. Für die meisten Filme brauchst du das nicht."));
   own.addEventListener("toggle", () => { rv.own = own.open; });
@@ -1255,6 +1270,16 @@ function cutsPick(id) {
       try { said.textContent = (await side(v, { id }, bar, said)).text; } catch (x) { said.textContent = x.message; }
       bar.hidden = true; s.disabled = false; return;
     }
+    if (v === "ads") {
+      try {
+        const { ads } = await side("long", { id, what: "ads" }, bar, said);
+        if (!ads.length) said.textContent = "Keine Werbung gefunden.";
+        else if (confirm(`Verdacht auf Werbung im Bild:\n\n${ads.map(x => `${clock(x.a)} bis ${clock(x.b)}, ${Math.round(x.b - x.a)} s`).join("\n")}\n\nHast du nachgesehen, dass dort keine Szene des Films läuft? Dann werden diese Stellen in einer neuen Datei herausgeschnitten.`))
+          said.textContent = (await side("long", { id, what: "noads", spans: ads.map(x => [x.a, x.b]) }, bar, said)).text + " Gespeichert neben dem Film.";
+        else said.textContent = "Nichts geändert.";
+      } catch (x) { said.textContent = x.message; }
+      bar.hidden = true; s.disabled = false; return;
+    }
     if (v.startsWith("long")) {
       try { said.textContent = `${(await side("long", { id, sure: v === "long-sure", scenes: v === "long-scenes", what: v.slice(5) }, bar, said)).text} Gespeichert neben dem Film.`; } catch (x) { said.textContent = x.message; }
       bar.hidden = true; s.disabled = false; return;
@@ -1263,7 +1288,7 @@ function cutsPick(id) {
     bar.hidden = true; s.disabled = false;
   } }, ...[["", "Schnitte …"], ["cuts", "Fehlende und zusätzliche Szenen mit Bild"], ["texts", "Dazu abweichende Schrift im Bild (dauert einige Minuten)"],
     ["gapsubs", "Untertitel für Szenen, die im Original laufen"], ["surround", "5.1-Ton: Raumklang vom Original, Stimmen aus der Synchronfassung"], ["long", "Lange Fassung: zusätzliche Szenen samt Bild einsetzen"], ["long-sure", "Lange Fassung, nur auf das Bild genau verortete Szenen"], ["long-scenes", "Nur die zusätzlichen Szenen als eigene Datei"],
-    ["long-short", "Kurze Fassung: weglassen, was im Original läuft"], ["long-mend", "Gestörtes Bild durch das der anderen Fassung ersetzen"]].map(([v, t]) => h("option", { value: v }, t)));
+    ["long-short", "Kurze Fassung: weglassen, was im Original läuft"], ["ads", "Werbung im Bild der Referenz suchen und herausschneiden"], ["long-mend", "Gestörtes Bild durch das der anderen Fassung ersetzen"]].map(([v, t]) => h("option", { value: v }, t)));
   return h("span", { className: "row" }, s, bar, said);
 }
 // Paket zum Weitergeben

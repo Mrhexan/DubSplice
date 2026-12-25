@@ -36,7 +36,7 @@ def main(argv=None):
         return surround(argv[1:])
     if argv and argv[0] == "--gap-subs":
         return gap_subs(argv[1:])
-    if argv and argv[0] in ("--short-cut", "--mend-picture"):
+    if argv and argv[0] in ("--short-cut", "--mend-picture", "--cut-ads"):
         return other_cut(argv[0], argv[1:])
     if argv and argv[0] == "--long-cut":
         return long_cut(argv[1:])
@@ -460,7 +460,8 @@ def gap_subs(argv):
 
 def other_cut(what, argv):
     """dubsync --short-cut PROJEKT.dubsync.json (Film ohne die Stellen, die im Original laufen) |
-    --mend-picture PROJEKT.dubsync.json [VON-BIS …] (gestörtes Bild durch das der anderen Fassung ersetzen, Zeiten wie 0:32:24-0:32:36, ohne Angabe sucht DubSplice).
+    --mend-picture PROJEKT.dubsync.json [VON-BIS …] (gestörtes Bild durch das der anderen Fassung ersetzen, Zeiten wie 0:32:24-0:32:36, ohne Angabe sucht DubSplice) |
+    --cut-ads PROJEKT.dubsync.json [VON-BIS …] (Werbeblöcke im Bild der Referenz: ohne Zeiten nur nennen, mit Zeiten herausschneiden).
     Beides schreibt eine neue Datei neben den Film und kodiert das Bild neu."""
     from . import longcut as LC
 
@@ -471,7 +472,7 @@ def other_cut(what, argv):
         return v
     try:
         spans = [tuple(secs(t) for t in x.split("-")) for x in argv[1:]]
-        ok = argv and os.path.isfile(argv[0]) and all(len(x) == 2 for x in spans) and (not spans or what == "--mend-picture")
+        ok = argv and os.path.isfile(argv[0]) and all(len(x) == 2 for x in spans) and (not spans or what != "--short-cut")
     except ValueError:
         ok = False
     if not ok:
@@ -484,7 +485,14 @@ def other_cut(what, argv):
             last[0] = t
             print(f"[{f * 100:3.0f}%] {t}", flush=True)
     try:
-        r = LC.shorten(argv[0], say=say) if what == "--short-cut" else LC.mend(argv[0], spans or None, say=say)
+        if what == "--cut-ads" and not spans:
+            got = LC.ads(argv[0], say)
+            t = lambda x: ff.fmt_time(x, ms=False)
+            print("\n".join(f"{t(x['a'])}-{t(x['b'])}  {x['b'] - x['a']:.0f} s, {x['cuts']:.1f}-mal so viele Schnitte wie sonst" + (", Schwarzbild am Rand" if x["dark"] else "") for x in got) or "Keine Werbung gefunden.")
+            if got:
+                print("Sieh dir die Stellen an. Herausschneiden: dieselbe Zeile mit den Zeiten dahinter.")
+            return 0
+        r = LC.shorten(argv[0], say=say, spans=sorted(spans) or None) if what != "--mend-picture" else LC.mend(argv[0], spans or None, say=say)
     except (RuntimeError, ValueError, KeyError, OSError) as e:
         print(str(e).splitlines()[0])
         return 1
