@@ -81,6 +81,8 @@ body:not([data-mode=adapt]) .adapt, body:not([data-mode=compare]) .versus, body:
 .plate button { justify-self: start; }
 .lane-track { height: 8.25rem; display: flex; }
 .strip { border: 0; border-radius: 0; padding: 0; min-width: 6rem; height: 100%; width: 100%; background: var(--track); color: var(--wave); text-align: left; transition: width .5s; overflow: hidden; }
+.strip { position: relative; }
+.strip .end { position: absolute; right: 0; bottom: 0; background: #000; color: #fff; padding: .1rem .5rem; font-size: .8125rem; font-variant-numeric: tabular-nums; }
 .strip:hover { outline: 2px solid var(--ink); outline-offset: 2px; }
 .stills { display: flex; gap: 3px; height: 100%; }
 .stills img, .stills i { flex: 1 1 0; min-width: 0; height: 100%; object-fit: cover; background: rgb(255 255 255 / .07); display: block; }
@@ -97,9 +99,10 @@ body:not([data-mode=adapt]) .adapt, body:not([data-mode=compare]) .versus, body:
 .lane.more .strip.blank strong { font: inherit; text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: .22em; }
 .lane.more .strip.blank span { display: none; }
 .also label { display: flex; gap: .5rem; align-items: baseline; }
-.ruler { position: relative; height: 1.4rem; margin-left: calc(var(--plate) + 1.5rem); font-size: .8125rem; line-height: 1.4rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+.ruler { position: relative; height: 1.9rem; margin: .35rem 0 0 calc(var(--plate) + 1.5rem); border-top: 1px solid var(--edge); font-size: .8125rem; color: var(--ink); font-variant-numeric: tabular-nums; }
 .ruler:empty { display: none; }
-.ruler span { position: absolute; }
+.ruler span, .ruler i { position: absolute; top: 0; border-left: 1px solid var(--edge); height: .35rem; }
+.ruler span { border-left-color: var(--ink); height: 1.5rem; padding: .35rem 0 0 .4rem; line-height: 1.2; }
 .findings { display: grid; gap: .6rem; margin: .5rem 0 2.2rem calc(var(--plate) + 1.5rem); justify-items: start; grid-template-columns: minmax(0, 1fr); }
 #pair-text:empty, #tech-notes:empty, #tech-swap:empty { display: none; }
 .ruler { order: 1; } .lane.more:has(.blank) { order: 2; } .findings { order: 3; }
@@ -237,6 +240,7 @@ pre { background: var(--sheet); border-radius: 4px; padding: 1rem; margin: 0; ma
 .tl-sel { fill: var(--sig); opacity: .28; } .tl-own { fill: var(--sig); }
 .tl-check { fill: none; stroke: var(--sig); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
 .tlbox > :not(summary) { margin-top: .75rem; } .tlbox .row input { width: 7rem; }
+.quick input[type=number] { width: 5rem; }
 .tour { display: grid; gap: .7rem; padding: 1.25rem; outline: 3px solid var(--sig); border-radius: 4px; }
 .tour video { width: 100%; max-width: 40rem; background: #000; cursor: pointer; }
 .issue { margin: .4rem 0; } .issue input { flex: 1 1 14rem; max-width: 30rem; }

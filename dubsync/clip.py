@@ -5,6 +5,7 @@ der normale Ablauf läuft über sie, mit allen Einstellungen des Auftrags. So kl
 import os
 import re
 import subprocess
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
@@ -99,8 +100,19 @@ def find(CE, CG, at, secs, reach):
                 b=max([at + secs + AFTER] + [(e + A.CHUNK) / A.FPS + 5 for e, _ in use]))
 
 
+FIND, LAST = "Stelle in beiden Fassungen suchen", "Clip herausschneiden"
+
+
+def _steps(inner=None, took=0, last=None):
+    """Schrittliste wie bei einem ganzen Film: erst die Stelle suchen, dann die Schritte des Ausschnitts, zuletzt herausschneiden"""
+    if inner is None:
+        return [(FIND, "läuft", 0), ("Ausschnitt anpassen", "offen", 0), (LAST, "offen", 0)]
+    return [(FIND, "fertig", took), *inner, (LAST, last or "offen", 0)]
+
+
 def run(job, log, progress, dbg_lines, t_start, ask):
     from . import pipeline as P
+    t0 = time.time()
     start, secs = job.clip
     en, de = ff.probe(job.en_path), ff.probe(job.de_path)
     if job.en_track >= len(en["audio"]) or job.de_track >= len(de["audio"]):
@@ -118,8 +130,8 @@ def run(job, log, progress, dbg_lines, t_start, ask):
     os.makedirs(tmp, exist_ok=True)
     out_f = lambda *p: os.path.join(tmp, *p)
 
-    def say(f, text, step="Stelle in beiden Fassungen suchen"):
-        progress(dict(overall=f, step=step, step_no=1, n_steps=2, step_frac=min(1.0, f / 0.35), detail=text, eta_step=None, eta_total=None))
+    def say(f, text, step=FIND):
+        progress(dict(overall=f, step=step, step_no=1, n_steps=2, step_frac=min(1.0, f / 0.35), detail=text, eta_step=None, eta_total=None, steps=_steps()))
     say(0.01, "Die anzupassende Tonspur wird gelesen")
     log(f"Referenz ({P.RN(job)}): {ff.describe_audio(ea)}")
     log(f"Anzupassen ({P.AN(job)}): {ff.describe_audio(da)}")
@@ -179,7 +191,14 @@ def run(job, log, progress, dbg_lines, t_start, ask):
                   previews=False, save_project=False, project_file="", debug=False, chapters=False, release=None,
                   subs_mode="none" if job.subs_mode == "file" else job.subs_mode, adj_subs_mode="none" if job.adj_subs_mode == "file" else job.adj_subs_mode)
     sub._pair_ok = sub._lang_ok = True
-    r = P._run_job(sub, log, lambda q: progress(dict(q, overall=0.35 + 0.62 * q["overall"], step=q["step"])), dbg_lines, t_start, ask=lambda q: True)
+    took, inner = round(time.time() - t0), []
+
+    def pass_on(q):
+        inner[:] = q.get("steps") or []
+        progress(dict(q, overall=0.35 + 0.62 * q["overall"], step=q["step"], steps=_steps(inner, took)))
+    r = P._run_job(sub, log, pass_on, dbg_lines, t_start, ask=lambda q: True)
+    inner = [(n_, "entfällt" if s_ in ("offen", "entfällt") else "fertig", x_) for n_, s_, x_ in inner]
+    progress(dict(overall=0.97, step=LAST, step_no=2, n_steps=2, step_frac=0.0, detail="", eta_step=None, eta_total=None, steps=_steps(inner, took, "läuft")))
     # genau den Clip herausschneiden (das Bild beginnt am Schlüsselbild davor)
     first = at - _first_video(job.en_path, a) + _first_video(r["output"])
     final = out_f(P.safe_name(job.out_name) + ".mkv")
@@ -198,7 +217,7 @@ def run(job, log, progress, dbg_lines, t_start, ask):
     r["res"]["diagnose"] = []           # Zeiten und Befunde des Ausschnitts sagen nichts über den Film
     segs = [dict(s, a=max(0.0, s["a"] - first), b=min(secs, s["b"] - first)) for s in r["segments"] if s["b"] > first and s["a"] < first + secs]
     log(f"Testclip fertig: {final}")
-    progress(dict(overall=1.0, step="Testclip", step_no=2, n_steps=2, step_frac=1.0, detail="Fertig", eta_step=None, eta_total=None))
+    progress(dict(overall=1.0, step="Testclip", step_no=2, n_steps=2, step_frac=1.0, detail="Fertig", eta_step=None, eta_total=None, steps=_steps(inner, took, "fertig")))
     ff.remove_tree(tmp)
     return dict(r, output=final, report="", warnings=warns, segments=segs, res=dict(r["res"], E_dur=secs), clip=(at, secs))
 

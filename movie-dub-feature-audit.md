@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 13 | 0 | 3 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (16) | 0 | 3 | 13 | – |
+| Teil M, als Nächstes (16) | 3 | 3 | 10 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf die 16 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
+Bis auf 13 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
 
 1. **Jeden fertigen Film automatisch prüfen** (Teil M).
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -420,13 +420,13 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Alle Kerne besser auslasten | Teilweise | ff.py prepare, analysis.py _spread, control.py _locate | Szenensuche 2,7-mal so schnell, ein Lesedurchgang bei PAL 2 bis 5 statt 25 bis 47 s. Ein ganzer Film dauerte zuletzt trotzdem länger als im Original (288 statt 237 s), weil DubSplice mehr prüft | hoch |
 | Bild-Untertitel von DVD und Blu-ray in Text umwandeln (OCR) | Nicht implementiert | subcheck.py prüft nur Text | Braucht eine Texterkennung als Zusatzprogramm. Danach ließen sich auch diese Untertitel prüfen und durchsuchen. Aufwand mittel | mittel |
 | Leiernden Ton ausgleichen | Nicht implementiert | pitch.py misst und meldet | Der Verlauf müsste viel feiner gemessen werden, bei Sprache ohne Musik geht das nicht. Aufwand hoch, bisher war keine Aufnahme betroffen | tief |
-| Browser und Kommandozeile können alles, was das frühere Fenster konnte; danach tkinter löschen | Teilweise | launcher.py main, webapp.py, titles.py, cli.py; Test: tests/test_kleinteile.py Gleichstand | Alle Einstellungen, Namenssuche, Update-Suche, Selbsttest und Fehlerbericht gehen seit 25.12.2026 in beiden. In der Kontrolle fehlen dem Browser noch: ein Stück teilen, Quelle und Lautstärke je Stück ändern, ganze Spur nur angleichen, rückgängig | hoch |
-| Betriebsart „Keine Schnitte“: nur Tempo und Beginn angleichen | Nicht implementiert | editor.py stretch_only | Gibt es heute nur nachträglich im alten Fenster. Vorab gewählt spart es die halbe Rechenzeit und verhindert unnötige Einfügungen, wenn beide Fassungen gleich geschnitten sind | hoch |
-| Alle kurzen Einfügungen auf einmal zurücknehmen (zum Beispiel unter 3 Sekunden) | Nicht implementiert | webapp.py force | Der häufigste Handgriff in Erfahrungsberichten: Der Ton der Fassung war da, das Original wurde trotzdem eingesetzt | hoch |
+| Browser und Kommandozeile können alles, was das frühere Fenster konnte; danach tkinter löschen | Teilweise | launcher.py main, webapp.py, titles.py, cli.py; Test: tests/test_kleinteile.py Gleichstand | Alle Einstellungen, Namenssuche, Update-Suche, Selbsttest und Fehlerbericht gehen seit 25.12.2026 in beiden. Die Kontrolle kann Quelle und Lautstärke je Bereich ändern, zurücknehmen und rückgängig machen. Noch nur im Fenster: alle Übergänge vor dem Schreiben nacheinander anhören, Pegel an allen Übergängen auf einmal angleichen | mittel |
+| Betriebsart „Keine Schnitte“: nur Tempo und Beginn angleichen | Implementiert | edits.py line, straight; pipeline.py _one_piece; Test: tests/test_sync.py test_keine_schnitte | Dreimal so schnell. Meldet, wenn die Fassungen doch verschieden geschnitten sind. Bei schwankenden Bändern ungenauer als die normale Zuordnung (78 statt 92 Punkte im Dub Doctor) | – |
+| Alle kurzen Einfügungen auf einmal zurücknehmen (zum Beispiel unter 3 Sekunden) | Implementiert | edits.py small_refs_to_de, webapp.py edit; Test: tests/test_sync.py test_kurze_einfuegungen_weglassen | In der Kontrolle per Knopf, vorab als Einstellung, `--min-insert`. Gefüllte Aussetzer bleiben gefüllt | – |
 | Stark schwankendes Tempo ausgleichen (Aufnahme läuft mal mit 25, mal mit 27 Bildern) | Nicht implementiert | align.py, track.py folgen nur kleinem Wandern | Das Tempo müsste laufend mitgeführt werden statt einmal je Film. Selten, aber heute gar nicht lösbar | hoch |
 | Bild auf die Länge der Synchronfassung kürzen: Film ohne Einfügungen in der anderen Sprache | Nicht implementiert | pipeline.py plan | Zweite Ausgabe neben der langen Fassung. Bildgenau nur mit Neukodieren an den Schnitten | hoch |
 | Fertige Tonspur behalten, wenn das Zusammenfügen mit dem Bild scheitert | Nicht implementiert | pipeline.py _run_job räumt auf | Die Rechenzeit ginge sonst verloren. Danach ein zweiter Versuch mit neu verpacktem Bild | mittel |
-| Je Stück zeigen, was geschah: verschoben um, Tempo, Lautstärke | Nicht implementiert | cutreport.py kennt die Werte | In der Kontrolle steht heute nur der Versatz an einem Schnitt | mittel |
+| Je Stück zeigen, was geschah: verschoben um, Lautstärke, von Hand geändert | Implementiert | web/app.js pieceText | Unter der Zeitleiste für das Stück an der gewählten Stelle | – |
 | Pegelsprung mitten in einer Szene: besseren Schnittpunkt in der Nähe vorschlagen | Nicht implementiert | checks.py level_jumps meldet nur | Wenn Musik weiterläuft oder abgeblendet wird, hilft kein Angleichen, nur ein anderer Schnitt | mittel |
 | Fertige App zum Herunterladen | Nicht implementiert | DubSplice_App_bauen.command | Ohne Apple-Entwicklerkonto warnt macOS beim ersten Öffnen. Aufwand mittel | mittel |
 

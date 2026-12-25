@@ -115,10 +115,12 @@
 </div>
 <div class="fs" role="tabpanel" id="p-check" aria-labelledby="tab-check" data-title="Abgleich" hidden>
 <fieldset class="f tv"><legend>Ist die anzupassende Fassung eine TV-Aufnahme?</legend><span class="pair"><label><input type="radio" name="tv" value="1"> Ja</label><label><input type="radio" name="tv" value="0" checked> Nein</label></span><small id="tv-hint"></small></fieldset>
+<label class="f">Keine Schnitte: beide Fassungen sind gleich geschnitten<input type="checkbox" id="no_cuts"></label>
 <label class="f">Vor dem Schreiben unsichere Stellen zeigen<input type="checkbox" id="review"></label>
 <label class="f">Dialoge und eingefügte Stellen einzeln nachprüfen<input type="checkbox" id="dialog_check"></label>
 <label class="f">Empfindlichkeit<select id="sensitivity"><option value="normal">Normal</option><option value="tolerant">Tolerant, für alte Filme</option></select></label>
 <label class="f x">Auch das Bild vergleichen<input type="checkbox" id="video_match"></label>
+<label class="f x">Kurze Einfügungen der Referenz weglassen, unter (Sekunden)<input type="number" id="min_insert_s" min="0" max="30" step="0.5"></label>
 <label class="f x">Umgestellte Szenen suchen<input type="checkbox" id="allow_reorder"></label>
 <label class="f x">Empfangsfehler suchen<input type="checkbox" id="detect_errors"></label>
 <label class="f x">Gefundene Empfangsfehler<select id="err_mode"><option value="keep">Übernehmen, zeitlich genau</option><option value="bridge">Durch den Ton der Referenz ersetzen</option><option value="smooth">Glätten, kurz überblenden</option></select></label>

@@ -312,6 +312,11 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Gemessen** an „Andere Aufnahmen“ (Entscheidung 48): `large-v3` bestätigt mehr Sätze (277 statt 196), setzt zurückgehaltene Sätze aber nicht genauer (47 statt 54 % auf eine halbe Sekunde) und rechnet sechsmal so lang. Auch nur Stellen zu nehmen, an denen beide Modelle einig sind, half nicht.
 - **Entscheidung:** Es bleibt bei `small`. Die Grenze sind die verschiedenen Aufnahmen, nicht das Verstehen.
 
+### 52. Kontrolle im Browser: Bereiche statt Stücke
+25.12.2026
+- **Lage:** Im alten Fenster ließ sich ein Stück teilen, um die Hälften verschieden zu behandeln. Die Teile wurden aber sofort wieder verbunden, weil sie gleich waren. Mehrere Benutzer hielten das zu Recht für einen Fehler.
+- **Entscheidung:** Im Browser markiert man einen Bereich und sagt, was dort gelten soll. Geteilt wird dabei von selbst. Jede Änderung wird als Schritt gemerkt und auf den Vorschlag neu angewendet, so geht „zurücknehmen“ für alles.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

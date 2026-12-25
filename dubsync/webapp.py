@@ -25,7 +25,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, ff, handoff as HO, issues as IS, library as LI, mac as M, markers as MK, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, subsync as SS, techinfo as TI, titles as TT, transcript as TS, translate as TR
+from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, handoff as HO, issues as IS, library as LI, mac as M, markers as MK, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, subsync as SS, techinfo as TI, titles as TT, transcript as TS, translate as TR
+from .cutlist import seg_gain
 from .jobs import channel_filter
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
 from .version import VERSION
@@ -46,10 +47,10 @@ CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": 
            "restore": ("", "light", "strong"), "dynamics": ("", "speech", "night"),
            "fmt": tuple(O.FORMAT_NAMES), "container": ("mkv", "mp4"),
            "ref_lang": tuple(TR.BY_CODE), "adj_lang": tuple(TR.BY_CODE)}
-SWITCHES = ("mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "azimuth",
+SWITCHES = ("no_cuts", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "azimuth",
             "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "debug")
-NUMBERS = {"xfade_ms": (0, 200), "maxshift_min": (2, 120), "speech_ext_s": (0, 15), "extra_gain_db": (-12, 12)}       # erlaubter Bereich
-KEEP = tuple(CHOICES) + tuple(NUMBERS) + tuple(s for s in SWITCHES if s != "tv_recording")
+NUMBERS = {"xfade_ms": (0, 200), "maxshift_min": (2, 120), "speech_ext_s": (0, 15), "extra_gain_db": (-12, 12), "min_insert_s": (0, 30)}       # erlaubter Bereich
+KEEP = tuple(CHOICES) + tuple(NUMBERS) + tuple(s for s in SWITCHES if s not in ("tv_recording", "no_cuts"))
 MAX_LOG = 5000
 MOVE = 4.0              # s: so weit lässt sich ein Schnitt im Browser verschieben (mehr Ton ist nicht geladen)
 
@@ -973,7 +974,7 @@ class Queue:
             L, R = segs[i - 1], segs[i]
             lo, hi, org = Queue._span(d, i)
             cuts.append(dict(i=i, t=round(R["a"], 3), org=round(org, 3), lo=round(lo, 3), hi=round(hi, 3), left=L["src"], right=R["src"],
-                             moved=round(R["a"], 3) in moved, fixed=bool(L.get("anchor") or R.get("anchor")),
+                             moved=round(R["a"], 3) in moved, fixed=bool(L.get("anchor") or R.get("anchor") or L.get("edited_src") or R.get("edited_src")),
                              why=next((w["why"] for w in d["res"].get("why") or [] if abs(w["a"] - R["a"]) < 0.05), "")
                              if R["src"] == "en" else ""))
             why = []
@@ -991,6 +992,8 @@ class Queue:
         return dict(picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
                     anchors=[dict(a=a, b=b, d=x) for a, b, x in d.get("_anchors") or []],
                     can_anchor=bool(getattr(hold, "sound", None) and d["frames"].get("en_video")),
+                    pieces=[dict(src="alt" if s.get("alt") else s["src"], a=round(s["a"], 2), b=round(s["b"], 2), d=round(s["d"], 3) if s["src"] == "de" else None, gain=round(s.get("gain", 0.0), 1), own=bool(s.get("manual")))
+                            for s in segs], undo=len(d.get("_undo") or []), small=[round(s["b"] - s["a"], 2) for i, s in enumerate(segs) if ED.is_small(segs, i, 30.0, d["res"].get("G_dur"))],
                     dur=d["res"]["E_dur"], segs=_seg_view(segs), spots=sorted(spots, key=lambda s: s["t"]), light=col, why=why, cuts=cuts,
                     second=bool(d.get("second")),
                     ref_name=d["rn"], adj_name=d["an"], coarse=_coarse(d["res"]), editable=d.get("rebuild") is not None,
@@ -1012,6 +1015,7 @@ class Queue:
                 raise Problem("Diese Auswahl gibt es nicht.")
             if d.get("rebuild") is None:
                 raise Problem("Bei diesem geladenen Projekt lassen sich die Stellen nicht ändern.")
+            self._remember(d)
             old, c["choice"] = c["choice"], key
             try:
                 d["_plain"] = d["rebuild"]()
@@ -1064,10 +1068,83 @@ class Queue:
         """Schnittliste aus dem Vorschlag, den eigenen Verschiebungen und den Ankerpunkten neu zusammensetzen."""
         d["segs"] = [dict(s) for s in d["_plain"]]
         self._moves_again(d)
-        for a, b, x in d.get("_anchors") or []:
-            d["segs"] = AN.apply(d["segs"], a, b, x)
+        self._edits_again(d)
         if d.get("control"):
             d["control"](d["segs"])
+
+    # ---- Bereiche ändern, Rückgängig
+    @staticmethod
+    def _remember(d):
+        """Stand vor einer Änderung merken. Ohne eigene Änderungen gilt der Vorschlag."""
+        d.setdefault("_plain", [dict(s) for s in d["segs"]])
+        now = dict(choices=[c["choice"] for c in d.get("checks") or []], _plain=d["_plain"], _moves=dict(d.get("_moves") or {}), _anchors=list(d.get("_anchors") or []), _edits=list(d.get("_edits") or []))
+        u = d.setdefault("_undo", [])
+        if not u or u[-1] != now:
+            u.append(now)
+            del u[:-100]
+
+    def undo(self):
+        with self.review_lock:
+            d = self._cur_review()
+            if not d.get("_undo"):
+                raise Problem("Es gibt nichts zurückzunehmen.")
+            s = d["_undo"].pop()
+            for c, x in zip(d.get("checks") or [], s["choices"]):
+                c["choice"] = x
+            d.update({k: s[k] for k in ("_plain", "_moves", "_anchors", "_edits")})
+            return self._anchor_done(d)
+
+    @staticmethod
+    def _edits_again(d):
+        """Eigene Änderungen in ihrer Reihenfolge anbringen, die spätere gilt. Zuletzt die Lautstärke."""
+        job, res, G, segs = d["job"], d["res"], d["res"].get("G_dur"), d["segs"]
+        for kind, *x in d.get("_edits") or []:
+            if kind == "src":
+                segs = ED.set_range(segs, *x, G_dur=G)
+            elif kind == "anchor":
+                segs = AN.apply(segs, *x)
+            elif kind == "small":
+                segs = ED.small_refs_to_de(segs, x[0], G)[0]
+            elif kind == "straight":
+                segs = ED.stretch_only(segs, G)[0]
+        if job.loudness:
+            for i, s in enumerate(segs):
+                if s["src"] == "en" and s.get("edited_src"):
+                    s["gain"] = seg_gain(res, segs, i) + job.extra_gain_db
+        for kind, *x in d.get("_edits") or []:
+            if kind == "gain":
+                segs = ED.add_gain(segs, *x)
+        d["segs"] = ED.tidy(segs)
+
+    def edit(self, q):
+        """what: src (Bereich a..b auf de, en, sil) | gain (a..b um db) | small (Einfügungen unter limit s zurücknehmen) | straight (keine Schnitte)"""
+        with self.review_lock:
+            d = self._cur_review()
+            what, a, b = q.get("what"), None, None
+            if what in ("src", "gain"):
+                a, b = round(self._time(d, q.get("a")), 3), round(self._time(d, q.get("b")), 3)
+                if b - a < 0.2:
+                    raise Problem("Der Bereich ist zu kurz, nötig sind 0,2 Sekunden.")
+            if what == "src" and q.get("src") in ("de", "en", "sil"):
+                new = ("src", a, b, q["src"])
+            elif what == "gain":
+                new = ("gain", a, b, _number(q.get("db"), -24, 24))
+            elif what == "small":
+                new = ("small", _number(q.get("limit"), 0.1, 30))
+            elif what == "straight":
+                new = ("straight",)
+            else:
+                raise Problem("Unbekannte Änderung.")
+            self._remember(d)
+            old = list(d.get("_edits") or [])
+            d["_edits"] = old + [new]
+            try:
+                return self._anchor_done(d)
+            except ValueError as e:
+                d["_edits"] = old
+                d["_undo"].pop()
+                self._redo(d)
+                raise Problem(str(e)) from None
 
     # ---- Ankerpunkte
     def _anchor_data(self, q=None):
@@ -1126,21 +1203,11 @@ class Queue:
         with self.review_lock:
             d, hold, a, b = self._anchor_data(q)
             x = self._anchor_offset(d, a, b, q.get("d"))
-            d.setdefault("_plain", [dict(s) for s in d["segs"]])
+            self._remember(d)
             # Überschneidet sich die neue Zuordnung mit einer früheren, gilt dort die neue
             d["_anchors"] = [k for k in d.get("_anchors") or [] if k[1] <= a or k[0] >= b] + [(a, b, x)]
+            d["_edits"] = (d.get("_edits") or []) + [("anchor", a, b, x)]
             self._anchor_audio(d, hold.sound[1], a, b, x)
-            return self._anchor_done(d)
-
-    def force(self, q):
-        """In einem Bereich immer den Ton der Referenz nehmen. Steht danach bei den Zuordnungen von Hand und lässt sich dort zurücknehmen."""
-        with self.review_lock:
-            d = self._cur_review()
-            a, b = round(self._time(d, q.get("a")), 3), round(self._time(d, q.get("b")), 3)
-            if b - a < 0.2:
-                raise Problem("Der Bereich ist zu kurz, nötig sind 0,2 Sekunden.")
-            d.setdefault("_plain", [dict(s) for s in d["segs"]])
-            d["_anchors"] = [k for k in d.get("_anchors") or [] if k[1] <= a or k[0] >= b] + [(a, b, None)]
             return self._anchor_done(d)
 
     def lane(self, q):
@@ -1170,7 +1237,10 @@ class Queue:
     def anchor_drop(self, a):
         with self.review_lock:
             d = self._cur_review()
-            d["_anchors"] = [k for k in d.get("_anchors") or [] if abs(k[0] - self._time(d, a)) > 0.002]
+            a = self._time(d, a)
+            self._remember(d)
+            d["_anchors"] = [k for k in d.get("_anchors") or [] if abs(k[0] - a) > 0.002]
+            d["_edits"] = [k for k in d.get("_edits") or [] if k[0] != "anchor" or abs(k[1] - a) > 0.002]
             return self._anchor_done(d)
 
     def _anchor_done(self, d):
@@ -1205,7 +1275,7 @@ class Queue:
             i = self._cut(d, i)
             if d["segs"][i - 1].get("anchor") or d["segs"][i].get("anchor"):
                 raise Problem("Dieser Schnitt gehört zu einer Zuordnung von Hand. Ändere dort Anfang und Ende.")
-            d.setdefault("_plain", [dict(s) for s in d["segs"]])
+            self._remember(d)
             lo, hi, org = self._span(d, i)
             t = round(min(hi, max(lo, org if t is None else self._time(d, t))), 3)
             mv = {k: v for k, v in (d.get("_moves") or {}).items() if k != org}
@@ -1735,7 +1805,7 @@ def _ear(q):
     if not abs(s) <= 2000:
         raise Problem("Der Versatz darf höchstens 2000 ms betragen.")
     c = str(q.get("ch") or "")
-    return dict(shift=s / 1000, ch=int(c) if c.isdigit() else None, length=min(10.0, max(2.0, float(q.get("n") or 10))))
+    return dict(shift=s / 1000, ch=int(c) if c.isdigit() else None, length=min(40.0, max(2.0, float(q.get("n") or 10))))
 
 
 def _past(q):
@@ -1835,7 +1905,8 @@ ROUTES = {
     ("GET", "anchor_find"): lambda s, q: s.queue.anchor_find(q),
     ("GET", "anchor_clip"): lambda s, q: (s.queue.anchor_clip(q), "video/mp4"),
     ("POST", "anchor_set"): lambda s, q: s.queue.anchor_set(q),
-    ("POST", "force"): lambda s, q: s.queue.force(q),
+    ("POST", "edit"): lambda s, q: s.queue.edit(q),
+    ("POST", "undo"): lambda s, q: s.queue.undo(),
     ("GET", "lane"): lambda s, q: s.queue.lane(q),
     ("POST", "issue"): lambda s, q: _issue(s, q),
     ("POST", "handoff"): lambda s, q: s.queue.handoff_start(q),

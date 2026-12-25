@@ -53,7 +53,7 @@ Eine fertige App zum Herunterladen gibt es noch nicht. Das frühere Programmfens
 
 1. **Referenz wählen:** der Film mit dem guten Bild. Er bestimmt Bild und Länge.
 2. **Anzupassende Fassung wählen:** die Datei mit dem gewünschten Ton, zum Beispiel Deutsch.
-3. **Testclip rechnen:** Eine Stelle wie `12:30` angeben. Nach etwa einer halben Minute gibt es 30 Sekunden mit Bild und neuem Ton. Klang und Lautstärke passen? Dann weiter.
+3. **Testclip rechnen:** Eine Stelle wie `12:30` angeben. Nach etwa einer halben Minute gibt es 30 Sekunden mit Bild und neuem Ton. Er lässt sich gleich im Browser oder im eigenen Player ansehen, auf Deutsch und im Original. Klang und Lautstärke passen? Dann weiter.
 4. **Tonspur anpassen:** Ein ganzer Film dauert meist 5 bis 10 Minuten (gemessen auf einem Apple M4 Pro).
 5. **Ergebnis ansehen:** Eine Ampel sagt, wie sicher alles zugeordnet ist, und nennt die Stellen zum Nachhören.
 
@@ -150,7 +150,9 @@ Beispiele für die Kommandozeile:
 - Vergleicht am Schluss, wann im Original und in der neuen Spur gesprochen wird, und meldet Sätze, die in der neuen Spur fehlen
 - Liest die fertige Datei noch einmal ein und prüft Spuren, Länge, Synchronität und Zeitstempel
 - Fasst alles Auffällige zu einer Diagnose zusammen: was es ist, woran es liegt, was zu tun ist. Auch Fehlermeldungen von ffmpeg werden erklärt
-- Zeitleiste im Browser: beide Fassungen übereinander, hineinzoomen, anhören, für einen Bereich immer das Original nehmen oder eine andere Stelle suchen
+- Zeitleiste im Browser: beide Fassungen übereinander, hineinzoomen, anhören. Je Bereich Quelle und Lautstärke ändern oder eine andere Stelle suchen, jede Änderung lässt sich zurücknehmen
+- Nimmt kurze Einfügungen des Originals auf einmal zurück oder lässt sie von vornherein weg
+- Betriebsart „Keine Schnitte“ für gleich geschnittene Fassungen: gleicht nur Tempo und Beginn an, etwa dreimal so schnell
 - Merkt sich zu jedem Befund Stand und Notiz (offen, erledigt, später, kein Fehler) und zeigt beim nächsten Prüfen, was neu und was behoben ist
 - Hör-Rundgang im Browser: alle offenen Stellen nacheinander, je sechs Sekunden mit Bild, mit einer Taste beurteilt
 - Repariert fertige Filme: Versatz und Aussetzer der Synchronspur werden am Originalton behoben, auch bei Filmen aus anderen Programmen (`--repair`)

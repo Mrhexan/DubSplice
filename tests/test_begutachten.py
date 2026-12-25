@@ -233,12 +233,13 @@ class Bereiche(Fall):
             def __call__(self, segs):
                 pass
         q.review = dict(segs=[dict(src="de", a=0.0, b=100.0, d=0.0)], res=dict(E_dur=100.0, G_dur=100.0, plan=[], picture=[item("Standbild")]), control=Hold(), frames={}, checks=[], rn="Englisch", an="Deutsch",
-                        _dir=self.dir)
-        v = q.force(dict(a=20, b=30))
+                        _dir=self.dir, job=job("a", "b", self.dir, loudness=False))
+        v = q.edit(dict(what="src", src="en", a=20, b=30))
         self.assertEqual([s["src"] for s in v["segs"]], ["de", "en", "de"])
-        self.assertEqual(v["anchors"], [dict(a=20.0, b=30.0, d=None)])
+        self.assertEqual((v["undo"], v["small"]), (1, [10.0]))
         self.assertIn("Standbild", v["picture"][0])
-        self.assertRaises(WA.Problem, q.force, dict(a=20, b=20.1))
+        for bad in (dict(what="src", src="en", a=20, b=20.1), dict(what="gain", a=1, b=9, db=99), dict(what="src", src="x", a=1, b=9), dict(what="weg")):
+            self.assertRaises(WA.Problem, q.edit, bad)
         r = q.lane(dict(a=0, b=100))
         self.assertEqual((len(r["ref"]), len(r["adj"])), (500, 500))
         self.assertGreater(min(r["ref"][:240]), 0.8)
@@ -246,7 +247,37 @@ class Bereiche(Fall):
         self.assertEqual(q.sound(10.0)[:4], b"RIFF")                       # auch weit weg von jedem Schnitt
         w = np.frombuffer(q.sound(10.0)[44:], "<i2")
         self.assertGreater(np.abs(w).max(), 5000)
-        self.assertEqual([s["src"] for s in q.anchor_drop(20.0)["segs"]], ["de"])
+        look = lambda v: [(p["src"], p["a"], p["b"], p["gain"]) for p in v["pieces"]]
+        self.assertEqual(look(q.edit(dict(what="gain", a=0, b=20, db=3))), [("de", 0.0, 20.0, 3.0), ("en", 20.0, 30.0, 0.0), ("de", 30.0, 100.0, 0.0)])
+        self.assertEqual(look(q.edit(dict(what="small", limit=5))), look(q.undo()))                     # zehn Sekunden sind nicht unter fünf
+        self.assertEqual(look(q.edit(dict(what="small", limit=12))), [("de", 0.0, 20.0, 3.0), ("de", 20.0, 100.0, 0.0)])
+        self.assertEqual(look(q.edit(dict(what="src", src="sil", a=50, b=60)))[2], ("sil", 50.0, 60.0, 0.0))
+        self.assertEqual(look(q.edit(dict(what="straight"))), [("de", 0.0, 20.0, 3.0), ("de", 20.0, 100.0, 0.0)])
+        for _ in range(5):
+            v = q.undo()
+        self.assertEqual((look(v), v["undo"]), ([("de", 0.0, 100.0, 0.0)], 0))
+        self.assertRaises(WA.Problem, q.undo)
+
+    def test_schnittliste(self):
+        from dubsync import edits as ED
+        segs = [dict(src="de", a=0.0, b=40.0, d=1.0), dict(src="en", a=40.0, b=42.0), dict(src="de", a=42.0, b=90.0, d=3.0), dict(src="en", a=90.0, b=91.0, glitch=True), dict(src="de", a=91.0, b=99.0, d=3.0),
+                dict(src="en", a=99.0, b=100.0)]
+        out, n = ED.small_refs_to_de(segs, 3.0, 102.0)
+        self.assertEqual((n, [s["src"] for s in out]), (1, ["de", "de", "en", "de", "en"]))                  # der Aussetzer bleibt gefüllt, am Ende fehlt der Ton
+        self.assertEqual(out[0]["b"], 42.0)
+        with self.assertRaises(ValueError):
+            ED.set_range(segs, 99.0, 100.0, "de", 102.0)
+        two, i = ED.split_at(segs, 20.0)
+        self.assertEqual((i, len(ED.merge_same(two))), (1, 7))                                               # Geteiltes bleibt geteilt
+        self.assertEqual(len(ED.tidy(two)), 6)                                                               # beim Schreiben ohne hörbare Naht
+
+    def test_gerade(self):
+        from dubsync import edits as ED
+        t = np.arange(0, 6000, 30.0)
+        s, d0, off = ED.line([(x, 4.0 + 50e-6 * x + (9 if i % 7 == 0 else 0)) for i, x in enumerate(t)])
+        self.assertAlmostEqual(s, 50e-6, delta=2e-6)
+        self.assertAlmostEqual(d0, 4.0, delta=0.02)
+        self.assertAlmostEqual(np.mean(np.abs(off) < 0.1), 6 / 7, delta=0.02)
 
 
 class Archiv(Daten):

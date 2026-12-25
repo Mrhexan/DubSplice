@@ -7,6 +7,7 @@ from fractions import Fraction
 
 from . import checks as CK
 from .cutlist import _loud_diffs, seg_gain
+from .edits import tidy
 
 
 PROJECT_VERSION = 1
@@ -96,6 +97,7 @@ def fix_edited(segs, res, job):
                 s_["gain"] = 0.0
         if s_["src"] == "de" and "d" not in s_:
             raise ValueError("deutsches Stück ohne Versatz")
+    out = tidy(out)
     for i in range(1, len(out)):              # Überblendung höchstens 90 % des kürzeren Nachbarn
         lim = min(out[i - 1]["b"] - out[i - 1]["a"], out[i]["b"] - out[i]["a"])
         out[i]["xf"] = max(0.0, min(out[i]["xf"], lim * 0.9))

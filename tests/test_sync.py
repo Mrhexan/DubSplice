@@ -30,6 +30,26 @@ class Sync(Fall):
                     self.assertAlmostEqual(s["d"], off, delta=0.001)
                 self.assertEqual(r["segments"][-1]["n1"], len(en))
 
+    def test_keine_schnitte(self):
+        en, de = film(5)
+        late = np.concatenate([np.zeros(4 * SR, np.float32), de])
+        r = self.sync(en, late, no_cuts=True)
+        self.assertEqual([s["src"] for s in r["segments"]], ["de"])
+        self.assertAlmostEqual(r["segments"][0]["d"], 4.0, delta=0.002)
+        self.assertFalse([w for w in r["warnings"] if "Keine Schnitte" in w])
+        cut = np.concatenate([late[:64 * SR], late[72 * SR:]])                 # acht Sekunden fehlen: Das muss gesagt werden
+        r = self.sync(en, cut, no_cuts=True, out_name="b")
+        self.assertEqual(sum(s["src"] == "de" for s in r["segments"]), 1)
+        self.assertTrue([w for w in r["warnings"] if "unterschiedlich geschnitten" in w])
+
+    def test_kurze_einfuegungen_weglassen(self):
+        en, de = film(5)
+        cut = np.concatenate([de[:80 * SR], de[82 * SR:]])
+        a = self.sync(en, cut)
+        self.assertTrue([s for s in a["segments"] if s["src"] == "en" and 1.5 < s["b"] - s["a"] < 2.5])
+        b = self.sync(en, cut, min_insert_s=3, out_name="b")
+        self.assertFalse([s for s in b["segments"][1:-1] if s["src"] == "en"])
+
     def test_ganze_spur_verschieben(self):
         en, de = film(5)
         a = self.sync(en, de)

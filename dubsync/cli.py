@@ -146,6 +146,8 @@ def main(argv=None):
     ap.add_argument("--no-chapters", action="store_true", help="keine Kapitelmarken an eingefügten Stellen")
     ap.add_argument("--no-previews", action="store_true", help="keine Hörproben und keinen Bericht")
     ap.add_argument("--crossfade", type=float, default=20.0, metavar="MS", help="Überblendung an Schnitten")
+    ap.add_argument("--no-cuts", action="store_true", help="beide Fassungen sind gleich geschnitten: nur Tempo und Beginn angleichen")
+    ap.add_argument("--min-insert", type=float, default=0.0, metavar="S", help="Einfügungen der Referenz unter S Sekunden weglassen")
     ap.add_argument("--max-shift", type=float, default=15.0, metavar="MIN", help="größter Versatz bei der Suche")
     ap.add_argument("--whisper-device", default="auto", help="auto, cpu, mps, cuda oder vulkan")
     a = ap.parse_args(argv)
@@ -181,7 +183,7 @@ def main(argv=None):
               extra_tracks=tuple(int(x) for x in a.extra_tracks.split(",") if x.strip()),
               video_path=a.video, mkv_title=a.title_tag, mkv_ids=_ids(a.id, ap), track_title=a.track_title, default_audio=a.default_audio, sample_rate=a.sample_rate, extra_gain_db=a.insert_gain,
               loudness=not a.no_loudness, tempo_auto=not a.no_tempo, keep_pitch=a.keep_pitch, keep_orig=not a.only_new, chapters=not a.no_chapters, previews=not a.no_previews,
-              xfade_ms=a.crossfade, maxshift_min=a.max_shift, whisper_device=a.whisper_device)
+              no_cuts=a.no_cuts, min_insert_s=a.min_insert, xfade_ms=a.crossfade, maxshift_min=a.max_shift, whisper_device=a.whisper_device)
     if a.profile:
         from . import store as ST
         ps = ST.offers()

@@ -172,7 +172,7 @@ def drop_history(hid):
 PROFILE = ("fmt", "channels", "boost", "restore", "declip", "dynamics", "de2_better", "loudness", "match_sound", "mux_mkv", "keep_orig", "track_names", "sensitivity", "video_match", "speech_cuts",
            "dialog_check", "review", "subs_mode", "container", "film_folder", "checksum", "manifest", "azimuth", "dub_subs", "trim", "keep_langs", "gentle", "ref_lang", "adj_lang",
            "bitrate", "sample_rate", "err_mode", "whisper_model", "whisper_device", "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "xfade_ms", "maxshift_min",
-           "speech_ext_s", "extra_gain_db")
+           "speech_ext_s", "extra_gain_db", "min_insert_s")
 
 
 def _clean_profile(v):

@@ -11,7 +11,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import azimuth as AZ, checks as CK, control as CT, diagnose as DG, dynamics as DY, ff, learn as LR, library as LI, losses as LS, manifest as MF, output as O, picture as PIC, pitch as PT, quality as QL, release as RL, report, restore as RS, speech as SP, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR
+from . import azimuth as AZ, checks as CK, control as CT, diagnose as DG, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, output as O, picture as PIC, pitch as PT, quality as QL, release as RL, report, restore as RS, speech as SP, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, check_pair, ENV_HZ
 from .assemble import _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -172,10 +172,43 @@ def _pitch(job, res, sound, log, warns, ask):
     return False
 
 
+def _one_piece(job, res, slope):
+    """Betriebsart „Keine Schnitte“: Zuordnung auf ein einziges Stück bringen. Rückgabe: Resttempo (Versatz in s je s)"""
+    r = ED.straight(res["plan"], res["E_dur"], res["G_dur"])
+    if r is None:
+        raise RuntimeError("Beide Fassungen passen nirgends zusammen. „Keine Schnitte“ geht nur, wenn es derselbe Film ist.")
+    res["plan"], slope, res["straight_fit"], res["straight_off"] = r
+    ff.dbg(f"[Ohne Schnitte] Versatz {res['plan'][0]['d']:+.3f} s, Resttempo {slope * 1e6:+.1f} ppm, {res['straight_fit'] * 100:.0f} % der Messpunkte passen")
+    return slope
+
+
+def _tell_straight(job, res, log, warns):
+    fit, off = res["straight_fit"], res["straight_off"]
+    log(f"Keine Schnitte: Die ganze Spur läuft mit einem Versatz von {res['plan'][0]['d']:+.3f} s durch. {fit * 100:.0f} % der Messpunkte liegen auf 0,1 s richtig.")
+    if fit < 0.9 and off:
+        where = ", ".join(ff.fmt_time(t, ms=False) for t, _ in off[::max(1, len(off) // 6)][:6])
+        warns.append(f"„Keine Schnitte“ passt hier nicht überall: An {len(off)} Messpunkten liegt der Ton bis zu {max(abs(o) for _, o in off):.1f} s daneben (zum Beispiel bei {where}). "
+                     "Die Fassungen sind doch unterschiedlich geschnitten. Ohne diese Einstellung wird jedes Stück einzeln zugeordnet.")
+        log("Achtung: " + warns[-1])
+
+
+def _no_small(job, res, segs, SR, log):
+    """Kurze Einfügungen weglassen, wenn so eingestellt"""
+    if not job.min_insert_s:
+        return segs
+    segs, n = ED.small_refs_to_de(segs, job.min_insert_s, res["G_dur"])
+    if n:
+        log(f"{n} Einfügung(en) unter {job.min_insert_s:g} s weggelassen, dort läuft die Fassung {AN(job)} weiter.")
+    return _to_samples(ED.tidy(segs), SR)
+
+
 def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     from . import versions as VS                # erst hier: versions.py ruft für jede weitere Fassung wieder diesen Auftrag auf
     from_project = bool(job.project_file)
-    want_speech = bool(job.speech_cuts) and not from_project
+    straight = job.no_cuts and not from_project
+    if straight:                # Bild, umgestellte Szenen und Schnittstellen spielen keine Rolle
+        job.video_match = job.allow_reorder = False
+    want_speech = bool(job.speech_cuts) and not from_project and not straight
     want_subs = job.subs_mode == "auto"
     want_review = bool(job.review and review)
     second = ["second"] if VS.listed(job) else []
@@ -187,7 +220,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             ["build"] + (["mux"] if job.mux_mkv else []) + ["verify"]
     else:
         keys = ["probe", "en", "de"] + (["vid"] if job.video_match else []) + ["offs", "fine"] + \
-            ["errs", "check"] + \
+            ([] if straight else ["errs", "check"]) + \
             (["speech"] if want_speech else []) + second + (["subs"] if want_subs else []) + \
             (["review"] if want_review else []) + ["build"] + (["mux"] if job.mux_mkv else []) + ["verify"]
     T = Tracker(progress, keys, {"en": f"Referenz-Spur ({RN(job)}) einlesen",
@@ -292,6 +325,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         res = _analyze(job, ea, da, log, T)
         ff.prepare(job.de_path, da["rel"], de_pre(job, res["ratio"], da), SR, os.path.join(tmp, "tempo.flac"))
         slope = _fine(job, ea, da, res, SR, layout, C, log, T, want_speech, want_subs)
+        if straight:
+            slope = _one_piece(job, res, slope)
         newr = _better_tempo(res["ratio"], slope) if job.tempo_auto else None
         if newr is not None:
             log(f"Leichte Tempoabweichung erkannt ({slope * 1e6:+.1f} ppm) – Analyse wird mit Faktor "
@@ -300,6 +335,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             res["tempo_name"] = f"individuell ({float(newr):.6f})"
             ff.prepare(job.de_path, da["rel"], de_pre(job, res["ratio"], da), SR, os.path.join(tmp, "tempo2.flac"))
             slope = _fine(job, ea, da, res, SR, layout, C, log, T, want_speech, want_subs)
+            if straight:
+                slope = _one_piece(job, res, slope)
         for p_, r_, n_ in ((job.en_path, ea["rel"], RN(job)), (job.de_path, da["rel"], AN(job))):
             if ff.read_note(p_, r_):
                 warns.append(f"Quelle {n_} ({os.path.basename(p_)}): {ff.read_note(p_, r_)}.")
@@ -313,38 +350,41 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             return _run_job(job, log, progress, dbg_lines, t_start, ask, review)
         if holes:
             res["lost"] = _known_losses(job, res, sound, holes)
-        lossy = not holes and _close_losses(job, res, sound, log, T, warns)
-        drifting = lossy or _follow_sound(res, sound, log, T)
-        if not lossy:
+        lossy = not holes and not straight and _close_losses(job, res, sound, log, T, warns)
+        drifting = straight or lossy or _follow_sound(res, sound, log, T)
+        if not lossy and not straight:
             _detect_errors(job, ea, da, res, SR, layout, C, log, T, warns)
         if not drifting:
             _follow_picture(res, log)
             _fill_from_shots(res, sound, log)
             _confirm_by_sound(res, sound, log)
             _ask_neighbours(res, sound, log)
-        if not lossy:
+        if not lossy and not straight:
             _keep_sentences(res, sound, log)
         taken = False
-        if job.dialog_check and not lossy and SP.whisper_available():
+        if job.dialog_check and not lossy and not straight and SP.whisper_available():
             try:
                 taken = TA.rebuild(job, ea, res, sound, 8000, log, tmp, lambda f, t="": T.update(f, t or None))
             except ff.Cancelled:
                 raise
             except Exception as e:      # noqa: BLE001 – dann bleibt die bisherige Zuordnung
                 ff.dbg(f"[Takes] nicht möglich: {e}")
-        res["loose"] = [] if taken else _loose(res["plan"])
+        res["loose"] = [] if taken or straight else _loose(res["plan"])
         for a_, _ in res["loose"]:
             warns.append(f"Bereich ab {ff.fmt_time(a_)}: Feinabgleich nicht möglich, "
                          "der Ton kann hörbar neben dem Bild liegen – bitte Dialoge prüfen.")
         base = _segments_sec(res, job.err_mode)
-        T.begin("check", "Ton und Bild werden gegengeprüft")
+        if straight:
+            _tell_straight(job, res, log, warns)
+        else:
+            T.begin("check", "Ton und Bild werden gegengeprüft")
         if lossy:
             LS.room_tone(base, res["lost"])
-        elif not taken:
+        elif not taken and not straight:
             base = _prefer_de(job, res, base, log)
-        if job.dialog_check and not lossy and not taken:
+        if job.dialog_check and not lossy and not taken and not straight:
             base = CT.refill(res, base, sound, log, CK.Ctx(res).video_sim)
-        checks = [] if taken else CK.find_checks(job, res, base, log, AN(job), RN(job))
+        checks = [] if taken or straight else CK.find_checks(job, res, base, log, AN(job), RN(job))
         res["base"], res["checks"] = base, checks
         if checks:
             log(f"Prüfrunde: {len(checks)} Prüfpunkt(e) – " + ", ".join(
@@ -359,6 +399,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             res["voices"] = tuple(v_) if all(x_ is not None for x_ in v_) else None
         res["sound8"] = sound if not tv_mode(job) and job.detect_errors and not res.get("takes") else None
         segs, dyn = build_segments(job, res, SR, log)
+        segs = _no_small(job, res, segs, SR, log)
         res.pop("sound8", None)
     else:                     # Projekt: gespeicherte Schnittliste unverändert übernehmen
         dyn = []
@@ -427,6 +468,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
 
         def rebuild():
             sg, dy = build_segments(job, res, SR, lambda m: None)
+            sg = _no_small(job, res, sg, SR, lambda m: None)
             state["dyn"] = dy
             return _to_samples(shifted(sg, job.shift_ms), SR)
         col, why = CK.traffic_light(res, segs, res.get("checks", []), _control_words(res))

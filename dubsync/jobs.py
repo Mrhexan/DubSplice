@@ -33,6 +33,8 @@ class Job:
     sensitivity: str = "normal"  # normal | tolerant (alte Filme, schwankende Geschwindigkeit, andere Abmischung)
     video_hw: bool = True        # Grafikkarte beim Dekodieren der Videos nutzen
     detect_errors: bool = True   # Empfangsfehler in der anzupassenden Spur suchen
+    no_cuts: bool = False        # beide Fassungen sind gleich geschnitten: nur Tempo und Beginn angleichen
+    min_insert_s: float = 0.0    # Einfügungen der Referenz, die kürzer sind, weglassen (0 = alle behalten)
     err_mode: str = "keep"       # keep (übernehmen) | bridge (Referenz einsetzen) | smooth (glätten)
     ts_gapfill: bool = True      # MPEG-TS: Lücken laut Zeitstempel auffüllen
     keep_pitch: bool = False

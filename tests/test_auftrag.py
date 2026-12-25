@@ -4,7 +4,7 @@ import os
 from unittest import main, mock
 
 import numpy as np
-from hilfe import FLAC, SR, Fall, O, ff, ffmpeg, film, job, movie, run, write
+from hilfe import FLAC, SR, Fall, O, ff, ffmpeg, film, job, movie, run, run_job, write
 from dubsync import pipeline as PL
 
 
@@ -135,7 +135,12 @@ class Testclip(Fall):
         from dubsync import clip as CL
         a, b, en, de = self.sources()
         base = job(a, b, self.path("out"), mux_mkv=True, fmt=O.SAME_AS_GERMAN, out_name="Film")
-        r, log = run(CL.make(base, "Film", CL.parse("1:10"), 20))
+        log, seen = [], []
+        r = run_job(CL.make(base, "Film", CL.parse("1:10"), 20), log.append, seen.append, ask=lambda q: True)
+        self.assertTrue(all(p.get("steps") for p in seen))
+        self.assertEqual([x[1] for x in seen[0]["steps"]], ["läuft", "offen", "offen"])
+        self.assertEqual({x[1] for x in seen[-1]["steps"]} - {"entfällt"}, {"fertig"})                      # am Ende ist alles abgehakt
+        self.assertTrue(all(sum(x[1] == "läuft" for x in p["steps"]) == 1 for p in seen[:-1]))
         self.assertEqual(os.listdir(self.path("out")), ["Film Testclip 0.01.10.mkv"])         # nur der Clip, keine Reste
         i = ff.probe(r["output"])
         self.assertEqual((len(i["video"]), len(i["audio"])), (1, 2))

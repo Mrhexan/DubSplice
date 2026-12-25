@@ -86,9 +86,11 @@ function soundstrip(f, rel) {
 }
 function drawRuler(longest) {
   const step = [30, 60, 300, 600, 900, 1800, 3600].find(s => longest / s <= ($("ruler").clientWidth < 640 ? 4 : 10)) || 7200;
-  $("ruler").replaceChildren(...Array.from({ length: longest ? Math.floor(longest * .97 / step) + 1 : 0 }, (_, i) => {
-    const e = h("span", {}, clock(i * step).replace(/:00$/, longest > 1200 ? "" : ":00"));
-    e.style.left = `${i * step / longest * 100}%`;
+  // Lange Striche mit Zeit, dazwischen kurze ohne
+  const small = step / (step % 600 === 0 ? 5 : 3), n = longest ? Math.floor(longest / small) + 1 : 0, each = Math.round(step / small);
+  $("ruler").replaceChildren(...Array.from({ length: n }, (_, i) => {
+    const t = i * small, big = i % each === 0, e = h(big ? "span" : "i", {}, big && t < longest * .97 ? clock(t).replace(/:00$/, longest > 1200 ? "" : ":00") : "");
+    e.style.left = `${t / longest * 100}%`;
     return e;
   }));
 }
@@ -98,7 +100,7 @@ function drawLanes() {
     const f = pick[w], L = LANE[w], second = w === "de2";
     const open = () => browse("file", `${L.role} wählen`, (f || pick.de || pick.en)?.dir || conf.last_dir, p => second ? chooseSecond(p) : choose(w, p));
     const strip = f ? h("button", { type: "button", className: "strip", title: f.path, "aria-label": `${L.role}: ${f.name}. Andere Datei wählen`, onclick: open },
-      w === "en" && f.video ? filmstrip(w, f) : soundstrip(f, track[w]))
+      w === "en" && f.video ? filmstrip(w, f) : soundstrip(f, track[w]), h("span", { className: "end", "aria-hidden": "true" }, clock(f.duration)))
       : h("button", { type: "button", className: "strip blank", onclick: open }, h("strong", {}, L.pick), h("span", {}, L.hint));
     if (f) strip.style.width = `${Math.max(5, f.duration / longest * 100)}%`;
     const plate = h("div", { className: "plate" }, second && !f ? null : h("h3", {}, L.title));
@@ -209,7 +211,7 @@ function summary() {
     { max: "so laut wie möglich", ref: "laut wie Original", "lufs-23": "−23 LUFS" }[$("boost").value] || $("boost").value && text("boost"), $("restore").value && "aufgefrischt", $("declip").checked && "entzerrt", $("dynamics").value && "Dialoge angehoben",
     shift && `${Math.abs(shift)} ms ${shift > 0 ? "später" : "früher"}`);
   $("sum-check").textContent = list(document.querySelector("input[name=tv]:checked").value === "1" ? "TV-Aufnahme" : "Keine TV-Aufnahme",
-    $("sensitivity").value === "tolerant" && "tolerant", $("review").checked ? "mit Kontrolle" : "ohne Kontrolle");
+    $("no_cuts").checked && "keine Schnitte", $("sensitivity").value === "tolerant" && "tolerant", $("review").checked ? "mit Kontrolle" : "ohne Kontrolle");
   $("sum-speech").textContent = list(text("whisper_model").replace(/ \(.*/, ""), $("speech_cuts").checked && "Pausen beachten", { auto: "Untertitel automatisch", track: "Untertitel der Referenz", file: "eigene Untertitel" }[$("subs_mode").value]);
   $("will").replaceChildren("Schreibt ", h("strong", {}, ($("out_name").value || "die neue Datei") + (mkv ? "." + $("container").value : "")), ` nach ${$("out_dir").value || "…"}`, conf.pace && pick.en ? `, dauert etwa ${Math.max(1, Math.round(pick.en.duration * conf.pace / 60))} Minuten` : "");
 }
@@ -421,7 +423,7 @@ $("pick-dir").addEventListener("click", () => browse("dir", "Zielordner wählen"
   p => { $("out_dir").value = p; dirTouched = true; }));
 
 const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "boost", "restore", "dynamics", "container", "bitrate", "err_mode", "whisper_model", "whisper_device"];
-const NUMS = ["sample_rate", "xfade_ms", "maxshift_min", "speech_ext_s", "extra_gain_db"];
+const NUMS = ["sample_rate", "xfade_ms", "maxshift_min", "speech_ext_s", "extra_gain_db", "min_insert_s"];
 // Gilt nur für den einen Film und wird nach dem Start geleert
 const ONCE = ["video_path", "mkv_title", "track_title", "subs_file", "subs_langs"];
 const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "azimuth",
@@ -454,6 +456,7 @@ async function begin(clip) {
   for (const k of BOXES) d[k] = $(k).checked;
   for (const k of NUMS) d[k] = +$(k).value;
   for (const k of ONCE) d[k] = $(k).value.trim();
+  d.no_cuts = $("no_cuts").checked;
   d.subs_track = $("subs_track").value; d.mkv_ids = mkvIds;
   if (project) d.project_file = project.path;
   d.adj_subs = $("adj_subs").value; d.adj_srt = $("adj_srt").value.trim(); d.keep_langs = $("keep_langs").value;
@@ -472,7 +475,7 @@ async function begin(clip) {
     resetTracks();
     $("shift_ms").value = 0; $("adj_srt").value = $("channel_map").value = "";
     for (const k of ONCE) $(k).value = "";
-    mkvIds = [];
+    mkvIds = []; $("no_cuts").checked = false;
     if (["track", "file"].includes($("subs_mode").value)) $("subs_mode").value = "none";
     for (const k of RULES) if (!["group", "template"].includes(k)) $("r-" + k).value = "";
     nameTouched = dirTouched = false;
@@ -748,7 +751,7 @@ function drawCuts(p) {
   const fill = () => ul.replaceChildren(...p.view.cuts.map(c => {
     const li = h("li", {}, h("div", { className: "row" }, h("time", {}, clock(c.t, true)),
       h("span", {}, c.left === c.right ? `${name(c.left)}, anderer Versatz` : `${name(c.left)} zu ${name(c.right)}`, c.moved ? h("strong", {}, " verschoben") : null),
-      c.fixed ? h("span", { className: "soft" }, "von Hand zugeordnet") : h("button", { type: "button", "aria-expanded": String(openCut === c.org), onclick: () => { openCut = openCut === c.org ? null : c.org; redraw(); } },
+      c.fixed ? h("span", { className: "soft" }, "von Hand geändert") : h("button", { type: "button", "aria-expanded": String(openCut === c.org), onclick: () => { openCut = openCut === c.org ? null : c.org; redraw(); } },
         openCut === c.org ? "Schließen" : "Verschieben")),
       c.why ? h("p", { className: "soft" }, c.why) : null);
     if (openCut === c.org) get("wave", { cut: c.i }).then(w => li.append(trimmer(p, c, w, redraw)), e => banner(e.message));
@@ -759,6 +762,14 @@ function drawCuts(p) {
 }
 // ---- Zeitleiste: beide Fassungen übereinander, zum Hineinzoomen. Klick setzt die Stelle, Ziehen wählt einen Bereich
 let tl = null;
+const pieceAt = (v, t) => v.pieces.find(s => t >= s.a && t < s.b) || v.pieces.at(-1);
+// Was geschah mit diesem Stück?
+function pieceText(p, t) {
+  const v = p.view, s = pieceAt(v, t), i = v.pieces.indexOf(s), before = v.pieces.slice(0, i).reverse().find(x => x.d !== null);
+  const name = { de: v.adj_name, alt: `${v.adj_name} aus der zweiten Fassung`, en: v.ref_name, sil: "Stille" }[s.src], ms = before && s.d !== null ? Math.round((s.d - before.d) * 1000) : 0;
+  return [`Stück ${clock(s.a, true)} bis ${clock(s.b, true)}: ${name}`, ms ? `${Math.abs(ms) >= 1000 ? (Math.abs(ms) / 1000).toFixed(2).replace(".", ",") + " s" : Math.abs(ms) + " ms"} ${ms > 0 ? "später" : "früher"} aus der Aufnahme als davor` : "",
+    s.gain ? `${Math.abs(s.gain).toFixed(1).replace(".", ",")} dB ${s.gain > 0 ? "lauter" : "leiser"}` : "", s.own ? "von Hand geändert" : ""].filter(Boolean).join(", ") + ".";
+}
 function timeline(p) {
   const v = p.view, W = 1000, el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
   tl ||= { a: 0, b: v.dur, sel: null, at: 0 };
@@ -776,7 +787,8 @@ function timeline(p) {
     over.append(el("line", { x1: X(tl.at), x2: X(tl.at), y1: 0, y2: 150 }));
     range.textContent = `Gezeigt: ${clock(tl.a, true)} bis ${clock(tl.b, true)}`;
     from.value = tl.sel ? clock(tl.sel[0], true) : ""; to.value = tl.sel ? clock(tl.sel[1], true) : "";
-    force.disabled = other.disabled = !tl.sel;
+    for (const b of [...acts, other]) b.disabled = !tl.sel;
+    about.textContent = pieceText(p, tl.sel ? (tl.sel[0] + tl.sel[1]) / 2 : tl.at);
   };
   const load = async () => {
     const my = ++no, r = await get("lane", { a: tl.a, b: tl.b });
@@ -812,14 +824,19 @@ function timeline(p) {
   });
   from.addEventListener("change", typed); to.addEventListener("change", typed);
   const btn = (t, fn, label) => h("button", { type: "button", onclick: fn, ...label ? { "aria-label": label, title: label } : {} }, t);
-  const force = btn(`Hier immer ${v.ref_name}`, attempt(async () => { p.view = await post("force", { a: tl.sel[0], b: tl.sel[1] }); drawAttention(p, true); }));
+  // Den Bereich ändern: andere Quelle, lauter, leiser
+  const change = (label, what) => btn(label, attempt(async () => { p.view = await post("edit", { a: tl.sel[0], b: tl.sel[1], ...what }); drawAttention(p, true); }));
+  const acts = [change(v.ref_name, { what: "src", src: "en" }), change(v.adj_name, { what: "src", src: "de" }), change("Stille", { what: "src", src: "sil" }), change("1 dB leiser", { what: "gain", db: -1 }), change("1 dB lauter", { what: "gain", db: 1 }),
+    change("3 dB leiser", { what: "gain", db: -3 }), change("3 dB lauter", { what: "gain", db: 3 })];
+  const about = h("p", { role: "status" });
   const other = btn(`Andere Stelle von ${v.adj_name} suchen`, attempt(() => { if (tl.sel[1] - tl.sel[0] > 60) throw new Error("Für die Suche reicht ein Satz: Wähle höchstens eine Minute."); return openAnchor(p, tl.sel[0], tl.sel[1]); }));
   other.hidden = !v.can_anchor;
   const box = h("details", { className: "spot tlbox", open: tl.open || false }, h("summary", {}, "Zeitleiste: hineinzoomen, anhören, Bereiche ändern"),
     h("p", { className: "soft" }, `Oben ${v.ref_name}, unten ${v.adj_name}. Kräftig ist, was zu hören sein wird. Klicken setzt die Stelle, Ziehen wählt einen Bereich.`), svg,
     h("div", { className: "row" }, btn("−", () => zoom(2), "Verkleinern"), btn("+", () => zoom(.5), "Vergrößern"), btn("◀", () => view(tl.a - (tl.b - tl.a) * .7, tl.b - (tl.b - tl.a) * .7), "Früher"),
       btn("▶", () => view(tl.a + (tl.b - tl.a) * .7, tl.b + (tl.b - tl.a) * .7), "Später"), btn("Ganzer Film", () => view(0, v.dur)), range),
-    h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(e => listen(tl.at, e.currentTarget)) }, "Stelle anhören"), h("label", { className: "row" }, "Bereich von", from), h("label", { className: "row" }, "bis", to), force, other), shots);
+    h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(e => listen(tl.at, e.currentTarget)) }, "Stelle anhören"), h("label", { className: "row" }, "Bereich von", from), h("label", { className: "row" }, "bis", to), btn("Ganzes Stück", () => { const s = pieceAt(v, tl.at); if (s) { tl.sel = [s.a, s.b]; mark(); } }), other), about,
+    h("div", { className: "row" }, h("span", {}, "Im Bereich gilt:"), ...acts.slice(0, 3)), h("div", { className: "row" }, h("span", {}, "Lautstärke:"), ...acts.slice(3)), shots);
   box.addEventListener("toggle", () => { tl.open = box.open; if (box.open) attempt(load)(); });
   mark();
   return box;
@@ -917,12 +934,26 @@ function drawReview(p) {
   if (v.spots.length) box.append(h("div", { className: "spot" }, h("h3", {}, "Auffällige Stellen"),
     ...v.spots.map(s => h("div", { className: "row" }, sound(`Bei ${clock(s.t, true)} anhören`, s.t),
       v.can_anchor ? h("button", { type: "button", onclick: attempt(() => openAnchor(p, s.t)) }, "Zuordnen") : null, h("span", {}, s.why)))));
+  if (v.pieces.length > 1 && v.pieces.some(s => s.src === "de")) box.append(quick(p));
   if (v.can_lane) box.append(timeline(p));
   if (v.can_anchor || v.anchors.length) box.append(anchorBox(p));
   if (v.cuts.length) box.append(drawCuts(p));
   box.append(h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: send("accept") }, "Übernehmen und schreiben"),
     h("button", { type: "button", onclick: attempt(async () => { if (confirm("Diesen Auftrag abbrechen?")) await send("cancel", { job: p.job })(); }) }, "Auftrag abbrechen")));
   return box;
+}
+// Handgriffe für die ganze Spur
+let smallLimit = 3;
+function quick(p) {
+  const v = p.view, go = (path, data) => attempt(async () => { p.view = await post(path, data); drawAttention(p, true); });
+  const lim = h("input", { type: "number", min: .5, max: 30, step: .5, value: smallLimit, "aria-label": "Sekunden", oninput: () => { smallLimit = +lim.value; count(); } });
+  const n = () => v.small.filter(x => x < smallLimit).length, b = h("button", { type: "button", onclick: () => go("edit", { what: "small", limit: smallLimit })() }), said = h("span", { className: "soft" });
+  const count = () => { b.disabled = !n(); b.textContent = `Zurück auf ${v.adj_name}`; said.textContent = n() === 1 ? "1 Stelle" : `${n()} Stellen`; };
+  count();
+  return h("div", { className: "spot quick" }, h("h3", {}, "Ganze Spur"),
+    v.small.length ? h("div", { className: "row" }, h("label", { className: "row" }, `${v.ref_name} eingesetzt, kürzer als`, lim, "Sekunden:"), said, b) : null,
+    h("div", { className: "row" }, h("button", { type: "button", onclick: () => { if (confirm(`Die ganze Spur ${v.adj_name} mit einem festen Versatz durchlaufen lassen? Das passt nur, wenn beide Fassungen gleich geschnitten sind. Fehlt irgendwo eine Szene, läuft der Ton danach versetzt.`)) go("edit", { what: "straight" })(); } }, "Ganz ohne Schnitte"),
+      h("button", { type: "button", disabled: !v.undo, onclick: go("undo") }, "Letzte Änderung zurücknehmen")));
 }
 let shown = null;
 function drawAttention(p, force) {
@@ -1204,7 +1235,7 @@ async function drawPast() {
     const day = new Date(x.time * 1000).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
     // Befunde auf der Spur: Ein Klick auf Marke oder Zeit spielt die Stelle im fertigen Film
     const spots = x.there ? x.diag.filter(d => d.level !== "Gut zu wissen").flatMap(d => (d.places || []).map(([a, b]) => ({ a, b: Math.max(b, a + 1), title: d.title }))) : [];
-    const { box, play } = clipBox((t, which, ear) => get("history_clip", { id: x.id, t, which, ...ear }), [["dub", x.adj_name], ["orig", x.ref_name]], (t, which) => get("spectrum", { id: x.id, t, which }));
+    const { box, play } = clipBox((t, which, ear) => get("history_clip", { id: x.id, t, which, ...ear, ...x.clip ? { n: Math.ceil(x.dur) + 1 } : {} }), [["dub", x.adj_name], ["orig", x.ref_name]], (t, which) => get("spectrum", { id: x.id, t, which }));
     const where = d => x.there && d.places?.length ? h("div", { className: "row places" }, ...d.places.slice(0, 14).map(([a]) => h("button", { type: "button", title: "Stelle abspielen", onclick: () => play(a) }, clock(a)))) : d.where ? h("p", {}, "Stellen: " + d.where) : null;
     const state = h("span", { className: "soft", role: "status" }), count = () => { const t = openLeft(x.diag); state.textContent = t ? `(${t})` : ""; };
     count();
@@ -1217,7 +1248,7 @@ async function drawPast() {
       x.hints?.length ? h("details", {}, h("summary", {}, x.hints.length === 1 ? "1 Hinweis" : `${x.hints.length} Hinweise`), h("ul", { className: "notes" }, ...x.hints.map(t => h("li", {}, t)))) : null,
       x.there ? tour(x.diag, t => get("history_clip", { id: x.id, t: Math.max(0, t), which: "dub", n: 6 }), (d, m) => post("issue", { id: x.id, issue: d.id, title: d.title, ...m }), () => attempt(drawPast)()) : null,
       x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`),
-      h("div", { className: "row" }, go("Abspielen", "file", x.there), go("Im Ordner zeigen", "folder", x.there),
+      h("div", { className: "row" }, x.there && x.clip ? h("button", { type: "button", className: "primary", onclick: () => play(0) }, "Hier ansehen") : null, go(x.clip ? "Im eigenen Player" : "Abspielen", "file", x.there), go("Im Ordner zeigen", "folder", x.there),
         ...x.clip || !/\.mkv$/i.test(x.name) ? [] : [h("button", { type: "button", disabled: !x.there, onclick: () => { openMode("compare"); scrollTo({ top: 0 }); doctor(x.path); } }, "Doctor fragen")], ...x.clip ? [] : [go("Bericht öffnen", "report", x.has_report),
         h("button", { type: "button", disabled: !x.has_project, onclick: attempt(async () => { await openProject(x.project); openMode("adapt"); }) }, "Neu schreiben")],
         x.there && spots.length ? markerPick({ id: x.id }) : null, x.there && !x.clip ? handoff({ id: x.id }, x.has_project) : null, x.has_project && !x.clip ? cutsPick(x.id) : null,
@@ -1265,6 +1296,7 @@ for (const [id, t] of Object.entries({
   channel_map: "Gilt nur für diesen Film.", manifest: "Eine JSON-Datei mit Quellen, Einstellungen, jedem Stück der Spur und allen Änderungen. Ohne Ordnernamen.",
   checksum: "Damit lässt sich später prüfen, ob die Datei noch unverändert ist.", film_folder: "Legt im Zielordner einen Unterordner mit Titel und Jahr an.",
   container: "MP4 nimmt nicht alles auf, zum Beispiel keine Bild-Untertitel.", review: "Hält vor dem Schreiben an und zeigt Stellen, bei denen DubSplice unsicher ist.",
+  no_cuts: "Gleicht nur Tempo und Beginn an, setzt nichts ein und ist etwa dreimal so schnell. Bei Videobändern liegt der Ton dafür bis zu einer Zehntelsekunde daneben. Fehlt irgendwo eine Szene, läuft er danach versetzt.", min_insert_s: "Dort läuft die anzupassende Fassung weiter. 0 behält alle.",
   keep_pitch: "Sonst wird sie beim Angleichen des Tempos mitkorrigiert.", err_mode: "Nur bei TV-Aufnahmen.", whisper_model: "Größere Modelle hören genauer, brauchen aber deutlich länger und werden beim ersten Mal geladen.",
   video_path: "Sie muss genauso lang sein wie die Referenz.", dub_subs: "Mit Spracherkennung, dauert einige Minuten und enthält Hörfehler.", azimuth: "Für Bandaufnahmen: links und rechts werden zeitgleich.",
   maxshift_min: "So weit darf eine Szene in der anderen Fassung verschoben sein.", debug: "Hilft bei der Fehlersuche. Enthält Datei- und Ordnernamen.",
