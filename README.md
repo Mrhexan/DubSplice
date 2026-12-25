@@ -25,7 +25,8 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt ec
 | **Dub Doctor** | Prüft einen fertigen Film, egal womit er gemacht wurde: Noten für Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke, Klang im Verlauf, auf Wunsch jedes Bild, Problemstellen direkt abspielen |
 | **Kontrolle** | Diagnose mit Ursache und Empfehlung statt einer Liste von Warnungen, Testclip von 30 Sekunden, Dialog-Kontrolle, Sätze von Hand zuordnen, zwei fertige Fassungen vergleichen |
 | **Ausgabe** | Ton ohne Neukodieren, wenn nichts zu schneiden ist. Eingesetzte Stücke klingen wie ihre Umgebung. Lautheit nach LUFS mit Limiter, leise Dialoge anheben, Spuren auswählen und benennen, Namen nach Release-Regeln mit NFO |
-| **Komfort** | Profile, Warteschlange und Verlauf bleiben nach dem Beenden erhalten |
+| **Komfort** | Profile mit Vorlagen, Warteschlange und Verlauf bleiben nach dem Beenden erhalten. Pause, Reihenfolge ändern, MP4, Prüfsummen |
+| **Viele Filme** | Ordnet ganze Filmordner einander zu, auch bei verschiedenen Titeln. Überwacht Ordner, gibt Jellyfin, Emby und Plex Bescheid |
 
 Was es schon gibt, was teilweise geht und was noch fehlt, zeigt die **[Ideenliste mit Suche und Filter](https://mrhexan.github.io/DubSync/movie-dub-feature-audit.html)**.
 
@@ -71,6 +72,8 @@ Die Originaldateien werden nie verändert. Der Menüpunkt **Hilfe → Selbsttest
 | Ganze Timeline bearbeiten, Player | ja | nein | nein |
 | Tonspuren bewerten, Dub Doctor | ja, mit Bericht | ja, mit Abspielen | ja |
 | Sätze von Hand zuordnen, mit Vorschlägen | ja | ja | nein |
+| Ganze Filmordner zuordnen | ja | ja | nur anzeigen |
+| Ordner überwachen | nein | ja | nein |
 | Ganze Staffeln, „Name suchen“ | ja | nein | nein |
 
 Beispiele für die Kommandozeile:
@@ -147,6 +150,10 @@ Beispiele für die Kommandozeile:
 </details>
 <details><summary><strong>Arbeiten mit vielen Filmen</strong></summary>
 
+- Ordnet die Filme zweier Ordner einander zu: Länge und Jahr grenzen ein, der Ton entscheidet
+- Überwacht Ordner und passt neue Paare von selbst an (Browser)
+- Hält den laufenden Auftrag an, ändert die Reihenfolge, wiederholt Aufträge nach kurzen Störungen des Netzlaufwerks
+- Legt auf Wunsch je Film einen Ordner „Titel (Jahr)“ an, schreibt Prüfsummen und lässt den Medienserver neu einlesen
 - Ordnet Staffeln automatisch zu (S01E02, 1x02, „Folge 2“) und arbeitet sie nacheinander ab
 - Merkt sich unfertige Aufträge und den Verlauf
 - Speichert Analysen als Projekt, zum Beispiel für ein anderes Ausgabeformat

@@ -24,6 +24,8 @@ def main(argv=None):
         return list_tracks(argv[1:])
     if argv and argv[0] == "--doctor":
         return doctor(argv[1:])
+    if argv and argv[0] == "--pair-folders":
+        return pair_folders(argv[1:])
     if argv and argv[0] == "--rate":
         return rate(argv[1:])
     if argv and argv[0] == "--compare":
@@ -63,6 +65,9 @@ def main(argv=None):
                  ("title", ""), ("year", ""), ("template", "Aufbau des Namens, z. B. " + RL.TEMPLATE)):
         g.add_argument("--" + k, default="", help=h)
     ap.add_argument("--profile", default="", metavar="NAME", help="gespeichertes Profil anwenden; andere Angaben hier gehen vor")
+    ap.add_argument("--mp4", action="store_true", help="als MP4 statt MKV speichern (ohne Neukodieren, nimmt nicht alles auf)")
+    ap.add_argument("--film-folder", action="store_true", help="im Zielordner einen eigenen Ordner „Titel (Jahr)“ anlegen")
+    ap.add_argument("--checksum", action="store_true", help="SHA-256-Prüfsumme neben die fertige Datei schreiben")
     ap.add_argument("--no-mkv", action="store_true")
     ap.add_argument("--tracks", default="", metavar="LISTE",
                     help="nur diese Spuren, in dieser Reihenfolge: neu = neue Tonspur, a0 a1 … Originalton, s0 s1 … Untertitel "
@@ -115,7 +120,7 @@ def main(argv=None):
             ap.exit(2, f"{e}\n")
         a.out_name = a.out_name or s["name"]
         print(f"Name: {a.out_name}" + (f"  (unbekannt und deshalb nicht im Namen: {', '.join(s['missing'])})" if s["missing"] else ""))
-    job = Job(match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, restore=a.restore, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
+    job = Job(match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, restore=a.restore, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
               fmt=a.format, channels=a.channels, bitrate=a.bitrate, mux_mkv=not a.no_mkv,
               speech_cuts=not a.no_speech, speech_ext_s=a.ext, whisper_model=a.whisper_model,
               deepl_key=a.deepl_key, ref_lang=a.ref_lang, adj_lang=a.adj_lang, track_names=a.track_names, err_mode=a.err_mode,
@@ -125,7 +130,7 @@ def main(argv=None):
               extra_tracks=tuple(int(x) for x in a.extra_tracks.split(",") if x.strip()))
     if a.profile:
         from . import store as ST
-        ps = ST.profiles()
+        ps = ST.offers()
         if a.profile not in ps:
             ap.exit(2, f"Dieses Profil gibt es nicht. Vorhanden: {', '.join(ps) or 'keine'}\n")
         first = Job(en_path="", en_track=0, de_path="", de_track=0, out_dir="", review=job.review, tv_recording=job.tv_recording)
@@ -190,6 +195,21 @@ def doctor(argv):
     print("\n".join(DO.lines(r)))
     if a.report:
         print("Bericht: " + DO.write_report(r))
+    return 0
+
+
+def pair_folders(argv):
+    """dubsync --pair-folders REFERENZEN ANZUPASSENDE – welche Filme gehören zusammen?"""
+    from . import library as LI
+    from .pipeline import check_pair
+    if len(argv) != 2 or not all(os.path.isdir(x) for x in argv):
+        print("Aufruf: --pair-folders ORDNER_REFERENZ ORDNER_ANZUPASSEND")
+        return 2
+    pairs, a, b = LI.pair(LI.films(argv[0]), LI.films(argv[1]), lambda x, y: check_pair(x, 0, y, 0)["verdict"], progress=lambda f, t: print(f"[{f * 100:3.0f}%] {t}"))
+    for p in pairs:
+        print(f"{'✓' if p['sure'] else '?'} {os.path.basename(p['ref'])}  ⇐  {os.path.basename(p['adj'])}")
+    for x in a + b:
+        print(f"– {os.path.basename(x)}: kein Gegenstück gefunden")
     return 0
 
 

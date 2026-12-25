@@ -16,7 +16,34 @@ class Cancelled(Exception):
     pass
 
 
-CANCEL = threading.Event()
+class _Cancel(threading.Event):
+    """Abbruch-Schalter, den jede lange Schleife ohnehin abfragt. Ist pausiert, wartet sie genau dort: ffmpeg steht dann von selbst still,
+    weil niemand seine Daten abholt."""
+
+    def __init__(self):
+        super().__init__()
+        self._go = threading.Event()
+        self._go.set()
+
+    def pause(self, on):
+        (self._go.clear if on else self._go.set)()
+
+    @property
+    def paused(self):
+        return not self._go.is_set()
+
+    def is_set(self):
+        while not self._go.wait(0.5):
+            if super().is_set():
+                break
+        return super().is_set()
+
+    def set(self):
+        super().set()
+        self._go.set()
+
+
+CANCEL = _Cancel()
 
 # Debug-Ausgabe: wird von run_job gesetzt (Funktion msg -> None)
 _DBG = None

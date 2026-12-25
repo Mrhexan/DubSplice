@@ -20,6 +20,7 @@ from . import diagnose as DG
 from . import dynamics as DY
 from . import filecheck as FC
 from . import learn as LR
+from . import library as LI
 from . import losses as LS
 from . import match as MA
 from . import picture as PIC
@@ -60,6 +61,9 @@ class Job:
     ts_gapfill: bool = True      # MPEG-TS: Lücken laut Zeitstempel auffüllen
     keep_pitch: bool = False
     mux_mkv: bool = True
+    container: str = "mkv"       # mkv | mp4 (ohne Neukodieren umgepackt; MP4 nimmt nicht alles auf)
+    film_folder: bool = False    # im Zielordner einen eigenen Ordner „Titel (Jahr)“ anlegen
+    checksum: bool = False       # SHA-256-Prüfsumme neben die fertige Datei schreiben
     video_path: str = ""         # "" = englische Quelle
     keep_orig: bool = True
     tracks: tuple = ()           # Track Manager: gewünschte Spuren in Reihenfolge (siehe output.plan_tracks), leer = keep_orig
@@ -3565,7 +3569,7 @@ def _second_source(job, res, C, SR, tmp, log, T, warns):
     sub = replace(job, de_path=job.de2_path, de_track=job.de2_track, de2_path="", out_dir=os.path.join(tmp, "zweite"),
                   out_name="zweite", mux_mkv=False, fmt=next(n for n in O.FORMAT_NAMES if n.startswith("FLAC")), bitrate="",
                   channels=name, sample_rate=SR, boost="", dynamics="", extra_tracks=(), subs_mode="none", adj_subs_mode="none", review=False,
-                  previews=False, save_project=False, project_file="", debug=False, chapters=False, track_title="")
+                  previews=False, save_project=False, film_folder=False, checksum=False, container="mkv", project_file="", debug=False, chapters=False, track_title="")
     log(f"--- Zweite Fassung: {os.path.basename(job.de2_path)} ---")
     try:
         r = _run_job(sub, lambda m: log("  " + m), lambda d: T.update(d["overall"], d["step"]), [], time.time(),
@@ -3968,10 +3972,12 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     _disk_check(job, en_info, ea["duration"] or en_info["duration"], fmt, C, SR, bitrate, log, ask, 1 + len(extra),
                 ea=ea, da=da, review=want_review)
     stem = safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path)
+    if job.film_folder and not job.clip:
+        job.out_dir = LI.folder_for(job.out_dir, stem, "film")
     os.makedirs(job.out_dir, exist_ok=True)
     goal = os.path.join(job.out_dir, stem)
     for p_ in (job.en_path, job.de_path, job.de2_path, job.video_path):
-        if p_ and any(os.path.exists(goal + e_) and os.path.samefile(p_, goal + e_) for e_ in (".mkv", "." + spec["ext"])):
+        if p_ and any(os.path.exists(goal + e_) and os.path.samefile(p_, goal + e_) for e_ in (".mkv", ".mp4", "." + spec["ext"])):
             raise RuntimeError(f"Der Name der neuen Datei ist derselbe wie der einer Quelle ({os.path.basename(p_)}). "
                                "Bitte einen anderen Namen oder Zielordner wählen.")
 
@@ -4364,6 +4370,16 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             f_ = os.path.join(prev_dir, f"Dialog_{n:02d}.wav")
             if CT.snippet(final, next(i_ for i_, p_ in enumerate(plan[0]) if p_["new"] == 0) if plan else 0, (x_["a"] + x_["b"]) / 2, f_, start=eng_off if video_info else 0.0):
                 x_["wav"] = f_
+    if video_info and job.container == "mp4":
+        T.update(1.0, "Als MP4 speichern")
+        mp4 = os.path.join(tmp, "fertig", f"{stem}.mp4")
+        try:
+            gone = LI.to_mp4(final, mp4)
+            final = mp4
+            if gone:
+                warns.append("MP4 kann nicht alles aufnehmen, weggelassen wurde: " + ", ".join(gone) + ".")
+        except RuntimeError as e:
+            warns.append(f"Als MKV gespeichert, MP4 geht hier nicht: {str(e).splitlines()[0]}")
     done = [final] if video_info else [a[0] for a in audio_files] + [s_[0] for s_ in sub_files]
     done = [_deliver(p_, os.path.join(job.out_dir, os.path.basename(p_)), not fc["ok"]) for p_ in done]
     for p_ in done:
@@ -4378,6 +4394,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             final = _deliver(final, final.replace("AI-ADAPT", tag), False)
             rec["release_name"] = os.path.splitext(os.path.basename(final))[0]
         log("NFO und Spurdaten: " + ", ".join(os.path.basename(p_) for p_ in RL.write(final, rec)))
+    if job.checksum and not job.clip:
+        for p_ in [final] if video_info else done:
+            log("Prüfsumme: " + os.path.basename(LI.checksum(p_, lambda f: T.update(1.0, f"Prüfsumme wird berechnet ({f * 100:.0f} %)"))))
     log("Fertig: " + (final if video_info else ", ".join(os.path.basename(p_) for p_ in done)))
     old_prev = os.path.join(job.out_dir, f"{stem}_Hoerproben")
     if prev_dir:

@@ -42,13 +42,18 @@
       </div>
       <div class="profile" id="profile-box"><label>Profil <select id="profile"></select></label>
         <button type="button" id="profile-save">Als Profil speichern</button>
-        <button type="button" class="quiet" id="profile-drop" hidden>Profil löschen</button></div>
+        <button type="button" class="quiet" id="profile-drop" hidden>Profil löschen</button>
+        <button type="button" class="quiet" id="profile-export">Profile sichern</button>
+        <button type="button" class="quiet" id="profile-import">Profile laden</button><input type="file" id="profile-file" accept=".json,application/json" hidden></div>
 <div class="sheet" role="tabpanel" id="p-file" aria-labelledby="tab-file">
 <div class="grid"><label class="wide">Name der neuen Datei
         <input id="out_name" type="text" spellcheck="false"></label><label class="wide">Zielordner
         <span class="with-button"><input id="out_dir" type="text" spellcheck="false">
-        <button type="button" id="pick-dir">Ordner wählen</button></span></label></div>
-<div class="checks"><label><input type="checkbox" id="mux_mkv"> Als MKV mit Bild speichern</label>
+        <button type="button" id="pick-dir">Ordner wählen</button></span></label>
+        <label>Dateiformat <select id="container"><option value="mkv">MKV, nimmt alles auf</option><option value="mp4">MP4, für Geräte ohne MKV</option></select></label></div>
+<div class="checks"><label><input type="checkbox" id="mux_mkv"> Mit Bild speichern (sonst nur die Tonspur)</label>
+<label><input type="checkbox" id="film_folder"> Eigenen Ordner „Titel (Jahr)“ anlegen</label>
+<label><input type="checkbox" id="checksum"> Prüfsumme (SHA-256) dazu schreiben</label>
 <label><input type="checkbox" id="rules-on"> Name nach den „DL / Multi Audio Release Rules“ bilden, dazu NFO und Spurdaten schreiben</label></div>
 <p id="rules-note" class="soft" role="status"></p>
 <div id="rules-body" class="grid">
@@ -115,7 +120,7 @@
   <section class="jobs">
     <div id="attention" aria-live="polite"></div>
     <div id="open" class="stack" hidden>
-      <div class="row"><h2>In Arbeit</h2><button type="button" id="resume" hidden>Alle fortsetzen</button></div>
+      <div class="row"><h2>In Arbeit</h2><button type="button" id="resume" hidden>Alle fortsetzen</button><button type="button" id="pause" hidden aria-pressed="false">Pause</button></div>
       <ul id="jobs"></ul>
     </div>
     <div class="stack">
@@ -123,6 +128,25 @@
       <p id="past-empty" class="soft">Noch kein fertiger Film. Wähle unter „Neuer Film“ zwei Fassungen und starte.</p>
       <ul id="past"></ul>
     </div>
+    <details id="folders"><summary>Ganze Ordner anpassen</summary>
+      <p class="soft">DubSync ordnet Filme zweier Ordner einander zu, auch bei verschiedenen Titeln: Länge und Jahr grenzen ein, der Ton entscheidet. Es gelten die Einstellungen unter „Neuer Film“, ohne Kontrolle vor dem Schreiben.</p>
+      <div class="grid three"><label>Referenz (Bild und Länge)<span class="with-button"><input type="text" id="fo-ref" spellcheck="false"><button type="button" data-pick="fo-ref">Wählen</button></span></label>
+        <label>Anzupassende Fassungen<span class="with-button"><input type="text" id="fo-adj" spellcheck="false"><button type="button" data-pick="fo-adj">Wählen</button></span></label>
+        <label>Zielordner<span class="with-button"><input type="text" id="fo-out" spellcheck="false"><button type="button" data-pick="fo-out">Wählen</button></span></label></div>
+      <div class="row"><button type="button" class="primary" id="fo-go">Filme zuordnen</button><button type="button" id="fo-stop" hidden>Abbrechen</button>
+        <label><input type="checkbox" id="fo-watch"> Ordner überwachen und neue Paare von selbst anpassen</label></div>
+      <p id="fo-watch-text" class="soft" role="status"></p>
+      <p id="fo-error" class="error" role="alert"></p>
+      <div id="fo-busy" role="status" hidden><p id="fo-text"></p><progress id="fo-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
+      <div id="fo-result"></div>
+    </details>
+    <details id="serverbox"><summary>Medienserver Bescheid geben</summary>
+      <p class="soft">Nach jedem fertigen Film liest der Server seine Mediathek neu ein. Der Schlüssel bleibt auf diesem Rechner. Eine eigene Adresse bekommt Dateiname, Ampel und Dauer als JSON.</p>
+      <div class="grid three"><label>Server <select id="sv-kind"><option value="jellyfin">Jellyfin</option><option value="emby">Emby</option><option value="plex">Plex</option><option value="webhook">Eigene Adresse (Webhook)</option></select></label>
+        <label>Adresse<input type="text" id="sv-url" spellcheck="false" placeholder="http://192.168.1.10:8096"></label>
+        <label>Schlüssel (API-Key)<input type="password" id="sv-token" autocomplete="off"></label></div>
+      <div class="row"><button type="button" id="sv-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="sv-drop" hidden>Eintrag löschen</button><span id="sv-text" role="status"></span></div>
+    </details>
     <details id="logbox"><summary>Protokoll</summary><pre id="log" tabindex="0"></pre></details>
   </section>
 

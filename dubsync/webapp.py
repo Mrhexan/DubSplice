@@ -21,7 +21,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import anchor as AN, branding as B, clip as CL, compare as CP, control as CT, diagnose as DG, doctor as DO, dvd as D, ff, mac as M, output as O, quality as QL, release as RL, restore as RS, store as ST, techinfo as TI, translate as TR
+from . import anchor as AN, branding as B, clip as CL, compare as CP, control as CT, diagnose as DG, doctor as DO, dvd as D, ff, library as LI, mac as M, output as O, quality as QL, release as RL, restore as RS, store as ST, techinfo as TI, translate as TR
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
 from .version import VERSION
 
@@ -36,9 +36,9 @@ MEDIA = set(".mkv .mp4 .m4v .avi .mov .ts .m2ts .mts .vob .mpg .mpeg .wmv .webm 
 CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": ("normal", "tolerant"),
            "subs_mode": ("none", "auto"), "track_names": ("", "german", "native"), "boost": ("", "ref", "lufs-23", "max", "3", "6", "9"),
            "restore": ("", "light", "strong"), "dynamics": ("", "speech", "night"),
-           "fmt": tuple(O.FORMAT_NAMES),
+           "fmt": tuple(O.FORMAT_NAMES), "container": ("mkv", "mp4"),
            "ref_lang": tuple(TR.BY_CODE), "adj_lang": tuple(TR.BY_CODE)}
-SWITCHES = ("mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "de2_better")
+SWITCHES = ("mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "de2_better", "film_folder", "checksum")
 KEEP = tuple(CHOICES) + tuple(s for s in SWITCHES if s != "tv_recording")
 MAX_LOG = 5000
 MOVE = 4.0              # s: so weit lässt sich ein Schnitt im Browser verschieben (mehr Ton ist nicht geladen)
@@ -281,6 +281,8 @@ class Queue:
         self.side_worker = None
         self.sample = None          # zuletzt gerechnete Hörprobe „auffrischen“: (Schlüssel, {vorher, nachher})
         self.sample_lock = threading.Lock()
+        self.watch = ST.load_watch()
+        self._watch_start()
         for job in ST.load_queue("browser"):        # vom letzten Mal; startet erst auf Wunsch
             self.jobs.append(self._entry(job, "gemerkt"))
 
@@ -306,7 +308,7 @@ class Queue:
     def state(self, since=0):
         with self.lock:
             p = self.pending
-            return dict(jobs=[self._view(j) for j in self.jobs], busy=self.busy(),
+            return dict(jobs=[self._view(j) for j in self.jobs], busy=self.busy(), paused=ff.CANCEL.paused, watch=self.watch_view(),
                         pending={k: v for k, v in p.items() if not k.startswith("_")} if p else None,
                         log=[t for n, t in self.log if n > since], log_no=self.n_log)
 
@@ -330,8 +332,8 @@ class Queue:
         return j
 
     # ---- Bedienung
-    def add(self, d):
-        job = make_job(d)
+    def add(self, d, job=None):
+        job = job or make_job(d)
         with self.lock:
             if self.side and self.side["running"]:
                 raise Problem(f"Es läuft noch etwas anderes ({self.side['what']}). Bitte warte, bis es fertig ist.")
@@ -361,6 +363,109 @@ class Queue:
                 raise Problem("Der Auftrag läuft gerade. Bitte zuerst abbrechen.")
             self.jobs.remove(j)
         self._keep()
+
+    def shift(self, jid, by):
+        """Wartenden Auftrag in der Reihenfolge nach vorn (-1) oder hinten (+1) schieben."""
+        with self.lock:
+            w = [j for j in self.jobs if j["status"] in ("wartet", "gemerkt")]
+            j = self.get(jid)
+            if j not in w:
+                raise Problem("Nur wartende Aufträge lassen sich verschieben.")
+            k = w.index(j) + (1 if by > 0 else -1)
+            if 0 <= k < len(w):
+                a, b = self.jobs.index(j), self.jobs.index(w[k])
+                self.jobs[a], self.jobs[b] = self.jobs[b], self.jobs[a]
+        self._keep()
+
+    def pause(self, on):
+        if on and not self.busy():
+            raise Problem("Gerade läuft kein Auftrag.")
+        ff.CANCEL.pause(bool(on))
+
+    # ---- Filmordner
+    def pairs_start(self, ref, adj):
+        a, b = (os.path.abspath(os.path.expanduser(str(x or ""))) for x in (ref, adj))
+        if not ref or not adj or not all(os.path.isdir(x) for x in (a, b)):
+            raise Problem("Wähle zwei Ordner.")
+
+        def run(P):
+            fa, fb = LI.films(a), LI.films(b)
+            if os.path.normcase(a) == os.path.normcase(b):
+                raise ValueError("Beide Fassungen müssen in verschiedenen Ordnern liegen.")
+            if not fa or not fb:
+                raise ValueError("In mindestens einem der Ordner liegen keine Filme.")
+            pairs, ra, rb = LI.pair(fa, fb, _same_film, progress=P)
+            name = os.path.basename
+            return dict(pairs=[dict(p, ref_name=name(p["ref"]), adj_name=name(p["adj"])) for p in pairs], left=[name(x) for x in ra + rb])
+        self._side_start("Filme zuordnen", run)
+
+    def pairs_add(self, pairs, out_dir, settings):
+        """Gefundene Paare mit den aktuellen Einstellungen einreihen. Rückgabe: (Zahl, Fehler)"""
+        n, bad = 0, []
+        for p in pairs:
+            try:
+                self.add(None, job=auto_job(p["ref"], p["adj"], out_dir, settings))
+                n += 1
+            except Problem as e:
+                bad.append(f"{os.path.basename(p['adj'])}: {e}")
+        return n, bad
+
+    def watch_view(self):
+        w = self.watch
+        return dict(on=True, ref=w["ref"], adj=w["adj"], out=w["out"], text=w.get("text", "")) if w else dict(on=False)
+
+    def watch_set(self, d):
+        """Überwachung einschalten (ref, adj, out) oder ausschalten."""
+        if not d.get("on"):
+            self.watch = None
+            ST.save_watch(None)
+            return
+        ref, adj, out = (os.path.abspath(os.path.expanduser(str(d.get(k) or ""))) for k in ("ref", "adj", "out"))
+        if not all(d.get(k) and os.path.isdir(x) for k, x in (("ref", ref), ("adj", adj), ("out", out))):
+            raise Problem("Für das Überwachen braucht es drei vorhandene Ordner: Referenz, anzupassende Fassung und Ziel.")
+        if len({os.path.normcase(x) for x in (ref, adj)}) < 2:
+            raise Problem("Beide Fassungen müssen in verschiedenen Ordnern liegen.")
+        old = ST.load_watch() or {}
+        self.watch = dict(ref=ref, adj=adj, out=out, done=old.get("done") or [], settings={k: d["settings"][k] for k in KEEP if k in (d.get("settings") or {})})
+        ST.save_watch(self.watch)
+        self._watch_start()
+
+    def _watch_start(self):
+        w = self.watch
+        if w:
+            threading.Thread(target=self._watch_loop, args=(w,), daemon=True).start()
+
+    def _watch_loop(self, w, every=30.0):
+        """Alle halbe Minute nachsehen. Zugeordnet wird nur, wenn sonst nichts läuft: Der Schnelltest teilt sich den Abbruch-Schalter."""
+        eye, due = LI.Watch(w["ref"], w["adj"]), False
+        while self.watch is w and not self.closing:
+            a, b, fresh = eye.look()
+            due |= fresh
+            a, b = ([p for p in x if p not in w["done"]] for x in (a, b))
+            w["text"] = f"{len(a)} und {len(b)} neue Filme warten auf ihr Gegenstück" if a or b else "Keine neuen Filme"
+            if due and a and b and not self.busy() and not (self.side and self.side["running"]):
+                try:
+                    self._side_start("Überwachung", lambda P, a=a, b=b: self._watch_pair(w, a, b, P))
+                    due = False
+                except Problem:
+                    pass
+            time.sleep(every)
+
+    def _watch_pair(self, w, a, b, P):
+        pairs, *_ = LI.pair(a, b, _same_film, progress=P)
+        sure = [p for p in pairs if p["sure"]]
+        for p in sure:
+            w["done"] += [p["ref"], p["adj"]]
+        ST.save_watch(w)
+        threading.Timer(1.0, lambda: self._watch_add(w, sure)).start()        # erst, wenn die Nebenaufgabe zu Ende ist
+        return dict(found=len(sure))
+
+    def _watch_add(self, w, pairs):
+        n, bad = self.pairs_add(pairs, w["out"], w["settings"])
+        for x in bad:
+            self.say("Überwachung: " + x)
+        if n:
+            self.say(f"Überwachung: {n} neue(r) Film(e) eingereiht.")
 
     def cancel(self, jid):
         with self.lock:
@@ -571,13 +676,21 @@ class Queue:
                 warnings=list(r["warnings"]), dur=res["E_dur"], segs=_seg_view(r["segments"]), coarse=_coarse(res)),
                 _output=r["output"], _report=r["report"])
             ST.add_history(j["_job"], r, time.time() - j["_started"])
+            if not j["_job"].clip:
+                ST.tell_servers(r["output"], col, why, time.time() - j["_started"], self.say)
         except ff.Cancelled:
             self.say("Abgebrochen.")
             upd = dict(status="abgebrochen")
         except Exception as e:      # noqa: BLE001 – jeder Fehler gehört zum Auftrag, die Warteschlange läuft weiter
             self.say(f"FEHLER: {e}\n{traceback.format_exc()}")
             why = DG.explain(str(e))
-            upd = dict(status="Fehler", why=why, error=ff.anon(str(e)).strip()[:1500])
+            if LI.transient(str(e)) and not j.get("_again"):          # Netzlaufwerk kurz weg: einmal von selbst wiederholen
+                j["_again"] = True
+                self.say("Das klingt nach einer kurzen Störung. Der Auftrag wird in 30 Sekunden noch einmal versucht.")
+                ff.CANCEL.wait(30)
+                upd = dict(status="wartet")
+            else:
+                upd = dict(status="Fehler", why=why, error=ff.anon(str(e)).strip()[:1500])
         finally:
             with self.lock:
                 self.review = self.pending = None
@@ -894,6 +1007,21 @@ class Queue:
         return p.stdout
 
 
+def _same_film(a, b):
+    """Schnelltest am Ton für zwei Dateien, jeweils mit der ersten Tonspur."""
+    return check_pair(a, 0, b, 0)["verdict"]
+
+
+def auto_job(ref, adj, out_dir, settings):
+    """Auftrag ohne Rückfragen: Tonspuren nach Sprache, TV-Aufnahme nach Einschätzung, keine Kontrolle vor dem Schreiben."""
+    d = {k: v for k, v in (settings or {}).items() if k in KEEP}
+    a, b = inspect(ref), inspect(adj)
+    pick = lambda x, code: next((t["rel"] for t in ff.probe(x["path"])["audio"] if TR.lang_from_tag(t["lang"]) == code), 0)
+    d.update(en_path=a["path"], de_path=b["path"], en_track=pick(a, d.get("ref_lang", "en")), de_track=pick(b, d.get("adj_lang", "de")), out_dir=out_dir or a["dir"],
+             review=False, tv_recording=guess_tv(b["path"])[0] is True)
+    return make_job(d, keep=False)
+
+
 def suggest_name(d):
     """Vorschlag für den Dateinamen, auf Wunsch nach den Release-Regeln."""
     en, de = str(d.get("en_path") or ""), str(d.get("de_path") or "")
@@ -919,7 +1047,8 @@ def tech(q):
     return TI.compare(TI.read(a["path"]), TI.read(b["path"]), int(q.get("en_track") or 0), int(q.get("de_track") or 0))
 
 
-def make_job(d):
+def make_job(d, keep=True):
+    """Auftrag aus den Angaben des Browsers. keep: Einstellungen für das nächste Mal merken."""
     kw = {}
     for k, allowed in CHOICES.items():
         if k in d:
@@ -983,7 +1112,8 @@ def make_job(d):
     data.update({k: kw[k] for k in KEEP if k in kw and k in d}, last_dir=en["dir"])
     if "mux_mkv" in d:
         data["mux_mkv"] = bool(d["mux_mkv"])
-    _write_json(_data_file("browser_einstellungen.json"), data)
+    if keep:
+        _write_json(_data_file("browser_einstellungen.json"), data)
     job = Job(en_path=en["path"], en_track=te, de_path=de["path"], de_track=td, out_dir=out, out_name=name, **kw)
     if d.get("clip") is not None:
         if not en["video"]:
@@ -1000,7 +1130,7 @@ def make_job(d):
 
 def _profiles():
     """Profile mit Werten, die diese Oberfläche kennt (andere, etwa freie dB-Werte aus der Kommandozeile, bleiben weg)."""
-    return {n: {k: x for k, x in v.items() if k not in CHOICES or x in CHOICES[k]} for n, v in ST.profiles().items()}
+    return {n: {k: x for k, x in v.items() if k not in CHOICES or x in CHOICES[k]} for n, v in ST.offers().items()}
 
 
 def _profile_save(q):
@@ -1014,6 +1144,14 @@ def _profile_save(q):
 def _profile_drop(q):
     ST.drop_profile(q.get("name"))
     return dict(profiles=_profiles())
+
+
+def _profile_import(q):
+    try:
+        names = ST.import_profiles(q.get("data"))
+    except (ValueError, AttributeError) as e:
+        raise Problem(str(e)) from None
+    return dict(names=names, profiles=_profiles())
 
 
 def config():
@@ -1030,7 +1168,7 @@ def config():
         problem = str(e)
     return dict(version=VERSION, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES,
                 langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
-                release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
+                pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
                              audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem)
 
 
@@ -1137,6 +1275,22 @@ def _history():
                             ref_name=TR.lang_name(x["ref_lang"]), adj_name=TR.lang_name(x["adj_lang"])) for x in ST.history()])
 
 
+def _server(q):
+    """Medienserver speichern, löschen (leere Adresse) oder nur ausprobieren."""
+    old = next((x for x in ST.servers() if x["kind"] == q.get("kind")), None)
+    if old and not q.get("token") and str(q.get("url") or "").strip():
+        q = dict(q, token=old["token"])                 # der Schlüssel wird nie zurück in den Browser geschickt
+    try:
+        if str(q.get("url") or "").strip():
+            err = LI.notify(LI.check_server(q), LI.facts("Test", "grün", "Verbindungstest", 0))
+            if err:
+                raise Problem(err)
+        ST.save_server(q)
+    except ValueError as e:
+        raise Problem(str(e)) from None
+    return dict(servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()])
+
+
 def _quit(srv, q):
     if srv.queue.busy() and not q.get("force"):
         raise Problem("Es läuft noch ein Auftrag.")
@@ -1179,11 +1333,19 @@ ROUTES = {
     ("POST", "cancel"): lambda s, q: s.queue.cancel(q["job"]),
     ("POST", "profile_save"): lambda s, q: _profile_save(q),
     ("POST", "profile_drop"): lambda s, q: _profile_drop(q),
+    ("GET", "profile_export"): lambda s, q: ST.export_profiles(),
+    ("POST", "profile_import"): lambda s, q: _profile_import(q),
     ("POST", "resume"): lambda s, q: s.queue.resume(q.get("job")),
     ("GET", "history"): lambda s, q: _history(),
     ("POST", "history_open"): lambda s, q: _history_open(q),
     ("POST", "history_drop"): lambda s, q: ST.drop_history(q.get("id")),
     ("GET", "project"): lambda s, q: project(q.get("path")),
+    ("POST", "shift"): lambda s, q: s.queue.shift(q["job"], int(q["by"])),
+    ("POST", "pause"): lambda s, q: s.queue.pause(q.get("on")),
+    ("POST", "pairs"): lambda s, q: s.queue.pairs_start(q.get("ref"), q.get("adj")),
+    ("POST", "pairs_add"): lambda s, q: dict(zip(("added", "errors"), s.queue.pairs_add(q["pairs"], q.get("out"), q.get("settings")))),
+    ("POST", "watch"): lambda s, q: s.queue.watch_set(q),
+    ("POST", "server"): lambda s, q: _server(q),
     ("POST", "retry"): lambda s, q: s.queue.retry(q["job"]),
     ("POST", "answer"): lambda s, q: s.queue.answer(q["id"], q["value"]),
     ("POST", "choose"): lambda s, q: s.queue.choose(q["check"], q["key"]),

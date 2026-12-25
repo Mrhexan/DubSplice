@@ -55,6 +55,9 @@ def findings(job, res, segs, warns, rn, an):
     if res.get("plaus") and foreign <= 0.2 and not res.get("different"):
         add(LISTEN, "Die Fassungen haben wenig gemeinsamen Ton", "Nur ein kleiner Teil ließ sich am Ton wiedererkennen. Das kommt bei viel Dialog oder neuer Musik vor.",
             "Einige Stellen über den Film verteilt anhören.", covers=["Auffällig:"])
+    elif len(res.get("different") or []) == 1 and "Bildformat" in res["different"][0] and not res.get("plaus") and foreign <= 0.05:
+        add(INFO, "Die Fassungen haben ein anderes Bildformat", res["different"][0][0].upper() + res["different"][0][1:] + ". Das Bild ist anders beschnitten oder verzerrt gespeichert.",
+            "Nichts zu tun: Bild und Länge kommen aus der Referenz, und der Ton passt.", covers=["Die beiden Fassungen sind sehr verschieden"])
     elif res.get("plaus") or res.get("different"):
         diff = res.get("different") or []
         why = "; ".join(diff) or f"{foreign * 100:.0f} % des Films mussten mit {rn} gefüllt werden"

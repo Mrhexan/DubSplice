@@ -63,7 +63,8 @@ cli.py ───────────┘
 | Ton | `loudness.py`, `match.py` (Klangfarbe), `dynamics.py` (leise Dialoge, Limiter), `restore.py` (auffrischen, Übersteuerung), `speech.py` (Spracherkennung) |
 | Ein- und Ausgabe | `ff.py` (ffmpeg), `dvd.py`, `output.py`, `techinfo.py`, `release.py`, `report.py`, `clip.py` (Testclip), `compare.py` |
 | Oberflächen | `gui.py`, `editor.py`, `review.py`, `player.py`, `webapp.py`, `web/`, `cli.py`, `mac.py` |
-| Merken | `store.py` (Warteschlange, Verlauf, Profile) |
+| Merken | `store.py` (Warteschlange, Verlauf, Profile, Medienserver) |
+| Viele Filme | `season.py` (Serienfolgen), `library.py` (Filme zuordnen, überwachen, Zielordner, MP4, Prüfsumme, Medienserver) |
 
 ## So wird etwas Neues eingebaut
 
@@ -85,6 +86,7 @@ cli.py ───────────┘
 - **Browser:** Bei Auswahlfeldern kommt `input` vor `change`. Der Formular-Handler zeichnet bei `input` neu.
 - **Gemerkte Warteschlange:** Abgebrochene Testläufe hinterlassen Aufträge. Immer ein eigenes `APPDATA` verwenden.
 - **macOS:** `bash` ist Version 3.2. Zeilenenden nicht ändern, die `.bat`-Dateien brauchen CRLF.
+- **Pause:** `ff.CANCEL.is_set()` wartet, solange pausiert ist. Wer eine Schleife ohne diese Abfrage schreibt, lässt sich weder abbrechen noch anhalten.
 - **Abbruch:** Lange Schleifen fragen `ff.CANCEL` ab und werfen `ff.Cancelled`.
 - **Protokolle** laufen durch `ff.anon`, bevor sie gespeichert oder angezeigt werden.
 

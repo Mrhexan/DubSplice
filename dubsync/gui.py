@@ -40,6 +40,7 @@ BOOST_CHOICES = {"Unverändert": "", "So laut wie der Originalton": "ref", "Fern
                  "6 dB lauter": "6", "9 dB lauter": "9"}
 RESTORE_CHOICES = {"Nein": "", "Vorsichtig": "light", "Kräftig, für sehr verrauschte Aufnahmen": "strong"}
 DYNAMICS_CHOICES = {"Lassen, wie sie sind": "", "Anheben": "speech", "Anheben und laute Stellen zurücknehmen": "night"}
+CONTAINERS = {"MKV": "mkv", "MP4": "mp4"}
 PLEASE = "— bitte wählen —"
 SENS_MODES = {"Normal": "normal",
               "Tolerant – alte Filme, schwankende Geschwindigkeit, andere Abmischung": "tolerant"}
@@ -482,6 +483,7 @@ class App(tk.Tk):
         m.add_separator()
         m.add_command(label="Projekt (gespeicherte Analyse) laden …", command=self._load_project)
         m.add_command(label="Staffel / Ordner hinzufügen …", command=self._add_season)
+        m.add_command(label="Filmordner hinzufügen …", command=self._add_films)
         m.add_separator()
         m.add_command(label="Verlauf fertiger Filme …", command=self._history)
         m.add_command(label="Technischer Vergleich der Quellen …", command=self._show_tech)
@@ -490,6 +492,7 @@ class App(tk.Tk):
         m.add_command(label="Dub Doctor: fertigen Film prüfen …", command=self._doctor)
         m.add_command(label="Tonspuren bewerten …", command=self._rate)
         m.add_command(label="Zwei fertige Fassungen vergleichen …", command=self._compare)
+        m.add_command(label="Medienserver Bescheid geben …", command=self._server)
         m.add_separator()
         m.add_command(label="Beenden", command=self._quit)
         mb.add_cascade(label="Datei", menu=m)
@@ -611,6 +614,51 @@ class App(tk.Tk):
             messagebox.showwarning(APP, "Keine passenden Folgen gefunden. Die Dateinamen brauchen eine Kennung "
                                         "wie S01E02, 1x02 oder Folge 2.")
             return
+        self._pick_pairs(pairs, [f"S{k[0]:02d}E{k[1]:02d}" for k, *_ in pairs], only_a, only_b, "Staffel hinzufügen", "Folgen", "Folge")
+
+    def _add_films(self):
+        """Filme zweier Ordner einander zuordnen (library.pair) und einreihen."""
+        if self.worker and self.worker.is_alive():
+            messagebox.showinfo(APP, "Bitte warten, bis der laufende Auftrag fertig ist.")
+            return
+        a = filedialog.askdirectory(title="Ordner mit den Filmen der REFERENZ-Fassung", initialdir=self._initial_dir("en"))
+        b = a and filedialog.askdirectory(title="Ordner mit den Filmen der ANZUPASSENDEN Fassung", initialdir=self._initial_dir("de"))
+        if not b:
+            return
+        if os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b)):
+            messagebox.showwarning(APP, "Beide Fassungen müssen in verschiedenen Ordnern liegen.", parent=self)
+            return
+        self.last_dirs["en"], self.last_dirs["de"] = a, b
+        from . import library as LI
+        from .pipeline import check_pair
+        self.log_txt.insert("end", "\n=== Filme zuordnen ===\n")
+        ff.CANCEL.clear()
+        self.start_btn.config(state="disabled")
+        self.stop_btn.config(state="normal")
+
+        def show(pairs, ra, rb):
+            if not pairs:
+                messagebox.showinfo(APP, "Keine zusammengehörigen Filme gefunden.", parent=self)
+                return
+            self._pick_pairs([(None, p["ref"], p["adj"]) for p in pairs], ["ja" if p["sure"] else "unsicher" for p in pairs], ra, rb, "Filme hinzufügen", "Filme", "Bestätigt",
+                             [i for i, p in enumerate(pairs) if p["sure"]])
+
+        def work():
+            try:
+                r = LI.pair(LI.films(a), LI.films(b), lambda x, y: check_pair(x, 0, y, 0)["verdict"], progress=lambda f, t="": self.msgs.put(("prog", dict(
+                    overall=f, step_no=1, n_steps=1, step="Filme zuordnen", step_frac=f, detail=t, eta_step=None, eta_total=None), 1, 1)))
+                self.msgs.put(("ui", lambda: show(*r), threading.Event(), {}))
+            except ff.Cancelled:
+                self.msgs.put(("log", "Zuordnen abgebrochen."))
+            except Exception as e:      # noqa: BLE001
+                self.msgs.put(("log", f"FEHLER beim Zuordnen: {e}"))
+                self.msgs.put(("ui", lambda e=e: messagebox.showerror(APP, str(e), parent=self), threading.Event(), {}))
+            self.msgs.put(("done",))
+        self.worker = threading.Thread(target=work, daemon=True)
+        self.worker.start()
+
+    def _pick_pairs(self, pairs, keys, only_a, only_b, title, what, head, chosen=None):
+        """Gefundene Paare zeigen, auswählen lassen und einreihen."""
         if self.fmt.get() not in O.FORMAT_NAMES:
             d = FormatDialog(self, self.fmt.get())
             if not d.result:
@@ -618,19 +666,18 @@ class App(tk.Tk):
             self.fmt.set(d.result)
             self._fmt_changed()
         d = tk.Toplevel(self)
-        d.title("Staffel hinzufügen")
+        d.title(title)
         d.transient(self)
         d.grab_set()
-        ttk.Label(d, text=f"{len(pairs)} Folgen zugeordnet. Häkchen entfernen, um einzelne Folgen auszulassen.\n"
+        ttk.Label(d, text=f"{len(pairs)} {what} zugeordnet. Markierung entfernen, um einzelne auszulassen.\n"
                           "Es werden die aktuellen Einstellungen verwendet.", padding=8).pack(anchor="w")
         tv = ttk.Treeview(d, columns=("ep", "a", "b"), show="headings", height=min(18, len(pairs)), selectmode="extended")
-        for c, t, w in (("ep", "Folge", 80), ("a", "Referenz", 360), ("b", "Anzupassen", 360)):
+        for c, t, w in (("ep", head, 80), ("a", "Referenz", 360), ("b", "Anzupassen", 360)):
             tv.heading(c, text=t)
             tv.column(c, width=w)
-        for n, (k, pa, pb) in enumerate(pairs):
-            tv.insert("", "end", iid=str(n), values=(f"S{k[0]:02d}E{k[1]:02d}", os.path.basename(pa),
-                                                    os.path.basename(pb)))
-        tv.selection_set([str(n) for n in range(len(pairs))])
+        for n, (_, pa, pb) in enumerate(pairs):
+            tv.insert("", "end", iid=str(n), values=(keys[n], os.path.basename(pa), os.path.basename(pb)))
+        tv.selection_set([str(n) for n in (range(len(pairs)) if chosen is None else chosen)])
         tv.pack(fill="both", expand=True, padx=8)
         if only_a or only_b:
             ttk.Label(d, text=f"Ohne Gegenstück: {len(only_a)} Referenz-, {len(only_b)} anzupassende Datei(en).",
@@ -673,9 +720,9 @@ class App(tk.Tk):
         finally:
             self.config(cursor="")
         if added and self.review_var.get():
-            if messagebox.askyesno(APP, f"{added} Folgen eingereiht.\n\n„Vor dem Schreiben prüfen“ ist eingeschaltet – "
-                                        "dann wartet jede Folge auf deine Bestätigung.\nFür diese Aufträge abschalten, "
-                                        "damit die Staffel ohne Unterbrechung durchläuft?"):
+            if messagebox.askyesno(APP, f"{added} Aufträge eingereiht.\n\n„Vor dem Schreiben prüfen“ ist eingeschaltet – "
+                                        "dann wartet jeder auf deine Bestätigung.\nFür diese Aufträge abschalten, "
+                                        "damit alles ohne Unterbrechung durchläuft?"):
                 for j in self.jobs[-added:]:
                     j["job"].review = False
         self._save_settings()
@@ -863,8 +910,13 @@ class App(tk.Tk):
         self.track_title = tk.StringVar(value="")
         self.out_name = tk.StringVar()
         self.video_path = tk.StringVar()
-        ttk.Checkbutton(out, text="Ergebnis als MKV mit Video ausgeben", variable=self.mux) \
-            .grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.container, self.film_folder, self.checksum = tk.StringVar(value="MKV"), tk.BooleanVar(value=False), tk.BooleanVar(value=False)
+        f = ttk.Frame(out)
+        f.grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        ttk.Checkbutton(f, text="Mit Video ausgeben als", variable=self.mux).pack(side="left")
+        ttk.Combobox(f, textvariable=self.container, values=list(CONTAINERS), state="readonly", width=6).pack(side="left", padx=4)
+        ttk.Checkbutton(f, text="Eigener Ordner „Titel (Jahr)“", variable=self.film_folder).pack(side="left", padx=12)
+        ttk.Checkbutton(f, text="Prüfsumme dazu", variable=self.checksum).pack(side="left")
         ttk.Checkbutton(out, text="Original-Ton und -Untertitel behalten", variable=self.keep_orig,
                         command=lambda: (self._set_tracks(()), self._update_default_choices())) \
             .grid(row=2, column=2, columnspan=2, sticky="w", pady=(6, 0))
@@ -1074,9 +1126,9 @@ class App(tk.Tk):
         self.tree.bind("<Double-1>", lambda e: self._open_report())
         bf = ttk.Frame(qf)
         bf.grid(row=1, column=0, sticky="w", pady=(4, 0))
-        for txt, cmd in (("Hinzufügen", self._add), ("Testclip …", self._add_clip), ("Entfernen", self._remove), ("Bericht öffnen", self._open_report),
+        for txt, cmd in (("Hinzufügen", self._add), ("Testclip …", self._add_clip), ("Entfernen", self._remove), ("▲", lambda: self._shift(-1)), ("▼", lambda: self._shift(1)), ("Bericht öffnen", self._open_report),
                          ("Ordner öffnen", self._open_folder)):
-            ttk.Button(bf, text=txt, command=cmd, width=16).pack(side="left", padx=(0, 6))
+            ttk.Button(bf, text=txt, command=cmd, width=16 if len(txt) > 1 else 3).pack(side="left", padx=(0, 6))
 
         # Start / Fortschritt / Protokoll
         pf = ttk.Frame(outer)
@@ -1085,7 +1137,9 @@ class App(tk.Tk):
         self.start_btn = ttk.Button(pf, text="▶  Start", command=self._start, width=14)
         self.start_btn.grid(row=0, column=0, rowspan=4, sticky="ns")
         self.stop_btn = ttk.Button(pf, text="■  Abbrechen", command=self._stop, width=14, state="disabled")
-        self.stop_btn.grid(row=0, column=2, rowspan=4, sticky="ns")
+        self.stop_btn.grid(row=0, column=3, rowspan=4, sticky="ns")
+        self.pause_btn = ttk.Button(pf, text="Pause", command=self._pause, width=14)
+        self.pause_btn.grid(row=0, column=2, rowspan=4, sticky="ns", padx=(0, 6))
         self.status_total = ttk.Label(pf, text="Gesamt: bereit.", font="DSNormalBold")
         self.status_total.grid(row=0, column=1, sticky="w", padx=8)
         self.pbar_total = ttk.Progressbar(pf, maximum=1000)
@@ -1511,6 +1565,7 @@ class App(tk.Tk):
     def _profile_vars(self):
         """Feld in Job -> (Variable, {Beschriftung: Wert} oder None)"""
         return dict(fmt=(self.fmt, None), channels=(self.channels, CHANNEL_CHOICES), boost=(self.boost, BOOST_CHOICES), restore=(self.restore, RESTORE_CHOICES),
+                    container=(self.container, CONTAINERS), film_folder=(self.film_folder, None), checksum=(self.checksum, None),
                     dynamics=(self.dynamics, DYNAMICS_CHOICES), declip=(self.declip, None), de2_better=(self.de2_better, None),
                     loudness=(self.loud, None), match_sound=(self.match_sound, None), mux_mkv=(self.mux, None), keep_orig=(self.keep_orig, None), track_names=(self.track_names, NAME_CHOICES),
                     sensitivity=(self.sensitivity, SENS_MODES), video_match=(self.video_match, None), speech_cuts=(self.speech_cuts, None),
@@ -1524,6 +1579,11 @@ class App(tk.Tk):
             m.add_command(label=n, command=lambda n=n: self._apply_profile(n))
         if ps:
             m.add_separator()
+        for n in ST.TEMPLATES:
+            m.add_command(label=n, command=lambda n=n: self._apply_profile(n))
+        m.add_separator()
+        m.add_command(label="Profile in Datei sichern …", command=self._export_profiles, state="normal" if ps else "disabled")
+        m.add_command(label="Profile aus Datei laden …", command=self._import_profiles)
         m.add_command(label="Einstellungen als Profil speichern …", command=self._save_profile)
         if ps:
             d = tk.Menu(m, tearoff=0)
@@ -1533,7 +1593,7 @@ class App(tk.Tk):
 
     def _apply_profile(self, name):
         from . import store as ST
-        p = ST.profiles().get(name)
+        p = ST.offers().get(name)
         if p is None:
             return
         for k, (var, names) in self._profile_vars().items():
@@ -1551,6 +1611,27 @@ class App(tk.Tk):
         self._update_default_choices()
         self._refresh_auto_name()
         self.log_txt.insert("end", f"Profil „{name}“ angewendet.\n")
+
+    def _export_profiles(self):
+        import json
+        from . import store as ST
+        p = filedialog.asksaveasfilename(title="Profile sichern", defaultextension=".json", initialfile="DubSync-Profile.json", filetypes=[("Profile", "*.json")])
+        if p:
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(ST.export_profiles(), f, ensure_ascii=False, indent=1)
+
+    def _import_profiles(self):
+        import json
+        from . import store as ST
+        p = filedialog.askopenfilename(title="Profile laden", filetypes=[("Profile", "*.json"), ("Alle Dateien", "*.*")])
+        if not p:
+            return
+        try:
+            with open(p, encoding="utf-8") as f:
+                n = ST.import_profiles(json.load(f))
+            messagebox.showinfo(APP, f"{len(n)} Profil(e) übernommen: " + ", ".join(n), parent=self)
+        except (OSError, ValueError) as e:
+            messagebox.showerror(APP, str(e) if "Profil-Datei" in str(e) else "Diese Datei lässt sich nicht lesen.", parent=self)
 
     def _save_profile(self):
         from tkinter import simpledialog
@@ -2076,7 +2157,7 @@ class App(tk.Tk):
                    de2_better=self.de2_better.get(), dialog_check=self.dialog_check.get(),
                    de2_path=de2[0], de2_track=de2[1], tracks=tuple(tracks), shift_ms=shift,
                    release=dict(self.release) if self.release and mkv_rules else None, tempo_auto=self.tempo.get(),
-                   keep_pitch=self.keep_pitch.get(), mux_mkv=self.mux.get(), video_path=video_path,
+                   keep_pitch=self.keep_pitch.get(), mux_mkv=self.mux.get(), container=CONTAINERS.get(self.container.get(), "mkv"), film_folder=self.film_folder.get(), checksum=self.checksum.get(), video_path=video_path,
                    keep_orig=self.keep_orig.get(), default_audio=max(0, self.default_cb.current()),
                    out_name=out_name, track_title=self.track_title.get().strip(),
                    track_names=NAME_CHOICES.get(self.track_names.get(), ""),
@@ -2230,6 +2311,74 @@ class App(tk.Tk):
         self.worker = threading.Thread(target=self._work, args=(only,), daemon=True)
         self.worker.start()
 
+    def _pause(self):
+        """Laufenden Auftrag anhalten oder weiterrechnen."""
+        on = not ff.CANCEL.paused
+        if on and not (self.worker and self.worker.is_alive()):
+            return
+        ff.CANCEL.pause(on)
+        self.pause_btn.config(text="Weiterrechnen" if on else "Pause")
+
+    def _shift(self, by):
+        """Markierten wartenden Auftrag in der Reihenfolge verschieben."""
+        sel = self.tree.selection()
+        w = [j for j in self.jobs if j["status"] == "wartet"]
+        j = next((j for j in w if sel and j["iid"] == sel[0]), None)
+        k = w.index(j) + by if j else -1
+        if j is None or not 0 <= k < len(w):
+            return
+        a, b = self.jobs.index(j), self.jobs.index(w[k])
+        self.jobs[a], self.jobs[b] = self.jobs[b], self.jobs[a]
+        for n, x in enumerate(self.jobs):
+            self.tree.move(x["iid"], "", n)
+        self._keep_queue()
+
+    def _server(self):
+        """Medienserver eintragen: nach jedem fertigen Film liest er seine Mediathek neu ein."""
+        from . import library as LI, store as ST
+        d = tk.Toplevel(self)
+        d.title("Medienserver")
+        d.transient(self)
+        d.grab_set()
+        f = ttk.Frame(d, padding=12)
+        f.pack(fill="both", expand=True)
+        names = {"Jellyfin": "jellyfin", "Emby": "emby", "Plex": "plex", "Eigene Adresse (Webhook)": "webhook"}
+        kind, url, token = tk.StringVar(value="Jellyfin"), tk.StringVar(), tk.StringVar()
+        ttk.Label(f, text="Nach jedem fertigen Film liest der Server seine Mediathek neu ein. Der Schlüssel bleibt auf diesem Rechner.\n"
+                          "Eine eigene Adresse bekommt Dateiname, Ampel und Dauer als JSON.").grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
+        cb = ttk.Combobox(f, textvariable=kind, values=list(names), state="readonly", width=30)
+        for r, (t, w) in enumerate((("Server", cb), ("Adresse", ttk.Entry(f, textvariable=url, width=48)), ("Schlüssel (API-Key)", ttk.Entry(f, textvariable=token, show="•", width=48))), 1):
+            ttk.Label(f, text=t).grid(row=r, column=0, sticky="w", pady=3, padx=(0, 8))
+            w.grid(row=r, column=1, sticky="w")
+        say = ttk.Label(f, style="Hint.TLabel", wraplength=520)
+        say.grid(row=4, column=0, columnspan=2, sticky="w", pady=8)
+        old = lambda: next((x for x in ST.servers() if x["kind"] == names[kind.get()]), None)
+
+        def fill(_e=None):
+            x = old()
+            url.set(x["url"] if x else "")
+            token.set("")
+            say.config(text="Eingetragen. Der Schlüssel ist gespeichert." if x else "Noch nicht eingetragen.")
+        cb.bind("<<ComboboxSelected>>", fill)
+
+        def save():
+            x = dict(kind=names[kind.get()], url=url.get(), token=token.get() or (old() or {}).get("token", ""))
+            try:
+                if url.get().strip():
+                    err = LI.notify(LI.check_server(x), LI.facts("Test", "grün", "Verbindungstest", 0), 5)
+                    if err:
+                        say.config(text=err)
+                        return
+                ST.save_server(x)
+                fill()
+            except ValueError as e:
+                say.config(text=str(e))
+        b = ttk.Frame(f)
+        b.grid(row=5, column=0, columnspan=2, sticky="e")
+        ttk.Button(b, text="Prüfen und speichern", command=save).pack(side="left", padx=4)
+        ttk.Button(b, text="Schließen", command=d.destroy).pack(side="left")
+        fill()
+
     def _stop(self):
         if messagebox.askyesno(APP, "Laufenden Auftrag abbrechen?"):
             ff.CANCEL.set()
@@ -2271,6 +2420,8 @@ class App(tk.Tk):
                 from . import store as ST
                 ST.add_history(j["job"], res, time.time() - j["started"])
                 col = (res.get("ampel") or ("", ""))[0]
+                if not j["job"].clip:
+                    ST.tell_servers(res["output"], *(res.get("ampel") or ("gelb", "")), time.time() - j["started"], lambda m: self.msgs.put(("log", m)))
                 st = "fertig" + (f" – {col.upper()}" if col else "") + \
                     (f" ({len(res['warnings'])} Hinweise)" if res["warnings"] else "")
                 self.msgs.put(("status", j, st))
@@ -2465,7 +2616,7 @@ class App(tk.Tk):
     # ------------------------------------------------------------- Einstellungen
     def _settings_vars(self):
         return {"channels": self.channels, "srate": self.srate,
-                "mux": self.mux, "keep_orig": self.keep_orig, "track_title": self.track_title,
+                "mux": self.mux, "container": self.container, "film_folder": self.film_folder, "checksum": self.checksum, "keep_orig": self.keep_orig, "track_title": self.track_title,
                 "track_names": self.track_names, "boost": self.boost,
                 "restore": self.restore, "dynamics": self.dynamics, "declip": self.declip, "de2_better": self.de2_better, "dialog_check": self.dialog_check,
                 "loud": self.loud, "match_sound": self.match_sound, "extra_db": self.extra_db, "tempo": self.tempo, "keep_pitch": self.keep_pitch,

@@ -8,7 +8,7 @@ import os
 import secrets
 import time
 
-from . import branding as B, ff
+from . import branding as B, ff, library as LI, output as O
 from .pipeline import Job
 
 MAX_HISTORY = 300
@@ -85,6 +85,24 @@ def _merged(segs):
     return out
 
 
+def servers():
+    """Eingerichtete Medienserver: [dict(kind, url, token)]"""
+    return [x for x in _read("medienserver.json") if isinstance(x, dict) and x.get("kind") in LI.SERVERS and x.get("url")]
+
+
+def save_server(d):
+    """Server eintragen oder ersetzen; mit url = "" den Eintrag dieser Art löschen."""
+    rest = [x for x in servers() if x["kind"] != d.get("kind")]
+    _write("medienserver.json", rest + ([LI.check_server(d)] if str(d.get("url") or "").strip() else []))
+
+
+def tell_servers(output, light, why, secs, log=lambda m: None):
+    """Allen eingerichteten Servern Bescheid geben. Ein Fehler dabei schadet dem Auftrag nicht."""
+    for s in servers():
+        err = LI.notify(s, LI.facts(output, light, why, secs))
+        log(f"{s['kind'].capitalize()}: " + (err or "Bescheid gegeben."))
+
+
 def add_history(job, r, secs):
     """Fertigen Auftrag eintragen. r: Rückgabe von run_job."""
     col, why = r.get("ampel") or ("gelb", "")
@@ -105,6 +123,22 @@ def history():
                  has_project=os.path.isfile(x.get("project") or "")) for x in _read("verlauf.json") if x.get("id") and x.get("output")]
 
 
+def load_watch():
+    """Überwachte Ordner: dict(ref, adj, out, done, settings) oder None."""
+    d = _read("ueberwachung.json")
+    return d[0] if d and isinstance(d[0], dict) and all(isinstance(d[0].get(k), str) for k in ("ref", "adj", "out")) else None
+
+
+def save_watch(w):
+    _write("ueberwachung.json", [{k: w[k] for k in ("ref", "adj", "out", "done", "settings")}] if w else [])
+
+
+def pace():
+    """Rechenzeit je Sekunde Film, Mitte der letzten Aufträge. None ohne Erfahrung."""
+    x = sorted(e["secs"] / e["dur"] for e in _read("verlauf.json")[:15] if not e.get("clip") and e.get("dur", 0) > 600 and e.get("secs", 0) > 60)
+    return x[len(x) // 2] if x else None
+
+
 def drop_history(hid):
     _write("verlauf.json", [x for x in _read("verlauf.json") if x.get("id") != hid])
 
@@ -112,7 +146,7 @@ def drop_history(hid):
 # ---------------------------------------------------------------------------- Profile
 # Was zu einem Profil gehört: alles, was nicht vom einzelnen Film abhängt
 PROFILE = ("fmt", "channels", "boost", "restore", "declip", "dynamics", "de2_better", "loudness", "match_sound", "mux_mkv", "keep_orig", "track_names", "sensitivity", "video_match", "speech_cuts",
-           "dialog_check", "review", "subs_mode")
+           "dialog_check", "review", "subs_mode", "container", "film_folder", "checksum")
 
 
 def _clean_profile(v):
@@ -130,10 +164,38 @@ def profiles():
     return dict(sorted(d.items(), key=lambda x: x[0].lower()))
 
 
+FLAC = next((f for f in O.FORMAT_NAMES if f.startswith("FLAC")), O.FORMAT_NAMES[0])
+AC3 = next((f for f in O.FORMAT_NAMES if f.startswith("AC3")), O.FORMAT_NAMES[0])
+TEMPLATES = {       # mitgeliefert, lassen sich anwenden und unter eigenem Namen speichern
+    "Vorlage: Archiv, bestmöglich": dict(fmt=FLAC, channels="auto", boost="", restore="", dynamics="", declip=False, loudness=True, match_sound=True, keep_orig=True, checksum=True, container="mkv"),
+    "Vorlage: Fernseher": dict(fmt=AC3, channels="auto", boost="ref", restore="", dynamics="speech", declip=False, loudness=True, match_sound=True, keep_orig=True, container="mkv"),
+    "Vorlage: VHS-Aufnahme": dict(fmt=FLAC, channels="auto", boost="ref", restore="light", dynamics="", declip=True, loudness=True, match_sound=True, keep_orig=True, sensitivity="tolerant", container="mkv"),
+}
+
+
+def offers():
+    """Eigene Profile und mitgelieferte Vorlagen."""
+    return dict(profiles(), **{k: _clean_profile(v) for k, v in TEMPLATES.items()})
+
+
+def export_profiles():
+    return dict(program="DubSync", profiles=profiles())
+
+
+def import_profiles(data):
+    """Profile aus einer Datei übernehmen; gleichnamige werden ersetzt. Rückgabe: Namen."""
+    got = data.get("profiles") if isinstance(data, dict) and data.get("program") == "DubSync" else None
+    if not isinstance(got, dict) or not got or len(got) > 200:
+        raise ValueError("Das ist keine Profil-Datei von DubSync.")
+    return [save_profile(n, v) for n, v in got.items() if isinstance(v, dict) and not str(n).startswith("Vorlage:")]
+
+
 def save_profile(name, values):
     name = " ".join(str(name or "").split())[:60]
     if not name:
         raise ValueError("Das Profil braucht einen Namen.")
+    if name.startswith("Vorlage:"):
+        raise ValueError("Namen mit „Vorlage:“ sind für die mitgelieferten Vorlagen reserviert.")
     d = dict(profiles(), **{name: _clean_profile(values)})
     _write("profile.json", [dict(name=k, values=v) for k, v in d.items()])
     return name

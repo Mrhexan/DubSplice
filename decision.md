@@ -167,6 +167,23 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 24.12.2026
 - **Entscheidung:** Gepflegt wird nur `movie-dub-feature-audit.md`. Die HTML-Seite wird bei jedem Commit erzeugt. Ein Status gilt erst, wenn er am Code belegt ist.
 
+### 27. Filme zuordnen: Der Ton entscheidet, nicht der Name
+25.12.2026
+- **Lage:** Deutsche Titel heißen oft ganz anders, Aufnahmen tragen Kürzel wie „Sta94Vo“.
+- **Entscheidung:** Länge und Jahr schließen Unmögliches aus, dann bestätigt der Schnelltest am Ton. Beim Überwachen startet nur, was er sicher bestätigt.
+- **Preis:** Etwa zehn bis zwanzig Sekunden je geprüftem Paar.
+
+### 28. Ein Auftrag nach dem anderen
+25.12.2026
+- **Lage:** Ein Auftrag nutzt bereits alle Kerne: Lesen, Bild und Spracherkennung laufen gleichzeitig.
+- **Entscheidung:** Die Warteschlange rechnet nacheinander. Anhalten, umsortieren und wiederholen geht.
+- **Preis:** Auf sehr großen Rechnern bliebe etwas Leistung ungenutzt.
+
+### 29. Zugangsdaten bleiben auf dem Rechner
+25.12.2026
+- **Lage:** Medienserver brauchen einen Schlüssel.
+- **Entscheidung:** Er liegt in einer nur für den Benutzer lesbaren Datei im Einstellungsordner, wird nie an den Browser zurückgegeben und steht in keinem Protokoll. Gemeldet wird nur an selbst eingetragene Adressen.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.
@@ -176,6 +193,7 @@ Stand 25.12.2026. Neue Argumente sind willkommen.
 | Lippen mit dem Bild vergleichen | Bei Synchronfassungen passen sie nie ganz, das Ergebnis wäre unzuverlässig |
 | Dialog und Musik per KI trennen | Hinterlässt hörbare Reste und braucht ein großes Modell |
 | Hall entfernen | Klingt schnell künstlich |
+| Aufträge parallel rechnen | Siehe Entscheidung 28 |
 | Mehrere Rechner gleichzeitig | Ein Film dauert Minuten, der Aufwand lohnt sich nicht |
 | Dubletten suchen, Mediathek verwalten | Dafür gibt es bessere Programme |
 | Datenbank für Projekte | Erst sinnvoll, wenn sehr viele Filme verwaltet werden |

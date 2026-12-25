@@ -7,18 +7,16 @@ Die neuen Ideen (Teil A und C) sind am Code nachgesehen und, wo sie dasselbe mei
 
 | | Implementiert | Teilweise | Nicht implementiert | Nicht relevant |
 |---|---|---|---|---|
-| Teil A, neue Ideen (82) | 40 | 24 | 18 | – |
+| Teil A, neue Ideen (82) | 46 | 23 | 13 | – |
 | Teil C, Ideen für Synchronisation und Klang (27) | 12 | 9 | 6 | – |
-| Teil B, bisheriger Katalog (161) | 107 | 32 | 21 | 1 |
+| Teil B, bisheriger Katalog (161) | 122 | 28 | 10 | 1 |
 
 ## Empfohlene Reihenfolge
 
-1. **Bild-Untertitel** der anzupassenden Fassung übernehmen, **Filmordner** automatisch paaren und überwachen.
+1. **Bild-Untertitel** der anzupassenden Fassung übernehmen.
 2. **Sätze über Übersetzung zuordnen.**
 
 Größeres Vorhaben: **Sätze über Übersetzung zuordnen.** Es hilft genau dort, wo zwei Fassungen keine gemeinsamen Geräusche haben, braucht aber viel Rechenzeit.
-
-Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner automatisch paaren.
 
 **Eher nicht:** Lippenvergleich am Bild, Dialog und Musik trennen, Hall entfernen, mehrere Rechner, Dubletten-Suche, Codec-Artefakte. Viel Aufwand oder unzuverlässig.
 
@@ -84,8 +82,8 @@ Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner
 | Eigene Vorlagen | Implementiert | store.py profiles; App, Browser, --profile | – | – |
 | Format, Namen, Untertitel, Release-Regeln | Implementiert | store.py PROFILE | – | – |
 | Zielordner, Sprachprioritäten, Spurauswahl | Nicht implementiert | – | Gehören heute nicht zum Profil | mittel |
-| Mitgelieferte Vorlagen | Nicht implementiert | – | Drei gute genügen: Archiv, Fernseher, VHS | tief |
-| Vorlagen austauschen | Nicht implementiert | – | Datei profile.json lässt sich von Hand kopieren | tief |
+| Mitgelieferte Vorlagen | Implementiert | store.py TEMPLATES | Archiv, Fernseher, VHS | – |
+| Vorlagen austauschen | Implementiert | store.py export_profiles, import_profiles | – | – |
 
 ### 6. Automatische Fehlerdiagnose
 
@@ -103,7 +101,7 @@ Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
 | Dateinamen, Release-Gruppe | Implementiert | namesearch.py, release.py | – | – |
-| Ordnerstruktur anlegen | Nicht implementiert | – | z. B. Titel (Jahr)/Titel (Jahr).mkv | mittel |
+| Ordnerstruktur anlegen | Implementiert | library.py folder_for | – | – |
 | Gleiche / ähnliche Dateien finden | Nicht implementiert | – | Eher Aufgabe eines anderen Programms | nein |
 | Temporäre Dateien, Quellen geschützt | Implementiert | pipeline.py _deliver, _tmp | – | – |
 | Verlauf der Aufträge | Implementiert | store.py | – | – |
@@ -127,7 +125,7 @@ Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner
 | Kommandozeile | Implementiert | cli.py | – | – |
 | JSON-Projekte | Implementiert | pipeline.py save_project | – | – |
 | HTTP-Schnittstelle | Teilweise | webapp.py /api/ | Nur für die eigene Oberfläche, nur auf diesem Rechner, nicht dokumentiert | mittel |
-| Webhook, Media Server, NAS | Nicht implementiert | mac.py zeigt nur eine Mitteilung auf dem Mac | Jellyfin/Plex neu einlesen wäre klein | mittel |
+| Webhook, Media Server, NAS | Implementiert | library.py notify, store.py tell_servers | – | – |
 | Mehrere Rechner | Nicht implementiert | – | Viel Aufwand, ein Film dauert etwa 6 bis 10 Minuten | nein |
 
 ### 10. Weitere 25 Ideen
@@ -153,9 +151,9 @@ Offen aus dem bisherigen Plan: Bild-Untertitel der deutschen Fassung, Filmordner
 | Container Overhead Analyzer | Nicht implementiert | – | – | nein |
 | Source Reliability Score | Implementiert | quality.py judge, losses.py | Nur für den Ton, nicht für das Bild | – |
 | Automatic Output Verification | Implementiert | pipeline.py _verify_output | – | – |
-| Job Resource Forecast | Teilweise | _disk_check (Platz) | Zeit erst nach dem Start | tief |
+| Job Resource Forecast | Implementiert | _disk_check (Platz), store.py pace (Dauer, im Browser) | Dauer aus den letzten Aufträgen | – |
 | Processing Benchmark | Nicht implementiert | tools/genauigkeit.py misst Genauigkeit, nicht Tempo | – | nein |
-| Preset Import/Export | Nicht implementiert | store.py | – | tief |
+| Preset Import/Export | Implementiert | store.py export_profiles, import_profiles | – | – |
 | Diagnostic Bundle Export | Implementiert | bugreport.py make_zip | – | – |
 
 ## Teil C: Ideen für Synchronisation und Klang
@@ -229,9 +227,9 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 | IMP-01 | Zwei Filmdateien importieren | Implementiert | pipeline.py Job, gui.py _pick, webapp.py inspect | – |
 | IMP-02 | Mehrere Filmdateien importieren | Teilweise | pipeline.py _second_source, pipeline.py Job | Höchstens drei: Referenz, anzupassende und zweite Fassung |
 | IMP-03 | Drag & Drop | Nicht implementiert | keine Fundstelle | Weder Fenster noch Browser nehmen gezogene Dateien an |
-| IMP-04 | Ordnerimport | Teilweise | season.py scan, season.py pair, gui.py _add_season, dvd.py convert, webapp.py search | Nur Serienfolgen mit Nummer und DVD-Ordner, keine Filme |
-| IMP-05 | Watch Folder | Nicht implementiert | keine Fundstelle | – |
-| IMP-06 | Automatisches Pairing | Teilweise | season.py episode_key, season.py pair | Nur über Folgennummern, nicht über Titel, Laufzeit oder Ton |
+| IMP-04 | Ordnerimport | Implementiert | library.py films, pair; season.py pair; dvd.py convert; Test: tests/test_ordner.py | – |
+| IMP-05 | Watch Folder | Implementiert | library.py Watch, webapp.py _watch_loop; Test: tests/test_ordner.py | Im Browser. DubSync muss dafür laufen |
+| IMP-06 | Automatisches Pairing | Implementiert | library.py pair, likely; season.py pair; Test: tests/test_ordner.py | Jahr und Länge grenzen ein, der Ton entscheidet |
 | IMP-07 | Dateiinformationen | Implementiert | ff.py probe, ff.py describe_audio, webapp.py inspect | – |
 | IMP-08 | Datei-Validierung | Implementiert | ff.py read_note, webapp.py inspect, filecheck.py check_file, Test: tests/test_lesen.py Lesefehler | Beschädigter oder unvollständiger Ton wird gemeldet; Bildfehler in Quellen nicht |
 | IMP-09 | Projekt speichern | Implementiert | store.py save_queue, pipeline.py save_project, Test: tests/test_merken.py Merken | – |
@@ -357,7 +355,7 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 | ID | Feature | Status | Belege | Fehlende Teile |
 |---|---|---|---|---|
 | EXP-01 | MKV-Export | Implementiert | output.py mux_mkv | – |
-| EXP-02 | MP4-Export | Nicht implementiert | keine Fundstelle | – |
+| EXP-02 | MP4-Export | Implementiert | library.py to_mp4; Test: tests/test_ordner.py | Ohne Neukodieren. Was MP4 nicht aufnehmen kann, wird genannt |
 | EXP-03 | Direct Remux | Implementiert | output.py _mux | – |
 | EXP-04 | Audio-Re-Encoding | Implementiert | output.py writer_cmd | Lässt sich nicht vermeiden, siehe AUD-15 |
 | EXP-05 | Videoquelle auswählen | Implementiert | pipeline.py Job, gui.py _pick | Andere Videodatei nur in der Desktop-App |
@@ -367,7 +365,7 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 | EXP-09 | Cover übernehmen | Teilweise | output.py _mux | Anhänge wie Schriften bleiben (gemessen), Cover werden bewusst weggelassen |
 | EXP-10 | Dateinamen-Vorlagen | Implementiert | release.py suggest, pipeline.py default_name, namesearch.py build_name, Test: tests/test_release.py Namen | – |
 | EXP-11 | Export-Presets | Implementiert | store.py profiles, save_profile | – |
-| EXP-12 | Zielordner-Regeln | Teilweise | gui.py _take, webapp.py make_job | Vorgabe ist der Ordner der Referenz, keine Regeln |
+| EXP-12 | Zielordner-Regeln | Implementiert | library.py folder_for; Test: tests/test_ordner.py | Eine Regel: eigener Ordner „Titel (Jahr)“ |
 | EXP-13 | Export-Fortschritt | Implementiert | pipeline.py Tracker | – |
 | EXP-14 | Geschätzte Dauer | Implementiert | pipeline.py Tracker | – |
 
@@ -382,9 +380,9 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 | QC-05 | Video-Integrität | Teilweise | filecheck.py scan | Pakete werden gelesen, Bilder nicht dekodiert |
 | QC-06 | Untertitel-Prüfung | Implementiert | pipeline.py _verify_output | Prüft die Anzahl, nicht den Inhalt |
 | QC-07 | Metadaten-Prüfung | Implementiert | pipeline.py _verify_output, Test: tests/test_auftrag.py test_kontrolle_findet_fehler | – |
-| QC-08 | Prüfsummen | Nicht implementiert | keine Fundstelle | – |
+| QC-08 | Prüfsummen | Implementiert | library.py checksum; Test: tests/test_ordner.py | SHA-256 |
 | QC-09 | Qualitätsbericht | Implementiert | report.py write, checks.py traffic_light | – |
-| QC-10 | Automatischer Retry | Teilweise | filecheck.py remux, webapp.py retry | Reparatur der Verzahnung automatisch, Aufträge nur per Knopf (Browser) |
+| QC-10 | Automatischer Retry | Implementiert | filecheck.py remux, webapp.py _run, library.py transient; Test: tests/test_ordner.py | Von selbst nur bei kurzen Störungen (Netzlaufwerk), sonst per Knopf |
 
 ### Benutzeroberfläche
 
@@ -410,14 +408,14 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 | ID | Feature | Status | Belege | Fehlende Teile |
 |---|---|---|---|---|
 | BAT-01 | Processing Queue | Implementiert | gui.py _work, webapp.py Queue, store.py load_queue | – |
-| BAT-02 | Batch Processing | Teilweise | gui.py _enqueue_pairs | Ganze Staffeln, keine Filmsammlung |
+| BAT-02 | Batch Processing | Implementiert | gui.py _add_films, _enqueue_pairs; webapp.py pairs_add; Test: tests/test_ordner.py | – |
 | BAT-03 | Parallel Processing | Nicht implementiert | analysis.py _workers | Ein Auftrag nach dem anderen, darin aber parallel |
-| BAT-04 | Pause/Resume | Nicht implementiert | keine Fundstelle | – |
-| BAT-05 | Job Priority | Nicht implementiert | keine Fundstelle | – |
-| BAT-06 | Auto Retry | Nicht implementiert | keine Fundstelle | – |
-| BAT-07 | Workflow-Regeln | Nicht implementiert | keine Fundstelle | – |
+| BAT-04 | Pause/Resume | Implementiert | ff.py _Cancel.pause; Test: tests/test_ordner.py | Hält den laufenden Auftrag an. Das Zusammenfügen der MKV läuft zu Ende |
+| BAT-05 | Job Priority | Implementiert | webapp.py shift, gui.py _shift; Test: tests/test_ordner.py | Reihenfolge ändern |
+| BAT-06 | Auto Retry | Implementiert | webapp.py _run, library.py transient; Test: tests/test_ordner.py | Einmal, und nur bei kurzen Störungen |
+| BAT-07 | Workflow-Regeln | Teilweise | library.py Watch, notify; Profile | Ordner überwachen, anpassen, Medienserver Bescheid geben. Keine frei baubaren Regeln |
 | BAT-08 | CLI Mode | Implementiert | cli.py main | – |
-| BAT-09 | Watch Folder Automation | Nicht implementiert | keine Fundstelle | – |
+| BAT-09 | Watch Folder Automation | Implementiert | webapp.py _watch_loop, _watch_pair; Test: tests/test_ordner.py | – |
 | BAT-10 | Benachrichtigungen | Implementiert | gui.py _notify_done, mac.py notify | Fehlt in der Browser-Version |
 
 ### Projekte und Berichte
@@ -452,8 +450,8 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 
 | ID | Feature | Status | Belege | Fehlende Teile |
 |---|---|---|---|---|
-| INT-01 | Plex-Integration | Nicht implementiert | keine Fundstelle | – |
-| INT-02 | Jellyfin-Integration | Nicht implementiert | keine Fundstelle | – |
-| INT-03 | Emby-Integration | Nicht implementiert | keine Fundstelle | – |
+| INT-01 | Plex-Integration | Implementiert | library.py notify; Test: tests/test_ordner.py | Gegen einen nachgebauten Server geprüft, nicht gegen ein echtes Plex |
+| INT-02 | Jellyfin-Integration | Implementiert | library.py notify; Test: tests/test_ordner.py | Gegen einen nachgebauten Server geprüft, nicht gegen ein echtes Jellyfin |
+| INT-03 | Emby-Integration | Implementiert | library.py notify; Test: tests/test_ordner.py | Gegen einen nachgebauten Server geprüft, nicht gegen ein echtes Emby |
 | INT-04 | Metadata Provider | Implementiert | namesearch.py tmdb_search, namesearch.py wiki_search, namesearch.py tvmaze_search | Nur Desktop |
 | INT-05 | API | Teilweise | webapp.py Handler | Lokale Schnittstelle nur für die eigene Seite, nicht dokumentiert |

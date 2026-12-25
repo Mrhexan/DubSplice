@@ -37,6 +37,11 @@ class Befunde(TestCase):
         self.assertEqual([DG.light(i)[0] for i in (x, x[1:], x[3:], [])], ["rot", "gelb", "grün", "grün"])
         self.assertEqual(self.find(dict(loud=dict(new=-26.0, ref=-17.0)), boost="3"), [])
 
+    def test_anderes_bildformat_ist_kein_mangel(self):
+        d = dict(different=["anderes Bildformat (1.80:1 gegen 3.16:1)"])
+        self.assertEqual([i["level"] for i in self.find(d)], [DG.INFO])
+        self.assertEqual([i["level"] for i in self.find(d, [de(0, 700, 0), dict(src="en", a=700, b=1000, gain=0.0)])], [DG.ACT])     # und viel fehlt: doch prüfen
+
     def test_zerteiltes_wort_und_fehlender_satz(self):
         x = self.find(dict(silent=[(100.0, 102.0)], chopped=[300.0, 500.0], transitions=[dict(at=300.1, de_speech=True)]))
         self.assertEqual(sorted((i["level"], i["places"]) for i in x), [(DG.LISTEN, [[100.0, 102.0]]), (DG.LISTEN, [[300.1, 300.1], [500.0, 500.0]])])

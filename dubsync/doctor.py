@@ -297,8 +297,11 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
                 worst, share = max(abs(o) for _, _, o, _ in off), sum(k for *_, k in off) / n_ok
                 add(DG.ACT if worst > 0.25 and share > 0.03 else DG.LISTEN, "Synchronität", min(75, 6 + 140 * share + 25 * min(1.0, worst)),
                     n_(len(DG._join([(u, w) for u, w, *_ in off], 1.0)), "An einer Stelle", "An {} Stellen") + f" liegt der Ton {'daneben' if worst > 0.13 else 'leicht daneben'}, bis zu {worst * 1000:.0f} ms",
-                    "Gemeinsame Geräusche beider Tonspuren kommen dort nicht gleichzeitig. Meist fehlt in einer Fassung ein Stück, oder die Geschwindigkeit stimmt nicht.",
-                    "Die Tonspur mit DubSync neu anpassen: Sie wird dann abschnittsweise ausgerichtet." if worst > 0.13 else "So kleine Abweichungen fallen meist nicht auf. Wen es stört: die Stelle in DubSync von Hand zuordnen.",
+                    "Gemeinsame Geräusche beider Tonspuren kommen dort nicht gleichzeitig. " + (
+                        "Bei so kurzen Stellen wurde oft schon die Synchronfassung so gemischt." if max(w - u for u, w, *_ in off) <= 30 else
+                        "Meist fehlt in einer Fassung ein Stück, oder die Geschwindigkeit stimmt nicht."),
+                    ("Ansehen und auf die Lippen achten. Passen sie nicht, die Tonspur mit DubSync neu anpassen." if max(w - u for u, w, *_ in off) <= 30 else
+                     "Die Tonspur mit DubSync neu anpassen: Sie wird dann abschnittsweise ausgerichtet.") if worst > 0.13 else "So kleine Abweichungen fallen meist nicht auf. Wen es stört: die Stelle in DubSync von Hand zuordnen.",
                     [(u, w) for u, w, *_ in off])
             text["Synchronität"] = f"{100 * np.mean(np.abs(t_off - whole) <= 0.04):.0f} % der sicheren Messungen auf 40 ms genau"
         # --- Vollständigkeit

@@ -22,6 +22,9 @@ class Bild(Fall):
 
     def test_sauberer_film(self):
         self.assertEqual(PI.faults(self.fp(scenes(6000))), [])
+        F = scenes(6000)
+        F[1000:1500] = 16 + F[1000:1500] // 14                          # 20 s Nachtszene: dunkel, aber etwas zu sehen
+        self.assertEqual(PI.faults(self.fp(F)), [])
 
     def test_stoerungen(self):
         F = scenes(6000)

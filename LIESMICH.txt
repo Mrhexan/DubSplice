@@ -246,6 +246,14 @@ BEDIENUNG
      muss dafür nicht wiederholt werden.
    - Alten Ton auffrischen: mindert Rauschen, Brummen und Knackser der anzupassenden Spur.
      "Vorher" und "Nachher" spielen eine Hörprobe. Kostet je Film etwa zwei Minuten.
+   - Dateiformat: MKV nimmt alles auf. MP4 ist für Geräte ohne MKV; was dort nicht hineinpasst
+     (zum Beispiel Bild-Untertitel), nennt die Diagnose.
+   - Ganze Filmordner: App "Datei -> Filmordner hinzufügen", im Browser unter "Aufträge".
+     DubSync vergleicht Länge, Jahr und Ton, die Titel dürfen ganz verschieden sein.
+     Der Browser kann die Ordner auch überwachen und neue Paare von selbst anpassen.
+     Kommandozeile: --pair-folders ORDNER_REFERENZ ORDNER_ANZUPASSEND
+   - Medienserver: Jellyfin, Emby oder Plex lesen nach jedem Film ihre Mediathek neu ein.
+     Der Schlüssel wird nur auf diesem Rechner gespeichert, lesbar nur für dich.
    - Leise Dialoge anheben: macht Sätze lauter, die deutlich leiser sind als die übrigen.
      Mit "laute Stellen zurücknehmen" wird der Film abends angenehmer. Ein Begrenzer sorgt
      dafür, dass dabei und bei "So laut wie der Originalton" nichts übersteuert.

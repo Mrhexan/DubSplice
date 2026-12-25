@@ -54,8 +54,8 @@ def faults(fp):
     if n < 2 * hz:
         return []
     out = []
-    mean, top = F.reshape(n, -1).mean(1), F.reshape(n, -1).max(1)
-    dark = (mean < 22) & (top < 34)
+    X = F.reshape(n, -1)
+    dark = (X.mean(1) < 24) & (X.max(1).astype(int) - X.min(1) <= 7)          # gleichmäßig dunkel: eine Nachtszene ist kein Schwarzbild
     at = lambda i: float(t[min(i, n - 1)])
     for a, b in _runs(dark, int(BLACK * hz)):
         out.append(dict(kind="black", a=at(a), b=at(b)))

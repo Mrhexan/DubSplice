@@ -124,7 +124,7 @@ function summary() {
     shift && `${Math.abs(shift)} ms ${shift > 0 ? "später" : "früher"}`);
   $("sum-check").textContent = list(document.querySelector("input[name=tv]:checked").value === "1" ? "TV-Aufnahme" : "Keine TV-Aufnahme",
     $("sensitivity").value === "tolerant" && "tolerant", $("review").checked ? "mit Kontrolle" : "ohne Kontrolle");
-  $("will").replaceChildren("Schreibt ", h("strong", {}, ($("out_name").value || "die neue Datei") + (mkv ? ".mkv" : "")), ` nach ${$("out_dir").value || "…"}`);
+  $("will").replaceChildren("Schreibt ", h("strong", {}, ($("out_name").value || "die neue Datei") + (mkv ? "." + $("container").value : "")), ` nach ${$("out_dir").value || "…"}`, conf.pace && pick.en ? `, dauert etwa ${Math.max(1, Math.round(pick.en.duration * conf.pace / 60))} Minuten` : "");
 }
 for (const t of ["input", "change"]) $("new").addEventListener(t, summary);
 // ---------------------------------------------------------------- Profile: alles, was nicht vom einzelnen Film abhängt
@@ -136,7 +136,8 @@ function drawProfiles() {
   const names = Object.keys(conf.profiles), cur = names.find(n => same(conf.profiles[n])) || "";
   $("profile").replaceChildren(h("option", { value: "" }, names.length ? "Eigene Einstellungen" : "Noch keine Profile"), ...names.map(n => h("option", { value: n, selected: n === cur }, n)));
   $("profile").disabled = !names.length;
-  $("profile-drop").hidden = !cur; $("profile-save").hidden = !!cur;
+  const given = cur.startsWith("Vorlage:");
+  $("profile-drop").hidden = !cur || given; $("profile-save").hidden = !!cur && !given;
 }
 // "input" kommt vor "change" und zeichnet die Liste neu; die Wahl muss vorher angewendet sein
 $("profile").addEventListener("input", e => {
@@ -161,6 +162,19 @@ $("profile-drop").addEventListener("click", attempt(async () => {
   if (!confirm(`Das Profil „${name}“ löschen? Die Einstellungen bleiben, wie sie sind.`)) return;
   conf.profiles = (await post("profile_drop", { name })).profiles;
   drawProfiles();
+}));
+$("profile-export").addEventListener("click", attempt(async () => {
+  const d = await get("profile_export");
+  if (!Object.keys(d.profiles).length) return banner("Es gibt noch keine eigenen Profile.");
+  const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(d, null, 1)], { type: "application/json" })), download: "DubSync-Profile.json" });
+  a.click(); URL.revokeObjectURL(a.href);
+}));
+$("profile-import").addEventListener("click", () => $("profile-file").click());
+$("profile-file").addEventListener("change", attempt(async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  let data; try { data = JSON.parse(await f.text()); } catch { throw new Error("Das ist keine Profil-Datei von DubSync."); }
+  conf.profiles = (await post("profile_import", { data })).profiles; drawProfiles();
 }));
 // ---------------------------------------------------------------- Spuren der neuen Datei
 let tracks = [], tracksTouched = false;
@@ -316,8 +330,8 @@ $("out_dir").addEventListener("input", e => { dirTouched = e.target.value !== ""
 $("pick-dir").addEventListener("click", () => browse("dir", "Zielordner wählen", $("out_dir").value || conf.last_dir,
   p => { $("out_dir").value = p; dirTouched = true; }));
 
-const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "boost", "restore", "dynamics"];
-const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "de2_better"];
+const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "boost", "restore", "dynamics", "container"];
+const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "de2_better", "film_folder", "checksum"];
 for (const [id, which] of [["hear-before", "vorher"], ["hear-after", "nachher"]]) $(id).addEventListener("click", async ev => {
   const b = ev.currentTarget;
   $("form-error").textContent = "";
@@ -508,6 +522,7 @@ function drawJob(j) {
     else li.append(h("p", {}, { wartet: "Wartet, bis die Aufträge davor fertig sind.", gemerkt: "Vom letzten Mal übrig." }[j.status] || "Abgebrochen."));
     if (j.status === "gemerkt") row.append(act("Fortsetzen", "resume", { job: j.id }));
     else if (j.status !== "wartet") row.append(act("Noch einmal versuchen", "retry", { job: j.id }));
+    if (j.status === "wartet" || j.status === "gemerkt") row.append(act("Früher", "shift", { job: j.id, by: -1 }), act("Später", "shift", { job: j.id, by: 1 }));
     row.append(act("Aus der Liste entfernen", "remove", { job: j.id }, "quiet"));
   }
   li.append(row);
@@ -861,6 +876,52 @@ TABS.forEach((t, i) => {
   });
 });
 
+// ---------------------------------------------------------------- Ganze Ordner und Medienserver
+for (const b of document.querySelectorAll("[data-pick]")) b.addEventListener("click", () => browse("dir", "Ordner wählen", $(b.dataset.pick).value || conf.last_dir, p => { $(b.dataset.pick).value = p; }));
+const settingsNow = () => ({ ...profileNow(), ref_lang: lang.en, adj_lang: lang.de });
+$("fo-go").addEventListener("click", async () => {
+  $("fo-error").textContent = ""; $("fo-result").replaceChildren(); $("fo-text").textContent = "Startet …";
+  $("fo-go").disabled = true; $("fo-busy").hidden = $("fo-stop").hidden = false;
+  try { drawPairs(await side("pairs", { ref: $("fo-ref").value, adj: $("fo-adj").value }, $("fo-bar"), $("fo-text"))); }
+  catch (e) { $("fo-error").textContent = e.message; }
+  $("fo-go").disabled = false; $("fo-busy").hidden = $("fo-stop").hidden = true;
+});
+$("fo-stop").addEventListener("click", attempt(() => post("side_stop")));
+function drawPairs(r) {
+  const boxes = r.pairs.map(p => h("input", { type: "checkbox", checked: p.sure }));
+  $("fo-result").replaceChildren(
+    r.pairs.length ? h("ul", { className: "pairs" }, ...r.pairs.map((p, i) => h("li", {}, h("label", {}, boxes[i], h("span", {}, p.ref_name, h("span", { className: "soft" }, `Ton aus ${p.adj_name}${p.sure ? "" : ", am Ton nicht sicher bestätigt"}`))))))
+      : h("p", {}, "Keine zusammengehörigen Filme gefunden."),
+    r.left.length ? h("p", { className: "soft" }, `Ohne Gegenstück: ${r.left.join(", ")}`) : "",
+    r.pairs.length ? h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: async () => {
+      $("fo-error").textContent = "";
+      try {
+        const a = await post("pairs_add", { pairs: r.pairs.filter((_, i) => boxes[i].checked), out: $("fo-out").value, settings: settingsNow() });
+        $("fo-result").replaceChildren(h("p", {}, a.added === 1 ? "Ein Film wurde eingereiht." : `${a.added} Filme wurden eingereiht.`), ...a.errors.map(t => h("p", { className: "error" }, t)));
+        await poll();
+      } catch (e) { $("fo-error").textContent = e.message; }
+    } }, "Ausgewählte einreihen")) : "");
+}
+$("fo-watch").addEventListener("change", async e => {
+  $("fo-error").textContent = "";
+  try { await post("watch", { on: e.target.checked, ref: $("fo-ref").value, adj: $("fo-adj").value, out: $("fo-out").value, settings: settingsNow() }); }
+  catch (x) { e.target.checked = false; $("fo-error").textContent = x.message; }
+});
+function drawServer() {
+  const s = conf.servers.find(x => x.kind === $("sv-kind").value);
+  $("sv-url").value = s ? s.url : ""; $("sv-token").value = ""; $("sv-token").placeholder = s ? "gespeichert" : "";
+  $("sv-drop").hidden = !s; $("sv-text").textContent = "";
+}
+async function saveServer(url) {
+  $("sv-text").textContent = "Wird geprüft …";
+  try { conf.servers = (await post("server", { kind: $("sv-kind").value, url, token: $("sv-token").value })).servers; drawServer(); $("sv-text").textContent = url ? "Verbindung klappt, gespeichert." : "Gelöscht."; }
+  catch (e) { $("sv-text").textContent = e.message; }
+}
+$("sv-kind").addEventListener("change", drawServer);
+$("sv-save").addEventListener("click", () => $("sv-url").value.trim() ? saveServer($("sv-url").value) : $("sv-text").textContent = "Gib zuerst die Adresse ein.");
+$("sv-drop").addEventListener("click", () => saveServer(""));
+$("pause").addEventListener("click", attempt(async e => { await post("pause", { on: e.currentTarget.getAttribute("aria-pressed") !== "true" }); await poll(); }));
+
 // ---------------------------------------------------------------- Laufend aktualisieren
 let logNo = 0, sigs = new Map(), stopped = false, polling = null, doneSeen = 0;
 function poll() { return polling ||= refresh().finally(() => { polling = null; }); }
@@ -881,6 +942,10 @@ async function refresh() {
   $("jobs-state").textContent = s.pending ? " bitte prüfen" : run ? ` ${Math.round((run.progress?.overall || 0) * 100)} %` : waits ? ` ${waits} offen` : "";
   $("mode-jobs").classList.toggle("needs", !!s.pending);
   if (s.pending) s.pending.name = s.jobs.find(j => j.id === s.pending.job)?.name || "";
+  $("pause").hidden = !run || !!s.pending; $("pause").setAttribute("aria-pressed", s.paused); $("pause").textContent = s.paused ? "Weiterrechnen" : "Pause";
+  if (document.activeElement !== $("fo-watch")) $("fo-watch").checked = s.watch.on;
+  $("fo-watch-text").textContent = s.watch.on ? `Überwacht: ${s.watch.text || "schaut nach …"}` : "";
+  for (const k of ["ref", "adj", "out"]) if (s.watch.on && !$("fo-" + k).value) $("fo-" + k).value = s.watch[k];
   $("resume").hidden = s.jobs.filter(j => j.status === "gemerkt").length < 2;
   // nur geänderte Aufträge neu zeichnen, damit Fokus und aufgeklappte Hinweise bleiben
   const ul = $("jobs"), old = new Map([...ul.children].map(e => [e.dataset.id, e]));
@@ -922,6 +987,7 @@ $("quit").addEventListener("click", attempt(async () => {
   for (const k of BOXES) $(k).checked = conf.settings[k];
   if (conf.problem) banner(conf.problem);
   setupRules();
+  drawServer();
   drawLanes();
   loop();
 })();
