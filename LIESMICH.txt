@@ -246,6 +246,10 @@ BEDIENUNG
      muss dafür nicht wiederholt werden.
    - Alten Ton auffrischen: mindert Rauschen, Brummen und Knackser der anzupassenden Spur.
      "Vorher" und "Nachher" spielen eine Hörprobe. Kostet je Film etwa zwei Minuten.
+   - Untertitel der anzupassenden Fassung: wandern mit dem Ton mit, auch Bild-Untertitel von
+     DVD und Blu-ray. Eine eigene SRT-Datei wird vorher am Sprechrhythmus geprüft und bei
+     falschem Versatz oder Tempo berichtigt.
+     Kommandozeile: --sync-subs FILM DATEI.srt [weitere.srt] prüft, welche Datei passt.
    - Dateiformat: MKV nimmt alles auf. MP4 ist für Geräte ohne MKV; was dort nicht hineinpasst
      (zum Beispiel Bild-Untertitel), nennt die Diagnose.
    - Ganze Filmordner: App "Datei -> Filmordner hinzufügen", im Browser unter "Aufträge".

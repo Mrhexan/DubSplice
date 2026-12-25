@@ -40,6 +40,7 @@ BOOST_CHOICES = {"Unverändert": "", "So laut wie der Originalton": "ref", "Fern
                  "6 dB lauter": "6", "9 dB lauter": "9"}
 RESTORE_CHOICES = {"Nein": "", "Vorsichtig": "light", "Kräftig, für sehr verrauschte Aufnahmen": "strong"}
 DYNAMICS_CHOICES = {"Lassen, wie sie sind": "", "Anheben": "speech", "Anheben und laute Stellen zurücknehmen": "night"}
+from .subsync import IMAGE as IMAGE_SUBS     # noqa: E402
 CONTAINERS = {"MKV": "mkv", "MP4": "mp4"}
 PLEASE = "— bitte wählen —"
 SENS_MODES = {"Normal": "normal",
@@ -1250,7 +1251,7 @@ class App(tk.Tk):
     def _update_adj_subs(self):
         vals = ["Keine"]
         if self.de_info:
-            vals += [f"Spur {ff.describe_sub(x)}" for x in self.de_info["subs"] if x["text"]]
+            vals += [f"Spur {ff.describe_sub(x)}" for x in self.de_info["subs"] if x["text"] or x["codec"] in IMAGE_SUBS]
         vals.append("Externe SRT-Datei …")
         if self.adj_subs_file:
             vals.insert(-1, f"Datei: {os.path.basename(self.adj_subs_file)}")

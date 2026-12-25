@@ -184,6 +184,18 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Medienserver brauchen einen Schlüssel.
 - **Entscheidung:** Er liegt in einer nur für den Benutzer lesbaren Datei im Einstellungsordner, wird nie an den Browser zurückgegeben und steht in keinem Protokoll. Gemeldet wird nur an selbst eingetragene Adressen.
 
+### 30. Erst messen, ob die Grafikkarte hilft
+25.12.2026
+- **Lage:** Auf einem Apple M4 Pro machte die Grafikkarte das Lesen der Bilder 2,5- bis 5-mal langsamer, weil jedes Bild zurückkopiert werden muss. Auf anderen Rechnern kann es umgekehrt sein.
+- **Entscheidung:** Zwölf Sekunden des Films werden auf beiden Wegen gelesen, der schnellere gewinnt.
+- **Preis:** Unter zwei Sekunden je Bildformat.
+
+### 31. Untertitel am Sprechrhythmus prüfen
+25.12.2026
+- **Lage:** Untertitel-Dateien stammen oft von einer anderen Fassung.
+- **Entscheidung:** Verglichen wird nur, *wann* gesprochen wird, nicht was. Das geht in jeder Sprache und ohne Whisper. Berichtigt wird nur bei eindeutigem Ergebnis. Eine Datei neben dem Original, nie das Original selbst.
+- **Preis:** Fehlende Szenen in der Mitte erkennt das nicht.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

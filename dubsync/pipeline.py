@@ -28,6 +28,7 @@ from . import quality as QL
 from . import release as RL
 from . import restore as RS
 from . import scenes as SC
+from . import subsync as SS
 from . import techinfo as TI
 from .loudness import Meter, integrated_loudness, track_loudness
 
@@ -4155,6 +4156,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             ff.dbg(f"[Projekt] Speichern fehlgeschlagen: {e}")
 
     # --- Untertitel -----------------------------------------------------------
+    image_subs = []
     sub_sets = []   # [(cues in Zeit der Referenz-Spur, sprache3, titel, forced)]
     if job.subs_mode != "none" and inserts:
         try:
@@ -4185,16 +4187,38 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             warns.append(f"Untertitel konnten nicht erstellt werden: {e}")
     if job.adj_subs_mode != "none":
         try:
-            if job.adj_subs_mode == "track":
-                sinfo = de_info["subs"][job.adj_subs_track]
+            de_off = da["start_time"] - de_info["start_time"]
+            sinfo = de_info["subs"][job.adj_subs_track] if job.adj_subs_mode == "track" else None
+            lang3 = sinfo["lang"] if sinfo and sinfo["lang"] != "und" else TR.iso3(job.adj_lang)
+            if sinfo and sinfo["codec"] in SS.IMAGE:
+                cues = mc = None
+                if not video_info:
+                    warns.append("Bild-Untertitel lassen sich nur in eine Filmdatei übernehmen, nicht einzeln speichern.")
+                else:
+                    pth = os.path.join(tmp, "subs_bild.mks")
+                    n0, n1 = SS.move_images(job.de_path, job.adj_subs_track, sinfo["codec"], segs, res["ratio"], de_off, pth)
+                    if n1:
+                        image_subs.append((pth, lang3, f"{AN(job)} (angepasst)", False))
+                        log(f"Bild-Untertitel ({SS.IMAGE[sinfo['codec']]}) der anzupassenden Fassung übertragen: {n1} von {n0} Paketen.")
+                    else:
+                        warns.append("Die Untertitel der anzupassenden Fassung passten an keiner Stelle.")
+            elif sinfo:
                 cues = O.extract_sub_track(job.de_path, job.adj_subs_track, tmp)
-                lang3 = sinfo["lang"] if sinfo["lang"] != "und" else TR.iso3(job.adj_lang)
             else:
                 cues = O.parse_srt(O.read_text_file(job.adj_subs_file))
-                lang3 = TR.iso3(job.adj_lang)
-            de_off = da["start_time"] - de_info["start_time"]
-            mc = map_adj_cues(cues, segs, res["ratio"], de_off)
-            if mc:
+                if res.get("voices"):                   # eine fremde Datei passt oft nicht zum Film
+                    fit = SS.align([((a_ - de_off) * float(res["ratio"]), (b_ - de_off) * float(res["ratio"]), t_) for a_, b_, t_ in cues], res["voices"][1], CT.HZ)
+                    log("Untertitel-Datei geprüft: " + SS.words(fit))
+                    if fit and fit["sure"] and SS.words(fit) != "Die Untertitel passen zum Film.":
+                        cues = SS.corrected(cues, dict(fit, shift=fit["shift"] / float(res["ratio"])))
+                        log("Die Zeiten wurden berichtigt.")
+                    elif fit and not fit["sure"]:
+                        warns.append("Die Untertitel-Datei passt nicht erkennbar zur anzupassenden Fassung – bitte prüfen.")
+            if cues is not None:
+                mc = map_adj_cues(cues, segs, res["ratio"], de_off)
+            if cues is None:
+                pass
+            elif mc:
                 sub_sets.append((mc, lang3, f"{AN(job)} (angepasst)", False))
                 log(f"Untertitel der anzupassenden Fassung übertragen: {len(mc)} von {len(cues)} Zeilen.")
             else:
@@ -4211,6 +4235,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             O.write_srt([(a + eng_off, b + eng_off, t) for a, b, t in cues], pth)
         sub_files.append((pth, lang3, title, forced))
         log(f"Untertitel „{title}“: {len(cues)} Zeilen.")
+    sub_files += image_subs
     n_forced = sum(len(c) for c, _, _, f in sub_sets if f)
 
     # Alles entsteht im Zwischenordner und kommt erst nach der Kontrolle an seinen Platz: Ein Abbruch lässt so weder
@@ -4329,9 +4354,18 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         if job.tracks:
             log(f"Spuren nach Auswahl: {len(plan[0])} Ton, {len(plan[1])} Untertitel.")
         chap = None
-        if job.chapters and inserts:
+        moved = SS.move_chapters([dict(c, start=c["start"] - de_info["start_time"]) for c in de_info["chapters"]], segs, res["ratio"], da["start_time"] - de_info["start_time"]) \
+            if job.chapters and len(de_info["chapters"]) > 1 else []
+        own = [c["start"] - video_info["start_time"] for c in video_info["chapters"]]
+        if moved and len(own) > 1:
+            log(f"Kapitel verglichen: {SS.same_chapters([t_ + eng_off for t_, _ in moved], own)} von {len(moved)} der Fassung {AN(job)} gibt es auch in der Referenz. Es gelten die der Referenz.")
+        elif moved:
+            log(f"Kapitel: Die Referenz hat keine, {len(moved)} werden aus der Fassung {AN(job)} übernommen.")
+        if job.chapters and (inserts or moved and len(own) <= 1):
             chs = [(c["start"] - video_info["start_time"], c["title"] or f"Kapitel {i + 1}")
                    for i, c in enumerate(video_info["chapters"])]
+            if len(own) <= 1 and moved:
+                chs = [(t_ + eng_off, n_ or f"Kapitel {i + 1}") for i, (t_, n_) in enumerate(moved)]
             if not chs:
                 chs.append((0.0, "Anfang"))
             for n, s_ in enumerate(inserts, 1):

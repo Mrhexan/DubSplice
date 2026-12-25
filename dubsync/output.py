@@ -374,7 +374,9 @@ def _mux(video_info, audios, offset, out_path, plan, subs, chapters_path, P, sid
         n_in += 1
     s0 = n_in
     for sub in subs:
-        cmd += ["-itsoffset", f"{offset:.6f}", "-i", sub[0]]
+        # ffmpeg zieht bei einer Datei nur aus Bild-Untertiteln die Zeit des ersten Pakets ab
+        first = ff.run([ff.FFPROBE, "-v", "error", "-show_entries", "format=start_time", "-of", "csv=p=0", sub[0]], check=False).stdout.strip() if sub[0].endswith(".mks") else ""
+        cmd += ["-itsoffset", f"{offset + (float(first) if first[:1].isdigit() else 0.0):.6f}", "-i", sub[0]]
         n_in += 1
     side_idx = chap_idx = None
     if side:

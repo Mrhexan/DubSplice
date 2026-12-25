@@ -117,6 +117,8 @@ Beispiele für die Kommandozeile:
 - Legt Übergänge in Sprechpausen (Spracherkennung mit Whisper) und meldet Schnitte, an denen ein Wort zerteilt bleibt
 - Behandelt Empfangsfehler in TV-Aufnahmen: übernehmen, ersetzen oder glätten
 - Erstellt Forced-Untertitel für eingefügte Stellen, auf Wunsch übersetzt (offline oder mit DeepL)
+- Nimmt Untertitel der anzupassenden Fassung mit, als Text oder Bild (Blu-ray, DVD), und ihre Kapitel, falls die Referenz keine hat
+- Richtet fremde SRT-Dateien am Sprechrhythmus aus und erkennt, welche zum Film passt (`--sync-subs`)
 
 </details>
 <details><summary><strong>Ton und Ausgabe</strong></summary>

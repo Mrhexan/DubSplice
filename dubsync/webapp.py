@@ -21,7 +21,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import anchor as AN, branding as B, clip as CL, compare as CP, control as CT, diagnose as DG, doctor as DO, dvd as D, ff, library as LI, mac as M, output as O, quality as QL, release as RL, restore as RS, store as ST, techinfo as TI, translate as TR
+from . import anchor as AN, branding as B, clip as CL, compare as CP, control as CT, diagnose as DG, doctor as DO, dvd as D, ff, library as LI, mac as M, output as O, quality as QL, release as RL, restore as RS, store as ST, subsync as SS, techinfo as TI, translate as TR
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
 from .version import VERSION
 
@@ -1094,6 +1094,12 @@ def make_job(d, keep=True):
                 (p["en_track"], p["de_track"]) != (te, td):
             raise Problem("Das Projekt gehört zu anderen Dateien oder Tonspuren. Wähle es neu oder starte ohne Projekt.")
         kw["project_file"] = p["path"]
+    if str(d.get("adj_subs") or "") != "":
+        n = int(d["adj_subs"])
+        subs = ff.probe(de["path"])["subs"]
+        if not 0 <= n < len(subs) or not (subs[n]["text"] or subs[n]["codec"] in SS.IMAGE):
+            raise Problem("Diese Untertitel lassen sich nicht übernehmen.")
+        kw["adj_subs_mode"], kw["adj_subs_track"] = "track", n
     if d.get("shift_ms"):
         try:
             kw["shift_ms"] = float(d["shift_ms"])

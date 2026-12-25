@@ -9,12 +9,11 @@ Die neuen Ideen (Teil A und C) sind am Code nachgesehen und, wo sie dasselbe mei
 |---|---|---|---|---|
 | Teil A, neue Ideen (82) | 46 | 23 | 13 | – |
 | Teil C, Ideen für Synchronisation und Klang (27) | 12 | 9 | 6 | – |
-| Teil B, bisheriger Katalog (161) | 122 | 28 | 10 | 1 |
+| Teil B, bisheriger Katalog (161) | 127 | 25 | 8 | 1 |
 
 ## Empfohlene Reihenfolge
 
-1. **Bild-Untertitel** der anzupassenden Fassung übernehmen.
-2. **Sätze über Übersetzung zuordnen.**
+1. **Sätze über Übersetzung zuordnen.**
 
 Größeres Vorhaben: **Sätze über Übersetzung zuordnen.** Es hilft genau dort, wo zwei Fassungen keine gemeinsamen Geräusche haben, braucht aber viel Rechenzeit.
 
@@ -330,12 +329,12 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 | ID | Feature | Status | Belege | Fehlende Teile |
 |---|---|---|---|---|
 | SUB-01 | Untertitel-Tracks erkennen | Implementiert | ff.py probe, ff.py describe_sub | – |
-| SUB-02 | Untertitel übernehmen | Teilweise | output.py mux_mkv, pipeline.py map_adj_cues, dvd.py _subs | Bilduntertitel der anzupassenden Fassung nicht |
-| SUB-03 | Subtitle Matching | Nicht implementiert | keine Fundstelle | – |
-| SUB-04 | Untertitel-Synchronisation | Teilweise | pipeline.py map_adj_cues | Nur Text, nur über die Schnittliste, keine eigenständige Korrektur |
+| SUB-02 | Untertitel übernehmen | Implementiert | output.py mux_mkv, pipeline.py map_adj_cues, subsync.py move_images, dvd.py _subs; Test: tests/test_untertitel.py | Text und Bild (Blu-ray, DVD) |
+| SUB-03 | Subtitle Matching | Implementiert | subsync.py align, cli.py sync_subs; Test: tests/test_untertitel.py | Am Sprechrhythmus: Welche von mehreren Dateien passt zum Film? Nur Kommandozeile |
+| SUB-04 | Untertitel-Synchronisation | Implementiert | subsync.py align, corrected; pipeline.py; Test: tests/test_untertitel.py | Versatz und Tempo, nicht einzelne Szenen |
 | SUB-05 | Forced-Flags | Implementiert | output.py plan_tracks, output.py forced_cues, Test: tests/test_spuren.py Spuren | – |
-| SUB-06 | Kapitel übernehmen | Teilweise | output.py write_chapters, pipeline.py _run_job, dvd.py convert | Aus der Bildquelle ja, aus der anzupassenden Fassung nicht |
-| SUB-07 | Kapitelvergleich | Nicht implementiert | keine Fundstelle | – |
+| SUB-06 | Kapitel übernehmen | Implementiert | output.py write_chapters, subsync.py move_chapters, dvd.py convert; Test: tests/test_untertitel.py | Hat die Referenz keine Kapitel, kommen sie aus der anzupassenden Fassung |
+| SUB-07 | Kapitelvergleich | Implementiert | subsync.py same_chapters; Test: tests/test_untertitel.py | Zahl der übereinstimmenden Kapitel im Protokoll |
 
 ### Videoanalyse
 
@@ -360,7 +359,7 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 | EXP-04 | Audio-Re-Encoding | Implementiert | output.py writer_cmd | Lässt sich nicht vermeiden, siehe AUD-15 |
 | EXP-05 | Videoquelle auswählen | Implementiert | pipeline.py Job, gui.py _pick | Andere Videodatei nur in der Desktop-App |
 | EXP-06 | Audioquellen auswählen | Implementiert | pipeline.py Job, output.py plan_tracks | – |
-| EXP-07 | Untertitelquellen auswählen | Teilweise | gui.py _update_subs, gui.py _update_adj_subs | Im Browser nur automatische Untertitel |
+| EXP-07 | Untertitelquellen auswählen | Teilweise | gui.py _update_subs, _update_adj_subs; webapp.py make_job adj_subs | Im Browser: Spuren der anzupassenden Fassung und automatische, keine eigene Datei |
 | EXP-08 | Kapitel und Metadaten übernehmen | Implementiert | output.py _mux, output.py write_chapters, Test: tests/test_spuren.py Spuren | – |
 | EXP-09 | Cover übernehmen | Teilweise | output.py _mux | Anhänge wie Schriften bleiben (gemessen), Cover werden bewusst weggelassen |
 | EXP-10 | Dateinamen-Vorlagen | Implementiert | release.py suggest, pipeline.py default_name, namesearch.py build_name, Test: tests/test_release.py Namen | – |

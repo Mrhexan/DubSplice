@@ -93,6 +93,11 @@ function drawLanes() {
     }
     $("lane-" + w).replaceChildren(plate, h("div", { className: "lane-track" }, strip));
   }
+  // Untertitel der anzupassenden Fassung: nur anbieten, wenn es welche gibt
+  const subs = (pick.de?.tracks || []).filter(t => t.kind === "sub"), was = $("adj_subs").value;
+  $("adj_subs").replaceChildren(h("option", { value: "" }, "Nicht übernehmen"), ...subs.map(t => h("option", { value: t.rel }, [t.text, conf.langs.find(l => l[0] === t.lang)?.[1], t.title].filter(Boolean).join(", "))));
+  $("adj_subs").value = subs.some(t => String(t.rel) === was) ? was : "";
+  $("adj-subs-box").hidden = !subs.length;
   $("lane-de2").hidden = !both;
   $("facts").hidden = $("setup").hidden = $("go").hidden = !both;
   drawRuler(longest);
@@ -359,6 +364,7 @@ async function begin(clip) {
   for (const k of SELECTS) d[k] = $(k).value;
   for (const k of BOXES) d[k] = $(k).checked;
   if (project) d.project_file = project.path;
+  d.adj_subs = $("adj_subs").value;
   d.shift_ms = $("shift_ms").value; d.release = release();
   if (clip !== null) d.clip = clip;
   $("start").disabled = $("clip").disabled = true;

@@ -65,6 +65,7 @@ cli.py ───────────┘
 | Oberflächen | `gui.py`, `editor.py`, `review.py`, `player.py`, `webapp.py`, `web/`, `cli.py`, `mac.py` |
 | Merken | `store.py` (Warteschlange, Verlauf, Profile, Medienserver) |
 | Viele Filme | `season.py` (Serienfolgen), `library.py` (Filme zuordnen, überwachen, Zielordner, MP4, Prüfsumme, Medienserver) |
+| Untertitel | `subsync.py` (Bild-Untertitel und Kapitel übertragen, SRT ausrichten), `translate.py` |
 
 ## So wird etwas Neues eingebaut
 
@@ -81,6 +82,7 @@ cli.py ───────────┘
 - **`ff.PCMStream.read`** hält nur einen Ringpuffer. Wer mehr als dessen Länge auf einmal liest, bekommt Nullen.
 - **Zeitversatz durch Filter:** `afftdn` und Kodierer verschieben den Ton. Nach jedem neuen Filter den Versatz auf den Tonwert genau prüfen.
 - **AC3 und MKV:** Der Kodierer-Vorlauf (256 Werte) steht im Container und geht beim Kopieren des Rohstroms verloren (`output._skipped`).
+- **Bild-Untertitel als eigene Datei:** ffmpeg zieht beim Einlesen die Zeit des ersten Pakets ab. `output._mux` gleicht das aus.
 - **Musik wiederholt sich.** Ein einzelner guter Treffer kann Zufall sein. Es braucht immer eine zweite, unabhängige Bestätigung.
 - **Gegenphasige Kanäle** löschen sich beim Mischen auf Mono aus. Pegel je Kanal messen.
 - **Browser:** Bei Auswahlfeldern kommt `input` vor `change`. Der Formular-Handler zeichnet bei `input` neu.

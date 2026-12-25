@@ -10,6 +10,7 @@
 import collections
 import re
 import subprocess
+import time
 
 import numpy as np
 
@@ -49,9 +50,29 @@ def detect_crop(path, v_rel, duration):
     return w, h, x, y
 
 
+_FASTER = {}            # (Codec, Größe) -> Grafikkarte schneller?
+
+
+def hw_pays(path, v, dur):
+    """Ist das Dekodieren mit der Grafikkarte hier schneller? Beide Wege lesen zur Probe dasselbe kurze Stück. Auf Macs kostet das Zurückholen der
+    Bilder oft mehr, als das Dekodieren spart."""
+    key = (v.get("codec"), v.get("width"), v.get("height"))
+    if key not in _FASTER:
+        took = []
+        for extra in ([], ["-hwaccel", "auto"]):
+            t0 = time.perf_counter()
+            r = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", *extra, "-skip_loop_filter", "all", "-ss", f"{(dur or 0) * 0.4:.2f}", "-t", "12", "-i", path, "-map", f"0:V:{v['rel']}",
+                                "-an", "-sn", "-dn", "-vf", f"fps={VFPS},scale={W}:{H}:flags=area,format=gray", "-f", "rawvideo", "pipe:1"], capture_output=True, check=False, **ff._POPEN_KW)
+            took.append(time.perf_counter() - t0 if len(r.stdout) >= W * H * 50 else 1e9)
+        _FASTER[key] = took[1] < 0.9 * took[0]
+        ff.dbg(f"[Bild] Probe {key[0]} {key[1]}x{key[2]}: Prozessor {took[0]:.2f} s, Grafikkarte {took[1]:.2f} s")
+    return _FASTER[key]
+
+
 def fingerprints(path, info, progress=None, hw=True):
     """Liest das erste Video der Datei. Rückgabe dict(times=Sekunden (Dateizeit ab 0), frames=uint8[N,H,W])."""
     v = info["video"][0]
+    hw = hw and hw_pays(path, v, v.get("duration") or info["duration"])
     dur = v.get("duration") or info["duration"]
     crop = detect_crop(path, v["rel"], dur)
     flt = [f"fps={VFPS}"]

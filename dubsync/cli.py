@@ -24,6 +24,8 @@ def main(argv=None):
         return list_tracks(argv[1:])
     if argv and argv[0] == "--doctor":
         return doctor(argv[1:])
+    if argv and argv[0] == "--sync-subs":
+        return sync_subs(argv[1:])
     if argv and argv[0] == "--pair-folders":
         return pair_folders(argv[1:])
     if argv and argv[0] == "--rate":
@@ -195,6 +197,32 @@ def doctor(argv):
     print("\n".join(DO.lines(r)))
     if a.report:
         print("Bericht: " + DO.write_report(r))
+    return 0
+
+
+def sync_subs(argv):
+    """dubsync --sync-subs FILM DATEI.srt … – Untertitel am Sprechrhythmus prüfen und berichtigt daneben speichern."""
+    from . import control as CT, output as O, subsync as SS
+    if len(argv) < 2:
+        print("Aufruf: --sync-subs FILM DATEI.srt [weitere.srt …]")
+        return 2
+    v = CT.voice(ff.read_all_mono(argv[0], 0, 8000))
+    if v is None:
+        print("Dafür wird die Spracherkennung (faster-whisper) gebraucht.")
+        return 2
+    best = []
+    for p in argv[1:]:
+        cues = O.parse_srt(O.read_text_file(p))
+        fit = SS.align(cues, v, CT.HZ)
+        print(f"{os.path.basename(p)}: {SS.words(fit)}" + (f" (Übereinstimmung {fit['now']:.2f} → {fit['score']:.2f})" if fit else ""))
+        if fit and fit["sure"]:
+            best.append((fit["score"], p))
+            if SS.words(fit) != "Die Untertitel passen zum Film.":
+                out = os.path.splitext(p)[0] + ".synchron.srt"
+                O.write_srt(SS.corrected(cues, fit), out)
+                print("  Berichtigt gespeichert: " + out)
+    if len(argv) > 2 and best:
+        print("Am besten passt: " + os.path.basename(max(best)[1]))
     return 0
 
 
