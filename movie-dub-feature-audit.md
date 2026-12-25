@@ -430,6 +430,8 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Je Stück zeigen, was geschah: verschoben um, Lautstärke, von Hand geändert | Implementiert | web/app.js pieceText | Unter der Zeitleiste für das Stück an der gewählten Stelle | – |
 | Pegelsprung mitten in einer Szene: besseren Schnittpunkt in der Nähe vorschlagen | Nicht implementiert | checks.py level_jumps meldet nur | Wenn Musik weiterläuft oder abgeblendet wird, hilft kein Angleichen, nur ein anderer Schnitt | mittel |
 | Fertige App zum Herunterladen | Nicht implementiert | DubSplice_App_bauen.command | Ohne Apple-Entwicklerkonto warnt macOS beim ersten Öffnen. Aufwand mittel | mittel |
+| Filmbestand über mehrere Ordner und Festplatten merken (SQLite): Pfade, Länge, Spuren, Sprachen, kurze Fingerabdrücke von Bild und Ton | Nicht implementiert | archive.py catalog (ein Ordner), cache.py, transcript.py, quality.py language | Nur Neues wird gelesen, abgezogene Platten bleiben durchsuchbar. Bleibt auf dem eigenen Rechner. Aufwand mittel bis hoch | hoch |
+| Daraus Paare vorschlagen: „Diese Datei (bestes Bild, Englisch) und diese (Deutsch) ergeben Film XY mit beiden Tonspuren“ | Nicht implementiert | align.py check_pair, _tempo_by_picture; titles.py | Bild und Ton müssen beide entscheiden: Stark gekürzte Fassungen erkennt der Ton allein nicht. Mit Passung in Prozent, bestem Bild und einem Klick zum Einreihen. Titel aus Dateiname und Filmdatenbank, bei Kürzeln mit Rückfrage. Braucht den Filmbestand darüber | hoch |
 
 ## Teil B: Bisheriger Katalog
 
