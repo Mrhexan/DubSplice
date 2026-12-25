@@ -53,7 +53,7 @@ class Auftrag(Fall):
         with mock.patch.object(O, "mux_mkv", side_effect=RuntimeError("Platte voll")), self.assertRaises(RuntimeError):
             run(self.job(project_file=self.plan))
         self.alt_heil()
-        self.assertEqual(os.listdir(self.out), ["x.mkv"])
+        self.assertEqual(sorted(os.listdir(self.out)), ["x.ger.flac", "x.mkv"])                                    # die alte Datei bleibt, die fertige Tonspur ist gerettet
 
     def test_maengel_ersetzen_nichts(self):
         with mock.patch.object(PL, "_verify_output", return_value=dict(ok=False, lines=[], problems=["Test"])):

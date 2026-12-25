@@ -1,0 +1,78 @@
+"""Untertitel für Szenen, die im fertigen Film im Original laufen: nachträglich, aus der Projektdatei, als eigene Datei neben dem Film.
+
+Player laden „Film.de.forced.srt“ von selbst dazu. Quelle ist, was schon da ist: Untertitel in der Zielsprache, sonst Untertitel des Originals, sonst eine
+Mitschrift. Übersetzt wird auf dem eigenen Rechner oder, wenn ein Schlüssel eingetragen ist, mit DeepL (dann geht nur Text hinaus)."""
+import json
+import os
+import tempfile
+
+from .cutlist import _wrap
+from . import ff, output as O, transcript as TS, translate as TR
+
+LEAST = 1.2             # s: kürzere Stücke im Original brauchen keinen Untertitel
+
+
+def spans(segs):
+    """Zusammenhängende Stellen im Original: [(von, bis)]"""
+    out = []
+    for s in segs:
+        if s["src"] != "en" or s.get("glitch"):
+            continue
+        if out and s["a"] - out[-1][1] < 0.3:
+            out[-1][1] = s["b"]
+        else:
+            out.append([s["a"], s["b"]])
+    return [(a, b) for a, b in out if b - a >= LEAST]
+
+
+def _full(cues, dur):
+    return len(cues) > dur / 60
+
+
+def build(project, lang=None, deepl_key="", say=lambda f, t="": None, log=lambda m: None):
+    """Rückgabe: dict(out, lines, spans, secs, source, service)"""
+    with open(project, encoding="utf-8") as f:
+        data = json.load(f)
+    film = project[:-len(".dubsync.json")] + ".mkv"
+    if not os.path.isfile(film):
+        raise ValueError(f"Der fertige Film {os.path.basename(film)} liegt nicht mehr dort.")
+    lang, ref = lang or data["job"].get("adj_lang") or "de", data["job"].get("ref_lang") or "en"
+    where = spans(data["segs"])
+    if not where:
+        raise ValueError("Der Film läuft überall in der neuen Sprache, Untertitel braucht er nicht.")
+    info = ff.probe(film)
+    code = lambda x: TR.lang_from_tag(x["lang"])
+    orig = next((a for a in info["audio"][1:] if code(a) == ref), None)
+    lead = (info["audio"][0]["start_time"] if info["audio"] else 0.0) - info["start_time"]          # Beginn des Tons in der Datei
+    cues, source, frm = None, "", ref
+    with tempfile.TemporaryDirectory(prefix="dubsync_") as td:
+        texts = [s for s in info["subs"] if s["text"] and not s["forced"] and "forced" not in s["title"].lower()]
+        for want, what in ((lang, "vorhandene Untertitel"), (ref, "Untertitel des Originals")):
+            for s in (s for s in texts if code(s) == want):
+                c = O.extract_sub_track(film, s["rel"], td)
+                if _full(c, info["duration"]):
+                    cues, source, frm = [(a - lead, b - lead, t) for a, b, t in c], what, want
+                    break
+            if cues:
+                break
+    if cues is None:
+        if orig is None:
+            raise ValueError("Dem Film fehlt die Originalspur, aus der sich Untertitel machen ließen.")
+        cues, source = TS.write(film, orig["rel"], ref, "small", log, lambda f: say(0.8 * f, "Der Originalton wird mitgeschrieben")), "Mitschrift des Originaltons"
+    cues = O.forced_cues(cues, where, 0.0)
+    if not cues:
+        raise ValueError("An diesen Stellen wird nicht gesprochen.")
+    service = "nicht nötig"
+    if frm != lang:
+        say(0.82, "Untertitel werden übersetzt")
+        done, service = TR.translate([t.replace("\n", " ") for *_, t in cues], lang, deepl_key, log, lambda t: say(0.85, t), source=frm)
+        cues = [(a, b, _wrap(t)) for (a, b, _), t in zip(cues, done)]
+    out = f"{film[:-4]}.{lang}.forced.srt"
+    O.write_srt([(a + lead, b + lead, t) for a, b, t in cues], out)
+    say(1.0, "Fertig")
+    return dict(out=out, lines=len(cues), spans=len(where), secs=sum(b - a for a, b in where), source=source, service=service)
+
+
+def told(r):
+    return (f"{r['lines']} Untertitel für {r['spans']} Stelle{'n' if r['spans'] != 1 else ''} im Original ({ff.fmt_time(r['secs'], ms=False)}). Grundlage: {r['source']}, Übersetzung: {r['service']}. "
+            "Die Datei liegt neben dem Film, die meisten Player laden sie von selbst.")

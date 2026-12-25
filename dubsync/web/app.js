@@ -1158,14 +1158,19 @@ function cutsPick(id) {
     const v = e.target.value; e.target.selectedIndex = 0;
     if (!v) return;
     bar.hidden = false; s.disabled = true;
+    if (v === "gapsubs") {
+      try { said.textContent = (await side("gapsubs", { id }, bar, said)).text; } catch (x) { said.textContent = x.message; }
+      bar.hidden = true; s.disabled = false; return;
+    }
     if (v.startsWith("long")) {
-      try { said.textContent = `${(await side("long", { id, sure: v === "long-sure", scenes: v === "long-scenes" }, bar, said)).text} Gespeichert neben dem Film.`; } catch (x) { said.textContent = x.message; }
+      try { said.textContent = `${(await side("long", { id, sure: v === "long-sure", scenes: v === "long-scenes", what: v.slice(5) }, bar, said)).text} Gespeichert neben dem Film.`; } catch (x) { said.textContent = x.message; }
       bar.hidden = true; s.disabled = false; return;
     }
     try { const r = await side("cuts", { id, texts: v === "texts" }, bar, said); said.textContent = `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich${v === "texts" ? `, ${r.texts} Stellen mit anderer Schrift` : ""}. Der Bericht ist geöffnet.`; } catch (x) { said.textContent = x.message; }
     bar.hidden = true; s.disabled = false;
   } }, ...[["", "Schnitte …"], ["cuts", "Fehlende und zusätzliche Szenen mit Bild"], ["texts", "Dazu abweichende Schrift im Bild (dauert einige Minuten)"],
-    ["long", "Lange Fassung: zusätzliche Szenen samt Bild einsetzen"], ["long-sure", "Lange Fassung, nur auf das Bild genau verortete Szenen"], ["long-scenes", "Nur die zusätzlichen Szenen als eigene Datei"]].map(([v, t]) => h("option", { value: v }, t)));
+    ["gapsubs", "Untertitel für Szenen, die im Original laufen"], ["long", "Lange Fassung: zusätzliche Szenen samt Bild einsetzen"], ["long-sure", "Lange Fassung, nur auf das Bild genau verortete Szenen"], ["long-scenes", "Nur die zusätzlichen Szenen als eigene Datei"],
+    ["long-short", "Kurze Fassung: weglassen, was im Original läuft"], ["long-mend", "Gestörtes Bild durch das der anderen Fassung ersetzen"]].map(([v, t]) => h("option", { value: v }, t)));
   return h("span", { className: "row" }, s, bar, said);
 }
 // Paket zum Weitergeben
@@ -1299,7 +1304,7 @@ async function drawPast() {
     const day = new Date(x.time * 1000).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
     // Befunde auf der Spur: Ein Klick auf Marke oder Zeit spielt die Stelle im fertigen Film
     const spots = x.there ? x.diag.filter(d => d.level !== "Gut zu wissen").flatMap(d => (d.places || []).map(([a, b]) => ({ a, b: Math.max(b, a + 1), title: d.title }))) : [];
-    const { box, play } = clipBox((t, which, ear) => get("history_clip", { id: x.id, t, which, ...ear, ...x.clip ? { n: Math.ceil(x.dur) + 1 } : {} }), [["dub", x.adj_name], ["orig", x.ref_name]], (t, which) => get("spectrum", { id: x.id, t, which }));
+    const { box, play } = clipBox((t, which, ear) => get("history_clip", { id: x.id, t, which, ...ear, ...x.clip ? { n: Math.ceil(x.dur) + 1 } : {} }), [["dub", x.adj_name], ["orig", x.ref_name], ...(x.has_project ? [["other", "Andere Fassung mit eigenem Bild"]] : [])], (t, which) => get("spectrum", { id: x.id, t, which: which === "other" ? "dub" : which }));
     const where = d => x.there && d.places?.length ? h("div", { className: "row places" }, ...d.places.slice(0, 14).map(([a]) => h("button", { type: "button", title: "Stelle abspielen", onclick: () => play(a) }, clock(a)))) : d.where ? h("p", {}, "Stellen: " + d.where) : null;
     const state = h("span", { className: "soft", role: "status" }), count = () => { const t = openLeft(x.diag); state.textContent = t ? `(${t})` : ""; };
     count();

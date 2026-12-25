@@ -64,6 +64,23 @@ class Befunde(TestCase):
 
 
 class Lautstaerke(TestCase):
+    def test_besserer_schnittpunkt_in_der_naehe(self):
+        """Kurz vor dem Wechsel wird die Synchronfassung laut. Der Wechsel wandert davor, außer dort spricht jemand oder das Stück ist von Hand gesetzt."""
+        hz = CK.ENV_HZ
+        eG = np.full(200 * hz, -30.0, np.float32)
+        eG[int(48.8 * hz):50 * hz] = -12.0
+        res = dict(envE=np.full(200 * hz, -30.0, np.float32), envG=eG)
+        cut = lambda **k: [de(0, 50, 0.0), dict(src="en", a=50.0, b=60.0, **k), de(60, 100, 0.0)]
+        segs = cut()
+        self.assertEqual(CK.level_move(res, segs), 1)
+        self.assertTrue(47.4 < segs[1]["a"] < 49.2 and segs[0]["b"] == segs[1]["a"], segs[1])
+        self.assertEqual(CK.level_jumps(res, segs, []), 0)
+        segs = cut(edited_src=True)
+        self.assertEqual((CK.level_move(res, segs), segs[1]["a"]), (0, 50.0))
+        voice = np.ones(100 * 200, np.float32)
+        segs = cut()
+        self.assertEqual((CK.level_move(dict(res, voices=(voice, voice)), segs), segs[0]["b"]), (0, 50.0))
+
     def test_pegelsprung_nur_an_echten_schnitten(self):
         """Der Film wird bei 50 s lauter. Läuft dieselbe Aufnahme weiter, ist das kein Fehler, an einem Schnitt oder zur Referenz schon."""
         hz = CK.ENV_HZ

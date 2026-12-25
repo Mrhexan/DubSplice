@@ -612,6 +612,42 @@ def level_fix(res, segs, log=None):
     return n
 
 
+MOVE_MAX = 2.5          # s: so weit darf ein Übergang für einen ruhigeren Wechsel wandern
+
+
+def level_move(res, segs, log=None):
+    """Springt der Pegel zwischen Synchronfassung und Original mitten in einer Szene, einen besseren Schnittpunkt in der Nähe suchen: dort, wo
+    beide etwa gleich laut sind und niemand spricht. Verlängert wird immer das Stück aus dem Original, denn das passt überall. -> Anzahl verlegt"""
+    if res.get("envE") is None or res.get("envG") is None:
+        return 0
+    from . import control as CT
+    pE, pG = res.get("voices") or (None, None)
+    n = 0
+    for i in range(1, len(segs)):
+        L, R = segs[i - 1], segs[i]
+        if {L["src"], R["src"]} != {"de", "en"} or any(s.get(k) for s in (L, R) for k in ("edited_src", "glitch", "check", "room", "alt")):
+            continue
+        was = _jump_at(res, segs, i)
+        if was is None or abs(was) < LEVEL_JUMP_DB:
+            continue
+        de, way, t0 = (L, -1, R["a"]) if L["src"] == "de" else (R, 1, R["a"])
+        most = min(MOVE_MAX, de["b"] - de["a"] - 1.5)
+        steps = np.arange(0.1, most + 1e-6, 0.1)
+        for k, goal in [*((k, 5.0) for k in steps), *((k, 0.5 * abs(was)) for k in steps)]:        # zuerst ganz ohne Sprung, sonst wenigstens halb so groß
+            t = float(t0 + way * k)
+            L["b"] = R["a"] = t
+            now = _jump_at(res, segs, i)
+            if now is not None and abs(now) <= min(goal, 0.5 * abs(was)) and abs(was) - abs(now) >= 4 and not (pG is not None and CT._through(pG, t + de["d"])) and not (pE is not None and CT._through(pE, t)):
+                n += 1
+                ff.dbg(f"[Lautheit] Übergang {ff.fmt_time(t0)} um {way * k:+.1f} s verlegt: Pegelsprung {was:+.0f} → {now:+.0f} dB")
+                break
+        else:
+            L["b"] = R["a"] = t0
+    if n and log:
+        log(f"{n} Übergang/Übergänge an eine Stelle verlegt, an der die Lautstärke nicht springt.")
+    return n
+
+
 def goes_on(L, R):
     """Läuft hier dieselbe Aufnahme weiter, nur um Millisekunden versetzt? Dann wird der Film lauter oder leiser, nicht der Übergang."""
     return L["src"] == R["src"] == "de" and bool(L.get("alt")) == bool(R.get("alt")) and abs(L["d"] - R["d"]) < 0.5 \

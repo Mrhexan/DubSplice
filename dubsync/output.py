@@ -31,7 +31,6 @@ FORMATS = {
     "WAV (PCM 24 Bit)": dict(codec="pcm_s24le", ext="wav", maxch=8, args=["-rf64", "auto"], rates=None),
 }
 SAME_AS_GERMAN = "Wie anzupassende Spur (automatisch)"
-FORMAT_NAMES = [SAME_AS_GERMAN] + list(FORMATS)
 
 _CODEC_MAP = {"ac3": "AC3 (Dolby Digital)", "eac3": "E-AC3 (Dolby Digital Plus)",
               "dts": "DTS (Kern, experimentell)", "aac": "AAC", "opus": "Opus", "mp3": "MP3",
@@ -40,12 +39,19 @@ _CODEC_MAP = {"ac3": "AC3 (Dolby Digital)", "eac3": "E-AC3 (Dolby Digital Plus)"
 LAYOUTS = {1: "mono", 2: "stereo", 6: "5.1", 8: "7.1"}
 
 
+# Wer nicht über Formate nachdenken will, wählt sein Gerät
+DEVICES = {"Für Fernseher und Soundbar": "AC3 (Dolby Digital)", "Für Computer und Mediaplayer": "FLAC (verlustfrei, empfohlen)", "Für Handy, Tablet und Browser": "AAC"}
+FORMAT_NAMES = [SAME_AS_GERMAN, *DEVICES, *FORMATS]
+
+
 def resolve_format(name, de_stream):
+    name = DEVICES.get(name, name)
     if name == SAME_AS_GERMAN:
         c = de_stream["codec"]
         if c.startswith("pcm"):
             return "WAV (PCM 24 Bit)"
-        return _CODEC_MAP.get(c, "FLAC (verlustfrei, empfohlen)")
+        # Formate, die DubSplice nicht schreibt (MP2 vom Band, WMA, Vorbis): Dolby Digital spielt jedes Gerät ab, FLAC bleibt auf manchem Fernseher stumm
+        return _CODEC_MAP.get(c, "AC3 (Dolby Digital)" if de_stream.get("channels", 2) <= 6 and c not in ("truehd", "mlp", "alac") else "FLAC (verlustfrei, empfohlen)")
     return name
 
 

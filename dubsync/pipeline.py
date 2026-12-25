@@ -197,6 +197,37 @@ def _grade(job, final, dub, res, log, T):
     return dict(total=r["total"], grade=r["grade"], full=r)
 
 
+def _join(job, video_info, audio_files, eng_off, final, plan, subs, chap, T, meta, leads, tmp, stem, log, warns):
+    """Bild und Ton zusammenfügen. Scheitert das am Bild der Quelle, zweiter Versuch mit neu verpacktem Bild und nur den neuen Spuren. Geht auch das nicht,
+    bleibt wenigstens die fertige Tonspur: Darin steckt die ganze Rechenzeit. Rückgabe: der verwendete Spurenplan"""
+    go = lambda info, pl, s: O.mux_mkv(info, audio_files, eng_off, final, pl, s, chap, progress=lambda f: T.update(f), meta=meta, leads=leads)
+    try:
+        go(video_info, plan, subs)
+        return plan
+    except RuntimeError as e:
+        first = ff.anon(str(e)).strip().splitlines()[-1][:200]
+    log(f"Zusammenfügen gescheitert ({first}). Zweiter Versuch mit neu verpacktem Bild.")
+    try:
+        again = os.path.join(tmp, "bild_neu.mkv")
+        T.update(0.0, "Zweiter Versuch: Das Bild wird neu verpackt")
+        ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-fflags", "+genpts+igndts+discardcorrupt", "-err_detect", "ignore_err", "-i", video_info["path"], "-map", "0:V:0", "-c", "copy", "-max_interleave_delta", "0", again])
+        info = ff.probe(again)
+        if not info["video"] or info["duration"] < 0.98 * video_info["duration"] - 2:
+            raise RuntimeError("Das neu verpackte Bild ist unvollständig.")
+        small = tuple([x for x in xs if x["new"] is not None] for xs in plan)
+        go(info, small, subs)
+        warns.append("Die Quelle mit dem Bild ließ sich nicht direkt übernehmen und wurde neu verpackt. Der fertige Film enthält deshalb nur die neuen Spuren, nicht die übrigen der Quelle.")
+        return small
+    except RuntimeError as e:
+        ff.dbg(f"[Zusammenfügen] auch der zweite Versuch scheiterte: {e}")
+    saved = []
+    for n, (p, lang, _) in enumerate(audio_files):
+        to = os.path.join(job.out_dir, f"{stem}.{lang}{'' if n == 0 else n + 1}{os.path.splitext(p)[1]}")
+        shutil.copy2(p, to)
+        saved.append(to)
+    raise RuntimeError(f"Bild und Ton ließen sich nicht zusammenfügen: {first}. Die fertige Tonspur ist gerettet: {', '.join(saved)}. Sie passt genau zum Bild der Referenz.")
+
+
 def _one_piece(job, res, slope):
     """Betriebsart „Keine Schnitte“: Zuordnung auf ein einziges Stück bringen. Rückgabe: Resttempo (Versatz in s je s)"""
     r = ED.straight(res["plan"], res["E_dur"], res["G_dur"])
@@ -802,7 +833,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         meta = dict(job.mkv_ids or ())
         if job.mkv_title.strip():
             meta["title"] = job.mkv_title.strip()
-        O.mux_mkv(video_info, audio_files, eng_off, final, plan, sub_files, chap, progress=lambda f: T.update(f), meta=meta, leads=leads)
+        plan = _join(job, video_info, audio_files, eng_off, final, plan, sub_files, chap, T, meta, leads, tmp, stem, log, warns)
         T.update(1.0)
 
     # --- Kontrolle der fertigen Datei, unbenutzte Teile, Ampel ---------------

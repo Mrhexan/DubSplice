@@ -119,6 +119,16 @@ class Gleichstand(Fall):
         self.assertIn("Wikipedia DE: keine Antwort", notes)
 
 
+class Tonformat(Fall):
+    def test_passend_zum_geraet_und_zur_quelle(self):
+        from dubsync import output as O
+        q = lambda c, n=2: dict(codec=c, channels=n)
+        self.assertEqual([O.FORMATS[O.resolve_format(d, q("mp2"))]["codec"] for d in O.DEVICES], ["ac3", "flac", "aac"])
+        auto = lambda *a: O.FORMATS[O.resolve_format(O.SAME_AS_GERMAN, q(*a))]["codec"]
+        self.assertEqual([auto("mp2"), auto("wmav2"), auto("truehd", 8), auto("eac3", 6), auto("pcm_s16le")], ["ac3", "ac3", "flac", "eac3", "pcm_s24le"])
+        self.assertTrue(set(O.DEVICES) <= set(WA.CHOICES["fmt"]))
+
+
 class Drift(Fall):
     def test_zufall_ist_keine_drift(self):
         """Umgeschnittener Film: Jedes Stück hat seinen eigenen Versatz, dazwischen gibt es keine echte Steigung."""

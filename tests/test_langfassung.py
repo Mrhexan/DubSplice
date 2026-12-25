@@ -88,6 +88,85 @@ class LangeFassung(Fall):
             p, q = y[int(at * 8000):int((at + 2) * 8000)], z[int((at - 0.1) * 8000):int((at + 2.1) * 8000)]
             self.assertLess(abs(int(np.argmax(np.correlate(q, p, "valid"))) - 800), 120, at)
 
+    def test_kurze_fassung(self):
+        """Die Stelle im Original verschwindet samt Bild, geschnitten am Kamerawechsel."""
+        F, cuts = self.bilder()
+        en, de = film(4)
+        a, b = cuts[9], cuts[12]
+        self.datei("Film.mkv", F, [de[:150 * SR], en[:150 * SR]])
+        adj = self.datei("alt.mkv", F[:50], [de[:2 * SR]])
+        with open(self.path("Film.dubsync.json"), "w", encoding="utf-8") as f:          # der Ton wechselt etwas neben dem Bild
+            json.dump(dict(job=dict(en_path="weg", en_track=0, de_path=adj, de_track=0, adj_lang="de"), ratio=[1, 1], E_dur=150.0, G_dur=140.0,
+                           segs=[dict(src="de", a=0.0, b=a / FPS + 0.3, d=0.0), dict(src="en", a=a / FPS + 0.3, b=b / FPS - 0.2), dict(src="de", a=b / FPS - 0.2, b=150.0, d=-5.0)]), f)
+        r = LC.shorten(self.path("Film.dubsync.json"))
+        X, W = self.lesen(r["out"]), np.delete(F, np.r_[a:b], 0)
+        W = W.reshape(len(W), 6, 15, 8, 20).mean((2, 4)).reshape(len(W), 48)
+        self.assertEqual(len(X), len(W))
+        self.assertLess(np.quantile(np.abs(X - W).mean(1), 0.99), 4)
+        self.assertIn("1 Stelle im Original herausgenommen", LC.told(r))
+        y, z = ff.read_all_mono(r["out"], 0, 8000), ff.read_all_mono(self.path("Film.mkv"), 0, 8000)
+        at, src = 100, 100 + (b - a) / FPS
+        self.assertLess(abs(int(np.argmax(np.correlate(z[int((src - 0.1) * 8000):int((src + 2.1) * 8000)], y[at * 8000:(at + 2) * 8000], "valid"))) - 800), 40)
+
+    def test_gestoertes_bild_ersetzen(self):
+        """Das Bild der Referenz bleibt 12 s stehen, die andere Fassung läuft dort weiter (blasser und mit anderem Versatz)."""
+        F, _ = self.bilder()
+        en, de = film(4)
+        kaputt = F.copy()
+        kaputt[60 * FPS:72 * FPS] = F[60 * FPS]
+        self.datei("Film.mkv", kaputt, [de[:150 * SR], en[:150 * SR]])
+        blass = (np.concatenate([F[:50], F]).astype(float) * 0.7 + 40).round().astype(np.uint8)
+        adj = self.datei("alt.mkv", blass, [np.concatenate([de[:2 * SR], de[:150 * SR]])])
+        with open(self.path("Film.dubsync.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(job=dict(en_path="weg", en_track=0, de_path=adj, de_track=0, adj_lang="de"), ratio=[1, 1], E_dur=150.0, G_dur=152.0, segs=[dict(src="de", a=0.0, b=150.0, d=2.0)]), f)
+        r = LC.mend(self.path("Film.dubsync.json"))
+        (u, v), = r["spans"]
+        self.assertAlmostEqual(u, 60, delta=0.6)
+        self.assertAlmostEqual(v, 72, delta=0.6)
+        X = self.lesen(r["out"])
+        W = F.reshape(len(F), 6, 15, 8, 20).mean((2, 4)).reshape(len(F), 48)
+        self.assertLessEqual(abs(len(X) - len(W)), 1)
+        self.assertLess(np.quantile(np.abs(X[:len(W)] - W[:len(X)]).mean(1), 0.98), 7)
+        self.assertIn("Der Ton ist unverändert", LC.told(r))
+
+    def test_untertitel_fuer_stellen_im_original(self):
+        """Nur dort, wo der Film im Original läuft. Vorhandene deutsche Untertitel gehen vor, sonst wird der Originaltext übersetzt."""
+        from unittest import mock
+        from dubsync import gapsubs as GS
+        en, de = film(4)
+        w = [write(self.path(n), x) for n, x in (("d.flac", de), ("e.flac", en))]
+
+        def srt(name, word):
+            with open(self.path(name), "w", encoding="utf-8") as f:
+                f.write("\n".join(f"{k}\n00:0{k * 5 // 60}:{k * 5 % 60:02d},000 --> 00:0{k * 5 // 60}:{k * 5 % 60 + 2:02d},000\n{word} {k}\n" for k in range(1, 29)))
+            return self.path(name)
+
+        def movie(lang, word):
+            ffmpeg("-i", w[0], "-i", w[1], "-i", srt("s.srt", word), "-f", "lavfi", "-t", "150", "-i", "color=s=64x36:r=5", "-map", "3:v", "-map", "0:a", "-map", "1:a", "-map", "2:s", "-c:v", "libx264", "-c:a", "flac",
+                   "-c:s", "srt", "-metadata:s:a:0", "language=ger", "-metadata:s:a:1", "language=eng", "-metadata:s:s:0", "language=" + lang, self.path("Film.mkv"))
+        segs = [dict(src="de", a=0.0, b=40.0, d=0.0), dict(src="en", a=40.0, b=51.0), dict(src="de", a=51.0, b=150.0, d=0.0)]
+        p = self.path("Film.dubsync.json")
+
+        def project(s):
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(dict(job=dict(ref_lang="en", adj_lang="de"), segs=s), f)
+        project(segs)
+        movie("ger", "Zeile")
+        r = GS.build(p)
+        with open(r["out"], encoding="utf-8") as f:
+            t = f.read()
+        self.assertEqual((os.path.basename(r["out"]), r["lines"], [f"Zeile {k}" in t for k in (7, 8, 9, 10, 11)]), ("Film.de.forced.srt", 3, [False, True, True, True, False]))
+        movie("eng", "Line")
+        with mock.patch.object(GS.TR, "translate", side_effect=lambda x, *a, **k: ([y.replace("Line", "Übersetzt") for y in x], "Probe")) as m:
+            r = GS.build(p)
+        self.assertEqual(m.call_args.kwargs["source"], "en")
+        with open(r["out"], encoding="utf-8") as f:
+            self.assertIn("Übersetzt 9", f.read())
+        self.assertIn("3 Untertitel für 1 Stelle", GS.told(r))
+        project(segs[:1])
+        with self.assertRaisesRegex(ValueError, "Untertitel braucht er nicht"):
+            GS.build(p)
+
     def test_nichts_einzusetzen(self):
         F, _ = self.bilder()
         en, de = film(4)

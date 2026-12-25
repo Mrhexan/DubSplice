@@ -25,7 +25,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, techinfo as TI, titles as TT, transcript as TS, translate as TR
+from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, gapsubs as GS, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, techinfo as TI, titles as TT, transcript as TS, translate as TR
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
@@ -636,11 +636,24 @@ class Queue:
 
         def run(P):
             try:
-                r = LC.build(e["project"], sure=bool(q.get("sure")), say=P, around=2.0 if q.get("scenes") else None)
+                r = LC.shorten(e["project"], say=P) if q.get("what") == "short" else LC.mend(e["project"], say=P) if q.get("what") == "mend" else LC.build(e["project"], sure=bool(q.get("sure")), say=P, around=2.0 if q.get("scenes") else None)
             except ValueError as x:
                 raise D.DvdError(str(x)) from None
             return dict(name=os.path.basename(r["out"]), text=LC.told(r))
         self._side_start("Lange Fassung", run)
+
+    def gapsubs_start(self, q):
+        """Untertitel für Stellen im Original, zu einem fertigen Film."""
+        e = _past(q)
+        if not e["has_project"]:
+            raise Problem("Zu diesem Film gibt es keine Projektdatei mehr.")
+
+        def run(P):
+            try:
+                return dict(text=GS.told(GS.build(e["project"], None, _keys().get("deepl", ""), P, self.say)))
+            except (ValueError, LookupError) as x:
+                raise D.DvdError(str(x)) from None
+        self._side_start("Untertitel", run)
 
     def join_start(self, path):
         """Alle Teile einer mehrteiligen Aufnahme (CD1, CD2 …) verbinden. Ergebnis: Pfad der neuen Datei."""
@@ -1912,12 +1925,34 @@ def _past(q):
     return e
 
 
+def _other_clip(e, t, ear):
+    """Dieselbe Stelle in der anderen Fassung, mit ihrem eigenen Bild und Ton"""
+    if not e["has_project"]:
+        raise Problem("Zu diesem Film gibt es keine Projektdatei mehr.")
+    with open(e["project"], encoding="utf-8") as f:
+        d = json.load(f)
+    p, k = d["job"]["de_path"], int(d["job"]["de_track"])
+    if not os.path.isfile(p):
+        raise Problem("Die andere Fassung liegt nicht mehr dort.")
+    s = next((s for s in d["segs"] if s["src"] == "de" and s["a"] <= t < s["b"]), None)
+    if s is None:
+        raise Problem("Diese Stelle gibt es in der anderen Fassung nicht.")
+    i = ff.probe(p)
+    ear = {k_: v for k_, v in ear.items() if k_ != "ch"}
+    try:
+        return DO.clip(p, k, (t + s["d"]) * d["ratio"][1] / d["ratio"][0] + i["audio"][k]["start_time"] - i["start_time"], **ear)
+    except (DO.DoctorError, IndexError) as x:
+        raise Problem(str(x)) from None
+
+
 def _history_clip(q):
     """Eine Stelle eines fertigen Films als kurzes Video, mit der neuen oder der Originalspur."""
     e = _past(q)
     t = float(q.get("t") or 0) - float(e.get("start") or 0)
     if not 0 <= t <= e["dur"] + 1:
         raise Problem("Diese Stelle gehört nicht mehr zur fertigen Datei.")
+    if q.get("which") == "other":
+        return _other_clip(e, float(q.get("t") or 0), _ear(q))
     try:
         dub, orig = DO.tracks(ff.probe(e["output"]))
         return DO.clip(e["output"], orig if q.get("which") == "orig" and orig is not None else dub, t, **_ear(q))
@@ -2038,6 +2073,7 @@ ROUTES = {
     ("POST", "watch"): lambda s, q: s.queue.watch_set(q),
     ("POST", "server"): lambda s, q: _server(q),
     ("POST", "hours"): lambda s, q: s.queue.set_hours(q),
+    ("POST", "gapsubs"): lambda s, q: s.queue.gapsubs_start(q),
     ("POST", "long"): lambda s, q: s.queue.long_start(q),
     ("POST", "cuts"): lambda s, q: s.queue.cuts_start(q),
     ("POST", "join"): lambda s, q: s.queue.join_start(q.get("path")),

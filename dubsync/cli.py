@@ -32,6 +32,10 @@ def main(argv=None):
         return doctor_folder(argv[1:])
     if argv and argv[0] == "--repair":
         return repair(argv[1:])
+    if argv and argv[0] == "--gap-subs":
+        return gap_subs(argv[1:])
+    if argv and argv[0] in ("--short-cut", "--mend-picture"):
+        return other_cut(argv[0], argv[1:])
     if argv and argv[0] == "--long-cut":
         return long_cut(argv[1:])
     if argv and argv[0] == "--cut-report":
@@ -84,6 +88,7 @@ def main(argv=None):
     ap.add_argument("--boost", type=boost, default="", metavar="max|ref|lufs-23|DB",
                     help="Lautstärke der neuen Spur: max = so laut wie ohne Übersteuern möglich, ref = wie die Referenz, lufs-23 = Zielwert, oder dB")
     ap.add_argument("--format", default="Wie anzupassende Spur (automatisch)", help="Tonformat, zum Beispiel FLAC, AC3 oder AAC")
+    ap.add_argument("--device", choices=["tv", "player", "mobile"], help="statt --format: Tonformat passend zum Abspielgerät (tv = Fernseher und Soundbar, player = Computer und Mediaplayer, mobile = Handy, Tablet, Browser)")
     ap.add_argument("--ref-lang", default="en", help="Sprache der Referenz")
     ap.add_argument("--adj-lang", default="de", help="Sprache der anzupassenden Fassung")
     ap.add_argument("--channels", default="auto", help="auto, stereo, 5.1, 7.1 oder mono")
@@ -178,6 +183,8 @@ def main(argv=None):
             ap.exit(2, f"{e}\n")
         a.out_name = a.out_name or s["name"]
         print(f"Name: {a.out_name}" + (f"  (unbekannt und deshalb nicht im Namen: {', '.join(s['missing'])})" if s["missing"] else ""))
+    if a.device:
+        a.format = list(O.DEVICES)[["tv", "player", "mobile"].index(a.device)]
     job = Job(match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, de_more=tuple(_version(x) for x in a.de_more), container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, manifest=a.manifest, channel_map=a.channel_map, azimuth=a.azimuth, dub_subs=a.dub_subs, trim=a.trim, keep_langs=a.keep_langs, gentle=a.gentle, restore=a.restore, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
               fmt=a.format, channels=a.channels, bitrate=a.bitrate, mux_mkv=not a.no_mkv,
               speech_cuts=not a.no_speech, speech_ext_s=a.ext, whisper_model=a.whisper_model,
@@ -401,6 +408,62 @@ def repair(argv):
     except RuntimeError as e:
         print(str(e).splitlines()[0])
         return 1
+    return 0
+
+
+def gap_subs(argv):
+    """dubsync --gap-subs PROJEKT.dubsync.json [de] – Untertitel für die Stellen, die im fertigen Film im Original laufen, als eigene Datei daneben.
+    Mit der Umgebungsvariable DEEPL_KEY übersetzt DeepL, sonst der eigene Rechner."""
+    from . import gapsubs as GS
+    if len(argv) not in (1, 2) or not os.path.isfile(argv[0]):
+        print(gap_subs.__doc__)
+        return 2
+    last = [""]
+
+    def say(f, t=""):
+        if t and t != last[0]:
+            last[0] = t
+            print(f"[{f * 100:3.0f}%] {t}", flush=True)
+    try:
+        r = GS.build(argv[0], argv[1] if len(argv) > 1 else None, os.environ.get("DEEPL_KEY", ""), say, print)
+    except (RuntimeError, ValueError, KeyError, OSError, LookupError) as e:
+        print(str(e).splitlines()[0])
+        return 1
+    print(GS.told(r) + "\n" + r["out"])
+    return 0
+
+
+def other_cut(what, argv):
+    """dubsync --short-cut PROJEKT.dubsync.json (Film ohne die Stellen, die im Original laufen) |
+    --mend-picture PROJEKT.dubsync.json [VON-BIS …] (gestörtes Bild durch das der anderen Fassung ersetzen, Zeiten wie 0:32:24-0:32:36, ohne Angabe sucht DubSplice).
+    Beides schreibt eine neue Datei neben den Film und kodiert das Bild neu."""
+    from . import longcut as LC
+
+    def secs(t):
+        v = 0.0
+        for x in t.split(":"):
+            v = v * 60 + float(x.replace(",", "."))
+        return v
+    try:
+        spans = [tuple(secs(t) for t in x.split("-")) for x in argv[1:]]
+        ok = argv and os.path.isfile(argv[0]) and all(len(x) == 2 for x in spans) and (not spans or what == "--mend-picture")
+    except ValueError:
+        ok = False
+    if not ok:
+        print(other_cut.__doc__)
+        return 2
+    last = [""]
+
+    def say(f, t=""):
+        if t and t != last[0]:
+            last[0] = t
+            print(f"[{f * 100:3.0f}%] {t}", flush=True)
+    try:
+        r = LC.shorten(argv[0], say=say) if what == "--short-cut" else LC.mend(argv[0], spans or None, say=say)
+    except (RuntimeError, ValueError, KeyError, OSError) as e:
+        print(str(e).splitlines()[0])
+        return 1
+    print(LC.told(r) + "\n" + r["out"])
     return 0
 
 

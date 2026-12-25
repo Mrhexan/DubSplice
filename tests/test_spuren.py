@@ -1,7 +1,7 @@
 """Spuren, Kennzeichen, Namen, Kapitel: Beim Zusammenfügen darf nichts verloren gehen."""
 import json
 import subprocess
-from unittest import main
+from unittest import main, mock
 
 from hilfe import Fall, O, ff, ffmpeg, rich_file
 from dubsync import cli, filecheck as FC, pipeline as PL, techinfo as TI
@@ -22,6 +22,21 @@ class Spuren(Fall):
         plan = O.plan_tracks(self.info, self.new, subs, **k)
         O.mux_mkv(self.info, self.new, 0.0, self.path("z.mkv"), plan, subs)
         return self.path("z.mkv")
+
+    def test_zusammenfuegen_scheitert(self):
+        """Zweiter Versuch mit neu verpacktem Bild. Geht auch der nicht, bleibt die fertige Tonspur."""
+        from types import SimpleNamespace as N
+        echt, plan, log, warns = O.mux_mkv, O.plan_tracks(self.info, self.new, ()), [], []
+        args = (N(out_dir=self.dir), self.info, self.new, 0.0, self.path("z.mkv"), plan, (), None, N(update=lambda *a: None), None, None, self.dir, "Film", log.append, warns)
+        fehler = RuntimeError("ffmpeg-Fehler:\nkaputt")
+        with mock.patch.object(O, "mux_mkv", side_effect=[fehler, mock.DEFAULT], wraps=echt):
+            klein = PL._join(*args)
+        i = ff.probe(self.path("z.mkv"))
+        self.assertEqual((len(i["video"]), len(i["audio"]), len(klein[0])), (1, 1, 1))
+        self.assertIn("neu verpackt", warns[0])
+        with mock.patch.object(O, "mux_mkv", side_effect=fehler), self.assertRaisesRegex(RuntimeError, "Tonspur ist gerettet"):
+            PL._join(*args)
+        self.assertEqual(ff.probe(self.path("Film.ger.flac"))["audio"][0]["codec"], "flac")
 
     def test_zuschneiden(self):
         """Fremder Anfang fällt weg, ohne Neukodieren und ohne den Ton zu verschieben."""
