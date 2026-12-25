@@ -675,7 +675,7 @@ def _pool_sound(res, sound, log):
         done = {f[0] for f in fixed}
         fixed += [f for f in weak if f[2] - f[1] < 30 and {f[0] - 1, f[0] + 1} <= done]        # zwischen zwei berichtigten Nachbarn
     if not fixed:
-        return
+        return 0
     secs, far = sum(y - x for _, x, y, _ in fixed), max(abs(plan[k]["d_fine"] - d) for k, _, _, d in fixed)
     split = []
     for k, p in enumerate(plan):
@@ -709,6 +709,7 @@ def _pool_sound(res, sound, log):
     res["plan"] = out
     log(f"Ton über mehrere Minuten ausgewertet: Er folgt den kleinen Bildsprüngen nicht. {len(fixed)} Stück(e), zusammen {secs / 60:.0f} min, um bis zu "
         f"{far * 1000:.0f} ms berichtigt.")
+    return len(fixed)
 
 
 COPY_SPREAD = 0.010     # s: bis zu so kleine Schwankungen im Versatz sind unhörbar und kein Grund, neu zu kodieren

@@ -82,5 +82,21 @@ class Doctor(Fall):
         self.assertTrue(DO.clip(self.path("spaet.mka"), 0, 20.0).startswith(b"\x00\x00\x00"))
 
 
+class UeberMinuten(Fall):
+    def test_schwacher_ton_mit_versatz(self):
+        """Kaum gemeinsame Geräusche: Kurze Stücke ergeben nichts, über Minuten zeigt sich der Versatz in der Mitte des Films."""
+        r, n = np.random.default_rng(8), 600 * 8000
+        gemeinsam, a, b = (np.convolve(r.standard_normal(n), [1, -0.6], "same").astype(np.float32) for _ in range(3))
+        O, D = 0.17 * gemeinsam + a, b.copy()
+        for u, w, d in ((0, 200, 0), (200, 400, 1200), (400, 600, 0)):
+            u, w = u * 8000, w * 8000
+            D[u + d:w + d] += 0.17 * gemeinsam[u:w][:len(D[u + d:w + d])]
+        self.assertEqual(DO._agree(DO._offsets(D, O, 200.0, lambda f: None)), [])
+        got = DO._over_minutes(D, O, 600.0, [])
+        self.assertTrue(any(abs(o - 0.15) < 0.003 and 180 <= u and w <= 420 for u, w, o, _ in got), got)
+        self.assertTrue(all(min(abs(o), abs(o - 0.15)) < 0.003 for _, _, o, _ in got), got)
+        self.assertEqual(DO._over_minutes(D, b[::-1].copy(), 600.0, []), [])
+
+
 if __name__ == "__main__":
     main()

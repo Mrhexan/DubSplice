@@ -185,6 +185,11 @@ def _grade(job, final, dub, res, log, T):
         ff.dbg(f"[Doctor] keine Note: {e}")
         return None
     log(f"Dub Doctor: {r['total']} von 100, {r['grade']} (" + ", ".join(f"{p['name']} {p['points'] if p['points'] is not None else '–'}" for p in r["parts"]) + ")")
+    # Die Zuordnung prüft sich mit ihren eigenen Annahmen. Was an der fertigen Datei nicht passt, gehört deshalb auch in die Befunde
+    for x in r.get("items") or []:
+        if x["part"] == "Synchronität" and "liegt" in x["title"] and x["level"] >= DG.LISTEN:
+            log(f"Nachgemessen an der fertigen Datei: {x['title']} ({DG.where(x['places'])})" if x["places"] else f"Nachgemessen an der fertigen Datei: {x['title']}")
+            res["diagnose"].insert(0, {k: x[k] for k in ("level", "title", "cause", "advice", "places")})
     if r["total"] < 70:
         weak = sorted((p for p in r["parts"] if p["points"] is not None), key=lambda p: p["points"])[:2]
         res["diagnose"].insert(0, dict(level=DG.ACT if r["total"] < 50 else DG.LISTEN, title=f"Der fertige Film bekommt nur {r['total']} von 100 Punkten", places=[],
@@ -383,7 +388,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                 _fill_by_picture(res, log)
             _confirm_by_sound(res, sound, log)
             _ask_neighbours(res, sound, log)
-            _pool_sound(res, sound, log)
+            for _ in range(3):                              # nach dem Berichtigen zeigen sich manchmal weitere Stellen
+                if not _pool_sound(res, sound, log):
+                    break
         if not lossy and not straight:
             _keep_sentences(res, sound, log)
         taken = False

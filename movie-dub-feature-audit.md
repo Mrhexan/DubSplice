@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 13 | 0 | 3 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (34) | 8 | 2 | 24 | – |
+| Teil M, als Nächstes (35) | 8 | 3 | 24 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -433,7 +433,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Filmbestand über mehrere Ordner und Festplatten merken (SQLite): Pfade, Länge, Spuren, Sprachen, Fingerabdruck des Tons | Implementiert | stock.py read, search; cli.py --stock-read, --stock-list; webapp.py stock_start; Test: tests/test_bestand.py | Nur Neues wird gelesen, Umbenanntes wiedererkannt, abgezogene Platten bleiben durchsuchbar. Auch DVD- und Blu-ray-Ordner, keine ISO-Dateien. Etwa drei Sekunden und 0,4 MB je Film | – |
 | Daraus Paare vorschlagen: „Diese Datei (bestes Bild, Englisch) und diese (Deutsch) ergeben Film XY mit beiden Tonspuren“ | Implementiert | stock.py pairs, compare; cli.py --stock-pairs; Test: tests/test_bestand.py | An 36 echten Dateien alle 10 Paare gefunden, keines falsch (echte ab 10 Treffer, fremde höchstens 1). Fassungen ohne gemeinsamen Ton nur mit der langsamen Suche am Bild und nur bei gleichem Jahr im Namen. Titel noch nicht aus der Filmdatenbank | – |
 | Titel im Filmbestand über die frei ladbaren IMDb-Listen zuordnen (Originaltitel, Titel je Land, Jahr, Laufzeit), ohne Internet | Nicht implementiert | stock.py describe über library.py, titles.py | „Im Namen des Mörders“ und „The Apostate“ wären sofort als derselbe Film erkannt. Nur für private Nutzung frei, deshalb lädt jeder die Listen selbst. Bei Kürzeln entscheidet weiter der Ton. Für die OFDb ist weder eine offizielle Schnittstelle noch ein Download bekannt, höchstens ein Link zur Suche | mittel |
-| Synchronität jedes fertigen Films unabhängig nachmessen und Abweichungen von selbst berichtigen | Nicht implementiert | refine.py _pool_sound, doctor.py | Die eingebaute Kontrolle misst mit denselben Annahmen wie die Zuordnung und übersah einmal 0,26 s. Nötig ist eine zweite Messung an der fertigen Datei, über Minuten zusammengezählt | hoch |
+| Synchronität jedes fertigen Films unabhängig nachmessen und Abweichungen von selbst berichtigen | Teilweise | doctor.py _over_minutes; pipeline.py _grade; refine.py _pool_sound; Test: tests/test_doctor.py UeberMinuten | Misst an der fertigen Datei auch dort, wo kurze Stücke nichts hergeben (bei zwei Filmen 82 statt 38 und 67 statt 5 % der Laufzeit) und nennt die Stellen. Berichtigt wird vor dem Schreiben mehrfach, nach dem Schreiben noch nicht | mittel |
 | Szenen ohne Synchronton automatisch untertiteln | Nicht implementiert | translate.py, transcript.py, Forced-Untertitel | Macht auch stark gekürzte Fassungen anschaubar. Übersetzung und Forced-Untertitel gibt es schon, es fehlt der Ablauf in einem Schritt | hoch |
 | Nachtlauf: alle vorgeschlagenen Paare rechnen, morgens eine Übersicht mit Noten | Nicht implementiert | stock.py pairs, webapp.py pairs_add | Nur sichere Paare, mit Grenze für Speicherplatz und Rechenzeit | hoch |
 | Fertige Filme von selbst in den Filmbestand aufnehmen und melden, wenn ein passender Ton oder ein besseres Bild auftaucht | Nicht implementiert | stock.py | Bekannte Ordner beim Start auffrischen, Neues mit allem Bekannten vergleichen | mittel |
@@ -441,6 +441,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Tonformat passend zum Abspielgerät wählen | Nicht implementiert | output.py, release.py | FLAC bleibt auf manchen Fernsehern stumm. Ein Profil je Gerät genügt | mittel |
 | Zwischen Referenz, anderer Fassung und fertigem Film an derselben Stelle umschalten | Nicht implementiert | web/app.js, compare.py | Heute nur für den Ton und für Standbilder | mittel |
 | Im Filmbestand vor defekten Dateien warnen und zeigen, wo eine bessere Fassung liegt | Nicht implementiert | stock.py, archive.py | Lesefehler fallen beim Einlesen schon auf, werden aber nicht gemerkt | mittel |
+| Prognose vor dem Rechnen: Wie viel wird Deutsch, wie viele Wechsel, lohnt es sich? | Nicht implementiert | align.py check_pair, coarse_offsets | Fall aus der Praxis: 92 von 139 Minuten blieben im Original, das zeigte sich erst nach einer halben Stunde | hoch |
 | Fassungsvergleich im Filmbestand: Welche Datei ist die längste, die schärfste, die mit dem besten Ton? | Nicht implementiert | stock.py, picture.py, quality.py | Hätte die längere VHS von selbst gemeldet | hoch |
 | Serienfolgen in den Filmbestand aufnehmen | Nicht implementiert | stock.py find lässt sie aus, season.py | Folge und Staffel müssten mit in den Vergleich | mittel |
 | Eingesetztes Bild alter Bänder entrauschen und nachschärfen | Nicht implementiert | longcut.py _video | Damit Wechsel zwischen DVD und VHS weniger auffallen. Nicht zu stark, sonst wirkt es künstlich | mittel |

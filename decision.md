@@ -367,6 +367,11 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Nicht gewählt:** Nur die eingesetzten Szenen kodieren und den Rest kopieren. Die Nähte wären bei DVD-Bild nicht sauber möglich.
 - **Preis:** Dauert ungefähr so lange wie die Anpassung selbst, und im eingesetzten Teil gibt es keinen Originalton.
 
+### 61. Der fertige Film wird mit anderen Mitteln gemessen als die Zuordnung
+26.12.2026
+- **Lage:** Die eingebaute Kontrolle meldete „alles passt“, obwohl der Ton sechs Minuten lang 0,26 s zu spät lag. Sie prüft, ob geschrieben wurde, was geplant war, nicht ob der Plan stimmt.
+- **Entscheidung:** Der Dub Doctor misst an der fertigen Datei, neu auch über anderthalb Minuten zusammengezählt. Findet er einen Versatz, steht das mit Zeitangabe in den Befunden des Auftrags, unabhängig von der Gesamtnote.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

@@ -128,6 +128,37 @@ def _agree(off):
     return [(x["t0"], x["t1"] + 8, float(np.median(x["o"])), len(x["o"])) for x in out if len(x["o"]) >= 4]
 
 
+def _over_minutes(D, O, dur, known, win=90.0, hop=30.0):
+    """Lage dort messen, wo kurze Stücke nichts hergeben: gemeinsame Geräusche über anderthalb Minuten zusammengezählt. known: schon sicher gemessene
+    Bereiche. Rückgabe wie _agree. Unabhängig von der Zuordnung, denn gemessen wird nur an der fertigen Datei."""
+    from . import track as TK
+    got = TK.measure(O, D, [(2.0, dur - 2, 0.0)], reach=0.6)[0]
+    if got is None:
+        return []
+    ts, C = got
+    K = np.hanning(11)[1:-1]
+    V = np.stack([np.convolve(r, K / K.sum(), "same") for r in np.clip(C - TK.FLOOR, 0, TK.TOP)])
+    mid, c, out = V.shape[1] // 2, ts + TK.WIN / 2, []
+    for t in np.arange(0, dur - win / 2, hop):
+        rows = (c >= t) & (c < t + win)
+        if rows.sum() < 0.4 * win / TK.HOP or sum(max(0.0, min(w, t + win) - max(u, t)) for u, w, *_ in known) > win / 3:
+            continue
+        s = V[rows].sum(0)
+        m = np.median(s)
+        z = (s - m) / (1.4826 * np.median(np.abs(s - m)) + 1e-9)
+        i = int(z.argmax())
+        rest = max(z[:max(0, i - 25)].max(initial=0), z[i + 26:].max(initial=0))
+        if z[i] < 5.5 or z[i] < 1.5 * rest:
+            continue
+        o = (i - mid) / 1000
+        if out and t <= out[-1][1] and abs(o - out[-1][2]) < 0.02:
+            u, w, p, k = out[-1]
+            out[-1] = (u, t + win, (p * k + o * 6) / (k + 6), k + 6)
+        else:
+            out.append((t, t + win, o, 6))
+    return out
+
+
 def _foreign(D, O, pO):
     """Stellen, an denen in der neuen Spur der Originalton mitsamt Stimmen läuft: [(von, bis)]."""
     W, M = 2 * SR, SR // 50
@@ -312,6 +343,7 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
         P(0.45, "Lage der Tonspur wird gemessen")
         raw = _offsets(D, O, min(sec, len(O) / SR), lambda f: P(0.45 + 0.35 * f, "Lage der Tonspur wird gemessen"))
         good = _agree(raw)
+        good = sorted(good + _over_minutes(D, O, min(sec, len(O) / SR), good))
         n_ok = sum(k for *_, k in good)
         if n_ok < 12:
             pts["Synchronität"] = None
