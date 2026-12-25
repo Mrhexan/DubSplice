@@ -31,6 +31,7 @@ DubSync setzt die Tonspur einer Filmfassung (meist Deutsch) auf das Bild einer a
 ./DubSync_starten.command --nur-einrichten      # .venv anlegen
 .venv/bin/python tests                          # alle Tests, Dateien laufen gleichzeitig
 .venv/bin/python tests sync doctor              # nur einzelne Gruppen
+.venv/bin/python tools/tempo.py                # Messstand: wie schnell?
 .venv/bin/python tools/genauigkeit.py           # Messstand: wie genau wird zugeordnet?
 .venv/bin/python -m dubsync --help              # Kommandozeile
 .venv/bin/python -m dubsync --doctor film.mkv   # fertigen Film prüfen
@@ -56,6 +57,18 @@ cli.py ───────────┘
 
 **Ablauf eines Auftrags** in `pipeline._run_job`: Dateien prüfen und Sprache hören, Ton und Bild einlesen, grobe Zuordnung (`_analyze`), Feinabgleich (`_fine`), Nachführung und Gegenproben (`_follow_*`, `_confirm_by_sound`, `_ask_neighbours`), Schnittliste (`_segments_sec`), Prüfpunkte (`checks.py`), Übergänge in Sprechpausen, Kontrolle durch den Benutzer, Schreiben (`_assemble`), Zusammenfügen (`output.py`), Schlusskontrolle (`_verify_output`), Diagnose und Bericht.
 
+`pipeline.py` ruft die Schritte nur auf. Sie stehen in eigenen Dateien und hängen in eine Richtung voneinander ab, Kreise sind nicht erlaubt:
+
+| Schritt | Datei |
+|---|---|
+| Einstellungen, Namen, Fortschritt | `jobs.py` (hängt von nichts ab) |
+| Grob und fein zuordnen | `align.py`, danach `refine.py` für Sprünge, wandernden Ton und Zweifelsfälle |
+| Schnittliste, Übergänge, Kontrolle | `cutlist.py` |
+| Neue Spur schreiben | `assemble.py` |
+| Hörproben für die Kontrolle | `listening.py` |
+| Schlusskontrolle | `verify.py` |
+| Projektdatei | `project.py` |
+
 | Bereich | Dateien |
 |---|---|
 | Zuordnen | `analysis.py` (Ton), `video.py` (Bild), `track.py` (wandernder Ton), `losses.py` (fehlender Ton), `anchor.py` (von Hand), `meaning.py` (Bedeutung) |
@@ -78,7 +91,8 @@ cli.py ───────────┘
 4. Test schreiben. Er muss ohne die Änderung durchfallen, sonst prüft er nichts.
 5. Oberfläche ansehen: hell, dunkel, 390 Pixel breit.
 6. `README.md`, `LIESMICH.txt`, `movie-dub-feature-audit.md` und bei Grundsätzlichem `decision.md` nachführen.
-7. **Alle** Tests laufen lassen, nach der *letzten* Änderung. Dann App bauen.
+7. Die Tests laufen nach jedem Hochladen auch bei GitHub unter Windows, Linux und Mac (`.github/workflows/tests.yml`). Schlägt dort etwas fehl, zuerst das beheben.
+8. **Alle** Tests laufen lassen, nach der *letzten* Änderung. Dann App bauen.
 
 ## Stolperfallen
 

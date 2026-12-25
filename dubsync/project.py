@@ -1,0 +1,143 @@
+"""Gespeicherte Analysen (.dubsync.json), von Hand geänderte Schnittlisten, übertragene Untertitel."""
+import json
+import os
+import time
+from dataclasses import asdict
+from fractions import Fraction
+
+from . import checks as CK
+from .cutlist import _loud_diffs, seg_gain
+
+
+PROJECT_VERSION = 1
+SEG_KEYS = ("src", "a", "b", "d", "key", "gain", "xf", "glitch", "bridge", "reorder", "keep_short", "err", "soft_in",
+            "run", "pid", "bid", "moved_in", "moved_out", "vmatch", "video_bad", "check", "level_jump", "manual", "edited_src", "anchor", "room")
+
+
+def _fileinfo(path):
+    try:
+        st = os.stat(path)
+        return dict(path=path, size=st.st_size, mtime=int(st.st_mtime))
+    except OSError:
+        return dict(path=path)
+
+
+def save_project(path, job, res, segs, warns):
+    import json
+    jd = asdict(job)
+    jd["deepl_key"] = ""
+    jd["project_file"] = ""
+    plan = [{k: p.get(k) for k in ("start", "end", "d", "d_fine", "ncc", "n_anchor", "by_picture", "by_sound", "d_spread_ms", "cut_in",
+                                    "cut_out", "reorder", "kind_in", "pid", "extra", "cut_video_ms")}
+            for p in res["plan"]]
+    data = dict(version=PROJECT_VERSION, program="DubSync", created=time.strftime("%Y-%m-%d %H:%M:%S"),
+                job=jd, sources=dict(en=_fileinfo(job.en_path), de=_fileinfo(job.de_path)),
+                ratio=[res["ratio"].numerator, res["ratio"].denominator], tempo_name=res.get("tempo_name"),
+                E_dur=res["E_dur"], G_dur=res["G_dur"], match_frac=res.get("match_frac"),
+                plan=plan, errors=res.get("errors", []), transitions=res.get("transitions", []),
+                segs=[{k: s_[k] for k in SEG_KEYS if k in s_} for s_ in segs], warns=warns,
+                base=[{k: s_[k] for k in SEG_KEYS if k in s_} for s_ in (res.get("base") or [])] or None,
+                checks=res.get("checks", []), edit_mode=bool(res.get("edit_mode")),
+                ampel=res.get("ampel"), different=res.get("different") or [], patched=bool((res.get("lost") or {}).get("spans")),
+                lost={k: res["lost"][k] for k in ("steps", "total")} if res.get("lost") else None)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1, default=float)
+
+
+def load_project(path, job, log, warns):
+    import json
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    if data.get("version") != PROJECT_VERSION:
+        raise RuntimeError("Projektdatei stammt aus einer anderen Programmversion.")
+    for k, cur in (("en", job.en_path), ("de", job.de_path)):
+        old = data["sources"].get(k, {})
+        now = _fileinfo(cur)
+        if old.get("size") and now.get("size") and old["size"] != now["size"]:
+            raise RuntimeError(f"Die Datei {os.path.basename(cur)} hat sich seit der Analyse geändert – "
+                               "bitte neu analysieren.")
+    res = dict(plan=data["plan"], ratio=Fraction(*data["ratio"]), tempo_name=data.get("tempo_name", ""),
+               E_dur=data["E_dur"], G_dur=data["G_dur"], match_frac=data.get("match_frac", 1.0),
+               errors=data.get("errors", []), transitions=data.get("transitions", []), speech_win={}, chunks=[],
+               base=data.get("base"), checks=data.get("checks") or [], edit_mode=data.get("edit_mode", False),
+               different=data.get("different") or [])
+    if data.get("lost"):
+        res["lost"] = dict(data["lost"], spans=data.get("patched"))
+    for L_, R_ in zip(data["segs"], data["segs"][1:]):          # Meldungen älterer Versionen, die keine sind
+        if CK.goes_on(L_, R_):
+            R_.pop("level_jump", None)
+    warns += [w for w in data.get("warns", []) if w not in warns]
+    log(f"Projekt geladen ({data.get('created', '?')}): Analyse wird übernommen.")
+    return res, data["segs"]
+
+
+def fix_edited(segs, res, job):
+    """Nach Handänderungen: Lücken/Überlappungen schließen, fehlende Pegel und Überblendungen ergänzen."""
+    diffs, glob = _loud_diffs(res)
+    out = []
+    for s_ in sorted((dict(x) for x in segs if x["b"] - x["a"] > 1e-4), key=lambda x: x["a"]):
+        if out:
+            s_["a"] = out[-1]["b"]
+            if s_["b"] <= s_["a"] + 1e-4:
+                continue
+        out.append(s_)
+    if out:
+        out[0]["a"] = 0.0
+        out[-1]["b"] = max(out[-1]["b"], res["E_dur"])
+    for i, s_ in enumerate(out):
+        s_.setdefault("xf", job.xfade_ms / 1000)
+        if i == 0:
+            s_["xf"] = 0.0
+        if "gain" not in s_ or (s_.get("edited_src") and not s_.get("gain_manual")):
+            if s_["src"] == "en":          # wie _finalize: Pegelausgleich der Referenz an diese Fassung
+                g = seg_gain(res, out, i) if job.loudness else 0.0
+                s_["gain"] = g + job.extra_gain_db
+            else:
+                s_["gain"] = 0.0
+        if s_["src"] == "de" and "d" not in s_:
+            raise ValueError("deutsches Stück ohne Versatz")
+    for i in range(1, len(out)):              # Überblendung höchstens 90 % des kürzeren Nachbarn
+        lim = min(out[i - 1]["b"] - out[i - 1]["a"], out[i]["b"] - out[i]["a"])
+        out[i]["xf"] = max(0.0, min(out[i]["xf"], lim * 0.9))
+    return out
+
+
+def _to_samples(segs, SR):
+    for s_ in segs:
+        s_["n0"] = int(round(s_["a"] * SR))
+        s_["n1"] = int(round(s_["b"] * SR))
+        if s_["src"] == "de":
+            s_["src0"] = int(round((s_["a"] + s_["d"]) * SR))
+        else:
+            s_["src0"] = s_["n0"]
+    return segs
+
+
+def map_adj_cues(cues, segs, ratio, de_off):
+    """cues in Zeit der anzupassenden DATEI -> Zeit der Referenz-Spur (nur deutsche Stücke)."""
+    r = float(ratio)
+    out = []
+    for a, b, txt in cues:
+        ga, gb = (a - de_off) * r, (b - de_off) * r
+        pieces = []
+        for s_ in segs:
+            if s_["src"] != "de":
+                continue
+            lo, hi = s_["a"] + s_["d"], s_["b"] + s_["d"]
+            x0, x1 = max(ga, lo), min(gb, hi)
+            if x1 - x0 > 0.05:
+                pieces.append((x0 - s_["d"], x1 - s_["d"]))
+        if not pieces:
+            continue
+        pieces.sort()
+        merged = [list(pieces[0])]
+        for p0, p1 in pieces[1:]:
+            if p0 - merged[-1][1] < 0.3:
+                merged[-1][1] = max(merged[-1][1], p1)
+            else:
+                merged.append([p0, p1])
+        for p0, p1 in merged:
+            if p1 - p0 >= 0.3:
+                out.append((p0, p1, txt))
+    out.sort()
+    return out
