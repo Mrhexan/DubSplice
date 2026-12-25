@@ -135,6 +135,11 @@ def findings(job, res, segs, warns, rn, an):
             f"Die Fassung {an} hat dort ungefähr gleich viel Ton, er ließ sich aber nicht sicher zuordnen.",
             "Anhören und bei Bedarf von Hand zuordnen.", [(r["a"], r["b"]) for r in seen])
 
+    loose = res.get("loose") or []
+    if loose:
+        add(LISTEN, _n(len(loose), "Ein Bereich ließ", "{} Bereiche ließen") + " sich nicht genau messen", "Dort gab es weder gemeinsame Geräusche noch ein vergleichbares Bild, der Versatz ist geschätzt.",
+            "Auf die Lippen achten. Passen sie nicht, die Sätze dort von Hand zuordnen.", loose, ["Feinabgleich nicht möglich"])
+
     # --- Übergänge
     jump = [s["a"] for s in segs if s.get("level_jump") is not None]
     if jump:

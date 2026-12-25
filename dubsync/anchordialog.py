@@ -7,7 +7,7 @@ from tkinter import ttk
 
 from . import anchor as AN, branding as B, ff, theme as TH
 
-WHY = {"now": "wie jetzt", "speech": "gleicher Sprechrhythmus", "picture": "gleiches Bild"}
+WHY = {"now": "wie jetzt", "speech": "gleicher Sprechrhythmus", "picture": "gleiches Bild", "meaning": "gleiche Bedeutung"}
 
 
 def possible(data):
@@ -155,15 +155,16 @@ class AnchorDialog(tk.Toplevel):
         self._range()
         a, b = s
         self.now = offset_at(self.segs, (a + b) / 2)
-        self.state.config(text="Passende Stellen werden gesucht …")
+        self.state.config(text="Passende Stellen werden gesucht, auch nach der Bedeutung der Sätze. Das dauert einige Sekunden …")
         self.tree.delete(*self.tree.get_children())
-        self._run(lambda: AN.suggest(*sources(self.data), self.hold.voices, self.hold.sound, a, b, self.now, self.data["res"]["G_dur"]), self._found)
+        self._run(lambda: AN.suggest(*sources(self.data), self.hold.voices, self.hold.sound, a, b, self.now, self.data["res"]["G_dur"],
+                                    (self.data["job"].ref_lang, self.data["job"].adj_lang) if self.data.get("job") else None), self._found)
 
     def _found(self, items):
         self.items = items
         for i, x in enumerate(items):
             gap = self.now - x["d"]
-            self.tree.insert("", "end", iid=str(i), values=(WHY.get(x["why"], x["why"]), "–" if x["why"] == "now" else f"{abs(gap):.2f} s {'später' if gap > 0 else 'früher'}".replace(".", ","),
+            self.tree.insert("", "end", iid=str(i), values=(WHY.get(x["why"], x["why"]) + (" und gleiche Bedeutung" if x.get("also") else ""), "–" if x["why"] == "now" else f"{abs(gap):.2f} s {'später' if gap > 0 else 'früher'}".replace(".", ","),
                                                             "" if x["score"] is None else f"{x['score'] * 100:.0f} %"))
         self.tree.selection_set("1" if len(items) > 1 else "0")
         self.state.config(text="„Ansehen“ zeigt das Bild der Referenz mit dem vorgeschlagenen Ton." if len(items) > 1 else

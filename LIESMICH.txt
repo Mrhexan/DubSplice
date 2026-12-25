@@ -246,6 +246,10 @@ BEDIENUNG
      muss dafür nicht wiederholt werden.
    - Alten Ton auffrischen: mindert Rauschen, Brummen und Knackser der anzupassenden Spur.
      "Vorher" und "Nachher" spielen eine Hörprobe. Kostet je Film etwa zwei Minuten.
+   - Satz zuordnen: Kontrollfenster der App (Rechtsklick auf die Timeline oder Schaltfläche)
+     und Browser schlagen vor, wo ein Satz in der anderen Fassung liegt: nach Bild,
+     Sprechrhythmus und Bedeutung. Für die Bedeutung schreibt Whisper beide Fassungen mit
+     und übersetzt sie, das dauert einige Sekunden und bleibt auf diesem Rechner.
    - Untertitel der anzupassenden Fassung: wandern mit dem Ton mit, auch Bild-Untertitel von
      DVD und Blu-ray. Eine eigene SRT-Datei wird vorher am Sprechrhythmus geprüft und bei
      falschem Versatz oder Tempo berichtigt.

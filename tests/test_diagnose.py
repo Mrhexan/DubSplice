@@ -3,7 +3,7 @@ from unittest import TestCase, main
 
 import numpy as np
 from hilfe import job
-from dubsync import checks as CK, diagnose as DG
+from dubsync import checks as CK, diagnose as DG, pipeline as PL
 
 
 def de(a, b, d, **k):
@@ -41,6 +41,12 @@ class Befunde(TestCase):
         d = dict(different=["anderes Bildformat (1.80:1 gegen 3.16:1)"])
         self.assertEqual([i["level"] for i in self.find(d)], [DG.INFO])
         self.assertEqual([i["level"] for i in self.find(d, [de(0, 700, 0), dict(src="en", a=700, b=1000, gain=0.0)])], [DG.ACT])     # und viel fehlt: doch prüfen
+
+    def test_ungemessene_bereiche(self):
+        p = lambda a, d, n: dict(start=a, end=a + 50, d_fine=d, n_anchor=n)
+        self.assertEqual(PL._loose([p(0, 3.30, 5), p(50, 3.32, 0), p(100, 9.0, 0), p(150, 12.0, 4)]), [(100.0, 150.0)])        # der zweite läuft einfach weiter
+        x = self.find(dict(loose=[(100.0, 150.0), (400.0, 420.0)]), warns=["Bereich ab 0:01:40.000: Feinabgleich nicht möglich, der Ton kann …"] * 2)
+        self.assertEqual([(i["level"], len(i["places"])) for i in x], [(DG.LISTEN, 2)])
 
     def test_zerteiltes_wort_und_fehlender_satz(self):
         x = self.find(dict(silent=[(100.0, 102.0)], chopped=[300.0, 500.0], transitions=[dict(at=300.1, de_speech=True)]))

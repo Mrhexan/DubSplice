@@ -3,7 +3,7 @@ from unittest import main
 
 import numpy as np
 from hilfe import Fall, ffmpeg
-from dubsync import diagnose as DG, ff, picture as PI, video as VID
+from dubsync import diagnose as DG, ff, picture as PI, pipeline as PL, video as VID
 
 
 def scenes(n, seed=0):
@@ -45,6 +45,14 @@ class Bild(Fall):
         r = dict(height=1080, shapes=[(10, 1000, 2.39), (1100, 1500, 1.78), (1600, 5000, 2.39)], detail=0.28, blocks=2.1, lost=12)
         self.assertEqual(len(PI.findings("der Referenz", (), r)), 4)
         self.assertEqual(PI.findings("der Referenz", (), dict(r, shapes=[(10, 5000, 2.39)], detail=0.45, blocks=1.3, lost=0)), [])
+
+    def test_was_beide_zeigen_gehoert_zum_film(self):
+        """Die andere Fassung läuft 5 s später und ab 300 s 65 s später."""
+        segs = [dict(src="de", a=0.0, b=300.0, d=5.0), dict(src="de", a=300.0, b=900.0, d=65.0)]
+        E = [dict(kind="roll", a=100, b=102), dict(kind="black", a=500, b=510)]
+        G = [dict(kind="roll", a=105.5, b=107), dict(kind="roll", a=400, b=402), dict(kind="black", a=505, b=515)]
+        e, g = PL._shared((E, G), segs, 1, (0.0, 0.0))
+        self.assertEqual(([x["a"] for x in e], [x["a"] for x in g]), ([500], [400, 505]))
 
     def clip(self, name, vf, *codec):
         ffmpeg("-f", "lavfi", "-i", "mandelbrot=s=1280x720:r=2:start_scale=1.2:end_scale=0.02:end_pts=300", "-t", "60", "-vf", vf + ",format=yuv420p", *codec, self.path(name))

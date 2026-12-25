@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from . import control as CT, diagnose as DG, ff, losses as LS, picture as PIC, quality as QL, scenes as SC, translate as TR, video as VID
+from . import control as CT, diagnose as DG, dubs as DU, ff, losses as LS, picture as PIC, quality as QL, scenes as SC, translate as TR, video as VID
 from .ff import fmt_time
 
 SR, FINE = 8000, 24000
@@ -147,6 +147,26 @@ def _foreign(D, O, pO):
         r = np.array(list(ex.map(one, range(count)))).reshape(-1, 2)
     # Musik ohne Stimmen ist in beiden Fassungen gleich und zählt nicht, außer sie hängt an einer Stelle mit Stimmen
     return [(a / 2, b / 2 + 2) for a, b in _runs(r[:, 0], 1) if r[a:b, 1].any()]
+
+
+def _meant(late, O, D, pO, pD, whole, lang_o, lang_d, log):
+    """Versetzt wirkende Dialoge nach der Bedeutung gegenprüfen. Was richtig liegt, fällt weg."""
+    from . import meaning as MN
+    out = []
+    for x in late[:8]:
+        mid = (x["a"] + x["b"]) / 2
+        try:
+            got = MN.find(O, D, SR, mid - 4, mid + 4, whole, lang_o, lang_d, reach=6.0, voices=(pO, pD), hz=CT.HZ)
+        except ff.Cancelled:
+            raise
+        except Exception as e:      # noqa: BLE001 – dann bleibt der Befund, wie er war
+            ff.dbg(f"[Doctor] Bedeutung: {e}")
+            return late
+        if not MN.sure(got):
+            out.append(x)
+        elif abs(got[0][0] - whole) >= 0.35:
+            out.append(dict(x, lag=round(got[0][0] - whole, 2), meant=got[0][2]))
+    return out + late[8:]
 
 
 def _picture(path, info, full):
@@ -321,9 +341,22 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
                 add(DG.LISTEN, "Vollständigkeit", min(40, sum(6 if w - u >= 6 else 2 for u, w in still)), n_(len(DG._join(still, 1.0)), "An einer Stelle", "An {} Stellen") + " fehlen Stimmen",
                     "Im Original wird gesprochen, in der neuen Spur ist nur Hintergrund zu hören.", "Anhören. Vielleicht wurde hier nicht synchronisiert.", still)
             late = CT.dialogs(pO, pD, [dict(src="de", a=0.0, b=sec, d=whole)], (O, D))
+            code = lambda k: TR.lang_from_tag(info["audio"][k]["lang"])
+            if late and code(orig) and code(dub):
+                P(0.88, "Versetzte Dialoge werden nach ihrer Bedeutung geprüft")
+                late = _meant(late, O, D, pO, pD, whole, code(orig), code(dub), log)
+            tm = DU.timing(pO, pD, whole)
+            if tm:
+                notes.append(DU.timing_words(tm))
+            P(0.93, "Gesprochene Sprache wird geprüft")
+            tongue = [x for x in DU.foreign_spans(DU.language_map(D, pD), code(dub)) if not any(x[0] < w and x[1] > u for u, w in for_)] if code(dub) else []
+            if tongue:
+                add(DG.LISTEN, "Vollständigkeit", min(30, 6 * len(tongue)), n_(len(tongue), "An einer Stelle", "An {} Stellen") + f" wird {' und '.join(sorted({TR.lang_name(c) for *_, c in tongue}))} gesprochen",
+                    f"Die Spur soll {TR.lang_name(code(dub))} sein. Das kann zum Film gehören, etwa in einer fremdsprachigen Szene.", "Kurz anhören.", [(u, w) for u, w, _ in tongue])
             if late:
                 add(DG.LISTEN, "Synchronität", min(20, 4 * len(late)), n_(len(late), "An einer Stelle", "An {} Stellen") + " setzt der Dialog zu anderen Zeiten ein als im Original",
-                    "Das kann ein Versatz sein oder nur eine freiere Übersetzung.", "Ansehen und auf die Lippen achten.", [(x["a"], x["b"]) for x in late])
+                    "Was gesagt wird, passt dort ebenfalls erst mit diesem Versatz." if any(x.get("meant") for x in late) else "Das kann ein Versatz sein oder nur eine freiere Übersetzung.",
+                    "Ansehen und auf die Lippen achten.", [(x["a"], x["b"]) for x in late])
         else:
             notes.append("Für die Prüfung der Stimmen fehlt die Spracherkennung (faster-whisper).")
     for p in PARTS:

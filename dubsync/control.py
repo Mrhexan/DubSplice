@@ -419,4 +419,4 @@ def text(x, an):
     """Dialogstelle als Satz."""
     way = "zu spät" if x["lag"] > 0 else "zu früh"
     return (f"Dialog ({an}) vermutlich um {abs(x['lag']):.1f} s {way}".replace(".", ",") +
-            (", die Geräusche bestätigen das" if x["sure"] else ""))
+            (f", {x['meant']} Sätze bestätigen das ihrer Bedeutung nach" if x.get("meant") else ", die Geräusche bestätigen das" if x["sure"] else ""))

@@ -196,6 +196,17 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Verglichen wird nur, *wann* gesprochen wird, nicht was. Das geht in jeder Sprache und ohne Whisper. Berichtigt wird nur bei eindeutigem Ergebnis. Eine Datei neben dem Original, nie das Original selbst.
 - **Preis:** Fehlende Szenen in der Mitte erkennt das nicht.
 
+### 32. Bedeutung findet die Szene, der Rhythmus legt sie fein
+25.12.2026
+- **Lage:** In langen Dialogen haben zwei Sprachfassungen weder Geräusche noch Wörter gemeinsam.
+- **Entscheidung:** Whisper schreibt beide Fassungen mit und übersetzt dabei ins Englische, ein zweites Modell ist nicht nötig. Mehrere Sätze müssen denselben Versatz nennen. Weil Whisper Satzanfänge nur auf etwa eine Sekunde genau setzt, wird danach am Sprechrhythmus fein gelegt. An vier Filmen lagen alle als sicher gemeldeten Funde richtig, auf etwa 0,2 s genau.
+- **Preis:** Einige Sekunden je Stelle. Verschoben wird nichts von selbst.
+
+### 33. Was beide Fassungen zeigen, ist kein Fehler
+25.12.2026
+- **Lage:** Ein „durchlaufendes Bild“ war ein Fernseher im Film, ein „Schwarzbild“ eine Nachtszene.
+- **Entscheidung:** Störungen zählen nur, wenn die andere Fassung an derselben Stelle etwas anderes zeigt. Schwarz ist nur, was gleichmäßig dunkel ist.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.
@@ -204,6 +215,7 @@ Stand 25.12.2026. Neue Argumente sind willkommen.
 |---|---|
 | Lippen mit dem Bild vergleichen | Bei Synchronfassungen passen sie nie ganz, das Ergebnis wäre unzuverlässig |
 | Dialog und Musik per KI trennen | Hinterlässt hörbare Reste und braucht ein großes Modell |
+| Nachvertonte Dialoge erkennen, Atem und Plosive bearbeiten | Jede Synchronfassung ist nachvertont. Eingriffe in die Stimme schaden eher |
 | Hall entfernen | Klingt schnell künstlich |
 | Aufträge parallel rechnen | Siehe Entscheidung 28 |
 | Mehrere Rechner gleichzeitig | Ein Film dauert Minuten, der Aufwand lohnt sich nicht |

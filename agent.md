@@ -58,8 +58,8 @@ cli.py ───────────┘
 
 | Bereich | Dateien |
 |---|---|
-| Zuordnen | `analysis.py` (Ton), `video.py` (Bild), `track.py` (wandernder Ton), `losses.py` (fehlender Ton), `anchor.py` (von Hand) |
-| Prüfen | `checks.py` (Prüfpunkte), `control.py` (Dialoge, Lücken), `diagnose.py` (Ursache und Empfehlung), `doctor.py` (fertige Filme), `quality.py` (Tonspuren bewerten), `scenes.py` (Klang je Stelle), `picture.py` (Bildstörungen), `filecheck.py` (Zeitstempel) |
+| Zuordnen | `analysis.py` (Ton), `video.py` (Bild), `track.py` (wandernder Ton), `losses.py` (fehlender Ton), `anchor.py` (von Hand), `meaning.py` (Bedeutung) |
+| Prüfen | `checks.py` (Prüfpunkte), `control.py` (Dialoge, Lücken), `diagnose.py` (Ursache und Empfehlung), `doctor.py` (fertige Filme), `quality.py` (Tonspuren bewerten), `scenes.py` (Klang je Stelle), `picture.py` (Bildstörungen), `dubs.py` (Synchronfassungen), `filecheck.py` (Zeitstempel) |
 | Ton | `loudness.py`, `match.py` (Klangfarbe), `dynamics.py` (leise Dialoge, Limiter), `restore.py` (auffrischen, Übersteuerung), `speech.py` (Spracherkennung) |
 | Ein- und Ausgabe | `ff.py` (ffmpeg), `dvd.py`, `output.py`, `techinfo.py`, `release.py`, `report.py`, `clip.py` (Testclip), `compare.py` |
 | Oberflächen | `gui.py`, `editor.py`, `review.py`, `player.py`, `webapp.py`, `web/`, `cli.py`, `mac.py` |

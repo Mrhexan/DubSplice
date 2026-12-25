@@ -209,6 +209,22 @@ def judge(r):
     return dict(points=p, grade="gut" if p >= 85 else "brauchbar" if p >= 65 else "schwach", minus=sorted(minus, reverse=True), notes=notes)
 
 
+def label(path, log=lambda m: None):
+    """Spuren einer Datei nach ihrem Inhalt benennen: {Spur: "same" | "commentary" | "described" | "other"}, verglichen mit der ersten."""
+    from . import control as CT, dubs as DU
+    au = ff.probe(path)["audio"]
+    if len(au) < 2:
+        return {}
+    with ThreadPoolExecutor(3) as ex:
+        xs = list(ex.map(lambda a: ff.read_all_mono(path, a["rel"], DU.SR), au))
+    vs = [CT.voice(x) for x in xs]
+    return {k: DU.kind(xs[0], xs[k], vs[0], vs[k]) for k in range(1, len(xs))}
+
+
+KINDS = {"commentary": "Vermutlich ein Audiokommentar: Es wird fast durchgehend gesprochen, auch in den Pausen des Films.",
+         "described": "Vermutlich eine Hörfassung: derselbe Ton, dazu eine Stimme in den Pausen.", "same": "Derselbe Ton wie in der ersten Spur."}
+
+
 def rate(items, progress=None, lang=True, log=lambda m: None):
     """Mehrere Spuren bewerten. items: [(Pfad, Spur)]. Rückgabe: Messwerte mit Urteil, die beste zuerst."""
     P, out = progress or (lambda f, t="": None), []
@@ -220,8 +236,16 @@ def rate(items, progress=None, lang=True, log=lambda m: None):
             say(0.82)
             r["heard"] = language(path, rel, r["duration"], log=log)
         out.append(r)
+    for path in {p for p, _ in items}:                  # mehrere Spuren derselben Datei: Kommentar oder Hörfassung dabei?
+        if sum(r["path"] == path for r in out) > 1:
+            P(0.98, "Inhalt der Spuren wird verglichen")
+            for k, what in label(path, log).items():
+                for r in out:
+                    if r["path"] == path and r["rel"] == k and what in KINDS:
+                        r["notes"].append(KINDS[what])
+                        r["kind"] = what
     P(1.0, "Fertig")
-    return sorted(out, key=lambda r: -r["points"])
+    return sorted(out, key=lambda r: (r.get("kind") in ("commentary", "described"), -r["points"]))
 
 
 def lines(rated):

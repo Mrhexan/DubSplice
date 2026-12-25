@@ -58,7 +58,7 @@ DEVICES = {
     "Prozessor (CPU)": "cpu",
 }
 if M.MAC:      # CUDA gibt es dort nicht, das fertige Vulkan-Paket ist nur für Windows
-    DEVICES = {"Automatisch": "auto", "Prozessor (CPU)": "cpu"}
+    DEVICES = {"Automatisch": "auto", "Grafikeinheit (Apple-Chip)": "mps", "Prozessor (CPU)": "cpu"}
 
 # whisper.cpp mit Vulkan (läuft auf AMD, Intel und NVIDIA); fertig gebaute Windows-Version
 WCPP_URL = ("https://github.com/lemonade-sdk/whisper.cpp-rocm/releases/download/v1.8.4/"
@@ -326,6 +326,16 @@ def get_model(name, log, device="auto", progress=None):
                 msg = (f"NVIDIA-Grafikkarte nicht nutzbar ({e}). Abhilfe: GPU_Unterstuetzung_installieren.bat "
                        "ausführen. Es wird der Prozessor verwendet.")
                 (log if device == "cuda" else ff.dbg)("Hinweis: " + msg)
+        if model is None and M.MAC and device in ("auto", "mps"):
+            try:                                    # auf Apple-Chips zwei- bis dreimal so schnell wie der Prozessor
+                import ctranslate2
+                if "float16" in ctranslate2.get_supported_compute_types("mps"):
+                    model = WhisperModel(path, device="mps", compute_type="float16", download_root=root)
+                    list(model.transcribe(np.zeros(SR16, np.float32), language="en")[0])  # Test
+                    log("Spracherkennung läuft auf der Grafikeinheit des Apple-Chips.")
+            except Exception as e:      # noqa: BLE001 – ältere ctranslate2-Fassung oder Intel-Mac
+                ff.dbg(f"[Whisper] Grafikeinheit nicht nutzbar: {e}")
+                model = None
         if model is None:
             model = WhisperModel(path, device="cpu", compute_type="int8", download_root=root,
                                  cpu_threads=max(1, (os.cpu_count() or 4)))

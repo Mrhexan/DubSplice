@@ -107,6 +107,7 @@ Beispiele für die Kommandozeile:
 - Misst den Versatz auf Bruchteile einer Millisekunde und führt ihn über den ganzen Film nach
 - Setzt verlorenen Ton an seinen Platz: AVI-Dateien verraten die Stellen meist selbst (leere Ton-Blöcke), sonst wird der Verlauf am Ton gemessen
 - Prüft kurze Stücke, die anders liegen als ihre Nachbarn, am Ton nach
+- Ordnet Sätze auf Wunsch nach ihrer Bedeutung zu: Beide Fassungen werden mitgeschrieben und ins Englische übersetzt, alles auf dem eigenen Rechner
 - Verschiebt auf Wunsch die ganze Spur um einen festen Wert
 
 </details>
@@ -145,9 +146,9 @@ Beispiele für die Kommandozeile:
 - Liest die fertige Datei noch einmal ein und prüft Spuren, Länge, Synchronität und Zeitstempel
 - Fasst alles Auffällige zu einer Diagnose zusammen: was es ist, woran es liegt, was zu tun ist. Auch Fehlermeldungen von ffmpeg werden erklärt
 - Schreibt einen Bericht mit Hörproben und meldet beschädigte Quellen
-- Dub Doctor: prüft einen fertigen Film mit zwei Tonspuren in etwa einer halben Minute und findet Versatz, Aussetzer, fehlende Sätze, eingesetzten Originalton, Lautstärkesprünge und Knackser
+- Dub Doctor: prüft einen fertigen Film mit zwei Tonspuren in etwa einer Minute und findet Versatz, Aussetzer, fehlende Sätze, eingesetzten Originalton, fremde Sprachen, Lautstärkesprünge und Knackser
 - Benennt Bildstörungen: durchlaufendes Bild alter Videobänder, Standbild, langes Schwarzbild, Klötzchen, wechselndes Seitenverhältnis, hochgerechnete Auflösung
-- Vergleicht zwei fertige Fassungen und zeigt, wo welche besser ist
+- Vergleicht zwei fertige Fassungen, zeigt, wo welche besser ist, und erkennt, ob es dieselben Sprachaufnahmen sind
 
 </details>
 <details><summary><strong>Arbeiten mit vielen Filmen</strong></summary>

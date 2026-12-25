@@ -1,0 +1,47 @@
+"""Sätze nach der Bedeutung zuordnen: ohne Whisper prüfbar, weil Mitschriften nur Listen sind."""
+from unittest import TestCase, main, mock
+
+import numpy as np
+from hilfe import job
+from dubsync import control as CT, meaning as MN, pipeline as PL
+
+EN = [(10.0, 12.0, "The captain locked the airlock before the explosion"), (13.0, 14.0, "Where is Doctor Banks?"), (16.0, 18.0, "She took the medicine from the cargo bay"),
+      (20.0, 21.0, "I don't know."), (24.0, 26.0, "We have oxygen for five days")]
+DE = [(14.2, 16.0, "Before the explosion the captain had the airlock locked"), (17.1, 18.0, "Doctor Banks, where is she?"), (20.3, 22.0, "She stole medicine out of the cargo hold"),
+      (24.1, 25.0, "No idea."), (28.0, 30.0, "The oxygen lasts five days")]
+
+
+class Bedeutung(TestCase):
+    def test_versatz_aus_mehreren_saetzen(self):
+        got = MN.offsets(EN, DE, 15)
+        self.assertAlmostEqual(got[0][0], 4.15, delta=0.2)
+        self.assertGreaterEqual(got[0][2], 3)
+
+    def test_fremder_text(self):
+        other = [(5.0, 7.0, "Pass me the salt please"), (9.0, 11.0, "Grandma bakes on Sundays"), (15.0, 16.0, "The train leaves at nine")]
+        self.assertFalse(MN.sure(MN.offsets(EN, other, 15)))
+        self.assertEqual(MN.offsets(EN, [], 15), [])
+        self.assertFalse(MN.sure([(1.0, 2.5, 3), (5.0, 2.2, 3)]))              # zwei gleich gute Stellen: keine Entscheidung
+
+    def test_rhythmus_legt_fein(self):
+        rng = np.random.default_rng(2)
+        p = np.repeat(rng.random(400) > 0.5, 20).astype(float)
+        q = np.roll(p, int(3.2 * CT.HZ))
+        d, c = MN.settle((p, q), CT.HZ, 60, 90, 4.4)
+        self.assertAlmostEqual(d, 3.2, delta=0.04)
+        self.assertGreater(c, 0.95)
+
+    def test_gegenprobe_im_auftrag(self):
+        """Eine Stelle liegt nach der Bedeutung richtig, eine 1,2 s zu spät, über die dritte weiß man nichts."""
+        spots = [dict(a=x, b=x + 10, lag=0.8, sure=False) for x in (100.0, 200.0, 300.0)]
+        res, log = dict(dialog=spots), []
+        found = iter(([(5.05, 6.0, 4)], [(3.8, 6.0, 4)], []))
+        with mock.patch.object(MN, "find", side_effect=lambda *a, **k: next(found)), mock.patch.object(PL.SP, "whisper_available", return_value=True):
+            PL._by_meaning(job("a", "b", "c"), res, [dict(src="de", a=0.0, b=900.0, d=5.0)], (0, 0), None, log.append, PL._NoTracker())
+        self.assertEqual([(x["a"], x["lag"], x["sure"]) for x in res["dialog"]], [(200.0, 1.2, True), (300.0, 0.8, False)])
+        self.assertIn("1 von 3", log[0])
+        self.assertIn("4 Sätze", CT.text(res["dialog"][0], "Deutsch"))
+
+
+if __name__ == "__main__":
+    main()

@@ -857,7 +857,7 @@ class Queue:
         with self.review_lock:
             d, hold, a, b = self._anchor_data(q)
             now = self._offset_at(d["segs"], (a + b) / 2)
-            r = AN.suggest(*d["_src"], hold.voices, hold.sound, a, b, now, d["res"]["G_dur"])
+            r = AN.suggest(*d["_src"], hold.voices, hold.sound, a, b, now, d["res"]["G_dur"], (d["job"].ref_lang, d["job"].adj_lang) if d.get("job") else None)
             src = next((s["src"] for s in d["segs"] if s["a"] <= (a + b) / 2 < s["b"]), "de")
             return dict(items=r, now_src=src)
 

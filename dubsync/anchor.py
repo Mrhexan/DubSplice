@@ -11,7 +11,7 @@ import wave
 
 import numpy as np
 
-from . import control as CT, ff, track as TK, video as V
+from . import control as CT, ff, meaning as MN, track as TK, video as V
 
 REACH = 15.0            # s: so weit um den jetzigen Versatz wird gesucht
 LONGEST = 60.0          # s: längste Stelle, die sich auf einmal zuordnen lässt
@@ -139,8 +139,9 @@ def rhythm(pE, pG, a, b, d, n=4):
     return best
 
 
-def suggest(en, de, voices, sound, a, b, d, G_dur):
-    """Vorschläge für a..b: [dict(d, why, score)]. en, de: Source oder None; d: jetziger Versatz."""
+def suggest(en, de, voices, sound, a, b, d, G_dur, langs=None):
+    """Vorschläge für a..b: [dict(d, why, score)]. en, de: Source oder None; d: jetziger Versatz. langs: (Sprache der Referenz, der anderen
+    Fassung), dann wird auch verglichen, was gesagt wird."""
     out = [dict(d=d, why="now", score=None)]
 
     def add(x, why, score):
@@ -156,6 +157,19 @@ def suggest(en, de, voices, sound, a, b, d, G_dur):
                 if look >= MATCH:
                     o, _sure = refine(sound, a, b, o)
                     add(o, "picture", look)
+    if langs and sound is not None:
+        try:
+            for o, points, n in MN.find(*sound, TK.SR, a, b, d, *langs, reach=REACH, voices=voices, hz=CT.HZ)[:2]:
+                if n >= 2:
+                    same = next((x for x in out if x["why"] != "now" and abs(x["d"] - o) < 0.25), None)
+                    if same:                                    # zwei unabhängige Hinweise auf dieselbe Stelle
+                        same["also"] = "meaning"
+                    else:
+                        add(o, "meaning", min(1.0, points / 5))
+        except ff.Cancelled:
+            raise
+        except Exception as e:      # noqa: BLE001 – die anderen Vorschläge gelten auch ohne
+            ff.dbg(f"[Bedeutung] {e}")
     return out
 
 

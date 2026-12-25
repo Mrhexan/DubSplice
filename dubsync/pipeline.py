@@ -3501,6 +3501,18 @@ def _control(job, ea, da, res, sound, T, log):
     return run
 
 
+def _loose(plan):
+    """Bereiche ohne sichere Messung: [(von, bis)]. Hat ein gemessener Nachbar denselben Versatz, läuft die Fassung einfach weiter."""
+    out = []
+    for i, p in enumerate(plan):
+        if p["n_anchor"] or p.get("by_picture"):
+            continue
+        near = [q for q in (plan[i - 1] if i else None, plan[i + 1] if i + 1 < len(plan) else None) if q and (q["n_anchor"] or q.get("by_picture"))]
+        if not any(abs(q["d_fine"] - p["d_fine"]) < 0.08 for q in near):
+            out.append((float(p["start"]), float(p["end"])))
+    return out
+
+
 def _look_at_pictures(en_info, de_info):
     """Einzelbilder beider Fassungen nebenher ansehen. Rückgabe: Liste, die sich füllt, und der Faden dazu."""
     out = [None, None]
@@ -3518,21 +3530,61 @@ def _look_at_pictures(en_info, de_info):
     return out, th
 
 
-def _picture_findings(job, pics, en_info, de_info):
+def _shared(seen, segs, ratio, offs):
+    """Was in beiden Fassungen an derselben Stelle zu sehen ist, gehört zum Film: aus beiden Listen streichen."""
+    def ref_time(t):
+        g = (t - offs[1]) * float(ratio)
+        s = next((s for s in segs if s["src"] == "de" and s["a"] + s["d"] - 2 <= g <= s["b"] + s["d"] + 2), None)
+        return None if s is None else g - s["d"] + offs[0]
+    E, G = seen
+    pairs = [(x, y) for x in E for y in G if x["kind"] == y["kind"] and (m := ref_time((y["a"] + y["b"]) / 2)) is not None and x["a"] - 3 <= m <= x["b"] + 3]
+    return [x for x in E if not any(x is p for p, _ in pairs)], [y for y in G if not any(y is q for _, q in pairs)]
+
+
+def _picture_findings(job, pics, en_info, de_info, segs, ratio, offs):
     """Befunde zum Bild beider Fassungen für die Diagnose."""
     if not pics:
         return []
     pics[1].join(60)
     fps = getattr(job, "_vfp", None) or (None, None)
     out = []
+    try:
+        seen = _shared([PIC.faults(f) if f else [] for f in fps], segs, ratio, offs)
+    except Exception as e:      # noqa: BLE001
+        ff.dbg(f"[Bildprüfung] {e}")
+        seen = [], []
     for i, (info, who) in enumerate(((en_info, "der Referenz"), (de_info, "der anzupassenden Fassung"))):
         if job.video_path and i == 0:
             continue
         try:
-            out += PIC.findings(who, PIC.faults(fps[i]) if fps[i] else (), pics[0][i], i == 0, info["duration"])
+            out += PIC.findings(who, seen[i], pics[0][i], i == 0, info["duration"])
         except Exception as e:      # noqa: BLE001
             ff.dbg(f"[Bildprüfung] {e}")
     return out
+
+
+def _by_meaning(job, res, segs, sound, voices, log, T):
+    """Dialoge, die versetzt wirken, nach ihrer Bedeutung gegenprüfen: Manche Übersetzung setzt nur früher oder später ein, manche liegt falsch."""
+    todo = (res.get("dialog") or [])[:8]
+    if not todo or sound is None or not SP.whisper_available():
+        return
+    from . import meaning as MN
+    keep = []
+    for n, x in enumerate(todo):
+        T.update(0.97, f"Dialog {n + 1} von {len(todo)} wird nach der Bedeutung geprüft")
+        mid = (x["a"] + x["b"]) / 2
+        s = next((s for s in segs if s["src"] == "de" and s["a"] <= mid < s["b"]), None)
+        got = MN.find(*sound, 8000, mid - 4, mid + 4, s["d"], job.ref_lang, job.adj_lang, reach=6.0, voices=voices, hz=CT.HZ, model=job.whisper_model, log=log) if s else []
+        if not MN.sure(got):
+            keep.append(x)
+            continue
+        off = s["d"] - got[0][0]                    # > 0: der Ton kommt zu spät
+        ff.dbg(f"[Bedeutung] {ff.fmt_time(mid)}: vermutet {x['lag']:+.2f} s, nach der Bedeutung {off:+.2f} s ({got[0][2]} Sätze)")
+        if abs(off) >= 0.35:
+            keep.append(dict(x, lag=round(off, 2), sure=True, meant=got[0][2]))
+    if len(keep) < len(todo):
+        log(f"Nach der Bedeutung geprüft: {len(todo) - len(keep)} von {len(todo)} Dialogstellen liegen doch richtig.")
+    res["dialog"] = keep + (res.get("dialog") or [])[8:]
 
 
 def _control_words(res):
@@ -4024,10 +4076,10 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             _ask_neighbours(res, sound, log)
         if not lossy:
             _keep_sentences(res, sound, log)
-        for p in res["plan"]:
-            if p["n_anchor"] == 0 and not p.get("by_picture"):
-                warns.append(f"Bereich ab {ff.fmt_time(p['start'])}: Feinabgleich nicht möglich, "
-                             "der Ton kann hörbar neben dem Bild liegen – bitte Dialoge prüfen.")
+        res["loose"] = _loose(res["plan"])
+        for a_, _ in res["loose"]:
+            warns.append(f"Bereich ab {ff.fmt_time(a_)}: Feinabgleich nicht möglich, "
+                         "der Ton kann hörbar neben dem Bild liegen – bitte Dialoge prüfen.")
         base = _segments_sec(res, job.err_mode)
         T.begin("check", "Ton und Bild werden gegengeprüft")
         if lossy:
@@ -4060,6 +4112,12 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         del sound
     if control:
         control(segs)
+        try:
+            _by_meaning(job, res, segs, getattr(control, "sound", None), getattr(control, "voices", None), log, T)
+        except ff.Cancelled:
+            raise
+        except Exception as e:      # noqa: BLE001 – eine Zusatzkontrolle darf den Auftrag nicht scheitern lassen
+            ff.dbg(f"[Bedeutung] Prüfung nicht möglich: {e}")
 
     def ins_list():
         return [s_ for s_ in segs if s_["src"] == "en" and not s_.get("glitch") and not s_.get("alt")]
@@ -4444,7 +4502,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
 
     # --- Diagnose, Ampel, Bericht ----------------------------------------------
     warns = warns + [w_ for w_ in dyn if w_ not in warns]
-    res["picture"] = _picture_findings(job, pics, en_info, de_info)
+    res["picture"] = _picture_findings(job, pics, en_info, de_info, segs, res["ratio"], (eng_off, da["start_time"] - de_info["start_time"]))
     res["diagnose"] = DG.findings(job, res, segs, warns, RN(job), AN(job))
     res["ampel"] = col, why = DG.light(res["diagnose"])
     log(f"Ergebnis: {col.upper()} – {why}")

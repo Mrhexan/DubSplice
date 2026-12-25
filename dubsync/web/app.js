@@ -605,7 +605,7 @@ function drawCuts(p) {
 // ---- Von Hand zuordnen: Bild der Referenz mit dem Ton einer anderen Stelle ansehen, vergleichen, übernehmen
 let anc = null, ancNo = 0, ancUrl = null;
 const parseClock = s => s.trim().replace(",", ".").split(":").reduce((n, x) => n * 60 + Number(x), 0);
-const WHY = { now: "Wie jetzt", speech: "Gleicher Sprechrhythmus", picture: "Gleiches Bild", own: "Eigene Einstellung" };
+const WHY = { now: "Wie jetzt", speech: "Gleicher Sprechrhythmus", picture: "Gleiches Bild", meaning: "Gleiche Bedeutung", own: "Eigene Einstellung" };
 async function openAnchor(p, t) {
   anc = { ...await get("anchor_at", { t }), items: null, sel: 0 };
   drawAttention(p, true);

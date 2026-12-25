@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from . import control as CT, ff, track as TK, translate as TR
+from . import control as CT, dubs as DU, ff, track as TK, translate as TR
 from .ff import fmt_time
 
 SR = TK.SR
@@ -156,6 +156,9 @@ def compare(path_a, path_b, log=lambda m: None, progress=None, out=None, tracks=
             m = min(len(vE), len(v))
             dia[key] = CT.dialogs(vE[:m], v[:m], [dict(src="de", a=0.0, b=m / CT.HZ, d=0.0)], (E, x))
     spots = _judge(rows, dia, bool(ref))
+    code = [TR.lang_from_tag(i["audio"][t]["lang"]) for i, t in ((ia, ta), (ib, tb))]
+    near = lambda t: next((r["ab"] for r in rows if r.get("ab") is not None and abs(r["t"] - t) < 12), 0.0)
+    voices = DU.same_voices(A, B, vA, near) if vA is not None and (code[0] == code[1] or None in code) else dict(same=None)
     names = (os.path.basename(path_a), os.path.basename(path_b))
     if names[0] == names[1]:
         names = tuple(os.path.join(os.path.basename(os.path.dirname(p)), x) for p, x in zip((path_a, path_b), names))
@@ -175,6 +178,8 @@ def compare(path_a, path_b, log=lambda m: None, progress=None, out=None, tracks=
         say += f" B ist gegenüber A im Ganzen um {off:+.2f} s verschoben; das ist beim Vergleich herausgerechnet."
     if abs(gain) >= 1.0:
         say += f" B ist {abs(gain):.0f} dB {'lauter' if gain > 0 else 'leiser'}."
+    if voices["same"] is not None:
+        say += " Beide enthalten dieselbe Synchronfassung: Es sind dieselben Sprachaufnahmen." if voices["same"] else " Es sind verschiedene Sprachaufnahmen, also zwei Synchronfassungen oder andere Sprecher."
     if not ref:
         say += " Ohne Originalton in einer der Dateien lässt sich nur zeigen, wo sie sich unterscheiden, nicht was besser ist."
     log(f"A: {names[0]}\nB: {names[1]}\n{say}")
@@ -195,7 +200,7 @@ def compare(path_a, path_b, log=lambda m: None, progress=None, out=None, tracks=
     _write(rep, names, say, spots, n)
     log(f"Bericht: {rep}")
     P(1.0, "Fertig")
-    return dict(rows=spots, summary=say, better=better, report=rep, names=names, offset=off, gain=gain)
+    return dict(rows=spots, summary=say, better=better, report=rep, names=names, offset=off, gain=gain, same_voices=voices["same"])
 
 
 def _judge(rows, dia, ref):
