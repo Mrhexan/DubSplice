@@ -168,7 +168,7 @@ BEDIENUNG
    - "Weitere Spuren …": zusätzliche Spuren derselben Datei (z. B. Stereo-Fassung,
      Kommentar) mit derselben Schnittliste anpassen.
    - DVD-Ordner: Datei → "DVD-Ordner als … wählen" (im Browser: Ordner öffnen, dann "Diese
-     DVD nehmen"). Der Hauptfilm wird mit allen Tonspuren und Kapiteln verlustfrei in eine
+     DVD nehmen"). Ein DVD-Abbild (ISO) geht genauso, ohne es einzuhängen. Der Hauptfilm wird mit allen Tonspuren und Kapiteln verlustfrei in eine
      MKV neben dem Ordner ausgelesen, auch die Untertitel. Hat die DVD mehrere Titel
      (Serienfolgen, zwei Filme), fragt DubSync, welcher. Kopiergeschützte DVDs werden
      abgelehnt.

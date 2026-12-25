@@ -8,7 +8,7 @@ import subprocess
 import time
 import zipfile
 
-from . import branding as B, ff, techinfo as TI
+from . import branding as B, ff, library as LI, techinfo as TI, translate as TR
 from .season import MEDIA_EXT
 
 MEMO = "dubsync-archiv.json"
@@ -62,8 +62,8 @@ def contradictions(path, t):
     return out
 
 
-def inspect(folder, say=lambda t: None):
-    """Ordner prüfen und den Stand als dubsync-archiv.json darin merken. Rückgabe: Zeilen."""
+def inspect(folder, say=lambda t: None, expect=()):
+    """Ordner prüfen und den Stand als dubsync-archiv.json darin merken. expect: Sprachen, die jeder Film haben soll. Rückgabe: Zeilen."""
     memo = os.path.join(folder, MEMO)
     try:
         with open(memo, encoding="utf-8") as f:
@@ -96,7 +96,11 @@ def inspect(folder, say=lambda t: None):
         if bad:
             got.append(f"Lesefehler: {bad}")
         got += contradictions(p, t)
-        now[name] = dict(sha256=h, size=st.st_size, mtime=int(st.st_mtime), seen=time.strftime("%Y-%m-%d"), duration=t["duration"], audio=[a["lang"] for a in t["audio"]])
+        have = {a["lang"] for a in t["audio"]}
+        if t["video"] and t["audio"]:
+            got += [f"{TR.lang_name(x)} fehlt" + (", eine Tonspur hat keine Sprachangabe" if None in have else "") for x in expect if x not in have]
+        now[name] = dict(sha256=h, size=st.st_size, mtime=int(st.st_mtime), seen=time.strftime("%Y-%m-%d"), duration=t["duration"], audio=[a["lang"] for a in t["audio"]], subs=t["subs"],
+                         video=f"{t['video']['width']} × {t['video']['height']} {t['video']['codec']}" if t["video"] else "")
         out.append(("✗ " if got else "✓ ") + name + ("" if o or not old else "  (neu)") + "".join(f"\n    {g}" for g in got))
     gone = [k for k in old if k not in now]
     by = {v["sha256"]: k for k, v in now.items()}
@@ -135,6 +139,62 @@ def matrix(refs, adjs, test, say=lambda t: None, most=40):
         out.append(f"  {x['fit']['gesamt']:3d} %  {os.path.basename(r)}: " + {"same": "derselbe Film", "different": "ein anderer Film", "unsure": "unsicher"}[x["verdict"]]
                    + (", läuft verschieden schnell (PAL)" if x["verdict"] == "same" and x["tempo"] != 1 else ""))
     return out
+
+
+def duplicates(folder, test, say=lambda t: None, most=40):
+    """Derselbe Film unter verschiedenen Namen? Länge und Jahr grenzen ein, der Ton entscheidet. Rückgabe: Zeilen."""
+    xs = [LI.describe(p) for p in LI.films(folder)]
+    for x in xs:
+        try:
+            x["dur"] = ff.probe(x["path"])["duration"]
+        except (RuntimeError, OSError, ValueError, KeyError):
+            x["dur"] = None
+    cand = sorted(((LI.likely(a, b), i, k) for i, a in enumerate(xs) for k, b in enumerate(xs[:i])), reverse=True)
+    cand = [c for c in cand if c[0] > 0.4]
+    out = []
+    for n, (_, i, k) in enumerate(cand[:most], 1):
+        a, b = xs[k]["path"], xs[i]["path"]
+        say(f"[{n}/{min(most, len(cand))}] {os.path.basename(a)} und {os.path.basename(b)}")
+        try:
+            if test(a, b)["verdict"] == "same":
+                out.append(f"Derselbe Film: {os.path.relpath(a, folder)} und {os.path.relpath(b, folder)}")
+        except (RuntimeError, OSError, ValueError, IndexError) as e:
+            out.append(f"Nicht vergleichbar: {os.path.basename(b)} ({ff.anon(str(e)).splitlines()[0][:100]})")
+    if len(cand) > most:
+        out.append(f"Nur die {most} wahrscheinlichsten von {len(cand)} möglichen Paaren wurden angehört.")
+    return out or ["Kein Film ist doppelt."]
+
+
+def catalog(folder, words=""):
+    """Den zuletzt geprüften Bestand durchsuchen, ohne die Filme zu lesen (geht auch, wenn das Laufwerk fehlt und nur die Liste da ist)."""
+    p = folder if os.path.isfile(folder) else os.path.join(folder, MEMO)
+    try:
+        with open(p, encoding="utf-8") as f:
+            files = json.load(f)["files"]
+    except (OSError, ValueError, KeyError, TypeError):
+        raise ValueError("Hier gibt es noch keinen Bestand. Lege ihn mit --archive ORDNER an.") from None
+    name = lambda c: TR.lang_name(c) if c else "ohne Angabe"
+    out = []
+    for k, v in sorted(files.items(), key=lambda x: x[0].lower()):
+        line = f"{k}  {ff.fmt_time(v.get('duration') or 0, ms=False)}, {v.get('video') or 'nur Ton'}, Ton: {', '.join(name(c) for c in v.get('audio') or []) or 'keiner'}" + \
+               (f", Untertitel: {', '.join(name(c) for c in v['subs'])}" if v.get("subs") else "")
+        if all(w in line.lower() for w in words.lower().split()):
+            out.append(line)
+    return out or ["Nichts gefunden."]
+
+
+def tools():
+    """Was kann das installierte ffmpeg? Rückgabe: (Zeilen, alles Nötige da)"""
+    ask = lambda what: subprocess.run([ff.FFMPEG, "-hide_banner", what], capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, **ff._POPEN_KW).stdout
+    enc, flt = ({x.split()[1] for x in ask(w).splitlines() if len(x.split()) > 1} for w in ("-encoders", "-filters"))
+    out, good = [], True
+    for names, have, must, why in (("flac pcm_s24le ac3 aac libx264", enc, True, "Tonformate und Vorschau"), ("pan aresample aformat atrim adelay ebur128 yadif scale", flt, True, "Lesen und Messen"),
+                                   ("eac3 dca libopus libmp3lame", enc, False, "weitere Zielformate"), ("rubberband", flt, False, "Tonhöhe beim Tempowechsel")):
+        for n in names.split():
+            ok = n in have
+            good &= ok or not must
+            out.append(f"{'✓' if ok else '✗' if must else '–'} {n:12} {why}" + ("" if ok else ", fehlt" + ("" if must else " (nicht unbedingt nötig)")))
+    return out, good
 
 
 def backup(path):

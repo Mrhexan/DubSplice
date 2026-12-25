@@ -1,4 +1,4 @@
-"""DVD-Ordner (VIDEO_TS) verlustfrei in eine MKV auslesen: ein Titel mit allen Tonspuren, Untertiteln und Kapiteln.
+"""DVD-Ordner (VIDEO_TS) oder DVD-Abbild (ISO) verlustfrei in eine MKV auslesen: ein Titel mit allen Tonspuren, Untertiteln und Kapiteln.
 
 Die Struktur steht in den IFO-Dateien. Gelesen werden genau die Abschnitte („Zellen“) des gewählten (sonst des längsten) Titels, in der
 Reihenfolge, in der ein DVD-Player sie abspielt – nicht einfach alle VOB-Dateien hintereinander, denn darin können auch
@@ -27,8 +27,60 @@ class DvdError(RuntimeError):
     """Fehler, dessen Text der Benutzer sehen soll."""
 
 
+def is_iso(path):
+    return path.lower().endswith((".iso", ".img")) and os.path.isfile(path)
+
+
+def iso_files(path):
+    """Dateien im Ordner VIDEO_TS eines Abbilds: {NAME: (Beginn, Länge) in Byte}. DVDs tragen immer ein Verzeichnis nach ISO 9660, es wird direkt
+    gelesen, ohne das Abbild einzuhängen. Leer, wenn es keine DVD ist."""
+    size = os.path.getsize(path)
+
+    def entries(f, sector, length):
+        f.seek(sector * SECTOR)
+        b, o = f.read(min(length, 1 << 20)), 0
+        while o < len(b):
+            n = b[o]
+            if n < 34:                          # Rest des Sektors ist leer
+                o = (o // SECTOR + 1) * SECTOR
+                continue
+            r = b[o:o + n]
+            if len(r) == n and 33 + r[32] <= n:
+                yield r[33:33 + r[32]].decode("latin-1").split(";")[0].rstrip(".").upper(), struct.unpack_from("<I", r, 2)[0], struct.unpack_from("<I", r, 10)[0], r[25]
+            o += n
+    with open(path, "rb") as f:
+        f.seek(16 * SECTOR)
+        head = f.read(SECTOR)
+        if len(head) < SECTOR or head[:6] != b"\x01CD001":
+            return {}
+        out = {}
+        for name, at, n, flags in entries(f, struct.unpack_from("<I", head, 158)[0], struct.unpack_from("<I", head, 166)[0]):
+            if name == "VIDEO_TS" and flags & 2:
+                for x, a, k, fl in entries(f, at, n):
+                    if fl & 2 or a * SECTOR + k > size:
+                        continue
+                    if x in out and sum(out[x]) == a * SECTOR:          # Datei in mehreren Teilen
+                        a, k = out[x][0] // SECTOR, out[x][1] + k
+                    out[x] = (a * SECTOR, k)
+        return out
+
+
+def files(place):
+    """{NAME: (Datei, Beginn, Länge)} eines VIDEO_TS-Ordners oder Abbilds"""
+    if is_iso(place):
+        return {n: (place, a, k) for n, (a, k) in iso_files(place).items()}
+    out = {}
+    for n in _ls(place):
+        p = os.path.join(place, n)
+        if os.path.isfile(p):
+            out[n.upper()] = (p, 0, os.path.getsize(p))
+    return out
+
+
 def video_ts(path):
-    """VIDEO_TS-Ordner zu einem DVD-Ordner, dem VIDEO_TS-Ordner selbst oder einer Datei darin – sonst None."""
+    """VIDEO_TS-Ordner zu einem DVD-Ordner, dem VIDEO_TS-Ordner selbst oder einer Datei darin, bei einem Abbild (ISO) dieses selbst – sonst None."""
+    if is_iso(path):
+        return path if any(re.fullmatch(r"VTS_\d\d_0\.IFO", n) for n in iso_files(path)) else None
     if os.path.isfile(path):
         if os.path.splitext(path)[1].lower() not in (".ifo", ".vob", ".bup"):
             return None
@@ -74,13 +126,15 @@ def titles(folder):
     """Alle Titel über MIN_TITLE: [dict(vts, duration, cells=[(erster, letzter Sektor, Dauer, Kapitelanfang)], audio, subs,
     palette, height)]"""
     out = []
-    names = {n.upper(): n for n in _ls(folder)}
+    names = files(folder)
     for n in sorted(names):
         m = re.fullmatch(r"VTS_(\d\d)_0\.IFO", n)
         if not m:
             continue
-        with open(os.path.join(folder, names[n]), "rb") as f:
-            b = f.read()
+        p, at, size = names[n]
+        with open(p, "rb") as f:
+            f.seek(at)
+            b = f.read(size)
         if b[:12] != b"DVDVIDEO-VTS":
             continue
         try:
@@ -148,23 +202,23 @@ class _Vobs:
     """Die VOB-Dateien eines Titelsatzes als ein durchgehender Bereich von Sektoren."""
 
     def __init__(self, folder, vts):
-        names = sorted((n for n in _ls(folder) if re.fullmatch(rf"(?i)VTS_{vts}_[1-9]\.VOB", n)), key=str.upper)
-        self.parts, pos = [], 0
-        for n in names:
-            p = os.path.join(folder, n)
-            k = os.path.getsize(p) // SECTOR
-            self.parts.append((pos, pos + k, p))
+        self.parts, pos = [], 0             # (erster, letzter Sektor + 1, Datei, Beginn darin)
+        for n, (p, at, size) in sorted(files(folder).items()):
+            if not re.fullmatch(rf"VTS_{vts}_[1-9]\.VOB", n):
+                continue
+            k = size // SECTOR
+            self.parts.append((pos, pos + k, p, at))
             pos += k
         self.total = pos
 
     def read(self, first, last):
         """Sektoren first..last (einschließlich) in Blöcken liefern."""
-        for a, b, p in self.parts:
+        for a, b, p, at in self.parts:
             lo, hi = max(first, a), min(last + 1, b)
             if hi <= lo:
                 continue
             with open(p, "rb") as f:
-                f.seek((lo - a) * SECTOR)
+                f.seek(at + (lo - a) * SECTOR)
                 left = (hi - lo) * SECTOR
                 while left:
                     x = f.read(min(1 << 20, left))
@@ -191,6 +245,8 @@ def target(path):
     """Wohin die MKV geschrieben wird: neben den DVD-Ordner, benannt nach ihm. Bei einer eingelegten DVD oder einem
     schreibgeschützten Ort in den Filme-Ordner."""
     d = video_ts(path)
+    if is_iso(d):
+        d = os.path.splitext(d)[0]
     top = os.path.dirname(os.path.abspath(d)) if os.path.basename(d).upper() == "VIDEO_TS" else os.path.abspath(d)
     where, name = os.path.dirname(top), os.path.basename(top) or "DVD"
     if os.path.ismount(top) or not os.access(where, os.W_OK):
@@ -286,7 +342,7 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None):
     ff.check_tools()
     folder = video_ts(path)
     if folder is None:
-        raise DvdError("In diesem Ordner ist keine DVD (Ordner VIDEO_TS mit IFO- und VOB-Dateien).")
+        raise DvdError("Hier ist keine DVD (Ordner VIDEO_TS mit IFO- und VOB-Dateien, oder ein Abbild davon).")
     ts = titles(folder)
     if not ts:
         raise DvdError("Auf dieser DVD wurde kein Film gefunden.")
@@ -302,10 +358,10 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None):
     if not t["cells"] or max(c[1] for c in t["cells"]) >= vobs.total:
         raise DvdError("Die DVD-Dateien sind unvollständig – es fehlen VOB-Dateien des Hauptfilms.")
     if _scrambled(vobs, t["cells"]):
-        raise DvdError("Diese DVD ist kopiergeschützt. DubSync kann nur ungeschützte DVD-Ordner lesen.")
+        raise DvdError("Diese DVD ist kopiergeschützt. DubSync kann nur ungeschützte DVDs lesen.")
     size = sum(c[1] - c[0] + 1 for c in t["cells"]) * SECTOR
     out = out or target(path)
-    newest = max(os.path.getmtime(p) for _, _, p in vobs.parts)
+    newest = max(os.path.getmtime(x[2]) for x in vobs.parts)
     if os.path.isfile(out):
         try:
             same = abs(ff.probe(out)["duration"] - t["duration"]) < 5 and os.path.getmtime(out) >= newest
@@ -408,8 +464,8 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None):
 
 
 def is_dvd(path):
-    """DVD-Ordner oder IFO-Datei. Eine einzelne VOB-Datei bleibt eine normale Videodatei."""
-    return bool(path) and (os.path.isdir(path) or path.lower().endswith(".ifo")) and video_ts(path) is not None
+    """DVD-Ordner, Abbild (ISO) oder IFO-Datei. Eine einzelne VOB-Datei bleibt eine normale Videodatei."""
+    return bool(path) and (os.path.isdir(path) or is_iso(path) or path.lower().endswith(".ifo")) and video_ts(path) is not None
 
 
 def resolve(path, log=lambda m: None, progress=None, title=None):

@@ -151,6 +151,39 @@ class Kanaele(Fall):
         self.assertTrue(any("ist neu" in x for x in m["changes"]))
 
 
+class Robust(Daten):
+    def test_beschaedigte_dateien(self):
+        """Abgeschnitten, durchlöchert, Unsinn: Es kommt eine verständliche Meldung, kein Absturz."""
+        rng = np.random.default_rng(3)
+        ffmpeg("-f", "lavfi", "-i", "testsrc=s=160x120:d=20:r=25", "-f", "lavfi", "-i", "sine=d=20", "-c:v", "libx264", "-c:a", "ac3", self.path("gut.mkv"))
+        with open(self.path("gut.mkv"), "rb") as f:
+            good = f.read()
+        holes = bytearray(good)
+        for i in rng.integers(1000, len(good), 200):
+            holes[i] = rng.integers(256)
+        for n, b in dict(leer=b"", unsinn=rng.bytes(20000), halb=good[:len(good) // 2], loecher=bytes(holes), kopf=good[:300]).items():
+            for ext in (".mkv", ".avi"):
+                p = self.path(n + ext)
+                with open(p, "wb") as f:
+                    f.write(b)
+                with self.subTest(n + ext):
+                    for what in (lambda: WA.inspect(p), lambda: ff.read_all_mono(p, 0, 8000), lambda: AR.readable(p)):
+                        try:
+                            what()
+                        except (WA.Problem, RuntimeError) as e:
+                            self.assertTrue(str(e))
+        os.makedirs(self.path("o"))
+        self.assertIsInstance(AR.inspect(self.dir), list)
+
+    def test_zweimal_dasselbe(self):
+        """Gleiche Quellen, gleiche Schnittliste, bis auf die letzte Stelle."""
+        en, de = film(9)
+        a, b = write(self.path("en.flac"), en[:100 * SR]), write(self.path("de.flac"), np.concatenate([de[:40 * SR], de[47 * SR:100 * SR]]))
+        got = [[(s["src"], s["a"], s["b"], s.get("d"), s.get("gain")) for s in GO.analyse(job(a, b, self.path("o"), review=True))[0]] for _ in range(2)]
+        self.assertEqual(*got)
+        self.assertGreater(len(got[0]), 2)
+
+
 class Nachrechnen(Daten):
     def test_gleich_und_anders(self):
         en, de = film(3)
@@ -171,6 +204,10 @@ class Nachrechnen(Daten):
         t = "\n".join(GO.run(self.path("out")))
         self.assertIn("zuletzt 100.00 %", t)
         self.assertIn("Schlechter als beim letzten Mal", t)
+        old = [dict(src="de", a=0.0, b=50.0, d=0.0), dict(src="de", a=50.0, b=100.0, d=-2.0)]           # damals zusammengeschoben gezählt
+        new = [dict(src="de", a=0.0, b=100.0, d=0.0)]
+        self.assertLess(GO.compare(old, new, 100.0)["share"], 0.6)
+        self.assertGreater(GO.compare(old, new, 100.0, [(48.0, 50.0)])["share"], 0.97)
         os.remove(b)
         self.assertIn("liegt nicht mehr dort", "\n".join(GO.run(self.path("out"))))
 
@@ -237,6 +274,30 @@ class Archiv(Daten):
         self.assertIn("umbenannt in Film.mkv", "\n".join(AR.inspect(d)))
         os.remove(os.path.join(d, "Film.mkv"))
         self.assertIn("nicht mehr da", "\n".join(AR.inspect(d)))
+
+    def test_fehlende_sprache_und_bestand(self):
+        d = self.path("a")
+        os.makedirs(d)
+        ffmpeg("-f", "lavfi", "-i", "testsrc=s=160x120:d=4:r=25", "-f", "lavfi", "-i", "sine=d=4", "-c:v", "libx264", "-metadata:s:a:0", "language=eng", os.path.join(d, "Mein Film.mkv"))
+        self.assertRaises(ValueError, AR.catalog, d)
+        self.assertIn("Deutsch fehlt", "\n".join(AR.inspect(d, expect=("de", "en"))))
+        os.remove(os.path.join(d, "Mein Film.mkv"))                          # der Bestand lässt sich trotzdem durchsuchen
+        self.assertIn("160 × 120 h264, Ton: Englisch", AR.catalog(d, "film engl")[0])
+        self.assertEqual(AR.catalog(d, "deutsch"), ["Nichts gefunden."])
+
+    def test_doppelte_filme(self):
+        for n in ("A (1990).mkv", "B.1990.mkv", "C.1950.mkv"):
+            with open(self.path(n), "w", encoding="utf-8"):
+                pass
+        seen = []
+        with mock.patch.object(ff, "probe", return_value=dict(duration=6000.0)):
+            r = AR.duplicates(self.dir, lambda a, b: seen.append(b) or dict(verdict="same"))
+        self.assertEqual(r, ["Derselbe Film: A (1990).mkv und B.1990.mkv"])
+        self.assertEqual(len(seen), 1)                                      # der dritte ist 40 Jahre älter und wird gar nicht gehört
+
+    def test_werkzeuge(self):
+        lines, good = AR.tools()
+        self.assertTrue(good, "\n".join(lines))
 
     def test_was_passt_zusammen(self):
         r = AR.matrix(["r1.mkv", "r2.mkv"], ["t.avi"], lambda a, b: dict(verdict="same" if a == "r1.mkv" else "different", tempo=1.0, fit=dict(gesamt=90 if a == "r1.mkv" else 4)))

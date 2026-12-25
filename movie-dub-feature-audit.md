@@ -1,7 +1,7 @@
 # Movie Dub Tool: Feature-Ideen und Bestandsaufnahme
 
 **Status:** *Implementiert* = mit der Bedienung verbunden und gelaufen. *Teilweise* = ein Teil geht, das Fehlende steht dabei. *Nicht implementiert* = im Code nichts Passendes gefunden.
-Die neuen Ideen (Teil A und C bis I) sind am Code nachgesehen und, wo sie dasselbe meinen, zusammengefasst. Teil B ist der ursprüngliche Katalog.
+Die neuen Ideen (Teil A und C bis J) sind am Code nachgesehen und, wo sie dasselbe meinen, zusammengefasst. Teil B ist der ursprüngliche Katalog.
 
 ## Übersicht
 
@@ -15,6 +15,7 @@ Die neuen Ideen (Teil A und C bis I) sind am Code nachgesehen und, wo sie dassel
 | Teil G, Serien, Sammlung und Prüfwerkzeuge (12) | 10 | 0 | 2 | – |
 | Teil H, kontrollierter Arbeitsablauf (27) | 25 | 0 | 2 | – |
 | Teil I, eigene Sammlung prüfen (8) | 6 | 0 | 2 | – |
+| Teil J, Werkzeuge für Erfahrene (16) | 13 | 0 | 3 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -345,6 +346,29 @@ Neu aufgenommen am 25.12.2026. **Schon vorhanden** sind daraus: Namen auswerten,
 | Versatz über die ganze Laufzeit festhalten (Drift Profile) | Implementiert | project.py save_project, manifest.py pieces | Versatz je Stück in Projekt und Manifest | – |
 | Datenbank aller Fassungen, Beziehungen, Vorschläge daraus (Release Library, Version Graph) | Nicht implementiert | dna.py | Bewusst nicht: Aufgabe einer Mediathek. Wiedererkennen geht mit --same-dub und --find-sound | nein |
 | Werkzeuge zum Verpacken und Verbreiten von Releases | Nicht implementiert | – | Bewusst nicht: DubSync ist für die eigene Sammlung gedacht | nein |
+
+## Teil J: Werkzeuge für Erfahrene
+
+Neu aufgenommen am 25.12.2026. **Schon vorhanden** sind daraus: PAL-Tempo und Bildrate, wandernder Ton (Drift), Stille und Aussetzer, fehlende Höhen durch frühere Umwandlung, unterschiedlicher Vor- und Abspann, regionale Schnitte, Länge und Lücken der Dialoge, Übergangsnoten, Kanäle bei 5.1, wiederverwendete Tonstücke, Größe der gespeicherten Messungen, Fehlerbericht als ZIP.
+
+| Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
+|---|---|---|---|---|
+| DVD-Abbilder (ISO) direkt lesen | Implementiert | dvd.py iso_files, files; Test: tests/test_kleinteile.py | Ohne Einhängen, auf allen Systemen. An einer echten DVD Byte für Byte verglichen. Kopiergeschützte nicht | – |
+| Doppelte Filme unter verschiedenen Namen (Duplicate Edition) | Implementiert | archive.py duplicates; cli.py --same-films; Test: tests/test_begutachten.py | Länge und Jahr grenzen ein, der Ton entscheidet | – |
+| Welchen Filmen fehlt eine Sprache? (Missing Track Finder) | Implementiert | archive.py inspect; cli.py --archive ORDNER de,en; Test: tests/test_begutachten.py | – | – |
+| Bestand durchsuchen, ohne die Filme zu lesen (Offline Catalog) | Implementiert | archive.py catalog; cli.py --catalog; Test: tests/test_begutachten.py | Auch ohne das Laufwerk, wenn die Liste da ist | – |
+| Widersprüche zwischen Name und Inhalt (Metadata Conflict) | Implementiert | archive.py contradictions, trackrules.py; Test: tests/test_begutachten.py | – | – |
+| Zeit je Rechenschritt (Pipeline Profiler) | Implementiert | jobs.py Tracker.spent, manifest.py | Im Protokoll und im Manifest | – |
+| Kommt zweimal dasselbe heraus? (Determinism Test) | Implementiert | tests/test_begutachten.py test_zweimal_dasselbe | Gilt für denselben Rechner | – |
+| Mit beschädigten Dateien prüfen (Fuzzer) | Implementiert | tests/test_begutachten.py test_beschaedigte_dateien | Fünf Arten von Schäden, keine laufende Suche nach neuen | – |
+| Was kann das installierte ffmpeg? (Compatibility Matrix) | Implementiert | archive.py tools; cli.py --check-tools; Test: tests/test_begutachten.py | – | – |
+| Zustand der ganzen Sammlung (Collection Health) | Implementiert | doctor.py many; archive.py inspect | Klang und Lage mit --doctor-folder, Dateien mit --archive | – |
+| Folgen erkennen, auch bei falschem Namen (Episode Identity) | Implementiert | library.py pair | Am Ton, sobald eine zweite Fassung derselben Staffel da ist | – |
+| Alle Dialoge durchsuchbar (Dialogue Segment Browser) | Implementiert | transcript.py report, search | Mitschrift mit Zeiten | – |
+| Umzug auf einen anderen Rechner (Migration) | Implementiert | archive.py backup, restore; Test: tests/test_begutachten.py | Projekte liegen ohnehin neben den Filmen. Ihre Quellen müssen am selben Ort sein | – |
+| Datenbank für Szenen, Fassungen, Hintergrundgeräusche, Quellen | Nicht implementiert | – | Bewusst nicht: Verglichen wird direkt an den Dateien. Pflege ohne spürbaren Gewinn | nein |
+| Klingt dieselbe Stimme innerhalb einer Szene anders? (Voice Consistency) | Nicht implementiert | scenes.py timbre_changes | Bewusst nicht je Stimme: Dafür bräuchte es ein Stimmenmodell. Klangwechsel der Spur werden gemeldet | nein |
+| Aufträge nach freier CPU, GPU und Speicher verteilen (Scheduler) | Nicht implementiert | ff.py set_gentle | Bewusst nicht: Ein Auftrag nutzt den Rechner schon aus. Rücksicht auf andere Programme gibt es | nein |
 
 ## Teil B: Bisheriger Katalog
 

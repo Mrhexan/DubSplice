@@ -456,6 +456,7 @@ async function list(path) {
   return true;
 }
 async function take(path) {
+  if (browseKind === "file" && /\.(iso|img)"?$/i.test(path)) return list(path.replaceAll('"', ""));      // Abbild: erst den Titel wählen
   try { await browseDone(path); $("files").close(); }
   catch (e) { $("files-error").textContent = e.message; }
 }
@@ -1049,7 +1050,7 @@ document.addEventListener("drop", attempt(async e => {
   const places = [...new Set([pick.en?.dir, pick.de?.dir, conf.last_dir, ...(await get("browse", { path: "" })).places.map(p => p.path)].filter(Boolean))];
   for (const path of places) {
     const hit = (await get("search", { path, q: f.name }).catch(() => ({ files: [] }))).files.find(x => x.name === f.name && x.size === f.size);
-    if (hit) { banner(""); return to === "de2" ? chooseSecond(hit.path) : choose(to, hit.path); }
+    if (hit) { banner(""); const use = p => to === "de2" ? chooseSecond(p) : choose(to, p); return /\.(iso|img)$/i.test(hit.path) ? browse("file", "Titel der DVD wählen", hit.path, use) : use(hit.path); }
   }
   banner(`„${f.name}“ wurde nicht gefunden. Aus Sicherheitsgründen verrät der Browser nicht, wo die Datei liegt. Wähle sie bitte über den Dateidialog.`);
 }));

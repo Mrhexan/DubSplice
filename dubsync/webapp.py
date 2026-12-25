@@ -32,7 +32,7 @@ STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascri
           "/app.css": ("app.css", "text/css"), "/icon.png": (B.res("icon_256.png"), "image/png")}
 MEDIA = set(".mkv .mp4 .m4v .avi .mov .ts .m2ts .mts .vob .mpg .mpeg .wmv .webm .flv .ogm .ogv .3gp .ac3 .eac3 .ec3 "
             ".dts .dtshd .thd .truehd .mlp .mka .mp3 .mp2 .aac .m4a .flac .wav .w64 .opus .ogg .wma .aiff .aif .ape "
-            ".wv .tta .mpa".split())
+            ".wv .tta .mpa .iso .img".split())
 # Vom Browser einstellbar: Feld -> erlaubte Werte bzw. Typ. Alles andere behält die Vorgabe von Job.
 CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": ("normal", "tolerant"),
            "subs_mode": ("none", "auto"), "track_names": ("", "german", "native"), "boost": ("", "ref", "lufs-23", "max", "3", "6", "9"),
@@ -118,6 +118,11 @@ def is_project(name):
 
 def browse(path):
     path = os.path.abspath(os.path.expanduser(path or "~"))
+    if os.path.isfile(path) and path.lower().endswith((".iso", ".img")):          # ein Abbild öffnet sich wie ein DVD-Ordner
+        t = _dvd_titles(path)
+        if t is None:
+            raise Problem("In diesem Abbild ist keine lesbare DVD.")
+        return dict(path=path, up=os.path.dirname(path), places=places(), dvd=t, dirs=[], files=[], projects=[], texts=[])
     if os.path.isfile(path):
         path = os.path.dirname(path)
     dirs, files, projects, texts = [], [], [], []
@@ -539,7 +544,7 @@ class Queue:
     def dvd_start(self, path, title=None):
         path = os.path.abspath(os.path.expanduser(str(path or "").strip().strip('"')))
         if not D.is_dvd(path):
-            raise Problem("In diesem Ordner ist keine DVD.")
+            raise Problem("Hier ist keine DVD.")
         title = int(title) if title else None
         self._side_start("DVD auslesen", lambda P: D.convert(path, self.say, P, title=title))
 

@@ -483,6 +483,8 @@ class App(tk.Tk):
         m = tk.Menu(mb, tearoff=0)
         m.add_command(label="DVD-Ordner als Referenz wählen …", command=lambda: self._pick_dvd("en"))
         m.add_command(label="DVD-Ordner als anzupassende Fassung wählen …", command=lambda: self._pick_dvd("de"))
+        m.add_command(label="DVD-Abbild (ISO) als Referenz wählen …", command=lambda: self._pick_dvd("en", True))
+        m.add_command(label="DVD-Abbild (ISO) als anzupassende Fassung wählen …", command=lambda: self._pick_dvd("de", True))
         m.add_separator()
         m.add_command(label="Projekt (gespeicherte Analyse) laden …", command=self._load_project)
         m.add_command(label="Staffel / Ordner hinzufügen …", command=self._add_season)
@@ -1494,8 +1496,8 @@ class App(tk.Tk):
             return
         self._take(which, os.path.normpath(p))
 
-    def _pick_dvd(self, which):
-        p = filedialog.askdirectory(title="DVD-Ordner wählen (enthält den Ordner VIDEO_TS)", mustexist=True,
+    def _pick_dvd(self, which, iso=False):
+        p = filedialog.askopenfilename(title="DVD-Abbild wählen", filetypes=[("DVD-Abbild", "*.iso *.img")], initialdir=self._initial_dir(which)) if iso else filedialog.askdirectory(title="DVD-Ordner wählen (enthält den Ordner VIDEO_TS)", mustexist=True,
                                     initialdir=self._initial_dir(which))
         if p:
             self._read_dvd(which, os.path.normpath(p))
@@ -1857,7 +1859,7 @@ class App(tk.Tk):
         """Einen Titel einer DVD im Hintergrund in eine MKV auslesen und diese als Datei übernehmen."""
         from . import dvd
         if not dvd.is_dvd(path):
-            messagebox.showwarning(APP, "In diesem Ordner ist keine DVD. Bitte den Ordner wählen, in dem VIDEO_TS liegt.")
+            messagebox.showwarning(APP, "Hier ist keine DVD. Bitte den Ordner wählen, in dem VIDEO_TS liegt, oder ein Abbild davon (ISO).")
             return
         if self.worker and self.worker.is_alive():
             messagebox.showinfo(APP, "Bitte warten, bis der laufende Auftrag fertig ist.")
@@ -2159,7 +2161,7 @@ class App(tk.Tk):
         # von Hand eingetippte/eingefügte Pfade einlesen
         for which, var, info in (("en", self.en_path, self.en_info), ("de", self.de_path, self.de_info)):
             p = var.get().strip().strip('"')
-            if p and os.path.isdir(p):
+            if p and (os.path.isdir(p) or os.path.isfile(p) and p.lower().endswith((".iso", ".img"))):
                 self._read_dvd(which, os.path.normpath(p))
                 return None
             if p and os.path.isfile(p) and (not info or os.path.normcase(info["path"]) != os.path.normcase(p)):

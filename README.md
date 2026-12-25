@@ -20,7 +20,7 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt ec
 | **Browser** | Bedienung als Seite im Browser. Gerechnet wird nur auf dem eigenen Rechner |
 | **Alte Aufnahmen** | Gleicht laufend fehlenden Ton aus (typisch für VHS-Digitalisierungen), verfolgt wandernden Ton, mindert Rauschen, Brummen und Knackser |
 | **Genauigkeit** | Umgeschnittene Szenen werden Einstellung für Einstellung zugeordnet. Widersprechen sich Bild und Ton, entscheidet der Ton |
-| **Quellen** | DVD-Ordner (`VIDEO_TS`), beliebig viele weitere Fassungen für fehlende und auf Wunsch schlecht klingende Szenen, technischer Vergleich beider Dateien |
+| **Quellen** | DVD-Ordner (`VIDEO_TS`) und DVD-Abbilder (ISO), beliebig viele weitere Fassungen für fehlende und auf Wunsch schlecht klingende Szenen, technischer Vergleich beider Dateien |
 | **Vor dem Start** | Bewertet Tonspuren mit Begründung (Höhen, Rauschen, Übersteuerung, fehlender Ton), die beste zuerst. Hört, welche Sprache wirklich gesprochen wird |
 | **Dub Doctor** | Prüft einen fertigen Film, egal womit er gemacht wurde: Noten für Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke, Klang im Verlauf, auf Wunsch jedes Bild, Problemstellen direkt abspielen |
 | **Kontrolle** | Diagnose mit Ursache und Empfehlung statt einer Liste von Warnungen, Testclip von 30 Sekunden, Dialog-Kontrolle, Zeitleiste zum Hineinzoomen im Browser, Sätze von Hand zuordnen, Befunde mit Stand und Notiz |
@@ -168,7 +168,8 @@ Beispiele für die Kommandozeile:
 - Prüft ganze Ordner und nennt Ausreißer: Welche Folge ist lauter, leiser oder schlechter als die übrigen? (`--doctor-folder`)
 - Rechnet fertige Filme nach: Kommt mit dieser Programmfassung noch dieselbe Schnittliste heraus? (`--golden`)
 - Zeigt, welche Tonquelle zu welchem Film passt (`--fit-matrix`)
-- Behält Ordner im Blick: beschädigte, veränderte, verschwundene und doppelte Dateien, und Namen, die nicht stimmen (`--archive`)
+- Behält Ordner im Blick: beschädigte, veränderte, verschwundene und doppelte Dateien, und Namen, die nicht stimmen (`--archive`). Der Bestand lässt sich danach auch ohne Laufwerk durchsuchen (`--catalog`)
+- Findet denselben Film unter verschiedenen Namen (`--same-films`)
 - Meldet im Browser, wenn ein Film fertig ist oder eine Entscheidung wartet
 - Merkt sich Messungen: Ein zweiter Lauf mit demselben Film muss die Bilder nicht neu lesen
 - Ordnet die Filme zweier Ordner einander zu: Länge und Jahr grenzen ein, der Ton entscheidet
@@ -187,7 +188,7 @@ Die ausführliche Anleitung steht in der [LIESMICH.txt](LIESMICH.txt), die Schni
 
 ## Grenzen
 
-- Kopiergeschützte DVDs kann DubSync nicht lesen
+- Kopiergeschützte DVDs kann DubSync nicht lesen, auch nicht als ISO
 - In langen Dialogen ohne Musik und Geräusche haben zwei Sprachfassungen kaum etwas gemeinsam. Dort kann der Ton um Zehntelsekunden danebenliegen, vor allem ohne brauchbares Bild
 - Fehlt in der Aufnahme Ton, lässt er sich nicht zurückholen. Ein Wort kann abgeschnitten sein
 - Fehlende Sätze werden ab etwa einer Sekunde Länge gemeldet, einzelne kurze Wörter und Ausrufe nicht

@@ -758,6 +758,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     if video_info:
         for x_ in TRR.check(ff.probe(final)):
             log(f"Spuren: {x_['title']}. {x_['cause']}")
+    res["times"] = T.spent()
+    log("Rechenzeit: " + ", ".join(f"{n_} {s_:.0f} s" for n_, s_ in res["times"][:4] if s_ >= 1))
     if job.manifest and not job.clip:
         try:
             with open(sha, encoding="utf-8") if sha else contextlib.nullcontext() as f_:

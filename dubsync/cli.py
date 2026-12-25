@@ -32,7 +32,7 @@ def main(argv=None):
         return doctor_folder(argv[1:])
     if argv and argv[0] == "--golden":
         return golden(argv[1:])
-    if argv and argv[0] in ("--archive", "--fit-matrix", "--backup", "--restore-backup"):
+    if argv and argv[0] in ("--archive", "--fit-matrix", "--same-films", "--catalog", "--check-tools", "--backup", "--restore-backup"):
         return archive(argv[0], argv[1:])
     if argv and argv[0] == "--meta-diff":
         return meta_diff(argv[1:])
@@ -51,9 +51,9 @@ def main(argv=None):
     if argv and argv[0] == "--check-file":
         return check_file(argv[1:])
     ap = argparse.ArgumentParser(prog="dubsync", description="Deutsche Tonspur an englische Fassung anpassen")
-    ap.add_argument("--en", required=True, help="Referenz: Datei oder DVD-Ordner")
+    ap.add_argument("--en", required=True, help="Referenz: Datei, DVD-Ordner oder DVD-Abbild (ISO)")
     ap.add_argument("--en-track", type=int, default=0)
-    ap.add_argument("--de", required=True, help="anzupassende Fassung: Datei oder DVD-Ordner")
+    ap.add_argument("--de", required=True, help="anzupassende Fassung: Datei, DVD-Ordner oder DVD-Abbild (ISO)")
     ap.add_argument("--de-track", type=int, default=0)
     ap.add_argument("--en-title", type=int, default=None, help="DVD-Titel statt des längsten (siehe --dvd-list ORDNER)")
     ap.add_argument("--de-title", type=int, default=None)
@@ -289,12 +289,22 @@ def golden(argv):
 
 
 def archive(what, argv):
-    """--archive ORDNER | --fit-matrix FILME TONQUELLEN (Ordner oder Dateien) | --backup DATEI.zip | --restore-backup DATEI.zip"""
+    """--archive ORDNER [de,en] (diese Sprachen soll jeder Film haben) | --catalog ORDNER [SUCHWORTE] | --same-films ORDNER | --fit-matrix FILME TONQUELLEN (Ordner oder Dateien) |
+    --check-tools | --backup DATEI.zip | --restore-backup DATEI.zip"""
     from . import archive as AR
     say = lambda t: print(t, flush=True)
     try:
-        if what == "--archive" and len(argv) == 1 and os.path.isdir(argv[0]):
-            print("\n".join(AR.inspect(argv[0], say)))
+        if what == "--archive" and len(argv) in (1, 2) and os.path.isdir(argv[0]):
+            print("\n".join(AR.inspect(argv[0], say, tuple(x.strip() for x in argv[1].split(",") if x.strip()) if len(argv) > 1 else ())))
+        elif what == "--catalog" and argv and os.path.exists(argv[0]):
+            print("\n".join(AR.catalog(argv[0], " ".join(argv[1:]))))
+        elif what == "--same-films" and len(argv) == 1 and os.path.isdir(argv[0]):
+            from .pipeline import check_pair as cp
+            print("\n".join(AR.duplicates(argv[0], lambda r, s: cp(r, 0, s, 0), say)))
+        elif what == "--check-tools" and not argv:
+            lines, good = AR.tools()
+            print("\n".join(lines))
+            return 0 if good else 1
         elif what == "--fit-matrix" and len(argv) == 2 and all(os.path.exists(x) for x in argv):
             from .pipeline import check_pair as cp
             a, b = ([x] if os.path.isfile(x) else AR.media(x) for x in argv)
@@ -417,7 +427,7 @@ def dvd_list(argv):
     ap.add_argument("path")
     a = ap.parse_args(argv)
     if not dvd.is_dvd(a.path):
-        ap.exit(2, "In diesem Ordner ist keine DVD.\n")
+        ap.exit(2, "Hier ist keine DVD.\n")
     for t in dvd.describe(a.path):
         print(f"{t['no']:3d}  {ff.fmt_time(t['duration'], ms=False)}  {t['chapters']:2d} Kapitel  Ton: {', '.join(t['audio']) or '–'}" +
               (f"  Untertitel: {', '.join(t['subs'])}" if t["subs"] else "") + ("  (Hauptfilm)" if t["main"] else ""))

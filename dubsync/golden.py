@@ -19,12 +19,12 @@ class _Stop(Exception):
 
 
 def analyse(job, log=lambda m: None, progress=None):
-    """Nur die Analyse eines Auftrags: (Schnittliste, Messungen)"""
+    """Nur die Analyse eines Auftrags: (Schnittliste, Messungen, gefüllte Tonlücken [(von, bis)])"""
     from .pipeline import run_job
     got = {}
 
     def grab(d):
-        got.update(segs=[dict(s) for s in d["segs"]], plan=d["res"]["plan"])
+        got.update(segs=[dict(s) for s in d["segs"]], plan=d["res"]["plan"], spans=(d["res"].get("lost") or {}).get("spans") or [])
         raise _Stop()
     try:
         run_job(job, log, progress or (lambda d: None), ask=lambda q: True, review=grab)
@@ -32,7 +32,7 @@ def analyse(job, log=lambda m: None, progress=None):
         pass
     if not got:
         raise RuntimeError("Die Analyse lief nicht bis zur Schnittliste.")
-    return got["segs"], got["plan"]
+    return got["segs"], got["plan"], got["spans"]
 
 
 def grid(segs, dur):
@@ -46,9 +46,19 @@ def grid(segs, dur):
     return src, d
 
 
-def compare(old, new, dur):
+def moved(d, t, spans):
+    """Versatz einer früheren Analyse umrechnen, die den Ton noch ohne gefüllte Lücken (spans) gezählt hat."""
+    if not len(spans):
+        return d
+    a, n = np.array([x for x, _ in spans]), np.array([y - x for x, y in spans])
+    before = np.concatenate([[0.0], np.cumsum(n)])
+    return d + before[np.searchsorted(a - before[:-1], t + d, "right")]
+
+
+def compare(old, new, dur, spans=()):
     """dict(share=Anteil gleich, places=[(von, bis)]) – gleich heißt: dieselbe Quelle und derselbe Versatz auf ein Bild genau."""
     (a, x), (b, y) = grid(old, dur), grid(new, dur)
+    x = np.where(a == 1, moved(x, np.arange(len(x)) * STEP, spans), 0.0)
     ok = (a == b) & (np.abs(x - y) <= NEAR)
     z = np.flatnonzero(np.diff(np.concatenate([[0], (~ok).astype(int), [0]])))
     return dict(share=float(ok.mean()) if len(ok) else 1.0, ok=ok, places=[(i * STEP, j * STEP) for i, j in zip(z[::2], z[1::2]) if (j - i) * STEP >= 1.0])
@@ -95,11 +105,11 @@ def run(place, say=lambda t: None):
                 for q in (job.en_path, job.de_path):
                     if not os.path.isfile(q):
                         raise RuntimeError(f"Die Quelle {os.path.basename(q)} liegt nicht mehr dort.")
-                segs, plan = analyse(job)
+                segs, plan, spans = analyse(job)
         except (RuntimeError, ValueError, KeyError, OSError, TypeError) as e:
             out.append(f"   –     {name}: nicht nachgerechnet ({str(e).splitlines()[0][:140]})")
             continue
-        r = compare(data["segs"], segs, data["E_dur"])
+        r = compare(data["segs"], segs, data["E_dur"], () if data.get("patched") else spans)
         sure(segs, plan, r["ok"], tally)
         now[name] = round(100 * r["share"], 2)
         o = was.get(name)

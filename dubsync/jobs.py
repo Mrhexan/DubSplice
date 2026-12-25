@@ -216,6 +216,14 @@ class Tracker:
         self.ts = self.t0
         self.detail = ""
         self.last = 0.0
+        self.times = {}             # Schritt -> Sekunden
+
+    def spent(self):
+        """Dauer je Schritt bis jetzt, das Längste zuerst: [(Name, Sekunden)]"""
+        d = dict(self.times)
+        if self.key:
+            d[self.key] = d.get(self.key, 0.0) + time.time() - self.ts
+        return sorted(((self.names[k], v) for k, v in d.items()), key=lambda x: -x[1])
 
     def begin(self, key, detail=""):
         if key not in self.keys:
@@ -223,6 +231,7 @@ class Tracker:
             self.total_w += STEP_WEIGHTS[key]
         now = time.time()
         if self.key:
+            self.times[self.key] = self.times.get(self.key, 0.0) + now - self.ts
             ff.dbg(f"[Schritt] „{self.names[self.key]}“ fertig nach {now - self.ts:.1f} s")
         ff.dbg(f"[Schritt] ▶ {self.names[key]}" + (f" – {detail}" if detail else ""))
         self.key, self.ts, self.detail = key, now, detail

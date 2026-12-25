@@ -219,6 +219,43 @@ class Dvd(Fall):
         self.assertAlmostEqual(dvd._time(bytes([0x01, 0x30, 0x15, 0x52])), 5415 + 12 / 25)
         self.assertAlmostEqual(dvd._time(bytes([0x01, 0x30, 0x15, 0xD2])), (5415 + 12 / 30) * 1.001)
 
+    def test_abbild(self):
+        """Ein Abbild muss genau dieselben Bytes liefern wie der Ordner."""
+        rng = np.random.default_rng(1)
+        data = {"VTS_01_0.IFO": rng.bytes(5000), "VTS_01_1.VOB": rng.bytes(6 * 2048), "VTS_01_2.VOB": rng.bytes(3 * 2048)}
+        os.makedirs(self.path("DVD", "VIDEO_TS"))
+        for n, b in data.items():
+            with open(self.path("DVD", "VIDEO_TS", n), "wb") as f:
+                f.write(b)
+        both = lambda n, big: n.to_bytes(4, "little") + n.to_bytes(4, "big")
+
+        def rec(name, sector, size, flags=0):
+            r = bytes([0, 0]) + both(sector, 1) + both(size, 1) + bytes(7) + bytes([flags]) + bytes(6) + bytes([len(name)]) + name
+            r += bytes(len(r) % 2)
+            return bytes([len(r)]) + r[1:]
+        pad = lambda b: b + bytes(-len(b) % 2048)
+        pos, files, body = 20, [], b""
+        for n, b in data.items():
+            files.append(rec(n.encode() + b";1", pos, len(b)))
+            body += pad(b)
+            pos += len(pad(b)) // 2048
+        pvd = b"\x01CD001\x01\0" + bytes(148) + rec(b"\0", 18, 2048, 2)
+        iso = self.path("Film.iso")
+        with open(iso, "wb") as f:
+            f.write(bytes(16 * 2048) + pad(pvd) + pad(b"\xffCD001") + pad(rec(b"\0", 18, 2048, 2) + rec(b"\1", 18, 2048, 2) + rec(b"VIDEO_TS", 19, 2048, 2)) + pad(b"".join(files)) + body)
+        self.assertTrue(dvd.is_dvd(iso))
+        a, b = dvd._Vobs(self.path("DVD", "VIDEO_TS"), "01"), dvd._Vobs(iso, "01")
+        self.assertEqual((a.total, b.total), (9, 9))
+        self.assertEqual(b"".join(a.read(4, 7)), b"".join(b.read(4, 7)))              # über die Grenze zweier VOB-Dateien
+        self.assertEqual(b"".join(b.read(0, 8)), data["VTS_01_1.VOB"] + data["VTS_01_2.VOB"])
+        self.assertEqual(dvd.target(iso), self.path("Film.mkv"))
+        with open(self.path("Daten.iso"), "wb") as f:
+            f.write(bytes(40000))
+        self.assertFalse(dvd.is_dvd(self.path("Daten.iso")))
+        self.assertRaises(WA.Problem, WA.browse, self.path("Daten.iso"))
+        self.assertEqual(WA.browse(iso)["up"], self.dir)
+        self.assertIn("Film.iso", [x["name"] for x in WA.browse(self.dir)["files"]])
+
     def test_kein_dvd_ordner(self):
         self.assertFalse(dvd.is_dvd(self.dir))
         with self.assertRaises(dvd.DvdError):

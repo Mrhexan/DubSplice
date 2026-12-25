@@ -115,7 +115,7 @@ def build(job, final, res, segs, warns, video_info=None, checksum=""):
         changes=diff(video_info, info) if video_info else [],
         pieces=[dict(start=round(s["a"], 3), end=round(s["b"], 3), source="more" if s.get("alt") else {"de": "adjusted", "en": "reference"}.get(s["src"], "silence"),
                      offset=round(s["d"], 4) if s["src"] == "de" else None, gain=round(s.get("gain", 0.0), 1), why=why(s, res)) for s in segs],
-        light=(res.get("ampel") or ("", ""))[0], findings=[dict(title=x["title"], level=x["level"], places=x["places"]) for x in res.get("diagnose") or []],
+        seconds={k: round(v, 1) for k, v in res.get("times") or []}, light=(res.get("ampel") or ("", ""))[0], findings=[dict(title=x["title"], level=x["level"], places=x["places"]) for x in res.get("diagnose") or []],
         check=dict(ok=bool((res.get("final_check") or {}).get("ok")), problems=(res.get("final_check") or {}).get("problems") or []), warnings=[ff.anon(w) for w in warns])
 
 
