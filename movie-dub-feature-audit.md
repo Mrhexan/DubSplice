@@ -486,14 +486,14 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | SYN-03 | Cross-Correlation | Implementiert | analysis.py gcc_lag, track.py measure | – |
 | SYN-04 | Video-Frame-Matching | Implementiert | video.py fingerprints, video.py verify_segment, video.py align_shots | – |
 | SYN-05 | Mehrere Referenzpunkte | Implementiert | pipeline.py _fine | – |
-| SYN-06 | Drift Detection | Implementiert | analysis.py estimate_drift, track.py find_slope | – |
+| SYN-06 | Drift Detection | Implementiert | analysis.py estimate_drift, track.py find_slope, refine.py _pool_sound; Test: tests/test_sync.py TonUeberMinuten | Schwach vergleichbarer Ton wird über Minuten gemeinsam ausgewertet, damit ein ruckelndes Bild ihn nicht verschiebt |
 | SYN-07 | Drift Correction | Implementiert | pipeline.py _follow_sound, pipeline.py _run_job | – |
 | SYN-08 | Lokale Synchronisation | Implementiert | analysis.py build_runs, pipeline.py _confirm_by_sound | – |
 | SYN-09 | Scene Matching | Implementiert | analysis.py coarse_offsets, video.py align_shots, pipeline.py _fill_from_shots | – |
 | SYN-10 | Zusätzliche Szenen erkennen | Implementiert | checks.py unused_de, checks.py unused_report | – |
 | SYN-11 | Fehlende Szenen erkennen | Implementiert | pipeline.py _inserts_from_plan, control.py reasons, Test: selftest.py run | – |
 | SYN-12 | Intro-/Outro-Abgleich | Implementiert | analysis.py edge_trim, checks.py find_checks | – |
-| SYN-13 | PAL-Speedup-Erkennung | Implementiert | analysis.py detect_tempo, pipeline.py _fps_ratio, Test: selftest.py run | – |
+| SYN-13 | PAL-Speedup-Erkennung | Implementiert | analysis.py detect_tempo, pipeline.py _fps_ratio, align.py _tempo_by_picture, Test: selftest.py run, tests/test_bild.py test_tempo_am_bild | Hat der Ton nichts Gemeinsames, entscheidet das Bild |
 | SYN-14 | Geschwindigkeitskorrektur | Implementiert | analysis.py tempo_filters | – |
 | SYN-15 | Sync Confidence | Implementiert | report.py _conf, checks.py traffic_light | – |
 | SYN-16 | Sync Confidence Map | Implementiert | transitions.py, web/app.js cutLane | Sicherheit je Stück, Note je Übergang |

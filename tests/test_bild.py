@@ -54,6 +54,19 @@ class Bild(Fall):
         e, g = PI.shared((E, G), segs, 1, (0.0, 0.0))
         self.assertEqual(([x["a"] for x in e], [x["a"] for x in g]), ([500], [400, 505]))
 
+    def test_tempo_am_bild(self):
+        """Der Ton hat nichts Gemeinsames: Ein stark gekürzter Film in PAL-Tempo wird am Bild erkannt, ein fremder nicht."""
+        from fractions import Fraction
+        from types import SimpleNamespace
+        from dubsync.align import _tempo_by_picture
+        j, r = SimpleNamespace(_ea_off=0.0, _da_off=0.0, tempo_auto=True, maxshift_min=5), Fraction(25025, 24000)
+        F = scenes(15000)                                               # 10 min
+        G = np.concatenate([F[1000:6000], F[8000:14000]])
+        pal = dict(frames=G, times=np.arange(len(G)) / VID.VFPS / float(r))
+        got = _tempo_by_picture(self.fp(F), pal, j, 600.0, len(G) / VID.VFPS / float(r), Fraction(1))
+        self.assertEqual(got[0], r)
+        self.assertIsNone(_tempo_by_picture(self.fp(F), self.fp(scenes(11000, 9)), j, 600.0, 440.0, Fraction(1)))
+
     def clip(self, name, vf, *codec):
         ffmpeg("-f", "lavfi", "-i", "mandelbrot=s=1280x720:r=2:start_scale=1.2:end_scale=0.02:end_pts=300", "-t", "60", "-vf", vf + ",format=yuv420p", *codec, self.path(name))
         return PI.look(self.path(name))

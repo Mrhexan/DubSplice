@@ -101,7 +101,8 @@ Beispiele für die Kommandozeile:
 
 - Erkennt fehlende, zusätzliche und umgestellte Szenen, auch Werbeblöcke
 - Vergleicht Ton und Bild. Andere Auflösung, schwarze Balken und Senderlogos stören nicht
-- Gleicht PAL-Fassungen (4 % schneller), NTSC mit 3:2-Pulldown und variable Bildraten aus
+- Gleicht PAL-Fassungen (4 % schneller), NTSC mit 3:2-Pulldown und variable Bildraten aus. Gibt der Ton keine Antwort, wird das Tempo am Bild erkannt
+- Lässt sich von ruckelndem Bild nicht täuschen: Der Ton wird dann über mehrere Minuten gemeinsam ausgewertet
 - Misst den Versatz auf Bruchteile einer Millisekunde und führt ihn über den ganzen Film nach
 - Setzt verlorenen Ton an seinen Platz: AVI-Dateien verraten die Stellen meist selbst (leere Ton-Blöcke), sonst wird der Verlauf am Ton gemessen
 - Prüft kurze Stücke, die anders liegen als ihre Nachbarn, am Ton nach

@@ -339,6 +339,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Meldet ffmpeg Fehler oder springen die Zeitstempel, liest DubSplice die Spur noch einmal und füllt die Löcher mit Stille. Das gilt für alle weiteren Durchgänge und steht in der Projektdatei. Eine solche Spur wird nie unverändert kopiert.
 - **Preis:** Beschädigte Dateien werden einmal mehr gelesen. Heile Dateien brauchen dafür eine kurze Prüfung der Zeitstempel, ihr Ergebnis bleibt gleich.
 
+### 57. Bild und Ton prüfen sich gegenseitig, in beide Richtungen
+25.12.2026
+- **Lage:** Zwei echte Filme zeigten das gleiche Muster. Bei einem ruckelte das Bild einer WEB-Fassung um 60 bis 100 ms, und DubSplice zog den Ton über 48 Minuten mit. Beim anderen hatte der Ton nichts Gemeinsames, das PAL-Tempo blieb unerkannt und die ganze Zuordnung war Zufall.
+- **Entscheidung:** Folgt der Versatz vielen kleinen Bildsprüngen, wird der Ton über vier Minuten zusammengezählt. Dort ragt der wahre Versatz auch bei schwachem Ton heraus. Umgestellt wird nur, wenn der Ton an genau diesen Stellen deutlich dagegen spricht. Umgekehrt entscheidet das Bild über Tempo und „derselbe Film“, wenn der Ton nichts bestätigt.
+- **Preis:** Die Frage „Ist das wirklich derselbe Film?“ kommt bei Dateien mit Bild erst, wenn beide Videos gelesen sind, rund eine Minute später.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

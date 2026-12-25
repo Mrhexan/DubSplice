@@ -22,7 +22,7 @@ from .jobs import (_fps_ratio, _use_copy, AN, channel_filter, de_pre, default_na
 from .listening import _bw_find, _fetch_boundary_audio, _fetch_insert_audio, render_at, set_error_action
 from .project import _to_samples, fix_edited, load_project, map_adj_cues, save_project
 from .refine import (_ask_neighbours, _check_language, _close_losses, _confirm_by_sound, _copy_offset, _detect_errors, _fill_from_shots,
-    _follow_picture, _follow_sound, _keep_sentences, _known_losses, _patch_audio, _read_sound, _segments_sec)
+    _follow_picture, _follow_sound, _keep_sentences, _known_losses, _patch_audio, _pool_sound, _read_sound, _segments_sec)
 from .verify import _verify_output
 
 
@@ -381,6 +381,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             _fill_from_shots(res, sound, log)
             _confirm_by_sound(res, sound, log)
             _ask_neighbours(res, sound, log)
+            _pool_sound(res, sound, log)
         if not lossy and not straight:
             _keep_sentences(res, sound, log)
         taken = False

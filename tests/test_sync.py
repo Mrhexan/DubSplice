@@ -218,5 +218,31 @@ class Sync(Fall):
                 self.assertLess(abs(self.at(r, 30)["d"]), 0.002)
 
 
+class TonUeberMinuten(Fall):
+    """Schwach vergleichbarer Ton, dazu ein Bild, das ständig um 80 ms springt."""
+
+    def _plan(self, folgt):
+        from dubsync import refine as R, track as TK
+        r, n = np.random.default_rng(5), 600 * TK.SR
+        gemeinsam, a, b = (np.convolve(r.standard_normal(n), [1, -0.6], "same").astype(np.float32) for _ in range(3))
+        wahr = [0.08 if not folgt or k % 2 else 0.0 for k in range(30)]
+        en, de = 0.3 * gemeinsam + a, b.copy()
+        for k, d in enumerate(wahr):
+            i, j, s = k * 20 * TK.SR, (k + 1) * 20 * TK.SR, int(d * TK.SR)
+            de[i + s:j + s] += 0.3 * gemeinsam[i:j][:len(de[i + s:j + s])]
+        res = dict(plan=[dict(start=20.0 * k, end=20.0 * (k + 1), d_fine=0.08 if k % 2 else 0.0, by_picture=True, kind_in="soft" if k else None, pure_in=bool(k)) for k in range(30)])
+        R._pool_sound(res, (en, de), lambda t: None)
+        return res["plan"]
+
+    def test_nur_das_bild_springt(self):
+        p = self._plan(folgt=False)
+        self.assertLess(max(abs(x["d_fine"] - 0.08) for x in p), 0.004)
+        self.assertLess(len(p), 6)
+
+    def test_der_ton_springt_mit(self):
+        p = self._plan(folgt=True)
+        self.assertEqual([round(x["d_fine"], 3) for x in p], [0.08 if k % 2 else 0.0 for k in range(30)])
+
+
 if __name__ == "__main__":
     main()

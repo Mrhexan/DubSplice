@@ -480,6 +480,100 @@ def _ask_neighbours(res, sound, log):
         log(f"Ton gegen Bild geprüft: {len(fixed)} Stück(e) liegen wie ihre Nachbarn, um bis zu {max(fixed):.0f} ms berichtigt.")
 
 
+LONG_WIN, LONG_HOP = 240.0, 60.0    # s: über so lange Stücke wird der Ton gemeinsam ausgewertet
+LONG_REACH = 0.25                   # s: Suchbereich
+LONG_SURE = 5.0                     # so weit muss ein Versatz aus dem Zufall ragen
+LONG_CLEAR = 1.4                    # und so viel höher sein als jeder andere
+LONG_FAR = 0.02                     # s: kleinere Unterschiede bleiben, wie sie sind
+
+
+def _pool_sound(res, sound, log):
+    """Der Ton gibt je Stück zu wenig her, das Bild ruckelt: Folgt der Ton den kleinen Sprüngen des Bildes überhaupt?
+
+    Alte Filme springen an Klebestellen mit Bild und Ton zugleich, schlecht umgewandelte Dateien nur im Bild. Über Minuten zusammengezählt
+    ragt der wahre Versatz auch bei schwach vergleichbarem Ton heraus. Umgestellt wird ein Stück nur, wenn der Ton genau dort, wo der
+    bisherige Versatz galt, deutlich für den anderen spricht."""
+    from . import track as TK
+    plan = res["plan"]
+    runs, cur = [], []
+    for k, p in enumerate(plan):
+        q = plan[k - 1] if k else None
+        if cur and (p.get("reorder") or q.get("reorder") or abs(p["start"] - q["end"]) > 1.0 or abs(p["d_fine"] - q["d_fine"]) > LONG_REACH):
+            runs.append(cur)
+            cur = []
+        cur.append(k)
+    runs.append(cur)
+    fixed, secs = [], 0.0
+    for run in runs:
+        soft = [k for k in run if plan[k].get("by_picture")]
+        if len(soft) < 3 or sum(plan[k]["end"] - plan[k]["start"] for k in soft) < LONG_WIN / 2:
+            continue
+        a, b = plan[run[0]]["start"], plan[run[-1]]["end"]
+        base = float(np.median([plan[k]["d_fine"] for k in soft]))
+        ts, C = TK.measure(*sound, [(a, b, base)], reach=LONG_REACH)[0]
+        K = np.hanning(11)[1:-1]
+        V = np.stack([np.convolve(r, K / K.sum(), "same") for r in np.clip(C - TK.FLOOR, 0, TK.TOP)])
+        col = lambda d: int(np.clip(round((d - base + LONG_REACH) * 1000), 0, V.shape[1] - 1))
+
+        def rate(rows):
+            s = V[rows].sum(0)
+            m = np.median(s)
+            return (s - m) / (1.4826 * np.median(np.abs(s - m)) + 1e-9)
+        mid = ts + TK.WIN / 2
+        owner = np.full(len(ts), -1)
+        for k in run:
+            owner[(mid >= plan[k]["start"]) & (mid < plan[k]["end"])] = k
+        found = []
+        for t in np.arange(a + LONG_WIN / 2, max(a + LONG_WIN / 2 + 1, b - LONG_WIN / 2 + LONG_HOP), LONG_HOP):
+            z = rate(np.abs(mid - t) <= LONG_WIN / 2)
+            i = int(z.argmax())
+            rest = max(z[:max(0, i - 25)].max(initial=0), z[i + 26:].max(initial=0))
+            if z[i] >= LONG_SURE and z[i] >= LONG_CLEAR * rest:
+                found.append((t, base - LONG_REACH + i / 1000))
+                ff.dbg(f"[Ton über Minuten] um {ff.fmt_time(t)}: {found[-1][1] * 1000:+.0f} ms, Güte {z[i]:.1f}, sonst höchstens {rest:.1f}")
+        if not found:
+            continue
+        at, val, weak = np.array([f[0] for f in found]), np.array([f[1] for f in found]), []
+        for k in soft:
+            p = plan[k]
+            m, d = (p["start"] + p["end"]) / 2, p["d_fine"]
+            near = np.abs(at - m)
+            if near.min() > LONG_WIN:
+                continue
+            new = float(val[near.argmin()])
+            left, right = val[at <= m][-1:], val[at >= m][:1]
+            if near.min() > LONG_WIN / 2 and not (len(left) and len(right) and abs(left[0] - right[0]) < 2 * LONG_FAR):
+                continue
+            if abs(new - d) < LONG_FAR:
+                continue
+            same = [j for j in soft if abs(plan[j]["d_fine"] - d) < 0.01 and abs((plan[j]["start"] + plan[j]["end"]) / 2 - m) < LONG_WIN]
+            z = rate(np.isin(owner, same))
+            i, o = col(new), col(d)
+            zn, zo = z[max(0, i - 8):i + 9].max(), z[max(0, o - 8):o + 9].max()
+            if zn >= 2.5 and zn >= zo + 1.0:
+                fixed.append((k, new))
+            elif zo < 2.5:
+                weak.append((k, new))
+        done = {k for k, _ in fixed}
+        fixed += [(k, new) for k, new in weak if plan[k]["end"] - plan[k]["start"] < 30 and {k - 1, k + 1} <= done]     # zwischen zwei berichtigten Nachbarn
+        secs += sum(plan[k]["end"] - plan[k]["start"] for k, _ in fixed if k in run)
+    if not fixed:
+        return
+    far = max(abs(plan[k]["d_fine"] - d) for k, d in fixed)
+    for k, d in fixed:
+        plan[k].update(d_fine=d, by_picture=None, by_sound=True)
+    out = plan[:1]
+    for p in plan[1:]:                          # gleicher Versatz wie davor: kein Schnitt mehr
+        q = out[-1]
+        if p.get("kind_in") == "soft" and p.get("pure_in") and abs(p["start"] - q["end"]) < 1e-6 and abs(p["d_fine"] - q["d_fine"]) < 0.0015:
+            q["end"], q["bid_out"] = p["end"], p.get("bid_out")
+        else:
+            out.append(p)
+    res["plan"] = out
+    log(f"Ton über mehrere Minuten ausgewertet: Er folgt den kleinen Bildsprüngen nicht. {len(fixed)} Stück(e), zusammen {secs / 60:.0f} min, um bis zu "
+        f"{far * 1000:.0f} ms berichtigt.")
+
+
 COPY_SPREAD = 0.010     # s: bis zu so kleine Schwankungen im Versatz sind unhörbar und kein Grund, neu zu kodieren
 COPY_EDGE = 0.1         # s: so viel darf am Anfang und Ende fehlen
 

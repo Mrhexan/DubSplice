@@ -11,6 +11,32 @@ from .loudness import integrated_loudness
 from .jobs import _fps_ratio, AN, de_pre, en_pre, RN
 
 
+def _other_film(job, hit, n, log):
+    msg = (f"Diese beiden Dateien scheinen nicht derselbe Film zu sein: Von {n} geprüften Stellen passt "
+           f"{'keine' if not hit else 'nur eine'} zusammen.")
+    log("Achtung: " + msg)
+    ask = getattr(job, "_ask", None)
+    if ask is not None and not ask(msg + "\n\nTrotzdem weitermachen? Die ganze Analyse dauert mehrere Minuten."):
+        raise ff.Cancelled()
+
+
+def _tempo_by_picture(fpE, fpG, job, E_dur, G_raw, now):
+    """Derselbe Film, und in welchem Tempo? Für Fassungen, deren Ton nichts Gemeinsames hat. Rückgabe: (Faktor, Treffer, geprüft) oder None."""
+    E = A.norm_rows(VID.VideoTrack(fpE, job._ea_off, 1).coarse(int(E_dur * A.FPS), A.FPS, A.FRAME_T0))
+    got = []
+    for r in [now] + ([c for c, _ in A.TEMPO_CANDIDATES if c != now] if job.tempo_auto else []):
+        d = G_raw * float(r)
+        G = A.norm_rows(VID.VideoTrack(fpG, job._da_off, r).coarse(int(d * A.FPS), A.FPS, A.FRAME_T0))
+        hit, n = A.pair_score(E, G, int(max(job.maxshift_min * 60, abs(E_dur - d) + 120) * A.FPS))
+        ff.dbg(f"[Tempo] am Bild, Faktor {float(r):.6f}: {hit} von {n} Stellen bestätigt")
+        got.append((hit, r, n))
+    got.sort(key=lambda x: -x[0])
+    hit, r, n = got[0]
+    # 24 und 23,976 Bilder/s liegen so nah beieinander, dass beide ein wenig passen können
+    rest = max((x[0] for x in got if abs(float(x[1] / r) - 1) > 0.002), default=0)
+    return (r, hit, n) if hit >= 3 and hit >= 3 * rest and A.pair_verdict(hit, n) == "same" else None
+
+
 def _analyze(job, ea, da, log, T, forced_ratio=None):
     T.begin("en", "Ton wird dekodiert und analysiert")
     tmp = getattr(job, "_tmp", None)
@@ -63,19 +89,17 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
         if r != 1:
             CG, FGf, G_dur = load_de(r, T.part(0.55, 1, "Spur wird mit Tempokorrektur neu gelesen"))
             maxshift = int(max(job.maxshift_min * 60, abs(E_dur - G_dur) + 120) * A.FPS)
+    by_eye = None
     if forced_ratio is None and not getattr(job, "_pair_ok", False):
         hit, n_ = A.pair_score(CE, CG, maxshift)
         verdict = A.pair_verdict(hit, n_)
         ff.dbg(f"[Gleicher Film?] {hit} von {n_} Stellen bestätigt: {verdict}")
-        if verdict == "different":
-            msg = (f"Diese beiden Dateien scheinen nicht derselbe Film zu sein: Von {n_} geprüften Stellen passt "
-                   f"{'keine' if not hit else 'nur eine'} zusammen.")
-            log("Achtung: " + msg)
-            ask = getattr(job, "_ask", None)
-            if ask is not None and not ask(msg + "\n\nTrotzdem weitermachen? Die ganze Analyse dauert mehrere Minuten."):
-                raise ff.Cancelled()
-        elif verdict == "same":
+        if verdict == "same":
             log("Schnelltest: Beide Dateien enthalten denselben Film.")
+        elif getattr(job, "_vid_ok", False):
+            by_eye = f"{'keine' if not hit else 'nur eine' if hit == 1 else f'nur {hit}'} von {n_} Stellen"      # das Bild entscheidet, sobald es gelesen ist
+        elif verdict == "different":
+            _other_film(job, hit, n_, log)
         job._pair_ok = True
     vE = vG = None
     CEu, CGu = CE, CG
@@ -114,6 +138,19 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
                 CEu_ = np.vstack([CE, A.norm_rows(vE_.coarse(CE.shape[1], A.FPS, A.FRAME_T0))])
                 CGu_ = np.vstack([CG, A.norm_rows(vG_.coarse(CG.shape[1], A.FPS, A.FRAME_T0))])
                 return vE_, vG_, CEu_, CGu_
+            if by_eye:
+                T.begin("vid", "Tempo wird am Bild geprüft")
+                seen = _tempo_by_picture(fpE, fpG, job, E_dur, G_dur / float(r), r)
+                if seen is None:
+                    if verdict == "different":
+                        _other_film(job, hit, n_, log)
+                else:
+                    log(f"Am Ton passen {by_eye} zusammen, am Bild {seen[1]} von {seen[2]}: Es ist derselbe Film.")
+                    if seen[0] != r and job.tempo_auto:
+                        r, tname = seen[0], next(n for c, n in A.TEMPO_CANDIDATES if c == seen[0]) + ", am Bild erkannt"
+                        log(f"Tempo am Bild erkannt: {tname} (Faktor {float(r):.6f})")
+                        CG, FGf, G_dur = load_de(r, T.part(0.5, 1, "Spur wird mit Tempokorrektur neu gelesen"))
+                        maxshift = int(max(job.maxshift_min * 60, abs(E_dur - G_dur) + 120) * A.FPS)
             vE, vG, CEu, CGu = build_video(r)
             log(f"Bildabgleich aktiv: {len(vE.cuts)} / {len(vG.cuts)} Kameraschnitte erkannt.")
         except ff.Cancelled:
