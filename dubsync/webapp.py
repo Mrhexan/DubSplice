@@ -25,7 +25,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, handoff as HO, issues as IS, library as LI, mac as M, markers as MK, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, subsync as SS, techinfo as TI, titles as TT, transcript as TS, translate as TR
+from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, handoff as HO, issues as IS, library as LI, mac as M, markers as MK, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, subsync as SS, techinfo as TI, titles as TT, transcript as TS, translate as TR
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
@@ -47,7 +47,7 @@ CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": 
            "restore": ("", "light", "strong"), "dynamics": ("", "speech", "night"),
            "fmt": tuple(O.FORMAT_NAMES), "container": ("mkv", "mp4"),
            "ref_lang": tuple(TR.BY_CODE), "adj_lang": tuple(TR.BY_CODE)}
-SWITCHES = ("no_cuts", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "azimuth",
+SWITCHES = ("no_cuts", "grade", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "azimuth",
             "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "debug")
 NUMBERS = {"xfade_ms": (0, 200), "maxshift_min": (2, 120), "speech_ext_s": (0, 15), "extra_gain_db": (-12, 12), "min_insert_s": (0, 30)}       # erlaubter Bereich
 KEEP = tuple(CHOICES) + tuple(NUMBERS) + tuple(s for s in SWITCHES if s not in ("tv_recording", "no_cuts"))
@@ -92,6 +92,11 @@ def _coarse(res):
 
 
 # ---------------------------------------------------------------------------- Dateien
+def _stamp(path):
+    st = os.stat(path)
+    return st.st_size, st.st_mtime_ns
+
+
 def _hours(v):
     """[von, bis] geprüft oder None"""
     try:
@@ -659,7 +664,9 @@ class Queue:
         p = inspect(path)["path"]
 
         def run(P):
-            r = self.checked = DO.check(p, progress=P, log=self.say, picture=picture)
+            g = getattr(self, "graded", None)
+            known = g["full"] if g and not picture and os.path.normcase(g["path"]) == os.path.normcase(p) and g["stamp"] == _stamp(p) else None
+            r = self.checked = known or DO.check(p, progress=P, log=self.say, picture=picture)
             r["changes"] = IS.changes(p, r["items"], r["total"])
             return dict({k: r[k] for k in ("changes", "name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes", "tracks", "dub")}, can_repair=bool(r["orig"] is not None and RP.fixable(r["items"])),
                         items=[dict(level=DG.NAMES[x["level"]], title=x["title"], cause=x["cause"], advice=x["advice"], places=x["places"], **{k: x[k] for k in ("id", "state", "note")}) for x in IS.annotate(p, r["items"])])
@@ -921,6 +928,8 @@ class Queue:
                 warnings=list(r["warnings"]), dur=res["E_dur"], segs=_seg_view(r["segments"]), coarse=_coarse(res)),
                 _output=r["output"], _report=r["report"])
             ST.add_history(j["_job"], r, time.time() - j["_started"])
+            if r.get("grade"):              # „Doctor fragen“ zeigt dieselbe Prüfung, ohne noch einmal zu rechnen
+                self.graded = dict(path=r["output"], stamp=_stamp(r["output"]), full=r["grade"]["full"])
             if not j["_job"].clip:
                 ST.tell_servers(r["output"], col, why, time.time() - j["_started"], self.say)
         except ff.Cancelled:
@@ -973,7 +982,7 @@ class Queue:
         for i in range(1, len(segs)):
             L, R = segs[i - 1], segs[i]
             lo, hi, org = Queue._span(d, i)
-            cuts.append(dict(i=i, t=round(R["a"], 3), org=round(org, 3), lo=round(lo, 3), hi=round(hi, 3), left=L["src"], right=R["src"],
+            cuts.append(dict(i=i, t=round(R["a"], 3), org=round(org, 3), lo=round(lo, 3), hi=round(hi, 3), left=L["src"], right=R["src"], step=round(abs(R["d"] - L["d"]) * 1000) if L["src"] == R["src"] == "de" else None,
                              moved=round(R["a"], 3) in moved, fixed=bool(L.get("anchor") or R.get("anchor") or L.get("edited_src") or R.get("edited_src")),
                              why=next((w["why"] for w in d["res"].get("why") or [] if abs(w["a"] - R["a"]) < 0.05), "")
                              if R["src"] == "en" else ""))
@@ -1114,10 +1123,22 @@ class Queue:
         for kind, *x in d.get("_edits") or []:
             if kind == "gain":
                 segs = ED.add_gain(segs, *x)
+            elif kind == "levels":
+                Queue._even(res, segs)
         d["segs"] = ED.tidy(segs)
 
+    @staticmethod
+    def _even(res, segs):
+        """Eingesetzte Stücke an ihre Umgebung angleichen. Rückgabe: Anzahl"""
+        old = [s.get("gain", 0.0) for s in segs]
+        n = CK.level_fix(res, segs)
+        for s, g in zip(segs, old):
+            if s.get("gain", 0.0) != g:
+                s["gain_manual"] = True             # sonst wird der Pegel beim Schreiben neu bestimmt
+        return n
+
     def edit(self, q):
-        """what: src (Bereich a..b auf de, en, sil) | gain (a..b um db) | small (Einfügungen unter limit s zurücknehmen) | straight (keine Schnitte)"""
+        """what: levels (Pegel angleichen) | src (Bereich a..b auf de, en, sil) | gain (a..b um db) | small (Einfügungen unter limit s zurücknehmen) | straight (keine Schnitte)"""
         with self.review_lock:
             d = self._cur_review()
             what, a, b = q.get("what"), None, None
@@ -1133,6 +1154,12 @@ class Queue:
                 new = ("small", _number(q.get("limit"), 0.1, 30))
             elif what == "straight":
                 new = ("straight",)
+            elif what == "levels":
+                if d["res"].get("envE") is None:
+                    raise Problem("In diesem geladenen Projekt fehlen die Messwerte dafür. Ändere die Lautstärke für einen Bereich in der Zeitleiste, oder lass den Film neu analysieren.")
+                if not self._even(d["res"], [dict(s) for s in d["segs"]]):
+                    raise Problem("Es gibt keine Pegelsprünge, die sich angleichen lassen.")
+                new = ("levels",)
             else:
                 raise Problem("Unbekannte Änderung.")
             self._remember(d)
@@ -1766,7 +1793,7 @@ def _history_open(q):
 def _history():
     return dict(items=[dict({k: x[k] for k in ("id", "time", "secs", "light", "why", "ref", "adj", "dur", "segs", "there", "has_report", "has_project", "clip",
                                                "project")}, name=os.path.basename(x["output"]), path=x["output"], folder=os.path.dirname(x["output"]),
-                            hints=x.get("hints") or [], verdict=DG.summary(x["diag"]) if x.get("diag") else "",
+                            grade=x.get("grade"), hints=x.get("hints") or [], verdict=DG.summary(x["diag"]) if x.get("diag") else "",
                             diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12), places=i["places"][:60],
                                        **{k: i[k] for k in ("id", "state", "note")}) for i in (IS.annotate(x["output"], x.get("diag") or []))],
                             ref_name=TR.lang_name(x["ref_lang"]), adj_name=TR.lang_name(x["adj_lang"])) for x in ST.history()])

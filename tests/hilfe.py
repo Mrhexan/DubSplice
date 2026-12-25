@@ -86,7 +86,7 @@ def holey_avi(path, source, lost):
 
 def job(en, de, out, **k):
     d = dict(en_path=en, en_track=0, de_path=de, de_track=0, out_dir=out, mux_mkv=False, fmt=FLAC, speech_cuts=False, review=False,
-             previews=False, tv_recording=False, dialog_check=False)
+             previews=False, tv_recording=False, dialog_check=False, grade=False)
     d.update(k)
     return Job(**d)
 

@@ -175,6 +175,7 @@ body[data-view=few] .f.x:not(.set) { display: none; }
 #attention:empty { display: none; }
 #jobs, #past { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
 #jobs > li, #past > li { background: var(--sheet); border-radius: 4px; padding: 1.4rem 1.75rem; display: grid; gap: .8rem; grid-template-columns: minmax(0, 1fr); }
+.score { float: right; margin-left: 1.5rem; } .score strong { font: 700 2.25rem/1 var(--din); margin-left: .3rem; }
 #jobs h3, #past h3 { overflow-wrap: anywhere; }
 .steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr)); gap: 0 2.5rem; }
 .steps li { display: flex; gap: .7rem; align-items: baseline; padding: .4rem 0; border-top: 1px solid var(--line); }

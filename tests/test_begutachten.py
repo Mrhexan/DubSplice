@@ -258,6 +258,20 @@ class Bereiche(Fall):
         self.assertEqual((look(v), v["undo"]), ([("de", 0.0, 100.0, 0.0)], 0))
         self.assertRaises(WA.Problem, q.undo)
 
+    def test_pegel_angleichen(self):
+        """Ein zu lautes eingesetztes Stück wird leiser, und das bleibt beim Schreiben so."""
+        from unittest import mock
+        from dubsync import checks as CK
+        segs = [dict(src="de", a=0.0, b=10.0, d=0.0), dict(src="en", a=10.0, b=20.0, gain=6.0), dict(src="de", a=20.0, b=30.0, d=0.0)]
+
+        def fix(res, s, log=None):
+            s[1]["gain"] -= 6.0
+            return 1
+        with mock.patch.object(CK, "level_fix", fix):
+            self.assertEqual(WA.Queue._even({}, segs), 1)
+        self.assertEqual((segs[1]["gain"], segs[1]["gain_manual"]), (0.0, True))
+        self.assertNotIn("gain_manual", segs[0])
+
     def test_schnittliste(self):
         from dubsync import edits as ED
         segs = [dict(src="de", a=0.0, b=40.0, d=1.0), dict(src="en", a=40.0, b=42.0), dict(src="de", a=42.0, b=90.0, d=3.0), dict(src="en", a=90.0, b=91.0, glitch=True), dict(src="de", a=91.0, b=99.0, d=3.0),

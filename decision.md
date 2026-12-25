@@ -321,6 +321,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 25.12.2026
 - **Entscheidung:** Die Seite hat denselben Stil wie die Weboberfläche. Bewegt wird nur, was etwas erklärt: der Schnitt und die Schrittliste, beide einmal. Bei „Bewegung reduzieren“ steht gleich das Ergebnis da. Filme und Bilder sind erfunden, echte Filmbilder gehören nicht auf eine öffentliche Seite.
 
+### 54. Jeder fertige Film bekommt eine unabhängige Note
+25.12.2026
+- **Lage:** „Submarine Attack“ galt nach den eigenen Kontrollen als brauchbar, im Dub Doctor kam er auf 45 von 100. Die Zuordnung prüft sich selbst mit ihren eigenen Annahmen und kann sich sicher sein und trotzdem irren.
+- **Entscheidung:** Zum Schluss prüft der Dub Doctor die fertige Datei, ohne die Schnittliste zu kennen. Unter 70 Punkten wird daraus ein Befund, unter 50 einer, der eine Handlung verlangt. Schlägt die Benotung fehl, bleibt der Film fertig.
+- **Preis:** Etwa eine Minute je Film. Abschaltbar.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

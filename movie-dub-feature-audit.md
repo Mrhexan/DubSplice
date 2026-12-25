@@ -18,14 +18,14 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 13 | 0 | 3 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (16) | 3 | 3 | 10 | – |
+| Teil M, als Nächstes (16) | 4 | 3 | 9 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 13 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
+Bis auf 12 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
 
-1. **Jeden fertigen Film automatisch prüfen** (Teil M).
+1. **Satzliste zum Nachbessern** (Teil M), vor allem für Filme aus anderen Aufnahmen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
 3. **Unter Windows von Hand ausprobieren.** Die Tests laufen dort bei jeder Änderung, die Fenster hat aber noch niemand bedient.
 
@@ -413,14 +413,14 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
-| Jeden fertigen Film automatisch mit dem Dub Doctor prüfen und die Note zeigen | Nicht implementiert | doctor.py check | Kostet je Film etwa eine Minute. Hätte bei „Submarine Attack“ sofort 45 von 100 gezeigt | hoch |
+| Jeden fertigen Film automatisch mit dem Dub Doctor prüfen und die Note zeigen | Implementiert | pipeline.py _grade; Test: tests/test_auftrag.py Note | Etwa eine Minute je Film, abschaltbar (`--no-grade`). Unter 70 Punkten steht das auch bei den Befunden | – |
 | Satzliste zum Nachbessern: Original und Synchronfassung nebeneinander, Sätze per Klick verschieben | Nicht implementiert | takes.py, transcript.py, webapp.py anchor_set | Die Bausteine sind da, es fehlt die Oberfläche | hoch |
 | Bei schwierigen Filmen mehrere Verfahren rechnen und das beste nehmen | Teilweise | takes.py rebuild | Satz für Satz tritt gegen die übliche Zuordnung an und gewinnt nur, wenn deutlich mehr Sätze richtig liegen. Nur bei englischer Referenz | hoch |
 | Werbung mitten im Referenzfilm herausschneiden | Nicht implementiert | pipeline.py _foreign_ends | Heute nur Fremdes am Anfang und Schluss. In der anzupassenden Fassung fällt Werbung von selbst weg. Vor dem Schneiden müsste DubSplice nachfragen, sonst verschwindet eine Szene, die dort nur fehlt | mittel |
 | Alle Kerne besser auslasten | Teilweise | ff.py prepare, analysis.py _spread, control.py _locate | Szenensuche 2,7-mal so schnell, ein Lesedurchgang bei PAL 2 bis 5 statt 25 bis 47 s. Ein ganzer Film dauerte zuletzt trotzdem länger als im Original (288 statt 237 s), weil DubSplice mehr prüft | hoch |
 | Bild-Untertitel von DVD und Blu-ray in Text umwandeln (OCR) | Nicht implementiert | subcheck.py prüft nur Text | Braucht eine Texterkennung als Zusatzprogramm. Danach ließen sich auch diese Untertitel prüfen und durchsuchen. Aufwand mittel | mittel |
 | Leiernden Ton ausgleichen | Nicht implementiert | pitch.py misst und meldet | Der Verlauf müsste viel feiner gemessen werden, bei Sprache ohne Musik geht das nicht. Aufwand hoch, bisher war keine Aufnahme betroffen | tief |
-| Browser und Kommandozeile können alles, was das frühere Fenster konnte; danach tkinter löschen | Teilweise | launcher.py main, webapp.py, titles.py, cli.py; Test: tests/test_kleinteile.py Gleichstand | Alle Einstellungen, Namenssuche, Update-Suche, Selbsttest und Fehlerbericht gehen seit 25.12.2026 in beiden. Die Kontrolle kann Quelle und Lautstärke je Bereich ändern, zurücknehmen und rückgängig machen. Noch nur im Fenster: alle Übergänge vor dem Schreiben nacheinander anhören, Pegel an allen Übergängen auf einmal angleichen | mittel |
+| Browser und Kommandozeile können alles, was das frühere Fenster konnte; danach tkinter löschen | Teilweise | launcher.py main, webapp.py, titles.py, edits.py, cli.py; Test: tests/test_kleinteile.py Gleichstand | Der Browser kann jetzt alles, auch alle Übergänge vor dem Schreiben anhören und die Pegel auf einmal angleichen. Offen ist nur noch, das Fenster zu löschen | mittel |
 | Betriebsart „Keine Schnitte“: nur Tempo und Beginn angleichen | Implementiert | edits.py line, straight; pipeline.py _one_piece; Test: tests/test_sync.py test_keine_schnitte | Dreimal so schnell. Meldet, wenn die Fassungen doch verschieden geschnitten sind. Bei schwankenden Bändern ungenauer als die normale Zuordnung (78 statt 92 Punkte im Dub Doctor) | – |
 | Alle kurzen Einfügungen auf einmal zurücknehmen (zum Beispiel unter 3 Sekunden) | Implementiert | edits.py small_refs_to_de, webapp.py edit; Test: tests/test_sync.py test_kurze_einfuegungen_weglassen | In der Kontrolle per Knopf, vorab als Einstellung, `--min-insert`. Gefüllte Aussetzer bleiben gefüllt | – |
 | Stark schwankendes Tempo ausgleichen (Aufnahme läuft mal mit 25, mal mit 27 Bildern) | Nicht implementiert | align.py, track.py folgen nur kleinem Wandern | Das Tempo müsste laufend mitgeführt werden statt einmal je Film. Selten, aber heute gar nicht lösbar | hoch |

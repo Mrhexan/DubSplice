@@ -89,6 +89,7 @@ class Job:
     previews: bool = True
     xfade_ms: float = 20.0
     maxshift_min: float = 15.0
+    grade: bool = True            # fertigen Film mit dem Dub Doctor prüfen und benoten
     clip: tuple = ()              # nur einen Testclip rechnen: (Beginn in s oder -1, Länge in s), siehe clip.py
 
     def label(self):
@@ -203,8 +204,9 @@ STEP_NAMES = {
     "build": "Neue Tonspur zusammensetzen und kodieren",
     "mux": "MKV erstellen",
     "review": "Kontrolle vor dem Schreiben",
+    "doctor": "Fertigen Film benoten (Dub Doctor)",
 }
-STEP_WEIGHTS = {"check": 6, "verify": 6, "vid": 14, "review": 3, "probe": 1, "en": 8, "de": 10, "offs": 10, "fine": 8, "errs": 5, "speech": 8, "subs": 12,
+STEP_WEIGHTS = {"doctor": 14, "check": 6, "verify": 6, "vid": 14, "review": 3, "probe": 1, "en": 8, "de": 10, "offs": 10, "fine": 8, "errs": 5, "speech": 8, "subs": 12,
                 "second": 90, "build": 38, "mux": 5}
 
 

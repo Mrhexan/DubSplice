@@ -427,7 +427,7 @@ const NUMS = ["sample_rate", "xfade_ms", "maxshift_min", "speech_ext_s", "extra_
 // Gilt nur für den einen Film und wird nach dem Start geleert
 const ONCE = ["video_path", "mkv_title", "track_title", "subs_file", "subs_langs"];
 const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "azimuth",
-  "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "debug"];
+  "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "debug", "grade"];
 for (const [id, which] of [["hear-before", "vorher"], ["hear-after", "nachher"]]) $(id).addEventListener("click", async ev => {
   const b = ev.currentTarget;
   $("form-error").textContent = "";
@@ -912,7 +912,7 @@ function fillAnchor(p) {
 }
 function drawReview(p) {
   const v = p.view, open = v.checks.length + v.spots.length;
-  const send = (path, data) => attempt(async () => { if (player) player.pause(); await post(path, data); await poll(); });
+  const send = (path, data) => attempt(async () => { banner(""); if (player) player.pause(); await post(path, data); await poll(); });
   const box = h("div", { className: "panel" }, h("p", { className: "soft" }, p.name),
     h("h2", {}, open ? `Bitte ${open === 1 ? "eine Stelle" : open + " Stellen"} prüfen` : "Alles eindeutig, bereit zum Schreiben"),
     h("p", {}, h("span", { className: "light " + v.light }, { grün: "Gut", gelb: "Bitte prüfen", rot: "Unsicher" }[v.light] || v.light), `: ${v.why}`),
@@ -935,6 +935,7 @@ function drawReview(p) {
     ...v.spots.map(s => h("div", { className: "row" }, sound(`Bei ${clock(s.t, true)} anhören`, s.t),
       v.can_anchor ? h("button", { type: "button", onclick: attempt(() => openAnchor(p, s.t)) }, "Zuordnen") : null, h("span", {}, s.why)))));
   if (v.pieces.length > 1 && v.pieces.some(s => s.src === "de")) box.append(quick(p));
+  if (v.cuts.length) box.append(cutTour(p));
   if (v.can_lane) box.append(timeline(p));
   if (v.can_anchor || v.anchors.length) box.append(anchorBox(p));
   if (v.cuts.length) box.append(drawCuts(p));
@@ -942,10 +943,49 @@ function drawReview(p) {
     h("button", { type: "button", onclick: attempt(async () => { if (confirm("Diesen Auftrag abbrechen?")) await send("cancel", { job: p.job })(); }) }, "Auftrag abbrechen")));
   return box;
 }
+// Alle Übergänge nacheinander anhören, bevor geschrieben wird
+function cutTour(p) {
+  const v = p.view, spot = t => v.spots.some(s => Math.abs(s.t - t) < 1.5);
+  const thin = list => list.filter((c, i) => !i || c.t - list[i - 1].t > 1.5);             // was dicht beieinander liegt, hört man in einem Zug
+  const clear = thin(v.cuts.filter(c => c.left !== c.right || c.step >= 40 || spot(c.t))), all = thin(v.cuts);
+  const box = h("div", { className: "tour", tabIndex: -1, hidden: true }), head = h("p", {}), note = h("p", { className: "soft", role: "status" }), pics = h("div", { className: "shots" }), later = h("ul", { className: "notes" });
+  let list = [], i = 0, no = 0, marked = [];
+  const name = s => ({ de: v.adj_name, en: v.ref_name, sil: "Stille" }[s]);
+  const show = async () => {
+    const my = ++no, c = list[i];
+    if (!c) return end(true);
+    head.replaceChildren(h("strong", {}, `${i + 1} von ${list.length}`), `  ${clock(c.t, true)}  ${c.left === c.right ? `${name(c.left)}, ${c.step} ms Sprung` : `${name(c.left)} zu ${name(c.right)}`}`);
+    pics.replaceChildren(...[v.frames.ref ? shot("ref", c.t, v.ref_name) : null].filter(Boolean));
+    note.textContent = "";
+    try {
+      const b = await get("sound", { t: c.t });
+      if (my !== no) return;
+      await play(b);
+      player.addEventListener("ended", () => { if (my === no) { i++; show(); } }, { once: true });
+    } catch (e) { if (my === no) note.textContent = e.message; }
+  };
+  const end = done => {
+    no++; player?.pause(); box.hidden = true; start.hidden = false;
+    later.replaceChildren(...marked.map(c => h("li", {}, `${clock(c.t, true)} `, h("button", { type: "button", className: "quiet", onclick: () => {
+      const n = 20; tl = { a: Math.max(0, c.t - n), b: Math.min(v.dur, c.t + n), sel: null, at: c.t, open: true }; drawAttention(p, true); document.querySelector(".tlbox")?.scrollIntoView();
+    } }, "In der Zeitleiste zeigen"))));
+    said.textContent = done ? (marked.length ? "Alle angehört. Gemerkt sind:" : "Alle angehört.") : marked.length ? "Gemerkt sind:" : "";
+  };
+  const begin = l => { list = l; i = tl?.at > 5 ? Math.max(0, l.findIndex(c => c.t > tl.at - 3)) : 0; marked = []; start.hidden = true; box.hidden = false; later.replaceChildren(); said.textContent = ""; box.focus(); show(); };
+  const keep = () => { if (!marked.includes(list[i])) marked.push(list[i]); note.textContent = "Gemerkt."; };
+  const next = () => { i++; show(); }, back = () => { i = Math.max(0, i - 1); show(); };
+  box.append(head, pics, note, h("div", { className: "row" }, h("button", { type: "button", onclick: keep }, "Merken (M)"), h("button", { type: "button", onclick: show }, "Noch einmal (N)"), h("button", { type: "button", onclick: back }, "Zurück (Z)"),
+    h("button", { type: "button", onclick: next }, "Weiter (W)"), h("button", { type: "button", className: "quiet", onclick: () => end(false) }, "Beenden (Esc)")));
+  box.addEventListener("keydown", e => { const f = { m: keep, n: show, z: back, w: next, escape: () => end(false) }[e.key.toLowerCase()]; if (f && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); f(); } });
+  const mins = l => `etwa ${Math.max(1, Math.round(l.length * 6.5 / 60))} Minute${l.length * 6.5 < 90 ? "" : "n"}`;
+  const start = h("div", { className: "row" }, clear.length ? h("button", { type: "button", onclick: () => begin(clear) }, `${clear.length} deutliche (${mins(clear)})`) : null,
+    all.length > clear.length ? h("button", { type: "button", onclick: () => begin(all) }, `Alle ${all.length} (${mins(all)})`) : null), said = h("p", { role: "status" });
+  return h("div", { className: "spot" }, h("h3", {}, "Übergänge nacheinander anhören"), h("p", { className: "soft" }, "Je sechs Sekunden um den Schnitt. Beginnt an der Stelle, die in der Zeitleiste gewählt ist."), start, box, said, later);
+}
 // Handgriffe für die ganze Spur
 let smallLimit = 3;
 function quick(p) {
-  const v = p.view, go = (path, data) => attempt(async () => { p.view = await post(path, data); drawAttention(p, true); });
+  const v = p.view, go = (path, data) => attempt(async () => { banner(""); p.view = await post(path, data); drawAttention(p, true); });
   const lim = h("input", { type: "number", min: .5, max: 30, step: .5, value: smallLimit, "aria-label": "Sekunden", oninput: () => { smallLimit = +lim.value; count(); } });
   const n = () => v.small.filter(x => x < smallLimit).length, b = h("button", { type: "button", onclick: () => go("edit", { what: "small", limit: smallLimit })() }), said = h("span", { className: "soft" });
   const count = () => { b.disabled = !n(); b.textContent = `Zurück auf ${v.adj_name}`; said.textContent = n() === 1 ? "1 Stelle" : `${n()} Stellen`; };
@@ -953,6 +993,7 @@ function quick(p) {
   return h("div", { className: "spot quick" }, h("h3", {}, "Ganze Spur"),
     v.small.length ? h("div", { className: "row" }, h("label", { className: "row" }, `${v.ref_name} eingesetzt, kürzer als`, lim, "Sekunden:"), said, b) : null,
     h("div", { className: "row" }, h("button", { type: "button", onclick: () => { if (confirm(`Die ganze Spur ${v.adj_name} mit einem festen Versatz durchlaufen lassen? Das passt nur, wenn beide Fassungen gleich geschnitten sind. Fehlt irgendwo eine Szene, läuft der Ton danach versetzt.`)) go("edit", { what: "straight" })(); } }, "Ganz ohne Schnitte"),
+      v.segs.some(s => s.src === "en") ? h("button", { type: "button", onclick: go("edit", { what: "levels" }) }, `Lautstärke der ${v.ref_name}-Stücke angleichen`) : null,
       h("button", { type: "button", disabled: !v.undo, onclick: go("undo") }, "Letzte Änderung zurücknehmen")));
 }
 let shown = null;
@@ -1239,7 +1280,8 @@ async function drawPast() {
     const where = d => x.there && d.places?.length ? h("div", { className: "row places" }, ...d.places.slice(0, 14).map(([a]) => h("button", { type: "button", title: "Stelle abspielen", onclick: () => play(a) }, clock(a)))) : d.where ? h("p", {}, "Stellen: " + d.where) : null;
     const state = h("span", { className: "soft", role: "status" }), count = () => { const t = openLeft(x.diag); state.textContent = t ? `(${t})` : ""; };
     count();
-    const li = h("li", {}, h("div", {}, h("h3", {}, x.name), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}`),
+    const li = h("li", {}, h("div", { className: "past-head" }, x.grade ? h("p", { className: "score", title: "Note des Dub Doctors, höchstens 100" }, h("span", { className: "soft" }, x.grade.grade + " "), h("strong", {}, String(x.grade.total)), h("span", { className: "hush" }, " von 100")) : null,
+      h("h3", {}, x.name), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}`),
       h("p", {}, h("span", { className: "light " + x.light }, { grün: "Gut", gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), `: ${x.why}`)),
       h("div", {}, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name, spots, x.there && !x.clip ? () => levelsOf(x.path, 0) : null), box),
       x.diag.length ? h("details", { open: x.diag.some(d => d.level === "Bitte handeln") }, h("summary", {}, "Ursachen und Empfehlungen ", state),
@@ -1297,6 +1339,7 @@ for (const [id, t] of Object.entries({
   checksum: "Damit lässt sich später prüfen, ob die Datei noch unverändert ist.", film_folder: "Legt im Zielordner einen Unterordner mit Titel und Jahr an.",
   container: "MP4 nimmt nicht alles auf, zum Beispiel keine Bild-Untertitel.", review: "Hält vor dem Schreiben an und zeigt Stellen, bei denen DubSplice unsicher ist.",
   no_cuts: "Gleicht nur Tempo und Beginn an, setzt nichts ein und ist etwa dreimal so schnell. Bei Videobändern liegt der Ton dafür bis zu einer Zehntelsekunde daneben. Fehlt irgendwo eine Szene, läuft er danach versetzt.", min_insert_s: "Dort läuft die anzupassende Fassung weiter. 0 behält alle.",
+  grade: "Dauert etwa eine Minute. Die Note steht danach bei den fertigen Filmen.",
   keep_pitch: "Sonst wird sie beim Angleichen des Tempos mitkorrigiert.", err_mode: "Nur bei TV-Aufnahmen.", whisper_model: "Größere Modelle hören genauer, brauchen aber deutlich länger und werden beim ersten Mal geladen.",
   video_path: "Sie muss genauso lang sein wie die Referenz.", dub_subs: "Mit Spracherkennung, dauert einige Minuten und enthält Hörfehler.", azimuth: "Für Bandaufnahmen: links und rechts werden zeitgleich.",
   maxshift_min: "So weit darf eine Szene in der anderen Fassung verschoben sein.", debug: "Hilft bei der Fehlersuche. Enthält Datei- und Ordnernamen.",

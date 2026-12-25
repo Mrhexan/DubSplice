@@ -43,7 +43,7 @@ Nötig sind Python 3.11 bis 3.13 mit Tk und ffmpeg. Mit [Homebrew](https://brew.
 
 Blockiert macOS die Datei: *Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“*.
 
-Eine fertige App zum Herunterladen gibt es noch nicht. Das frühere Programmfenster startet mit `./DubSplice_starten.command --window`. Es bekommt keine neuen Funktionen mehr und fällt später weg.
+Eine fertige App zum Herunterladen gibt es noch nicht. Das frühere Programmfenster startet mit `./DubSplice_starten.command --window`. Der Browser kann inzwischen alles, was es konnte. Es fällt deshalb bald weg.
 
 ### Windows
 
@@ -154,6 +154,8 @@ Beispiele für die Kommandozeile:
 - Nimmt kurze Einfügungen des Originals auf einmal zurück oder lässt sie von vornherein weg
 - Betriebsart „Keine Schnitte“ für gleich geschnittene Fassungen: gleicht nur Tempo und Beginn an, etwa dreimal so schnell
 - Merkt sich zu jedem Befund Stand und Notiz (offen, erledigt, später, kein Fehler) und zeigt beim nächsten Prüfen, was neu und was behoben ist
+- Benotet jeden fertigen Film mit dem Dub Doctor. Eine schlechte Note steht auch bei den Befunden
+- Spielt vor dem Schreiben alle Übergänge nacheinander ab, Auffälliges lässt sich merken
 - Hör-Rundgang im Browser: alle offenen Stellen nacheinander, je sechs Sekunden mit Bild, mit einer Taste beurteilt
 - Repariert fertige Filme: Versatz und Aussetzer der Synchronspur werden am Originalton behoben, auch bei Filmen aus anderen Programmen (`--repair`)
 - Packt Befunde, Marker und kurze Ausschnitte zum Weitergeben in eine ZIP, ohne Benutzername und Ordner

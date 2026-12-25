@@ -11,7 +11,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import azimuth as AZ, checks as CK, control as CT, diagnose as DG, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, output as O, picture as PIC, pitch as PT, quality as QL, release as RL, report, restore as RS, speech as SP, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR
+from . import azimuth as AZ, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, output as O, picture as PIC, pitch as PT, quality as QL, release as RL, report, restore as RS, speech as SP, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, check_pair, ENV_HZ
 from .assemble import _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -172,6 +172,28 @@ def _pitch(job, res, sound, log, warns, ask):
     return False
 
 
+def _grade(job, final, dub, res, log, T):
+    """Den fertigen Film unabhängig prüfen und benoten. Eine schlechte Note gehört in die Befunde: Die Zuordnung kann sich sicher sein und trotzdem irren."""
+    if len(ff.probe(final)["audio"]) < 2:
+        return None
+    T.begin("doctor", "Fertiger Film wird benotet")
+    try:
+        r = DO.check(final, dub, progress=lambda f, t="": T.update(f, t or None))
+    except ff.Cancelled:                # der Film ist schon fertig, nur die Note entfällt
+        log("Benotung abgebrochen. Der Film ist fertig.")
+        ff.CANCEL.clear()
+        return None
+    except Exception as e:      # noqa: BLE001 – eine Zugabe darf den fertigen Film nicht scheitern lassen
+        ff.dbg(f"[Doctor] keine Note: {e}")
+        return None
+    log(f"Dub Doctor: {r['total']} von 100, {r['grade']} (" + ", ".join(f"{p['name']} {p['points'] if p['points'] is not None else '–'}" for p in r["parts"]) + ")")
+    if r["total"] < 70:
+        weak = sorted((p for p in r["parts"] if p["points"] is not None), key=lambda p: p["points"])[:2]
+        res["diagnose"].insert(0, dict(level=DG.ACT if r["total"] < 50 else DG.LISTEN, title=f"Der fertige Film bekommt nur {r['total']} von 100 Punkten", places=[],
+                                       cause=". ".join(f"{p['name']}: {p['text']}" for p in weak if p["text"]) + ".", advice="Unter „Prüfen“ den Dub Doctor fragen, er nennt die Stellen."))
+    return dict(total=r["total"], grade=r["grade"], full=r)
+
+
 def _one_piece(job, res, slope):
     """Betriebsart „Keine Schnitte“: Zuordnung auf ein einziges Stück bringen. Rückgabe: Resttempo (Versatz in s je s)"""
     r = ED.straight(res["plan"], res["E_dur"], res["G_dur"])
@@ -223,6 +245,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             ([] if straight else ["errs", "check"]) + \
             (["speech"] if want_speech else []) + second + (["subs"] if want_subs else []) + \
             (["review"] if want_review else []) + ["build"] + (["mux"] if job.mux_mkv else []) + ["verify"]
+    if job.grade and job.mux_mkv and job.keep_orig and not job.clip:
+        keys.append("doctor")
     T = Tracker(progress, keys, {"en": f"Referenz-Spur ({RN(job)}) einlesen",
                                  "de": f"Anzupassende Spur ({AN(job)}) einlesen, Tempo prüfen"})
     T.begin("probe", "Dateien werden untersucht")
@@ -432,7 +456,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                  ". Bitte die markierten Stellen besonders genau prüfen.")
         warns.append(msg_d)
         log("Achtung: " + msg_d)
-    if share > 0.2 or mf < 0.5:
+    if (share > 0.2 or mf < 0.5) and not res.get("takes"):          # dort ist der Film an den Sätzen bestätigt
         res["plaus"] = True
         msg = (f"Auffällig: {share * 100:.0f} % der neuen Spur wären Ton der Referenz ({RN(job)}), "
                f"nur {mf * 100:.0f} % der Abschnitte wurden in der anzupassenden Spur gefunden.\n"
@@ -863,6 +887,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     warns = warns + [w_ for w_ in dyn if w_ not in warns]
     res["picture"] = PIC.job_findings(job, pics, en_info, de_info, segs, res["ratio"], (eng_off, da["start_time"] - de_info["start_time"]))
     res["diagnose"] = DG.findings(job, res, segs, warns, RN(job), AN(job))
+    res["grade"] = _grade(job, final, new_rel, res, log, T) if video_info and "doctor" in T.keys else None
     res["ampel"] = col, why = DG.light(res["diagnose"])
     log(f"Ergebnis: {col.upper()} – {why}")
     if video_info:
@@ -895,4 +920,4 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         res.pop(k_, None)
     for k_ in ("voice", "level", "spans"):
         (res.get("lost") or {}).pop(k_, None)
-    return dict(output=final, report=rep, warnings=warns, segments=segs, res=res, SR=SR, ampel=res["ampel"])
+    return dict(output=final, report=rep, warnings=warns, segments=segs, res=res, SR=SR, ampel=res["ampel"], grade=res.pop("grade", None))

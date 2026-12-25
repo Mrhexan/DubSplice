@@ -121,6 +121,27 @@ class Auftrag(Fall):
                 self.assertEqual(r["ampel"][0], "rot")
 
 
+class Note(Fall):
+    def test_note(self):
+        """Der fertige Film bekommt eine Note. Ist sie schlecht, steht das bei den Befunden, und ein Fehler dabei schadet dem Film nicht."""
+        from unittest import mock
+
+        from dubsync import doctor as DO
+        en, de = film(5)
+        a, b = movie(self.path("a.mkv"), en, 1), write(self.path("b.flac"), de)
+        seen = []
+        r = run_job(job(a, b, self.path("out"), mux_mkv=True, grade=True), lambda m: None, seen.append, ask=lambda q: True)
+        self.assertGreater(r["grade"]["total"], 70)
+        self.assertEqual((seen[-1]["steps"][-1][0], len(r["grade"]["full"]["parts"])), ("Fertigen Film benoten (Dub Doctor)", 5))
+        poor = dict(total=45, grade="schlecht", parts=[dict(name="Synchronität", points=20, text="Ton liegt daneben")])
+        for out, what, note in (("b", dict(return_value=poor), 45), ("c", dict(side_effect=ValueError("kaputt")), None)):
+            with mock.patch.object(DO, "check", **what):
+                r, log = run(job(a, b, self.path(out), mux_mkv=True, grade=True))
+            self.assertTrue(os.path.isfile(r["output"]))
+            self.assertEqual((r["grade"] or {}).get("total"), note)
+            self.assertEqual(any("45 von 100" in x["title"] for x in r["res"]["diagnose"]), note == 45)
+
+
 class Testclip(Fall):
     def sources(self):
         """20 s Rauschen davor in der anzupassenden Fassung: Die Stelle liegt dort ganz woanders."""
