@@ -28,6 +28,7 @@ from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_
 from .version import VERSION
 
 PORT = 8765
+IDLE_END = 7200     # s: Ohne offene Seite und ohne Arbeit beendet sich ein unsichtbar gestartetes DubSplice
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
           "/app.css": ("app.css", "text/css"), "/icon.png": (B.res("icon_256.png"), "image/png"), "/icon.svg": (B.res("icon.svg"), "image/svg+xml")}
@@ -1454,6 +1455,7 @@ class Handler(BaseHTTPRequestHandler):
         key = self.headers.get("X-DubSync", "").encode("utf-8", "replace")
         if not hmac.compare_digest(key, srv.key.encode()):
             return self._send(403, dict(error="Kein Zugriff. Bitte DubSplice über die Startdatei öffnen."))
+        srv.asked = time.monotonic()
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         fn = ROUTES.get((method, u.path[5:]))
         if fn is None:
@@ -1701,6 +1703,21 @@ class Server(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", port), Handler)
         self.key = secrets.token_urlsafe(24)
         self.queue = Queue()
+        self.asked = time.monotonic()           # letzte Anfrage der Seite
+
+    def forgotten(self, after):
+        """Ist die Seite seit after Sekunden zu und nichts mehr zu tun?"""
+        q = self.queue
+        side = q.side_worker is not None and q.side_worker.is_alive()
+        waiting = any(j["status"] == "wartet" for j in q.jobs) and not q.in_hours()
+        return time.monotonic() - self.asked > after and not (q.busy() or side or q.watch or waiting)
+
+    def end_when_forgotten(self, after=IDLE_END, every=60):
+        while not self.queue.closing:
+            time.sleep(every)
+            if self.forgotten(after):
+                self.shutdown()
+                return
 
     @property
     def url(self):
@@ -1744,6 +1761,8 @@ def main(argv=()):
     print(f"DubSplice läuft im Browser:\n  {srv.url}\n\nZum Beenden dieses Fenster schließen oder Strg+C drücken.", flush=True)
     if show:
         webbrowser.open(srv.url)
+    if "--idle-end" in argv:
+        threading.Thread(target=srv.end_when_forgotten, daemon=True).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

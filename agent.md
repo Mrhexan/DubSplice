@@ -55,6 +55,8 @@ webapp.py + web/ ─┼─> pipeline.run_job ─> MKV, Bericht, Projektdatei
 cli.py ───────────┘
 ```
 
+`launcher.py` öffnet immer die Browser-Oberfläche. Das tkinter-Fenster (`--window`) ist eingefroren: Neues kommt nur in `webapp.py`, `web/` und `cli.py`. Gelöscht wird es, wenn der Browser alles kann (Teil M im Katalog).
+
 **Ablauf eines Auftrags** in `pipeline._run_job`: Dateien prüfen und Sprache hören, Ton und Bild einlesen, grobe Zuordnung (`_analyze`), Feinabgleich (`_fine`), Nachführung und Gegenproben (`_follow_*`, `_confirm_by_sound`, `_ask_neighbours`), Schnittliste (`_segments_sec`), Prüfpunkte (`checks.py`), Übergänge in Sprechpausen, Kontrolle durch den Benutzer, Schreiben (`_assemble`), Zusammenfügen (`output.py`), Schlusskontrolle (`_verify_output`), Diagnose und Bericht.
 
 `pipeline.py` ruft die Schritte nur auf. Sie stehen in eigenen Dateien und hängen in eine Richtung voneinander ab, Kreise sind nicht erlaubt:
@@ -86,7 +88,7 @@ cli.py ───────────┘
 0. Gibt es das schon? In der [Ideenliste](movie-dub-feature-audit.md) nachsehen. Dort steht auch, was bewusst nicht gebaut wird und warum.
 
 1. Verhalten zuerst an echten oder künstlichen Daten messen, dann bauen.
-2. Neue Einstellung: Feld in `pipeline.Job` mit Vorgabe, dann `cli.py`, `gui.py` (auch `_profile_vars` und gespeicherte Einstellungen), `webapp.py` (`SWITCHES` oder `CHOICES`), `web/index.html`, `web/app.js` (`BOXES` oder `SELECTS`) und `store.PROFILE`.
+2. Neue Einstellung: Feld in `pipeline.Job` mit Vorgabe, dann `cli.py`, `webapp.py` (`SWITCHES` oder `CHOICES`), `web/index.html`, `web/app.js` (`BOXES` oder `SELECTS`) und `store.PROFILE`.
 3. Neuer Hinweis an den Benutzer: `warns.append(…)` **und** ein Eintrag in `diagnose.findings` mit Ursache und Empfehlung. Was dort niemand einordnet, erscheint im Wortlaut.
 4. Test schreiben. Er muss ohne die Änderung durchfallen, sonst prüft er nichts.
 5. Oberfläche ansehen: hell, dunkel, 390 Pixel breit.

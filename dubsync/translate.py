@@ -81,7 +81,8 @@ def _deepl(texts, target, key, source="en"):
         req = urllib.request.Request(f"https://{host}/v2/translate", data=body, method="POST",
                                      headers={"Authorization": f"DeepL-Auth-Key {key.strip()}",
                                               "Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=60) as r:
+        from .download import open_url
+        with open_url(req, timeout=60) as r:
             data = json.loads(r.read().decode("utf-8"))
         out += [t["text"] for t in data["translations"]]
     return out
@@ -121,8 +122,8 @@ def _argos_model(target, log, progress=None, source="en"):
     if not have:
         os.makedirs(base, exist_ok=True)
         idx_path = os.path.join(base, "index.json")
-        with urllib.request.urlopen(urllib.request.Request(ARGOS_INDEX, headers={"User-Agent": "DubSplice"}),
-                                    timeout=60) as r:
+        from .download import open_url
+        with open_url(urllib.request.Request(ARGOS_INDEX, headers={"User-Agent": "DubSplice"}), timeout=60) as r:
             index = json.loads(r.read().decode("utf-8"))
         with open(idx_path, "w", encoding="utf-8") as f:
             json.dump(index, f)

@@ -2,12 +2,26 @@
 import collections
 import json
 import os
+import ssl
 import time
 import urllib.request
 
 from . import ff
 
 UA = {"User-Agent": "DubSplice"}
+MAC_CERTS = "/etc/ssl/cert.pem"
+
+
+def _certs():
+    """Prüfung der Gegenstelle. Python von python.org bringt auf dem Mac keine Zertifikate mit, dann gelten die von macOS."""
+    c = ssl.create_default_context()
+    if not c.cert_store_stats()["x509_ca"] and os.path.exists(MAC_CERTS):
+        c.load_verify_locations(MAC_CERTS)
+    return c
+
+
+def open_url(req, timeout=60):
+    return urllib.request.urlopen(req, timeout=timeout, context=_certs())
 
 
 def fmt_size(b):
@@ -45,7 +59,7 @@ def fetch(url, dest, label=None, progress=None, base_done=0, grand_total=None):
     if pos:
         hdr["Range"] = f"bytes={pos}-"
     ff.dbg(f"[Download] {url} → {dest}" + (f" (Fortsetzung ab {pos} Bytes)" if pos else ""))
-    r = urllib.request.urlopen(urllib.request.Request(url, headers=hdr), timeout=60)
+    r = open_url(urllib.request.Request(url, headers=hdr), timeout=60)
     if pos and r.status != 206:
         pos = 0
     length = int(r.headers.get("Content-Length") or 0)
@@ -84,7 +98,7 @@ def fetch(url, dest, label=None, progress=None, base_done=0, grand_total=None):
 def hf_files(repo):
     """Dateiliste eines Hugging-Face-Modells mit Größen."""
     url = f"https://huggingface.co/api/models/{repo}/tree/main"
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+    with open_url(urllib.request.Request(url, headers=UA), timeout=60) as r:
         items = json.loads(r.read().decode("utf-8"))
     return [(it["path"], int((it.get("lfs") or {}).get("size") or it.get("size") or 0))
             for it in items if it.get("type") == "file"]

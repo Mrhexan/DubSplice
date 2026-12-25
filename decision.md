@@ -295,6 +295,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Gemessen wird ehrlich:** Ein Satz, der beim Setzen geholfen hat, liegt natürlich richtig. Deshalb prüft jede Hälfte der Sätze die andere. Im ersten echten Film stieg die Quote so von 26 auf 58 %, der Dub Doctor gab 68 statt 45 Punkte, und statt 118 fehlten noch 9 Sprechstücke, die meisten davon aus einer Szene, die es nur auf Deutsch gibt.
 - **Preis:** Drei bis vier Minuten mehr, nur bei solchen Filmen. Die Referenz muss Englisch sein, denn Whisper übersetzt nur dorthin. Lippengenau kann es nicht werden: Es sind andere Aufnahmen.
 
+### 49. Browser und Kommandozeile statt Programmfenster
+25.12.2026
+- **Lage:** Jede Funktion musste in drei Oberflächen gebaut und getestet werden. Der Browser läuft auf jedem System gleich und kann vieles besser (Drag & Drop, Ordner überwachen, Hör-Rundgang).
+- **Entscheidung:** App und Startdateien öffnen den Browser. Das tkinter-Fenster bleibt über `--window` erreichbar, bekommt aber nichts Neues. Browser (für alle) und Kommandozeile (für Kenner und Automatisierung) sollen alles können, was das Fenster kann. Erst dann wird es gelöscht.
+- **Preis:** Der Dienst hat kein Fenster, das man schließen könnte. Dafür gibt es „DubSplice beenden“, und ohne offene Seite und ohne Arbeit endet er nach zwei Stunden selbst.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

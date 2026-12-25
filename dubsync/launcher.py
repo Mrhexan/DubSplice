@@ -1,12 +1,26 @@
-"""Programmstart: erst das Ladefenster (leichte Module), dann das Hauptfenster."""
+"""Programmstart: die Browser-Oberfläche, mit --window das frühere Programmfenster (es bekommt keine neuen Funktionen mehr)."""
 import os
+import subprocess
 import sys
 
 
 def main():
-    if "--browser" in sys.argv[1:]:
-        from .webapp import main as web
-        return web(sys.argv[1:])
+    from . import branding
+    args = sys.argv[1:]
+    if "--window" in args:
+        return window()
+    if "--browser" not in args:             # ohne Konsole: Das Programm ist unsichtbar und muss sich selbst beenden, wenn es niemand mehr braucht
+        args += ["--browser", "--idle-end"]
+        if branding.M.MAC and branding.frozen():
+            # Die App startet den Dienst und endet sofort. Bliebe sie offen, täte ein zweiter Doppelklick nichts.
+            subprocess.Popen([sys.executable, *args], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            return None
+    from .webapp import main as web
+    return web(args)
+
+
+def window():
+    """Das frühere Programmfenster: erst das Ladefenster (leichte Module), dann das Hauptfenster"""
     from . import branding
     branding.enable_crash_log()          # zuerst: harte Abstürze landen in absturz.log
     branding.windows_app_id()

@@ -89,7 +89,7 @@ INSTALLATION
      nur die EXE und ihre Dateien (_internal, ffmpeg, modelle, cuda, Anleitung) – ab dann
      DubSplice einfach mit der EXE starten. Bei "Nein" liegt die EXE vollständig im Ordner
      "exe_bau\dist\DubSplice" und die Python-Fassung bleibt nutzbar.
-   Danach öffnet sich das Fenster.
+   Danach öffnet sich DubSplice im Browser.
 3. Falls Windows "Der Computer wurde durch Windows geschützt" meldet:
    "Weitere Informationen" → "Trotzdem ausführen".
 4. Empfohlen: Menü Hilfe → Selbsttest. DubSplice erzeugt einen kurzen Testfilm und prüft
@@ -108,8 +108,11 @@ einem aufgeräumten EXE-Ordner), die Einstellungen bleiben erhalten.
 
 DUBSYNC IM BROWSER
 ------------------
-DubSplice_Browser.command (Mac) oder DubSplice_Browser.bat (Windows, nach der Einrichtung)
-doppelklicken: DubSplice öffnet sich als Seite im Browser. Gerechnet wird auf deinem
+DubSplice öffnet sich als Seite im Browser. Beenden: Knopf oben rechts, oder die Seite
+schließen, dann endet DubSplice nach zwei Stunden ohne Arbeit von selbst. Das frühere
+Programmfenster, das diese Anleitung an vielen Stellen beschreibt, startet mit
+DubSplice_starten.command --window (Mac) oder pythonw DubSplice.pyw --window (Windows).
+Gerechnet wird auf deinem
 Rechner, nichts wird hochgeladen, und andere Geräte kommen nicht darauf.
 
 Das Suchfeld in der Dateiauswahl findet Ordner und Filme im geöffneten Ordner und in

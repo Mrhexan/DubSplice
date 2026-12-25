@@ -38,18 +38,16 @@ Nötig sind Python 3.11 bis 3.13 mit Tk und ffmpeg. Mit [Homebrew](https://brew.
    ```bash
    git clone https://github.com/Mrhexan/DubSplice.git
    ```
-2. Eine der beiden Dateien doppelklicken. Beim ersten Mal wird alles eingerichtet.
-   - `DubSplice_starten.command` öffnet die Desktop-App
-   - `DubSplice_Browser.command` öffnet die Bedienung im Browser
-3. Wer mag, baut mit `DubSplice_App_bauen.command` eine eigenständige `dist/DubSplice.app`. ffmpeg muss dafür installiert bleiben.
+2. `DubSplice_starten.command` doppelklicken. Beim ersten Mal wird alles eingerichtet, danach öffnet sich DubSplice im Browser. Gerechnet wird nur auf dem eigenen Rechner.
+3. Wer mag, baut mit `DubSplice_App_bauen.command` eine eigenständige `dist/DubSplice.app`. Sie öffnet ebenfalls den Browser. ffmpeg muss dafür installiert bleiben.
 
 Blockiert macOS die Datei: *Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“*.
 
-Eine fertige App zum Herunterladen gibt es noch nicht.
+Eine fertige App zum Herunterladen gibt es noch nicht. Das frühere Programmfenster startet mit `./DubSplice_starten.command --window`. Es bekommt keine neuen Funktionen mehr, kennt aber noch einige seltene Einstellungen, die im Browser fehlen.
 
 ### Windows
 
-`DubSplice_starten.bat` richtet Python, Spracherkennung und ffmpeg selbst ein, `DubSplice_Browser.bat` öffnet danach die Browser-Bedienung. Diese Fassung besteht unter Windows die automatischen Tests, ist dort aber noch nicht im Alltag erprobt.
+`DubSplice_starten.bat` richtet Python, Spracherkennung und ffmpeg selbst ein und öffnet DubSplice im Browser. Diese Fassung besteht unter Windows die automatischen Tests, ist dort aber noch nicht im Alltag erprobt.
 
 ## Der erste Film
 
@@ -203,7 +201,6 @@ Die ausführliche Anleitung steht in der [LIESMICH.txt](LIESMICH.txt), die Schni
 - Umgestellte Szenen unter etwa 10 Sekunden werden eventuell nicht erkannt
 - Bei ganz anderem Bildausschnitt (4:3 gegen 16:9) zählt nur der Ton
 - TrueHD, DTS-HD MA und Atmos werden gelesen, aber nicht in diesen Formaten neu geschrieben
-- Der Hinweis auf neue Versionen in der App bezieht sich auf das Original. Ein Update von dort enthält die Erweiterungen dieser Fassung nicht
 
 ## Fehler melden
 

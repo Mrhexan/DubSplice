@@ -234,7 +234,8 @@ def notify(server, facts, timeout=10):
         body = json.dumps(facts, ensure_ascii=False).encode()
         req = urllib.request.Request(url, body, {**head, "Content-Type": "application/json", **({"Authorization": "Bearer " + token} if token else {})}, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        from .download import open_url
+        with open_url(req, timeout=timeout) as r:
             r.read(1000)
         return None
     except urllib.error.HTTPError as e:

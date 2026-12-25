@@ -1,6 +1,6 @@
 #!/bin/bash
 # DubSplice auf dem Mac einrichten und starten (Doppelklick im Finder).
-# Mit "--nur-einrichten" wird nur eingerichtet.
+# Mit "--nur-einrichten" wird nur eingerichtet, mit "--window" öffnet sich das frühere Programmfenster.
 cd "$(dirname "$0")" || exit 1
 VPY=".venv/bin/python"
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
@@ -58,5 +58,5 @@ if ! ffmpeg_da; then
 fi
 
 [ "$1" = "--nur-einrichten" ] && exit 0
-nohup "$VPY" DubSplice.pyw >/dev/null 2>&1 &
-echo "DubSplice wird gestartet. Dieses Fenster kann geschlossen werden."
+nohup "$VPY" DubSplice.pyw "$@" >/dev/null 2>&1 &
+echo "DubSplice öffnet sich im Browser. Dieses Fenster kann geschlossen werden."

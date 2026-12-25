@@ -14,6 +14,58 @@ from dubsync import analysis as A, pipeline as PL
 from dubsync import anchor as AN, control as CT, dvd, restore as RS, webapp as WA
 
 
+class Start(Fall):
+    def run_with(self, *args, app=False):
+        from dubsync import branding as B, launcher as LA
+        with mock.patch.object(LA.sys, "argv", ["DubSplice", *args]), mock.patch.object(WA, "main") as web, mock.patch.object(LA, "window") as win, \
+                mock.patch.object(B, "frozen", return_value=app), mock.patch.object(B.M, "MAC", app), mock.patch.object(LA.subprocess, "Popen") as child:
+            LA.main()
+        return web.call_args and web.call_args[0][0], win.called, child.call_args and child.call_args[0][0][1:]
+
+    def test_was_sich_oeffnet(self):
+        hidden = ["--browser", "--idle-end"]
+        self.assertEqual(self.run_with(), (hidden, False, None))
+        self.assertEqual(self.run_with("--browser"), (["--browser"], False, None))          # mit Konsole: bleibt, bis man sie schließt
+        self.assertEqual(self.run_with("--window"), (None, True, None))
+        self.assertEqual(self.run_with(app=True), (None, False, hidden))                      # die Mac-App startet nur den Dienst
+        self.assertEqual(self.run_with(*hidden, app=True), (hidden, False, None))
+
+    def test_beendet_sich_wenn_vergessen(self):
+        srv = WA.make_server()
+        try:
+            q = srv.queue
+            q.jobs, q.watch, q.hours = [], None, None
+            self.assertFalse(srv.forgotten(60))
+            srv.asked -= 100
+            self.assertTrue(srv.forgotten(60))
+            q.watch = {}
+            q.watch["ref"] = "x"
+            self.assertFalse(srv.forgotten(60))                                               # der überwachte Ordner braucht das Programm
+            q.watch = None
+            with mock.patch.object(q, "busy", return_value=True):
+                self.assertFalse(srv.forgotten(60))
+            q.jobs = [dict(status="wartet")]
+            with mock.patch.object(q, "in_hours", return_value=False):
+                self.assertFalse(srv.forgotten(60))                                           # wartet auf seine Uhrzeit
+            q.jobs = []
+        finally:
+            srv.server_close()
+
+
+class Netz(Fall):
+    def test_zertifikate(self):
+        """Fehlen Python die Zertifikate, gelten die von macOS. Geprüft wird die Gegenstelle immer."""
+        import ssl
+
+        from dubsync import download as D
+        for have, loads in ((0, 1), (120, 0)):
+            c = mock.Mock(cert_store_stats=lambda: {"x509_ca": have})
+            with mock.patch.object(ssl, "create_default_context", return_value=c), mock.patch.object(D.os.path, "exists", return_value=True):
+                self.assertIs(D._certs(), c)
+            self.assertEqual(c.load_verify_locations.call_count, loads)
+        self.assertEqual(D._certs().verify_mode, ssl.CERT_REQUIRED)
+
+
 def talk(seed=0, dur=600):
     """Verlauf „spricht jemand?“ mit Szenen und Sätzen."""
     rng, p, t = np.random.default_rng(seed), np.zeros(int(dur * CT.HZ), np.float32), 2.0

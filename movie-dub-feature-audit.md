@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 13 | 0 | 3 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (8) | 0 | 2 | 6 | – |
+| Teil M, als Nächstes (9) | 0 | 3 | 6 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf die acht Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
+Bis auf die neun Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
 
 1. **Jeden fertigen Film automatisch prüfen** (Teil M).
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -420,6 +420,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind.
 | Alle Kerne besser auslasten | Teilweise | ff.py prepare, analysis.py _spread, control.py _locate | Szenensuche 2,7-mal so schnell, ein Lesedurchgang bei PAL 2 bis 5 statt 25 bis 47 s. Ein ganzer Film dauerte zuletzt trotzdem länger als im Original (288 statt 237 s), weil DubSplice mehr prüft | hoch |
 | Bild-Untertitel von DVD und Blu-ray in Text umwandeln (OCR) | Nicht implementiert | subcheck.py prüft nur Text | Braucht eine Texterkennung als Zusatzprogramm. Danach ließen sich auch diese Untertitel prüfen und durchsuchen. Aufwand mittel | mittel |
 | Leiernden Ton ausgleichen | Nicht implementiert | pitch.py misst und meldet | Der Verlauf müsste viel feiner gemessen werden, bei Sprache ohne Musik geht das nicht. Aufwand hoch, bisher war keine Aufnahme betroffen | tief |
+| Browser und Kommandozeile können alles, was das frühere Fenster konnte; danach tkinter löschen | Teilweise | launcher.py main, webapp.py | Der Browser ist seit 25.12.2026 die Oberfläche auf allen Systemen. Ihm fehlen noch: Namenssuche, Update-Hinweis, Fehlerbericht, Selbsttest, Bitrate und Abtastrate, Bild aus anderer Datei, Name und Vorgabe der neuen Spur, Tonhöhe unverändert, Überblendlänge, größter Versatz, Umgang mit Empfangsfehlern, Whisper-Modell und Gerät, DeepL-Schlüssel | hoch |
 | Fertige App zum Herunterladen | Nicht implementiert | DubSplice_App_bauen.command | Ohne Apple-Entwicklerkonto warnt macOS beim ersten Öffnen. Aufwand mittel | mittel |
 
 ## Teil B: Bisheriger Katalog

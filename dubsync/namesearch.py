@@ -438,7 +438,8 @@ def mkv_title_choices(title, year, code, ep_title, movie=False):
 # ---------------------------------------------------------------------------
 def _get_json(url, headers=None):
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json", **(headers or {})})
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+    from .download import open_url
+    with open_url(req, timeout=TIMEOUT) as r:
         return json.loads(r.read().decode("utf-8"))
 
 

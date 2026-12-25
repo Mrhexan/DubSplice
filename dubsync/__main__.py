@@ -1,8 +1,8 @@
 import sys
 
-if len(sys.argv) > 1:
-    from .cli import main
+if sys.argv[1:2] in ([], ["--window"], ["--browser"]):
+    from .launcher import main
 else:
-    from .gui import main
+    from .cli import main
 
 main()

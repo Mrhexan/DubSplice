@@ -50,7 +50,8 @@ def check_update(timeout=8):
     if not UPDATE_URL:
         return None
     req = urllib.request.Request(UPDATE_URL, headers={"User-Agent": "DubSplice", "Cache-Control": "no-cache"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    from .download import open_url
+    with open_url(req, timeout=timeout) as r:
         data = json.loads(r.read().decode("utf-8", "replace"))
     v = str(data.get("version", ""))
     if v and newer(v):
