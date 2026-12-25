@@ -103,4 +103,10 @@ for name in sorted(set(re.findall(r"\b[a-z_]+\.(?:py|js)\b", "\n".join(L)))):   
         print(f"Achtung: In der Liste steht {name}, diese Datei gibt es nicht.")
 stand = f"<p>Stand {time.strftime('%d.%m.%Y, %H:%M')} Uhr, erneuert mit jedem Commit.</p>"
 with open(OUT, "w", encoding="utf-8", newline="\n") as f:
-    f.write(f'<!DOCTYPE html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DubSplice: Feature-Ideen und Bestand</title><style>{css}</style><div class="page"><nav aria-label="Inhalt"><ul>{navh}</ul></nav><main><header><h1>DubSplice: Feature-Ideen und Bestand</h1>{stand}{"".join(intro)}</header>{body}</main></div><script>{js}</script></html>')
+    f.write(f'<!DOCTYPE html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DubSplice: Feature-Ideen und Bestand</title><style>{css}</style><div class="page"><nav aria-label="Inhalt"><ul><li class="h"><a href="./">DubSplice, zur Startseite</a>{navh}</ul></nav><main><header><h1>DubSplice: Feature-Ideen und Bestand</h1>{stand}{"".join(intro)}</header>{body}</main></div><script>{js}</script></html>')
+# Zahlen auf der Startseite
+p=os.path.join(ROOT,"index.html") if "ROOT" in globals() else "index.html"
+if os.path.isfile(p):
+    s=open(p,encoding="utf-8").read()
+    for k in "int": s=re.sub(rf"<!--{k}-->.*?<!--/{k}-->",f"<!--{k}-->{sum(c[k] for c in cnt.values())}<!--/{k}-->",s)
+    open(p,"w",encoding="utf-8").write(s)

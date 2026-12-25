@@ -2,5 +2,5 @@
 # Ideenliste neu erzeugen, dann prüfen: Filme, Protokolle und Persönliches halten den Commit auf.
 cd "$(git rev-parse --show-toplevel)" || exit 1
 PY=.venv/bin/python; [ -x "$PY" ] || PY=python3
-if "$PY" tools/bestand.py; then git add movie-dub-feature-audit.html; else echo "Ideenliste nicht erneuert."; fi
+if "$PY" tools/bestand.py; then git add movie-dub-feature-audit.html index.html; else echo "Ideenliste nicht erneuert."; fi
 exec "$PY" tools/pruefen.py index

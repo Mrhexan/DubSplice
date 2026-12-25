@@ -70,6 +70,8 @@ section { padding: clamp(3rem, 7vw, 5.5rem) var(--side); display: grid; gap: 1.6
 .marks td:nth-child(2) { font: 700 1.2rem var(--din); width: 3rem; }
 .meter { height: .5rem; background: var(--line); } .meter div { height: 100%; background: var(--go); }
 .find { border-left: 4px solid var(--tape); padding-left: 1rem; }
+.counts { display: grid; } .counts div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+.counts dd { font: 700 2rem/1 var(--din); font-variant-numeric: tabular-nums; }
 .many { columns: 2 19rem; column-gap: 4rem; }
 .many li { break-inside: avoid; padding: .5rem 0; border-bottom: 1px solid var(--line); }
 pre { margin: 0; padding: 1rem 1.2rem; background: var(--bench); color: var(--bench-ink); border-radius: 3px; overflow-x: auto; font: .95rem/1.6 ui-monospace, Menlo, Consolas, monospace; }
@@ -83,7 +85,7 @@ footer { padding: 2rem var(--side) 3rem; border-top: 1px solid var(--line); disp
 </style>
 </head>
 <body>
-<header class="top"><strong>DubSplice</strong><a href="#installieren">Installieren</a><a href="movie-dub-feature-audit.html">Alle Funktionen</a><a href="https://github.com/Mrhexan/DubSplice">GitHub</a></header>
+<header class="top"><strong>DubSplice</strong><a href="#installieren">Installieren</a><a href="#liste">Funktionen</a><a href="https://github.com/Mrhexan/DubSplice">GitHub</a></header>
 
 <main>
 <div class="intro">
@@ -140,10 +142,20 @@ footer { padding: 2rem var(--side) 3rem; border-top: 1px solid var(--line); disp
     <li>Richtet Untertitel aus, auch wenn sie zu einem anderen Schnitt gehören</li>
     <li>Arbeitet ganze Staffeln und Filmordner ab, auf Wunsch nur nachts</li>
   </ul>
-  <p><a href="movie-dub-feature-audit.html">Alle Funktionen mit Suche und Filter</a>, auch das, was bewusst fehlt.</p>
 </section>
 
-<section id="installieren">
+<section class="list" id="liste">
+  <div class="pair">
+    <div>
+      <h2>Was es kann und was noch kommt</h2>
+      <p>Jede Funktion und jede Idee steht in einer offenen Liste, mit Stand, Einschränkungen und Beleg im Code. Auch was bewusst nicht gebaut wird, ist dort begründet.</p>
+      <div class="row"><a class="button" href="movie-dub-feature-audit.html">Funktionen durchsuchen</a></div>
+    </div>
+    <dl class="counts"><div><dt>vorhanden</dt><dd><!--i-->343<!--/i--></dd></div><div><dt>bewusst nicht gebaut</dt><dd><!--n-->32<!--/n--></dd></div><div><dt>in Arbeit</dt><dd><!--t-->0<!--/t--></dd></div></dl>
+  </div>
+</section>
+
+<section class="sheet" id="installieren">
   <div class="pair">
     <div>
       <h2>Auf dem Mac installieren</h2>
@@ -159,7 +171,7 @@ cd DubSplice
   </div>
 </section>
 
-<section class="sheet">
+<section>
   <h2>Was es nicht kann</h2>
   <ul class="many">
     <li>Kopierschutz umgehen</li>
