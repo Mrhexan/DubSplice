@@ -1,7 +1,7 @@
 """Kanäle, Formate und beschädigte Quellen."""
 import os
 import subprocess
-from unittest import main
+from unittest import main, mock
 
 import numpy as np
 from hilfe import SR, Fall, O, ff, film, job, run, write
@@ -118,6 +118,11 @@ class Lesefehler(Fall):
     def test_scheitert_das_kopieren_wird_trotzdem_gelesen(self):
         x = ff.read_all_mono(self.p, 0, 8000, expected_dur=60.0, copy_to=self.path("gibt", "es", "nicht.mka"))
         self.assertLess(abs(len(x) - 60 * 8000), 800)
+
+    def test_harmlose_meldung_ist_kein_schaden(self):
+        with mock.patch.object(ff.PCMStream, "errors", return_value="[f32le @ 0x1] Application provided invalid, non monotonically increasing dts to muxer in stream 0: 5 >= 5\n"):
+            ff.read_all_mono(self.p, 0, 8000, expected_dur=60.0)
+        self.assertIsNone(ff.read_note(self.p, 0))
 
     def test_fast_nichts_gelesen(self):
         with self.assertRaisesRegex(RuntimeError, "nur 60.0 s"):

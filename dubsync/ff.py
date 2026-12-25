@@ -636,7 +636,8 @@ def read_all_mono(path, a_rel, sr, pre_filters=(), expected_dur=None, progress=N
         finally:
             err = st.errors()
             st.close()
-        return parts, total, err
+        # Zeitstempel, die beim Schreiben um ein Sample rückwärts laufen, sind kein Schaden an der Quelle
+        return parts, total, "\n".join(x for x in err.splitlines() if "non monotonically increasing dts" not in x)
     parts, total, err = read(copy_to)
     if copy_to is not None and err.strip() and total / sr < 0.5 * (expected_dur or 0):
         dbg(f"[Lesen] Beim Kopieren abgebrochen, es wird ohne Kopie gelesen: {anon(err.strip())[:300]}")
