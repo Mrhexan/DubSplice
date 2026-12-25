@@ -17,7 +17,7 @@ DubSplice findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt 
 | **Mac** | Läuft auf macOS, auf Wunsch als eigenständige `DubSplice.app` |
 | **Browser** | Bedienung als Seite im Browser. Gerechnet wird nur auf dem eigenen Rechner |
 | **Alte Aufnahmen** | Gleicht laufend fehlenden Ton aus (typisch für VHS-Digitalisierungen), verfolgt wandernden Ton, mindert Rauschen, Brummen und Knackser |
-| **Genauigkeit** | Umgeschnittene Szenen werden Einstellung für Einstellung zugeordnet. Widersprechen sich Bild und Ton, entscheidet der Ton |
+| **Genauigkeit** | Umgeschnittene Szenen werden Einstellung für Einstellung zugeordnet. Widersprechen sich Bild und Ton, entscheidet der Ton. Wurde der Film für jede Sprache eigens gedreht, setzt DubSplice Satz für Satz nach der Bedeutung |
 | **Quellen** | DVD-Ordner (`VIDEO_TS`), DVD-Abbilder (ISO) und Blu-ray-Ordner (`BDMV`), mehrteilige Aufnahmen (CD1/CD2), beliebig viele weitere Fassungen für fehlende und auf Wunsch schlecht klingende Szenen, technischer Vergleich beider Dateien |
 | **Vor dem Start** | Bewertet Tonspuren mit Begründung (Höhen, Rauschen, Übersteuerung, fehlender Ton), die beste zuerst. Hört, welche Sprache wirklich gesprochen wird |
 | **Dub Doctor** | Prüft einen fertigen Film, egal womit er gemacht wurde: Noten für Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke, Klang im Verlauf, auf Wunsch jedes Bild, Problemstellen direkt abspielen. **Beheben** richtet die Synchronspur derselben Datei neu aus |

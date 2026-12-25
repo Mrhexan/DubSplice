@@ -11,7 +11,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import azimuth as AZ, checks as CK, control as CT, diagnose as DG, dynamics as DY, ff, learn as LR, library as LI, losses as LS, manifest as MF, output as O, picture as PIC, pitch as PT, quality as QL, release as RL, report, restore as RS, speech as SP, subsync as SS, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR
+from . import azimuth as AZ, checks as CK, control as CT, diagnose as DG, dynamics as DY, ff, learn as LR, library as LI, losses as LS, manifest as MF, output as O, picture as PIC, pitch as PT, quality as QL, release as RL, report, restore as RS, speech as SP, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, check_pair, ENV_HZ
 from .assemble import _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -324,7 +324,15 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             _ask_neighbours(res, sound, log)
         if not lossy:
             _keep_sentences(res, sound, log)
-        res["loose"] = _loose(res["plan"])
+        taken = False
+        if job.dialog_check and not lossy and SP.whisper_available():
+            try:
+                taken = TA.rebuild(job, ea, res, sound, 8000, log, tmp, lambda f, t="": T.update(f, t or None))
+            except ff.Cancelled:
+                raise
+            except Exception as e:      # noqa: BLE001 – dann bleibt die bisherige Zuordnung
+                ff.dbg(f"[Takes] nicht möglich: {e}")
+        res["loose"] = [] if taken else _loose(res["plan"])
         for a_, _ in res["loose"]:
             warns.append(f"Bereich ab {ff.fmt_time(a_)}: Feinabgleich nicht möglich, "
                          "der Ton kann hörbar neben dem Bild liegen – bitte Dialoge prüfen.")
@@ -332,24 +340,24 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         T.begin("check", "Ton und Bild werden gegengeprüft")
         if lossy:
             LS.room_tone(base, res["lost"])
-        else:
+        elif not taken:
             base = _prefer_de(job, res, base, log)
-        if job.dialog_check and not lossy:
+        if job.dialog_check and not lossy and not taken:
             base = CT.refill(res, base, sound, log, CK.Ctx(res).video_sim)
-        checks = CK.find_checks(job, res, base, log, AN(job), RN(job))
+        checks = [] if taken else CK.find_checks(job, res, base, log, AN(job), RN(job))
         res["base"], res["checks"] = base, checks
         if checks:
             log(f"Prüfrunde: {len(checks)} Prüfpunkt(e) – " + ", ".join(
                 f"{c['title']} ({ff.fmt_time(c['a'])})" for c in checks[:6]) + (" …" if len(checks) > 6 else ""))
         else:
             log("Prüfrunde: alles eindeutig, keine Prüfpunkte.")
-        if want_speech and not lossy:
+        if want_speech and not lossy and not taken:
             _speech_masks(job, res, log, T, warns)
     if not from_project:
         if job.dialog_check:
             v_ = [CT.voice(x_) for x_ in sound]
             res["voices"] = tuple(v_) if all(x_ is not None for x_ in v_) else None
-        res["sound8"] = sound if not tv_mode(job) and job.detect_errors else None
+        res["sound8"] = sound if not tv_mode(job) and job.detect_errors and not res.get("takes") else None
         segs, dyn = build_segments(job, res, SR, log)
         res.pop("sound8", None)
     else:                     # Projekt: gespeicherte Schnittliste unverändert übernehmen

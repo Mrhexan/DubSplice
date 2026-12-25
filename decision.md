@@ -288,6 +288,13 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Die Suche war der langsamste Schritt. Für jeden Abschnitt wurde die Streuung der ganzen Spur neu berechnet, und die Nachsuche in Lücken lief auf einem Kern.
 - **Entscheidung:** Die Streuung wird je Spur einmal gerechnet, die Fourier-Längen sind genauer gewählt, Lücken werden auf mehreren Kernen durchsucht. Gemessen 2,7-mal so schnell bei denselben Treffern.
 
+### 48. Andere Aufnahmen: Satz für Satz statt nach der Musik
+25.12.2026
+- **Lage:** Manche Filme wurden für mehrere Sprachen doppelt gedreht. Die Szenen sind gleich, aber jede Einstellung ist ein anderer Take und anders lang. DubSplice folgte der Musik, nur 26 % der Sätze lagen auf eine halbe Sekunde richtig.
+- **Entscheidung:** Sind sich die Bilder trotz passenden Tons zu unähnlich (Mitte unter 0,82, bei allen anderen Filmen über 0,86), wird jedes Sprechstück einzeln gesetzt (`takes.py`). Whisper rechnet aus, wie wahrscheinlich eine Zeile des Originals die Übersetzung des Tonstücks ist. Es zählt nur, was Nachbarsätze bestätigen, und das Ergebnis gilt nur, wenn deutlich mehr Sätze richtig liegen als vorher.
+- **Gemessen wird ehrlich:** Ein Satz, der beim Setzen geholfen hat, liegt natürlich richtig. Deshalb prüft jede Hälfte der Sätze die andere. Im ersten echten Film stieg die Quote so von 26 auf 58 %, der Dub Doctor gab 68 statt 45 Punkte, und statt 118 fehlten noch 9 Sprechstücke, die meisten davon aus einer Szene, die es nur auf Deutsch gibt.
+- **Preis:** Drei bis vier Minuten mehr, nur bei solchen Filmen. Die Referenz muss Englisch sein, denn Whisper übersetzt nur dorthin. Lippengenau kann es nicht werden: Es sind andere Aufnahmen.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

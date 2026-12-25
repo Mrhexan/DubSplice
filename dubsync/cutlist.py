@@ -758,19 +758,20 @@ def build_segments(job, res, SR, log):
             res["lost"] = dict(steps=len(sp), total=sum(b - a for a, b in sp), spans=sp, level=LS._loudness(res["sound8"][1]), hop=1 / CT.HZ, voice=v[0] if v else None, short=True)
             log(f"Kurze Aussetzer: {len(sp)} Stelle(n), zusammen {sum(b - a for a, b in sp) * 1000:.0f} ms, an denen der Ton der Fassung {AN(job)} abreißt. Sie werden gefüllt.")
     lost = res.get("lost") or {}
-    if not lost.get("traced"):      # sonst liegen die Übergänge genau dort, wo der Ton springt: nichts verschieben
+    if not lost.get("traced") and not res.get("takes"):      # sonst liegen die Übergänge genau dort, wo der Ton springt: nichts verschieben
         segs = _transition_check(job, res, segs, log, dyn)
     if lost.get("spans"):
         segs, errs = LS.fill_holes(segs, lost, SOFT_MAX)
         LS.room_tone(segs, lost)
         res["errors"] = sorted([e for e in res.get("errors", []) if not e.get("hole")] + errs, key=lambda e: e["at"])
-    if res.get("voices") and not lost.get("traced"):     # sonst sitzt der Sprung genau dort, wo die Aufnahme springt
+    if res.get("voices") and not lost.get("traced") and not res.get("takes"):     # sonst sitzt der Sprung genau dort, wo die Aufnahme springt
         n = CT.whole_words(segs, res["voices"][1], SOFT_MAX)
         if n:
             log(f"{n} Schnitt(e) in eine Sprechpause verlegt, damit kein Wort zerteilt wird.")
     _soft_cuts(res, segs)
     segs = _finalize(segs, res, SR, job.xfade_ms, job.extra_gain_db, job.loudness)
-    _video_verify(res, segs, dyn, log)
+    if not res.get("takes"):              # die Bilder können hier nicht übereinstimmen
+        _video_verify(res, segs, dyn, log)
     if job.loudness:
         CK.level_fix(res, segs, log)         # Pegelsprünge an den Übergängen ausgleichen
     CK.level_jumps(res, segs, dyn)

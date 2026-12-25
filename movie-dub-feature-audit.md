@@ -18,14 +18,14 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 13 | 0 | 3 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (4) | 0 | 1 | 3 | – |
+| Teil M, als Nächstes (8) | 0 | 2 | 6 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf die vier Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). Was weitergeht:
+Bis auf die acht Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
 
-1. **Alle Kerne besser auslasten** (Teil M).
+1. **Jeden fertigen Film automatisch prüfen** (Teil M).
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
 3. **Unter Windows von Hand ausprobieren.** Die Tests laufen dort bei jeder Änderung, die Fenster hat aber noch niemand bedient.
 
@@ -409,10 +409,14 @@ Neu aufgenommen am 25.12.2026.
 
 ## Teil M: Als Nächstes
 
-Neu aufgenommen am 26.12.2026. Lücken, die beim Bauen aufgefallen sind.
+Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind.
 
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
+| Jeden fertigen Film automatisch mit dem Dub Doctor prüfen und die Note zeigen | Nicht implementiert | doctor.py check | Kostet je Film etwa eine Minute. Hätte bei „Submarine Attack“ sofort 45 von 100 gezeigt | hoch |
+| Satzliste zum Nachbessern: Original und Synchronfassung nebeneinander, Sätze per Klick verschieben | Nicht implementiert | takes.py, transcript.py, webapp.py anchor_set | Die Bausteine sind da, es fehlt die Oberfläche | hoch |
+| Bei schwierigen Filmen mehrere Verfahren rechnen und das beste nehmen | Teilweise | takes.py rebuild | Satz für Satz tritt gegen die übliche Zuordnung an und gewinnt nur, wenn deutlich mehr Sätze richtig liegen. Nur bei englischer Referenz | hoch |
+| Werbung mitten im Referenzfilm herausschneiden | Nicht implementiert | pipeline.py _foreign_ends | Heute nur Fremdes am Anfang und Schluss. In der anzupassenden Fassung fällt Werbung von selbst weg. Vor dem Schneiden müsste DubSplice nachfragen, sonst verschwindet eine Szene, die dort nur fehlt | mittel |
 | Alle Kerne besser auslasten | Teilweise | ff.py prepare, analysis.py _spread, control.py _locate | Szenensuche 2,7-mal so schnell, ein Lesedurchgang bei PAL 2 bis 5 statt 25 bis 47 s. Ein ganzer Film dauerte zuletzt trotzdem länger als im Original (288 statt 237 s), weil DubSplice mehr prüft | hoch |
 | Bild-Untertitel von DVD und Blu-ray in Text umwandeln (OCR) | Nicht implementiert | subcheck.py prüft nur Text | Braucht eine Texterkennung als Zusatzprogramm. Danach ließen sich auch diese Untertitel prüfen und durchsuchen. Aufwand mittel | mittel |
 | Leiernden Ton ausgleichen | Nicht implementiert | pitch.py misst und meldet | Der Verlauf müsste viel feiner gemessen werden, bei Sprache ohne Musik geht das nicht. Aufwand hoch, bisher war keine Aufnahme betroffen | tief |
