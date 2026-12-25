@@ -3547,6 +3547,16 @@ def _foreign_ends(segs, dur, least=60.0):
     return (float(a) if a >= least else 0.0), (float(b) if dur - b >= least else float(dur))
 
 
+def _better_tempo(ratio, slope):
+    """Genauerer Tempofaktor für eine gemessene Restabweichung, oder None, wenn sich eine zweite Analyse nicht lohnt. Der Nenner bleibt klein: Er
+    bestimmt, über welche Abtastrate ffmpeg umrechnet, und mit 350 kHz dauerte das ein Vielfaches."""
+    if abs(slope) <= 15e-6:                     # auch in zwei Stunden höchstens 0,1 s, und der Feinabgleich zieht das nach
+        return None
+    want = float(ratio) / (1 + slope)
+    r = Fraction(want).limit_denominator(20000)
+    return r if abs(float(r) / want - 1) < 0.5 * abs(slope) else None
+
+
 def _loose(plan):
     """Bereiche ohne sichere Messung: [(von, bis)]. Hat ein gemessener Nachbar denselben Versatz, läuft die Fassung einfach weiter."""
     out = []
@@ -3932,10 +3942,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     else:
         res = _analyze(job, ea, da, log, T)
         slope = _fine(job, ea, da, res, SR, layout, C, log, T, want_speech, want_subs)
-        # Unter 15 Millionstel sind es auch in zwei Stunden höchstens 0,1 s, und der Feinabgleich zieht das ohnehin nach
-        if abs(slope) > 15e-6 and job.tempo_auto:
-            s_ = 1 + slope
-            newr = Fraction(float(res["ratio"]) / s_).limit_denominator(1000000)
+        newr = _better_tempo(res["ratio"], slope) if job.tempo_auto else None
+        if newr is not None:
             log(f"Leichte Tempoabweichung erkannt ({slope * 1e6:+.1f} ppm) – Analyse wird mit Faktor "
                 f"{float(newr):.7f} wiederholt.")
             res = _analyze(job, ea, da, log, T, forced_ratio=newr)

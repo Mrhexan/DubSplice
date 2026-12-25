@@ -5,10 +5,12 @@ import re
 import threading
 import urllib.error
 import urllib.request
+from fractions import Fraction
 from unittest import main, mock
 
 import numpy as np
 from hilfe import SR, Fall, film, rich_file
+from dubsync import analysis as A, pipeline as PL
 from dubsync import anchor as AN, control as CT, dvd, restore as RS, webapp as WA
 
 
@@ -20,6 +22,22 @@ def talk(seed=0, dur=600):
         p[int(t * CT.HZ):int((t + n) * CT.HZ)] = 0.95
         t += n + (rng.uniform(5, 15) if rng.random() < 0.08 else rng.uniform(0.3, 2.0))
     return p
+
+
+class Tempo(Fall):
+    def test_zweite_analyse_nur_wenn_sie_hilft_und_schnell_bleibt(self):
+        """Ein krummer Faktor hatte ffmpeg über 356 kHz umrechnen lassen: gleiches Ergebnis, vielfache Rechenzeit."""
+        pal = Fraction(25 * 1001, 24000)
+        for ratio in (Fraction(1), pal, 1 / pal, Fraction(1001, 960)):
+            for ppm in (-48.3, -20, 20, 80, 400):
+                r = PL._better_tempo(ratio, ppm * 1e-6)
+                if r is None:
+                    continue
+                self.assertLess(abs(float(r) * (1 + ppm * 1e-6) / float(ratio) - 1), abs(ppm) * 0.5e-6)
+                rates = [int(x) for f in A.tempo_filters(r, 48000, False) for x in re.findall(r"(?:aresample|asetrate)=(\d+)", f)]
+                self.assertLess(max(rates), 100000, (ratio, ppm, r))
+        self.assertIsNotNone(PL._better_tempo(pal, -48.3e-6))
+        self.assertIsNone(PL._better_tempo(Fraction(1), -11e-6))
 
 
 class Dialoge(Fall):

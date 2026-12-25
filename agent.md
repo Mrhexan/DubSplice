@@ -84,6 +84,8 @@ cli.py ───────────┘
 
 - **`ff.PCMStream.read`** hält nur einen Ringpuffer. Wer mehr als dessen Länge auf einmal liest, bekommt Nullen.
 - **Zeitversatz durch Filter:** `afftdn` und Kodierer verschieben den Ton. Nach jedem neuen Filter den Versatz auf den Tonwert genau prüfen.
+- **Tempofaktor:** `analysis.tempo_filters` rechnet über Zähler und Nenner als Abtastraten um. Ein genauerer Bruch mit großem Nenner führt über Hunderte kHz und dauert ein Vielfaches.
+- **Künstliche Filme sind zu brav:** Nach größeren Änderungen immer einen echten Film ganz durchrechnen und die Zeit mit vorher vergleichen.
 - **AC3 und MKV:** Der Kodierer-Vorlauf (256 Werte) steht im Container und geht beim Kopieren des Rohstroms verloren (`output._skipped`).
 - **Bild-Untertitel als eigene Datei:** ffmpeg zieht beim Einlesen die Zeit des ersten Pakets ab. `output._mux` gleicht das aus.
 - **Musik wiederholt sich.** Ein einzelner guter Treffer kann Zufall sein. Es braucht immer eine zweite, unabhängige Bestätigung.
