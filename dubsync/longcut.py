@@ -2,6 +2,7 @@
 
 Grundlage ist die Projektdatei eines fertigen Films. Der Ton der eingesetzten Szenen kommt aus der anzupassenden Fassung, auch auf der Originalspur, denn
 im Original gibt es sie nicht. Das Bild wird an Größe, Ausschnitt, Bildrate und Farben der Referenz angeglichen und der ganze Film neu kodiert."""
+import gc
 import json
 import os
 import re
@@ -520,7 +521,8 @@ def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, 
         tracks = p["ie"]["audio"]
         for k, t in enumerate(tracks):
             ch = t["channels"] if t["channels"] in (1, 2, 6, 8) else 2
-            own = _pcm(p["ref"], k, os.path.join(tmp, "spur.pcm"), ch)
+            raw = os.path.join(tmp, f"spur{k}.pcm")                # eigener Name je Spur: Windows überschreibt keine Datei, die noch eingeblendet ist
+            own = _pcm(p["ref"], k, raw, ch)
             if ch not in adjs:
                 adjs[ch] = _pcm(p["adj"], p["job"]["de_track"], os.path.join(tmp, f"andere{ch}.pcm"), ch, tempo)
             if k == 0:
@@ -533,6 +535,9 @@ def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, 
             if enc.wait():
                 raise RuntimeError("Der Ton ließ sich nicht schreiben.")
             files.append((f, t))
+            del own
+            gc.collect()
+            os.remove(raw)
             say(0.8 + 0.14 * (k + 1) / len(tracks), "Ton wird zusammengesetzt")
         chap = os.path.join(tmp, "kapitel.txt")
         with open(chap, "w", encoding="utf-8") as f:
@@ -564,6 +569,8 @@ def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, 
         say(0.95, "Datei wird geschrieben")
         ff.run(cmd + ["-default_mode", "infer_no_subs", out])
     finally:
+        own = adjs = None
+        gc.collect()
         ff.remove_tree(tmp)
     say(1.0, "Fertig")
     secs = sum((s["n1"] - s["n0"]) / fps for s in line if s["kind"] == "adj")
