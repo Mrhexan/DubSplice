@@ -76,7 +76,7 @@ def fingerprints(path, info, progress=None, hw=True):
     if old is not None and {"times", "frames", "crop"} <= set(old) and old["frames"].shape[1:] == (H, W):
         if progress:
             progress(1.0)
-        return dict(times=old["times"], frames=old["frames"], crop=tuple(int(x) for x in old["crop"]) or None)
+        return dict(times=old["times"], frames=old["frames"], crop=tuple(int(x) for x in old["crop"]) or None, faulty=int(old.get("faulty", 0)))
     hw = hw and hw_pays(path, v, v.get("duration") or info["duration"])
     dur = v.get("duration") or info["duration"]
     crop = detect_crop(path, v["rel"], dur)
@@ -121,8 +121,8 @@ def fingerprints(path, info, progress=None, hw=True):
     ff.dbg(f"[Bild] {n} Bilder ({n / VFPS:.1f} s) aus {path.split('/')[-1].split(chr(92))[-1]}, "
            f"erstes Bild bei {t0:.3f} s")
     if n / VFPS > 600:                          # kurze Stücke (Testclip) lohnen nicht
-        CA.put(path, f"bild{v['rel']}", times=times, frames=frames, crop=np.array(crop or (), int))
-    return dict(times=times, frames=frames, crop=crop)
+        CA.put(path, f"bild{v['rel']}", times=times, frames=frames, crop=np.array(crop or (), int), faulty=np.array(len(err)))
+    return dict(times=times, frames=frames, crop=crop, faulty=len(err))
 
 
 def block_vectors(frames):

@@ -3,6 +3,7 @@ from unittest import main
 
 import numpy as np
 from hilfe import SR, Fall, film, job, run, write
+from dubsync.pipeline import run_job
 from dubsync import control as CT, dynamics as DY, ff, restore as RS, scenes as SC
 
 
@@ -94,6 +95,24 @@ class Stellen(Fall):
 
 
 class Auftrag(Fall):
+    def test_dritte_fassung_fuellt_den_rest(self):
+        """Der ersten Fassung fehlen zwei Szenen, der zweiten nur eine davon nicht, die dritte hat alles."""
+        en, de = film(5)
+        T = lambda s: int(s * SR)
+        cut = lambda *gaps: np.concatenate([de[T(a):T(b)] for a, b in gaps])
+        a = write(self.path("en.flac"), en)
+        b = write(self.path("de.flac"), cut((0, 40), (55, 100), (112, 150)))
+        c = write(self.path("de2.flac"), cut((0, 100), (112, 150)))
+        d = write(self.path("de3.flac"), np.concatenate([np.zeros(T(1.3), np.float32), de]))
+        r, log = run(job(a, b, self.path("o"), out_name="drei", save_project=False, previews=False, de2_path=c, de_more=((d, 0),)))
+        got = {int(s["alt"]): (round(s["a"]), round(s["b"])) for s in r["segments"] if s.get("alt")}
+        self.assertEqual(set(got), {1, 2}, [x for x in log if "Fassung" in x])
+        self.assertTrue(39 <= got[1][0] <= 41 and 54 <= got[1][1] <= 56, got)
+        self.assertTrue(99 <= got[2][0] <= 101 and 111 <= got[2][1] <= 113, got)
+        y = ff.read_all_mono(r["output"], 0, SR)
+        for x in (44, 104):
+            self.assertGreater(float(np.corrcoef(y[T(x):T(x + 6)], de[T(x):T(x + 6)])[0, 1]), 0.95)
+
     def test_bessere_stelle_aus_zweiter_fassung(self):
         """Die erste Fassung ist eine Minute lang dumpf und übersteuert, die zweite dort sauber, aber 0,7 s versetzt."""
         en, de = film(5)
@@ -110,6 +129,10 @@ class Auftrag(Fall):
         y = ff.read_all_mono(r["output"], 0, SR)
         part = lambda x: x[T(80):T(100)] - x[T(80):T(100)].mean()
         self.assertGreater(float(np.corrcoef(part(y), part(de[:len(y)]))[0, 1]), 0.95)         # sauber und an der richtigen Stelle
+        asked = []
+        r = run_job(job(a, b, self.path("o"), out_name="nein", de2_better=True, **dict(kw, review=True)), lambda m: None, lambda d: None, ask=lambda q: asked.append(q) or False, review=lambda d: d["segs"])
+        self.assertIn("Diese Stelle daraus nehmen?", asked[-1])                   # mit Kontrolle wird gefragt, und Nein gilt
+        self.assertIsNone(r["res"].get("better"))
         r, _ = run(job(a, b, self.path("o"), out_name="ohne", **kw))
         self.assertIsNone(r["res"].get("better"))
 

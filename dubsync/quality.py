@@ -26,7 +26,7 @@ def _piece(path, rel, ch, t):
 def _whole(path, rel):
     """Lautheit, Dynamik (LRA) und Spitzenpegel der ganzen Spur."""
     p = subprocess.Popen([ff.FFMPEG, "-hide_banner", "-nostats", "-nostdin", "-i", path, "-map", f"0:a:{rel}", "-vn", "-sn", "-dn", "-af",
-                          "ebur128=framelog=verbose:peak=sample", "-f", "null", "-"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **ff._POPEN_KW)
+                          "ebur128=framelog=verbose:peak=true", "-f", "null", "-"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **ff._POPEN_KW)
     try:
         while True:
             try:
@@ -262,6 +262,8 @@ def judge(r):
         notes.append(f"Raumklang ({'7.1' if r['channels'] >= 8 else '5.1'}).")
     if r["lufs"] is not None and r["lufs"] < -28:
         notes.append(f"Leise aufgenommen ({num(r['lufs'], 'LUFS')}), das lässt sich anheben.")
+    if r.get("peak") is not None and r["peak"] > 0.5:
+        notes.append(f"Spitzen bis {num(r['peak'], 'dBTP')}: Manche Geräte verzerren dabei leicht.")
     p = max(0, 100 - sum(m[0] for m in minus))
     return dict(points=p, grade="gut" if p >= 85 else "brauchbar" if p >= 65 else "schwach", minus=sorted(minus, reverse=True), notes=notes)
 

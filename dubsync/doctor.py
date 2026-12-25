@@ -174,7 +174,9 @@ def _picture(path, info, full):
     if not info["video"]:
         return []
     r = PIC.look(path, info)
-    seen = PIC.faults(VID.fingerprints(path, info)) if full else ()
+    fp = VID.fingerprints(path, info) if full else None
+    seen = PIC.faults(fp) if fp else ()
+    r["faulty"] = fp["faulty"] if fp else 0
     return PIC.findings("diesem Film", seen, r, True, info["duration"])
 
 
@@ -324,6 +326,8 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
                      "Die Tonspur mit DubSync neu anpassen: Sie wird dann abschnittsweise ausgerichtet.") if worst > 0.13 else "So kleine Abweichungen fallen meist nicht auf. Wen es stört: die Stelle in DubSync von Hand zuordnen.",
                     [(u, w) for u, w, *_ in off])
             text["Synchronität"] = f"{100 * np.mean(np.abs(t_off - whole) <= 0.04):.0f} % der sicheren Messungen auf 40 ms genau"
+        if info["audio"][dub]["channels"] == info["audio"][orig]["channels"] == 2 and _swapped(path, dub, orig, sec, whole):
+            add(DG.LISTEN, "Klang", 12, "Links und rechts sind vertauscht", "Was im Original von links kommt, kommt in der neuen Spur von rechts.", "Über Kopfhörer prüfen. Die Kanäle lassen sich beim Umwandeln tauschen.")
         # --- Vollständigkeit
         P(0.82, "Stimmen beider Fassungen werden verglichen")
         if pO is not None and pD is not None:
@@ -359,6 +363,11 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
                     "Ansehen und auf die Lippen achten.", [(x["a"], x["b"]) for x in late])
         else:
             notes.append("Für die Prüfung der Stimmen fehlt die Spracherkennung (faster-whisper).")
+    more = []
+    if orig is not None and len(info["audio"]) > 2:
+        P(0.95, "Alle Sprachen der Datei werden verglichen")
+        more = matrix(path, orig)
+        notes += ["Alle Spuren verglichen mit dem Original:"] + matrix_lines(more)
     for p in PARTS:
         if pts[p] is not None:
             pts[p] = int(round(max(0.0, min(100.0, pts[p]))))
@@ -371,12 +380,58 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
     grade = next(g for lim, g in ((90, "sehr gut"), (78, "gut"), (60, "brauchbar"), (0, "schwach")) if total >= lim)
     P(1.0, "Fertig")
     items.sort(key=lambda x: -x["level"])
-    r = dict(path=path, dub=dub, orig=orig, name=os.path.basename(path), dub_name=_name(info, dub), orig_name=_name(info, orig) if orig is not None else "", dur=sec, total=total, lufs=q["lufs"],
-             grade=grade, tracks=[(a["rel"], _name(info, a["rel"])) for a in info["audio"]], parts=[dict(name=p, points=pts[p], text=text.get(p, "")) for p in PARTS], items=items, notes=notes,
-             scenes=dict(step=SC.WIN, points=[None if not np.isfinite(x) else int(x) for x in SC.points(sD)]))
+    r = dict(path=path, dub=dub, orig=orig, name=os.path.basename(path), dub_name=_name(info, dub), orig_name=_name(info, orig) if orig is not None else "", dur=sec, total=total, lufs=q["lufs"], matrix=more,
+             grade=grade, channels={a["rel"]: a["channels"] for a in info["audio"]}, tracks=[(a["rel"], _name(info, a["rel"])) for a in info["audio"]], parts=[dict(name=p, points=pts[p], text=text.get(p, "")) for p in PARTS], items=items, notes=notes,
+             scenes=dict(step=SC.WIN, points=[None if not np.isfinite(x) else int(x) for x in SC.points(sD)],
+                         level=[round(float(x), 1) for x in sD["level"]], level_orig=[round(float(x), 1) for x in sO["level"]] if sO is not None else []))
     for x in lines(r):
         log(x)
     return r
+
+
+def matrix(path, orig, progress=None):
+    """Alle Tonspuren einer Datei gegen das Original: [dict(rel, name, kind, off, missing, share, lufs)]. off in ms oder None, missing: fehlende
+    Sätze, share: Anteil der Einsätze auf 0,3 s genau."""
+    au = ff.probe(path)["audio"]
+    info = dict(audio=au)
+    P = progress or (lambda f: None)
+    with ThreadPoolExecutor(3) as ex:
+        xs = list(ex.map(lambda a: ff.read_all_mono(path, a["rel"], SR), au))
+    P(0.5)
+    vs = [CT.voice(x) for x in xs]
+    O, pO, out = xs[orig], vs[orig], []
+    for k, a in enumerate(au):
+        if k == orig or pO is None:
+            continue
+        P(0.5 + 0.5 * k / len(au))
+        good = _agree(_offsets(xs[k], O, min(len(xs[k]), len(O)) / SR, lambda f: None))
+        n = sum(g[3] for g in good)
+        off = float(np.median(np.repeat([g[2] for g in good], [g[3] for g in good]))) if n >= 12 else None
+        seg = [dict(src="de", a=0.0, b=len(xs[k]) / SR, d=off or 0.0)]
+        what = DU.kind(O, xs[k], pO, vs[k])
+        gone = CT.missing(pO, vs[k], seg, (O, xs[k])) if what not in ("same", "commentary") else []
+        t = DU.timing(pO, vs[k], off or 0.0)
+        lev = lambda x: _db(np.sqrt(np.square(x[:len(x) // 800 * 800].reshape(-1, 800)).mean(1)))
+        m = min(len(O), len(xs[k])) // 800
+        mute = sum(b - a for a, b in _runs((lev(xs[k])[:m] < -65) & (lev(O)[:m] > -45), 10)) / 10
+        level = 10 * np.log10(float(np.mean(np.square(xs[k], dtype=np.float64))) + 1e-12)
+        out.append(dict(rel=k, name=_name(info, k), channels=a["channels"], kind=what, off=None if off is None else int(round(off * 1000)), missing=len(gone), places=gone[:40], mute=round(mute, 1),
+                        share=t["near"] if t else None, level=round(level - 10 * np.log10(float(np.mean(np.square(O, dtype=np.float64))) + 1e-12), 1)))
+    return out
+
+
+def matrix_lines(rows):
+    what = {"same": "derselbe Ton wie das Original", "commentary": "Audiokommentar", "described": "Hörfassung"}
+    out = []
+    for r in rows:
+        x = [what[r["kind"]]] if r["kind"] in what else ["vollständig" if not r["missing"] else f"{r['missing']} Stelle{'n' if r['missing'] != 1 else ''} ohne Stimmen"]
+        x.append("Lage nicht messbar" if r["off"] is None else "liegt richtig" if abs(r["off"]) <= 45 else f"{abs(r['off'])} ms zu {'spät' if r['off'] > 0 else 'früh'}")
+        if r["mute"] >= 1:
+            x.append(f"{r['mute']:.0f} s stumm")
+        if abs(r["level"]) >= 3:
+            x.append(f"{abs(r['level']):.0f} dB {'lauter' if r['level'] > 0 else 'leiser'}")
+        out.append(f"{r['name']} (Spur {r['rel'] + 1}): " + ", ".join(x))
+    return out
 
 
 def many(folder, say=lambda n, k, name: None):
@@ -460,17 +515,41 @@ def lines(r):
     return out + ["  " + n for n in r["notes"]]
 
 
-def clip(path, rel, t, length=10.0):
-    """Kurzes Video (MP4) um die Stelle t mit einer der Tonspuren."""
+def clip(path, rel, t, length=10.0, shift=0.0, ch=None):
+    """Kurzes Video (MP4) um die Stelle t mit einer der Tonspuren. shift: Ton zur Probe um so viele Sekunden später, ch: nur diesen Kanal."""
     info = ff.probe(path)
     a = max(0.0, t - 3.0)
+    n = info["audio"][int(rel)]["channels"]
+    if ch is not None and not 0 <= ch < n:
+        raise DoctorError("Diesen Kanal gibt es nicht.")
+    flt = ([f"pan=mono|c0=c{ch}"] if ch is not None else []) + ([f"adelay={round(shift * 1000)}:all=1"] if shift > 0 else [f"atrim=start={-shift:.3f},asetpts=PTS-STARTPTS"] if shift < 0 else [])
     cmd = [ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-ss", f"{a:.3f}", "-t", f"{length:.2f}", "-i", path]
     cmd += ["-map", "0:V:0", "-vf", "yadif=deint=interlaced,scale=640:-2,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23"] if info["video"] else []
-    p = subprocess.run(cmd + ["-map", f"0:a:{int(rel)}", "-ac", "2", "-ar", "48000", "-c:a", "aac", "-b:a", "160k", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"],
+    p = subprocess.run(cmd + ["-map", f"0:a:{int(rel)}", *(["-af", ",".join(flt)] if flt else []), "-ac", "2", "-ar", "48000", "-c:a", "aac", "-b:a", "160k", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"],
                        capture_output=True, check=False, timeout=90, **ff._POPEN_KW)
     if not p.stdout:
         raise DoctorError("Diese Stelle lässt sich nicht abspielen.")
     return p.stdout
+
+
+def _swapped(path, dub, orig, dur, shift):
+    """Sind links und rechts gegenüber dem Original vertauscht? Verglichen wird, was nur auf einer Seite liegt. True, False oder None."""
+    got = []
+    for t in np.linspace(0.08, 0.9, 24) * dur:
+        a, b = QL._piece(path, orig, 2, t), QL._piece(path, dub, 2, max(0.0, t + shift))
+        if a is None or b is None:
+            continue
+        n = min(len(a), len(b))
+        x, y = (a[:n, 0] - a[:n, 1])[::6], (b[:n, 0] - b[:n, 1])[::6]
+        if min(x.std(), y.std()) < 1e-4:
+            continue
+        N = 1 << int(np.ceil(np.log2(2 * len(x))))
+        c = np.fft.irfft(np.fft.rfft(y, N) * np.conj(np.fft.rfft(x, N)), N)
+        c = np.concatenate([c[-800:], c[:801]]) / (np.linalg.norm(x) * np.linalg.norm(y) + 1e-9)
+        k = int(np.abs(c).argmax())
+        if abs(c[k]) > 0.25:
+            got.append(np.sign(c[k]))
+    return None if len(got) < 6 else float(np.mean(got)) < -0.6
 
 
 def _strip(r, col):

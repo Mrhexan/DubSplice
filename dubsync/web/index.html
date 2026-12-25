@@ -22,6 +22,7 @@
       <div class="lane ref" id="lane-en"></div>
       <div class="lane adj" id="lane-de"></div>
       <div class="lane adj more" id="lane-de2" hidden></div>
+      <div id="more-box" class="findings" hidden><ul id="more"></ul><div class="row"><button type="button" class="quiet" id="more-add">Noch eine Fassung hinzufügen</button><span class="soft">Füllt der Reihe nach, was dann noch fehlt.</span></div></div>
       <div class="ruler" id="ruler" aria-hidden="true"></div>
       <div class="findings">
         <div class="row" id="project"></div>
@@ -71,6 +72,7 @@
       </div>
 </div>
 <div class="sheet" role="tabpanel" id="p-tracks" aria-labelledby="tab-tracks" hidden>
+<div class="grid"><label>Nur diese Sprachen aus der Referenz übernehmen <input type="text" id="keep_langs" spellcheck="false" placeholder="alle, oder zum Beispiel de,en"></label></div>
 <div class="checks"><label><input type="checkbox" id="keep_orig"> Originalton und Untertitel behalten</label></div>
 <div id="tracks-box" hidden><ul id="tracks"></ul></div>
 <button type="button" class="quiet" id="tracks-reset" hidden>Zurück zur Vorgabe</button>
@@ -109,7 +111,7 @@
     </fieldset>
 <div class="checks"><label><input type="checkbox" id="review"> Vor dem Schreiben unsichere Stellen zeigen</label><label><input type="checkbox" id="dialog_check"> Dialoge und eingefügte Stellen einzeln nachprüfen</label><label><input type="checkbox" id="video_match"> Auch das Bild vergleichen</label><label><input type="checkbox" id="speech_cuts"> Übergänge in Sprechpausen legen</label></div>
 <div class="grid"><label>Empfindlichkeit <select id="sensitivity"><option value="normal">Normal</option>
-          <option value="tolerant">Tolerant, für alte Filme</option></select></label><label id="adj-subs-box" hidden>Untertitel der anzupassenden Fassung <select id="adj_subs"></select></label><label>Untertitel für eingefügte Stellen <select id="subs_mode"><option value="none">Keine</option>
+          <option value="tolerant">Tolerant, für alte Filme</option></select></label><label id="adj-subs-box" hidden>Untertitel der anzupassenden Fassung <select id="adj_subs"></select></label><label>Eigene Untertitel-Datei (SRT) zur anzupassenden Fassung<span class="with-button"><input type="text" id="adj_srt" spellcheck="false" placeholder="keine"><button type="button" id="pick-srt">Wählen</button></span></label><label>Untertitel für eingefügte Stellen <select id="subs_mode"><option value="none">Keine</option>
           <option value="auto">Automatisch erstellen</option></select></label></div>
 </div>
     </section>
@@ -147,6 +149,9 @@
         <label>Adresse<input type="text" id="sv-url" spellcheck="false" placeholder="http://192.168.1.10:8096"></label>
         <label>Schlüssel (API-Key)<input type="password" id="sv-token" autocomplete="off"></label></div>
       <div class="row"><button type="button" id="sv-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="sv-drop" hidden>Eintrag löschen</button><span id="sv-text" role="status"></span></div>
+    </details>
+    <details id="gentlebox"><summary>Rücksicht auf andere Programme</summary>
+      <div class="checks"><label><input type="checkbox" id="gentle"> Nur die halben Kerne und niedrige Priorität verwenden. Dauert länger, der Rechner bleibt flüssig</label></div>
     </details>
     <details id="cachebox"><summary>Gespeicherte Messungen</summary>
       <p class="soft">DubSync hebt Messwerte bereits gelesener Filme auf, damit ein zweiter Lauf schneller geht. Kein Ton, kein Bild, keine Namen. Das Älteste wird von selbst gelöscht.</p>

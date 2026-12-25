@@ -101,6 +101,66 @@ class Klang(Fall):
         self.assertEqual(QL._hum(self.pieces(np.stack([x + hum] * 2, 1)))[0], 50)
 
 
+class Technik(Fall):
+    def test_nur_gewuenschte_sprachen(self):
+        from hilfe import O
+        info = dict(audio=[dict(rel=0, lang="eng", flags=[]), dict(rel=1, lang="fre", flags=[]), dict(rel=2, lang="und", flags=[])], subs=[dict(rel=0, lang="ger", default=False, flags=[]), dict(rel=1, lang="spa", default=False, flags=[])])
+        plan = O.plan_tracks(dict(info, video=[]), [("x", "ger", "Deutsch")])
+        (a, b), gone = O.only_langs(plan, info, "de,en")
+        self.assertEqual(([x["rel"] for x in a], [x["rel"] for x in b], gone), ([None, 0, 2], [0], 2))          # ohne Angabe bleibt
+
+    def test_ruecksicht_und_eigener_ordner(self):
+        import subprocess
+        import sys
+        from hilfe import ROOT
+        code = "from dubsync import ff, analysis as A; n = ff.cores(); ff.set_gentle(True); print(n, ff.cores(), A._workers()); import os; print(os.getpriority(0, 0) if os.name != 'nt' else 10)"
+        out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()          # eigener Prozess: die Priorität bleibt sonst
+        self.assertEqual(int(out[1]), max(1, int(out[0]) // 2))
+        self.assertGreaterEqual(int(out[3]), 10)
+        os.makedirs(self.path("DubSync-Daten"))
+        from dubsync import ff
+        with mock.patch.object(ff, "app_dir", return_value=self.dir), mock.patch.dict(os.environ):
+            os.environ.pop("APPDATA", None)
+            self.assertEqual(B.data_dir(), self.path("DubSync-Daten"))
+            self.assertEqual(ff.data_root(), self.path("DubSync-Daten"))
+
+    def test_verschieben_und_kanal_beim_abspielen(self):
+        from hilfe import ffmpeg
+        from dubsync import ff
+        t = np.arange(12 * SR) / SR
+        beep = np.where((t >= 5) & (t < 5.2), np.sin(2 * np.pi * 1000 * t) * 0.5, 0)
+        p = write(self.path("k.flac"), np.stack([beep, np.zeros(len(t))], 1))
+        for shift, ch, want in ((0, None, 2.0), (0.4, None, 2.4), (-0.4, None, 1.6), (0, 0, 2.0), (0, 1, None)):          # der Ausschnitt beginnt 3 s vor der Stelle
+            with open(self.path("c.mp4"), "wb") as f:
+                f.write(DO.clip(p, 0, 6.0, shift=shift, ch=ch))
+            x = np.abs(ff.read_all_mono(self.path("c.mp4"), 0, 8000))
+            got = None if x.max() < 0.05 else int(np.argmax(x > 0.1)) / 8000
+            if want is None:
+                self.assertIsNone(got)
+            else:
+                self.assertAlmostEqual(got, want, delta=0.06, msg=(shift, ch))
+        self.assertRaises(DO.DoctorError, DO.clip, p, 0, 6.0, ch=5)
+
+    def test_vertauschte_seiten(self):
+        rng, n = np.random.default_rng(4), 60 * SR
+        l, r, v = (np.convolve(rng.standard_normal(n), np.ones(12) / 12, "same") * 0.2 for _ in range(3))
+        write(self.path("o.flac"), np.stack([l + v, r + v], 1))
+        ffm = lambda a, b, name: __import__("hilfe").ffmpeg("-i", self.path("o.flac"), "-i", write(self.path("d.flac"), np.stack([a + v, b + v], 1)), "-map", "1:a", "-map", "0:a", "-c", "copy", self.path(name))
+        ffm(l, r, "gut.mka")
+        ffm(r, l, "falsch.mka")
+        self.assertIs(DO._swapped(self.path("gut.mka"), 0, 1, 60.0, 0.0), False)
+        self.assertIs(DO._swapped(self.path("falsch.mka"), 0, 1, 60.0, 0.0), True)
+
+    def test_spektrogramm(self):
+        from dubsync import spectrum as SX
+        t = np.arange(4 * 24000) / 24000
+        a = SX.picture(np.sin(2 * np.pi * 500 * t), 24000, 200, 100)
+        b = SX.picture(np.sin(2 * np.pi * 6000 * t), 24000, 200, 100)
+        self.assertEqual(a.shape, (100, 200, 3))
+        row = lambda x: int(x.sum((1, 2)).argmax())
+        self.assertGreater(row(a), row(b))                              # hohe Töne stehen weiter oben
+
+
 class Speicher(Fall):
     def setUp(self):
         super().setUp()

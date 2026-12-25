@@ -1,0 +1,49 @@
+# Schnittstelle für eigene Skripte
+
+Die Browser-Oberfläche spricht mit DubSync über eine kleine HTTP-Schnittstelle. Eigene Skripte können sie mitbenutzen. Sie ist nur auf dem eigenen Rechner erreichbar.
+
+> Die Schnittstelle gehört zur Oberfläche und kann sich mit jeder Fassung ändern. Für einfache Aufgaben ist die Kommandozeile (`python -m dubsync --help`) die bessere Wahl.
+
+## Anmelden
+
+Läuft DubSync im Browser, steht im Einstellungsordner die Datei `browser.json` mit `port` und `key`. Der Schlüssel gilt bis zum Beenden und gehört in jede Anfrage:
+
+```python
+import json, os, urllib.request
+ort = os.path.expanduser("~/Library/Application Support/DubSync by MoMoH/browser.json")      # Windows: %APPDATA%
+d = json.load(open(ort))
+
+def api(name, daten=None):
+    r = urllib.request.Request(f"http://127.0.0.1:{d['port']}/api/{name}", None if daten is None else json.dumps(daten).encode(),
+                               {"X-DubSync": d["key"], "Content-Type": "application/json"})
+    return json.load(urllib.request.urlopen(r))
+
+print(api("state")["jobs"])
+api("add", {"en_path": "/Filme/film.mkv", "de_path": "/Filme/alt.avi", "out_dir": "/Filme/fertig", "review": False})
+```
+
+Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": "…"}` mit Status 400.
+
+## Die wichtigsten Aufrufe
+
+| Aufruf | Zweck |
+|---|---|
+| `GET state?since=0` | Aufträge, Fortschritt, Protokoll, offene Fragen |
+| `GET config` | Einstellungen, Profile, erlaubte Werte |
+| `GET inspect?path=…` | Spuren einer Datei |
+| `POST add` | Auftrag einreihen. Felder wie in den Einstellungen, dazu `en_path`, `de_path`, `out_dir`, `out_name` |
+| `POST cancel`, `retry`, `remove`, `shift` | Auftrag abbrechen, wiederholen, entfernen, verschieben (`job`, bei `shift` auch `by`) |
+| `POST pause` | Anhalten und weiterrechnen (`on`) |
+| `POST answer` | Rückfrage beantworten (`id`, `value`) |
+| `POST pairs`, `pairs_add`, `watch` | Filmordner zuordnen, einreihen, überwachen |
+| `POST doctor`, `rate`, `compare` | Prüfen, bewerten, vergleichen. Ergebnis über `GET side` |
+| `GET history` | Fertige Filme mit Diagnose |
+| `POST markers` | Befunde als Marker-Datei (`id`, `kind`: audacity, edl oder csv) |
+
+## Bescheid bekommen statt nachfragen
+
+Unter „Medienserver Bescheid geben“ lässt sich eine eigene Adresse eintragen. Nach jedem Film kommt dorthin:
+
+```json
+{"event": "finished", "program": "DubSync", "file": "Film.mkv", "light": "grün", "summary": "Alles in Ordnung, nichts zu tun.", "minutes": 5.2, "time": "2026-12-25T02:10:00"}
+```

@@ -876,7 +876,10 @@ class App(tk.Tk):
         ttk.Entry(src, textvariable=self.de2_path).grid(row=4, column=1, sticky="ew", padx=4, pady=(6, 0))
         ttk.Button(src, text="Durchsuchen …", command=self._pick_second).grid(row=4, column=2, pady=(6, 0))
         self.de2_track = ttk.Combobox(src, state="readonly")
-        self.de2_track.grid(row=4, column=3, columnspan=2, sticky="ew", padx=(4, 0), pady=(6, 0))
+        self.de2_track.grid(row=4, column=3, sticky="ew", padx=(4, 0), pady=(6, 0))
+        self.de_more = []                       # Fassungen nach der zweiten: [(Pfad, Spur)]
+        self.more_btn = ttk.Button(src, text="Weitere …", command=self._pick_more)
+        self.more_btn.grid(row=4, column=4, sticky="ew", padx=(4, 0), pady=(6, 0))
         self.src_info = ttk.Label(src, text="", style="Hint.TLabel")
         self.src_info.grid(row=6, column=0, columnspan=5, sticky="w", pady=(4, 0))
 
@@ -919,6 +922,12 @@ class App(tk.Tk):
         ttk.Checkbutton(f, text="Eigener Ordner „Titel (Jahr)“", variable=self.film_folder).pack(side="left", padx=12)
         ttk.Checkbutton(f, text="Prüfsumme dazu", variable=self.checksum).pack(side="left")
         self.trim = tk.BooleanVar(value=False)
+        self.keep_langs, self.gentle = tk.StringVar(), tk.BooleanVar(value=False)
+        f = ttk.Frame(out)
+        f.grid(row=30, column=0, columnspan=5, sticky="w", pady=(6, 0))
+        ttk.Label(f, text="Nur diese Sprachen aus der Referenz (z. B. de,en):").pack(side="left")
+        ttk.Entry(f, textvariable=self.keep_langs, width=12).pack(side="left", padx=4)
+        ttk.Checkbutton(f, text="Andere Programme vorlassen (halbe Kerne)", variable=self.gentle).pack(side="left", padx=12)
         ttk.Checkbutton(f, text="Fremden Anfang und Schluss abschneiden", variable=self.trim).pack(side="left", padx=12)
         ttk.Checkbutton(out, text="Original-Ton und -Untertitel behalten", variable=self.keep_orig,
                         command=lambda: (self._set_tracks(()), self._update_default_choices())) \
@@ -1488,6 +1497,27 @@ class App(tk.Tk):
             self.de2_path.set(os.path.normpath(p))
             self._probe_second()
 
+    def _pick_more(self):
+        """Dritte und weitere Fassungen wählen (mehrere auf einmal). Abbrechen leert die Liste auf Nachfrage."""
+        if not self.de2_path.get().strip():
+            messagebox.showinfo(APP, "Wähle zuerst die zweite Fassung.", parent=self)
+            return
+        ps = filedialog.askopenfilenames(title="Weitere Fassungen wählen", filetypes=MEDIA_TYPES, initialdir=self._initial_dir("de", self.de2_path.get()))
+        if not ps and self.de_more and messagebox.askyesno(APP, "Die weiteren Fassungen entfernen?", parent=self):
+            self.de_more = []
+        have = {os.path.normcase(os.path.abspath(p)) for p in (self.en_path.get(), self.de_path.get(), self.de2_path.get()) if p} | {os.path.normcase(p) for p, _ in self.de_more}
+        for p in ps:
+            p = os.path.normpath(p)
+            try:
+                au = ff.probe(p)["audio"]
+            except Exception:      # noqa: BLE001
+                au = []
+            if not au or os.path.normcase(p) in have:
+                messagebox.showwarning(APP, f"{os.path.basename(p)} ist schon dabei oder hat keinen Ton.", parent=self)
+                continue
+            self.de_more.append((p, next((a["rel"] for a in au if TR.lang_from_tag(a["lang"]) == self._code(self.adj_lang)), 0)))
+        self.more_btn.config(text=f"Weitere ({len(self.de_more)})" if self.de_more else "Weitere …")
+
     def _probe_second(self):
         """Zweite Fassung einlesen. True, wenn sie leer oder brauchbar ist."""
         p = self.de2_path.get().strip().strip('"')
@@ -1568,7 +1598,7 @@ class App(tk.Tk):
     def _profile_vars(self):
         """Feld in Job -> (Variable, {Beschriftung: Wert} oder None)"""
         return dict(fmt=(self.fmt, None), channels=(self.channels, CHANNEL_CHOICES), boost=(self.boost, BOOST_CHOICES), restore=(self.restore, RESTORE_CHOICES),
-                    container=(self.container, CONTAINERS), film_folder=(self.film_folder, None), checksum=(self.checksum, None), trim=(self.trim, None),
+                    container=(self.container, CONTAINERS), film_folder=(self.film_folder, None), checksum=(self.checksum, None), trim=(self.trim, None), gentle=(self.gentle, None), keep_langs=(self.keep_langs, None),
                     dynamics=(self.dynamics, DYNAMICS_CHOICES), declip=(self.declip, None), de2_better=(self.de2_better, None),
                     loudness=(self.loud, None), match_sound=(self.match_sound, None), mux_mkv=(self.mux, None), keep_orig=(self.keep_orig, None), track_names=(self.track_names, NAME_CHOICES),
                     sensitivity=(self.sensitivity, SENS_MODES), video_match=(self.video_match, None), speech_cuts=(self.speech_cuts, None),
@@ -2158,9 +2188,10 @@ class App(tk.Tk):
                    loudness=self.loud.get(), match_sound=self.match_sound.get(), extra_gain_db=extra, boost=BOOST_CHOICES.get(self.boost.get(), ""),
                    restore=RESTORE_CHOICES.get(self.restore.get(), ""), dynamics=DYNAMICS_CHOICES.get(self.dynamics.get(), ""), declip=self.declip.get(),
                    de2_better=self.de2_better.get(), dialog_check=self.dialog_check.get(),
-                   de2_path=de2[0], de2_track=de2[1], tracks=tuple(tracks), shift_ms=shift,
+                   de2_path=de2[0], de2_track=de2[1], de_more=tuple(self.de_more) if de2[0] else (), tracks=tuple(tracks), shift_ms=shift,
                    release=dict(self.release) if self.release and mkv_rules else None, tempo_auto=self.tempo.get(),
-                   keep_pitch=self.keep_pitch.get(), mux_mkv=self.mux.get(), container=CONTAINERS.get(self.container.get(), "mkv"), film_folder=self.film_folder.get(), checksum=self.checksum.get(), trim=self.trim.get(), video_path=video_path,
+                   keep_pitch=self.keep_pitch.get(), mux_mkv=self.mux.get(), container=CONTAINERS.get(self.container.get(), "mkv"), film_folder=self.film_folder.get(), checksum=self.checksum.get(), trim=self.trim.get(), gentle=self.gentle.get(),
+                   keep_langs=",".join(x for x in self.keep_langs.get().replace(" ", "").lower().split(",") if x in TR.BY_CODE), video_path=video_path,
                    keep_orig=self.keep_orig.get(), default_audio=max(0, self.default_cb.current()),
                    out_name=out_name, track_title=self.track_title.get().strip(),
                    track_names=NAME_CHOICES.get(self.track_names.get(), ""),
@@ -2619,7 +2650,7 @@ class App(tk.Tk):
     # ------------------------------------------------------------- Einstellungen
     def _settings_vars(self):
         return {"channels": self.channels, "srate": self.srate,
-                "mux": self.mux, "container": self.container, "film_folder": self.film_folder, "checksum": self.checksum, "trim": self.trim, "keep_orig": self.keep_orig, "track_title": self.track_title,
+                "mux": self.mux, "container": self.container, "film_folder": self.film_folder, "checksum": self.checksum, "trim": self.trim, "gentle": self.gentle, "keep_langs": self.keep_langs, "keep_orig": self.keep_orig, "track_title": self.track_title,
                 "track_names": self.track_names, "boost": self.boost,
                 "restore": self.restore, "dynamics": self.dynamics, "declip": self.declip, "de2_better": self.de2_better, "dialog_check": self.dialog_check,
                 "loud": self.loud, "match_sound": self.match_sound, "extra_db": self.extra_db, "tempo": self.tempo, "keep_pitch": self.keep_pitch,

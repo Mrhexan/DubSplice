@@ -154,7 +154,7 @@ def _argos_model(target, log, progress=None, source="en"):
         raise RuntimeError("Übersetzungsmodell unvollständig")
     ff.dbg(f"[Übersetzung] Modell {model_bin}, SentencePiece {sp_path}")
     tr = ctranslate2.Translator(os.path.dirname(model_bin), device="cpu",
-                                inter_threads=1, intra_threads=max(1, os.cpu_count() or 4))
+                                inter_threads=1, intra_threads=ff.cores())
     sp = spm.SentencePieceProcessor(model_file=sp_path)
     _argos_cache[(source, target)] = (tr, sp)
     return tr, sp

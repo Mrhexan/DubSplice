@@ -205,6 +205,8 @@ def findings(who, seen=(), r=None, reference=True, dur=None):
                 "Nichts zu tun. Beim Vergleich mehrerer Quellen zählt die Zeilenzahl dann nicht.")
         if r["blocks"] is not None and r["blocks"] > 1.6:
             add(DG.INFO, f"Klötzchen im Bild in {who}", "Das Raster der Kompression ist deutlich zu sehen, die Datei ist stark komprimiert.", "Wenn möglich eine bessere Bildquelle nehmen." if reference else "")
+        if r.get("faulty", 0) >= 5:
+            add(DG.LISTEN if reference else DG.INFO, f"In {who} lassen sich Bilder nicht fehlerfrei lesen", f"ffmpeg meldet {r['faulty']} beschädigte Stellen im Videostrom.", "Die Datei neu besorgen oder neu auslesen." if reference else "")
         if r.get("lost"):
             add(DG.INFO, f"In {who} fehlen {r['lost']} Bilder", "Das Aufnahmeprogramm hat sie verloren und das vorige Bild stehen lassen.", "" if reference else "Nichts zu tun: DubSync vergleicht nach Zeit, nicht nach Bildnummern.")
     return out

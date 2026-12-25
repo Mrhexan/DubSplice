@@ -377,6 +377,18 @@ def plan_tracks(video_info, audios, subs=(), keep_orig=True, default_audio=0, or
     return A, ns + S
 
 
+def only_langs(plan, video_info, langs):
+    """Original-Spuren in anderen Sprachen weglassen. Spuren ohne Sprachangabe und neue bleiben. Rückgabe: (Plan, Zahl der weggelassenen)."""
+    from . import translate as TR
+    want = {x.strip().lower() for x in langs.split(",") if x.strip()}
+    A, S = plan
+    keep = lambda x, src: x["new"] is not None or (TR.lang_from_tag(src[x["rel"]]["lang"]) or None) in want | {None}
+    A2, S2 = [x for x in A if keep(x, video_info["audio"])], [x for x in S if keep(x, video_info["subs"])]
+    if A2 and not any("default" in x["flags"] for x in A2):
+        A2[0]["flags"].append("default")
+    return (A2, S2), len(A) + len(S) - len(A2) - len(S2)
+
+
 def _mux(video_info, audios, offset, out_path, plan, subs, chapters_path, P, side, meta=None, leads={}):
     # AVI (DivX/Xvid mit B-Bildern) hat Bilder ohne Zeitstempel – die nimmt das MKV-Format nicht an
     cmd = [ff.FFMPEG, "-v", "error", "-y", "-fflags", "+genpts", "-i", video_info["path"]]

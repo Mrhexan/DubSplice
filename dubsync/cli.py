@@ -50,6 +50,7 @@ def main(argv=None):
     ap.add_argument("--restore", default="", choices=["", "light", "strong"], help="Rauschen, Brummen und Knackser mindern")
     ap.add_argument("--declip", action="store_true", help="übersteuerte Spitzen der anzupassenden Fassung rekonstruieren")
     ap.add_argument("--dynamics", default="", choices=["", "speech", "night"], help="speech = leise Dialoge anheben, night = dazu laute Stellen zurücknehmen")
+    ap.add_argument("--de-more", action="append", default=[], metavar="DATEI[#SPUR]", help="noch eine Fassung, mehrfach möglich: füllt, was nach der zweiten fehlt")
     ap.add_argument("--de2-better", action="store_true", help="Stellen aus der zweiten Fassung nehmen, an denen sie deutlich besser klingt")
     ap.add_argument("--no-dialog-check", action="store_true", help="Dialoge und Lücken nicht einzeln nachprüfen")
     ap.add_argument("--out", required=True)
@@ -71,6 +72,8 @@ def main(argv=None):
     ap.add_argument("--profile", default="", metavar="NAME", help="gespeichertes Profil anwenden; andere Angaben hier gehen vor")
     ap.add_argument("--mp4", action="store_true", help="als MP4 statt MKV speichern (ohne Neukodieren, nimmt nicht alles auf)")
     ap.add_argument("--film-folder", action="store_true", help="im Zielordner einen eigenen Ordner „Titel (Jahr)“ anlegen")
+    ap.add_argument("--keep-langs", default="", metavar="de,en", help="nur Original-Spuren in diesen Sprachen übernehmen")
+    ap.add_argument("--gentle", action="store_true", help="andere Programme vorlassen: niedrige Priorität, halbe Kerne")
     ap.add_argument("--trim", action="store_true", help="Anfang und Schluss der Referenz abschneiden, die es in der anderen Fassung nicht gibt (Trailer, ab 60 s)")
     ap.add_argument("--checksum", action="store_true", help="SHA-256-Prüfsumme neben die fertige Datei schreiben")
     ap.add_argument("--no-mkv", action="store_true")
@@ -125,7 +128,7 @@ def main(argv=None):
             ap.exit(2, f"{e}\n")
         a.out_name = a.out_name or s["name"]
         print(f"Name: {a.out_name}" + (f"  (unbekannt und deshalb nicht im Namen: {', '.join(s['missing'])})" if s["missing"] else ""))
-    job = Job(match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, trim=a.trim, restore=a.restore, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
+    job = Job(match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, de_more=tuple(_version(x) for x in a.de_more), container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, trim=a.trim, keep_langs=a.keep_langs, gentle=a.gentle, restore=a.restore, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
               fmt=a.format, channels=a.channels, bitrate=a.bitrate, mux_mkv=not a.no_mkv,
               speech_cuts=not a.no_speech, speech_ext_s=a.ext, whisper_model=a.whisper_model,
               deepl_key=a.deepl_key, ref_lang=a.ref_lang, adj_lang=a.adj_lang, track_names=a.track_names, err_mode=a.err_mode,
@@ -178,6 +181,12 @@ def info(argv):
     a = ap.parse_args(argv)
     print("\n".join(TI.lines(TI.compare(TI.read(a.a), TI.read(a.b)), "Referenz", "Anzupassen")))
     return 0
+
+
+def _version(text):
+    """„film.avi#1“ -> (Pfad, Spur ab 0)"""
+    path, sep, n = text.rpartition("#")
+    return (path, int(n)) if sep and n.isdigit() and not os.path.exists(text) else (text, 0)
 
 
 def doctor(argv):

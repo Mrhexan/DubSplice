@@ -84,8 +84,8 @@ def cmd_str(cmd):
 def data_root():
     """Ordner für große Downloads (ffmpeg, modelle): neben dem Programm. Nur bei der fertigen Mac-App nicht –
     Änderungen im App-Paket zerstören die Signatur und wären beim nächsten Update weg."""
-    if M.MAC and getattr(sys, "frozen", False):
-        from . import branding
+    from . import branding
+    if branding.portable_dir() or M.MAC and getattr(sys, "frozen", False):
         return branding.data_dir()
     return app_dir()
 
@@ -117,6 +117,28 @@ FFMPEG = _find_tool("ffmpeg")
 FFPROBE = _find_tool("ffprobe")
 
 _POPEN_KW = {}
+GENTLE = False
+
+
+def set_gentle(on):
+    """Andere Programme vorlassen: niedrige Priorität und nur die halbe Zahl der Kerne. Auf Mac und Linux gilt die niedrige Priorität, bis
+    DubSync beendet wird (das System lässt sie nicht wieder anheben)."""
+    global GENTLE
+    GENTLE = bool(on)
+    try:
+        if os.name == "nt":
+            import ctypes
+            ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000 if on else 0x20)
+        elif on and os.getpriority(os.PRIO_PROCESS, 0) < 10:
+            os.setpriority(os.PRIO_PROCESS, 0, 10)
+    except (OSError, AttributeError) as e:
+        dbg(f"[Rücksicht] Priorität nicht geändert: {e}")
+
+
+def cores():
+    """So viele Kerne darf DubSync benutzen."""
+    n = os.cpu_count() or 4
+    return max(1, n // 2 if GENTLE else n)
 if os.name == "nt":
     _POPEN_KW["creationflags"] = 0x08000000  # CREATE_NO_WINDOW
 

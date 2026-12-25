@@ -13,9 +13,22 @@ APP_ID = "MoMoH.DubSync"           # Windows: eigenes Taskleisten-Symbol statt d
 RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "res")
 
 
+def portable_dir():
+    """Ordner „DubSync-Daten“ neben dem Programm, wenn es ihn gibt: Dann bleibt alles dort, zum Beispiel auf einem USB-Stick."""
+    from . import ff
+    p = os.path.dirname(sys.executable) if frozen() else ff.app_dir()
+    if M.MAC and frozen():                      # im App-Paket: neben DubSync.app
+        p = os.path.dirname(os.path.dirname(os.path.dirname(p)))
+    d = os.path.join(p, "DubSync-Daten")
+    return d if os.path.isdir(d) else None
+
+
 def data_dir():
     """Ordner für Einstellungen, Lern-Daten und Absturz-Protokoll (%APPDATA%\\DubSync by MoMoH,
     auf dem Mac ~/Library/Application Support/DubSync by MoMoH)."""
+    own = None if os.environ.get("APPDATA") and os.name != "nt" else portable_dir()
+    if own:
+        return own
     base = os.environ.get("APPDATA") or (M.support_dir() if M.MAC else os.path.expanduser("~/.config"))
     return os.path.join(base, DATA_NAME)
 

@@ -21,7 +21,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import anchor as AN, branding as B, cache as CA, clip as CL, compare as CP, control as CT, diagnose as DG, doctor as DO, dvd as D, ff, library as LI, mac as M, markers as MK, output as O, quality as QL, release as RL, restore as RS, store as ST, subsync as SS, techinfo as TI, translate as TR
+from . import anchor as AN, branding as B, cache as CA, clip as CL, compare as CP, control as CT, diagnose as DG, doctor as DO, dvd as D, ff, library as LI, mac as M, markers as MK, output as O, quality as QL, release as RL, restore as RS, spectrum as SX, store as ST, subsync as SS, techinfo as TI, translate as TR
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
 from .version import VERSION
 
@@ -38,7 +38,7 @@ CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": 
            "restore": ("", "light", "strong"), "dynamics": ("", "speech", "night"),
            "fmt": tuple(O.FORMAT_NAMES), "container": ("mkv", "mp4"),
            "ref_lang": tuple(TR.BY_CODE), "adj_lang": tuple(TR.BY_CODE)}
-SWITCHES = ("mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "trim")
+SWITCHES = ("mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "trim", "gentle")
 KEEP = tuple(CHOICES) + tuple(s for s in SWITCHES if s != "tv_recording")
 MAX_LOG = 5000
 MOVE = 4.0              # s: so weit lässt sich ein Schnitt im Browser verschieben (mehr Ton ist nicht geladen)
@@ -119,7 +119,7 @@ def browse(path):
     path = os.path.abspath(os.path.expanduser(path or "~"))
     if os.path.isfile(path):
         path = os.path.dirname(path)
-    dirs, files, projects = [], [], []
+    dirs, files, projects, texts = [], [], [], []
     try:
         with os.scandir(path) as it:
             for e in it:
@@ -130,6 +130,8 @@ def browse(path):
                         dirs.append(e.name)
                     elif os.path.splitext(e.name)[1].lower() in MEDIA:
                         files.append(dict(name=e.name, size=e.stat().st_size))
+                    elif e.name.lower().endswith(".srt"):
+                        texts.append(dict(name=e.name, size=e.stat().st_size))
                     elif is_project(e.name):
                         projects.append(dict(name=e.name, size=e.stat().st_size))
                 except OSError:
@@ -144,7 +146,7 @@ def browse(path):
     return dict(path=path, up=up if up != path else None, places=places(), dvd=_dvd_titles(path),
                 dirs=[dict(name=n, path=os.path.join(path, n)) for n in sorted(dirs, key=str.lower)],
                 **{k: [dict(f, path=os.path.join(path, f["name"])) for f in sorted(x, key=lambda f: f["name"].lower())]
-                   for k, x in (("files", files), ("projects", projects))})
+                   for k, x in (("files", files), ("projects", projects), ("texts", texts))})
 
 
 PACKAGES = (".app", ".photoslibrary", ".musiclibrary", ".tvlibrary", ".fcpbundle", ".bundle", ".framework")
@@ -583,7 +585,7 @@ class Queue:
             rel = int(q.get("which") or r["dub"])
             if rel not in [k for k, _ in r["tracks"]]:
                 raise Problem("Diese Tonspur gibt es nicht.")
-            return DO.clip(r["path"], rel, t)
+            return DO.clip(r["path"], rel, t, **_ear(q))
         except DO.DoctorError as e:
             raise Problem(str(e)) from None
 
@@ -1078,6 +1080,14 @@ def make_job(d, keep=True):
         if (os.path.normcase(d2["path"]), t2) in ((os.path.normcase(de["path"]), td), (os.path.normcase(en["path"]), te)):
             raise Problem("Die zweite Fassung ist dieselbe Tonspur wie eine der anderen.")
         kw["de2_path"], kw["de2_track"] = d2["path"], t2
+        more = []
+        for x in (d.get("de_more") or [])[:6]:
+            m = inspect(x.get("path"))
+            t = int(x.get("track") or 0)
+            if not 0 <= t < len(m["audio"]) or (os.path.normcase(m["path"]), t) in [(os.path.normcase(p), k) for p, k in [(de["path"], td), (en["path"], te), (d2["path"], t2), *more]]:
+                raise Problem(f"Diese weitere Fassung ist schon dabei oder hat diese Tonspur nicht: {m['name']}")
+            more.append((m["path"], t))
+        kw["de_more"] = tuple(more)
     out = os.path.abspath(os.path.expanduser(str(d.get("out_dir") or en["dir"])))
     if not os.path.isdir(out):
         raise Problem("Den Zielordner gibt es nicht.")
@@ -1097,7 +1107,18 @@ def make_job(d, keep=True):
                 (p["en_track"], p["de_track"]) != (te, td):
             raise Problem("Das Projekt gehört zu anderen Dateien oder Tonspuren. Wähle es neu oder starte ohne Projekt.")
         kw["project_file"] = p["path"]
-    if str(d.get("adj_subs") or "") != "":
+    langs = str(d.get("keep_langs") or "").replace(" ", "")
+    if langs:
+        bad = [x for x in langs.split(",") if x and x not in TR.BY_CODE]
+        if bad:
+            raise Problem(f"Diese Sprachkürzel kennt DubSync nicht: {', '.join(bad)}. Beispiel: de,en")
+        kw["keep_langs"] = langs
+    if d.get("adj_srt"):
+        p = os.path.abspath(os.path.expanduser(str(d["adj_srt"])))
+        if not os.path.isfile(p) or not p.lower().endswith(".srt"):
+            raise Problem("Die Untertitel-Datei gibt es nicht, oder sie ist keine SRT-Datei.")
+        kw["adj_subs_mode"], kw["adj_subs_file"] = "file", p
+    elif str(d.get("adj_subs") or "") != "":
         n = int(d["adj_subs"])
         subs = ff.probe(de["path"])["subs"]
         if not 0 <= n < len(subs) or not (subs[n]["text"] or subs[n]["codec"] in SS.IMAGE):
@@ -1284,6 +1305,12 @@ def _history():
                             ref_name=TR.lang_name(x["ref_lang"]), adj_name=TR.lang_name(x["adj_lang"])) for x in ST.history()])
 
 
+def _gentle(q):
+    """Einstellung merken; sie gilt ab dem nächsten Auftrag."""
+    d = _read_json(_data_file("browser_einstellungen.json"))
+    _write_json(_data_file("browser_einstellungen.json"), dict(d, gentle=bool(q.get("on"))))
+
+
 def _cache_clear():
     n = CA.tidy(0)
     return dict(removed=n)
@@ -1305,6 +1332,15 @@ def _server(q):
     return dict(servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()])
 
 
+def _ear(q):
+    """Zusätze beim Abspielen: shift = Ton um ms verschieben, ch = nur ein Kanal."""
+    s = float(q.get("shift") or 0)
+    if not abs(s) <= 2000:
+        raise Problem("Der Versatz darf höchstens 2000 ms betragen.")
+    c = str(q.get("ch") or "")
+    return dict(shift=s / 1000, ch=int(c) if c.isdigit() else None)
+
+
 def _past(q):
     e = next((x for x in ST.history() if x["id"] == q.get("id")), None)
     if e is None or not e["there"]:
@@ -1320,9 +1356,23 @@ def _history_clip(q):
         raise Problem("Diese Stelle gehört nicht mehr zur fertigen Datei.")
     try:
         dub, orig = DO.tracks(ff.probe(e["output"]))
-        return DO.clip(e["output"], orig if q.get("which") == "orig" and orig is not None else dub, t)
+        return DO.clip(e["output"], orig if q.get("which") == "orig" and orig is not None else dub, t, **_ear(q))
     except DO.DoctorError as x:
         raise Problem(str(x)) from None
+
+
+def _spectrum(srv, q):
+    """Spektrogramm der Stelle, die gerade gespielt wird (Verlauf oder Dub Doctor)."""
+    if q.get("id"):
+        e = _past(q)
+        dub, orig = DO.tracks(ff.probe(e["output"]))
+        path, rel, t = e["output"], orig if q.get("which") == "orig" and orig is not None else dub, float(q["t"]) - float(e.get("start") or 0)
+    else:
+        r = srv.queue._checked()
+        path, rel, t = r["path"], int(q["which"]), float(q["t"])
+        if rel not in [k for k, _ in r["tracks"]]:
+            raise Problem("Diese Tonspur gibt es nicht.")
+    return SX.png(path, rel, max(0.0, t - 3.0))
 
 
 def _markers(srv, q):
@@ -1390,6 +1440,7 @@ ROUTES = {
     ("POST", "resume"): lambda s, q: s.queue.resume(q.get("job")),
     ("GET", "history"): lambda s, q: _history(),
     ("GET", "history_clip"): lambda s, q: (_history_clip(q), "video/mp4"),
+    ("GET", "spectrum"): lambda s, q: (_spectrum(s, q), "image/png"),
     ("POST", "markers"): lambda s, q: _markers(s, q),
     ("POST", "history_open"): lambda s, q: _history_open(q),
     ("POST", "history_drop"): lambda s, q: ST.drop_history(q.get("id")),
@@ -1400,6 +1451,7 @@ ROUTES = {
     ("POST", "pairs_add"): lambda s, q: dict(zip(("added", "errors"), s.queue.pairs_add(q["pairs"], q.get("out"), q.get("settings")))),
     ("POST", "watch"): lambda s, q: s.queue.watch_set(q),
     ("POST", "server"): lambda s, q: _server(q),
+    ("POST", "gentle"): lambda s, q: _gentle(q),
     ("GET", "cache"): lambda s, q: dict(bytes=CA.size()),
     ("POST", "cache_clear"): lambda s, q: _cache_clear(),
     ("POST", "retry"): lambda s, q: s.queue.retry(q["job"]),

@@ -160,7 +160,7 @@ def _chunk(CE, e):
 
 
 def _workers():
-    return max(1, min(16, (os.cpu_count() or 2) - 1))
+    return max(1, min(16, ff.cores() - 1))
 
 
 def detect_tempo(CE, CG, maxshift, log, hint=None):

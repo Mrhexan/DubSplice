@@ -15,9 +15,9 @@ import time
 import tkinter as tk
 from tkinter import ttk, messagebox
 
-from . import anchor as AN, anchordialog as AD, ff, branding as B, theme as TH, mac as M
+from . import anchor as AN, anchordialog as AD, ff, branding as B, spectrum as SX, theme as TH, mac as M
 from .player import MediaPlayer
-from .preview import Preview
+from .preview import Preview, SR as PSR
 
 COL = dict(de="#2f6fd6", de2="#8fb6f0", en="#d63a3a", sil="#f2c230")
 CONF = dict(g="#4caf50", y="#f2c230", r="#d63a3a")
@@ -307,6 +307,7 @@ class EditorDialog(tk.Toplevel):
         self.v0, self.v1 = 0.0, self.E
         self.drag = None
         self.audio_mode = tk.StringVar(value="dub")
+        self.spec, self._specs = tk.BooleanVar(value=False), {}         # Frequenzen statt Wellenform in den ganzen Spuren
         self._redraw_pending = False
         self._started = False           # Player läuft
         self._tour = None               # Schnelldurchlauf durch alle Übergänge
@@ -443,6 +444,7 @@ class EditorDialog(tk.Toplevel):
         self.tour_btn.pack(side="left", padx=(16, 2))
         ttk.Button(ft, text="Rückgängig", command=self.do_undo).pack(side="left", padx=(16, 2))
         ttk.Button(ft, text="Wiederholen", command=self.do_redo).pack(side="left")
+        ttk.Checkbutton(ft, text="Spektrogramm", variable=self.spec, command=self._spec_on).pack(side="left", padx=(16, 0))
         self.chg = ttk.Label(ft, text="", style="Hint.TLabel")
         self.chg.pack(side="left", padx=12)
         ttk.Button(ft, text="Abbrechen", command=self.cancel).pack(side="right")
@@ -753,8 +755,12 @@ class EditorDialog(tk.Toplevel):
                 used = [(s["a"], s["b"]) for s in self.segs if s["src"] == which and
                         (which == "en" or abs(s["d"] - d) < 1e-6)]
                 mid, hh = (a + b) / 2, (b - a) / 2 - 2
-                _wave(cv, X0, 3, pk, mid, hh, TH.c("wave"))
-                for u0, u1 in used:
+                spec = self._spectrum(which, v0, v1, int(W - 8 - X0), int(b - a), d) if self.spec.get() else None
+                if spec is not None:
+                    cv.create_image(X0, a, image=spec, anchor="nw")
+                else:
+                    _wave(cv, X0, 3, pk, mid, hh, TH.c("wave"))
+                for u0, u1 in used if spec is None else ():
                     j0 = max(0, int((self.t2x(u0) - X0) / 3))
                     j1 = min(len(pk), int((self.t2x(u1) - X0) / 3) + 1)
                     if j1 - j0 >= 2:
@@ -807,6 +813,21 @@ class EditorDialog(tk.Toplevel):
             r = cv.create_rectangle(bx[0] - 4, bx[1] - 2, bx[2] + 4, bx[3] + 2, fill=TH.c("tip"), outline=TH.c("tip_line"))
             cv.tag_lower(r, it)
         self._update_time(self._p().time())
+
+    def _spectrum(self, which, t0, t1, w, h, d):
+        """Spektrogramm einer ganzen Spur für den sichtbaren Ausschnitt; die letzten Bilder bleiben im Speicher."""
+        key = (which, round(t0, 2), round(t1, 2), w, h, round(d, 3))
+        if key not in self._specs:
+            try:
+                from PIL import Image, ImageTk
+                x = self.pv._src(which, t0, int((t1 - t0) * PSR), d)
+                self._specs[key] = ImageTk.PhotoImage(Image.fromarray(SX.picture(x, PSR, w, h)), master=self)
+            except Exception as e:      # noqa: BLE001 – dann eben die Wellenform
+                ff.dbg(f"[Spektrogramm] {e}")
+                return None
+            for k in list(self._specs)[:-6]:
+                del self._specs[k]
+        return self._specs[key]
 
     def _draw_lanes_overview(self, cv, W, X0, v0, v1):
         """Übersicht der beiden ganzen Spuren bei großem Zoom: Lautstärkeverlauf, farbig wo sie im Ergebnis
@@ -1399,6 +1420,12 @@ class EditorDialog(tk.Toplevel):
         if s["src"] == "de" and abs(s["d"] - s.get("orig_d", s["d"])) > 1e-6:
             m.add_command(label="Verschiebung zurücksetzen", command=lambda: self._reset_slip(i))
         m.tk_popup(e.x_root, e.y_root)
+
+    def _spec_on(self):
+        """Spektrogramm ein oder aus; weit herausgezoomt ist es nicht zu erkennen, dann näher heran."""
+        if self.spec.get() and self.v1 - self.v0 > WAVE_SPAN:
+            self.zoom_to(60)
+        self.redraw()
 
     def _now(self):
         """Stelle, an der gerade abgespielt wird, sonst die Mitte des gewählten Stücks."""

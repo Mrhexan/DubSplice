@@ -20,7 +20,7 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt ec
 | **Browser** | Bedienung als Seite im Browser. Gerechnet wird nur auf dem eigenen Rechner |
 | **Alte Aufnahmen** | Gleicht laufend fehlenden Ton aus (typisch für VHS-Digitalisierungen), verfolgt wandernden Ton, mindert Rauschen, Brummen und Knackser |
 | **Genauigkeit** | Umgeschnittene Szenen werden Einstellung für Einstellung zugeordnet. Widersprechen sich Bild und Ton, entscheidet der Ton |
-| **Quellen** | DVD-Ordner (`VIDEO_TS`), zweite anzupassende Fassung für fehlende und auf Wunsch schlecht klingende Szenen, technischer Vergleich beider Dateien |
+| **Quellen** | DVD-Ordner (`VIDEO_TS`), beliebig viele weitere Fassungen für fehlende und auf Wunsch schlecht klingende Szenen, technischer Vergleich beider Dateien |
 | **Vor dem Start** | Bewertet Tonspuren mit Begründung (Höhen, Rauschen, Übersteuerung, fehlender Ton), die beste zuerst. Hört, welche Sprache wirklich gesprochen wird |
 | **Dub Doctor** | Prüft einen fertigen Film, egal womit er gemacht wurde: Noten für Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke, Klang im Verlauf, auf Wunsch jedes Bild, Problemstellen direkt abspielen |
 | **Kontrolle** | Diagnose mit Ursache und Empfehlung statt einer Liste von Warnungen, Testclip von 30 Sekunden, Dialog-Kontrolle, Sätze von Hand zuordnen, zwei fertige Fassungen vergleichen |
@@ -130,7 +130,7 @@ Beispiele für die Kommandozeile:
 - Hebt auf Wunsch die ganze Spur an: so laut wie das Original, auf −23 LUFS oder so weit es ohne Übersteuern geht. Seltene Spitzen fängt ein Limiter ab
 - Hebt auf Wunsch leise Dialoge an, für den Abend auch mit zurückgenommenen lauten Stellen
 - Rekonstruiert auf Wunsch übersteuerte, abgeschnittene Spitzen
-- Nimmt auf Wunsch Stellen aus einer zweiten Fassung, an denen diese deutlich besser klingt
+- Nimmt auf Wunsch Stellen aus einer weiteren Fassung, an denen diese deutlich besser klingt. Mit Kontrolle fragt DubSync vorher
 - Frischt alten Ton in zwei Stufen auf, mit Hörprobe vorher und nachher
 - Wählt, ordnet, benennt und kennzeichnet Tonspuren und Untertitel
 - Überträgt Untertitel der anzupassenden Fassung auf die neue Länge
@@ -140,13 +140,14 @@ Beispiele für die Kommandozeile:
 <details><summary><strong>Prüfen und bearbeiten</strong></summary>
 
 - Bewertet Tonspuren vor dem Anpassen, etwa 10 Sekunden je Spur, und warnt bei falsch eingestellter Sprache
-- Schnelltest „Ist das derselbe Film?“ in etwa 20 Sekunden
+- Schnelltest „Ist das derselbe Film?“ in etwa 20 Sekunden, mit Passung in Prozent
 - Kontrollfenster mit Player und Timeline: Schnitte verschieben, Quelle wählen, rückgängig machen
 - Vergleicht am Schluss, wann im Original und in der neuen Spur gesprochen wird, und meldet Sätze, die in der neuen Spur fehlen
 - Liest die fertige Datei noch einmal ein und prüft Spuren, Länge, Synchronität und Zeitstempel
 - Fasst alles Auffällige zu einer Diagnose zusammen: was es ist, woran es liegt, was zu tun ist. Auch Fehlermeldungen von ffmpeg werden erklärt
 - Benotet jeden Übergang: Springt der Hintergrund oder die Klangfarbe, obwohl im Original nichts wechselt?
 - Zeigt Befunde als Marken auf dem Filmstreifen, ein Klick spielt die Stelle in jeder Sprache (Browser)
+- Spektrogramm, einzelne Kanäle und verschobener Ton zur Probe an jeder Stelle, vergleicht alle Sprachen einer Datei
 - Gibt Befunde als Marker für Audacity, DaVinci Resolve und als Tabelle aus
 - Schreibt einen Bericht mit Hörproben und meldet beschädigte Quellen
 - Dub Doctor: prüft einen fertigen Film mit zwei Tonspuren in etwa einer Minute und findet Versatz, Aussetzer, fehlende Sätze, eingesetzten Originalton, fremde Sprachen, Lautstärkesprünge und Knackser
@@ -170,7 +171,7 @@ Beispiele für die Kommandozeile:
 
 </details>
 
-Die ausführliche Anleitung steht in der [LIESMICH.txt](LIESMICH.txt).
+Die ausführliche Anleitung steht in der [LIESMICH.txt](LIESMICH.txt), die Schnittstelle für eigene Skripte in [API.md](API.md).
 
 ## Grenzen
 

@@ -10,6 +10,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import numpy as np
+
 from . import ff, namesearch as N
 from .season import MEDIA_EXT, episode_key
 
@@ -77,6 +79,8 @@ def pair(refs, adjs, confirm, probe=None, progress=None, tries=3):
             x["dur"] = probe(x["path"])
         except (RuntimeError, OSError, ValueError, KeyError):
             x["dur"] = None
+    if tries == 3 and len(A) > 5 and np.median([x["dur"] or 0 for x in A + B]) < 3900:
+        tries = 12                                                  # Serienfolgen sind alle gleich lang: Hier hilft nur der Ton
     order = sorted(((likely(a, b), i, k) for i, a in enumerate(A) for k, b in enumerate(B)), reverse=True)
     order = [o for o in order if o[0] > 0.4]
     out, used_a, used_b, tried = [], set(), set(), {}

@@ -41,6 +41,7 @@ const left = s => s == null ? "" : s < 60 ? "noch unter 1 Minute" : `noch etwa $
 // ---------------------------------------------------------------- Zwei Fassungen
 let conf = { langs: [], formats: [], settings: {} };
 const pick = { en: null, de: null, de2: null };
+let more = [];                          // Fassungen nach der zweiten: [{ path, name, track }]
 const LANE = { en: { title: "Referenz", hint: "Aus dieser Datei kommen Bild und Länge", pick: "Film mit dem guten Bild wählen" },
                de: { title: "Anzupassende Fassung", hint: "Ihr Ton wird auf das Bild zugeschnitten", pick: "Fassung mit dem gewünschten Ton wählen" },
                de2: { title: "Zweite Fassung", hint: "Füllt Szenen, die in der ersten fehlen", pick: "Zweite Fassung hinzufügen" } };
@@ -98,6 +99,9 @@ function drawLanes() {
   $("adj_subs").replaceChildren(h("option", { value: "" }, "Nicht übernehmen"), ...subs.map(t => h("option", { value: t.rel }, [t.text, conf.langs.find(l => l[0] === t.lang)?.[1], t.title].filter(Boolean).join(", "))));
   $("adj_subs").value = subs.some(t => String(t.rel) === was) ? was : "";
   $("adj-subs-box").hidden = !subs.length;
+  if (!pick.de2) more = [];
+  $("more-box").hidden = !both || !pick.de2;
+  $("more").replaceChildren(...more.map((m, i) => h("li", {}, `${i + 3}. Fassung: ${m.name} `, h("button", { type: "button", className: "quiet", onclick: () => { more.splice(i, 1); drawLanes(); } }, "Entfernen"))));
   $("lane-de2").hidden = !both;
   $("facts").hidden = $("setup").hidden = $("go").hidden = !both;
   drawRuler(longest);
@@ -109,6 +113,12 @@ function drawLanes() {
   }
   summary();
 }
+$("more-add").addEventListener("click", () => browse("file", "Weitere Fassung wählen", pick.de2.dir, async path => {
+  const f = await get("inspect", { path });
+  if ([pick.en, pick.de, pick.de2, ...more].some(x => x.path === f.path)) throw new Error("Diese Datei ist schon dabei.");
+  more.push({ path: f.path, name: f.name, track: (f.audio.find(a => a.lang === lang.de) || f.audio[0]).rel });
+  drawLanes();
+}));
 async function chooseSecond(path) {
   const f = await get("inspect", { path });
   pick.de2 = f; track.de2 = (f.audio.find(a => a.lang === lang.de) || f.audio[0]).rel;
@@ -336,7 +346,7 @@ $("pick-dir").addEventListener("click", () => browse("dir", "Zielordner wählen"
   p => { $("out_dir").value = p; dirTouched = true; }));
 
 const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "boost", "restore", "dynamics", "container"];
-const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "trim"];
+const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "trim", "gentle"];
 for (const [id, which] of [["hear-before", "vorher"], ["hear-after", "nachher"]]) $(id).addEventListener("click", async ev => {
   const b = ev.currentTarget;
   $("form-error").textContent = "";
@@ -360,11 +370,11 @@ async function begin(clip) {
     out_name: $("out_name").value, out_dir: $("out_dir").value,
     tv_recording: document.querySelector("input[name=tv]:checked").value === "1" };
   if (tracksTouched && tracks.length) d.tracks = trackData();
-  if (pick.de2) { d.de2_path = pick.de2.path; d.de2_track = track.de2; }
+  if (pick.de2) { d.de2_path = pick.de2.path; d.de2_track = track.de2; d.de_more = more.map(m => ({ path: m.path, track: m.track })); }
   for (const k of SELECTS) d[k] = $(k).value;
   for (const k of BOXES) d[k] = $(k).checked;
   if (project) d.project_file = project.path;
-  d.adj_subs = $("adj_subs").value;
+  d.adj_subs = $("adj_subs").value; d.adj_srt = $("adj_srt").value.trim(); d.keep_langs = $("keep_langs").value;
   d.shift_ms = $("shift_ms").value; d.release = release();
   if (clip !== null) d.clip = clip;
   $("start").disabled = $("clip").disabled = true;
@@ -378,7 +388,7 @@ async function begin(clip) {
     pick.en = pick.de = pick.de2 = project = null;
     drawTech();
     resetTracks();
-    $("shift_ms").value = 0;
+    $("shift_ms").value = 0; $("adj_srt").value = "";
     for (const k of RULES) if (!["group", "template"].includes(k)) $("r-" + k).value = "";
     nameTouched = dirTouched = false;
     $("out_name").value = $("out_dir").value = $("tv-hint").textContent = "";
@@ -433,7 +443,7 @@ async function list(path) {
   $("files-error").textContent = "";
   here = r.path; $("path").value = r.path; $("find").value = "";
   $("places").replaceChildren(...r.places.map(p => h("button", { type: "button", onclick: () => list(p.path) }, p.label)));
-  const files = browseKind === "file" ? r.files : browseKind === "project" ? r.projects : [];
+  const files = browseKind === "file" ? r.files : browseKind === "project" ? r.projects : browseKind === "text" ? r.texts : [];
   $("entries").replaceChildren(
     ...(r.dvd && browseKind === "file" ? [...r.dvd].sort((a, b) => b.main - a.main).map(t =>
       row("dvd", t.main ? "DVD: Hauptfilm nehmen" : `DVD: Titel ${t.no} nehmen`, clock(t.duration), () => takeDvd(r.path, t.no),
@@ -441,7 +451,7 @@ async function list(path) {
     ...(r.up ? [row("dir", "Übergeordneter Ordner", "", () => list(r.up))] : []),
     ...r.dirs.map(d => row("dir", d.name, "Ordner", () => list(d.path))),
     ...files.map(f => row("", f.name, size(f.size), () => take(f.path))),
-    ...(browseKind === "file" && !files.length && !r.dvd ? [note("In diesem Ordner liegen keine Filme oder Tonspuren.")] : browseKind === "project" && !files.length ? [note("In diesem Ordner liegen keine Projekte. Sie enden auf .dubsync.json und liegen neben dem fertigen Film.")] : []));
+    ...(browseKind === "file" && !files.length && !r.dvd ? [note("In diesem Ordner liegen keine Filme oder Tonspuren.")] : browseKind === "text" && !files.length ? [note("In diesem Ordner liegen keine SRT-Dateien.")] : browseKind === "project" && !files.length ? [note("In diesem Ordner liegen keine Projekte. Sie enden auf .dubsync.json und liegen neben dem fertigen Film.")] : []));
   $("entries").scrollTop = 0;
   return true;
 }
@@ -735,23 +745,33 @@ async function doctor(path) {
   $("dr-go").disabled = false; $("dr-busy").hidden = $("dr-stop").hidden = true;
 }
 // Kleiner Player für eine Stelle: load(t, spur) liefert das Video, tracks: [[Schlüssel, Name]]
-function clipBox(load, tracks) {
+function clipBox(load, tracks, spec) {
   const video = h("video", { controls: true, playsInline: true }), cap = h("p", { className: "soft" });
   let at = 0, which = tracks[0][0], no = 0;
   const show = async () => {
     const my = ++no;
     cap.textContent = `${clock(at)} wird geladen …`; box.hidden = false;
     try {
-      const b = await load(at, which);
+      const b = await load(at, which, { shift: slide.value, ch: chan.value });
       if (my !== no) return;
       URL.revokeObjectURL(video.src); video.src = URL.createObjectURL(b);
-      cap.textContent = `${clock(at)}, ${tracks.find(t => t[0] === which)[1]}`;
-      for (const [k, b2] of Object.entries(sw)) b2.setAttribute("aria-pressed", k === which);
+      cap.textContent = `${clock(at)}, ${tracks.find(t => t[0] === which)[1]}` + (+slide.value ? `, ${nudge()}. Passt es so, trag das unter „Ganze Spur verschieben“ ein.` : "");
+      for (const [k, b2] of sw) b2.setAttribute("aria-pressed", k === which);
+      drawSpec().catch(() => {});
       await video.play().catch(() => {});
     } catch (e) { cap.textContent = e.message; }
   };
-  const sw = Object.fromEntries(tracks.map(([k, t]) => [k, h("button", { type: "button", onclick: () => { which = k; show(); } }, t)]));
-  const box = h("div", { className: "dr-play", hidden: true }, video, cap, h("div", { className: "row" }, ...Object.values(sw)));
+  const sw = tracks.map(([k, t]) => [k, h("button", { type: "button", onclick: () => { which = k; show(); } }, t)]);      // in der gegebenen Reihenfolge
+  // Spektrogramm derselben zehn Sekunden, auf Wunsch
+  const pic = h("img", { className: "spec", hidden: true, alt: "Spektrogramm: Zeit nach rechts, Tonhöhe nach oben" });
+  const drawSpec = async () => { if (pic.hidden || !spec) return; const b = await spec(at, which); URL.revokeObjectURL(pic.src); pic.src = URL.createObjectURL(b); };
+  // Zur Probe: Ton verschieben oder nur einen Kanal hören
+  const slide = h("input", { type: "range", min: -500, max: 500, step: 20, value: 0, "aria-label": "Ton zur Probe verschieben", oninput: () => { val.textContent = nudge(); }, onchange: () => show() });
+  const nudge = () => +slide.value ? `${Math.abs(slide.value)} ms ${slide.value > 0 ? "später" : "früher"}` : "unverschoben";
+  const val = h("span", {}, "unverschoben");
+  const chan = h("select", { "aria-label": "Kanal", onchange: () => show() }, ...[["", "Alle Kanäle"], ["0", "Nur links"], ["1", "Nur rechts"], ["2", "Nur Mitte"], ["3", "Nur Bass"]].map(([v, t]) => h("option", { value: v }, t)));
+  const more = spec ? h("button", { type: "button", "aria-pressed": "false", onclick: attempt(async e => { pic.hidden = !pic.hidden; e.currentTarget.setAttribute("aria-pressed", !pic.hidden); await drawSpec(); }) }, "Spektrogramm") : null;
+  const box = h("div", { className: "dr-play", hidden: true }, video, pic, cap, h("div", { className: "row" }, ...sw.map(x => x[1]), more, chan), h("label", { className: "row nudge" }, "Ton zur Probe verschieben", slide, val));
   return { box, play: t => { at = t; show(); } };
 }
 // Befunde für andere Programme ausgeben
@@ -776,10 +796,20 @@ function drStrip(r, play) {
   };
   c.addEventListener("click", e => play(Math.floor(e.offsetX / c.clientWidth * p.length) * r.scenes.step));
   new ResizeObserver(paint).observe(c);
-  return h("figure", {}, h("figcaption", { className: "soft" }, "Klang im Verlauf: je höher, desto besser. Klick spielt die Stelle."), c);
+  // darunter die Lautstärke: neue Spur als Fläche, Original als Linie
+  const l = h("canvas", { className: "dr-strip", title: "Stelle anklicken und anhören" }), a = r.scenes.level || [], o = r.scenes.level_orig || [];
+  const paintLevel = () => {
+    const w = l.width = l.clientWidth * devicePixelRatio, y = l.height = l.clientHeight * devicePixelRatio, g = l.getContext("2d"), s = w / a.length, up = v => y * (1 - Math.max(0, Math.min(1, (v + 60) / 55)));
+    g.fillStyle = css.getPropertyValue("--adj").trim() || "gray"; a.forEach((v, i) => g.fillRect(i * s, up(v), Math.max(1, s), y));
+    g.strokeStyle = css.getPropertyValue("--ref").trim() || "red"; g.lineWidth = 1.5 * devicePixelRatio; g.beginPath(); o.forEach((v, i) => g[i ? "lineTo" : "moveTo"]((i + .5) * s, up(v))); g.stroke();
+  };
+  l.addEventListener("click", e => play(Math.floor(e.offsetX / l.clientWidth * a.length) * r.scenes.step));
+  if (a.length) new ResizeObserver(paintLevel).observe(l);
+  return h("figure", {}, h("figcaption", { className: "soft" }, "Klang im Verlauf: je höher, desto besser. Klick spielt die Stelle."), c,
+    ...a.length ? [h("figcaption", { className: "soft" }, "Lautstärke im Verlauf" + (o.length ? ": Fläche neue Spur, Linie Original" : "")), l] : []);
 }
 function drawDoctor(r) {
-  const { box, play } = clipBox((t, which) => get("doctor_clip", { t, which }), [...r.tracks].sort((a, b) => (b[0] === r.dub) - (a[0] === r.dub)));      // dieselbe Stelle in jeder Sprache der Datei
+  const { box, play } = clipBox((t, which, ear) => get("doctor_clip", { t, which, ...ear }), [...r.tracks].sort((a, b) => (b[0] === r.dub) - (a[0] === r.dub)), (t, which) => get("spectrum", { t, which }));      // dieselbe Stelle in jeder Sprache der Datei
   $("dr-result").replaceChildren(
     h("h3", {}, r.name),
     h("p", { className: "dr-total" }, h("strong", { className: "light " + mark(r.total) }, `${r.total} von 100`), ` ${r.grade}. `,
@@ -877,7 +907,7 @@ async function drawPast() {
     const day = new Date(x.time * 1000).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
     // Befunde auf der Spur: Ein Klick auf Marke oder Zeit spielt die Stelle im fertigen Film
     const spots = x.there ? x.diag.filter(d => d.level !== "Gut zu wissen").flatMap(d => (d.places || []).map(([a, b]) => ({ a, b: Math.max(b, a + 1), title: d.title }))) : [];
-    const { box, play } = clipBox((t, which) => get("history_clip", { id: x.id, t, which }), [["dub", x.adj_name], ["orig", x.ref_name]]);
+    const { box, play } = clipBox((t, which, ear) => get("history_clip", { id: x.id, t, which, ...ear }), [["dub", x.adj_name], ["orig", x.ref_name]], (t, which) => get("spectrum", { id: x.id, t, which }));
     const where = d => x.there && d.places?.length ? h("div", { className: "row places" }, ...d.places.slice(0, 14).map(([a]) => h("button", { type: "button", title: "Stelle abspielen", onclick: () => play(a) }, clock(a)))) : d.where ? h("p", {}, "Stellen: " + d.where) : null;
     const li = h("li", {}, h("div", {}, h("h3", {}, x.name), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}`),
       h("p", {}, h("span", { className: "light " + x.light }, { grün: "Gut", gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), `: ${x.why}`)),
@@ -908,8 +938,39 @@ TABS.forEach((t, i) => {
   });
 });
 
+// ---------------------------------------------------------------- Hineinziehen: Der Browser verrät nur den Namen, DubSync sucht die Datei in den üblichen Ordnern
+document.addEventListener("dragover", e => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } });
+document.addEventListener("drop", attempt(async e => {
+  const f = e.dataTransfer?.files[0];
+  if (!f) return;
+  e.preventDefault();
+  openMode("adapt");
+  const lane = e.target.closest?.(".lane")?.id.replace("lane-", ""), to = lane && (lane !== "de2" || pick.de) ? lane : !pick.en ? "en" : "de";
+  banner(`„${f.name}“ wird gesucht …`);
+  const places = [...new Set([pick.en?.dir, pick.de?.dir, conf.last_dir, ...(await get("browse", { path: "" })).places.map(p => p.path)].filter(Boolean))];
+  for (const path of places) {
+    const hit = (await get("search", { path, q: f.name }).catch(() => ({ files: [] }))).files.find(x => x.name === f.name && x.size === f.size);
+    if (hit) { banner(""); return to === "de2" ? chooseSecond(hit.path) : choose(to, hit.path); }
+  }
+  banner(`„${f.name}“ wurde nicht gefunden. Aus Sicherheitsgründen verrät der Browser nicht, wo die Datei liegt. Wähle sie bitte über den Dateidialog.`);
+}));
+// Kurzhilfen: erscheinen beim Verweilen mit der Maus und für Vorleseprogramme
+for (const [id, t] of Object.entries({
+  speech_cuts: "Legt Schnitte dorthin, wo gerade niemand spricht.", dialog_check: "Vergleicht am Schluss, wann im Original und in der neuen Spur gesprochen wird.",
+  video_match: "Vergleicht die Bilder beider Fassungen. Macht das Zuordnen deutlich sicherer.", sensitivity: "Tolerant nimmt mehr Unterschiede hin, etwa bei alten Filmen mit schwankender Geschwindigkeit.",
+  loudness: "Gleicht nur die eingefügten Stücke an, nicht die ganze Spur.", match_sound: "Eingefügte Stücke bekommen Klangfarbe und Rauschen ihrer Umgebung.",
+  declip: "Rekonstruiert Spitzen, die beim Aufnehmen abgeschnitten wurden.", de2_better: "Ersetzt Stellen ab 30 Sekunden, wenn die zweite Fassung dort deutlich besser klingt.",
+  dynamics: "Macht Sätze lauter, die deutlich leiser sind als die übrigen.", restore: "Mindert Rauschen, Brummen und Knackser. Vorher anhören lohnt sich.",
+  boost: "Ändert die Lautstärke der ganzen neuen Spur. Seltene Spitzen fängt ein Limiter ab.", trim: "Entfernt zum Beispiel Trailer vor dem Film. Es wird nichts neu kodiert.",
+  checksum: "Damit lässt sich später prüfen, ob die Datei noch unverändert ist.", film_folder: "Legt im Zielordner einen Unterordner mit Titel und Jahr an.",
+  container: "MP4 nimmt nicht alles auf, zum Beispiel keine Bild-Untertitel.", review: "Hält vor dem Schreiben an und zeigt Stellen, bei denen DubSync unsicher ist.",
+  keep_langs: "Kürzel mit Komma, zum Beispiel de,en. Leer heißt: alle Spuren bleiben.", shift_ms: "Verschiebt die ganze neue Tonspur. Positiv heißt später." })) {
+  const e = $(id); e.title = t; e.setAttribute("aria-description", t); if (e.type === "checkbox") e.parentElement.title = t;
+}
 // ---------------------------------------------------------------- Ganze Ordner und Medienserver
 for (const b of document.querySelectorAll("[data-pick]")) b.addEventListener("click", () => browse("dir", "Ordner wählen", $(b.dataset.pick).value || conf.last_dir, p => { $(b.dataset.pick).value = p; }));
+$("pick-srt").addEventListener("click", () => browse("text", "Untertitel-Datei wählen", pick.de?.dir || conf.last_dir, p => { $("adj_srt").value = p; }));
+$("gentle").addEventListener("change", () => post("gentle", { on: $("gentle").checked }).catch(() => {}));
 const settingsNow = () => ({ ...profileNow(), ref_lang: lang.en, adj_lang: lang.de });
 $("fo-go").addEventListener("click", async () => {
   $("fo-error").textContent = ""; $("fo-result").replaceChildren(); $("fo-text").textContent = "Startet …";

@@ -90,7 +90,7 @@ def declip(path, rel, info, out, pre=(), progress=None):
         return (y[a:a + n], 1) if len(y) == len(x) else (x[a:a + n], 0)
     buf, base, pos, end, hits = np.zeros((0, ch), np.float32), 0, 0, None, 0
     try:
-        with ThreadPoolExecutor(min(8, os.cpu_count() or 4)) as ex:
+        with ThreadPoolExecutor(min(8, ff.cores())) as ex:
             while end is None or pos < end:
                 while end is None and base + len(buf) < pos + 24 * B + S:
                     x = src._pull(30 * sr)
@@ -134,7 +134,7 @@ def clean(path, rel, info, out, level, pre=(), progress=None):
     B, S = int(BLOCK * sr), int(SIDE * sr)
     buf, base, todo, end = np.zeros((0, ch), np.float32), 0, 0, None
 
-    n_par = min(6, max(2, (os.cpu_count() or 4) // 2))
+    n_par = min(6, max(1, ff.cores() // 2))
     fade = sr // 10
     tail = None
     try:

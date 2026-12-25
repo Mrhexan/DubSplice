@@ -250,7 +250,7 @@ def _load_wcpp(name, log, progress):
     if not os.path.exists(mpath):
         fetch(f"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{mfile}", mpath, mfile,
               _dl_progress(progress, f"Modell {mfile}"))
-    m = WhisperCpp(exe, mpath, max(1, os.cpu_count() or 4))
+    m = WhisperCpp(exe, mpath, ff.cores())
     if progress:
         progress(1.0, "Grafikkarte wird getestet (Vulkan)")
     m.words(np.zeros(SR16, np.float32) + 1e-4 * np.random.default_rng(0).standard_normal(SR16).astype(np.float32),
@@ -338,8 +338,8 @@ def get_model(name, log, device="auto", progress=None):
                 model = None
         if model is None:
             model = WhisperModel(path, device="cpu", compute_type="int8", download_root=root,
-                                 cpu_threads=max(1, (os.cpu_count() or 4)))
-            log(f"Spracherkennung läuft auf dem Prozessor ({os.cpu_count()} Threads).")
+                                 cpu_threads=ff.cores())
+            log(f"Spracherkennung läuft auf dem Prozessor ({ff.cores()} Threads).")
     _model_cache[key] = model
     return model
 

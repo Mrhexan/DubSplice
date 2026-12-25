@@ -256,6 +256,12 @@ BEDIENUNG
      DVD und Blu-ray. Eine eigene SRT-Datei wird vorher am Sprechrhythmus geprüft und bei
      falschem Versatz oder Tempo berichtigt.
      Kommandozeile: --sync-subs FILM DATEI.srt [weitere.srt] prüft, welche Datei passt.
+   - Weitere Fassungen: Nach der zweiten Fassung lassen sich noch mehr angeben. Sie füllen
+     der Reihe nach, was dann noch fehlt.
+   - Nur diese Sprachen übernehmen: zum Beispiel de,en. Andere Original-Spuren fallen weg.
+   - Andere Programme vorlassen: halbe Kerne und niedrige Priorität.
+   - Tragbar: Ein Ordner "DubSync-Daten" neben dem Programm nimmt Einstellungen und Modelle
+     auf, zum Beispiel auf einem USB-Stick.
    - Fremden Anfang und Schluss abschneiden: Kassetten-Trailer und Hinweise ab einer Minute,
      die es in der anderen Fassung nicht gibt, fallen weg. Es wird nichts neu kodiert.
    - Dateiformat: MKV nimmt alles auf. MP4 ist für Geräte ohne MKV; was dort nicht hineinpasst
