@@ -52,6 +52,74 @@ class Start(Fall):
             srv.server_close()
 
 
+class Gleichstand(Fall):
+    """Browser und Kommandozeile müssen alles einstellen können, was ein Auftrag kennt."""
+    INNER = {"ts_gapfill", "save_project", "clip"}                            # Technik bzw. eigener Knopf
+
+    def test_jedes_feld_erreichbar(self):
+        import dataclasses
+
+        from dubsync import cli
+        names = {f.name for f in dataclasses.fields(PL.Job)} - self.INNER
+
+        def read(m):
+            with open(m.__file__, encoding="utf-8") as f:
+                return f.read()
+        set_by = lambda src, n: re.search(rf"\b{n}\s*=[^=]", src) or re.search(rf'kw\["{n}"\]', src) or re.search(rf"job\.{n}\b", src) or re.search(rf'"{n}"', src)
+        self.assertEqual([n for n in sorted(names) if not set_by(read(WA), n)], ["default_audio"])          # steht im Browser an den Spuren
+        self.assertEqual([n for n in sorted(names) if not set_by(read(cli), n)], [])
+
+    def test_alle_einstellungen_haben_ein_feld(self):
+        with open(os.path.join(WA.WEB, "index.html"), encoding="utf-8") as f:
+            page = f.read()
+        for k in (*WA.KEEP, "shift_ms", "keep_langs", "channel_map", "video_path", "track_title", "mkv_title", "subs_track", "subs_file", "subs_langs"):
+            if k not in ("ref_lang", "adj_lang"):                                                             # die stehen bei den Dateien
+                self.assertIn(f'id="{k}"', page)
+
+    def test_zahlen_und_schluessel(self):
+        self.assertEqual(WA._number("12,5", 0, 200), 12.5)
+        for bad in ("abc", 999, None, float("nan")):
+            with self.assertRaises(WA.Problem):
+                WA._number(bad, 0, 200)
+        self.assertEqual(WA._ids([["IMDB", "tt0211181"], ["IMDB", "<b>"], ["X", "1"], 5]), (("IMDB", "tt0211181"),))
+        with mock.patch.dict(os.environ, APPDATA=self.dir):
+            WA._keys_save(dict(kind="deepl", value="geheim"))
+            c = WA.config()
+            self.assertEqual(c["keys"], ["deepl"])
+            self.assertNotIn("geheim", json.dumps(c))
+            self.assertEqual(WA._keys_save(dict(kind="deepl", value=""))["keys"], [])
+
+    def test_huellkurve(self):
+        p = self.path("ton.mkv")
+        rich_file(p, self.dir)
+        v = WA.levels(p, 0, n=12)["levels"]
+        self.assertEqual(len(v), 12)
+        self.assertTrue(all(0 <= x <= 1 for x in v))
+        with self.assertRaises(WA.Problem):
+            WA.levels(self.path("fehlt.mkv"), 0)
+
+    def test_schritte(self):
+        from dubsync.jobs import Tracker
+        seen = []
+        T = Tracker(seen.append, ["probe", "speech", "build", "mux"])
+        T.begin("probe")
+        T.begin("build")
+        self.assertEqual([x[1] for x in seen[-1]["steps"]], ["fertig", "entfällt", "läuft", "offen"])
+        self.assertEqual(seen[-1]["steps"][2][0], seen[-1]["step"])
+
+    def test_namen(self):
+        from dubsync import namesearch as N, titles as TT
+        p = TT.guess("The.Wog.Boy.2000.1080p.WEB-DL.DDP5.1.H.264-X.mkv")
+        marks = TT.tags("", p, "FLAC (verlustfrei)", 2, "de", ["en"])
+        self.assertEqual(TT.name("The Wog Boy", 2000), ("The Wog Boy (2000)", "The Wog Boy (2000)"))
+        self.assertEqual(TT.name("The Wog Boy", 2000, None, "release", marks)[0], "The.Wog.Boy.2000.GERMAN.DL.1080p.WEB-DL.FLAC2.0.H.264")
+        self.assertEqual(TT.name("Dark", 2017, N.Episode("S", 1, 2, "Lügen"))[0], "Dark S01E02 Lügen")
+        with mock.patch.object(N, "wiki_search", side_effect=OSError("timed out")), mock.patch.object(N, "tvmaze_search", return_value=[N.Candidate("TVmaze", "Dark", 2017)]):
+            hits, notes = TT.search("Dark", None, "tv")
+        self.assertEqual([c.title for c in hits], ["Dark"])
+        self.assertIn("Wikipedia DE: keine Antwort", notes)
+
+
 class Netz(Fall):
     def test_zertifikate(self):
         """Fehlen Python die Zertifikate, gelten die von macOS. Geprüft wird die Gegenstelle immer."""

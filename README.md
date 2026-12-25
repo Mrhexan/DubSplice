@@ -8,7 +8,7 @@ DubSplice findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt 
 
 > **DubSplice baut auf [DubSync by xXMoMoHXx](https://github.com/xXMoMoHXx/DubSync) auf** (Fork der Version 2.1 Beta, seit Dezember 2026 unter eigenem Namen erweitert). Die Grundlage und die Windows-Version stammen von dort. Einstellungen und Projekte aus DubSync gelten weiter. Entwickelt und benutzt wird hier auf dem Mac. Unter Windows und Linux laufen bei jeder Änderung alle [automatischen Tests](https://github.com/Mrhexan/DubSplice/actions/workflows/tests.yml), **die Fenster hat dort aber noch niemand von Hand geprüft**. Wer unter Windows etwas Fertiges sucht, nimmt die [Veröffentlichungen des Originals](https://github.com/xXMoMoHXx/DubSync/releases).
 
-**Inhalt:** [Was dazukommt](#was-gegenüber-dubsync-dazukommt) · [Installation](#installation) · [Der erste Film](#der-erste-film) · [App, Browser, Kommandozeile](#app-browser-oder-kommandozeile) · [Alle Funktionen](#alle-funktionen) · [Grenzen](#grenzen) · [Fehler melden](#fehler-melden) · [Entwicklung](#entwicklung) · [Lizenz](#lizenz)
+**Inhalt:** [Was dazukommt](#was-gegenüber-dubsync-dazukommt) · [Installation](#installation) · [Der erste Film](#der-erste-film) · [Browser, Kommandozeile](#browser-oder-kommandozeile) · [Alle Funktionen](#alle-funktionen) · [Grenzen](#grenzen) · [Fehler melden](#fehler-melden) · [Entwicklung](#entwicklung) · [Lizenz](#lizenz)
 
 ## Was gegenüber DubSync dazukommt
 
@@ -43,7 +43,7 @@ Nötig sind Python 3.11 bis 3.13 mit Tk und ffmpeg. Mit [Homebrew](https://brew.
 
 Blockiert macOS die Datei: *Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“*.
 
-Eine fertige App zum Herunterladen gibt es noch nicht. Das frühere Programmfenster startet mit `./DubSplice_starten.command --window`. Es bekommt keine neuen Funktionen mehr, kennt aber noch einige seltene Einstellungen, die im Browser fehlen.
+Eine fertige App zum Herunterladen gibt es noch nicht. Das frühere Programmfenster startet mit `./DubSplice_starten.command --window`. Es bekommt keine neuen Funktionen mehr und fällt später weg.
 
 ### Windows
 
@@ -57,20 +57,22 @@ Eine fertige App zum Herunterladen gibt es noch nicht. Das frühere Programmfens
 4. **Tonspur anpassen:** Ein ganzer Film dauert meist 5 bis 10 Minuten (gemessen auf einem Apple M4 Pro).
 5. **Ergebnis ansehen:** Eine Ampel sagt, wie sicher alles zugeordnet ist, und nennt die Stellen zum Nachhören.
 
-Die Originaldateien werden nie verändert. Der Menüpunkt **Hilfe → Selbsttest** in der App zeigt, ob alles richtig eingerichtet ist.
+Die Originaldateien werden nie verändert. Der **Selbsttest** unter „Programm“ zeigt, ob alles richtig eingerichtet ist.
 
-## App, Browser oder Kommandozeile
+## Browser oder Kommandozeile
 
-| | App | Browser | Kommandozeile |
-|---|---|---|---|
-| Film anpassen, Testclip, Profile, Warteschlange | ja | ja | ja, ohne Warteschlange |
-| Unsichere Stellen vor dem Schreiben entscheiden | ja | ja | nein |
-| Ganze Timeline bearbeiten, Player | ja | nein | nein |
-| Tonspuren bewerten, Dub Doctor | ja, mit Bericht | ja, mit Abspielen | ja |
-| Sätze von Hand zuordnen, mit Vorschlägen | ja | ja | nein |
-| Ganze Filmordner zuordnen | ja | ja | nur anzeigen |
-| Ordner überwachen | nein | ja | nein |
-| Ganze Staffeln, „Name suchen“ | ja | nein | nein |
+Der Browser ist die Oberfläche für alle, die Kommandozeile für Automatisierung. Beide kennen dieselben Einstellungen, ein Test wacht darüber.
+
+| | Browser | Kommandozeile |
+|---|---|---|
+| Film anpassen, Testclip, Profile | ja | ja |
+| Warteschlange, Pause, Schritte zum Mitverfolgen | ja | Ausgabe in Prozent |
+| Unsichere Stellen vor dem Schreiben entscheiden, Zeitleiste, Sätze von Hand zuordnen | ja | nein |
+| Tonspuren bewerten, Dub Doctor | ja, mit Abspielen | ja |
+| Namen suchen (TMDB, Wikipedia, TVmaze) | ja | `--find-name` |
+| Ganze Filmordner zuordnen | ja | nur anzeigen |
+| Ordner überwachen | ja | nein |
+| Selbsttest, neue Version, Fehlerbericht | unter „Programm“ | `--selftest`, `--update`, `--bug-report` |
 
 Beispiele für die Kommandozeile:
 
@@ -117,7 +119,7 @@ Beispiele für die Kommandozeile:
 - Behandelt Empfangsfehler in TV-Aufnahmen: übernehmen, ersetzen oder glätten
 - Erstellt Forced-Untertitel für eingefügte Stellen, auf Wunsch übersetzt (offline oder mit DeepL)
 - Nimmt Untertitel der anzupassenden Fassung mit, als Text oder Bild (Blu-ray, DVD), und ihre Kapitel, falls die Referenz keine hat
-- Richtet fremde SRT-Dateien am Sprechrhythmus aus, erkennt, welche zum Film passt, und prüft Zeichensatz, Sprache und Lücken. Gehören sie zu einem anderen Schnitt, richtet DubSplice sie abschnittsweise aus (App, Browser, `--sync-subs`)
+- Richtet fremde SRT-Dateien am Sprechrhythmus aus, erkennt, welche zum Film passt, und prüft Zeichensatz, Sprache und Lücken. Gehören sie zu einem anderen Schnitt, richtet DubSplice sie abschnittsweise aus (Browser, `--sync-subs`)
 
 </details>
 <details><summary><strong>Ton und Ausgabe</strong></summary>
@@ -185,7 +187,7 @@ Beispiele für die Kommandozeile:
 - Ordnet Staffeln automatisch zu (S01E02, 1x02, „Folge 2“), arbeitet sie nacheinander ab und übernimmt das Tempo früherer Folgen
 - Merkt sich unfertige Aufträge und den Verlauf
 - Speichert Analysen als Projekt, zum Beispiel für ein anderes Ausgabeformat
-- Speichert Einstellungen als Profil, gemeinsam für App, Browser und Kommandozeile
+- Speichert Einstellungen als Profil, gemeinsam für Browser und Kommandozeile
 
 </details>
 

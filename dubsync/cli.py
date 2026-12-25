@@ -54,13 +54,17 @@ def main(argv=None):
         return compare(argv[1:])
     if argv and argv[0] == "--dvd-list":
         return dvd_list(argv[1:])
+    if argv and argv[0] in ("--selftest", "--update", "--bug-report"):
+        return service(argv[0], argv[1:])
+    if argv and argv[0] == "--find-name":
+        return find_name(argv[1:])
     if argv and argv[0] == "--check-file":
         return check_file(argv[1:])
     ap = argparse.ArgumentParser(prog="dubsync", description="Deutsche Tonspur an englische Fassung anpassen")
     ap.add_argument("--en", required=True, help="Referenz: Datei, DVD-Ordner oder DVD-Abbild (ISO)")
-    ap.add_argument("--en-track", type=int, default=0)
+    ap.add_argument("--en-track", type=int, default=0, help="Tonspur der Referenz, ab 0")
     ap.add_argument("--de", required=True, help="anzupassende Fassung: Datei, DVD-Ordner oder DVD-Abbild (ISO)")
-    ap.add_argument("--de-track", type=int, default=0)
+    ap.add_argument("--de-track", type=int, default=0, help="Tonspur der anzupassenden Fassung, ab 0")
     ap.add_argument("--en-title", type=int, default=None, help="DVD-Titel statt des längsten (siehe --dvd-list ORDNER)")
     ap.add_argument("--de-title", type=int, default=None)
     ap.add_argument("--de2", default="", help="zweite anzupassende Fassung: füllt, was in der ersten fehlt")
@@ -71,15 +75,15 @@ def main(argv=None):
     ap.add_argument("--de-more", action="append", default=[], metavar="DATEI[#SPUR]", help="noch eine Fassung, mehrfach möglich: füllt, was nach der zweiten fehlt")
     ap.add_argument("--de2-better", action="store_true", help="Stellen aus der zweiten Fassung nehmen, an denen sie deutlich besser klingt")
     ap.add_argument("--no-dialog-check", action="store_true", help="Dialoge und Lücken nicht einzeln nachprüfen")
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--out", required=True, help="Zielordner")
     ap.add_argument("--out-name", default="", help="Name der neuen Datei ohne Endung")
     ap.add_argument("--boost", type=boost, default="", metavar="max|ref|lufs-23|DB",
                     help="Lautstärke der neuen Spur: max = so laut wie ohne Übersteuern möglich, ref = wie die Referenz, lufs-23 = Zielwert, oder dB")
-    ap.add_argument("--format", default="Wie anzupassende Spur (automatisch)")
-    ap.add_argument("--ref-lang", default="en")
-    ap.add_argument("--adj-lang", default="de")
-    ap.add_argument("--channels", default="auto")
-    ap.add_argument("--bitrate", default="")
+    ap.add_argument("--format", default="Wie anzupassende Spur (automatisch)", help="Tonformat, zum Beispiel FLAC, AC3 oder AAC")
+    ap.add_argument("--ref-lang", default="en", help="Sprache der Referenz")
+    ap.add_argument("--adj-lang", default="de", help="Sprache der anzupassenden Fassung")
+    ap.add_argument("--channels", default="auto", help="auto, stereo, 5.1, 7.1 oder mono")
+    ap.add_argument("--bitrate", default="", help="zum Beispiel 448k, leer = automatisch")
     ap.add_argument("--shift", type=float, default=0.0, metavar="MS", help="ganze neue Spur verschieben, + = später (höchstens 2000 ms)")
     g = ap.add_argument_group("Release-Regeln", "Name nach den „DL / Multi Audio Release Rules“, dazu NFO und Spurdaten")
     g.add_argument("--rules", action="store_true", help="einschalten (mit --out-name bleibt der eigene Name)")
@@ -98,22 +102,22 @@ def main(argv=None):
     ap.add_argument("--dub-subs", action="store_true", help="Untertitel aus der anzupassenden Spur mitschreiben (Spracherkennung, mit Hörfehlern)")
     ap.add_argument("--manifest", action="store_true", help="Herkunft, Einstellungen und Änderungen als JSON neben die fertige Datei schreiben")
     ap.add_argument("--channel-map", default="", metavar="1,0", help="Kanäle der anzupassenden Spur umsortieren: je Zielkanal die Nummer des Quellkanals ab 0 (1,0 = links und rechts tauschen)")
-    ap.add_argument("--no-mkv", action="store_true")
+    ap.add_argument("--no-mkv", action="store_true", help="nur die Tonspur schreiben")
     ap.add_argument("--tracks", default="", metavar="LISTE",
                     help="nur diese Spuren, in dieser Reihenfolge: neu = neue Tonspur, a0 a1 … Originalton, s0 s1 … Untertitel "
                          "(Nummern: --list-tracks DATEI). Stern = Standard, =Name umbenennen. Beispiel: neu*,a0=Englisch,s2")
-    ap.add_argument("--subs-file", default="")
-    ap.add_argument("--subs-track", type=int, default=None)
+    ap.add_argument("--subs-file", default="", help="SRT-Datei für eingefügte Stellen")
+    ap.add_argument("--subs-track", type=int, default=None, help="Untertitelspur der Referenz für eingefügte Stellen, ab 0")
     ap.add_argument("--subs-auto", default="", help="Sprachen für automatische Untertitel, z. B. de,fr")
     ap.add_argument("--track-names", default="", choices=["", "german", "native"],
                     help="Tonspuren nach Sprache benennen: german = „Englisch“, native = „English“")
-    ap.add_argument("--deepl-key", default="")
-    ap.add_argument("--whisper-model", default="small")
+    ap.add_argument("--deepl-key", default="", help="Schlüssel für bessere Übersetzung der Untertitel")
+    ap.add_argument("--whisper-model", default="small", help="small, medium, large-v3-turbo oder large-v3")
     ap.add_argument("--no-speech", action="store_true", help="Übergänge nicht in Sprechpausen legen")
-    ap.add_argument("--ext", type=float, default=3.0)
-    ap.add_argument("--err-mode", default="keep", choices=["keep", "bridge", "smooth"])
-    ap.add_argument("--no-errors", action="store_true")
-    ap.add_argument("--no-reorder", action="store_true")
+    ap.add_argument("--ext", type=float, default=3.0, help="so viele Sekunden dürfen Übergänge für eine Sprechpause wandern")
+    ap.add_argument("--err-mode", default="keep", choices=["keep", "bridge", "smooth"], help="Empfangsfehler übernehmen, durch die Referenz ersetzen oder glätten")
+    ap.add_argument("--no-errors", action="store_true", help="keine Empfangsfehler suchen")
+    ap.add_argument("--no-reorder", action="store_true", help="keine umgestellten Szenen suchen")
     ap.add_argument("--no-video", action="store_true", help="keinen Bildabgleich verwenden")
     ap.add_argument("--not-tv", action="store_true",
                     help="anzupassende Fassung ist keine TV-Aufnahme (Versatzsprünge = Schnittunterschiede)")
@@ -121,12 +125,29 @@ def main(argv=None):
     ap.add_argument("--tolerant", action="store_true",
                     help="Empfindlichkeit tolerant (alte Filme, schwankende Geschwindigkeit, andere Abmischung)")
     ap.add_argument("--debug", action="store_true", help="Diagnose-Ausgaben anzeigen und als Datei speichern")
-    ap.add_argument("--project", default="")
+    ap.add_argument("--project", default="", help="gespeicherte Analyse (.dubsync.json) verwenden")
     ap.add_argument("--no-match-sound", action="store_true", help="eingefügte Stücke nicht in Klangfarbe und Rauschen angleichen")
     ap.add_argument("--clip", nargs="?", const="", metavar="ZEIT",
                     help="nur einen Testclip von 30 s rechnen, z. B. --clip 12:30; ohne Zeit sucht DubSplice die Stelle selbst aus")
     ap.add_argument("--extra-tracks", default="", help="weitere Spuren der anzupassenden Datei, z. B. 1,2")
-    ap.add_argument("--adj-subs-track", type=int, default=None)
+    ap.add_argument("--adj-subs-track", type=int, default=None, help="Untertitelspur der anzupassenden Datei mitnehmen, ab 0")
+    ap.add_argument("--adj-subs-file", default="", metavar="DATEI.srt", help="eigene Untertitel zur anzupassenden Fassung mit anpassen")
+    ap.add_argument("--video", default="", metavar="DATEI", help="Bild aus dieser Datei nehmen, sie muss so lang sein wie die Referenz")
+    ap.add_argument("--title-tag", default="", metavar="TITEL", help="Titel, der in der Datei steht")
+    ap.add_argument("--id", action="append", default=[], metavar="IMDB=tt…", help="Kennung in die Datei schreiben: IMDB, TMDB oder TVDB, mehrfach möglich")
+    ap.add_argument("--track-title", default="", metavar="NAME", help="Name der neuen Tonspur")
+    ap.add_argument("--default-audio", type=int, default=0, metavar="N", help="Standardspur im Player: 0 = neue Spur, N = N-te Originalspur")
+    ap.add_argument("--sample-rate", type=int, default=0, choices=[0, 44100, 48000, 96000], help="Abtastrate, 0 = automatisch")
+    ap.add_argument("--insert-gain", type=float, default=0.0, metavar="DB", help="eingefügte Stellen zusätzlich lauter oder leiser")
+    ap.add_argument("--no-loudness", action="store_true", help="eingefügte Stellen nicht in der Lautstärke angleichen")
+    ap.add_argument("--no-tempo", action="store_true", help="Tempo nicht angleichen")
+    ap.add_argument("--keep-pitch", action="store_true", help="beim Angleichen des Tempos die Tonhöhe lassen, wie sie ist")
+    ap.add_argument("--only-new", action="store_true", help="Originalton und Untertitel der Referenz nicht übernehmen")
+    ap.add_argument("--no-chapters", action="store_true", help="keine Kapitelmarken an eingefügten Stellen")
+    ap.add_argument("--no-previews", action="store_true", help="keine Hörproben und keinen Bericht")
+    ap.add_argument("--crossfade", type=float, default=20.0, metavar="MS", help="Überblendung an Schnitten")
+    ap.add_argument("--max-shift", type=float, default=15.0, metavar="MIN", help="größter Versatz bei der Suche")
+    ap.add_argument("--whisper-device", default="auto", help="auto, cpu, mps, cuda oder vulkan")
     a = ap.parse_args(argv)
     try:
         a.en, a.de = dvd.resolve(a.en, print, title=a.en_title), dvd.resolve(a.de, print, title=a.de_title)
@@ -157,7 +178,10 @@ def main(argv=None):
               detect_errors=not a.no_errors, allow_reorder=not a.no_reorder, project_file=a.project,
               video_match=not a.no_video, video_hw=not a.no_video_hw, tv_recording=not a.not_tv,
               sensitivity="tolerant" if a.tolerant else "normal",
-              extra_tracks=tuple(int(x) for x in a.extra_tracks.split(",") if x.strip()))
+              extra_tracks=tuple(int(x) for x in a.extra_tracks.split(",") if x.strip()),
+              video_path=a.video, mkv_title=a.title_tag, mkv_ids=_ids(a.id, ap), track_title=a.track_title, default_audio=a.default_audio, sample_rate=a.sample_rate, extra_gain_db=a.insert_gain,
+              loudness=not a.no_loudness, tempo_auto=not a.no_tempo, keep_pitch=a.keep_pitch, keep_orig=not a.only_new, chapters=not a.no_chapters, previews=not a.no_previews,
+              xfade_ms=a.crossfade, maxshift_min=a.max_shift, whisper_device=a.whisper_device)
     if a.profile:
         from . import store as ST
         ps = ST.offers()
@@ -167,7 +191,9 @@ def main(argv=None):
         for k, v in ps[a.profile].items():
             if k != "release" and getattr(job, k) == getattr(first, k) or k == "fmt" and a.format == ap.get_default("format"):
                 setattr(job, k, v)
-    if a.adj_subs_track is not None:
+    if a.adj_subs_file:
+        job.adj_subs_mode, job.adj_subs_file = "file", a.adj_subs_file
+    elif a.adj_subs_track is not None:
         job.adj_subs_mode, job.adj_subs_track = "track", a.adj_subs_track
     if a.subs_auto:
         job.subs_mode, job.subs_langs = "auto", tuple(x.strip() for x in a.subs_auto.split(",") if x.strip())
@@ -192,6 +218,71 @@ def main(argv=None):
     job.debug = a.debug
     r = run_job(job, print, prog, debug=(lambda m: print(m, file=sys.stderr)) if a.debug else None)
     return r
+
+
+def _ids(items, ap):
+    out = []
+    for x in items:
+        k, _, v = x.partition("=")
+        if k.upper() not in ("IMDB", "TMDB", "TVDB") or not v.strip():
+            ap.exit(2, "--id braucht zum Beispiel IMDB=tt0211181\n")
+        out.append((k.upper(), v.strip()))
+    return tuple(out)
+
+
+def service(what, argv):
+    """--selftest | --update (gibt es eine neuere Version?) | --bug-report DATEI.zip [FILM.dubsync.json …] (ohne Benutzername und Schlüssel)"""
+    if what == "--selftest":
+        from . import selftest
+        ok, lines = selftest.run(print)
+        print("\n".join(lines) + ("\nBestanden." if ok else "\nNicht bestanden."))
+        return 0 if ok else 1
+    if what == "--update":
+        from . import version as V
+        try:
+            u = V.check_update()
+        except Exception as e:      # noqa: BLE001
+            print(f"Die Projektseite ist nicht erreichbar: {e}")
+            return 1
+        print(f"Version {u['version']} ist da: {u['url']}" if u else f"Version {V.VERSION} ist die neueste.")
+        return 0
+    if not argv:
+        print("Aufruf: --bug-report DATEI.zip [FILM.dubsync.json …]")
+        return 2
+    from . import branding as B, bugreport as BR, learn
+    files = []
+    for x in argv[1:]:
+        stem = x[:-len(".dubsync.json")] if x.endswith(".dubsync.json") else os.path.splitext(x)[0]
+        files += [stem + y for y in ("_Debug.log", "_Bericht.html", ".dubsync.json")]
+    print("Gespeichert: " + BR.make_zip(argv[0], "", None, files + learn.recent(5) + B.crash_logs()))
+    return 0
+
+
+def find_name(argv):
+    """dubsync --find-name TITEL ODER DATEI – Titel und Jahr suchen und die passenden Dateinamen zeigen"""
+    from . import titles as TT
+    ap = argparse.ArgumentParser(prog="dubsync --find-name")
+    ap.add_argument("text", help="Titel oder Dateiname")
+    ap.add_argument("--year", type=int, default=None)
+    ap.add_argument("--series", action="store_true", help="Serie statt Film")
+    ap.add_argument("--tmdb-key", default=os.environ.get("TMDB_KEY", ""), help="auch als Umgebungsvariable TMDB_KEY")
+    a = ap.parse_args(argv)
+    p = TT.guess(a.text)
+    tv = a.series or bool(p["code"])
+    hits, notes = TT.search(p["title"] or a.text, a.year or p["year"], "tv" if tv else "movie", a.tmdb_key)
+    for n, c in enumerate(hits[:12]):
+        print(f"{c.source:13} {c.label()}")
+        ep = None
+        if tv and p["code"] and n == 0:
+            try:
+                eps, best = TT.episodes(c, p, a.tmdb_key)
+                ep = eps[best] if best is not None else None
+            except Exception as e:      # noqa: BLE001
+                notes.append(f"Folgen nicht ladbar: {e}")
+        if n == 0:
+            print("              " + TT.name(c.title, c.year, ep)[0])
+    print("\n".join(notes if hits else ["Nichts gefunden.", *notes]))
+    return 0 if hits else 1
 
 
 def info(argv):

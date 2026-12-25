@@ -16,6 +16,7 @@ if (location.hash.length > 1) {
   history.replaceState(null, "", "/");
 }
 const KEY = sessionStorage.getItem("key") || "";
+addEventListener("hashchange", () => { if (location.hash.length > 1) location.reload(); });       // neu gestartet, im selben Tab geöffnet
 
 async function call(method, path, data) {
   const q = method === "GET" && data ? "?" + new URLSearchParams(data) : "";
@@ -42,9 +43,9 @@ const left = s => s == null ? "" : s < 60 ? "noch unter 1 Minute" : `noch etwa $
 let conf = { langs: [], formats: [], settings: {} };
 const pick = { en: null, de: null, de2: null };
 let more = [];                          // Fassungen nach der zweiten: [{ path, name, track }]
-const LANE = { en: { title: "Referenz", hint: "Aus dieser Datei kommen Bild und Länge", pick: "Film mit dem guten Bild wählen" },
-               de: { title: "Anzupassende Fassung", hint: "Ihr Ton wird auf das Bild zugeschnitten", pick: "Fassung mit dem gewünschten Ton wählen" },
-               de2: { title: "Zweite Fassung", hint: "Füllt Szenen, die in der ersten fehlen", pick: "Zweite Fassung hinzufügen" } };
+const LANE = { en: { title: "Bild und Länge", role: "Referenz", hint: "Der Film mit dem guten Bild. Hierher ziehen oder klicken", pick: "Film wählen" },
+               de: { title: "Dieser Ton wird angepasst", role: "Anzupassende Fassung", hint: "Die Fassung mit dem gewünschten Ton. Hierher ziehen oder klicken", pick: "Tonquelle wählen" },
+               de2: { title: "Füllt fehlende Szenen", role: "Zweite Fassung", hint: "Füllt Szenen, die in der ersten fehlen", pick: "Weitere Fassung hinzufügen" } };
 const lang = {}, track = { en: 0, de: 0, de2: 0 };
 let nameTouched = false, dirTouched = false;
 
@@ -66,6 +67,23 @@ function filmstrip(w, f) {
   }
   return box;
 }
+// Der Ton als Hüllkurve: 120 Stichproben über die ganze Länge
+const waves = new Map();
+function levelsOf(path, rel) {
+  const k = path + "|" + rel;
+  if (!waves.has(k)) waves.set(k, get("levels", { path, track: rel }).then(r => r.levels, () => []));
+  return waves.get(k);
+}
+function soundstrip(f, rel) {
+  const box = h("span", { className: "wave", "aria-hidden": "true" });
+  levelsOf(f.path, rel).then(v => {
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${v.length * 5 || 5} 100`); svg.setAttribute("preserveAspectRatio", "none");
+    v.forEach((x, i) => { const r = document.createElementNS(NS, "rect"); for (const [a, b] of [["x", i * 5], ["width", 3], ["y", 50 - 48 * x], ["height", 96 * x]]) r.setAttribute(a, b); svg.append(r); });
+    box.append(svg);
+  });
+  return box;
+}
 function drawRuler(longest) {
   const step = [30, 60, 300, 600, 900, 1800, 3600].find(s => longest / s <= ($("ruler").clientWidth < 640 ? 4 : 10)) || 7200;
   $("ruler").replaceChildren(...Array.from({ length: longest ? Math.floor(longest * .97 / step) + 1 : 0 }, (_, i) => {
@@ -78,19 +96,19 @@ function drawLanes() {
   const both = !!(pick.en && pick.de), longest = Math.max(...["en", "de", "de2"].map(w => pick[w]?.duration || 0));
   for (const w of ["en", "de", "de2"]) {
     const f = pick[w], L = LANE[w], second = w === "de2";
-    const open = () => browse("file", `${L.title} wählen`, (f || pick.de || pick.en)?.dir || conf.last_dir, p => second ? chooseSecond(p) : choose(w, p));
-    const strip = f ? h("button", { type: "button", className: "strip", title: f.path, "aria-label": `${L.title}: ${f.name}. Andere Datei wählen`, onclick: open },
-      filmstrip(w, f), h("span", { className: "edge" }, f.name))
+    const open = () => browse("file", `${L.role} wählen`, (f || pick.de || pick.en)?.dir || conf.last_dir, p => second ? chooseSecond(p) : choose(w, p));
+    const strip = f ? h("button", { type: "button", className: "strip", title: f.path, "aria-label": `${L.role}: ${f.name}. Andere Datei wählen`, onclick: open },
+      w === "en" && f.video ? filmstrip(w, f) : soundstrip(f, track[w]))
       : h("button", { type: "button", className: "strip blank", onclick: open }, h("strong", {}, L.pick), h("span", {}, L.hint));
     if (f) strip.style.width = `${Math.max(5, f.duration / longest * 100)}%`;
     const plate = h("div", { className: "plate" }, second && !f ? null : h("h3", {}, L.title));
     if (f) {
-      plate.append(h("p", { className: "soft" }, [clock(f.duration), f.video || "nur Ton"].join(", ")));
-      if (!second) plate.append(h("select", { "aria-label": `Sprache: ${L.title}`, onchange: e => { lang[w] = e.target.value; suggest(); } },
+      plate.append(h("p", { className: "name", title: f.path }, f.name), h("p", { className: "soft" }, [clock(f.duration), f.video || "nur Ton"].join(", ")));
+      if (!second) plate.append(h("select", { "aria-label": `Sprache: ${L.role}`, onchange: e => { lang[w] = e.target.value; suggest(); } },
         ...conf.langs.map(([c, n]) => h("option", { value: c, selected: c === lang[w] }, n))));
-      if (f.audio.length > 1) plate.append(h("select", { "aria-label": `Tonspur: ${L.title}`, onchange: e => { track[w] = +e.target.value; if (!second) { project = null; drawProject(); drawTech(); } } },
+      if (f.audio.length > 1) plate.append(h("select", { "aria-label": `Tonspur: ${L.role}`, onchange: e => { track[w] = +e.target.value; if (!second) { project = null; drawTech(); } drawLanes(); } },
         ...f.audio.map(a => h("option", { value: a.rel, selected: a.rel === track[w] }, "Tonspur " + a.text))));
-      if (second) plate.append(h("button", { type: "button", onclick: () => { pick.de2 = null; drawLanes(); suggest(); } }, "Zweite Fassung entfernen"));
+      if (second) plate.append(h("button", { type: "button", onclick: () => { pick.de2 = null; drawLanes(); suggest(); } }, "Entfernen"));
       if (w === "de" && f.audio.length > 1) plate.append(h("details", { className: "also" }, h("summary", {}, "Weitere Tonspuren mitnehmen"), ...f.audio.filter(a => a.rel !== track.de).map(a =>
         h("label", {}, h("input", { type: "checkbox", checked: extraDe.has(a.rel), onchange: e => { extraDe[e.target.checked ? "add" : "delete"](a.rel); } }), " " + a.text))));
       if (f.parts?.length) plate.append(h("button", { type: "button", title: f.parts.join(", "), onclick: async e => {
@@ -109,7 +127,8 @@ function drawLanes() {
   $("more-box").hidden = !both || !pick.de2;
   $("more").replaceChildren(...more.map((m, i) => h("li", {}, `${i + 3}. Fassung: ${m.name} `, h("button", { type: "button", className: "quiet", onclick: () => { more.splice(i, 1); drawLanes(); } }, "Entfernen"))));
   $("lane-de2").hidden = !both;
-  $("facts").hidden = $("simple").hidden = $("setup").hidden = $("go").hidden = !both;
+  drawRefSubs();
+  $("facts").hidden = $("setup").hidden = $("go").hidden = !both;
   drawView();
   drawRuler(longest);
   drawProject();
@@ -132,23 +151,55 @@ async function chooseSecond(path) {
   drawLanes();
   suggest();
 }
-// Jede Zeile der Einstellungen nennt, was gerade gilt
-// Einfache Ansicht: zwei Dateien, ein Knopf. Gefragt wird nur, was DubSplice nicht selbst herausfindet
-const simpleView = () => localStorage.getItem("view") !== "full";
+// Untertitel der Referenz, die sich für eingefügte Stellen eignen
+function drawRefSubs() {
+  const subs = (pick.en?.tracks || []).filter(t => t.kind === "sub"), was = $("subs_track").value;
+  $("subs_track").replaceChildren(...subs.map(t => h("option", { value: t.rel }, [t.text, conf.langs.find(l => l[0] === t.lang)?.[1], t.title].filter(Boolean).join(", "))));
+  if (subs.some(t => String(t.rel) === was)) $("subs_track").value = was;
+  $("subs_mode").querySelector("[value=track]").disabled = !subs.length;
+  if ($("subs_mode").value === "track" && !subs.length) $("subs_mode").value = "none";
+}
+// Übliche Einstellungen oder alle. Selten Gebrauchtes, das vom Üblichen abweicht, bleibt immer sichtbar
+const fewView = () => localStorage.getItem("view") !== "full";
 const extraDe = new Set();
 function drawView() {
-  document.body.dataset.view = simpleView() ? "simple" : "full";
-  $("view").textContent = simpleView() ? "Alle Einstellungen zeigen" : "Nur das Nötige zeigen"; $("view").setAttribute("aria-expanded", String(!simpleView()));
-  const tv = document.querySelector("input[name=tv]:checked").value === "1";
-  $("simple-tv").hidden = !simpleView() || !pick.de || pick.de.tv !== null;
+  document.body.dataset.view = fewView() ? "few" : "all";
+  $("view-few").setAttribute("aria-pressed", String(fewView())); $("view-all").setAttribute("aria-pressed", String(!fewView()));
+  const tv = document.querySelector("input[name=tv]:checked").value === "1", mode = $("subs_mode").value;
+  $("simple-tv").hidden = !pick.en || !pick.de || pick.de.tv !== null;      // gefragt wird nur, was DubSplice nicht selbst herausfindet
   $("simple-tv-yes").setAttribute("aria-pressed", String(tv)); $("simple-tv-no").setAttribute("aria-pressed", String(!tv));
-  $("simple-text").hidden = !simpleView();
+  $("subs-auto").hidden = mode !== "auto"; $("subs-track").hidden = mode !== "track"; $("subs-file").hidden = mode !== "file";
+  const rates = conf.bitrates?.[$("fmt").value] || [], was = $("bitrate").value;
+  if ($("bitrate").dataset.for !== $("fmt").value) {
+    $("bitrate").dataset.for = $("fmt").value;
+    $("bitrate").replaceChildren(h("option", { value: "" }, "Automatisch"), ...rates.map(b => h("option", { value: b }, b.replace("k", " kbit/s"))));
+    $("bitrate").value = rates.includes(was) ? was : "";
+  }
+  $("bitrate").disabled = !rates.length;
+  for (const e of document.querySelectorAll(".f.x")) {
+    const c = e.querySelector("select, input"), usual = conf.usual?.[c?.id];
+    e.classList.toggle("set", c && (c.type === "checkbox" ? c.checked !== !!usual : usual !== undefined ? String(c.value) !== String(usual) : !!c.value && c.value !== "0"));
+  }
 }
-$("view").addEventListener("click", () => { localStorage.setItem("view", simpleView() ? "full" : "simple"); drawView(); });
-for (const [id, v] of [["simple-tv-yes", 1], ["simple-tv-no", 0]]) $(id).addEventListener("click", () => { document.querySelector(`input[name=tv][value="${v}"]`).checked = true; drawView(); summary(); });
+for (const [id, v] of [["view-few", "few"], ["view-all", "full"]]) $(id).addEventListener("click", () => { localStorage.setItem("view", v); drawView(); });
+for (const [id, v] of [["simple-tv-yes", 1], ["simple-tv-no", 0]]) $(id).addEventListener("click", () => { document.querySelector(`input[name=tv][value="${v}"]`).checked = true; summary(); });
+// Suche über alle Gruppen, in Name und Erklärung, nicht in den Auswahllisten
+const said = f => [...f.childNodes].filter(e => !e.matches?.("select, .with-button")).map(e => e.textContent).join(" ");
+$("seek").addEventListener("input", () => {
+  const words = $("seek").value.toLowerCase().split(/\s+/).filter(Boolean);
+  $("setup").classList.toggle("seeking", !!words.length);
+  let n = 0;
+  for (const p of document.querySelectorAll(".fs")) {
+    let here = 0;
+    for (const f of p.querySelectorAll(".f")) { const hit = !words.length || words.every(w => (said(f) + p.dataset.title).toLowerCase().includes(w)); f.classList.toggle("miss", !hit); if (hit && !f.hidden) here++; }
+    p.classList.toggle("empty", !here); n += here;
+  }
+  $("seek-none").hidden = n > 0;
+});
+$("seek").addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); if (e.key === "Escape") { $("seek").value = ""; $("seek").dispatchEvent(new Event("input")); } });
 function summary() {
   if ($("setup").hidden) return;
-  drawProfiles();
+  drawProfiles(); drawView();
   const text = id => $(id).selectedOptions[0]?.textContent || "", list = (...x) => x.filter(Boolean).join(", ");
   const mkv = $("mux_mkv").checked, n = sub => tracks.filter(t => t.on && (t.kind === "sub") === sub).length;
   $("sum-file").textContent = $("out_name").value || "Name wird vorgeschlagen";
@@ -159,15 +210,15 @@ function summary() {
     shift && `${Math.abs(shift)} ms ${shift > 0 ? "später" : "früher"}`);
   $("sum-check").textContent = list(document.querySelector("input[name=tv]:checked").value === "1" ? "TV-Aufnahme" : "Keine TV-Aufnahme",
     $("sensitivity").value === "tolerant" && "tolerant", $("review").checked ? "mit Kontrolle" : "ohne Kontrolle");
-  $("simple-text").textContent = `Bild und Länge aus der Referenz, Ton aus der anderen Fassung. ${$("review").checked ? "Vor dem Schreiben zeigt dir DubSplice unsichere Stellen." : "Läuft ohne Rückfragen durch."} Übrige Einstellungen: ${[$("sum-tracks"), $("sum-sound")].map(e => e.textContent).join(", ")}.`;
+  $("sum-speech").textContent = list(text("whisper_model").replace(/ \(.*/, ""), $("speech_cuts").checked && "Pausen beachten", { auto: "Untertitel automatisch", track: "Untertitel der Referenz", file: "eigene Untertitel" }[$("subs_mode").value]);
   $("will").replaceChildren("Schreibt ", h("strong", {}, ($("out_name").value || "die neue Datei") + (mkv ? "." + $("container").value : "")), ` nach ${$("out_dir").value || "…"}`, conf.pace && pick.en ? `, dauert etwa ${Math.max(1, Math.round(pick.en.duration * conf.pace / 60))} Minuten` : "");
 }
 for (const t of ["input", "change"]) $("new").addEventListener(t, summary);
 // ---------------------------------------------------------------- Profile: alles, was nicht vom einzelnen Film abhängt
-const profileNow = () => ({ ...Object.fromEntries([...SELECTS.map(k => [k, $(k).value]), ...BOXES.map(k => [k, $(k).checked])]),
+const profileNow = () => ({ ...Object.fromEntries([...SELECTS.map(k => [k, $(k).value]), ...BOXES.map(k => [k, $(k).checked]), ...NUMS.map(k => [k, +$(k).value])]),
   release: $("rules-on").checked ? { group: $("r-group").value, template: $("r-template").value } : null });
 // Vergleichbar machen: ein Profil gilt nur als gewählt, solange alles noch so eingestellt ist
-const same = v => { const n = profileNow(); return Object.entries(v).every(([k, x]) => JSON.stringify(k === "release" && x && !x.template ? { ...x, template: conf.release.template } : x) === JSON.stringify(n[k])); };
+const same = v => { const n = profileNow(); return Object.entries(v).filter(([k]) => k in n).every(([k, x]) => JSON.stringify(k === "release" && x && !x.template ? { ...x, template: conf.release.template } : x) === JSON.stringify(n[k])); };
 function drawProfiles() {
   const names = Object.keys(conf.profiles), cur = names.find(n => same(conf.profiles[n])) || "";
   $("profile").replaceChildren(h("option", { value: "" }, names.length ? "Eigene Einstellungen" : "Noch keine Profile"), ...names.map(n => h("option", { value: n, selected: n === cur }, n)));
@@ -180,7 +231,7 @@ $("profile").addEventListener("input", e => {
   e.stopPropagation();
   const v = conf.profiles[$("profile").value];
   if (!v) return;
-  for (const [k, x] of Object.entries(v)) if (k !== "release") { if (typeof x === "boolean") $(k).checked = x; else $(k).value = x; }
+  for (const [k, x] of Object.entries(v)) if (k !== "release" && $(k)) { if (typeof x === "boolean") $(k).checked = x; else $(k).value = x; if (k === "fmt") drawView(); }
   $("rules-on").checked = !!v.release;
   if (v.release) { $("r-group").value = v.release.group; $("r-template").value = v.release.template || conf.release.template; }
   resetTracks();
@@ -290,7 +341,7 @@ async function openProject(path) {
 async function choose(w, path) {
   const f = await get("inspect", { path });
   pick[w] = f;
-  project = null;
+  project = null; mkvIds = [];
   if (w === "de") extraDe.clear();
   if (w === "en") resetTracks();
   track[w] = (f.audio.find(a => a.lang === lang[w]) || f.audio[0]).rel;
@@ -307,12 +358,14 @@ async function choose(w, path) {
 let techNo = 0;
 async function drawTech() {
   const no = ++techNo, both = pick.en && pick.de;
-  $("tech").hidden = true; $("tech-notes").replaceChildren();
+  $("tech").hidden = true; $("tech-swap").replaceChildren();
   if (!both) return;
   const t = await get("tech", source()).catch(() => null);
   if (!t || no !== techNo) return;
   $("tech").hidden = false;
-  $("tech-notes").replaceChildren(...t.notes.map(n => h("li", {}, n, /vertauscht/.test(n) ? h("button", { type: "button", onclick: attempt(swap) }, "Rollen tauschen") : null)));
+  const wrong = n => /vertauscht/.test(n);        // nur das verlangt eine Handlung, der Rest steht zugeklappt
+  $("tech-swap").replaceChildren(...t.notes.filter(wrong).map(n => h("li", { className: "row" }, n, h("button", { type: "button", onclick: attempt(swap) }, "Rollen tauschen"))));
+  $("tech-notes").replaceChildren(...t.notes.filter(n => !wrong(n)).map(n => h("li", {}, n)));
   $("tech-table").replaceChildren(h("thead", {}, h("tr", {}, h("th", {}), h("th", {}, "Referenz"), h("th", {}, "Anzupassende Fassung"))),
     h("tbody", {}, ...t.rows.map(r => h("tr", { className: r.same ? "same" : "" }, h("td", {}, r.label), h("td", {}, r.a), h("td", {}, r.b)))));
 }
@@ -367,8 +420,12 @@ $("out_dir").addEventListener("input", e => { dirTouched = e.target.value !== ""
 $("pick-dir").addEventListener("click", () => browse("dir", "Zielordner wählen", $("out_dir").value || conf.last_dir,
   p => { $("out_dir").value = p; dirTouched = true; }));
 
-const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "boost", "restore", "dynamics", "container"];
-const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "azimuth"];
+const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "boost", "restore", "dynamics", "container", "bitrate", "err_mode", "whisper_model", "whisper_device"];
+const NUMS = ["sample_rate", "xfade_ms", "maxshift_min", "speech_ext_s", "extra_gain_db"];
+// Gilt nur für den einen Film und wird nach dem Start geleert
+const ONCE = ["video_path", "mkv_title", "track_title", "subs_file", "subs_langs"];
+const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "azimuth",
+  "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "debug"];
 for (const [id, which] of [["hear-before", "vorher"], ["hear-after", "nachher"]]) $(id).addEventListener("click", async ev => {
   const b = ev.currentTarget;
   $("form-error").textContent = "";
@@ -395,6 +452,9 @@ async function begin(clip) {
   if (pick.de2) { d.de2_path = pick.de2.path; d.de2_track = track.de2; d.de_more = more.map(m => ({ path: m.path, track: m.track })); }
   for (const k of SELECTS) d[k] = $(k).value;
   for (const k of BOXES) d[k] = $(k).checked;
+  for (const k of NUMS) d[k] = +$(k).value;
+  for (const k of ONCE) d[k] = $(k).value.trim();
+  d.subs_track = $("subs_track").value; d.mkv_ids = mkvIds;
   if (project) d.project_file = project.path;
   d.adj_subs = $("adj_subs").value; d.adj_srt = $("adj_srt").value.trim(); d.keep_langs = $("keep_langs").value;
   d.extra_tracks = [...extraDe]; d.shift_ms = $("shift_ms").value; d.channel_map = $("channel_map").value; d.release = release();
@@ -411,17 +471,55 @@ async function begin(clip) {
     drawTech();
     resetTracks();
     $("shift_ms").value = 0; $("adj_srt").value = $("channel_map").value = "";
+    for (const k of ONCE) $(k).value = "";
+    mkvIds = [];
+    if (["track", "file"].includes($("subs_mode").value)) $("subs_mode").value = "none";
     for (const k of RULES) if (!["group", "template"].includes(k)) $("r-" + k).value = "";
     nameTouched = dirTouched = false;
     $("out_name").value = $("out_dir").value = $("tv-hint").textContent = "";
     conf.last_dir = (await get("config")).last_dir;
     drawLanes();
-    openTab(TABS[0]);
     await poll();
     openMode("jobs");
   } catch (e) { $("form-error").textContent = e.message; }
   finally { $("start").disabled = $("clip").disabled = false; }
 }
+
+// ---------------------------------------------------------------- Namenssuche
+let mkvIds = [];
+async function findName(q) {
+  $("names-text").textContent = "Sucht …"; $("names-hits").replaceChildren(); $("names-pick").hidden = true;
+  try {
+    const r = await get("name_find", { en_path: pick.en.path, de_path: pick.de.path, ...q });
+    $("names-q").value = r.q; $("names-year").value = r.year; $("names-kind").value = r.kind;
+    $("names-text").textContent = [r.hits.length ? "" : "Nichts gefunden.", ...r.notes].filter(Boolean).join(" ");
+    $("names-hits").replaceChildren(...r.hits.map((c, i) => row("", c.label, c.source, () => pickTitle(i, c))));
+  } catch (e) { $("names-text").textContent = e.message; }
+}
+async function pickTitle(i, c) {
+  const box = $("names-pick"), out = h("div", {}), ask = { i, en_path: pick.en.path, de_path: pick.de.path, de_track: track.de, fmt: $("fmt").value, channels: $("channels").value, adj_lang: lang.de, keep_orig: $("keep_orig").checked };
+  const show = async ep => {
+    try {
+      const r = await get("name_pick", { ...ask, ep });
+      out.replaceChildren(h("ul", {}, ...[...new Set(r.names)].map(n => row("dir", n, "Übernehmen", () => {
+        $("out_name").value = n; nameTouched = true; $("mkv_title").value = r.title; mkvIds = r.ids; $("names").close(); summary();
+      }))));
+    } catch (e) { $("names-text").textContent = e.message; }
+  };
+  $("names-text").textContent = c.kind === "tv" ? "Folgen werden geladen …" : ""; box.hidden = false;
+  $("names-hits").replaceChildren(row("dir", c.label, c.source, () => findName({ q: $("names-q").value, year: $("names-year").value, kind: $("names-kind").value })));
+  if (c.kind !== "tv") { box.replaceChildren(h("p", {}, "So könnte die Datei heißen:"), out); return show(""); }
+  try {
+    const r = await get("name_episodes", { i });
+    $("names-text").textContent = r.episodes.length ? "" : "Zu dieser Serie gibt es dort keine Folgenliste.";
+    const s = h("select", { "aria-label": "Folge", onchange: e => show(e.target.value) }, h("option", { value: "" }, "Folge wählen"), ...r.episodes.map((t, k) => h("option", { value: k, selected: k === r.best }, t)));
+    box.replaceChildren(s, out);
+    if (r.best !== null) show(r.best);
+  } catch (e) { $("names-text").textContent = e.message; }
+}
+$("name-open").addEventListener("click", () => { $("names").showModal(); findName({}); });
+$("names-close").addEventListener("click", () => $("names").close());
+$("names-form").addEventListener("submit", e => { e.preventDefault(); findName({ q: $("names-q").value, year: $("names-year").value, kind: $("names-kind").value }); });
 
 // ---------------------------------------------------------------- Dateiauswahl
 let browseDone = null, browseKind = "file", here = "";
@@ -524,31 +622,51 @@ $("files-close").addEventListener("click", () => dvdBusy ? stopDvd() : $("files"
 
 // ---------------------------------------------------------------- Ergebnis-Spur
 const NS = "http://www.w3.org/2000/svg";
-function cutLane(segs, dur, refName, adjName, marks = []) {
-  const svg = document.createElementNS(NS, "svg"), W = 1000;
-  const rect = (a, b, cls, min) => {
-    const r = document.createElementNS(NS, "rect"), w = Math.max(min, (b - a) / dur * W);
-    r.setAttribute("x", Math.min(a / dur * W, W - w)); r.setAttribute("width", w); r.setAttribute("height", 40); r.setAttribute("class", cls);
-    return r;
-  };
-  svg.setAttribute("viewBox", `0 0 ${W} 40`); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("class", "cut");
-  svg.setAttribute("role", "img");
+function cutLane(segs, dur, refName, adjName, marks = [], wave = null) {
   const sum = s => segs.filter(x => x.src === s).reduce((n, x) => n + x.b - x.a, 0);
   const parts = [["de", adjName], ["alt", `${adjName} aus der zweiten Fassung`], ["en", refName], ["sil", "Stille"]].filter(([s]) => sum(s) > 0);
-  svg.setAttribute("aria-label", "Zusammensetzung: " + parts.map(([s, n]) => `${n} ${clock(sum(s))}`).join(", "));
-  // kurze Stücke zuletzt und mindestens sichtbar breit zeichnen
-  for (const s of [...segs].sort((x, y) => (y.b - y.a) - (x.b - x.a))) svg.append(rect(s.a, s.b, s.src, 2));
+  const c = h("canvas", { role: "img", "aria-label": "Zusammensetzung: " + parts.map(([s, n]) => `${n} ${clock(sum(s))}`).join(", ") });
+  let levels = [];
+  const paint = () => {
+    const D = devicePixelRatio, w = c.width = Math.round(c.clientWidth * D), y = c.height = Math.round(c.clientHeight * D), g = c.getContext("2d"), css = getComputedStyle(document.documentElement);
+    if (!w) return;
+    const col = k => css.getPropertyValue(k).trim(), X = t => t / dur * w;
+    const hatch = document.createElement("canvas"); hatch.width = hatch.height = 7 * D;
+    const q = hatch.getContext("2d"); q.fillStyle = col("--pick"); q.fillRect(0, 0, 7 * D, 7 * D); q.strokeStyle = col("--soft"); q.lineWidth = 1.6 * D;
+    for (const o of [-7, 0, 7]) { q.beginPath(); q.moveTo((o - 1) * D, 8 * D); q.lineTo((o + 8) * D, -1 * D); q.stroke(); }
+    const fill = { de: col("--track"), alt: col("--mid-track"), en: g.createPattern(hatch, "repeat"), sil: col("--line") };
+    // Schräge an jeder Grenze, höchstens so breit, wie die Stücke daneben erlauben
+    const lean = segs.map((s, i) => i ? Math.min(y * .22, (X(s.b) - X(s.a)) * .45, (X(segs[i - 1].b) - X(segs[i - 1].a)) * .45) : 0); lean.push(0);
+    segs.forEach((s, i) => { if (X(s.b) - X(s.a) < 2 * D) return; g.fillStyle = fill[s.src]; g.beginPath(); g.moveTo(X(s.a) + lean[i], 0); g.lineTo(X(s.b) + lean[i + 1], 0); g.lineTo(X(s.b) - lean[i + 1], y); g.lineTo(X(s.a) - lean[i], y); g.fill(); });
+    if (levels.length) { g.fillStyle = col("--wave"); g.globalCompositeOperation = "source-atop";
+      const n = Math.min(levels.length * 2, Math.floor(w / (4 * D)));
+      for (let k = 0; k < n; k++) { const t = (k + .5) / n * dur, s = segs.find(x => t < x.b); if (!s || s.src === "en" || s.src === "sil") continue;
+        const p = (k + .5) / n * levels.length - .5, a = levels[Math.max(0, Math.floor(p))], b = levels[Math.min(levels.length - 1, Math.floor(p) + 1)], v = (a + (b - a) * (p - Math.floor(p))) * (k % 2 ? .82 : 1), bh = y * .84 * v;
+        g.fillRect(k / n * w, (y - bh) / 2, w / n * .58, bh); }
+      g.globalCompositeOperation = "source-over"; }
+    g.strokeStyle = col("--sheet"); g.lineWidth = 3 * D;
+    segs.forEach((s, i) => { if (lean[i] > 2 * D) { g.beginPath(); g.moveTo(X(s.a) + lean[i] * 1.1, -y * .05); g.lineTo(X(s.a) - lean[i] * 1.1, y * 1.05); g.stroke(); } });
+    segs.forEach(s => { if (X(s.b) - X(s.a) < 2 * D && s.src !== "de") { g.fillStyle = col("--soft"); g.fillRect(X(s.a), 0, Math.max(D, X(s.b) - X(s.a)), y); } });      // zu schmal zum Schrägstellen
+  };
+  new ResizeObserver(paint).observe(c);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint);
+  if (wave) new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); wave().then(v => { levels = v; paint(); }); } }).observe(c);
+  const box = h("div", { className: "cut" }, c);
   for (const m of marks) {
-    const r = rect(m.a, m.b, "mark", 6);
-    if (m.title) { const t = document.createElementNS(NS, "title"); t.textContent = `${clock(m.a)}: ${m.title}`; r.append(t); }
-    svg.append(r);
+    const b = h("button", { type: "button", className: "mark", title: `${clock(m.a)}: ${m.title || ""}`, "aria-label": `${clock(m.a)}: ${m.title || "Stelle"}`, tabIndex: -1 });
+    b.style.left = `${m.a / dur * 100}%`; b.style.width = `${(m.b - m.a) / dur * 100}%`;
+    box.append(b);
   }
-  return [h("div", { className: "cutstrip" }, svg), h("div", { className: "key" }, ...parts.map(([s, n]) => h("span", { className: s }, `${n} ${clock(sum(s), sum(s) < 60)}`)))];
+  return [box, h("div", { className: "key" }, ...parts.map(([s, n]) => h("span", { className: s }, `${n} ${clock(sum(s), sum(s) < 60)}`)), marks.length ? h("span", { className: "you" }, "Zum Anhören") : null)];
 }
 const coarse = ([n, all]) => n ? h("p", { className: "light gelb" }, (n === all ? "Der Feinabgleich hat bei keinem Stück gegriffen." :
   `Der Feinabgleich hat bei ${n} von ${all} Stücken nicht gegriffen.`) + " Der Ton kann dort hörbar neben dem Bild liegen, bitte Dialoge prüfen.") : null;
 
 // ---------------------------------------------------------------- Aufträge
+// Was ist gemacht, was läuft, was kommt noch?
+const lasted = s => s < 1 ? "" : s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min`;
+const stepList = p => h("ol", { className: "steps" }, ...(p?.steps || []).map(([name, state, secs]) => h("li", { className: { fertig: "done", "läuft": "now", offen: "open", "entfällt": "skip" }[state] },
+  h("span", {}, name, h("span", { className: "hush" }, `, ${state}`)), h("small", {}, state === "fertig" ? lasted(secs) : state === "läuft" ? `${Math.round((p.step_frac || 0) * 100)} %` : state === "entfällt" ? "entfällt" : ""))));
 const act = (label, path, data, cls = "") => h("button", { type: "button", className: cls, onclick: attempt(async () => { banner(""); await post(path, data); await poll(); }) }, label);
 function drawJob(j) {
   const li = h("li", {}, h("h3", {}, j.name), h("p", { className: "soft" }, `Ton aus ${j.adj}, passend zu ${j.ref}`));
@@ -556,7 +674,7 @@ function drawJob(j) {
   if (j.status === "läuft") {
     const p = j.progress;
     li.append(h("progress", { max: 1, value: p ? p.overall : 0, "aria-label": "Fortschritt" }),
-      h("p", {}, p ? `${Math.round(p.overall * 100)} %: ${p.step}` : "Startet …", " ", h("span", { className: "soft" }, p ? [p.detail, left(p.eta_total)].filter(Boolean).join(", ") : "")));
+      h("p", {}, p ? `${Math.round(p.overall * 100)} %: ${p.step}` : "Startet …", " ", h("span", { className: "soft" }, p ? [p.detail, left(p.eta_total)].filter(Boolean).join(", ") : "")), stepList(p));
     row.append(h("button", { type: "button", onclick: attempt(async () => { if (confirm("Diesen Auftrag abbrechen?")) await post("cancel", { job: j.id }); }) }, "Auftrag abbrechen"));
   } else {
     if (j.status === "Fehler" && j.why) li.append(h("p", { className: "error" }, `Fehlgeschlagen: ${j.why.title}.`), h("p", {}, `${j.why.cause} ${j.why.advice}`),
@@ -884,7 +1002,7 @@ function drStrip(r, play) {
   const c = h("canvas", { className: "dr-strip", title: "Stelle anklicken und anhören" }), css = getComputedStyle(document.documentElement);
   const paint = () => {
     const w = c.width = c.clientWidth * devicePixelRatio, y = c.height = c.clientHeight * devicePixelRatio, g = c.getContext("2d"), s = w / p.length;
-    p.forEach((v, i) => { if (v === null) return; g.fillStyle = css.getPropertyValue({ "grün": "--good", gelb: "--mid", rot: "--bad" }[mark(v)]).trim() || "gray"; g.fillRect(i * s, y * (1 - v / 100), Math.max(1, s), y * v / 100); });
+    p.forEach((v, i) => { if (v === null) return; g.fillStyle = css.getPropertyValue({ "grün": "--soft", gelb: "--sig", rot: "--bad" }[mark(v)]).trim() || "gray"; g.fillRect(i * s, y * (1 - v / 100), Math.max(1, s), y * v / 100); });
   };
   c.addEventListener("click", e => play(Math.floor(e.offsetX / c.clientWidth * p.length) * r.scenes.step));
   new ResizeObserver(paint).observe(c);
@@ -892,8 +1010,8 @@ function drStrip(r, play) {
   const l = h("canvas", { className: "dr-strip", title: "Stelle anklicken und anhören" }), a = r.scenes.level || [], o = r.scenes.level_orig || [];
   const paintLevel = () => {
     const w = l.width = l.clientWidth * devicePixelRatio, y = l.height = l.clientHeight * devicePixelRatio, g = l.getContext("2d"), s = w / a.length, up = v => y * (1 - Math.max(0, Math.min(1, (v + 60) / 55)));
-    g.fillStyle = css.getPropertyValue("--adj").trim() || "gray"; a.forEach((v, i) => g.fillRect(i * s, up(v), Math.max(1, s), y));
-    g.strokeStyle = css.getPropertyValue("--ref").trim() || "red"; g.lineWidth = 1.5 * devicePixelRatio; g.beginPath(); o.forEach((v, i) => g[i ? "lineTo" : "moveTo"]((i + .5) * s, up(v))); g.stroke();
+    g.fillStyle = css.getPropertyValue("--soft").trim() || "gray"; a.forEach((v, i) => g.fillRect(i * s, up(v), Math.max(1, s), y));
+    g.strokeStyle = css.getPropertyValue("--bad").trim() || "red"; g.lineWidth = 1.5 * devicePixelRatio; g.beginPath(); o.forEach((v, i) => g[i ? "lineTo" : "moveTo"]((i + .5) * s, up(v))); g.stroke();
   };
   l.addEventListener("click", e => play(Math.floor(e.offsetX / l.clientWidth * a.length) * r.scenes.step));
   if (a.length) new ResizeObserver(paintLevel).observe(l);
@@ -987,12 +1105,9 @@ function drawDoctor(r) {
   const c = r.changes, news = c ? h("p", {}, `Seit der letzten Prüfung (${c.was} Punkte): ` + ([...c.new.map(t => `neu „${t}“`), ...c.gone.map(t => `nicht mehr da „${t}“`)].join(", ") || "nichts Neues") + ".") : "";
   const { box, play } = clipBox((t, which, ear) => get("doctor_clip", { t, which, ...ear }), [...r.tracks].sort((a, b) => (b[0] === r.dub) - (a[0] === r.dub)), (t, which) => get("spectrum", { t, which }));      // dieselbe Stelle in jeder Sprache der Datei
   $("dr-result").replaceChildren(
-    h("h3", {}, r.name),
-    h("p", { className: "dr-total" }, h("strong", { className: "light " + mark(r.total) }, `${r.total} von 100`), ` ${r.grade}. `,
-      h("span", { className: "soft" }, r.orig_name ? `${r.dub_name} verglichen mit ${r.orig_name}` : r.dub_name)),
-    h("table", { className: "dr-parts" }, h("tbody", {}, ...r.parts.map(p => h("tr", {}, h("th", { scope: "row" }, p.name),
-      h("td", { className: "light " + mark(p.points) }, p.points === null ? "–" : String(p.points)),
-      h("td", {}, h("progress", { className: mark(p.points), max: 100, value: p.points || 0, "aria-hidden": "true" })), h("td", {}, p.text))))),
+    h("div", { className: "dr-head" }, h("div", {}, h("h2", {}, r.name), h("p", { className: "soft" }, r.orig_name ? `${r.dub_name} verglichen mit ${r.orig_name}` : r.dub_name)),
+      h("p", { className: "dr-total" }, h("span", { className: "soft" }, r.grade + " "), h("strong", {}, String(r.total)), h("span", { className: "hush" }, " von 100"))),
+    h("ul", { className: "marks" }, ...r.parts.map(p => { const e = h("li", {}, h("strong", { className: "num" }, p.points === null ? "–" : String(p.points)), h("span", {}, p.name), h("small", {}, p.text)); e.style.setProperty("--v", `${p.points || 0}%`); return e; })),
     news, state,
     r.can_repair ? h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: attempt(async () => { await post("repair"); await poll(); openMode("jobs"); }) }, "Beheben"),
       h("span", { className: "soft" }, "Richtet die Synchronspur neu am Originalton aus und füllt Aussetzer. Der Film bleibt, das Ergebnis liegt daneben.")) : "",
@@ -1068,15 +1183,17 @@ $("vs-go").addEventListener("click", async () => {
 addEventListener("resize", () => drawRuler(Math.max(pick.en?.duration || 0, pick.de?.duration || 0)));
 
 // ---------------------------------------------------------------- Ansichten und Reiter
-const MODES = ["adapt", "jobs", "compare", "collection"];
+const MODES = ["adapt", "jobs", "compare", "collection", "program"];
 function openMode(m) {
   document.body.dataset.mode = m;
   for (const x of MODES) $("mode-" + x).toggleAttribute("aria-current", false);
   $("mode-" + m).setAttribute("aria-current", "page");
   if (m === "jobs") attempt(drawPast)();
+  if (m === "program") cacheSize();
   scrollTo({ top: 0 });
 }
 for (const m of MODES) $("mode-" + m).addEventListener("click", () => openMode(m));
+$("live").addEventListener("click", () => openMode("jobs"));
 $("resume").addEventListener("click", attempt(async () => { await post("resume"); await poll(); }));
 
 async function drawPast() {
@@ -1093,7 +1210,7 @@ async function drawPast() {
     count();
     const li = h("li", {}, h("div", {}, h("h3", {}, x.name), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}`),
       h("p", {}, h("span", { className: "light " + x.light }, { grün: "Gut", gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), `: ${x.why}`)),
-      h("div", {}, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name, spots), box),
+      h("div", {}, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name, spots, x.there && !x.clip ? () => levelsOf(x.path, 0) : null), box),
       x.diag.length ? h("details", { open: x.diag.some(d => d.level === "Bitte handeln") }, h("summary", {}, "Ursachen und Empfehlungen ", state),
         h("dl", { className: "diag" }, ...x.diag.flatMap(d => [h("dt", {}, h("span", { className: "lv " + d.level.split(" ").pop() }, d.level), " ", d.title),
           h("dd", {}, where(d), d.cause ? h("p", {}, "Ursache: " + d.cause) : null, d.advice ? h("p", {}, "Was tun: " + d.advice) : null, issueBox(d, { id: x.id }, count))]))) :
@@ -1137,7 +1254,7 @@ document.addEventListener("drop", attempt(async e => {
   }
   banner(`„${f.name}“ wurde nicht gefunden. Aus Sicherheitsgründen verrät der Browser nicht, wo die Datei liegt. Wähle sie bitte über den Dateidialog.`);
 }));
-// Kurzhilfen: erscheinen beim Verweilen mit der Maus und für Vorleseprogramme
+// Kurzhilfen: stehen unter der Einstellung und gelten auch für Vorleseprogramme
 for (const [id, t] of Object.entries({
   speech_cuts: "Legt Schnitte dorthin, wo gerade niemand spricht.", dialog_check: "Vergleicht am Schluss, wann im Original und in der neuen Spur gesprochen wird.",
   video_match: "Vergleicht die Bilder beider Fassungen. Macht das Zuordnen deutlich sicherer.", sensitivity: "Tolerant nimmt mehr Unterschiede hin, etwa bei alten Filmen mit schwankender Geschwindigkeit.",
@@ -1148,14 +1265,19 @@ for (const [id, t] of Object.entries({
   channel_map: "Gilt nur für diesen Film.", manifest: "Eine JSON-Datei mit Quellen, Einstellungen, jedem Stück der Spur und allen Änderungen. Ohne Ordnernamen.",
   checksum: "Damit lässt sich später prüfen, ob die Datei noch unverändert ist.", film_folder: "Legt im Zielordner einen Unterordner mit Titel und Jahr an.",
   container: "MP4 nimmt nicht alles auf, zum Beispiel keine Bild-Untertitel.", review: "Hält vor dem Schreiben an und zeigt Stellen, bei denen DubSplice unsicher ist.",
-  keep_langs: "Kürzel mit Komma, zum Beispiel de,en. Leer heißt: alle Spuren bleiben.", shift_ms: "Verschiebt die ganze neue Tonspur. Positiv heißt später." })) {
-  const e = $(id); e.title = t; e.setAttribute("aria-description", t); if (e.type === "checkbox") e.parentElement.title = t;
+  keep_pitch: "Sonst wird sie beim Angleichen des Tempos mitkorrigiert.", err_mode: "Nur bei TV-Aufnahmen.", whisper_model: "Größere Modelle hören genauer, brauchen aber deutlich länger und werden beim ersten Mal geladen.",
+  video_path: "Sie muss genauso lang sein wie die Referenz.", dub_subs: "Mit Spracherkennung, dauert einige Minuten und enthält Hörfehler.", azimuth: "Für Bandaufnahmen: links und rechts werden zeitgleich.",
+  maxshift_min: "So weit darf eine Szene in der anderen Fassung verschoben sein.", debug: "Hilft bei der Fehlersuche. Enthält Datei- und Ordnernamen.",
+ shift_ms: "Verschiebt die ganze neue Tonspur. Positiv heißt später." })) {
+  const e = $(id); e.setAttribute("aria-description", t); e.closest(".f").append(h("small", { "aria-hidden": "true" }, t));
 }
 // ---------------------------------------------------------------- Ganze Ordner und Medienserver
 for (const b of document.querySelectorAll("[data-pick]")) b.addEventListener("click", () => browse("dir", "Ordner wählen", $(b.dataset.pick).value || conf.last_dir, p => { $(b.dataset.pick).value = p; }));
+$("pick-subs").addEventListener("click", () => browse("text", "Untertitel-Datei wählen", pick.en?.dir || conf.last_dir, p => { $("subs_file").value = p; }));
+$("pick-video").addEventListener("click", () => browse("file", "Datei mit dem Bild wählen", pick.en?.dir || conf.last_dir, p => { $("video_path").value = p; summary(); }));
 $("pick-srt").addEventListener("click", () => browse("text", "Untertitel-Datei wählen", pick.de?.dir || conf.last_dir, p => { $("adj_srt").value = p; }));
 $("gentle").addEventListener("change", () => post("gentle", { on: $("gentle").checked }).catch(() => {}));
-const settingsNow = () => ({ ...profileNow(), ref_lang: lang.en, adj_lang: lang.de });
+const settingsNow = () => ({ ...profileNow(), subs_mode: $("subs_mode").value === "auto" ? "auto" : "none", ref_lang: lang.en, adj_lang: lang.de });
 $("fo-go").addEventListener("click", async () => {
   $("fo-error").textContent = ""; $("fo-result").replaceChildren(); $("fo-text").textContent = "Startet …";
   $("fo-go").disabled = true; $("fo-busy").hidden = $("fo-stop").hidden = false;
@@ -1198,9 +1320,33 @@ $("sv-kind").addEventListener("change", drawServer);
 $("sv-save").addEventListener("click", () => $("sv-url").value.trim() ? saveServer($("sv-url").value) : $("sv-text").textContent = "Gib zuerst die Adresse ein.");
 $("sv-drop").addEventListener("click", () => saveServer(""));
 const cacheSize = attempt(async () => { $("cache-size").textContent = `Belegt: ${size((await get("cache")).bytes)}`; });
-$("cachebox").addEventListener("toggle", e => { if (e.currentTarget.open) cacheSize(); });
+for (const k of ["deepl", "tmdb"]) $("save-" + k).addEventListener("click", attempt(async () => {
+  conf.keys = (await post("key", { kind: k, value: $("key-" + k).value })).keys;
+  $("key-text").textContent = conf.keys.includes(k) ? "Gespeichert." : "Gelöscht."; drawKeys();
+}));
+function drawKeys() { for (const k of ["deepl", "tmdb"]) { $("key-" + k).value = ""; $("key-" + k).placeholder = conf.keys.includes(k) ? "gespeichert, leer speichern löscht" : "nicht hinterlegt"; } }
 $("cache-clear").addEventListener("click", attempt(async () => { await post("cache_clear"); cacheSize(); }));
 $("pause").addEventListener("click", attempt(async e => { await post("pause", { on: e.currentTarget.getAttribute("aria-pressed") !== "true" }); await poll(); }));
+
+// ---------------------------------------------------------------- Programm
+const tellProgram = (...t) => $("program-text").replaceChildren(...t.map(x => x instanceof Node ? x : h("p", {}, x)));
+for (const [id, fn] of [["update", async () => {
+  const u = await get("update");
+  if (!u.new) return tellProgram(`Version ${conf.version} ist die neueste.`);
+  tellProgram(h("p", {}, h("strong", {}, `Version ${u.version} ist da.`), " ", h("a", { href: /^https:\/\/github\.com\//.test(u.url) ? u.url : "https://github.com/Mrhexan/DubSplice", target: "_blank", rel: "noopener" }, "Zur Projektseite")), ...u.changes.flatMap(([v, x]) => [h("strong", {}, v), h("ul", { className: "notes" }, ...x.map(t => h("li", {}, t)))]));
+}], ["selftest", async () => {
+  $("st-text").textContent = "Startet …"; $("st-busy").hidden = false;
+  try { const r = await side("selftest", {}, $("st-bar"), $("st-text")); tellProgram(h("strong", {}, r.ok ? "Selbsttest bestanden, alles funktioniert." : "Selbsttest nicht bestanden. Speichere bitte einen Fehlerbericht."), ...r.lines); }
+  finally { $("st-busy").hidden = true; }
+}], ["bugreport", async () => {
+  const a = h("a", { href: URL.createObjectURL(await get("bugreport")), download: `DubSplice_Fehlerbericht_${new Date().toISOString().slice(0, 10)}.zip` });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  tellProgram(h("p", {}, "Gespeichert, in der Regel im Ordner Downloads. Anhängen kannst du ihn unter ", h("a", { href: "https://github.com/Mrhexan/DubSplice/issues", target: "_blank", rel: "noopener" }, "Fehler melden"), "."));
+}]]) $(id).addEventListener("click", async e => {
+  const b = e.currentTarget; b.disabled = true; tellProgram();
+  try { await fn(); } catch (x) { tellProgram(h("p", { className: "error" }, x.message)); }
+  b.disabled = false;
+});
 
 // ---------------------------------------------------------------- Sammlung
 const CO = { archive: ["Diese Sprachen soll jeder Film haben (Kürzel, darf leer bleiben)", "Liest jede Datei ganz, das dauert bei großen Ordnern. Beim nächsten Mal zeigt sich, was sich verändert hat."],
@@ -1291,7 +1437,9 @@ async function refresh() {
   if (done !== doneSeen) { doneSeen = done; if (document.body.dataset.mode === "jobs") attempt(drawPast)(); }
   $("open").hidden = !now.length;
   const waits = now.filter(j => j.status === "gemerkt").length;
-  $("jobs-state").textContent = s.pending ? " bitte prüfen" : run ? ` ${Math.round((run.progress?.overall || 0) * 100)} %` : waits ? ` ${waits} offen` : "";
+  $("jobs-state").textContent = s.pending ? "bitte prüfen" : waits ? `${waits} offen` : "";
+  $("live").hidden = !run;
+  if (run) { $("live-name").textContent = run.name.replace(/\.[a-z0-9]{2,4}$/i, ""); $("live-bar").value = run.progress?.overall || 0; $("live-text").textContent = `${Math.round((run.progress?.overall || 0) * 100)} %`; }
   $("mode-jobs").classList.toggle("needs", !!s.pending);
   if (s.pending) s.pending.name = s.jobs.find(j => j.id === s.pending.job)?.name || "";
   $("pause").hidden = !run || !!s.pending; $("pause").setAttribute("aria-pressed", s.paused); $("pause").textContent = s.paused ? "Weiterrechnen" : "Pause";
@@ -1309,7 +1457,7 @@ async function refresh() {
     const p = e?.querySelector("progress");
     const n = drawJob(j);
     n.dataset.id = id; sigs.set(id, sig);
-    if (p && j.status === "läuft") { e.replaceChild(n.children[2], p); e.replaceChild(n.children[2], e.children[3]); }
+    if (p && j.status === "läuft") { e.replaceChild(n.children[2], p); e.replaceChild(n.children[2], e.children[3]); e.replaceChild(n.children[2], e.children[4]); }
     else if (e) e.replaceWith(n); else ul.append(n);
   }
   for (const [id, e] of old) { e.remove(); sigs.delete(id); }
@@ -1328,16 +1476,19 @@ $("quit").addEventListener("click", attempt(async () => {
   stopped = true;
   await post("quit", { force: true });
   document.querySelector("main").replaceChildren(h("p", { id: "banner" }, "DubSplice ist beendet. Du kannst diese Seite schließen."));
-  $("quit").hidden = true;
+  document.querySelector(".top nav").hidden = $("live").hidden = true;
 }));
 (async () => {
   try { conf = await get("config"); }
   catch (e) { $("new").hidden = true; return banner(e.message); }
-  document.querySelector("h1").title = "Version " + conf.version;
+  $("version").textContent = "Version " + conf.version;
   $("fmt").replaceChildren(...conf.formats.map(f => h("option", { value: f }, f)));
   lang.en = conf.settings.ref_lang; lang.de = conf.settings.adj_lang;
-  for (const k of SELECTS) $(k).value = conf.settings[k];
+  for (const [id, list] of [["whisper_model", conf.models], ["whisper_device", conf.devices]]) $(id).replaceChildren(...list.map(([n, v]) => h("option", { value: v }, n)));
+  drawView();
+  for (const k of [...SELECTS, ...NUMS]) $(k).value = conf.settings[k];
   for (const k of BOXES) $(k).checked = conf.settings[k];
+  drawKeys();
   if (conf.problem) banner(conf.problem);
   setupRules();
   if (conf.hours) { $("hours").checked = true; [$("hours-from").value, $("hours-to").value] = conf.hours; }

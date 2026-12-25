@@ -9,61 +9,67 @@
 </head>
 <body data-mode="adapt">
 <header class="top">
-  <img src="/icon.svg" alt="" width="28" height="28">
+  <img src="/icon.svg" alt="" width="30" height="30">
   <h1>DubSplice</h1>
-  <nav aria-label="Ansicht"><button type="button" id="mode-adapt" aria-current="page">Neuer Film</button><button type="button" id="mode-jobs">Aufträge<span id="jobs-state"></span></button><button type="button" id="mode-compare">Prüfen</button><button type="button" id="mode-collection">Sammlung</button></nav>
-  <button id="quit" class="quiet">DubSplice beenden</button>
+  <nav aria-label="Ansicht"><button type="button" id="mode-adapt" aria-current="page">Neuer Film</button><button type="button" id="mode-jobs">Aufträge<span id="jobs-state"></span></button><button type="button" id="mode-compare">Prüfen</button><button type="button" id="mode-collection">Sammlung</button><button type="button" id="mode-program">Programm</button></nav>
+  <button type="button" id="live" hidden><span id="live-name"></span><progress id="live-bar" max="1" value="0" aria-label="Fortschritt"></progress><span id="live-text" class="num"></span></button>
 </header>
 <main>
   <p id="banner" role="alert" hidden></p>
 
   <form id="new" class="adapt" autocomplete="off">
+    <h2 id="ask">Welcher Ton soll auf welches Bild?</h2>
     <section class="table" aria-label="Fassungen">
       <div class="lane ref" id="lane-en"></div>
       <div class="lane adj" id="lane-de"></div>
       <div class="lane adj more" id="lane-de2" hidden></div>
-      <div id="more-box" class="findings" hidden><ul id="more"></ul><div class="row"><button type="button" class="quiet" id="more-add">Noch eine Fassung hinzufügen</button><span class="soft">Füllt der Reihe nach, was dann noch fehlt.</span></div></div>
       <div class="ruler" id="ruler" aria-hidden="true"></div>
       <div class="findings">
+        <div id="more-box" hidden><ul id="more"></ul><div class="row"><button type="button" class="quiet" id="more-add">Noch eine Fassung hinzufügen</button><span class="soft">Füllt der Reihe nach, was dann noch fehlt.</span></div></div>
         <div class="row" id="project"></div>
         <div class="row" id="facts" hidden><p id="compare"></p>
-          <button type="button" id="pair">Ist das derselbe Film?</button>
+          <button type="button" class="quiet" id="pair">Ist das derselbe Film?</button>
           <progress id="pair-bar" class="short" max="1" value="0" aria-label="Fortschritt" hidden></progress><span id="pair-text" role="status"></span></div>
-        <ul id="tech-notes"></ul>
-        <details id="tech" hidden><summary>Technische Daten vergleichen</summary><table class="vs" id="tech-table"></table></details>
+        <div class="row" id="simple-tv" hidden><strong>Ist das eine Aufnahme vom Fernseher?</strong>
+          <span class="seg"><button type="button" id="simple-tv-yes" aria-pressed="false">Ja</button><button type="button" id="simple-tv-no" aria-pressed="true">Nein</button></span></div>
+        <ul id="tech-swap"></ul>
+        <details id="tech" hidden><summary>Technische Daten vergleichen</summary><ul id="tech-notes" class="notes"></ul><table class="vs" id="tech-table"></table></details>
       </div>
     </section>
 
-    <section class="simple" id="simple" aria-label="Kurzfassung" hidden>
-      <p id="simple-text"></p>
-      <div class="row" id="simple-tv" hidden><span>Ist die anzupassende Fassung eine Aufnahme vom Fernseher? DubSplice erkennt das hier nicht selbst.</span>
-        <button type="button" id="simple-tv-yes" aria-pressed="false">Ja</button><button type="button" id="simple-tv-no" aria-pressed="true">Nein</button></div>
-      <button type="button" class="quiet" id="view" aria-expanded="false">Alle Einstellungen zeigen</button>
-    </section>
     <section class="setup" id="setup" aria-label="Einstellungen" hidden>
+      <div class="side">
       <div class="list" role="tablist" aria-orientation="vertical" aria-label="Einstellungen">
-        <button type="button" role="tab" id="tab-file" aria-controls="p-file" aria-selected="true"><strong>Neue Datei</strong><span id="sum-file"></span></button>
+        <button type="button" role="tab" id="tab-file" aria-controls="p-file" aria-selected="false" tabindex=-1><strong>Datei</strong><span id="sum-file"></span></button>
         <button type="button" role="tab" id="tab-tracks" aria-controls="p-tracks" aria-selected="false" tabindex=-1><strong>Spuren</strong><span id="sum-tracks"></span></button>
-        <button type="button" role="tab" id="tab-sound" aria-controls="p-sound" aria-selected="false" tabindex=-1><strong>Ton</strong><span id="sum-sound"></span></button>
-        <button type="button" role="tab" id="tab-check" aria-controls="p-check" aria-selected="false" tabindex=-1><strong>Analyse</strong><span id="sum-check"></span></button>
+        <button type="button" role="tab" id="tab-sound" aria-controls="p-sound" aria-selected="true"><strong>Ton</strong><span id="sum-sound"></span></button>
+        <button type="button" role="tab" id="tab-check" aria-controls="p-check" aria-selected="false" tabindex=-1><strong>Abgleich</strong><span id="sum-check"></span></button>
+        <button type="button" role="tab" id="tab-speech" aria-controls="p-speech" aria-selected="false" tabindex=-1><strong>Sprache und Untertitel</strong><span id="sum-speech"></span></button>
       </div>
       <div class="profile" id="profile-box"><label>Profil <select id="profile"></select></label>
-        <button type="button" id="profile-save">Als Profil speichern</button>
+        <div class="row"><button type="button" class="quiet" id="profile-save">Als Profil speichern</button>
         <button type="button" class="quiet" id="profile-drop" hidden>Profil löschen</button>
-        <button type="button" class="quiet" id="profile-export">Profile sichern</button>
-        <button type="button" class="quiet" id="profile-import">Profile laden</button><input type="file" id="profile-file" accept=".json,application/json" hidden></div>
-<div class="sheet" role="tabpanel" id="p-file" aria-labelledby="tab-file">
-<div class="grid"><label class="wide">Name der neuen Datei
-        <input id="out_name" type="text" spellcheck="false"></label><label class="wide">Zielordner
-        <span class="with-button"><input id="out_dir" type="text" spellcheck="false">
-        <button type="button" id="pick-dir">Ordner wählen</button></span></label>
-        <label>Dateiformat <select id="container"><option value="mkv">MKV, nimmt alles auf</option><option value="mp4">MP4, für Geräte ohne MKV</option></select></label></div>
-<div class="checks"><label><input type="checkbox" id="mux_mkv"> Mit Bild speichern (sonst nur die Tonspur)</label>
-<label><input type="checkbox" id="film_folder"> Eigenen Ordner „Titel (Jahr)“ anlegen</label>
-<label><input type="checkbox" id="trim"> Fremden Anfang und Schluss abschneiden (Trailer und Hinweise ab einer Minute)</label>
-<label><input type="checkbox" id="checksum"> Prüfsumme (SHA-256) dazu schreiben</label>
-<label><input type="checkbox" id="manifest"> Protokoll zur Herkunft (Manifest) dazu schreiben</label>
-<label><input type="checkbox" id="rules-on"> Name nach den „DL / Multi Audio Release Rules“ bilden, dazu NFO und Spurdaten schreiben</label></div>
+        <button type="button" class="quiet" id="profile-export">Sichern</button>
+        <button type="button" class="quiet" id="profile-import">Laden</button></div><input type="file" id="profile-file" accept=".json,application/json" hidden></div>
+      </div>
+      <div class="fields">
+        <div class="head"><input type="search" id="seek" placeholder="Einstellung suchen" aria-label="Einstellung suchen" autocomplete="off" spellcheck="false">
+          <span class="seg" role="group" aria-label="Umfang"><button type="button" id="view-few">Übliche</button><button type="button" id="view-all">Alle</button></span></div>
+        <p id="seek-none" class="soft" role="status" hidden>Keine Einstellung gefunden.</p>
+<div class="fs" role="tabpanel" id="p-file" aria-labelledby="tab-file" data-title="Datei" hidden>
+<div class="f"><label for="out_name">Name der neuen Datei</label><span class="with-button"><input id="out_name" type="text" spellcheck="false"><button type="button" id="name-open">Suchen</button></span></div>
+<div class="f"><label for="out_dir">Zielordner</label><span class="with-button"><input id="out_dir" type="text" spellcheck="false"><button type="button" id="pick-dir">Wählen</button></span></div>
+<label class="f">Dateiformat<select id="container"><option value="mkv">MKV, nimmt alles auf</option><option value="mp4">MP4, für Geräte ohne MKV</option></select></label>
+<label class="f">Mit Bild speichern, sonst nur die Tonspur<input type="checkbox" id="mux_mkv"></label>
+<label class="f">Eigenen Ordner „Titel (Jahr)“ anlegen<input type="checkbox" id="film_folder"></label>
+<label class="f">Fremden Anfang und Schluss abschneiden<input type="checkbox" id="trim"></label>
+<div class="f x"><label for="video_path">Bild aus einer anderen Datei nehmen</label><span class="with-button"><input type="text" id="video_path" spellcheck="false" placeholder="aus der Referenz"><button type="button" id="pick-video">Wählen</button></span></div>
+<label class="f x">Titel in der Datei<input type="text" id="mkv_title" spellcheck="false" placeholder="unverändert"></label>
+<label class="f x">Kapitelmarken an eingefügten Stellen<input type="checkbox" id="chapters"></label>
+<label class="f x">Bericht mit Hörproben der Übergänge<input type="checkbox" id="previews"></label>
+<label class="f x">Prüfsumme (SHA-256) dazu schreiben<input type="checkbox" id="checksum"></label>
+<label class="f x">Protokoll zur Herkunft (Manifest) dazu schreiben<input type="checkbox" id="manifest"></label>
+<label class="f x">Name nach den „DL / Multi Audio Release Rules“, mit NFO und Spurdaten<input type="checkbox" id="rules-on"></label>
 <p id="rules-note" class="soft" role="status"></p>
 <div id="rules-body" class="grid">
         <label>Videoquelle <select id="r-video_source"></select></label>
@@ -78,54 +84,65 @@
         <label class="wide">Aufbau des Namens <input type="text" id="r-template" spellcheck="false"></label>
       </div>
 </div>
-<div class="sheet" role="tabpanel" id="p-tracks" aria-labelledby="tab-tracks" hidden>
-<div class="grid"><label>Nur diese Sprachen aus der Referenz übernehmen <input type="text" id="keep_langs" spellcheck="false" placeholder="alle, oder zum Beispiel de,en"></label></div>
-<div class="checks"><label><input type="checkbox" id="keep_orig"> Originalton und Untertitel behalten</label></div>
+<div class="fs" role="tabpanel" id="p-tracks" aria-labelledby="tab-tracks" data-title="Spuren" hidden>
+<label class="f">Originalton und Untertitel behalten<input type="checkbox" id="keep_orig"></label>
+<label class="f">Nur diese Sprachen aus der Referenz übernehmen<input type="text" id="keep_langs" spellcheck="false" placeholder="alle, oder zum Beispiel de,en"></label>
+<label class="f">Tonspuren benennen<select id="track_names"><option value="">Namen lassen, neue Spur heißt „… (angepasst)“</option><option value="german">Nach Sprache: Deutsch, Englisch …</option><option value="native">Nach Sprache, jeweils in ihr selbst: Deutsch, English …</option></select></label>
+<label class="f x">Eigener Name der neuen Spur<input type="text" id="track_title" spellcheck="false" placeholder="automatisch"></label>
 <div id="tracks-box" hidden><ul id="tracks"></ul></div>
 <button type="button" class="quiet" id="tracks-reset" hidden>Zurück zur Vorgabe</button>
 <p id="tracks-none" class="soft"></p>
-<div class="grid"><label class="wide">Tonspuren benennen <select id="track_names">
-          <option value="">Namen lassen, neue Spur heißt „… (angepasst)“</option>
-          <option value="german">Nach Sprache: Deutsch, Englisch …</option>
-          <option value="native">Nach Sprache, jeweils in ihr selbst: Deutsch, English …</option></select></label></div>
 </div>
-<div class="sheet" role="tabpanel" id="p-sound" aria-labelledby="tab-sound" hidden>
-<div class="grid"><label>Tonformat <select id="fmt"></select></label><label>Kanäle <select id="channels">
-        <option value="auto">Wie anzupassende Spur</option><option value="stereo">Stereo</option>
-        <option value="5.1">5.1</option><option value="7.1">7.1</option><option value="mono">Mono</option></select></label><label class="wide">Lautstärke der neuen Spur <select id="boost">
-          <option value="">Unverändert</option>
-          <option value="ref">So laut wie der Originalton</option>
-          <option value="lufs-23">Fernsehnorm, −23 LUFS (EBU R128)</option>
-          <option value="max">So laut wie möglich, ohne zu übersteuern</option>
-          <option value="3">3 dB lauter</option><option value="6">6 dB lauter</option>
-          <option value="9">9 dB lauter</option></select></label><div class="wide field restore"><label for="restore">Alten Ton auffrischen: Rauschen, Brummen, Knackser</label>
-          <span class="with-button"><select id="restore"><option value="">Nein</option>
-            <option value="light">Vorsichtig</option><option value="strong">Kräftig, für sehr verrauschte Aufnahmen</option></select>
-          <button type="button" id="hear-before">Vorher anhören</button>
-          <button type="button" id="hear-after">Nachher anhören</button></span></div><label class="wide">Leise Dialoge <select id="dynamics"><option value="">Lassen, wie sie sind</option>
-            <option value="speech">Anheben</option><option value="night">Anheben und laute Stellen zurücknehmen (zum leisen Hören)</option></select></label><label class="wide">Kanäle der anzupassenden Spur <select id="channel_map"><option value="">Lassen, wie sie sind</option><option value="1,0">Links und rechts tauschen</option><option value="0,0">Nur den linken Kanal, auf beiden Seiten</option><option value="1,1">Nur den rechten Kanal, auf beiden Seiten</option><option value="0,2,1,5,3,4">5.1 aus der Kino-Reihenfolge (L C R) umsortieren</option></select></label><label>Ganze Spur verschieben (ms, + ist später) <input type="number" id="shift_ms" min="-2000" max="2000" step="10" value="0"></label></div>
-<div class="checks"><label><input type="checkbox" id="loudness"> Eingefügte Stellen in der Lautstärke angleichen</label>
-<label><input type="checkbox" id="match_sound"> Eingefügte Stellen in Klangfarbe und Rauschen angleichen</label>
-<label><input type="checkbox" id="azimuth"> Schiefen Tonkopf ausgleichen (Bandaufnahmen: links und rechts zeitgleich)</label>
-<label><input type="checkbox" id="declip"> Übersteuerung mindern: abgeschnittene Spitzen rekonstruieren</label>
-<label><input type="checkbox" id="de2_better"> Mit zweiter Fassung: auch Stellen nehmen, an denen sie deutlich besser klingt</label></div>
+<div class="fs" role="tabpanel" id="p-sound" aria-labelledby="tab-sound" data-title="Ton">
+<label class="f">Tonformat<select id="fmt"></select></label>
+<label class="f x">Bitrate<select id="bitrate"></select></label>
+<label class="f">Kanäle<select id="channels"><option value="auto">Wie anzupassende Spur</option><option value="stereo">Stereo</option><option value="5.1">5.1</option><option value="7.1">7.1</option><option value="mono">Mono</option></select></label>
+<label class="f x">Abtastrate<select id="sample_rate"><option value="0">Automatisch</option><option value="48000">48 kHz</option><option value="44100">44,1 kHz</option><option value="96000">96 kHz</option></select></label>
+<label class="f">Lautstärke der neuen Spur<select id="boost"><option value="">Unverändert</option><option value="ref">So laut wie der Originalton</option><option value="lufs-23">Fernsehnorm, −23 LUFS (EBU R128)</option><option value="max">So laut wie möglich, ohne zu übersteuern</option><option value="3">3 dB lauter</option><option value="6">6 dB lauter</option><option value="9">9 dB lauter</option></select></label>
+<div class="f"><label for="restore">Alten Ton auffrischen</label><span class="with-button"><select id="restore"><option value="">Nein</option><option value="light">Vorsichtig</option><option value="strong">Kräftig, für sehr verrauschte Aufnahmen</option></select><button type="button" id="hear-before" title="Eine Probe ohne Auffrischen anhören">Vorher</button><button type="button" id="hear-after" title="Eine Probe mit Auffrischen anhören">Nachher</button></span></div>
+<label class="f">Leise Dialoge<select id="dynamics"><option value="">Lassen, wie sie sind</option><option value="speech">Anheben</option><option value="night">Anheben und laute Stellen zurücknehmen (zum leisen Hören)</option></select></label>
+<label class="f">Übersteuerung mindern<input type="checkbox" id="declip"></label>
+<label class="f">Eingefügte Stellen in der Lautstärke angleichen<input type="checkbox" id="loudness"></label>
+<label class="f x">Eingefügte Stellen zusätzlich lauter oder leiser (dB)<input type="number" id="extra_gain_db" min="-12" max="12" step="0.5"></label>
+<label class="f">Eingefügte Stellen in Klangfarbe und Rauschen angleichen<input type="checkbox" id="match_sound"></label>
+<label class="f x">Ganze Spur verschieben (ms)<input type="number" id="shift_ms" min="-2000" max="2000" step="10" value="0"></label>
+<label class="f x">Kanäle der anzupassenden Spur<select id="channel_map"><option value="">Lassen, wie sie sind</option><option value="1,0">Links und rechts tauschen</option><option value="0,0">Nur den linken Kanal, auf beiden Seiten</option><option value="1,1">Nur den rechten Kanal, auf beiden Seiten</option><option value="0,2,1,5,3,4">5.1 aus der Kino-Reihenfolge (L C R) umsortieren</option></select></label>
+<label class="f x">Schiefen Tonkopf ausgleichen<input type="checkbox" id="azimuth"></label>
+<label class="f x">Tempo erkennen und angleichen (PAL und andere)<input type="checkbox" id="tempo_auto"></label>
+<label class="f x">Dabei die Tonhöhe lassen, wie sie ist<input type="checkbox" id="keep_pitch"></label>
+<label class="f x">Überblendung an Schnitten (ms)<input type="number" id="xfade_ms" min="0" max="200" step="5"></label>
+<label class="f x">Aus der zweiten Fassung auch Stellen nehmen, die dort besser klingen<input type="checkbox" id="de2_better"></label>
 </div>
-<div class="sheet" role="tabpanel" id="p-check" aria-labelledby="tab-check" hidden>
-<fieldset class="tv">
-      <legend>Ist die anzupassende Fassung eine TV-Aufnahme?</legend>
-      <label><input type="radio" name="tv" value="1"> Ja, mit dem Receiver aufgenommen</label>
-      <label><input type="radio" name="tv" value="0" checked> Nein (DVD, Blu-ray, Streaming)</label>
-      <span id="tv-hint" class="soft"></span>
-    </fieldset>
-<div class="checks"><label><input type="checkbox" id="review"> Vor dem Schreiben unsichere Stellen zeigen</label><label><input type="checkbox" id="dialog_check"> Dialoge und eingefügte Stellen einzeln nachprüfen</label><label><input type="checkbox" id="video_match"> Auch das Bild vergleichen</label><label><input type="checkbox" id="speech_cuts"> Übergänge in Sprechpausen legen</label></div>
-<div class="grid"><label>Empfindlichkeit <select id="sensitivity"><option value="normal">Normal</option>
-          <option value="tolerant">Tolerant, für alte Filme</option></select></label><label id="adj-subs-box" hidden>Untertitel der anzupassenden Fassung <select id="adj_subs"></select></label><label>Eigene Untertitel-Datei (SRT) zur anzupassenden Fassung<span class="with-button"><input type="text" id="adj_srt" spellcheck="false" placeholder="keine"><button type="button" id="pick-srt">Wählen</button></span></label><label>Untertitel für eingefügte Stellen <select id="subs_mode"><option value="none">Keine</option>
-          <option value="auto">Automatisch erstellen</option></select></label></div>
-<div class="checks"><label><input type="checkbox" id="dub_subs"> Untertitel aus der Synchronspur mitschreiben (Spracherkennung, dauert einige Minuten)</label></div>
+<div class="fs" role="tabpanel" id="p-check" aria-labelledby="tab-check" data-title="Abgleich" hidden>
+<fieldset class="f tv"><legend>Ist die anzupassende Fassung eine TV-Aufnahme?</legend><span class="pair"><label><input type="radio" name="tv" value="1"> Ja</label><label><input type="radio" name="tv" value="0" checked> Nein</label></span><small id="tv-hint"></small></fieldset>
+<label class="f">Vor dem Schreiben unsichere Stellen zeigen<input type="checkbox" id="review"></label>
+<label class="f">Dialoge und eingefügte Stellen einzeln nachprüfen<input type="checkbox" id="dialog_check"></label>
+<label class="f">Empfindlichkeit<select id="sensitivity"><option value="normal">Normal</option><option value="tolerant">Tolerant, für alte Filme</option></select></label>
+<label class="f x">Auch das Bild vergleichen<input type="checkbox" id="video_match"></label>
+<label class="f x">Umgestellte Szenen suchen<input type="checkbox" id="allow_reorder"></label>
+<label class="f x">Empfangsfehler suchen<input type="checkbox" id="detect_errors"></label>
+<label class="f x">Gefundene Empfangsfehler<select id="err_mode"><option value="keep">Übernehmen, zeitlich genau</option><option value="bridge">Durch den Ton der Referenz ersetzen</option><option value="smooth">Glätten, kurz überblenden</option></select></label>
+<label class="f x">Größter Versatz bei der Suche (Minuten)<input type="number" id="maxshift_min" min="2" max="120" step="1"></label>
+<label class="f x">Videos mit der Grafikeinheit lesen<input type="checkbox" id="video_hw"></label>
+<label class="f x">Ausführliches Protokoll als Datei speichern<input type="checkbox" id="debug"></label>
 </div>
+<div class="fs" role="tabpanel" id="p-speech" aria-labelledby="tab-speech" data-title="Sprache und Untertitel" hidden>
+<label class="f">Übergänge in Sprechpausen legen<input type="checkbox" id="speech_cuts"></label>
+<label class="f x">Dafür höchstens so weit verschieben (Sekunden)<input type="number" id="speech_ext_s" min="0" max="15" step="0.5"></label>
+<label class="f">Spracherkennung<select id="whisper_model"></select></label>
+<label class="f x">Rechnet auf<select id="whisper_device"></select></label>
+<label class="f">Untertitel für eingefügte Stellen<select id="subs_mode"><option value="none">Keine</option><option value="auto">Automatisch erstellen</option><option value="track">Aus der Referenz</option><option value="file">Eigene Datei (SRT)</option></select></label>
+<label class="f" id="subs-auto">In diesen Sprachen<input type="text" id="subs_langs" spellcheck="false" placeholder="wie die neue Spur, oder de,fr"></label>
+<label class="f" id="subs-track">Untertitel der Referenz<select id="subs_track"></select></label>
+<div class="f" id="subs-file"><label for="subs_file">Untertitel-Datei</label><span class="with-button"><input type="text" id="subs_file" spellcheck="false" placeholder="keine"><button type="button" id="pick-subs">Wählen</button></span></div>
+<label class="f" id="adj-subs-box" hidden>Untertitel der anzupassenden Fassung mitnehmen<select id="adj_subs"></select></label>
+<div class="f x"><label for="adj_srt">Eigene Untertitel zur anzupassenden Fassung</label><span class="with-button"><input type="text" id="adj_srt" spellcheck="false" placeholder="keine"><button type="button" id="pick-srt">Wählen</button></span></div>
+<label class="f x">Synchronspur als Untertitel mitschreiben<input type="checkbox" id="dub_subs"></label>
+</div>
+      </div>
     </section>
     <div class="go" id="go" hidden><p id="will"></p><p id="form-error" class="error" role="alert"></p>
-      <div class="clip" id="clip-box"><label for="clip-at">Probe ab</label> <input id="clip-at" type="text" inputmode="numeric" placeholder="12:30" size="7" spellcheck="false" aria-describedby="clip-help"> <button type="button" id="clip">Testclip rechnen</button><span id="clip-help" class="soft">30 Sekunden Film. Leer: DubSplice wählt die Stelle</span></div>
+      <div class="clip" id="clip-box"><label for="clip-at">Probe ab</label> <input id="clip-at" type="text" inputmode="numeric" placeholder="12:30" size="7" spellcheck="false" aria-describedby="clip-help"> <button type="button" id="clip">30 Sekunden testen</button><span id="clip-help" class="hush">Leer: DubSplice wählt die Stelle</span></div>
       <button class="primary" id="start">Tonspur anpassen</button></div>
   </form>
 
@@ -140,7 +157,11 @@
       <p id="past-empty" class="soft">Noch kein fertiger Film. Wähle unter „Neuer Film“ zwei Fassungen und starte.</p>
       <ul id="past"></ul>
     </div>
-    <details id="folders"><summary>Ganze Ordner anpassen</summary>
+    <details id="logbox"><summary>Protokoll</summary><pre id="log" tabindex="0"></pre></details>
+  </section>
+
+  <section class="collection">
+    <div id="folders" class="card"><h2>Ganze Ordner anpassen</h2>
       <p class="soft">DubSplice ordnet Filme zweier Ordner einander zu, auch bei verschiedenen Titeln: Länge und Jahr grenzen ein, der Ton entscheidet. Es gelten die Einstellungen unter „Neuer Film“, ohne Kontrolle vor dem Schreiben.</p>
       <div class="grid three"><label>Referenz (Bild und Länge)<span class="with-button"><input type="text" id="fo-ref" spellcheck="false"><button type="button" data-pick="fo-ref">Wählen</button></span></label>
         <label>Anzupassende Fassungen<span class="with-button"><input type="text" id="fo-adj" spellcheck="false"><button type="button" data-pick="fo-adj">Wählen</button></span></label>
@@ -151,32 +172,10 @@
       <p id="fo-error" class="error" role="alert"></p>
       <div id="fo-busy" role="status" hidden><p id="fo-text"></p><progress id="fo-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
       <div id="fo-result"></div>
-    </details>
-    <details id="serverbox"><summary>Medienserver Bescheid geben</summary>
-      <p class="soft">Nach jedem fertigen Film liest der Server seine Mediathek neu ein. Der Schlüssel bleibt auf diesem Rechner. Eine eigene Adresse bekommt Dateiname, Ampel und Dauer als JSON.</p>
-      <div class="grid three"><label>Server <select id="sv-kind"><option value="jellyfin">Jellyfin</option><option value="emby">Emby</option><option value="plex">Plex</option><option value="webhook">Eigene Adresse (Webhook)</option></select></label>
-        <label>Adresse<input type="text" id="sv-url" spellcheck="false" placeholder="http://192.168.1.10:8096"></label>
-        <label>Schlüssel (API-Key)<input type="password" id="sv-token" autocomplete="off"></label></div>
-      <div class="row"><button type="button" id="sv-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="sv-drop" hidden>Eintrag löschen</button><span id="sv-text" role="status"></span></div>
-    </details>
-    <details id="notifybox"><summary>Benachrichtigungen</summary>
-      <div class="checks"><label><input type="checkbox" id="notify"> Im Browser melden, wenn ein Film fertig ist, ein Fehler auftritt oder eine Entscheidung wartet</label></div>
-      <p id="notify-text" class="soft" role="status"></p>
-    </details>
-    <details id="gentlebox"><summary>Rücksicht auf andere Programme</summary>
-      <div class="checks"><label><input type="checkbox" id="gentle"> Nur die halben Kerne und niedrige Priorität verwenden. Dauert länger, der Rechner bleibt flüssig</label></div>
-      <div class="row hours"><label><input type="checkbox" id="hours"> Neue Aufträge nur beginnen zwischen</label> <input type="number" id="hours-from" min="0" max="23" value="23" aria-label="von (Stunde)"> und <input type="number" id="hours-to" min="0" max="23" value="7" aria-label="bis (Stunde)"> Uhr</div>
-      <p id="hours-text" class="soft" role="status"></p>
-    </details>
-    <details id="cachebox"><summary>Gespeicherte Messungen</summary>
-      <p class="soft">DubSplice hebt Messwerte bereits gelesener Filme auf, damit ein zweiter Lauf schneller geht. Kein Ton, kein Bild, keine Namen. Das Älteste wird von selbst gelöscht.</p>
-      <div class="row"><span id="cache-size"></span><button type="button" class="quiet" id="cache-clear">Messungen löschen</button></div>
-    </details>
-    <details id="logbox"><summary>Protokoll</summary><pre id="log" tabindex="0"></pre></details>
-  </section>
+    </div>
 
-  <section class="collection">
-    <h2>Sammlung</h2>
+    <div class="card">
+    <h2>Bestand prüfen und durchsuchen</h2>
     <p class="soft">Werkzeuge für ganze Ordner. Filme werden nur gelesen. Merkzettel (dubsync-archiv.json, dubsync-noten.json) legt DubSplice in den Ordner.</p>
     <div class="grid"><label class="wide">Was möchtest du tun? <select id="co-what">
         <option value="archive">Bestand prüfen: beschädigt, verändert, verschwunden, falsch benannt</option>
@@ -193,17 +192,58 @@
     <p id="co-error" class="error" role="alert"></p>
     <div id="co-busy" role="status" hidden><p id="co-text2"></p><progress id="co-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
     <ul id="co-result" class="lines"></ul>
+    </div>
+  </section>
+
+  <section class="program">
+    <div class="card"><h2>DubSplice</h2>
+      <p id="version"></p>
+      <div class="row"><button type="button" id="update">Nach neuer Version suchen</button><button type="button" id="selftest">Selbsttest</button><button type="button" id="bugreport">Fehlerbericht speichern</button><button id="quit" type="button">DubSplice beenden</button></div>
+      <div id="st-busy" role="status" hidden><p id="st-text"></p><progress id="st-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
+      <div id="program-text" class="lines" role="status"></div>
+      <p class="soft">Der Fehlerbericht enthält das Protokoll und den Bericht des letzten Auftrags, aber keinen Benutzernamen, keine Ordner und keine Schlüssel. Filmnamen stehen darin.</p>
+    </div>
+    <div id="keybox" class="card"><h2>Schlüssel für Übersetzung und Namenssuche</h2>
+      <p class="soft">Beide sind freiwillig und bleiben auf diesem Rechner. Mit einem DeepL-Schlüssel werden automatische Untertitel besser übersetzt.</p>
+      <div class="grid"><label>DeepL<span class="with-button"><input type="password" id="key-deepl" autocomplete="off"><button type="button" id="save-deepl">Speichern</button></span></label>
+        <label>TMDB<span class="with-button"><input type="password" id="key-tmdb" autocomplete="off"><button type="button" id="save-tmdb">Speichern</button></span></label></div>
+      <p id="key-text" class="soft" role="status"></p>
+    </div>
+    <div id="serverbox" class="card"><h2>Medienserver Bescheid geben</h2>
+      <p class="soft">Nach jedem fertigen Film liest der Server seine Mediathek neu ein. Der Schlüssel bleibt auf diesem Rechner. Eine eigene Adresse bekommt Dateiname, Ampel und Dauer als JSON.</p>
+      <div class="grid three"><label>Server <select id="sv-kind"><option value="jellyfin">Jellyfin</option><option value="emby">Emby</option><option value="plex">Plex</option><option value="webhook">Eigene Adresse (Webhook)</option></select></label>
+        <label>Adresse<input type="text" id="sv-url" spellcheck="false" placeholder="http://192.168.1.10:8096"></label>
+        <label>Schlüssel (API-Key)<input type="password" id="sv-token" autocomplete="off"></label></div>
+      <div class="row"><button type="button" id="sv-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="sv-drop" hidden>Eintrag löschen</button><span id="sv-text" role="status"></span></div>
+    </div>
+
+    <div id="notifybox" class="card"><h2>Benachrichtigungen</h2>
+      <div class="checks"><label><input type="checkbox" id="notify"> Im Browser melden, wenn ein Film fertig ist, ein Fehler auftritt oder eine Entscheidung wartet</label></div>
+      <p id="notify-text" class="soft" role="status"></p>
+    </div>
+
+    <div id="gentlebox" class="card"><h2>Rücksicht auf andere Programme</h2>
+      <div class="checks"><label><input type="checkbox" id="gentle"> Nur die halben Kerne und niedrige Priorität verwenden. Dauert länger, der Rechner bleibt flüssig</label></div>
+      <div class="row hours"><label><input type="checkbox" id="hours"> Neue Aufträge nur beginnen zwischen</label> <input type="number" id="hours-from" min="0" max="23" value="23" aria-label="von (Stunde)"> und <input type="number" id="hours-to" min="0" max="23" value="7" aria-label="bis (Stunde)"> Uhr</div>
+      <p id="hours-text" class="soft" role="status"></p>
+    </div>
+
+    <div id="cachebox" class="card"><h2>Gespeicherte Messungen</h2>
+      <p class="soft">DubSplice hebt Messwerte bereits gelesener Filme auf, damit ein zweiter Lauf schneller geht. Kein Ton, kein Bild, keine Namen. Das Älteste wird von selbst gelöscht.</p>
+      <div class="row"><span id="cache-size"></span><button type="button" class="quiet" id="cache-clear">Messungen löschen</button></div>
+    </div>
+
   </section>
 
   <section class="versus">
-    <h2>Dub Doctor</h2>
+    <div class="card"><h2>Dub Doctor</h2>
     <p class="soft">Prüft einen fertigen Film mit zwei Tonspuren, auch wenn er nicht mit DubSplice gemacht ist: Liegt der Ton richtig, fehlt etwas, klingt er gut? Dauert etwa eine halbe Minute.</p>
     <div class="checks"><label><input type="checkbox" id="dr-pic"> Auch jedes Bild prüfen (Standbild, Schwarzbild, durchlaufendes Bild), dauert ein bis zwei Minuten länger</label></div>
     <div class="row"><button type="button" class="primary" id="dr-go">Film wählen und prüfen</button><button type="button" id="dr-stop" hidden>Abbrechen</button></div>
     <p id="dr-error" class="error" role="alert"></p>
     <div id="dr-busy" role="status" hidden><p id="dr-text"></p><progress id="dr-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
     <div id="dr-result"></div>
-    <h2>Tonspuren bewerten</h2>
+    </div><div class="card"><h2>Tonspuren bewerten</h2>
     <p class="soft">Hast du mehrere Fassungen mit dem gewünschten Ton? Hier siehst du vor dem Anpassen, welche am besten klingt und welche Sprache wirklich gesprochen wird.</p>
     <ul id="rt-files" class="notes" hidden></ul>
     <div class="row"><button type="button" id="rt-add">Datei hinzufügen</button>
@@ -213,7 +253,7 @@
     <p id="rt-error" class="error" role="alert"></p>
     <div id="rt-busy" role="status" hidden><p id="rt-text"></p><progress id="rt-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
     <ol id="rt-result"></ol>
-    <h2>Untertitel an einen Film anpassen</h2>
+    </div><div class="card"><h2>Untertitel an einen Film anpassen</h2>
     <p class="soft">Eine Untertitel-Datei läuft zu früh, zu spät oder zu schnell? DubSplice richtet sie am Sprechrhythmus des Films aus und prüft sie. Das Ergebnis liegt daneben, das Original bleibt.</p>
     <ul id="su-files" class="notes" hidden></ul>
     <div class="row"><button type="button" id="su-film">Film wählen</button><button type="button" id="su-add">Untertitel hinzufügen</button>
@@ -221,7 +261,7 @@
     <p id="su-error" class="error" role="alert"></p>
     <div id="su-busy" role="status" hidden><p id="su-text"></p><progress id="su-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
     <div id="su-result"></div>
-    <h2>Zwei fertige Fassungen vergleichen</h2>
+    </div><div class="card"><h2>Zwei fertige Fassungen vergleichen</h2>
     <p class="soft">Zeigt, wo sich zwei Tonspuren zum selben Film unterscheiden und welche dort besser ist.</p>
     <div class="row"><button type="button" id="vs-a">Fassung A wählen</button><button type="button" id="vs-b">Fassung B wählen</button>
       <button type="button" class="primary" id="vs-go" disabled>Vergleichen</button>
@@ -229,6 +269,7 @@
     <p id="vs-error" class="error" role="alert"></p>
     <div id="vs-busy" role="status" hidden><p id="vs-text"></p><progress id="vs-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
     <div id="vs-result"></div>
+    </div>
   </section>
 </main>
 
@@ -242,6 +283,15 @@
   <ul id="entries"></ul>
   <div class="row end"><button type="button" id="files-close">Abbrechen</button>
     <button type="button" class="primary" id="use-dir">Diesen Ordner nehmen</button></div>
+</dialog>
+<dialog id="names" aria-labelledby="names-title">
+  <h2 id="names-title">Name suchen</h2>
+  <form id="names-form" class="row"><input id="names-q" type="text" aria-label="Titel" spellcheck="false"><input id="names-year" type="text" inputmode="numeric" maxlength="4" placeholder="Jahr" aria-label="Jahr">
+    <select id="names-kind" aria-label="Art"><option value="movie">Film</option><option value="tv">Serie</option><option value="">Beides</option></select><button>Suchen</button></form>
+  <p id="names-text" class="soft" role="status"></p>
+  <ul id="names-hits"></ul>
+  <div id="names-pick" hidden></div>
+  <div class="row end"><button type="button" id="names-close">Abbrechen</button></div>
 </dialog>
 <script src="/app.js"></script>
 </body>

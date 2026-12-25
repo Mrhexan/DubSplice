@@ -253,7 +253,12 @@ class Tracker:
         eta_s = es * (1 - f) / f if f > 0.03 and es > 2 else None
         eta_t = et * (1 - overall) / overall if overall > 0.03 and et > 5 else None
         self.cb(dict(overall=overall, step_no=i + 1, n_steps=len(self.keys), step=self.names[self.key],
-                     step_frac=f, detail=self.detail, eta_step=eta_s, eta_total=eta_t))
+                     step_frac=f, detail=self.detail, eta_step=eta_s, eta_total=eta_t, steps=self.steps()))
+
+    def steps(self):
+        """Alle Schritte dieses Auftrags: [(Name, fertig | läuft | offen | entfällt, Sekunden)]. Was übersprungen wurde, entfällt."""
+        i = self.keys.index(self.key)
+        return [(self.names[k], "läuft" if n == i else "offen" if n > i else "fertig" if k in self.times else "entfällt", round(self.times.get(k, 0))) for n, k in enumerate(self.keys)]
 
     def part(self, a, b, detail=None):
         """Funktion f -> update(a + (b-a) f) für Unterschritte."""

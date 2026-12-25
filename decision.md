@@ -301,6 +301,17 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** App und Startdateien öffnen den Browser. Das tkinter-Fenster bleibt über `--window` erreichbar, bekommt aber nichts Neues. Browser (für alle) und Kommandozeile (für Kenner und Automatisierung) sollen alles können, was das Fenster kann. Erst dann wird es gelöscht.
 - **Preis:** Der Dienst hat kein Fenster, das man schließen könnte. Dafür gibt es „DubSplice beenden“, und ohne offene Seite und ohne Arbeit endet er nach zwei Stunden selbst.
 
+### 50. Weboberfläche: Schwarz-Weiß, ohne Framework
+25.12.2026
+- **Lage:** Grün, Rot und Gelb nebeneinander wirkten bunt, und für die vielen Einstellungen des alten Fensters war kein Platz.
+- **Entscheidung:** Alles schwarz-weiß wie das Logo, der schräge Schnitt trennt die Tonstücke. Gelb steht nur dort, wo jemand entscheiden oder hinhören soll. Fünf Gruppen mit Suche und „Übliche / Alle“; was vom Üblichen abweicht, bleibt immer sichtbar. Weiter reines HTML, CSS und JavaScript: kein Build, kein Node, läuft ohne Internet.
+- **Hüllkurve:** Der Ton wird nicht ganz gelesen, 120 Stichproben von je einer Sekunde genügen (ein bis zwei Sekunden Wartezeit).
+
+### 51. Größeres Sprachmodell für die Satzzuordnung: nein
+25.12.2026
+- **Gemessen** an „Andere Aufnahmen“ (Entscheidung 48): `large-v3` bestätigt mehr Sätze (277 statt 196), setzt zurückgehaltene Sätze aber nicht genauer (47 statt 54 % auf eine halbe Sekunde) und rechnet sechsmal so lang. Auch nur Stellen zu nehmen, an denen beide Modelle einig sind, half nicht.
+- **Entscheidung:** Es bleibt bei `small`. Die Grenze sind die verschiedenen Aufnahmen, nicht das Verstehen.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

@@ -108,7 +108,7 @@ einem aufgeräumten EXE-Ordner), die Einstellungen bleiben erhalten.
 
 DUBSYNC IM BROWSER
 ------------------
-DubSplice öffnet sich als Seite im Browser. Beenden: Knopf oben rechts, oder die Seite
+DubSplice öffnet sich als Seite im Browser. Beenden: Knopf unter „Programm“, oder die Seite
 schließen, dann endet DubSplice nach zwei Stunden ohne Arbeit von selbst. Das frühere
 Programmfenster, das diese Anleitung an vielen Stellen beschreibt, startet mit
 DubSplice_starten.command --window (Mac) oder pythonw DubSplice.pyw --window (Windows).

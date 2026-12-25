@@ -19,10 +19,13 @@ import traceback
 import unicodedata
 import urllib.request
 import webbrowser
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import anchor as AN, archive as AR, branding as B, cache as CA, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, ff, handoff as HO, issues as IS, library as LI, mac as M, markers as MK, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, store as ST, subcheck as SK, subsync as SS, techinfo as TI, transcript as TS, translate as TR
+import numpy as np
+
+from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, ff, handoff as HO, issues as IS, library as LI, mac as M, markers as MK, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, subsync as SS, techinfo as TI, titles as TT, transcript as TS, translate as TR
 from .jobs import channel_filter
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
 from .version import VERSION
@@ -37,12 +40,16 @@ MEDIA = set(".mkv .mp4 .m4v .avi .mov .ts .m2ts .mts .vob .mpg .mpeg .wmv .webm 
             ".wv .tta .mpa .iso .img".split())
 # Vom Browser einstellbar: Feld -> erlaubte Werte bzw. Typ. Alles andere behält die Vorgabe von Job.
 CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": ("normal", "tolerant"),
-           "subs_mode": ("none", "auto"), "track_names": ("", "german", "native"), "boost": ("", "ref", "lufs-23", "max", "3", "6", "9"),
+           "subs_mode": ("none", "auto", "track", "file"), "bitrate": ("", *dict.fromkeys(b for f in O.FORMATS.values() for b in f.get("choices") or ())),
+           "sample_rate": (0, 44100, 48000, 96000), "err_mode": ("keep", "bridge", "smooth"), "whisper_model": tuple(SP.MODELS.values()), "whisper_device": tuple(SP.DEVICES.values()),
+           "track_names": ("", "german", "native"), "boost": ("", "ref", "lufs-23", "max", "3", "6", "9"),
            "restore": ("", "light", "strong"), "dynamics": ("", "speech", "night"),
            "fmt": tuple(O.FORMAT_NAMES), "container": ("mkv", "mp4"),
            "ref_lang": tuple(TR.BY_CODE), "adj_lang": tuple(TR.BY_CODE)}
-SWITCHES = ("mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "azimuth")
-KEEP = tuple(CHOICES) + tuple(s for s in SWITCHES if s != "tv_recording")
+SWITCHES = ("mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "azimuth",
+            "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "debug")
+NUMBERS = {"xfade_ms": (0, 200), "maxshift_min": (2, 120), "speech_ext_s": (0, 15), "extra_gain_db": (-12, 12)}       # erlaubter Bereich
+KEEP = tuple(CHOICES) + tuple(NUMBERS) + tuple(s for s in SWITCHES if s != "tv_recording")
 MAX_LOG = 5000
 MOVE = 4.0              # s: so weit lässt sich ein Schnitt im Browser verschieben (mehr Ton ist nicht geladen)
 
@@ -214,7 +221,7 @@ def search(path, text, kind="file", limit=200, secs=6.0):
     return dict(dirs=dirs, files=files[:limit - len(dirs)], more=more)
 
 
-def inspect(path):
+def inspect(path, sound=True):
     path = os.path.abspath(os.path.expanduser((path or "").strip().strip('"')))
     if not os.path.isfile(path):
         raise Problem("Diese Datei gibt es nicht.")
@@ -223,7 +230,7 @@ def inspect(path):
     except (RuntimeError, ValueError, KeyError):
         raise Problem("Diese Datei kann nicht gelesen werden. Ist sie vollständig und ein Film oder eine Tonspur?") \
             from None
-    if not info["audio"]:
+    if not info["audio"] and sound:
         raise Problem("Diese Datei enthält keine Tonspur.")
     tv, why = guess_tv(path)
     v = info["video"][0] if info["video"] else None
@@ -252,6 +259,25 @@ def still(path, t):
     if not p.stdout:
         raise Problem("An dieser Stelle gibt es kein Bild.")
     return p.stdout
+
+
+def levels(path, track, n=120):
+    """Hüllkurve einer Tonspur aus Stichproben: n-mal eine Sekunde, gleichmäßig verteilt, 0 (still) bis 1 (laut). Den ganzen Ton zu lesen würde zu lange dauern."""
+    path = os.path.abspath(os.path.expanduser(str(path or "")))
+    if not os.path.isfile(path) or not str(track or "0").isdigit():
+        raise Problem("Diese Tonspur gibt es nicht.")
+    dur = ff.probe(path)["duration"]
+
+    def one(i):
+        with _stills:
+            r = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{dur * (i + 0.5) / n:.1f}", "-t", "1", "-i", path, "-map", f"0:a:{int(track or 0)}", "-vn", "-ac", "1", "-ar", "8000",
+                                "-f", "f32le", "pipe:1"], capture_output=True, check=False, timeout=60, **ff._POPEN_KW).stdout
+        x = np.frombuffer(r[:len(r) // 4 * 4], np.float32)
+        return 20 * np.log10(np.sqrt(np.mean(x * x)) + 1e-6) if len(x) else -120.0
+    with ThreadPoolExecutor(4) as p:
+        db = np.array(list(p.map(one, range(n))))
+    lo, top = np.percentile(db, 4), max(-50.0, float(np.percentile(db, 98)))
+    return dict(levels=[round(float(x), 2) for x in np.clip((db - lo) / max(12.0, top - lo), 0, 1) ** 1.3 * 0.93 + 0.05])
 
 
 def project(path):
@@ -304,7 +330,7 @@ class Queue:
         self.alarm = None
         self.watch = ST.load_watch()
         self._watch_start()
-        for job in ST.load_queue("browser"):        # vom letzten Mal; startet erst auf Wunsch
+        for job in ST.load_queue("browser", deepl_key=_keys().get("deepl", "")):        # vom letzten Mal; startet erst auf Wunsch
             self.jobs.append(self._entry(job, "gemerkt"))
 
     def _entry(self, job, status):
@@ -637,6 +663,73 @@ class Queue:
             return dict({k: r[k] for k in ("changes", "name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes", "tracks", "dub")}, can_repair=bool(r["orig"] is not None and RP.fixable(r["items"])),
                         items=[dict(level=DG.NAMES[x["level"]], title=x["title"], cause=x["cause"], advice=x["advice"], places=x["places"], **{k: x[k] for k in ("id", "state", "note")}) for x in IS.annotate(p, r["items"])])
         self._side_start("Dub Doctor", run)
+
+    def name_find(self, q):
+        """Titel suchen. Die Treffer bleiben hier, der Browser bekommt nur ihre Nummern."""
+        p = TT.guess(q.get("en_path"), q.get("de_path"))
+        text, year = str(q.get("q") or p["title"] or "").strip(), str(q.get("year") if q.get("q") else p["year"] or "")
+        kind = q.get("kind") if q.get("kind") in ("movie", "tv") else None if q.get("q") else "tv" if p["code"] else "movie"
+        if not text:
+            raise Problem("Gib einen Titel ein.")
+        hits, notes = TT.search(text, int(year) if year.isdigit() else None, kind, _keys().get("tmdb", ""))
+        self.titles = dict(hits=hits, parsed=p)
+        return dict(q=text, year=year, kind=kind or "", notes=notes, hits=[dict(label=c.label(), source=c.source, kind=c.kind) for c in hits[:24]])
+
+    def _title(self, q):
+        t = getattr(self, "titles", None)
+        try:
+            return t["hits"][int(q.get("i"))], t["parsed"]
+        except (TypeError, ValueError, IndexError):
+            raise Problem("Bitte suche den Titel noch einmal.") from None
+
+    def name_episodes(self, q):
+        c, p = self._title(q)
+        try:
+            eps, best = TT.episodes(c, p, _keys().get("tmdb", ""))
+        except Exception as e:      # noqa: BLE001 – Netz oder unerwartete Antwort
+            ff.dbg(f"[Name] Folgen: {e}")
+            raise Problem("Die Folgenliste lässt sich gerade nicht laden.") from None
+        return dict(best=best, episodes=[f"{e.code()} {e.title or e.title_orig}" for e in eps])
+
+    def name_pick(self, q):
+        """Beide Schreibweisen für den gewählten Titel"""
+        c, p = self._title(q)
+        try:
+            ep = c.episodes[int(q["ep"])] if str(q.get("ep", "")) != "" else None
+        except (TypeError, ValueError, IndexError):
+            raise Problem("Diese Folge gibt es nicht.") from None
+        en, de = ff.probe(inspect(q.get("en_path"))["path"]), ff.probe(inspect(q.get("de_path"))["path"])
+        stream = de["audio"][min(int(q.get("de_track") or 0), len(de["audio"]) - 1)]
+        fmt, ch = TT.track_format(q.get("fmt"), stream)
+        marks = TT.tags(en["path"] if en["video"] else "", p, fmt, {"stereo": 2, "5.1": 6, "7.1": 8, "mono": 1}.get(q.get("channels"), ch), q.get("adj_lang") or "de",
+                        [TR.lang_from_tag(a["lang"]) for a in en["audio"]] if q.get("keep_orig") == "true" else ())
+        names = {s: TT.name(c.title, c.year, ep, s, marks) for s in TT.STYLES}
+        return dict(names=[names[s][0] for s in TT.STYLES], title=names["plain"][1], ids=TT.ids(c, _keys().get("tmdb", "")))
+
+    def selftest_start(self):
+        from . import selftest
+
+        def run(P):
+            ok, lines = selftest.run(self.say, progress=P)
+            return dict(ok=ok, lines=lines)
+        self._side_start("Selbsttest", run)
+
+    def bugreport(self):
+        """ZIP mit Protokoll, Technik und den Berichten des letzten Auftrags, ohne Benutzername, Ordner und Schlüssel"""
+        from . import learn
+        with self.lock:
+            j = next((j for j in reversed(self.jobs) if j["status"] in ("fertig", "Fehler", "abgebrochen")), None)
+            log = "\n".join(t for _, t in self.log)
+        files = []
+        if j:
+            job = j["_job"]
+            stem = os.path.join(job.out_dir, safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path))
+            files = [stem + x for x in ("_Debug.log", "_Bericht.html", ".dubsync.json")]
+        st = {k: v for k, v in _read_json(_data_file("browser_einstellungen.json")).items() if k not in ("keys", "last_dir", "release")}
+        with tempfile.TemporaryDirectory() as tmp:
+            p = BR.make_zip(os.path.join(tmp, "bericht.zip"), log, st, files + learn.recent(5) + B.crash_logs())
+            with open(p, "rb") as f:
+                return f.read()
 
     def repair(self):
         """Den zuletzt geprüften Film als Auftrag zum Reparieren einreihen."""
@@ -1222,6 +1315,8 @@ def _same_film(a, b):
 def auto_job(ref, adj, out_dir, settings):
     """Auftrag ohne Rückfragen: Tonspuren nach Sprache, TV-Aufnahme nach Einschätzung, keine Kontrolle vor dem Schreiben."""
     d = {k: v for k, v in (settings or {}).items() if k in KEEP}
+    if d.get("subs_mode") in ("track", "file"):
+        d["subs_mode"] = "none"
     a, b = inspect(ref), inspect(adj)
     pick = lambda x, code: next((t["rel"] for t in ff.probe(x["path"])["audio"] if TR.lang_from_tag(t["lang"]) == code), 0)
     d.update(en_path=a["path"], de_path=b["path"], en_track=pick(a, d.get("ref_lang", "en")), de_track=pick(b, d.get("adj_lang", "de")), out_dir=out_dir or a["dir"],
@@ -1254,6 +1349,46 @@ def tech(q):
     return TI.compare(TI.read(a["path"]), TI.read(b["path"]), int(q.get("en_track") or 0), int(q.get("de_track") or 0))
 
 
+def _number(v, lo, hi):
+    try:
+        x = float(str(v).replace(",", "."))
+    except ValueError:
+        x = None
+    if x is None or not lo <= x <= hi:
+        raise Problem(f"Bitte eine Zahl zwischen {lo} und {hi} angeben, nicht „{v}“.")
+    return x
+
+
+def _ref_subs(d, kw, en):
+    """Untertitel für die eingefügten Stellen: Spur der Referenz, eigene Datei oder automatisch in mehreren Sprachen"""
+    mode = kw.get("subs_mode")
+    if mode == "track":
+        subs, n = ff.probe(kw.get("video_path") or en["path"])["subs"], str(d.get("subs_track") or "0")
+        if not n.isdigit() or int(n) >= len(subs) or not subs[int(n)]["text"]:
+            raise Problem("Diese Untertitel lassen sich nicht für die eingefügten Stellen verwenden.")
+        kw["subs_track"] = int(n)
+    elif mode == "file":
+        kw["subs_file"] = _srt(d.get("subs_file"))
+    elif mode == "auto":
+        kw["subs_langs"] = _codes(d.get("subs_langs"))
+
+
+def _srt(path):
+    p = os.path.abspath(os.path.expanduser(str(path or "")))
+    if not path or not os.path.isfile(p) or not p.lower().endswith(".srt"):
+        raise Problem("Die Untertitel-Datei gibt es nicht, oder sie ist keine SRT-Datei.")
+    return p
+
+
+def _codes(text):
+    """Sprachkürzel mit Komma, geprüft"""
+    out = tuple(x for x in str(text or "").replace(" ", "").lower().split(",") if x)
+    bad = [x for x in out if x not in TR.BY_CODE]
+    if bad:
+        raise Problem(f"Diese Sprachkürzel kennt DubSplice nicht: {', '.join(bad)}. Beispiel: de,en")
+    return out
+
+
 def make_job(d, keep=True):
     """Auftrag aus den Angaben des Browsers. keep: Einstellungen für das nächste Mal merken."""
     kw = {}
@@ -1262,6 +1397,12 @@ def make_job(d, keep=True):
             if d[k] not in allowed:
                 raise Problem(f"Ungültige Einstellung: {k}")
             kw[k] = d[k]
+    for k, (lo, hi) in NUMBERS.items():
+        if k in d:
+            kw[k] = _number(d[k], lo, hi)
+    fm = kw.get("fmt")
+    if kw.get("bitrate") and kw["bitrate"] not in (O.FORMATS.get(fm, {}).get("choices") or ()):
+        kw["bitrate"] = ""              # passt nicht zum gewählten Format
     for k in SWITCHES:
         if k in d:
             kw[k] = bool(d[k])
@@ -1309,17 +1450,21 @@ def make_job(d, keep=True):
                 (p["en_track"], p["de_track"]) != (te, td):
             raise Problem("Das Projekt gehört zu anderen Dateien oder Tonspuren. Wähle es neu oder starte ohne Projekt.")
         kw["project_file"] = p["path"]
-    langs = str(d.get("keep_langs") or "").replace(" ", "")
-    if langs:
-        bad = [x for x in langs.split(",") if x and x not in TR.BY_CODE]
-        if bad:
-            raise Problem(f"Diese Sprachkürzel kennt DubSplice nicht: {', '.join(bad)}. Beispiel: de,en")
-        kw["keep_langs"] = langs
+    kw["keep_langs"] = ",".join(_codes(d.get("keep_langs")))
+    if d.get("video_path"):
+        v = inspect(d["video_path"], sound=False)
+        if not v["video"]:
+            raise Problem("Die Datei für das Bild hat kein Bild.")
+        if en["duration"] and abs(v["duration"] - en["duration"]) > 2:
+            raise Problem("Die Datei für das Bild muss genauso lang sein wie die Referenz, sonst passt der Ton nicht dazu.")
+        kw["video_path"] = v["path"]
+    for k in ("track_title", "mkv_title"):
+        kw[k] = str(d.get(k) or "").strip()[:200]
+    kw["mkv_ids"] = _ids(d.get("mkv_ids"))
+    kw["deepl_key"] = _keys().get("deepl", "")
+    _ref_subs(d, kw, en)
     if d.get("adj_srt"):
-        p = os.path.abspath(os.path.expanduser(str(d["adj_srt"])))
-        if not os.path.isfile(p) or not p.lower().endswith(".srt"):
-            raise Problem("Die Untertitel-Datei gibt es nicht, oder sie ist keine SRT-Datei.")
-        kw["adj_subs_mode"], kw["adj_subs_file"] = "file", p
+        kw["adj_subs_mode"], kw["adj_subs_file"] = "file", _srt(d["adj_srt"])
     elif str(d.get("adj_subs") or "") != "":
         n = int(d["adj_subs"])
         subs = ff.probe(de["path"])["subs"]
@@ -1352,6 +1497,8 @@ def make_job(d, keep=True):
         data["release"] = {k: kw["release"][k] for k in ("group", "template")}
     data["release_on"] = d.get("release") is not None
     data.update({k: kw[k] for k in KEEP if k in kw and k in d}, last_dir=en["dir"])
+    if data.get("subs_mode") in ("track", "file"):
+        data["subs_mode"] = "none"              # gilt nur für diesen Film
     if "mux_mkv" in d:
         data["mux_mkv"] = bool(d["mux_mkv"])
     if keep:
@@ -1396,6 +1543,40 @@ def _profile_import(q):
     return dict(names=names, profiles=_profiles())
 
 
+def _keys():
+    """Schlüssel für DeepL (Übersetzung) und TMDB (Namenssuche). Sie bleiben auf diesem Rechner, auch der Browser bekommt sie nie zurück."""
+    d = _read_json(_data_file("browser_einstellungen.json")).get("keys")
+    return {k: v for k, v in d.items() if k in ("deepl", "tmdb") and isinstance(v, str) and v} if isinstance(d, dict) else {}
+
+
+def _keys_save(q):
+    k, v = q.get("kind"), str(q.get("value") or "").strip()
+    if k not in ("deepl", "tmdb"):
+        raise Problem("Unbekannter Schlüssel.")
+    d = _read_json(_data_file("browser_einstellungen.json"))
+    _write_json(_data_file("browser_einstellungen.json"), dict(d, keys={x: y for x, y in {**_keys(), k: v}.items() if y}))
+    return dict(keys=sorted(_keys()))
+
+
+def _update():
+    from . import version as V
+    try:
+        u = V.check_update()
+    except Exception as e:      # noqa: BLE001
+        ff.dbg(f"[Update] {e}")
+        raise Problem("Die Projektseite ist gerade nicht erreichbar.") from None
+    return dict(new=bool(u), **({k: u[k] for k in ("version", "url", "date", "changes")} if u else {}))
+
+
+def _ids(v):
+    """Kennungen (IMDb, TMDB, TVDB) aus der Namenssuche, geprüft"""
+    out = []
+    for x in v if isinstance(v, list) else []:
+        if isinstance(x, (list, tuple)) and len(x) == 2 and x[0] in ("IMDB", "TMDB", "TVDB") and re.fullmatch(r"[a-z0-9/]{1,30}", str(x[1])):
+            out.append((x[0], str(x[1])))
+    return tuple(out)
+
+
 def config():
     saved = _read_json(_data_file("browser_einstellungen.json"))
     dflt = {f.name: f.default for f in dataclasses.fields(Job)}
@@ -1403,12 +1584,15 @@ def config():
     for k, allowed in CHOICES.items():
         if st[k] not in allowed:
             st[k] = dflt[k]
+    for k, (lo, hi) in NUMBERS.items():
+        if not isinstance(st[k], (int, float)) or not lo <= st[k] <= hi:
+            st[k] = dflt[k]
     try:
         ff.check_tools()
         problem = None
     except RuntimeError as e:
         problem = str(e)
-    return dict(version=VERSION, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES,
+    return dict(version=VERSION, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
                 hours=_hours(saved.get("hours")), pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
                              audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem)
@@ -1630,6 +1814,7 @@ ROUTES = {
     ("GET", "search"): lambda s, q: search(q.get("path"), q.get("q"), q.get("kind") or "file"),
     ("GET", "inspect"): lambda s, q: inspect(q.get("path")),
     ("GET", "tech"): lambda s, q: tech(q),
+    ("GET", "levels"): lambda s, q: levels(q.get("path"), q.get("track")),
     ("GET", "still"): lambda s, q: (still(q.get("path"), q.get("t")), "image/jpeg"),
     ("POST", "name"): lambda s, q: suggest_name(q),
     ("POST", "pair"): lambda s, q: s.queue.pair_start(q),
@@ -1691,6 +1876,13 @@ ROUTES = {
     ("POST", "choose"): lambda s, q: s.queue.choose(q["check"], q["key"]),
     ("POST", "accept"): lambda s, q: s.queue.accept(),
     ("POST", "open"): _open,
+    ("GET", "name_find"): lambda s, q: s.queue.name_find(q),
+    ("GET", "name_episodes"): lambda s, q: s.queue.name_episodes(q),
+    ("GET", "name_pick"): lambda s, q: s.queue.name_pick(q),
+    ("GET", "update"): lambda s, q: _update(),
+    ("GET", "bugreport"): lambda s, q: (s.queue.bugreport(), "application/zip"),
+    ("POST", "selftest"): lambda s, q: s.queue.selftest_start(),
+    ("POST", "key"): lambda s, q: _keys_save(q),
     ("POST", "quit"): _quit,
 }
 

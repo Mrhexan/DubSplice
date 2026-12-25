@@ -170,13 +170,16 @@ def drop_history(hid):
 # ---------------------------------------------------------------------------- Profile
 # Was zu einem Profil gehört: alles, was nicht vom einzelnen Film abhängt
 PROFILE = ("fmt", "channels", "boost", "restore", "declip", "dynamics", "de2_better", "loudness", "match_sound", "mux_mkv", "keep_orig", "track_names", "sensitivity", "video_match", "speech_cuts",
-           "dialog_check", "review", "subs_mode", "container", "film_folder", "checksum", "manifest", "azimuth", "dub_subs", "trim", "keep_langs", "gentle", "ref_lang", "adj_lang")
+           "dialog_check", "review", "subs_mode", "container", "film_folder", "checksum", "manifest", "azimuth", "dub_subs", "trim", "keep_langs", "gentle", "ref_lang", "adj_lang",
+           "bitrate", "sample_rate", "err_mode", "whisper_model", "whisper_device", "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "xfade_ms", "maxshift_min",
+           "speech_ext_s", "extra_gain_db")
 
 
 def _clean_profile(v):
     """Nur Bekanntes mit passendem Typ; die Release-Regeln (Gruppe und Aufbau) gehören dazu."""
     kinds = {f.name: type(f.default) for f in dataclasses.fields(Job)}
-    out = {k: v[k] for k in PROFILE if k in v and isinstance(v[k], kinds[k])}
+    fits = lambda x, t: isinstance(x, t) and (t is not int or not isinstance(x, bool)) or t is float and type(x) is int
+    out = {k: v[k] for k in PROFILE if k in v and fits(v[k], kinds[k])}
     r = v.get("release")
     out["release"] = {k: str(r.get(k) or "") for k in ("group", "template")} if isinstance(r, dict) else None
     return out
