@@ -119,6 +119,18 @@ class Gleichstand(Fall):
         self.assertIn("Wikipedia DE: keine Antwort", notes)
 
 
+class Drift(Fall):
+    def test_zufall_ist_keine_drift(self):
+        """Umgeschnittener Film: Jedes Stück hat seinen eigenen Versatz, dazwischen gibt es keine echte Steigung."""
+        r = np.random.default_rng(3)
+        kurve = [(k * A.STEP, int(d), 0.9) for k, d in enumerate(np.repeat(r.integers(-6000, 6000, 120), 5))]
+        self.assertEqual(A.estimate_drift(kurve)[0], 0.0)
+
+    def test_echte_drift(self):
+        kurve = [(k * A.STEP, round(k * A.STEP * 0.001) + (400 if k > 300 else 0), 0.9) for k in range(600)]
+        self.assertAlmostEqual(A.estimate_drift(kurve)[0], 0.001, delta=5e-5)
+
+
 class Selbsttest(Fall):
     def test_besteht(self):
         from dubsync import selftest

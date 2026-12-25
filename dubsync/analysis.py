@@ -409,6 +409,10 @@ def estimate_drift(chunks):
     i = int(np.argmax(hist))
     peak = (edges[i] + edges[i + 1]) / 2
     m = np.abs(sl - peak) < 1e-4
+    # Bei stark umgeschnittenen Fassungen gibt es kaum Paare in derselben Szene, und jede Steigung kommt nur zufällig vor: Dann gilt keine
+    rest = np.where(np.abs(np.arange(len(hist)) - i) > 3, hist, 0)
+    if m.sum() < 15 or hist[i] < 2 * rest.max():
+        return 0.0, int(m.sum())
     return float(np.median(sl[m])), int(m.sum())
 
 
