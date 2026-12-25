@@ -1,6 +1,4 @@
-# DubSplice
-
-<img src="dubsync/res/icon_256.png" width="96" align="right" alt="DubSplice-Logo">
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="dubsync/res/logo_dunkel.svg"><img src="dubsync/res/logo_hell.svg" width="340" alt="DubSplice"></picture></h1>
 
 **Setzt die Tonspur einer Filmfassung passend auf das Bild einer anderen.**
 
@@ -222,6 +220,7 @@ Fehler in dieser Fassung bitte [hier melden](https://github.com/Mrhexan/DubSplic
 .venv/bin/python tests sync     # nur eine Gruppe
 .venv/bin/python tools/tempo.py # wie schnell ist dieser Rechner?
 .venv/bin/python tools/genauigkeit.py   # misst, wie genau zugeordnet wird
+.venv/bin/python tools/logo.py  # erzeugt alle Symbole und Bilder des Logos
 ```
 
 Wie hier gearbeitet wird, steht in [agent.md](agent.md), warum etwas so gebaut ist, in [decision.md](decision.md).

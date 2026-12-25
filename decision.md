@@ -278,6 +278,16 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** `ff.prepare` schreibt die umgerechnete Spur einmal als FLAC in den Zwischenordner, danach dauert ein Durchgang 2 bis 5 Sekunden. Für Mono wird erst gemischt, dann umgerechnet.
 - **Preis:** Knapp 1 GB Platz im Zielordner, solange der Auftrag läuft. Sind weniger als 6 GB frei, bleibt es beim alten Weg.
 
+### 46. Das Logo ist ein Programm
+25.12.2026
+- **Lage:** Das alte Logo stammte vom Original und steckte in über zwanzig Bilddateien.
+- **Entscheidung:** Ein offenes D mit schrägem Schnitt und drei Pegelbalken, schwarz und weiß. Die Form steht nur in `tools/logo.py`, das Skript erzeugt daraus alle Bilder. Bis 24 Pixel fallen die Balken weg.
+
+### 47. Suche nach fehlenden Szenen: Nenner nur einmal
+25.12.2026
+- **Lage:** Die Suche war der langsamste Schritt. Für jeden Abschnitt wurde die Streuung der ganzen Spur neu berechnet, und die Nachsuche in Lücken lief auf einem Kern.
+- **Entscheidung:** Die Streuung wird je Spur einmal gerechnet, die Fourier-Längen sind genauer gewählt, Lücken werden auf mehreren Kernen durchsucht. Gemessen 2,7-mal so schnell bei denselben Treffern.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

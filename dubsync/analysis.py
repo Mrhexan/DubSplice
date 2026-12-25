@@ -13,6 +13,8 @@ from fractions import Fraction
 
 import os
 
+import threading
+
 import numpy as np
 
 from . import ff
@@ -129,6 +131,41 @@ def _np2(n):
     return 1 << int(np.ceil(np.log2(max(2, n))))
 
 
+def fast_len(n):
+    """Nächste Länge ab n, für die die Fourier-Rechnung schnell ist (nur Primfaktoren 2, 3 und 5). Bis zu halb so viel wie die nächste Zweierpotenz."""
+    best = _np2(n)
+    p5 = 1
+    while p5 < best:
+        p35 = p5
+        while p35 < best:
+            x = p35 * _np2(-(-n // p35)) if n > p35 else p35
+            if n <= x < best:
+                best = x
+            p35 *= 3
+        p5 *= 5
+    return best
+
+
+_DEN, _DEN_LOCK = [], threading.Lock()          # zuletzt benutzte Nenner: [(Spur, Fensterlänge, Werte)]
+
+
+def _spread(G, W):
+    """Streuung der Spur in jedem Fenster der Länge W. Hängt nicht vom gesuchten Abschnitt ab und wird deshalb je Spur nur einmal gerechnet."""
+    with _DEN_LOCK:
+        for g, w, d in _DEN:
+            if g is G and w == W:
+                return d
+        x = np.zeros((1, G.shape[1] - W + 1))
+        for row in G:                               # Zeile für Zeile, das spart Speicher
+            r = row.astype(np.float64)
+            c1, c2 = np.concatenate([[0.0], np.cumsum(r)]), np.concatenate([[0.0], np.cumsum(r * r)])
+            s1 = c1[W:] - c1[:-W]
+            x[0] += c2[W:] - c2[:-W] - s1 * s1 / W
+        _DEN.insert(0, (G, W, x[0]))
+        del _DEN[4:]
+        return x[0]
+
+
 def ncc_search(Ec, G, lo, hi):
     B, W = Ec.shape
     lo = max(0, lo)
@@ -137,14 +174,10 @@ def ncc_search(Ec, G, lo, hi):
         return None
     seg = G[:, lo:hi + W].astype(np.float64)
     L = hi - lo + 1
-    n = _np2(seg.shape[1] + W)
+    n = fast_len(seg.shape[1] + W)
     num = np.fft.irfft(np.fft.rfft(seg, n, axis=1) * np.conj(np.fft.rfft(Ec, n, axis=1)), n,
                        axis=1).sum(0)[:L]
-    c1 = np.cumsum(np.pad(seg, ((0, 0), (1, 0))), axis=1)
-    c2 = np.cumsum(np.pad(seg * seg, ((0, 0), (1, 0))), axis=1)
-    s1 = c1[:, W:W + L] - c1[:, :L]
-    s2 = c2[:, W:W + L] - c2[:, :L]
-    den = (s2 - s1 * s1 / W).sum(0)
+    den = _spread(G, W)[lo:lo + L]
     nE = np.sqrt((Ec.astype(np.float64) ** 2).sum())
     ncc = num / (nE * np.sqrt(np.maximum(den, 1e-6)) + 1e-9)
     k = int(np.argmax(ncc))

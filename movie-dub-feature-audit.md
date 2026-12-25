@@ -1,7 +1,7 @@
 # Movie Dub Tool: Feature-Ideen und Bestandsaufnahme
 
 **Status:** *Implementiert* = mit der Bedienung verbunden und gelaufen. *Teilweise* = ein Teil geht, das Fehlende steht dabei. *Nicht implementiert* = im Code nichts Passendes gefunden.
-Die neuen Ideen (Teil A und C bis L) sind am Code nachgesehen und, wo sie dasselbe meinen, zusammengefasst. Teil B ist der ursprüngliche Katalog.
+Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dasselbe meinen, zusammengefasst. Teil B ist der ursprüngliche Katalog.
 
 ## Übersicht
 
@@ -18,14 +18,16 @@ Die neuen Ideen (Teil A und C bis L) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 13 | 0 | 3 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
+| Teil M, als Nächstes (4) | 0 | 1 | 3 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Der Katalog ist abgearbeitet (25.12.2026). Was weitergeht:
+Bis auf die vier Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). Was weitergeht:
 
-1. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
-2. **Unter Windows von Hand ausprobieren.** Die Tests laufen dort bei jeder Änderung, die Fenster hat aber noch niemand bedient.
+1. **Alle Kerne besser auslasten** (Teil M).
+2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
+3. **Unter Windows von Hand ausprobieren.** Die Tests laufen dort bei jeder Änderung, die Fenster hat aber noch niemand bedient.
 
 **Eher nicht:** Lippenvergleich am Bild, Dialog und Musik trennen, Hall entfernen, mehrere Rechner, Dubletten-Suche, Codec-Artefakte. Viel Aufwand oder unzuverlässig.
 
@@ -404,6 +406,17 @@ Neu aufgenommen am 25.12.2026.
 | Eingebrannte Untertitel erkennen | Implementiert | texts.py find; Test: tests/test_quellen.py | Als Hinweis im selben Bericht. Noch an keinem echten Film mit solchen Untertiteln geprüft | – |
 | Schnittbericht mit Bildern | Implementiert | cutreport.py; cli.py --cut-report; Test: tests/test_quellen.py | Aus der Projektdatei, in wenigen Sekunden | – |
 | Einfache Ansicht | Implementiert | web/index.html, web/app.js drawView | Zwei Dateien, ein Knopf. Nur im Browser, dort die Vorgabe | – |
+
+## Teil M: Als Nächstes
+
+Neu aufgenommen am 26.12.2026. Lücken, die beim Bauen aufgefallen sind.
+
+| Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
+|---|---|---|---|---|
+| Alle Kerne besser auslasten | Teilweise | ff.py prepare, analysis.py _spread, control.py _locate | Szenensuche 2,7-mal so schnell, ein Lesedurchgang bei PAL 2 bis 5 statt 25 bis 47 s. Ein ganzer Film dauerte zuletzt trotzdem länger als im Original (288 statt 237 s), weil DubSplice mehr prüft | hoch |
+| Bild-Untertitel von DVD und Blu-ray in Text umwandeln (OCR) | Nicht implementiert | subcheck.py prüft nur Text | Braucht eine Texterkennung als Zusatzprogramm. Danach ließen sich auch diese Untertitel prüfen und durchsuchen. Aufwand mittel | mittel |
+| Leiernden Ton ausgleichen | Nicht implementiert | pitch.py misst und meldet | Der Verlauf müsste viel feiner gemessen werden, bei Sprache ohne Musik geht das nicht. Aufwand hoch, bisher war keine Aufnahme betroffen | tief |
+| Fertige App zum Herunterladen | Nicht implementiert | DubSplice_App_bauen.command | Ohne Apple-Entwicklerkonto warnt macOS beim ersten Öffnen. Aufwand mittel | mittel |
 
 ## Teil B: Bisheriger Katalog
 

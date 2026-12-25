@@ -13,6 +13,7 @@ Lücken: Für jede Stelle mit Referenz-Ton wird in allen noch unbenutzten Teilen
 Ton gesucht – und wenn nichts da ist, der Grund genannt.
 """
 import os
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
@@ -294,18 +295,22 @@ def _locate(E, G, a, b, u, v):
     g = G[j0:j1].astype(np.float64)
     if g.std() < 1e-4:
         return []
-    FG, out = np.fft.rfft(g - g.mean(), N), []
-    for t in np.arange(a, b - TK.WIN + 0.01, TK.HOP):
+    FG = np.fft.rfft(g - g.mean(), N)
+
+    def one(t):
         i = int(t * TK.SR)
         e = E[i:i + L].astype(np.float64)
-        if len(e) < L or e.std() < 1e-3:
-            continue
+        if len(e) < L or e.std() < 1e-3 or ff.CANCEL.is_set():
+            return None
         X = FG * np.conj(np.fft.rfft((e - e.mean()) * np.hanning(L), N))
         cc = np.fft.irfft(np.where(band, X / (np.abs(X) + 1e-12), 0), N)[:j1 - j0 - L + 1]
         k = int(np.argmax(cc))
         z = (cc[k] - np.median(cc)) / (1.4826 * np.median(np.abs(cc - np.median(cc))) + 1e-12)
-        if z >= SEARCH_Z:
-            out.append((float(t), (j0 + k) / TK.SR - i / TK.SR))
+        return (float(t), (j0 + k) / TK.SR - i / TK.SR) if z >= SEARCH_Z else None
+    with ThreadPoolExecutor(min(6, ff.cores())) as ex:                  # jedes Fenster für sich, die Reihenfolge bleibt
+        out = [x for x in ex.map(one, np.arange(a, b - TK.WIN + 0.01, TK.HOP)) if x]
+    if ff.CANCEL.is_set():
+        raise ff.Cancelled()
     return out
 
 

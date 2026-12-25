@@ -34,9 +34,7 @@ def _close_pyi_splash():
 
 
 class Splash:
-    """Das Logo selbst ist die Ladeanzeige: Linien und Haken sind erst grau und füllen sich von links nach
-    rechts mit Farbe (mit Lichtschimmer an der Kante). Am Zusammenlauf leuchtet der Punkt auf, zum Schluss
-    ploppt der Haken. Alles aus fertigen Bildern zusammengesetzt – braucht kaum Rechenzeit."""
+    """Das Logo selbst ist die Ladeanzeige: Erst ist es grau, beim Laden füllt es sich von links nach rechts. Die Bilder erzeugt tools/logo.py."""
     S, LX, LY = 150, 40, 57
 
     def __init__(self):
@@ -51,21 +49,16 @@ class Splash:
         r.title(B.APP)
         B.set_icon(r)
         S = self.S
-        self.cv = tk.Canvas(r, width=W, height=H, highlightthickness=0, bd=0, bg="#1b1f52")
+        self.cv = tk.Canvas(r, width=W, height=H, highlightthickness=0, bd=0, bg="#111614")
         self.cv.pack()
         img = lambda f: tk.PhotoImage(master=r, file=B.res(f))      # noqa: E731
         self.bg = img("splash_bg.png")
         self.gray, self.color = img("logo_grau.png"), img("logo_farbe.png")
-        self.shine = [img(f"schimmer_{k}.png") for k in (1, 2, 3)]
-        self.dots = [img(f"punkt_{k}.png") for k in range(1, 6)]
-        self.check = img("haken_gross.png")
         self.cv.create_image(0, 0, image=self.bg, anchor="nw")
         self.disp = tk.PhotoImage(master=r, width=S, height=S)
         self.cv.create_image(self.LX, self.LY, image=self.disp, anchor="nw")
-        self.dot = self.cv.create_image(self.LX, self.LY, anchor="nw")
-        self.chk = self.cv.create_image(self.LX, self.LY, anchor="nw")
-        self.cv.create_text(217, 162, text=f"Version {B.VERSION}", anchor="sw", fill="#c9bfff", font=(FONT, 14))
-        self.txt = self.cv.create_text(40, H - 30, text="DubSplice wird gestartet …", anchor="w", fill="#d9d4ff",
+        self.cv.create_text(211, 178, text=f"Version {B.VERSION}", anchor="sw", fill="#a3b1a9", font=(FONT, 14))
+        self.txt = self.cv.create_text(40, H - 30, text="DubSplice wird gestartet …", anchor="w", fill="#a3b1a9",
                                        font=(FONT, 9))
         self._paint(0.0)
         sw, sh = r.winfo_screenwidth(), r.winfo_screenheight()
@@ -80,7 +73,7 @@ class Splash:
         self.t0 = time.perf_counter()
         self.done = False
         self.error = None
-        self._pop = None         # Zeitpunkt, an dem der Haken ploppt
+        self._pop = None         # Zeitpunkt, an dem das Logo voll ist
 
     def _copy(self, src, x0, x1):
         x0, x1 = max(0, int(x0)), min(self.S, int(x1))
@@ -89,15 +82,10 @@ class Splash:
 
     def _paint(self, p):
         S = self.S
-        edge = S * (0.08 + 0.92 * p)
+        edge = S * p
         self.disp.blank()
         self._copy(self.gray, 0, S)
         self._copy(self.color, 0, edge)
-        if 0.0 < p < 1.0:                                    # weicher Lichtschimmer an der Farbkante
-            for img, w in zip(self.shine, (10, 6, 2)):
-                self._copy(img, edge - w, edge + w)
-        k = int(max(0.0, min(1.0, (edge / S - 0.48) / 0.12)) * 5 + 0.5)
-        self.cv.itemconfigure(self.dot, image=self.dots[k - 1] if k > 0 else "")
 
     def _animate(self):
         if self.done:
@@ -110,8 +98,6 @@ class Splash:
         self._paint(self.shown)
         if self.shown >= 1.0 and self._pop is None:
             self._pop = now
-        if self._pop is not None:
-            self.cv.itemconfigure(self.chk, image=self.check if now - self._pop < 0.18 else "")
         if self.status == "Fertig":
             self.cv.itemconfigure(self.txt, text="Fertig")
         else:
