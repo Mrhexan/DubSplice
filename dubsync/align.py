@@ -151,6 +151,8 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
                         log(f"Tempo am Bild erkannt: {tname} (Faktor {float(r):.6f})")
                         CG, FGf, G_dur = load_de(r, T.part(0.5, 1, "Spur wird mit Tempokorrektur neu gelesen"))
                         maxshift = int(max(job.maxshift_min * 60, abs(E_dur - G_dur) + 120) * A.FPS)
+                    # Auch im richtigen Tempo nichts Gemeinsames zu hören? Dann spart sich die Nachsuche am Ton (sie dauert sonst sehr lange)
+                    job._deaf = A.pair_verdict(*A.pair_score(CE, CG, maxshift)) == "different"
             vE, vG, CEu, CGu = build_video(r)
             log(f"Bildabgleich aktiv: {len(vE.cuts)} / {len(vG.cuts)} Kameraschnitte erkannt.")
         except ff.Cancelled:

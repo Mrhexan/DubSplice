@@ -309,6 +309,91 @@ def _fill_from_shots(res, sound, log):
             "nachgefunden.")
 
 
+FRAME_LOW = 0.88        # Ähneln sich sicher zugeordnete Bilder im Mittel weniger, ist der Bildausschnitt ein anderer
+FRAME_GAIN = 0.04       # so viel muss das Gelernte an Bildern bringen, die es nicht kennt
+GAP_MIN, GAP_REACH = 8.0, 120.0     # s: ab dieser Länge wird eine Lücke ganz durchsucht, so weit darf die Stelle verschoben sein
+GAP_GOOD = 0.80
+
+
+def _learn_framing(job, res, log):
+    """Andere Bildausschnitte ausgleichen: Aus den schon zugeordneten Bildern lernen, wie ein Bild der einen Fassung in der anderen aussieht.
+
+    Jeder Block des Referenzbilds wird als Mischung aller Blöcke des anderen geschätzt. Das gleicht Zuschnitt, Streckung und feste
+    Einblendungen aus. Übernommen wird es nur, wenn es an nicht gelernten Bildern hilft. Rückgabe: True, wenn übernommen."""
+    vE, vG, fps = res.get("vE"), res.get("vG"), getattr(job, "_vfp", None)
+    if vE is None or vG is None or not fps:
+        return False
+
+    def norm(f):
+        x = f.reshape(len(f), -1).astype(np.float32)
+        return (x - x.mean(1, keepdims=True)) / (x.std(1, keepdims=True) + 4)
+    half = []
+    long = [p for p in res["plan"] if p["end"] - p["start"] > 1.5]
+    for k in (0, 1):
+        ts = [np.arange(p["start"] + 0.3, p["end"] - 0.3, 0.4) for p in long[k::2]]
+        if not ts:
+            return False
+        t, d = np.concatenate(ts), np.repeat([p["d_fine"] for p in long[k::2]], [len(x) for x in ts])
+        i, j = vE.idx(t), vG.idx(t + d)
+        ok = (i >= 0) & (j >= 0)
+        half.append((i[ok], j[ok]))
+    if min(len(x[0]) for x in half) < 400:
+        return False
+    look = lambda v, k: float(np.median((vE.vec[half[k][0]] * v).sum(1)))
+    before = look(vG.vec[half[1][1]], 1)
+    if before >= FRAME_LOW:
+        return False
+
+    def learn(ks):
+        a = norm(fps[0]["frames"][np.concatenate([half[k][0] for k in ks])])
+        b = norm(fps[1]["frames"][np.concatenate([half[k][1] for k in ks])])
+        r = (a * b).mean(1)
+        ok = r > np.quantile(r, 0.3)                        # falsch zugeordnete Bilder nicht mitlernen
+        a, b = a[ok], b[ok]
+        return np.linalg.solve(b.T @ b + 50 * np.eye(b.shape[1]), b.T @ a).astype(np.float32)
+    shape = fps[1]["frames"].shape[1:]
+    see = lambda M, f: VID.block_vectors((norm(f) @ M).reshape(-1, *shape))
+    after = look(see(learn([0]), fps[1]["frames"][half[1][1]]), 1)
+    ff.dbg(f"[Bildausschnitt] Ähnlichkeit zugeordneter Bilder {before:.2f}, gelernt {after:.2f}")
+    if after < before + FRAME_GAIN:
+        return False
+    vG.vec = see(learn([0, 1]), fps[1]["frames"])
+    log(f"Anderer Bildausschnitt ausgeglichen: Zusammengehörige Bilder ähneln sich jetzt zu {after * 100:.0f} statt {before * 100:.0f} %.")
+    return True
+
+
+def _fill_by_picture(res, log):
+    """Lücken der ganzen Länge nach Bild für Bild durchsuchen, auch wenn die Szene dort um bis zu zwei Minuten verschoben liegt."""
+    vE, vG, plan = res["vE"], res["vG"], res["plan"]
+    used = [(p["start"] + p["d_fine"], p["end"] + p["d_fine"]) for p in plan]
+    got = []
+    for L, R in zip(plan, plan[1:]):
+        a, b, dl, dr = L["end"], R["start"], L["d_fine"], R["d_fine"]
+        u, v = a + dl, b + dr
+        if b - a < GAP_MIN or not 3.0 <= v - u <= 2 * (b - a):
+            continue
+        lo, hi, x = max(u - b, min(dl, dr) - GAP_REACH), min(v - a, max(dl, dr) + GAP_REACH), a
+        while x < b - 1:
+            y = b if b - x < 130 else x + 100
+            if ff.CANCEL.is_set():
+                raise ff.Cancelled()
+            for s, e, d, q in VID.align_shots(vE, vG, x, y, lo, hi):
+                if d is not None and e - s >= 1.0 and q >= GAP_GOOD and u - 0.2 <= s + d and e + d <= v + 0.2:
+                    got.append((q * (e - s), s, e, d, L))
+            x = y
+    new = []
+    for _, s, e, d, L in sorted(got, key=lambda x: -x[0]):          # jede Stelle nur einmal verwenden, die sicherste zuerst
+        if sum(max(0.0, min(e + d, y) - max(s + d, x)) for x, y in used) > 0.15:
+            continue
+        used.append((s + d, e + d))
+        new.append(dict(L, start=s, end=e, d=d, d_fine=d, anchors=[], n_anchor=0, by_picture=True, by_sound=None, kind_in="replace", pure_in=False, err=None,
+                        pid=2000 + len(new), bid_out=2000 + len(new), reorder=False, chunks=[]))
+    if new:
+        res["plan"] = sorted(plan + new, key=lambda p: p["start"])
+        log(f"Lücken am Bild durchsucht: {len(new)} weitere Stelle(n), zusammen {sum(p['end'] - p['start'] for p in new) / 60:.1f} min, in der "
+            "anzupassenden Fassung gefunden.")
+
+
 SENTENCE_MAX = 2.5     # s: so weit darf ein Schnitt verschoben werden, damit ein Satz ganz bleibt
 
 

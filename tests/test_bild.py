@@ -67,6 +67,35 @@ class Bild(Fall):
         self.assertEqual(got[0], r)
         self.assertIsNone(_tempo_by_picture(self.fp(F), self.fp(scenes(11000, 9)), j, 600.0, 440.0, Fraction(1)))
 
+    def test_anderer_bildausschnitt(self):
+        """Die andere Fassung ist seitlich beschnitten und hat helle Schrift im Bild. Aus sicheren Stellen gelernt, findet sich auch eine verschobene Szene."""
+        from types import SimpleNamespace
+        from dubsync import refine as R
+        F = scenes(15000).astype(float)
+        for _ in range(3):                                              # echte Bilder ändern sich von Block zu Block nur allmählich
+            F = (np.roll(F, 1, 2) + 2 * F + np.roll(F, -1, 2)) / 4
+        F = np.clip((F - 120) * 1.8 + 120, 16, 235).round().astype(np.uint8)
+        G = F.astype(float)[:, :, np.clip((np.arange(VID.W) * 0.7 + 2).round().astype(int), 0, VID.W - 1)]
+        G[:, :, -2:] = 235
+        G = np.concatenate([G[:7250], G[8000:]]).round().astype(np.uint8)       # 30 s fehlen mitten in der Lücke
+        vE, vG = (VID.VideoTrack(self.fp(x), 0.0, 1) for x in (F, G))
+        teile = [(a, a + 9.0, 0.0) for a in range(0, 270, 10)] + [(a, a + 9.0, -30.0) for a in range(340, 590, 10)]
+        res = dict(vE=vE, vG=vG, plan=[dict(start=float(a), end=float(b), d=d, d_fine=d) for a, b, d in teile])
+        log = []
+        self.assertTrue(R._learn_framing(SimpleNamespace(_vfp=(self.fp(F), self.fp(G))), res, log.append))
+        R._fill_by_picture(res, log.append)
+        neu = [p for p in res["plan"] if p.get("by_picture")]
+        self.assertGreater(sum(p["end"] - p["start"] for p in neu), 25, log)
+        for p in neu:
+            self.assertAlmostEqual(p["d_fine"], 0.0 if p["end"] < 292 else -30.0, delta=0.1)
+
+    def test_gleicher_bildausschnitt_bleibt(self):
+        from types import SimpleNamespace
+        from dubsync import refine as R
+        F = scenes(8000)
+        res = dict(vE=VID.VideoTrack(self.fp(F), 0.0, 1), vG=VID.VideoTrack(self.fp(F), 0.0, 1), plan=[dict(start=10.0 * k, end=10.0 * k + 9, d=0.0, d_fine=0.0) for k in range(30)])
+        self.assertFalse(R._learn_framing(SimpleNamespace(_vfp=(self.fp(F), self.fp(F))), res, lambda t: None))
+
     def clip(self, name, vf, *codec):
         ffmpeg("-f", "lavfi", "-i", "mandelbrot=s=1280x720:r=2:start_scale=1.2:end_scale=0.02:end_pts=300", "-t", "60", "-vf", vf + ",format=yuv420p", *codec, self.path(name))
         return PI.look(self.path(name))

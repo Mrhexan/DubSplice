@@ -345,6 +345,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Folgt der Versatz vielen kleinen Bildsprüngen, wird der Ton über vier Minuten zusammengezählt. Dort ragt der wahre Versatz auch bei schwachem Ton heraus. Umgestellt wird nur, wenn der Ton an genau diesen Stellen deutlich dagegen spricht. Umgekehrt entscheidet das Bild über Tempo und „derselbe Film“, wenn der Ton nichts bestätigt.
 - **Preis:** Die Frage „Ist das wirklich derselbe Film?“ kommt bei Dateien mit Bild erst, wenn beide Videos gelesen sind, rund eine Minute später.
 
+### 58. Verschiedene Bildausschnitte werden gelernt, nicht gerechnet
+25.12.2026
+- **Lage:** Eine stark umgeschnittene Fassung ohne gemeinsamen Ton war enger beschnitten als die Referenz, und diese hatte Untertitel im Bild. Zusammengehörige Bilder ähnelten sich nur zu 76 %, die Hälfte des deutschen Tons blieb unzugeordnet.
+- **Entscheidung:** Aus den sicher zugeordneten Bildern wird eine lineare Abbildung der 144 Bildblöcke gelernt und an anderen Stellen geprüft. Hilft sie, werden die Lücken Bild für Bild durchsucht, bis zu zwei Minuten verschoben. Eine Stichprobe von 24 neuen Treffern zeigte durchweg dieselben Szenen.
+- **Nicht gewählt:** Zuschnitt und Streckung einzeln schätzen. Das hilft nicht gegen feste Einblendungen und braucht mehr Rechenzeit.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

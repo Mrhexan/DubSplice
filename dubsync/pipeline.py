@@ -21,8 +21,8 @@ from .jobs import (_fps_ratio, _use_copy, AN, channel_filter, de_pre, default_na
     tv_mode)
 from .listening import _bw_find, _fetch_boundary_audio, _fetch_insert_audio, render_at, set_error_action
 from .project import _to_samples, fix_edited, load_project, map_adj_cues, save_project
-from .refine import (_ask_neighbours, _check_language, _close_losses, _confirm_by_sound, _copy_offset, _detect_errors, _fill_from_shots,
-    _follow_picture, _follow_sound, _keep_sentences, _known_losses, _patch_audio, _pool_sound, _read_sound, _segments_sec)
+from .refine import (_ask_neighbours, _check_language, _close_losses, _confirm_by_sound, _copy_offset, _detect_errors, _fill_by_picture, _fill_from_shots,
+    _follow_picture, _follow_sound, _keep_sentences, _known_losses, _learn_framing, _patch_audio, _pool_sound, _read_sound, _segments_sec)
 from .verify import _verify_output
 
 
@@ -379,6 +379,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         if not drifting:
             _follow_picture(res, log)
             _fill_from_shots(res, sound, log)
+            if _learn_framing(job, res, log):
+                _fill_by_picture(res, log)
             _confirm_by_sound(res, sound, log)
             _ask_neighbours(res, sound, log)
             _pool_sound(res, sound, log)
@@ -405,7 +407,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             LS.room_tone(base, res["lost"])
         elif not taken and not straight:
             base = _prefer_de(job, res, base, log)
-        if job.dialog_check and not lossy and not taken and not straight:
+        if job.dialog_check and not lossy and not taken and not straight and not getattr(job, "_deaf", False):
             base = CT.refill(res, base, sound, log, CK.Ctx(res).video_sim)
         checks = [] if taken or straight else CK.find_checks(job, res, base, log, AN(job), RN(job))
         res["base"], res["checks"] = base, checks

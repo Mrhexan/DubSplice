@@ -305,7 +305,7 @@ def rebuild(job, ea, res, sound, sr, log, tmp, progress=lambda f, t="": None):
     old = [(p["start"], p["end"], p.get("d_fine", p["d"])) for p in res["plan"]]
     if job.ref_lang != "en" or job.adj_lang == "en" or not suspect(res.get("vE"), res.get("vG"), old):
         return False
-    log("Diese Fassungen bestehen aus verschiedenen Aufnahmen derselben Szenen. Die Sätze werden deshalb einzeln nach ihrer Bedeutung gesetzt, das dauert einige Minuten.")
+    log("Die Bilder der beiden Fassungen unterscheiden sich stark, vielleicht sind es verschiedene Aufnahmen derselben Szenen. Die Sätze werden deshalb zusätzlich einzeln nach ihrer Bedeutung zugeordnet. Das dauert bei langen Filmen eine Viertelstunde und länger, und es zählt nur, wenn es besser passt.")
     pE, pG = CT.voice(sound[0]), CT.voice(sound[1])
     if pE is None or pG is None:
         return False

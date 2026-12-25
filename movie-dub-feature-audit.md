@@ -470,7 +470,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | ANA-03 | Audio-Codec-Erkennung | Implementiert | ff.py probe, ff.py describe_audio | – |
 | ANA-04 | Framerate-Erkennung | Implementiert | techinfo.py read, pipeline.py _fps_ratio, video.py fingerprints, Test: tests/test_spuren.py Technik | – |
 | ANA-05 | Auflösungsvergleich | Implementiert | techinfo.py compare, Test: tests/test_spuren.py Technik | – |
-| ANA-06 | Aspect-Ratio-Erkennung | Implementiert | ff.py probe, video.py detect_crop, checks.py _ar | – |
+| ANA-06 | Aspect-Ratio-Erkennung | Implementiert | ff.py probe, video.py detect_crop, checks.py _ar; refine.py _learn_framing, _fill_by_picture; Test: tests/test_bild.py test_anderer_bildausschnitt | Verschiedene Bildausschnitte werden aus sicheren Stellen gelernt und ausgeglichen |
 | ANA-07 | HDR-Erkennung | Implementiert | techinfo.py read, namesearch.py video_tags_from_stream, Test: tests/test_spuren.py test_hdr_verlust_faellt_auf | Dolby Vision mangels Datei ungetestet |
 | ANA-08 | Bitrate-Analyse | Implementiert | techinfo.py read | Fehlt die Angabe beim Bild, wird sie geschätzt und so bezeichnet |
 | ANA-09 | Kanal-Erkennung | Implementiert | ff.py probe, output.py resolve_channels | – |
