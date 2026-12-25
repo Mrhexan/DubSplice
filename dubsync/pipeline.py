@@ -2,19 +2,20 @@
 
 Die Schritte stehen in eigenen Dateien und hängen nur in eine Richtung voneinander ab: jobs, align, refine, cutlist, project;
 assemble, listening und verify benutzen dieselben Grundlagen. Was von außen gebraucht wird, ist hier weiter unter dem alten Namen zu finden."""
+import contextlib
 import os
 import shutil
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 
-from . import checks as CK, control as CT, diagnose as DG, dynamics as DY, ff, learn as LR, library as LI, losses as LS, output as O, picture as PIC, quality as QL, release as RL, report, restore as RS, speech as SP, subsync as SS, techinfo as TI, transitions as TN, translate as TR
+from . import checks as CK, control as CT, diagnose as DG, dynamics as DY, ff, learn as LR, library as LI, losses as LS, manifest as MF, output as O, picture as PIC, quality as QL, release as RL, report, restore as RS, speech as SP, subsync as SS, techinfo as TI, trackrules as TRR, transitions as TN, translate as TR
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, check_pair, ENV_HZ
 from .assemble import _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
 from .cutlist import (_auto_subs, _better_tempo, _by_meaning, _control, _control_words, _foreign_ends, _loose, _NoTracker, _prefer_de, _soft_cuts,
     _speech_masks, build_segments)
-from .jobs import (_fps_ratio, _use_copy, AN, de_pre, default_name, en_pre, guess_tv, Job, orig_names, RN, safe_name, track_title, Tracker, TS_FIX,
+from .jobs import (_fps_ratio, _use_copy, AN, channel_filter, de_pre, default_name, en_pre, guess_tv, Job, orig_names, RN, safe_name, track_title, Tracker, TS_FIX,
     tv_mode)
 from .listening import _bw_find, _fetch_boundary_audio, _fetch_insert_audio, render_at, set_error_action
 from .project import _to_samples, fix_edited, load_project, map_adj_cues, save_project
@@ -194,6 +195,10 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     except (RuntimeError, ValueError, KeyError) as e:       # nur eine Zusatzangabe für den Bericht
         ff.dbg(f"[Quellen] Vergleich nicht möglich: {e}")
         tech = None
+    try:
+        channel_filter(job.channel_map, da)
+    except ValueError as e:
+        raise RuntimeError(str(e)) from None
     pics = PIC.look_both(en_info, de_info) if job.video_match else None
     log(f"Referenz ({RN(job)}): {ff.describe_audio(ea)}")
     log(f"Anzupassen ({AN(job)}): {ff.describe_audio(da)}")
@@ -372,6 +377,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             state["dyn"] = dy
             return _to_samples(shifted(sg, job.shift_ms), SR)
         col, why = CK.traffic_light(res, segs, res.get("checks", []), _control_words(res))
+        res["picture"] = PIC.job_findings(job, pics, en_info, de_info, segs, res["ratio"], (ea["start_time"] - en_info["start_time"], da["start_time"] - de_info["start_time"]))
         edited = review(dict(job=job, res=res, segs=segs, rn=RN(job), an=AN(job), SR=SR,
                              checks=res.get("checks", []), rebuild=rebuild if res.get("base") is not None else None,
                              frames=_frame_info(job, ea, da, en_info, de_info, res),
@@ -727,9 +733,11 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             final = _deliver(final, final.replace("AI-ADAPT", tag), False)
             rec["release_name"] = os.path.splitext(os.path.basename(final))[0]
         log("NFO und Spurdaten: " + ", ".join(os.path.basename(p_) for p_ in RL.write(final, rec)))
+    sha = ""
     if job.checksum and not job.clip:
         for p_ in [final] if video_info else done:
-            log("Prüfsumme: " + os.path.basename(LI.checksum(p_, lambda f: T.update(1.0, f"Prüfsumme wird berechnet ({f * 100:.0f} %)"))))
+            sha = LI.checksum(p_, lambda f: T.update(1.0, f"Prüfsumme wird berechnet ({f * 100:.0f} %)"))
+            log("Prüfsumme: " + os.path.basename(sha))
     log("Fertig: " + (final if video_info else ", ".join(os.path.basename(p_) for p_ in done)))
     old_prev = os.path.join(job.out_dir, f"{stem}_Hoerproben")
     if prev_dir:
@@ -747,6 +755,16 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     res["diagnose"] = DG.findings(job, res, segs, warns, RN(job), AN(job))
     res["ampel"] = col, why = DG.light(res["diagnose"])
     log(f"Ergebnis: {col.upper()} – {why}")
+    if video_info:
+        for x_ in TRR.check(ff.probe(final)):
+            log(f"Spuren: {x_['title']}. {x_['cause']}")
+    if job.manifest and not job.clip:
+        try:
+            with open(sha, encoding="utf-8") if sha else contextlib.nullcontext() as f_:
+                sum_ = f_.read().split()[0] if f_ else ""
+            log("Manifest: " + os.path.basename(MF.write(final, MF.build(job, final, res, segs, warns, video_info, sum_))))
+        except (OSError, RuntimeError, ValueError, KeyError) as e:
+            warns.append(f"Das Manifest ließ sich nicht schreiben: {e}")
     rep = os.path.join(job.out_dir, f"{stem}_Bericht.html")
     res["tech"] = tech
     jd = asdict(job)

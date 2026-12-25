@@ -238,6 +238,17 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Immer `ff.kill(p)` statt `p.kill()`, Zwischenordner mit `ff.remove_tree`.
 - **Preis:** Das Beenden dauert unter Windows einen Augenblick länger.
 
+### 39. Fertige Filme sind der Maßstab
+25.12.2026
+- **Lage:** Künstliche Tests finden nicht alles, echte Filme dürfen nicht ins Repository.
+- **Entscheidung:** `--golden` rechnet die Projektdateien fertiger Filme auf dem eigenen Rechner nach und vergleicht die Schnittliste. Dabei zeigt sich auch, ob die angegebene Sicherheit stimmt.
+- **Preis:** Einige Minuten Rechenzeit je Film, deshalb nicht bei jedem Commit.
+
+### 40. Regeln für Bereiche sind Zuordnungen von Hand
+25.12.2026
+- **Lage:** „Hier immer das Original“ sollte eine zweite Fassung oder ein neuer Vorschlag nicht wieder überschreiben.
+- **Entscheidung:** Es ist eine Zuordnung ohne Versatz und benutzt denselben Weg wie „Satz suchen“. Damit ist sie geschützt und einzeln zurücknehmbar.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.
@@ -251,4 +262,6 @@ Stand 25.12.2026. Neue Argumente sind willkommen.
 | Aufträge parallel rechnen | Siehe Entscheidung 28 |
 | Mehrere Rechner gleichzeitig | Ein Film dauert Minuten, der Aufwand lohnt sich nicht |
 | Dubletten suchen, Mediathek verwalten | Dafür gibt es bessere Programme |
+| Werkzeuge zum Verpacken und Verbreiten von Releases | DubSync ist für die eigene Sammlung gedacht |
+| Mit echten Medienservern testen | Dafür müssten sie auf dem Rechner laufen. Geprüft ist gegen eine Nachbildung |
 | Datenbank für Projekte | Erst sinnvoll, wenn sehr viele Filme verwaltet werden |

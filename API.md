@@ -38,6 +38,9 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `POST pairs`, `pairs_add`, `watch` | Filmordner zuordnen, einreihen, überwachen |
 | `POST doctor`, `rate`, `compare` | Prüfen, bewerten, vergleichen. Ergebnis über `GET side` |
 | `GET history` | Fertige Filme mit Diagnose |
+| `POST issue` | Stand oder Notiz eines Befunds (`id`, `issue`, `state`: open, done, later, wrong, `note`) |
+| `POST handoff` | Paket zum Weitergeben (`id`, `sources`). Ergebnis über `GET side` |
+| `POST subs` | Untertitel ausrichten und prüfen (`film`, `paths`). Ergebnis über `GET side` |
 | `POST markers` | Befunde als Marker-Datei (`id`, `kind`: audacity, edl oder csv) |
 
 ## Bescheid bekommen statt nachfragen

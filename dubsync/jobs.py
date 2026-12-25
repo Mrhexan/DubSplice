@@ -41,6 +41,8 @@ class Job:
     film_folder: bool = False    # im Zielordner einen eigenen Ordner „Titel (Jahr)“ anlegen
     trim: bool = False           # fremden Anfang und Schluss der Referenz (Trailer, Hinweise) abschneiden
     checksum: bool = False       # SHA-256-Prüfsumme neben die fertige Datei schreiben
+    manifest: bool = False       # Herkunft und Änderungen als JSON neben die fertige Datei schreiben (manifest.py)
+    channel_map: str = ""        # Kanäle der anzupassenden Spur umsortieren: je Zielkanal die Nummer des Quellkanals ab 0, z. B. "1,0"
     video_path: str = ""         # "" = englische Quelle
     keep_orig: bool = True
     tracks: tuple = ()           # Track Manager: gewünschte Spuren in Reihenfolge (siehe output.plan_tracks), leer = keep_orig
@@ -108,9 +110,24 @@ def en_pre(job):
     return [TS_FIX] if getattr(job, "_en_ts", False) else []
 
 
+def channel_filter(text, a):
+    """„1,0“ -> pan-Filter, der die Kanäle der Spur a umsortiert. Nicht genannte Kanäle bleiben, wie sie sind. ValueError bei Unsinn."""
+    if not text:
+        return []
+    n = a["channels"]
+    try:
+        ks = [int(x) for x in str(text).split(",")]
+    except ValueError:
+        raise ValueError("Die Kanalzuordnung besteht aus Nummern mit Komma, zum Beispiel 1,0.") from None
+    if len(ks) > n or any(not 0 <= k < n for k in ks):
+        raise ValueError(f"Die Kanalzuordnung {text} passt nicht: Die anzupassende Spur hat {n} " + ("Kanal." if n == 1 else "Kanäle, gezählt ab 0."))
+    ks += range(len(ks), n)
+    return [f"pan={a.get('layout') or O.LAYOUTS.get(n) or f'{n}c'}|" + "|".join(f"c{i}=c{k}" for i, k in enumerate(ks))]
+
+
 def de_pre(job, r, da):
-    return ([TS_FIX] if getattr(job, "_de_ts", False) else []) + A.tempo_filters(r, da["sample_rate"],
-                                                                                   job.keep_pitch)
+    return ([TS_FIX] if getattr(job, "_de_ts", False) else []) + (channel_filter(job.channel_map, da) if da["rel"] == job.de_track else []) + \
+        A.tempo_filters(r, da["sample_rate"], job.keep_pitch)
 
 
 def RN(job):

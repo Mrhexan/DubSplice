@@ -21,7 +21,8 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import anchor as AN, branding as B, cache as CA, clip as CL, compare as CP, control as CT, diagnose as DG, doctor as DO, dvd as D, ff, library as LI, mac as M, markers as MK, output as O, quality as QL, release as RL, restore as RS, spectrum as SX, store as ST, subsync as SS, techinfo as TI, translate as TR
+from . import anchor as AN, branding as B, cache as CA, clip as CL, compare as CP, control as CT, diagnose as DG, doctor as DO, dvd as D, ff, handoff as HO, issues as IS, library as LI, mac as M, markers as MK, output as O, quality as QL, release as RL, restore as RS, spectrum as SX, store as ST, subcheck as SK, subsync as SS, techinfo as TI, translate as TR
+from .jobs import channel_filter
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
 from .version import VERSION
 
@@ -38,7 +39,7 @@ CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": 
            "restore": ("", "light", "strong"), "dynamics": ("", "speech", "night"),
            "fmt": tuple(O.FORMAT_NAMES), "container": ("mkv", "mp4"),
            "ref_lang": tuple(TR.BY_CODE), "adj_lang": tuple(TR.BY_CODE)}
-SWITCHES = ("mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "trim", "gentle")
+SWITCHES = ("mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle")
 KEEP = tuple(CHOICES) + tuple(s for s in SWITCHES if s != "tv_recording")
 MAX_LOG = 5000
 MOVE = 4.0              # s: so weit lässt sich ein Schnitt im Browser verschieben (mehr Ton ist nicht geladen)
@@ -566,9 +567,32 @@ class Queue:
 
         def run(P):
             r = self.checked = DO.check(p, progress=P, log=self.say, picture=picture)
-            return dict({k: r[k] for k in ("name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes", "tracks", "dub")},
-                        items=[dict(level=DG.NAMES[x["level"]], title=x["title"], cause=x["cause"], advice=x["advice"], places=x["places"]) for x in r["items"]])
+            r["changes"] = IS.changes(p, r["items"], r["total"])
+            return dict({k: r[k] for k in ("changes", "name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes", "tracks", "dub")},
+                        items=[dict(level=DG.NAMES[x["level"]], title=x["title"], cause=x["cause"], advice=x["advice"], places=x["places"], **{k: x[k] for k in ("id", "state", "note")}) for x in IS.annotate(p, r["items"])])
         self._side_start("Dub Doctor", run)
+
+    def subs_start(self, film, paths):
+        """Untertitel-Dateien an einem Film ausrichten und prüfen."""
+        f = inspect(film)
+        ps = [os.path.abspath(os.path.expanduser(str(x))) for x in dict.fromkeys(paths if isinstance(paths, list) else [])]
+        if not ps or len(ps) > 20 or any(not os.path.isfile(x) or not x.lower().endswith(".srt") for x in ps):
+            raise Problem("Wähle einen Film und mindestens eine Untertitel-Datei (SRT).")
+
+        def run(P):
+            return [dict(name=r["name"], text=r["text"], out=os.path.basename(r["out"]), score=r["score"],
+                         items=[dict(level=DG.NAMES[x["level"]], title=x["title"], cause=x["cause"], where=DG.where(x["places"], 6)) for x in r["items"]]) for r in SK.fit_files(f["path"], ps, 0, P)]
+        self._side_start("Untertitel", run)
+
+    def handoff_start(self, q):
+        """Paket zum Weitergeben, aus dem Verlauf (id) oder vom Dub Doctor."""
+        if q.get("id"):
+            e = _past(q)
+            a = (e["output"], e.get("diag") or [], e["report"] if e["has_report"] else "", e["project"] if e["has_project"] else "", float(e.get("start") or 0))
+        else:
+            r = self._checked()
+            a = (r["path"], [{k: x[k] for k in ("level", "title", "cause", "advice", "places")} for x in r["items"]])
+        self._side_start("Weitergabe", lambda P: dict(name=os.path.basename(HO.pack(*a, progress=P, sources=bool(q.get("sources"))))))
 
     def _checked(self):
         r = getattr(self, "checked", None)
@@ -749,7 +773,8 @@ class Queue:
                 spots.append(dict(t=R["a"], why=". ".join(why) + "."))
         col, why = d.get("ampel") or ("gelb", "")
         hold = d.get("control")
-        return dict(anchors=[dict(a=a, b=b, d=x) for a, b, x in d.get("_anchors") or []],
+        return dict(picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
+                    anchors=[dict(a=a, b=b, d=x) for a, b, x in d.get("_anchors") or []],
                     can_anchor=bool(getattr(hold, "sound", None) and d["frames"].get("en_video")),
                     dur=d["res"]["E_dur"], segs=_seg_view(segs), spots=sorted(spots, key=lambda s: s["t"]), light=col, why=why, cuts=cuts,
                     second=bool(d.get("second")),
@@ -892,9 +917,44 @@ class Queue:
             self._anchor_audio(d, hold.sound[1], a, b, x)
             return self._anchor_done(d)
 
+    def force(self, q):
+        """In einem Bereich immer den Ton der Referenz nehmen. Steht danach bei den Zuordnungen von Hand und lässt sich dort zurücknehmen."""
+        with self.review_lock:
+            d = self._cur_review()
+            a, b = round(self._time(d, q.get("a")), 3), round(self._time(d, q.get("b")), 3)
+            if b - a < 0.2:
+                raise Problem("Der Bereich ist zu kurz, nötig sind 0,2 Sekunden.")
+            d.setdefault("_plain", [dict(s) for s in d["segs"]])
+            d["_anchors"] = [k for k in d.get("_anchors") or [] if k[1] <= a or k[0] >= b] + [(a, b, None)]
+            return self._anchor_done(d)
+
+    def lane(self, q):
+        """Lautstärke beider Fassungen im Bereich a bis b, die anzupassende dort, wo die Schnittliste sie hinlegt: je 500 Werte von 0 bis 1."""
+        with self.review_lock:
+            d = self._cur_review()
+            snd = getattr(d.get("control"), "sound", None)
+            a, b = self._time(d, q.get("a")), self._time(d, q.get("b"))
+            if not snd or b - a < 0.5:
+                raise Problem("Dafür braucht DubSync die Einstellung „Dialoge und eingefügte Stellen einzeln nachprüfen“.")
+            segs = [dict(s) for s in d["segs"]]
+        SR, n, np = AN.TK.SR, 500, AN.np
+        t = a + (b - a) * np.arange(n + 1) / n
+        off = np.zeros(n)
+        last = next((s["d"] for s in segs if s["src"] == "de"), 0.0)
+        for s in segs:
+            last = s["d"] if s["src"] == "de" else last
+            off[(t[:-1] >= s["a"]) & (t[:-1] < s["b"])] = last
+
+        def peaks(x, o):
+            i, j = ((t[:-1] + o) * SR).astype(int), ((t[1:] + o) * SR).astype(int)
+            step = max(1, int((b - a) * SR / n) // 400)
+            v = np.array([float(np.abs(x[max(0, u):max(0, w):step]).max()) if w > 0 and u < len(x) and w > max(0, u) else 0.0 for u, w in zip(i, j)])
+            return [round(float(z), 3) for z in np.sqrt(v / max(float(v.max()), 0.02))]
+        return dict(a=a, b=b, ref=peaks(snd[0], 0.0), adj=peaks(snd[1], off))
+
     def anchor_drop(self, a):
         with self.review_lock:
-            d, _ = self._anchor_data()
+            d = self._cur_review()
             d["_anchors"] = [k for k in d.get("_anchors") or [] if abs(k[0] - self._time(d, a)) > 0.002]
             return self._anchor_done(d)
 
@@ -984,10 +1044,30 @@ class Queue:
         with self.review_lock:
             d = self._cur_review()
             t = self._time(d, t)
+            self._have_sound(d, t)
             p = os.path.join(d["_dir"], "stelle.wav")
             render_at(d["res"], d["segs"], t, p)
             with open(p, "rb") as f:
                 return f.read()
+
+    @staticmethod
+    def _have_sound(d, t, span=3.0):
+        """Geladen ist nur der Ton um die Schnitte. Für andere Stellen reicht der gröbere aus der Kontrolle."""
+        snd = getattr(d.get("control"), "sound", None)
+        if not snd:
+            return
+        SR = AN.TK.SR
+        for s in d["segs"]:
+            a, b = max(s["a"], t - span, 0.0), min(s["b"], t + span)
+            if b <= a or s["src"] == "sil":
+                continue
+            x = s.get("d", 0.0) if s["src"] == "de" else 0.0
+            w = _bw_find(d["res"], s["src"], x, a, b)
+            if w is not None and w["t0"] <= a + 0.05 and w["t0"] + len(w["audio"]) / 16000 >= b - 0.05:
+                continue
+            t0 = max(0.0, a - 0.5, -x)
+            y = snd[1 if s["src"] == "de" else 0][int(round((t0 + x) * SR)):int(round((b + 0.5 + x) * SR))]
+            d["res"].setdefault("bw2", []).append(dict(which=s["src"], d=x, t0=t0, audio=AN.np.repeat(y, 2)))
 
     def frame(self, t, side):
         with self.review_lock:
@@ -1131,6 +1211,12 @@ def make_job(d, keep=True):
             raise Problem("Der Versatz muss eine Zahl sein.") from None
         if not abs(kw["shift_ms"]) <= 2000:
             raise Problem("Der Versatz der ganzen Spur darf höchstens 2000 ms betragen.")
+    if d.get("channel_map"):
+        kw["channel_map"] = str(d["channel_map"])
+        try:
+            channel_filter(kw["channel_map"], ff.probe(de["path"])["audio"][td])
+        except ValueError as e:
+            raise Problem(str(e)) from None
     data = _read_json(_data_file("browser_einstellungen.json"))
     if d.get("release") is not None:
         try:
@@ -1300,8 +1386,8 @@ def _history():
     return dict(items=[dict({k: x[k] for k in ("id", "time", "secs", "light", "why", "ref", "adj", "dur", "segs", "there", "has_report", "has_project", "clip",
                                                "project")}, name=os.path.basename(x["output"]), path=x["output"], folder=os.path.dirname(x["output"]),
                             hints=x.get("hints") or [], verdict=DG.summary(x["diag"]) if x.get("diag") else "",
-                            diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12), places=i["places"][:60])
-                                  for i in x.get("diag") or []],
+                            diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12), places=i["places"][:60],
+                                       **{k: i[k] for k in ("id", "state", "note")}) for i in (IS.annotate(x["output"], x.get("diag") or []))],
                             ref_name=TR.lang_name(x["ref_lang"]), adj_name=TR.lang_name(x["adj_lang"])) for x in ST.history()])
 
 
@@ -1375,6 +1461,15 @@ def _spectrum(srv, q):
     return SX.png(path, rel, max(0.0, t - 3.0))
 
 
+def _issue(srv, q):
+    """Stand oder Notiz eines Befunds merken."""
+    path = _past(q)["output"] if q.get("id") else srv.queue._checked()["path"]
+    try:
+        return IS.mark(path, q.get("issue"), q.get("state"), q.get("note"), str(q.get("title") or ""))
+    except ValueError as e:
+        raise Problem(str(e)) from None
+
+
 def _markers(srv, q):
     """Befunde als Marker-Datei neben den Film legen, aus dem Verlauf (id) oder vom Dub Doctor."""
     if q.get("kind") not in MK.KINDS:
@@ -1428,6 +1523,11 @@ ROUTES = {
     ("GET", "anchor_find"): lambda s, q: s.queue.anchor_find(q),
     ("GET", "anchor_clip"): lambda s, q: (s.queue.anchor_clip(q), "video/mp4"),
     ("POST", "anchor_set"): lambda s, q: s.queue.anchor_set(q),
+    ("POST", "force"): lambda s, q: s.queue.force(q),
+    ("GET", "lane"): lambda s, q: s.queue.lane(q),
+    ("POST", "issue"): lambda s, q: _issue(s, q),
+    ("POST", "handoff"): lambda s, q: s.queue.handoff_start(q),
+    ("POST", "subs"): lambda s, q: s.queue.subs_start(q.get("film"), q.get("paths")),
     ("POST", "anchor_drop"): lambda s, q: s.queue.anchor_drop(q.get("a")),
     ("POST", "move"): lambda s, q: s.queue.move(q["cut"], q.get("t")),
     ("POST", "add"): lambda s, q: dict(id=s.queue.add(q)),

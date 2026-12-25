@@ -8,7 +8,7 @@ Du hast einen Film in guter Bildqualität, aber nur mit englischem Ton. Die deut
 
 DubSync findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt echte Lücken mit dem Originalton und schreibt eine fertige MKV. Das geht mit Filmen, Serien, Anime und Dokus und in jeder Sprachrichtung.
 
-> **Dies ist eine veränderte Fassung (Fork)** von [DubSync by xXMoMoHXx](https://github.com/xXMoMoHXx/DubSync), Stand Version 2.1 Beta, erweitert seit Dezember 2026. Die Grundlage und die Windows-Version stammen von dort. Entwickelt und geprüft wird hier auf dem Mac, **unter Windows sind die Erweiterungen nicht getestet**. Wer Windows nutzt, ist mit den [Veröffentlichungen des Originals](https://github.com/xXMoMoHXx/DubSync/releases) besser bedient.
+> **Dies ist eine veränderte Fassung (Fork)** von [DubSync by xXMoMoHXx](https://github.com/xXMoMoHXx/DubSync), Stand Version 2.1 Beta, erweitert seit Dezember 2026. Die Grundlage und die Windows-Version stammen von dort. Entwickelt und benutzt wird hier auf dem Mac. Unter Windows und Linux laufen bei jeder Änderung alle [automatischen Tests](https://github.com/Mrhexan/DubSync/actions/workflows/tests.yml), **die Fenster hat dort aber noch niemand von Hand geprüft**. Wer unter Windows etwas Fertiges sucht, nimmt die [Veröffentlichungen des Originals](https://github.com/xXMoMoHXx/DubSync/releases).
 
 **Inhalt:** [Was hier dazukommt](#was-hier-dazukommt) · [Installation](#installation) · [Der erste Film](#der-erste-film) · [App, Browser, Kommandozeile](#app-browser-oder-kommandozeile) · [Alle Funktionen](#alle-funktionen) · [Grenzen](#grenzen) · [Fehler melden](#fehler-melden) · [Entwicklung](#entwicklung) · [Lizenz](#lizenz)
 
@@ -23,7 +23,7 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt ec
 | **Quellen** | DVD-Ordner (`VIDEO_TS`), beliebig viele weitere Fassungen für fehlende und auf Wunsch schlecht klingende Szenen, technischer Vergleich beider Dateien |
 | **Vor dem Start** | Bewertet Tonspuren mit Begründung (Höhen, Rauschen, Übersteuerung, fehlender Ton), die beste zuerst. Hört, welche Sprache wirklich gesprochen wird |
 | **Dub Doctor** | Prüft einen fertigen Film, egal womit er gemacht wurde: Noten für Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke, Klang im Verlauf, auf Wunsch jedes Bild, Problemstellen direkt abspielen |
-| **Kontrolle** | Diagnose mit Ursache und Empfehlung statt einer Liste von Warnungen, Testclip von 30 Sekunden, Dialog-Kontrolle, Sätze von Hand zuordnen, zwei fertige Fassungen vergleichen |
+| **Kontrolle** | Diagnose mit Ursache und Empfehlung statt einer Liste von Warnungen, Testclip von 30 Sekunden, Dialog-Kontrolle, Zeitleiste zum Hineinzoomen im Browser, Sätze von Hand zuordnen, Befunde mit Stand und Notiz |
 | **Ausgabe** | Ton ohne Neukodieren, wenn nichts zu schneiden ist. Eingesetzte Stücke klingen wie ihre Umgebung. Lautheit nach LUFS mit Limiter, leise Dialoge anheben, Spuren auswählen und benennen, Namen nach Release-Regeln mit NFO |
 | **Komfort** | Profile mit Vorlagen, Warteschlange und Verlauf bleiben nach dem Beenden erhalten. Pause, Reihenfolge ändern, MP4, Prüfsummen |
 | **Viele Filme** | Ordnet ganze Filmordner einander zu, auch bei verschiedenen Titeln. Überwacht Ordner, gibt Jellyfin, Emby und Plex Bescheid |
@@ -51,7 +51,7 @@ Eine fertige App zum Herunterladen gibt es noch nicht.
 
 ### Windows
 
-`DubSync_starten.bat` richtet Python, Spracherkennung und ffmpeg selbst ein, `DubSync_Browser.bat` öffnet danach die Browser-Bedienung. Bitte den Hinweis oben beachten: Diese Fassung ist unter Windows nicht getestet.
+`DubSync_starten.bat` richtet Python, Spracherkennung und ffmpeg selbst ein, `DubSync_Browser.bat` öffnet danach die Browser-Bedienung. Diese Fassung besteht unter Windows die automatischen Tests, ist dort aber noch nicht im Alltag erprobt.
 
 ## Der erste Film
 
@@ -121,7 +121,7 @@ Beispiele für die Kommandozeile:
 - Behandelt Empfangsfehler in TV-Aufnahmen: übernehmen, ersetzen oder glätten
 - Erstellt Forced-Untertitel für eingefügte Stellen, auf Wunsch übersetzt (offline oder mit DeepL)
 - Nimmt Untertitel der anzupassenden Fassung mit, als Text oder Bild (Blu-ray, DVD), und ihre Kapitel, falls die Referenz keine hat
-- Richtet fremde SRT-Dateien am Sprechrhythmus aus und erkennt, welche zum Film passt (`--sync-subs`)
+- Richtet fremde SRT-Dateien am Sprechrhythmus aus, erkennt, welche zum Film passt, und prüft Zeichensatz, Sprache und Lücken (App, Browser, `--sync-subs`)
 
 </details>
 <details><summary><strong>Ton und Ausgabe</strong></summary>
@@ -134,7 +134,8 @@ Beispiele für die Kommandozeile:
 - Rekonstruiert auf Wunsch übersteuerte, abgeschnittene Spitzen
 - Nimmt auf Wunsch Stellen aus einer weiteren Fassung, an denen diese deutlich besser klingt. Mit Kontrolle fragt DubSync vorher
 - Frischt alten Ton in zwei Stufen auf, mit Hörprobe vorher und nachher
-- Wählt, ordnet, benennt und kennzeichnet Tonspuren und Untertitel
+- Wählt, ordnet, benennt und kennzeichnet Tonspuren und Untertitel, sortiert Kanäle um (links und rechts, Kino-Reihenfolge)
+- Schreibt auf Wunsch ein Manifest: Quellen, Einstellungen, Werkzeuge und zu jedem Stück der Spur, warum es dort liegt
 - Überträgt Untertitel der anzupassenden Fassung auf die neue Länge
 - Bildet Namen nach den „DL / Multi Audio Release Rules“ und schreibt NFO und Spurdaten
 
@@ -147,6 +148,9 @@ Beispiele für die Kommandozeile:
 - Vergleicht am Schluss, wann im Original und in der neuen Spur gesprochen wird, und meldet Sätze, die in der neuen Spur fehlen
 - Liest die fertige Datei noch einmal ein und prüft Spuren, Länge, Synchronität und Zeitstempel
 - Fasst alles Auffällige zu einer Diagnose zusammen: was es ist, woran es liegt, was zu tun ist. Auch Fehlermeldungen von ffmpeg werden erklärt
+- Zeitleiste im Browser: beide Fassungen übereinander, hineinzoomen, anhören, für einen Bereich immer das Original nehmen oder eine andere Stelle suchen
+- Merkt sich zu jedem Befund Stand und Notiz (offen, erledigt, später, kein Fehler) und zeigt beim nächsten Prüfen, was neu und was behoben ist
+- Packt Befunde, Marker und kurze Ausschnitte zum Weitergeben in eine ZIP, ohne Benutzername und Ordner
 - Benotet jeden Übergang: Springt der Hintergrund oder die Klangfarbe, obwohl im Original nichts wechselt?
 - Zeigt Befunde als Marken auf dem Filmstreifen, ein Klick spielt die Stelle in jeder Sprache (Browser)
 - Spektrogramm, einzelne Kanäle und verschobener Ton zur Probe an jeder Stelle, vergleicht alle Sprachen einer Datei
@@ -162,6 +166,10 @@ Beispiele für die Kommandozeile:
 <details><summary><strong>Arbeiten mit vielen Filmen</strong></summary>
 
 - Prüft ganze Ordner und nennt Ausreißer: Welche Folge ist lauter, leiser oder schlechter als die übrigen? (`--doctor-folder`)
+- Rechnet fertige Filme nach: Kommt mit dieser Programmfassung noch dieselbe Schnittliste heraus? (`--golden`)
+- Zeigt, welche Tonquelle zu welchem Film passt (`--fit-matrix`)
+- Behält Ordner im Blick: beschädigte, veränderte, verschwundene und doppelte Dateien, und Namen, die nicht stimmen (`--archive`)
+- Meldet im Browser, wenn ein Film fertig ist oder eine Entscheidung wartet
 - Merkt sich Messungen: Ein zweiter Lauf mit demselben Film muss die Bilder nicht neu lesen
 - Ordnet die Filme zweier Ordner einander zu: Länge und Jahr grenzen ein, der Ton entscheidet
 - Überwacht Ordner und passt neue Paare von selbst an (Browser)

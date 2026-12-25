@@ -56,6 +56,7 @@
 <label><input type="checkbox" id="film_folder"> Eigenen Ordner „Titel (Jahr)“ anlegen</label>
 <label><input type="checkbox" id="trim"> Fremden Anfang und Schluss abschneiden (Trailer und Hinweise ab einer Minute)</label>
 <label><input type="checkbox" id="checksum"> Prüfsumme (SHA-256) dazu schreiben</label>
+<label><input type="checkbox" id="manifest"> Protokoll zur Herkunft (Manifest) dazu schreiben</label>
 <label><input type="checkbox" id="rules-on"> Name nach den „DL / Multi Audio Release Rules“ bilden, dazu NFO und Spurdaten schreiben</label></div>
 <p id="rules-note" class="soft" role="status"></p>
 <div id="rules-body" class="grid">
@@ -96,7 +97,7 @@
             <option value="light">Vorsichtig</option><option value="strong">Kräftig, für sehr verrauschte Aufnahmen</option></select>
           <button type="button" id="hear-before">Vorher anhören</button>
           <button type="button" id="hear-after">Nachher anhören</button></span></div><label class="wide">Leise Dialoge <select id="dynamics"><option value="">Lassen, wie sie sind</option>
-            <option value="speech">Anheben</option><option value="night">Anheben und laute Stellen zurücknehmen (zum leisen Hören)</option></select></label><label>Ganze Spur verschieben (ms, + ist später) <input type="number" id="shift_ms" min="-2000" max="2000" step="10" value="0"></label></div>
+            <option value="speech">Anheben</option><option value="night">Anheben und laute Stellen zurücknehmen (zum leisen Hören)</option></select></label><label class="wide">Kanäle der anzupassenden Spur <select id="channel_map"><option value="">Lassen, wie sie sind</option><option value="1,0">Links und rechts tauschen</option><option value="0,0">Nur den linken Kanal, auf beiden Seiten</option><option value="1,1">Nur den rechten Kanal, auf beiden Seiten</option><option value="0,2,1,5,3,4">5.1 aus der Kino-Reihenfolge (L C R) umsortieren</option></select></label><label>Ganze Spur verschieben (ms, + ist später) <input type="number" id="shift_ms" min="-2000" max="2000" step="10" value="0"></label></div>
 <div class="checks"><label><input type="checkbox" id="loudness"> Eingefügte Stellen in der Lautstärke angleichen</label>
 <label><input type="checkbox" id="match_sound"> Eingefügte Stellen in Klangfarbe und Rauschen angleichen</label>
 <label><input type="checkbox" id="declip"> Übersteuerung mindern: abgeschnittene Spitzen rekonstruieren</label>
@@ -150,6 +151,10 @@
         <label>Schlüssel (API-Key)<input type="password" id="sv-token" autocomplete="off"></label></div>
       <div class="row"><button type="button" id="sv-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="sv-drop" hidden>Eintrag löschen</button><span id="sv-text" role="status"></span></div>
     </details>
+    <details id="notifybox"><summary>Benachrichtigungen</summary>
+      <div class="checks"><label><input type="checkbox" id="notify"> Im Browser melden, wenn ein Film fertig ist, ein Fehler auftritt oder eine Entscheidung wartet</label></div>
+      <p id="notify-text" class="soft" role="status"></p>
+    </details>
     <details id="gentlebox"><summary>Rücksicht auf andere Programme</summary>
       <div class="checks"><label><input type="checkbox" id="gentle"> Nur die halben Kerne und niedrige Priorität verwenden. Dauert länger, der Rechner bleibt flüssig</label></div>
     </details>
@@ -178,6 +183,14 @@
     <p id="rt-error" class="error" role="alert"></p>
     <div id="rt-busy" role="status" hidden><p id="rt-text"></p><progress id="rt-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
     <ol id="rt-result"></ol>
+    <h2>Untertitel an einen Film anpassen</h2>
+    <p class="soft">Eine Untertitel-Datei läuft zu früh, zu spät oder zu schnell? DubSync richtet sie am Sprechrhythmus des Films aus und prüft sie. Das Ergebnis liegt daneben, das Original bleibt.</p>
+    <ul id="su-files" class="notes" hidden></ul>
+    <div class="row"><button type="button" id="su-film">Film wählen</button><button type="button" id="su-add">Untertitel hinzufügen</button>
+      <button type="button" class="primary" id="su-go" disabled>Ausrichten und prüfen</button><button type="button" id="su-stop" hidden>Abbrechen</button></div>
+    <p id="su-error" class="error" role="alert"></p>
+    <div id="su-busy" role="status" hidden><p id="su-text"></p><progress id="su-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
+    <div id="su-result"></div>
     <h2>Zwei fertige Fassungen vergleichen</h2>
     <p class="soft">Zeigt, wo sich zwei Tonspuren zum selben Film unterscheiden und welche dort besser ist.</p>
     <div class="row"><button type="button" id="vs-a">Fassung A wählen</button><button type="button" id="vs-b">Fassung B wählen</button>

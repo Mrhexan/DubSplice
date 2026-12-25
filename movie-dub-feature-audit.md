@@ -1,7 +1,7 @@
 # Movie Dub Tool: Feature-Ideen und Bestandsaufnahme
 
 **Status:** *Implementiert* = mit der Bedienung verbunden und gelaufen. *Teilweise* = ein Teil geht, das Fehlende steht dabei. *Nicht implementiert* = im Code nichts Passendes gefunden.
-Die neuen Ideen (Teil A und C bis G) sind am Code nachgesehen und, wo sie dasselbe meinen, zusammengefasst. Teil B ist der ursprüngliche Katalog.
+Die neuen Ideen (Teil A und C bis I) sind am Code nachgesehen und, wo sie dasselbe meinen, zusammengefasst. Teil B ist der ursprüngliche Katalog.
 
 ## Übersicht
 
@@ -13,14 +13,16 @@ Die neuen Ideen (Teil A und C bis G) sind am Code nachgesehen und, wo sie dassel
 | Teil E, Synchronfassungen verstehen (13) | 8 | 0 | 5 | – |
 | Teil F, Dubbing-Plattform (8) | 6 | 0 | 2 | – |
 | Teil G, Serien, Sammlung und Prüfwerkzeuge (12) | 10 | 0 | 2 | – |
-| Teil B, bisheriger Katalog (161) | 150 | 1 | 0 | 10 |
+| Teil H, kontrollierter Arbeitsablauf (27) | 25 | 0 | 2 | – |
+| Teil I, eigene Sammlung prüfen (8) | 6 | 0 | 2 | – |
+| Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Der Katalog ist abgearbeitet (25.12.2026). Zwei Punkte bleiben:
+Der Katalog ist abgearbeitet (25.12.2026). Was weitergeht:
 
-1. **Windows:** Die Tests laufen bei jeder Änderung auch unter Windows und Linux. Der erste Lauf hat dort Fehler gefunden, sie werden behoben.
-2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
+1. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
+2. **Unter Windows von Hand ausprobieren.** Die Tests laufen dort bei jeder Änderung, die Fenster hat aber noch niemand bedient.
 
 **Eher nicht:** Lippenvergleich am Bild, Dialog und Musik trennen, Hall entfernen, mehrere Rechner, Dubletten-Suche, Codec-Artefakte. Viel Aufwand oder unzuverlässig.
 
@@ -295,6 +297,55 @@ Neu aufgenommen am 25.12.2026, ausgewählt aus gut hundert Vorschlägen. **Schon
 | Rückblick und Vorspann bei Serien ausnehmen (Recap, Intro) | Nicht implementiert | checks.py find_checks | Bewusst nicht: Sie stören nur, wenn sie verschieden sind, und dann erscheinen sie als Prüfpunkt | nein |
 | Reparaturplan vorschlagen (Restoration Planner) | Implementiert | diagnose.py findings, summary; doctor.py | Jeder Befund nennt Ursache und Abhilfe, das Wichtigste zuerst | – |
 
+## Teil H: Kontrollierter Arbeitsablauf
+
+Neu aufgenommen am 25.12.2026. Leitidee: Jede Änderung nachvollziehbar vorschlagen, überprüfbar ausführen und zurücknehmen können.
+
+| Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
+|---|---|---|---|---|
+| Reparatur vor dem Anwenden ansehen und hören (Repair Preview) | Implementiert | anchor.py clip; webapp.py restore_sample, sound | Vorschau mit Bild beim Zuordnen, vorher und nachher beim Auffrischen | – |
+| Welche Nachbarstellen eine Änderung berührt (Impact Map) | Nicht implementiert | web/app.js timeline | Bewusst nicht als eigene Karte: Eine Änderung wirkt nur im gewählten Bereich, die Zeitleiste zeigt ihn | nein |
+| Mehrere Vorschläge für eine Problemstelle, mit Begründung | Implementiert | anchor.py suggest; Test: tests/test_kleinteile.py | Sprechrhythmus, Bild, Bedeutung | – |
+| Eigene Regeln je Stelle: hier immer Original, nichts ersetzen (Constraints) | Implementiert | webapp.py force, anchor.py apply; Test: tests/test_begutachten.py | In der Kontrolle vor dem Schreiben. Was von Hand gesetzt ist, ändert auch eine zweite Fassung nicht | – |
+| Einzelne Eingriffe zurücknehmen | Implementiert | webapp.py anchor_drop, move, choose; Test: tests/test_begutachten.py | Bis zum Schreiben, danach über das Projekt | – |
+| Vorsichtig, ausgewogen oder möglichst vollständig (Presets) | Implementiert | store.py TEMPLATES | Als Vorlagen bei den Profilen | – |
+| Unsichere Stellen an einem Ort sammeln (Uncertainty Queue) | Implementiert | webapp.py _review_view, web/app.js drawReview | Prüfpunkte und auffällige Stellen vor dem Schreiben | – |
+| Fertige Filme nachrechnen: kommt dasselbe heraus? (Golden Output, Test Corpus) | Implementiert | golden.py; cli.py --golden; Test: tests/test_begutachten.py | Mit den Projektdateien auf dem eigenen Rechner. Filme liegen nicht bei | – |
+| Stimmt die angegebene Sicherheit? (Confidence Calibration) | Implementiert | golden.py sure | Läuft beim Nachrechnen mit | – |
+| Problemstellen als Testfall ausgeben | Implementiert | handoff.py pack; Test: tests/test_begutachten.py | Ton beider Quellen an der Stelle, mit Zeiten und Versatz | – |
+| Fehlalarme markieren und auswerten | Implementiert | issues.py mark, mistaken; cli.py --mistakes; Test: tests/test_begutachten.py | Die Tests daraus schreibt weiterhin ein Mensch | – |
+| Befunde mit Stand und Notiz, bleibt je Film erhalten (Review Session, Known Issues) | Implementiert | issues.py; web/app.js issueBox; Test: tests/test_begutachten.py | Offen, erledigt, später, kein Fehler. Im Browser | – |
+| Was ist seit der letzten Prüfung neu oder weg? (Review Diff) | Implementiert | issues.py changes; Test: tests/test_begutachten.py | Beim Dub Doctor | – |
+| Erst schreiben, wenn alles bestätigt ist (Approval Gate) | Implementiert | pipeline.py review, _deliver | Mit eingeschalteter Kontrolle. Eine Datei mit Mängeln ersetzt nie eine gute | – |
+| Paket zum Weitergeben (Review Handoff) | Implementiert | handoff.py; Test: tests/test_begutachten.py | Befunde, Bericht, Marker, kurze Ausschnitte. Ohne Benutzername und Ordner | – |
+| Warum liegt hier dieser Ton? (Decision History) | Implementiert | manifest.py why; Test: tests/test_begutachten.py | Je Stück ein Satz, im Manifest | – |
+| Spuren gegen Regeln prüfen, Hinweise für Fernseher | Implementiert | trackrules.py; doctor.py; Test: tests/test_begutachten.py | Standardspur, Sprache, Forced, gleiche Namen, heikle Formate. Keine Profile je Gerät | – |
+| Was hat sich an Spuren und Angaben geändert? (Metadata Diff) | Implementiert | manifest.py diff; cli.py --meta-diff; Test: tests/test_begutachten.py | – | – |
+| Herkunft, Einstellungen und Werkzeuge festhalten (Output Manifest) | Implementiert | manifest.py; Test: tests/test_begutachten.py | Auf Wunsch neben der Datei, ohne Ordnernamen | – |
+| Nur Geändertes neu schreiben (Partial Export) | Implementiert | pipeline.py project_file | Mit dem Projekt entfällt die Analyse. Bild und übrige Spuren werden immer nur kopiert | – |
+| Zeitleiste im Browser mit Zoom, zwei Spuren und Bearbeitung | Implementiert | web/app.js timeline; webapp.py lane; Test: tests/test_begutachten.py | Von Hand im Browser geprüft. Feineres Bearbeiten weiter in der App | – |
+| Untertitel inhaltlich prüfen (Subtitle QC) | Implementiert | subcheck.py check; doctor.py; Test: tests/test_begutachten.py | Zeichensatz, Sprache, Lücken, Überlappung, Lesetempo. Nur Text, keine Bild-Untertitel | – |
+| Kanäle von Hand zuordnen (Channel Mapping) | Implementiert | jobs.py channel_filter; Test: tests/test_begutachten.py | Links und rechts, Kino-Reihenfolge. Beliebig mit --channel-map | – |
+| Bildfehler der Quellen vor dem Schreiben melden | Implementiert | pipeline.py, webapp.py _review_view; Test: tests/test_begutachten.py | In der Kontrolle. Beim Wählen der Datei selbst noch nicht | – |
+| Meldungen im Browser | Implementiert | web/app.js tell, watchJobs | Solange die Seite offen ist. Die Meldung selbst nicht automatisch getestet | – |
+| Untertitel in der Oberfläche ausrichten | Implementiert | subcheck.py fit_files; webapp.py subs_start; gui.py _fit_subs; Test: tests/test_befehle.py | Browser und App | – |
+| Mit echten Medienservern testen | Nicht implementiert | library.py notify | Bewusst nicht: Dafür müssten Jellyfin, Emby und Plex laufen. Geprüft ist gegen eine Nachbildung | nein |
+
+## Teil I: Eigene Sammlung prüfen
+
+Neu aufgenommen am 25.12.2026. **Schon vorhanden** sind daraus: Namen auswerten, Rangliste der Tonspuren, dieselbe Fassung wiedererkennen, falsch benannte Sprachen, Ordner überwachen, Projekte und Warteschlange nach einem Abbruch fortsetzen, fertige Datei noch einmal einlesen, Verlauf, Staffeln auf Ausreißer prüfen, Profile austauschen.
+
+| Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
+|---|---|---|---|---|
+| Welche Tonquelle passt zu welchem Film? (Compatibility Matrix) | Implementiert | archive.py matrix; cli.py --fit-matrix; Test: tests/test_begutachten.py | Höchstens 40 Vergleiche auf einmal. Kommandozeile | – |
+| Ordner prüfen: beschädigt, verändert, verschwunden, doppelt (Archive Inspector) | Implementiert | archive.py inspect; cli.py --archive; Test: tests/test_begutachten.py | Mit Prüfsummen und Vergleich zum letzten Mal. Liest jede Datei ganz. Kommandozeile | – |
+| Hält der Dateiname, was er verspricht? (Name Validator) | Implementiert | archive.py contradictions; Test: tests/test_begutachten.py | Auflösung, Codec, HDR, 5.1, Anzahl der Sprachen | – |
+| Verlauf, Profile und Befunde sichern und zurückspielen | Implementiert | archive.py backup, restore; Test: tests/test_begutachten.py | Ohne Schlüssel der Medienserver. Kommandozeile | – |
+| Austausch ohne Filme: Zeiten, Versatz, Befunde (Exchange, Sidecar) | Implementiert | manifest.py, handoff.py | Manifest und Weitergabe-Paket | – |
+| Versatz über die ganze Laufzeit festhalten (Drift Profile) | Implementiert | project.py save_project, manifest.py pieces | Versatz je Stück in Projekt und Manifest | – |
+| Datenbank aller Fassungen, Beziehungen, Vorschläge daraus (Release Library, Version Graph) | Nicht implementiert | dna.py | Bewusst nicht: Aufgabe einer Mediathek. Wiedererkennen geht mit --same-dub und --find-sound | nein |
+| Werkzeuge zum Verpacken und Verbreiten von Releases | Nicht implementiert | – | Bewusst nicht: DubSync ist für die eigene Sammlung gedacht | nein |
+
 ## Teil B: Bisheriger Katalog
 
 
@@ -521,7 +572,7 @@ Neu aufgenommen am 25.12.2026, ausgewählt aus gut hundert Vorschlägen. **Schon
 | TEC-06 | Portable Mode | Implementiert | branding.py portable_dir; Test: tests/test_pruefen.py | Ordner „DubSync-Daten“ neben dem Programm anlegen |
 | TEC-07 | Fehlerbehandlung | Implementiert | ff.py run_progress, ff.py read_note, bugreport.py make_zip | – |
 | TEC-08 | Abbruch-Sicherheit | Implementiert | pipeline.py _deliver, pipeline.py run_job, Test: tests/test_auftrag.py test_abbruch_laesst_alles_wie_es_war | – |
-| TEC-09 | Cross-Platform | Teilweise | mac.py support_dir, player.py MediaPlayer | Tests laufen automatisch auf allen dreien (.github/workflows/tests.yml). Linux besteht, unter Windows werden Fehler behoben. Fenster dort nicht von Hand geprüft |
+| TEC-09 | Cross-Platform | Implementiert | mac.py support_dir, player.py MediaPlayer, .github/workflows/tests.yml | Alle Tests laufen bei jeder Änderung unter Windows und Linux (GitHub) und vor jedem Commit auf dem Mac. Die Fenster sind unter Windows und Linux nicht von Hand geprüft |
 | TEC-10 | Plugin-System | Nicht relevant | API.md | Bewusst nicht: Eigene Skripte gehen über API.md, das ist sicherer als fremder Code im Programm |
 
 ### Integrationen

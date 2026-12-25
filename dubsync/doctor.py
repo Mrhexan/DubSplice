@@ -6,11 +6,12 @@ Befund bleiben: Was auch im Originalton vorkommt (Geräusche, die wie Knackser a
 import html
 import os
 import subprocess
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from . import control as CT, diagnose as DG, dubs as DU, ff, losses as LS, picture as PIC, quality as QL, scenes as SC, translate as TR, video as VID
+from . import control as CT, diagnose as DG, dubs as DU, ff, losses as LS, picture as PIC, quality as QL, scenes as SC, subcheck as SK, trackrules as TRR, translate as TR, video as VID
 from .ff import fmt_time
 
 SR, FINE = 8000, 24000
@@ -203,8 +204,10 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
         pts[part] -= cost
         items.append(dict(level=level, part=part, title=title, cause=cause, advice=advice, places=DG._join(places, 1.0)))
     n_ = DG._n
-    with ThreadPoolExecutor(4) as ex:
+    TX = SK.tracks(info)
+    with tempfile.TemporaryDirectory(prefix="dubsync_") as td, ThreadPoolExecutor(5) as ex:
         pic = ex.submit(_picture, path, info, picture)
+        texts = ex.submit(SK.extract, path, TX, td)
         jobs = [ex.submit(scan, 0, dub)] + ([ex.submit(scan, 1, orig)] if orig is not None else [])
         q = ex.submit(QL.measure, path, dub)
         (D, lD, cD), *rest = [j.result() for j in jobs]
@@ -216,6 +219,11 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
         except (RuntimeError, ValueError, OSError) as e:
             notes.append("Das Bild ließ sich nicht prüfen.")
             ff.dbg(f"[Doctor] Bild: {e}")
+        try:
+            texts = texts.result()
+        except (RuntimeError, OSError) as e:
+            texts = {}
+            ff.dbg(f"[Doctor] Untertitel: {e}")
     O, lO, cO = rest[0] if rest else (None, None, [])
     sec = len(D) / SR
     P(0.32, "Stimmen werden gesucht")
@@ -363,6 +371,17 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
                     "Ansehen und auf die Lippen achten.", [(x["a"], x["b"]) for x in late])
         else:
             notes.append("Für die Prüfung der Stimmen fehlt die Spracherkennung (faster-whisper).")
+    for s in TX:
+        if texts.get(s["rel"]) is None:
+            continue
+        code = TR.lang_from_tag(s["lang"])
+        own = pD if code and code == TR.lang_from_tag(a["lang"]) or pO is None else pO
+        full = not s["forced"] and "forced" not in s["title"].lower() and len(texts[s["rel"]]) > sec / 60
+        for x in SK.check(texts[s["rel"]], sec, own, code, full):
+            items.append(dict(x, part="Untertitel", title=f"Untertitel {s['rel'] + 1} ({TR.lang_name(code) if code else s['title'] or 'ohne Sprache'}): {x['title']}"))
+    if len(info["subs"]) > len(TX):
+        notes.append("Bild-Untertitel lassen sich nicht auf ihren Inhalt prüfen.")
+    items += [dict(x, part="Datei") for x in TRR.check(info)] if len(info["audio"]) > 1 else []
     more = []
     if orig is not None and len(info["audio"]) > 2:
         P(0.95, "Alle Sprachen der Datei werden verglichen")

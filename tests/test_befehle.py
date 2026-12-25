@@ -113,6 +113,17 @@ class Befehle(Fall):
         self.assertEqual(code, 0)
         self.assertRegex(text, r"u\.srt: ")
 
+    def test_neue_befehle(self):
+        f = self.two()
+        self.assertEqual(self.call("--meta-diff", f, f)[1].strip(), "Keine Unterschiede.")
+        self.assertIn("Nichts als", self.call("--mistakes")[1])
+        self.assertIn("keine Projektdateien", self.call("--golden", self.dir)[1])
+        self.assertEqual(self.call("--golden")[0], 2)
+        self.assertIn("✓ Film (1990).mkv", self.call("--archive", self.dir)[1])
+        self.assertIn("derselbe Film", self.call("--fit-matrix", f, self.path("bild.mkv"))[1])
+        self.assertEqual(self.call("--backup", self.path("s.zip"))[0], 1)
+        self.assertEqual(self.call("--restore-backup", self.path("fehlt.zip"))[0], 2)
+
     def test_versionsangabe(self):
         self.assertEqual(cli._version("film.avi#2"), ("film.avi", 2))
         self.assertEqual(cli._version("film.avi"), ("film.avi", 0))

@@ -1,0 +1,119 @@
+"""Fertige Filme nachrechnen: Kommt mit dieser Programmfassung noch dieselbe Schnittliste heraus?
+
+Grundlage sind die Projektdateien (*.dubsync.json) neben den Filmen. Ihre Schnittliste gilt als richtig, denn sie wurde kontrolliert und benutzt.
+Gerechnet wird nur die Analyse, geschrieben wird nichts. Nebenbei zeigt sich, ob „Sicherheit: hoch“ wirklich öfter stimmt als „niedrig“."""
+import json
+import os
+import tempfile
+
+import numpy as np
+
+from . import ff, report as RP, store as ST
+
+STEP, NEAR = 0.25, 0.045            # Raster (s); so weit darf der Versatz abweichen, etwa ein Bild
+MEMO = "dubsync-nachgerechnet.json"
+
+
+class _Stop(Exception):
+    pass
+
+
+def analyse(job, log=lambda m: None, progress=None):
+    """Nur die Analyse eines Auftrags: (Schnittliste, Messungen)"""
+    from .pipeline import run_job
+    got = {}
+
+    def grab(d):
+        got.update(segs=[dict(s) for s in d["segs"]], plan=d["res"]["plan"])
+        raise _Stop()
+    try:
+        run_job(job, log, progress or (lambda d: None), ask=lambda q: True, review=grab)
+    except _Stop:
+        pass
+    if not got:
+        raise RuntimeError("Die Analyse lief nicht bis zur Schnittliste.")
+    return got["segs"], got["plan"]
+
+
+def grid(segs, dur):
+    """(Herkunft, Versatz) im Raster"""
+    n = int(dur / STEP)
+    src, d = np.zeros(n, np.int8), np.zeros(n)
+    for s in segs:
+        i, j = int(round(s["a"] / STEP)), int(round(s["b"] / STEP))
+        src[i:j] = {"de": 1, "en": 2}.get(s["src"], 3)
+        d[i:j] = s.get("d", 0.0) if s["src"] == "de" else 0.0
+    return src, d
+
+
+def compare(old, new, dur):
+    """dict(share=Anteil gleich, places=[(von, bis)]) – gleich heißt: dieselbe Quelle und derselbe Versatz auf ein Bild genau."""
+    (a, x), (b, y) = grid(old, dur), grid(new, dur)
+    ok = (a == b) & (np.abs(x - y) <= NEAR)
+    z = np.flatnonzero(np.diff(np.concatenate([[0], (~ok).astype(int), [0]])))
+    return dict(share=float(ok.mean()) if len(ok) else 1.0, ok=ok, places=[(i * STEP, j * STEP) for i, j in zip(z[::2], z[1::2]) if (j - i) * STEP >= 1.0])
+
+
+def sure(segs, plan, ok, tally):
+    """Zu jeder Angabe der Sicherheit zählen: Sekunden insgesamt und Sekunden, die stimmen."""
+    for s in segs:
+        word = RP._conf(s, plan)[0].split(" ")[0]
+        if word in ("hoch", "mittel", "niedrig"):
+            w = ok[int(round(s["a"] / STEP)):int(round(s["b"] / STEP))]
+            t = tally.setdefault(word, [0.0, 0.0])
+            t[0] += len(w) * STEP
+            t[1] += float(w.sum()) * STEP
+
+
+def projects(place):
+    if os.path.isfile(place):
+        return [place]
+    return sorted(os.path.join(d, f) for d, _, fs in os.walk(place) for f in fs if f.endswith(".dubsync.json") and "_tmp" not in d)
+
+
+def run(place, say=lambda t: None):
+    """Alle Projekte eines Ordners nachrechnen. Rückgabe: Zeilen."""
+    files = projects(place)
+    if not files:
+        return ["Hier liegen keine Projektdateien (*.dubsync.json)."]
+    memo = os.path.join(place if os.path.isdir(place) else os.path.dirname(place), MEMO)
+    try:
+        with open(memo, encoding="utf-8") as f:
+            was = json.load(f)
+    except (OSError, ValueError):
+        was = {}
+    out, tally, now = [], {}, {}
+    for n, p in enumerate(files, 1):
+        name = os.path.basename(p)[:-len(".dubsync.json")]
+        say(f"[{n}/{len(files)}] {name}")
+        try:
+            with open(p, encoding="utf-8") as f:
+                data = json.load(f)
+            with tempfile.TemporaryDirectory(prefix="dubsync_") as td:
+                job = ST.job_from(data["job"], out_dir=td, project_file="", review=True, previews=False, save_project=False, debug=False, shift_ms=0.0, film_folder=False,
+                                  de2_path="", de_more=(), subs_mode="none", adj_subs_mode="none", clip=(), deepl_key="")
+                for q in (job.en_path, job.de_path):
+                    if not os.path.isfile(q):
+                        raise RuntimeError(f"Die Quelle {os.path.basename(q)} liegt nicht mehr dort.")
+                segs, plan = analyse(job)
+        except (RuntimeError, ValueError, KeyError, OSError, TypeError) as e:
+            out.append(f"   –     {name}: nicht nachgerechnet ({str(e).splitlines()[0][:140]})")
+            continue
+        r = compare(data["segs"], segs, data["E_dur"])
+        sure(segs, plan, r["ok"], tally)
+        now[name] = round(100 * r["share"], 2)
+        o = was.get(name)
+        out.append(f"{100 * r['share']:6.2f} %  {name}" + (f"  (zuletzt {o:.2f} %)" if o is not None and abs(o - now[name]) >= 0.01 else "")
+                   + (": anders bei " + ", ".join(f"{ff.fmt_time(a, ms=False)} ({b - a:.0f} s)" for a, b in r["places"][:8]) + (f" und {len(r['places']) - 8} weiteren" if len(r["places"]) > 8 else "") if r["places"] else ""))
+        if o is not None and now[name] < o - 0.5:
+            out.append(f"         Schlechter als beim letzten Mal: {name}")
+    if tally:
+        out.append("Wie oft stimmte die angegebene Sicherheit?")
+        out += [f"  {w}: {100 * tally[w][1] / max(1e-9, tally[w][0]):.1f} % von {tally[w][0] / 60:.0f} min" for w in ("hoch", "mittel", "niedrig") if w in tally]
+    if now:
+        try:
+            with open(memo, "w", encoding="utf-8") as f:
+                json.dump({**was, **now}, f, ensure_ascii=False, indent=1)
+        except OSError as e:
+            out.append(f"Das Ergebnis ließ sich nicht merken: {e.strerror}")
+    return out

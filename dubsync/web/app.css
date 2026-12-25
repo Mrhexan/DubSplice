@@ -289,9 +289,9 @@ dialog::backdrop { background: rgb(13 20 17 / .65); }
 .dr-strip { display: block; width: 100%; height: 3.5rem; cursor: pointer; border-bottom: 1px solid var(--line, currentColor); }
 .grid.three { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .9rem 1.5rem; }
 .grid.three > label { display: grid; gap: .3rem; }
-#folders, #serverbox, #cachebox, #gentlebox { background: var(--sheet); border-radius: 3px; padding: 1rem 1.5rem; }
-#folders[open], #serverbox[open], #cachebox[open], #gentlebox[open] { display: grid; gap: .9rem; }
-#folders > :not(summary), #serverbox > :not(summary), #cachebox > :not(summary), #gentlebox > :not(summary) { margin-top: .9rem; }
+#folders, #serverbox, #cachebox, #gentlebox, #notifybox { background: var(--sheet); border-radius: 3px; padding: 1rem 1.5rem; }
+#folders[open], #serverbox[open], #cachebox[open], #gentlebox[open], #notifybox[open] { display: grid; gap: .9rem; }
+#folders > :not(summary), #serverbox > :not(summary), #cachebox > :not(summary), #gentlebox > :not(summary), #notifybox > :not(summary) { margin-top: .9rem; }
 #folders .row label { display: flex; gap: .6rem; align-items: baseline; }
 .pairs { display: grid; gap: .5rem; }
 .pairs label { display: flex; gap: .7rem; align-items: baseline; }
@@ -303,3 +303,10 @@ input[type=password] { min-height: 2.375rem; border-radius: 3px; border: 1px sol
 .nudge { gap: .75rem; }
 .nudge input { flex: 1 1 10rem; max-width: 20rem; }
 #dr-result figure { margin: 1rem 0; }
+.tl { display: block; width: 100%; height: 9.5rem; background: var(--film); border-radius: 2px; cursor: crosshair; touch-action: none; }
+.tl .w-en { fill: var(--ref); } .tl .w-de { fill: var(--adj); } .tl .off { opacity: .3; }
+.tl line { stroke: var(--pen); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.tl-sel { fill: var(--pen); opacity: .28; } .tl-check { fill: none; stroke: var(--pen); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; } .tl-own { fill: var(--pen); }
+.tlbox[open] { display: grid; gap: .75rem; } .tlbox > :not(summary) { margin-top: .75rem; } .tlbox .row input { width: 7rem; }
+.issue { margin: .4rem 0; } .issue select { width: auto; } .issue input { flex: 1 1 14rem; max-width: 30rem; }
+.versus .row > select, .jobs .row select { width: auto; }

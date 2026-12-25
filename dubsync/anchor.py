@@ -209,8 +209,9 @@ def clip(en, sound, segs, a, b, d, side=1.5):
 
 
 def apply(segs, a, b, d):
-    """a..b der Schnittliste durch die anzupassende Fassung mit Versatz d ersetzen."""
+    """a..b der Schnittliste durch die anzupassende Fassung mit Versatz d ersetzen, mit d = None durch den Ton der Referenz."""
     out = []
+    new = dict(src="en", a=a, b=b, key=None) if d is None else dict(src="de", a=a, b=b, d=d)
     for s in segs:
         if s["b"] <= a or s["a"] >= b:
             out.append(dict(s))
@@ -218,7 +219,7 @@ def apply(segs, a, b, d):
         if a - s["a"] >= 0.05:
             out.append(dict(s, b=a))
         if s["a"] <= a < s["b"]:
-            out.append(dict(src="de", a=a, b=b, d=d, gain=0.0, xf=0.03, manual=True, edited_src=True, anchor=True))
+            out.append(dict(new, gain=0.0, xf=0.03, manual=True, edited_src=True, anchor=True))
         if s["b"] - b >= 0.05:
             out.append(dict({k: v for k, v in s.items() if k not in ("moved_in", "level_jump")}, a=b, xf=0.03))
     out.sort(key=lambda s: s["a"])

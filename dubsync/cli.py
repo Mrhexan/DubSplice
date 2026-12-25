@@ -3,6 +3,7 @@ import argparse
 import os
 import re
 import sys
+import zipfile
 
 from . import dvd, ff, output as O, release as RL
 from .pipeline import Job, default_name, run_job, safe_name, valid_boost
@@ -29,6 +30,14 @@ def main(argv=None):
         return listen(argv[0], argv[1:])
     if argv and argv[0] == "--doctor-folder":
         return doctor_folder(argv[1:])
+    if argv and argv[0] == "--golden":
+        return golden(argv[1:])
+    if argv and argv[0] in ("--archive", "--fit-matrix", "--backup", "--restore-backup"):
+        return archive(argv[0], argv[1:])
+    if argv and argv[0] == "--meta-diff":
+        return meta_diff(argv[1:])
+    if argv and argv[0] == "--mistakes":
+        return mistakes()
     if argv and argv[0] == "--sync-subs":
         return sync_subs(argv[1:])
     if argv and argv[0] == "--pair-folders":
@@ -79,6 +88,8 @@ def main(argv=None):
     ap.add_argument("--gentle", action="store_true", help="andere Programme vorlassen: niedrige Priorität, halbe Kerne")
     ap.add_argument("--trim", action="store_true", help="Anfang und Schluss der Referenz abschneiden, die es in der anderen Fassung nicht gibt (Trailer, ab 60 s)")
     ap.add_argument("--checksum", action="store_true", help="SHA-256-Prüfsumme neben die fertige Datei schreiben")
+    ap.add_argument("--manifest", action="store_true", help="Herkunft, Einstellungen und Änderungen als JSON neben die fertige Datei schreiben")
+    ap.add_argument("--channel-map", default="", metavar="1,0", help="Kanäle der anzupassenden Spur umsortieren: je Zielkanal die Nummer des Quellkanals ab 0 (1,0 = links und rechts tauschen)")
     ap.add_argument("--no-mkv", action="store_true")
     ap.add_argument("--tracks", default="", metavar="LISTE",
                     help="nur diese Spuren, in dieser Reihenfolge: neu = neue Tonspur, a0 a1 … Originalton, s0 s1 … Untertitel "
@@ -131,7 +142,7 @@ def main(argv=None):
             ap.exit(2, f"{e}\n")
         a.out_name = a.out_name or s["name"]
         print(f"Name: {a.out_name}" + (f"  (unbekannt und deshalb nicht im Namen: {', '.join(s['missing'])})" if s["missing"] else ""))
-    job = Job(match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, de_more=tuple(_version(x) for x in a.de_more), container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, trim=a.trim, keep_langs=a.keep_langs, gentle=a.gentle, restore=a.restore, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
+    job = Job(match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, de_more=tuple(_version(x) for x in a.de_more), container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, manifest=a.manifest, channel_map=a.channel_map, trim=a.trim, keep_langs=a.keep_langs, gentle=a.gentle, restore=a.restore, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
               fmt=a.format, channels=a.channels, bitrate=a.bitrate, mux_mkv=not a.no_mkv,
               speech_cuts=not a.no_speech, speech_ext_s=a.ext, whisper_model=a.whisper_model,
               deepl_key=a.deepl_key, ref_lang=a.ref_lang, adj_lang=a.adj_lang, track_names=a.track_names, err_mode=a.err_mode,
@@ -211,6 +222,10 @@ def doctor(argv):
     except DO.DoctorError as e:
         ap.exit(2, f"{e}\n")
     print("\n".join(DO.lines(r)))
+    from . import issues as IS
+    ch = IS.changes(a.path, r["items"], r["total"])
+    if ch:
+        print(f"Seit der letzten Prüfung ({ch['was']} Punkte): " + ("; ".join([f"neu: {t}" for t in ch["new"]] + [f"behoben: {t}" for t in ch["gone"]]) or "nichts Neues"))
     if a.report:
         print("Bericht: " + DO.write_report(r))
     if a.markers:
@@ -263,29 +278,77 @@ def listen(what, argv):
     return 0
 
 
+def golden(argv):
+    """dubsync --golden ORDNER – fertige Filme anhand ihrer Projektdateien nachrechnen: Kommt noch dieselbe Schnittliste heraus?"""
+    from . import golden as GO
+    if len(argv) != 1 or not os.path.exists(argv[0]):
+        print("Aufruf: --golden ORDNER_ODER_PROJEKTDATEI")
+        return 2
+    print("\n".join(GO.run(argv[0], lambda t: print(t, flush=True))))
+    return 0
+
+
+def archive(what, argv):
+    """--archive ORDNER | --fit-matrix FILME TONQUELLEN (Ordner oder Dateien) | --backup DATEI.zip | --restore-backup DATEI.zip"""
+    from . import archive as AR
+    say = lambda t: print(t, flush=True)
+    try:
+        if what == "--archive" and len(argv) == 1 and os.path.isdir(argv[0]):
+            print("\n".join(AR.inspect(argv[0], say)))
+        elif what == "--fit-matrix" and len(argv) == 2 and all(os.path.exists(x) for x in argv):
+            from .pipeline import check_pair as cp
+            a, b = ([x] if os.path.isfile(x) else AR.media(x) for x in argv)
+            print("\n".join(AR.matrix(a, b, lambda r, s: cp(r, 0, s, 0), say)))
+        elif what == "--backup" and len(argv) == 1:
+            print("Gesichert: " + ", ".join(AR.backup(argv[0])))
+        elif what == "--restore-backup" and len(argv) == 1 and os.path.isfile(argv[0]):
+            print("Zurückgespielt: " + ", ".join(AR.restore(argv[0])))
+        else:
+            print(archive.__doc__)
+            return 2
+    except (ValueError, OSError, zipfile.BadZipFile) as e:
+        print(e)
+        return 1
+    return 0
+
+
+def meta_diff(argv):
+    """dubsync --meta-diff VORHER NACHHER – Was hat sich an Spuren, Kapiteln und Angaben geändert?"""
+    from . import manifest as MF
+    if len(argv) != 2 or not all(os.path.isfile(x) for x in argv):
+        print("Aufruf: --meta-diff VORHER NACHHER")
+        return 2
+    print("\n".join(MF.diff(*(ff.probe(x) for x in argv))) or "Keine Unterschiede.")
+    return 0
+
+
+def mistakes():
+    """dubsync --mistakes – alle Befunde, die du als „kein Fehler“ markiert hast."""
+    from . import issues as IS
+    print("\n".join(f"{t}" + (f"  ({n})" if n else "") for t, n in IS.mistaken()) or "Nichts als „kein Fehler“ markiert.")
+    return 0
+
+
 def sync_subs(argv):
     """dubsync --sync-subs FILM DATEI.srt … – Untertitel am Sprechrhythmus prüfen und berichtigt daneben speichern."""
-    from . import control as CT, output as O, subsync as SS
+    from . import subcheck as SK
     if len(argv) < 2:
         print("Aufruf: --sync-subs FILM DATEI.srt [weitere.srt …]")
         return 2
-    v = CT.voice(ff.read_all_mono(argv[0], 0, 8000))
-    if v is None:
-        print("Dafür wird die Spracherkennung (faster-whisper) gebraucht.")
+    try:
+        rs = SK.fit_files(argv[0], argv[1:])
+    except RuntimeError as e:
+        print(str(e).splitlines()[0])
         return 2
-    best = []
-    for p in argv[1:]:
-        cues = O.parse_srt(O.read_text_file(p))
-        fit = SS.align(cues, v, CT.HZ)
-        print(f"{os.path.basename(p)}: {SS.words(fit)}" + (f" (Übereinstimmung {fit['now']:.2f} → {fit['score']:.2f})" if fit else ""))
-        if fit and fit["sure"]:
-            best.append((fit["score"], p))
-            if SS.words(fit) != "Die Untertitel passen zum Film.":
-                out = os.path.splitext(p)[0] + ".synchron.srt"
-                O.write_srt(SS.corrected(cues, fit), out)
-                print("  Berichtigt gespeichert: " + out)
-    if len(argv) > 2 and best:
-        print("Am besten passt: " + os.path.basename(max(best)[1]))
+    for r in rs:
+        print(f"{r['name']}: {r['text']}" + (f" (Übereinstimmung {r['now']:.2f} → {r['score']:.2f})" if r["score"] is not None else ""))
+        if r["out"]:
+            print("  Berichtigt gespeichert: " + r["out"])
+        for x in r["items"]:
+            print(f"  {x['title']}. {x['cause']}")
+    best = [r for r in rs if r["score"] is not None]
+    if len(rs) > 1 and best:
+        print("Am besten passt: " + max(best, key=lambda r: r["score"])["name"])
     return 0
 
 

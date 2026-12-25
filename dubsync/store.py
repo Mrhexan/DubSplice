@@ -146,7 +146,7 @@ def drop_history(hid):
 # ---------------------------------------------------------------------------- Profile
 # Was zu einem Profil gehört: alles, was nicht vom einzelnen Film abhängt
 PROFILE = ("fmt", "channels", "boost", "restore", "declip", "dynamics", "de2_better", "loudness", "match_sound", "mux_mkv", "keep_orig", "track_names", "sensitivity", "video_match", "speech_cuts",
-           "dialog_check", "review", "subs_mode", "container", "film_folder", "checksum", "trim", "keep_langs", "gentle", "ref_lang", "adj_lang")
+           "dialog_check", "review", "subs_mode", "container", "film_folder", "checksum", "manifest", "trim", "keep_langs", "gentle", "ref_lang", "adj_lang")
 
 
 def _clean_profile(v):
@@ -170,6 +170,8 @@ TEMPLATES = {       # mitgeliefert, lassen sich anwenden und unter eigenem Namen
     "Vorlage: Archiv, bestmöglich": dict(fmt=FLAC, channels="auto", boost="", restore="", dynamics="", declip=False, loudness=True, match_sound=True, keep_orig=True, checksum=True, container="mkv"),
     "Vorlage: Fernseher": dict(fmt=AC3, channels="auto", boost="ref", restore="", dynamics="speech", declip=False, loudness=True, match_sound=True, keep_orig=True, container="mkv"),
     "Vorlage: VHS-Aufnahme": dict(fmt=FLAC, channels="auto", boost="ref", restore="light", dynamics="", declip=True, loudness=True, match_sound=True, keep_orig=True, sensitivity="tolerant", container="mkv"),
+    "Vorlage: Vorsichtig, alles selbst entscheiden": dict(review=True, dialog_check=True, video_match=True, speech_cuts=True, de2_better=False, restore="", dynamics="", declip=False, boost="", manifest=True),
+    "Vorlage: Möglichst vollständig, ohne Rückfragen": dict(review=False, dialog_check=True, video_match=True, speech_cuts=True, de2_better=True, loudness=True, match_sound=True),
 }
 
 
