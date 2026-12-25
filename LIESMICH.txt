@@ -1,4 +1,4 @@
-DubSync – Version 2.1 Beta
+DubSplice – Version 3.0 Beta
 =====================================
 Tonspuren automatisch an andere Schnittfassungen von Filmen und Serien anpassen.
 
@@ -10,7 +10,7 @@ englischem Ton) und eine Tonspur in einer anderen Sprache, die zu einer anderen
 Schnittfassung gehört (z. B. die kürzere deutsche Kino-, TV- oder DVD-Fassung).
 Legt man sie einfach darüber, läuft sie nach der ersten fehlenden Szene asynchron.
 
-DubSync findet die Unterschiede selbst, schneidet die Tonspur passend zurecht, füllt
+DubSplice findet die Unterschiede selbst, schneidet die Tonspur passend zurecht, füllt
 Lücken mit dem Originalton und gibt eine Spur aus, die exakt so lang ist wie die
 Referenz und durchgehend synchron läuft.
 
@@ -23,13 +23,13 @@ SO ARBEITET DUBSYNC
 -------------------
 1. Vergleich: Musik und Geräusche sind in beiden Sprachfassungen fast immer gleich, nur
    die Stimmen unterscheiden sich. Daran werden die Spuren abschnittsweise verglichen.
-2. Bildabgleich: Haben beide Dateien ein Video, vergleicht DubSync zusätzlich kleine
+2. Bildabgleich: Haben beide Dateien ein Video, vergleicht DubSplice zusätzlich kleine
    Bild-Fingerabdrücke. So werden Schnitte auch in langen Dialogszenen ohne Musik
    gefunden und auf den Kameraschnitt gelegt. Auflösung, schwarze Balken, Senderlogos
    und NTSC/PAL (auch 3:2-Pulldown) spielen dabei keine Rolle.
    Das Bild ist der Schiedsrichter (neu in 2.1): Ein Schnitt zählt nur, wenn auch das
    Bild ihn zeigt. Liegt der Ton einer Datei gegen ihr eigenes Bild versetzt (typisch
-   bei AVI-Aufnahmen, z. B. 0,1 s), misst DubSync das und gleicht es aus. Kleine
+   bei AVI-Aufnahmen, z. B. 0,1 s), misst DubSplice das und gleicht es aus. Kleine
    Ton-Aussetzer der Datei (bis 0,2 s) ohne Bild-Schnitt werden mit der anzupassenden
    Spur überbrückt, nicht mit Referenz-Ton (bei TV-Aufnahmen gilt die gewählte
    Empfangsfehler-Behandlung). Gibt es gar keinen Bild-Schnitt, steht im
@@ -38,7 +38,7 @@ SO ARBEITET DUBSYNC
    erkannt – auf Wunsch im ganzen Film. Werbeblöcke in TV-Aufnahmen werden entfernt.
 4. Feinabgleich: Der Versatz wird alle 20 Sekunden auf Bruchteile einer Millisekunde
    gemessen. PAL-Fassungen (4 % schneller) werden erkannt und ausgeglichen.
-5. Versatzsprünge und Empfangsfehler: Nach dem Start fragt DubSync, ob die anzupassende
+5. Versatzsprünge und Empfangsfehler: Nach dem Start fragt DubSplice, ob die anzupassende
    Fassung eine TV-Aufnahme ist. Nur dann werden Empfangsfehler (fehlende Millisekunden,
    Aussetzer, Knackser) gesucht und nach Wahl behandelt. Sonst gelten kleine
    Versatzsprünge als Schnittunterschiede. Fehlendes wird nie einfach mit Stille gefüllt.
@@ -62,8 +62,8 @@ VORAUSSETZUNGEN
 ---------------
 - Windows 10 oder 11 (64 Bit)
 - Python muss NICHT vorher installiert sein: Fehlt ein passendes Python (3.11–3.13),
-  lädt DubSync_starten.bat Python 3.12 selbst herunter und legt es nur in den
-  DubSync-Ordner (keine Änderung am System, kein PATH-Eintrag).
+  lädt DubSplice_starten.bat Python 3.12 selbst herunter und legt es nur in den
+  DubSplice-Ordner (keine Änderung am System, kein PATH-Eintrag).
 - Kein zusätzlicher Video-Player nötig: Das Kontrollfenster hat einen eigenen Player.
 - Internetverbindung beim ersten Start und beim ersten Gebrauch der Spracherkennung
 - Freier Speicherplatz: ca. 1 GB für Programm und ffmpeg, dazu 0,5–3 GB je nach
@@ -73,43 +73,43 @@ VORAUSSETZUNGEN
 INSTALLATION
 ------------
 1. ZIP-Datei entpacken, z. B. nach C:\Tools\ (nicht direkt in "C:\Programme").
-2. DubSync_starten.bat doppelklicken. Beim ersten Start wird automatisch eingerichtet:
+2. DubSplice_starten.bat doppelklicken. Beim ersten Start wird automatisch eingerichtet:
    - Python 3.12, falls kein passendes da ist (ca. 26 MB, mit Fortschrittsbalken,
-     Geschwindigkeit und Restzeit; wird nur in den DubSync-Ordner installiert)
+     Geschwindigkeit und Restzeit; wird nur in den DubSplice-Ordner installiert)
    - eigene Python-Umgebung und die Spracherkennung (ca. 200 MB)
    - ffmpeg (ca. 100 MB, mit Fortschrittsbalken)
    Dabei wird zweimal nachgefragt:
    - Nur bei NVIDIA-Grafikkarte: "GPU-Unterstützung installieren?" (ca. 1 GB, macht die
      Spracherkennung um ein Vielfaches schneller). J = ja, N = nie wieder fragen,
      S = beim nächsten Start noch einmal fragen.
-   - "EXE bauen?" – erzeugt "DubSync.exe" (mit eigenem Icon und Ladefenster), die ganz
+   - "EXE bauen?" – erzeugt "DubSplice.exe" (mit eigenem Icon und Ladefenster), die ganz
      ohne Python startet
      (dauert ca. 5–10 Minuten). Danach wird gefragt, ob alles nicht mehr Benötigte
      gelöscht werden soll (Python, Quellcode, Hilfsskripte). Bei "Ja" bleiben im Ordner
      nur die EXE und ihre Dateien (_internal, ffmpeg, modelle, cuda, Anleitung) – ab dann
-     DubSync einfach mit der EXE starten. Bei "Nein" liegt die EXE vollständig im Ordner
-     "exe_bau\dist\DubSync" und die Python-Fassung bleibt nutzbar.
+     DubSplice einfach mit der EXE starten. Bei "Nein" liegt die EXE vollständig im Ordner
+     "exe_bau\dist\DubSplice" und die Python-Fassung bleibt nutzbar.
    Danach öffnet sich das Fenster.
 3. Falls Windows "Der Computer wurde durch Windows geschützt" meldet:
    "Weitere Informationen" → "Trotzdem ausführen".
-4. Empfohlen: Menü Hilfe → Selbsttest. DubSync erzeugt einen kurzen Testfilm und prüft
+4. Empfohlen: Menü Hilfe → Selbsttest. DubSplice erzeugt einen kurzen Testfilm und prüft
    in ca. 30 Sekunden, ob alles richtig funktioniert (Ton und Bildabgleich).
 
 Optional:
 - GPU_Unterstuetzung_installieren.bat – GPU-Unterstützung nachträglich installieren
   (nur NVIDIA, nur solange die Python-Fassung noch da ist).
 - Eine Frage wieder stellen lassen: im Ordner .venv die Datei gpu_gefragt.txt bzw.
-  exe_gefragt.txt löschen und DubSync_starten.bat erneut starten.
+  exe_gefragt.txt löschen und DubSplice_starten.bat erneut starten.
 
 Neue Version: neben die alte entpacken (gleicher übergeordneter Ordner) und
-DubSync_starten.bat ausführen. ffmpeg und geladene Modelle werden übernommen (auch aus
+DubSplice_starten.bat ausführen. ffmpeg und geladene Modelle werden übernommen (auch aus
 einem aufgeräumten EXE-Ordner), die Einstellungen bleiben erhalten.
 
 
 DUBSYNC IM BROWSER
 ------------------
-DubSync_Browser.command (Mac) oder DubSync_Browser.bat (Windows, nach der Einrichtung)
-doppelklicken: DubSync öffnet sich als Seite im Browser. Gerechnet wird auf deinem
+DubSplice_Browser.command (Mac) oder DubSplice_Browser.bat (Windows, nach der Einrichtung)
+doppelklicken: DubSplice öffnet sich als Seite im Browser. Gerechnet wird auf deinem
 Rechner, nichts wird hochgeladen, und andere Geräte kommen nicht darauf.
 
 Das Suchfeld in der Dateiauswahl findet Ordner und Filme im geöffneten Ordner und in
@@ -117,7 +117,7 @@ allen Unterordnern. Mehrere Wörter müssen alle im Namen vorkommen.
 
 Unsichere Stellen zeigt die Seite vor dem Schreiben mit Bild, Hörprobe und Auswahl. Unter
 "Alle Schnitte ansehen und verschieben" lässt sich jeder Schnitt um bis zu 4 s verschieben.
-"Von Hand zuordnen": Liegt ein Satz falsch, gib seine Zeit im Film ein. DubSync sucht den
+"Von Hand zuordnen": Liegt ein Satz falsch, gib seine Zeit im Film ein. DubSplice sucht den
 Satz und schlägt Stellen der anderen Fassung vor. Die Vorschau zeigt das Bild mit diesem
 Ton (in einfacher Tonqualität), "Diese Stelle nehmen" übernimmt sie. Geht auch bei einem
 geöffneten Projekt, also nachträglich bei fertigen Filmen.
@@ -125,7 +125,7 @@ Oben liegen beide Fassungen als Filmstreifen mit Bildern aus den Dateien, die L�
 richtigen Verhältnis. "Vergleichen" zeigt, wo sich zwei Tonspuren zum selben Film
 unterscheiden und welche dort besser ist (Desktop-App: Menü Datei).
 Scheitert erst das Schreiben, setzt "Noch einmal versuchen" auf der fertigen Analyse auf.
-Beenden: oben rechts "DubSync beenden". Nur den Tab zu schließen beendet DubSync nicht.
+Beenden: oben rechts "DubSplice beenden". Nur den Tab zu schließen beendet DubSplice nicht.
 Timeline, Staffeln, "Name suchen" und weitere Spuren gibt es nur in der Desktop-App.
 Aufbau: Unter "Neuer Film" legst du die beiden Fassungen auf den Tisch, darunter erscheinen
 die Einstellungen, jede Zeile mit ihrem aktuellen Wert. "Aufträge" zeigt, was auf dich
@@ -135,8 +135,8 @@ Analyse zu wiederholen.
 
 WARTESCHLANGE UND VERLAUF
 -------------------------
-Beendest du DubSync (oder stürzt der Rechner ab), bleiben unfertige Aufträge erhalten. Beim
-nächsten Start bietet DubSync sie wieder an; war die Analyse schon fertig, geht es dort
+Beendest du DubSplice (oder stürzt der Rechner ab), bleiben unfertige Aufträge erhalten. Beim
+nächsten Start bietet DubSplice sie wieder an; war die Analyse schon fertig, geht es dort
 weiter. Fertige Filme stehen im Verlauf (Desktop-App: Menü Datei, Browser: "Aufträge", "Fertig"),
 von dort lassen sie sich abspielen und als Projekt neu schreiben. Gespeichert wird nur auf
 deinem Rechner.
@@ -147,10 +147,10 @@ DUBSYNC AUF DEM MAC
 Benötigt werden Python 3.11 bis 3.13 mit Tk (z. B. von python.org) und ffmpeg. Mit
 Homebrew (brew.sh) bietet die Startdatei an, beides zu installieren.
 
-1. DubSync_starten.command doppelklicken: richtet alles ein und startet DubSync.
+1. DubSplice_starten.command doppelklicken: richtet alles ein und startet DubSplice.
    Blockiert macOS die Datei: Systemeinstellungen → Datenschutz & Sicherheit →
    "Dennoch öffnen".
-2. Auf Wunsch DubSync_App_bauen.command: baut dist/DubSync.app. ffmpeg muss
+2. Auf Wunsch DubSplice_App_bauen.command: baut dist/DubSplice.app. ffmpeg muss
    installiert bleiben.
 
 Was in dieser Anleitung anders ist: Cmd statt Strg, Option statt Alt, Ctrl+Klick =
@@ -170,10 +170,10 @@ BEDIENUNG
    - DVD-Ordner: Datei → "DVD-Ordner als … wählen" (im Browser: Ordner öffnen, dann "Diese
      DVD nehmen"). Ein DVD-Abbild (ISO) geht genauso, ohne es einzuhängen. Der Hauptfilm wird mit allen Tonspuren und Kapiteln verlustfrei in eine
      MKV neben dem Ordner ausgelesen, auch die Untertitel. Hat die DVD mehrere Titel
-     (Serienfolgen, zwei Filme), fragt DubSync, welcher. Kopiergeschützte DVDs werden
+     (Serienfolgen, zwei Filme), fragt DubSplice, welcher. Kopiergeschützte DVDs werden
      abgelehnt.
    - Zweite Fassung (optional): eine weitere Aufnahme in derselben Sprache. Szenen, die in
-     der ersten fehlen, kommen dann von dort statt aus der Referenz. DubSync rechnet dafür
+     der ersten fehlen, kommen dann von dort statt aus der Referenz. DubSplice rechnet dafür
      beide Fassungen durch, das dauert ungefähr doppelt so lange.
 
 2. Ausgabe
@@ -187,7 +187,7 @@ BEDIENUNG
      Referenz.
    - "Release-Regeln …" (im Browser: unter "Neue Datei"): bildet den Dateinamen nach
      den "DL / Multi Audio Release Rules" und schreibt neben die MKV eine NFO und die
-     Spurdaten (.release.json). Bild- und Tonquelle liest DubSync aus den Dateinamen, sonst
+     Spurdaten (.release.json). Bild- und Tonquelle liest DubSplice aus den Dateinamen, sonst
      bitte auswählen. Was unbekannt bleibt, fehlt im Namen und heißt in der NFO "unknown".
      Der Aufbau des Namens ist änderbar: {title} {year} {episode} {edition} {multi}
      {resolution} {source} {codec} {dl} {language} {processing} {group}.
@@ -199,7 +199,7 @@ BEDIENUNG
    nebeneinander und weist auf Wichtiges hin, z. B. vertauschte Rollen. Steht auch im
    Bericht, im Browser unter den Filmstreifen.
    Dub Doctor: Datei → "Dub Doctor" (im Browser unter "Prüfen") prüft einen fertigen Film mit
-   zwei Tonspuren, auch wenn er nicht mit DubSync entstanden ist. Er vergleicht die
+   zwei Tonspuren, auch wenn er nicht mit DubSplice entstanden ist. Er vergleicht die
    synchronisierte Spur mit dem Originalton und gibt Noten für Synchronität, Vollständigkeit,
    Klang, Übergänge und Lautstärke. Zu jedem Befund gibt es Zeit, Ursache und Rat, im Browser
    lässt sich jede Stelle in beiden Sprachen abspielen. Der Film wird dabei nicht verändert.
@@ -213,15 +213,15 @@ BEDIENUNG
    Tonspuren bewerten: Datei → "Tonspuren bewerten" (im Browser unter "Prüfen") misst
    mehrere Fassungen vor dem Anpassen und stellt die beste nach oben. Jeder Abzug ist
    begründet: fehlende Höhen, Rauschen, Übersteuerung, fehlender Ton, verdrehte Kanäle.
-   Dazu hört DubSync, welche Sprache gesprochen wird. Passt sie beim Start eines Auftrags
+   Dazu hört DubSplice, welche Sprache gesprochen wird. Passt sie beim Start eines Auftrags
    nicht zur eingestellten, fragt es nach. Kommandozeile: --rate DATEI1 DATEI2
    Schnelltest: Datei → "Ist das derselbe Film?" sagt in etwa 20 Sekunden, ob die beiden
-   Dateien zusammenpassen. Beim Start prüft DubSync das ebenfalls und fragt nach.
+   Dateien zusammenpassen. Beim Start prüft DubSplice das ebenfalls und fragt nach.
 
 3. Optionen
    - Lautstärke angleichen, Tempo (PAL) erkennen, Kapitelmarken, Hörproben + Bericht.
    - Klang der eingefügten Stellen: Kommt ein Stück aus der Referenz oder der zweiten Fassung,
-     vergleicht DubSync beide Quellen an rund 110 Stellen und gleicht die Klangfarbe an
+     vergleicht DubSplice beide Quellen an rund 110 Stellen und gleicht die Klangfarbe an
      (höchstens 12 dB leiser, 6 dB lauter je Tonhöhe). Rauscht die anzupassende Aufnahme
      deutlich stärker, bekommt das Stück dasselbe Rauschen. Ist der Unterschied klein oder
      nicht eindeutig, bleibt alles, wie es ist. Abschaltbar, Kommandozeile: --no-match-sound
@@ -233,11 +233,11 @@ BEDIENUNG
      der ganze Film läuft. Lautstärke-Ziele gelten dabei nur für den Ausschnitt, eine zweite
      Fassung bleibt weg.
    - Muss nichts geschnitten werden und steht das Format auf "Wie anzupassende Spur",
-     übernimmt DubSync den Ton unverändert, ohne ihn neu zu kodieren (AC3, E-AC3 und DTS, nur
+     übernimmt DubSplice den Ton unverändert, ohne ihn neu zu kodieren (AC3, E-AC3 und DTS, nur
      beim Speichern als MKV). Lautstärke ändern, Auffrischen und Tempokorrektur gehen nur mit
      Neukodieren.
    - Fehlt in der anzupassenden Datei laufend Ton (typisch für VHS-Digitalisierungen: das Bild
-     ist vollständig, der Ton Stück für Stück kürzer), erkennt DubSync das von selbst und
+     ist vollständig, der Ton Stück für Stück kürzer), erkennt DubSplice das von selbst und
      gleicht jede Stelle aus. Kleine Lücken werden überbrückt, größere mit Originalton
      gefüllt oder, wenn dort gesprochen wird, mit ruhigem Ton der Aufnahme. Die Ampel zeigt
      dann Gelb. In AVI-Dateien stehen die Stellen meist genau (leere Ton-Blöcke). Sonst wird
@@ -263,14 +263,14 @@ BEDIENUNG
      der Reihe nach, was dann noch fehlt.
    - Nur diese Sprachen übernehmen: zum Beispiel de,en. Andere Original-Spuren fallen weg.
    - Andere Programme vorlassen: halbe Kerne und niedrige Priorität.
-   - Tragbar: Ein Ordner "DubSync-Daten" neben dem Programm nimmt Einstellungen und Modelle
+   - Tragbar: Ein Ordner "DubSplice-Daten" neben dem Programm nimmt Einstellungen und Modelle
      auf, zum Beispiel auf einem USB-Stick.
    - Fremden Anfang und Schluss abschneiden: Kassetten-Trailer und Hinweise ab einer Minute,
      die es in der anderen Fassung nicht gibt, fallen weg. Es wird nichts neu kodiert.
    - Dateiformat: MKV nimmt alles auf. MP4 ist für Geräte ohne MKV; was dort nicht hineinpasst
      (zum Beispiel Bild-Untertitel), nennt die Diagnose.
    - Ganze Filmordner: App "Datei -> Filmordner hinzufügen", im Browser unter "Aufträge".
-     DubSync vergleicht Länge, Jahr und Ton, die Titel dürfen ganz verschieden sein.
+     DubSplice vergleicht Länge, Jahr und Ton, die Titel dürfen ganz verschieden sein.
      Der Browser kann die Ordner auch überwachen und neue Paare von selbst anpassen.
      Kommandozeile: --pair-folders ORDNER_REFERENZ ORDNER_ANZUPASSEND
    - Medienserver: Jellyfin, Emby oder Plex lesen nach jedem Film ihre Mediathek neu ein.
@@ -295,8 +295,8 @@ BEDIENUNG
      TV-Aufnahmen und kurzen oder umgestellten Szenen. "Grafikkarte zum Dekodieren
      nutzen" beschleunigt das Lesen; klappt es nicht, wird automatisch der Prozessor
      genommen. Passen die Bilder gar nicht zusammen (z. B. anderer Bildausschnitt),
-     schaltet DubSync den Bildabgleich von selbst ab.
-   - Empfangsfehler suchen: Nach dem Klick auf "Start" fragt DubSync einmal (bei einer
+     schaltet DubSplice den Bildabgleich von selbst ab.
+   - Empfangsfehler suchen: Nach dem Klick auf "Start" fragt DubSplice einmal (bei einer
      Staffel nur einmal für alle Folgen), ob die anzupassende Fassung eine TV-Aufnahme ist.
      Dazu gibt es eine Einschätzung anhand des Dateinamens (z. B. ".ts" = eher ja,
      "WEB", "BluRay", "DVD" = eher nein).
@@ -328,14 +328,14 @@ BEDIENUNG
 
 6. Fertige Datei prüfen und reparieren
    Menü Datei → "Fertige Datei prüfen und reparieren …": eine MKV wählen (auch eine, die
-   mit einer älteren DubSync-Version erstellt wurde). Geprüft werden Verzahnung,
-   Zeitstempel und Coverbilder. Lässt sich etwas reparieren, fragt DubSync und legt eine
+   mit einer älteren DubSplice-Version erstellt wurde). Geprüft werden Verzahnung,
+   Zeitstempel und Coverbilder. Lässt sich etwas reparieren, fragt DubSplice und legt eine
    reparierte Kopie "<Name>.repariert.mkv" daneben an – die Original-Datei bleibt
    unverändert. Bild und Ton werden dabei nur kopiert, nicht neu kodiert.
 
 PRÜFRUNDE UND PRÜFPUNKTE
 ------------------------
-Vor dem Schreiben wird alles noch einmal mit Ton und Bild gegengeprüft. Was DubSync nicht
+Vor dem Schreiben wird alles noch einmal mit Ton und Bild gegengeprüft. Was DubSplice nicht
 sicher entscheiden kann, wird ein Prüfpunkt mit Befund und Vorschlag:
    Filmanfang passt nicht     z. B. Studio-Logo (MGM-Löwe) fehlt oder klingt anders
    Filmende passt nicht       Ende der anzupassenden Fassung gehört nicht dazu
@@ -382,31 +382,31 @@ Menü "Ansicht" (oder "3. Optionen" → "Darstellung"): Hell, Dunkel oder Wie Wi
 Schrift größer/kleiner: Strg + / Strg − ; Strg 0 = normale Größe. Beides wird gespeichert.
 
 SCHLIESSEN, TASKLEISTE UND INFOBEREICH (neu in 2.0)
-Beim ersten Klick auf das X fragt DubSync, was passieren soll:
+Beim ersten Klick auf das X fragt DubSplice, was passieren soll:
 - In die Taskleiste verkleinern
 - In den Infobereich verkleinern (Symbol unten rechts neben der Uhr; Doppelklick oder
-  Rechtsklick → "DubSync öffnen" holt das Fenster zurück, Rechtsklick → "Beenden")
-- DubSync beenden
+  Rechtsklick → "DubSplice öffnen" holt das Fenster zurück, Rechtsklick → "Beenden")
+- DubSplice beenden
 Die Wahl wird gespeichert. Ändern: "3. Optionen" → "Beim Schließen (X)".
-"Datei → Beenden" beendet DubSync immer. Läuft DubSync verkleinert weiter, meldet
+"Datei → Beenden" beendet DubSplice immer. Läuft DubSplice verkleinert weiter, meldet
 Windows, wenn alle Aufträge fertig sind (mit Ampel), und das Fenster kommt von selbst
 zurück, sobald eine Entscheidung nötig ist (z. B. das Kontrollfenster).
 
 LERN-DATEN (neu in 2.0)
-Nach jedem Kontrollfenster speichert DubSync einen kleinen Datensatz auf deinem PC
-(%APPDATA%\DubSync by MoMoH\lerndaten). Er enthält NUR Zahlen: Messwerte, DubSyncs
+Nach jedem Kontrollfenster speichert DubSplice einen kleinen Datensatz auf deinem PC
+(%APPDATA%\DubSync by MoMoH\lerndaten). Er enthält NUR Zahlen: Messwerte, DubSplices
 Entscheidung und was du daraus gemacht hast – keine Titel, Pfade, Ton oder Bild. Es wird
-nichts gesendet. Ein Fehlerbericht legt die neuesten Datensätze bei; sie helfen, DubSync
+nichts gesendet. Ein Fehlerbericht legt die neuesten Datensätze bei; sie helfen, DubSplice
 zu verbessern.
 
 EMPFINDLICHKEIT (neu in 2.0)
-Ohne TV-Aufnahme setzt DubSync Referenz-Ton nur noch ein, wenn wirklich etwas fehlt:
+Ohne TV-Aufnahme setzt DubSplice Referenz-Ton nur noch ein, wenn wirklich etwas fehlt:
 Zeigt das Bild, dass die Szene in der anzupassenden Fassung vorhanden ist, bleibt deren
 Ton (der Sprung kommt an eine leise Stelle). Sehr kurze Lücken werden immer so
 geschlossen. "Tolerant" ist für alte Filme mit schwankender Geschwindigkeit oder ganz
 anderer Abmischung: Es werden längere Lücken geschlossen und schwächere Beweise genügen.
 
-Ohne Prüf-Fenster gilt der Vorschlag. Außerdem markiert DubSync Übergänge mit hörbarem
+Ohne Prüf-Fenster gilt der Vorschlag. Außerdem markiert DubSplice Übergänge mit hörbarem
 Pegelsprung und meldet Teile der anzupassenden Fassung, die nirgends verwendet werden
 (meist Szenen, die es nur in dieser Fassung gibt).
 
@@ -419,7 +419,7 @@ Referenz-Ton, sehr viele Einfügungen), steht dort zusätzlich eine deutliche Wa
   angepasst.
 - Übergänge: auswählen → "Anhören" (Doppelklick geht auch), mit ±10/100/500 ms
   verschieben. Hinweise wie "mitten in Sprache" oder "Pegelsprung" sind markiert.
-- Standbilder: Zu jedem Prüfpunkt und Übergang zeigt DubSync rechts ein Bild der Referenz
+- Standbilder: Zu jedem Prüfpunkt und Übergang zeigt DubSplice rechts ein Bild der Referenz
   und der anzupassenden Fassung an derselben Stelle. So sieht man sofort, ob dort dieselbe
   Szene läuft.
 - Unten stehen die Empfangsfehler (bzw. Schnittunterschiede) – je Fehler wählbar.
@@ -482,19 +482,19 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 KONTROLLE DER FERTIGEN DATEI
 ----------------------------
-Nach dem Schreiben liest DubSync die fertige Datei noch einmal ein und prüft:
+Nach dem Schreiben liest DubSplice die fertige Datei noch einmal ein und prüft:
 - Sind alle Spuren da und keine überflüssigen (z. B. Coverbilder als Videospur)?
 - Ist genau eine Tonspur als Standard markiert?
 - Ist die neue Tonspur genau so lang wie der Film und überall hörbar?
 - Stimmen Inhalt und Synchronität an Stichproben? (Stille Stellen, z. B. ein stummer
   Vorspann, werden dabei übersprungen – dort lässt sich nichts vergleichen.)
 - Sind die Zeitstempel der neuen Tonspur(en) lückenlos, beginnen sie zur richtigen Zeit
-  und enden sie mit dem Film? Wenn nicht, fügt DubSync die MKV automatisch neu zusammen
+  und enden sie mit dem Film? Wenn nicht, fügt DubSplice die MKV automatisch neu zusammen
   (der Ton selbst bleibt unverändert) und prüft noch einmal.
 - Sind alle Tonspuren richtig mit dem Bild verzahnt? In einer MKV liegen Bild und Ton in
   kleinen Stücken abwechselnd hintereinander. Liegt eine Tonspur weit weg vom passenden
   Bild (z. B. als Block am Ende der Datei), bleiben Player nach wenigen Sekunden hängen.
-  Auch dann fügt DubSync die MKV automatisch neu zusammen und prüft noch einmal.
+  Auch dann fügt DubSplice die MKV automatisch neu zusammen und prüft noch einmal.
 Für eine Korrektur muss kurz etwa 1,3-mal so viel Platz frei sein, wie die MKV groß ist.
 Das Ergebnis steht im Protokoll und im Bericht.
 
@@ -507,7 +507,7 @@ ohne neu zu analysieren (dauert dann nur Sekunden bis wenige Minuten).
 SICHERHEITSPRÜFUNGEN
 --------------------
 - Vor dem Start wird geprüft, ob im Zielordner genug Platz ist.
-- Wäre ungewöhnlich viel Referenz-Ton nötig (über 20 %), fragt DubSync nach – meist ist
+- Wäre ungewöhnlich viel Referenz-Ton nötig (über 20 %), fragt DubSplice nach – meist ist
   dann die falsche Datei, Folge oder Tonspur gewählt.
 
 
@@ -527,7 +527,7 @@ Diese Version ist eine Testversion. Rückmeldungen helfen sehr!
 2. Menü Hilfe → "Fehlerbericht erstellen". Das erzeugt eine ZIP mit Protokoll,
    Systeminfos, Bericht und Projekt. Benutzername und persönliche Ordner werden dabei
    automatisch entfernt, der DeepL-Schlüssel ist nie enthalten. Bei einem Fehler bietet
-   DubSync das automatisch an.
+   DubSplice das automatisch an.
 3. Die ZIP im Forum anhängen und kurz beschreiben, was passiert ist und an welcher Stelle.
 
 
@@ -550,23 +550,23 @@ BEKANNTE GRENZEN
 - Die Vulkan-Spracherkennung (AMD/Intel) ist neu und noch wenig getestet.
 
 
-Stürzt DubSync einmal ganz ab (z. B. Windows-Meldung "unhandled win32 exception"),
+Stürzt DubSplice einmal ganz ab (z. B. Windows-Meldung "unhandled win32 exception"),
 steht der genaue Ort in "%APPDATA%\DubSync by MoMoH\absturz.log". Nach dem nächsten
 Start einfach einen Fehlerbericht erstellen – das Absturz-Protokoll kommt automatisch mit.
 
 HÄUFIGE PROBLEME
 ----------------
 - "Python konnte weder gefunden noch automatisch eingerichtet werden": Internetverbindung
-  prüfen und DubSync_starten.bat erneut ausführen. Notfalls Python 3.12 von
+  prüfen und DubSplice_starten.bat erneut ausführen. Notfalls Python 3.12 von
   https://www.python.org/downloads/ selbst installieren ("Add python.exe to PATH" anhaken).
-- Läuft DubSync mit einer unpassenden Python-Version (z. B. 3.14), richtet
-  DubSync_starten.bat die Umgebung beim nächsten Start selbst mit Python 3.12 neu ein.
-- "Whisper nicht installiert" (rot im Reiter Sprache & Untertitel): DubSync läuft trotzdem,
+- Läuft DubSplice mit einer unpassenden Python-Version (z. B. 3.14), richtet
+  DubSplice_starten.bat die Umgebung beim nächsten Start selbst mit Python 3.12 neu ein.
+- "Whisper nicht installiert" (rot im Reiter Sprache & Untertitel): DubSplice läuft trotzdem,
   nur ohne eigene Untertitel und mit einfacher Pausenerkennung. Meist hilft Python 3.12.
   Danach die Datei .venv\sprache_fehlgeschlagen.txt löschen und neu starten.
 - NVIDIA-Karte wird nicht genutzt ("cublas64_12.dll not found"):
   GPU_Unterstuetzung_installieren.bat ausführen. Bei einer aufgeräumten EXE: neue ZIP
-  daneben entpacken, DubSync_starten.bat starten und die GPU-Frage mit J beantworten.
+  daneben entpacken, DubSplice_starten.bat starten und die GPU-Frage mit J beantworten.
 - ffmpeg-Download klappt nicht: ffmpeg.exe und ffprobe.exe von
   https://www.gyan.dev/ffmpeg/builds/ laden und in den Ordner ffmpeg\bin legen.
 - Selbsttest nicht bestanden: Fehlerbericht erstellen und im Forum melden.
@@ -588,11 +588,12 @@ KOMMANDOZEILE (ohne Fenster)
 
 PROJEKTSEITE, UPDATES, FEHLER MELDEN
 ------------------------------------
-Projektseite und Downloads: https://github.com/xXMoMoHXx/DubSync
-Neue Versionen:             https://github.com/xXMoMoHXx/DubSync/releases
-                            (DubSync meldet sich beim Start selbst, wenn es eine neue gibt,
+Projektseite und Downloads: https://github.com/Mrhexan/DubSplice
+Baut auf (Original):        https://github.com/xXMoMoHXx/DubSync
+Neue Versionen:             https://github.com/Mrhexan/DubSplice
+                            (DubSplice meldet sich beim Start selbst, wenn es eine neue gibt,
                             und zeigt in einem Fenster, was neu ist)
-Fehler melden:              https://github.com/xXMoMoHXx/DubSync/issues
+Fehler melden:              https://github.com/Mrhexan/DubSplice/issues
                             (Fehlerbericht-ZIP aus dem Menü Hilfe anhängen)
 
 
@@ -600,7 +601,7 @@ RECHTLICHES
 -----------
 Bitte nur mit Filmen, Serien und Tonspuren verwenden, die du rechtmäßig besitzt.
 Nutzung auf eigene Gefahr; für Schäden an Dateien wird keine Haftung übernommen.
-DubSync steht unter der GNU General Public License v3 (siehe LICENSE): Du darfst es
+DubSplice steht unter der GNU General Public License v3 (siehe LICENSE): Du darfst es
 frei nutzen, weitergeben und verändern; veränderte Versionen müssen ebenfalls unter der
 GPL v3 mit Quelltext weitergegeben werden.
 Verwendete Fremdsoftware und deren Lizenzen: siehe DRITTANBIETER.txt.

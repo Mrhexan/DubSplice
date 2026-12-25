@@ -1,6 +1,6 @@
 """Ankerpunkte: einen Satz oder eine Szene von Hand der richtigen Stelle der anzupassenden Fassung zuordnen.
 
-Für stark umgeschnittene Szenen, an denen die Automatik scheitert. DubSync hilft dabei: Es findet den Satz um die gewählte
+Für stark umgeschnittene Szenen, an denen die Automatik scheitert. DubSplice hilft dabei: Es findet den Satz um die gewählte
 Stelle und schlägt vor, wo er in der anderen Fassung liegen könnte – nach dem Bild und nach dem Sprechrhythmus. Beides ist
 nötig: Auf manchen Bändern liegen einzelne Sätze anders als das Bild. Eine kurze Vorschau zeigt das Bild der Referenz mit dem
 vorgeschlagenen Ton. Gelesen wird nur ein kurzes Stück, deshalb geht das auch mit einem geladenen Projekt."""

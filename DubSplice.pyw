@@ -1,4 +1,4 @@
-"""Startdatei für das Fenster (Doppelklick oder pythonw DubSync.pyw)."""
+"""Startdatei für das Fenster (Doppelklick oder pythonw DubSplice.pyw)."""
 import os
 import sys
 

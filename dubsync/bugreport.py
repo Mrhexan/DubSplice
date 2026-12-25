@@ -11,7 +11,7 @@ from .version import VERSION
 
 
 def system_info():
-    lines = [f"DubSync {VERSION}", f"Zeit: {time.strftime('%Y-%m-%d %H:%M:%S')}",
+    lines = [f"DubSplice {VERSION}", f"Zeit: {time.strftime('%Y-%m-%d %H:%M:%S')}",
              f"System: {platform.platform()}", f"Python: {sys.version.split()[0]} ({platform.architecture()[0]})",
              f"EXE-Version: {bool(getattr(sys, 'frozen', False))}", f"CPU-Threads: {os.cpu_count()}"]
     try:

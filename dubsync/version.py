@@ -3,7 +3,7 @@
 UPDATE_URL zeigt auf version.json im GitHub-Projekt. Aufbau:
     {
       "version": "1.8.0 Beta",
-      "url": "https://github.com/xXMoMoHXx/DubSync/releases",
+      "url": "https://github.com/Mrhexan/DubSplice",
       "date": "2026-12-09",
       "text": "Kurzfassung (wird auch von älteren Versionen angezeigt)",
       "changes": {"1.8.0 Beta": ["Neu: …", "Verbessert: …"], "1.7.0 Beta": ["…"]}
@@ -14,9 +14,9 @@ import json
 import re
 import urllib.request
 
-VERSION = "2.1 Beta"
-UPDATE_URL = "https://raw.githubusercontent.com/xXMoMoHXx/DubSync/main/version.json"
-RELEASES_URL = "https://github.com/xXMoMoHXx/DubSync/releases"
+VERSION = "3.0 Beta"
+UPDATE_URL = "https://raw.githubusercontent.com/Mrhexan/DubSplice/macos/version.json"
+RELEASES_URL = "https://github.com/Mrhexan/DubSplice"
 
 
 def _tuple(v):
@@ -49,7 +49,7 @@ def check_update(timeout=8):
     """dict(version, url, date, text, changes=[(v, [..])]) wenn eine neuere Version da ist, sonst None."""
     if not UPDATE_URL:
         return None
-    req = urllib.request.Request(UPDATE_URL, headers={"User-Agent": "DubSync-by-MoMoH", "Cache-Control": "no-cache"})
+    req = urllib.request.Request(UPDATE_URL, headers={"User-Agent": "DubSplice", "Cache-Control": "no-cache"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         data = json.loads(r.read().decode("utf-8", "replace"))
     v = str(data.get("version", ""))

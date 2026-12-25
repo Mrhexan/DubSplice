@@ -266,7 +266,7 @@ def check_pair(en_path, en_track, de_path, de_track, progress=None, maxshift_min
     text = {"same": "Das ist derselbe Film.", "different": "Das scheinen zwei verschiedene Filme zu sein.",
             "unsure": "Das lässt sich im Schnelltest nicht sicher sagen."}[v] + f" {hit} von {n} geprüften Stellen passen zusammen."
     if v == "same" and r != 1:
-        text += " Die Fassungen laufen verschieden schnell (PAL), das gleicht DubSync aus."
+        text += " Die Fassungen laufen verschieden schnell (PAL), das gleicht DubSplice aus."
     # Schon wenige bestätigte Stellen genügen: Mit 18 % gelang ein ganzer Film auf 40 ms genau
     sound = 100 * (1 - np.exp(-(hit / n) / 0.15)) if n else 0.0
     da_, db_ = a["audio"][en_track]["duration"] or a["duration"], (b["audio"][de_track]["duration"] or b["duration"]) * r

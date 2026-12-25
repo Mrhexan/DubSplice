@@ -65,7 +65,7 @@ class Splash:
         self.dot = self.cv.create_image(self.LX, self.LY, anchor="nw")
         self.chk = self.cv.create_image(self.LX, self.LY, anchor="nw")
         self.cv.create_text(217, 162, text=f"Version {B.VERSION}", anchor="sw", fill="#c9bfff", font=(FONT, 14))
-        self.txt = self.cv.create_text(40, H - 30, text="DubSync wird gestartet …", anchor="w", fill="#d9d4ff",
+        self.txt = self.cv.create_text(40, H - 30, text="DubSplice wird gestartet …", anchor="w", fill="#d9d4ff",
                                        font=(FONT, 9))
         self._paint(0.0)
         sw, sh = r.winfo_screenwidth(), r.winfo_screenheight()
@@ -76,7 +76,7 @@ class Splash:
         _close_pyi_splash()
         self.frac = 0.0          # Ziel-Fortschritt 0..1 (vom Laden)
         self.shown = 0.0         # angezeigter Fortschritt (weich nachgeführt)
-        self.status = "DubSync wird gestartet …"
+        self.status = "DubSplice wird gestartet …"
         self.t0 = time.perf_counter()
         self.done = False
         self.error = None

@@ -27,7 +27,7 @@ def text(pts, kind, fps=25.0):
     if kind == "audacity":
         return "".join(f"{a:.3f}\t{b:.3f}\t{t}\n" for a, b, t, _ in pts)
     if kind == "edl":
-        rows = ["TITLE: DubSync", "FCM: NON-DROP FRAME", ""]
+        rows = ["TITLE: DubSplice", "FCM: NON-DROP FRAME", ""]
         for n, (a, b, t, lev) in enumerate(pts, 1):
             z = max(b, a + 1 / fps)
             rows += [f"{n:03d}  001      V     C        {_tc(a, fps)} {_tc(z, fps)} {_tc(a, fps)} {_tc(z, fps)}", f" |C:{COLOR[lev]} |M:{t.replace('|', '/')} |D:{max(1, round((z - a) * fps))}", ""]

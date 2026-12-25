@@ -14,7 +14,7 @@ RIGHT_CLICK = ("<Button-2>", "<Button-3>", "<Control-Button-1>") if MAC else ("<
 # Programme aus Homebrew/MacPorts: Aus dem Finder gestartete Apps haben diese Ordner nicht im PATH.
 TOOL_DIRS = ("/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin") if MAC else ()
 
-_WORDS = (("DubSync_starten.bat", "DubSync_starten.command"), ("ffmpeg.exe", "ffmpeg"), ("ffprobe.exe", "ffprobe"),
+_WORDS = (("DubSplice_starten.bat", "DubSplice_starten.command"), ("ffmpeg.exe", "ffmpeg"), ("ffprobe.exe", "ffprobe"),
           ("ffmpeg\\bin", "ffmpeg/bin"), ("In die Taskleiste", "Ins Dock"), ("Strg", "Cmd"), ("Alt ", "Option "),
           ("(Alt)", "(Option)"), ("Wie Windows", "Wie macOS"))
 

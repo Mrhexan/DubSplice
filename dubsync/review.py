@@ -143,7 +143,7 @@ class ReviewDialog(tk.Toplevel):
         right.pack(side="left", fill="y", padx=(8, 0))
 
         # Prüfpunkte
-        cf = ttk.LabelFrame(left, text=" Prüfpunkte – hier ist DubSync nicht sicher, bitte entscheiden ", padding=6)
+        cf = ttk.LabelFrame(left, text=" Prüfpunkte – hier ist DubSplice nicht sicher, bitte entscheiden ", padding=6)
         cf.pack(fill="x")
         self.ctree = ttk.Treeview(cf, columns=("nr", "art", "zeit", "befund", "wahl"), show="headings", height=5)
         for c, t, w in (("nr", "#", 34), ("art", "Art", 190), ("zeit", "Zeit", 170), ("befund", "Befund", 320),

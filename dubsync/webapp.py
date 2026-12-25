@@ -2,7 +2,7 @@
 
 Schutz: Der Server ist nur unter 127.0.0.1 erreichbar. Jede Anfrage an /api braucht einen zufälligen Schlüssel im
 Kopfteil „X-DubSync“. Er steht in der Startadresse hinter dem „#“ – diesen Teil schickt der Browser nie mit. Andere
-Webseiten können DubSync deshalb nicht bedienen. Zusätzlich wird der Host geprüft (gegen DNS-Tricks)."""
+Webseiten können DubSplice deshalb nicht bedienen. Zusätzlich wird der Host geprüft (gegen DNS-Tricks)."""
 import dataclasses
 import hmac
 import json
@@ -153,7 +153,7 @@ def browse(path):
                 except OSError:
                     continue
     except PermissionError:
-        raise Problem("Auf diesen Ordner darf DubSync nicht zugreifen. Erlaube den Zugriff in den "
+        raise Problem("Auf diesen Ordner darf DubSplice nicht zugreifen. Erlaube den Zugriff in den "
                       "Systemeinstellungen oder wähle einen anderen Ordner.") from None
     except OSError:
         raise Problem("Diesen Ordner gibt es nicht (mehr).") from None
@@ -259,7 +259,7 @@ def project(path):
     d = _read_json(path)
     j = d.get("job")
     if not isinstance(j, dict) or not d.get("segs"):
-        raise Problem("Das ist kein DubSync-Projekt.")
+        raise Problem("Das ist kein DubSplice-Projekt.")
     for k, who in (("en_path", "Referenz"), ("de_path", "anzupassende Fassung")):
         if not os.path.isfile(j.get(k) or ""):
             raise Problem(f"Die {who} dieses Projekts liegt nicht mehr am alten Ort: {j.get(k)}")
@@ -980,7 +980,7 @@ class Queue:
         d = self._cur_review()
         hold, fi = d.get("control"), d["frames"]
         if not getattr(hold, "sound", None) or not fi.get("en_video"):
-            raise Problem("Dafür braucht DubSync das Bild der Referenz und die Einstellung „Dialoge und eingefügte Stellen einzeln nachprüfen“.")
+            raise Problem("Dafür braucht DubSplice das Bild der Referenz und die Einstellung „Dialoge und eingefügte Stellen einzeln nachprüfen“.")
         if d.get("_src") is None:
             d["_src"] = (AN.Source(fi["en_video"], fi.get("en_off", 0.0)),
                          AN.Source(fi["de_video"], fi.get("de_off", 0.0), fi.get("ratio") or 1.0) if fi.get("de_video") else None)
@@ -1056,7 +1056,7 @@ class Queue:
             snd = getattr(d.get("control"), "sound", None)
             a, b = self._time(d, q.get("a")), self._time(d, q.get("b"))
             if not snd or b - a < 0.5:
-                raise Problem("Dafür braucht DubSync die Einstellung „Dialoge und eingefügte Stellen einzeln nachprüfen“.")
+                raise Problem("Dafür braucht DubSplice die Einstellung „Dialoge und eingefügte Stellen einzeln nachprüfen“.")
             segs = [dict(s) for s in d["segs"]]
         SR, n, np = AN.TK.SR, 500, AN.np
         t = a + (b - a) * np.arange(n + 1) / n
@@ -1312,7 +1312,7 @@ def make_job(d, keep=True):
     if langs:
         bad = [x for x in langs.split(",") if x and x not in TR.BY_CODE]
         if bad:
-            raise Problem(f"Diese Sprachkürzel kennt DubSync nicht: {', '.join(bad)}. Beispiel: de,en")
+            raise Problem(f"Diese Sprachkürzel kennt DubSplice nicht: {', '.join(bad)}. Beispiel: de,en")
         kw["keep_langs"] = langs
     if d.get("adj_srt"):
         p = os.path.abspath(os.path.expanduser(str(d["adj_srt"])))
@@ -1415,7 +1415,7 @@ def config():
 
 # ---------------------------------------------------------------------------- Server
 class Handler(BaseHTTPRequestHandler):
-    server_version, sys_version = "DubSync", ""
+    server_version, sys_version = "DubSplice", ""
     protocol_version = "HTTP/1.1"
     timeout = 60
 
@@ -1453,7 +1453,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, dict(error="Nicht gefunden."))
         key = self.headers.get("X-DubSync", "").encode("utf-8", "replace")
         if not hmac.compare_digest(key, srv.key.encode()):
-            return self._send(403, dict(error="Kein Zugriff. Bitte DubSync über die Startdatei öffnen."))
+            return self._send(403, dict(error="Kein Zugriff. Bitte DubSplice über die Startdatei öffnen."))
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         fn = ROUTES.get((method, u.path[5:]))
         if fn is None:
@@ -1734,14 +1734,14 @@ def main(argv=()):
     B.enable_crash_log()
     url = _running()
     if url:
-        print("DubSync läuft schon und wird im Browser geöffnet.")
+        print("DubSplice läuft schon und wird im Browser geöffnet.")
         if show:
             webbrowser.open(url)
         return
     srv = make_server()
     path = _data_file("browser.json")
     _write_json(path, dict(port=srv.server_port, key=srv.key))
-    print(f"DubSync läuft im Browser:\n  {srv.url}\n\nZum Beenden dieses Fenster schließen oder Strg+C drücken.", flush=True)
+    print(f"DubSplice läuft im Browser:\n  {srv.url}\n\nZum Beenden dieses Fenster schließen oder Strg+C drücken.", flush=True)
     if show:
         webbrowser.open(srv.url)
     try:

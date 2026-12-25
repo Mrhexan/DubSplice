@@ -20,7 +20,7 @@ import urllib.request
 
 from .version import VERSION
 
-UA = f"DubSync/{VERSION} (https://github.com/xXMoMoHXx/DubSync)"
+UA = f"DubSplice/{VERSION} (https://github.com/Mrhexan/DubSplice)"
 TIMEOUT = 12
 
 TMDB_NOTICE = "This product uses the TMDB API but is not endorsed or certified by TMDB."

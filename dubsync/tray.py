@@ -38,10 +38,10 @@ class Tray:
         try:
             img = Image.open(B.res("icon_256.png"))
             menu = pystray.Menu(
-                pystray.MenuItem("DubSync öffnen", lambda *_: self.q.put("open"), default=True),
+                pystray.MenuItem("DubSplice öffnen", lambda *_: self.q.put("open"), default=True),
                 pystray.Menu.SEPARATOR,
                 pystray.MenuItem("Beenden", lambda *_: self.q.put("quit")))
-            self.icon = pystray.Icon("DubSync", img, self._title, menu)
+            self.icon = pystray.Icon("DubSplice", img, self._title, menu)
             threading.Thread(target=self.icon.run, daemon=True).start()
             return True
         except Exception:      # noqa: BLE001 – kein Infobereich möglich -> Aufrufer nimmt die Taskleiste

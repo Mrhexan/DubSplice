@@ -4,7 +4,7 @@ Diese Datei sagt, wie in diesem Projekt gearbeitet wird. Sie gilt für jeden Ass
 
 ## Worum es geht
 
-DubSync setzt die Tonspur einer Filmfassung (meist Deutsch) auf das Bild einer anderen. Dies ist ein Fork von [xXMoMoHXx/DubSync](https://github.com/xXMoMoHXx/DubSync) unter der GPL v3, entwickelt auf dem Mac, Arbeitsbranch `macos`.
+DubSplice setzt die Tonspur einer Filmfassung (meist Deutsch) auf das Bild einer anderen. Dies ist ein Fork von [xXMoMoHXx/DubSync](https://github.com/xXMoMoHXx/DubSync) unter der GPL v3, entwickelt auf dem Mac, Arbeitsbranch `macos`. Sichtbar heißt das Programm DubSplice, das Python-Paket weiter `dubsync` (decision.md, 44).
 
 | Begriff | Bedeutung |
 |---|---|
@@ -28,14 +28,14 @@ DubSync setzt die Tonspur einer Filmfassung (meist Deutsch) auf das Bild einer a
 ## Befehle
 
 ```bash
-./DubSync_starten.command --nur-einrichten      # .venv anlegen
+./DubSplice_starten.command --nur-einrichten      # .venv anlegen
 .venv/bin/python tests                          # alle Tests, Dateien laufen gleichzeitig
 .venv/bin/python tests sync doctor              # nur einzelne Gruppen
 .venv/bin/python tools/tempo.py                # Messstand: wie schnell?
 .venv/bin/python tools/genauigkeit.py           # Messstand: wie genau wird zugeordnet?
 .venv/bin/python -m dubsync --help              # Kommandozeile
 .venv/bin/python -m dubsync --doctor film.mkv   # fertigen Film prüfen
-./DubSync_App_bauen.command </dev/null          # dist/DubSync.app bauen
+./DubSplice_App_bauen.command </dev/null          # dist/DubSplice.app bauen
 node --check dubsync/web/app.js                 # Syntax der Browser-Oberfläche
 ```
 

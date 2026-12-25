@@ -1,4 +1,4 @@
-"""Selbsttest: erzeugt einen kurzen Testfilm mit bekannten Fehlern und prüft, ob DubSync sie richtig findet."""
+"""Selbsttest: erzeugt einen kurzen Testfilm mit bekannten Fehlern und prüft, ob DubSplice sie richtig findet."""
 import os
 import shutil
 import subprocess
@@ -273,13 +273,13 @@ def run(log, progress=None, debug=None):
         from . import player as PL
         if PL.audio_module() is None:
             lines.append("– Ton im Kontrollfenster fehlt (Paket sounddevice) – "
-                         + M.t("DubSync_starten.bat neu starten"))
+                         + M.t("DubSplice_starten.bat neu starten"))
         else:
             dev = PL.audio_module().query_devices(kind="output")
             lines.append(f"✓ Ton im Kontrollfenster: {dev.get('name', 'Standardausgabe')}")
         if PL.Image is None:
             lines.append("– Bildanzeige im Kontrollfenster ohne Pillow (langsamer) – "
-                         + M.t("DubSync_starten.bat neu starten"))
+                         + M.t("DubSplice_starten.bat neu starten"))
     except Exception as e:      # noqa: BLE001 – z. B. keine Soundkarte
         lines.append(f"– Kein Tonausgang für das Kontrollfenster gefunden ({e}) – Bild läuft dann ohne Ton")
     import sys as _sys

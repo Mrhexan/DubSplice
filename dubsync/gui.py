@@ -17,10 +17,10 @@ from . import ff, output as O, speech as SP, translate as TR, branding as B, tra
 from .pipeline import Job, run_job
 
 from .version import VERSION
-APP = B.APP                 # „DubSync“ – überall im Programm
-APP_FULL = B.APP_FULL       # „DubSync by MoMoH“ – nur im Über-Fenster
+APP = B.APP                 # „DubSplice“ – überall im Programm
+APP_FULL = B.APP_FULL       # nur im Über-Fenster
 CLOSE_MODES = {"Jedes Mal fragen": "ask", M.t("In die Taskleiste verkleinern"): "taskbar",
-               "In den Infobereich verkleinern (neben der Uhr)": "tray", "DubSync beenden": "quit"}
+               "In den Infobereich verkleinern (neben der Uhr)": "tray", "DubSplice beenden": "quit"}
 if M.MAC:                   # kein Infobereich (siehe tray.py)
     CLOSE_MODES = {k: v for k, v in CLOSE_MODES.items() if v != "tray"}
 MEDIA_TYPES = [
@@ -420,7 +420,7 @@ class UpdateDialog(tk.Toplevel):
         self.focus_set()
 
     def _open(self):
-        webbrowser.open(self.info.get("url") or "https://github.com/xXMoMoHXx/DubSync/releases")
+        webbrowser.open(self.info.get("url") or "https://github.com/Mrhexan/DubSplice")
         self.destroy()
 
     def _skip(self):
@@ -473,7 +473,7 @@ class App(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self._close)
         M.install_app_menu(self, self._quit, self._about, self._restore)
         if not ff.FFMPEG or not ff.FFPROBE:
-            messagebox.showwarning(APP, M.t("ffmpeg wurde nicht gefunden.\n\nBitte DubSync_starten.bat verwenden "
+            messagebox.showwarning(APP, M.t("ffmpeg wurde nicht gefunden.\n\nBitte DubSplice_starten.bat verwenden "
                                         "(lädt ffmpeg automatisch) oder ffmpeg.exe und ffprobe.exe in den "
                                         "Unterordner 'ffmpeg\\bin' legen."))
 
@@ -518,8 +518,8 @@ class App(tk.Tk):
         h.add_command(label="Selbsttest …", command=self._selftest)
         h.add_command(label="Fehlerbericht erstellen …", command=self._bugreport)
         h.add_command(label="Nach neuer Version suchen", command=lambda: self._check_update(manual=True))
-        h.add_command(label="Projektseite auf GitHub", command=lambda: webbrowser.open("https://github.com/xXMoMoHXx/DubSync"))
-        h.add_command(label="Fehler melden (GitHub)", command=lambda: webbrowser.open("https://github.com/xXMoMoHXx/DubSync/issues"))
+        h.add_command(label="Projektseite auf GitHub", command=lambda: webbrowser.open("https://github.com/Mrhexan/DubSplice"))
+        h.add_command(label="Fehler melden (GitHub)", command=lambda: webbrowser.open("https://github.com/Mrhexan/DubSplice/issues"))
         h.add_separator()
         h.add_command(label=f"Über {APP_FULL}", command=self._about)
         mb.add_cascade(label="Hilfe", menu=h)
@@ -540,10 +540,10 @@ class App(tk.Tk):
             return
         self.py_warned = pv
         self._save_settings()
-        messagebox.showwarning(APP, M.t(f"DubSync läuft mit Python {pv}.\n\nEmpfohlen ist Python 3.12 – nur dafür gibt es "
+        messagebox.showwarning(APP, M.t(f"DubSplice läuft mit Python {pv}.\n\nEmpfohlen ist Python 3.12 – nur dafür gibt es "
                                "alle Zusatzpakete fertig (Spracherkennung, Offline-Übersetzung der Untertitel). "
-                               "Mit anderen Versionen kann z. B. die Übersetzung fehlen.\n\nAbhilfe: DubSync schließen und "
-                               "DubSync_starten.bat neu starten – sie richtet die Umgebung dann selbst mit "
+                               "Mit anderen Versionen kann z. B. die Übersetzung fehlen.\n\nAbhilfe: DubSplice schließen und "
+                               "DubSplice_starten.bat neu starten – sie richtet die Umgebung dann selbst mit "
                                "Python 3.12 neu ein (wird bei Bedarf automatisch heruntergeladen)."),
                                parent=self)
 
@@ -577,7 +577,7 @@ class App(tk.Tk):
 
     def _load_project(self, path=None):
         p = path or filedialog.askopenfilename(title="Projekt laden", initialdir=self._initial_dir("out"),
-                                       filetypes=[("DubSync-Projekt", "*.dubsync.json"), ("Alle Dateien", "*.*")])
+                                       filetypes=[("DubSplice-Projekt", "*.dubsync.json"), ("Alle Dateien", "*.*")])
         if not p:
             return
         try:
@@ -813,7 +813,7 @@ class App(tk.Tk):
         from . import bugreport
         j = job or (self._selected() or {}).get("job")
         out_dir = (j.out_dir if j else None) or self._initial_dir("out")
-        name = f"DubSync_Fehlerbericht_{time.strftime('%Y%m%d_%H%M')}.zip"
+        name = f"DubSplice_Fehlerbericht_{time.strftime('%Y%m%d_%H%M')}.zip"
         p = filedialog.asksaveasfilename(title="Fehlerbericht speichern", initialdir=out_dir, initialfile=name,
                                          defaultextension=".zip", filetypes=[("ZIP", "*.zip")])
         if not p:
@@ -1229,7 +1229,7 @@ class App(tk.Tk):
             .pack(side="left")
         ttk.Label(f, text=("  ✓ Whisper installiert (Modell wird beim ersten Mal geladen: 0,5–3 GB)" if ok else
                            "  ✗ Whisper nicht installiert – nur einfache Pausenerkennung, keine Untertitel. "
-                           + M.t("DubSync_starten.bat erneut ausführen.")),
+                           + M.t("DubSplice_starten.bat erneut ausführen.")),
                   style="Ok.TLabel" if ok else "Err.TLabel").pack(side="left")
         self.wdevice = tk.StringVar(value=list(SP.DEVICES)[0])
         ttk.Label(sp, text="Rechnen auf:").grid(row=2, column=0, sticky="w", pady=(6, 0))
@@ -1686,7 +1686,7 @@ class App(tk.Tk):
     def _export_profiles(self):
         import json
         from . import store as ST
-        p = filedialog.asksaveasfilename(title="Profile sichern", defaultextension=".json", initialfile="DubSync-Profile.json", filetypes=[("Profile", "*.json")])
+        p = filedialog.asksaveasfilename(title="Profile sichern", defaultextension=".json", initialfile="DubSplice-Profile.json", filetypes=[("Profile", "*.json")])
         if p:
             with open(p, "w", encoding="utf-8") as f:
                 json.dump(ST.export_profiles(), f, ensure_ascii=False, indent=1)
@@ -2370,7 +2370,7 @@ class App(tk.Tk):
         if not job:
             return
         while True:
-            t = simpledialog.askstring(APP, "30 Sekunden zur Probe ab (Minuten:Sekunden, zum Beispiel 12:30).\nLeer: DubSync wählt die Stelle.", parent=self)
+            t = simpledialog.askstring(APP, "30 Sekunden zur Probe ab (Minuten:Sekunden, zum Beispiel 12:30).\nLeer: DubSplice wählt die Stelle.", parent=self)
             if t is None:
                 return
             try:
@@ -2577,7 +2577,7 @@ class App(tk.Tk):
             f"{APP} – TV-Aufnahme?",
             "Ist die anzupassende Fassung eine TV-Aufnahme (z. B. mit dem Receiver aufgenommen)?\n\n"
             f"Datei: {os.path.basename(j['job'].de_path)}\n"
-            f"Einschätzung von DubSync: {hint}\n\n"
+            f"Einschätzung von DubSplice: {hint}\n\n"
             "JA: Es werden Empfangsfehler gesucht (fehlende Millisekunden, Aussetzer, Knackser) und so "
             "behandelt, wie unter „Optionen“ eingestellt.\n"
             "NEIN (z. B. DVD, Blu-ray, WEB): Es gibt keine Empfangsfehler. Kleine Versatzsprünge werden als "
@@ -2728,7 +2728,7 @@ class App(tk.Tk):
 
     def _save_log(self):
         p = filedialog.asksaveasfilename(title="Protokoll speichern", defaultextension=".log",
-                                         initialdir=self._initial_dir("out"), initialfile="DubSync_Protokoll.log",
+                                         initialdir=self._initial_dir("out"), initialfile="DubSplice_Protokoll.log",
                                          filetypes=[("Protokoll", "*.log *.txt"), ("Alle Dateien", "*.*")])
         if p:
             with open(p, "w", encoding="utf-8") as f:
@@ -2865,7 +2865,7 @@ class App(tk.Tk):
             dlg.destroy()
         for txt, v in ((M.t("In die Taskleiste verkleinern"), "taskbar"),
                        ("In den Infobereich verkleinern (neben der Uhr)", "tray"),
-                       ("DubSync beenden", "quit")):
+                       ("DubSplice beenden", "quit")):
             if v == "tray" and not TRAY.available():
                 continue
             ttk.Button(fr, text=txt, command=lambda v=v: pick(v)).pack(fill="x", pady=2)
@@ -2888,7 +2888,7 @@ class App(tk.Tk):
         self.after(2000, self._tray_check)
         if not self._tray_hint:
             self._tray_hint = True
-            self.tray.notify(APP, "DubSync läuft im Infobereich weiter. Doppelklick auf das Symbol öffnet es wieder.")
+            self.tray.notify(APP, "DubSplice läuft im Infobereich weiter. Doppelklick auf das Symbol öffnet es wieder.")
 
     def _tray_check(self):
         """Sicherung: Ist kein Symbol im Infobereich erschienen, das Fenster nicht unerreichbar lassen."""
@@ -2897,7 +2897,7 @@ class App(tk.Tk):
             self.deiconify()
             self.iconify()
             self.msgs.put(("log", "Hinweis: Das Symbol im Infobereich konnte nicht angezeigt werden – "
-                                  "DubSync wurde stattdessen in die Taskleiste verkleinert."))
+                                  "DubSplice wurde stattdessen in die Taskleiste verkleinert."))
 
     def _restore(self):
         self.tray.hide()
@@ -2920,8 +2920,8 @@ class App(tk.Tk):
             return
         in_tray = self.tray.visible
         if in_tray:
-            self.tray.notify(APP, "DubSync braucht eine Entscheidung von dir.")
-        M.notify(APP, "DubSync braucht eine Entscheidung von dir.")
+            self.tray.notify(APP, "DubSplice braucht eine Entscheidung von dir.")
+        M.notify(APP, "DubSplice braucht eine Entscheidung von dir.")
         self._restore()
         B.flash_taskbar(self)
 
@@ -2971,6 +2971,7 @@ class App(tk.Tk):
         ttk.Label(fr, text=APP_FULL, font="DSHuge").grid(row=0, column=1, sticky="w")
         ttk.Label(fr, text=f"Version {VERSION}", style="Hint.TLabel").grid(row=1, column=1, sticky="w")
         ttk.Label(fr, text="Passt Tonspuren automatisch an andere Schnittfassungen an.\n\n"
+                           "Baut auf „DubSync by MoMoH“ von xXMoMoHXx auf.\n"
                            "Lizenz: GNU GPL v3 (siehe LICENSE)\n"
                            "Verwendete Fremdsoftware: siehe DRITTANBIETER.txt\n\n"
                            "„Name suchen“ nutzt TMDB, Wikipedia und TVmaze.\n"
@@ -2980,7 +2981,7 @@ class App(tk.Tk):
         bf = ttk.Frame(fr)
         bf.grid(row=3, column=0, columnspan=2, sticky="e", pady=(16, 0))
         ttk.Button(bf, text="Projektseite auf GitHub",
-                   command=lambda: webbrowser.open("https://github.com/xXMoMoHXx/DubSync")).pack(side="left", padx=4)
+                   command=lambda: webbrowser.open("https://github.com/Mrhexan/DubSplice")).pack(side="left", padx=4)
         ttk.Button(bf, text="OK", command=dlg.destroy).pack(side="left")
         dlg.update_idletasks()
         x = self.winfo_rootx() + (self.winfo_width() - dlg.winfo_reqwidth()) // 2

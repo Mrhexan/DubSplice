@@ -112,7 +112,7 @@ def inspect(folder, say=lambda t: None, expect=()):
     out += [f"– Doppelt vorhanden: {', '.join(v)}" for v in same.values() if len(v) > 1]
     try:
         with open(memo, "w", encoding="utf-8") as f:
-            json.dump(dict(program="DubSync", files=now), f, ensure_ascii=False, indent=1)
+            json.dump(dict(program="DubSplice", files=now), f, ensure_ascii=False, indent=1)
     except OSError as e:
         out.append(f"Der Stand ließ sich nicht merken: {e.strerror}")
     return out or ["Hier liegen keine Filme oder Tonspuren."]
@@ -216,7 +216,7 @@ def restore(path):
     for b in data.values():
         json.loads(b)
     if not data:
-        raise ValueError("Das ist keine Sicherung von DubSync.")
+        raise ValueError("Das ist keine Sicherung von DubSplice.")
     os.makedirs(B.data_dir(), exist_ok=True)
     for n, b in data.items():
         p = os.path.join(B.data_dir(), n)

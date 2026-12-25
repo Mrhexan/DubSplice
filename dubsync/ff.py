@@ -123,7 +123,7 @@ GENTLE = False
 
 def set_gentle(on):
     """Andere Programme vorlassen: niedrige Priorität und nur die halbe Zahl der Kerne. Auf Mac und Linux gilt die niedrige Priorität, bis
-    DubSync beendet wird (das System lässt sie nicht wieder anheben)."""
+    DubSplice beendet wird (das System lässt sie nicht wieder anheben)."""
     global GENTLE
     GENTLE = bool(on)
     try:
@@ -146,7 +146,7 @@ class awake:
                 import ctypes
                 ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
             else:
-                cmd = ["/usr/bin/caffeinate", "-i", "-w", str(os.getpid())] if sys.platform == "darwin" else ["systemd-inhibit", "--what=sleep", "--who=DubSync", "--why=Auftrag", "sleep", "infinity"]
+                cmd = ["/usr/bin/caffeinate", "-i", "-w", str(os.getpid())] if sys.platform == "darwin" else ["systemd-inhibit", "--what=sleep", "--who=DubSplice", "--why=Auftrag", "sleep", "infinity"]
                 if shutil.which(cmd[0]):
                     self.p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except (OSError, AttributeError) as e:
@@ -163,7 +163,7 @@ class awake:
 
 
 def cores():
-    """So viele Kerne darf DubSync benutzen."""
+    """So viele Kerne darf DubSplice benutzen."""
     n = os.cpu_count() or 4
     return max(1, n // 2 if GENTLE else n)
 if os.name == "nt":
@@ -172,7 +172,7 @@ if os.name == "nt":
 
 def check_tools():
     if not FFMPEG or not FFPROBE:
-        raise RuntimeError(M.t("ffmpeg/ffprobe wurde nicht gefunden. Bitte DubSync_starten.bat ausführen "
+        raise RuntimeError(M.t("ffmpeg/ffprobe wurde nicht gefunden. Bitte DubSplice_starten.bat ausführen "
                                "(lädt ffmpeg automatisch) oder ffmpeg in den Ordner 'ffmpeg' legen."))
 
 
@@ -408,7 +408,7 @@ def cached_audio(path, a_rel):
 
 def decode_cmd(path, a_rel, sr, layout=None, mono=False, pre_filters=(), copy_to=None):
     """ffmpeg-Befehl zum Dekodieren. copy_to: im selben Durchgang die Tonspur unverändert in diese
-    (kleine) Datei kopieren – danach liest DubSync nur noch die Kopie."""
+    (kleine) Datei kopieren – danach liest DubSplice nur noch die Kopie."""
     if copy_to is None:
         path, a_rel = cached_audio(path, a_rel)
     filters = list(pre_filters) + [resample_filter(sr)]

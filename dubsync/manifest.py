@@ -20,7 +20,7 @@ def tools():
     except (OSError, subprocess.SubprocessError):
         v = ""
     m = re.search(r"version (\S+)", v)
-    out = dict(DubSync=VERSION, ffmpeg=m[1] if m else "", Python=platform.python_version(), System=platform.system())
+    out = dict(DubSplice=VERSION, ffmpeg=m[1] if m else "", Python=platform.python_version(), System=platform.system())
     try:
         import faster_whisper
         out["faster-whisper"] = getattr(faster_whisper, "__version__", "")
@@ -108,7 +108,7 @@ def build(job, final, res, segs, warns, video_info=None, checksum=""):
     info = ff.probe(final)
     extra = [p for p, _ in job.de_more] if job.de_more else []
     return dict(
-        program="DubSync", kind="manifest", version=1, created=time.strftime("%Y-%m-%d %H:%M:%S"), tools=tools(),
+        program="DubSplice", kind="manifest", version=1, created=time.strftime("%Y-%m-%d %H:%M:%S"), tools=tools(),
         sources=dict(reference=source(job.en_path), adjusted=source(job.de_path), more=[source(p) for p in ([job.de2_path] if job.de2_path else []) + extra]),
         settings={k: v for k, v in asdict(job).items() if k not in SKIP}, tempo=str(res["ratio"]),
         output=dict(source(final), sha256=checksum or None, duration=round(info["duration"], 3), tracks=_tracks(info)),

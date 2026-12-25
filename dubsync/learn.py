@@ -1,4 +1,4 @@
-"""Lern-Daten: aus den Korrekturen im Kontrollfenster lernen, wann DubSync richtig entscheidet.
+"""Lern-Daten: aus den Korrekturen im Kontrollfenster lernen, wann DubSplice richtig entscheidet.
 
 Gespeichert werden NUR Zahlen zu jeder Entscheidung (Messwerte, Entscheidung, was der Nutzer daraus gemacht
 hat) – keine Dateinamen, Titel, Pfade, Benutzernamen, kein Ton und kein Bild.
@@ -60,7 +60,7 @@ def build_record(job, res, proposed, final, checks=None):
     for s in proposed:
         if s["src"] == "de" and s.get("rescue_ev") is None:
             continue
-        if s["src"] == "de":            # DubSync hat Referenz vermieden (deutsch behalten)
+        if s["src"] == "de":            # DubSplice hat Referenz vermieden (deutsch behalten)
             ev = s["rescue_ev"]
             at = ev.get("at", s["a"])
             a, b = at - ev.get("L", 0.0) / 2, at + ev.get("L", 0.0) / 2

@@ -1,5 +1,5 @@
-"""Messstand: Wie genau liegt der Ton? Künstliche Filmpaare mit bekannten Fehlern laufen durch DubSync, danach wird
-die Schnittliste mit der Wahrheit verglichen – in Millisekunden, unabhängig von DubSyncs eigener Bewertung.
+"""Messstand: Wie genau liegt der Ton? Künstliche Filmpaare mit bekannten Fehlern laufen durch DubSplice, danach wird
+die Schnittliste mit der Wahrheit verglichen – in Millisekunden, unabhängig von DubSplices eigener Bewertung.
 
     .venv/bin/python tools/genauigkeit.py                  alle Fälle
     .venv/bin/python tools/genauigkeit.py alt wandernd     nur diese
@@ -188,7 +188,7 @@ def measure(arg):
     t0 = time.time()
     with tempfile.TemporaryDirectory(prefix="dubsync_mess_") as tmp:
         (en, de), S, F = build(case, seed, tmp)
-        # Verzögerung durch die Kodierung zählt nicht als Fehler von DubSync: beide Dateien haben dieselbe
+        # Verzögerung durch die Kodierung zählt nicht als Fehler von DubSplice: beide Dateien haben dieselbe
         dbg = []
         job = Job(en_path=en, en_track=0, de_path=de, de_track=0, out_dir=os.path.join(tmp, "out"), mux_mkv=False,
                   fmt="FLAC (verlustfrei, empfohlen)", speech_cuts=False, review=False, previews=False, save_project=False,

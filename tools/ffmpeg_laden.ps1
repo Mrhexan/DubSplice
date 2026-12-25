@@ -1,5 +1,5 @@
-﻿# DubSync – ffmpeg herunterladen (mit Fortschrittsbalken, Geschwindigkeit und Restzeit)
-# Aufruf: powershell -NoProfile -ExecutionPolicy Bypass -File tools\ffmpeg_laden.ps1 -Ziel <DubSync-Ordner>
+﻿# DubSplice – ffmpeg herunterladen (mit Fortschrittsbalken, Geschwindigkeit und Restzeit)
+# Aufruf: powershell -NoProfile -ExecutionPolicy Bypass -File tools\ffmpeg_laden.ps1 -Ziel <DubSplice-Ordner>
 #
 # Quellen in dieser Reihenfolge (die nächste kommt nur, wenn eine nicht klappt):
 #   1. Gyans Builds über GitHub (GyanD/codexffmpeg) – dasselbe ffmpeg wie auf gyan.dev, aber schneller
@@ -11,7 +11,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
-$Kopf = @{ 'User-Agent' = 'DubSync'; 'Accept' = 'application/vnd.github+json' }
+$Kopf = @{ 'User-Agent' = 'DubSplice'; 'Accept' = 'application/vnd.github+json' }
 
 function Format-Dauer([double]$s) {
     if ($s -lt 0 -or [double]::IsInfinity($s) -or [double]::IsNaN($s)) { return '--:--' }
@@ -35,7 +35,7 @@ function Zeige-Balken([long]$done, [long]$total, [double]$speed, [switch]$Ende) 
 
 function Lade-Datei([string]$Url, [string]$Datei) {
     $req = [Net.HttpWebRequest]::Create($Url)
-    $req.UserAgent = 'DubSync'
+    $req.UserAgent = 'DubSplice'
     $req.Timeout = 30000
     $req.ReadWriteTimeout = 60000
     $resp = $req.GetResponse()

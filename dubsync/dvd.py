@@ -365,7 +365,7 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None):
     if not t["cells"] or max(c[1] for c in t["cells"]) >= vobs.total:
         raise DvdError("Die DVD-Dateien sind unvollständig – es fehlen VOB-Dateien des Hauptfilms.")
     if _scrambled(vobs, t["cells"]):
-        raise DvdError("Diese DVD ist kopiergeschützt. DubSync kann nur ungeschützte DVDs lesen.")
+        raise DvdError("Diese DVD ist kopiergeschützt. DubSplice kann nur ungeschützte DVDs lesen.")
     size = sum(c[1] - c[0] + 1 for c in t["cells"]) * SECTOR
     out = out or target(path)
     newest = max(os.path.getmtime(x[2]) for x in vobs.parts)

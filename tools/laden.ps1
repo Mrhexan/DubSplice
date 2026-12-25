@@ -1,4 +1,4 @@
-﻿# DubSync by MoMoH – eine Datei herunterladen (mit Fortschrittsbalken, Geschwindigkeit und Restzeit)
+﻿# DubSplice – eine Datei herunterladen (mit Fortschrittsbalken, Geschwindigkeit und Restzeit)
 # Aufruf: powershell -NoProfile -ExecutionPolicy Bypass -File tools\laden.ps1 -Url <Adresse> -Datei <Zieldatei>
 # Ergebnis: Zieldatei liegt vollständig vor (sonst Fehlercode 1 und keine halbe Datei).
 param(
@@ -33,7 +33,7 @@ $teil = $Datei + '.teil'
 try {
     Write-Host "  Quelle: $Url"
     $req = [Net.HttpWebRequest]::Create($Url)
-    $req.UserAgent = 'DubSync-by-MoMoH'
+    $req.UserAgent = 'DubSplice'
     $req.Timeout = 60000
     $req.ReadWriteTimeout = 60000
     $resp = $req.GetResponse()

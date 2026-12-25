@@ -1,7 +1,7 @@
-DubSync – verwendete Fremdsoftware und Dienste
+DubSplice – verwendete Fremdsoftware und Dienste
 ==============================================
 
-DubSync liefert diese Programme und Modelle nicht selbst mit, sondern lädt sie beim ersten
+DubSplice liefert diese Programme und Modelle nicht selbst mit, sondern lädt sie beim ersten
 Gebrauch von den offiziellen Quellen herunter. Es gelten die Lizenzen der jeweiligen Projekte.
 
 Programme und Bibliotheken

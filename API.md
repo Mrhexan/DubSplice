@@ -1,12 +1,12 @@
 # Schnittstelle für eigene Skripte
 
-Die Browser-Oberfläche spricht mit DubSync über eine kleine HTTP-Schnittstelle. Eigene Skripte können sie mitbenutzen. Sie ist nur auf dem eigenen Rechner erreichbar.
+Die Browser-Oberfläche spricht mit DubSplice über eine kleine HTTP-Schnittstelle. Eigene Skripte können sie mitbenutzen. Sie ist nur auf dem eigenen Rechner erreichbar.
 
 > Die Schnittstelle gehört zur Oberfläche und kann sich mit jeder Fassung ändern. Für einfache Aufgaben ist die Kommandozeile (`python -m dubsync --help`) die bessere Wahl.
 
 ## Anmelden
 
-Läuft DubSync im Browser, steht im Einstellungsordner die Datei `browser.json` mit `port` und `key`. Der Schlüssel gilt bis zum Beenden und gehört in jede Anfrage:
+Läuft DubSplice im Browser, steht im Einstellungsordner die Datei `browser.json` mit `port` und `key`. Der Schlüssel gilt bis zum Beenden und gehört in jede Anfrage:
 
 ```python
 import json, os, urllib.request
@@ -53,5 +53,5 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 Unter „Medienserver Bescheid geben“ lässt sich eine eigene Adresse eintragen. Nach jedem Film kommt dorthin:
 
 ```json
-{"event": "finished", "program": "DubSync", "file": "Film.mkv", "light": "grün", "summary": "Alles in Ordnung, nichts zu tun.", "minutes": 5.2, "time": "2026-12-25T02:10:00"}
+{"event": "finished", "program": "DubSplice", "file": "Film.mkv", "light": "grün", "summary": "Alles in Ordnung, nichts zu tun.", "minutes": 5.2, "time": "2026-12-25T02:10:00"}
 ```

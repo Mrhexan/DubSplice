@@ -121,7 +121,7 @@ def compare(a, b, ta=0, tb=0):
     if xa and xb and xa["sample_rate"] and xb["sample_rate"] and xa["sample_rate"] != xb["sample_rate"]:
         notes.append(f"Der Ton der anzupassenden Fassung hat {de(xb['sample_rate'] / 1000, 1)} kHz. Er wird beim Schreiben auf die nötige Abtastrate umgerechnet, das ist nicht zu hören.")
     if va and va["fps_varies"]:
-        notes.append("Die Bildrate der Referenz schwankt. DubSync rechnet nach Zeit, nicht nach Bildnummern, deshalb passt der Ton trotzdem.")
+        notes.append("Die Bildrate der Referenz schwankt. DubSplice rechnet nach Zeit, nicht nach Bildnummern, deshalb passt der Ton trotzdem.")
     if va and vb and va["range"] and vb["range"] and va["range"] != vb["range"]:
         notes.append("Die Fassungen haben einen verschiedenen Farbbereich, eine wirkt flauer. Das Bild kommt unverändert aus der Referenz.")
     if va and vb:
@@ -135,9 +135,9 @@ def compare(a, b, ta=0, tb=0):
             if any(abs(q / r - 1) < 0.002 for n in ntsc for r in (25 / n, n / 25)):
                 fast = "anzupassende Fassung" if abs(vb["fps"] - 25) < 0.05 else "Referenz"
                 if a["duration"] and b["duration"] and abs(a["duration"] / b["duration"] - 1) < 0.015:
-                    notes.append("Die Bildraten sind verschieden, die Laufzeiten aber fast gleich. Das Tempo passt also vermutlich schon, DubSync misst es nach.")
+                    notes.append("Die Bildraten sind verschieden, die Laufzeiten aber fast gleich. Das Tempo passt also vermutlich schon, DubSplice misst es nach.")
                 else:
-                    notes.append(f"Die {fast} läuft wegen der PAL-Bildrate vermutlich 4 % schneller. DubSync misst das und gleicht es aus.")
+                    notes.append(f"Die {fast} läuft wegen der PAL-Bildrate vermutlich 4 % schneller. DubSplice misst das und gleicht es aus.")
         if va["dar"] and vb["dar"] and abs(va["dar"] / vb["dar"] - 1) > 0.08:        # 5:4 statt 4:3 ist meist nur eine fehlende Angabe
             notes.append("Das Seitenverhältnis ist verschieden, das Bild ist also anders beschnitten. Für den Bildvergleich ist das kein Problem.")
     if xb and xb["bitrate"] and xb["codec"] in ("mp3", "mp2", "ac3", "aac") and xb["bitrate"] / max(1, xb["channels"]) < 48000:

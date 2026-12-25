@@ -453,7 +453,7 @@ def _auto_subs(job, res, segs, log, T, warns):
         except ff.Cancelled:
             raise
         except Exception as e:
-            hint = ("Tipp: Python 3.12 verwenden (im DubSync-Ordner „.venv“ löschen und neu starten) oder einen "
+            hint = ("Tipp: Python 3.12 verwenden (im DubSplice-Ordner „.venv“ löschen und neu starten) oder einen "
                     "kostenlosen DeepL-API-Schlüssel eintragen.")
             msg = f"Übersetzung nach {TR.lang_name(lang)} nicht möglich – die Untertitel bleiben in der Originalsprache. " \
                   f"Grund: {e}. {hint}"

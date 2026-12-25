@@ -124,7 +124,7 @@ def main(argv=None):
     ap.add_argument("--project", default="")
     ap.add_argument("--no-match-sound", action="store_true", help="eingefügte Stücke nicht in Klangfarbe und Rauschen angleichen")
     ap.add_argument("--clip", nargs="?", const="", metavar="ZEIT",
-                    help="nur einen Testclip von 30 s rechnen, z. B. --clip 12:30; ohne Zeit sucht DubSync die Stelle selbst aus")
+                    help="nur einen Testclip von 30 s rechnen, z. B. --clip 12:30; ohne Zeit sucht DubSplice die Stelle selbst aus")
     ap.add_argument("--extra-tracks", default="", help="weitere Spuren der anzupassenden Datei, z. B. 1,2")
     ap.add_argument("--adj-subs-track", type=int, default=None)
     a = ap.parse_args(argv)
@@ -323,7 +323,7 @@ def cut_report(argv):
 
 
 def join(argv):
-    """dubsync --join TEIL1 [TEIL2 …] – mehrteilige Aufnahme verbinden, ohne neu zu kodieren. Mit einem Teil sucht DubSync die übrigen selbst."""
+    """dubsync --join TEIL1 [TEIL2 …] – mehrteilige Aufnahme verbinden, ohne neu zu kodieren. Mit einem Teil sucht DubSplice die übrigen selbst."""
     from . import parts as PA
     ps = PA.siblings(argv[0]) if len(argv) == 1 else argv
     if len(ps) < 2:

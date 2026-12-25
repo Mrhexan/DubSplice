@@ -32,7 +32,7 @@ def _tags(path):
 
 
 def video_source(path, info=None):
-    """Bildquelle aus dem Dateinamen (oder dem Vermerk einer von DubSync ausgelesenen DVD), sonst ""."""
+    """Bildquelle aus dem Dateinamen (oder dem Vermerk einer von DubSplice ausgelesenen DVD), sonst ""."""
     t = _tags(path)
     src = next((_VIDEO[x] for x in t if x in _VIDEO), "") or ((info or {}).get("tags", {}).get("SOURCE_MEDIUM") or "")
     if src and src not in VIDEO_SOURCES:
@@ -49,7 +49,7 @@ def audio_source(path, info=None):
 
 
 def process_tag(match, sync, edit, voice=False):
-    """Kennzeichnung der Bearbeitung nach Abschnitt 3.6; AI-VOICE nur bei erzeugten Stimmen (kann DubSync nicht)."""
+    """Kennzeichnung der Bearbeitung nach Abschnitt 3.6; AI-VOICE nur bei erzeugten Stimmen (kann DubSplice nicht)."""
     if voice:
         return "AI-VOICE"
     if match and (sync or edit) or (sync and edit):
@@ -187,7 +187,7 @@ def record(job, res, segs, plan, out_info, video_info, de_info, name, spoken=Tru
           ("Audio duration correct", ok("lang, der Film" not in lines, bool(fc))),
           ("Language tags correct", ok("Sprache" not in lines, bool(fc)))]
     v = video_info["video"][0]
-    return dict(rules=RULES, tool=f"DubSync {VERSION}", release_name=name, group=o["group"] or None,
+    return dict(rules=RULES, tool=f"DubSplice {VERSION}", release_name=name, group=o["group"] or None,
                 video=dict(source=src or "unknown", codec=v["codec"], width=v["width"], height=v["height"], processing="Original"),
                 audio=tracks,
                 timing=dict(original_audio_duration=round(res["G_dur"] / ratio, 3), target_video_duration=round(res["E_dur"], 3),
@@ -256,7 +256,7 @@ def nfo(r):
     if (r.get("loudness_lufs") or {}).get("adapted") is not None:
         add("Loudness (EBU R128)", f"{r['loudness_lufs']['adapted']:.1f} LUFS")
     head("QUALITY CONTROL")
-    L += ["  Automatic checks by DubSync, not a complete viewing.", ""]
+    L += ["  Automatic checks by DubSplice, not a complete viewing.", ""]
     for q in r["quality_control"]:
         add(q["check"], q["result"])
     L += ["", f"  {r['tool']}, documented according to {r['rules']}", ""]

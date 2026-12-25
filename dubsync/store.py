@@ -205,14 +205,14 @@ def offers():
 
 
 def export_profiles():
-    return dict(program="DubSync", profiles=profiles())
+    return dict(program="DubSplice", profiles=profiles())
 
 
 def import_profiles(data):
     """Profile aus einer Datei übernehmen; gleichnamige werden ersetzt. Rückgabe: Namen."""
-    got = data.get("profiles") if isinstance(data, dict) and data.get("program") == "DubSync" else None
+    got = data.get("profiles") if isinstance(data, dict) and data.get("program") in ("DubSplice", "DubSync") else None
     if not isinstance(got, dict) or not got or len(got) > 200:
-        raise ValueError("Das ist keine Profil-Datei von DubSync.")
+        raise ValueError("Das ist keine Profil-Datei von DubSplice.")
     return [save_profile(n, v) for n, v in got.items() if isinstance(v, dict) and not str(n).startswith("Vorlage:")]
 
 

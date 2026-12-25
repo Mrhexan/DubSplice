@@ -155,7 +155,7 @@ def _pitch(job, res, sound, log, warns, ask):
     ff.dbg(f"[Tonhöhe] {p}")
     res["pitch"] = p
     if p["wow"] is not None and p["wow"] >= PT.WOW:
-        warns.append(f"Die Aufnahme leiert: Die Tonhöhe schwankt gegenüber dem Original um etwa {p['wow']:.1f} %".replace(".", ",") + ". Das hört man an langen Tönen. Ausgleichen kann DubSync es nicht.")
+        warns.append(f"Die Aufnahme leiert: Die Tonhöhe schwankt gegenüber dem Original um etwa {p['wow']:.1f} %".replace(".", ",") + ". Das hört man an langen Tönen. Ausgleichen kann DubSplice es nicht.")
     if not p["sure"]:
         return False
     r, tempo = p["ratio"], float(res["ratio"])
@@ -163,7 +163,7 @@ def _pitch(job, res, sound, log, warns, ask):
         log(f"Tonhöhe: stimmt mit dem Original überein (an {p['n']} Stellen mit Musik verglichen).")
         return False
     if abs(tempo - 1) > 0.02 and abs(np.log(r) + (-1 if job.keep_pitch else 1) * np.log(tempo)) < 0.012:
-        msg = f"Die Fassung {AN(job)} klänge mit der jetzigen Einstellung {PT.words(r)}. " + ("Ihre Tonhöhe wurde nie berichtigt, das muss DubSync tun." if job.keep_pitch else "Ihre Tonhöhe wurde schon einmal berichtigt.")
+        msg = f"Die Fassung {AN(job)} klänge mit der jetzigen Einstellung {PT.words(r)}. " + ("Ihre Tonhöhe wurde nie berichtigt, das muss DubSplice tun." if job.keep_pitch else "Ihre Tonhöhe wurde schon einmal berichtigt.")
         if ask is None or ask(msg + "\n\nEinstellung ändern und neu rechnen? Das dauert einige Minuten länger."):
             log("Tonhöhe: " + msg + " Die Einstellung wird geändert, die Analyse beginnt noch einmal.")
             job.keep_pitch = not job.keep_pitch
@@ -677,7 +677,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         log(f"Lautheit: neue Spur {res['loud']['new']:.1f} LUFS, Referenz {res['loud']['ref']:.1f} LUFS.")
         if abs(gap) >= 4 and not job.boost:
             warns.append(f"Die neue Spur ist {abs(gap):.0f} dB {'lauter' if gap > 0 else 'leiser'} als der Originalton. Mit der Einstellung "
-                         "„So laut wie der Originalton“ gleicht DubSync das an.")
+                         "„So laut wie der Originalton“ gleicht DubSplice das an.")
 
     # --- Kapitel + MKV -----------------------------------------------------
     final, plan = audio_files[0][0], None

@@ -33,7 +33,7 @@ def describe(path):
 
 
 def films(folder, deep=2):
-    """Filmdateien eines Ordners und seiner Unterordner, ohne Serienfolgen und ohne Ergebnisse von DubSync."""
+    """Filmdateien eines Ordners und seiner Unterordner, ohne Serienfolgen und ohne Ergebnisse von DubSplice."""
     out = []
     root = os.path.abspath(folder)
     for d, subs, files in os.walk(root):
@@ -225,7 +225,7 @@ def check_server(d):
 def notify(server, facts, timeout=10):
     """Medienserver neu einlesen lassen oder eine Nachricht (JSON) an eine eigene Adresse schicken. Rückgabe: None oder Fehlertext."""
     kind, url, token = server["kind"], server["url"], server["token"]
-    head = {"User-Agent": "DubSync"}
+    head = {"User-Agent": "DubSplice"}
     if kind in ("jellyfin", "emby"):
         req = urllib.request.Request(url + "/Library/Refresh", b"", {**head, "X-Emby-Token": token}, method="POST")
     elif kind == "plex":
@@ -245,4 +245,4 @@ def notify(server, facts, timeout=10):
 
 def facts(output, light, why, secs):
     """Was eine eigene Adresse (Webhook) erfährt."""
-    return dict(event="finished", program="DubSync", file=os.path.basename(output), light=light, summary=why, minutes=round(secs / 60, 1), time=time.strftime("%Y-%m-%dT%H:%M:%S"))
+    return dict(event="finished", program="DubSplice", file=os.path.basename(output), light=light, summary=why, minutes=round(secs / 60, 1), time=time.strftime("%Y-%m-%dT%H:%M:%S"))

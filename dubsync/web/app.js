@@ -23,7 +23,7 @@ async function call(method, path, data) {
   try {
     r = await fetch("/api/" + path + q, { method, headers: { "X-DubSync": KEY },
       body: method === "POST" ? JSON.stringify(data || {}) : undefined });
-  } catch { throw Object.assign(new Error("DubSync läuft nicht mehr. Starte es neu, dann öffnet sich eine neue Seite."), { gone: true }); }
+  } catch { throw Object.assign(new Error("DubSplice läuft nicht mehr. Starte es neu, dann öffnet sich eine neue Seite."), { gone: true }); }
   if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error || "Unerwarteter Fehler."), { status: r.status });
   return (r.headers.get("Content-Type") || "").startsWith("application/json") ? r.json() : r.blob();
 }
@@ -133,7 +133,7 @@ async function chooseSecond(path) {
   suggest();
 }
 // Jede Zeile der Einstellungen nennt, was gerade gilt
-// Einfache Ansicht: zwei Dateien, ein Knopf. Gefragt wird nur, was DubSync nicht selbst herausfindet
+// Einfache Ansicht: zwei Dateien, ein Knopf. Gefragt wird nur, was DubSplice nicht selbst herausfindet
 const simpleView = () => localStorage.getItem("view") !== "full";
 const extraDe = new Set();
 function drawView() {
@@ -159,7 +159,7 @@ function summary() {
     shift && `${Math.abs(shift)} ms ${shift > 0 ? "später" : "früher"}`);
   $("sum-check").textContent = list(document.querySelector("input[name=tv]:checked").value === "1" ? "TV-Aufnahme" : "Keine TV-Aufnahme",
     $("sensitivity").value === "tolerant" && "tolerant", $("review").checked ? "mit Kontrolle" : "ohne Kontrolle");
-  $("simple-text").textContent = `Bild und Länge aus der Referenz, Ton aus der anderen Fassung. ${$("review").checked ? "Vor dem Schreiben zeigt dir DubSync unsichere Stellen." : "Läuft ohne Rückfragen durch."} Übrige Einstellungen: ${[$("sum-tracks"), $("sum-sound")].map(e => e.textContent).join(", ")}.`;
+  $("simple-text").textContent = `Bild und Länge aus der Referenz, Ton aus der anderen Fassung. ${$("review").checked ? "Vor dem Schreiben zeigt dir DubSplice unsichere Stellen." : "Läuft ohne Rückfragen durch."} Übrige Einstellungen: ${[$("sum-tracks"), $("sum-sound")].map(e => e.textContent).join(", ")}.`;
   $("will").replaceChildren("Schreibt ", h("strong", {}, ($("out_name").value || "die neue Datei") + (mkv ? "." + $("container").value : "")), ` nach ${$("out_dir").value || "…"}`, conf.pace && pick.en ? `, dauert etwa ${Math.max(1, Math.round(pick.en.duration * conf.pace / 60))} Minuten` : "");
 }
 for (const t of ["input", "change"]) $("new").addEventListener(t, summary);
@@ -202,14 +202,14 @@ $("profile-drop").addEventListener("click", attempt(async () => {
 $("profile-export").addEventListener("click", attempt(async () => {
   const d = await get("profile_export");
   if (!Object.keys(d.profiles).length) return banner("Es gibt noch keine eigenen Profile.");
-  const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(d, null, 1)], { type: "application/json" })), download: "DubSync-Profile.json" });
+  const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(d, null, 1)], { type: "application/json" })), download: "DubSplice-Profile.json" });
   a.click(); URL.revokeObjectURL(a.href);
 }));
 $("profile-import").addEventListener("click", () => $("profile-file").click());
 $("profile-file").addEventListener("change", attempt(async e => {
   const f = e.target.files[0]; e.target.value = "";
   if (!f) return;
-  let data; try { data = JSON.parse(await f.text()); } catch { throw new Error("Das ist keine Profil-Datei von DubSync."); }
+  let data; try { data = JSON.parse(await f.text()); } catch { throw new Error("Das ist keine Profil-Datei von DubSplice."); }
   conf.profiles = (await post("profile_import", { data })).profiles; drawProfiles();
 }));
 // ---------------------------------------------------------------- Spuren der neuen Datei
@@ -254,7 +254,7 @@ function drawTracks(focus) {
   summary();
   if (focus) { const e = $(focus); if (e && !e.disabled) e.focus(); else if (focus.startsWith("mv")) $(focus.replace(/^mv(-?)1/, (m, s) => s ? "mv1" : "mv-1"))?.focus(); }
 }
-// Nur Geändertes mitschicken: Was unverändert ist, übernimmt DubSync Bit für Bit aus der Quelle
+// Nur Geändertes mitschicken: Was unverändert ist, übernimmt DubSplice Bit für Bit aus der Quelle
 function trackData() {
   const s = JSON.stringify;
   return tracks.filter(t => t.on).map(t => ({ kind: t.kind, rel: t.rel, default: t.default,
@@ -296,7 +296,7 @@ async function choose(w, path) {
   track[w] = (f.audio.find(a => a.lang === lang[w]) || f.audio[0]).rel;
   if (w === "de") {
     document.querySelector(`input[name=tv][value="${f.tv ? 1 : 0}"]`).checked = true;
-    $("tv-hint").textContent = f.tv === null ? "DubSync kann das am Dateinamen nicht erkennen." : `Vorschlag wegen: ${f.tv_why}`;
+    $("tv-hint").textContent = f.tv === null ? "DubSplice kann das am Dateinamen nicht erkennen." : `Vorschlag wegen: ${f.tv_why}`;
   } else if (!dirTouched) $("out_dir").value = f.dir;
   $("pair-text").textContent = "";
   drawLanes();
@@ -610,7 +610,7 @@ function trimmer(p, c, wave, redraw) {
     bars[0].forEach((b, i) => b.classList.toggle("off", i * 2.5 > X(t)));
     bars[1].forEach((b, i) => b.classList.toggle("off", i * 2.5 < X(t)));
     const d = t - c.org;
-    label.textContent = Math.abs(d) < .005 ? "Vorschlag von DubSync" : `${Math.abs(d).toFixed(2).replace(".", ",")} s ${d > 0 ? "später" : "früher"} als vorgeschlagen`;
+    label.textContent = Math.abs(d) < .005 ? "Vorschlag von DubSplice" : `${Math.abs(d).toFixed(2).replace(".", ",")} s ${d > 0 ? "später" : "früher"} als vorgeschlagen`;
   };
   const go = attempt(async t => { p.view = await post("move", { cut: c.i, t }); redraw(); });
   slider.addEventListener("input", () => show(+slider.value));
@@ -729,7 +729,7 @@ function anchorBox(p) {
   const go = attempt(async () => { const t = parseClock(time.value); if (!time.value || Number.isNaN(t)) throw new Error("Gib die Zeit im Film an, zum Beispiel 0:19:33."); await openAnchor(p, t); });
   time.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(); } });
   return h("div", { className: "spot" }, h("h3", {}, "Von Hand zuordnen"),
-    h("p", { className: "soft" }, "Liegt ein Satz falsch, suchst du hier seine richtige Stelle. DubSync macht Vorschläge, du siehst sie im Film."),
+    h("p", { className: "soft" }, "Liegt ein Satz falsch, suchst du hier seine richtige Stelle. DubSplice macht Vorschläge, du siehst sie im Film."),
     ...v.anchors.map(k => h("div", { className: "row" }, h("strong", {}, `${clock(k.a, true)} bis ${clock(k.b, true)}`), h("span", {}, k.d === null ? `immer ${v.ref_name}` : "von Hand zugeordnet"),
       k.d === null ? null : h("button", { type: "button", onclick: attempt(() => openAnchor(p, (k.a + k.b) / 2)) }, "Ändern"),
       h("button", { type: "button", className: "quiet", onclick: attempt(async () => { p.view = await post("anchor_drop", { a: k.a }); drawAttention(p, true); }) }, "Zurücknehmen"))),
@@ -812,13 +812,13 @@ function drawAttention(p, force) {
   if ((p?.id || null) !== shown) { for (const s of shotCache.values()) s.then(URL.revokeObjectURL, () => {}); shotCache.clear(); }
   if ((p?.id || null) !== shown) openCut = anc = tl = null;
   shown = p?.id || null;
-  document.title = p ? "Bitte prüfen: DubSync" : "DubSync";
+  document.title = p ? "Bitte prüfen: DubSplice" : "DubSplice";
   const box = $("attention");
   if (!p) return box.replaceChildren();
   if (p.kind === "review") { box.replaceChildren(drawReview(p)); if (anc) fillAnchor(p); }
   else {
     const yes = v => attempt(async () => { await post("answer", { id: p.id, value: v }); await poll(); });
-    box.replaceChildren(h("div", { className: "panel" }, h("h2", {}, "DubSync braucht eine Entscheidung"),
+    box.replaceChildren(h("div", { className: "panel" }, h("h2", {}, "DubSplice braucht eine Entscheidung"),
       ...p.text.split("\n").filter(Boolean).map(t => h("p", {}, t)),
       h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: yes(true) }, "Ja, weitermachen"), h("button", { type: "button", onclick: yes(false) }, "Nein"))));
   }
@@ -1121,7 +1121,7 @@ TABS.forEach((t, i) => {
   });
 });
 
-// ---------------------------------------------------------------- Hineinziehen: Der Browser verrät nur den Namen, DubSync sucht die Datei in den üblichen Ordnern
+// ---------------------------------------------------------------- Hineinziehen: Der Browser verrät nur den Namen, DubSplice sucht die Datei in den üblichen Ordnern
 document.addEventListener("dragover", e => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } });
 document.addEventListener("drop", attempt(async e => {
   const f = e.dataTransfer?.files[0];
@@ -1147,7 +1147,7 @@ for (const [id, t] of Object.entries({
   boost: "Ändert die Lautstärke der ganzen neuen Spur. Seltene Spitzen fängt ein Limiter ab.", trim: "Entfernt zum Beispiel Trailer vor dem Film. Es wird nichts neu kodiert.",
   channel_map: "Gilt nur für diesen Film.", manifest: "Eine JSON-Datei mit Quellen, Einstellungen, jedem Stück der Spur und allen Änderungen. Ohne Ordnernamen.",
   checksum: "Damit lässt sich später prüfen, ob die Datei noch unverändert ist.", film_folder: "Legt im Zielordner einen Unterordner mit Titel und Jahr an.",
-  container: "MP4 nimmt nicht alles auf, zum Beispiel keine Bild-Untertitel.", review: "Hält vor dem Schreiben an und zeigt Stellen, bei denen DubSync unsicher ist.",
+  container: "MP4 nimmt nicht alles auf, zum Beispiel keine Bild-Untertitel.", review: "Hält vor dem Schreiben an und zeigt Stellen, bei denen DubSplice unsicher ist.",
   keep_langs: "Kürzel mit Komma, zum Beispiel de,en. Leer heißt: alle Spuren bleiben.", shift_ms: "Verschiebt die ganze neue Tonspur. Positiv heißt später." })) {
   const e = $(id); e.title = t; e.setAttribute("aria-description", t); if (e.type === "checkbox") e.parentElement.title = t;
 }
@@ -1237,7 +1237,7 @@ function watchJobs(s) {
   if (known) for (const j of s.jobs) if (known.get(j.id) !== j.status && known.has(j.id)) {
     if (j.status === "fertig") tell("Film ist fertig", j.name); else if (j.status === "Fehler") tell("Auftrag fehlgeschlagen", j.name);
   }
-  if (s.pending && s.pending.id !== askedFor) tell("DubSync braucht dich", s.pending.kind === "review" ? "Bitte die Stellen prüfen." : "Eine Entscheidung wartet.");
+  if (s.pending && s.pending.id !== askedFor) tell("DubSplice braucht dich", s.pending.kind === "review" ? "Bitte die Stellen prüfen." : "Eine Entscheidung wartet.");
   known = now; askedFor = s.pending?.id ?? null;
 }
 // Rechenzeit
@@ -1324,10 +1324,10 @@ async function loop() {
 }
 $("quit").addEventListener("click", attempt(async () => {
   const s = await get("state", { since: logNo });
-  if (!confirm(s.busy ? "Es läuft noch ein Auftrag. Trotzdem abbrechen und DubSync beenden?" : "DubSync beenden?")) return;
+  if (!confirm(s.busy ? "Es läuft noch ein Auftrag. Trotzdem abbrechen und DubSplice beenden?" : "DubSplice beenden?")) return;
   stopped = true;
   await post("quit", { force: true });
-  document.querySelector("main").replaceChildren(h("p", { id: "banner" }, "DubSync ist beendet. Du kannst diese Seite schließen."));
+  document.querySelector("main").replaceChildren(h("p", { id: "banner" }, "DubSplice ist beendet. Du kannst diese Seite schließen."));
   $("quit").hidden = true;
 }));
 (async () => {

@@ -30,7 +30,7 @@ def save_project(path, job, res, segs, warns):
     plan = [{k: p.get(k) for k in ("start", "end", "d", "d_fine", "ncc", "n_anchor", "by_picture", "by_sound", "d_spread_ms", "cut_in",
                                     "cut_out", "reorder", "kind_in", "pid", "extra", "cut_video_ms")}
             for p in res["plan"]]
-    data = dict(version=PROJECT_VERSION, program="DubSync", created=time.strftime("%Y-%m-%d %H:%M:%S"),
+    data = dict(version=PROJECT_VERSION, program="DubSplice", created=time.strftime("%Y-%m-%d %H:%M:%S"),
                 job=jd, sources=dict(en=_fileinfo(job.en_path), de=_fileinfo(job.de_path)),
                 ratio=[res["ratio"].numerator, res["ratio"].denominator], tempo_name=res.get("tempo_name"),
                 E_dur=res["E_dur"], G_dur=res["G_dur"], match_frac=res.get("match_frac"),

@@ -241,13 +241,13 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
     pts["Klang"] = v["points"]
     for cost, what, why in v["minus"]:
         items.append(dict(level=DG.LISTEN if cost >= 12 else DG.INFO, part="Klang", title=what, cause=why,
-                          advice="Eine andere Aufnahme suchen oder in DubSync „Alten Ton auffrischen“ probieren." if cost >= 12 else "", places=[]))
+                          advice="Eine andere Aufnahme suchen oder in DubSplice „Alten Ton auffrischen“ probieren." if cost >= 12 else "", places=[]))
     notes += v["notes"]
 
     bad = SC.distorted(sD)
     if bad and v["points"] >= 80:                       # sonst steht die Übersteuerung schon für die ganze Spur da
         add(DG.LISTEN, "Klang", min(15, 3 * len(bad)), n_(len(DG._join(bad, 1.0)), "Eine Stelle ist", "{} Stellen sind") + " übersteuert", "Die lautesten Töne sind dort abgeschnitten und können verzerren.",
-            "Anhören. „Übersteuerung mindern“ in DubSync glättet das zum Teil.", bad)
+            "Anhören. „Übersteuerung mindern“ in DubSplice glättet das zum Teil.", bad)
     if sO is not None:
         mud = SC.unclear(sD, sO)
         if mud:
@@ -260,7 +260,7 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
         tint = SC.timbre_changes(sD, sO)
         if tint:
             add(DG.LISTEN, "Übergänge", min(20, 6 * len(tint)), n_(len(tint), "Einmal ändert", "{} Mal ändert") + " sich der Klang der neuen Spur dauerhaft", "Ab dort klingt sie heller oder dumpfer als vorher, das Original aber nicht. So klingt es, wenn "
-                "eine andere Aufnahme beginnt.", "Anhören. DubSync gleicht den Klang eingesetzter Stücke an.", [(t, t) for t, _ in tint])
+                "eine andere Aufnahme beginnt.", "Anhören. DubSplice gleicht den Klang eingesetzter Stücke an.", [(t, t) for t, _ in tint])
 
     # --- Knackser: nur, wenn es viel mehr sind als im Original
     near = np.array([t for t, _ in cO])
@@ -268,11 +268,11 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
     rate, base = 3600 * len(own) / sec, 3600 * len(cO) / sec if O is not None else 60.0
     if rate > 150 and rate > 4 * max(base, 20):
         add(DG.LISTEN, "Klang", 12, f"Knistern: etwa {rate:.0f} Knackser je Stunde", f"Der Originalton hat nur {base:.0f}. Das ist typisch für alte Bänder und Lichtton.",
-            "In DubSync „Alten Ton auffrischen“ wählen, das entfernt die meisten.", [(t, t) for t, _ in sorted(own, key=lambda x: -x[1])[:8]])
+            "In DubSplice „Alten Ton auffrischen“ wählen, das entfernt die meisten.", [(t, t) for t, _ in sorted(own, key=lambda x: -x[1])[:8]])
     hard = [(t, t) for t, s in own if s > 100]
     if 0 < len(hard) <= 12:
         add(DG.LISTEN, "Übergänge", min(30, 5 * len(hard)), n_(len(hard), "Ein deutlicher Knackser", "{} deutliche Knackser"), "Oft sitzt so etwas an einer Schnittstelle ohne Überblendung.",
-            "Anhören. Mit DubSync neu geschnitten, wird jeder Übergang überblendet.", hard)
+            "Anhören. Mit DubSplice neu geschnitten, wird jeder Übergang überblendet.", hard)
 
     # --- Aussetzer
     m = min(len(lD), len(lO)) if O is not None else len(lD)
@@ -282,7 +282,7 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
     if gone and O is not None:
         lost = sum(w - u for u, w in gone)
         add(DG.LISTEN if lost < 20 else DG.ACT, "Vollständigkeit", min(60, 5 * len(gone) + 2 * lost), n_(len(gone), "Ein Aussetzer", "{} Aussetzer") + f", zusammen {DG._num(lost, 's')}",
-            "Dort ist die neue Spur ganz still, das Original aber nicht.", "Anhören. DubSync füllt solche Lücken aus dem Original oder einer zweiten Fassung.", gone)
+            "Dort ist die neue Spur ganz still, das Original aber nicht.", "Anhören. DubSplice füllt solche Lücken aus dem Original oder einer zweiten Fassung.", gone)
 
     if O is None:
         notes.append("Die Datei hat nur eine Tonspur. Ohne Originalton lassen sich Synchronität, Vollständigkeit und Lautstärkeverlauf nicht prüfen.")
@@ -302,7 +302,7 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
                     big = max(float(np.abs(sm[u:w]).max()) for u, w in bad)
                     add(DG.LISTEN, "Lautstärke", min(40, 8 * len(bad) + sum(w - u for u, w in bad) / 20), n_(len(bad), "Eine Stelle ist", "{} Stellen sind") +
                         f" bis zu {big:.0f} dB {word} als der übrige Film", "Verglichen mit dem Original springt dort die Lautstärke. Das kann eine andere Abmischung sein oder ein eingesetztes Stück.",
-                        "Anhören. In DubSyncs Kontrollfenster lässt sich die Lautstärke je Stück ändern.", bad)
+                        "Anhören. In DubSplices Kontrollfenster lässt sich die Lautstärke je Stück ändern.", bad)
             if abs(med) >= 4:
                 items.append(dict(level=DG.INFO, part="Lautstärke", title=f"Die neue Spur ist insgesamt {abs(med):.0f} dB {'lauter' if med > 0 else 'leiser'} als das Original",
                                   cause="Die Quellen sind verschieden laut.", advice="Fällt nur beim Umschalten zwischen den Sprachen auf.", places=[]))
@@ -321,7 +321,7 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
             whole = float(np.median(t_off))
             if abs(whole) >= 0.045:
                 add(DG.ACT if abs(whole) >= 0.12 else DG.LISTEN, "Synchronität", min(90, abs(whole) * 300), f"Die ganze Spur liegt {abs(whole) * 1000:.0f} ms zu {'spät' if whole > 0 else 'früh'}",
-                    "Der Ton wurde mit einem falschen Startwert eingefügt.", f"In DubSync „Ganze Spur verschieben“ auf {-whole * 1000:+.0f} ms stellen, oder im Player ausgleichen.")
+                    "Der Ton wurde mit einem falschen Startwert eingefügt.", f"In DubSplice „Ganze Spur verschieben“ auf {-whole * 1000:+.0f} ms stellen, oder im Player ausgleichen.")
             off = [(u, w, o - whole, k) for u, w, o, k in good if abs(o - whole) > 0.06]
             if off:
                 worst, share = max(abs(o) for _, _, o, _ in off), sum(k for *_, k in off) / n_ok
@@ -330,8 +330,8 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
                     "Gemeinsame Geräusche beider Tonspuren kommen dort nicht gleichzeitig. " + (
                         "Bei so kurzen Stellen wurde oft schon die Synchronfassung so gemischt." if max(w - u for u, w, *_ in off) <= 30 else
                         "Meist fehlt in einer Fassung ein Stück, oder die Geschwindigkeit stimmt nicht."),
-                    ("Ansehen und auf die Lippen achten. Passen sie nicht, die Tonspur mit DubSync neu anpassen." if max(w - u for u, w, *_ in off) <= 30 else
-                     "Die Tonspur mit DubSync neu anpassen: Sie wird dann abschnittsweise ausgerichtet.") if worst > 0.13 else "So kleine Abweichungen fallen meist nicht auf. Wen es stört: die Stelle in DubSync von Hand zuordnen.",
+                    ("Ansehen und auf die Lippen achten. Passen sie nicht, die Tonspur mit DubSplice neu anpassen." if max(w - u for u, w, *_ in off) <= 30 else
+                     "Die Tonspur mit DubSplice neu anpassen: Sie wird dann abschnittsweise ausgerichtet.") if worst > 0.13 else "So kleine Abweichungen fallen meist nicht auf. Wen es stört: die Stelle in DubSplice von Hand zuordnen.",
                     [(u, w) for u, w, *_ in off])
             text["Synchronität"] = f"{100 * np.mean(np.abs(t_off - whole) <= 0.04):.0f} % der sicheren Messungen auf 40 ms genau"
         if info["audio"][dub]["channels"] == info["audio"][orig]["channels"] == 2 and _swapped(path, dub, orig, sec, whole):
@@ -341,13 +341,13 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
         ph = PT.compare(D, O, whole, 60)
         if ph["sure"] and abs(ph["ratio"] - 1) >= 0.012:
             add(DG.LISTEN, "Klang", 15, f"Die neue Spur klingt {PT.words(ph['ratio'])}", "Gemessen an Musik, die in beiden Spuren zugleich läuft. Typisch ist eine PAL-Fassung, deren Tonhöhe beim Anpassen falsch behandelt wurde.",
-                "Den Film mit DubSync neu anpassen: Die Tonhöhe wird dabei geprüft.")
+                "Den Film mit DubSplice neu anpassen: Die Tonhöhe wird dabei geprüft.")
         if ph["wow"] is not None and ph["wow"] >= PT.WOW:
-            add(DG.LISTEN, "Klang", 8, f"Die Aufnahme leiert, die Tonhöhe schwankt um etwa {ph['wow']:.1f} %".replace(".", ","), "Das kommt von ungleichmäßig laufenden Bändern.", "An langen Tönen anhören. Beheben kann DubSync es nicht.")
+            add(DG.LISTEN, "Klang", 8, f"Die Aufnahme leiert, die Tonhöhe schwankt um etwa {ph['wow']:.1f} %".replace(".", ","), "Das kommt von ungleichmäßig laufenden Bändern.", "An langen Tönen anhören. Beheben kann DubSplice es nicht.")
         dn = [OP.dialnorm(path, k, info["audio"][k]["codec"]) for k in (dub, orig)]
         if None not in dn and abs(dn[0] - dn[1]) >= 3:
             items.append(dict(level=DG.INFO, part="Lautstärke", title=f"Über einen Verstärker spielt die neue Spur {abs(dn[0] - dn[1])} dB {'leiser' if dn[0] > dn[1] else 'lauter'} als gemessen",
-                              cause=f"In den Tonspuren stehen verschiedene Lautstärke-Angaben (Dialnorm {dn[0]} und {dn[1]} dB), nach denen sich manche Geräte richten.", advice="Beim neuen Schreiben übernimmt DubSync die Angabe des Originals.", places=[]))
+                              cause=f"In den Tonspuren stehen verschiedene Lautstärke-Angaben (Dialnorm {dn[0]} und {dn[1]} dB), nach denen sich manche Geräte richten.", advice="Beim neuen Schreiben übernimmt DubSplice die Angabe des Originals.", places=[]))
         # --- Vollständigkeit
         P(0.82, "Stimmen beider Fassungen werden verglichen")
         if pO is not None and pD is not None:

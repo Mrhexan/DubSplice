@@ -85,10 +85,10 @@ def findings(job, res, segs, warns, rn, an):
     lost = res.get("lost")
     if lost and lost["total"] < 0.5:
         add(INFO, f"In der Aufnahme fehlt an {lost['steps']} Stellen ein winziges Stück Ton, zusammen {lost['total'] * 1000:.0f} ms", "Beim Digitalisieren sind einzelne Ton-Pakete verloren gegangen.",
-            "Nichts zu tun: DubSync hat es ausgeglichen.", covers=["In der Aufnahme ("])
+            "Nichts zu tun: DubSplice hat es ausgeglichen.", covers=["In der Aufnahme ("])
     elif lost:
         add(LISTEN, f"In der Aufnahme fehlt an {lost['steps']} Stellen Ton, zusammen {lost['total']:.0f} s",
-            "Beim Digitalisieren sind Ton-Pakete verloren gegangen, das passiert vor allem bei VHS. DubSync hat jede Stelle ausgeglichen, der "
+            "Beim Digitalisieren sind Ton-Pakete verloren gegangen, das passiert vor allem bei VHS. DubSplice hat jede Stelle ausgeglichen, der "
             "verlorene Ton selbst ist aber nicht mehr da.",
             "Stichproben anhören. Ein Wort kann abgeschnitten sein. Besser wird es nur mit einer anderen Aufnahme, zum Beispiel als zweite Fassung.",
             covers=["In der Aufnahme ("])
@@ -146,7 +146,7 @@ def findings(job, res, segs, warns, rn, an):
     inner = [p for p in alone if p not in ends and p[1] - p[0] >= 10]
     if inner:
         add(LISTEN, _n(len(inner), "Eine Szene gibt", "{} Szenen gibt") + f" es nur auf {rn}, zusammen {sum(b - a for a, b in inner):.0f} s", f"Sie fehlen in der Fassung {an}, zum Beispiel weil sie fürs Fernsehen gekürzt war.",
-            "Nichts zu tun, oder eine zweite Fassung dazunehmen. Forced-Untertitel für solche Stellen kann DubSync erstellen.", inner)
+            "Nichts zu tun, oder eine zweite Fassung dazunehmen. Forced-Untertitel für solche Stellen kann DubSplice erstellen.", inner)
 
     # --- Entscheidungen
     edge = [c for c in checks if c["kind"] in ("head", "tail")]
@@ -263,8 +263,8 @@ _FULL = "Der Speicherplatz ist voll"
 ERRORS = [      # (Muster, was, woran es liegt, was tun)
     (r"No space left|ENOSPC|Speicherplatz", _FULL, "Auf dem Laufwerk des Zielordners ist nicht genug frei. Ein Film braucht vorübergehend etwa doppelt so viel wie die fertige Datei.",
      "Platz schaffen oder einen Zielordner auf einem anderen Laufwerk wählen."),
-    (r"Operation not permitted|EPERM", "Der Zugriff ist gesperrt", "macOS erlaubt DubSync diesen Ordner nicht, oft bei Downloads, Schreibtisch oder externen Laufwerken.",
-     "Systemeinstellungen → Datenschutz & Sicherheit → Dateien und Ordner: DubSync oder das Terminal erlauben."),
+    (r"Operation not permitted|EPERM", "Der Zugriff ist gesperrt", "macOS erlaubt DubSplice diesen Ordner nicht, oft bei Downloads, Schreibtisch oder externen Laufwerken.",
+     "Systemeinstellungen → Datenschutz & Sicherheit → Dateien und Ordner: DubSplice oder das Terminal erlauben."),
     (r"Permission denied|Read-only file system|EACCES|WinError 5\b", "In diesen Ordner darf nicht geschrieben werden", "Der Ordner oder das Laufwerk ist schreibgeschützt.",
      "Einen anderen Zielordner wählen."),
     (r"moov atom not found", "Die MP4-Datei ist unvollständig", "Ihr Inhaltsverzeichnis fehlt. Meist wurde ein Download oder eine Aufnahme abgebrochen.",
@@ -274,7 +274,7 @@ ERRORS = [      # (Muster, was, woran es liegt, was tun)
      "Laufwerk verbinden oder die Datei neu auswählen."),
     (r"Unknown encoder|Encoder .* not found|Unrecognized option", "Diesem ffmpeg fehlt ein Baustein", "Das installierte ffmpeg ist zu alt oder ohne dieses Format gebaut.",
      "ffmpeg erneuern (Mac: brew upgrade ffmpeg) oder ein anderes Zielformat wählen, zum Beispiel FLAC."),
-    (r"ffmpeg/ffprobe wurde nicht gefunden", "ffmpeg fehlt", "DubSync braucht ffmpeg zum Lesen und Schreiben der Filme.", "Mac: brew install ffmpeg. Windows: DubSync_starten.bat ausführen."),
+    (r"ffmpeg/ffprobe wurde nicht gefunden", "ffmpeg fehlt", "DubSplice braucht ffmpeg zum Lesen und Schreiben der Filme.", "Mac: brew install ffmpeg. Windows: DubSplice_starten.bat ausführen."),
     (r"Keine Übereinstimmung zwischen den Spuren|kein gemeinsamer Ton", "Die beiden Dateien haben keinen gemeinsamen Ton", "Es sind verschiedene Filme oder Folgen, die falsche Tonspur ist gewählt, "
      "oder die Musik wurde für eine Fassung komplett ersetzt.", "Beide Dateien kurz ansehen und die gewählten Tonspuren prüfen."),
     (r"Konnte keine Tondaten", "Die Tonspur lässt sich nicht lesen", "Sie ist leer, beschädigt oder kopiergeschützt.", "Eine andere Tonspur oder eine andere Quelle wählen."),

@@ -1,4 +1,4 @@
-"""Kontrollfenster mit Player und Timeline (DubSync 2.0).
+"""Kontrollfenster mit Player und Timeline (DubSplice 2.0).
 
 - Player: Bild der Referenz, Ton = Vorschau der zusammengesetzten Spur (eigener Player, siehe player.py)
 - Timeline: Zoom mit dem Mausrad, Vorschaubilder, Farbbänder (Blau = anzupassende Fassung, Hellblau = gedehnt/
@@ -318,7 +318,7 @@ class EditorDialog(tk.Toplevel):
         threading.Thread(target=self._render_worker, daemon=True).start()
         vid = data.get("video") or {}
         self.video, self.voff = vid.get("path"), vid.get("off", 0.0)
-        tmp = data.get("tmp") or os.path.join(os.path.expanduser("~"), "DubSync_tmp")
+        tmp = data.get("tmp") or os.path.join(os.path.expanduser("~"), "DubSplice_tmp")
         self.tmp = tmp
         self.pv = Preview(self.job, data["ea"], data["da"], self.res, tmp)
         self.thumbs = Thumbs(self.video, self.voff, self.pv.dir, 96)
@@ -1061,29 +1061,29 @@ class EditorDialog(tk.Toplevel):
     def small_refs(self):
         segs, n = small_refs_to_de(self.segs)
         if not n:
-            messagebox.showinfo("DubSync", f"Keine {self.rn}-Stücke unter 3 s.", parent=self)
+            messagebox.showinfo("DubSplice", f"Keine {self.rn}-Stücke unter 3 s.", parent=self)
             return
         self._push()
         self.segs = segs
         self._changed(0.0, self.E)
-        messagebox.showinfo("DubSync", f"{n} kleine Stück(e) auf {self.an} gestellt. Mit „Rückgängig“ "
+        messagebox.showinfo("DubSplice", f"{n} kleine Stück(e) auf {self.an} gestellt. Mit „Rückgängig“ "
                             "lässt sich das zurücknehmen.", parent=self)
 
     def use_stretch_only(self):
         if not messagebox.askyesno(
-                "DubSync", f"Die ganze {self.an}-Spur ohne Schnitte verwenden – nur gedehnt und mit einem "
+                "DubSplice", f"Die ganze {self.an}-Spur ohne Schnitte verwenden – nur gedehnt und mit einem "
                 "festen Versatz?\n\nDas ist richtig, wenn beide Fassungen denselben Schnitt haben (z. B. nur "
                 f"anderes Tempo). Fehlt in einer Fassung eine Szene, läuft {self.an} danach versetzt.\n\n"
                 "Mit „Rückgängig“ lässt sich das zurücknehmen.", parent=self):
             return
         segs, d = stretch_only(self.segs, self.res.get("G_dur"))
         if d is None:
-            messagebox.showinfo("DubSync", f"Keine {self.an}-Stücke vorhanden.", parent=self)
+            messagebox.showinfo("DubSplice", f"Keine {self.an}-Stücke vorhanden.", parent=self)
             return
         self._push()
         self.segs = segs
         self._changed(0.0, self.E)
-        messagebox.showinfo("DubSync", f"Ganze Spur mit festem Versatz {d * 1000:+.0f} ms gesetzt.", parent=self)
+        messagebox.showinfo("DubSplice", f"Ganze Spur mit festem Versatz {d * 1000:+.0f} ms gesetzt.", parent=self)
 
     # ------------------------------------------------------------------ Schnelldurchlauf
     def tour_toggle(self):
@@ -1107,7 +1107,7 @@ class EditorDialog(tk.Toplevel):
         tr["n"] += 1
         if tr["n"] >= len(tr["ks"]):
             self.tour_stop()
-            messagebox.showinfo("DubSync", "Alle Übergänge angehört. Markierte Stellen (⚑) findest du mit "
+            messagebox.showinfo("DubSplice", "Alle Übergänge angehört. Markierte Stellen (⚑) findest du mit "
                                 "„nächste Stelle“.", parent=self)
             return
         k = tr["ks"][tr["n"]]
@@ -1168,13 +1168,13 @@ class EditorDialog(tk.Toplevel):
         segs = [dict(x) for x in self.segs]
         n = level_fix(self.res, segs)
         if not n:
-            messagebox.showinfo("DubSync", "Keine Pegelsprünge zum Angleichen gefunden.", parent=self)
+            messagebox.showinfo("DubSplice", "Keine Pegelsprünge zum Angleichen gefunden.", parent=self)
             return
         self._push()
         self.segs = segs
         self._changed(keep_t=(self.segs[self.sel]["a"] + self.segs[self.sel]["b"]) / 2 if self.sel is not None
                       else None)
-        messagebox.showinfo("DubSync", f"Lautstärke an {n} Stück(en) angeglichen. „Rückgängig“ nimmt es zurück.",
+        messagebox.showinfo("DubSplice", f"Lautstärke an {n} Stück(en) angeglichen. „Rückgängig“ nimmt es zurück.",
                             parent=self)
 
     def set_check(self, c, key):
@@ -1468,7 +1468,7 @@ class EditorDialog(tk.Toplevel):
         self.destroy()
 
     def cancel(self):
-        if self.undo and not messagebox.askyesno("DubSync", "Änderungen verwerfen und abbrechen?", parent=self):
+        if self.undo and not messagebox.askyesno("DubSplice", "Änderungen verwerfen und abbrechen?", parent=self):
             return
         self.result = None
         self._close()

@@ -18,7 +18,7 @@ ffmpeg_tmp/
 *_Doctor.html
 *_Hoerproben/
 *.dubsync.json
-DubSync_Fehlerbericht_*.zip
+DubSplice_Fehlerbericht_*.zip
 *_Debug.txt
 *Fehlerbericht*
 *Testclip*

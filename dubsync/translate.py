@@ -121,7 +121,7 @@ def _argos_model(target, log, progress=None, source="en"):
     if not have:
         os.makedirs(base, exist_ok=True)
         idx_path = os.path.join(base, "index.json")
-        with urllib.request.urlopen(urllib.request.Request(ARGOS_INDEX, headers={"User-Agent": "DubSync"}),
+        with urllib.request.urlopen(urllib.request.Request(ARGOS_INDEX, headers={"User-Agent": "DubSplice"}),
                                     timeout=60) as r:
             index = json.loads(r.read().decode("utf-8"))
         with open(idx_path, "w", encoding="utf-8") as f:

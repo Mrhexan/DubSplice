@@ -7,7 +7,7 @@ import urllib.request
 
 from . import ff
 
-UA = {"User-Agent": "DubSync-by-MoMoH"}
+UA = {"User-Agent": "DubSplice"}
 
 
 def fmt_size(b):

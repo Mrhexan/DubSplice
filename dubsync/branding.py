@@ -1,25 +1,25 @@
-"""Name, Icon und Bilder von DubSync an einer Stelle."""
+"""Name, Icon und Bilder von DubSplice an einer Stelle."""
 import os
 import sys
 
 from . import mac as M
 from .version import VERSION
 
-APP = "DubSync"                    # Name überall im Programm
-APP_FULL = "DubSync by MoMoH"      # nur im Fenster „Über DubSync by MoMoH“
-DATA_NAME = "DubSync by MoMoH"     # Ordnername für Einstellungen/Lerndaten – bleibt, sonst wären sie weg
-APP_ID = "MoMoH.DubSync"           # Windows: eigenes Taskleisten-Symbol statt des Python-Symbols
+APP = "DubSplice"                    # Name überall im Programm
+APP_FULL = "DubSplice"             # im Fenster „Über DubSplice“, dort steht auch, worauf es aufbaut
+DATA_NAME = "DubSync by MoMoH"     # Ordnername für Einstellungen – der alte Name bleibt, sonst wären Verlauf und Profile weg
+APP_ID = "MrHexan.DubSplice"           # Windows: eigenes Taskleisten-Symbol statt des Python-Symbols
 
 RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "res")
 
 
 def portable_dir():
-    """Ordner „DubSync-Daten“ neben dem Programm, wenn es ihn gibt: Dann bleibt alles dort, zum Beispiel auf einem USB-Stick."""
+    """Ordner „DubSplice-Daten“ neben dem Programm, wenn es ihn gibt: Dann bleibt alles dort, zum Beispiel auf einem USB-Stick."""
     from . import ff
     p = os.path.dirname(sys.executable) if frozen() else ff.app_dir()
-    if M.MAC and frozen():                      # im App-Paket: neben DubSync.app
+    if M.MAC and frozen():                      # im App-Paket: neben DubSplice.app
         p = os.path.dirname(os.path.dirname(os.path.dirname(p)))
-    d = os.path.join(p, "DubSync-Daten")
+    d = os.path.join(p, "DubSplice-Daten")
     return d if os.path.isdir(d) else None
 
 
@@ -60,7 +60,7 @@ def enable_crash_log():
             except OSError:
                 pass
         _crash_file = open(path, "w", encoding="utf-8", buffering=1)
-        _crash_file.write(f"DubSync {VERSION} – gestartet {time.strftime('%Y-%m-%d %H:%M:%S')}\n"
+        _crash_file.write(f"DubSplice {VERSION} – gestartet {time.strftime('%Y-%m-%d %H:%M:%S')}\n"
                           f"Python {sys.version.split()[0]}, {'EXE' if frozen() else 'Python-Fassung'}\n\n")
         faulthandler.enable(file=_crash_file, all_threads=True)
     except Exception:          # noqa: BLE001 – Protokoll ist Hilfe, kein Muss
@@ -108,7 +108,7 @@ def title(extra=""):
 
 
 def windows_app_id():
-    """Damit Windows das DubSync-Icon in der Taskleiste zeigt (auch beim Start über pythonw)."""
+    """Damit Windows das DubSplice-Icon in der Taskleiste zeigt (auch beim Start über pythonw)."""
     if os.name == "nt":
         try:
             import ctypes

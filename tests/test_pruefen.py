@@ -117,12 +117,12 @@ class Technik(Fall):
         out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()          # eigener Prozess: die Priorität bleibt sonst
         self.assertEqual(int(out[1]), max(1, int(out[0]) // 2))
         self.assertGreaterEqual(int(out[3]), 10)
-        os.makedirs(self.path("DubSync-Daten"))
+        os.makedirs(self.path("DubSplice-Daten"))
         from dubsync import ff
         with mock.patch.object(ff, "app_dir", return_value=self.dir), mock.patch.dict(os.environ):
             os.environ.pop("APPDATA", None)
-            self.assertEqual(B.data_dir(), self.path("DubSync-Daten"))
-            self.assertEqual(ff.data_root(), self.path("DubSync-Daten"))
+            self.assertEqual(B.data_dir(), self.path("DubSplice-Daten"))
+            self.assertEqual(ff.data_root(), self.path("DubSplice-Daten"))
 
     def test_verschieben_und_kanal_beim_abspielen(self):
         from hilfe import ffmpeg

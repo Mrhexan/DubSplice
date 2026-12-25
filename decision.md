@@ -1,6 +1,6 @@
 # Entscheidungen
 
-Hier steht, warum DubSync so gebaut ist. Neue Einträge kommen ans Ende. Wird eine Entscheidung geändert, bleibt die alte stehen und bekommt den Vermerk **Ersetzt durch Nr. …**. Wie gearbeitet wird, steht in [agent.md](agent.md).
+Hier steht, warum DubSplice so gebaut ist. Neue Einträge kommen ans Ende. Wird eine Entscheidung geändert, bleibt die alte stehen und bekommt den Vermerk **Ersetzt durch Nr. …**. Wie gearbeitet wird, steht in [agent.md](agent.md).
 
 Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir dafür in Kauf nehmen).
 
@@ -144,7 +144,7 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 
 ### 19. Nur ungeschützte Quellen
 24.12.2026
-- **Entscheidung:** DVD-Ordner werden gelesen, verschlüsselte erkannt und abgelehnt. DubSync umgeht keinen Kopierschutz.
+- **Entscheidung:** DVD-Ordner werden gelesen, verschlüsselte erkannt und abgelehnt. DubSplice umgeht keinen Kopierschutz.
 
 ### 20. Dateinamen erfinden nichts
 24.12.2026
@@ -258,13 +258,19 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 ### 42. Tonhöhe wird gemessen, nicht gefragt
 25.12.2026
 - **Lage:** Ob eine PAL-Fassung schon berichtigt ist, sollte der Benutzer wissen. Das weiß fast niemand.
-- **Entscheidung:** Die Frequenzen gemeinsamer Musiktöne werden verglichen. Passt die Einstellung nicht, fragt DubSync und rechnet neu.
+- **Entscheidung:** Die Frequenzen gemeinsamer Musiktöne werden verglichen. Passt die Einstellung nicht, fragt DubSplice und rechnet neu.
 - **Preis:** Einige Sekunden je Film, im Fehlerfall eine zweite Analyse.
 
 ### 43. Die einfache Ansicht ist die Vorgabe
 25.12.2026
 - **Lage:** Über siebzig Einstellungen verdecken, dass zwei Dateien und ein Knopf meist genügen.
 - **Entscheidung:** Der Browser zeigt nur das Nötige und fragt nach, was er nicht erkennt. Ein Knopf öffnet alles Übrige, die Wahl bleibt gemerkt.
+
+### 44. Eigener Name: DubSplice
+25.12.2026
+- **Lage:** Die Fassung unterscheidet sich stark vom Original. Mit demselben Namen landen Fehlermeldungen und Hinweise auf neue Versionen am falschen Ort.
+- **Entscheidung:** Sichtbar heißt alles DubSplice (Splice: die Klebestelle im Film). Intern bleiben das Python-Paket `dubsync`, der Einstellungsordner „DubSync by MoMoH“, die Endung `.dubsync.json` und der Kopfteil `X-DubSync`: So gehen keine Einstellungen verloren, und Änderungen des Originals lassen sich weiter übernehmen. Der Urheber steht in README, „Über“ und LICENSE.
+- **Preis:** Wer in den Code schaut, sieht zwei Namen.
 
 ## Bewusst nicht gebaut
 
@@ -279,6 +285,6 @@ Stand 25.12.2026. Neue Argumente sind willkommen.
 | Aufträge parallel rechnen | Siehe Entscheidung 28 |
 | Mehrere Rechner gleichzeitig | Ein Film dauert Minuten, der Aufwand lohnt sich nicht |
 | Dubletten suchen, Mediathek verwalten | Dafür gibt es bessere Programme |
-| Werkzeuge zum Verpacken und Verbreiten von Releases | DubSync ist für die eigene Sammlung gedacht |
+| Werkzeuge zum Verpacken und Verbreiten von Releases | DubSplice ist für die eigene Sammlung gedacht |
 | Mit echten Medienservern testen | Dafür müssten sie auf dem Rechner laufen. Geprüft ist gegen eine Nachbildung |
 | Datenbank für Projekte | Erst sinnvoll, wenn sehr viele Filme verwaltet werden |

@@ -347,7 +347,7 @@ Neu aufgenommen am 25.12.2026. **Schon vorhanden** sind daraus: Namen auswerten,
 | Austausch ohne Filme: Zeiten, Versatz, Befunde (Exchange, Sidecar) | Implementiert | manifest.py, handoff.py | Manifest und Weitergabe-Paket | – |
 | Versatz über die ganze Laufzeit festhalten (Drift Profile) | Implementiert | project.py save_project, manifest.py pieces | Versatz je Stück in Projekt und Manifest | – |
 | Datenbank aller Fassungen, Beziehungen, Vorschläge daraus (Release Library, Version Graph) | Nicht implementiert | dna.py | Bewusst nicht: Aufgabe einer Mediathek. Wiedererkennen geht mit --same-dub und --find-sound | nein |
-| Werkzeuge zum Verpacken und Verbreiten von Releases | Nicht implementiert | – | Bewusst nicht: DubSync ist für die eigene Sammlung gedacht | nein |
+| Werkzeuge zum Verpacken und Verbreiten von Releases | Nicht implementiert | – | Bewusst nicht: DubSplice ist für die eigene Sammlung gedacht | nein |
 
 ## Teil J: Werkzeuge für Erfahrene
 
@@ -414,9 +414,9 @@ Neu aufgenommen am 25.12.2026.
 |---|---|---|---|---|
 | IMP-01 | Zwei Filmdateien importieren | Implementiert | pipeline.py Job, gui.py _pick, webapp.py inspect | – |
 | IMP-02 | Mehrere Filmdateien importieren | Implementiert | pipeline.py _versions, _splice_second; Test: tests/test_dynamik.py | – |
-| IMP-03 | Drag & Drop | Implementiert | web/app.js drop | Im Browser. Er verrät nur den Namen, DubSync sucht die Datei in den üblichen Ordnern. In der App nicht, das bräuchte eine weitere Bibliothek |
+| IMP-03 | Drag & Drop | Implementiert | web/app.js drop | Im Browser. Er verrät nur den Namen, DubSplice sucht die Datei in den üblichen Ordnern. In der App nicht, das bräuchte eine weitere Bibliothek |
 | IMP-04 | Ordnerimport | Implementiert | library.py films, pair; season.py pair; dvd.py convert; Test: tests/test_ordner.py | – |
-| IMP-05 | Watch Folder | Implementiert | library.py Watch, webapp.py _watch_loop; Test: tests/test_ordner.py | Im Browser. DubSync muss dafür laufen |
+| IMP-05 | Watch Folder | Implementiert | library.py Watch, webapp.py _watch_loop; Test: tests/test_ordner.py | Im Browser. DubSplice muss dafür laufen |
 | IMP-06 | Automatisches Pairing | Implementiert | library.py pair, likely; season.py pair; Test: tests/test_ordner.py | Jahr und Länge grenzen ein, der Ton entscheidet |
 | IMP-07 | Dateiinformationen | Implementiert | ff.py probe, ff.py describe_audio, webapp.py inspect | – |
 | IMP-08 | Datei-Validierung | Implementiert | ff.py read_note, webapp.py inspect, filecheck.py check_file, Test: tests/test_lesen.py Lesefehler | Beschädigter oder unvollständiger Ton wird gemeldet; Bildfehler in Quellen nicht |
@@ -579,7 +579,7 @@ Neu aufgenommen am 25.12.2026.
 | UI-01 | Dashboard | Implementiert | webapp.py _history, store.py history, gui.py _history | – |
 | UI-02 | Import-Ansicht | Implementiert | gui.py _pick, webapp.py browse | – |
 | UI-03 | Analyse-Ansicht | Implementiert | review.py ReviewDialog, report.py write | – |
-| UI-04 | Synchronisationsansicht | Implementiert | editor.py EditorDialog | Schnitte und Versatz. Drift misst DubSync selbst |
+| UI-04 | Synchronisationsansicht | Implementiert | editor.py EditorDialog | Schnitte und Versatz. Drift misst DubSplice selbst |
 | UI-05 | Timeline | Implementiert | editor.py EditorDialog | Nur Desktop; Browser zeigt den Ausschnitt um jeden Schnitt |
 | UI-06 | Track-Manager-Ansicht | Implementiert | gui.py TracksDialog, web/app.js drawTracks | – |
 | UI-07 | Export-Ansicht | Implementiert | gui.py _fmt_changed, web/app.js SELECTS | – |
@@ -628,7 +628,7 @@ Neu aufgenommen am 25.12.2026.
 | TEC-03 | GPU-Beschleunigung | Implementiert | video.py hw_pays, speech.py get_model | Whisper auf NVIDIA, Vulkan und Apple-Chips. Bilder liest, was schneller ist |
 | TEC-04 | Multi-Core | Implementiert | analysis.py _workers | – |
 | TEC-05 | Ressourcenlimits | Implementiert | ff.py set_gentle, cores; Test: tests/test_pruefen.py | Halbe Kerne, niedrige Priorität. Keine Grenze für Speicher |
-| TEC-06 | Portable Mode | Implementiert | branding.py portable_dir; Test: tests/test_pruefen.py | Ordner „DubSync-Daten“ neben dem Programm anlegen |
+| TEC-06 | Portable Mode | Implementiert | branding.py portable_dir; Test: tests/test_pruefen.py | Ordner „DubSplice-Daten“ neben dem Programm anlegen |
 | TEC-07 | Fehlerbehandlung | Implementiert | ff.py run_progress, ff.py read_note, bugreport.py make_zip | – |
 | TEC-08 | Abbruch-Sicherheit | Implementiert | pipeline.py _deliver, pipeline.py run_job, Test: tests/test_auftrag.py test_abbruch_laesst_alles_wie_es_war | – |
 | TEC-09 | Cross-Platform | Implementiert | mac.py support_dir, player.py MediaPlayer, .github/workflows/tests.yml | Alle Tests laufen bei jeder Änderung unter Windows und Linux (GitHub) und vor jedem Commit auf dem Mac. Die Fenster sind unter Windows und Linux nicht von Hand geprüft |

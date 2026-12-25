@@ -219,7 +219,7 @@ def judge(r):
     if r.get("silent"):
         return dict(points=0, grade="stumm", minus=[(100, "Die Spur ist (fast) stumm", "Unbrauchbar.")], notes=[])
     if r["lost"] > 0.3:
-        minus.append((min(30, 10 + round(r["lost"] / 2)), f"Es fehlen {num(r['lost'], 's')} Ton", "DubSync gleicht es aus, aber Wörter können abgeschnitten sein."))
+        minus.append((min(30, 10 + round(r["lost"] / 2)), f"Es fehlen {num(r['lost'], 's')} Ton", "DubSplice gleicht es aus, aber Wörter können abgeschnitten sein."))
     t = r["treble"]
     if t < 6000:
         minus.append((25, f"Klang nur bis {num(t / 1000, 'kHz')}", "Klingt dumpf, wie durch ein Telefon oder eine alte Tonspur."))

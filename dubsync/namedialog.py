@@ -711,7 +711,7 @@ class NameDialog(tk.Toplevel):
         if name.lower().endswith(".mkv"):
             name = name[:-4]
         if not name.strip(" .-_"):
-            messagebox.showwarning("DubSync", "Bitte einen Namen eintragen.", parent=self)
+            messagebox.showwarning("DubSplice", "Bitte einen Namen eintragen.", parent=self)
             return
         self.result = {"name": name, "mkv_title": self._mkv_title(), "mkv_ids": self._sel_ids(),
                        "settings": self._settings(), "state": self._snapshot(), "all": []}
@@ -719,7 +719,7 @@ class NameDialog(tk.Toplevel):
 
     # ------------------------------------------------------------------ Zustand merken
     def _snapshot(self):
-        """Alles, was beim erneuten Öffnen wieder da sein soll (nur im Speicher, solange DubSync läuft)."""
+        """Alles, was beim erneuten Öffnen wieder da sein soll (nur im Speicher, solange DubSplice läuft)."""
         srcs = {}
         for s in SRC_ORDER:
             if s == "Dateiname":
@@ -836,7 +836,7 @@ class NameDialog(tk.Toplevel):
         if missing:
             msg += ("\n\n? = Folge nicht sicher gefunden (Titel/Nummer aus dem Dateinamen verwendet) – "
                     "bitte prüfen.")
-        if not messagebox.askyesno("DubSync", f"Diese Namen für {len(rows)} wartende Aufträge setzen?\n\n{msg}",
+        if not messagebox.askyesno("DubSplice", f"Diese Namen für {len(rows)} wartende Aufträge setzen?\n\n{msg}",
                                    parent=self):
             return
         self.result = {"name": None, "mkv_title": None, "mkv_ids": (), "settings": self._settings(),

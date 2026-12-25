@@ -124,7 +124,7 @@ class Merken(Fall):
 
     def test_projekt_pruefen(self):
         p = self.path("p.dubsync.json")
-        for d, text in (({}, "kein DubSync-Projekt"), (dict(segs=[1], job=dict(en_path="/fehlt.mkv", de_path="/x")), "nicht mehr am alten Ort")):
+        for d, text in (({}, "kein DubSplice-Projekt"), (dict(segs=[1], job=dict(en_path="/fehlt.mkv", de_path="/x")), "nicht mehr am alten Ort")):
             with open(p, "w", encoding="utf-8") as f:
                 json.dump(d, f)
             with self.assertRaisesRegex(WA.Problem, text):

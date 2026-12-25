@@ -2,16 +2,16 @@
 chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
-title DubSync - Einrichtung
+title DubSplice - Einrichtung
 set "PYVER=3.12.10"
 set "PYURL=https://www.python.org/ftp/python/%PYVER%/python-%PYVER%-amd64.exe"
-set "EXENAME=DubSync"
+set "EXENAME=DubSplice"
 set "VPY=.venv\Scripts\python.exe"
 
-rem ---- Aus einer älteren DubSync-Version übernehmen (spart erneute Downloads) ----
+rem ---- Aus einer älteren DubSplice-Version übernehmen (spart erneute Downloads) ----
 for %%N in (ffmpeg modelle) do (
     if not exist "%%N" (
-        for /d %%D in ("..\DubSync*") do (
+        for /d %%D in ("..\DubSplice*") do (
             if not exist "%%N" if exist "%%~fD\%%N" if /i not "%%~fD\"=="%~dp0" (
                 echo Uebernehme Ordner %%N aus %%~nxD ...
                 xcopy /E /I /Y /Q "%%~fD\%%N" "%%N" >nul
@@ -54,7 +54,7 @@ echo.
 echo Spracherkennung wird installiert (einmalig, ca. 200 MB) ...
 "%VPY%" -m pip install -r requirements-sprache.txt
 if errorlevel 1 (
-    echo Hinweis: Spracherkennung konnte nicht installiert werden. DubSync laeuft trotzdem,
+    echo Hinweis: Spracherkennung konnte nicht installiert werden. DubSplice laeuft trotzdem,
     echo nur ohne Untertitel-Erstellung und mit einfacher Pausenerkennung.
     echo fehlgeschlagen> ".venv\sprache_fehlgeschlagen.txt"
     pause
@@ -84,17 +84,17 @@ if errorlevel 2 (
 echo CUDA-Bibliotheken werden installiert ...
 "%VPY%" -m pip install nvidia-cublas-cu12 "nvidia-cudnn-cu12>=9,<10"
 if errorlevel 1 (
-    echo GPU-Unterstuetzung konnte nicht installiert werden - DubSync rechnet dann auf dem Prozessor.
+    echo GPU-Unterstuetzung konnte nicht installiert werden - DubSplice rechnet dann auf dem Prozessor.
     pause
     goto gpu_ok
 )
 echo ja> ".venv\gpu_gefragt.txt"
-echo GPU-Unterstuetzung installiert. In DubSync unter "Sprache & Untertitel" bei "Rechnen auf"
+echo GPU-Unterstuetzung installiert. In DubSplice unter "Sprache & Untertitel" bei "Rechnen auf"
 echo steht jetzt die NVIDIA-Grafikkarte zur Auswahl ("Automatisch" nimmt sie von selbst).
 goto gpu_ok
 :gpu_keine
 echo Keine NVIDIA-Grafikkarte gefunden - die GPU-Unterstuetzung (CUDA) wird nicht benoetigt.
-echo (Bei AMD/Intel kann in DubSync "Vulkan" gewaehlt werden.)
+echo (Bei AMD/Intel kann in DubSplice "Vulkan" gewaehlt werden.)
 echo keine> ".venv\gpu_gefragt.txt"
 :gpu_ok
 
@@ -132,7 +132,7 @@ echo ===========================================================================
 echo  Alles ist eingerichtet.
 echo.
 echo  Soll jetzt eine eigenstaendige "%EXENAME%.exe" gebaut werden?
-echo  Danach startet DubSync direkt per Doppelklick, ganz ohne Python.
+echo  Danach startet DubSplice direkt per Doppelklick, ganz ohne Python.
 echo  Das Bauen dauert ca. 5-10 Minuten.
 echo ============================================================================
 choice /c JNS /n /m "EXE bauen?  [J]a  /  [N]ein, nicht mehr fragen  /  [S]paeter, jetzt einfach starten: "
@@ -149,7 +149,7 @@ rem diese Startdatei zuletzt selbst loeschen (sie wird nicht mehr gebraucht)
 (goto) 2>nul & del /f /q "%~f0"
 
 :run
-start "" ".venv\Scripts\pythonw.exe" "%~dp0DubSync.pyw"
+start "" ".venv\Scripts\pythonw.exe" "%~dp0DubSplice.pyw"
 exit /b 0
 
 
@@ -158,7 +158,7 @@ rem  Unterprogramme
 rem ============================================================================
 
 :python_suchen
-rem bevorzugt die eigene Kopie im DubSync-Ordner, dann installiertes 3.12 / 3.11 / 3.13
+rem bevorzugt die eigene Kopie im DubSplice-Ordner, dann installiertes 3.12 / 3.11 / 3.13
 set "PY="
 if exist "%~dp0python\python.exe" (
     "%~dp0python\python.exe" -c "import tkinter" >nul 2>nul && set PY="%~dp0python\python.exe"
@@ -176,7 +176,7 @@ exit /b 0
 echo.
 echo Es wurde kein passendes Python (3.11 - 3.13) gefunden.
 echo Python %PYVER% wird jetzt heruntergeladen (ca. 26 MB, nur beim ersten Mal)
-echo und nur in den DubSync-Ordner installiert (keine Aenderung am System-Python):
+echo und nur in den DubSplice-Ordner installiert (keine Aenderung am System-Python):
 if not exist "python_setup.exe" (
     powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\laden.ps1" -Url "%PYURL%" -Datei "%~dp0python_setup.exe"
 )
@@ -202,8 +202,8 @@ set "SAMMELN="
 for /f "usebackq delims=" %%A in (`.venv\Scripts\python.exe tools\exe_pakete.py`) do set "SAMMELN=%%A"
 if exist "exe_bau" rmdir /s /q "exe_bau"
 set "PYIOPT=--noconfirm --windowed --name "%EXENAME%" --icon "%~dp0dubsync\res\icon.ico" --add-data "%~dp0dubsync\res;dubsync\res" --add-data "%~dp0dubsync\web;dubsync\web" --hidden-import pystray._win32 --distpath "exe_bau\dist" --workpath "exe_bau\work" --specpath "exe_bau" %SAMMELN%"
-rem Ohne "--splash": das PyInstaller-Startbild startet eine zweite Tk-Instanz und kann DubSync abstuerzen lassen.
-"%VPY%" -m PyInstaller %PYIOPT% DubSync.pyw || exit /b 1
+rem Ohne "--splash": das PyInstaller-Startbild startet eine zweite Tk-Instanz und kann DubSplice abstuerzen lassen.
+"%VPY%" -m PyInstaller %PYIOPT% DubSplice.pyw || exit /b 1
 set "ZIEL=exe_bau\dist\%EXENAME%"
 if not exist "%ZIEL%\%EXENAME%.exe" exit /b 1
 if exist ".venv\Lib\site-packages\nvidia" (
@@ -221,7 +221,7 @@ exit /b 0
 echo.
 echo ============================================================================
 echo  Die EXE ist fertig. Fuer sie werden nicht mehr gebraucht:
-echo    Python (Ordner python, .venv), Quellcode (dubsync, DubSync.pyw),
+echo    Python (Ordner python, .venv), Quellcode (dubsync, DubSplice.pyw),
 echo    Hilfsskripte (tools, *.bat), requirements*.txt, README.md, Bau-Reste.
 echo  Uebrig bleiben nur "%EXENAME%.exe" und ihre Dateien
 echo    (_internal, ffmpeg, modelle, cuda, LIESMICH.txt, DRITTANBIETER.txt, LICENSE).
@@ -232,11 +232,11 @@ echo Aufraeumen ...
 rem eigene Python-Kopie sauber deinstallieren (entfernt auch den Eintrag in "Apps")
 if exist "python_setup.exe" if exist "python\python.exe" start "" /wait "%~dp0python_setup.exe" /quiet /uninstall
 for %%D in (python .venv dubsync tools __pycache__) do if exist "%%D" rmdir /s /q "%%D"
-for %%F in (DubSync.pyw requirements.txt requirements-sprache.txt README.md version.json python_setup.exe GPU_Unterstuetzung_installieren.bat EXE_bauen.bat) do if exist "%%F" del /f /q "%%F"
+for %%F in (DubSplice.pyw requirements.txt requirements-sprache.txt README.md version.json python_setup.exe GPU_Unterstuetzung_installieren.bat EXE_bauen.bat) do if exist "%%F" del /f /q "%%F"
 robocopy "exe_bau\dist\%EXENAME%" "." /E /MOVE /NFL /NDL /NJH /NJS /NP >nul
 rmdir /s /q "exe_bau"
 echo.
-echo Fertig. DubSync startet ab jetzt mit "%EXENAME%.exe" in diesem Ordner.
+echo Fertig. DubSplice startet ab jetzt mit "%EXENAME%.exe" in diesem Ordner.
 echo Tipp: Rechtsklick auf die EXE - "Verknuepfung erstellen" - auf den Desktop ziehen.
 start "" "%~dp0%EXENAME%.exe"
 timeout /t 5 >nul

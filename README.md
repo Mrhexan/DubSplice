@@ -1,22 +1,22 @@
-# DubSync, Fassung für Mac und Browser
+# DubSplice
 
-<img src="dubsync/res/icon_256.png" width="96" align="right" alt="DubSync-Logo">
+<img src="dubsync/res/icon_256.png" width="96" align="right" alt="DubSplice-Logo">
 
 **Setzt die Tonspur einer Filmfassung passend auf das Bild einer anderen.**
 
 Du hast einen Film in guter Bildqualität, aber nur mit englischem Ton. Die deutsche Tonspur steckt in einer alten DVD, VHS- oder TV-Aufnahme mit anderem Schnitt. Einfach darüberlegen geht nicht: Nach der ersten fehlenden Szene ist alles asynchron.
 
-DubSync findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt echte Lücken mit dem Originalton und schreibt eine fertige MKV. Das geht mit Filmen, Serien, Anime und Dokus und in jeder Sprachrichtung.
+DubSplice findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt echte Lücken mit dem Originalton und schreibt eine fertige MKV. Das geht mit Filmen, Serien, Anime und Dokus und in jeder Sprachrichtung.
 
-> **Dies ist eine veränderte Fassung (Fork)** von [DubSync by xXMoMoHXx](https://github.com/xXMoMoHXx/DubSync), Stand Version 2.1 Beta, erweitert seit Dezember 2026. Die Grundlage und die Windows-Version stammen von dort. Entwickelt und benutzt wird hier auf dem Mac. Unter Windows und Linux laufen bei jeder Änderung alle [automatischen Tests](https://github.com/Mrhexan/DubSync/actions/workflows/tests.yml), **die Fenster hat dort aber noch niemand von Hand geprüft**. Wer unter Windows etwas Fertiges sucht, nimmt die [Veröffentlichungen des Originals](https://github.com/xXMoMoHXx/DubSync/releases).
+> **DubSplice baut auf [DubSync by xXMoMoHXx](https://github.com/xXMoMoHXx/DubSync) auf** (Fork der Version 2.1 Beta, seit Dezember 2026 unter eigenem Namen erweitert). Die Grundlage und die Windows-Version stammen von dort. Einstellungen und Projekte aus DubSync gelten weiter. Entwickelt und benutzt wird hier auf dem Mac. Unter Windows und Linux laufen bei jeder Änderung alle [automatischen Tests](https://github.com/Mrhexan/DubSplice/actions/workflows/tests.yml), **die Fenster hat dort aber noch niemand von Hand geprüft**. Wer unter Windows etwas Fertiges sucht, nimmt die [Veröffentlichungen des Originals](https://github.com/xXMoMoHXx/DubSync/releases).
 
-**Inhalt:** [Was hier dazukommt](#was-hier-dazukommt) · [Installation](#installation) · [Der erste Film](#der-erste-film) · [App, Browser, Kommandozeile](#app-browser-oder-kommandozeile) · [Alle Funktionen](#alle-funktionen) · [Grenzen](#grenzen) · [Fehler melden](#fehler-melden) · [Entwicklung](#entwicklung) · [Lizenz](#lizenz)
+**Inhalt:** [Was dazukommt](#was-gegenüber-dubsync-dazukommt) · [Installation](#installation) · [Der erste Film](#der-erste-film) · [App, Browser, Kommandozeile](#app-browser-oder-kommandozeile) · [Alle Funktionen](#alle-funktionen) · [Grenzen](#grenzen) · [Fehler melden](#fehler-melden) · [Entwicklung](#entwicklung) · [Lizenz](#lizenz)
 
-## Was hier dazukommt
+## Was gegenüber DubSync dazukommt
 
 | Bereich | Neu gegenüber dem Original |
 |---|---|
-| **Mac** | Läuft auf macOS, auf Wunsch als eigenständige `DubSync.app` |
+| **Mac** | Läuft auf macOS, auf Wunsch als eigenständige `DubSplice.app` |
 | **Browser** | Bedienung als Seite im Browser. Gerechnet wird nur auf dem eigenen Rechner |
 | **Alte Aufnahmen** | Gleicht laufend fehlenden Ton aus (typisch für VHS-Digitalisierungen), verfolgt wandernden Ton, mindert Rauschen, Brummen und Knackser |
 | **Genauigkeit** | Umgeschnittene Szenen werden Einstellung für Einstellung zugeordnet. Widersprechen sich Bild und Ton, entscheidet der Ton |
@@ -28,7 +28,7 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt ec
 | **Komfort** | Profile mit Vorlagen, Warteschlange und Verlauf bleiben nach dem Beenden erhalten. Pause, Reihenfolge ändern, MP4, Prüfsummen |
 | **Viele Filme** | Ordnet ganze Filmordner einander zu, auch bei verschiedenen Titeln. Überwacht Ordner, gibt Jellyfin, Emby und Plex Bescheid |
 
-Was es schon gibt, was teilweise geht und was noch fehlt, zeigt die **[Ideenliste mit Suche und Filter](https://mrhexan.github.io/DubSync/movie-dub-feature-audit.html)**.
+Was es schon gibt, was teilweise geht und was noch fehlt, zeigt die **[Ideenliste mit Suche und Filter](https://mrhexan.github.io/DubSplice/movie-dub-feature-audit.html)**.
 
 ## Installation
 
@@ -36,14 +36,14 @@ Was es schon gibt, was teilweise geht und was noch fehlt, zeigt die **[Ideenlist
 
 Nötig sind Python 3.11 bis 3.13 mit Tk und ffmpeg. Mit [Homebrew](https://brew.sh) bietet die Startdatei an, beides zu installieren.
 
-1. [ZIP herunterladen](https://github.com/Mrhexan/DubSync/archive/refs/heads/macos.zip) und entpacken, oder:
+1. [ZIP herunterladen](https://github.com/Mrhexan/DubSplice/archive/refs/heads/macos.zip) und entpacken, oder:
    ```bash
-   git clone https://github.com/Mrhexan/DubSync.git
+   git clone https://github.com/Mrhexan/DubSplice.git
    ```
 2. Eine der beiden Dateien doppelklicken. Beim ersten Mal wird alles eingerichtet.
-   - `DubSync_starten.command` öffnet die Desktop-App
-   - `DubSync_Browser.command` öffnet die Bedienung im Browser
-3. Wer mag, baut mit `DubSync_App_bauen.command` eine eigenständige `dist/DubSync.app`. ffmpeg muss dafür installiert bleiben.
+   - `DubSplice_starten.command` öffnet die Desktop-App
+   - `DubSplice_Browser.command` öffnet die Bedienung im Browser
+3. Wer mag, baut mit `DubSplice_App_bauen.command` eine eigenständige `dist/DubSplice.app`. ffmpeg muss dafür installiert bleiben.
 
 Blockiert macOS die Datei: *Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“*.
 
@@ -51,7 +51,7 @@ Eine fertige App zum Herunterladen gibt es noch nicht.
 
 ### Windows
 
-`DubSync_starten.bat` richtet Python, Spracherkennung und ffmpeg selbst ein, `DubSync_Browser.bat` öffnet danach die Browser-Bedienung. Diese Fassung besteht unter Windows die automatischen Tests, ist dort aber noch nicht im Alltag erprobt.
+`DubSplice_starten.bat` richtet Python, Spracherkennung und ffmpeg selbst ein, `DubSplice_Browser.bat` öffnet danach die Browser-Bedienung. Diese Fassung besteht unter Windows die automatischen Tests, ist dort aber noch nicht im Alltag erprobt.
 
 ## Der erste Film
 
@@ -121,7 +121,7 @@ Beispiele für die Kommandozeile:
 - Behandelt Empfangsfehler in TV-Aufnahmen: übernehmen, ersetzen oder glätten
 - Erstellt Forced-Untertitel für eingefügte Stellen, auf Wunsch übersetzt (offline oder mit DeepL)
 - Nimmt Untertitel der anzupassenden Fassung mit, als Text oder Bild (Blu-ray, DVD), und ihre Kapitel, falls die Referenz keine hat
-- Richtet fremde SRT-Dateien am Sprechrhythmus aus, erkennt, welche zum Film passt, und prüft Zeichensatz, Sprache und Lücken. Gehören sie zu einem anderen Schnitt, richtet DubSync sie abschnittsweise aus (App, Browser, `--sync-subs`)
+- Richtet fremde SRT-Dateien am Sprechrhythmus aus, erkennt, welche zum Film passt, und prüft Zeichensatz, Sprache und Lücken. Gehören sie zu einem anderen Schnitt, richtet DubSplice sie abschnittsweise aus (App, Browser, `--sync-subs`)
 
 </details>
 <details><summary><strong>Ton und Ausgabe</strong></summary>
@@ -132,7 +132,7 @@ Beispiele für die Kommandozeile:
 - Hebt auf Wunsch die ganze Spur an: so laut wie das Original, auf −23 LUFS oder so weit es ohne Übersteuern geht. Seltene Spitzen fängt ein Limiter ab
 - Hebt auf Wunsch leise Dialoge an, für den Abend auch mit zurückgenommenen lauten Stellen
 - Rekonstruiert auf Wunsch übersteuerte, abgeschnittene Spitzen
-- Nimmt auf Wunsch Stellen aus einer weiteren Fassung, an denen diese deutlich besser klingt. Mit Kontrolle fragt DubSync vorher
+- Nimmt auf Wunsch Stellen aus einer weiteren Fassung, an denen diese deutlich besser klingt. Mit Kontrolle fragt DubSplice vorher
 - Frischt alten Ton in zwei Stufen auf, mit Hörprobe vorher und nachher
 - Prüft an gemeinsamer Musik, ob die Tonhöhe stimmt: Manche PAL-Fassungen klingen zu hoch, andere sind schon berichtigt. Meldet auch leiernde Bänder
 - Gleicht auf Wunsch einen schiefen Tonkopf aus (links und rechts um Bruchteile einer Millisekunde versetzt)
@@ -197,7 +197,7 @@ Die ausführliche Anleitung steht in der [LIESMICH.txt](LIESMICH.txt), die Schni
 
 ## Grenzen
 
-- Kopiergeschützte DVDs und Blu-rays kann DubSync nicht lesen, auch nicht als ISO
+- Kopiergeschützte DVDs und Blu-rays kann DubSplice nicht lesen, auch nicht als ISO
 - In langen Dialogen ohne Musik und Geräusche haben zwei Sprachfassungen kaum etwas gemeinsam. Dort kann der Ton um Zehntelsekunden danebenliegen, vor allem ohne brauchbares Bild
 - Fehlt in der Aufnahme Ton, lässt er sich nicht zurückholen. Ein Wort kann abgeschnitten sein
 - Fehlende Sätze werden ab etwa einer Sekunde Länge gemeldet, einzelne kurze Wörter und Ausrufe nicht
@@ -209,10 +209,10 @@ Die ausführliche Anleitung steht in der [LIESMICH.txt](LIESMICH.txt), die Schni
 
 ## Fehler melden
 
-Fehler in dieser Fassung bitte [hier melden](https://github.com/Mrhexan/DubSync/issues), nicht beim Original:
+Fehler in dieser Fassung bitte [hier melden](https://github.com/Mrhexan/DubSplice/issues), nicht beim Original:
 
 1. **Debug-Modus** einschalten und den Auftrag wiederholen
-2. In der App *Hilfe → Fehlerbericht erstellen* wählen. Benutzername und persönliche Ordner entfernt DubSync dabei selbst, Dateinamen von Filmen können enthalten sein
+2. In der App *Hilfe → Fehlerbericht erstellen* wählen. Benutzername und persönliche Ordner entfernt DubSplice dabei selbst, Dateinamen von Filmen können enthalten sein
 3. Die ZIP anhängen und dazuschreiben, um welche Formate und welche Stelle im Film es geht
 
 ## Entwicklung
@@ -234,10 +234,10 @@ git config core.hooksPath tools/hooks
 
 ## Lizenz
 
-[GNU General Public License v3](LICENSE). Du darfst DubSync frei nutzen, weitergeben und verändern. Veränderte Fassungen müssen ebenfalls unter der GPL v3 und mit Quelltext weitergegeben werden.
+[GNU General Public License v3](LICENSE). Du darfst DubSplice frei nutzen, weitergeben und verändern. Veränderte Fassungen müssen ebenfalls unter der GPL v3 und mit Quelltext weitergegeben werden.
 
 - Original: DubSync by MoMoH, von xXMoMoHXx, [github.com/xXMoMoHXx/DubSync](https://github.com/xXMoMoHXx/DubSync)
-- Diese Fassung: verändert und erweitert von MrHexan, seit Dezember 2026. Alle Änderungen stehen in der [Commit-Liste](https://github.com/Mrhexan/DubSync/commits/macos)
+- Diese Fassung: verändert und erweitert von MrHexan, seit Dezember 2026. Alle Änderungen stehen in der [Commit-Liste](https://github.com/Mrhexan/DubSplice/commits/macos)
 - Fremdsoftware (ffmpeg, Whisper, whisper.cpp und weitere): siehe [DRITTANBIETER.txt](DRITTANBIETER.txt)
 
 Bitte nur mit Filmen, Serien und Tonspuren verwenden, die du rechtmäßig besitzt.

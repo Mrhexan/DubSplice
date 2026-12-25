@@ -1,5 +1,5 @@
 #!/bin/bash
-# DubSync auf dem Mac einrichten und starten (Doppelklick im Finder).
+# DubSplice auf dem Mac einrichten und starten (Doppelklick im Finder).
 # Mit "--nur-einrichten" wird nur eingerichtet.
 cd "$(dirname "$0")" || exit 1
 VPY=".venv/bin/python"
@@ -43,7 +43,7 @@ fi
 if [ ! -e .venv/sprache_fehlgeschlagen.txt ] && ! "$VPY" -c "import faster_whisper, sentencepiece" >/dev/null 2>&1; then
     echo "Spracherkennung wird installiert (einmalig) ..."
     if ! "$VPY" -m pip install -r requirements-sprache.txt; then
-        echo "Hinweis: Das hat nicht geklappt. DubSync läuft trotzdem, nur ohne Untertitel-Erstellung"
+        echo "Hinweis: Das hat nicht geklappt. DubSplice läuft trotzdem, nur ohne Untertitel-Erstellung"
         echo "und mit einfacher Pausenerkennung."
         echo fehlgeschlagen > .venv/sprache_fehlgeschlagen.txt
     fi
@@ -58,5 +58,5 @@ if ! ffmpeg_da; then
 fi
 
 [ "$1" = "--nur-einrichten" ] && exit 0
-nohup "$VPY" DubSync.pyw >/dev/null 2>&1 &
-echo "DubSync wird gestartet. Dieses Fenster kann geschlossen werden."
+nohup "$VPY" DubSplice.pyw >/dev/null 2>&1 &
+echo "DubSplice wird gestartet. Dieses Fenster kann geschlossen werden."

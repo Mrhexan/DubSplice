@@ -1,9 +1,16 @@
 {
-  "version": "2.1 Beta",
-  "url": "https://github.com/xXMoMoHXx/DubSync/releases",
-  "date": "2026-12-13",
-  "text": "Neue Namenssuche (TMDB, Wikipedia, TVmaze) mit Kennzeichen-Knöpfen, MKV-Titel und IDs; das Bild entscheidet jetzt über Schnitte – kein unnötiger Originalton mehr bei nur gedehnten Fassungen; Feinziehen mit Strg; dunkler Modus und Schriftgröße; Absturz beim EXE-Start behoben.",
+  "version": "3.0 Beta",
+  "url": "https://github.com/Mrhexan/DubSplice",
+  "date": "2026-12-25",
+  "text": "Aus der erweiterten Fassung von DubSync wird DubSplice: Browser-Oberfläche, Mac-App, Dub Doctor mit Reparatur, Schnittbericht und vieles mehr.",
   "changes": {
+    "3.0 Beta": [
+      "Neu: Eigener Name. DubSplice baut auf DubSync 2.1 Beta von xXMoMoHXx auf. Einstellungen, Verlauf, Profile und Projekte gelten weiter.",
+      "Neu: Bedienung im Browser mit einfacher Ansicht, Zeitleiste, Hör-Rundgang und Sammlung.",
+      "Neu: Dub Doctor prüft fertige Filme und kann die Synchronspur neu ausrichten.",
+      "Neu: DVD-Abbilder, Blu-ray-Ordner und Aufnahmen in mehreren Teilen.",
+      "Neu: Tonhöhe wird an gemeinsamer Musik geprüft, Schnittbericht mit Standbildern, Untertitel ausrichten und prüfen."
+    ],
     "2.1 Beta": [
       "Neu: „Name suchen …“ neben dem Dateinamen (Reiter 2. Ausgabe): Vorschläge von TMDB (eigener, kostenloser Schlüssel unter Optionen), Wikipedia Deutsch/Englisch, TVmaze und aus den Dateinamen; fernsehserien.de zum Nachschauen im Browser.",
       "Neu: Folgen werden über den Titel gefunden, nicht nur über die Nummer – die Zählweisen unterscheiden sich (z. B. S2003E02, S01E02, P01E02). Nummerierung frei wählbar; deutsche Folgentitel aus der deutschen Wikipedia-Episodenliste.",

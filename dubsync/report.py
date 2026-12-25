@@ -170,7 +170,7 @@ def write(path, d):
     un_html = ("<p>" + ", ".join(f"{fmt_time(a / rr)}–{fmt_time(b / rr)}" for a, b in un) + "</p>") if un else \
         "<p>Keine (alle längeren Teile wurden verwendet).</p>"
     doc = f"""<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
-<title>DubSync {VERSION} – Bericht – {html.escape(os.path.basename(d['out']))}</title>
+<title>DubSplice {VERSION} – Bericht – {html.escape(os.path.basename(d['out']))}</title>
 <style>
 body{{font-family:Segoe UI,Arial,sans-serif;margin:2em;color:#222;max-width:1400px}}
 h1{{font-size:1.5em}} table{{border-collapse:collapse;width:100%;font-size:.9em}}
@@ -179,7 +179,7 @@ th{{background:#f0f0f0}} tr.en{{background:#fff6dd}} .ok{{color:#1a7f37}} .mid{{
 .low{{color:#cf222e;font-weight:bold}} dl{{display:grid;grid-template-columns:max-content auto;gap:4px 16px}}
 dt{{font-weight:bold}} audio{{height:28px;width:260px}}
 </style></head><body>
-<h1>DubSync {VERSION} – Bericht</h1>
+<h1>DubSplice {VERSION} – Bericht</h1>
 <dl>
 <dt>Ergebnis</dt><dd>{html.escape(d['out'])}</dd>
 <dt>Referenz ({d['rn']})</dt><dd>{html.escape(job['en_path'])}<br>{html.escape(d['ea'])}</dd>
@@ -196,7 +196,7 @@ dt{{font-weight:bold}} audio{{height:28px;width:260px}}
 {diag_html}
 {tech}
 <h2>Prüfpunkte</h2>
-<p>Stellen, die DubSync nicht eindeutig entscheiden konnte, mit Befund und Entscheidung.</p>
+<p>Stellen, die DubSplice nicht eindeutig entscheiden konnte, mit Befund und Entscheidung.</p>
 {ck_html}
 <h2>Kontrolle der fertigen Datei</h2>
 {fc_html}

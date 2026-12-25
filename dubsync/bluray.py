@@ -108,7 +108,7 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None):
     t = ts[(title or 1) - 1]
     clips = [os.path.join(d, "STREAM", c + ".m2ts") for c, *_ in t["items"]]
     if any(locked(p) for p in dict.fromkeys(clips)):
-        raise BlurayError("Diese Blu-ray ist kopiergeschützt. DubSync kann nur ungeschützte Ordner lesen.")
+        raise BlurayError("Diese Blu-ray ist kopiergeschützt. DubSplice kann nur ungeschützte Ordner lesen.")
     top = os.path.dirname(os.path.abspath(d))
     where = os.path.dirname(top) if os.access(os.path.dirname(top), os.W_OK) else os.path.expanduser("~")
     out = out or os.path.join(where, os.path.basename(top) + (f" Titel {title:02d}" if title and title > 1 else "") + ".mkv")
