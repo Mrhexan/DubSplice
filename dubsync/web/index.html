@@ -101,6 +101,7 @@
 <label class="f">Lautstärke der neuen Spur<select id="boost"><option value="">Unverändert</option><option value="ref">So laut wie der Originalton</option><option value="lufs-23">Fernsehnorm, −23 LUFS (EBU R128)</option><option value="max">So laut wie möglich, ohne zu übersteuern</option><option value="3">3 dB lauter</option><option value="6">6 dB lauter</option><option value="9">9 dB lauter</option></select></label>
 <div class="f"><label for="restore">Alten Ton auffrischen</label><span class="with-button"><select id="restore"><option value="">Nein</option><option value="light">Vorsichtig</option><option value="strong">Kräftig, für sehr verrauschte Aufnahmen</option></select><button type="button" id="hear-before" title="Eine Probe ohne Auffrischen anhören">Vorher</button><button type="button" id="hear-after" title="Eine Probe mit Auffrischen anhören">Nachher</button></span></div>
 <label class="f">Leise Dialoge<select id="dynamics"><option value="">Lassen, wie sie sind</option><option value="speech">Anheben</option><option value="night">Anheben und laute Stellen zurücknehmen (zum leisen Hören)</option></select></label>
+<label class="f">Dumpfen Ton aufhellen<input type="checkbox" id="clearer"></label>
 <label class="f">Übersteuerung mindern<input type="checkbox" id="declip"></label>
 <label class="f">Eingefügte Stellen in der Lautstärke angleichen<input type="checkbox" id="loudness"></label>
 <label class="f x">Eingefügte Stellen zusätzlich lauter oder leiser (dB)<input type="number" id="extra_gain_db" min="-12" max="12" step="0.5"></label>

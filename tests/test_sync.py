@@ -256,6 +256,26 @@ class TonUeberMinuten(Fall):
         self.assertLess(max(abs(x["d_fine"] - 0.08) for x in p), 0.004)
         self.assertLess(len(p), 6)
 
+    def test_letzte_kontrolle_vor_dem_schreiben(self):
+        """Ein Stück liegt 0,15 s falsch, mitten in einem längeren: Es wird nur dort berichtigt. Eine richtige Schnittliste bleibt, wie sie ist."""
+        from dubsync import cutlist as CL, track as TK
+        r, n = np.random.default_rng(7), 900 * TK.SR
+        gemeinsam, a, b = (np.convolve(r.standard_normal(n), [1, -0.6], "same").astype(np.float32) for _ in range(3))
+        en, de = 0.35 * gemeinsam + a, b.copy()
+        wahr = [(0, 300, 0.0), (300, 600, 0.15), (600, 900, 0.0)]
+        for i, j, d in wahr:
+            x, y, s = i * TK.SR, j * TK.SR, int(d * TK.SR)
+            de[x + s:y + s] += 0.35 * gemeinsam[x:y][:len(de[x + s:y + s])]
+        res, log = dict(sound8=(en, de), E_dur=900.0), []
+        segs = CL._last_look(res, [dict(src="de", a=0.0, b=900.0, d=0.0)], log.append)
+        self.assertIn("berichtigt", log[0])
+        for t in [*range(20, 260, 40), *range(340, 560, 40), *range(640, 880, 40)]:
+            s = next(s for s in segs if s["a"] <= t < s["b"])
+            self.assertAlmostEqual(s["d"], next(d for i, j, d in wahr if i <= t < j), delta=0.005, msg=t)
+        gut = [dict(src="de", a=float(i), b=float(j), d=d) for i, j, d in wahr]
+        self.assertEqual(CL._last_look(res, gut, log.append), gut)
+        self.assertEqual(len(log), 1)
+
     def test_weit_daneben_und_mitten_im_stueck(self):
         """Der Ton liegt 0,3 s neben dem Bild und springt mitten in einem langen Stück: Es wird geteilt."""
         from dubsync import refine as R, track as TK

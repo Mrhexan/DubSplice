@@ -315,6 +315,22 @@ class Luecken(Fall):
         self.assertEqual((a, b), (60.0, 80.0))
 
 
+class Satzliste(Fall):
+    def test_zustand_je_satz(self):
+        """Fünf Sätze: richtig, zu spät, ohne Stimme, im Original, von Hand zugeordnet."""
+        hz = 100
+        pE, pG = np.zeros(100 * hz, np.float32), np.zeros(100 * hz, np.float32)
+        for a in (10, 25, 40, 55, 70):
+            pE[a * hz:(a + 3) * hz] = 1
+        for a in (12.0, 28.0, 73.5):                                    # Versatz 2 s, der zweite Satz setzt 1 s zu spät ein
+            pG[int(a * hz):int((a + 3) * hz)] = 1
+        segs = [dict(src="de", a=0.0, b=50.0, d=2.0), dict(src="en", a=50.0, b=65.0), dict(src="de", a=65.0, b=100.0, d=3.5, anchor=True)]
+        r = AN.sentences((pE, pG), segs, hz)
+        self.assertEqual([x["state"] for x in r], ["good", "late", "missing", "orig", "hand"])
+        self.assertAlmostEqual(r[1]["gap"], 1.0, delta=0.05)
+        self.assertAlmostEqual(r[1]["a"], 25.0, delta=0.05)
+
+
 class Anker(Fall):
     segs = [dict(src="de", a=0.0, b=50.0, d=0.0), dict(src="en", a=50.0, b=60.0), dict(src="de", a=60.0, b=100.0, d=-8.0, moved_in=dict(x=1))]
 

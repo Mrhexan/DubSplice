@@ -208,6 +208,45 @@ def clip(en, sound, segs, a, b, d, side=1.5):
             return f.read()
 
 
+def sentences(voices, segs, hz=CT.HZ):
+    """Jeder Satz des Originals und was die neue Spur dort tut: [dict(a, b, d, gap, state)]. gap: um so viel setzt die neue Stimme zu früh (−) oder zu spät (+)
+    ein. state: good | early | late | missing | orig | hand"""
+    from . import takes as TA
+    pE, pG = voices
+    out, onset = [], [a for a, _ in TA.groups(pG, hz)]
+    onset = np.array(onset)
+    for a, b in TA.groups(pE, hz):
+        m = (a + b) / 2
+        s = next((s for s in segs if s["a"] <= m < s["b"]), None)
+        if s is None:
+            continue
+        near = s if s["src"] == "de" else min((x for x in segs if x["src"] == "de"), key=lambda x: max(x["a"] - m, m - x["b"], 0), default=None)
+        if near is None:
+            continue
+        d, gap, state = near["d"], None, "orig"
+        if s["src"] == "de":
+            i, j = int((a + d - 0.3) * hz), int((b + d + 0.3) * hz)
+            talk = float((pG[max(0, i):max(0, j)] > 0.5).mean()) if j > 0 else 0.0
+            if len(onset):
+                k = int(np.abs(onset - (a + d)).argmin())
+                gap = float(onset[k] - (a + d))
+            state = "missing" if talk < 0.12 else "good" if gap is None or abs(gap) < 0.45 or abs(gap) > 2.5 else "early" if gap < 0 else "late"
+            if s.get("anchor"):
+                state = "hand"
+        out.append(dict(a=round(float(a), 2), b=round(float(b), 2), d=float(d), gap=None if gap is None or state not in ("early", "late") else round(gap, 2), state=state))
+    return out
+
+
+def spoken(sound, a, b, lang, model="small"):
+    """Was wird in diesem Stück gesagt? sound: Mono mit TK.SR"""
+    from . import speech as SP
+    if not SP.whisper_available():
+        return ""
+    x = sound[max(0, int((a - 0.2) * TK.SR)):max(0, int((b + 0.3) * TK.SR))]
+    words = SP.transcribe_words(SP.get_model(model, lambda m: None), SP.resample_to_16k(np.asarray(x, np.float32), TK.SR), lang)
+    return "".join(w for _, _, w, _ in words).strip()
+
+
 def apply(segs, a, b, d):
     """a..b der Schnittliste durch die anzupassende Fassung mit Versatz d ersetzen, mit d = None durch den Ton der Referenz."""
     out = []

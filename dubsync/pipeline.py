@@ -11,7 +11,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import azimuth as AZ, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, output as O, picture as PIC, pitch as PT, quality as QL, release as RL, report, restore as RS, speech as SP, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR
+from . import azimuth as AZ, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, output as O, picture as PIC, pitch as PT, quality as QL, release as RL, report, restore as RS, speech as SP, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, check_pair, ENV_HZ
 from .assemble import _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -767,7 +767,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                      f"{ff.fmt_time(f * total_s, ms=False)} von {ff.fmt_time(total_s, ms=False)} geschrieben")
         tones = _tones(job, ea, dx, res, sg_x, SR, layx, Cx, alt)
         if tones and ti == 0:
-            res["tone"] = "; ".join(("Stücke aus der zweiten Fassung: " if k == "alt1" else f"Stücke aus der {int(k[3:]) + 1}. Fassung: " if k.startswith("alt") else f"Stücke aus {RN(job)}: ") + t.text() for k, t in tones.items())
+            res["tone"] = "; ".join(("Stücke aus der zweiten Fassung: " if k == "alt1" else f"Stücke aus der {int(k[3:]) + 1}. Fassung: " if k.startswith("alt") else f"Fassung {AN(job)} aufgehellt: " if k == "de" else f"Stücke aus {RN(job)}: ") + t.text() for k, t in tones.items())
             log("Eingesetzte Stücke im Klang angeglichen. " + res["tone"] + ".")
         nx, pf = _assemble(job, ea, dx, res, sg_x, SR, layx, Cx, wcmd, prev_dir if ti == 0 else None,
                            prog_build, dl, up, alt, tones, curve)
@@ -815,11 +815,20 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             log(f"Kapitel verglichen: {SS.same_chapters([t_ + eng_off for t_, _ in moved], own)} von {len(moved)} der Fassung {AN(job)} gibt es auch in der Referenz. Es gelten die der Referenz.")
         elif moved:
             log(f"Kapitel: Die Referenz hat keine, {len(moved)} werden aus der Fassung {AN(job)} übernommen.")
-        if job.chapters and (inserts or moved and len(own) <= 1):
+        made = []
+        if job.chapters and len(own) <= 1 and not moved and not job.clip and getattr(job, "_vfp", None) and job._vfp[0] and res["E_dur"] > 1800:
+            made = VID.chapters(VID.VideoTrack(job._vfp[0], getattr(job, "_ea_off", 0.0), 1), res.get("envE"), ENV_HZ, res["E_dur"])
+            if len(made) > 1:
+                log(f"Die Quellen haben keine Kapitel: {len(made)} an Szenenwechseln gesetzt.")
+            else:
+                made = []
+        if job.chapters and (inserts or moved and len(own) <= 1 or made):
             chs = [(c["start"] - video_info["start_time"], c["title"] or f"Kapitel {i + 1}")
                    for i, c in enumerate(video_info["chapters"])]
             if len(own) <= 1 and moved:
                 chs = [(t_ + eng_off, n_ or f"Kapitel {i + 1}") for i, (t_, n_) in enumerate(moved)]
+            if made:
+                chs = [(t_ + (eng_off if t_ else 0.0), f"Kapitel {i + 1}") for i, t_ in enumerate(made)]
             if not chs:
                 chs.append((0.0, "Anfang"))
             for n, s_ in enumerate(inserts, 1):

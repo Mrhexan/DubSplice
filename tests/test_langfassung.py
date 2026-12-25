@@ -108,6 +108,20 @@ class LangeFassung(Fall):
         at, src = 100, 100 + (b - a) / FPS
         self.assertLess(abs(int(np.argmax(np.correlate(z[int((src - 0.1) * 8000):int((src + 2.1) * 8000)], y[at * 8000:(at + 2) * 8000], "valid"))) - 800), 40)
 
+    def test_fehlende_bilder_verschieben_nichts(self):
+        """Der Quelle fehlen mitten im Film Bilder (die Zeitstempel springen). Danach muss trotzdem alles an seinem Platz sein."""
+        F, _ = self.bilder()
+        en, de = film(4)
+        self.datei("ganz.mkv", F, [de[:150 * SR], en[:150 * SR]])
+        ffmpeg("-i", self.path("ganz.mkv"), "-map", "0", "-vf", "select='not(between(n,1000,1024))'", "-fps_mode", "passthrough", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", "-c:a", "copy", self.path("Film.mkv"))
+        adj = self.datei("alt.mkv", F[:50], [de[:2 * SR]])
+        with open(self.path("Film.dubsync.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(job=dict(en_path="weg", en_track=0, de_path=adj, de_track=0, adj_lang="de"), ratio=[1, 1], E_dur=150.0, G_dur=140.0,
+                           segs=[dict(src="de", a=0.0, b=140.0, d=0.0), dict(src="en", a=140.0, b=150.0)]), f)
+        X = self.lesen(LC.shorten(self.path("Film.dubsync.json"))["out"])
+        W = F.reshape(len(F), 6, 15, 8, 20).mean((2, 4)).reshape(len(F), 48)
+        self.assertLess(np.abs(X[1100:3400] - W[1100:3400]).mean(), 3)
+
     def test_gestoertes_bild_ersetzen(self):
         """Das Bild der Referenz bleibt 12 s stehen, die andere Fassung läuft dort weiter (blasser und mit anderem Versatz)."""
         F, _ = self.bilder()

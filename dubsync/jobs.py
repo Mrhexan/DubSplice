@@ -69,6 +69,7 @@ class Job:
     speech_ext_s: float = 3.0    # max. Verlängerung der englischen Stellen je Seite
     whisper_model: str = "small"
     whisper_device: str = "auto"  # auto | cuda | cpu | vulkan
+    clearer: bool = False         # dumpfe Synchronfassung oben anheben, gemessen am Original
     restore: str = ""             # alten Ton auffrischen: "" = nein | light | strong
     declip: bool = False          # übersteuerte Spitzen der anzupassenden Fassung rekonstruieren
     dynamics: str = ""            # Lautstärke im Verlauf: "" = nein | speech (leise Dialoge anheben) | night (dazu laute Stellen zurücknehmen)

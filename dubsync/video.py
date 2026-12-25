@@ -282,6 +282,44 @@ def verify_segment(vE, vG, a, b, d, every=2.0):
 
 
 # ---------------------------------------------------------------------------
+# Kapitel, wo die Quelle keine hat
+# ---------------------------------------------------------------------------
+CHAPTER, CHAPTER_LEAST = 480.0, 200.0       # s: angestrebte und kürzeste Länge
+
+
+def chapters(track, env, env_hz, dur):
+    """Sinnvolle Kapitelanfänge: Kamerawechsel, an denen ein anderer Schauplatz beginnt, am liebsten nach Schwarzbild oder Stille. env: Pegel der Referenz (dB).
+    Rückgabe: [Zeit], beginnt mit 0; nur [0], wenn der Film zu kurz ist"""
+    if dur < 3 * CHAPTER_LEAST:
+        return [0.0]
+    bright = track.reg[:8].mean(0)
+
+    def mean(a, b):
+        i, j = np.searchsorted(track.t, (a, b))
+        m = track.vec[i:max(i + 1, j)].mean(0)
+        return m / (np.linalg.norm(m) + 1e-6)
+    cand = []
+    for c in track.cuts[(track.cuts > CHAPTER_LEAST) & (track.cuts < dur - CHAPTER_LEAST)]:
+        i = int(np.searchsorted(track.t, c))
+        dark = float(bright[max(0, i - VFPS):i + VFPS // 2].min()) < 22
+        k = int(c * env_hz)
+        near = env[max(0, k - env_hz // 2):k + env_hz // 2 + 1] if env is not None else ()
+        around = env[max(0, k - 20 * env_hz):k + 20 * env_hz] if env is not None else ()
+        quiet = float(np.clip((np.median(around) - near.min()) / 20, 0, 1)) if len(near) and len(around) else 0.0
+        other = 1 - float(mean(c - 25, c - 0.2) @ mean(c + 0.2, c + 25))                      # Schauplatz davor und danach
+        cand.append((float(c), 1.2 * dark + quiet + 1.5 * other))
+    out, pos = [0.0], 0.0
+    while dur - pos > 1.5 * CHAPTER:
+        near = [(s - 0.8 * abs(c - pos - CHAPTER) / CHAPTER, c) for c, s in cand if pos + CHAPTER_LEAST <= c <= pos + 1.6 * CHAPTER]
+        if not near:
+            pos += CHAPTER
+            continue
+        pos = max(near)[1]
+        out.append(pos)
+    return out
+
+
+# ---------------------------------------------------------------------------
 # Versatz laufend nachführen
 # ---------------------------------------------------------------------------
 TRACK_REACH = 0.5       # so weit (s) darf das Bild vom bekannten Versatz abweichen

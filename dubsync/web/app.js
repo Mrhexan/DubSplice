@@ -426,7 +426,7 @@ const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "
 const NUMS = ["sample_rate", "xfade_ms", "maxshift_min", "speech_ext_s", "extra_gain_db", "min_insert_s"];
 // Gilt nur für den einen Film und wird nach dem Start geleert
 const ONCE = ["video_path", "mkv_title", "track_title", "subs_file", "subs_langs"];
-const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "azimuth",
+const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "clearer", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "azimuth",
   "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "debug", "grade"];
 for (const [id, which] of [["hear-before", "vorher"], ["hear-after", "nachher"]]) $(id).addEventListener("click", async ev => {
   const b = ev.currentTarget;
@@ -664,7 +664,9 @@ function cutLane(segs, dur, refName, adjName, marks = [], wave = null) {
     b.style.left = `${m.a / dur * 100}%`; b.style.width = `${(m.b - m.a) / dur * 100}%`;
     box.append(b);
   }
-  return [box, h("div", { className: "key" }, ...parts.map(([s, n]) => h("span", { className: s }, `${n} ${clock(sum(s), sum(s) < 60)}`)), marks.length ? h("span", { className: "you" }, "Zum Anhören") : null)];
+  const ticks = h("div", { className: "ticks", "aria-hidden": "true" });
+  new ResizeObserver(() => scale(ticks, 0, dur)).observe(ticks);
+  return [box, ticks, h("div", { className: "key" }, ...parts.map(([s, n]) => h("span", { className: s }, `${n} ${clock(sum(s), sum(s) < 60)}`)), marks.length ? h("span", { className: "you" }, "Zum Anhören") : null)];
 }
 const coarse = ([n, all]) => n ? h("p", { className: "light gelb" }, (n === all ? "Der Feinabgleich hat bei keinem Stück gegriffen." :
   `Der Feinabgleich hat bei ${n} von ${all} Stücken nicht gegriffen.`) + " Der Ton kann dort hörbar neben dem Bild liegen, bitte Dialoge prüfen.") : null;
@@ -774,6 +776,16 @@ function pieceText(p, t) {
   return [`Stück ${clock(s.a, true)} bis ${clock(s.b, true)}: ${name}`, ms ? `${Math.abs(ms) >= 1000 ? (Math.abs(ms) / 1000).toFixed(2).replace(".", ",") + " s" : Math.abs(ms) + " ms"} ${ms > 0 ? "später" : "früher"} aus der Aufnahme als davor` : "",
     s.gain ? `${Math.abs(s.gain).toFixed(1).replace(".", ",")} dB ${s.gain > 0 ? "lauter" : "leiser"}` : "", s.own ? "von Hand geändert" : ""].filter(Boolean).join(", ") + ".";
 }
+// Zeitskala unter einer Wellenform oder Schnittliste: passende runde Schritte, bei starkem Zoom bis auf Zehntelsekunden
+function scale(box, a, b) {
+  const wide = box.clientWidth || 900, most = Math.max(2, Math.floor(wide / 95)), step = [.1, .2, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600].find(s => (b - a) / s <= most) || 7200;
+  const out = [];
+  for (let k = Math.ceil(a / step - 1e-6); k * step <= b + 1e-6; k++) {
+    const t = k * step, x = (t - a) / (b - a) * 100;
+    out.push(h("span", { style: `left:${x}%`, className: x > 93 ? "end" : "" }, clock(t, step < 1)));
+  }
+  box.replaceChildren(...out);
+}
 function timeline(p) {
   const v = p.view, W = 1000, el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
   tl ||= { a: 0, b: v.dur, sel: null, at: 0 };
@@ -782,6 +794,9 @@ function timeline(p) {
   const X = t => (t - tl.a) / (tl.b - tl.a) * W, T = e => { const r = svg.getBoundingClientRect(); return Math.max(tl.a, Math.min(tl.b, tl.a + (e.clientX - r.left) / r.width * (tl.b - tl.a))); };
   const waves = el("g", {}), over = el("g", {}), shots = h("div", { className: "shots" }), range = h("p", { className: "soft", role: "status" });
   svg.append(waves, over);
+  const ticks = h("div", { className: "ticks", "aria-hidden": "true" }), here = h("output", { className: "tl-now" });
+  svg.addEventListener("pointermove", e => { here.textContent = clock(T(e), true); });
+  svg.addEventListener("pointerleave", () => { here.textContent = `Stelle ${clock(tl.at, true)}`; });
   const from = h("input", { type: "text", size: 9, "aria-label": "Bereich von" }), to = h("input", { type: "text", size: 9, "aria-label": "Bereich bis" });
   const mark = () => {
     over.replaceChildren();
@@ -790,6 +805,8 @@ function timeline(p) {
     if (tl.sel) over.append(el("rect", { x: X(tl.sel[0]), width: Math.max(1, X(tl.sel[1]) - X(tl.sel[0])), y: 0, height: 150, class: "tl-sel" }));
     over.append(el("line", { x1: X(tl.at), x2: X(tl.at), y1: 0, y2: 150 }));
     range.textContent = `Gezeigt: ${clock(tl.a, true)} bis ${clock(tl.b, true)}`;
+    here.textContent = `Stelle ${clock(tl.at, true)}`;
+    scale(ticks, tl.a, tl.b);
     from.value = tl.sel ? clock(tl.sel[0], true) : ""; to.value = tl.sel ? clock(tl.sel[1], true) : "";
     for (const b of [...acts, other]) b.disabled = !tl.sel;
     about.textContent = pieceText(p, tl.sel ? (tl.sel[0] + tl.sel[1]) / 2 : tl.at);
@@ -836,13 +853,46 @@ function timeline(p) {
   const other = btn(`Andere Stelle von ${v.adj_name} suchen`, attempt(() => { if (tl.sel[1] - tl.sel[0] > 60) throw new Error("Für die Suche reicht ein Satz: Wähle höchstens eine Minute."); return openAnchor(p, tl.sel[0], tl.sel[1]); }));
   other.hidden = !v.can_anchor;
   const box = h("details", { className: "spot tlbox", open: tl.open || false }, h("summary", {}, "Zeitleiste: hineinzoomen, anhören, Bereiche ändern"),
-    h("p", { className: "soft" }, `Oben ${v.ref_name}, unten ${v.adj_name}. Kräftig ist, was zu hören sein wird. Klicken setzt die Stelle, Ziehen wählt einen Bereich.`), svg,
+    h("p", { className: "soft" }, `Oben ${v.ref_name}, unten ${v.adj_name}. Kräftig ist, was zu hören sein wird. Klicken setzt die Stelle, Ziehen wählt einen Bereich.`), h("div", { className: "tl-wrap" }, svg, ticks, here),
     h("div", { className: "row" }, btn("−", () => zoom(2), "Verkleinern"), btn("+", () => zoom(.5), "Vergrößern"), btn("◀", () => view(tl.a - (tl.b - tl.a) * .7, tl.b - (tl.b - tl.a) * .7), "Früher"),
       btn("▶", () => view(tl.a + (tl.b - tl.a) * .7, tl.b + (tl.b - tl.a) * .7), "Später"), btn("Ganzer Film", () => view(0, v.dur)), range),
     h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(e => listen(tl.at, e.currentTarget)) }, "Stelle anhören"), h("label", { className: "row" }, "Bereich von", from), h("label", { className: "row" }, "bis", to), btn("Ganzes Stück", () => { const s = pieceAt(v, tl.at); if (s) { tl.sel = [s.a, s.b]; mark(); } }), other), about,
     h("div", { className: "row" }, h("span", {}, "Im Bereich gilt:"), ...acts.slice(0, 3)), h("div", { className: "row" }, h("span", {}, "Lautstärke:"), ...acts.slice(3)), shots);
-  box.addEventListener("toggle", () => { tl.open = box.open; if (box.open) attempt(load)(); });
+  box.addEventListener("toggle", () => { tl.open = box.open; if (box.open) { mark(); attempt(load)(); } });
+  if (window.ResizeObserver) new ResizeObserver(() => scale(ticks, tl.a, tl.b)).observe(ticks);
   mark();
+  return box;
+}
+// ---- Satzliste: was wird wann gesagt, im Original und in der Synchronfassung? Ein Satz lässt sich ohne Umweg verschieben
+let sl = null;
+function sentences(p) {
+  sl ||= { open: false, at: 0, odd: false, text: false, data: null };
+  const body = h("div", {}), said = h("p", { className: "soft", role: "status" });
+  const load = attempt(async () => {
+    said.textContent = sl.text ? "Die Sätze werden mitgeschrieben, das dauert einige Sekunden …" : "Wird geladen …";
+    sl.data = await get("sentences", { at: sl.at, odd: sl.odd ? 1 : "", text: sl.text ? 1 : "" });
+    draw();
+  });
+  const move = (r, by) => attempt(async () => { p.view = await post("anchor_set", { a: r.a, b: r.b, d: r.d + by }); sl.data = null; drawAttention(p, true); })();
+  const draw = () => {
+    const d = sl.data;
+    if (!d) return;
+    said.textContent = d.total ? `Satz ${d.first + 1} bis ${d.first + d.rows.length} von ${d.total}` : sl.odd ? "Keine auffälligen Sätze." : "Kein gesprochener Satz gefunden.";
+    body.replaceChildren(h("ol", { className: "sentences" }, ...d.rows.map(r => h("li", { className: r.state }, h("div", { className: "row" }, h("strong", {}, clock(r.a, true)),
+      h("span", {}, { good: "sitzt", early: `setzt ${Math.abs(r.gap).toFixed(1).replace(".", ",")} s zu früh ein`, late: `setzt ${Math.abs(r.gap).toFixed(1).replace(".", ",")} s zu spät ein`, missing: "Stimme fehlt", orig: `läuft auf ${p.view.ref_name}`, hand: "von Hand zugeordnet" }[r.state])),
+      sl.text ? h("dl", {}, h("dt", {}, p.view.ref_name), h("dd", {}, r.ref || "–"), h("dt", {}, p.view.adj_name), h("dd", {}, r.adj || "–")) : null,
+      h("div", { className: "row" }, sound("Anhören", (r.a + r.b) / 2), ...(r.b - r.a >= .3 ? [["−0,5 s", .5], ["−0,1 s", .1], ["+0,1 s", -.1], ["+0,5 s", -.5]].map(([t, by]) =>
+        h("button", { type: "button", title: by > 0 ? "Früher einsetzen" : "Später einsetzen", onclick: () => move(r, by) }, t)) : []),
+        r.gap && ["early", "late"].includes(r.state) ? h("button", { type: "button", onclick: () => move(r, r.gap) }, "Einsatz angleichen") : null,
+        h("button", { type: "button", className: "quiet", onclick: attempt(() => openAnchor(p, r.a, Math.min(r.b, r.a + 60))) }, "Andere Stelle suchen"))))));
+  };
+  const turn = by => { sl.at = Math.max(0, sl.at + by); load(); };
+  const tick = (key, label) => h("label", { className: "row" }, h("input", { type: "checkbox", checked: sl[key], onchange: e => { sl[key] = e.target.checked; if (key === "odd") sl.at = 0; load(); } }), label);
+  const box = h("details", { className: "spot", open: sl.open }, h("summary", {}, "Satzliste: jeden Satz einzeln prüfen und verschieben"),
+    h("p", { className: "soft" }, "Verglichen wird, wann in beiden Fassungen jemand zu sprechen beginnt. Kleine Unterschiede sind normal, eine Übersetzung ist selten gleich lang."),
+    h("div", { className: "row" }, tick("odd", "Nur auffällige"), tick("text", "Mit Text"), h("button", { type: "button", onclick: () => turn(-20) }, "Frühere"), h("button", { type: "button", onclick: () => turn(20) }, "Spätere"), said), body);
+  box.addEventListener("toggle", () => { sl.open = box.open; if (box.open && !sl.data) load(); });
+  if (sl.open) sl.data ? draw() : load();
   return box;
 }
 // ---- Von Hand zuordnen: Bild der Referenz mit dem Ton einer anderen Stelle ansehen, vergleichen, übernehmen
@@ -942,6 +992,7 @@ function drawReview(p) {
   if (v.cuts.length) box.append(cutTour(p));
   if (v.can_lane) box.append(timeline(p));
   if (v.can_anchor || v.anchors.length) box.append(anchorBox(p));
+  if (v.can_anchor) box.append(sentences(p));
   if (v.cuts.length) box.append(drawCuts(p));
   box.append(h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: send("accept") }, "Übernehmen und schreiben"),
     h("button", { type: "button", onclick: attempt(async () => { if (confirm("Diesen Auftrag abbrechen?")) await send("cancel", { job: p.job })(); }) }, "Auftrag abbrechen")));
@@ -1004,7 +1055,7 @@ let shown = null;
 function drawAttention(p, force) {
   if (!force && (p?.id || null) === shown) return;      // nicht neu zeichnen, während jemand auswählt
   if ((p?.id || null) !== shown) { for (const s of shotCache.values()) s.then(URL.revokeObjectURL, () => {}); shotCache.clear(); }
-  if ((p?.id || null) !== shown) openCut = anc = tl = null;
+  if ((p?.id || null) !== shown) openCut = anc = tl = sl = null;
   shown = p?.id || null;
   document.title = p ? "Bitte prüfen: DubSplice" : "DubSplice";
   const box = $("attention");
@@ -1158,8 +1209,8 @@ function cutsPick(id) {
     const v = e.target.value; e.target.selectedIndex = 0;
     if (!v) return;
     bar.hidden = false; s.disabled = true;
-    if (v === "gapsubs") {
-      try { said.textContent = (await side("gapsubs", { id }, bar, said)).text; } catch (x) { said.textContent = x.message; }
+    if (v === "gapsubs" || v === "surround") {
+      try { said.textContent = (await side(v, { id }, bar, said)).text; } catch (x) { said.textContent = x.message; }
       bar.hidden = true; s.disabled = false; return;
     }
     if (v.startsWith("long")) {
@@ -1169,7 +1220,7 @@ function cutsPick(id) {
     try { const r = await side("cuts", { id, texts: v === "texts" }, bar, said); said.textContent = `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich${v === "texts" ? `, ${r.texts} Stellen mit anderer Schrift` : ""}. Der Bericht ist geöffnet.`; } catch (x) { said.textContent = x.message; }
     bar.hidden = true; s.disabled = false;
   } }, ...[["", "Schnitte …"], ["cuts", "Fehlende und zusätzliche Szenen mit Bild"], ["texts", "Dazu abweichende Schrift im Bild (dauert einige Minuten)"],
-    ["gapsubs", "Untertitel für Szenen, die im Original laufen"], ["long", "Lange Fassung: zusätzliche Szenen samt Bild einsetzen"], ["long-sure", "Lange Fassung, nur auf das Bild genau verortete Szenen"], ["long-scenes", "Nur die zusätzlichen Szenen als eigene Datei"],
+    ["gapsubs", "Untertitel für Szenen, die im Original laufen"], ["surround", "5.1-Ton: Raumklang vom Original, Stimmen aus der Synchronfassung"], ["long", "Lange Fassung: zusätzliche Szenen samt Bild einsetzen"], ["long-sure", "Lange Fassung, nur auf das Bild genau verortete Szenen"], ["long-scenes", "Nur die zusätzlichen Szenen als eigene Datei"],
     ["long-short", "Kurze Fassung: weglassen, was im Original läuft"], ["long-mend", "Gestörtes Bild durch das der anderen Fassung ersetzen"]].map(([v, t]) => h("option", { value: v }, t)));
   return h("span", { className: "row" }, s, bar, said);
 }
@@ -1360,7 +1411,7 @@ for (const [id, t] of Object.entries({
   speech_cuts: "Legt Schnitte dorthin, wo gerade niemand spricht.", dialog_check: "Vergleicht am Schluss, wann im Original und in der neuen Spur gesprochen wird.",
   video_match: "Vergleicht die Bilder beider Fassungen. Macht das Zuordnen deutlich sicherer.", sensitivity: "Tolerant nimmt mehr Unterschiede hin, etwa bei alten Filmen mit schwankender Geschwindigkeit.",
   loudness: "Gleicht nur die eingefügten Stücke an, nicht die ganze Spur.", match_sound: "Eingefügte Stücke bekommen Klangfarbe und Rauschen ihrer Umgebung.",
-  declip: "Rekonstruiert Spitzen, die beim Aufnehmen abgeschnitten wurden.", de2_better: "Ersetzt Stellen ab 30 Sekunden, wenn die zweite Fassung dort deutlich besser klingt.",
+  clearer: "Hebt Sprachverständlichkeit und Höhen an, gemessen am Klang des Originals an denselben Stellen.", declip: "Rekonstruiert Spitzen, die beim Aufnehmen abgeschnitten wurden.", de2_better: "Ersetzt Stellen ab 30 Sekunden, wenn die zweite Fassung dort deutlich besser klingt.",
   dynamics: "Macht Sätze lauter, die deutlich leiser sind als die übrigen.", restore: "Mindert Rauschen, Brummen und Knackser. Vorher anhören lohnt sich.",
   boost: "Ändert die Lautstärke der ganzen neuen Spur. Seltene Spitzen fängt ein Limiter ab.", trim: "Entfernt zum Beispiel Trailer vor dem Film. Es wird nichts neu kodiert.",
   channel_map: "Gilt nur für diesen Film.", manifest: "Eine JSON-Datei mit Quellen, Einstellungen, jedem Stück der Spur und allen Änderungen. Ohne Ordnernamen.",

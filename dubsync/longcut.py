@@ -228,21 +228,20 @@ def _rate(v):
 
 
 def _nature(path, dur, v):
-    """Wie das Bild wirklich gespeichert ist: (Bilder je Sekunde, verkämmt, gleichmäßig). Die Angabe in der Datei stimmt bei DVDs oft nicht"""
+    """Wie das Bild wirklich gespeichert ist: (Bilder je Sekunde, verkämmt). Die Angabe in der Datei stimmt bei DVDs oft nicht"""
     at = max(0.0, min(dur * 0.4, dur - 25))
     r = ff.run([ff.FFPROBE, "-v", "error", "-select_streams", "V:0", "-read_intervals", f"{at:.1f}%+20", "-show_entries", "packet=pts_time", "-of", "csv=p=0", path], check=False)
     t = sorted(float(x) for x in re.findall(r"^\d+\.\d+", r.stdout, re.M))
     rate = (len(t) - 1) / (t[-1] - t[0]) if len(t) > 50 and t[-1] > t[0] else float(_rate(v))
     p = ff.run([ff.FFMPEG, "-v", "info", "-nostdin", "-ss", f"{at:.1f}", "-t", "20", "-i", path, "-map", "0:V:0", "-vf", "idet", "-f", "null", "-"], check=False)
     n = [int(x) for x in re.findall(r"Multi frame detection: TFF:\s*(\d+) BFF:\s*(\d+) Progressive:\s*(\d+)", p.stderr)[-1]] if "Multi frame" in p.stderr else [0, 0, 1]
-    steady = len(t) > 50 and float(np.abs(np.diff(t) - 1 / rate).max()) < 0.4 / rate        # DVDs runden die Zeiten, deshalb nicht zu streng
-    return rate, n[0] + n[1] > 0.05 * max(1, sum(n)), steady
+    return rate, n[0] + n[1] > 0.05 * max(1, sum(n))
 
 
 def looks(p):
-    """Wie das Bild beider Fassungen zu lesen ist: dict(fps, ref, adj = Filter, ref_count, adj_count = jedes Bild einmal nehmen, statt nach der Zeit zu verteilen)"""
+    """Wie das Bild beider Fassungen zu lesen ist: dict(fps, ref, adj = Filter)"""
     v = p["ie"]["video"][0]
-    rate, woven, steady = _nature(p["ref"], p["ie"]["duration"], v)
+    rate, woven = _nature(p["ref"], p["ie"]["duration"], v)
     fps = min((Fraction(24000, 1001), Fraction(24), Fraction(25), Fraction(30000, 1001), Fraction(30), Fraction(50), Fraction(60000, 1001)), key=lambda x: abs(float(x) - rate))
     if abs(float(fps) - rate) > 0.02 * rate:
         fps = _rate(v) if 10 < float(_rate(v)) < 121 else Fraction(24000, 1001)
@@ -251,11 +250,9 @@ def looks(p):
         fps, ref = Fraction(24000, 1001), "fieldmatch=order=auto:combmatch=full,yadif=deint=interlaced,decimate,"        # 3:2-Pulldown rückgängig machen
     elif woven:
         ref = "bwdif=mode=send_frame:deint=interlaced,"
-    rate2, woven2, steady2 = _nature(p["adj"], p["ig"]["duration"], p["ig"]["video"][0])
-    adj = "fieldmatch=order=auto:combmatch=full,yadif=deint=interlaced," if woven2 else ""
+    adj = "fieldmatch=order=auto:combmatch=full,yadif=deint=interlaced," if _nature(p["adj"], p["ig"]["duration"], p["ig"]["video"][0])[1] else ""
     ff.dbg(f"[Lange Fassung] Referenz {rate:.3f} Bilder/s, {'verkämmt' if woven else 'Vollbilder'}, Ausgabe {float(fps):.3f}; andere Fassung {'verkämmt' if adj else 'Vollbilder'}")
-    near = lambda x: abs(x / float(fps) - 1) < 0.002
-    return dict(fps=fps, ref=ref, adj=adj, ref_count=steady and near(rate) and "decimate" not in ref, adj_count=steady2 and near(rate2 / p["r"]))
+    return dict(fps=fps, ref=ref, adj=adj)
 
 
 def _cut_near(path, t, flt, back=0.17, ahead=0.17, take="best"):
@@ -341,15 +338,16 @@ def _video(p, line, xs, look, box, cols, out, say):
     def start(s):
         """Leser für ein Stück: genau die Bilder von seinem Anfang bis vor den nächsten Schnitt"""
         if s["kind"] == "ref":
-            path, t0, t1, flt, slow, count, crop = p["ref"], s["a"] + p["oe"], s["b"] + p["oe"], look["ref"], 1.0, look["ref_count"], ""
+            path, t0, t1, flt, slow, crop = p["ref"], s["a"] + p["oe"], s["b"] + p["oe"], look["ref"], 1.0, ""
         else:
             x = xs[s["x"]]
-            path, t0, t1, flt, slow, count = p["adj"], x["p0"], x["p1"], look["adj"], p["r"], look["adj_count"]
+            path, t0, t1, flt, slow = p["adj"], x["p0"], x["p1"], look["adj"], p["r"]
             crop = f"crop=iw*{x1 - x0:.5f}:ih*{y1 - y0:.5f}:iw*{x0:.5f}:ih*{y0:.5f}:exact=1,"
             if calm:
                 crop = "hqdn3d=2.5:2.5:5:5," + crop
         lead = min(t0, 0.5)
-        pace = f"setpts=N/({fps})/TB" if count else f"setpts=(PTS-STARTPTS)*{slow:.8f},fps=fps={fps}:start_time=0"
+        # Nach der Zeit verteilen, ab dem ersten Bild gerechnet: Rundungen der DVD schaden dann nicht, und fehlende Bilder verschieben nichts
+        pace = f"setpts=(PTS-STARTPTS)*{slow:.8f},fps=fps={fps}:start_time=0:round=near"
         vf = f"{flt}trim=start={max(0.0, lead - half / slow):.4f}:end={t1 - t0 + lead - half / slow:.4f},{pace},{crop}scale={w}:{h}:flags=lanczos,{'unsharp=5:5:0.5:3:3:0,' if s['kind'] != 'ref' and calm else ''}format=yuv420p"
         return subprocess.Popen([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{t0 - lead:.4f}", "-t", f"{t1 - t0 + lead + 1:.3f}", "-i", path, "-map", "0:V:0", "-an", "-sn", "-vf", vf, "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1"],
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=size, **ff._POPEN_KW)

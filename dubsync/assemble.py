@@ -214,11 +214,13 @@ def _level_plan(job, ea, da, res, segs, SR, layout, C, P, alt=None, speech=True)
 
 def _tones(job, ea, da, res, segs, SR, layout, C, alt):
     """Klangunterschied der Quellen lernen, aus denen Stücke eingesetzt werden: {"en": Tone, "alt1": Tone, …}."""
-    if not job.match_sound:
+    if not job.match_sound and not job.clearer:
         return {}
     kind = lambda s: f"alt{int(s['alt'])}" if s.get("alt") else s["src"]
     need = [k for k in ("en", *(f"alt{n}" for n in range(1, len(alt or ()) + 1))) if sum(s["b"] - s["a"] for s in segs if kind(s) == k) >= 0.5]
     places = MA.spots(segs)
+    if job.clearer and "en" not in need:
+        need = ["en", *need]
     if not need or len(places) < 6:
         return {}
 
@@ -238,7 +240,13 @@ def _tones(job, ea, da, res, segs, SR, layout, C, alt):
             fd = ex.submit(read, ff.decode_cmd(job.de_path, da["rel"], SR, layout=layout, pre_filters=de_pre(job, res["ratio"], da)), {t + d for t, d in places})
             fs = {k: ex.submit(read, cmds[k](), {t for t, _ in places}) for k in need}
             D, S = fd.result(), {k: f.result() for k, f in fs.items()}
-        out = {k: MA.learn(lambda t, n: D[t], lambda t, n, k=k: S[k][t], places, SR) for k in need}
+        out = {k: MA.learn(lambda t, n: D[t], lambda t, n, k=k: S[k][t], places, SR) for k in need} if job.match_sound else {}
+        if job.clearer:
+            at = {t: t + d for t, d in places}
+            up = MA.clearer(lambda t, n: S["en"][t], lambda t, n: D[at[t]], places, SR)
+            if up is not None:                      # eingesetzte Stücke müssen dann zum helleren Klang passen
+                out = {k: None if t is None else MA.Tone(t.bands, t.tone + up.tone if np.any(t.tone) else t.tone, t.hiss, SR) for k, t in out.items()}
+                out["de"] = up
     except ff.Cancelled:
         raise
     except Exception as e:      # noqa: BLE001 – ohne Angleichen geht es auch

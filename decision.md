@@ -372,6 +372,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Die eingebaute Kontrolle meldete „alles passt“, obwohl der Ton sechs Minuten lang 0,26 s zu spät lag. Sie prüft, ob geschrieben wurde, was geplant war, nicht ob der Plan stimmt.
 - **Entscheidung:** Der Dub Doctor misst an der fertigen Datei, neu auch über anderthalb Minuten zusammengezählt. Findet er einen Versatz, steht das mit Zeitangabe in den Befunden des Auftrags, unabhängig von der Gesamtnote.
 
+### 62. Raumklang ohne KI-Trennung
+26.12.2026
+- **Lage:** Viele Serien erscheinen in Deutschland nur mit Stereoton, im Original aber in 5.1. Stimmen per KI zu trennen bräuchte ein großes Modell, eine weitere Abhängigkeit und viel Rechenzeit, und es bleiben Reste.
+- **Entscheidung:** Beide Spuren liegen nach dem Anpassen genau übereinander und enthalten dieselbe Musik. Wie die äußeren Kanäle des Originals in der Stereo-Spur stecken, lässt sich deshalb je Frequenz messen und abziehen. Übrig bleibt der Center.
+- **Grenze:** Hat die Synchronfassung eine eigene Musik oder stammt sie von einem alten Band, passt das nicht mehr zusammen. Das Programm misst, wie gut es ging, und sagt es.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

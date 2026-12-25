@@ -63,6 +63,18 @@ class Befunde(TestCase):
         self.assertIsNone(DG.explain(""))
 
 
+class Stille(TestCase):
+    def test_beidseitige_stille_ist_keine_frage(self):
+        """Am Anfang passt nichts zusammen, weil beide Fassungen dort stumm sind."""
+        from hilfe import job
+        hz = CK.ENV_HZ
+        still, laut = np.full(100 * hz, -30.0, np.float32), np.full(100 * hz, -30.0, np.float32)
+        still[:2 * hz] = -110.0
+        for eG, n in ((still, 0), (laut, 1)):
+            res = dict(G_dur=100.0, E_dur=100.0, envE=still, envG=eG, edge=dict(head=1.3), plan=[])
+            self.assertEqual(len([c for c in CK.find_checks(job("a", "b", "c"), res, [de(0, 100, 0.0)], lambda m: None) if c["kind"] == "head"]), n)
+
+
 class Lautstaerke(TestCase):
     def test_besserer_schnittpunkt_in_der_naehe(self):
         """Kurz vor dem Wechsel wird die Synchronfassung laut. Der Wechsel wandert davor, außer dort spricht jemand oder das Stück ist von Hand gesetzt."""

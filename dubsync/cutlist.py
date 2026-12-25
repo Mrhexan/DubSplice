@@ -745,6 +745,66 @@ def _lev_at(res, t, d):
     return float(np.max(eG[max(0, i - 3):i + 4])) if 0 <= i < len(eG) else -120.0
 
 
+LAST_FAR = 0.045        # s: ab hier fällt ein Versatz auf
+
+
+def _virtual(segs, E, G, sr):
+    """Die neue Spur, wie sie nach dieser Schnittliste klänge (Mono, klein). Stellen im Original bleiben leer."""
+    out = np.zeros(len(E), np.float32)
+    for s in segs:
+        if s["src"] == "de" and not s.get("alt"):
+            i, j = int(s["a"] * sr), min(len(E), int(s["b"] * sr))
+            u = int(round((s["a"] + s["d"]) * sr))
+            lo = max(0, -u)
+            part = G[u + lo:u + j - i]
+            out[i + lo:i + lo + len(part)] = part
+    return out
+
+
+def _last_look(res, segs, log):
+    """Letzte Kontrolle vor dem Schreiben, mit derselben unabhängigen Messung wie am fertigen Film: gemeinsamer Ton über anderthalb Minuten. Wo er einen
+    anderen Versatz zeigt, wird berichtigt und nachgemessen; nur was dadurch besser passt, bleibt. Rückgabe: die Schnittliste"""
+    from . import doctor as DO, track as TK
+    if res.get("sound8") is None or res.get("edit_mode"):
+        return segs
+    E, G = res["sound8"]
+    dur = min(len(E) / TK.SR, res["E_dur"])
+    look = lambda xs: DO._over_minutes(_virtual(xs, E, G, TK.SR), E, dur, [])
+    off = lambda got: sum((w - u) * abs(o) for u, w, o, _ in got if abs(o) >= LAST_FAR)
+    got, moved = look(segs), []
+    for _ in range(3):
+        far = [(u, w, o) for u, w, o, _ in got if LAST_FAR <= abs(o) < 0.55]
+        if not far:
+            break
+        new = []
+        for s in segs:
+            hit = next(((u, w, o) for u, w, o in far if s["src"] == "de" and not any(s.get(k) for k in ("alt", "edited_src", "anchor", "room")) and min(w, s["b"]) - max(u, s["a"]) > 0.5 * min(w - u, s["b"] - s["a"])), None)
+            if hit is None:
+                new.append(s)
+                continue
+            u, w, o = hit
+            cut = [s["a"]]                                          # ein langes Stück nur dort ändern, wo gemessen wurde
+            for x in (u + 15, w - 15):
+                if cut[-1] + 20 < x < s["b"] - 20:
+                    cut.append(_quiet_cut(res, x - 2, x + 2, s["d"], s["d"] + o, x))
+            cut.append(s["b"])
+            for a, b in zip(cut, cut[1:]):
+                part = dict(s, a=a, b=b)
+                if min(w, b) - max(u, a) > 0.5 * (b - a):
+                    part["d"] = s["d"] + o
+                if a > s["a"]:
+                    part.update(xf=0.03, soft_in=True, reorder=False)
+                new.append(part)
+        again = look(new)
+        if off(again) > 0.6 * off(got):                             # hat nichts gebracht: so lassen
+            break
+        moved += [o for *_, o in far]
+        segs, got = new, again
+    if moved:
+        log(f"Vor dem Schreiben nachgemessen: {len(moved)} Bereich(e) lagen bis zu {max(map(abs, moved)) * 1000:.0f} ms daneben und wurden berichtigt.")
+    return segs
+
+
 def build_segments(job, res, SR, log):
     """Grund-Schnittliste + Prüfpunkte -> fertige Schnittliste. Gibt (segs, wechselnde Hinweise) zurück."""
     dyn = []
@@ -768,6 +828,8 @@ def build_segments(job, res, SR, log):
         n = CT.whole_words(segs, res["voices"][1], SOFT_MAX)
         if n:
             log(f"{n} Schnitt(e) in eine Sprechpause verlegt, damit kein Wort zerteilt wird.")
+    if not lost.get("traced") and not res.get("takes") and (not res.get("lost") or res["lost"].get("short")):
+        segs = _last_look(res, segs, log)
     _soft_cuts(res, segs)
     segs = _finalize(segs, res, SR, job.xfade_ms, job.extra_gain_db, job.loudness)
     if not res.get("takes"):              # die Bilder können hier nicht übereinstimmen

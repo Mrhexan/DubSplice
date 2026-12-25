@@ -271,12 +271,17 @@ def find_checks(job, res, base, log, an="Deutsch", rn="Englisch"):
     take_en = dict(key="en", label=f"{rn}-Ton nehmen", src="en")
     de_segs = [s for s in base if s["src"] == "de"]
 
+    def mute(a, b, d):
+        """Ist es in beiden Fassungen ganz still? Dann ist gleich, woher die Stille kommt, und niemand muss gefragt werden."""
+        top = lambda env, x, y: -120.0 if env is None or y <= 0 or not len(env[max(0, int(x * ENV_HZ)):int(np.ceil(y * ENV_HZ))]) else float(env[max(0, int(x * ENV_HZ)):int(np.ceil(y * ENV_HZ))].max())
+        return ctx.envE is not None and ctx.envG is not None and top(ctx.envE, a, b) < -60 and top(ctx.envG, a + d, b + d) < -60
+
     # --- 1. Filmanfang / -ende -------------------------------------------
     edge = res.get("edge") or {}
     if de_segs and edge.get("head") is not None:
         s0 = de_segs[0]
         h = min(edge["head"], s0["b"])
-        if h - s0["a"] >= 0.5:
+        if h - s0["a"] >= 0.5 and not mute(s0["a"], h, s0["d"]):
             vm = ctx.video_sim(s0["a"], h, s0["d"])
             det = (f"Die ersten {h - s0['a']:.1f} s passen nicht zur Fassung ({an}) – z. B. Studio-Logo fehlt "
                    "oder klingt anders" + (f"; Bild-Übereinstimmung {max(0.0, vm) * 100:.0f} %" if vm is not None else ""))
@@ -284,7 +289,7 @@ def find_checks(job, res, base, log, an="Deutsch", rn="Englisch"):
     if de_segs and edge.get("tail") is not None:
         s1 = de_segs[-1]
         e = max(edge["tail"], s1["a"])
-        if s1["b"] - e >= 0.5:
+        if s1["b"] - e >= 0.5 and not mute(e, s1["b"], s1["d"]):
             vm = ctx.video_sim(e, s1["b"], s1["d"])
             det = (f"Die letzten {s1['b'] - e:.1f} s passen nicht zur Fassung ({an})"
                    + (f"; Bild-Übereinstimmung {max(0.0, vm) * 100:.0f} %" if vm is not None else ""))

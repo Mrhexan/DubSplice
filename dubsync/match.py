@@ -92,6 +92,23 @@ def learn(read_dub, read_src, places, SR):
     return Tone(use_a, tone, hiss, SR)
 
 
+def clearer(read_orig, read_dub, places, SR, most=9.0):
+    """Dumpfe Synchronfassung: Um wie viel müsste sie oben angehoben werden, damit sie klingt wie das Original an denselben Stellen? Nur anheben, nur den
+    Bereich der Sprachverständlichkeit und nur, wo die Aufnahme dort noch etwas enthält. Tone oder None"""
+    global LIFT
+    was, LIFT = LIFT, most
+    try:
+        t = learn(lambda x, n: read_orig(x, n), lambda x, n: read_dub(x, n), [(x, 0.0) for x, _ in places], SR)
+    finally:
+        LIFT = was
+    if t is None:
+        return None
+    up = np.where((t.bands >= 1200) & (t.bands <= 12000), np.clip(t.tone, 0, most), 0.0)
+    if up.max() < 3.0:                              # so wenig lohnt den Eingriff nicht
+        return None
+    return Tone(t.bands, up, None, SR)
+
+
 class Tone:
     """Klangfarbe und Rauschen für eingesetzte Stücke."""
 

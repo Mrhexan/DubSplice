@@ -54,6 +54,19 @@ class Bild(Fall):
         e, g = PI.shared((E, G), segs, 1, (0.0, 0.0))
         self.assertEqual(([x["a"] for x in e], [x["a"] for x in g]), ([500], [400, 505]))
 
+    def test_kapitel_an_szenenwechseln(self):
+        """40 min mit fünf Schauplätzen, jeder mit vielen Einstellungen: Kapitel beginnen am Wechsel des Schauplatzes, nicht an irgendeinem Schnitt."""
+        rng, out, orte = np.random.default_rng(2), [], [0, 9, 17, 24, 33, 40]
+        for a, b in zip(orte, orte[1:]):
+            platz, ziel = rng.uniform(30, 200, (VID.H, VID.W)), len(out) + (b - a) * 60 * VID.VFPS
+            while len(out) < ziel:
+                e = platz + rng.normal(0, 25, platz.shape)
+                out += [e] * min(int(rng.integers(75, 250)), ziel - len(out))
+        t = VID.VideoTrack(self.fp(np.clip(out, 16, 235).round().astype(np.uint8)), 0.0, 1)
+        got = VID.chapters(t, None, 10, 2400.0)
+        self.assertEqual([round(x / 60, 1) for x in got], [0.0, 9.0, 17.0, 24.0, 33.0])
+        self.assertEqual(VID.chapters(t, None, 10, 500.0), [0.0])
+
     def test_tempo_am_bild(self):
         """Der Ton hat nichts Gemeinsames: Ein stark gekürzter Film in PAL-Tempo wird am Bild erkannt, ein fremder nicht."""
         from fractions import Fraction

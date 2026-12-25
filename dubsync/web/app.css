@@ -238,6 +238,15 @@ pre { background: var(--sheet); border-radius: 4px; padding: 1rem; margin: 0; ma
 .trim line, .tl line { stroke: var(--sig); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
 .trim input[type=range] { width: 100%; margin: 0; }
 .tl { display: block; width: 100%; height: 9.5rem; background: var(--track); cursor: crosshair; touch-action: none; }
+.sentences { list-style: none; padding: 0; margin: .75rem 0 0; display: grid; gap: .75rem; }
+.sentences > li { border-top: 1px solid var(--line); padding-top: .7rem; display: grid; gap: .45rem; }
+.sentences dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .2rem .9rem; } .sentences dt { color: var(--soft); } .sentences dd { margin: 0; }
+.sentences .early > .row:first-child span, .sentences .late > .row:first-child span, .sentences .missing > .row:first-child span { background: var(--sig); color: #0a0a0a; padding: 0 .4rem; }
+.tl-wrap { position: relative; }
+.ticks { position: relative; height: 1.7rem; border-top: 1px solid var(--edge); font-size: .8125rem; font-variant-numeric: tabular-nums; overflow: hidden; }
+.ticks span { position: absolute; top: 0; padding: .3rem 0 0 .35rem; border-left: 1px solid var(--ink); height: 1.4rem; line-height: 1.2; white-space: nowrap; }
+.ticks .end { transform: translateX(-100%); border-left: 0; border-right: 1px solid var(--ink); padding: .3rem .35rem 0 0; }
+.tl-now { position: absolute; top: .4rem; right: .5rem; padding: .1rem .45rem; background: var(--sheet); color: var(--ink); font-size: .8125rem; font-variant-numeric: tabular-nums; pointer-events: none; }
 .tl-sel { fill: var(--sig); opacity: .28; } .tl-own { fill: var(--sig); }
 .tl-check { fill: none; stroke: var(--sig); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
 .tlbox > :not(summary) { margin-top: .75rem; } .tlbox .row input { width: 7rem; }

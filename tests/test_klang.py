@@ -36,6 +36,21 @@ class Klang(Fall):
         h = t.hum(0, 5 * SR)
         self.assertAlmostEqual(20 * np.log10(level(h, 3000, 8000) is not None and h.std() / 0.02), 0, delta=4)
 
+    def test_dumpfe_fassung_aufhellen(self):
+        """Die ganze Synchronspur wird oben wieder so hell wie das Original, eine normale bleibt unangetastet."""
+        en, de = film(5)
+        dumpf = tilt(de, -8)
+        a, b = write(self.path("en.flac"), en), write(self.path("de.flac"), dumpf)
+        r, log = run(job(a, b, self.path("o"), clearer=True))
+        self.assertIn("aufgehellt", r["res"]["tone"])
+        y, orig = ff.read_all_mono(r["output"], 0, SR), ff.read_all_mono(b, 0, SR)
+        w = slice(20 * SR, 130 * SR)
+        hell = lambda x: level(x[w], 5000, 8000) - level(x[w], 400, 1200)
+        self.assertGreater(hell(y) - hell(orig), 4)
+        self.assertLess(abs(hell(y) - hell(de)), 3)
+        cut = lambda x: lambda t, n: x[int(t * SR):int((t + n) * SR), None]
+        self.assertIsNone(MA.clearer(cut(en), cut(de), [(t, 0.0) for t in np.arange(2, 145, 2.0)], SR))
+
     def test_kein_versatz_und_nahtlos(self):
         t = MA.Tone(MA.BANDS, np.where(MA.BANDS > 3000, -8.0, 0.0), np.full(len(MA.BANDS), -60.0), SR)
         x = np.zeros((6000, 2), np.float32)

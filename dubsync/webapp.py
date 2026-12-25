@@ -25,7 +25,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, gapsubs as GS, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, techinfo as TI, titles as TT, transcript as TS, translate as TR
+from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, gapsubs as GS, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, titles as TT, transcript as TS, translate as TR
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
@@ -47,7 +47,7 @@ CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": 
            "restore": ("", "light", "strong"), "dynamics": ("", "speech", "night"),
            "fmt": tuple(O.FORMAT_NAMES), "container": ("mkv", "mp4"),
            "ref_lang": tuple(TR.BY_CODE), "adj_lang": tuple(TR.BY_CODE)}
-SWITCHES = ("no_cuts", "grade", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "azimuth",
+SWITCHES = ("no_cuts", "grade", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "clearer", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "azimuth",
             "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "debug")
 NUMBERS = {"xfade_ms": (0, 200), "maxshift_min": (2, 120), "speech_ext_s": (0, 15), "extra_gain_db": (-12, 12), "min_insert_s": (0, 30)}       # erlaubter Bereich
 KEEP = tuple(CHOICES) + tuple(NUMBERS) + tuple(s for s in SWITCHES if s not in ("tv_recording", "no_cuts"))
@@ -641,6 +641,17 @@ class Queue:
                 raise D.DvdError(str(x)) from None
             return dict(name=os.path.basename(r["out"]), text=LC.told(r))
         self._side_start("Lange Fassung", run)
+
+    def surround_start(self, q):
+        """5.1-Spur aus Original und Stereo-Synchronfassung, zu einem fertigen Film."""
+        e = _past(q)
+
+        def run(P):
+            try:
+                return dict(text=SU.told(SU.build(e["output"], e.get("adj_lang") or "de", say=P)))
+            except ValueError as x:
+                raise D.DvdError(str(x)) from None
+        self._side_start("Raumklang", run)
 
     def gapsubs_start(self, q):
         """Untertitel für Stellen im Original, zu einem fertigen Film."""
@@ -1273,6 +1284,28 @@ class Queue:
             t = self._time(d, t)
             a, b = AN.sentence(hold.voices[0], t, d["res"]["E_dur"]) if hold.voices else (max(0.0, t - 1.5), min(d["res"]["E_dur"], t + 1.5))
             return dict(a=round(a, 2), b=round(min(b, a + AN.LONGEST), 2))
+
+    def sentences(self, q, page=20):
+        """Eine Seite der Satzliste. odd: nur auffällige, text: mit Mitschrift beider Fassungen"""
+        with self.review_lock:
+            d, hold = self._anchor_data()
+            if not hold.voices:
+                raise Problem("Dafür fehlt die Spracherkennung (faster-whisper).")
+            rows = AN.sentences(hold.voices, d["segs"])
+            job, sound = d.get("job"), hold.sound
+        if q.get("odd"):
+            rows = [r for r in rows if r["state"] in ("early", "late", "missing")]
+        first = min(max(0, int(q.get("at") or 0)), max(0, len(rows) - 1)) // page * page
+        some = [dict(r) for r in rows[first:first + page]]
+        if q.get("text") and job:
+            memo = d.setdefault("_said", {})
+            for r in some:
+                for key, x, off, lang in (("ref", sound[0], 0.0, job.ref_lang), ("adj", sound[1], r["d"], job.adj_lang)):
+                    k = (key, round(r["a"] + off, 1), round(r["b"] + off, 1))
+                    if k not in memo:
+                        memo[k] = AN.spoken(x, r["a"] + off, r["b"] + off, lang)
+                    r[key] = memo[k]
+        return dict(rows=some, first=first, total=len(rows))
 
     def anchor_find(self, q):
         with self.review_lock:
@@ -2033,6 +2066,7 @@ ROUTES = {
     ("POST", "compare_open"): lambda s, q: s.queue.compare_open(),
     ("GET", "restore"): lambda s, q: (s.queue.restore_sample(q), "audio/wav"),
     ("GET", "wave"): lambda s, q: s.queue.wave(q.get("cut")),
+    ("GET", "sentences"): lambda s, q: s.queue.sentences(q),
     ("GET", "anchor_at"): lambda s, q: s.queue.anchor_at(q.get("t")),
     ("GET", "anchor_find"): lambda s, q: s.queue.anchor_find(q),
     ("GET", "anchor_clip"): lambda s, q: (s.queue.anchor_clip(q), "video/mp4"),
@@ -2073,6 +2107,7 @@ ROUTES = {
     ("POST", "watch"): lambda s, q: s.queue.watch_set(q),
     ("POST", "server"): lambda s, q: _server(q),
     ("POST", "hours"): lambda s, q: s.queue.set_hours(q),
+    ("POST", "surround"): lambda s, q: s.queue.surround_start(q),
     ("POST", "gapsubs"): lambda s, q: s.queue.gapsubs_start(q),
     ("POST", "long"): lambda s, q: s.queue.long_start(q),
     ("POST", "cuts"): lambda s, q: s.queue.cuts_start(q),

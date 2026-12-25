@@ -32,6 +32,8 @@ def main(argv=None):
         return doctor_folder(argv[1:])
     if argv and argv[0] == "--repair":
         return repair(argv[1:])
+    if argv and argv[0] == "--surround":
+        return surround(argv[1:])
     if argv and argv[0] == "--gap-subs":
         return gap_subs(argv[1:])
     if argv and argv[0] in ("--short-cut", "--mend-picture"):
@@ -78,6 +80,7 @@ def main(argv=None):
     ap.add_argument("--de2", default="", help="zweite anzupassende Fassung: füllt, was in der ersten fehlt")
     ap.add_argument("--de2-track", type=int, default=0)
     ap.add_argument("--restore", default="", choices=["", "light", "strong"], help="Rauschen, Brummen und Knackser mindern")
+    ap.add_argument("--clearer", action="store_true", help="dumpfe Fassung aufhellen, gemessen am Klang des Originals")
     ap.add_argument("--declip", action="store_true", help="übersteuerte Spitzen der anzupassenden Fassung rekonstruieren")
     ap.add_argument("--dynamics", default="", choices=["", "speech", "night"], help="speech = leise Dialoge anheben, night = dazu laute Stellen zurücknehmen")
     ap.add_argument("--de-more", action="append", default=[], metavar="DATEI[#SPUR]", help="noch eine Fassung, mehrfach möglich: füllt, was nach der zweiten fehlt")
@@ -185,7 +188,7 @@ def main(argv=None):
         print(f"Name: {a.out_name}" + (f"  (unbekannt und deshalb nicht im Namen: {', '.join(s['missing'])})" if s["missing"] else ""))
     if a.device:
         a.format = list(O.DEVICES)[["tv", "player", "mobile"].index(a.device)]
-    job = Job(match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, de_more=tuple(_version(x) for x in a.de_more), container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, manifest=a.manifest, channel_map=a.channel_map, azimuth=a.azimuth, dub_subs=a.dub_subs, trim=a.trim, keep_langs=a.keep_langs, gentle=a.gentle, restore=a.restore, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
+    job = Job(match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, de_more=tuple(_version(x) for x in a.de_more), container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, manifest=a.manifest, channel_map=a.channel_map, azimuth=a.azimuth, dub_subs=a.dub_subs, trim=a.trim, keep_langs=a.keep_langs, gentle=a.gentle, restore=a.restore, clearer=a.clearer, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
               fmt=a.format, channels=a.channels, bitrate=a.bitrate, mux_mkv=not a.no_mkv,
               speech_cuts=not a.no_speech, speech_ext_s=a.ext, whisper_model=a.whisper_model,
               deepl_key=a.deepl_key, ref_lang=a.ref_lang, adj_lang=a.adj_lang, track_names=a.track_names, err_mode=a.err_mode,
@@ -408,6 +411,28 @@ def repair(argv):
     except RuntimeError as e:
         print(str(e).splitlines()[0])
         return 1
+    return 0
+
+
+def surround(argv):
+    """dubsync --surround FILM.mkv [de] – aus der 5.1-Spur des Originals und der angepassten Stereo-Spur eine 5.1-Spur in der neuen Sprache bauen.
+    Der Film muss beide Spuren schon enthalten. Schreibt eine Kopie daneben, das Bild bleibt unverändert."""
+    from . import surround as SU
+    if len(argv) not in (1, 2) or not os.path.isfile(argv[0]):
+        print(surround.__doc__)
+        return 2
+    last = [""]
+
+    def say(f, t=""):
+        if t and t != last[0]:
+            last[0] = t
+            print(f"[{f * 100:3.0f}%] {t}", flush=True)
+    try:
+        r = SU.build(argv[0], argv[1] if len(argv) > 1 else "de", say=say)
+    except (RuntimeError, ValueError, OSError) as e:
+        print(str(e).splitlines()[0])
+        return 1
+    print(SU.told(r) + "\n" + r["out"])
     return 0
 
 
