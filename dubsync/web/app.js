@@ -891,6 +891,50 @@ function issueBox(d, where, changed) {
 }
 const openLeft = items => { const n = items.filter(d => d.id && d.level !== "Gut zu wissen" && ["open", "later"].includes(d.state)).length, all = items.filter(d => d.level !== "Gut zu wissen").length;
   return !all ? "" : n ? `${n} von ${all} Befunden offen` : "Alle Befunde durchgesehen"; };
+// Hör-Rundgang: alle offenen Stellen nacheinander, je sechs Sekunden mit Bild. Das Urteil landet gleich beim Befund
+function tour(items, load, mark, done) {
+  const stops = [];
+  for (const d of items) if (d.id && d.level !== "Gut zu wissen" && ["open", "later"].includes(d.state)) for (const [t] of (d.places || []).slice(0, 5)) if (!stops.some(s => s.d === d && Math.abs(s.t - t) < 5)) stops.push({ d, t });
+  if (!stops.length) return null;
+  const box = h("div", { className: "tour", tabIndex: -1, hidden: true }), start = h("button", { type: "button" }, stops.length === 1 ? "Offene Stelle durchhören" : `${stops.length} offene Stellen durchhören`);
+  let i = 0, no = 0, next = null;
+  const said = new Map(), video = h("video", { playsInline: true }), head = h("p", {}), note = h("p", { className: "soft", role: "status" });
+  const fetchClip = k => k < stops.length ? load(stops[k].t).catch(e => e) : null;
+  const show = async () => {
+    const my = ++no, s = stops[i];
+    head.replaceChildren(h("strong", {}, `${i + 1} von ${stops.length}`), `  ${clock(s.t)}  ${s.d.title}`);
+    note.textContent = "wird geladen …";
+    const b = await (next || fetchClip(i));
+    if (my !== no) return;
+    next = fetchClip(i + 1);                                    // die nächste Stelle schon holen
+    if (b instanceof Error) { note.textContent = b.message; return; }
+    URL.revokeObjectURL(video.src); video.src = URL.createObjectURL(b); note.textContent = "";
+    await video.play().catch(() => { note.textContent = "Zum Abspielen das Bild anklicken."; });
+  };
+  const end = () => { no++; next = null; video.pause(); box.hidden = true; start.hidden = false; done(); };
+  const step = attempt(async verdict => {
+    const s = stops[i], all = said.get(s.d) || { good: 0, bad: [] };
+    if (verdict === "good") all.good++; else if (verdict === "bad") all.bad.push(clock(s.t));
+    said.set(s.d, all);
+    if (i + 1 >= stops.length || stops[i + 1].d !== s.d) {       // letzter Halt dieses Befunds: Stand setzen
+      const n = stops.filter(x => x.d === s.d).length;
+      if (all.bad.length) { s.d.note = `Stimmt nicht bei ${all.bad.join(", ")}`; s.d.state = "later"; await mark(s.d, { state: "later", note: s.d.note }); }
+      else if (all.good === n) { s.d.state = "done"; await mark(s.d, { state: "done" }); }
+    }
+    if (++i >= stops.length) return end();
+    await show();
+  });
+  const again = () => { video.currentTime = 0; video.play().catch(() => {}); };
+  video.addEventListener("click", again);
+  box.append(head, video, note, h("div", { className: "row" }, h("button", { type: "button", onclick: () => step("good") }, "Gut (G)"), h("button", { type: "button", onclick: () => step("bad") }, "Schlecht (S)"),
+    h("button", { type: "button", onclick: () => step(null) }, "Weiter (W)"), h("button", { type: "button", onclick: again }, "Noch einmal (N)"), h("button", { type: "button", className: "quiet", onclick: end }, "Beenden (Esc)")));
+  box.addEventListener("keydown", e => {
+    const f = { g: () => step("good"), s: () => step("bad"), w: () => step(null), n: again, escape: end }[e.key.toLowerCase()];
+    if (f && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); f(); }
+  });
+  start.addEventListener("click", () => { start.hidden = true; box.hidden = false; i = 0; next = null; said.clear(); box.focus(); show(); });
+  return h("div", {}, start, box);
+}
 // Paket zum Weitergeben
 function handoff(where, sources) {
   const said = h("span", { className: "soft", role: "status" }), bar = h("progress", { max: 1, value: 0, className: "short", hidden: true });
@@ -915,7 +959,11 @@ function drawDoctor(r) {
     h("table", { className: "dr-parts" }, h("tbody", {}, ...r.parts.map(p => h("tr", {}, h("th", { scope: "row" }, p.name),
       h("td", { className: "light " + mark(p.points) }, p.points === null ? "–" : String(p.points)),
       h("td", {}, h("progress", { className: mark(p.points), max: 100, value: p.points || 0, "aria-hidden": "true" })), h("td", {}, p.text))))),
-    news, state, drStrip(r, play),
+    news, state,
+    r.can_repair ? h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: attempt(async () => { await post("repair"); await poll(); openMode("jobs"); }) }, "Beheben"),
+      h("span", { className: "soft" }, "Richtet die Synchronspur neu am Originalton aus und füllt Aussetzer. Der Film bleibt, das Ergebnis liegt daneben.")) : "",
+    tour(r.items, t => get("doctor_clip", { t: Math.max(0, t), which: r.dub, n: 6 }), (d, x) => post("issue", { issue: d.id, title: d.title, ...x }), () => drawDoctor(r)) || "",
+    drStrip(r, play),
     h("div", { className: "dr-body" }, box, r.items.length ? h("dl", { className: "diag" }, ...r.items.flatMap(d => [h("dt", {}, h("span", { className: "lv " + d.level.split(" ").pop() }, d.level), " ", d.title),
       h("dd", {}, d.places.length ? h("div", { className: "row places" }, ...d.places.slice(0, 14).map(([a]) => h("button", { type: "button", title: "Stelle abspielen", onclick: () => play(a) }, clock(a))),
         d.places.length > 14 ? h("span", { className: "soft" }, `und ${d.places.length - 14} weitere im Bericht`) : null) : null,
@@ -986,7 +1034,7 @@ $("vs-go").addEventListener("click", async () => {
 addEventListener("resize", () => drawRuler(Math.max(pick.en?.duration || 0, pick.de?.duration || 0)));
 
 // ---------------------------------------------------------------- Ansichten und Reiter
-const MODES = ["adapt", "jobs", "compare"];
+const MODES = ["adapt", "jobs", "compare", "collection"];
 function openMode(m) {
   document.body.dataset.mode = m;
   for (const x of MODES) $("mode-" + x).toggleAttribute("aria-current", false);
@@ -1016,6 +1064,7 @@ async function drawPast() {
         h("dl", { className: "diag" }, ...x.diag.flatMap(d => [h("dt", {}, h("span", { className: "lv " + d.level.split(" ").pop() }, d.level), " ", d.title),
           h("dd", {}, where(d), d.cause ? h("p", {}, "Ursache: " + d.cause) : null, d.advice ? h("p", {}, "Was tun: " + d.advice) : null, issueBox(d, { id: x.id }, count))]))) :
       x.hints?.length ? h("details", {}, h("summary", {}, x.hints.length === 1 ? "1 Hinweis" : `${x.hints.length} Hinweise`), h("ul", { className: "notes" }, ...x.hints.map(t => h("li", {}, t)))) : null,
+      x.there ? tour(x.diag, t => get("history_clip", { id: x.id, t: Math.max(0, t), which: "dub", n: 6 }), (d, m) => post("issue", { id: x.id, issue: d.id, title: d.title, ...m }), () => attempt(drawPast)()) : null,
       x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`),
       h("div", { className: "row" }, go("Abspielen", "file", x.there), go("Im Ordner zeigen", "folder", x.there),
         ...x.clip || !/\.mkv$/i.test(x.name) ? [] : [h("button", { type: "button", disabled: !x.there, onclick: () => { openMode("compare"); scrollTo({ top: 0 }); doctor(x.path); } }, "Doctor fragen")], ...x.clip ? [] : [go("Bericht öffnen", "report", x.has_report),
@@ -1118,6 +1167,27 @@ const cacheSize = attempt(async () => { $("cache-size").textContent = `Belegt: $
 $("cachebox").addEventListener("toggle", e => { if (e.currentTarget.open) cacheSize(); });
 $("cache-clear").addEventListener("click", attempt(async () => { await post("cache_clear"); cacheSize(); }));
 $("pause").addEventListener("click", attempt(async e => { await post("pause", { on: e.currentTarget.getAttribute("aria-pressed") !== "true" }); await poll(); }));
+
+// ---------------------------------------------------------------- Sammlung
+const CO = { archive: ["Diese Sprachen soll jeder Film haben (Kürzel, darf leer bleiben)", "Liest jede Datei ganz, das dauert bei großen Ordnern. Beim nächsten Mal zeigt sich, was sich verändert hat."],
+  catalog: ["Suchworte", "Durchsucht, was beim letzten „Bestand prüfen“ gefunden wurde."], doctor: ["", "Etwa eine halbe Minute je Film. Nennt Ausreißer und was schlechter wurde."],
+  same: ["", "Länge und Jahr grenzen ein, der Ton entscheidet."], matrix: ["", "Etwa 20 Sekunden je Paar, höchstens 40 Paare."], find: ["Gesuchter Satz", "Beim ersten Mal wird jeder Film mitgeschrieben, das dauert mehrere Minuten je Film. Danach geht es sofort."] };
+const coForm = () => { const [label, hint] = CO[$("co-what").value]; $("co-words").hidden = !label; $("co-label").textContent = label; $("co-hint").textContent = hint; $("co-second").hidden = $("co-what").value !== "matrix"; };
+$("co-what").addEventListener("change", () => { coForm(); $("co-text").value = ""; $("co-result").replaceChildren(); });
+coForm();
+$("co-stop").addEventListener("click", attempt(() => post("side_stop")));
+$("co-go").addEventListener("click", async () => {
+  const q = { what: $("co-what").value, folder: $("co-folder").value, folder2: $("co-folder2").value, text: $("co-text").value };
+  $("co-error").textContent = ""; $("co-result").replaceChildren(); $("co-text2").textContent = "Startet …";
+  $("co-go").disabled = true;
+  try {
+    let r;
+    if (q.what === "catalog") r = await post("collection", q);
+    else { $("co-busy").hidden = $("co-stop").hidden = false; r = await side("collection", q, $("co-bar"), $("co-text2")); }
+    $("co-result").replaceChildren(...r.lines.map(t => h("li", { className: t.startsWith("✗") || t.startsWith("Schlechter") ? "bad" : "" }, t)));
+  } catch (e) { $("co-error").textContent = e.message; }
+  $("co-go").disabled = false; $("co-busy").hidden = $("co-stop").hidden = true;
+});
 
 // ---------------------------------------------------------------- Laufend aktualisieren
 // Meldungen des Browsers: nur, wenn die Seite gerade nicht zu sehen ist

@@ -1747,7 +1747,7 @@ class App(tk.Tk):
                     log=lambda m: self.msgs.put(("log", m)), picture=pic)
                 rep = DO.write_report(r)
                 self.msgs.put(("ui", lambda: (messagebox.showinfo(APP, f"{r['name']}\n\n{r['total']} von 100, {r['grade']}\n\n" + "\n".join(
-                    f"{x['name']}: {'–' if x['points'] is None else x['points']}" for x in r["parts"]) + "\n\nDer Bericht öffnet sich jetzt.", parent=self), open_path(rep)), threading.Event(), {}))
+                    f"{x['name']}: {'–' if x['points'] is None else x['points']}" for x in r["parts"]) + "\n\nDer Bericht öffnet sich jetzt.", parent=self), open_path(rep), self._offer_repair(r)), threading.Event(), {}))
             except ff.Cancelled:
                 self.msgs.put(("log", "Prüfung abgebrochen."))
             except Exception as e:      # noqa: BLE001
@@ -1756,6 +1756,23 @@ class App(tk.Tk):
             self.msgs.put(("done",))
         self.worker = threading.Thread(target=work, daemon=True)
         self.worker.start()
+
+    def _offer_repair(self, r):
+        """Nach dem Dub Doctor: Was sich durch Neuausrichten beheben lässt, gleich einreihen."""
+        from . import repair as RP
+        todo = RP.fixable(r["items"])
+        if not todo or r["orig"] is None or not messagebox.askyesno(APP, "Das lässt sich vielleicht beheben:\n\n– " + "\n– ".join(todo[:6]) + "\n\nDie Synchronspur neu am Originalton ausrichten? Der Film "
+                                                                     "bleibt unverändert, das Ergebnis liegt daneben.", parent=self):
+            return
+        try:
+            job = RP.job(r["path"], r["items"], r["dub"], r["orig"])
+        except (RuntimeError, ValueError) as e:
+            messagebox.showerror(APP, str(e), parent=self)
+            return
+        iid = self.tree.insert("", "end", values=(job.label(), job.fmt, "wartet"))
+        self.jobs.append({"job": job, "iid": iid, "status": "wartet", "result": None})
+        self._keep_queue()
+        self.msgs.put(("log", f"In die Warteschlange gestellt: {job.out_name}. Zum Beginnen auf „Start“ klicken."))
 
     def _rate(self):
         """Tonspuren einer oder mehrerer Dateien bewerten, die beste zuerst."""
@@ -2488,13 +2505,14 @@ class App(tk.Tk):
             self.msgs.put(("start", time.time()))
             self.msgs.put(("log", f"\n=== {j['job'].label()} ==="))
             try:
+                from . import store as ST
+                j["job"]._season = ST.season_ratio(j["job"])
                 res = run_job(j["job"], lambda m: self.msgs.put(("log", m)),
                               lambda d, k=done, n=n_jobs: self.msgs.put(("prog", d, k, n)),
                               debug=lambda m: self.msgs.put(("dbg", m)),
                               ask=lambda q: self._ui_call(lambda: messagebox.askyesno(APP, q)),
                               review=lambda data: self._ui_call(lambda: self._review(data)))
                 j["result"] = res
-                from . import store as ST
                 ST.add_history(j["job"], res, time.time() - j["started"])
                 col = (res.get("ampel") or ("", ""))[0]
                 if not j["job"].clip:

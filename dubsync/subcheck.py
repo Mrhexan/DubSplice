@@ -109,6 +109,7 @@ def fit_files(film, paths, rel=0, progress=lambda f, t="": None):
         progress(0.85 + 0.15 * n / len(paths), "Untertitel werden verglichen")
         cues = O.parse_srt(O.read_text_file(p))
         fit = SS.align(cues, v, CT.HZ)
+        fit = SS.align_cut(cues, v, CT.HZ, fit) or fit
         r = dict(path=p, name=os.path.basename(p), text=SS.words(fit), out="", score=fit["score"] if fit and fit["sure"] else None, now=fit["now"] if fit else None)
         fixed = cues
         if fit and fit["sure"] and r["text"] != "Die Untertitel passen zum Film.":

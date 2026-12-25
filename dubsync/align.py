@@ -41,9 +41,23 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
     r = Fraction(forced_ratio) if forced_ratio else Fraction(1)
     tname = "manuell verfeinert" if forced_ratio else "keine"
     T.begin("de", "Ton wird dekodiert und analysiert")
-    CG, FGf, G_dur = load_de(r, T.part(0, 0.5))
-    maxshift = int(max(job.maxshift_min * 60, abs(E_dur - G_dur) + 120) * A.FPS)
-    if forced_ratio is None and job.tempo_auto:
+    known = getattr(job, "_season", None) if forced_ratio is None and job.tempo_auto else None
+    if known and Fraction(known) != 1:                      # frühere Folgen liefen so: gleich so lesen, aber gegenprüfen
+        r = Fraction(known)
+        CG, FGf, G_dur = load_de(r, T.part(0, 1, "Spur wird im Tempo der übrigen Folgen gelesen"))
+        maxshift = int(max(job.maxshift_min * 60, abs(E_dur - G_dur) + 120) * A.FPS)
+        if A.pair_verdict(*A.pair_score(CE, CG, maxshift)) == "same":
+            tname = "wie die übrigen Folgen"
+            log(f"Tempo wie bei den übrigen Folgen (Faktor {float(r):.6f}), am Ton bestätigt.")
+        else:
+            log("Diese Folge läuft anders als die übrigen, das Tempo wird neu bestimmt.")
+            known, r = None, Fraction(1)
+    else:
+        known = None
+    if not known:
+        CG, FGf, G_dur = load_de(r, T.part(0, 0.5))
+        maxshift = int(max(job.maxshift_min * 60, abs(E_dur - G_dur) + 120) * A.FPS)
+    if forced_ratio is None and job.tempo_auto and not known:
         T.update(0.5, "Tempo (PAL) wird geprüft")
         r, tname = A.detect_tempo(CE, CG, maxshift, log, hint=getattr(job, "_fps_hint", None))
         if r != 1:

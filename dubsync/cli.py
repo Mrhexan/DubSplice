@@ -30,6 +30,8 @@ def main(argv=None):
         return listen(argv[0], argv[1:])
     if argv and argv[0] == "--doctor-folder":
         return doctor_folder(argv[1:])
+    if argv and argv[0] == "--repair":
+        return repair(argv[1:])
     if argv and argv[0] == "--golden":
         return golden(argv[1:])
     if argv and argv[0] in ("--archive", "--fit-matrix", "--same-films", "--catalog", "--check-tools", "--backup", "--restore-backup"):
@@ -272,6 +274,26 @@ def listen(what, argv):
         else:
             print(listen.__doc__)
             return 2
+    except RuntimeError as e:
+        print(str(e).splitlines()[0])
+        return 1
+    return 0
+
+
+def repair(argv):
+    """dubsync --repair FILM – Synchronspur eines fertigen Films neu am Originalton ausrichten. Das Ergebnis liegt daneben."""
+    from . import doctor as DO, repair as RP
+    if len(argv) != 1 or not os.path.isfile(argv[0]):
+        print("Aufruf: --repair FILM")
+        return 2
+    try:
+        r = DO.check(argv[0])
+        todo = RP.fixable(r["items"])
+        print("\n".join(["Das lässt sich vielleicht beheben:"] + [f"  {t}" for t in todo] if todo else ["Nichts gefunden, was sich durch Neuausrichten beheben lässt."]))
+        if not todo:
+            return 0
+        out = run_job(RP.job(argv[0], r["items"], r["dub"], r["orig"], review=False), print, lambda d: None)
+        print(f"Vorher {r['total']}, nachher {DO.check(out['output'])['total']} von 100: {out['output']}")
     except RuntimeError as e:
         print(str(e).splitlines()[0])
         return 1

@@ -105,6 +105,22 @@ class Rhythmus(Fall):
             k = len(back) // 2
             self.assertAlmostEqual(back[k][0], [c for c in cues if c[0] >= 0][len(cues) - len(back) + k][0], delta=0.4)
 
+    def test_anderer_schnitt(self):
+        """Dem Film, zu dem die Untertitel gehören, fehlt eine Szene, später hat er eine mehr."""
+        for seed in (1, 2, 3):
+            cues, v = self.talk(2400, seed)
+            sub = [(a - k, b - k, x) for a, b, x in cues for k in [0 if a < 900 else 40 if a < 1700 else 28] if not 900 <= a < 940]
+            fit = SS.align_cut(sub, v, CT.HZ, SS.align(sub, v, CT.HZ))
+            self.assertEqual([round(s) for _, s in fit["parts"]], [0, 40, 28])
+            self.assertIn("3 Abschnitte", SS.words(fit))
+            true = np.array([a for a, *_ in cues if not 900 <= a < 940])
+            back = SS.corrected(sub, fit)
+            self.assertGreater(np.mean([np.abs(true - a).min() < 0.5 for a, *_ in back]), 0.97)
+            self.assertTrue(all(x[0] <= y[0] for x, y in zip(back, back[1:])))
+            self.assertIsNone(SS.align_cut(cues, v, CT.HZ, SS.align(cues, v, CT.HZ)))                       # passt schon: nichts erfinden
+            _, other = self.talk(2400, seed + 50)
+            self.assertIsNone(SS.align_cut(cues, other, CT.HZ, SS.align(cues, other, CT.HZ)))
+
     def test_fremde_untertitel(self):
         cues, _ = self.talk(seed=1)
         _, v = self.talk(seed=2)

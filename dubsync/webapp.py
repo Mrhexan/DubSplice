@@ -7,6 +7,7 @@ import dataclasses
 import hmac
 import json
 import os
+import re
 import secrets
 import string
 import subprocess
@@ -21,7 +22,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import anchor as AN, branding as B, cache as CA, clip as CL, compare as CP, control as CT, diagnose as DG, doctor as DO, dvd as D, ff, handoff as HO, issues as IS, library as LI, mac as M, markers as MK, output as O, quality as QL, release as RL, restore as RS, spectrum as SX, store as ST, subcheck as SK, subsync as SS, techinfo as TI, translate as TR
+from . import anchor as AN, archive as AR, branding as B, cache as CA, clip as CL, compare as CP, control as CT, diagnose as DG, doctor as DO, dvd as D, ff, handoff as HO, issues as IS, library as LI, mac as M, markers as MK, output as O, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, store as ST, subcheck as SK, subsync as SS, techinfo as TI, transcript as TS, translate as TR
 from .jobs import channel_filter
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
 from .version import VERSION
@@ -573,9 +574,62 @@ class Queue:
         def run(P):
             r = self.checked = DO.check(p, progress=P, log=self.say, picture=picture)
             r["changes"] = IS.changes(p, r["items"], r["total"])
-            return dict({k: r[k] for k in ("changes", "name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes", "tracks", "dub")},
+            return dict({k: r[k] for k in ("changes", "name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes", "tracks", "dub")}, can_repair=bool(r["orig"] is not None and RP.fixable(r["items"])),
                         items=[dict(level=DG.NAMES[x["level"]], title=x["title"], cause=x["cause"], advice=x["advice"], places=x["places"], **{k: x[k] for k in ("id", "state", "note")}) for x in IS.annotate(p, r["items"])])
         self._side_start("Dub Doctor", run)
+
+    def repair(self):
+        """Den zuletzt geprüften Film als Auftrag zum Reparieren einreihen."""
+        r = self._checked()
+        try:
+            job = RP.job(r["path"], r["items"], r["dub"], r["orig"], review=True)
+        except (RuntimeError, ValueError) as e:
+            raise Problem(str(e)) from None
+        return dict(id=self.add(None, job=job), name=job.out_name)
+
+    def collection_start(self, q):
+        """Werkzeuge für ganze Ordner: Bestand prüfen, Klang prüfen, Doppelte, Zuordnung, Satz suchen."""
+        what, a = q.get("what"), os.path.abspath(os.path.expanduser(str(q.get("folder") or "")))
+        if not q.get("folder") or not os.path.isdir(a):
+            raise Problem("Wähle zuerst einen Ordner.")
+        if what == "catalog":
+            try:
+                return dict(lines=AR.catalog(a, str(q.get("text") or "")))
+            except ValueError:
+                raise Problem("Dieser Ordner wurde noch nicht geprüft. Wähle zuerst „Bestand prüfen“.") from None
+        b = os.path.abspath(os.path.expanduser(str(q.get("folder2") or "")))
+        text = str(q.get("text") or "").strip()
+        langs = [x for x in text.replace(" ", "").split(",") if x]
+        if what == "archive" and any(x not in TR.BY_CODE for x in langs):
+            raise Problem("Sprachen bitte als Kürzel mit Komma, zum Beispiel de,en.")
+        if what == "matrix" and (not q.get("folder2") or not os.path.isdir(b)):
+            raise Problem("Wähle auch den Ordner mit den Tonquellen.")
+        if what == "find" and len(text) < 3:
+            raise Problem("Gib den Satz ein, den du suchst.")
+
+        def run(P):
+            def say(t):                              # „[3/12] Name“
+                m = re.match(r"\[(\d+)/(\d+)\] (.*)", t)
+                if m:
+                    P((int(m[1]) - 1) / max(1, int(m[2])), f"{m[1]} von {m[2]}: {m[3]}")
+            pair = lambda r, s: check_pair(r, 0, s, 0)
+            if what == "archive":
+                return AR.inspect(a, say, langs)
+            if what == "doctor":
+                return DO.many(a, lambda n, k, name: say(f"[{n}/{k}] {name}"))
+            if what == "same":
+                return AR.duplicates(a, pair, say)
+            if what == "matrix":
+                return AR.matrix(AR.media(a), AR.media(b), pair, say)
+            hits, fs = [], LI.films(a)
+            for n, f in enumerate(fs, 1):
+                say(f"[{n}/{len(fs)}] {os.path.basename(f)}")
+                hits += TS.search([f], text)
+            return [f"{ff.fmt_time(t, ms=False)}  {os.path.relpath(p, a)}, Tonspur {k + 1} ({s * 100:.0f} %): {line}" for s, p, k, t, line in sorted(hits, reverse=True)[:50]] or ["Nichts gefunden."]
+        if what not in ("archive", "doctor", "same", "matrix", "find"):
+            raise Problem("Dieses Werkzeug gibt es nicht.")
+        self._side_start("Sammlung", lambda P: dict(lines=run(P)))
+        return dict(started=True)
 
     def subs_start(self, film, paths):
         """Untertitel-Dateien an einem Film ausrichten und prüfen."""
@@ -701,6 +755,7 @@ class Queue:
                 j["progress"] = d
         upd = {}
         try:
+            j["_job"]._season = ST.season_ratio(j["_job"])
             r = run_job(j["_job"], self.say, progress, ask=lambda q: self._wait(kind="ask", job=j["id"], text=q),
                         review=lambda data: self._review(j, data))
             res = r["res"]
@@ -1429,7 +1484,7 @@ def _ear(q):
     if not abs(s) <= 2000:
         raise Problem("Der Versatz darf höchstens 2000 ms betragen.")
     c = str(q.get("ch") or "")
-    return dict(shift=s / 1000, ch=int(c) if c.isdigit() else None)
+    return dict(shift=s / 1000, ch=int(c) if c.isdigit() else None, length=min(10.0, max(2.0, float(q.get("n") or 10))))
 
 
 def _past(q):
@@ -1532,6 +1587,8 @@ ROUTES = {
     ("GET", "lane"): lambda s, q: s.queue.lane(q),
     ("POST", "issue"): lambda s, q: _issue(s, q),
     ("POST", "handoff"): lambda s, q: s.queue.handoff_start(q),
+    ("POST", "repair"): lambda s, q: s.queue.repair(),
+    ("POST", "collection"): lambda s, q: s.queue.collection_start(q),
     ("POST", "subs"): lambda s, q: s.queue.subs_start(q.get("film"), q.get("paths")),
     ("POST", "anchor_drop"): lambda s, q: s.queue.anchor_drop(q.get("a")),
     ("POST", "move"): lambda s, q: s.queue.move(q["cut"], q.get("t")),

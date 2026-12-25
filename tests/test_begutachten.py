@@ -7,7 +7,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import SR, Fall, ffmpeg, film, job, movie, rich_file, run, write
-from dubsync import anchor as AN, archive as AR, control as CT, ff, golden as GO, handoff as HO, issues as IS, jobs as JB, manifest as MF, store as ST, subcheck as SK, trackrules as TRR, webapp as WA
+from dubsync import anchor as AN, archive as AR, control as CT, doctor as DO, ff, golden as GO, handoff as HO, issues as IS, jobs as JB, manifest as MF, repair as RP, store as ST, subcheck as SK, trackrules as TRR, webapp as WA
 
 
 def item(title, level=1, places=((10.0, 12.0),)):
@@ -313,6 +313,73 @@ class Archiv(Daten):
         ST.drop_profile("Mein")
         self.assertEqual(AR.restore(z), ["profile.json"])
         self.assertIn("Mein", ST.profiles())
+
+
+class Reparieren(Daten):
+    def test_versatz_und_aussetzer(self):
+        en, de = film(5)
+        late = np.concatenate([de[:60 * SR], np.zeros(int(0.35 * SR), np.float32), de[60 * SR:]])[:len(de)]           # ab einer Minute 350 ms zu spät
+        late[100 * SR:103 * SR] = 0
+        a = movie(self.path("bild.mkv"), en, 4)
+        f = self.path("Film (1990).mkv")
+        ffmpeg("-i", write(self.path("d.flac"), late), "-i", a, "-map", "1:v", "-map", "1:a", "-map", "0:a", "-c", "copy", "-metadata:s:a:0", "language=eng", "-metadata:s:a:0", "title=Original",
+               "-metadata:s:a:1", "language=ger", "-metadata:s:a:1", "title=Synchron", "-disposition:a:0", "0", "-disposition:a:1", "default", f)
+        with open(f, "rb") as g:
+            before = g.read()
+        items = [dict(item("An einer Stelle liegt der Ton daneben, bis zu 350 ms"), level=2)]
+        self.assertEqual(len(RP.fixable(items)), 1)
+        j = RP.job(f, items)
+        self.assertEqual((j.en_track, j.de_track, j.video_match, j.out_name), (0, 1, False, "Film (1990) (repariert)"))
+        j.review = j.dialog_check = j.speech_cuts = j.previews = False
+        r, _ = run(j)
+        i = ff.probe(r["output"])
+        self.assertEqual([(x["title"], x["lang"], x["default"]) for x in i["audio"]], [("Original", "eng", False), ("Synchron", "ger", True)])
+        D, O = (ff.read_all_mono(r["output"], k, 8000) for k in (1, 0))
+        good = DO._agree(DO._offsets(D, O, 150.0, lambda f: None))
+        self.assertTrue(good)
+        self.assertLess(max(abs(o) for _, _, o, _ in good), 0.045)
+        self.assertGreater(np.abs(D[int(100.5 * 8000):int(102.5 * 8000)]).max(), 0.01)                  # der Aussetzer ist gefüllt
+        with open(f, "rb") as g:
+            self.assertEqual(g.read(), before)
+        ffmpeg("-i", f, "-map", "0:v", "-map", "0:a:1", "-c", "copy", self.path("eine.mkv"))
+        self.assertRaises(RuntimeError, RP.job, self.path("eine.mkv"))
+
+
+class Staffel(Daten):
+    def test_tempo_der_uebrigen_folgen(self):
+        en, de = film(6)
+        en, de = en[:100 * SR], de[:100 * SR]
+        for d in ("ref", "adj", "out"):
+            os.makedirs(self.path(d))
+        jobs = []
+        for n in (1, 2, 3):
+            write(self.path("ref", f"Serie S01E0{n}.flac"), en)
+            ffmpeg("-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "pipe:0", "-af", f"asetrate={SR * (25 / (24000 / 1001) if n < 3 else 1)},aresample={SR}", self.path("adj", f"Serie S01E0{n}.flac"), data=np.asarray(de, np.float32).tobytes())
+            jobs.append(job(self.path("ref", f"Serie S01E0{n}.flac"), self.path("adj", f"Serie S01E0{n}.flac"), self.path("out"), out_name=f"S01E0{n}", save_project=True))
+        self.assertIsNone(ST.season_ratio(jobs[0]))
+        r, _ = run(jobs[0])
+        ST.add_history(jobs[0], r, 10)
+        self.assertAlmostEqual(eval(ST.season_ratio(jobs[1])), 25 / (24000 / 1001), delta=2e-4)
+        for k, words in ((1, "am Ton bestätigt"), (2, "läuft anders als die übrigen")):              # die dritte Folge läuft in normalem Tempo
+            jobs[k]._season = ST.season_ratio(jobs[k])
+            r, log = run(jobs[k])
+            self.assertIn(words, "\n".join(log))
+            self.assertAlmostEqual(float(r["res"]["ratio"]), 25 / (24000 / 1001) if k == 1 else 1.0, delta=2e-4)
+
+
+class Sammlung(Daten):
+    def test_werkzeuge_im_browser(self):
+        q = WA.Queue()
+        self.addCleanup(lambda: q.side_worker.join(30))
+        d = self.path("filme")
+        os.makedirs(d)
+        ffmpeg("-f", "lavfi", "-i", "testsrc=s=160x120:d=4:r=25", "-f", "lavfi", "-i", "sine=d=4", "-c:v", "libx264", "-metadata:s:a:0", "language=eng", os.path.join(d, "Film.mkv"))
+        for bad in (dict(what="archive"), dict(what="catalog", folder=d), dict(what="matrix", folder=d), dict(what="find", folder=d, text="x"), dict(what="archive", folder=d, text="xx"), dict(what="egal", folder=d)):
+            self.assertRaises(WA.Problem, q.collection_start, bad)
+        q.collection_start(dict(what="archive", folder=d, text="de"))
+        q.side_worker.join(30)
+        self.assertIn("Deutsch fehlt", "\n".join(q.side_state()["result"]["lines"]))
+        self.assertIn("Film.mkv", q.collection_start(dict(what="catalog", folder=d))["lines"][0])
 
 
 class Beenden(Fall):

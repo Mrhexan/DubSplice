@@ -10,6 +10,7 @@ import time
 
 from . import branding as B, ff, library as LI, output as O
 from .pipeline import Job
+from .season import episode_key
 
 MAX_HISTORY = 300
 
@@ -137,6 +138,29 @@ def pace():
     """Rechenzeit je Sekunde Film, Mitte der letzten Aufträge. None ohne Erfahrung."""
     x = sorted(e["secs"] / e["dur"] for e in _read("verlauf.json")[:15] if not e.get("clip") and e.get("dur", 0) > 600 and e.get("secs", 0) > 60)
     return x[len(x) // 2] if x else None
+
+
+def season_ratio(job):
+    """Tempo, mit dem frühere Folgen derselben beiden Ordner liefen, als „Zähler/Nenner“. None, wenn es keine gibt oder sie sich widersprechen."""
+    where = lambda *p: [os.path.normcase(os.path.dirname(os.path.abspath(x))) for x in p]
+    if episode_key(job.en_path) is None or episode_key(job.de_path) is None or job.project_file:
+        return None
+    got = []
+    for e in _read("verlauf.json"):
+        if len(got) == 3:
+            break
+        if e.get("clip") or e.get("light") == "rot" or episode_key(str(e.get("ref"))) is None or not os.path.isfile(e.get("project") or ""):
+            continue
+        try:
+            with open(e["project"], encoding="utf-8") as f:
+                d = json.load(f)
+            if where(d["job"]["en_path"], d["job"]["de_path"]) == where(job.en_path, job.de_path):
+                got.append(tuple(d["ratio"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    if not got or max(a / b for a, b in got) - min(a / b for a, b in got) > 5e-4:
+        return None
+    return f"{got[0][0]}/{got[0][1]}"
 
 
 def drop_history(hid):

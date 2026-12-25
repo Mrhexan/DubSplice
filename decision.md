@@ -249,6 +249,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** „Hier immer das Original“ sollte eine zweite Fassung oder ein neuer Vorschlag nicht wieder überschreiben.
 - **Entscheidung:** Es ist eine Zuordnung ohne Versatz und benutzt denselben Weg wie „Satz suchen“. Damit ist sie geschützt und einzeln zurücknehmbar.
 
+### 41. Reparieren ist ein gewöhnlicher Auftrag
+25.12.2026
+- **Lage:** Der Dub Doctor fand Fehler, beheben konnte er sie nicht.
+- **Entscheidung:** Referenz und anzupassende Fassung sind zwei Spuren derselben Datei. Das Bild ist dabei ausgeschaltet: Es ist für beide dasselbe und würde jeden Versatz für richtig halten.
+- **Preis:** Die Synchronspur wird neu kodiert, wenn etwas zu schneiden ist.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

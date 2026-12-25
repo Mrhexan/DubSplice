@@ -52,7 +52,7 @@ summary { cursor: pointer; width: fit-content; }
 .top nav button.needs #jobs-state { background: var(--pen); color: var(--on-pen); border-radius: 3px; padding: .1rem .45rem; margin-left: .45rem; }
 #quit { margin-left: auto; }
 #banner { background: var(--sheet); border: 2px solid var(--bad); border-radius: 3px; padding: .75rem 1rem; margin: 1rem var(--side); }
-body:not([data-mode=adapt]) .adapt, body:not([data-mode=compare]) .versus, body:not([data-mode=jobs]) .jobs { display: none !important; }
+body:not([data-mode=adapt]) .adapt, body:not([data-mode=compare]) .versus, body:not([data-mode=collection]) .collection, body:not([data-mode=jobs]) .jobs { display: none !important; }
 
 /* ---------------------------------------------------------------- Der Tisch: läuft bis an den rechten Rand */
 .table { background: var(--bed); padding: 1.25rem 0 1rem var(--side); display: grid; gap: .9rem; }
@@ -214,7 +214,7 @@ pre { background: var(--sheet); border-radius: 4px; padding: 1rem; margin: 0; ma
 @media (max-width: 64rem) { #past > li { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------------------------------------------------------------- Vergleichen */
-.versus { margin: 1.75rem var(--side) 4rem; display: grid; gap: 1rem; background: var(--sheet); border-radius: 3px; padding: 1.5rem; }
+.versus, .collection { margin: 1.75rem var(--side) 4rem; display: grid; gap: 1rem; background: var(--sheet); border-radius: 3px; padding: 1.5rem; }
 #vs-result, #dr-result { display: grid; gap: .75rem; }
 #dr-result:empty { display: none; }
 #dr-result h3 { overflow-wrap: anywhere; }
@@ -277,7 +277,7 @@ dialog::backdrop { background: rgb(13 20 17 / .65); }
   .clip span { display: none; }
   .clip button { padding-inline: .7rem; }
   .grid, .shots, .anchor-grid { grid-template-columns: minmax(0, 1fr); }
-  .sheet, .panel, .versus, #jobs > li, #past > li { padding: 1rem 1.25rem; }
+  .sheet, .panel, .versus, .collection, #jobs > li, #past > li { padding: 1rem 1.25rem; }
   .top { padding-top: .6rem; } .top nav { margin-left: -1rem; order: 3; width: 100%; min-height: 3rem; }
   #tracks > li { grid-template-columns: auto minmax(0, 1fr) auto; }
   #tracks > li > input[type=text], #tracks > li > select, #tracks .flags { grid-column: 2 / 4; }
@@ -309,4 +309,7 @@ input[type=password] { min-height: 2.375rem; border-radius: 3px; border: 1px sol
 .tl-sel { fill: var(--pen); opacity: .28; } .tl-check { fill: none; stroke: var(--pen); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; } .tl-own { fill: var(--pen); }
 .tlbox[open] { display: grid; gap: .75rem; } .tlbox > :not(summary) { margin-top: .75rem; } .tlbox .row input { width: 7rem; }
 .issue { margin: .4rem 0; } .issue select { width: auto; } .issue input { flex: 1 1 14rem; max-width: 30rem; }
+.collection h2 + p { margin: 0; }
 .versus .row > select, .jobs .row select { width: auto; }
+.lines { display: grid; gap: .35rem; white-space: pre-wrap; overflow-wrap: anywhere; } .lines .bad { color: var(--bad); }
+.tour { display: grid; gap: .6rem; margin: .5rem 0; padding: 1rem; border: 2px solid var(--pen); border-radius: 3px; } .tour video { width: 100%; max-width: 40rem; background: #000; cursor: pointer; }

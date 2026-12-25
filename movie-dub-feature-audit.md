@@ -1,7 +1,7 @@
 # Movie Dub Tool: Feature-Ideen und Bestandsaufnahme
 
 **Status:** *Implementiert* = mit der Bedienung verbunden und gelaufen. *Teilweise* = ein Teil geht, das Fehlende steht dabei. *Nicht implementiert* = im Code nichts Passendes gefunden.
-Die neuen Ideen (Teil A und C bis J) sind am Code nachgesehen und, wo sie dasselbe meinen, zusammengefasst. Teil B ist der ursprüngliche Katalog.
+Die neuen Ideen (Teil A und C bis K) sind am Code nachgesehen und, wo sie dasselbe meinen, zusammengefasst. Teil B ist der ursprüngliche Katalog.
 
 ## Übersicht
 
@@ -16,6 +16,7 @@ Die neuen Ideen (Teil A und C bis J) sind am Code nachgesehen und, wo sie dassel
 | Teil H, kontrollierter Arbeitsablauf (27) | 25 | 0 | 2 | – |
 | Teil I, eigene Sammlung prüfen (8) | 6 | 0 | 2 | – |
 | Teil J, Werkzeuge für Erfahrene (16) | 13 | 0 | 3 | – |
+| Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -369,6 +370,18 @@ Neu aufgenommen am 25.12.2026. **Schon vorhanden** sind daraus: PAL-Tempo und Bi
 | Datenbank für Szenen, Fassungen, Hintergrundgeräusche, Quellen | Nicht implementiert | – | Bewusst nicht: Verglichen wird direkt an den Dateien. Pflege ohne spürbaren Gewinn | nein |
 | Klingt dieselbe Stimme innerhalb einer Szene anders? (Voice Consistency) | Nicht implementiert | scenes.py timbre_changes | Bewusst nicht je Stimme: Dafür bräuchte es ein Stimmenmodell. Klangwechsel der Spur werden gemeldet | nein |
 | Aufträge nach freier CPU, GPU und Speicher verteilen (Scheduler) | Nicht implementiert | ff.py set_gentle | Bewusst nicht: Ein Auftrag nutzt den Rechner schon aus. Rücksicht auf andere Programme gibt es | nein |
+
+## Teil K: Beheben statt nur finden
+
+Neu aufgenommen am 25.12.2026.
+
+| Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
+|---|---|---|---|---|
+| Fertigen Film reparieren (Dub Doctor → Beheben) | Implementiert | repair.py; webapp.py repair; cli.py --repair; Test: tests/test_begutachten.py | Ein Knopf im Browser, eine Frage in der App. Richtet am Originalton derselben Datei neu aus, das Original bleibt | – |
+| Hör-Rundgang durch alle offenen Stellen | Implementiert | web/app.js tour | Je 6 Sekunden mit Bild, Tasten G, S, W. Nur im Browser | – |
+| Sammlung im Browser | Implementiert | web/index.html, webapp.py collection_start; Test: tests/test_begutachten.py | Bestand, Suche, Dub Doctor für Ordner, Doppelte, Zuordnung, Satz finden | – |
+| Untertitel mit anderem Schnitt abschnittsweise ausrichten | Implementiert | subsync.py pieces, align_cut; Test: tests/test_untertitel.py | Findet Sprünge am Sprechrhythmus. Nur an nachgebildeten Untertiteln geprüft | – |
+| Wissen aus früheren Folgen einer Staffel nutzen | Implementiert | store.py season_ratio, align.py _analyze; Test: tests/test_begutachten.py | Das Tempo, mit Gegenprobe am Ton. Versatz und Vorspann bestimmt jede Folge selbst, das kostet kaum Zeit | – |
 
 ## Teil B: Bisheriger Katalog
 

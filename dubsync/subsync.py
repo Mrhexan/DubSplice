@@ -110,7 +110,87 @@ def align(cues, voice, voice_hz, reach=120.0):
     return dict(shift=round(best[2], 1), tempo=best[1], score=round(best[0], 3), now=round(now, 3), sure=best[0] >= 0.25 and best[0] >= second + 0.08)
 
 
+JUMP, PART = 14.0, 20        # so viele Sekunden mehr Übereinstimmung muss ein Sprung bringen; so viele Zeilen braucht ein Abschnitt
+
+
+def pieces(cues, voice, voice_hz, tempo=1.0, reach=300.0):
+    """Untertitel zu einem anderen Schnitt: Versatz abschnittsweise bestimmen. Rückgabe: [(erste Zeile, Versatz)], ein Eintrag heißt: kein Sprung.
+
+    Für jede Zeile und jeden Versatz zählt, wie viel dort gesprochen wird, und dagegen, wie viel in der Pause davor. Der beste Weg durch alle
+    Zeilen darf den Versatz wechseln, jeder Wechsel kostet aber JUMP."""
+    k = voice_hz / HZ
+    n = int(len(voice) / k)
+    v = (np.asarray(voice)[np.minimum((np.arange(n) * k + k / 2).astype(int), len(voice) - 1)] > 0.5).astype(np.float32) * 2 - 1
+    c = np.concatenate([[0.0], np.cumsum(v)])
+    m = int(reach * HZ)
+    lags = np.arange(-m, m + 1)
+
+    def talk(a, b):                             # Summe der Sprechwerte zwischen a und b für jeden Versatz
+        i, j = np.clip(np.round(a * HZ).astype(int) + lags, 0, n), np.clip(np.round(b * HZ).astype(int) + lags, 0, n)
+        return (c[j] - c[i]) / HZ
+    score, back = np.zeros(len(lags), np.float32), np.zeros((len(cues), 1), np.int32)
+    stay = np.ones((len(cues), len(lags)), bool)
+    end = 0.0
+    for i, (a, b, *_) in enumerate(cues):
+        a, b = a * tempo, min(b, a + 6) * tempo
+        top = int(score.argmax())
+        back[i, 0] = top
+        jump = score[top] - JUMP
+        stay[i] = score >= jump
+        score = np.maximum(score, jump) + talk(np.float64(a), np.float64(b)).astype(np.float32)
+        gap = max(end, a - 4)
+        if a - gap > 0.2:
+            score -= talk(np.float64(gap), np.float64(a)).astype(np.float32)
+        end = max(end, b)
+    s, way = int(score.argmax()), []
+    for i in range(len(cues) - 1, -1, -1):
+        way.append(s)
+        if not stay[i, s]:
+            s = int(back[i, 0])
+    way = way[::-1]
+    out = [(0, way[0])]
+    for i, s in enumerate(way):
+        if abs(s - out[-1][1]) > 2:
+            out.append((i, s))
+    keep = [x for x, y in zip(out, [i for i, _ in out[1:]] + [len(cues)]) if y - x[0] >= PART]         # kurze Abschnitte sind Zufall
+    return [(0 if j == 0 else i, round(lags[s] / HZ, 1)) for j, (i, s) in enumerate(keep)] or [(0, round(float(lags[out[0][1]]) / HZ, 1))]
+
+
+def _agree(cues, voice, voice_hz):
+    """Übereinstimmung fertiger Untertitel mit der Sprache, −1 bis 1"""
+    k = voice_hz / HZ
+    n = int(len(voice) / k)
+    v = (np.asarray(voice)[np.minimum((np.arange(n) * k + k / 2).astype(int), len(voice) - 1)] > 0.5).astype(np.float32)
+    x = _track(cues, n)
+    return float(np.corrcoef(v, x)[0, 1]) if v.std() > 0 and x.std() > 0 else 0.0
+
+
+def align_cut(cues, voice, voice_hz, fit=None):
+    """Wie align, aber mit Sprüngen in der Mitte. Rückgabe wie align mit parts=[(erste Zeile, Versatz)], oder None, wenn Sprünge nichts bringen."""
+    if len(cues) < 2 * PART:
+        return None
+    base = _agree(corrected(cues, fit), voice, voice_hz) if fit and fit["sure"] else 0.0
+    best = None
+    for tempo in (fit["tempo"],) if fit and fit["sure"] else TEMPI[:5]:
+        p = pieces(cues, voice, voice_hz, tempo)
+        f = dict(tempo=tempo, shift=p[0][1], parts=p, now=fit["now"] if fit else 0.0, sure=True)
+        f["score"] = round(_agree(corrected(cues, f), voice, voice_hz), 3)
+        if best is None or f["score"] > best["score"]:
+            best = f
+    return best if len(best["parts"]) > 1 and best["score"] >= max(0.45, base + 0.05) else None
+
+
 def corrected(cues, fit):
+    if fit.get("parts"):
+        out, p = [], fit["parts"]
+        for (i, s), j in zip(p, [x for x, _ in p[1:]] + [len(cues)]):
+            for a, b, *rest in cues[i:j]:
+                a, b = a * fit["tempo"] + s, b * fit["tempo"] + s
+                if out and a < out[-1][0]:                  # gehört zu einer Szene, die es im Film nicht gibt
+                    continue
+                if b > 0:
+                    out.append((max(0.0, a), b, *rest))
+        return [(a, min(b, max(a + 0.3, z[0])) if z else b, *rest) for (a, b, *rest), z in zip(out, out[1:] + [None])]
     return [(max(0.0, a * fit["tempo"] + fit["shift"]), b * fit["tempo"] + fit["shift"], *rest) for a, b, *rest in cues if b * fit["tempo"] + fit["shift"] > 0]
 
 
@@ -120,6 +200,8 @@ def words(fit):
         return "Zu wenig Sprache oder Untertitel für einen Vergleich."
     if not fit["sure"]:
         return "Die Untertitel passen nicht erkennbar zum Film."
+    if fit.get("parts"):
+        return f"Die Untertitel gehören zu einem anderen Schnitt: {len(fit['parts'])} Abschnitte mit eigenem Versatz (" + ", ".join(f"{s:+.1f} s".replace(".", ",") for _, s in fit["parts"][:6]) + ")."
     if abs(fit["shift"]) < 0.35 and fit["tempo"] == 1.0:
         return "Die Untertitel passen zum Film."
     t = f"Die Untertitel lagen {abs(fit['shift']):.1f} s zu {'früh' if fit['shift'] > 0 else 'spät'}".replace(".", ",") if abs(fit["shift"]) >= 0.35 else "Die Untertitel liefen"

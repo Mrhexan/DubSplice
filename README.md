@@ -22,7 +22,7 @@ DubSync findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt ec
 | **Genauigkeit** | Umgeschnittene Szenen werden Einstellung für Einstellung zugeordnet. Widersprechen sich Bild und Ton, entscheidet der Ton |
 | **Quellen** | DVD-Ordner (`VIDEO_TS`) und DVD-Abbilder (ISO), beliebig viele weitere Fassungen für fehlende und auf Wunsch schlecht klingende Szenen, technischer Vergleich beider Dateien |
 | **Vor dem Start** | Bewertet Tonspuren mit Begründung (Höhen, Rauschen, Übersteuerung, fehlender Ton), die beste zuerst. Hört, welche Sprache wirklich gesprochen wird |
-| **Dub Doctor** | Prüft einen fertigen Film, egal womit er gemacht wurde: Noten für Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke, Klang im Verlauf, auf Wunsch jedes Bild, Problemstellen direkt abspielen |
+| **Dub Doctor** | Prüft einen fertigen Film, egal womit er gemacht wurde: Noten für Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke, Klang im Verlauf, auf Wunsch jedes Bild, Problemstellen direkt abspielen. **Beheben** richtet die Synchronspur derselben Datei neu aus |
 | **Kontrolle** | Diagnose mit Ursache und Empfehlung statt einer Liste von Warnungen, Testclip von 30 Sekunden, Dialog-Kontrolle, Zeitleiste zum Hineinzoomen im Browser, Sätze von Hand zuordnen, Befunde mit Stand und Notiz |
 | **Ausgabe** | Ton ohne Neukodieren, wenn nichts zu schneiden ist. Eingesetzte Stücke klingen wie ihre Umgebung. Lautheit nach LUFS mit Limiter, leise Dialoge anheben, Spuren auswählen und benennen, Namen nach Release-Regeln mit NFO |
 | **Komfort** | Profile mit Vorlagen, Warteschlange und Verlauf bleiben nach dem Beenden erhalten. Pause, Reihenfolge ändern, MP4, Prüfsummen |
@@ -121,7 +121,7 @@ Beispiele für die Kommandozeile:
 - Behandelt Empfangsfehler in TV-Aufnahmen: übernehmen, ersetzen oder glätten
 - Erstellt Forced-Untertitel für eingefügte Stellen, auf Wunsch übersetzt (offline oder mit DeepL)
 - Nimmt Untertitel der anzupassenden Fassung mit, als Text oder Bild (Blu-ray, DVD), und ihre Kapitel, falls die Referenz keine hat
-- Richtet fremde SRT-Dateien am Sprechrhythmus aus, erkennt, welche zum Film passt, und prüft Zeichensatz, Sprache und Lücken (App, Browser, `--sync-subs`)
+- Richtet fremde SRT-Dateien am Sprechrhythmus aus, erkennt, welche zum Film passt, und prüft Zeichensatz, Sprache und Lücken. Gehören sie zu einem anderen Schnitt, richtet DubSync sie abschnittsweise aus (App, Browser, `--sync-subs`)
 
 </details>
 <details><summary><strong>Ton und Ausgabe</strong></summary>
@@ -150,6 +150,8 @@ Beispiele für die Kommandozeile:
 - Fasst alles Auffällige zu einer Diagnose zusammen: was es ist, woran es liegt, was zu tun ist. Auch Fehlermeldungen von ffmpeg werden erklärt
 - Zeitleiste im Browser: beide Fassungen übereinander, hineinzoomen, anhören, für einen Bereich immer das Original nehmen oder eine andere Stelle suchen
 - Merkt sich zu jedem Befund Stand und Notiz (offen, erledigt, später, kein Fehler) und zeigt beim nächsten Prüfen, was neu und was behoben ist
+- Hör-Rundgang im Browser: alle offenen Stellen nacheinander, je sechs Sekunden mit Bild, mit einer Taste beurteilt
+- Repariert fertige Filme: Versatz und Aussetzer der Synchronspur werden am Originalton behoben, auch bei Filmen aus anderen Programmen (`--repair`)
 - Packt Befunde, Marker und kurze Ausschnitte zum Weitergeben in eine ZIP, ohne Benutzername und Ordner
 - Benotet jeden Übergang: Springt der Hintergrund oder die Klangfarbe, obwohl im Original nichts wechselt?
 - Zeigt Befunde als Marken auf dem Filmstreifen, ein Klick spielt die Stelle in jeder Sprache (Browser)
@@ -166,6 +168,7 @@ Beispiele für die Kommandozeile:
 <details><summary><strong>Arbeiten mit vielen Filmen</strong></summary>
 
 - Prüft ganze Ordner und nennt Ausreißer: Welche Folge ist lauter, leiser oder schlechter als die übrigen? (`--doctor-folder`)
+- Eigene Seite „Sammlung“ im Browser für die folgenden Werkzeuge
 - Rechnet fertige Filme nach: Kommt mit dieser Programmfassung noch dieselbe Schnittliste heraus? (`--golden`)
 - Zeigt, welche Tonquelle zu welchem Film passt (`--fit-matrix`)
 - Behält Ordner im Blick: beschädigte, veränderte, verschwundene und doppelte Dateien, und Namen, die nicht stimmen (`--archive`). Der Bestand lässt sich danach auch ohne Laufwerk durchsuchen (`--catalog`)
@@ -177,7 +180,7 @@ Beispiele für die Kommandozeile:
 - Hält den laufenden Auftrag an, ändert die Reihenfolge, wiederholt Aufträge nach kurzen Störungen des Netzlaufwerks
 - Erkennt Trailer vor dem Film und schneidet sie auf Wunsch ab
 - Legt auf Wunsch je Film einen Ordner „Titel (Jahr)“ an, schreibt Prüfsummen und lässt den Medienserver neu einlesen
-- Ordnet Staffeln automatisch zu (S01E02, 1x02, „Folge 2“) und arbeitet sie nacheinander ab
+- Ordnet Staffeln automatisch zu (S01E02, 1x02, „Folge 2“), arbeitet sie nacheinander ab und übernimmt das Tempo früherer Folgen
 - Merkt sich unfertige Aufträge und den Verlauf
 - Speichert Analysen als Projekt, zum Beispiel für ein anderes Ausgabeformat
 - Speichert Einstellungen als Profil, gemeinsam für App, Browser und Kommandozeile
