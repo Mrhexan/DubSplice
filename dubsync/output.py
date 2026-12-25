@@ -257,6 +257,19 @@ def mux_mkv(video_info, audios, offset, out_path, plan, subs=(), chapters_path=N
             os.remove(side)
 
 
+def trim(src, dst, start, end, progress=None):
+    """Film ohne Neukodieren zuschneiden. Der Anfang rutscht auf das nächste Schlüsselbild davor (ffmpeg zieht beim Springen 0,13 s ab, das ist
+    eingerechnet). Rückgabe: tatsächlicher Beginn in s."""
+    r = ff.run([ff.FFPROBE, "-v", "error", "-select_streams", "V:0", "-read_intervals", f"{max(0.0, start - 20):.3f}%{start + 0.5:.3f}", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", src])
+    keys = [float(x.split(",")[0]) for x in r.stdout.split() if "K" in x.split(",")[1] and x[:1].isdigit()]
+    info = ff.probe(src)
+    keys = [k - info["start_time"] for k in keys if k - info["start_time"] <= start + 0.001]
+    at = max(keys, default=0.0) if start > 0 else 0.0
+    ff.run_progress([ff.FFMPEG, "-v", "error", "-y", "-ss", f"{at + 0.14:.3f}" if at else "0", "-t", f"{end - at - (0.14 if at else 0):.3f}", "-i", src, "-map", "0", "-c", "copy", "-map_chapters", "0", "-avoid_negative_ts", "make_zero",
+                     "-default_mode", "infer_no_subs", dst], end - at, progress or (lambda f: None))
+    return at
+
+
 def _flags(stream, default):
     """Kennzeichen einer Originalspur (Kommentar, Forced, Hörgeschädigte …), Standard neu festgelegt."""
     return [x for x in stream.get("flags", ()) if x not in ("default", "attached_pic")] + (["default"] if default else [])

@@ -21,7 +21,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import anchor as AN, branding as B, clip as CL, compare as CP, control as CT, diagnose as DG, doctor as DO, dvd as D, ff, library as LI, mac as M, output as O, quality as QL, release as RL, restore as RS, store as ST, subsync as SS, techinfo as TI, translate as TR
+from . import anchor as AN, branding as B, cache as CA, clip as CL, compare as CP, control as CT, diagnose as DG, doctor as DO, dvd as D, ff, library as LI, mac as M, markers as MK, output as O, quality as QL, release as RL, restore as RS, store as ST, subsync as SS, techinfo as TI, translate as TR
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
 from .version import VERSION
 
@@ -38,7 +38,7 @@ CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": 
            "restore": ("", "light", "strong"), "dynamics": ("", "speech", "night"),
            "fmt": tuple(O.FORMAT_NAMES), "container": ("mkv", "mp4"),
            "ref_lang": tuple(TR.BY_CODE), "adj_lang": tuple(TR.BY_CODE)}
-SWITCHES = ("mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "de2_better", "film_folder", "checksum")
+SWITCHES = ("mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "trim")
 KEEP = tuple(CHOICES) + tuple(s for s in SWITCHES if s != "tv_recording")
 MAX_LOG = 5000
 MOVE = 4.0              # s: so weit lässt sich ein Schnitt im Browser verschieben (mehr Ton ist nicht geladen)
@@ -564,7 +564,7 @@ class Queue:
 
         def run(P):
             r = self.checked = DO.check(p, progress=P, log=self.say, picture=picture)
-            return dict({k: r[k] for k in ("name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes")},
+            return dict({k: r[k] for k in ("name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes", "tracks", "dub")},
                         items=[dict(level=DG.NAMES[x["level"]], title=x["title"], cause=x["cause"], advice=x["advice"], places=x["places"]) for x in r["items"]])
         self._side_start("Dub Doctor", run)
 
@@ -580,7 +580,10 @@ class Queue:
         if not 0 <= t <= r["dur"] + 1:
             raise Problem("Diese Stelle gibt es nicht.")
         try:
-            return DO.clip(r["path"], r["orig"] if q.get("which") == "orig" and r["orig"] is not None else r["dub"], t)
+            rel = int(q.get("which") or r["dub"])
+            if rel not in [k for k, _ in r["tracks"]]:
+                raise Problem("Diese Tonspur gibt es nicht.")
+            return DO.clip(r["path"], rel, t)
         except DO.DoctorError as e:
             raise Problem(str(e)) from None
 
@@ -1276,9 +1279,14 @@ def _history():
     return dict(items=[dict({k: x[k] for k in ("id", "time", "secs", "light", "why", "ref", "adj", "dur", "segs", "there", "has_report", "has_project", "clip",
                                                "project")}, name=os.path.basename(x["output"]), path=x["output"], folder=os.path.dirname(x["output"]),
                             hints=x.get("hints") or [], verdict=DG.summary(x["diag"]) if x.get("diag") else "",
-                            diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12))
+                            diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12), places=i["places"][:60])
                                   for i in x.get("diag") or []],
                             ref_name=TR.lang_name(x["ref_lang"]), adj_name=TR.lang_name(x["adj_lang"])) for x in ST.history()])
+
+
+def _cache_clear():
+    n = CA.tidy(0)
+    return dict(removed=n)
 
 
 def _server(q):
@@ -1295,6 +1303,44 @@ def _server(q):
     except ValueError as e:
         raise Problem(str(e)) from None
     return dict(servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()])
+
+
+def _past(q):
+    e = next((x for x in ST.history() if x["id"] == q.get("id")), None)
+    if e is None or not e["there"]:
+        raise Problem("Diese Datei gibt es nicht mehr.")
+    return e
+
+
+def _history_clip(q):
+    """Eine Stelle eines fertigen Films als kurzes Video, mit der neuen oder der Originalspur."""
+    e = _past(q)
+    t = float(q.get("t") or 0) - float(e.get("start") or 0)
+    if not 0 <= t <= e["dur"] + 1:
+        raise Problem("Diese Stelle gehört nicht mehr zur fertigen Datei.")
+    try:
+        dub, orig = DO.tracks(ff.probe(e["output"]))
+        return DO.clip(e["output"], orig if q.get("which") == "orig" and orig is not None else dub, t)
+    except DO.DoctorError as x:
+        raise Problem(str(x)) from None
+
+
+def _markers(srv, q):
+    """Befunde als Marker-Datei neben den Film legen, aus dem Verlauf (id) oder vom Dub Doctor."""
+    if q.get("kind") not in MK.KINDS:
+        raise Problem("Unbekanntes Format.")
+    if q.get("id"):
+        e = _past(q)
+        path, pts = e["output"], MK.points(e.get("diag") or [], float(e.get("start") or 0))
+    else:
+        r = srv.queue._checked()
+        path, pts = r["path"], MK.points(r["items"])
+    if not pts:
+        raise Problem("Es gibt keine Stellen, die sich markieren lassen.")
+    v = ff.probe(path)["video"]
+    num, den = ((v[0]["fps"] or "25/1").split("/") + ["1"])[:2] if v else ("25", "1")
+    out = MK.save(path, pts, q["kind"], float(num) / float(den or 1) or 25.0)
+    return dict(name=os.path.basename(out), n=len(pts))
 
 
 def _quit(srv, q):
@@ -1343,6 +1389,8 @@ ROUTES = {
     ("POST", "profile_import"): lambda s, q: _profile_import(q),
     ("POST", "resume"): lambda s, q: s.queue.resume(q.get("job")),
     ("GET", "history"): lambda s, q: _history(),
+    ("GET", "history_clip"): lambda s, q: (_history_clip(q), "video/mp4"),
+    ("POST", "markers"): lambda s, q: _markers(s, q),
     ("POST", "history_open"): lambda s, q: _history_open(q),
     ("POST", "history_drop"): lambda s, q: ST.drop_history(q.get("id")),
     ("GET", "project"): lambda s, q: project(q.get("path")),
@@ -1352,6 +1400,8 @@ ROUTES = {
     ("POST", "pairs_add"): lambda s, q: dict(zip(("added", "errors"), s.queue.pairs_add(q["pairs"], q.get("out"), q.get("settings")))),
     ("POST", "watch"): lambda s, q: s.queue.watch_set(q),
     ("POST", "server"): lambda s, q: _server(q),
+    ("GET", "cache"): lambda s, q: dict(bytes=CA.size()),
+    ("POST", "cache_clear"): lambda s, q: _cache_clear(),
     ("POST", "retry"): lambda s, q: s.queue.retry(q["job"]),
     ("POST", "answer"): lambda s, q: s.queue.answer(q["id"], q["value"]),
     ("POST", "choose"): lambda s, q: s.queue.choose(q["check"], q["key"]),

@@ -92,6 +92,9 @@ def write(path, d):
             gain = f"{s['gain']:+.1f} dB"
         if s.get("manual"):
             detail += "<br><i>im Kontrollfenster von Hand geändert</i>"
+        mark = next((c for c in res.get("cuts") or [] if abs(c["t"] - s["a"]) < 0.05), None)
+        if mark:
+            detail += f"<br><small>Übergang am Anfang: {mark['points']} von 100" + (f" ({html.escape(', '.join(mark['why']))})" if mark["why"] else "") + "</small>"
         conf, cls = _conf(s, plan)
         audio = ""
         if i in prev:

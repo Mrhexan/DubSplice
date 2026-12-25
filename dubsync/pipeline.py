@@ -29,6 +29,7 @@ from . import release as RL
 from . import restore as RS
 from . import scenes as SC
 from . import subsync as SS
+from . import transitions as TN
 from . import techinfo as TI
 from .loudness import Meter, integrated_loudness, track_loudness
 
@@ -64,6 +65,7 @@ class Job:
     mux_mkv: bool = True
     container: str = "mkv"       # mkv | mp4 (ohne Neukodieren umgepackt; MP4 nimmt nicht alles auf)
     film_folder: bool = False    # im Zielordner einen eigenen Ordner „Titel (Jahr)“ anlegen
+    trim: bool = False           # fremden Anfang und Schluss der Referenz (Trailer, Hinweise) abschneiden
     checksum: bool = False       # SHA-256-Prüfsumme neben die fertige Datei schreiben
     video_path: str = ""         # "" = englische Quelle
     keep_orig: bool = True
@@ -3501,6 +3503,18 @@ def _control(job, ea, da, res, sound, T, log):
     return run
 
 
+def _foreign_ends(segs, dur, least=60.0):
+    """Bereich der Referenz, den es auch in der anderen Fassung gibt: (von, bis). Kurze Logos und Abspänne bleiben dran."""
+    own = [s for s in segs if s["src"] == "de" and not s.get("room") or s.get("alt")]
+    if not own:
+        return 0.0, float(dur)
+    a, b = min(s["a"] for s in own), max(s["b"] for s in own)
+    for s in segs:                              # das Logo direkt davor bzw. der Abspann direkt danach gehört zum Film
+        if s["src"] == "en" and s.get("check") and s["b"] - s["a"] < least:
+            a, b = s["a"] if abs(s["b"] - a) < 0.05 else a, s["b"] if abs(s["a"] - b) < 0.05 else b
+    return (float(a) if a >= least else 0.0), (float(b) if dur - b >= least else float(dur))
+
+
 def _loose(plan):
     """Bereiche ohne sichere Messung: [(von, bis)]. Hat ein gemessener Nachbar denselben Versatz, läuft die Fassung einfach weiter."""
     out = []
@@ -4047,9 +4061,10 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     else:
         res = _analyze(job, ea, da, log, T)
         slope = _fine(job, ea, da, res, SR, layout, C, log, T, want_speech, want_subs)
-        if abs(slope) > 4e-6 and job.tempo_auto:
+        # Unter 15 Millionstel sind es auch in zwei Stunden höchstens 0,1 s, und der Feinabgleich zieht das ohnehin nach
+        if abs(slope) > 15e-6 and job.tempo_auto:
             s_ = 1 + slope
-            newr = Fraction(float(res["ratio"]) / s_).limit_denominator(20000)
+            newr = Fraction(float(res["ratio"]) / s_).limit_denominator(1000000)
             log(f"Leichte Tempoabweichung erkannt ({slope * 1e6:+.1f} ppm) – Analyse wird mit Faktor "
                 f"{float(newr):.7f} wiederholt.")
             res = _analyze(job, ea, da, log, T, forced_ratio=newr)
@@ -4456,12 +4471,36 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         warns.append("Kontrolle der fertigen Datei: " + "; ".join(fc["problems"]))
     T.update(1.0)
     CK.unused_report(res, segs, AN(job), warns)
+    try:
+        T.update(1.0, "Übergänge werden benotet")
+        new_rel = next((i_ for i_, p_ in enumerate(plan[0]) if p_["new"] == 0), 0) if plan else 0
+        with ThreadPoolExecutor(2) as ex:
+            x_ = ex.submit(ff.read_all_mono, final, new_rel, TN.SR)
+            y_ = ex.submit(ff.read_all_mono, job.en_path, ea["rel"], TN.SR, en_pre(job))
+            res["cuts"] = TN.rate(x_.result(), y_.result(), segs)
+        log(TN.summary(res["cuts"]))
+    except ff.Cancelled:
+        raise
+    except Exception as e:      # noqa: BLE001 – eine Zugabe
+        ff.dbg(f"[Übergänge] nicht benotet: {e}")
     if job.previews and res.get("dialog"):
         os.makedirs(prev_dir, exist_ok=True)
         for n, x_ in enumerate(res["dialog"][:20], 1):
             f_ = os.path.join(prev_dir, f"Dialog_{n:02d}.wav")
             if CT.snippet(final, next(i_ for i_, p_ in enumerate(plan[0]) if p_["new"] == 0) if plan else 0, (x_["a"] + x_["b"]) / 2, f_, start=eng_off if video_info else 0.0):
                 x_["wav"] = f_
+    if video_info and job.trim and not job.clip and fc["ok"]:
+        x0, x1 = _foreign_ends(segs, res["E_dur"])
+        if x0 or x1 < res["E_dur"]:
+            T.update(1.0, "Fremder Anfang und Schluss werden abgeschnitten")
+            cut = os.path.join(tmp, "fertig", f"{stem}.zugeschnitten.mkv")
+            at = O.trim(final, cut, x0 + eng_off if x0 else 0.0, x1 + eng_off if x1 < res["E_dur"] else video_info["duration"])
+            os.replace(cut, final)
+            res["trimmed"] = (at, x1)
+            log(f"Zugeschnitten: Der Film beginnt jetzt bei {ff.fmt_time(at, ms=False)} der Referenz" + (f" und endet bei {ff.fmt_time(x1, ms=False)}." if x1 < res["E_dur"] else "."))
+            warns.append(f"Zeitangaben im Bericht zählen ab dem Beginn der Referenz. Die fertige Datei beginnt {ff.fmt_time(at, ms=False)} später.")
+        else:
+            log("Zuschneiden: Die Referenz hat keinen fremden Anfang oder Schluss.")
     if video_info and job.container == "mp4":
         T.update(1.0, "Als MP4 speichern")
         mp4 = os.path.join(tmp, "fertig", f"{stem}.mp4")

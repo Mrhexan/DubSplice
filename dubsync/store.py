@@ -112,7 +112,7 @@ def add_history(job, r, secs):
             pj = p
     e = dict(id=secrets.token_hex(6), time=time.time(), secs=round(secs), output=r["output"], report=r["report"], project=pj, light=col, why=why,
              ref=os.path.basename(job.en_path), adj=os.path.basename(job.de_path), ref_lang=job.ref_lang, adj_lang=job.adj_lang,
-             dur=r["res"]["E_dur"], segs=_merged(r["segments"]), clip=bool(job.clip), diag=[dict(x, title=ff.anon(x["title"]), cause=ff.anon(x["cause"])) for x in r["res"].get("diagnose") or []], hints=[ff.anon(w) for w in r["warnings"][:40]])
+             start=float((r["res"].get("trimmed") or (0.0,))[0]), dur=r["res"]["E_dur"], segs=_merged(r["segments"]), clip=bool(job.clip), diag=[dict(x, title=ff.anon(x["title"]), cause=ff.anon(x["cause"])) for x in r["res"].get("diagnose") or []], hints=[ff.anon(w) for w in r["warnings"][:40]])
     # Dieselbe Datei neu geschrieben: der alte Eintrag wäre falsch
     _write("verlauf.json", [e] + [x for x in _read("verlauf.json") if x.get("output") != e["output"]][:MAX_HISTORY - 1])
 
@@ -146,7 +146,7 @@ def drop_history(hid):
 # ---------------------------------------------------------------------------- Profile
 # Was zu einem Profil gehört: alles, was nicht vom einzelnen Film abhängt
 PROFILE = ("fmt", "channels", "boost", "restore", "declip", "dynamics", "de2_better", "loudness", "match_sound", "mux_mkv", "keep_orig", "track_names", "sensitivity", "video_match", "speech_cuts",
-           "dialog_check", "review", "subs_mode", "container", "film_folder", "checksum")
+           "dialog_check", "review", "subs_mode", "container", "film_folder", "checksum", "trim")
 
 
 def _clean_profile(v):

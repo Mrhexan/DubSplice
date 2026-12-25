@@ -14,7 +14,7 @@ import time
 
 import numpy as np
 
-from . import ff
+from . import cache as CA, ff
 
 VFPS = 25           # Abtastrate der Fingerabdrücke
 BW, BH = 16, 9      # Blockraster für die Vergleiche
@@ -72,6 +72,11 @@ def hw_pays(path, v, dur):
 def fingerprints(path, info, progress=None, hw=True):
     """Liest das erste Video der Datei. Rückgabe dict(times=Sekunden (Dateizeit ab 0), frames=uint8[N,H,W])."""
     v = info["video"][0]
+    old = CA.get(path, f"bild{v['rel']}")
+    if old is not None and {"times", "frames", "crop"} <= set(old) and old["frames"].shape[1:] == (H, W):
+        if progress:
+            progress(1.0)
+        return dict(times=old["times"], frames=old["frames"], crop=tuple(int(x) for x in old["crop"]) or None)
     hw = hw and hw_pays(path, v, v.get("duration") or info["duration"])
     dur = v.get("duration") or info["duration"]
     crop = detect_crop(path, v["rel"], dur)
@@ -115,6 +120,8 @@ def fingerprints(path, info, progress=None, hw=True):
     times = t0 + np.arange(n) / VFPS
     ff.dbg(f"[Bild] {n} Bilder ({n / VFPS:.1f} s) aus {path.split('/')[-1].split(chr(92))[-1]}, "
            f"erstes Bild bei {t0:.3f} s")
+    if n / VFPS > 600:                          # kurze Stücke (Testclip) lohnen nicht
+        CA.put(path, f"bild{v['rel']}", times=times, frames=frames, crop=np.array(crop or (), int))
     return dict(times=times, frames=frames, crop=crop)
 
 

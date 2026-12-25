@@ -53,6 +53,7 @@
         <label>Dateiformat <select id="container"><option value="mkv">MKV, nimmt alles auf</option><option value="mp4">MP4, für Geräte ohne MKV</option></select></label></div>
 <div class="checks"><label><input type="checkbox" id="mux_mkv"> Mit Bild speichern (sonst nur die Tonspur)</label>
 <label><input type="checkbox" id="film_folder"> Eigenen Ordner „Titel (Jahr)“ anlegen</label>
+<label><input type="checkbox" id="trim"> Fremden Anfang und Schluss abschneiden (Trailer und Hinweise ab einer Minute)</label>
 <label><input type="checkbox" id="checksum"> Prüfsumme (SHA-256) dazu schreiben</label>
 <label><input type="checkbox" id="rules-on"> Name nach den „DL / Multi Audio Release Rules“ bilden, dazu NFO und Spurdaten schreiben</label></div>
 <p id="rules-note" class="soft" role="status"></p>
@@ -146,6 +147,10 @@
         <label>Adresse<input type="text" id="sv-url" spellcheck="false" placeholder="http://192.168.1.10:8096"></label>
         <label>Schlüssel (API-Key)<input type="password" id="sv-token" autocomplete="off"></label></div>
       <div class="row"><button type="button" id="sv-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="sv-drop" hidden>Eintrag löschen</button><span id="sv-text" role="status"></span></div>
+    </details>
+    <details id="cachebox"><summary>Gespeicherte Messungen</summary>
+      <p class="soft">DubSync hebt Messwerte bereits gelesener Filme auf, damit ein zweiter Lauf schneller geht. Kein Ton, kein Bild, keine Namen. Das Älteste wird von selbst gelöscht.</p>
+      <div class="row"><span id="cache-size"></span><button type="button" class="quiet" id="cache-clear">Messungen löschen</button></div>
     </details>
     <details id="logbox"><summary>Protokoll</summary><pre id="log" tabindex="0"></pre></details>
   </section>

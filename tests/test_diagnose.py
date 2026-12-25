@@ -40,7 +40,9 @@ class Befunde(TestCase):
     def test_anderes_bildformat_ist_kein_mangel(self):
         d = dict(different=["anderes Bildformat (1.80:1 gegen 3.16:1)"])
         self.assertEqual([i["level"] for i in self.find(d)], [DG.INFO])
-        self.assertEqual([i["level"] for i in self.find(d, [de(0, 700, 0), dict(src="en", a=700, b=1000, gain=0.0)])], [DG.ACT])     # und viel fehlt: doch prüfen
+        x = self.find(d, [de(0, 700, 0), dict(src="en", a=700, b=1000, gain=0.0)])                                                # und viel fehlt: doch prüfen
+        self.assertEqual([i["level"] for i in x], [DG.ACT, DG.LISTEN])
+        self.assertIn("endet mit 5 Minuten", x[1]["title"])
 
     def test_ungemessene_bereiche(self):
         p = lambda a, d, n: dict(start=a, end=a + 50, d_fine=d, n_anchor=n)

@@ -371,12 +371,74 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
     grade = next(g for lim, g in ((90, "sehr gut"), (78, "gut"), (60, "brauchbar"), (0, "schwach")) if total >= lim)
     P(1.0, "Fertig")
     items.sort(key=lambda x: -x["level"])
-    r = dict(path=path, dub=dub, orig=orig, name=os.path.basename(path), dub_name=_name(info, dub), orig_name=_name(info, orig) if orig is not None else "", dur=sec, total=total,
-             grade=grade, parts=[dict(name=p, points=pts[p], text=text.get(p, "")) for p in PARTS], items=items, notes=notes,
+    r = dict(path=path, dub=dub, orig=orig, name=os.path.basename(path), dub_name=_name(info, dub), orig_name=_name(info, orig) if orig is not None else "", dur=sec, total=total, lufs=q["lufs"],
+             grade=grade, tracks=[(a["rel"], _name(info, a["rel"])) for a in info["audio"]], parts=[dict(name=p, points=pts[p], text=text.get(p, "")) for p in PARTS], items=items, notes=notes,
              scenes=dict(step=SC.WIN, points=[None if not np.isfinite(x) else int(x) for x in SC.points(sD)]))
     for x in lines(r):
         log(x)
     return r
+
+
+def many(folder, say=lambda n, k, name: None):
+    """Alle Filme eines Ordners prüfen. Ergebnis als Zeilen: Noten, Ausreißer gegenüber den übrigen und Veränderungen seit der letzten Prüfung.
+    Die Noten liegen als dubsync-noten.json im Ordner, nur mit Dateinamen."""
+    import json
+    files = sorted(os.path.join(d, f) for d, _, fs in os.walk(folder) for f in fs if f.lower().endswith((".mkv", ".mp4", ".m4v")) and not f.startswith(".") and "_tmp" not in d)
+    memo = os.path.join(folder, "dubsync-noten.json")
+    try:
+        with open(memo, encoding="utf-8") as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        old = {}
+    out, got = [], {}
+    for n, p in enumerate(files, 1):
+        name = os.path.relpath(p, folder)
+        say(n, len(files), name)
+        try:
+            r = check(p)
+        except (DoctorError, RuntimeError, ValueError, OSError) as e:
+            out.append(f"  –   {name}: nicht prüfbar ({str(e).splitlines()[0][:120]})")
+            continue
+        got[name] = dict(total=r["total"], parts={x["name"]: x["points"] for x in r["parts"]}, lufs=r["lufs"], items=[x["title"] for x in r["items"] if x["level"]])
+        was = (old.get(name) or {}).get("total")
+        out.append(f"  {r['total']:3d}  {name}" + (f"  (zuletzt {was})" if was is not None and was != r["total"] else "") + (f": {got[name]['items'][0]}" if got[name]["items"] else ""))
+    out += outliers(got) + worse(old, got)
+    try:
+        with open(memo, "w", encoding="utf-8") as f:
+            json.dump({**old, **got}, f, ensure_ascii=False, indent=1)
+    except OSError as e:
+        out.append(f"Die Noten ließen sich nicht merken: {e.strerror}")
+    return out
+
+
+def outliers(got):
+    """Filme oder Folgen, die aus der Reihe fallen: lauter, leiser oder schlechter als die übrigen."""
+    out = []
+    if len(got) < 4:
+        return out
+    loud = {n: g["lufs"] for n, g in got.items() if g["lufs"] is not None}
+    if len(loud) >= 4:
+        mid = float(np.median(list(loud.values())))
+        out += [f"Auffällig: {n} ist {abs(v - mid):.0f} dB {'lauter' if v > mid else 'leiser'} als die übrigen" for n, v in loud.items() if abs(v - mid) >= 5]
+    for p in PARTS:
+        v = {n: g["parts"].get(p) for n, g in got.items() if g["parts"].get(p) is not None}
+        if len(v) >= 4:
+            mid = float(np.median(list(v.values())))
+            out += [f"Auffällig: {n} hat bei „{p}“ nur {x} Punkte, üblich sind hier {mid:.0f}" for n, x in v.items() if x <= mid - 25]
+    return out
+
+
+def worse(old, got, least=4):
+    """Was ist seit der letzten Prüfung schlechter geworden? So zeigt sich, ob eine neue Programmfassung Filme verschlechtert."""
+    out = []
+    for n, g in got.items():
+        o = old.get(n)
+        if not o:
+            continue
+        d = [f"{p} {o['parts'][p]} → {x}" for p, x in g["parts"].items() if x is not None and (o["parts"].get(p) or 0) - x >= least]
+        if d or o["total"] - g["total"] >= least:
+            out.append(f"Schlechter als beim letzten Mal: {n} ({o['total']} → {g['total']}" + (f"; {', '.join(d)}" if d else "") + ")")
+    return out
 
 
 def _name(info, rel):

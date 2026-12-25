@@ -336,7 +336,7 @@ $("pick-dir").addEventListener("click", () => browse("dir", "Zielordner wählen"
   p => { $("out_dir").value = p; dirTouched = true; }));
 
 const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "boost", "restore", "dynamics", "container"];
-const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "de2_better", "film_folder", "checksum"];
+const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "de2_better", "film_folder", "checksum", "trim"];
 for (const [id, which] of [["hear-before", "vorher"], ["hear-after", "nachher"]]) $(id).addEventListener("click", async ev => {
   const b = ev.currentTarget;
   $("form-error").textContent = "";
@@ -505,7 +505,11 @@ function cutLane(segs, dur, refName, adjName, marks = []) {
   svg.setAttribute("aria-label", "Zusammensetzung: " + parts.map(([s, n]) => `${n} ${clock(sum(s))}`).join(", "));
   // kurze Stücke zuletzt und mindestens sichtbar breit zeichnen
   for (const s of [...segs].sort((x, y) => (y.b - y.a) - (x.b - x.a))) svg.append(rect(s.a, s.b, s.src, 2));
-  for (const m of marks) svg.append(rect(m.a, m.b, "mark", 6));
+  for (const m of marks) {
+    const r = rect(m.a, m.b, "mark", 6);
+    if (m.title) { const t = document.createElementNS(NS, "title"); t.textContent = `${clock(m.a)}: ${m.title}`; r.append(t); }
+    svg.append(r);
+  }
   return [h("div", { className: "cutstrip" }, svg), h("div", { className: "key" }, ...parts.map(([s, n]) => h("span", { className: s }, `${n} ${clock(sum(s), sum(s) < 60)}`)))];
 }
 const coarse = ([n, all]) => n ? h("p", { className: "light gelb" }, (n === all ? "Der Feinabgleich hat bei keinem Stück gegriffen." :
@@ -730,6 +734,37 @@ async function doctor(path) {
   catch (e) { $("dr-error").textContent = e.message; }
   $("dr-go").disabled = false; $("dr-busy").hidden = $("dr-stop").hidden = true;
 }
+// Kleiner Player für eine Stelle: load(t, spur) liefert das Video, tracks: [[Schlüssel, Name]]
+function clipBox(load, tracks) {
+  const video = h("video", { controls: true, playsInline: true }), cap = h("p", { className: "soft" });
+  let at = 0, which = tracks[0][0], no = 0;
+  const show = async () => {
+    const my = ++no;
+    cap.textContent = `${clock(at)} wird geladen …`; box.hidden = false;
+    try {
+      const b = await load(at, which);
+      if (my !== no) return;
+      URL.revokeObjectURL(video.src); video.src = URL.createObjectURL(b);
+      cap.textContent = `${clock(at)}, ${tracks.find(t => t[0] === which)[1]}`;
+      for (const [k, b2] of Object.entries(sw)) b2.setAttribute("aria-pressed", k === which);
+      await video.play().catch(() => {});
+    } catch (e) { cap.textContent = e.message; }
+  };
+  const sw = Object.fromEntries(tracks.map(([k, t]) => [k, h("button", { type: "button", onclick: () => { which = k; show(); } }, t)]));
+  const box = h("div", { className: "dr-play", hidden: true }, video, cap, h("div", { className: "row" }, ...Object.values(sw)));
+  return { box, play: t => { at = t; show(); } };
+}
+// Befunde für andere Programme ausgeben
+function markerPick(what) {
+  const said = h("span", { className: "soft", role: "status" });
+  const s = h("select", { "aria-label": "Marker speichern", onchange: attempt(async e => {
+    const kind = e.target.value; e.target.selectedIndex = 0;
+    if (!kind) return;
+    const r = await post("markers", { ...what, kind });
+    said.textContent = `${r.n} Marker gespeichert, neben dem Film: ${r.name}`;
+  }) }, ...[["", "Marker speichern für …"], ["audacity", "Audacity"], ["edl", "DaVinci Resolve (EDL)"], ["csv", "Premiere, Tabelle (CSV)"]].map(([v, t]) => h("option", { value: v }, t)));
+  return h("span", { className: "row" }, s, said);
+}
 // Klangnote über den Film: ein Balken je zehn Sekunden, ein Klick spielt die Stelle
 function drStrip(r, play) {
   const p = r.scenes ? r.scenes.points : [];
@@ -744,23 +779,7 @@ function drStrip(r, play) {
   return h("figure", {}, h("figcaption", { className: "soft" }, "Klang im Verlauf: je höher, desto besser. Klick spielt die Stelle."), c);
 }
 function drawDoctor(r) {
-  const video = h("video", { controls: true, playsInline: true }), cap = h("p", { className: "soft" });
-  let at = 0, which = "dub", no = 0;
-  const show = async () => {
-    const my = ++no;
-    cap.textContent = `${clock(at)} wird geladen …`; box.hidden = false;
-    try {
-      const b = await get("doctor_clip", { t: at, which });
-      if (my !== no) return;
-      URL.revokeObjectURL(video.src); video.src = URL.createObjectURL(b);
-      cap.textContent = `${clock(at)}, ${which === "dub" ? r.dub_name : r.orig_name}`;
-      for (const [k, b2] of Object.entries(sw)) b2.setAttribute("aria-pressed", k === which);
-      await video.play().catch(() => {});
-    } catch (e) { cap.textContent = e.message; }
-  };
-  const sw = Object.fromEntries([["dub", r.dub_name], ["orig", r.orig_name]].filter(x => x[1]).map(([k, t]) =>
-    [k, h("button", { type: "button", onclick: () => { which = k; show(); } }, t)]));
-  const box = h("div", { className: "dr-play", hidden: true }, video, cap, h("div", { className: "row" }, ...Object.values(sw)));
+  const { box, play } = clipBox((t, which) => get("doctor_clip", { t, which }), [...r.tracks].sort((a, b) => (b[0] === r.dub) - (a[0] === r.dub)));      // dieselbe Stelle in jeder Sprache der Datei
   $("dr-result").replaceChildren(
     h("h3", {}, r.name),
     h("p", { className: "dr-total" }, h("strong", { className: "light " + mark(r.total) }, `${r.total} von 100`), ` ${r.grade}. `,
@@ -768,13 +787,13 @@ function drawDoctor(r) {
     h("table", { className: "dr-parts" }, h("tbody", {}, ...r.parts.map(p => h("tr", {}, h("th", { scope: "row" }, p.name),
       h("td", { className: "light " + mark(p.points) }, p.points === null ? "–" : String(p.points)),
       h("td", {}, h("progress", { className: mark(p.points), max: 100, value: p.points || 0, "aria-hidden": "true" })), h("td", {}, p.text))))),
-    drStrip(r, t => { at = t; show(); }),
+    drStrip(r, play),
     h("div", { className: "dr-body" }, box, r.items.length ? h("dl", { className: "diag" }, ...r.items.flatMap(d => [h("dt", {}, h("span", { className: "lv " + d.level.split(" ").pop() }, d.level), " ", d.title),
-      h("dd", {}, d.places.length ? h("div", { className: "row places" }, ...d.places.slice(0, 14).map(([a]) => h("button", { type: "button", title: "Stelle abspielen", onclick: () => { at = a; show(); } }, clock(a))),
+      h("dd", {}, d.places.length ? h("div", { className: "row places" }, ...d.places.slice(0, 14).map(([a]) => h("button", { type: "button", title: "Stelle abspielen", onclick: () => play(a) }, clock(a))),
         d.places.length > 14 ? h("span", { className: "soft" }, `und ${d.places.length - 14} weitere im Bericht`) : null) : null,
         d.cause ? h("p", {}, "Ursache: " + d.cause) : null, d.advice ? h("p", {}, "Was tun: " + d.advice) : null)])) : h("p", {}, "Nichts gefunden, der Film ist in Ordnung.")),
     ...r.notes.map(t => h("p", { className: "soft" }, t)),
-    h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(() => post("doctor_report")) }, "Bericht speichern und öffnen")));
+    h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(() => post("doctor_report")) }, "Bericht speichern und öffnen"), r.items.some(d => d.places.length) ? markerPick({}) : null));
 }
 $("dr-go").addEventListener("click", () => browse("file", "Fertigen Film wählen", conf.last_dir, p => { doctor(p); }));
 $("dr-stop").addEventListener("click", attempt(() => post("side_stop")));
@@ -856,18 +875,25 @@ async function drawPast() {
   $("past").replaceChildren(...items.map(x => {
     const go = (label, what, ok) => h("button", { type: "button", disabled: !ok, onclick: attempt(() => post("history_open", { id: x.id, what })) }, label);
     const day = new Date(x.time * 1000).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
-    return h("li", {}, h("div", {}, h("h3", {}, x.name), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}`),
+    // Befunde auf der Spur: Ein Klick auf Marke oder Zeit spielt die Stelle im fertigen Film
+    const spots = x.there ? x.diag.filter(d => d.level !== "Gut zu wissen").flatMap(d => (d.places || []).map(([a, b]) => ({ a, b: Math.max(b, a + 1), title: d.title }))) : [];
+    const { box, play } = clipBox((t, which) => get("history_clip", { id: x.id, t, which }), [["dub", x.adj_name], ["orig", x.ref_name]]);
+    const where = d => x.there && d.places?.length ? h("div", { className: "row places" }, ...d.places.slice(0, 14).map(([a]) => h("button", { type: "button", title: "Stelle abspielen", onclick: () => play(a) }, clock(a)))) : d.where ? h("p", {}, "Stellen: " + d.where) : null;
+    const li = h("li", {}, h("div", {}, h("h3", {}, x.name), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}`),
       h("p", {}, h("span", { className: "light " + x.light }, { grün: "Gut", gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), `: ${x.why}`)),
-      h("div", {}, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name)),
+      h("div", {}, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name, spots), box),
       x.diag.length ? h("details", { open: x.diag.some(d => d.level === "Bitte handeln") }, h("summary", {}, "Ursachen und Empfehlungen"),
         h("dl", { className: "diag" }, ...x.diag.flatMap(d => [h("dt", {}, h("span", { className: "lv " + d.level.split(" ").pop() }, d.level), " ", d.title),
-          h("dd", {}, d.where ? h("p", {}, "Stellen: " + d.where) : null, d.cause ? h("p", {}, "Ursache: " + d.cause) : null, d.advice ? h("p", {}, "Was tun: " + d.advice) : null)]))) :
+          h("dd", {}, where(d), d.cause ? h("p", {}, "Ursache: " + d.cause) : null, d.advice ? h("p", {}, "Was tun: " + d.advice) : null)]))) :
       x.hints?.length ? h("details", {}, h("summary", {}, x.hints.length === 1 ? "1 Hinweis" : `${x.hints.length} Hinweise`), h("ul", { className: "notes" }, ...x.hints.map(t => h("li", {}, t)))) : null,
       x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`),
       h("div", { className: "row" }, go("Abspielen", "file", x.there), go("Im Ordner zeigen", "folder", x.there),
         ...x.clip || !/\.mkv$/i.test(x.name) ? [] : [h("button", { type: "button", disabled: !x.there, onclick: () => { openMode("compare"); scrollTo({ top: 0 }); doctor(x.path); } }, "Doctor fragen")], ...x.clip ? [] : [go("Bericht öffnen", "report", x.has_report),
         h("button", { type: "button", disabled: !x.has_project, onclick: attempt(async () => { await openProject(x.project); openMode("adapt"); }) }, "Neu schreiben")],
+        x.there && spots.length ? markerPick({ id: x.id }) : null,
         h("button", { type: "button", className: "quiet", onclick: attempt(async () => { await post("history_drop", { id: x.id }); await drawPast(); }) }, "Aus der Liste entfernen")));
+    li.querySelectorAll(".cut .mark").forEach((r, i) => r.addEventListener("click", () => play(spots[i].a)));
+    return li;
   }));
 }
 const TABS = [...document.querySelectorAll("[role=tab]")];
@@ -926,6 +952,9 @@ async function saveServer(url) {
 $("sv-kind").addEventListener("change", drawServer);
 $("sv-save").addEventListener("click", () => $("sv-url").value.trim() ? saveServer($("sv-url").value) : $("sv-text").textContent = "Gib zuerst die Adresse ein.");
 $("sv-drop").addEventListener("click", () => saveServer(""));
+const cacheSize = attempt(async () => { $("cache-size").textContent = `Belegt: ${size((await get("cache")).bytes)}`; });
+$("cachebox").addEventListener("toggle", e => { if (e.currentTarget.open) cacheSize(); });
+$("cache-clear").addEventListener("click", attempt(async () => { await post("cache_clear"); cacheSize(); }));
 $("pause").addEventListener("click", attempt(async e => { await post("pause", { on: e.currentTarget.getAttribute("aria-pressed") !== "true" }); await poll(); }));
 
 // ---------------------------------------------------------------- Laufend aktualisieren

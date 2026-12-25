@@ -918,6 +918,8 @@ class App(tk.Tk):
         ttk.Combobox(f, textvariable=self.container, values=list(CONTAINERS), state="readonly", width=6).pack(side="left", padx=4)
         ttk.Checkbutton(f, text="Eigener Ordner „Titel (Jahr)“", variable=self.film_folder).pack(side="left", padx=12)
         ttk.Checkbutton(f, text="Prüfsumme dazu", variable=self.checksum).pack(side="left")
+        self.trim = tk.BooleanVar(value=False)
+        ttk.Checkbutton(f, text="Fremden Anfang und Schluss abschneiden", variable=self.trim).pack(side="left", padx=12)
         ttk.Checkbutton(out, text="Original-Ton und -Untertitel behalten", variable=self.keep_orig,
                         command=lambda: (self._set_tracks(()), self._update_default_choices())) \
             .grid(row=2, column=2, columnspan=2, sticky="w", pady=(6, 0))
@@ -1566,7 +1568,7 @@ class App(tk.Tk):
     def _profile_vars(self):
         """Feld in Job -> (Variable, {Beschriftung: Wert} oder None)"""
         return dict(fmt=(self.fmt, None), channels=(self.channels, CHANNEL_CHOICES), boost=(self.boost, BOOST_CHOICES), restore=(self.restore, RESTORE_CHOICES),
-                    container=(self.container, CONTAINERS), film_folder=(self.film_folder, None), checksum=(self.checksum, None),
+                    container=(self.container, CONTAINERS), film_folder=(self.film_folder, None), checksum=(self.checksum, None), trim=(self.trim, None),
                     dynamics=(self.dynamics, DYNAMICS_CHOICES), declip=(self.declip, None), de2_better=(self.de2_better, None),
                     loudness=(self.loud, None), match_sound=(self.match_sound, None), mux_mkv=(self.mux, None), keep_orig=(self.keep_orig, None), track_names=(self.track_names, NAME_CHOICES),
                     sensitivity=(self.sensitivity, SENS_MODES), video_match=(self.video_match, None), speech_cuts=(self.speech_cuts, None),
@@ -2158,7 +2160,7 @@ class App(tk.Tk):
                    de2_better=self.de2_better.get(), dialog_check=self.dialog_check.get(),
                    de2_path=de2[0], de2_track=de2[1], tracks=tuple(tracks), shift_ms=shift,
                    release=dict(self.release) if self.release and mkv_rules else None, tempo_auto=self.tempo.get(),
-                   keep_pitch=self.keep_pitch.get(), mux_mkv=self.mux.get(), container=CONTAINERS.get(self.container.get(), "mkv"), film_folder=self.film_folder.get(), checksum=self.checksum.get(), video_path=video_path,
+                   keep_pitch=self.keep_pitch.get(), mux_mkv=self.mux.get(), container=CONTAINERS.get(self.container.get(), "mkv"), film_folder=self.film_folder.get(), checksum=self.checksum.get(), trim=self.trim.get(), video_path=video_path,
                    keep_orig=self.keep_orig.get(), default_audio=max(0, self.default_cb.current()),
                    out_name=out_name, track_title=self.track_title.get().strip(),
                    track_names=NAME_CHOICES.get(self.track_names.get(), ""),
@@ -2617,7 +2619,7 @@ class App(tk.Tk):
     # ------------------------------------------------------------- Einstellungen
     def _settings_vars(self):
         return {"channels": self.channels, "srate": self.srate,
-                "mux": self.mux, "container": self.container, "film_folder": self.film_folder, "checksum": self.checksum, "keep_orig": self.keep_orig, "track_title": self.track_title,
+                "mux": self.mux, "container": self.container, "film_folder": self.film_folder, "checksum": self.checksum, "trim": self.trim, "keep_orig": self.keep_orig, "track_title": self.track_title,
                 "track_names": self.track_names, "boost": self.boost,
                 "restore": self.restore, "dynamics": self.dynamics, "declip": self.declip, "de2_better": self.de2_better, "dialog_check": self.dialog_check,
                 "loud": self.loud, "match_sound": self.match_sound, "extra_db": self.extra_db, "tempo": self.tempo, "keep_pitch": self.keep_pitch,

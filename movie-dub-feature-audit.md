@@ -1,16 +1,18 @@
 # Movie Dub Tool: Feature-Ideen und Bestandsaufnahme
 
 **Status:** *Implementiert* = mit der Bedienung verbunden und gelaufen. *Teilweise* = ein Teil geht, das Fehlende steht dabei. *Nicht implementiert* = im Code nichts Passendes gefunden.
-Die neuen Ideen (Teil A, C, D und E) sind am Code nachgesehen und, wo sie dasselbe meinen, zusammengefasst. Teil B ist der ursprüngliche Katalog.
+Die neuen Ideen (Teil A und C bis G) sind am Code nachgesehen und, wo sie dasselbe meinen, zusammengefasst. Teil B ist der ursprüngliche Katalog.
 
 ## Übersicht
 
 | | Implementiert | Teilweise | Nicht implementiert | Nicht relevant |
 |---|---|---|---|---|
-| Teil A, neue Ideen (82) | 48 | 21 | 13 | – |
-| Teil C, Ideen für Synchronisation und Klang (27) | 14 | 9 | 4 | – |
-| Teil D, Restaurierung und Technik (12) | 0 | 3 | 9 | – |
+| Teil A, neue Ideen (82) | 49 | 20 | 13 | – |
+| Teil C, Ideen für Synchronisation und Klang (27) | 16 | 7 | 4 | – |
+| Teil D, Restaurierung und Technik (12) | 2 | 4 | 6 | – |
 | Teil E, Synchronfassungen verstehen (13) | 4 | 2 | 7 | – |
+| Teil F, Dubbing-Plattform (8) | 2 | 2 | 4 | – |
+| Teil G, Serien, Sammlung und Prüfwerkzeuge (12) | 6 | 2 | 4 | – |
 | Teil B, bisheriger Katalog (161) | 128 | 24 | 8 | 1 |
 
 ## Empfohlene Reihenfolge
@@ -138,7 +140,7 @@ Die neuen Ideen (Teil A, C, D und E) sind am Code nachgesehen und, wo sie dassel
 | Language Confidence | Implementiert | quality.py language, pipeline.py _check_language | – | – |
 | Audio Version Detection | Implementiert | dubs.py same_voices, kind; compare.py | – | – |
 | Commentary Track Detection | Implementiert | dubs.py kind, quality.py label, output.py FLAG_NAMES | Nur an künstlichen Spuren geprüft | – |
-| Trailer Detection | Teilweise | pipeline.py check_pair | Nur als „nicht derselbe Film“ | tief |
+| Trailer Detection | Implementiert | pipeline.py _foreign_ends, check_pair; diagnose.py; output.py trim | Trailer vor oder nach dem Film | – |
 | Sample Rate Checker | Implementiert | techinfo.py compare | – | – |
 | Audio Bit Depth Checker | Nicht implementiert | – | – | tief |
 | True Peak Analyzer, Loudness Range | Teilweise | quality.py _whole | LRA und Sample-Peak werden gemessen, True Peak nicht | tief |
@@ -188,7 +190,7 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
-| Knackser an Schnittstellen im Ergebnis | Teilweise | doctor.py _scan, check | Laute Knackser und Knistern werden gefunden, nicht jeder leise Schnitt | mittel |
+| Knackser an Schnittstellen im Ergebnis | Implementiert | doctor.py _scan, check; transitions.py | – | – |
 | Rauschen, Raumklang und Hall vor und nach dem Schnitt | Teilweise | match.py learn, Tone; scenes.py timbre_changes; Tests: test_klang.py, test_dynamik.py | Klangfarbe und Rauschen ja, Hall nicht | tief |
 | Stereo- und Surround-Wechsel | Implementiert | scenes.py width_changes | Mono und Stereo, nicht einzelne Raumklang-Kanäle | – |
 | Länge der Überblendung passend wählen | Teilweise | pipeline.py _xf_for | Richtet sich nach Sprechpausen, nicht nach dem Klang | tief |
@@ -215,7 +217,7 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 |---|---|---|---|---|
 | Dub Quality Report mit Teilnoten | Implementiert | doctor.py check; tests/test_doctor.py | – | – |
 | Dub Doctor: fertigen Film von irgendwoher prüfen | Implementiert | doctor.py; Browser, App, --doctor | Braucht den Originalton in derselben Datei | – |
-| Problemstellen direkt abspielen | Teilweise | doctor.py clip, web/app.js drawDoctor | Beim Doctor ja, in der Diagnose nach einem Auftrag stehen noch Zeiten | mittel |
+| Problemstellen direkt abspielen | Implementiert | web/app.js clipBox, webapp.py _history_clip, doctor.py clip | Im Browser | – |
 | Vorher-/Nachher-Note | Teilweise | doctor.py, quality.py | Beide Noten gibt es, nebeneinander gestellt werden sie nicht | tief |
 | Drift vorhersagen | Nicht implementiert | – | Unnötig: Der ganze Film wird ohnehin gemessen | nein |
 
@@ -227,12 +229,12 @@ Neu aufgenommen am 25.12.2026 aus einer Durchsicht des Codes. **Schon vorhanden*
 |---|---|---|---|---|
 | Austausch besserer Stellen vorher freigeben | Teilweise | pipeline.py _take_better | Wird nach der Kontrolle gerechnet und nur gemeldet, nicht zur Wahl gestellt | hoch |
 | Mehr als zwei Tonquellen (Multi-Source Timeline) | Nicht implementiert | pipeline.py _second_source | Eine zweite Fassung ja, weitere nicht | hoch |
-| Note für jeden Übergang | Nicht implementiert | checks.py level_jumps, scenes.py | Pegel, Klang und Sprechpause werden einzeln geprüft, nicht zusammengefasst | hoch |
+| Note für jeden Übergang | Implementiert | transitions.py, pipeline.py, report.py; Test: tests/test_pruefen.py | Hintergrund und Klangfarbe, verglichen mit dem Original | – |
 | Raumklang (Hall) am Schnitt vergleichen | Nicht implementiert | – | Nachklang in Sprechpausen vor und nach dem Schnitt | mittel |
 | Länge der Überblendung nach dem Klang | Nicht implementiert | pipeline.py _xf_for | Richtet sich nur nach Sprechpausen | mittel |
 | Spektrogramm im Kontrollfenster | Nicht implementiert | editor.py _wave | Dort gibt es nur die Wellenform | mittel |
-| Messungen wiederverwenden (Fingerprint-Cache) | Nicht implementiert | video.py fingerprints, analysis.py features | Jeder Auftrag liest beide Filme neu | hoch |
-| Abgebrochene Analyse fortsetzen | Nicht implementiert | store.py load_queue | Mit dem Zwischenspeicher entfiele der längste Teil | mittel |
+| Messungen wiederverwenden (Fingerprint-Cache) | Implementiert | cache.py, video.py fingerprints; Test: tests/test_pruefen.py | Die Bilder, das ist der längste Teil. Ton wird neu gelesen | – |
+| Abgebrochene Analyse fortsetzen | Teilweise | cache.py, store.py load_queue | Gelesene Bilder bleiben erhalten, der Rest beginnt neu | tief |
 | Tempo messen (Benchmark, Apple Silicon) | Nicht implementiert | tools/genauigkeit.py | Misst nur die Genauigkeit | tief |
 | Einheitliches Protokoll mit Ereignissen | Teilweise | pipeline.py log, ff.py dbg | Text mit Kennzeichen, nicht maschinenlesbar | tief |
 | pipeline.py in Bausteine aufteilen | Nicht implementiert | pipeline.py (über 4000 Zeilen) | Schrittweise, run_job bleibt unverändert | mittel |
@@ -257,6 +259,41 @@ Neu aufgenommen am 25.12.2026. **Schon vorhanden** sind daraus: fehlende Sätze,
 | Atemgeräusche, Plosive | Nicht implementiert | – | Gehören zur Aufnahme, ein Eingriff schadet eher | nein |
 | Synchronstudio und Fassung speichern (Dub Metadata) | Teilweise | release.py record | Quelle und Art der Fassung ja, Studio nicht | tief |
 | Sammlung verwalten, Wissensgraph | Nicht implementiert | store.py history | Aufgabe einer Mediathek, siehe decision.md | nein |
+
+## Teil F: Dubbing-Plattform
+
+Neu aufgenommen am 25.12.2026 aus einer Produkt-Roadmap. **Schon vorhanden** sind daraus: Szenen trotz anderer Schnitte zuordnen und als Projekt speichern, Sätze über Sprachen hinweg zuordnen, gleiche oder andere Sprachaufnahmen erkennen, Sprachwechsel, Rauschen, Brummen, Klicks und Übersteuerung mindern, Raumton erzeugen, Lautheit abschnittsweise, sichere Fehler von möglichen unterscheiden (Diagnose), mehrere Sprachen in einer MKV, Berichte.
+
+| Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
+|---|---|---|---|---|
+| Passung vor dem Start in Prozent (Compatibility Score) | Teilweise | pipeline.py check_pair | Nennt bestätigte Stellen, keine Note je Bereich | hoch |
+| Befunde auf einer Zeitleiste, anklickbar (Quality Timeline) | Implementiert | web/app.js cutLane, clipBox; webapp.py _history_clip | Im Browser | – |
+| Alle Sprachen einer Datei vergleichen (Language Matrix) | Nicht implementiert | doctor.py check | Prüft eine Synchronfassung je Lauf | hoch |
+| Passen Untertitel und Synchronfassung zusammen? | Nicht implementiert | subsync.py align | Prüft den Zeitpunkt, nicht den Inhalt | mittel |
+| Was mit einer Stelle geschah (Dialogue Integrity) | Teilweise | report.py, Projektdatei | Je Stück ja, nicht je Dialog | mittel |
+| Quellenkatalog mit früheren Messungen (Dub Database) | Nicht implementiert | store.py history | Hängt am Zwischenspeicher für Messungen | mittel |
+| Trailer und fremder Vorspann erkennen und abschneiden | Implementiert | pipeline.py _foreign_ends, output.py trim; Test: tests/test_spuren.py | Ab einer Minute, an echtem Film geprüft | – |
+| Lippenbewegung prüfen, Sprecher-Datenbank | Nicht implementiert | – | Bewusst nicht, siehe decision.md | nein |
+
+## Teil G: Serien, Sammlung und Prüfwerkzeuge
+
+Neu aufgenommen am 25.12.2026, ausgewählt aus gut hundert Vorschlägen. **Schon vorhanden** sind daraus unter anderem: umgestellte und gekürzte Szenen, Zuordnung auf das Bild genau, Tempo und Bildrate, doppelt verwendete Stellen, zwei Fassungen mit Zeitleiste vergleichen, Herkunft jedes Stücks im Bericht, Kanalfehler, Rangliste der Tonspuren, Profile für die Ausgabe.
+**Bewusst nicht** aufgenommen: Alter und Gefühle einer Stimme, einzelne Laute, Stimmen trennen, Hall entfernen, Lippen. Das braucht große Modelle und bliebe unzuverlässig.
+
+| Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
+|---|---|---|---|---|
+| Ganze Staffel oder Sammlung prüfen, Ausreißer nennen (Batch Doctor, Season Consistency) | Implementiert | doctor.py many, outliers; cli.py doctor_folder; Test: tests/test_pruefen.py | Nur Kommandozeile | – |
+| Marker für Schnittprogramme ausgeben (Marker Exchange) | Implementiert | markers.py, webapp.py _markers; Test: tests/test_pruefen.py | Audacity, DaVinci Resolve (EDL), CSV. In den Programmen selbst nicht ausprobiert | – |
+| Prüfen, ob eine Programmänderung Filme schlechter macht (Quality Regression) | Implementiert | doctor.py many, worse; Test: tests/test_pruefen.py | Merkt sich die Noten je Ordner | – |
+| Einen Satz in der Sammlung wiederfinden (Dialogue DNA Search) | Nicht implementiert | dubs.py alike | Ein Tonstück in vielen Filmen suchen | mittel |
+| Bekannte Synchronfassung wiedererkennen (Dub DNA) | Nicht implementiert | dubs.py same_voices, cache.py | Baut auf dem Quellenkatalog auf | mittel |
+| Blind vergleichen (A/B/X) | Nicht implementiert | compare.py | Zwei Fassungen anhören, ohne zu wissen, welche läuft | tief |
+| Woher stammt ein Abschnitt fremder Filme? (Dub Autopsy) | Teilweise | scenes.py timbre_changes, width_changes; doctor.py _foreign | Nennt Wechsel und Originalton, keine Karte | mittel |
+| 5.1-Ton prüfen: Dialog in der Mitte, Kanäle vertauscht, Verlust beim Mischen | Implementiert | quality.py _surround, judge; Test: tests/test_pruefen.py | Nur an künstlichen Spuren geprüft, 7.1 nicht | – |
+| Netzbrummen erkennen und benennen | Implementiert | quality.py _hum; Test: tests/test_pruefen.py | 50 und 60 Hz | – |
+| Eine Stelle in allen Sprachen der Datei abspielen (Multi-Dub Scene Browser) | Implementiert | web/app.js clipBox, doctor.py clip | Im Browser beim Dub Doctor | – |
+| Rückblick und Vorspann bei Serien ausnehmen (Recap, Intro) | Nicht implementiert | – | Heute stören sie nur, wenn sie verschieden sind | tief |
+| Reparaturplan vorschlagen (Restoration Planner) | Teilweise | diagnose.py findings, doctor.py | Jeder Befund nennt, was zu tun ist, kein Gesamtplan | mittel |
 
 ## Teil B: Bisheriger Katalog
 

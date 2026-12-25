@@ -120,11 +120,56 @@ def measure(path, rel=0, progress=None):
         r["corr"] = float(np.corrcoef(L, R)[0, 1]) if min(sl, sr) > 1e-5 else 0.0
         r["side"] = float(20 * np.log10(((L - R).std() + 1e-9) / ((L + R).std() + 1e-9)))
         r["lean"] = float(20 * np.log10((sl + 1e-9) / (sr + 1e-9)))
+    r["surround"] = _surround(pieces) if a["channels"] == 6 else None
+    r["hum"] = _hum(pieces)
     # fehlender Ton
     h = LS.avi_holes(path, info, a)
     r["lost"] = sum(k for _, k in h["runs"]) * h["step"] if h else 0.0
     P(1.0)
     return r
+
+
+def _surround(pieces):
+    """Sind die Kanäle einer 5.1-Spur plausibel belegt? Reihenfolge: links, rechts, Mitte, Bass, hinten links, hinten rechts. dict(center=Pegel der
+    Mitte gegenüber den vorderen Kanälen in dB, bass=Anteil der Mitten im Basskanal in dB, back=Pegel hinten gegenüber vorn, mix=Verlust beim
+    Zusammenmischen auf Stereo in dB) oder None."""
+    x = np.concatenate([p[::3] for p in pieces]).astype(np.float64)          # 16 kHz genügen
+    n = len(x) // 2048 * 2048
+    if n < 2048 * 50:
+        return None
+    S = np.abs(np.fft.rfft(x[:n].reshape(-1, 2048, 6) * np.hanning(2048)[None, :, None], axis=1)) ** 2
+    f = np.fft.rfftfreq(2048, 3 / SR)
+    talk = (f > 300) & (f < 3400)
+    e = S[:, talk].sum(1).mean(0) + 1e-9
+    db = lambda v: float(10 * np.log10(v))
+    if e.max() < 1e-6:
+        return None
+    low = S[:, f <= 200].sum(1).mean(0) + 1e-9
+    L, R = x[:, 0] + 0.707 * x[:, 2] + 0.707 * x[:, 4], x[:, 1] + 0.707 * x[:, 2] + 0.707 * x[:, 5]
+    parts = (x[:, 0] ** 2 + x[:, 1] ** 2 + x[:, 2] ** 2 + 0.5 * (x[:, 4] ** 2 + x[:, 5] ** 2)).mean()
+    return dict(center=db(e[2] / ((e[0] + e[1]) / 2)), bass=db(e[3] / low[3]), back=db((e[4] + e[5]) / (e[0] + e[1] + e[2])), mix=db(((L ** 2 + R ** 2).mean() + 1e-12) / (parts + 1e-12)))
+
+
+def _hum(pieces):
+    """Netzbrummen: (Grundfrequenz 50 oder 60, Stärke der Spitzen über ihrer Umgebung in dB) oder None."""
+    n, rows = SR, []                                                       # eine Sekunde je Spektrum: 1 Hz Auflösung
+    for x in pieces:
+        m = x[:, 0]
+        k = len(m) // n
+        if k:
+            rows.append(np.abs(np.fft.rfft(m[:k * n].reshape(k, n) * np.hanning(n), axis=1))[:, :700] ** 2)
+    if not rows:
+        return None
+    S = np.concatenate(rows)
+    e = S[:, 20:].sum(1)
+    q = 10 * np.log10(np.median(S[e <= np.percentile(e, 25)], axis=0) + 1e-12)          # leise Stellen: dort bleibt das Brummen stehen
+    best = None
+    for base in (50, 60):
+        peaks = [float(q[b - 1:b + 2].max() - np.median(np.concatenate([q[b - 9:b - 3], q[b + 4:b + 10]]))) for b in (base, 2 * base, 3 * base, 5 * base)]
+        s = float(np.sort(peaks)[-3:].mean())                                # mindestens drei Vielfache müssen herausragen
+        if np.sort(peaks)[-3] >= 8 and (best is None or s > best[1]):
+            best = (base, s)
+    return best
 
 
 LANG_PIECES = 5         # so viele Stellen mit Sprache entscheiden über die Sprache
@@ -197,6 +242,18 @@ def judge(r):
             notes.append("Mono: Beide Kanäle sind gleich.")
         if abs(r["lean"]) > 6 and r["corr"] >= -0.5:
             minus.append((8, f"{'Links' if r['lean'] > 0 else 'Rechts'} ist {abs(r['lean']):.0f} dB lauter", "Der Ton sitzt schief."))
+    s = r.get("surround")
+    if s:
+        if s["bass"] > 3:
+            minus.append((25, "Die Kanäle der 5.1-Spur sind vermutlich vertauscht", "Im Basskanal liegen Stimmen. Auf vielen Anlagen fehlen sie dann oder klingen dumpf."))
+        elif s["center"] < -20:
+            minus.append((10, "Der mittlere Kanal ist fast leer", "Die Stimmen kommen von links und rechts statt aus der Mitte. Vermutlich hochgemischtes Stereo."))
+        if s["mix"] < -4:
+            minus.append((15, "Beim Mischen auf Stereo geht Ton verloren", "Kanäle löschen sich gegenseitig aus. Auf Fernsehern ohne Anlage wird es leiser."))
+        if s["back"] < -45:
+            notes.append("Die hinteren Kanäle sind leer.")
+    if r.get("hum") and r["hum"][1] >= 12:
+        minus.append((4 if r["hum"][1] < 18 else 12, f"Netzbrummen bei {r['hum'][0]} Hz", "„Alten Ton auffrischen“ mindert es."))
     if r["bitrate"] and r["codec"] in LOSSY and r["bitrate"] / max(1, r["channels"]) < 48000 and r["codec"] not in ("opus", "aac"):
         minus.append((8, f"Stark komprimiert ({r['bitrate'] // 1000} kbit/s)", "Kann blechern klingen."))
     if r["lra"] is not None and r["lra"] < 4.5:

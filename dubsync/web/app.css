@@ -289,11 +289,13 @@ dialog::backdrop { background: rgb(13 20 17 / .65); }
 .dr-strip { display: block; width: 100%; height: 3.5rem; cursor: pointer; border-bottom: 1px solid var(--line, currentColor); }
 .grid.three { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .9rem 1.5rem; }
 .grid.three > label { display: grid; gap: .3rem; }
-#folders, #serverbox { background: var(--sheet); border-radius: 3px; padding: 1rem 1.5rem; }
-#folders[open], #serverbox[open] { display: grid; gap: .9rem; }
-#folders > :not(summary), #serverbox > :not(summary) { margin-top: .9rem; }
+#folders, #serverbox, #cachebox { background: var(--sheet); border-radius: 3px; padding: 1rem 1.5rem; }
+#folders[open], #serverbox[open], #cachebox[open] { display: grid; gap: .9rem; }
+#folders > :not(summary), #serverbox > :not(summary), #cachebox > :not(summary) { margin-top: .9rem; }
 #folders .row label { display: flex; gap: .6rem; align-items: baseline; }
 .pairs { display: grid; gap: .5rem; }
 .pairs label { display: flex; gap: .7rem; align-items: baseline; }
 .pairs label > span { display: grid; overflow-wrap: anywhere; min-width: 0; }
 input[type=password] { min-height: 2.375rem; border-radius: 3px; border: 1px solid var(--edge); background: var(--field); padding: .3rem .6rem; }
+.cut .mark { cursor: pointer; }
+#past > li > div:first-child { align-self: start; }

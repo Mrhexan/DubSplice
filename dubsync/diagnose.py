@@ -118,6 +118,20 @@ def findings(job, res, segs, warns, rn, an):
     used.append("Bildkontrolle:")
     out += res.get("picture") or []
 
+    # --- Szenen, die es nur in der Referenz gibt
+    alone = _join([(s["a"], s["b"]) for s in segs if s["src"] == "en" and not s.get("alt") and not s.get("glitch")], 1.0)
+    E = float(res["E_dur"])
+    ends = [p for p in alone if (p[0] < 1 or p[1] > E - 1) and p[1] - p[0] >= 60]
+    if ends and not (res.get("trimmed") or 0):
+        both = len(ends) == 2
+        add(LISTEN, f"Die Referenz {'beginnt und endet' if both else 'beginnt' if ends[0][0] < 1 else 'endet'} mit " + " und ".join(f"{(b - a) / 60:.0f}" for a, b in ends) + f" Minuten, die es in der Fassung {an} nicht gibt",
+            "Oft sind das Trailer und Hinweise einer Videokassette. Es kann aber auch sein, dass die Aufnahme später begann oder früher aufhörte.",
+            "Kurz ansehen. Gehört es nicht zum Film, „Fremden Anfang und Schluss abschneiden“ wählen und mit dem gespeicherten Projekt neu schreiben.", ends)
+    inner = [p for p in alone if p not in ends and p[1] - p[0] >= 10]
+    if inner:
+        add(LISTEN, _n(len(inner), "Eine Szene gibt", "{} Szenen gibt") + f" es nur auf {rn}, zusammen {sum(b - a for a, b in inner):.0f} s", f"Sie fehlen in der Fassung {an}, zum Beispiel weil sie fürs Fernsehen gekürzt war.",
+            "Nichts zu tun, oder eine zweite Fassung dazunehmen. Forced-Untertitel für solche Stellen kann DubSync erstellen.", inner)
+
     # --- Entscheidungen
     edge = [c for c in checks if c["kind"] in ("head", "tail")]
     if edge:
@@ -141,7 +155,15 @@ def findings(job, res, segs, warns, rn, an):
             "Auf die Lippen achten. Passen sie nicht, die Sätze dort von Hand zuordnen.", loose, ["Feinabgleich nicht möglich"])
 
     # --- Übergänge
-    jump = [s["a"] for s in segs if s.get("level_jump") is not None]
+    cuts = res.get("cuts") or []
+    fine = [c["t"] for c in cuts if c["points"] >= 80]
+    # Der Pegelsprung ist vor dem Schreiben geschätzt. Klingt der fertige Übergang gut, ist er erledigt
+    jump = [s["a"] for s in segs if s.get("level_jump") is not None and not any(abs(s["a"] - t) < 0.05 for t in fine)]
+    rough = [c for c in cuts if c["points"] < 60]
+    if rough:
+        jump = [t for t in jump if not any(abs(t - c["t"]) < 0.05 for c in rough)]
+        add(LISTEN, _n(len(rough), "Ein Übergang ist", "{} Übergänge sind") + " vermutlich zu hören", "Vor und nach dem Schnitt klingt der Hintergrund verschieden: " + "; ".join(sorted({w.split(" um ")[0] for c in rough for w in c["why"]})) + ".",
+            "Kurz hineinhören. Im Kontrollfenster lässt sich der Schnitt in eine Pause verschieben oder die Lautstärke je Stück ändern.", [(c["t"], c["t"]) for c in rough])
     if jump:
         add(LISTEN, _n(len(jump), "An einem Schnitt", "An {} Schnitten") + " ändert sich die Lautstärke deutlich", "Dort stoßen zwei verschiedene Stücke aneinander, die nicht gleich laut sind.",
             "Kurz hineinhören. In der App lässt sich die Lautstärke je Stück anpassen.", [(t, t) for t in jump])

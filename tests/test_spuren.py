@@ -4,7 +4,7 @@ import subprocess
 from unittest import main
 
 from hilfe import Fall, O, ff, ffmpeg, rich_file
-from dubsync import cli, filecheck as FC, techinfo as TI
+from dubsync import cli, filecheck as FC, pipeline as PL, techinfo as TI
 
 
 def tracks(path, kind="audio"):
@@ -22,6 +22,26 @@ class Spuren(Fall):
         plan = O.plan_tracks(self.info, self.new, subs, **k)
         O.mux_mkv(self.info, self.new, 0.0, self.path("z.mkv"), plan, subs)
         return self.path("z.mkv")
+
+    def test_zuschneiden(self):
+        """Fremder Anfang fällt weg, ohne Neukodieren und ohne den Ton zu verschieben."""
+        sys_ = lambda a, b, src, **k: dict(src=src, a=a, b=b, **k)
+        segs = [sys_(0, 600, "en"), sys_(600, 620, "en", check=1), sys_(620, 5000, "de", d=1.0), sys_(5000, 5030, "en", check=2)]
+        self.assertEqual(PL._foreign_ends(segs, 5030), (600.0, 5030.0))
+        self.assertEqual(PL._foreign_ends(segs[2:], 5030), (0.0, 5030.0) if segs[2]["a"] < 60 else (620.0, 5030.0))
+        self.assertEqual(PL._foreign_ends([sys_(0, 30, "en"), sys_(30, 900, "de", d=0.0)], 900), (0.0, 900.0))
+        # alle 2 s ein Schlüsselbild; ab 5 s ein Piepton und ein weißes Bild
+        ffmpeg("-f", "lavfi", "-i", "color=black:s=64x64:r=25:d=12", "-f", "lavfi", "-i", "sine=1000:d=12:r=48000", "-vf", "drawbox=c=white:t=fill:enable='gte(t,7)'",
+               "-af", "volume=0:enable='lt(t,7)'", "-c:v", "libx264", "-g", "50", "-bf", "2", "-c:a", "ac3", self.path("lang.mkv"))
+        at = O.trim(self.path("lang.mkv"), self.path("kurz.mkv"), 5.0, 11.0)
+        self.assertAlmostEqual(at, 4.0, delta=0.05)
+        i = ff.probe(self.path("kurz.mkv"))
+        self.assertAlmostEqual(i["duration"], 7.0, delta=0.3)
+        x = ff.read_all_mono(self.path("kurz.mkv"), 0, 8000)
+        tone = next(k for k in range(len(x)) if abs(x[k]) > 0.02) / 8000 + i["audio"][0]["start_time"]
+        raw = subprocess.run([ff.FFMPEG, "-v", "error", "-i", self.path("kurz.mkv"), "-vf", "format=gray,scale=1:1", "-f", "rawvideo", "pipe:1"], capture_output=True, check=True).stdout
+        white = next(k for k, b in enumerate(raw) if b > 128) / 25          # ffmpeg füllt bis zum ersten Bild auf
+        self.assertAlmostEqual(tone, white, delta=0.05)
 
     def test_alles_bleibt(self):
         z = self.mux()

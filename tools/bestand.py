@@ -14,13 +14,13 @@ def inl(t):
     t=e(t); t=re.sub(r"`(.+?)`",r"<code>\1</code>",t); t=re.sub(r"\*\*(.+?)\*\*",r"<strong>\1</strong>",t); return re.sub(r"\*(.+?)\*",r"<em>\1</em>",t)
 KEY=lambda s:"i" if s.startswith("Implementiert") else "t" if s.startswith("Teilweise") else "x" if "relevant" in s else "n"
 cells=lambda l:[c.strip() for c in l.strip().strip("|").split("|")]
-out=[];nav=[];i=0;cnt={"A":dict(i=0,t=0,n=0,x=0),"B":dict(i=0,t=0,n=0,x=0),"C":dict(i=0,t=0,n=0,x=0),"D":dict(i=0,t=0,n=0,x=0),"E":dict(i=0,t=0,n=0,x=0)};part=None;open_=False;order=[];intro=[]
+out=[];nav=[];i=0;cnt={"A":dict(i=0,t=0,n=0,x=0),"B":dict(i=0,t=0,n=0,x=0),"C":dict(i=0,t=0,n=0,x=0),"D":dict(i=0,t=0,n=0,x=0),"E":dict(i=0,t=0,n=0,x=0),"F":dict(i=0,t=0,n=0,x=0),"G":dict(i=0,t=0,n=0,x=0)};part=None;open_=False;order=[];intro=[]
 while i<len(L):
     l=L[i]
     if l.startswith("# "): i+=1; continue
     if l.startswith("## "):
         if open_: out.append("</section>"); open_=False
-        t=l[3:]; part="A" if t.startswith("Teil A") else "B" if t.startswith("Teil B") else "C" if t.startswith("Teil C") else "D" if t.startswith("Teil D") else "E" if t.startswith("Teil E") else None
+        t=l[3:]; part="A" if t.startswith("Teil A") else "B" if t.startswith("Teil B") else "C" if t.startswith("Teil C") else "D" if t.startswith("Teil D") else "E" if t.startswith("Teil E") else "F" if t.startswith("Teil F") else "G" if t.startswith("Teil G") else None
         if t.startswith("Übersicht"):
             while i+1<len(L) and not L[i+1].startswith("## "): i+=1
             out.append("@@SUM@@")
@@ -57,7 +57,7 @@ if open_: out.append("</section>")
 def bar(p,t):
     c=cnt[p]; n=sum(c.values()); W={"i":"vorhanden","t":"teilweise","n":"fehlt","x":"nicht relevant"}
     return f'<div class="sum"><p><strong>{t}</strong>, {n} Einträge</p><div class="bar" role="img" aria-label="{", ".join(f"{c[k]} {W[k]}" for k in "itnx" if c[k])}">'+"".join(f'<i class="{k}" style="flex:{c[k]}"></i>' for k in "itnx" if c[k])+'</div><p class="leg">'+"".join(f'<span class="st {k}">{c[k]} {W[k]}</span>' for k in "itnx" if c[k])+"</p></div>"
-body="\n".join(out).replace("@@SUM@@",'<div class="sums">'+bar("A","Neue Ideen")+bar("C","Synchronisation und Klang")+bar("D","Restaurierung und Technik")+bar("E","Synchronfassungen verstehen")+bar("B","Bisheriger Katalog")+"</div>")
+body="\n".join(out).replace("@@SUM@@",'<div class="sums">'+bar("A","Neue Ideen")+bar("C","Synchronisation und Klang")+bar("D","Restaurierung und Technik")+bar("E","Synchronfassungen verstehen")+bar("F","Dubbing-Plattform")+bar("G","Serien, Sammlung, Prüfwerkzeuge")+bar("B","Bisheriger Katalog")+"</div>")
 navh="".join((f'<li class="h"><a href="#{a}">{e(t)}</a>' if lv==0 else f'<li><a href="#{a}">{e(t)}</a>') for a,t,lv in nav)
 css='''
 :root{--bg:#fff;--ink:#17201c;--soft:#55625c;--line:#d8dedb;--bed:#edf0ee;--i:#1d6b46;--t:#8a5a00;--n:#a3322a;--x:#66716c;--bt:#e0a92e}

@@ -207,6 +207,18 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Ein „durchlaufendes Bild“ war ein Fernseher im Film, ein „Schwarzbild“ eine Nachtszene.
 - **Entscheidung:** Störungen zählen nur, wenn die andere Fassung an derselben Stelle etwas anderes zeigt. Schwarz ist nur, was gleichmäßig dunkel ist.
 
+### 34. Messwerte aufheben, aber keine Inhalte
+25.12.2026
+- **Lage:** Das Lesen der Bilder ist der längste Teil eines Auftrags und beim zweiten Lauf unnötig.
+- **Entscheidung:** Aufgehoben werden winzige Graustufen-Raster (16 mal 9 Punkte), kein Ton, kein erkennbares Bild, kein Dateiname. Erkannt wird eine Datei an Größe, Zeit und Stichproben. Höchstens 1,5 GB, das Älteste fällt weg, im Browser löschbar.
+- **Preis:** Etwa 12 MB je Film.
+
+### 35. Nicht jede Idee kommt auf die Liste
+25.12.2026
+- **Lage:** Mehrere Ideenrunden brachten über 300 Vorschläge, viele davon doppelt.
+- **Entscheidung:** Aufgenommen wird, was es noch nicht gibt, was sich ohne großes Modell zuverlässig messen lässt und was beim Anpassen eines Films hilft.
+- **Preis:** Stimmprofile, Gefühle, Laute und Lippen bleiben draußen.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

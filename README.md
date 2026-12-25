@@ -58,7 +58,7 @@ Eine fertige App zum Herunterladen gibt es noch nicht.
 1. **Referenz wählen:** der Film mit dem guten Bild. Er bestimmt Bild und Länge.
 2. **Anzupassende Fassung wählen:** die Datei mit dem gewünschten Ton, zum Beispiel Deutsch.
 3. **Testclip rechnen:** Eine Stelle wie `12:30` angeben. Nach etwa einer halben Minute gibt es 30 Sekunden mit Bild und neuem Ton. Klang und Lautstärke passen? Dann weiter.
-4. **Tonspur anpassen:** Ein ganzer Film dauert meist 6 bis 10 Minuten (gemessen auf einem Apple M4 Pro).
+4. **Tonspur anpassen:** Ein ganzer Film dauert meist 5 bis 10 Minuten (gemessen auf einem Apple M4 Pro).
 5. **Ergebnis ansehen:** Eine Ampel sagt, wie sicher alles zugeordnet ist, und nennt die Stellen zum Nachhören.
 
 Die Originaldateien werden nie verändert. Der Menüpunkt **Hilfe → Selbsttest** in der App zeigt, ob alles richtig eingerichtet ist.
@@ -145,6 +145,9 @@ Beispiele für die Kommandozeile:
 - Vergleicht am Schluss, wann im Original und in der neuen Spur gesprochen wird, und meldet Sätze, die in der neuen Spur fehlen
 - Liest die fertige Datei noch einmal ein und prüft Spuren, Länge, Synchronität und Zeitstempel
 - Fasst alles Auffällige zu einer Diagnose zusammen: was es ist, woran es liegt, was zu tun ist. Auch Fehlermeldungen von ffmpeg werden erklärt
+- Benotet jeden Übergang: Springt der Hintergrund oder die Klangfarbe, obwohl im Original nichts wechselt?
+- Zeigt Befunde als Marken auf dem Filmstreifen, ein Klick spielt die Stelle in jeder Sprache (Browser)
+- Gibt Befunde als Marker für Audacity, DaVinci Resolve und als Tabelle aus
 - Schreibt einen Bericht mit Hörproben und meldet beschädigte Quellen
 - Dub Doctor: prüft einen fertigen Film mit zwei Tonspuren in etwa einer Minute und findet Versatz, Aussetzer, fehlende Sätze, eingesetzten Originalton, fremde Sprachen, Lautstärkesprünge und Knackser
 - Benennt Bildstörungen: durchlaufendes Bild alter Videobänder, Standbild, langes Schwarzbild, Klötzchen, wechselndes Seitenverhältnis, hochgerechnete Auflösung
@@ -153,9 +156,12 @@ Beispiele für die Kommandozeile:
 </details>
 <details><summary><strong>Arbeiten mit vielen Filmen</strong></summary>
 
+- Prüft ganze Ordner und nennt Ausreißer: Welche Folge ist lauter, leiser oder schlechter als die übrigen? (`--doctor-folder`)
+- Merkt sich Messungen: Ein zweiter Lauf mit demselben Film muss die Bilder nicht neu lesen
 - Ordnet die Filme zweier Ordner einander zu: Länge und Jahr grenzen ein, der Ton entscheidet
 - Überwacht Ordner und passt neue Paare von selbst an (Browser)
 - Hält den laufenden Auftrag an, ändert die Reihenfolge, wiederholt Aufträge nach kurzen Störungen des Netzlaufwerks
+- Erkennt Trailer vor dem Film und schneidet sie auf Wunsch ab
 - Legt auf Wunsch je Film einen Ordner „Titel (Jahr)“ an, schreibt Prüfsummen und lässt den Medienserver neu einlesen
 - Ordnet Staffeln automatisch zu (S01E02, 1x02, „Folge 2“) und arbeitet sie nacheinander ab
 - Merkt sich unfertige Aufträge und den Verlauf

@@ -24,6 +24,8 @@ def main(argv=None):
         return list_tracks(argv[1:])
     if argv and argv[0] == "--doctor":
         return doctor(argv[1:])
+    if argv and argv[0] == "--doctor-folder":
+        return doctor_folder(argv[1:])
     if argv and argv[0] == "--sync-subs":
         return sync_subs(argv[1:])
     if argv and argv[0] == "--pair-folders":
@@ -69,6 +71,7 @@ def main(argv=None):
     ap.add_argument("--profile", default="", metavar="NAME", help="gespeichertes Profil anwenden; andere Angaben hier gehen vor")
     ap.add_argument("--mp4", action="store_true", help="als MP4 statt MKV speichern (ohne Neukodieren, nimmt nicht alles auf)")
     ap.add_argument("--film-folder", action="store_true", help="im Zielordner einen eigenen Ordner „Titel (Jahr)“ anlegen")
+    ap.add_argument("--trim", action="store_true", help="Anfang und Schluss der Referenz abschneiden, die es in der anderen Fassung nicht gibt (Trailer, ab 60 s)")
     ap.add_argument("--checksum", action="store_true", help="SHA-256-Prüfsumme neben die fertige Datei schreiben")
     ap.add_argument("--no-mkv", action="store_true")
     ap.add_argument("--tracks", default="", metavar="LISTE",
@@ -122,7 +125,7 @@ def main(argv=None):
             ap.exit(2, f"{e}\n")
         a.out_name = a.out_name or s["name"]
         print(f"Name: {a.out_name}" + (f"  (unbekannt und deshalb nicht im Namen: {', '.join(s['missing'])})" if s["missing"] else ""))
-    job = Job(match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, restore=a.restore, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
+    job = Job(match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, trim=a.trim, restore=a.restore, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
               fmt=a.format, channels=a.channels, bitrate=a.bitrate, mux_mkv=not a.no_mkv,
               speech_cuts=not a.no_speech, speech_ext_s=a.ext, whisper_model=a.whisper_model,
               deepl_key=a.deepl_key, ref_lang=a.ref_lang, adj_lang=a.adj_lang, track_names=a.track_names, err_mode=a.err_mode,
@@ -185,6 +188,7 @@ def doctor(argv):
     ap.add_argument("--dub", type=int, help="Nummer der synchronisierten Tonspur, ab 0")
     ap.add_argument("--orig", type=int, help="Nummer der Originalspur, ab 0")
     ap.add_argument("--report", action="store_true", help="Bericht (HTML) neben den Film legen")
+    ap.add_argument("--markers", choices=("audacity", "edl", "csv"), help="Befunde als Marker-Datei neben den Film legen")
     ap.add_argument("--picture", action="store_true", help="auch jedes Bild prüfen: Standbild, Schwarzbild, durchlaufendes Bild (dauert länger)")
     a = ap.parse_args(argv)
     n = len(ff.probe(a.path)["audio"])
@@ -197,6 +201,19 @@ def doctor(argv):
     print("\n".join(DO.lines(r)))
     if a.report:
         print("Bericht: " + DO.write_report(r))
+    if a.markers:
+        from . import markers as MK
+        print("Marker: " + MK.save(a.path, MK.points(r["items"]), a.markers))
+    return 0
+
+
+def doctor_folder(argv):
+    """dubsync --doctor-folder ORDNER – alle Filme eines Ordners prüfen, Ausreißer und Veränderungen nennen."""
+    from . import doctor as DO
+    if not argv or not os.path.isdir(argv[0]):
+        print("Aufruf: --doctor-folder ORDNER")
+        return 2
+    print("\n".join(DO.many(argv[0], lambda n, k, name: print(f"[{n}/{k}] {name}", flush=True))))
     return 0
 
 
