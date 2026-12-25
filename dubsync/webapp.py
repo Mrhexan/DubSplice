@@ -25,7 +25,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, handoff as HO, issues as IS, library as LI, mac as M, markers as MK, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, techinfo as TI, titles as TT, transcript as TS, translate as TR
+from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, handoff as HO, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, techinfo as TI, titles as TT, transcript as TS, translate as TR
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
@@ -627,6 +627,20 @@ class Queue:
             open_path(r["report"])
             return dict(name=os.path.basename(r["report"]), missing=len(r["missing"]), extra=len(r["extra"]), texts=len(r["texts"]))
         self._side_start("Schnittbericht", run)
+
+    def long_start(self, q):
+        """Lange Fassung: Szenen aus der anderen Fassung samt Bild und Ton einsetzen."""
+        e = _past(q)
+        if not e["has_project"]:
+            raise Problem("Zu diesem Film gibt es keine Projektdatei mehr.")
+
+        def run(P):
+            try:
+                r = LC.build(e["project"], sure=bool(q.get("sure")), say=P)
+            except ValueError as x:
+                raise D.DvdError(str(x)) from None
+            return dict(name=os.path.basename(r["out"]), text=LC.told(r))
+        self._side_start("Lange Fassung", run)
 
     def join_start(self, path):
         """Alle Teile einer mehrteiligen Aufnahme (CD1, CD2 …) verbinden. Ergebnis: Pfad der neuen Datei."""
@@ -2005,6 +2019,7 @@ ROUTES = {
     ("POST", "watch"): lambda s, q: s.queue.watch_set(q),
     ("POST", "server"): lambda s, q: _server(q),
     ("POST", "hours"): lambda s, q: s.queue.set_hours(q),
+    ("POST", "long"): lambda s, q: s.queue.long_start(q),
     ("POST", "cuts"): lambda s, q: s.queue.cuts_start(q),
     ("POST", "join"): lambda s, q: s.queue.join_start(q.get("path")),
     ("POST", "gentle"): lambda s, q: _gentle(q),

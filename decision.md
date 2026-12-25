@@ -358,6 +358,15 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Nicht gewählt:** Nur Stichproben lesen (die Stellen liegen bei anderem Schnitt nicht übereinander) und Bild-Fingerabdrücke für alle (ein bis zwei Minuten je Film). Am Bild wird nur auf Wunsch gesucht, für Fassungen, die am Ton kein Gegenstück haben.
 - **Preis:** Jede Datei wird einmal ganz gelesen.
 
+### 60. Die lange Fassung ist eine eigene Datei und wird ganz neu kodiert
+25.12.2026
+- **Lage:** Eine VHS hatte 19 Minuten mehr als die DVD. Bisher gilt: Das Bild wird nur kopiert, nie neu kodiert.
+- **Entscheidung:** Der normale Weg bleibt unverändert. Die lange Fassung entsteht danach als zweite Datei aus dem fertigen Film und seiner Projektdatei. Alle Bilder laufen durch einen einzigen Kodierer, damit jedes Stück genau so viele Bilder hat wie gewollt.
+- **Schnitte:** Geschnitten wird am Bild, nicht am Ton. Der Ton der Synchronspur wechselt sonst absichtlich in einer Sprechpause daneben. Bild gegen Ton wird je Szene neu gemessen, denn alte Bänder verschieben beides stellenweise um bis zu 0,2 s.
+- **Farben:** Gelernt aus Bildern beider Fassungen rund um jede Stelle, einschließlich verdrehtem Farbton.
+- **Nicht gewählt:** Nur die eingesetzten Szenen kodieren und den Rest kopieren. Die Nähte wären bei DVD-Bild nicht sauber möglich.
+- **Preis:** Dauert ungefähr so lange wie die Anpassung selbst, und im eingesetzten Teil gibt es keinen Originalton.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

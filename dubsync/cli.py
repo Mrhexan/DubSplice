@@ -32,6 +32,8 @@ def main(argv=None):
         return doctor_folder(argv[1:])
     if argv and argv[0] == "--repair":
         return repair(argv[1:])
+    if argv and argv[0] == "--long-cut":
+        return long_cut(argv[1:])
     if argv and argv[0] == "--cut-report":
         return cut_report(argv[1:])
     if argv and argv[0] == "--join":
@@ -399,6 +401,30 @@ def repair(argv):
     except RuntimeError as e:
         print(str(e).splitlines()[0])
         return 1
+    return 0
+
+
+def long_cut(argv):
+    """dubsync --long-cut PROJEKT.dubsync.json [--sure] [--least S] – Szenen, die es nur in der anderen Fassung gibt, samt Bild und Ton in den fertigen Film einsetzen.
+    --sure: nur bildgenau verortete, --least: nur Szenen ab so vielen Sekunden. Schreibt eine neue Datei daneben."""
+    from . import longcut as LC
+    p = argparse.ArgumentParser(prog="dubsync --long-cut")
+    p.add_argument("project")
+    p.add_argument("--sure", action="store_true")
+    p.add_argument("--least", type=float, default=LC.LEAST)
+    a = p.parse_args(argv)
+    last = [""]
+
+    def say(f, t=""):
+        if t and t != last[0] or int(f * 20) != last[-1]:
+            last[:] = [t or last[0], int(f * 20)]
+            print(f"[{f * 100:3.0f}%] {last[0]}", flush=True)
+    try:
+        r = LC.build(a.project, least=max(0.5, a.least), sure=a.sure, say=say)
+    except (RuntimeError, ValueError, KeyError, OSError) as e:
+        print(str(e).splitlines()[0])
+        return 1
+    print(LC.told(r) + "\n" + r["out"])
     return 0
 
 

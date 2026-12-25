@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 13 | 0 | 3 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (20) | 7 | 2 | 11 | – |
+| Teil M, als Nächstes (34) | 8 | 2 | 24 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 13 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
+Bis auf 26 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
 
 1. **Satzliste zum Nachbessern** (Teil M), vor allem für Filme aus anderen Aufnahmen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -424,7 +424,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Betriebsart „Keine Schnitte“: nur Tempo und Beginn angleichen | Implementiert | edits.py line, straight; pipeline.py _one_piece; Test: tests/test_sync.py test_keine_schnitte | Dreimal so schnell. Meldet, wenn die Fassungen doch verschieden geschnitten sind. Bei schwankenden Bändern ungenauer als die normale Zuordnung (78 statt 92 Punkte im Dub Doctor) | – |
 | Alle kurzen Einfügungen auf einmal zurücknehmen (zum Beispiel unter 3 Sekunden) | Implementiert | edits.py small_refs_to_de, webapp.py edit; Test: tests/test_sync.py test_kurze_einfuegungen_weglassen | In der Kontrolle per Knopf, vorab als Einstellung, `--min-insert`. Gefüllte Aussetzer bleiben gefüllt | – |
 | Stark schwankendes Tempo ausgleichen (Aufnahme läuft mal mit 25, mal mit 27 Bildern) | Nicht implementiert | align.py, track.py folgen nur kleinem Wandern | Das Tempo müsste laufend mitgeführt werden statt einmal je Film. Selten, aber heute gar nicht lösbar | hoch |
-| Ungeschnittene Fassung zusammensetzen: gutes Bild der geschnittenen Blu-ray, fehlende Szenen samt Bild aus der VHS | Nicht implementiert | cutreport.py nennt die Szenen mit Zeiten und Standbildern | Die Schnitte findet DubSplice schon. Die Stücke müssten auf Größe, Bildrate und Farben der Blu-ray gebracht und neu kodiert werden. Den Qualitätssprung sieht man | hoch |
+| Ungeschnittene Fassung zusammensetzen: gutes Bild der geschnittenen Fassung, fehlende Szenen samt Bild und Ton aus der anderen | Implementiert | longcut.py; cli.py --long-cut; webapp.py long_start; Test: tests/test_langfassung.py | Schneidet auf das Bild genau, gleicht Ausschnitt, Bildrate und Farben an und kodiert den ganzen Film neu. Die eingesetzten Szenen sind auf jeder Tonspur in der Sprache der anderen Fassung | – |
 | Bild auf die Länge der Synchronfassung kürzen: Film ohne Einfügungen in der anderen Sprache | Nicht implementiert | pipeline.py plan | Zweite Ausgabe neben der langen Fassung. Bildgenau nur mit Neukodieren an den Schnitten | hoch |
 | Fertige Tonspur behalten, wenn das Zusammenfügen mit dem Bild scheitert | Nicht implementiert | pipeline.py _run_job räumt auf | Die Rechenzeit ginge sonst verloren. Danach ein zweiter Versuch mit neu verpacktem Bild | mittel |
 | Je Stück zeigen, was geschah: verschoben um, Lautstärke, von Hand geändert | Implementiert | web/app.js pieceText | Unter der Zeitleiste für das Stück an der gewählten Stelle | – |
@@ -433,6 +433,20 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Filmbestand über mehrere Ordner und Festplatten merken (SQLite): Pfade, Länge, Spuren, Sprachen, Fingerabdruck des Tons | Implementiert | stock.py read, search; cli.py --stock-read, --stock-list; webapp.py stock_start; Test: tests/test_bestand.py | Nur Neues wird gelesen, Umbenanntes wiedererkannt, abgezogene Platten bleiben durchsuchbar. Auch DVD- und Blu-ray-Ordner, keine ISO-Dateien. Etwa drei Sekunden und 0,4 MB je Film | – |
 | Daraus Paare vorschlagen: „Diese Datei (bestes Bild, Englisch) und diese (Deutsch) ergeben Film XY mit beiden Tonspuren“ | Implementiert | stock.py pairs, compare; cli.py --stock-pairs; Test: tests/test_bestand.py | An 36 echten Dateien alle 10 Paare gefunden, keines falsch (echte ab 10 Treffer, fremde höchstens 1). Fassungen ohne gemeinsamen Ton nur mit der langsamen Suche am Bild und nur bei gleichem Jahr im Namen. Titel noch nicht aus der Filmdatenbank | – |
 | Titel im Filmbestand über die frei ladbaren IMDb-Listen zuordnen (Originaltitel, Titel je Land, Jahr, Laufzeit), ohne Internet | Nicht implementiert | stock.py describe über library.py, titles.py | „Im Namen des Mörders“ und „The Apostate“ wären sofort als derselbe Film erkannt. Nur für private Nutzung frei, deshalb lädt jeder die Listen selbst. Bei Kürzeln entscheidet weiter der Ton. Für die OFDb ist weder eine offizielle Schnittstelle noch ein Download bekannt, höchstens ein Link zur Suche | mittel |
+| Synchronität jedes fertigen Films unabhängig nachmessen und Abweichungen von selbst berichtigen | Nicht implementiert | refine.py _pool_sound, doctor.py | Die eingebaute Kontrolle misst mit denselben Annahmen wie die Zuordnung und übersah einmal 0,26 s. Nötig ist eine zweite Messung an der fertigen Datei, über Minuten zusammengezählt | hoch |
+| Szenen ohne Synchronton automatisch untertiteln | Nicht implementiert | translate.py, transcript.py, Forced-Untertitel | Macht auch stark gekürzte Fassungen anschaubar. Übersetzung und Forced-Untertitel gibt es schon, es fehlt der Ablauf in einem Schritt | hoch |
+| Nachtlauf: alle vorgeschlagenen Paare rechnen, morgens eine Übersicht mit Noten | Nicht implementiert | stock.py pairs, webapp.py pairs_add | Nur sichere Paare, mit Grenze für Speicherplatz und Rechenzeit | hoch |
+| Fertige Filme von selbst in den Filmbestand aufnehmen und melden, wenn ein passender Ton oder ein besseres Bild auftaucht | Nicht implementiert | stock.py | Bekannte Ordner beim Start auffrischen, Neues mit allem Bekannten vergleichen | mittel |
+| Defekte Bildstellen der Referenz aus der anderen Fassung ersetzen | Nicht implementiert | longcut.py, picture.py faults | Mit der Technik der langen Fassung erreichbar. Fall aus der Praxis: 10 s Klötzchen in einer 720p-Datei | mittel |
+| Tonformat passend zum Abspielgerät wählen | Nicht implementiert | output.py, release.py | FLAC bleibt auf manchen Fernsehern stumm. Ein Profil je Gerät genügt | mittel |
+| Zwischen Referenz, anderer Fassung und fertigem Film an derselben Stelle umschalten | Nicht implementiert | web/app.js, compare.py | Heute nur für den Ton und für Standbilder | mittel |
+| Im Filmbestand vor defekten Dateien warnen und zeigen, wo eine bessere Fassung liegt | Nicht implementiert | stock.py, archive.py | Lesefehler fallen beim Einlesen schon auf, werden aber nicht gemerkt | mittel |
+| Fassungsvergleich im Filmbestand: Welche Datei ist die längste, die schärfste, die mit dem besten Ton? | Nicht implementiert | stock.py, picture.py, quality.py | Hätte die längere VHS von selbst gemeldet | hoch |
+| Serienfolgen in den Filmbestand aufnehmen | Nicht implementiert | stock.py find lässt sie aus, season.py | Folge und Staffel müssten mit in den Vergleich | mittel |
+| Eingesetztes Bild alter Bänder entrauschen und nachschärfen | Nicht implementiert | longcut.py _video | Damit Wechsel zwischen DVD und VHS weniger auffallen. Nicht zu stark, sonst wirkt es künstlich | mittel |
+| Kapitel an Szenenwechseln setzen, wenn die Quelle keine hat | Nicht implementiert | output.py write_chapters, video.py cuts | Kamerawechsel gibt es viel mehr als Kapitel, nötig wäre eine sinnvolle Auswahl | tief |
+| Dumpfen Ton anhand der Originalspur klarer machen | Nicht implementiert | restore.py, spectrum.py | Der Klang der gemeinsamen Geräusche verrät, welche Höhen fehlen | mittel |
+| Aus Handkorrekturen lernen und ähnliche Stellen beim nächsten Film besser setzen | Nicht implementiert | store.py, learn.py | Braucht genug gesammelte Korrekturen, der Nutzen ist ungewiss. Aufwand hoch | tief |
 
 ## Teil B: Bisheriger Katalog
 

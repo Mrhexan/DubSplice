@@ -1154,13 +1154,18 @@ function tour(items, load, mark, done) {
 // Schnittbericht mit Standbildern
 function cutsPick(id) {
   const said = h("span", { className: "soft", role: "status" }), bar = h("progress", { max: 1, value: 0, className: "short", hidden: true });
-  const s = h("select", { "aria-label": "Schnittbericht", onchange: async e => {
+  const s = h("select", { "aria-label": "Schnitte", onchange: async e => {
     const v = e.target.value; e.target.selectedIndex = 0;
     if (!v) return;
     bar.hidden = false; s.disabled = true;
+    if (v.startsWith("long")) {
+      try { said.textContent = `${(await side("long", { id, sure: v === "long-sure" }, bar, said)).text} Gespeichert neben dem Film.`; } catch (x) { said.textContent = x.message; }
+      bar.hidden = true; s.disabled = false; return;
+    }
     try { const r = await side("cuts", { id, texts: v === "texts" }, bar, said); said.textContent = `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich${v === "texts" ? `, ${r.texts} Stellen mit anderer Schrift` : ""}. Der Bericht ist geöffnet.`; } catch (x) { said.textContent = x.message; }
     bar.hidden = true; s.disabled = false;
-  } }, ...[["", "Schnittbericht …"], ["cuts", "Fehlende und zusätzliche Szenen mit Bild"], ["texts", "Dazu abweichende Schrift im Bild (dauert einige Minuten)"]].map(([v, t]) => h("option", { value: v }, t)));
+  } }, ...[["", "Schnitte …"], ["cuts", "Fehlende und zusätzliche Szenen mit Bild"], ["texts", "Dazu abweichende Schrift im Bild (dauert einige Minuten)"],
+    ["long", "Lange Fassung: zusätzliche Szenen samt Bild einsetzen"], ["long-sure", "Lange Fassung, nur auf das Bild genau verortete Szenen"]].map(([v, t]) => h("option", { value: v }, t)));
   return h("span", { className: "row" }, s, bar, said);
 }
 // Paket zum Weitergeben
