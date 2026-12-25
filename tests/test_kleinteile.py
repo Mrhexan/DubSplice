@@ -125,6 +125,13 @@ class Selbsttest(Fall):
         ok, lines = selftest.run(lambda m: None)
         self.assertTrue(ok, "\n".join(lines))
 
+    def test_schluss_wird_mit_durchsucht(self):
+        """Endet der Ton knapp vor einem Rasterpunkt, fehlten der Szenensuche sonst die letzten Sekunden."""
+        x = np.random.default_rng(1).standard_normal((6, 4 * A.CHUNK + A.STEP - 1)).astype(np.float32)
+        got = [e for e, *_ in A.coarse_offsets(x, x, 2000, lambda f: None)]
+        self.assertEqual(got[-1], x.shape[1] - A.CHUNK)
+        self.assertEqual(len(got), len(set(got)))
+
     def test_schnitt_am_rand_der_aufnahme(self):
         """Liegt ein Schnitt kurz vor dem Ende der anderen Fassung, darf die Überblendung nicht darüber hinaus nachsehen."""
         from dubsync import checks as CK, cutlist as CL

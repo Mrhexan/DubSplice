@@ -86,6 +86,43 @@ class Lesefehler(Fall):
         ff.read_all_mono(self.p, 0, 8000, expected_dur=60.0)
         self.assertIn("unvollständig", ff.read_note(self.p, 0))
 
+    def _nach_dem_loch(self, quelle):
+        """Wie weit liegt der Ton hinter der Lücke neben seinem Platz (s)?"""
+        ganz = ff.read_all_mono(self.p, 0, 8000, expected_dur=60.0)
+        x = ff.read_all_mono(quelle, 0, 8000, expected_dur=60.0, copy_to=self.path("kopie.mka"))
+        noch = ff.PCMStream(ff.decode_cmd(quelle, 0, 8000, mono=True), 1, 1)       # alle späteren Durchgänge zählen genauso
+        self.assertEqual(noch.read_rest(), len(x))
+        noch.close()
+        a, b = ganz[50 * 8000:54 * 8000], x[45 * 8000:59 * 8000]
+        return int(np.argmax(np.correlate(b, a, "valid"))) / 8000 - 5.0
+
+    def test_unlesbare_pakete_verschieben_nichts(self):
+        """ffmpeg lässt unlesbare Pakete weg. Ohne Ausgleich läge alles dahinter zu früh."""
+        q = self.path("defekt.mkv")
+        ff.run([ff.FFMPEG, "-v", "error", "-y", "-i", self.p, "-c:a", "aac", "-bsf:a", "noise=amount='if(between(n,900,1050),1,0)'", q])
+        self.assertLess(abs(self._nach_dem_loch(q)), 0.03)
+        self.assertIn("durch Stille ersetzt", ff.read_note(q, 0))
+
+    def test_fehlende_pakete_verschieben_nichts(self):
+        q = self.path("loch.mkv")
+        ff.run([ff.FFMPEG, "-v", "error", "-y", "-i", self.p, "-c:a", "copy", "-bsf:a", "noise=drop='between(n,900,1000)'", q])
+        self.assertLess(abs(self._nach_dem_loch(q)), 0.03)
+
+    def test_aac_aus_tv_aufnahme(self):
+        q = self.path("tv.ts")
+        ff.run([ff.FFMPEG, "-v", "error", "-y", "-i", self.p, "-c:a", "aac", q])
+        self.assertTrue(ff.aac_in_ts(q, 0))
+        self.assertFalse(ff.aac_in_ts(self.p, 0))
+        self.assertGreater(len(ff.read_all_mono(q, 0, 8000, expected_dur=60.0, copy_to=self.path("k.mka"))) / 8000, 59)
+
+    def test_scheitert_das_kopieren_wird_trotzdem_gelesen(self):
+        x = ff.read_all_mono(self.p, 0, 8000, expected_dur=60.0, copy_to=self.path("gibt", "es", "nicht.mka"))
+        self.assertLess(abs(len(x) - 60 * 8000), 800)
+
+    def test_fast_nichts_gelesen(self):
+        with self.assertRaisesRegex(RuntimeError, "nur 60.0 s"):
+            ff.read_all_mono(self.p, 0, 8000, expected_dur=6000.0)
+
 
 if __name__ == "__main__":
     main()

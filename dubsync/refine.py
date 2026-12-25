@@ -487,7 +487,7 @@ COPY_EDGE = 0.1         # s: so viel darf am Anfang und Ende fehlen
 def _copy_offset(job, da, segs, res, SR):
     """Versatz, wenn sich die Tonspur unverändert übernehmen lässt: gleiches Format, ein Versatz, nichts eingefügt oder verändert. Sonst None."""
     if job.fmt != O.SAME_AS_GERMAN or da["codec"] not in O.COPY_CODECS or job.bitrate or job.boost or job.restore or job.declip or job.dynamics or job.channel_map or getattr(job, "_skew", None) or res["ratio"] != 1 or res.get("lost") \
-            or getattr(job, "_de_ts", False) or O.resolve_channels(job.channels, da) != da["channels"] or (job.sample_rate or da["sample_rate"]) != da["sample_rate"]:
+            or getattr(job, "_de_ts", False) or ff.gap_filter(job.de_path, da["rel"]) or O.resolve_channels(job.channels, da) != da["channels"] or (job.sample_rate or da["sample_rate"]) != da["sample_rate"]:
         return None
     de = [s for s in segs if s["src"] == "de" and not s.get("alt")]
     if not de or de[0]["a"] > COPY_EDGE or segs[-1]["b"] - de[-1]["b"] > COPY_EDGE or any((s["src"] != "de" or s.get("alt")) and de[0]["b"] < s["b"] < de[-1]["b"] for s in segs):

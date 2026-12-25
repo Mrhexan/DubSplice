@@ -329,6 +329,8 @@ def coarse_offsets(CE, CG, maxshift, progress, reorder=False):
     nE = CE.shape[1]
     gsearch = GlobalSearch(CG) if reorder else None
     starts = list(range(0, max(1, nE - CHUNK + 1), STEP))
+    if nE - CHUNK - starts[-1] > 20:            # der Schluss, den das Raster nicht mehr erfasst (bis zu 5 s)
+        starts.append(nE - CHUNK)
     blk = 25
     blocks = [starts[i:i + blk] for i in range(0, len(starts), blk)]
     done = [0]

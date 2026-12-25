@@ -5,7 +5,7 @@ import time
 from dataclasses import asdict
 from fractions import Fraction
 
-from . import checks as CK
+from . import checks as CK, ff
 from .cutlist import _loud_diffs, seg_gain
 from .edits import tidy
 
@@ -37,6 +37,8 @@ def save_project(path, job, res, segs, warns):
                 E_dur=res["E_dur"], G_dur=res["G_dur"], match_frac=res.get("match_frac"),
                 plan=plan, errors=res.get("errors", []), transitions=res.get("transitions", []),
                 segs=[{k: s_[k] for k in SEG_KEYS if k in s_} for s_ in segs], warns=warns,
+                filled=[[n, r, ff.GAPS[ff._cache_key(p, r)]] for n, p in (("en", job.en_path), ("de", job.de_path)) for r in range(32)
+                        if ff._cache_key(p, r) in ff.GAPS],
                 base=[{k: s_[k] for k in SEG_KEYS if k in s_} for s_ in (res.get("base") or [])] or None,
                 checks=res.get("checks", []), edit_mode=bool(res.get("edit_mode")),
                 ampel=res.get("ampel"), different=res.get("different") or [], patched=bool((res.get("lost") or {}).get("spans")),
@@ -62,6 +64,8 @@ def load_project(path, job, log, warns):
                errors=data.get("errors", []), transitions=data.get("transitions", []), speech_win={}, chunks=[],
                base=data.get("base"), checks=data.get("checks") or [], edit_mode=data.get("edit_mode", False),
                different=data.get("different") or [])
+    for n, r, secs in data.get("filled") or []:                 # die Zeiten dieser Analyse gelten für den gefüllten Ton
+        ff.GAPS[ff._cache_key(job.en_path if n == "en" else job.de_path, r)] = secs
     if data.get("lost"):
         res["lost"] = dict(data["lost"], spans=data.get("patched"))
     for L_, R_ in zip(data["segs"], data["segs"][1:]):          # Meldungen älterer Versionen, die keine sind

@@ -333,6 +333,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Fenster, Kontrollfenster, Player, Ladebild und Infobereich sind gelöscht, zusammen gut 7000 Zeilen. Tk, sounddevice und pystray braucht die Installation nicht mehr. Wer etwas nachsehen will, findet den letzten Stand mit Fenster im Commit bb9b73b.
 - **Preis:** Änderungen des Originals am Fenster lassen sich nicht mehr übernehmen, am Kern weiterhin.
 
+### 56. Unlesbarer Ton wird nach den Zeitstempeln gefüllt
+25.12.2026
+- **Lage:** Bei einem echten Film waren 334 Tonpakete der Referenz defekt. ffmpeg lässt solche Pakete ersatzlos weg. Der ganze Ton dahinter lag 8 s zu früh, und DubSplice richtete rund 11 Minuten der neuen Spur danach aus. Die eigene Kontrolle misst am selben Ton und meldete deshalb „alles passt“; aufgefallen ist es nur am Bild.
+- **Entscheidung:** Meldet ffmpeg Fehler oder springen die Zeitstempel, liest DubSplice die Spur noch einmal und füllt die Löcher mit Stille. Das gilt für alle weiteren Durchgänge und steht in der Projektdatei. Eine solche Spur wird nie unverändert kopiert.
+- **Preis:** Beschädigte Dateien werden einmal mehr gelesen. Heile Dateien brauchen dafür eine kurze Prüfung der Zeitstempel, ihr Ergebnis bleibt gleich.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

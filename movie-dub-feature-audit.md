@@ -102,7 +102,7 @@ Bis auf 12 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weite
 |---|---|---|---|---|
 | Ursache und Folge erklären | Implementiert | diagnose.py findings; tests/test_diagnose.py | – | – |
 | FFmpeg-Fehler verständlich | Implementiert | diagnose.py explain | Die häufigsten Ursachen, Unbekanntes bleibt im Wortlaut | – |
-| Fehlende Spur, defekte Quelle | Implementiert | pipeline.py _verify_output, ff.py read_note | – | – |
+| Fehlende Spur, defekte Quelle | Implementiert | pipeline.py _verify_output, ff.py read_note, read_all_mono | Liest ffmpeg fast nichts, bricht DubSplice mit klarer Meldung ab | – |
 | Speicherplatz-Warnung | Implementiert | pipeline.py _disk_check | – | – |
 | Metadaten-Verlust | Implementiert | techinfo.py lost_hdr, _verify_output | – | – |
 | Engpass-Erkennung | Nicht implementiert | – | – | nein |
@@ -512,7 +512,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | AUD-04 | Musik-Erkennung | Implementiert | scenes.py other_music | Im Vergleich mit dem Original: Wo läuft andere Musik? |
 | AUD-05 | Soundeffekt-Erkennung | Nicht relevant | – | Bewusst nicht: Braucht ein eigenes Modell und hilft beim Anpassen nicht |
 | AUD-06 | Clipping-Erkennung | Implementiert | quality.py measure, judge; scenes.py distorted | – |
-| AUD-07 | Audio-Korruptionsprüfung | Implementiert | ff.py read_note, pipeline.py _detect_errors, Test: tests/test_lesen.py Lesefehler | – |
+| AUD-07 | Audio-Korruptionsprüfung | Implementiert | ff.py read_note, gap_filter; pipeline.py _detect_errors, Test: tests/test_lesen.py Lesefehler | Unlesbare Pakete werden durch Stille ersetzt, damit der Ton dahinter an seinem Platz bleibt |
 | AUD-08 | Loudness-Analyse | Implementiert | loudness.py track_loudness | – |
 | AUD-09 | Loudness-Normalisierung | Implementiert | pipeline.py _level_plan, dynamics.py limit | – |
 | AUD-10 | Audio-Gain | Implementiert | pipeline.py _level_plan, edits.py add_gain | Der Originalton bleibt bewusst unverändert |

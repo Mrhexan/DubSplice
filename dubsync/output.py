@@ -443,6 +443,9 @@ def _mux(video_info, audios, offset, out_path, plan, subs, chapters_path, P, sid
     for x in S:
         cmd += ["-map", f"{side_idx}:s:{x['rel']}" if x["new"] is None else f"{s0 + x['new']}:s"]
     cmd += ["-map", "0:t?", "-c", "copy"]
+    for n, x in enumerate(A):
+        if x["new"] is None and ff.aac_in_ts(video_info["path"], x["rel"]):
+            cmd += [f"-bsf:a:{n}", "aac_adtstoasc"]
     if chap_idx is not None:
         cmd += ["-map_chapters", str(chap_idx)]
     for kind, xs in (("a", A), ("s", S)):

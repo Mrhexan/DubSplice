@@ -658,14 +658,14 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     if job.declip:
         for ti, (dx, *_) in enumerate(tracks):
             o_ = os.path.join(tmp, f"entzerrt_{ti}.mka")
-            s_ = RS.declip(job.de_path, dx["rel"], dx, o_, [TS_FIX] if job._de_ts else (),
+            s_ = RS.declip(job.de_path, dx["rel"], dx, o_, [TS_FIX] if job._de_ts else ff.gap_filter(job.de_path, dx["rel"]),
                            lambda f: T.update(0.0, f"Übersteuerte Spitzen werden rekonstruiert ({f * 100:.0f} %)"))
             _use_copy(job.de_path, dx["rel"], o_)
             log(f"Übersteuerung der Fassung {AN(job)}: " + (f"abgeschnittene Spitzen an Stellen von zusammen {s_:.0f} s rekonstruiert." if s_ else "keine gefunden."))
     if job.restore:
         for ti, (dx, *_) in enumerate(tracks):
             o_ = os.path.join(tmp, f"aufgefrischt_{ti}.flac")
-            RS.clean(job.de_path, dx["rel"], dx, o_, job.restore, [TS_FIX] if job._de_ts and not job.declip else (),
+            RS.clean(job.de_path, dx["rel"], dx, o_, job.restore, () if job.declip else [TS_FIX] if job._de_ts else ff.gap_filter(job.de_path, dx["rel"]),
                      lambda f, ti=ti: T.update(0.45 * (ti + f) / len(tracks), "Alter Ton wird aufgefrischt"))
             _use_copy(job.de_path, dx["rel"], o_)
         log(f"Ton der Fassung {AN(job)} aufgefrischt (" + ("vorsichtig" if job.restore == "light" else "kräftig") +

@@ -166,7 +166,7 @@ Beispiele für die Kommandozeile:
 - Findet einen Satz oder ein Tonstück in der ganzen Sammlung (`--find-text`, `--find-sound`) und erkennt dieselbe Synchronfassung wieder (`--same-dub`)
 - Gibt Befunde als Marker für Audacity, DaVinci Resolve und als Tabelle aus
 - Schnittbericht mit Standbildern: Was fehlt in der deutschen Fassung, was hat sie zusätzlich? Auf Wunsch auch abweichende Schrift im Bild, etwa deutsche Tafeln (`--cut-report`)
-- Schreibt einen Bericht mit Hörproben und meldet beschädigte Quellen
+- Schreibt einen Bericht mit Hörproben und meldet beschädigte Quellen. Unlesbarer Ton wird durch Stille ersetzt, damit alles dahinter synchron bleibt
 - Dub Doctor: prüft einen fertigen Film mit zwei Tonspuren in etwa einer Minute und findet Versatz, Aussetzer, fehlende Sätze, eingesetzten Originalton, fremde Sprachen, Lautstärkesprünge und Knackser
 - Benennt Bildstörungen: durchlaufendes Bild alter Videobänder, Standbild, langes Schwarzbild, Klötzchen, wechselndes Seitenverhältnis, hochgerechnete Auflösung
 - Vergleicht zwei fertige Fassungen, zeigt, wo welche besser ist, und erkennt, ob es dieselben Sprachaufnahmen sind

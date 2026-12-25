@@ -108,7 +108,7 @@ def default_name(en_path, adj_lang="de", de_path=""):
     return base + f".{adj_lang.upper()}-angepasst"
 
 
-TS_FIX = "aresample=async=1:min_hard_comp=0.005"   # Lücken laut Zeitstempel mit Stille füllen
+TS_FIX = ff.FILL   # Lücken laut Zeitstempel mit Stille füllen
 
 
 def en_pre(job):

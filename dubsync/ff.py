@@ -1,5 +1,6 @@
 """Hilfsfunktionen rund um ffmpeg/ffprobe: Programme finden, Dateien untersuchen,
 Ton sequentiell als float32-PCM lesen."""
+import functools
 import json
 import os
 import shutil
@@ -374,6 +375,10 @@ READY = {}          # (Spur, Filter) -> Datei: dieselbe Spur, schon im Tempo der
 AUDIO_CACHE = _Copies()
 # Was beim Lesen einer Tonspur auffiel: (Pfad, Spur) -> dict(n=Fehlermeldungen, sample=Beispiel, missing=fehlende Sekunden)
 READ_NOTES = {}
+# Tonspuren mit Paketen, die sich nicht lesen lassen: ffmpeg lässt sie ersatzlos weg, danach läge der ganze übrige Ton zu früh gegen das Bild.
+# (Pfad, Spur) -> Sekunden, die beim Lesen nach den Zeitstempeln mit Stille gefüllt werden
+GAPS = {}
+FILL = "aresample=async=1:min_hard_comp=0.005"
 
 
 def read_note(path, a_rel):
@@ -382,6 +387,8 @@ def read_note(path, a_rel):
     if not r:
         return None
     out = []
+    if r.get("filled"):
+        out.append(f"{r['filled']:.1f} s Ton sind nicht lesbar und wurden durch Stille ersetzt, damit alles dahinter richtig liegt")
     if r["missing"]:
         out.append(f"am Ende fehlen {fmt_time(r['missing'], ms=False)} gegenüber der angegebenen Länge, die Datei ist vermutlich unvollständig")
     if r["n"]:
@@ -392,6 +399,30 @@ def read_note(path, a_rel):
 
 def _cache_key(path, a_rel):
     return (os.path.normcase(os.path.abspath(path)), int(a_rel))
+
+
+def gap_filter(path, a_rel, pre=()):
+    """Filter gegen weggefallene Pakete, falls diese Spur welche hat und pre ihn nicht schon enthält."""
+    return [FILL] if _cache_key(path, a_rel) in GAPS and FILL not in pre else []
+
+
+def _holes(copy):
+    """Fehlen in dieser Tonspur mitten im Lauf Pakete (Sprung der Zeitstempel über 0,25 s)?"""
+    r = run([FFPROBE, "-v", "error", "-show_entries", "packet=pts_time,duration_time", "-of", "csv=p=0", copy], check=False)
+    try:
+        x = np.array([[float(v) for v in ln.split(",")[:2]] for ln in r.stdout.split()])
+        return len(x) > 1 and bool((x[1:, 0] - x[:-1].sum(1) > 0.25).any())
+    except ValueError:
+        return False
+
+
+@functools.lru_cache(64)
+def aac_in_ts(path, a_rel):
+    """AAC in einer TV-Aufnahme braucht beim Kopieren einen Umbau. Ohne ihn scheitert ffmpeg, wenn die Aufnahme mitten in einem Tonpaket beginnt."""
+    if os.path.splitext(path)[1].lower() not in (".ts", ".m2ts", ".mts", ".m2t", ".trp"):
+        return False
+    r = run([FFPROBE, "-v", "error", "-select_streams", f"a:{a_rel}", "-show_entries", "stream=codec_name", "-of", "csv=p=0", path], check=False)
+    return "aac" in r.stdout
 
 
 def cached_audio(path, a_rel):
@@ -405,9 +436,10 @@ def cached_audio(path, a_rel):
 def decode_cmd(path, a_rel, sr, layout=None, mono=False, pre_filters=(), copy_to=None):
     """ffmpeg-Befehl zum Dekodieren. copy_to: im selben Durchgang die Tonspur unverändert in diese
     (kleine) Datei kopieren – danach liest DubSplice nur noch die Kopie."""
-    pre = list(pre_filters)
+    pre = gap_filter(path, a_rel, pre_filters) + list(pre_filters)
+    adts = copy_to is not None and aac_in_ts(path, a_rel)
     if copy_to is None:
-        ready = READY.get((_cache_key(path, a_rel), tuple(pre))) if pre else None
+        ready = READY.get((_cache_key(path, a_rel), tuple(pre_filters))) if pre else None
         if ready and os.path.exists(ready):
             path, a_rel, pre = ready, 0, ["volume=2"]
         else:
@@ -424,7 +456,7 @@ def decode_cmd(path, a_rel, sr, layout=None, mono=False, pre_filters=(), copy_to
         filters.append("aformat=sample_fmts=flt")
     cmd = [FFMPEG, "-v", "error", "-nostdin", "-i", path]
     if copy_to is not None:
-        cmd += ["-y", "-map", f"0:a:{a_rel}", "-vn", "-sn", "-dn", "-c:a", "copy", "-f", "matroska", copy_to]
+        cmd += ["-y", "-map", f"0:a:{a_rel}", "-vn", "-sn", "-dn", "-c:a", "copy", *(["-bsf:a", "aac_adtstoasc"] if adts else []), "-f", "matroska", copy_to]
     return cmd + ["-map", f"0:a:{a_rel}", "-vn", "-sn", "-dn", "-af", ",".join(filters), "-f", "f32le", "pipe:1"]
 
 
@@ -438,7 +470,7 @@ def prepare(path, a_rel, pre_filters, sr, out):
         if shutil.disk_usage(os.path.dirname(out)).free < 6e9:
             return
         src, rel = cached_audio(path, a_rel)
-        run([FFMPEG, "-v", "error", "-nostdin", "-y", "-i", src, "-map", f"0:a:{rel}", "-vn", "-sn", "-dn", "-af", ",".join(pre + [resample_filter(sr), "volume=0.5:precision=double", "aformat=sample_fmts=s32"]),
+        run([FFMPEG, "-v", "error", "-nostdin", "-y", "-i", src, "-map", f"0:a:{rel}", "-vn", "-sn", "-dn", "-af", ",".join(gap_filter(path, a_rel, pre) + pre + [resample_filter(sr), "volume=0.5:precision=double", "aformat=sample_fmts=s32"]),
              "-c:a", "flac", "-compression_level", "0", out])
         READY[(_cache_key(path, a_rel), tuple(pre))] = out
     except (OSError, RuntimeError) as e:
@@ -588,32 +620,49 @@ def read_all_mono(path, a_rel, sr, pre_filters=(), expected_dur=None, progress=N
     """Ganze Spur als Mono lesen. copy_to: dabei eine Kopie der Tonspur anlegen (siehe AUDIO_CACHE)."""
     if copy_to is not None and cached_audio(path, a_rel)[0] != path:
         copy_to = None                       # Kopie gibt es schon
-    cmd = decode_cmd(path, a_rel, sr, mono=True, pre_filters=pre_filters, copy_to=copy_to)
-    st = PCMStream(cmd, 1, 1)
-    parts = []
-    total = 0
-    blk = sr * 60
-    try:
-        while not st.eof:
-            arr = st._pull(blk)
-            if len(arr):
-                parts.append(arr[:, 0].copy())
-                total += len(arr)
-            if progress and expected_dur:
-                progress(min(1.0, total / sr / expected_dur))
-    finally:
-        err = st.errors()
-        st.close()
+    key = _cache_key(path, a_rel)
+
+    def read(copy):
+        st = PCMStream(decode_cmd(path, a_rel, sr, mono=True, pre_filters=pre_filters, copy_to=copy), 1, 1)
+        parts, total = [], 0
+        try:
+            while not st.eof:
+                arr = st._pull(sr * 60)
+                if len(arr):
+                    parts.append(arr[:, 0].copy())
+                    total += len(arr)
+                if progress and expected_dur:
+                    progress(min(1.0, total / sr / expected_dur))
+        finally:
+            err = st.errors()
+            st.close()
+        return parts, total, err
+    parts, total, err = read(copy_to)
+    if copy_to is not None and err.strip() and total / sr < 0.5 * (expected_dur or 0):
+        dbg(f"[Lesen] Beim Kopieren abgebrochen, es wird ohne Kopie gelesen: {anon(err.strip())[:300]}")
+        copy_to = None                       # scheitert das Kopieren, bricht ffmpeg auch das Lesen ab
+        parts, total, err = read(None)
+    first = cached_audio(path, a_rel)[0] == path
+    if first and key not in GAPS and FILL not in pre_filters and (err.strip() or copy_to is not None and os.path.exists(copy_to) and _holes(copy_to)):
+        GAPS[key] = 0.0
+        p2, t2, _ = read(None)
+        if t2 - total > 0.02 * sr:
+            GAPS[key] = (t2 - total) / sr
+            dbg(f"[Lesen] {os.path.basename(path)} a:{a_rel}: unlesbare Pakete, {GAPS[key]:.3f} s nach den Zeitstempeln mit Stille gefüllt")
+            parts, total = p2, t2
+        else:
+            del GAPS[key]
     lines = [x.strip() for x in err.splitlines() if x.strip()]
     miss = (expected_dur or 0) - total / sr
     miss = miss if miss > max(5.0, 0.005 * (expected_dur or 0)) else 0.0
-    if copy_to is not None or cached_audio(path, a_rel)[0] == path:     # eine Kopie hat ihre Fehler schon gemeldet
+    if first:                                # eine Kopie hat ihre Fehler schon gemeldet
         if lines or miss:
-            READ_NOTES[_cache_key(path, a_rel)] = dict(n=len(lines), missing=miss, sample=anon(lines[0])[:120] if lines else "")
+            READ_NOTES[key] = dict(filled=GAPS.get(key, 0.0), n=len(lines), missing=miss, sample=anon(lines[0])[:120] if lines else "")
         else:
-            READ_NOTES.pop(_cache_key(path, a_rel), None)
-    if total == 0:
-        raise RuntimeError(f"Konnte keine Tondaten aus {os.path.basename(path)} lesen.\n{err}")
+            READ_NOTES.pop(key, None)
+    if total == 0 or (expected_dur or 0) > 300 and total / sr < 0.02 * expected_dur:
+        raise RuntimeError(f"Konnte keine Tondaten aus {os.path.basename(path)} lesen"
+                           + (f" (nur {total / sr:.1f} s von {fmt_time(expected_dur, ms=False)})" if total else "") + f".\n{err}")
     dbg(f"[Lesen] {os.path.basename(path)} Spur a:{a_rel}: {total} Samples @ {sr} Hz = {total / sr:.3f} s"
         + (f" (Filter: {', '.join(pre_filters)})" if pre_filters else ""))
     if copy_to is not None:
