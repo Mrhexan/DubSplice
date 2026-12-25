@@ -1,4 +1,2 @@
 numpy
-sounddevice
 pillow
-pystray; sys_platform != "darwin"

@@ -42,7 +42,7 @@ echo Einmalige Einrichtung, bitte warten ...
 "%VPY%" -m pip install -r requirements.txt || goto err
 
 :venv_ok
-"%VPY%" -c "import tkinter, numpy, sounddevice, PIL, pystray" >nul 2>nul || (
+"%VPY%" -c "import numpy, PIL" >nul 2>nul || (
     echo Fehlende Pakete werden nachinstalliert ...
     "%VPY%" -m pip install -r requirements.txt || goto err
 )
@@ -161,15 +161,15 @@ rem ============================================================================
 rem bevorzugt die eigene Kopie im DubSplice-Ordner, dann installiertes 3.12 / 3.11 / 3.13
 set "PY="
 if exist "%~dp0python\python.exe" (
-    "%~dp0python\python.exe" -c "import tkinter" >nul 2>nul && set PY="%~dp0python\python.exe"
+    "%~dp0python\python.exe" -c "import ssl" >nul 2>nul && set PY="%~dp0python\python.exe"
 )
 if defined PY exit /b 0
 for %%V in (3.12 3.11 3.13) do (
-    if not defined PY (py -%%V -c "import tkinter" >nul 2>nul && set "PY=py -%%V")
+    if not defined PY (py -%%V -c "import ssl" >nul 2>nul && set "PY=py -%%V")
 )
 if defined PY exit /b 0
 where python >nul 2>nul || exit /b 0
-python -c "import sys, tkinter; sys.exit(0 if (3,11) <= sys.version_info[:2] <= (3,13) else 1)" >nul 2>nul && set "PY=python"
+python -c "import sys; sys.exit(0 if (3,11) <= sys.version_info[:2] <= (3,13) else 1)" >nul 2>nul && set "PY=python"
 exit /b 0
 
 :python_laden
@@ -185,7 +185,7 @@ if not exist "python_setup.exe" (
     exit /b 1
 )
 echo Python wird installiert, bitte warten ...
-start "" /wait "%~dp0python_setup.exe" /quiet InstallAllUsers=0 TargetDir="%~dp0python" Include_launcher=0 InstallLauncherAllUsers=0 PrependPath=0 Shortcuts=0 AssociateFiles=0 Include_test=0 Include_doc=0 Include_dev=0 Include_tcltk=1 Include_pip=1
+start "" /wait "%~dp0python_setup.exe" /quiet InstallAllUsers=0 TargetDir="%~dp0python" Include_launcher=0 InstallLauncherAllUsers=0 PrependPath=0 Shortcuts=0 AssociateFiles=0 Include_test=0 Include_doc=0 Include_dev=0 Include_tcltk=0 Include_pip=1
 if not exist "%~dp0python\python.exe" (
     echo Die Python-Installation ist fehlgeschlagen.
     exit /b 1
@@ -201,8 +201,7 @@ echo EXE wird gebaut, bitte warten ...
 set "SAMMELN="
 for /f "usebackq delims=" %%A in (`.venv\Scripts\python.exe tools\exe_pakete.py`) do set "SAMMELN=%%A"
 if exist "exe_bau" rmdir /s /q "exe_bau"
-set "PYIOPT=--noconfirm --windowed --name "%EXENAME%" --icon "%~dp0dubsync\res\icon.ico" --add-data "%~dp0dubsync\res;dubsync\res" --add-data "%~dp0dubsync\web;dubsync\web" --hidden-import pystray._win32 --distpath "exe_bau\dist" --workpath "exe_bau\work" --specpath "exe_bau" %SAMMELN%"
-rem Ohne "--splash": das PyInstaller-Startbild startet eine zweite Tk-Instanz und kann DubSplice abstuerzen lassen.
+set "PYIOPT=--noconfirm --windowed --name "%EXENAME%" --icon "%~dp0dubsync\res\icon.ico" --add-data "%~dp0dubsync\res;dubsync\res" --add-data "%~dp0dubsync\web;dubsync\web" --exclude-module tkinter --distpath "exe_bau\dist" --workpath "exe_bau\work" --specpath "exe_bau" %SAMMELN%"
 "%VPY%" -m PyInstaller %PYIOPT% DubSplice.pyw || exit /b 1
 set "ZIEL=exe_bau\dist\%EXENAME%"
 if not exist "%ZIEL%\%EXENAME%.exe" exit /b 1

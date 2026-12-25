@@ -1,4 +1,4 @@
-"""Lern-Daten: aus den Korrekturen im Kontrollfenster lernen, wann DubSplice richtig entscheidet.
+"""Lern-Daten: aus den Korrekturen in der Kontrolle lernen, wann DubSplice richtig entscheidet.
 
 Gespeichert werden NUR Zahlen zu jeder Entscheidung (Messwerte, Entscheidung, was der Nutzer daraus gemacht
 hat) – keine Dateinamen, Titel, Pfade, Benutzernamen, kein Ton und kein Bild.
@@ -54,7 +54,7 @@ def _kind(s):
 
 
 def build_record(job, res, proposed, final, checks=None):
-    """Datensatz aus Vorschlag (vor dem Kontrollfenster) und Ergebnis (nach dem Kontrollfenster)."""
+    """Datensatz aus Vorschlag (vor der Kontrolle) und Ergebnis (nach der Kontrolle)."""
     fe = _edges(final)
     items = []
     for s in proposed:

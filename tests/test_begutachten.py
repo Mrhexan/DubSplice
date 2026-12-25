@@ -281,9 +281,8 @@ class Bereiche(Fall):
         self.assertEqual(out[0]["b"], 42.0)
         with self.assertRaises(ValueError):
             ED.set_range(segs, 99.0, 100.0, "de", 102.0)
-        two, i = ED.split_at(segs, 20.0)
-        self.assertEqual((i, len(ED.merge_same(two))), (1, 7))                                               # Geteiltes bleibt geteilt
-        self.assertEqual(len(ED.tidy(two)), 6)                                                               # beim Schreiben ohne hörbare Naht
+        two = ED._cut_at(segs, 20.0)
+        self.assertEqual((len(two), len(ED.tidy(two))), (7, 6))                                              # beim Schreiben ohne hörbare Naht
 
     def test_gerade(self):
         from dubsync import edits as ED

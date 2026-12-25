@@ -302,7 +302,7 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
                     big = max(float(np.abs(sm[u:w]).max()) for u, w in bad)
                     add(DG.LISTEN, "Lautstärke", min(40, 8 * len(bad) + sum(w - u for u, w in bad) / 20), n_(len(bad), "Eine Stelle ist", "{} Stellen sind") +
                         f" bis zu {big:.0f} dB {word} als der übrige Film", "Verglichen mit dem Original springt dort die Lautstärke. Das kann eine andere Abmischung sein oder ein eingesetztes Stück.",
-                        "Anhören. In DubSplices Kontrollfenster lässt sich die Lautstärke je Stück ändern.", bad)
+                        "Anhören. In der Kontrolle vor dem Schreiben lässt sich die Lautstärke je Stück ändern.", bad)
             if abs(med) >= 4:
                 items.append(dict(level=DG.INFO, part="Lautstärke", title=f"Die neue Spur ist insgesamt {abs(med):.0f} dB {'lauter' if med > 0 else 'leiser'} als das Original",
                                   cause="Die Quellen sind verschieden laut.", advice="Fällt nur beim Umschalten zwischen den Sprachen auf.", places=[]))

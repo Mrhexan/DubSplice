@@ -24,8 +24,6 @@ UA = f"DubSplice/{VERSION} (https://github.com/Mrhexan/DubSplice)"
 TIMEOUT = 12
 
 TMDB_NOTICE = "This product uses the TMDB API but is not endorsed or certified by TMDB."
-SOURCE_NOTICE = ("Namensvorschläge: TMDB (themoviedb.org), Wikipedia (CC BY-SA), TVmaze (CC BY-SA). "
-                 + TMDB_NOTICE)
 
 # ---------------------------------------------------------------------------
 # Kennzeichen (Tags)
@@ -868,7 +866,3 @@ def match_episode(eps, hint="", season=None, episode=None, prefix=None):
         scored.append((s, e))
     scored.sort(key=lambda x: -x[0])
     return [x for x in scored[:5] if x[0] > (0.45 if hint else 0.9)]
-
-
-def fernsehserien_url(query):
-    return "https://www.fernsehserien.de/suche/" + urllib.parse.quote(query)

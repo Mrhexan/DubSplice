@@ -1,4 +1,4 @@
-"""Browser-Oberfläche: kleiner Server nur für den eigenen Rechner, gerechnet wird wie in der Desktop-App.
+"""Browser-Oberfläche: kleiner Server nur für den eigenen Rechner, gerechnet wird mit pipeline.run_job wie in der Kommandozeile.
 
 Schutz: Der Server ist nur unter 127.0.0.1 erreichbar. Jede Anfrage an /api braucht einen zufälligen Schlüssel im
 Kopfteil „X-DubSync“. Er steht in der Startadresse hinter dem „#“ – diesen Teil schickt der Browser nie mit. Andere
@@ -713,6 +713,16 @@ class Queue:
                         [TR.lang_from_tag(a["lang"]) for a in en["audio"]] if q.get("keep_orig") == "true" else ())
         names = {s: TT.name(c.title, c.year, ep, s, marks) for s in TT.STYLES}
         return dict(names=[names[s][0] for s in TT.STYLES], title=names["plain"][1], ids=TT.ids(c, _keys().get("tmdb", "")))
+
+    def file_start(self, path, repair):
+        """Eine fertige MKV auf Verzahnung, Zeitstempel und Coverbilder prüfen, auf Wunsch mit reparierter Kopie daneben"""
+        from . import filecheck
+        p = inspect(path)["path"]
+
+        def run(P):
+            r = filecheck.check_file(p, self.say, P, ask_repair=lambda text: bool(repair))
+            return dict(ok=r["ok"], problems=list(r["problems"]), repaired=os.path.basename(r["repaired"]) if r["repaired"] else "")
+        self._side_start("Datei prüfen", run)
 
     def selftest_start(self):
         from . import selftest
@@ -1643,6 +1653,9 @@ def _profile_import(q):
 def _keys():
     """Schlüssel für DeepL (Übersetzung) und TMDB (Namenssuche). Sie bleiben auf diesem Rechner, auch der Browser bekommt sie nie zurück."""
     d = _read_json(_data_file("browser_einstellungen.json")).get("keys")
+    if d is None:                   # noch nie gespeichert: was im früheren Programmfenster eingetragen war, gilt weiter
+        old = _read_json(_data_file("einstellungen.json"))
+        d = {"deepl": old.get("deepl_key"), "tmdb": old.get("tmdb_key")}
     return {k: v for k, v in d.items() if k in ("deepl", "tmdb") and isinstance(v, str) and v} if isinstance(d, dict) else {}
 
 
@@ -1979,6 +1992,7 @@ ROUTES = {
     ("GET", "name_pick"): lambda s, q: s.queue.name_pick(q),
     ("GET", "update"): lambda s, q: _update(),
     ("GET", "bugreport"): lambda s, q: (s.queue.bugreport(), "application/zip"),
+    ("POST", "file"): lambda s, q: s.queue.file_start(q.get("path"), q.get("repair")),
     ("POST", "selftest"): lambda s, q: s.queue.selftest_start(),
     ("POST", "key"): lambda s, q: _keys_save(q),
     ("POST", "quit"): _quit,

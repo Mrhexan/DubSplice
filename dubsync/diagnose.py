@@ -111,7 +111,7 @@ def findings(job, res, segs, warns, rn, an):
             "Dort wird in der neuen Spur zu anderen Zeiten gesprochen als im Original. " + (
                 "Auch die Geräusche sprechen für einen Versatz." if sure else
                 "Das kann ein Versatz sein oder nur eine freiere Übersetzung, die früher oder später einsetzt."),
-            "Stelle ansehen. Passen die Lippen nicht, den Satz im Browser über „Neu schreiben“ von Hand zuordnen oder im Kontrollfenster der App verschieben.",
+            "Stelle ansehen. Passen die Lippen nicht, den Satz über „Neu schreiben“ in der Kontrolle von Hand zuordnen.",
             [(x["a"], x["b"]) for x in dia], ["Dialog ("])
     sil = res.get("silent") or []
     if sil:
@@ -130,7 +130,7 @@ def findings(job, res, segs, warns, rn, an):
     if other:
         add(LISTEN, _n(len(_join(other)), "An einer Stelle", "An {} Stellen") + " zeigen die Fassungen verschiedene Bilder",
             "Entweder ist dort eine andere Einstellung oder Szene zu sehen, oder das Bild ist gestört.",
-            f"Ansehen. Passt der Ton nicht zur Szene, dort im Kontrollfenster {rn} wählen.", other)
+            f"Ansehen. Passt der Ton nicht zur Szene, in der Kontrolle vor dem Schreiben {rn} wählen.", other)
     used.append("Bildkontrolle:")
     out += res.get("picture") or []
 
@@ -179,16 +179,16 @@ def findings(job, res, segs, warns, rn, an):
     if rough:
         jump = [t for t in jump if not any(abs(t - c["t"]) < 0.05 for c in rough)]
         add(LISTEN, _n(len(rough), "Ein Übergang ist", "{} Übergänge sind") + " vermutlich zu hören", "Vor und nach dem Schnitt klingt der Hintergrund verschieden: " + "; ".join(sorted({w.split(" um ")[0] for c in rough for w in c["why"]})) + ".",
-            "Kurz hineinhören. Im Kontrollfenster lässt sich der Schnitt in eine Pause verschieben oder die Lautstärke je Stück ändern.", [(c["t"], c["t"]) for c in rough])
+            "Kurz hineinhören. In der Kontrolle vor dem Schreiben lässt sich der Schnitt in eine Pause verschieben oder die Lautstärke je Stück ändern.", [(c["t"], c["t"]) for c in rough])
     if jump:
         add(LISTEN, _n(len(jump), "An einem Schnitt", "An {} Schnitten") + " ändert sich die Lautstärke deutlich", "Dort stoßen zwei verschiedene Stücke aneinander, die nicht gleich laut sind.",
-            "Kurz hineinhören. In der App lässt sich die Lautstärke je Stück anpassen.", [(t, t) for t in jump])
+            "Kurz hineinhören. In der Kontrolle vor dem Schreiben lässt sich die Lautstärke je Stück anpassen.", [(t, t) for t in jump])
     used.append("Pegelsprung")
     talk = [x["at"] for x in res.get("transitions") or [] if x.get("de_speech")]
     talk += [t for t in res.get("chopped") or [] if not any(abs(t - x) < 0.3 for x in talk)]
     if talk:
         add(LISTEN, _n(len(talk), "Ein Übergang liegt", "{} Übergänge liegen") + " mitten in einem Satz", "In der Nähe gab es keine Sprechpause. Ein Wort kann abgeschnitten sein.",
-            "Anhören. Im Kontrollfenster lässt sich der Übergang verschieben.", [(t, t) for t in talk], ["liegt mitten in Sprache"])
+            "Anhören. In der Kontrolle vor dem Schreiben lässt sich der Übergang verschieben.", [(t, t) for t in talk], ["liegt mitten in Sprache"])
 
     if res.get("better"):
         add(INFO, _n(len(res["better"]), "Eine Stelle kommt", "{} Stellen kommen") + " aus der zweiten Fassung, weil sie dort besser klingt", "Die erste Aufnahme ist dort dumpf, verrauscht oder verzerrt.",

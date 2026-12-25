@@ -1,13 +1,13 @@
 #!/bin/bash
 # DubSplice auf dem Mac einrichten und starten (Doppelklick im Finder).
-# Mit "--nur-einrichten" wird nur eingerichtet, mit "--window" öffnet sich das frühere Programmfenster.
+# Mit "--nur-einrichten" wird nur eingerichtet.
 cd "$(dirname "$0")" || exit 1
 VPY=".venv/bin/python"
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 
 ende() { echo; echo "$1"; [ -t 0 ] && read -r -p "Weiter mit der Eingabetaste ... " _; exit 1; }
 frage() { [ -t 0 ] || return 1; read -r -p "$1 [j/N] " a; [[ "$a" == [jJ]* ]]; }
-passt() { "$1" -c 'import sys, tkinter; sys.exit(not ((3,11) <= sys.version_info[:2] <= (3,13) and tkinter.TkVersion >= 8.6))' >/dev/null 2>&1; }
+passt() { "$1" -c 'import sys; sys.exit(not (3,11) <= sys.version_info[:2] <= (3,13))' >/dev/null 2>&1; }
 python_suchen() {
     PY=""
     local v d
@@ -26,8 +26,8 @@ if [ -e .venv ] && ! passt "$VPY"; then
 fi
 if [ ! -e .venv ]; then
     if ! python_suchen && command -v brew >/dev/null; then
-        echo "Kein passendes Python (3.11 bis 3.13 mit Tk) gefunden."
-        frage "Python 3.12 jetzt mit Homebrew installieren?" && brew install python@3.12 python-tk@3.12
+        echo "Kein passendes Python (3.11 bis 3.13) gefunden."
+        frage "Python 3.12 jetzt mit Homebrew installieren?" && brew install python@3.12
         python_suchen
     fi
     [ -n "$PY" ] || ende "Bitte Python 3.12 von https://www.python.org/downloads/macos/ installieren und erneut starten."
@@ -35,7 +35,7 @@ if [ ! -e .venv ]; then
     echo "Einmalige Einrichtung, bitte warten ..."
     "$PY" -m venv .venv || ende "Die Python-Umgebung konnte nicht angelegt werden."
 fi
-if ! "$VPY" -c "import numpy, sounddevice, PIL" >/dev/null 2>&1; then
+if ! "$VPY" -c "import numpy, PIL" >/dev/null 2>&1; then
     "$VPY" -m pip install -r requirements.txt || ende "Die Pakete konnten nicht installiert werden."
 fi
 

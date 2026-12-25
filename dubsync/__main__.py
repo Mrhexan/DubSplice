@@ -1,6 +1,6 @@
 import sys
 
-if sys.argv[1:2] in ([], ["--window"], ["--browser"]):
+if sys.argv[1:2] in ([], ["--browser"]):
     from .launcher import main
 else:
     from .cli import main

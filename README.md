@@ -32,7 +32,7 @@ Eine kurze Vorstellung zum Ausprobieren steht auf der **[Website](https://mrhexa
 
 ### Mac
 
-Nötig sind Python 3.11 bis 3.13 mit Tk und ffmpeg. Mit [Homebrew](https://brew.sh) bietet die Startdatei an, beides zu installieren.
+Nötig sind Python 3.11 bis 3.13 und ffmpeg. Mit [Homebrew](https://brew.sh) bietet die Startdatei an, beides zu installieren.
 
 1. [ZIP herunterladen](https://github.com/Mrhexan/DubSplice/archive/refs/heads/macos.zip) und entpacken, oder:
    ```bash
@@ -43,7 +43,7 @@ Nötig sind Python 3.11 bis 3.13 mit Tk und ffmpeg. Mit [Homebrew](https://brew.
 
 Blockiert macOS die Datei: *Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“*.
 
-Eine fertige App zum Herunterladen gibt es noch nicht. Das frühere Programmfenster startet mit `./DubSplice_starten.command --window`. Der Browser kann inzwischen alles, was es konnte. Es fällt deshalb bald weg.
+Eine fertige App zum Herunterladen gibt es noch nicht.
 
 ### Windows
 
@@ -213,7 +213,7 @@ Die ausführliche Anleitung steht in der [LIESMICH.txt](LIESMICH.txt), die Schni
 Fehler in dieser Fassung bitte [hier melden](https://github.com/Mrhexan/DubSplice/issues), nicht beim Original:
 
 1. **Debug-Modus** einschalten und den Auftrag wiederholen
-2. In der App *Hilfe → Fehlerbericht erstellen* wählen. Benutzername und persönliche Ordner entfernt DubSplice dabei selbst, Dateinamen von Filmen können enthalten sein
+2. Unter *Programm* den *Fehlerbericht speichern*. Benutzername und persönliche Ordner entfernt DubSplice dabei selbst, Dateinamen von Filmen können enthalten sein
 3. Die ZIP anhängen und dazuschreiben, um welche Formate und welche Stelle im Film es geht
 
 ## Entwicklung

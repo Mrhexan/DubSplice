@@ -1195,6 +1195,19 @@ function drawDoctor(r) {
 $("dr-go").addEventListener("click", () => browse("file", "Fertigen Film wählen", conf.last_dir, p => { doctor(p); }));
 $("dr-stop").addEventListener("click", attempt(() => post("side_stop")));
 
+// ---------------------------------------------------------------- Datei prüfen und reparieren
+$("fi-stop").addEventListener("click", attempt(() => post("side_stop")));
+$("fi-go").addEventListener("click", () => browse("file", "Datei wählen", conf.last_dir, path => { checkFile(path); }));
+async function checkFile(path) {
+  $("fi-error").textContent = ""; $("fi-result").replaceChildren(); $("fi-text").textContent = "Startet …";
+  $("fi-go").disabled = true; $("fi-busy").hidden = $("fi-stop").hidden = false;
+  try {
+    const r = await side("file", { path, repair: $("fi-repair").checked }, $("fi-bar"), $("fi-text"));
+    $("fi-result").replaceChildren(h("strong", {}, r.repaired ? `Repariert, die neue Datei heißt ${r.repaired}.` : r.ok ? "Die Datei ist in Ordnung." : "Probleme gefunden."), ...r.problems.map(t => h("p", {}, t)));
+  } catch (e) { $("fi-error").textContent = e.message; }
+  $("fi-go").disabled = false; $("fi-busy").hidden = $("fi-stop").hidden = true;
+}
+
 // ---------------------------------------------------------------- Tonspuren bewerten
 let rt = [];
 function drawRated() {

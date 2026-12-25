@@ -32,17 +32,6 @@ def groups(p, hz=CT.HZ):
     return out
 
 
-def onset(p, t, side, hz=CT.HZ):
-    """Beginn des Sprechens, der t am nächsten liegt, höchstens side entfernt; sonst t"""
-    i, j = max(1, int((t - side) * hz)), int((t + side) * hz)
-    w = np.asarray(p[i - 1:j]) > 0.5
-    k = np.flatnonzero(w[1:] & ~w[:-1])
-    if not len(k):
-        return t
-    at = (k + i) / hz
-    return float(at[np.argmin(np.abs(at - t))])
-
-
 def confirm(raw):
     """Einzelne Treffer beweisen nichts: Es zählt nur, was Nachbarn bestätigen. raw: [(Zeit in E, Versatz, Stärke)] -> [(Zeit, Versatz, Gewicht)]"""
     raw = sorted(raw)

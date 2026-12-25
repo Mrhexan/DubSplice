@@ -146,9 +146,14 @@ def list_gpus():
 
 
 def gpu_info():
-    """(hat_beschleunigung, Text) für die Anzeige im Fenster."""
+    """(hat_beschleunigung, Text) für Selbsttest und Fehlerbericht."""
     if M.MAC:
-        return False, f"{M.chip() or 'Mac'} – Spracherkennung rechnet auf dem Prozessor"
+        try:
+            import ctranslate2
+            fast = "float16" in ctranslate2.get_supported_compute_types("mps")
+        except Exception:      # noqa: BLE001 – nicht installiert, ältere Fassung oder Intel-Mac
+            fast = False
+        return fast, f"{M.chip() or 'Mac'} – Spracherkennung rechnet auf {'der Grafikeinheit' if fast else 'dem Prozessor'}"
     names = list_gpus()
     parts = []
     if names:

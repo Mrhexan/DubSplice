@@ -91,13 +91,6 @@ def data_root():
     return app_dir()
 
 
-def doc_path(name):
-    """Mitgelieferte Datei, z. B. die Anleitung."""
-    if M.MAC and getattr(sys, "frozen", False):
-        return os.path.join(sys._MEIPASS, name)
-    return os.path.join(app_dir(), name)
-
-
 def app_dir():
     if getattr(sys, "frozen", False):
         return os.path.dirname(sys.executable)
@@ -357,17 +350,6 @@ def describe_audio(a):
     if a.get("title"):
         t += f" – „{a['title']}“"
     return t + (f" – {fmt_time(a['duration'], ms=False)}" if a["duration"] else " – Länge unbekannt")
-
-
-def describe_sub(s):
-    t = f"#{s['rel']}: {s['lang']} – {s['codec']}"
-    if s.get("title"):
-        t += f" – „{s['title']}“"
-    if s.get("forced"):
-        t += " (forced)"
-    if not s["text"]:
-        t += " [Bild-Untertitel, nicht nutzbar]"
-    return t
 
 
 # ---------------------------------------------------------------------------

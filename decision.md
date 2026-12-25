@@ -327,6 +327,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Zum Schluss prüft der Dub Doctor die fertige Datei, ohne die Schnittliste zu kennen. Unter 70 Punkten wird daraus ein Befund, unter 50 einer, der eine Handlung verlangt. Schlägt die Benotung fehl, bleibt der Film fertig.
 - **Preis:** Etwa eine Minute je Film. Abschaltbar.
 
+### 55. Das Programmfenster ist weg
+25.12.2026
+- **Lage:** Der Browser kann alles, was das tkinter-Fenster konnte. Beide zu pflegen kostete bei jeder Funktion doppelte Arbeit.
+- **Entscheidung:** Fenster, Kontrollfenster, Player, Ladebild und Infobereich sind gelöscht, zusammen gut 7000 Zeilen. Tk, sounddevice und pystray braucht die Installation nicht mehr. Wer etwas nachsehen will, findet den letzten Stand mit Fenster im Commit bb9b73b.
+- **Preis:** Änderungen des Originals am Fenster lassen sich nicht mehr übernehmen, am Kern weiterhin.
+
 ## Bewusst nicht gebaut
 
 Stand 25.12.2026. Neue Argumente sind willkommen.

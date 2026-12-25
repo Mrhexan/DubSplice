@@ -17,18 +17,17 @@ from dubsync import anchor as AN, control as CT, dvd, restore as RS, webapp as W
 class Start(Fall):
     def run_with(self, *args, app=False):
         from dubsync import branding as B, launcher as LA
-        with mock.patch.object(LA.sys, "argv", ["DubSplice", *args]), mock.patch.object(WA, "main") as web, mock.patch.object(LA, "window") as win, \
+        with mock.patch.object(LA.sys, "argv", ["DubSplice", *args]), mock.patch.object(WA, "main") as web, \
                 mock.patch.object(B, "frozen", return_value=app), mock.patch.object(B.M, "MAC", app), mock.patch.object(LA.subprocess, "Popen") as child:
             LA.main()
-        return web.call_args and web.call_args[0][0], win.called, child.call_args and child.call_args[0][0][1:]
+        return web.call_args and web.call_args[0][0], child.call_args and child.call_args[0][0][1:]
 
     def test_was_sich_oeffnet(self):
         hidden = ["--browser", "--idle-end"]
-        self.assertEqual(self.run_with(), (hidden, False, None))
-        self.assertEqual(self.run_with("--browser"), (["--browser"], False, None))          # mit Konsole: bleibt, bis man sie schließt
-        self.assertEqual(self.run_with("--window"), (None, True, None))
-        self.assertEqual(self.run_with(app=True), (None, False, hidden))                      # die Mac-App startet nur den Dienst
-        self.assertEqual(self.run_with(*hidden, app=True), (hidden, False, None))
+        self.assertEqual(self.run_with(), (hidden, None))
+        self.assertEqual(self.run_with("--browser"), (["--browser"], None))          # mit Konsole: bleibt, bis man sie schließt
+        self.assertEqual(self.run_with(app=True), (None, hidden))                      # die Mac-App startet nur den Dienst
+        self.assertEqual(self.run_with(*hidden, app=True), (hidden, None))
 
     def test_beendet_sich_wenn_vergessen(self):
         srv = WA.make_server()
@@ -118,6 +117,23 @@ class Gleichstand(Fall):
             hits, notes = TT.search("Dark", None, "tv")
         self.assertEqual([c.title for c in hits], ["Dark"])
         self.assertIn("Wikipedia DE: keine Antwort", notes)
+
+
+class Selbsttest(Fall):
+    def test_besteht(self):
+        from dubsync import selftest
+        ok, lines = selftest.run(lambda m: None)
+        self.assertTrue(ok, "\n".join(lines))
+
+    def test_schnitt_am_rand_der_aufnahme(self):
+        """Liegt ein Schnitt kurz vor dem Ende der anderen Fassung, darf die Überblendung nicht darüber hinaus nachsehen."""
+        from dubsync import checks as CK, cutlist as CL
+        segs = [dict(src="en", a=0.0, b=80.0), dict(src="de", a=80.0, b=90.0, d=30.0)]
+        quiet = np.zeros(int(100 * CT.HZ), np.float32)
+        levels = iter([-20.0, -40.0, -20.0, -20.0])
+        with mock.patch.object(CK, "_lev", lambda *a: next(levels)):
+            CL._soft_cuts(dict(envE=1, envG=1, voices=(quiet, quiet)), segs)
+        self.assertNotIn("xf", segs[1])
 
 
 class Netz(Fall):

@@ -543,7 +543,7 @@ def _prefer_de(job, res, segs, log):
         n_["xf"] = 0.06
         n_.pop("kind_in", None)
         n_["soft_in"] = True             # der deutsche Ton läuft weiter: später keine Brücke darüberlegen
-        n_["rescue_at"] = t              # nur zur Anzeige im Kontrollfenster
+        n_["rescue_at"] = t              # nur zur Anzeige in der Kontrolle
         if s_.get("err"):
             s_["err"]["action"] = "deutscher Ton behalten (" + why + ")"
         del out[i]
@@ -713,7 +713,7 @@ def _transition_check(job, res, segs, log, dyn):
     if total:
         log(f"Übergangsprüfung: {total} Übergänge geprüft, {len(moved)} verlegt "
             f"(zusammen {sum(abs(d) for _, d, _ in moved):.1f} s mehr {AN(job)})"
-            + (f", {len(unsure)} unklar – im Kontrollfenster markiert" if unsure else "") + ".")
+            + (f", {len(unsure)} unklar – in der Kontrolle markiert" if unsure else "") + ".")
     if unsure:
         dyn.append(f"{len(unsure)} Übergang/Übergänge unklar (Bild nicht eindeutig, {AN(job)} hörbar) – bitte im "
                    "Kontrollfenster anhören.")
@@ -780,7 +780,7 @@ def build_segments(job, res, SR, log):
 
 def _control(job, ea, da, res, sound, T, log):
     """Kontrolle aus Sicht des Zuschauers (control.py). Gibt eine Funktion zurück, die eine Schnittliste prüft und das
-    Ergebnis in res ablegt – nach jeder Änderung im Kontrollfenster schnell wiederholbar."""
+    Ergebnis in res ablegt – nach jeder Änderung in der Kontrolle schnell wiederholbar."""
     from . import track as TK
     try:
         if sound is None:
@@ -852,6 +852,11 @@ def _soft_cuts(res, segs):
     eE, eG, v = res.get("envE"), res.get("envG"), res.get("voices")
     if eE is None or eG is None or not v:
         return
+
+    def talk(s, t):
+        """Spricht zur Zeit t jemand in diesem Stück? Am Rand der Aufnahme ist das unbekannt und zählt als ja."""
+        p, i = (v[1], int((t + s["d"]) * CT.HZ)) if s["src"] == "de" else (v[0], int(t * CT.HZ))
+        return not 0 <= i < len(p) - 40 or p[i] > 0.35
     side = lambda s, a, b: (CK._lev(eG, a + s["d"], b + s["d"]) if s["src"] == "de" else CK._lev(eE, a, b))
     for L, R in zip(segs, segs[1:]):
         t = R["a"]
@@ -864,8 +869,7 @@ def _soft_cuts(res, segs):
         quiet = 0.0
         for k in range(1, 9):
             w = k * 0.03
-            if any((p[max(0, int((t + o + s.get("d", 0.0) * (s["src"] == "de")) * CT.HZ))] if int((t + o) * CT.HZ) < len(p) - 40 else 1) > 0.35
-                   for s in (L, R) for p in (v[1] if s["src"] == "de" else v[0],) for o in (-w, w)):
+            if any(talk(s, t + o) for s in (L, R) for o in (-w, w)):
                 break
             quiet = w
         if 2 * quiet > R.get("xf", 0.0):

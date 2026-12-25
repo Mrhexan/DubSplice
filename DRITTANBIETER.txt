@@ -10,9 +10,7 @@ Programme und Bibliotheken
    BtbN-Build https://github.com/BtbN/FFmpeg-Builds oder direkt von gyan.dev)
 - Python                               – PSF-Lizenz     https://www.python.org
 - NumPy                                – BSD             https://numpy.org
-- sounddevice / PortAudio (Ton im Kontrollfenster) – MIT  https://python-sounddevice.readthedocs.io
-- Pillow (Bild im Kontrollfenster)     – MIT-CMU         https://python-pillow.org
-- pystray (Symbol im Infobereich)      – LGPL v3         https://github.com/moses-palmer/pystray
+- Pillow (Spektrogramme)               – MIT-CMU         https://python-pillow.org
 - faster-whisper                       – MIT             https://github.com/SYSTRAN/faster-whisper
 - CTranslate2                          – MIT             https://github.com/OpenNMT/CTranslate2
 - SentencePiece                        – Apache 2.0      https://github.com/google/sentencepiece

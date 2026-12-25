@@ -94,7 +94,7 @@ def _deliver(src, dst, keep):
 
 
 def _frame_info(job, ea, da, en_info, de_info, res):
-    """Wo die Standbilder für das Prüf-Fenster herkommen (Datei + Zeitumrechnung)."""
+    """Wo die Standbilder für die Kontrolle herkommen (Datei + Zeitumrechnung)."""
     fi = dict(ratio=float(res["ratio"]), en_video=None, en_off=0.0, de_video=None, de_off=0.0)
     if job.video_path:
         try:
@@ -109,7 +109,7 @@ def _frame_info(job, ea, da, en_info, de_info, res):
     return fi
 
 
-def _disk_check(job, en_info, dur, fmt, C, SR, bitrate, log, ask, n_tracks, ea=None, da=None, review=False):
+def _disk_check(job, en_info, dur, fmt, C, SR, bitrate, log, ask, n_tracks, ea=None, da=None):
     spec = O.FORMATS[fmt]
     if spec["codec"] == "flac":
         audio = SR * C * 3 * dur * 0.65
@@ -124,8 +124,6 @@ def _disk_check(job, en_info, dur, fmt, C, SR, bitrate, log, ask, n_tracks, ea=N
     for a_ in (ea, da):
         if a_:
             need += (a_.get("bit_rate") or 1_536_000) / 8 * dur
-    if review:              # Vorschau im Kontrollfenster: 3 Spuren Stereo, 24 kHz, 16 Bit
-        need += dur * 24000 * 2 * 2 * 3
     if job.mux_mkv:
         vp = job.video_path or job.en_path
         try:
@@ -137,7 +135,7 @@ def _disk_check(job, en_info, dur, fmt, C, SR, bitrate, log, ask, n_tracks, ea=N
     ff.dbg(f"[Speicher] benötigt ca. {need / 1e9:.2f} GB, frei {free / 1e9:.2f} GB im Zielordner")
     if free < need:
         msg = (f"Im Zielordner sind nur {free / 1e9:.1f} GB frei, benötigt werden voraussichtlich etwa "
-               f"{need / 1e9:.1f} GB (fertige Datei, Zwischendateien und Vorschau im Kontrollfenster).")
+               f"{need / 1e9:.1f} GB (fertige Datei und Zwischendateien).")
         if ask is None or not ask(msg + "\n\nTrotzdem starten?"):
             raise RuntimeError(msg + " Bitte Platz schaffen oder einen anderen Zielordner wählen.")
 
@@ -323,7 +321,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         warns.append("Die anzupassende Quelle ist ein HD-/Objekt-Format (TrueHD/Atmos/DTS-HD/DTS:X). "
                      "Es wird als PCM verarbeitet; Atmos-/DTS:X-Objektdaten können nicht erhalten werden.")
     _disk_check(job, en_info, ea["duration"] or en_info["duration"], fmt, C, SR, bitrate, log, ask, 1 + len(extra),
-                ea=ea, da=da, review=want_review)
+                ea=ea, da=da)
     stem = safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path)
     if job.film_folder and not job.clip:
         job.out_dir = LI.folder_for(job.out_dir, stem, "film")
@@ -487,7 +485,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     if want_review:
         T.begin("review", "Übergänge werden für die Kontrolle vorbereitet")
         _fetch_boundary_audio(job, ea, da, res, segs, SR, layout, C, T)
-        T.update(1.0, "Warte auf Bestätigung im Prüf-Fenster")
+        T.update(1.0, "Warte auf Bestätigung in der Kontrolle")
         state = dict(dyn=dyn)
 
         def rebuild():

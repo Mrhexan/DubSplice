@@ -91,7 +91,7 @@ def write(path, d):
                 detail += f"<br>{html.escape(w['why'])}" + (" – <b>bitte nachhören</b>" if w["open"] else "")
             gain = f"{s['gain']:+.1f} dB"
         if s.get("manual"):
-            detail += "<br><i>im Kontrollfenster von Hand geändert</i>"
+            detail += "<br><i>in der Kontrolle von Hand geändert</i>"
         mark = next((c for c in res.get("cuts") or [] if abs(c["t"] - s["a"]) < 0.05), None)
         if mark:
             detail += f"<br><small>Übergang am Anfang: {mark['points']} von 100" + (f" ({html.escape(', '.join(mark['why']))})" if mark["why"] else "") + "</small>"

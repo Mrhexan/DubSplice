@@ -238,7 +238,7 @@ def shifted(sc1, sc2):
 
 
 def check_file(path, log, progress=None, ask_repair=None):
-    """Menüpunkt „Fertige Datei prüfen und reparieren“ – für beliebige MKV-Dateien, ohne Projekt.
+    """„Datei prüfen und reparieren“ – für beliebige MKV-Dateien, ohne Projekt.
     ask_repair(text) -> bool. Die Original-Datei bleibt unverändert; repariert wird in eine neue Datei.
     -> dict(ok, lines, problems, repaired=pfad|None)"""
     P = progress or (lambda f, txt="": None)

@@ -2,7 +2,7 @@
 
 Alles, was nicht eindeutig ist, wird zu einem *Prüfpunkt*: ein Zeitbereich (Zeit der Referenz-Spur) mit
 mehreren Möglichkeiten (z. B. „Deutsch behalten“ / „Referenz-Ton nehmen“) und einer vorgeschlagenen Wahl.
-Ohne Prüf-Fenster gilt der Vorschlag; im Prüf-Fenster kann jede Wahl geändert werden.
+Ohne Kontrolle gilt der Vorschlag; in der Kontrolle kann jede Wahl geändert werden.
 
 Arten von Prüfpunkten:
   head      Filmanfang passt nicht (z. B. Studio-Logo fehlt oder klingt anders)
@@ -556,7 +556,6 @@ def _lev(env, t0, t1):
 
 
 LEVEL_FIX_MIN = 2.0      # ab diesem Sprung wird nachkorrigiert
-LEVEL_FIX_MAX = 12.0     # höchstens so weit
 
 
 def _jump_at(res, segs, k):

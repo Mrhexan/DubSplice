@@ -19,15 +19,15 @@ Deutsch (Anime) usw. Es funktioniert bei Filmen, Serien, Anime, Dokus – übera
 zwei Sprachfassungen mit unterschiedlicher Schnittfassung gibt.
 
 
-SO ARBEITET DUBSYNC
--------------------
+SO ARBEITET DUBSPLICE
+---------------------
 1. Vergleich: Musik und Geräusche sind in beiden Sprachfassungen fast immer gleich, nur
    die Stimmen unterscheiden sich. Daran werden die Spuren abschnittsweise verglichen.
 2. Bildabgleich: Haben beide Dateien ein Video, vergleicht DubSplice zusätzlich kleine
    Bild-Fingerabdrücke. So werden Schnitte auch in langen Dialogszenen ohne Musik
    gefunden und auf den Kameraschnitt gelegt. Auflösung, schwarze Balken, Senderlogos
    und NTSC/PAL (auch 3:2-Pulldown) spielen dabei keine Rolle.
-   Das Bild ist der Schiedsrichter (neu in 2.1): Ein Schnitt zählt nur, wenn auch das
+   Das Bild ist der Schiedsrichter: Ein Schnitt zählt nur, wenn auch das
    Bild ihn zeigt. Liegt der Ton einer Datei gegen ihr eigenes Bild versetzt (typisch
    bei AVI-Aufnahmen, z. B. 0,1 s), misst DubSplice das und gleicht es aus. Kleine
    Ton-Aussetzer der Datei (bis 0,2 s) ohne Bild-Schnitt werden mit der anzupassenden
@@ -38,17 +38,17 @@ SO ARBEITET DUBSYNC
    erkannt – auf Wunsch im ganzen Film. Werbeblöcke in TV-Aufnahmen werden entfernt.
 4. Feinabgleich: Der Versatz wird alle 20 Sekunden auf Bruchteile einer Millisekunde
    gemessen. PAL-Fassungen (4 % schneller) werden erkannt und ausgeglichen.
-5. Versatzsprünge und Empfangsfehler: Nach dem Start fragt DubSplice, ob die anzupassende
+5. Versatzsprünge und Empfangsfehler: Du gibst an, ob die anzupassende
    Fassung eine TV-Aufnahme ist. Nur dann werden Empfangsfehler (fehlende Millisekunden,
    Aussetzer, Knackser) gesucht und nach Wahl behandelt. Sonst gelten kleine
    Versatzsprünge als Schnittunterschiede. Fehlendes wird nie einfach mit Stille gefüllt.
 6. Sprechpausen: Eine Spracherkennung (Whisper) legt jeden Sprachwechsel in eine Pause,
    damit nicht mitten im Wort umgeschaltet wird.
 7. Lautstärke: Eingefügte Stellen werden an den Pegel der angepassten Spur angeglichen
-   (EBU R128). Unter "Optionen" lässt sich zusätzlich die ganze neue Spur lauter machen:
+   (EBU R128). Unter "Ton" lässt sich zusätzlich die ganze neue Spur lauter machen:
    fest um 3, 6 oder 9 dB oder so weit, wie es ohne Übersteuern geht.
 8. Prüfrunde: Die fertige Schnittliste wird mit Ton und Bild gegengeprüft. Was nicht
-   eindeutig ist, wird ein Prüfpunkt (siehe unten). Im Prüf-Fenster entscheidest du,
+   eindeutig ist, wird ein Prüfpunkt (siehe unten). In der Kontrolle entscheidest du,
    hörst jeden Übergang an und siehst Standbilder beider Fassungen.
 9. Ausgabe: Neue Tonspur(en) im gewünschten Format, auf Wunsch als fertige MKV mit Video,
    Untertiteln, Kapitelmarken und einem Bericht.
@@ -60,428 +60,119 @@ SO ARBEITET DUBSYNC
 
 VORAUSSETZUNGEN
 ---------------
-- Windows 10 oder 11 (64 Bit)
-- Python muss NICHT vorher installiert sein: Fehlt ein passendes Python (3.11–3.13),
-  lädt DubSplice_starten.bat Python 3.12 selbst herunter und legt es nur in den
-  DubSplice-Ordner (keine Änderung am System, kein PATH-Eintrag).
-- Kein zusätzlicher Video-Player nötig: Das Kontrollfenster hat einen eigenen Player.
-- Internetverbindung beim ersten Start und beim ersten Gebrauch der Spracherkennung
-- Freier Speicherplatz: ca. 1 GB für Programm und ffmpeg, dazu 0,5–3 GB je nach
-  Spracherkennungs-Modell
+- Windows 10 oder 11 (64 Bit) oder ein Mac. Unter Linux laufen die automatischen Tests.
+- Windows: Python muss nicht vorher da sein. DubSplice_starten.bat lädt es bei Bedarf und
+  legt es nur in den DubSplice-Ordner.
+- Mac: Python 3.11 bis 3.13 und ffmpeg. Mit Homebrew (brew.sh) bietet die Startdatei an,
+  beides einzurichten.
+- Internet beim ersten Start und beim ersten Gebrauch der Spracherkennung
+- Freier Platz: etwa 1 GB, dazu 0,5 bis 3 GB je nach Modell der Spracherkennung
 
 
-INSTALLATION
-------------
-1. ZIP-Datei entpacken, z. B. nach C:\Tools\ (nicht direkt in "C:\Programme").
-2. DubSplice_starten.bat doppelklicken. Beim ersten Start wird automatisch eingerichtet:
-   - Python 3.12, falls kein passendes da ist (ca. 26 MB, mit Fortschrittsbalken,
-     Geschwindigkeit und Restzeit; wird nur in den DubSplice-Ordner installiert)
-   - eigene Python-Umgebung und die Spracherkennung (ca. 200 MB)
-   - ffmpeg (ca. 100 MB, mit Fortschrittsbalken)
-   Dabei wird zweimal nachgefragt:
-   - Nur bei NVIDIA-Grafikkarte: "GPU-Unterstützung installieren?" (ca. 1 GB, macht die
-     Spracherkennung um ein Vielfaches schneller). J = ja, N = nie wieder fragen,
-     S = beim nächsten Start noch einmal fragen.
-   - "EXE bauen?" – erzeugt "DubSplice.exe" (mit eigenem Icon und Ladefenster), die ganz
-     ohne Python startet
-     (dauert ca. 5–10 Minuten). Danach wird gefragt, ob alles nicht mehr Benötigte
-     gelöscht werden soll (Python, Quellcode, Hilfsskripte). Bei "Ja" bleiben im Ordner
-     nur die EXE und ihre Dateien (_internal, ffmpeg, modelle, cuda, Anleitung) – ab dann
-     DubSplice einfach mit der EXE starten. Bei "Nein" liegt die EXE vollständig im Ordner
-     "exe_bau\dist\DubSplice" und die Python-Fassung bleibt nutzbar.
-   Danach öffnet sich DubSplice im Browser.
-3. Falls Windows "Der Computer wurde durch Windows geschützt" meldet:
-   "Weitere Informationen" → "Trotzdem ausführen".
-4. Empfohlen: Menü Hilfe → Selbsttest. DubSplice erzeugt einen kurzen Testfilm und prüft
-   in ca. 30 Sekunden, ob alles richtig funktioniert (Ton und Bildabgleich).
+INSTALLATION UNTER WINDOWS
+--------------------------
+1. ZIP-Datei entpacken, zum Beispiel nach C:\Tools\ (nicht nach "C:\Programme").
+2. DubSplice_starten.bat doppelklicken. Beim ersten Mal wird alles eingerichtet, danach
+   öffnet sich DubSplice im Browser. Gefragt wird höchstens zweimal:
+   - bei einer NVIDIA-Grafikkarte nach der GPU-Unterstützung (etwa 1 GB, macht die
+     Spracherkennung viel schneller)
+   - ob eine eigenständige DubSplice.exe gebaut werden soll, die ohne Python startet
+3. Meldet Windows "Der Computer wurde durch Windows geschützt": "Weitere Informationen",
+   dann "Trotzdem ausführen".
 
-Optional:
-- GPU_Unterstuetzung_installieren.bat – GPU-Unterstützung nachträglich installieren
-  (nur NVIDIA, nur solange die Python-Fassung noch da ist).
-- Eine Frage wieder stellen lassen: im Ordner .venv die Datei gpu_gefragt.txt bzw.
-  exe_gefragt.txt löschen und DubSplice_starten.bat erneut starten.
-
-Neue Version: neben die alte entpacken (gleicher übergeordneter Ordner) und
-DubSplice_starten.bat ausführen. ffmpeg und geladene Modelle werden übernommen (auch aus
-einem aufgeräumten EXE-Ordner), die Einstellungen bleiben erhalten.
+GPU_Unterstuetzung_installieren.bat rüstet die GPU-Unterstützung nach. Um eine Frage
+wieder zu stellen, im Ordner .venv die Datei gpu_gefragt.txt oder exe_gefragt.txt löschen.
+Neue Version: neben die alte entpacken und DubSplice_starten.bat ausführen. ffmpeg,
+Modelle und Einstellungen werden übernommen.
 
 
-DUBSYNC IM BROWSER
-------------------
-DubSplice öffnet sich als Seite im Browser. Beenden: Knopf unter „Programm“, oder die Seite
-schließen, dann endet DubSplice nach zwei Stunden ohne Arbeit von selbst. Das frühere
-Programmfenster, das diese Anleitung an vielen Stellen beschreibt, startet mit
-DubSplice_starten.command --window (Mac) oder pythonw DubSplice.pyw --window (Windows).
-Gerechnet wird auf deinem
-Rechner, nichts wird hochgeladen, und andere Geräte kommen nicht darauf.
-
-Das Suchfeld in der Dateiauswahl findet Ordner und Filme im geöffneten Ordner und in
-allen Unterordnern. Mehrere Wörter müssen alle im Namen vorkommen.
-
-Unsichere Stellen zeigt die Seite vor dem Schreiben mit Bild, Hörprobe und Auswahl. Unter
-"Alle Schnitte ansehen und verschieben" lässt sich jeder Schnitt um bis zu 4 s verschieben.
-"Von Hand zuordnen": Liegt ein Satz falsch, gib seine Zeit im Film ein. DubSplice sucht den
-Satz und schlägt Stellen der anderen Fassung vor. Die Vorschau zeigt das Bild mit diesem
-Ton (in einfacher Tonqualität), "Diese Stelle nehmen" übernimmt sie. Geht auch bei einem
-geöffneten Projekt, also nachträglich bei fertigen Filmen.
-Oben liegen beide Fassungen als Filmstreifen mit Bildern aus den Dateien, die Länge im
-richtigen Verhältnis. "Vergleichen" zeigt, wo sich zwei Tonspuren zum selben Film
-unterscheiden und welche dort besser ist (Desktop-App: Menü Datei).
-Scheitert erst das Schreiben, setzt "Noch einmal versuchen" auf der fertigen Analyse auf.
-Beenden: oben rechts "DubSplice beenden". Nur den Tab zu schließen beendet DubSplice nicht.
-Timeline, Staffeln, "Name suchen" und weitere Spuren gibt es nur in der Desktop-App.
-Aufbau: Unter "Neuer Film" legst du die beiden Fassungen auf den Tisch, darunter erscheinen
-die Einstellungen, jede Zeile mit ihrem aktuellen Wert. "Aufträge" zeigt, was auf dich
-wartet, was läuft und was fertig ist.
-"Projekt öffnen" schreibt einen fertigen Film mit anderen Einstellungen neu, ohne die
-Analyse zu wiederholen.
-
-WARTESCHLANGE UND VERLAUF
--------------------------
-Beendest du DubSplice (oder stürzt der Rechner ab), bleiben unfertige Aufträge erhalten. Beim
-nächsten Start bietet DubSplice sie wieder an; war die Analyse schon fertig, geht es dort
-weiter. Fertige Filme stehen im Verlauf (Desktop-App: Menü Datei, Browser: "Aufträge", "Fertig"),
-von dort lassen sie sich abspielen und als Projekt neu schreiben. Gespeichert wird nur auf
-deinem Rechner.
-
-
-DUBSYNC AUF DEM MAC
--------------------
-Benötigt werden Python 3.11 bis 3.13 mit Tk (z. B. von python.org) und ffmpeg. Mit
-Homebrew (brew.sh) bietet die Startdatei an, beides zu installieren.
-
-1. DubSplice_starten.command doppelklicken: richtet alles ein und startet DubSplice.
-   Blockiert macOS die Datei: Systemeinstellungen → Datenschutz & Sicherheit →
-   "Dennoch öffnen".
+INSTALLATION AUF DEM MAC
+------------------------
+1. DubSplice_starten.command doppelklicken. Blockiert macOS die Datei: Systemeinstellungen,
+   Datenschutz & Sicherheit, "Dennoch öffnen".
 2. Auf Wunsch DubSplice_App_bauen.command: baut dist/DubSplice.app. ffmpeg muss
    installiert bleiben.
-
-Was in dieser Anleitung anders ist: Cmd statt Strg, Option statt Alt, Ctrl+Klick =
-Rechtsklick, Dock und Mitteilungen statt Infobereich. Die Spracherkennung rechnet auf
-dem Prozessor. Einstellungen liegen in ~/Library/Application Support/DubSync by MoMoH,
-bei der App auch die geladenen Modelle.
+Einstellungen liegen in ~/Library/Application Support/DubSync by MoMoH, bei der App auch
+die geladenen Modelle.
 
 
 BEDIENUNG
 ---------
-1. Quellen
-   - Referenz-Fassung: bestimmt Länge und Bild (Video oder nur Ton) + ihre Sprache.
-   - Anzupassende Fassung: die Spur, die passend gemacht wird + ihre Sprache.
-   - Tonspur jeweils im Auswahlfeld wählen. Pfade können auch eingefügt werden.
-   - "Weitere Spuren …": zusätzliche Spuren derselben Datei (z. B. Stereo-Fassung,
-     Kommentar) mit derselben Schnittliste anpassen.
-   - DVD-Ordner: Datei → "DVD-Ordner als … wählen" (im Browser: Ordner öffnen, dann "Diese
-     DVD nehmen"). Ein DVD-Abbild (ISO) geht genauso, ohne es einzuhängen. Der Hauptfilm wird mit allen Tonspuren und Kapiteln verlustfrei in eine
-     MKV neben dem Ordner ausgelesen, auch die Untertitel. Hat die DVD mehrere Titel
-     (Serienfolgen, zwei Filme), fragt DubSplice, welcher. Kopiergeschützte DVDs werden
-     abgelehnt.
-   - Zweite Fassung (optional): eine weitere Aufnahme in derselben Sprache. Szenen, die in
-     der ersten fehlen, kommen dann von dort statt aus der Referenz. DubSplice rechnet dafür
-     beide Fassungen durch, das dauert ungefähr doppelt so lange.
+DubSplice öffnet sich als Seite im Browser. Gerechnet wird auf deinem Rechner, nichts wird
+hochgeladen, andere Geräte kommen nicht darauf. Beenden: "Programm", "DubSplice beenden".
+Ist die Seite zu und nichts zu tun, endet es nach zwei Stunden von selbst.
 
-2. Ausgabe
-   - Zielformat (wird beim Start abgefragt), Bitrate, Kanäle, Abtastrate.
-   - Als MKV mit Video ausgeben, Original-Spuren behalten, Name der neuen Spur,
-     Haupt-Tonspur (spielt der Player automatisch), Dateiname, Zielordner.
-   - "Name suchen …" neben dem Dateinamen (neu in 2.1), siehe NAME SUCHEN.
-   - Vorschlag für den Dateinamen (neu in 2.1): Titel und Folgentitel aus der
-     anzupassenden Datei, Nummer notfalls und Kennzeichen (Auflösung, Quelle, Gruppe)
-     aus der Referenz. Ist der Name der anzupassenden Datei unbrauchbar, bleibt der der
-     Referenz.
-   - "Release-Regeln …" (im Browser: unter "Neue Datei"): bildet den Dateinamen nach
-     den "DL / Multi Audio Release Rules" und schreibt neben die MKV eine NFO und die
-     Spurdaten (.release.json). Bild- und Tonquelle liest DubSplice aus den Dateinamen, sonst
-     bitte auswählen. Was unbekannt bleibt, fehlt im Namen und heißt in der NFO "unknown".
-     Der Aufbau des Namens ist änderbar: {title} {year} {episode} {edition} {multi}
-     {resolution} {source} {codec} {dl} {language} {processing} {group}.
-   - "Spuren auswählen …": Originalton und Untertitel einzeln übernehmen, in eine andere
-     Reihenfolge bringen, umbenennen und kennzeichnen (Standard im Player, Forced,
-     Kommentar, Hörgeschädigte, Audiodeskription). Im Browser: Zeile "Spuren".
+NEUER FILM
+Oben wählst du den Film mit dem guten Bild (die Referenz), darunter die Fassung mit dem
+gewünschten Ton. Beide lassen sich auch hineinziehen. Eine weitere Fassung füllt Szenen,
+die in der ersten fehlen. DVD-Ordner, DVD-Abbilder (ISO) und Blu-ray-Ordner gehen auch,
+soweit sie nicht kopiergeschützt sind.
 
-   Technischer Vergleich: Datei → "Technischer Vergleich der Quellen" stellt beide Dateien
-   nebeneinander und weist auf Wichtiges hin, z. B. vertauschte Rollen. Steht auch im
-   Bericht, im Browser unter den Filmstreifen.
-   Dub Doctor: Datei → "Dub Doctor" (im Browser unter "Prüfen") prüft einen fertigen Film mit
-   zwei Tonspuren, auch wenn er nicht mit DubSplice entstanden ist. Er vergleicht die
-   synchronisierte Spur mit dem Originalton und gibt Noten für Synchronität, Vollständigkeit,
-   Klang, Übergänge und Lautstärke. Zu jedem Befund gibt es Zeit, Ursache und Rat, im Browser
-   lässt sich jede Stelle in beiden Sprachen abspielen. Der Film wird dabei nicht verändert.
-   Auf Wunsch sieht er auch jedes Bild an (Standbild, Schwarzbild, durchlaufendes Bild).
-   Kommandozeile: --doctor FILM [--dub NR] [--orig NR] [--report] [--picture]
-                    [--markers audacity|edl|csv]
-   Mitschrift:      --transcript FILM schreibt Original und Synchronfassung nebeneinander
-   Suchen:          --find-text "SATZ" ORDNER   --find-sound TON.mp3 ORDNER
-   Gleiche Fassung? --same-dub FILM1 FILM2
-   Ganzer Ordner:   --doctor-folder ORDNER nennt Ausreißer und was schlechter wurde
-   Tonspuren bewerten: Datei → "Tonspuren bewerten" (im Browser unter "Prüfen") misst
-   mehrere Fassungen vor dem Anpassen und stellt die beste nach oben. Jeder Abzug ist
-   begründet: fehlende Höhen, Rauschen, Übersteuerung, fehlender Ton, verdrehte Kanäle.
-   Dazu hört DubSplice, welche Sprache gesprochen wird. Passt sie beim Start eines Auftrags
-   nicht zur eingestellten, fragt es nach. Kommandozeile: --rate DATEI1 DATEI2
-   Schnelltest: Datei → "Ist das derselbe Film?" sagt in etwa 20 Sekunden, ob die beiden
-   Dateien zusammenpassen. Beim Start prüft DubSplice das ebenfalls und fragt nach.
+Darunter stehen die Einstellungen in fünf Gruppen: Datei, Spuren, Ton, Abgleich, Sprache
+und Untertitel. "Übliche" zeigt das Wichtige, "Alle" den Rest. Das Suchfeld findet jede
+Einstellung, und darunter steht, was sie tut. Einige davon:
+- "Suchen" neben dem Dateinamen findet Titel und Jahr bei Wikipedia, TVmaze und, mit einem
+  kostenlosen Schlüssel, bei TMDB. Bei Serien auch die Folge.
+- TV-Aufnahme: Nur dann sucht DubSplice Empfangsfehler. Sonst gelten kleine
+  Versatzsprünge als Schnittunterschiede.
+- Keine Schnitte: Beide Fassungen sind gleich geschnitten. Gleicht nur Tempo und Beginn
+  an und ist etwa dreimal so schnell, bei Videobändern aber ungenauer.
+- Tolerant: für alte Filme mit schwankender Geschwindigkeit oder anderer Abmischung.
+- Alten Ton auffrischen: mindert Rauschen, Brummen und Knackser. "Vorher" und "Nachher"
+  spielen eine Probe.
+- Profile merken sich alles, was nicht vom einzelnen Film abhängt. Sie gelten auch für
+  die Kommandozeile.
 
-3. Optionen
-   - Lautstärke angleichen, Tempo (PAL) erkennen, Kapitelmarken, Hörproben + Bericht.
-   - Klang der eingefügten Stellen: Kommt ein Stück aus der Referenz oder der zweiten Fassung,
-     vergleicht DubSplice beide Quellen an rund 110 Stellen und gleicht die Klangfarbe an
-     (höchstens 12 dB leiser, 6 dB lauter je Tonhöhe). Rauscht die anzupassende Aufnahme
-     deutlich stärker, bekommt das Stück dasselbe Rauschen. Ist der Unterschied klein oder
-     nicht eindeutig, bleibt alles, wie es ist. Abschaltbar, Kommandozeile: --no-match-sound
-   - Lautstärke der neuen Spur: "So laut wie der Originalton" misst die Lautheit beider
-     Spuren (EBU R128) und gleicht sie an, "Fernsehnorm" zielt auf -23 LUFS. Lauter als ohne
-     Übersteuern möglich wird es nie; reicht das nicht, steht es im Bericht.
-   - Testclip: rechnet nur 30 Sekunden ab einer gewählten Stelle (zum Beispiel 12:30), mit Bild,
-     neuem Ton und allen Einstellungen. So hörst du Klang, Lautstärke und Synchronität, bevor
-     der ganze Film läuft. Lautstärke-Ziele gelten dabei nur für den Ausschnitt, eine zweite
-     Fassung bleibt weg.
-   - Muss nichts geschnitten werden und steht das Format auf "Wie anzupassende Spur",
-     übernimmt DubSplice den Ton unverändert, ohne ihn neu zu kodieren (AC3, E-AC3 und DTS, nur
-     beim Speichern als MKV). Lautstärke ändern, Auffrischen und Tempokorrektur gehen nur mit
-     Neukodieren.
-   - Fehlt in der anzupassenden Datei laufend Ton (typisch für VHS-Digitalisierungen: das Bild
-     ist vollständig, der Ton Stück für Stück kürzer), erkennt DubSplice das von selbst und
-     gleicht jede Stelle aus. Kleine Lücken werden überbrückt, größere mit Originalton
-     gefüllt oder, wenn dort gesprochen wird, mit ruhigem Ton der Aufnahme. Die Ampel zeigt
-     dann Gelb. In AVI-Dateien stehen die Stellen meist genau (leere Ton-Blöcke). Sonst wird
-     der Verlauf am Ton gemessen: Dafür müssen beide Dateien Bild haben und gleich
-     geschnitten sein, und an Stellen ohne gemeinsame Geräusche ist es ungenauer.
-   - Profile: Menü "Profile" (im Browser: unter der Liste der Einstellungen) speichert alles,
-     was nicht vom einzelnen Film abhängt, unter einem Namen. Die Profile gelten für App,
-     Browser und Kommandozeile gemeinsam.
-   - Verschieben um … ms: legt den Ton der anzupassenden Fassung im ganzen Film später (+)
-     oder früher (-), höchstens 2 s. Praktisch zusammen mit "Projekt laden": Die Analyse
-     muss dafür nicht wiederholt werden.
-   - Alten Ton auffrischen: mindert Rauschen, Brummen und Knackser der anzupassenden Spur.
-     "Vorher" und "Nachher" spielen eine Hörprobe. Kostet je Film etwa zwei Minuten.
-   - Satz zuordnen: Kontrollfenster der App (Rechtsklick auf die Timeline oder Schaltfläche)
-     und Browser schlagen vor, wo ein Satz in der anderen Fassung liegt: nach Bild,
-     Sprechrhythmus und Bedeutung. Für die Bedeutung schreibt Whisper beide Fassungen mit
-     und übersetzt sie, das dauert einige Sekunden und bleibt auf diesem Rechner.
-   - Untertitel der anzupassenden Fassung: wandern mit dem Ton mit, auch Bild-Untertitel von
-     DVD und Blu-ray. Eine eigene SRT-Datei wird vorher am Sprechrhythmus geprüft und bei
-     falschem Versatz oder Tempo berichtigt.
-     Kommandozeile: --sync-subs FILM DATEI.srt [weitere.srt] prüft, welche Datei passt.
-   - Weitere Fassungen: Nach der zweiten Fassung lassen sich noch mehr angeben. Sie füllen
-     der Reihe nach, was dann noch fehlt.
-   - Nur diese Sprachen übernehmen: zum Beispiel de,en. Andere Original-Spuren fallen weg.
-   - Andere Programme vorlassen: halbe Kerne und niedrige Priorität.
-   - Tragbar: Ein Ordner "DubSplice-Daten" neben dem Programm nimmt Einstellungen und Modelle
-     auf, zum Beispiel auf einem USB-Stick.
-   - Fremden Anfang und Schluss abschneiden: Kassetten-Trailer und Hinweise ab einer Minute,
-     die es in der anderen Fassung nicht gibt, fallen weg. Es wird nichts neu kodiert.
-   - Dateiformat: MKV nimmt alles auf. MP4 ist für Geräte ohne MKV; was dort nicht hineinpasst
-     (zum Beispiel Bild-Untertitel), nennt die Diagnose.
-   - Ganze Filmordner: App "Datei -> Filmordner hinzufügen", im Browser unter "Aufträge".
-     DubSplice vergleicht Länge, Jahr und Ton, die Titel dürfen ganz verschieden sein.
-     Der Browser kann die Ordner auch überwachen und neue Paare von selbst anpassen.
-     Kommandozeile: --pair-folders ORDNER_REFERENZ ORDNER_ANZUPASSEND
-   - Medienserver: Jellyfin, Emby oder Plex lesen nach jedem Film ihre Mediathek neu ein.
-     Der Schlüssel wird nur auf diesem Rechner gespeichert, lesbar nur für dich.
-   - Leise Dialoge anheben: macht Sätze lauter, die deutlich leiser sind als die übrigen.
-     Mit "laute Stellen zurücknehmen" wird der Film abends angenehmer. Ein Begrenzer sorgt
-     dafür, dass dabei und bei "So laut wie der Originalton" nichts übersteuert.
-   - Übersteuerung mindern: rekonstruiert abgeschnittene Spitzen der anzupassenden Spur.
-   - Bessere Stellen aus der zweiten Fassung nehmen: ersetzt Stellen ab 30 Sekunden, an
-     denen die erste Fassung schlecht und die zweite deutlich besser klingt.
-   - Dialoge und eingefügte Stellen nachprüfen: vergleicht, wann im Original und in der
-     neuen Spur gesprochen wird, und meldet Dialoge, die ab etwa einer halben Sekunde
-     daneben liegen (mit Hörprobe im Bericht). Zu jeder Stelle mit Referenz-Ton steht dort
-     auch der Grund. Gemeldet werden auch Sätze ab etwa einer Sekunde, die in der neuen
-     Spur fehlen, und Schnitte, an denen ein Wort zerteilt bleibt. Springt der Ton nur
-     wenig, wandert der Schnitt von selbst in die nächste Sprechpause.
-   - Vor dem Schreiben prüfen: öffnet das Prüf-Fenster (siehe unten).
-   - Umgestellte Szenen erkennen: sucht jede Szene im ganzen Film.
-   - Bildabgleich (Standard: an): wird automatisch genutzt, wenn Referenz und
-     anzupassende Datei ein Video haben. Kostet etwas Zeit (beide Videos werden einmal
-     gelesen), macht die Erkennung aber deutlich sicherer – vor allem bei Dialogszenen,
-     TV-Aufnahmen und kurzen oder umgestellten Szenen. "Grafikkarte zum Dekodieren
-     nutzen" beschleunigt das Lesen; klappt es nicht, wird automatisch der Prozessor
-     genommen. Passen die Bilder gar nicht zusammen (z. B. anderer Bildausschnitt),
-     schaltet DubSplice den Bildabgleich von selbst ab.
-   - Empfangsfehler suchen: Nach dem Klick auf "Start" fragt DubSplice einmal (bei einer
-     Staffel nur einmal für alle Folgen), ob die anzupassende Fassung eine TV-Aufnahme ist.
-     Dazu gibt es eine Einschätzung anhand des Dateinamens (z. B. ".ts" = eher ja,
-     "WEB", "BluRay", "DVD" = eher nein).
-       Ja:   Empfangsfehler werden gesucht und so behandelt:
-         übernehmen        Fehler bleibt zeitlich exakt; fehlende Millisekunden werden mit
-                           Referenz-Ton gefüllt (Stille nur, wenn die Referenz dort auch
-                           still ist)
-         Referenz einsetzen  die betroffene Stelle kommt aus der Referenz-Spur
-         glätten           kurze Fehler werden weich überblendet
-       Nein: Es gibt keine Empfangsfehler. Kleine Versatzsprünge sind Schnittunterschiede:
-             Fehlendes kommt aus der Referenz, Überzähliges wird entfernt.
-     Bei TV-Aufnahmen im .ts-Format werden Lücken zusätzlich anhand der Zeitstempel
-     erkannt und in der richtigen Länge aufgefüllt.
+"30 Sekunden testen" rechnet nur einen Ausschnitt mit allen Einstellungen. "Tonspur
+anpassen" startet den ganzen Film.
 
-4. Sprache & Untertitel
-   - Übergänge in Sprechpausen legen (max. Verlängerung einstellbar, Standard 3 s).
-   - Spracherkennung (Modell) und "Rechnen auf": Automatisch / NVIDIA (CUDA) /
-     AMD-Intel-NVIDIA (Vulkan, experimentell) / Prozessor.
-   - Forced-Untertitel für eingefügte Stellen: aus einer Untertitelspur, einer SRT-Datei
-     oder automatisch erstellt und übersetzt (mehrere Sprachen möglich, optional DeepL).
-   - Untertitel der anzupassenden Fassung mit übertragen: z. B. deutsche TV-Untertitel
-     werden auf die lange Fassung umgerechnet und als eigene Spur eingefügt.
+AUFTRÄGE
+Zeigt, was auf dich wartet, was läuft (mit allen Schritten) und was fertig ist. Beendest
+du DubSplice, bleiben unfertige Aufträge erhalten. Fertige Filme bekommen eine Note vom
+Dub Doctor. "Neu schreiben" nimmt die gespeicherte Analyse, etwa für ein anderes
+Tonformat.
 
-5. Warteschlange
-   Aufträge mit "Hinzufügen" einreihen, dann "Start".
-   Menü Datei → "Staffel / Ordner hinzufügen": zwei Ordner wählen (Referenz- und
-   anzupassende Folgen). Die Folgen werden über S01E02, 1x02, "Folge 2" usw. im
-   Dateinamen zugeordnet und alle in die Warteschlange gestellt.
+KONTROLLE VOR DEM SCHREIBEN
+Ist sie eingeschaltet, hält DubSplice vor dem Schreiben an:
+- Unsichere Stellen: Bild beider Fassungen, Hörprobe und Auswahl.
+- Ganze Spur: kurze Einfügungen des Originals auf einmal zurücknehmen, Lautstärke der
+  eingesetzten Stücke angleichen, ganz ohne Schnitte.
+- Übergänge nacheinander anhören: M = merken, N = noch einmal, Z = zurück, W = weiter,
+  Esc = beenden.
+- Zeitleiste: Klicken setzt die Stelle, Ziehen wählt einen Bereich, Strg (Mac: Cmd) und
+  Mausrad zoomen. Im Bereich gilt dann das Original, die angepasste Fassung oder Stille,
+  lauter oder leiser.
+- Von Hand zuordnen: Liegt ein Satz falsch, schlägt DubSplice Stellen der anderen Fassung
+  vor, nach Bild, Sprechrhythmus und Bedeutung.
+- Jeden Schnitt um bis zu 4 Sekunden verschieben.
+"Letzte Änderung zurücknehmen" geht für alles.
 
-6. Fertige Datei prüfen und reparieren
-   Menü Datei → "Fertige Datei prüfen und reparieren …": eine MKV wählen (auch eine, die
-   mit einer älteren DubSplice-Version erstellt wurde). Geprüft werden Verzahnung,
-   Zeitstempel und Coverbilder. Lässt sich etwas reparieren, fragt DubSplice und legt eine
-   reparierte Kopie "<Name>.repariert.mkv" daneben an – die Original-Datei bleibt
-   unverändert. Bild und Ton werden dabei nur kopiert, nicht neu kodiert.
+PRÜFEN
+- Dub Doctor: benotet jeden Film mit zwei Tonspuren, auch fremde, und nennt zu jedem
+  Befund Stelle, Ursache und Rat. "Beheben" richtet die Spur neu aus.
+- Datei prüfen und reparieren: wenn ein Film im Player hängen bleibt.
+- Tonspuren bewerten: Welche von mehreren Aufnahmen klingt am besten?
+- Untertitel an einen Film anpassen, zwei fertige Fassungen vergleichen.
 
-PRÜFRUNDE UND PRÜFPUNKTE
-------------------------
-Vor dem Schreiben wird alles noch einmal mit Ton und Bild gegengeprüft. Was DubSplice nicht
-sicher entscheiden kann, wird ein Prüfpunkt mit Befund und Vorschlag:
-   Filmanfang passt nicht     z. B. Studio-Logo (MGM-Löwe) fehlt oder klingt anders
-   Filmende passt nicht       Ende der anzupassenden Fassung gehört nicht dazu
-   Anzupassende Spur stumm    z. B. Abspann ohne Musik in einer TV-/WEB-Fassung
-   Fehlendes Stück gefunden   eine scheinbar fehlende Szene steht doch in der anzupassenden
-                              Fassung, nur an anderer Stelle
-   Abschnitt passt nicht      Bild (und Ton) passen nicht – evtl. bessere Stelle gefunden
-   Sehr weit entfernt         Zuordnung weit weg von der Umgebung und nicht eindeutig
-   Doppelt verwendet          derselbe Teil würde zweimal eingesetzt
-KONTROLLFENSTER (neu in 2.0)
-Vor dem Schreiben öffnet sich das Kontrollfenster:
-- Eigener Player (kein zusätzliches Programm nötig): Bild der Referenz mit dem zusammengesetzten Ton.
-  Das Bild nutzt die Grafikkarte, HDR-Filme werden in normale Farben umgerechnet, und
-  es wächst mit dem Fenster (bis 1280 Pixel breit). Tasten 1/2/3 oder ein Klick
-  auf die Zeile "Ergebnis", "… (ganze Spur)" schalten an derselben Stelle um: nur das
-  Ergebnis / nur die Referenz / nur die anzupassende Spur (mit dem Versatz, der in der
-  Zeile gezeigt wird). Leertaste = Abspielen/Pause, Pfeiltasten = 5 s springen.
-- Die Vorschau entsteht im Hintergrund: Das Fenster bleibt bedienbar, auch während
-  nach einer Änderung oder "Rückgängig" der Ton neu zusammengesetzt wird.
-- Timeline: Mausrad = zoomen, ziehen = verschieben, Klick = hinspringen.
-  Farben: Blau = anzupassende Spur, Hellblau = gedehnt/verschoben/geändert,
-  Rot = Referenz, Gelb = Stille. Darunter Sicherheit (grün/gelb/rot) und die
-  Übersicht über den ganzen Film. Die kompletten Spuren beider Fassungen sind immer zu
-  sehen; die deutsche zeigt jedes Stück dort, wo es im Ergebnis landet (Lücke = dort
-  fehlt Deutsch). Zum Bearbeiten der ganzen Spuren hineinzoomen (unter 1½ Minuten).
-- Kante eines Stücks ziehen: das Stück wird länger, der Nachbar kürzer. Die Kante
-  rastet an der leisesten Stelle ein, mit gedrückter Alt-Taste geht es frei.
-- Umschalt + ziehen: den Ton innerhalb eines Stücks früher/später schieben.
-- Feinziehen (neu in 2.1): Strg dazu gedrückt halten (auch mitten im Ziehen). Dann
-  bewegt sich Kante bzw. Ton nur 1 ms je Bildpunkt Mausweg – egal wie weit gezoomt ist –
-  und rastet nicht ein. So lässt sich jede Stelle millisekundengenau treffen.
-- Rechtsklick: Quelle wählen (anzupassende Spur / Referenz / Stille), Stück teilen.
-- "Alle kleinen Referenz-Stücke (unter 3 s) auf …": schnell alles zurück auf die
-  anzupassende Spur. Strg+Z / Strg+Y = rückgängig / wiederholen.
-- "Ganze Spur nur gedehnt verwenden (keine Schnitte)" (neu in 2.1): Notknopf für
-  Fassungen mit gleichem Schnitt. Die ganze anzupassende Spur läuft mit einem festen
-  Versatz durch, nur Anfang/Ende ohne Ton bleiben Referenz. Mit "Rückgängig" zurück.
-- "Übernehmen und schreiben" erstellt die Datei. Die Änderungen stehen auch in der
-  Projektdatei.
+SAMMLUNG
+Ganze Ordner und Staffeln zuordnen, auf Wunsch überwachen. Bestand prüfen und
+durchsuchen, gleiche Filme finden, einen gesprochenen Satz finden.
 
-DARSTELLUNG UND SCHRIFTGRÖSSE (neu in 2.1)
-Menü "Ansicht" (oder "3. Optionen" → "Darstellung"): Hell, Dunkel oder Wie Windows
-(folgt der Windows-Einstellung "App-Modus"). Gilt auch für das Kontrollfenster.
-Schrift größer/kleiner: Strg + / Strg − ; Strg 0 = normale Größe. Beides wird gespeichert.
+PROGRAMM
+Neue Version suchen, Selbsttest, Fehlerbericht, Schlüssel für DeepL und TMDB,
+Medienserver, Benachrichtigungen, Rechenzeit, gespeicherte Messungen.
 
-SCHLIESSEN, TASKLEISTE UND INFOBEREICH (neu in 2.0)
-Beim ersten Klick auf das X fragt DubSplice, was passieren soll:
-- In die Taskleiste verkleinern
-- In den Infobereich verkleinern (Symbol unten rechts neben der Uhr; Doppelklick oder
-  Rechtsklick → "DubSplice öffnen" holt das Fenster zurück, Rechtsklick → "Beenden")
-- DubSplice beenden
-Die Wahl wird gespeichert. Ändern: "3. Optionen" → "Beim Schließen (X)".
-"Datei → Beenden" beendet DubSplice immer. Läuft DubSplice verkleinert weiter, meldet
-Windows, wenn alle Aufträge fertig sind (mit Ampel), und das Fenster kommt von selbst
-zurück, sobald eine Entscheidung nötig ist (z. B. das Kontrollfenster).
+Tragbar: Ein Ordner "DubSplice-Daten" neben dem Programm nimmt Einstellungen und Modelle
+auf, zum Beispiel auf einem USB-Stick.
 
-LERN-DATEN (neu in 2.0)
-Nach jedem Kontrollfenster speichert DubSplice einen kleinen Datensatz auf deinem PC
-(%APPDATA%\DubSync by MoMoH\lerndaten). Er enthält NUR Zahlen: Messwerte, DubSplices
-Entscheidung und was du daraus gemacht hast – keine Titel, Pfade, Ton oder Bild. Es wird
-nichts gesendet. Ein Fehlerbericht legt die neuesten Datensätze bei; sie helfen, DubSplice
-zu verbessern.
-
-EMPFINDLICHKEIT (neu in 2.0)
-Ohne TV-Aufnahme setzt DubSplice Referenz-Ton nur noch ein, wenn wirklich etwas fehlt:
-Zeigt das Bild, dass die Szene in der anzupassenden Fassung vorhanden ist, bleibt deren
-Ton (der Sprung kommt an eine leise Stelle). Sehr kurze Lücken werden immer so
-geschlossen. "Tolerant" ist für alte Filme mit schwankender Geschwindigkeit oder ganz
-anderer Abmischung: Es werden längere Lücken geschlossen und schwächere Beweise genügen.
-
-Ohne Prüf-Fenster gilt der Vorschlag. Außerdem markiert DubSplice Übergänge mit hörbarem
-Pegelsprung und meldet Teile der anzupassenden Fassung, die nirgends verwendet werden
-(meist Szenen, die es nur in dieser Fassung gibt).
-
-PRÜF-FENSTER (Vor dem Schreiben prüfen)
----------------------------------------
-Oben steht die Ampel. Sind die Fassungen sehr verschieden (anderes Bildformat, sehr viel
-Referenz-Ton, sehr viele Einfügungen), steht dort zusätzlich eine deutliche Warnung.
-- Prüfpunkte: auswählen, Befund lesen, Anfang/Mitte/Ende anhören und entscheiden
-  (z. B. "Englisch-Ton nehmen" oder "Deutsch behalten"). Die Schnittliste wird sofort
-  angepasst.
-- Übergänge: auswählen → "Anhören" (Doppelklick geht auch), mit ±10/100/500 ms
-  verschieben. Hinweise wie "mitten in Sprache" oder "Pegelsprung" sind markiert.
-- Standbilder: Zu jedem Prüfpunkt und Übergang zeigt DubSplice rechts ein Bild der Referenz
-  und der anzupassenden Fassung an derselben Stelle. So sieht man sofort, ob dort dieselbe
-  Szene läuft.
-- Unten stehen die Empfangsfehler (bzw. Schnittunterschiede) – je Fehler wählbar.
-Erst mit "Alles in Ordnung" wird geschrieben. Für ganze Staffeln kann man das Fenster
-abschalten.
 
 AMPEL
 -----
    GRÜN  alles eindeutig zugeordnet
-   GELB  einige Stellen bitte anhören (Prüfpunkte, Übergänge mitten in Sprache,
-         Pegelsprünge, Empfangsfehler …)
-   ROT   bitte genau prüfen: Fassungen sehr verschieden, ungewöhnlich viel Referenz-Ton
+   GELB  einige Stellen bitte anhören
+   ROT   bitte genau prüfen: Fassungen sehr verschieden, ungewöhnlich viel Originalton
          oder die Kontrolle der fertigen Datei hat ein Problem gefunden
-Die Ampel steht im Prüf-Fenster, im Protokoll, im Bericht und in der Warteschlange.
 
-NAME SUCHEN (neu in 2.1)
-------------------------
-Reiter "2. Ausgabe" → "Name suchen …". Gesucht wird nur auf Knopfdruck.
-- Links stehen Vorschläge, getrennt nach Quelle: TMDB, Wikipedia (Deutsch und Englisch),
-  TVmaze und die Dateinamen (anzupassende Datei und Referenz). Gesucht wird mit dem Titel
-  der anzupassenden (z. B. deutschen) Datei; ist ihr Name unbrauchbar (z. B. eine
-  Rekorder-Aufnahme), mit dem der Referenz. Fehlt der Serienname (z. B. "Pilotfolge 3"
-  oder nur der Folgentitel), kommt er aus der Referenz; "Pilotfolge 3" wird P01E03,
-  "Folge 12" bzw. "Teil 2" die Folgennummer. "fernsehserien.de im Browser öffnen" zeigt die
-  Seite dort zum Nachschauen an.
-- TMDB braucht einen eigenen, kostenlosen Schlüssel: Konto auf themoviedb.org anlegen,
-  unter Einstellungen → API einen Schlüssel anfordern und unter "3. Optionen" →
-  "TMDB-Schlüssel" eintragen (API-Schlüssel oder Lesezugriffs-Token). Er wird nur an
-  TMDB gesendet, lokal gespeichert und nicht in den Fehlerbericht gepackt.
-- Bei Serien die Serie anklicken: Die Folgenliste wird geladen und die passende Folge
-  wird über den TITEL gesucht (erst danach über die Nummer), denn die Zählweisen
-  unterscheiden sich (z. B. S2003E02 in der Datei, S01E02 bei TMDB, P01E02 bei Wikipedia).
-  Wikipedia: deutsche Folgentitel aus der deutschen Episodenliste ("…/Episodenliste"),
-  Staffeln nach Überschrift – auch Jahre (2003 → S2003) und Pilotfolgen (P01).
-  "… alle Folgen anzeigen" listet alle Folgen zum Selbstwählen.
-- Nummerierung frei wählbar: wie in der anzupassenden Datei oder der Referenz, wie bei TMDB / Wikipedia /
-  TVmaze, eigene oder keine. Titel, Folgentitel und Gruppe bleiben frei änderbar.
-- Der Dateiname unten ist eine frei bearbeitbare Zeile. Titel, Nummer und Folgentitel
-  tauschen nur ihren vorderen Teil aus, der Rest bleibt. "Neu zusammensetzen" baut den
-  Namen wieder aus den Feldern (die Kennzeichen im Namen bleiben erhalten).
-- Rechts die Kennzeichen (Quelle, Video, Ton, Sprache, Edition, Streaming-Dienst): Ein
-  Klick fügt das Kennzeichen genau an der Schreibmarke im Dateinamen ein – fehlt davor
-  oder dahinter ein Trenner, kommt der eingestellte dazu. Ohne Schreibmarke landet es am
-  Ende vor "-Gruppe". Hervorgehoben = steht schon im Namen; ein zweiter Klick entfernt es. Vorbelegt aus dem Video (Auflösung, Codec, HDR/DV), aus dem
-  Zielformat der neuen Spur (z. B. DDP5.1), aus den Sprachen (GERMAN, DL bei zwei
-  Sprachen, ML bei mehr) und aus dem Original-Dateinamen (Quelle, Dienst). Eigene
-  Kennzeichen unter "3. Optionen" (mit Komma getrennt).
-- Trenner (Punkt, Leerzeichen, Unterstrich), Umlaute ersetzen (ä → ae), Jahr in
-  Klammern bei Filmen. Die Vorschau zeigt den fertigen Namen.
-- "In die MKV schreiben": Titel in der MKV (Vorschläge oder frei) und die Kennungen
-  (IMDb-, TMDB-, TVDB-ID) als Datei-Angaben – beides frei wählbar.
-- Beim erneuten Öffnen (für dieselben Dateien) ist alles wieder da wie beim letzten
-  "Übernehmen": Suchergebnisse, gewählte Folge, Felder, Kennzeichen. Wurde der Name im
-  Hauptfenster inzwischen von Hand geändert, gilt dieser.
-- "Für alle Folgen der Staffel": dieselben Einstellungen für alle wartenden Aufträge.
-  Jede Folge wird über ihren eigenen Dateinamen in der Folgenliste gesucht. Vorher
-  kommt eine Liste zum Bestätigen; unsichere Zuordnungen sind mit "?" markiert.
-Daten: TMDB, Wikipedia (CC BY-SA), TVmaze (CC BY-SA).
-This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 KONTROLLE DER FERTIGEN DATEI
 ----------------------------
@@ -501,44 +192,21 @@ Nach dem Schreiben liest DubSplice die fertige Datei noch einmal ein und prüft:
 Für eine Korrektur muss kurz etwa 1,3-mal so viel Platz frei sein, wie die MKV groß ist.
 Das Ergebnis steht im Protokoll und im Bericht.
 
-PROJEKTE
---------
-Nach jeder Analyse wird <Name>.dubsync.json gespeichert. Über Datei → "Projekt laden"
-lässt sich dieselbe Analyse wiederverwenden, z. B. um ein anderes Zielformat zu erzeugen,
-ohne neu zu analysieren (dauert dann nur Sekunden bis wenige Minuten).
-
-SICHERHEITSPRÜFUNGEN
---------------------
-- Vor dem Start wird geprüft, ob im Zielordner genug Platz ist.
-- Wäre ungewöhnlich viel Referenz-Ton nötig (über 20 %), fragt DubSplice nach – meist ist
-  dann die falsche Datei, Folge oder Tonspur gewählt.
-
 
 ERGEBNIS (im Zielordner)
 ------------------------
-   <Name>.mkv                 bzw. nur die Tondatei(en), wenn MKV abgewählt
-   <Name>_Bericht.html        Schnittliste, Empfangsfehler, Hinweise, Hörproben
-   <Name>_Hoerproben\         WAV-Dateien der Übergänge
+   <Name>.mkv                 oder nur die Tondatei, wenn ohne Bild
+   <Name>_Bericht.html        Schnittliste, Hinweise, Hörproben
+   <Name>_Hoerproben          WAV-Dateien der Übergänge
    <Name>.dubsync.json        gespeicherte Analyse (Projekt)
-   <Name>_Debug.log           nur im Debug-Modus
-
-
-FEHLER MELDEN
--------------
-Diese Version ist eine Testversion. Rückmeldungen helfen sehr!
-1. Haken "Debug-Modus" über dem Protokoll setzen (geht auch während der Arbeit).
-2. Menü Hilfe → "Fehlerbericht erstellen". Das erzeugt eine ZIP mit Protokoll,
-   Systeminfos, Bericht und Projekt. Benutzername und persönliche Ordner werden dabei
-   automatisch entfernt, der DeepL-Schlüssel ist nie enthalten. Bei einem Fehler bietet
-   DubSplice das automatisch an.
-3. Die ZIP im Forum anhängen und kurz beschreiben, was passiert ist und an welcher Stelle.
+   <Name>_Debug.log           nur mit "Ausführliches Protokoll"
 
 
 BEKANNTE GRENZEN
 ----------------
 - Ohne Video wird nur über Musik und Geräusche erkannt. Bei langen Dialogen ohne
   Hintergrund kann ein Übergang dann ungenauer werden. Mit Bildabgleich (beide Dateien
-  mit Video) ist das gelöst. Unsichere Stellen markieren Bericht und Prüf-Fenster.
+  mit Video) ist das gelöst. Unsichere Stellen markieren Bericht und Kontrolle.
 - Bildabgleich: Fassungen mit völlig anderem Bildausschnitt (z. B. 4:3 "Open Matte"
   gegen 16:9) werden nicht verglichen – dann zählt nur der Ton.
 - Schnitte, die nur über das Bild gefunden werden, sind bildgenau (±1 Bild, 40 ms);
@@ -553,51 +221,50 @@ BEKANNTE GRENZEN
 - Die Vulkan-Spracherkennung (AMD/Intel) ist neu und noch wenig getestet.
 
 
-Stürzt DubSplice einmal ganz ab (z. B. Windows-Meldung "unhandled win32 exception"),
-steht der genaue Ort in "%APPDATA%\DubSync by MoMoH\absturz.log". Nach dem nächsten
-Start einfach einen Fehlerbericht erstellen – das Absturz-Protokoll kommt automatisch mit.
+LERN-DATEN
+----------
+Nach jeder Kontrolle speichert DubSplice auf deinem Rechner einen kleinen Datensatz. Er
+enthält nur Zahlen: Messwerte, den Vorschlag und was du daraus gemacht hast. Keine Titel,
+Pfade, Töne oder Bilder. Gesendet wird nichts, ein Fehlerbericht legt die neuesten bei.
+
 
 HÄUFIGE PROBLEME
 ----------------
-- "Python konnte weder gefunden noch automatisch eingerichtet werden": Internetverbindung
-  prüfen und DubSplice_starten.bat erneut ausführen. Notfalls Python 3.12 von
-  https://www.python.org/downloads/ selbst installieren ("Add python.exe to PATH" anhaken).
-- Läuft DubSplice mit einer unpassenden Python-Version (z. B. 3.14), richtet
-  DubSplice_starten.bat die Umgebung beim nächsten Start selbst mit Python 3.12 neu ein.
-- "Whisper nicht installiert" (rot im Reiter Sprache & Untertitel): DubSplice läuft trotzdem,
-  nur ohne eigene Untertitel und mit einfacher Pausenerkennung. Meist hilft Python 3.12.
-  Danach die Datei .venv\sprache_fehlgeschlagen.txt löschen und neu starten.
-- NVIDIA-Karte wird nicht genutzt ("cublas64_12.dll not found"):
-  GPU_Unterstuetzung_installieren.bat ausführen. Bei einer aufgeräumten EXE: neue ZIP
-  daneben entpacken, DubSplice_starten.bat starten und die GPU-Frage mit J beantworten.
-- ffmpeg-Download klappt nicht: ffmpeg.exe und ffprobe.exe von
-  https://www.gyan.dev/ffmpeg/builds/ laden und in den Ordner ffmpeg\bin legen.
-- Selbsttest nicht bestanden: Fehlerbericht erstellen und im Forum melden.
-- Fertige Datei bleibt im Player nach wenigen Sekunden hängen (erstellt mit 1.9.1 oder
-  älter, mit Untertiteln): Menü Datei → "Fertige Datei prüfen und reparieren …".
+- "Python konnte weder gefunden noch automatisch eingerichtet werden": Internet prüfen und
+  DubSplice_starten.bat noch einmal ausführen. Notfalls Python 3.12 von python.org
+  installieren und dabei "Add python.exe to PATH" anhaken.
+- Spracherkennung fehlt: Meist hilft Python 3.12. Danach die Datei
+  .venv\sprache_fehlgeschlagen.txt löschen und neu starten.
+- NVIDIA-Karte wird nicht genutzt: GPU_Unterstuetzung_installieren.bat ausführen.
+- ffmpeg-Download klappt nicht: ffmpeg.exe und ffprobe.exe von gyan.dev/ffmpeg/builds
+  laden und in den Ordner ffmpeg\bin legen.
+- "Kein Zugriff" im Browser: DubSplice wurde neu gestartet. Öffne es über die Startdatei.
 
 
-KOMMANDOZEILE (ohne Fenster)
-----------------------------
-   .venv\Scripts\python.exe -m dubsync --en film.mkv --de deutsch.ac3 --out Zielordner
-        --format "AC3 (Dolby Digital)" [--ref-lang en --adj-lang de] [--err-mode keep]
-        [--subs-auto de,fr] [--extra-tracks 1] [--project Name.dubsync.json]
-        [--no-video] [--no-video-hw] [--not-tv] [--debug]
-        [--boost max|ref|lufs-23|DB] [--profile "Name"]  (einzelne Angaben gehen dem Profil vor)
-        [--clip 12:30]  (nur einen Testclip rechnen)
-   Fertige Datei prüfen (und mit --repair eine reparierte Kopie anlegen):
-   .venv\Scripts\python.exe -m dubsync --check-file film.mkv [--repair]
+KOMMANDOZEILE
+-------------
+Sie kennt dieselben Einstellungen, zum Beispiel für eigene Skripte. Alle Schalter: --help
+   .venv/bin/python -m dubsplice --en film.mkv --de deutsch.avi --out Zielordner --not-tv
+   (Windows: .venv\Scripts\python.exe -m dubsplice ...)
+   --clip 12:30             nur 30 Sekunden zur Probe
+   --doctor FILM            fertigen Film benoten
+   --check-file FILM        Datei prüfen, mit --repair auch reparieren
+   --rate DATEI1 DATEI2     Tonspuren bewerten
+   --check-pair A B         Ist das derselbe Film?
+   --find-name "TITEL"      Titel und Jahr suchen
+   --sync-subs FILM SRT     Untertitel ausrichten
+   --pair-folders A B       zwei Ordner zuordnen
+   --selftest               Läuft alles?
 
 
-PROJEKTSEITE, UPDATES, FEHLER MELDEN
-------------------------------------
-Projektseite und Downloads: https://github.com/Mrhexan/DubSplice
-Baut auf (Original):        https://github.com/xXMoMoHXx/DubSync
-Neue Versionen:             https://github.com/Mrhexan/DubSplice
-                            (DubSplice meldet sich beim Start selbst, wenn es eine neue gibt,
-                            und zeigt in einem Fenster, was neu ist)
-Fehler melden:              https://github.com/Mrhexan/DubSplice/issues
-                            (Fehlerbericht-ZIP aus dem Menü Hilfe anhängen)
+PROJEKTSEITE UND FEHLER MELDEN
+------------------------------
+Projektseite:        https://mrhexan.github.io/DubSplice/
+Quelltext:           https://github.com/Mrhexan/DubSplice
+Fehler melden:       https://github.com/Mrhexan/DubSplice/issues
+                     Bitte den Fehlerbericht aus "Programm" anhängen. Benutzername, Ordner
+                     und Schlüssel sind nicht darin, Filmnamen schon.
+Baut auf (Original): https://github.com/xXMoMoHXx/DubSync
 
 
 RECHTLICHES

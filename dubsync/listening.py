@@ -19,7 +19,7 @@ def _collect(job, ea, da, res, en_req, de_req, store, SR, layout, C, P_en, P_de)
 
 def _fetch_boundary_audio(job, ea, da, res, segs, SR, layout, C, T):
     """Ton (16 kHz, mono) um jede Grenze und um jeden Prüfpunkt (für alle Möglichkeiten) – für das Anhören
-    im Prüf-Fenster. Ein Lesedurchgang je Datei; danach werden keine Daten mehr nachgeladen."""
+    in der Kontrolle. Ein Lesedurchgang je Datei; danach werden keine Daten mehr nachgeladen."""
     W = 4.0 + max(1.0, float(job.speech_ext_s))
     want = {}
 
@@ -136,13 +136,8 @@ def render_at(res, segs, t, path, span=3.0):
     return path, missing
 
 
-def render_preview(res, segs, i, path, span=3.0):
-    """Hörprobe des Übergangs i (Anfang von Stück i)."""
-    return render_at(res, segs, segs[i]["a"], path, span)[0]
-
-
 def set_error_action(segs, err, action, res):
-    """Behandlung eines einzelnen Empfangsfehlers im Prüf-Fenster ändern: keep | bridge."""
+    """Behandlung eines einzelnen Empfangsfehlers in der Kontrolle ändern: keep | bridge."""
     for i, sg in enumerate(segs):
         if sg.get("err") is err or (sg.get("err") and sg["err"].get("at") == err.get("at")
                                     and sg["err"].get("type") == err.get("type")):

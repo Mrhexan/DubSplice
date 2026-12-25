@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 13 | 0 | 3 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (16) | 4 | 3 | 9 | – |
+| Teil M, als Nächstes (17) | 5 | 2 | 10 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -56,15 +56,15 @@ Bis auf 12 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weite
 | Segmentweise Komposition aus mehreren Quellen | Implementiert | pipeline.py _second_source, _splice_second | Höchstens zwei anzupassende Fassungen | – |
 | Fehlende Abschnitte finden und füllen | Implementiert | control.py refill, losses.py fill_holes | – | – |
 | Übergänge prüfen, überblenden, markieren | Implementiert | pipeline.py _transition_check, checks.py level_jumps | – | – |
-| Freigabe vor dem Einsetzen | Implementiert | review.py, editor.py, web/app.js | – | – |
+| Freigabe vor dem Einsetzen | Implementiert | webapp.py _review, edits.py, web/app.js | – | – |
 | Originalton als Backup | Implementiert | output.py plan_tracks | – | – |
 
 ### 3. Audio Forensics
 
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
-| Wellenform-Vergleich | Implementiert | editor.py _wave, web/app.js drStrip | Im Dub Doctor Lautstärke beider Spuren übereinander | – |
-| Spektrogramm, Frequenzanalyse | Implementiert | spectrum.py, editor.py _spectrum, webapp.py _spectrum; Test: tests/test_pruefen.py | – | – |
+| Wellenform-Vergleich | Implementiert | web/app.js timeline, drStrip | Im Dub Doctor Lautstärke beider Spuren übereinander | – |
+| Spektrogramm, Frequenzanalyse | Implementiert | spectrum.py, webapp.py _spectrum; Test: tests/test_pruefen.py | – | – |
 | Phase, vertauschte Kanäle | Implementiert | quality.py measure, _surround; doctor.py _swapped; Test: tests/test_pruefen.py | Links und rechts vertauscht nur mit Originalton | – |
 | Clipping-Verteilung | Implementiert | scenes.py distorted, doctor.py check | – | – |
 | Lautheits-Verteilung, Dynamik, LRA | Implementiert | scenes.py measure, web/app.js drStrip, quality.py _whole | – | – |
@@ -121,10 +121,10 @@ Bis auf 12 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weite
 
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
-| Abspielen, Quelle wechseln, Stellen markieren | Implementiert | editor.py, player.py | Voll nur in der Desktop-App | – |
+| Abspielen, Quelle wechseln, Stellen markieren | Implementiert | web/app.js timeline, cutTour; webapp.py edit | – | – |
 | A/B-Vergleich zweier fertiger Dateien | Implementiert | compare.py | – | – |
 | Vorher-/Nachher bei der Auffrischung | Implementiert | web/app.js, restore.py | – | – |
-| Synchronpunkte setzen | Implementiert | anchor.py, anchordialog.py, web/app.js anchorBox | – | – |
+| Synchronpunkte setzen | Implementiert | anchor.py, web/app.js anchorBox | – | – |
 | Versatz live verändern | Implementiert | web/app.js clipBox, doctor.py clip; Test: tests/test_pruefen.py | Im Browser zur Probe, der Wert wird dann eingetragen | – |
 | Kanäle einzeln abhören | Implementiert | web/app.js clipBox, doctor.py clip; Test: tests/test_pruefen.py | Im Browser | – |
 | 30-Sekunden-Testexport | Implementiert | clip.py; tests/test_auftrag.py Testclip | – | – |
@@ -239,7 +239,7 @@ Neu aufgenommen am 25.12.2026 aus einer Durchsicht des Codes. **Schon vorhanden*
 | Note für jeden Übergang | Implementiert | transitions.py, pipeline.py, report.py; Test: tests/test_pruefen.py | Hintergrund und Klangfarbe, verglichen mit dem Original | – |
 | Raumklang (Hall) am Schnitt vergleichen | Nicht implementiert | transitions.py | Bewusst nicht: In wenigen Sekunden mit Stimmen und Musik ist Nachhall nicht verlässlich messbar. Hintergrund und Klangfarbe decken das meiste ab | nein |
 | Länge der Überblendung nach dem Klang | Implementiert | pipeline.py _soft_cuts; Test: tests/test_suche.py | Bis 0,4 s, nur in Sprechpausen | – |
-| Spektrogramm im Kontrollfenster | Implementiert | spectrum.py, editor.py _spectrum; Test: tests/test_pruefen.py | Im Browser beim Abspielen einer Stelle | – |
+| Spektrogramm beim Abspielen | Implementiert | spectrum.py, webapp.py _spectrum; Test: tests/test_pruefen.py | Im Browser beim Abspielen einer Stelle | – |
 | Messungen wiederverwenden (Fingerprint-Cache) | Implementiert | cache.py, video.py fingerprints; Test: tests/test_pruefen.py | Die Bilder, das ist der längste Teil. Ton wird neu gelesen | – |
 | Abgebrochene Analyse fortsetzen | Implementiert | cache.py, store.py load_queue | Bilder und fertige Analysen bleiben erhalten, nur kurze Schritte laufen neu | – |
 | Tempo messen (Benchmark, Apple Silicon) | Implementiert | tools/tempo.py | An einem künstlichen Film, mit Vergleich zu früheren Messungen | – |
@@ -333,7 +333,7 @@ Neu aufgenommen am 25.12.2026. Leitidee: Jede Änderung nachvollziehbar vorschla
 | Kanäle von Hand zuordnen (Channel Mapping) | Implementiert | jobs.py channel_filter; Test: tests/test_begutachten.py | Links und rechts, Kino-Reihenfolge. Beliebig mit --channel-map | – |
 | Bildfehler der Quellen vor dem Schreiben melden | Implementiert | pipeline.py, webapp.py _review_view; Test: tests/test_begutachten.py | In der Kontrolle. Beim Wählen der Datei selbst noch nicht | – |
 | Meldungen im Browser | Implementiert | web/app.js tell, watchJobs | Solange die Seite offen ist. Die Meldung selbst nicht automatisch getestet | – |
-| Untertitel in der Oberfläche ausrichten | Implementiert | subcheck.py fit_files; webapp.py subs_start; gui.py _fit_subs; Test: tests/test_befehle.py | Browser und App | – |
+| Untertitel in der Oberfläche ausrichten | Implementiert | subcheck.py fit_files; webapp.py subs_start; Test: tests/test_befehle.py | – | – |
 | Mit echten Medienservern testen | Nicht implementiert | library.py notify | Bewusst nicht: Dafür müssten Jellyfin, Emby und Plex laufen. Geprüft ist gegen eine Nachbildung | nein |
 
 ## Teil I: Eigene Sammlung prüfen
@@ -380,7 +380,7 @@ Neu aufgenommen am 25.12.2026.
 
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
-| Fertigen Film reparieren (Dub Doctor → Beheben) | Implementiert | repair.py; webapp.py repair; cli.py --repair; Test: tests/test_begutachten.py | Ein Knopf im Browser, eine Frage in der App. Richtet am Originalton derselben Datei neu aus, das Original bleibt | – |
+| Fertigen Film reparieren (Dub Doctor → Beheben) | Implementiert | repair.py; webapp.py repair; cli.py --repair; Test: tests/test_begutachten.py | Ein Knopf im Browser. Richtet am Originalton derselben Datei neu aus, das Original bleibt | – |
 | Hör-Rundgang durch alle offenen Stellen | Implementiert | web/app.js tour | Je 6 Sekunden mit Bild, Tasten G, S, W. Nur im Browser | – |
 | Sammlung im Browser | Implementiert | web/index.html, webapp.py collection_start; Test: tests/test_begutachten.py | Bestand, Suche, Dub Doctor für Ordner, Doppelte, Zuordnung, Satz finden | – |
 | Untertitel mit anderem Schnitt abschnittsweise ausrichten | Implementiert | subsync.py pieces, align_cut; Test: tests/test_untertitel.py | Findet Sprünge am Sprechrhythmus. Nur an nachgebildeten Untertiteln geprüft | – |
@@ -420,10 +420,11 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Alle Kerne besser auslasten | Teilweise | ff.py prepare, analysis.py _spread, control.py _locate | Szenensuche 2,7-mal so schnell, ein Lesedurchgang bei PAL 2 bis 5 statt 25 bis 47 s. Ein ganzer Film dauerte zuletzt trotzdem länger als im Original (288 statt 237 s), weil DubSplice mehr prüft | hoch |
 | Bild-Untertitel von DVD und Blu-ray in Text umwandeln (OCR) | Nicht implementiert | subcheck.py prüft nur Text | Braucht eine Texterkennung als Zusatzprogramm. Danach ließen sich auch diese Untertitel prüfen und durchsuchen. Aufwand mittel | mittel |
 | Leiernden Ton ausgleichen | Nicht implementiert | pitch.py misst und meldet | Der Verlauf müsste viel feiner gemessen werden, bei Sprache ohne Musik geht das nicht. Aufwand hoch, bisher war keine Aufnahme betroffen | tief |
-| Browser und Kommandozeile können alles, was das frühere Fenster konnte; danach tkinter löschen | Teilweise | launcher.py main, webapp.py, titles.py, edits.py, cli.py; Test: tests/test_kleinteile.py Gleichstand | Der Browser kann jetzt alles, auch alle Übergänge vor dem Schreiben anhören und die Pegel auf einmal angleichen. Offen ist nur noch, das Fenster zu löschen | mittel |
+| Browser und Kommandozeile können alles, was das frühere Fenster konnte; danach tkinter löschen | Implementiert | launcher.py main, webapp.py, titles.py, edits.py, cli.py; Test: tests/test_kleinteile.py Gleichstand | Das Fenster ist seit 25.12.2026 gelöscht, rund 7000 Zeilen. Im letzten Stand mit Fenster (bb9b73b) lässt es sich nachsehen | – |
 | Betriebsart „Keine Schnitte“: nur Tempo und Beginn angleichen | Implementiert | edits.py line, straight; pipeline.py _one_piece; Test: tests/test_sync.py test_keine_schnitte | Dreimal so schnell. Meldet, wenn die Fassungen doch verschieden geschnitten sind. Bei schwankenden Bändern ungenauer als die normale Zuordnung (78 statt 92 Punkte im Dub Doctor) | – |
 | Alle kurzen Einfügungen auf einmal zurücknehmen (zum Beispiel unter 3 Sekunden) | Implementiert | edits.py small_refs_to_de, webapp.py edit; Test: tests/test_sync.py test_kurze_einfuegungen_weglassen | In der Kontrolle per Knopf, vorab als Einstellung, `--min-insert`. Gefüllte Aussetzer bleiben gefüllt | – |
 | Stark schwankendes Tempo ausgleichen (Aufnahme läuft mal mit 25, mal mit 27 Bildern) | Nicht implementiert | align.py, track.py folgen nur kleinem Wandern | Das Tempo müsste laufend mitgeführt werden statt einmal je Film. Selten, aber heute gar nicht lösbar | hoch |
+| Ungeschnittene Fassung zusammensetzen: gutes Bild der geschnittenen Blu-ray, fehlende Szenen samt Bild aus der VHS | Nicht implementiert | cutreport.py nennt die Szenen mit Zeiten und Standbildern | Die Schnitte findet DubSplice schon. Die Stücke müssten auf Größe, Bildrate und Farben der Blu-ray gebracht und neu kodiert werden. Den Qualitätssprung sieht man | hoch |
 | Bild auf die Länge der Synchronfassung kürzen: Film ohne Einfügungen in der anderen Sprache | Nicht implementiert | pipeline.py plan | Zweite Ausgabe neben der langen Fassung. Bildgenau nur mit Neukodieren an den Schnitten | hoch |
 | Fertige Tonspur behalten, wenn das Zusammenfügen mit dem Bild scheitert | Nicht implementiert | pipeline.py _run_job räumt auf | Die Rechenzeit ginge sonst verloren. Danach ein zweiter Versuch mit neu verpacktem Bild | mittel |
 | Je Stück zeigen, was geschah: verschoben um, Lautstärke, von Hand geändert | Implementiert | web/app.js pieceText | Unter der Zeitleiste für das Stück an der gewählten Stelle | – |
@@ -437,16 +438,16 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 
 | ID | Feature | Status | Belege | Fehlende Teile |
 |---|---|---|---|---|
-| IMP-01 | Zwei Filmdateien importieren | Implementiert | pipeline.py Job, gui.py _pick, webapp.py inspect | – |
+| IMP-01 | Zwei Filmdateien importieren | Implementiert | pipeline.py Job, webapp.py inspect | – |
 | IMP-02 | Mehrere Filmdateien importieren | Implementiert | pipeline.py _versions, _splice_second; Test: tests/test_dynamik.py | – |
-| IMP-03 | Drag & Drop | Implementiert | web/app.js drop | Im Browser. Er verrät nur den Namen, DubSplice sucht die Datei in den üblichen Ordnern. In der App nicht, das bräuchte eine weitere Bibliothek |
+| IMP-03 | Drag & Drop | Implementiert | web/app.js drop | Im Browser. Er verrät nur den Namen, DubSplice sucht die Datei in den üblichen Ordnern. |
 | IMP-04 | Ordnerimport | Implementiert | library.py films, pair; season.py pair; dvd.py convert; Test: tests/test_ordner.py | – |
 | IMP-05 | Watch Folder | Implementiert | library.py Watch, webapp.py _watch_loop; Test: tests/test_ordner.py | Im Browser. DubSplice muss dafür laufen |
 | IMP-06 | Automatisches Pairing | Implementiert | library.py pair, likely; season.py pair; Test: tests/test_ordner.py | Jahr und Länge grenzen ein, der Ton entscheidet |
 | IMP-07 | Dateiinformationen | Implementiert | ff.py probe, ff.py describe_audio, webapp.py inspect | – |
 | IMP-08 | Datei-Validierung | Implementiert | ff.py read_note, webapp.py inspect, filecheck.py check_file, Test: tests/test_lesen.py Lesefehler | Beschädigter oder unvollständiger Ton wird gemeldet; Bildfehler in Quellen nicht |
 | IMP-09 | Projekt speichern | Implementiert | store.py save_queue, pipeline.py save_project, Test: tests/test_merken.py Merken | – |
-| IMP-10 | Projekt wieder öffnen | Implementiert | pipeline.py load_project, gui.py _load_project, webapp.py project | – |
+| IMP-10 | Projekt wieder öffnen | Implementiert | pipeline.py load_project, webapp.py project | – |
 
 ### Film- und Release-Erkennung
 
@@ -456,7 +457,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | MOV-02 | Metadatenvergleich | Implementiert | techinfo.py compare | Titel heißen je Sprache anders, verglichen wird das Jahr |
 | MOV-03 | Release-Erkennung | Implementiert | namesearch.py parse_release, release.py video_source, pipeline.py guess_tv | – |
 | MOV-04 | Edition Detection | Implementiert | namesearch.py find_tags, diagnose.py _edition; Test: tests/test_suche.py | – |
-| MOV-05 | Laufzeitvergleich | Implementiert | gui.py _update_info, web/app.js drawLanes | – |
+| MOV-05 | Laufzeitvergleich | Implementiert | web/app.js drawLanes | – |
 | MOV-06 | Filmversionen gruppieren | Nicht relevant | – | Bewusst nicht: Aufgabe einer Mediathek |
 | MOV-07 | Quellenbewertung | Implementiert | quality.py judge, picture.py findings, techinfo.py compare | Ton mit Note, Bild mit benannten Mängeln |
 
@@ -495,10 +496,10 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | SYN-13 | PAL-Speedup-Erkennung | Implementiert | analysis.py detect_tempo, pipeline.py _fps_ratio, Test: selftest.py run | – |
 | SYN-14 | Geschwindigkeitskorrektur | Implementiert | analysis.py tempo_filters | – |
 | SYN-15 | Sync Confidence | Implementiert | report.py _conf, checks.py traffic_light | – |
-| SYN-16 | Sync Confidence Map | Implementiert | editor.py EditorDialog._conf, transitions.py, web/app.js cutLane | Sicherheit je Stück, Note je Übergang |
-| SYN-17 | Manuelle Sync-Punkte | Implementiert | anchor.py suggest, anchordialog.py, webapp.py anchor_set, webapp.py move, editor.py roll, Test: tests/test_kleinteile.py Anker | – |
+| SYN-16 | Sync Confidence Map | Implementiert | transitions.py, web/app.js cutLane | Sicherheit je Stück, Note je Übergang |
+| SYN-17 | Manuelle Sync-Punkte | Implementiert | anchor.py suggest, webapp.py anchor_set, webapp.py move, Test: tests/test_kleinteile.py Anker | – |
 | SYN-18 | Offset-Einstellung | Implementiert | pipeline.py shifted, Test: tests/test_sync.py test_ganze_spur_verschieben | – |
-| SYN-19 | Sync-Vorschau | Implementiert | pipeline.py render_at, editor.py EditorDialog.tour_start, webapp.py sound | – |
+| SYN-19 | Sync-Vorschau | Implementiert | listening.py render_at, webapp.py sound, web/app.js cutTour | – |
 | SYN-20 | Sync-Bericht | Implementiert | report.py write | – |
 
 ### Audio
@@ -514,7 +515,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | AUD-07 | Audio-Korruptionsprüfung | Implementiert | ff.py read_note, pipeline.py _detect_errors, Test: tests/test_lesen.py Lesefehler | – |
 | AUD-08 | Loudness-Analyse | Implementiert | loudness.py track_loudness | – |
 | AUD-09 | Loudness-Normalisierung | Implementiert | pipeline.py _level_plan, dynamics.py limit | – |
-| AUD-10 | Audio-Gain | Implementiert | pipeline.py _level_plan, editor.py EditorDialog.change_gain | Der Originalton bleibt bewusst unverändert |
+| AUD-10 | Audio-Gain | Implementiert | pipeline.py _level_plan, edits.py add_gain | Der Originalton bleibt bewusst unverändert |
 | AUD-11 | Audio-Fade | Implementiert | pipeline.py _assemble, _soft_cuts | An jedem Schnitt von selbst |
 | AUD-12 | Pitch-Korrektur | Implementiert | analysis.py tempo_filters | – |
 | AUD-13 | Kanal-Mapping | Implementiert | output.py resolve_channels, ff.py decode_cmd, output.py writer_cmd, Test: tests/test_lesen.py Kanaele | Keine Handzuordnung einzelner Kanäle |
@@ -532,9 +533,9 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | TRK-05 | Default-Track | Implementiert | output.py plan_tracks, Test: tests/test_spuren.py Spuren | – |
 | TRK-06 | Forced-Subtitles | Implementiert | output.py plan_tracks, output.py _flags, Test: tests/test_spuren.py Spuren | – |
 | TRK-07 | Kommentarspuren | Implementiert | output.py _flags, dvd.py convert, Test: tests/test_spuren.py Spuren | – |
-| TRK-08 | Track-Reihenfolge | Implementiert | output.py plan_tracks, gui.py TracksDialog, Test: tests/test_spuren.py Spuren | Ton steht immer vor den Untertiteln |
+| TRK-08 | Track-Reihenfolge | Implementiert | output.py plan_tracks, web/app.js drawTracks, Test: tests/test_spuren.py Spuren | Ton steht immer vor den Untertiteln |
 | TRK-09 | Tracks aus mehreren Quellen | Implementiert | output.py mux_mkv | – |
-| TRK-10 | Track-Metadaten | Implementiert | output.py _mux, output.py plan_tracks, gui.py _name_search | – |
+| TRK-10 | Track-Metadaten | Implementiert | output.py _mux, output.py plan_tracks, titles.py | – |
 | TRK-11 | Track-Vergleich | Implementiert | techinfo.py compare, doctor.py matrix | – |
 | TRK-12 | Track-Backup | Nicht relevant | – | Bewusst nicht: Quelldateien werden nie verändert, eine Sicherung ist nicht nötig |
 
@@ -555,7 +556,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | ID | Feature | Status | Belege | Fehlende Teile |
 |---|---|---|---|---|
 | VID-01 | Scene Detection | Implementiert | video.py shot_cuts | – |
-| VID-02 | Frame Difference | Nicht relevant | webapp.py frame, review.py FrameGrabber | Bewusst nicht: Der Vergleich rechnet mit Bildern, für das Auge stehen sie nebeneinander |
+| VID-02 | Frame Difference | Nicht relevant | webapp.py frame | Bewusst nicht: Der Vergleich rechnet mit Bildern, für das Auge stehen sie nebeneinander |
 | VID-03 | Black Frame Detection | Implementiert | picture.py faults | – |
 | VID-04 | Cut Detection | Implementiert | video.py locate_cut, video.py align_shots | – |
 | VID-05 | Duplicate Scene Detection | Implementiert | checks.py find_checks | Doppelt verwendetes Material. Rückblenden gehören zum Film |
@@ -571,9 +572,9 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | EXP-02 | MP4-Export | Implementiert | library.py to_mp4; Test: tests/test_ordner.py | Ohne Neukodieren. Was MP4 nicht aufnehmen kann, wird genannt |
 | EXP-03 | Direct Remux | Implementiert | output.py _mux | – |
 | EXP-04 | Audio-Re-Encoding | Implementiert | output.py writer_cmd | Lässt sich nicht vermeiden, siehe AUD-15 |
-| EXP-05 | Videoquelle auswählen | Implementiert | pipeline.py Job, gui.py _pick | Andere Videodatei nur in der Desktop-App |
+| EXP-05 | Videoquelle auswählen | Implementiert | pipeline.py Job, webapp.py make_job | – |
 | EXP-06 | Audioquellen auswählen | Implementiert | pipeline.py Job, output.py plan_tracks | – |
-| EXP-07 | Untertitelquellen auswählen | Implementiert | gui.py _update_subs, _update_adj_subs; webapp.py make_job adj_subs, adj_srt | – |
+| EXP-07 | Untertitelquellen auswählen | Implementiert | webapp.py make_job adj_subs, adj_srt, _ref_subs | – |
 | EXP-08 | Kapitel und Metadaten übernehmen | Implementiert | output.py _mux, output.py write_chapters, Test: tests/test_spuren.py Spuren | – |
 | EXP-09 | Cover übernehmen | Nicht relevant | output.py _mux | Bewusst nicht: Coverbilder machen in manchen Playern den Ton stumm |
 | EXP-10 | Dateinamen-Vorlagen | Implementiert | release.py suggest, pipeline.py default_name, namesearch.py build_name, Test: tests/test_release.py Namen | – |
@@ -601,35 +602,35 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 
 | ID | Feature | Status | Belege | Fehlende Teile |
 |---|---|---|---|---|
-| UI-01 | Dashboard | Implementiert | webapp.py _history, store.py history, gui.py _history | – |
-| UI-02 | Import-Ansicht | Implementiert | gui.py _pick, webapp.py browse | – |
-| UI-03 | Analyse-Ansicht | Implementiert | review.py ReviewDialog, report.py write | – |
-| UI-04 | Synchronisationsansicht | Implementiert | editor.py EditorDialog | Schnitte und Versatz. Drift misst DubSplice selbst |
-| UI-05 | Timeline | Implementiert | editor.py EditorDialog | Nur Desktop; Browser zeigt den Ausschnitt um jeden Schnitt |
-| UI-06 | Track-Manager-Ansicht | Implementiert | gui.py TracksDialog, web/app.js drawTracks | – |
-| UI-07 | Export-Ansicht | Implementiert | gui.py _fmt_changed, web/app.js SELECTS | – |
-| UI-08 | Job-Queue | Implementiert | gui.py _work, webapp.py Queue, store.py load_queue, Test: tests/test_merken.py Merken | – |
+| UI-01 | Dashboard | Implementiert | webapp.py _history, store.py history | – |
+| UI-02 | Import-Ansicht | Implementiert | webapp.py browse | – |
+| UI-03 | Analyse-Ansicht | Implementiert | web/app.js drawReview, report.py write | – |
+| UI-04 | Synchronisationsansicht | Implementiert | web/app.js timeline, trimmer | Schnitte und Versatz. Drift misst DubSplice selbst |
+| UI-05 | Timeline | Implementiert | web/app.js timeline, webapp.py lane | – |
+| UI-06 | Track-Manager-Ansicht | Implementiert | web/app.js drawTracks | – |
+| UI-07 | Export-Ansicht | Implementiert | web/app.js SELECTS | – |
+| UI-08 | Job-Queue | Implementiert | webapp.py Queue, store.py load_queue, Test: tests/test_merken.py Merken | – |
 | UI-09 | Job-History | Implementiert | store.py add_history, store.py history, Test: tests/test_merken.py Merken | – |
-| UI-10 | Dark Mode | Implementiert | theme.py register, web/app.css | – |
-| UI-11 | Light Mode | Implementiert | theme.py register, web/app.css | – |
-| UI-12 | Undo/Redo | Implementiert | editor.py EditorDialog.do_undo, editor.py EditorDialog.do_redo | Nur Desktop |
-| UI-13 | Tooltips und Hilfen | Implementiert | web/app.js (Kurzhilfen), LIESMICH.txt | In der App kurze Hinweise statt Kurzhilfen |
+| UI-10 | Dark Mode | Implementiert | web/app.css | – |
+| UI-11 | Light Mode | Implementiert | web/app.css | – |
+| UI-12 | Undo/Redo | Implementiert | webapp.py undo; Test: tests/test_begutachten.py Bereiche | Zurücknehmen für alles, wiederholen nicht |
+| UI-13 | Tooltips und Hilfen | Implementiert | web/app.js (Kurzhilfen), LIESMICH.txt | – |
 | UI-14 | Vorher-/Nachher-Vergleich | Implementiert | compare.py compare, restore.py sample | – |
 
 ### Batch und Automatisierung
 
 | ID | Feature | Status | Belege | Fehlende Teile |
 |---|---|---|---|---|
-| BAT-01 | Processing Queue | Implementiert | gui.py _work, webapp.py Queue, store.py load_queue | – |
-| BAT-02 | Batch Processing | Implementiert | gui.py _add_films, _enqueue_pairs; webapp.py pairs_add; Test: tests/test_ordner.py | – |
+| BAT-01 | Processing Queue | Implementiert | webapp.py Queue, store.py load_queue | – |
+| BAT-02 | Batch Processing | Implementiert | webapp.py pairs_add; Test: tests/test_ordner.py | – |
 | BAT-03 | Parallel Processing | Nicht relevant | analysis.py _workers | Bewusst nicht: Ein Auftrag nutzt bereits alle Kerne, siehe decision.md |
 | BAT-04 | Pause/Resume | Implementiert | ff.py _Cancel.pause; Test: tests/test_ordner.py | Hält den laufenden Auftrag an. Das Zusammenfügen der MKV läuft zu Ende |
-| BAT-05 | Job Priority | Implementiert | webapp.py shift, gui.py _shift; Test: tests/test_ordner.py | Reihenfolge ändern |
+| BAT-05 | Job Priority | Implementiert | webapp.py shift; Test: tests/test_ordner.py | Reihenfolge ändern |
 | BAT-06 | Auto Retry | Implementiert | webapp.py _run, library.py transient; Test: tests/test_ordner.py | Einmal, und nur bei kurzen Störungen |
 | BAT-07 | Workflow-Regeln | Implementiert | library.py Watch, notify; Profile, API.md | Feste Abfolge: überwachen, anpassen, Bescheid geben. Mehr geht über die Schnittstelle |
 | BAT-08 | CLI Mode | Implementiert | cli.py main | – |
 | BAT-09 | Watch Folder Automation | Implementiert | webapp.py _watch_loop, _watch_pair; Test: tests/test_ordner.py | – |
-| BAT-10 | Benachrichtigungen | Implementiert | gui.py _notify_done, mac.py notify | Fehlt in der Browser-Version |
+| BAT-10 | Benachrichtigungen | Implementiert | web/app.js tell | Im Browser, solange die Seite offen ist |
 
 ### Projekte und Berichte
 
@@ -656,7 +657,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | TEC-06 | Portable Mode | Implementiert | branding.py portable_dir; Test: tests/test_pruefen.py | Ordner „DubSplice-Daten“ neben dem Programm anlegen |
 | TEC-07 | Fehlerbehandlung | Implementiert | ff.py run_progress, ff.py read_note, bugreport.py make_zip | – |
 | TEC-08 | Abbruch-Sicherheit | Implementiert | pipeline.py _deliver, pipeline.py run_job, Test: tests/test_auftrag.py test_abbruch_laesst_alles_wie_es_war | – |
-| TEC-09 | Cross-Platform | Implementiert | mac.py support_dir, player.py MediaPlayer, .github/workflows/tests.yml | Alle Tests laufen bei jeder Änderung unter Windows und Linux (GitHub) und vor jedem Commit auf dem Mac. Die Fenster sind unter Windows und Linux nicht von Hand geprüft |
+| TEC-09 | Cross-Platform | Implementiert | mac.py support_dir, .github/workflows/tests.yml | Alle Tests laufen bei jeder Änderung unter Windows und Linux (GitHub) und vor jedem Commit auf dem Mac. Die Fenster sind unter Windows und Linux nicht von Hand geprüft |
 | TEC-10 | Plugin-System | Nicht relevant | API.md | Bewusst nicht: Eigene Skripte gehen über API.md, das ist sicherer als fremder Code im Programm |
 
 ### Integrationen
@@ -666,5 +667,5 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | INT-01 | Plex-Integration | Implementiert | library.py notify; Test: tests/test_ordner.py | Gegen einen nachgebauten Server geprüft, nicht gegen ein echtes Plex |
 | INT-02 | Jellyfin-Integration | Implementiert | library.py notify; Test: tests/test_ordner.py | Gegen einen nachgebauten Server geprüft, nicht gegen ein echtes Jellyfin |
 | INT-03 | Emby-Integration | Implementiert | library.py notify; Test: tests/test_ordner.py | Gegen einen nachgebauten Server geprüft, nicht gegen ein echtes Emby |
-| INT-04 | Metadata Provider | Implementiert | namesearch.py tmdb_search, namesearch.py wiki_search, namesearch.py tvmaze_search | Nur Desktop |
+| INT-04 | Metadata Provider | Implementiert | namesearch.py tmdb_search, namesearch.py wiki_search, namesearch.py tvmaze_search, titles.py search | Braucht für TMDB einen eigenen Schlüssel |
 | INT-05 | API | Implementiert | API.md, webapp.py ROUTES | – |

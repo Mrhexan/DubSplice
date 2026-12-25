@@ -246,6 +246,13 @@
     <p id="dr-error" class="error" role="alert"></p>
     <div id="dr-busy" role="status" hidden><p id="dr-text"></p><progress id="dr-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
     <div id="dr-result"></div>
+    </div><div class="card"><h2>Datei prüfen und reparieren</h2>
+    <p class="soft">Bleibt ein Film im Player hängen? DubSplice prüft Verzahnung, Zeitstempel und Coverbilder einer MKV. Eine reparierte Kopie liegt daneben, Bild und Ton werden nur kopiert.</p>
+    <div class="checks"><label><input type="checkbox" id="fi-repair" checked> Bei Fehlern gleich eine reparierte Kopie anlegen</label></div>
+    <div class="row"><button type="button" id="fi-go">Datei wählen und prüfen</button><button type="button" id="fi-stop" hidden>Abbrechen</button></div>
+    <p id="fi-error" class="error" role="alert"></p>
+    <div id="fi-busy" role="status" hidden><p id="fi-text"></p><progress id="fi-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
+    <div id="fi-result" class="lines" role="status"></div>
     </div><div class="card"><h2>Tonspuren bewerten</h2>
     <p class="soft">Hast du mehrere Fassungen mit dem gewünschten Ton? Hier siehst du vor dem Anpassen, welche am besten klingt und welche Sprache wirklich gesprochen wird.</p>
     <ul id="rt-files" class="notes" hidden></ul>
@@ -294,6 +301,7 @@
   <p id="names-text" class="soft" role="status"></p>
   <ul id="names-hits"></ul>
   <div id="names-pick" hidden></div>
+  <p class="soft"><small>Daten von TMDB, Wikipedia (CC BY-SA) und TVmaze (CC BY-SA). This product uses the TMDB API but is not endorsed or certified by TMDB.</small></p>
   <div class="row end"><button type="button" id="names-close">Abbrechen</button></div>
 </dialog>
 <script src="/app.js"></script>

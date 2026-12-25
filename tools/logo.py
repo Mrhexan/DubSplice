@@ -1,4 +1,4 @@
-"""Zeichnet das Logo und erzeugt daraus alle Bilder: Symbole der App, Startbild und SVG-Dateien für README und Website.
+"""Zeichnet das Logo und erzeugt daraus alle Bilder: Symbole der App und SVG-Dateien für README und Website.
 
 Die Form steht nur hier. Nach einer Änderung einmal aufrufen:  .venv/bin/python tools/logo.py"""
 import math
@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = os.path.join(ROOT, "dubsync", "res")
-INK, PAPER, DIM = "#111614", "#ffffff", "#3b4540"
+INK, PAPER = "#111614", "#ffffff"
 SMALL = 24              # bis zu dieser Größe ohne Pegelbalken, sie verschwimmen dort nur
 T = 22                  # Strichstärke des Bogens; das D ist 108 hoch, die Fläche des Symbols 180 mal 180
 
@@ -94,18 +94,8 @@ def main():
     save = lambda im, name, **k: im.save(os.path.join(RES, name), **k)
     for n in (16, 32, 48, 256):
         save(icon(n), f"icon_{n}.png", optimize=True)
-    for name, sizes, more in (("icon.ico", (16, 20, 24, 32, 40, 48, 64, 128, 256), {}), ("icon_tk.ico", (16, 20, 24, 32, 40, 48, 64, 128), dict(bitmap_format="bmp"))):
-        save(icon(sizes[-1]), name, sizes=[(n, n) for n in sizes], append_images=[icon(n) for n in sizes[:-1]], **more)
-    # Startbild: Das Zeichen ist erst grau und füllt sich beim Laden
-    for name, color in (("logo_grau.png", DIM), ("logo_farbe.png", PAPER)):
-        save(draw((150, 150), mark(), color, 1.2, -33, -33), name, optimize=True)
-    bg = Image.new("RGBA", (520, 300), INK)
-    w, _ = word()
-    bg.alpha_composite(draw((520, 300), w, PAPER, 0.44, 210, 124))
-    save(bg.convert("RGB"), "splash_bg.png", optimize=True)
-    full = bg.copy()
-    full.alpha_composite(draw((520, 300), mark(), DIM, 1.2, 7, 24))
-    save(full.convert("RGB"), "splash_exe.png", optimize=True)
+    sizes = (16, 20, 24, 32, 40, 48, 64, 128, 256)
+    save(icon(sizes[-1]), "icon.ico", sizes=[(n, n) for n in sizes], append_images=[icon(n) for n in sizes[:-1]])
     for name, color in (("logo_hell.svg", INK), ("logo_dunkel.svg", PAPER)):
         shapes, width = lockup()
         with open(os.path.join(RES, name), "w", encoding="utf-8") as f:

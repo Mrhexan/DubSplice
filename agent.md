@@ -50,12 +50,11 @@ APPDATA=/tmp/probe .venv/bin/python -c "from dubsync import webapp; webapp.main(
 Alle Oberflächen rufen dieselbe Funktion auf: `pipeline.run_job(Job, log, progress, ask=…, review=…)`.
 
 ```
-gui.py (tkinter) ─┐
-webapp.py + web/ ─┼─> pipeline.run_job ─> MKV, Bericht, Projektdatei
+webapp.py + web/ ─┬─> pipeline.run_job ─> MKV, Bericht, Projektdatei
 cli.py ───────────┘
 ```
 
-`launcher.py` öffnet immer die Browser-Oberfläche. Das tkinter-Fenster (`--window`) ist eingefroren: Neues kommt nur in `webapp.py`, `web/` und `cli.py`. Gelöscht wird es, wenn der Browser alles kann (Teil M im Katalog).
+`launcher.py` öffnet die Browser-Oberfläche, `cli.py` bedient Skripte. Ein Programmfenster gibt es nicht mehr, tkinter wird nirgends gebraucht.
 
 **Ablauf eines Auftrags** in `pipeline._run_job`: Dateien prüfen und Sprache hören, Ton und Bild einlesen, grobe Zuordnung (`_analyze`), Feinabgleich (`_fine`), Nachführung und Gegenproben (`_follow_*`, `_confirm_by_sound`, `_ask_neighbours`), Schnittliste (`_segments_sec`), Prüfpunkte (`checks.py`), Übergänge in Sprechpausen, Kontrolle durch den Benutzer, Schreiben (`_assemble`), Zusammenfügen (`output.py`), Schlusskontrolle (`_verify_output`), Diagnose und Bericht.
 
@@ -77,7 +76,7 @@ cli.py ───────────┘
 | Prüfen | `checks.py` (Prüfpunkte), `control.py` (Dialoge, Lücken), `diagnose.py` (Ursache und Empfehlung), `doctor.py` (fertige Filme), `quality.py` (Tonspuren bewerten), `scenes.py` (Klang je Stelle), `picture.py` (Bildstörungen), `dubs.py` (Synchronfassungen), `transitions.py` (Übergangsnoten), `spectrum.py` (Spektrogramm), `transcript.py` (Mitschrift), `dna.py` (Ton wiederfinden), `filecheck.py` (Zeitstempel), `markers.py` (Befunde für andere Programme), `trackrules.py` (Regeln für Spuren), `subcheck.py` (Untertitel), `issues.py` (Stand und Notiz je Befund), `golden.py` (fertige Filme nachrechnen), `archive.py` (Ordner prüfen), `manifest.py` (Herkunft), `handoff.py` (Paket zum Weitergeben), `repair.py` (fertigen Film reparieren), `pitch.py` (Tonhöhe), `azimuth.py` (Tonkopf), `texts.py` (Schrift im Bild), `cutreport.py` (Schnittbericht), `parts.py` und `bluray.py` (Quellen), `takes.py` (Sätze einzeln setzen bei anderen Aufnahmen), `titles.py` (Namenssuche ohne Fenster), `edits.py` (Schnittliste von Hand ändern, „Keine Schnitte“) |
 | Ton | `loudness.py`, `match.py` (Klangfarbe), `dynamics.py` (leise Dialoge, Limiter), `restore.py` (auffrischen, Übersteuerung), `speech.py` (Spracherkennung) |
 | Ein- und Ausgabe | `ff.py` (ffmpeg), `dvd.py`, `output.py`, `techinfo.py`, `release.py`, `report.py`, `clip.py` (Testclip), `compare.py` |
-| Oberflächen | `gui.py`, `editor.py`, `review.py`, `player.py`, `webapp.py`, `web/`, `cli.py`, `mac.py` |
+| Oberflächen | `launcher.py`, `webapp.py`, `web/`, `cli.py`, `mac.py` |
 | Weitere Fassungen | `versions.py` |
 | Merken | `store.py` (Warteschlange, Verlauf, Profile, Medienserver), `cache.py` (Messungen) |
 | Viele Filme | `season.py` (Serienfolgen), `library.py` (Filme zuordnen, überwachen, Zielordner, MP4, Prüfsumme, Medienserver) |

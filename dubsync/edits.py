@@ -6,62 +6,12 @@ from . import ff
 MIN_S = 0.04           # kürzestes Stück
 
 
-def boundaries(segs):
-    return [segs[i]["a"] for i in range(1, len(segs))]
-
-
-def _same(x, y):
-    return (x["src"] == y["src"] and abs(x["a"] - y["a"]) < 1e-9 and abs(x["b"] - y["b"]) < 1e-9 and
-            abs(x.get("d", 0.0) - y.get("d", 0.0)) < 1e-9 and abs(x.get("gain", 0.0) - y.get("gain", 0.0)) < 1e-9
-            and abs(x.get("xf", 0.0) - y.get("xf", 0.0)) < 1e-9)
-
-
-def diff_range(old, new):
-    """Zeitbereich, in dem sich zwei Schnittlisten unterscheiden (None = gleich)."""
-    n = min(len(old), len(new))
-    i = 0
-    while i < n and _same(old[i], new[i]):
-        i += 1
-    if i == len(old) == len(new):
-        return None
-    j = 0
-    while j < n - i and _same(old[-1 - j], new[-1 - j]):
-        j += 1
-    ts = []
-    for L in (old, new):
-        mid = L[i:len(L) - j]
-        if mid:
-            ts += [mid[0]["a"], mid[-1]["b"]]
-        if i > 0:
-            ts.append(L[i - 1]["b"])
-        if j > 0:
-            ts.append(L[len(L) - j]["a"])
-    return (min(ts), max(ts)) if ts else None
-
-
-def merge_same(segs):
-    """Gleiche Nachbarn zusammenfassen (gleiche Quelle und – bei Deutsch – gleicher Versatz)."""
-    out = []
-    for s in segs:
-        if out and out[-1]["src"] == s["src"] and (s["src"] != "de" or abs(out[-1]["d"] - s["d"]) < 1e-6) \
-                and not s.get("check") and not out[-1].get("check") and not s.get("split"):
-            out[-1]["b"] = s["b"]
-            continue
-        out.append(s)
-    return out
-
-
 def neighbour_de(segs, i):
     """Nächstes deutsches Stück (zuerst links, dann rechts)."""
     for j in list(range(i - 1, -1, -1)) + list(range(i + 1, len(segs))):
         if segs[j]["src"] == "de":
             return segs[j]
     return None
-
-
-def neighbour_d(segs, i):
-    nb = neighbour_de(segs, i)
-    return nb["d"] if nb else 0.0
 
 
 def _make_de(s, segs, i):
@@ -71,55 +21,6 @@ def _make_de(s, segs, i):
         s.setdefault("run", nb.get("run"))
         s.setdefault("pid", nb.get("pid"))
     s.setdefault("bid", None)
-
-
-def set_source(segs, i, src):
-    s = dict(segs[i])
-    if s["src"] == src:
-        return segs
-    if src == "de":
-        _make_de(s, segs, i)
-    if s["src"] == "de":
-        s["orig_d"] = s["d"]
-    s["src"] = src
-    s["edited_src"] = True
-    s["manual"] = True
-    s.pop("check", None)
-    s["xf"] = max(s.get("xf", 0.02), 0.03)
-    out = list(segs)
-    out[i] = s
-    return merge_same(out)
-
-
-def split_at(segs, t):
-    for i, s in enumerate(segs):
-        if s["a"] + MIN_S < t < s["b"] - MIN_S:
-            l, r = dict(s, b=t), dict(s, a=t)
-            r["xf"] = 0.02
-            r["split"] = True               # sonst fügt merge_same beide Teile gleich wieder zusammen
-            r.pop("moved_in", None)
-            return segs[:i] + [l, r] + segs[i + 1:], i + 1
-    return segs, None
-
-
-def roll(segs, k, t):
-    """Kante k (zwischen Stück k-1 und k) auf t legen; zu kurze Stücke verschwinden."""
-    out = [dict(s) for s in segs]
-    lo, hi = 0.0, out[-1]["b"]
-    t = max(lo, min(hi, t))
-    # nach links über mehrere Stücke hinweg
-    while k - 1 >= 0 and t <= out[k - 1]["a"] + MIN_S and k - 1 > 0:
-        out.pop(k - 1)
-        k -= 1
-    while k < len(out) and t >= out[k]["b"] - MIN_S and k < len(out) - 1:
-        out.pop(k)
-    if k <= 0 or k >= len(out):
-        return out, None
-    t = max(out[k - 1]["a"] + MIN_S, min(out[k]["b"] - MIN_S, t))
-    out[k - 1]["b"] = out[k]["a"] = t
-    out[k - 1]["manual"] = out[k]["manual"] = True
-    out[k].pop("moved_in", None)
-    return out, k
 
 
 def has_sound(s, d, G_dur):

@@ -268,20 +268,6 @@ def run(log, progress=None, debug=None):
                       "DeepL-Schlüssel (meist hilft Python 3.12)"))
     except Exception as e:      # noqa: BLE001
         ff.dbg(f"[Selbsttest] Übersetzung nicht prüfbar: {e}")
-    # Player im Kontrollfenster: Tonausgang und Bildanzeige
-    try:
-        from . import player as PL
-        if PL.audio_module() is None:
-            lines.append("– Ton im Kontrollfenster fehlt (Paket sounddevice) – "
-                         + M.t("DubSplice_starten.bat neu starten"))
-        else:
-            dev = PL.audio_module().query_devices(kind="output")
-            lines.append(f"✓ Ton im Kontrollfenster: {dev.get('name', 'Standardausgabe')}")
-        if PL.Image is None:
-            lines.append("– Bildanzeige im Kontrollfenster ohne Pillow (langsamer) – "
-                         + M.t("DubSplice_starten.bat neu starten"))
-    except Exception as e:      # noqa: BLE001 – z. B. keine Soundkarte
-        lines.append(f"– Kein Tonausgang für das Kontrollfenster gefunden ({e}) – Bild läuft dann ohne Ton")
     import sys as _sys
     v = _sys.version_info
     pv = f"{v.major}.{v.minor}.{v.micro}"

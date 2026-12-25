@@ -300,7 +300,7 @@ dialog::backdrop { background: rgb(0 0 0 / .6); }
 #names-hits { overflow: auto; } #names-text:empty { display: none; }
 #names li button { width: 100%; display: flex; gap: 1rem; justify-content: space-between; text-align: left; border: 0; background: none; padding: .45rem .6rem; overflow-wrap: anywhere; }
 #names li button:hover { background: var(--pick); } #names .dir { font-weight: 600; }
-#program-text:empty { display: none; }
+#program-text:empty, #fi-result:empty { display: none; }
 #entries li > p { padding: .45rem .6rem; }
 
 @media (max-width: 64rem) {
