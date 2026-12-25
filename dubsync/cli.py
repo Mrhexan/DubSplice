@@ -1,5 +1,6 @@
 """Kommandozeile (für Tests und Stapelbetrieb ohne Fenster)."""
 import argparse
+import os
 import re
 import sys
 

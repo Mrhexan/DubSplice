@@ -435,7 +435,7 @@ def patch(path, stream, holes, out, progress=None):
     finally:
         for p in (rd, wr):
             if p.poll() is None:
-                p.kill()
+                ff.kill(p)
                 p.wait()
         rd.stdout.close()
     if not ok:

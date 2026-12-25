@@ -111,7 +111,7 @@ class Preview:
             self.error = f"Vorschau ({which}): {e}"
         finally:
             if p.poll() is None:
-                p.kill()
+                ff.kill(p)
 
     def progress(self):
         return (self.prog["ref"] + self.prog["de"]) / 2
@@ -119,7 +119,7 @@ class Preview:
     def close(self):
         for p in self._procs:
             if p.poll() is None:
-                p.kill()
+                ff.kill(p)
         self.ref = self.de = None
 
     # ------------------------------------------------------------------ Lesen

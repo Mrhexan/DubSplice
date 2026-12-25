@@ -4,7 +4,6 @@ Gesucht wird nur, wo die gewählte Stelle in der anzupassenden Fassung liegt. Da
 der normale Ablauf läuft über sie, mit allen Einstellungen des Auftrags. So klingt der Clip wie später der Film."""
 import os
 import re
-import shutil
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -200,7 +199,7 @@ def run(job, log, progress, dbg_lines, t_start, ask):
     segs = [dict(s, a=max(0.0, s["a"] - first), b=min(secs, s["b"] - first)) for s in r["segments"] if s["b"] > first and s["a"] < first + secs]
     log(f"Testclip fertig: {final}")
     progress(dict(overall=1.0, step="Testclip", step_no=2, n_steps=2, step_frac=1.0, detail="Fertig", eta_step=None, eta_total=None))
-    shutil.rmtree(tmp, ignore_errors=True)
+    ff.remove_tree(tmp)
     return dict(r, output=final, report="", warnings=warns, segments=segs, res=dict(r["res"], E_dur=secs), clip=(at, secs))
 
 

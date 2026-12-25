@@ -343,7 +343,7 @@ def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0,
         if al:
             al.close()
         if w.poll() is None:
-            w.kill()
+            ff.kill(w)
     files = []
     if job.previews and prev_dir:
         os.makedirs(prev_dir, exist_ok=True)

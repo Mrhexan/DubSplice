@@ -230,6 +230,13 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Die Datei hat über 4000 Zeilen. Ein Umbau auf einmal wäre riskant.
 - **Entscheidung:** Neues entsteht in eigenen Dateien. Ausgelagert wird, was ohnehin geändert wird, zuerst `versions.py` und die Bildbefunde. `run_job` bleibt, wie es ist.
 - **Preis:** Der Umbau dauert.
+- **Nachtrag:** Noch am selben Tag abgeschlossen, weil die Tests ihn absichern. `pipeline.py` enthält nur noch den Ablauf, acht neue Dateien enthalten die Schritte.
+
+### 38. Programme samt ihren Kindern beenden
+25.12.2026
+- **Lage:** Unter Windows starten Chocolatey und Scoop ffmpeg über ein Zwischenprogramm. Wurde nur dieses beendet, lief ffmpeg weiter und hielt Dateien fest.
+- **Entscheidung:** Immer `ff.kill(p)` statt `p.kill()`, Zwischenordner mit `ff.remove_tree`.
+- **Preis:** Das Beenden dauert unter Windows einen Augenblick länger.
 
 ## Bewusst nicht gebaut
 

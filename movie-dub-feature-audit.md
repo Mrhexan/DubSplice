@@ -9,7 +9,7 @@ Die neuen Ideen (Teil A und C bis G) sind am Code nachgesehen und, wo sie dassel
 |---|---|---|---|---|
 | Teil A, neue Ideen (82) | 72 | 0 | 10 | – |
 | Teil C, Ideen für Synchronisation und Klang (27) | 23 | 0 | 4 | – |
-| Teil D, Restaurierung und Technik (12) | 8 | 2 | 2 | – |
+| Teil D, Restaurierung und Technik (12) | 10 | 0 | 2 | – |
 | Teil E, Synchronfassungen verstehen (13) | 8 | 0 | 5 | – |
 | Teil F, Dubbing-Plattform (8) | 6 | 0 | 2 | – |
 | Teil G, Serien, Sammlung und Prüfwerkzeuge (12) | 10 | 0 | 2 | – |
@@ -17,11 +17,10 @@ Die neuen Ideen (Teil A und C bis G) sind am Code nachgesehen und, wo sie dassel
 
 ## Empfohlene Reihenfolge
 
-Der Katalog ist abgearbeitet (25.12.2026). Offen sind nur noch drei Daueraufgaben:
+Der Katalog ist abgearbeitet (25.12.2026). Zwei Punkte bleiben:
 
-1. **Unter Windows und Linux prüfen.** Die neuen Teile sind auf dem Mac entstanden.
-2. **pipeline.py weiter aufteilen,** Baustein für Baustein, sobald dort ohnehin etwas zu ändern ist.
-3. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
+1. **Windows:** Die Tests laufen bei jeder Änderung auch unter Windows und Linux. Der erste Lauf hat dort Fehler gefunden, sie werden behoben.
+2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
 
 **Eher nicht:** Lippenvergleich am Bild, Dialog und Musik trennen, Hall entfernen, mehrere Rechner, Dubletten-Suche, Codec-Artefakte. Viel Aufwand oder unzuverlässig.
 
@@ -238,8 +237,8 @@ Neu aufgenommen am 25.12.2026 aus einer Durchsicht des Codes. **Schon vorhanden*
 | Abgebrochene Analyse fortsetzen | Implementiert | cache.py, store.py load_queue | Bilder und fertige Analysen bleiben erhalten, nur kurze Schritte laufen neu | – |
 | Tempo messen (Benchmark, Apple Silicon) | Implementiert | tools/tempo.py | An einem künstlichen Film, mit Vergleich zu früheren Messungen | – |
 | Einheitliches Protokoll mit Ereignissen | Nicht implementiert | API.md | Bewusst nicht: Für Skripte gibt es API.md, das Protokoll ist für Menschen | nein |
-| pipeline.py in Bausteine aufteilen | Teilweise | versions.py, picture.py | Begonnen: weitere Fassungen und Bildbefunde sind ausgelagert, der Rest folgt bei Gelegenheit | mittel |
-| Tests mit echten Problemfilmen | Teilweise | tests/, Handprüfung an zwölf Filmen, doctor.py many | Filme dürfen nicht beiliegen. Auf dem eigenen Rechner prüft --doctor-folder, ob etwas schlechter wurde | tief |
+| pipeline.py in Bausteine aufteilen | Implementiert | jobs.py, align.py, refine.py, cutlist.py, assemble.py, listening.py, verify.py, project.py, versions.py, picture.py | Von über 4000 auf unter 800 Zeilen, Aufbau in agent.md | – |
+| Tests mit echten Problemfilmen | Implementiert | tests/, doctor.py many, worse | Filme dürfen nicht beiliegen. Auf dem eigenen Rechner prüft --doctor-folder acht fertige Filme gegen ihre letzten Noten | – |
 
 ## Teil E: Synchronfassungen verstehen und vergleichen
 
@@ -522,7 +521,7 @@ Neu aufgenommen am 25.12.2026, ausgewählt aus gut hundert Vorschlägen. **Schon
 | TEC-06 | Portable Mode | Implementiert | branding.py portable_dir; Test: tests/test_pruefen.py | Ordner „DubSync-Daten“ neben dem Programm anlegen |
 | TEC-07 | Fehlerbehandlung | Implementiert | ff.py run_progress, ff.py read_note, bugreport.py make_zip | – |
 | TEC-08 | Abbruch-Sicherheit | Implementiert | pipeline.py _deliver, pipeline.py run_job, Test: tests/test_auftrag.py test_abbruch_laesst_alles_wie_es_war | – |
-| TEC-09 | Cross-Platform | Teilweise | mac.py support_dir, player.py MediaPlayer | Entwickelt und geprüft auf dem Mac. Die neuen Teile sind unter Windows und Linux ungetestet |
+| TEC-09 | Cross-Platform | Teilweise | mac.py support_dir, player.py MediaPlayer | Tests laufen automatisch auf allen dreien (.github/workflows/tests.yml). Linux besteht, unter Windows werden Fehler behoben. Fenster dort nicht von Hand geprüft |
 | TEC-10 | Plugin-System | Nicht relevant | API.md | Bewusst nicht: Eigene Skripte gehen über API.md, das ist sicherer als fremder Code im Programm |
 
 ### Integrationen

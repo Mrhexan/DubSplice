@@ -103,7 +103,8 @@ class Ziel(Fall):
             self.assertEqual([(m, p) for m, p, *_ in seen], [("POST", "/Library/Refresh")] * 2 + [("GET", "/library/sections/all/refresh"), ("POST", "/")])
             self.assertNotIn(b"/pfad", seen[3][3])
             self.assertEqual(json.loads(seen[3][3])["file"], "Film.mkv")
-            self.assertEqual(oct(os.stat(self.path("medienserver.json")).st_mode)[-3:], "600")
+            if os.name != "nt":                 # Windows kennt diese Rechte nicht, dort schützt der Benutzerordner
+                self.assertEqual(oct(os.stat(self.path("medienserver.json")).st_mode)[-3:], "600")
             self.assertNotIn("geheim", json.dumps(WA.config()["servers"]))      # der Schlüssel geht nie an den Browser
             ST.save_server(dict(kind="plex", url=""))
             self.assertEqual([x["kind"] for x in ST.servers()], ["jellyfin", "emby", "webhook"])

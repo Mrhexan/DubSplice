@@ -98,7 +98,7 @@ def fingerprints(path, info, progress=None, hw=True):
     expect = int((dur or 0) * VFPS) or None
     while True:
         if ff.CANCEL.is_set():
-            p.kill()
+            ff.kill(p)
             raise ff.Cancelled()
         b = p.stdout.read(fs * 500)
         if not b:

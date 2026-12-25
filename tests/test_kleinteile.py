@@ -270,7 +270,7 @@ class Browser(Fall):
     def test_suche(self):
         os.makedirs(self.path("Filme", "Tief"))
         open(self.path("Filme", "Tief", "The.Hit.Man.1991.mkv"), "w").close()
-        r = self.ask("search?q=hit%20man&path=" + urllib.request.pathname2url(self.path("Filme")))[1]
+        r = self.ask("search?q=hit%20man&path=" + urllib.parse.quote(self.path("Filme")))[1]
         self.assertEqual([(f["name"], f["where"]) for f in r["files"]], [("The.Hit.Man.1991.mkv", "Tief")])
 
     def test_ungueltige_auftraege(self):

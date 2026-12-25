@@ -301,7 +301,7 @@ class MediaPlayer:
         p, self._proc = self._proc, None
         if p is not None and p.poll() is None:
             try:
-                p.kill()
+                ff.kill(p)
             except OSError:
                 pass
         self._next = None
@@ -363,7 +363,7 @@ class MediaPlayer:
             self.err = str(e)
             return -1
         if gen != self._gen:
-            p.kill()
+            ff.kill(p)
             return -1
         self._proc = p
         size = w * h * 3
@@ -389,7 +389,7 @@ class MediaPlayer:
                         continue
         finally:
             if p.poll() is None:
-                p.kill()
+                ff.kill(p)
             try:
                 p.wait(timeout=2)
             except subprocess.TimeoutExpired:

@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 
 import numpy as np
 
@@ -170,6 +171,28 @@ def resample_filter(sr):
     return f"aresample={sr}:filter_size=64:phase_shift=10:cutoff=0.97"
 
 
+def kill(p):
+    """Programm sofort beenden. Chocolatey und Scoop starten ffmpeg über ein Zwischenprogramm: Unter Windows muss deshalb alles mit weg, was
+    daraus entstanden ist, sonst läuft das echte ffmpeg weiter und hält seine Dateien fest."""
+    if sys.platform == "win32" and p.poll() is None:
+        try:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True, check=False, timeout=10, **_POPEN_KW)
+        except (OSError, subprocess.SubprocessError) as e:
+            dbg(f"[Beenden] taskkill: {e}")
+    if p.poll() is None:
+        p.kill()
+
+
+def remove_tree(path):
+    """Zwischenordner löschen. Windows gibt eine Datei manchmal erst kurz nach dem Ende eines Programms frei (auch der Virenscanner schaut hinein)."""
+    for wait in (0, 0.2, 0.5, 1, 2):
+        time.sleep(wait)
+        shutil.rmtree(path, ignore_errors=True)
+        if not os.path.isdir(path) or sys.platform != "win32":
+            return
+    dbg(f"[Aufräumen] nicht gelöscht: {path} ({', '.join(f for _, _, fs in os.walk(path) for f in fs)})")
+
+
 def run(cmd, check=True):
     import time as _t
     t0 = _t.time()
@@ -195,7 +218,7 @@ def run_progress(cmd, duration, progress):
                      daemon=True).start()
     for line in p.stdout:
         if CANCEL.is_set():
-            p.kill()
+            kill(p)
             p.wait()                # erst danach ist die unfertige Datei frei und lässt sich löschen
             raise Cancelled()
         line = line.decode("utf-8", "replace").strip()
@@ -459,7 +482,7 @@ class PCMStream:
 
     def close(self):
         try:
-            self.p.kill()
+            kill(self.p)
         except Exception:
             pass
         try:

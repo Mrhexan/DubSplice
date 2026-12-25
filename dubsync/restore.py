@@ -118,7 +118,7 @@ def declip(path, rel, info, out, pre=(), progress=None):
     finally:
         src.close()
         if w.poll() is None:
-            w.kill()
+            ff.kill(w)
             w.wait()
     return hits * 10.0
 
@@ -174,7 +174,7 @@ def clean(path, rel, info, out, level, pre=(), progress=None):
     finally:
         src.close()
         if w.poll() is None:
-            w.kill()
+            ff.kill(w)
             w.wait()
     return end
 

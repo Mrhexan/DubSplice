@@ -195,7 +195,7 @@ class WhisperCpp:
             log = []
             for line in p.stdout:
                 if ff.CANCEL.is_set():
-                    p.kill()
+                    ff.kill(p)
                     raise ff.Cancelled()
                 t = line.decode("utf-8", "replace").rstrip()
                 log.append(t)

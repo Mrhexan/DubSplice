@@ -150,6 +150,11 @@ class Technik(Fall):
         ffm(r, l, "falsch.mka")
         self.assertIs(DO._swapped(self.path("gut.mka"), 0, 1, 60.0, 0.0), False)
         self.assertIs(DO._swapped(self.path("falsch.mka"), 0, 1, 60.0, 0.0), True)
+        v = -v                                   # nur umgepolt ist nicht vertauscht (Lifepod), vertauscht und umgepolt schon
+        ffm(-l, -r, "gepolt.mka")
+        ffm(-r, -l, "beides.mka")
+        self.assertIs(DO._swapped(self.path("gepolt.mka"), 0, 1, 60.0, 0.0), False)
+        self.assertIs(DO._swapped(self.path("beides.mka"), 0, 1, 60.0, 0.0), True)
 
     def test_spektrogramm(self):
         from dubsync import spectrum as SX

@@ -56,7 +56,7 @@ def run_job(job: Job, log, progress, debug=None, ask=None, review=None):
                 ff.dbg(f"[Aufräumen] {os.path.basename(f_)} nicht gelöscht: {e}")
         ff.AUDIO_CACHE.clear()
         if getattr(job, "_tmp", None):             # auch nach Abbruch oder Fehler bleibt nichts Unfertiges liegen
-            shutil.rmtree(job._tmp, ignore_errors=True)
+            ff.remove_tree(job._tmp)
         ff.set_debug(None)
         if job.debug and dbg_lines:
             try:
@@ -755,7 +755,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                            fmt=fmt, layout=layout, sr=SR, bitrate=bitrate, res=res, segs=segs, warns=warns,
                            previews=prev_files, out=final, n_out=n_out, n_forced=n_forced,
                            secs=time.time() - t_start, report_dir=job.out_dir))
-    shutil.rmtree(tmp, ignore_errors=True)
+    ff.remove_tree(tmp)
     for x_ in DG.lines(res["diagnose"]):
         log(x_)
     if warns:

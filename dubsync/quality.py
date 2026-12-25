@@ -37,7 +37,7 @@ def _whole(path, rel):
                     raise ff.Cancelled() from None
     finally:
         if p.poll() is None:
-            p.kill()
+            ff.kill(p)
             p.wait()
 
     def last(pat):

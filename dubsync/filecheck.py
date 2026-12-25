@@ -59,7 +59,7 @@ def scan(path, progress=None):
             cnt += 1
             if cnt % 20000 == 0:
                 if ff.CANCEL.is_set():
-                    p.kill()
+                    ff.kill(p)
                     raise ff.Cancelled()
             d = {}
             for kv in raw.decode("ascii", "replace").strip().split("|"):

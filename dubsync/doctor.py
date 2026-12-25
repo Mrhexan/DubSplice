@@ -533,22 +533,25 @@ def clip(path, rel, t, length=10.0, shift=0.0, ch=None):
 
 
 def _swapped(path, dub, orig, dur, shift):
-    """Sind links und rechts gegenüber dem Original vertauscht? Verglichen wird, was nur auf einer Seite liegt. True, False oder None."""
+    """Sind links und rechts gegenüber dem Original vertauscht? Verglichen wird, was nur auf einer Seite liegt. True, False oder None.
+    Eine umgepolte Spur sieht dort genauso aus. Deshalb zählt nur, ob die Seiten anders herum liegen als die Mitte."""
     got = []
     for t in np.linspace(0.08, 0.9, 24) * dur:
         a, b = QL._piece(path, orig, 2, t), QL._piece(path, dub, 2, max(0.0, t + shift))
         if a is None or b is None:
             continue
         n = min(len(a), len(b))
-        x, y = (a[:n, 0] - a[:n, 1])[::6], (b[:n, 0] - b[:n, 1])[::6]
-        if min(x.std(), y.std()) < 1e-4:
+        cs = []
+        for sg in (-1, 1):                  # Seiten (links minus rechts), dann Mitte
+            x, y = (a[:n, 0] + sg * a[:n, 1])[::6], (b[:n, 0] + sg * b[:n, 1])[::6]
+            N = 1 << int(np.ceil(np.log2(2 * len(x))))
+            c = np.fft.irfft(np.fft.rfft(y, N) * np.conj(np.fft.rfft(x, N)), N)
+            cs.append(np.concatenate([c[-800:], c[:801]]) / (np.linalg.norm(x) * np.linalg.norm(y) + 1e-9) if min(x.std(), y.std()) >= 1e-4 else None)
+        if cs[0] is None or cs[1] is None:
             continue
-        N = 1 << int(np.ceil(np.log2(2 * len(x))))
-        c = np.fft.irfft(np.fft.rfft(y, N) * np.conj(np.fft.rfft(x, N)), N)
-        c = np.concatenate([c[-800:], c[:801]]) / (np.linalg.norm(x) * np.linalg.norm(y) + 1e-9)
-        k = int(np.abs(c).argmax())
-        if abs(c[k]) > 0.25:
-            got.append(np.sign(c[k]))
+        k = int(np.abs(cs[0]).argmax())
+        if abs(cs[0][k]) > 0.25 and abs(cs[1][k]) > 0.1:
+            got.append(np.sign(cs[0][k] * cs[1][k]))
     return None if len(got) < 6 else float(np.mean(got)) < -0.6
 
 

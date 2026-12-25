@@ -97,7 +97,7 @@ def track_loudness(path, a_rel, pre=()):
                     raise ff.Cancelled() from None
     finally:
         if p.poll() is None:
-            p.kill()
+            ff.kill(p)
             p.wait()
 
 
@@ -117,5 +117,5 @@ class Meter:
 
     def close(self):
         if self.p.poll() is None:
-            self.p.kill()
+            ff.kill(self.p)
             self.p.wait()

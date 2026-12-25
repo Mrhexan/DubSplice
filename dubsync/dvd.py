@@ -399,7 +399,7 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None):
             os.replace(tmp, out)
         finally:
             if p.poll() is None:
-                p.kill()
+                ff.kill(p)
                 p.wait()
             if os.path.exists(tmp):
                 os.remove(tmp)
