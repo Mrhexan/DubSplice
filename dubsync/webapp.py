@@ -94,6 +94,45 @@ def _coarse(res):
     return [sum(1 for p in plan if not p.get("n_anchor") and not p.get("by_picture")), len(plan)]
 
 
+def _trust(plan, s):
+    """Woher die Lage eines Stücks stammt: sound (am Ton gemessen), sentence (Satz zugeordnet), picture (am Bild), near (von Nachbarn übernommen oder geschätzt), own, room"""
+    if s["src"] != "de" or s.get("alt"):
+        return None
+    if s.get("room"):
+        return "room"
+    if s.get("anchor") or s.get("manual") or s.get("edited_src"):
+        return "own"
+    hit = [(min(s["b"], p["end"]) - max(s["a"], p["start"]), p) for p in plan if p["end"] > s["a"] and p["start"] < s["b"] and abs((p.get("d_fine") or p["d"]) - s["d"]) < 0.06]
+    if not hit:
+        return "near"
+    p = max(hit, key=lambda x: x[0])[1]
+    return "sound" if p.get("n_anchor") else "sentence" if p.get("by_sentence") else "near" if p.get("by_near") or not p.get("by_picture") else "picture"
+
+
+def _follow(plan, segs, a, b, old, new, far=120.0):
+    """Von Hand verschoben wurde a..b von old auf new. Welche ungemessenen Stücke daneben rücken mit? [(von, bis, Versatz)]
+    Es geht nach beiden Seiten weiter, bis ein gemessenes Stück, ein großer Sprung oder ein längerer Einsatz der Referenz kommt."""
+    out, by = [], new - old
+    if abs(by) < 0.005 or abs(by) > 3:              # so weit weg ist es eine andere Stelle, keine Korrektur
+        return out
+    for left, ss in ((True, [s for s in reversed(segs) if s["a"] < a]), (False, [s for s in segs if s["b"] > b])):
+        last = old
+        for s in ss:
+            lo, hi = (s["a"], min(s["b"], a)) if left else (max(s["a"], b), s["b"])
+            if s["src"] != "de":
+                if s["b"] - s["a"] > 2:
+                    break
+                continue
+            if s.get("room"):
+                continue
+            if _trust(plan, s) not in ("near", "picture") or abs(s["d"] - last) > 0.6 or max(a - hi, lo - b) > far:
+                break
+            last = s["d"]
+            if hi - lo >= 0.3:
+                out.append((round(lo, 3), round(hi, 3), round(s["d"] + by, 4)))
+    return sorted(out)
+
+
 # ---------------------------------------------------------------------------- Dateien
 def _stamp(path):
     st = os.stat(path)
@@ -1458,7 +1497,7 @@ class Queue:
         return dict(mine=Queue._mine(d), chapters=d.get("chapters") or [], songs=[[round(a, 1), round(b, 1)] for a, b in d["res"].get("songs") or []], said=d["res"].get("answers") or [], picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
                     anchors=[dict(a=a, b=b, d=x) for a, b, x in d.get("_anchors") or []],
                     can_anchor=bool(getattr(hold, "sound", None) and d["frames"].get("en_video")),
-                    pieces=[dict(src="alt" if s.get("alt") else s["src"], a=round(s["a"], 2), b=round(s["b"], 2), d=round(s["d"], 3) if s["src"] == "de" else None, gain=round(s.get("gain", 0.0), 1), own=bool(s.get("manual")))
+                    pieces=[dict(trust=_trust(d["res"].get("plan") or [], s), src="alt" if s.get("alt") else s["src"], a=round(s["a"], 2), b=round(s["b"], 2), d=round(s["d"], 3) if s["src"] == "de" else None, gain=round(s.get("gain", 0.0), 1), own=bool(s.get("manual")))
                             for s in segs], undo=len(d.get("_undo") or []), small=[round(s["b"] - s["a"], 2) for i, s in enumerate(segs) if ED.is_small(segs, i, 30.0, d["res"].get("G_dur"))],
                     dur=d["res"]["E_dur"], segs=_seg_view(segs), spots=sorted(spots, key=lambda s: s["t"]), light=col, why=why, cuts=cuts,
                     second=bool(d.get("second")),
@@ -1709,11 +1748,15 @@ class Queue:
         with self.review_lock:
             d, hold, a, b = self._anchor_data(q)
             x = self._anchor_offset(d, a, b, q.get("d"))
+            more = []
+            if q.get("around"):
+                more = [(u, w, y) for u, w, y in _follow(d["res"].get("plan") or [], d["segs"], a, b, self._offset_at(d["segs"], (a + b) / 2), x) if u + y >= 0 and w + y <= d["res"]["G_dur"]]
             self._remember(d)
-            # Überschneidet sich die neue Zuordnung mit einer früheren, gilt dort die neue
-            d["_anchors"] = [k for k in d.get("_anchors") or [] if k[1] <= a or k[0] >= b] + [(a, b, x)]
-            d["_edits"] = (d.get("_edits") or []) + [("anchor", a, b, x)]
-            self._anchor_audio(d, hold.sound[1], a, b, x)
+            for a, b, x in [(a, b, x), *more]:
+                # Überschneidet sich die neue Zuordnung mit einer früheren, gilt dort die neue
+                d["_anchors"] = [k for k in d.get("_anchors") or [] if k[1] <= a or k[0] >= b] + [(a, b, x)]
+                d["_edits"] = (d.get("_edits") or []) + [("anchor", a, b, x)]
+                self._anchor_audio(d, hold.sound[1], a, b, x)
             return self._anchor_done(d)
 
     def lane(self, q):

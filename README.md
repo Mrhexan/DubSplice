@@ -153,7 +153,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 
 - Schreibt FLAC, AC3, E-AC3, DTS, AAC, Opus, MP3 oder WAV in Stereo, 5.1 oder 7.1, oder eine fertige MKV
 - Übernimmt AC3, E-AC3 und DTS unverändert, wenn nichts geschnitten werden muss
-- Gleicht eingefügte Stellen in Lautstärke und Klangfarbe an ihre Umgebung an, bei stark rauschenden Aufnahmen auch im Rauschen. Der übrige Ton bleibt unberührt. Sehr kurze Einsätze werden zu ruhigem Ton der eigenen Aufnahme statt zu einem ständigen Sprachwechsel
+- Gleicht eingefügte Stellen in Lautstärke und Klangfarbe an ihre Umgebung an, bei stark rauschenden Aufnahmen auch im Rauschen. Der übrige Ton bleibt unberührt. Sehr kurze Einsätze werden durch ruhigen Ton der eigenen Aufnahme ersetzt, statt ständig die Sprache zu wechseln
 - Hebt auf Wunsch die ganze Spur an: so laut wie das Original, auf −23 LUFS oder so weit es ohne Übersteuern geht. Seltene Spitzen fängt ein Limiter ab
 - Hebt auf Wunsch leise Dialoge an, für den Abend auch mit zurückgenommenen lauten Stellen
 - Rekonstruiert auf Wunsch übersteuerte, abgeschnittene Spitzen
@@ -177,7 +177,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Vergleicht am Schluss, wann im Original und in der neuen Spur gesprochen wird, und meldet Sätze, die in der neuen Spur fehlen
 - Liest die fertige Datei noch einmal ein und prüft Spuren, Länge, Synchronität und Zeitstempel
 - Fasst alles Auffällige zu einer Diagnose zusammen: was es ist, woran es liegt, was zu tun ist. Auch Fehlermeldungen von ffmpeg werden erklärt
-- Zeitleiste im Browser: beide Fassungen übereinander, hineinzoomen, anhören. Je Bereich Quelle und Lautstärke ändern oder eine andere Stelle suchen, jede Änderung lässt sich zurücknehmen
+- Zeitleiste im Browser: beide Fassungen übereinander, hineinzoomen, anhören. Je Bereich Quelle und Lautstärke ändern oder eine andere Stelle suchen, jede Änderung lässt sich zurücknehmen. Ein Streifen zeigt, was nicht gemessen, sondern nur übernommen ist, ein Knopf springt von einer solchen Stelle zur nächsten
 - Nimmt kurze Einfügungen des Originals auf einmal zurück oder lässt sie von vornherein weg
 - Betriebsart „Keine Schnitte“ für gleich geschnittene Fassungen: gleicht nur Tempo und Beginn an, etwa dreimal so schnell
 - Merkt sich zu jedem Befund Stand und Notiz (offen, erledigt, später, kein Fehler) und zeigt beim nächsten Prüfen, was neu und was behoben ist

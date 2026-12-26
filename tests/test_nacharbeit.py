@@ -144,6 +144,25 @@ class Kontrolle(Fall):
         self.assertEqual([self.tones(q.sound(20, w)) for w in ("new", "ref", "adj", "both")], [[500.0], [300.0], [500.0], [300.0, 500.0]])
         self.assertEqual(self.tones(q.sound(80)), [300.0])
 
+    def test_woher_die_lage_stammt(self):
+        """Gemessen, nach dem Bild, von Nachbarn übernommen oder selbst festgelegt: Die Zeitleiste zeigt, wo sich das Anhören lohnt."""
+        P = lambda a, b, d, **k: dict(start=a, end=b, d=d, d_fine=d, **k)
+        plan = [P(0, 10, 1.0, n_anchor=4, by_picture=True), P(10, 20, 2.0, by_picture=True), P(20, 30, 3.0, by_picture=True, by_near=True), P(30, 40, 4.0, by_sentence=True), P(40, 50, 5.0)]
+        S = lambda a, b, d, **k: dict(src="de", a=a, b=b, d=d, **k)
+        segs = [S(0, 10, 1.0), S(10, 20, 2.0), S(20, 30, 3.0), S(30, 40, 4.0), S(40, 50, 5.0), S(0, 10, 9.0), S(0, 10, 1.0, manual=True), S(0, 1, 7.0, room=True), dict(src="en", a=0, b=1)]
+        self.assertEqual([WA._trust(plan, s) for s in segs], ["sound", "picture", "near", "sentence", "near", "near", "own", "room", None])
+        self.assertEqual(WA.Queue._review_view(self.queue().review)["pieces"][0]["trust"], "near")
+
+    def test_korrektur_nimmt_ungemessene_nachbarn_mit(self):
+        P = lambda a, b, d, **k: dict(start=a, end=b, d=d, d_fine=d, **k)
+        plan = [P(0, 10, 1.0, n_anchor=4), P(10, 20, 1.1, by_picture=True), P(20, 40, 1.2, by_picture=True, by_near=True), P(41, 50, 1.3, by_picture=True), P(60, 70, 1.3, by_picture=True)]
+        S = lambda a, b, d, **k: dict(src="de", a=float(a), b=float(b), d=d, **k)
+        en = lambda a, b: dict(src="en", a=float(a), b=float(b), d=0.0)
+        segs = [S(0, 10, 1.0), S(10, 20, 1.1), S(20, 40, 1.2), en(40, 41), S(41, 50, 1.3), en(50, 60), S(60, 70, 1.3)]
+        # 25 bis 30 s wird 0,2 s verschoben: Gemessenes und alles hinter dem langen Einsatz bleibt
+        self.assertEqual(WA._follow(plan, segs, 25.0, 30.0, 1.2, 1.4), [(10.0, 20.0, 1.3), (20.0, 25.0, 1.4), (30.0, 40.0, 1.4), (41.0, 50.0, 1.5)])
+        self.assertEqual(WA._follow(plan, segs, 25.0, 30.0, 1.2, 9.0), [])              # eine andere Stelle, keine Korrektur
+
     def test_gewicht_und_sicherheit(self):
         s = {x["t"]: x for x in WA.Queue._review_view(self.queue().review)["spots"]}
         self.assertGreater(s[44.0]["w"], s[60.5]["w"])

@@ -524,7 +524,7 @@ def _confirm_by_sound(res, sound, log):
         t = (p["start"] + p["end"]) / 2
         near = [d for u, d in moves if abs(u - t) < SOUND_NEAR and abs(d) < SOUND_WIDE / 2]
         if len(near) >= 3 and abs(np.median(near)) >= 0.02:
-            p["d_fine"] += float(np.median(near))
+            p.update(d_fine=p["d_fine"] + float(np.median(near)), by_near=True)
             fixed.append(abs(np.median(near)) * 1000)
             ff.dbg(f"[Tonkontrolle] {p['start']:.1f}–{p['end']:.1f} s: ohne Messung, wie ringsum {np.median(near) * 1000:+.0f} ms")
     if fixed:

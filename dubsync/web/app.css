@@ -273,6 +273,7 @@ pre { background: var(--sheet); border-radius: 4px; padding: 1rem; margin: 0; ma
 .ticks .end { transform: translateX(-100%); border-left: 0; border-right: 1px solid var(--ink); padding: .3rem .35rem 0 0; }
 .tl-now { position: absolute; top: .4rem; right: .5rem; padding: .1rem .45rem; background: var(--sheet); color: var(--ink); font-size: .8125rem; font-variant-numeric: tabular-nums; pointer-events: none; }
 .tl-sel { fill: var(--sig); opacity: .28; } .tl-own { fill: var(--sig); }
+.tl-near { fill: var(--sig); opacity: .85; } .tl-picture { fill: #b9bec3; }
 .tl-check { fill: none; stroke: var(--sig); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
 .tlbox > :not(summary) { margin-top: .75rem; } .tlbox .row input { width: 7rem; }
 .quick input[type=number] { width: 5rem; }

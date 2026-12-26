@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (167) | 139 | 0 | 28 | – |
+| Teil M, als Nächstes (167) | 140 | 0 | 27 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 28 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 27 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -574,7 +574,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Fester Versatz zwischen Ton und Bild auch bei schwach vergleichbarem Ton erkennen | Implementiert | refine.py _confirm_by_sound; Test: tests/test_sync.py | Eine Gegenprobe an falschen Stellen ersetzt die starre Grenze von 50 %. Stücke ohne eigene Messung folgen ihren Nachbarn | hoch |
 | Kurze Original-Einsätze zusammenfassen oder weglassen, wenn dort nur Geräusche sind | Implementiert | losses.py bridge; Test: tests/test_takes.py | Bis 1 s, mit ruhigem Ton der eigenen Aufnahme. Bei Musik, einzelnen Geräuschen und ganzen Wörtern bleibt das Original. An zwei Filmen: 286 auf 161 und 79 auf 47 Einsätze | hoch |
 | Quelle prüfen: Liegt ihr Ton neben ihrem eigenen Bild? Sagen, welche Fassung vermutlich falsch liegt | Implementiert | avsync.py; Test: tests/test_diagnose.py | Nennt den Unterschied und, wenn beide Quellen klar messbar sind, welche falsch liegt. Ausgerichtet wird immer nach dem Originalton der Referenz | hoch |
-| In der Zeitleiste zeigen, was am Ton gemessen, vom Bild abgeleitet oder von Nachbarn übernommen ist | Nicht implementiert | – | Nur die unsicheren Stellen anhören. Neu aufgenommen am 26.12.2026 | hoch |
+| In der Zeitleiste zeigen, was am Ton gemessen, vom Bild abgeleitet oder von Nachbarn übernommen ist | Implementiert | webapp.py _trust, web/app.js timeline; Test: tests/test_nacharbeit.py | Streifen in der Mitte und Knopf „Nächste ungemessene Stelle“. Bei Projekten von früher fehlt die Angabe „von Nachbarn übernommen“ | hoch |
 | Von Hand gesetzte Stelle strahlt aus: Unsichere Nachbarstücke rücken mit | Nicht implementiert | – | Eine Korrektur statt vieler. Neu aufgenommen am 26.12.2026 | hoch |
 | Nach einem Update nur die geänderten Schritte neu rechnen | Nicht implementiert | – | Heute läuft der ganze Film neu. Neu aufgenommen am 26.12.2026 | hoch |
 | Nur die Tonspur im fertigen Film austauschen, statt die ganze Datei neu daneben zu schreiben | Nicht implementiert | – | Spart Platz und Zeit. Neu aufgenommen am 26.12.2026 | mittel |

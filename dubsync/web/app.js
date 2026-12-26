@@ -902,13 +902,14 @@ function drawCuts(p) {
 }
 // ---- Zeitleiste: beide Fassungen übereinander, zum Hineinzoomen. Klick setzt die Stelle, Ziehen wählt einen Bereich
 let tl = null;
+const TRUST = { sound: "am Ton gemessen", sentence: "nach den Sätzen zugeordnet", picture: "nach dem Bild gelegt, am Ton nicht messbar", near: "nicht gemessen, von Nachbarstellen übernommen", own: "von dir festgelegt", room: "ruhiger Ton der Aufnahme als Überbrückung" };
 const pieceAt = (v, t) => v.pieces.find(s => t >= s.a && t < s.b) || v.pieces.at(-1);
 // Was geschah mit diesem Stück?
 function pieceText(p, t) {
   const v = p.view, s = pieceAt(v, t), i = v.pieces.indexOf(s), before = v.pieces.slice(0, i).reverse().find(x => x.d !== null);
   const name = { de: v.adj_name, alt: `${v.adj_name} aus der zweiten Fassung`, en: v.ref_name, sil: "Stille" }[s.src], ms = before && s.d !== null ? Math.round((s.d - before.d) * 1000) : 0;
   return [`Stück ${clock(s.a, true)} bis ${clock(s.b, true)}: ${name}`, ms ? `${Math.abs(ms) >= 1000 ? (Math.abs(ms) / 1000).toFixed(2).replace(".", ",") + " s" : Math.abs(ms) + " ms"} ${ms > 0 ? "später" : "früher"} aus der Aufnahme als davor` : "",
-    s.gain ? `${Math.abs(s.gain).toFixed(1).replace(".", ",")} dB ${s.gain > 0 ? "lauter" : "leiser"}` : "", s.own ? "von Hand geändert" : ""].filter(Boolean).join(", ") + ".";
+    s.gain ? `${Math.abs(s.gain).toFixed(1).replace(".", ",")} dB ${s.gain > 0 ? "lauter" : "leiser"}` : "", s.own ? "von Hand geändert" : "", s.trust ? TRUST[s.trust] : ""].filter(Boolean).join(", ") + ".";
 }
 // Zeitskala unter einer Wellenform oder Schnittliste: passende runde Schritte, bei starkem Zoom bis auf Zehntelsekunden
 function scale(box, a, b) {
@@ -934,6 +935,7 @@ function timeline(p) {
   const from = h("input", { type: "text", size: 9, "aria-label": "Bereich von" }), to = h("input", { type: "text", size: 9, "aria-label": "Bereich bis" });
   const mark = () => {
     over.replaceChildren();
+    for (const s of v.pieces) if (["near", "picture"].includes(s.trust) && s.b > tl.a && s.a < tl.b) over.append(el("rect", { x: X(s.a), width: Math.max(1, X(s.b) - X(s.a)), y: 72, height: s.trust === "near" ? 7 : 3, class: "tl-" + s.trust }));
     for (const c of v.checks) if (c.b > tl.a && c.a < tl.b) over.append(el("rect", { x: X(c.a), width: Math.max(3, X(c.b) - X(c.a)), y: 1, height: 148, class: "tl-check" }));
     for (const k of v.anchors) if (k.b > tl.a && k.a < tl.b) over.append(el("rect", { x: X(k.a), width: Math.max(3, X(k.b) - X(k.a)), y: 146, height: 4, class: "tl-own" }));
     if (tl.sel) over.append(el("rect", { x: X(tl.sel[0]), width: Math.max(1, X(tl.sel[1]) - X(tl.sel[0])), y: 0, height: 150, class: "tl-sel" }));
@@ -993,12 +995,15 @@ function timeline(p) {
   const acts = [change(v.ref_name, { what: "src", src: "en" }), change(v.adj_name, { what: "src", src: "de" }), change("Stille", { what: "src", src: "sil" }), change("1 dB leiser", { what: "gain", db: -1 }), change("1 dB lauter", { what: "gain", db: 1 }),
     change("3 dB leiser", { what: "gain", db: -3 }), change("3 dB lauter", { what: "gain", db: 3 })];
   const about = h("p", { role: "status" });
+  const guess = v.pieces.filter(s => s.trust === "near").reduce((l, s) => { const n = l.at(-1); if (n && s.a - n.b < 1) n.b = s.b; else l.push({ a: s.a, b: s.b }); return l; }, []).filter(s => s.b - s.a >= 1);
+  const nextGuess = () => { const s = guess.find(s => s.a > tl.at + .01) || guess[0]; tl.sel = null; tl.at = s.a + .01; view(s.a - 10, Math.min(Math.max(s.b, s.a + 20), s.a + 90) + 10); look(); };
   const other = btn(`Andere Stelle von ${v.adj_name} suchen`, attempt(() => { if (tl.sel[1] - tl.sel[0] > 60) throw new Error("Für die Suche reicht ein Satz: Wähle höchstens eine Minute."); return openAnchor(p, tl.sel[0], tl.sel[1]); }));
   other.hidden = !v.can_anchor;
   const box = h("details", { className: "spot tlbox", open: tl.open || false }, h("summary", {}, "Zeitleiste: hineinzoomen, anhören, Bereiche ändern"),
-    h("p", { className: "soft" }, `Oben ${v.ref_name}, unten ${v.adj_name}. Kräftig ist, was zu hören sein wird. Klicken setzt die Stelle, Ziehen wählt einen Bereich.`), h("div", { className: "tl-wrap" }, svg, ticks, here),
+    h("p", { className: "soft" }, `Oben ${v.ref_name}, unten ${v.adj_name}. Kräftig ist, was zu hören sein wird. Klicken setzt die Stelle, Ziehen wählt einen Bereich. Breiter Streifen in der Mitte: Die Lage ist nicht gemessen, sondern von Nachbarstellen übernommen. Schmaler Streifen: nur nach dem Bild gelegt.`), h("div", { className: "tl-wrap" }, svg, ticks, here),
     h("div", { className: "row" }, btn("−", () => zoom(2), "Verkleinern"), btn("+", () => zoom(.5), "Vergrößern"), btn("◀", () => view(tl.a - (tl.b - tl.a) * .7, tl.b - (tl.b - tl.a) * .7), "Früher"),
       btn("▶", () => view(tl.a + (tl.b - tl.a) * .7, tl.b + (tl.b - tl.a) * .7), "Später"), btn("Ganzer Film", () => view(0, v.dur)), h("label", { className: "row" }, "Gehe zu", goto), btn("Los", jump, "Zu dieser Zeit springen"), range),
+    guess.length ? h("div", { className: "row" }, btn("Nächste ungemessene Stelle", nextGuess), h("span", { className: "soft" }, `${guess.length} Stelle(n), zusammen ${Math.round(guess.reduce((n, s) => n + s.b - s.a, 0) / 60)} min`)) : null,
     h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(e => listen(tl.at, e.currentTarget)) }, "Stelle anhören"), btn("Lesezeichen setzen", () => { if (!rv.marks.some(t => Math.abs(t - tl.at) < .5)) rv.marks.push(tl.at); rv.marks.sort((a, b) => a - b); keepRv(p); drawAttention(p, true); }), h("label", { className: "row" }, "Bereich von", from), h("label", { className: "row" }, "bis", to), btn("Ganzes Stück", () => { const s = pieceAt(v, tl.at); if (s) { tl.sel = [s.a, s.b]; mark(); } }), other), about,
     h("div", { className: "row" }, h("span", {}, "Im Bereich gilt:"), ...acts.slice(0, 3)), h("div", { className: "row" }, h("span", {}, "Lautstärke:"), ...acts.slice(3)), shots);
   box.addEventListener("toggle", () => { tl.open = box.open; if (box.open) { mark(); attempt(load)(); } });
@@ -1016,7 +1021,7 @@ function sentences(p) {
     sl.data = await get("sentences", { at: sl.at, odd: sl.odd ? 1 : "", text: sl.text ? 1 : "" });
     draw();
   });
-  const move = (r, by) => attempt(async () => { p.view = await post("anchor_set", { a: r.a, b: r.b, d: r.d + by }); sl.data = null; drawAttention(p, true); })();
+  const move = (r, by) => attempt(async () => { p.view = await post("anchor_set", { a: r.a, b: r.b, d: r.d + by, around }); sl.data = null; drawAttention(p, true); })();
   const draw = () => {
     const d = sl.data;
     if (!d) return;
@@ -1033,12 +1038,14 @@ function sentences(p) {
   const tick = (key, label) => h("label", { className: "row" }, h("input", { type: "checkbox", checked: sl[key], onchange: e => { sl[key] = e.target.checked; if (key === "odd") sl.at = 0; load(); } }), label);
   const box = h("details", { className: "spot", open: sl.open }, h("summary", {}, "Satzliste: jeden Satz einzeln prüfen und verschieben"),
     h("p", { className: "soft" }, "Verglichen wird, wann in beiden Fassungen jemand zu sprechen beginnt. Kleine Unterschiede sind normal, eine Übersetzung ist selten gleich lang."),
-    h("div", { className: "row" }, tick("odd", "Nur auffällige"), tick("text", "Mit Text"), h("button", { type: "button", onclick: () => turn(-20) }, "Frühere"), h("button", { type: "button", onclick: () => turn(20) }, "Spätere"), said), body);
+    h("div", { className: "row" }, tick("odd", "Nur auffällige"), tick("text", "Mit Text"), takeAlong(), h("button", { type: "button", onclick: () => turn(-20) }, "Frühere"), h("button", { type: "button", onclick: () => turn(20) }, "Spätere"), said), body);
   box.addEventListener("toggle", () => { sl.open = box.open; if (box.open && !sl.data) load(); });
   if (sl.open) sl.data ? draw() : load();
   return box;
 }
 // ---- Von Hand zuordnen: Bild der Referenz mit dem Ton einer anderen Stelle ansehen, vergleichen, übernehmen
+let around = false;
+const takeAlong = () => h("label", { className: "row", title: "Ungemessene Stücke daneben rücken um dieselbe Zeit mit, bis zur nächsten gemessenen Stelle" }, h("input", { type: "checkbox", checked: around, onchange: e => { around = e.target.checked; } }), "Ungemessene Stücke daneben mitnehmen");
 let anc = null, ancNo = 0, ancUrl = null;
 const parseClock = s => s.trim().replace(",", ".").split(":").reduce((n, x) => n * 60 + Number(x), 0);
 const WHY = { now: "Wie jetzt", speech: "Gleicher Sprechrhythmus", picture: "Gleiches Bild", meaning: "Gleiche Bedeutung", own: "Eigene Einstellung" };
@@ -1105,8 +1112,8 @@ function fillAnchor(p) {
           ...[[.04, "1 Bild"], [.1, "0,1 s"], [1, "1 s"]].map(([x, t]) => h("button", { type: "button", onclick: () => nudge(-x) }, `Ton ${t} später`)))),
       h("div", { className: "field" }, video, note, h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: attempt(async () => {
         const { a, b } = anc, q = rv?.asked;
-        p.view = await post("anchor_set", { a, b, d: cur.d }); anc = null;
-        if (q && q.t >= a - 2 && q.t <= b + 2) { rv.asked = null; decide(p, q, "anchor", { a, b }); } else drawAttention(p, true); }) }, "Diese Stelle nehmen"),
+        p.view = await post("anchor_set", { a, b, d: cur.d, around }); anc = null;
+        if (q && q.t >= a - 2 && q.t <= b + 2) { rv.asked = null; decide(p, q, "anchor", { a, b }); } else drawAttention(p, true); }) }, "Diese Stelle nehmen"), takeAlong(),
         h("button", { type: "button", className: "quiet", onclick: () => { anc = null; ancNo++; fillAnchor(p); } }, "Schließen")))));
   if (cur) show();
 }
