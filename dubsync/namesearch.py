@@ -611,6 +611,8 @@ def wiki_search(lang, query, kind=None):
     return out
 
 
+FILM_LANGS = {"Q1860": "en", "Q7976": "en", "Q188": "de", "Q150": "fr", "Q652": "it", "Q1321": "es", "Q7850": "zh", "Q9186": "zh", "Q9192": "zh", "Q727694": "zh", "Q5287": "ja", "Q9176": "ko", "Q7737": "ru", "Q809": "pl", "Q5146": "pt",
+              "Q7411": "nl", "Q9027": "sv", "Q9035": "da", "Q9043": "nb", "Q1412": "fi", "Q9056": "cs", "Q9067": "hu", "Q256": "tr", "Q9129": "el", "Q1568": "hi", "Q13955": "ar", "Q9288": "he", "Q9217": "th"}
 FILM_CLASSES = {"Q11424", "Q506240", "Q24862", "Q202866", "Q24856", "Q226730", "Q130232", "Q157443", "Q188473", "Q200092", "Q959790", "Q93204", "Q20650540", "Q18011172"}
 
 
@@ -636,9 +638,11 @@ def wikidata_search(query):
             continue
         years = [int(m[1]) for v in val("P577") if isinstance(v, dict) and (m := re.match(r"\+(\d{4})", v.get("time", "")))]
         mins = next((float(v["amount"]) for v in val("P2047") if isinstance(v, dict) and str(v.get("unit", "")).endswith("Q7727")), None)
+        spoken = [v.get("id") for v in val("P364") if isinstance(v, dict)]
+        lang = FILM_LANGS.get(spoken[0]) if len(spoken) == 1 else None         # bei mehreren steht nicht fest, welche die erste ist
         orig = next((v["text"] for v in val("P1476") if isinstance(v, dict) and v.get("text")), name.get("en") or title)
         known = {k: v[0] for k, v in (("IMDB", val("P345")), ("TMDB", val("P4947"))) if v and isinstance(v[0], str)}
-        out.append(Candidate("Wikidata", re.sub(r"\s*\((?:Film|\d{4}|film).*\)$", "", title), min(years) if years else None, "movie", i, known, f"https://www.wikidata.org/wiki/{i}", dict(mins=mins, orig=orig)))
+        out.append(Candidate("Wikidata", re.sub(r"\s*\((?:Film|\d{4}|film).*\)$", "", title), min(years) if years else None, "movie", i, known, f"https://www.wikidata.org/wiki/{i}", dict(mins=mins, orig=orig, lang=lang)))
     return out
 
 

@@ -12,7 +12,7 @@ from .version import VERSION
 FILE = "pruefsatz.json"
 WORSE = 0.5                     # Prozentpunkte: ab hier gilt ein Film als schlechter
 MOST = 30
-PARTS = ("align", "analysis", "anchor", "assemble", "checks", "control", "cutlist", "edits", "ff", "jobs", "losses", "meaning", "pipeline", "refine", "track", "transitions", "video")
+PARTS = ("align", "analysis", "anchor", "assemble", "checks", "control", "cutlist", "edits", "ff", "jobs", "losses", "meaning", "pipeline", "refine", "takes", "track", "transitions", "video")
 
 
 def stamp():
@@ -39,12 +39,24 @@ def add(hid):
         raise ValueError("Diesen Film gibt es im Verlauf nicht.")
     if not e["has_project"]:
         raise ValueError("Zu diesem Film gibt es keine Projektdatei, ohne sie lässt er sich nicht nachrechnen.")
+    _put(hid, os.path.basename(e["output"]), e["project"])
+
+
+def add_project(path):
+    """Eine Projektdatei aufnehmen, auch wenn der Film nicht im Verlauf steht"""
+    path = os.path.abspath(path)
+    if not os.path.isfile(path):
+        raise ValueError("Diese Projektdatei gibt es nicht.")
+    _put(hashlib.sha1(os.path.normcase(path).encode()).hexdigest()[:12], os.path.basename(path)[:-len(".dubsync.json")], path)
+
+
+def _put(hid, name, project):
     have = members()
-    if any(x["id"] == hid for x in have):
+    if any(x["id"] == hid or x["project"] == project for x in have):
         return
     if len(have) >= MOST:
         raise ValueError(f"Mehr als {MOST} Filme sind nicht sinnvoll, das Nachrechnen dauert sonst zu lange.")
-    ST._write(FILE, [*have, dict(id=hid, name=os.path.basename(e["output"]), project=e["project"])])
+    ST._write(FILE, [*have, dict(id=hid, name=name, project=project)])
 
 
 def drop(hid):

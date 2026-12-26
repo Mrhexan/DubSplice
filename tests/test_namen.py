@@ -128,6 +128,85 @@ class Namen(Fall):
         self.assertEqual(q.tidy_do(dict(undo=r["batch"])), dict(done=2, failed=[]))
         self.assertTrue(os.path.exists(a["path"]) and os.path.exists(b["path"]))
 
+    def test_bild_zum_film(self):
+        """Cover aus der Datei, auf Wunsch das Plakat von TMDB, sonst ein Standbild. Ohne Einschalten oder Schlüssel geht nichts ins Netz."""
+        import json
+        from dubsync import poster as PO
+        film, pj = self.path("film.mkv"), self.path("film.dubsync.json")
+        ffmpeg("-f", "lavfi", "-i", "color=c=red:s=160x120:r=5:d=4,pad=160:180:0:30:black", "-c:v", "libx264", film)
+        with open(pj, "w", encoding="utf-8") as g:
+            json.dump(dict(job=dict(en_path=film, de_path=film, mkv_ids=[["IMDB", "tt0098508"]])), g)
+        e, asked = dict(output=film, project=pj, dur=4.0), []
+        self.assertEqual(PO.film_id(e), "tt0098508")
+        with mock.patch.object(PO, "from_tmdb", side_effect=AssertionError("ungefragt")):
+            pic = PO.picture(e)                                                     # Standbild, ohne die schwarzen Balken
+            self.assertEqual(PO.picture(e, "", True), pic)
+            self.assertEqual(PO.picture(e, "schluessel", False), pic)
+        with open(self.path("s.jpg"), "wb") as g:
+            g.write(pic)
+        self.assertAlmostEqual(PO.ff.probe(self.path("s.jpg"))["video"][0]["width"] / 360, 160 / 120, delta=0.05)
+        with mock.patch.object(PO, "from_tmdb", lambda i, key: asked.append((i, key))):
+            PO.picture(e, "schluessel", True), PO.picture(e, "schluessel", True)     # nichts gefunden: erst nach einem Monat wieder
+        self.assertEqual(asked, [("tt0098508", "schluessel")])
+        os.remove(PO._file(film, ".keins"))
+        with mock.patch.object(PO, "from_tmdb", return_value=b"\xff\xd8plakat"):
+            self.assertEqual(PO.picture(e, "schluessel", True), b"\xff\xd8plakat")
+        self.assertEqual(PO.picture(e), b"\xff\xd8plakat")                          # liegt danach auf dem Rechner
+        ffmpeg("-f", "lavfi", "-i", "color=c=blue:s=60x90", "-frames:v", "1", self.path("cover.png"))
+        ffmpeg("-i", film, "-i", self.path("cover.png"), "-map", "0", "-map", "1", "-c", "copy", "-disposition:v:1", "attached_pic", self.path("mit.mp4"))
+        x = PO.cover(self.path("mit.mp4"))
+        self.assertEqual(x[:2], b"\xff\xd8")
+        with mock.patch.object(N, "_tmdb", return_value=dict(movie_results=[dict(poster_path=None)], tv_results=[])):
+            self.assertIsNone(PO.from_tmdb("tt1", "k"))
+
+    def test_schluessel_pruefen(self):
+        """Gut, abgelehnt oder nicht erreichbar: Jeder Fall bekommt einen eigenen Satz. Der Schlüssel selbst steht in keiner Antwort."""
+        import urllib.error
+        with self.assertRaises(WA.Problem):
+            WA._key_test("tmdb")
+        WA._keys_save(dict(kind="tmdb", value=" geheim123 ")), WA._keys_save(dict(kind="deepl", value="auchgeheim:fx"))
+        no = lambda code: urllib.error.HTTPError("https://x/?api_key=geheim123", code, "nein", {}, None)
+        for kind, answer, ok, part in (("tmdb", {}, True, "funktioniert"), ("tmdb", no(401), False, "lehnt diesen"), ("tmdb", no(503), False, "Fehler 503"), ("tmdb", OSError("weg"), False, "nicht erreichbar"),
+                                       ("deepl", dict(character_limit=500000, character_count=1000), True, "noch 499.000 Zeichen"), ("deepl", no(403), False, "DeepL lehnt")):
+            with mock.patch.object(N, "_get_json", side_effect=answer if isinstance(answer, Exception) else None, return_value=answer) as ask:
+                r = WA._key_test(kind)
+            self.assertEqual((r["ok"], part in r["text"]), (ok, True), r)
+            self.assertNotIn("geheim", r["text"])
+            self.assertTrue(ask.call_args[0][0].startswith("https://api.themoviedb.org/3/configuration" if kind == "tmdb" else "https://api-free.deepl.com/"))
+        self.assertEqual(WA._keys()["tmdb"], "geheim123")
+
+    def test_originalsprache_und_laufzeit(self):
+        from dubsync import filmfacts as FF
+        info = lambda mins, fps, *langs: dict(duration=mins * 60, video=[dict(fps=fps)], audio=[dict(rel=k, lang=x) for k, x in enumerate(langs)])
+        self.assertIsNone(FF.length(96 * 60, 25, 100))                              # PAL-Tempo, nichts fehlt
+        self.assertAlmostEqual(FF.length(96 * 60 - 480, 25, 100), -8.3, delta=0.2)
+        self.assertAlmostEqual(FF.length(92 * 60, 23.976, 100), -8, delta=0.01)
+        self.assertAlmostEqual(FF.length(110 * 60, 23.976, 100), 10, delta=0.01)
+        self.assertIsNone(FF.length(98 * 60, 23.976, 100))
+        film = dict(lang="zh", mins=100)
+        say = lambda en, de, t=0, ref="en": [(n["text"], n["pick"]) for n in FF.notes(film, en, de, t, ref)]
+        full = info(100, "24000/1001", "eng", "chi")
+        x, = say(full, info(96, "25/1", "ger"))
+        self.assertIn("gewählt ist Englisch", x[0])
+        self.assertEqual(x[1], (1, "zh"))
+        self.assertEqual(say(full, info(96, "25/1", "ger"), 1, "zh"), [])
+        x, = say(info(100, "24000/1001", "eng"), info(96, "25/1", "ger"))
+        self.assertIn("selbst eine Synchronfassung", x[0])
+        x, = say(info(100, "24000/1001", "und"), info(96, "25/1", "ger"))
+        self.assertEqual(x[1], (0, "zh"))
+        x, = say(full, info(85, "25/1", "ger"), 1, "zh")
+        self.assertIn("anzupassende Fassung ist rund 11 Minuten kürzer", x[0])
+        calls = []
+
+        def tmdb(key, path, **k):
+            calls.append(path)
+            return dict(movie_results=[dict(id=7)]) if path.startswith("/find") else dict(original_language="cn", runtime=100, title="T", release_date="1997-01-01")
+        with mock.patch.object(N, "_tmdb", tmdb):
+            for _ in range(2):
+                self.assertEqual(FF.details("tt1234567", "k"), dict(lang="zh", mins=100, title="T", year=1997))
+            self.assertIsNone(FF.details("../x", "k"))
+        self.assertEqual(calls, ["/find/tt1234567", "/movie/7"])                    # beim zweiten Mal aus dem Gedächtnis
+
     def test_liste_laden(self):
         """Laden, einlesen, die großen Dateien wieder löschen. Im Browser erst nach dem Einschalten, dann einmal im Monat."""
         from dubsync import download as DL

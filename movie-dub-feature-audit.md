@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (186) | 151 | 0 | 35 | – |
+| Teil M, als Nächstes (196) | 156 | 0 | 40 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 35 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 40 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -599,6 +599,16 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Scharfe Zischlaute nach dem Aufhellen dämpfen | Nicht implementiert | – | Aufhellen hebt auch S und Sch an. Neu aufgenommen am 26.12.2026 | mittel |
 | DVD-Ordner nach dem Auslesen für den Papierkorb anbieten, wenn die MKV vollständig ist | Nicht implementiert | – | Nur mit Ja des Nutzers. Neu aufgenommen am 26.12.2026 | hoch |
 | Quellen und fertige Filme in Ordner je Titel einsortieren, Projekte ziehen mit um | Nicht implementiert | – | Gleicher Aufbau für Quellen und Fertiges. Neu aufgenommen am 26.12.2026 | hoch |
+| Mehrere Schnittpläne je Film behalten, vergleichen und zurückholen | Implementiert | plans.py, web/app.js planBox; cli.py --plans, --plan-take; Test: tests/test_merken.py | Bis zu zwölf Stände je Film im Datenordner, mit Note und Unterschieden. Zurückholen schreibt den Film daneben neu | hoch |
+| Neue Filme der Mediathek von selbst prüfen und schwache Tonspuren melden | Nicht implementiert | – | Nur melden, Aufträge starten nicht ungefragt. Neu aufgenommen am 26.12.2026 | mittel |
+| Balance zwischen links und rechts angleichen | Nicht implementiert | – | Bei alten Kassetten oft schief. Neu aufgenommen am 26.12.2026 | mittel |
+| Kapitel prüfen: fehlende, doppelte oder hinter dem Filmende | Nicht implementiert | – | Zusammen mit der Dateiprüfung. Neu aufgenommen am 26.12.2026 | niedrig |
+| Aufgeräumte Filmkarte unter „Fertig“: Bild, Note, ein Satz, ansehen, alles andere im Menü | Implementiert | web/app.js drawPast; poster.py; Test: tests/test_namen.py | Cover aus der Datei oder Standbild. Plakate von TMDB nur, wenn eingeschaltet und mit eigenem Schlüssel | hoch |
+| Originalsprache von TMDB: Referenzsprache gleich richtig einstellen und warnen, wenn die Referenz selbst synchronisiert ist | Implementiert | filmfacts.py notes, web/app.js drawFacts; cli.py --film-facts; Test: tests/test_namen.py | Auch ohne Schlüssel über Wikidata, dort fehlt die Sprache aber oft. Ein Knopf stellt die richtige Tonspur ein | hoch |
+| Offizielle Laufzeit zeigen: Ist eine Fassung gekürzt oder länger? | Implementiert | filmfacts.py length; Test: tests/test_namen.py | Bei 25 Bildern pro Sekunde zählt auch das PAL-Tempo. Gemeldet wird ab 4 % und 3 Minuten Unterschied | hoch |
+| Filmkarte mit Inhaltsangabe, Regie, Darstellern und Altersfreigabe | Nicht implementiert | – | Einmal laden, dann vom Rechner. Neu aufgenommen am 26.12.2026 | mittel |
+| Filmreihen erkennen und fehlende Teile im Filmbestand nennen | Nicht implementiert | – | Aus den Sammlungen von TMDB. Neu aufgenommen am 26.12.2026 | mittel |
+| Schlüssel für TMDB und DeepL beim Speichern prüfen | Implementiert | webapp.py _key_test; Test: tests/test_namen.py | Auch per Knopf, unterscheidet abgelehnt und nicht erreichbar | mittel |
 
 ## Teil B: Bisheriger Katalog
 

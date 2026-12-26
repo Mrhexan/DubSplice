@@ -37,7 +37,7 @@
       <div class="findings">
         <div id="more-box" hidden><ul id="more"></ul><div class="row"><button type="button" class="quiet" id="more-add">Noch eine Fassung hinzufügen</button><span class="soft">Füllt der Reihe nach, was dann noch fehlt.</span></div></div>
         <div class="row" id="project"></div>
-        <div class="row" id="facts" hidden><p id="compare"></p>
+        <div class="row" id="facts" hidden><p id="compare"></p><ul id="film-notes" class="notes" aria-live="polite"></ul>
           <button type="button" class="quiet" id="pair">Ist das derselbe Film?</button>
           <button type="button" class="quiet" id="straighten" title="Für Aufnahmen, die mal zu schnell und mal zu langsam laufen">Schwankt das Tempo?</button>
           <progress id="pair-bar" class="short" max="1" value="0" aria-label="Fortschritt" hidden></progress><span id="pair-text" role="status"></span></div>
@@ -307,8 +307,10 @@
     </section>
     <section class="topic" aria-labelledby="pg-names"><h2 id="pg-names">Filmtitel</h2>
       <div>
-        <div class="set" id="namebox"><div><h3>Titel zu Kürzeln nachschlagen</h3><p class="soft">Heißt eine Datei „Di89Wo.avi“, sucht DubSplice den Film und schlägt einen sauberen Namen vor. Gefragt wird zuerst die Liste auf diesem Rechner, sonst Wikidata und Wikipedia. Übertragen wird nur der Titel.</p></div>
+        <div class="set" id="namebox"><div><h3>Filmdaten nachschlagen</h3><p class="soft">Findet den Film auch zu Kürzeln wie „Di89Wo.avi“ und schlägt einen sauberen Namen vor. Sagt vor dem Start, ob eine Fassung gekürzt ist und ob die Referenz den Originalton hat. Gefragt wird zuerst die Liste auf diesem Rechner, sonst Wikidata, Wikipedia und TMDB. Übertragen wird nur der Titel.</p></div>
           <div><label class="switch"><input type="checkbox" id="titles-auto"> Einschalten</label></div></div>
+        <div class="set"><div><h3>Filmplakate</h3><p class="soft">Zeigt unter „Fertig“ das Plakat von TMDB statt eines Standbilds. Dafür braucht es den kostenlosen TMDB-Schlüssel weiter unten. Übertragen wird die IMDb-Nummer, das Bild bleibt danach auf diesem Rechner.</p></div>
+          <div><label class="switch"><input type="checkbox" id="titles-poster"> Einschalten</label></div></div>
         <div class="set"><div><h3>Filmliste von IMDb</h3><p class="soft">Lädt rund 760 MB, liest sie ein und frischt sie einmal im Monat auf. Danach findet DubSplice Titel ohne Internet, auch zu Kürzeln. IMDb erlaubt die Liste nur für private, nicht kommerzielle Nutzung.</p></div>
           <div><label class="switch"><input type="checkbox" id="titles-imdb"> Laden und aktuell halten</label><p id="titles-text" class="soft" role="status"></p><progress id="titles-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress></div></div>
       </div>
@@ -316,9 +318,9 @@
     <section class="topic" aria-labelledby="pg-keys"><h2 id="pg-keys">Zugänge</h2>
       <div>
         <div class="set" id="keybox"><div><h3>DeepL</h3><p class="soft">Freiwillig. Übersetzt automatische Untertitel besser. Der Schlüssel bleibt auf diesem Rechner.</p></div>
-          <div><span class="with-button"><input type="password" id="key-deepl" autocomplete="off" aria-label="Schlüssel für DeepL"><button type="button" id="save-deepl">Speichern</button></span></div></div>
-        <div class="set"><div><h3>TMDB</h3><p class="soft">Freiwillig. Macht die Namenssuche genauer. Der Schlüssel bleibt auf diesem Rechner.</p></div>
-          <div><span class="with-button"><input type="password" id="key-tmdb" autocomplete="off" aria-label="Schlüssel für TMDB"><button type="button" id="save-tmdb">Speichern</button></span><p id="key-text" class="soft" role="status"></p></div></div>
+          <div><span class="with-button"><input type="password" id="key-deepl" autocomplete="off" aria-label="Schlüssel für DeepL"><button type="button" id="save-deepl">Speichern</button><button type="button" id="test-deepl" hidden>Testen</button></span><p id="said-deepl" class="soft" role="status"></p></div></div>
+        <div class="set"><div><h3>TMDB</h3><p class="soft">Freiwillig. Macht die Namenssuche genauer und holt Filmplakate. So bekommst du ihn: kostenloses Konto bei TMDB anlegen, dann dort unter „Einstellungen“, „API“ einen Schlüssel für private Nutzung anfordern. Der Schlüssel bleibt auf diesem Rechner.</p><p><a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">Schlüsselseite von TMDB öffnen</a></p></div>
+          <div><span class="with-button"><input type="password" id="key-tmdb" autocomplete="off" aria-label="Schlüssel für TMDB"><button type="button" id="save-tmdb">Speichern</button><button type="button" id="test-tmdb" hidden>Testen</button></span><p id="said-tmdb" class="soft" role="status"></p></div></div>
       </div>
     </section>
     <section class="topic" aria-labelledby="pg-disk"><h2 id="pg-disk">Speicher und Beenden</h2>

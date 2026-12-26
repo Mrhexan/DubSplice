@@ -519,6 +519,17 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Kräftiges Entrauschen drückte leise Hintergrundgeräusche unter −65 dB. Zwischen zwei Sätzen fiel der Ton in ein Loch, und der Dub Doctor zählte neun Aussetzer.
 - **Entscheidung:** Was vorher zu hören war, bleibt bei mindestens −63 dB stehen.
 
+### 87. Frühere Schnittpläne behalten
+26.12.2026
+- **Lage:** Ein neuer Lauf überschrieb den Schnittplan eines besseren.
+- **Entscheidung:** Vor dem Überschreiben wandert der alte Plan mit seiner Note in den Datenordner, bis zu zwölf je Film. Gespeichert sind nur Zeiten und Einstellungen, kein Ton und kein Bild. Zurückholen schreibt den Film daneben neu, der jetzige bleibt.
+
+### 88. Filmplakate von TMDB, nicht von IMDb
+26.12.2026
+- **Lage:** Die Filmkarte sollte ein Bild zeigen.
+- **Entscheidung:** Zuerst das Cover aus der Datei, sonst ein Standbild aus dem Film. Beides braucht kein Netz. Plakate kommen auf Wunsch von TMDB, gefunden über die IMDb-Nummer, mit dem Schlüssel des Nutzers.
+- **Grund:** IMDb erlaubt Programmen das Abrufen seiner Bilder nicht, und die freien IMDb-Listen enthalten keine.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

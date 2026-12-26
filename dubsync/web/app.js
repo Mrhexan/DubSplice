@@ -384,7 +384,7 @@ async function choose(w, path) {
   } else if (!dirTouched) $("out_dir").value = f.dir;
   $("pair-text").textContent = "";
   drawLanes();
-  drawTech();
+  drawTech(); drawFacts();
   await suggest();
 }
 // ---------------------------------------------------------------- Technischer Vergleich
@@ -401,6 +401,15 @@ async function drawTech() {
   $("tech-notes").replaceChildren(...t.notes.filter(n => !wrong(n)).map(n => h("li", {}, n)));
   $("tech-table").replaceChildren(h("thead", {}, h("tr", {}, h("th", {}), h("th", {}, "Referenz"), h("th", {}, "Anzupassende Fassung"))),
     h("tbody", {}, ...t.rows.map(r => h("tr", { className: r.same ? "same" : "" }, h("td", {}, r.label), h("td", {}, r.a), h("td", {}, r.b)))));
+}
+// Was über den Film bekannt ist: gekürzt? Originalton dabei? Ein Knopf stellt die richtige Spur ein
+let factsNo = 0;
+async function drawFacts() {
+  const no = ++factsNo; $("film-notes").replaceChildren();
+  if (!(pick.en && pick.de)) return;
+  const r = await get("film_facts", source()).catch(() => null);
+  if (!r || no !== factsNo) return;
+  $("film-notes").replaceChildren(...r.notes.map(n => h("li", {}, n.text + " ", n.pick ? h("button", { type: "button", onclick: () => { [track.en, lang.en] = n.pick; drawLanes(); drawFacts(); later(); } }, "Einstellen") : null)));
 }
 async function swap() {
   const [a, b] = [pick.en.path, pick.de.path];      // die Sprachen gehören zur Rolle, nicht zur Datei
@@ -1737,6 +1746,9 @@ function filterPast() {
   for (const li of $("past").children) { li.hidden = !!q && !q.split(/\s+/).every(w => li.dataset.words.includes(w)); n += !li.hidden; }
   if (q) $("past-text").textContent = n ? `${n} gefunden` : "Nichts gefunden."; else if (/gefunden|found/.test($("past-text").textContent)) $("past-text").textContent = "";
 }
+// Menüs schließen, wenn man daneben klickt oder Esc drückt
+document.addEventListener("click", e => { for (const m of document.querySelectorAll("details.more[open]")) if (!m.contains(e.target)) m.open = false; });
+document.addEventListener("keydown", e => { if (e.key === "Escape") for (const m of document.querySelectorAll("details.more[open]")) { m.open = false; m.querySelector("summary").focus(); } });
 // Vorschlag eines KI-Programms: Was geschieht, sagt DubSplice, die Begründung stammt von der KI
 function tipBox(t, play) {
   const end = on => attempt(async () => { await post("tip", { id: t.id, on }); await poll(); await drawPast(); if (on) scrollTo({ top: 0 }); });
@@ -1774,6 +1786,23 @@ function soundLab(x) {
   return h("details", { className: "lab" }, h("summary", {}, "Klang auswählen"), h("p", { className: "soft" }, "Rechnet 20 Sekunden in mehreren Bearbeitungen, vom unbearbeiteten Ton bis kräftig entrauscht und aufgehellt. Am besten eine Stelle mit Dialog und Musik nehmen."),
     h("div", { className: "row" }, h("label", { className: "row" }, "Stelle", at), go), text, bar, out);
 }
+// ---- Frühere Schnittpläne: Was war besser? Zurückholen schreibt den Film daneben neu
+function planBox(x, play) {
+  const list = h("ul", { className: "lines" }), said = h("p", { className: "soft", role: "status" });
+  const box = h("details", { className: "lab" }, h("summary", {}, "Frühere Schnittpläne"), h("p", { className: "soft" }, "Passt du einen Film neu an, bleibt der bisherige Schnittplan hier erhalten, bis zu zwölf je Film."), list, said);
+  box.addEventListener("toggle", async () => {
+    if (!box.open) return;
+    try {
+      const { items } = await get("plans", { id: x.id });
+      list.replaceChildren(...items.map(p => h("li", {}, h("strong", {}, p.now ? "Jetziger Stand" : p.time || "Ohne Datum"), h("span", {}, ` ${[p.grade !== null ? `Note ${p.grade}` : "ohne Note", `${p.cuts} Schnitte`, `${Math.round(p.orig)} s Originalton`].join(", ")}`),
+        p.now ? null : h("div", { className: "soft" }, p.places.length ? `Anders an ${p.places.length} Stelle(n), zusammen ${Math.round(p.secs)} s` : "Kein hörbarer Unterschied im Schnitt"),
+        p.now ? null : h("div", { className: "row" }, ...p.places.slice().sort((a, b) => b[1] - b[0] - a[1] + a[0]).slice(0, 6).map(([a]) => h("button", { type: "button", className: "quiet", title: "Stelle im jetzigen Film abspielen", onclick: () => play(a) }, clock(a))),
+          h("button", { type: "button", onclick: attempt(async () => { const j = await post("plan_take", { id: x.id, plan: p.id }); said.textContent = `Eingereiht: ${j.name}. Der bisherige Film bleibt daneben stehen.`; await poll(); }) }, "Damit neu schreiben")))));
+      said.textContent = items.length > 1 ? "" : "Noch kein früherer Stand.";
+    } catch (e) { said.textContent = e.message; }
+  });
+  return box;
+}
 let tipCount = null;
 function proofButton(id) {
   const has = () => proof.some(p => p.id === id), text = () => has() ? "Aus dem Prüfsatz nehmen" : "In den Prüfsatz";
@@ -1794,33 +1823,44 @@ async function drawPast() {
     const spots = x.there ? x.diag.filter(d => d.level !== "Gut zu wissen").flatMap(d => (d.places || []).map(([a, b]) => ({ a, b: Math.max(b, a + 1), title: d.title }))) : [];
     const { box, play } = clipBox((t, which, ear) => get("history_clip", { id: x.id, t, which, ...ear, ...x.clip ? { n: Math.ceil(x.dur) + 1 } : {} }), [["dub", x.adj_name], ["orig", x.ref_name], ...(x.has_project ? [["other", "Andere Fassung mit eigenem Bild"]] : [])], (t, which) => get("spectrum", { id: x.id, t, which: which === "other" ? "dub" : which }));
     const where = d => x.there && d.places?.length ? h("div", { className: "row places" }, ...d.places.slice(0, 14).map(([a]) => h("button", { type: "button", title: "Stelle abspielen", onclick: () => play(a) }, clock(a)))) : d.where ? h("p", {}, "Stellen: " + d.where) : null;
-    const state = h("span", { className: "soft", role: "status" }), count = () => { const t = openLeft(x.diag); state.textContent = t ? `(${t})` : ""; };
+    const state = h("span", { className: "soft", role: "status" }), count = () => { const t = openLeft(x.diag); state.textContent = t; };
     count();
-    const li = h("li", {}, h("div", { className: "past-head" }, x.grade ? h("p", { className: "score", title: "Note des Dub Doctors, höchstens 100" }, h("span", { className: "soft" }, x.grade.grade + " "), h("strong", {}, String(x.grade.total)), h("span", { className: "hush" }, " von 100")) : null,
-      h("h3", { "data-own": "" }, x.name), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}${x.program ? `, DubSplice ${x.program}` : ""}`),
-      x.changed.length ? h("p", { className: "light gelb" }, `Seitdem verändert: ${x.changed.join(", ")}. Neu schreiben geht damit nicht, nur neu anpassen.`) : null,
-      h("p", {}, h("span", { className: "light " + x.light }, { grün: "Gut", gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), `: ${x.why}`)),
+    // Vorn steht, was man bei jedem Film wissen will: Bild, Note, ein Satz, ansehen. Alles andere liegt im Menü und klappt bei Bedarf darunter auf
+    const whole = x.there && !x.clip, serious = x.diag.filter(d => d.level !== "Gut zu wissen").length;
+    const facts = x.diag.length ? h("div", {}, h("p", { className: "soft" }, state), h("dl", { className: "diag" }, ...x.diag.flatMap(d => [h("dt", {}, h("span", { className: "lv " + d.level.split(" ").pop() }, d.level), " ", d.title),
+      h("dd", {}, where(d), d.cause ? h("p", {}, "Ursache: " + d.cause) : null, d.advice ? h("p", {}, "Was tun: " + d.advice) : null, issueBox(d, { id: x.id }, count))]))) :
+      x.hints?.length ? h("ul", { className: "notes" }, ...x.hints.map(t => h("li", {}, t))) : null;
+    const memo = x.there ? h("textarea", { rows: 2, value: x.memo, placeholder: "Was willst du dir zu diesem Film merken?", "aria-label": "Notiz", onchange: attempt(async () => { await post("memo", { id: x.id, text: memo.value }); note.textContent = memo.value; note.hidden = !memo.value; }) }) : null;
+    const note = h("p", { className: "memo", "data-own": "", hidden: !x.memo }, x.memo);
+    const panels = { facts, sound: whole && x.has_project ? soundLab(x) : null, plans: whole && x.has_project ? planBox(x, play) : null, memo };
+    const show = name => { for (const [k, p] of Object.entries(panels)) if (p) { const on = k === name && (p.hidden || name === "keep"); p.hidden = !on; if ("open" in p) p.open = on; } known.setAttribute("aria-expanded", !!facts && !facts.hidden); };
+    const known = h("button", { type: "button", "aria-expanded": "false", hidden: !facts, onclick: () => show("facts") }, x.diag.length ? serious ? `${serious} ${serious === 1 ? "Befund" : "Befunde"}` : "Hinweise" : "Hinweise");
+    const walk = x.there ? tour(x.diag, t => get("history_clip", { id: x.id, t: Math.max(0, t), which: "dub", n: 6 }), (d, m) => post("issue", { id: x.id, issue: d.id, title: d.title, ...m }), () => attempt(drawPast)()) : null;
+    const item = (label, fn, ok = true) => ok ? h("button", { type: "button", onclick: attempt(async () => { menu.open = false; await fn(); }) }, label) : null;
+    const group = (title, ...xs) => { xs = xs.filter(Boolean); return xs.length ? h("div", { role: "group", "aria-label": title }, h("h4", {}, title), ...xs) : null; };
+    const menu = h("details", { className: "more" }, h("summary", {}, "Mehr"), h("div", { className: "sheet" },
+      group("Öffnen", go("Im Ordner zeigen", "folder", x.there), x.clip ? null : go("Bericht", "report", x.has_report)),
+      group("Prüfen", item("Doctor fragen", () => { openMode("compare"); scrollTo({ top: 0 }); doctor(x.path); }, whole && /\.mkv$/i.test(x.name)), x.has_project && !x.clip ? proofButton(x.id) : null),
+      group("Verbessern", item("Klang auswählen", () => show("sound"), !!panels.sound), item("Frühere Schnittpläne", () => show("plans"), !!panels.plans),
+        item("Neu schreiben", async () => { await openProject(x.project); openMode("adapt"); }, x.has_project && !x.clip), x.has_project && !x.clip ? cutsPick(x.id) : null),
+      group("Weitergeben", x.there && spots.length ? markerPick({ id: x.id }) : null, whole ? handoff({ id: x.id }, x.has_project) : null),
+      group("Ordnen", item("Notiz", () => { show("memo"); memo.focus(); }, !!memo), item("Verschieben", () => browse("dir", "Wohin verschieben?", x.folder, async p => { await post("history_move", { id: x.id, folder: p }); await drawPast(); }), whole),
+        item("Aus der Liste entfernen", async () => { await post("history_drop", { id: x.id }); await drawPast(); }))));
+    const pic = h("img", { className: "poster", alt: "", hidden: true });
+    if (whole) new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); get("picture", { id: x.id }).then(b => { pic.src = URL.createObjectURL(b); pic.hidden = false; }).catch(() => {}); } }, { rootMargin: "300px" }).observe($("past"));
+    const li = h("li", {}, h("div", { className: "film" }, pic, h("div", { className: "film-text" }, h("h3", { "data-own": "" }, x.name.replace(/\.(mkv|mp4)$/i, "")), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}`),
+        x.changed.length ? h("p", { className: "light gelb" }, `Seitdem verändert: ${x.changed.join(", ")}. Neu schreiben geht damit nicht, nur neu anpassen.`) : null,
+        h("p", {}, x.light === "grün" ? null : h("span", { className: "light " + x.light }, { gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), ` ${x.verdict || x.why}`), note, x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`)),
+      x.grade ? h("p", { className: "score", title: "Note des Dub Doctors, höchstens 100" }, h("strong", {}, String(x.grade.total)), h("span", { className: "soft" }, x.grade.grade), h("span", { className: "hush" }, " von 100")) : null),
       ...x.tips.map(t => tipBox(t, play)),
-      h("div", {}, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name, spots, x.there && !x.clip ? () => levelsOf(x.path, 0) : null), box),
-      x.diag.length ? h("details", { open: x.diag.some(d => d.level === "Bitte handeln") }, h("summary", {}, "Ursachen und Empfehlungen ", state),
-        h("dl", { className: "diag" }, ...x.diag.flatMap(d => [h("dt", {}, h("span", { className: "lv " + d.level.split(" ").pop() }, d.level), " ", d.title),
-          h("dd", {}, where(d), d.cause ? h("p", {}, "Ursache: " + d.cause) : null, d.advice ? h("p", {}, "Was tun: " + d.advice) : null, issueBox(d, { id: x.id }, count))]))) :
-      x.hints?.length ? h("details", {}, h("summary", {}, x.hints.length === 1 ? "1 Hinweis" : `${x.hints.length} Hinweise`), h("ul", { className: "notes" }, ...x.hints.map(t => h("li", {}, t)))) : null,
-      x.there ? tour(x.diag, t => get("history_clip", { id: x.id, t: Math.max(0, t), which: "dub", n: 6 }), (d, m) => post("issue", { id: x.id, issue: d.id, title: d.title, ...m }), () => attempt(drawPast)()) : null,
-      x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`),
-      h("div", { className: "row" }, x.there && x.clip ? h("button", { type: "button", className: "primary", onclick: () => play(0) }, "Hier ansehen") : null, go(x.clip ? "Im eigenen Player" : "Abspielen", "file", x.there), go("Im Ordner zeigen", "folder", x.there),
-        ...x.clip || !/\.mkv$/i.test(x.name) ? [] : [h("button", { type: "button", disabled: !x.there, onclick: () => { openMode("compare"); scrollTo({ top: 0 }); doctor(x.path); } }, "Doctor fragen")], ...x.clip ? [] : [go("Bericht öffnen", "report", x.has_report),
-        h("button", { type: "button", disabled: !x.has_project, onclick: attempt(async () => { await openProject(x.project); openMode("adapt"); }) }, "Neu schreiben")],
-        x.there && !x.clip ? h("button", { type: "button", onclick: () => browse("dir", "Wohin verschieben?", x.folder, async p => { await post("history_move", { id: x.id, folder: p }); await drawPast(); }) }, "Verschieben") : null,
-        x.has_project && !x.clip ? proofButton(x.id) : null, x.there && spots.length ? markerPick({ id: x.id }) : null, x.there && !x.clip ? handoff({ id: x.id }, x.has_project) : null, x.has_project && !x.clip ? cutsPick(x.id) : null,
-        h("button", { type: "button", className: "quiet", onclick: attempt(async () => { await post("history_drop", { id: x.id }); await drawPast(); }) }, "Aus der Liste entfernen")));
-    if (x.there && x.has_project && !x.clip) li.append(soundLab(x));
+      h("div", {}, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name, spots, whole ? () => levelsOf(x.path, 0) : null), box),
+      h("div", { className: "row deeds" }, x.there && x.clip ? h("button", { type: "button", className: "primary", onclick: () => play(0) }, "Hier ansehen") : go("Abspielen", "file", x.there), x.there && x.clip ? go("Im eigenen Player", "file", x.there) : null, walk ? walk.firstChild : null, known, menu),
+      walk, ...Object.values(panels));
+    if (!x.clip) li.querySelector(".film ~ .row button")?.classList.add("primary");
+    show(x.diag.some(d => d.level === "Bitte handeln") ? "keep" : "");
+    if (x.diag.some(d => d.level === "Bitte handeln") && facts) { facts.hidden = false; known.setAttribute("aria-expanded", "true"); }
     li.querySelectorAll(".cut .mark").forEach((r, i) => r.addEventListener("click", () => play(spots[i].a)));
     li.dataset.words = [x.name, x.adj, x.ref, x.memo, x.grade?.grade].join(" ").toLowerCase();
-    if (x.there) {
-      const t = h("textarea", { rows: 2, value: x.memo, placeholder: "Was willst du dir zu diesem Film merken?", "aria-label": "Notiz", onchange: attempt(async () => { await post("memo", { id: x.id, text: t.value }); }) });
-      li.append(h("details", { open: !!x.memo }, h("summary", {}, "Notiz"), t));
-    }
     return li;
   }));
   filterPast();
@@ -1880,6 +1920,7 @@ $("pick-video").addEventListener("click", () => browse("file", "Datei mit dem Bi
 $("pick-srt").addEventListener("click", () => browse("text", "Untertitel-Datei wählen", pick.de?.dir || conf.last_dir, p => { $("adj_srt").value = p; }));
 const titlesSay = s => { $("titles-text").textContent = s.ready ? `Stand ${new Date(s.time * 1000).toLocaleDateString()}, ${s.mb} MB auf diesem Rechner.` : ""; };
 $("titles-auto").addEventListener("change", attempt(() => post("titles", { what: "auto", on: $("titles-auto").checked }).then(() => { autoName.key = null; })));
+$("titles-poster").addEventListener("change", attempt(async () => { await post("titles", { what: "poster", on: $("titles-poster").checked }); await drawPast(); }));
 $("titles-imdb").addEventListener("change", attempt(async () => {
   const s = await post("titles", { what: "imdb", on: $("titles-imdb").checked }).catch(e => { $("titles-imdb").checked = false; throw e; });
   titlesSay(s);
@@ -1943,11 +1984,20 @@ for (const p of Object.keys(TELL)) {
   $(p + "-drop").addEventListener("click", () => saveServer(p, ""));
 }
 const cacheSize = attempt(async () => { $("cache-size").textContent = `Belegt: ${size((await get("cache")).bytes)}`; });
-for (const k of ["deepl", "tmdb"]) $("save-" + k).addEventListener("click", attempt(async () => {
-  conf.keys = (await post("key", { kind: k, value: $("key-" + k).value })).keys;
-  $("key-text").textContent = conf.keys.includes(k) ? "Gespeichert." : "Gelöscht."; drawKeys();
-}));
-function drawKeys() { for (const k of ["deepl", "tmdb"]) { $("key-" + k).value = ""; $("key-" + k).placeholder = conf.keys.includes(k) ? "gespeichert, leer speichern löscht" : "nicht hinterlegt"; } }
+for (const k of ["deepl", "tmdb"]) {
+  const said = $("said-" + k), test = async () => {
+    said.textContent = "Wird geprüft …"; $("test-" + k).disabled = true;
+    try { const r = await post("key_test", { kind: k }); said.textContent = r.text; said.className = r.ok ? "soft" : "error"; }
+    catch (e) { said.textContent = e.message; said.className = "error"; }
+    $("test-" + k).disabled = false;
+  };
+  $("test-" + k).addEventListener("click", test);
+  $("save-" + k).addEventListener("click", attempt(async () => {
+    conf.keys = (await post("key", { kind: k, value: $("key-" + k).value })).keys; drawKeys(); said.className = "soft";
+    if (conf.keys.includes(k)) await test(); else said.textContent = "Gelöscht.";
+  }));
+}
+function drawKeys() { for (const k of ["deepl", "tmdb"]) { $("key-" + k).value = ""; $("key-" + k).placeholder = conf.keys.includes(k) ? "gespeichert, leer speichern löscht" : "nicht hinterlegt"; $("test-" + k).hidden = !conf.keys.includes(k); } }
 $("cache-clear").addEventListener("click", attempt(async () => { await post("cache_clear"); cacheSize(); }));
 $("pause").addEventListener("click", attempt(async e => { await post("pause", { on: e.currentTarget.getAttribute("aria-pressed") !== "true" }); await poll(); }));
 
@@ -2361,7 +2411,7 @@ $("ui-theme").addEventListener("click", () => setTheme((document.documentElement
   drawGuide();
   setupRules();
   [$("mark-good").value, $("mark-weak").value] = conf.marks;
-  $("titles-auto").checked = conf.titles.auto; $("titles-imdb").checked = conf.titles.imdb; titlesSay(conf.titles);
+  $("titles-auto").checked = conf.titles.auto; $("titles-imdb").checked = conf.titles.imdb; $("titles-poster").checked = conf.titles.poster; titlesSay(conf.titles);
   $("limit").value = conf.limit || 0; $("spot").checked = !!conf.spot;
   get("proof").then(r => { const t = r.items.filter(x => x.bad); if (t.length) banner("Im Prüfsatz fiel auf: " + t.map(x => x.text).join("; ")); }).catch(() => {});
   if (conf.spot_bad?.length) banner("Bei der letzten Stichprobe fiel auf: " + conf.spot_bad.join(" "));

@@ -33,6 +33,61 @@ class Merken(Fall):
         return dict(dict(en_path=en, de_path=de, out_dir=self.dir, out_name="x", fmt=FLAC, speech_cuts=False, review=False, dialog_check=False,
                          tv_recording=False), **k)
 
+    def test_fruehere_schnittplaene(self):
+        """Neu angepasst: Der alte Schnittplan bleibt, mit Note und Unterschieden, und lässt sich zurückholen."""
+        from dubsync import plans as PN
+        pj, film_ = self.path("Film.dubsync.json"), self.path("Film.mkv")
+        en, de = self.films()
+        de_ = lambda a, b, d: dict(src="de", a=a, b=b, d=d, gain=0.0)
+        first = [de_(0.0, 30.0, 0.0), dict(src="en", a=30.0, b=34.0, d=0.0, gain=0.0), de_(34.0, 70.0, -4.0)]
+
+        def save(segs, when):
+            with open(pj, "w", encoding="utf-8") as g:
+                json.dump(dict(created=when, job=dict(en_path=en, de_path=de, en_track=0, de_track=0, out_dir=self.dir), segs=segs, E_dur=70.0), g)
+        PN.keep(pj)                                                         # noch nichts da: kein Fehler
+        save(first, "2026-01-01 10:00:00")
+        PN.graded(pj, dict(total=58, full=dict(parts=[dict(name="Klang", points=90)])))
+        PN.keep(pj)
+        PN.keep(pj)                                                         # derselbe Stand zählt nur einmal
+        save([de_(0.0, 30.0, 0.0), dict(src="en", a=30.0, b=40.0, d=0.0, gain=0.0), de_(40.0, 70.0, -4.01)], "2026-01-02 10:00:00")
+        now, old = PN.listing(pj)
+        self.assertEqual((now["now"], now["grade"], old["grade"], old["parts"]), (True, None, 58, dict(Klang=90)))
+        self.assertEqual((old["places"], old["secs"]), ([(34.0, 40.0)], 6.0))       # 10 ms anderer Versatz zählt nicht
+        self.assertEqual((old["orig"], now["orig"]), (4.0, 10.0))
+        self.assertIn("Note 58", PN.words(old))
+        write(film_ + ".flac", np.zeros(SR, np.float32))
+        j = PN.job(film_, pj, old["id"])
+        self.assertEqual((j.out_name, j.review), ("Film (früherer Schnitt)", False))
+        with open(j.project_file, encoding="utf-8") as g:
+            self.assertEqual(json.load(g)["segs"], first)
+        for bad in ("", "../../etc/passwd", "1-abc"):
+            with self.assertRaises(PN.PlanError):
+                PN.fetch(pj, bad)
+        for k in range(PN.MOST + 3):
+            save(first, f"Lauf {k}")
+            PN.keep(pj)
+        self.assertEqual(len(PN.listing(pj)), PN.MOST + 1)
+
+    def test_neu_anpassen_behaelt_den_alten_plan(self):
+        from dubsync import plans as PN
+        from dubsync.pipeline import run_job
+        en, de = self.films()
+        d = dict(speech_cuts=False, save_project=True, out_name="Film")
+        for _ in range(2):
+            run_job(job(en, de, self.dir, **d), lambda m: None, lambda d: None, ask=lambda q: True)
+        got = PN.listing(self.path("Film.dubsync.json"))
+        self.assertEqual(([x["now"] for x in got], got[1]["places"]), ([True, False], []))
+
+    def test_pruefsatz_auch_ohne_verlauf(self):
+        from dubsync import proofset as PS
+        p = self.path("Alt.dubsync.json")
+        with self.assertRaises(ValueError):
+            PS.add_project(p)
+        with open(p, "w", encoding="utf-8") as g:
+            g.write("{}")
+        PS.add_project(p), PS.add_project(p)
+        self.assertEqual([x["name"] for x in PS.members()], ["Alt"])
+
     def test_auftrag_kommt_unveraendert_zurueck(self):
         j = job("a.mkv", "b.mkv", self.dir, tracks=(dict(kind="new", rel=0, title="T"),), mkv_ids=(("IMDB", "tt1"),), extra_tracks=(1, 2),
                 release=dict(group="G"), shift_ms=-40.0, deepl_key="geheim")

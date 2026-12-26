@@ -104,6 +104,10 @@ def main(argv=None):
         return dvd_list(argv[1:])
     if argv and argv[0] in ("--selftest", "--update", "--bug-report"):
         return service(argv[0], argv[1:])
+    if argv and argv[0] == "--film-facts":
+        return film_facts(argv[1:])
+    if argv and argv[0] in ("--plans", "--plan-take"):
+        return plan_history(argv[0], argv[1:])
     if argv and argv[0] in ("--sound-lab", "--sound-take"):
         return sound_lab(argv[0], argv[1:])
     if argv and argv[0] == "--find-name":
@@ -341,6 +345,45 @@ def service(what, argv):
         files += [stem + y for y in ("_Debug.log", "_Bericht.html", ".dubsync.json")]
     print("Gespeichert: " + BR.make_zip(argv[0], "", None, files + learn.recent(5) + B.crash_logs(), names))
     return 0
+
+
+def film_facts(argv):
+    """dubsync --film-facts REFERENZ ANDERE [--offline] – Originalsprache, offizielle Laufzeit und was daraus für diese beiden Dateien folgt"""
+    from . import filmfacts as FF, translate as TR
+    ps = [x for x in argv if x != "--offline"]
+    if len(ps) != 2 or not all(map(os.path.isfile, ps)):
+        print(film_facts.__doc__)
+        return 2
+    en, de = map(ff.probe, ps)
+    x = FF.about(*ps, en["duration"], os.environ.get("TMDB_KEY", ""), "--offline" not in argv)
+    if not x:
+        print("Der Film ließ sich nicht sicher bestimmen.")
+        return 1
+    print(f"{x['title']} ({x['year']}), Original: {TR.lang_name(x['lang']) if x['lang'] else 'unbekannt'}, Laufzeit: {round(x['mins']) if x['mins'] else '?'} min, Quelle: {x['source']}")
+    print(*(n["text"] for n in FF.notes(x, en, de, 0, TR.lang_from_tag(en["audio"][0]["lang"]) or "en")), sep="\n")
+    return 0
+
+
+def plan_history(what, argv):
+    """dubsync --plans FILM.mkv – frühere Schnittpläne dieses Films mit Note und Unterschieden | --plan-take FILM.mkv KENNUNG – Film damit neu schreiben, als eigene Datei"""
+    from . import plans as PN, refill as RF
+    if len(argv) != (1 if what == "--plans" else 2):
+        print(plan_history.__doc__)
+        return 2
+    got = RF.project_of(argv[0])
+    if not got:
+        print("Zu diesem Film gibt es keine Projektdatei mehr.")
+        return 1
+    try:
+        if what == "--plans":
+            for x in PN.listing(got[0]):
+                print(f"{x['id'] or '-':24} {PN.words(x)}")
+        else:
+            print("Fertig: " + run_job(PN.job(argv[0], got[0], argv[1]), print, lambda d: None)["output"])
+        return 0
+    except (ValueError, RuntimeError) as e:
+        print(e)
+        return 1
 
 
 def sound_lab(what, argv):
@@ -893,9 +936,15 @@ def join(argv):
 
 
 def proof_set(argv):
-    """dubsync --proof-set [--add FILM | --drop FILM | --run] – Prüfsatz: Filme, die nach Änderungen am Programm nachgerechnet werden. FILM = Kennung oder Teil des Namens."""
+    """dubsync --proof-set [--add FILM | --drop FILM | --run] – Prüfsatz: Filme, die nach Änderungen am Programm nachgerechnet werden. FILM = Kennung oder Teil des Namens, bei --add auch eine Projektdatei."""
     from . import proofset as PS, store as ST
-    if argv[:1] in (["--add"], ["--drop"]) and len(argv) == 2:
+    if argv[:1] == ["--add"] and len(argv) == 2 and argv[1].endswith(".dubsync.json"):
+        try:
+            PS.add_project(argv[1])
+        except ValueError as e:
+            print(e)
+            return 1
+    elif argv[:1] in (["--add"], ["--drop"]) and len(argv) == 2:
         es = [(e["id"], os.path.basename(e["output"])) for e in ST.history() if e["has_project"] and not e["clip"]] if argv[0] == "--add" else [(x["id"], x["name"]) for x in PS.members()]
         hit = [i for i, n in es if i == argv[1]] or [i for i, n in es if argv[1].lower() in n.lower()]
         if len(hit) != 1:

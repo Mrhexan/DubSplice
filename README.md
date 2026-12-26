@@ -243,6 +243,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - **Filmbestand:** bringt Fassungen am Ton und über dieselbe IMDb-Nummer zusammen. Er merkt sich Filme aus beliebig vielen Ordnern und Festplatten und schlägt vor, welche zwei Dateien zusammen einen Film mit beiden Sprachen ergeben, auch bei völlig verschiedenen Namen (`--stock-read`, `--stock-pairs`, `--stock-list`). Vergleicht Fassungen desselben Films, warnt vor beschädigten Dateien und rechnet auf Wunsch alle sicheren Paare über Nacht (`--stock-versions`, `--stock-run`)
 - **Filmbestand auswerten:** Filme ohne Ton in deiner Sprache, fehlende und schwache Folgen je Staffel, zweite Fassungen für Filme mit Lücken, wo sich Neurechnen lohnt (`--stock-advice`). Erledigtes lässt sich ausblenden (`--stock-hide`)
 - Prüft fertige Filme stichprobenartig auf stille Dateischäden, auf Wunsch jeden Tag (`--spot-check`), und warnt vor dem Start, wenn im Bestand eine längere oder besser klingende Fassung liegt
+- Vergleicht vor dem Start mit der offiziellen Laufzeit und der Originalsprache des Films: Ist eine Fassung gekürzt, hat die Referenz den Originalton? (`--film-facts`, im Browser nach dem Einschalten von „Filmdaten nachschlagen“)
 - Sagt schon vor dem Rechnen, wie viel im Original bleiben wird und ob es sich lohnt (`--check-pair`)
 - Behält Ordner im Blick: beschädigte, veränderte, verschwundene und doppelte Dateien, und Namen, die nicht stimmen (`--archive`). Der Bestand lässt sich danach auch ohne Laufwerk durchsuchen (`--catalog`)
 - Findet denselben Film unter verschiedenen Namen (`--same-films`)
@@ -255,11 +256,13 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Erkennt Trailer vor dem Film und schneidet sie auf Wunsch ab
 - Legt auf Wunsch je Film einen Ordner „Titel (Jahr)“ an, schreibt Prüfsummen und lässt den Medienserver neu einlesen
 - Ordnet Staffeln automatisch zu (S01E02, 1x02, „Folge 2“), arbeitet sie nacheinander ab und übernimmt das Tempo früherer Folgen
+- **Filmkarte:** Bild, Note, ein Satz und ansehen, alles andere liegt in einem Menü. Das Bild ist das Cover aus der Datei oder ein Standbild, auf Wunsch das Plakat von TMDB (mit eigenem, kostenlosem Schlüssel)
 - Verlauf mit Suche, Sortierung nach Note und eigenen Notizen. Verschiebt fertige Filme samt Bericht und Projekt, findet verschobene wieder und weiß, welche Quelle noch gebraucht wird (`--history`, `--move-film`, `--find-moved`, `--needed-by`, `--note`)
 - Fragt vor dem Start nach, wenn etwas auffällt: schon einmal angepasst, Quelle verändert, unpassende Einstellung
 - Warteschlange: Reihenfolge durch Ziehen, geschätzte Fertig-Uhrzeit, ein Profil für alle, Höchstdauer je Auftrag
 - Merkt sich unfertige Aufträge und den Verlauf
 - Speichert Analysen als Projekt, zum Beispiel für ein anderes Ausgabeformat
+- **Frühere Schnittpläne:** Wird ein Film neu angepasst, bleibt der bisherige Schnittplan mit seiner Note erhalten. DubSplice zeigt die Unterschiede und schreibt den Film auf Wunsch wieder damit (`--plans`, `--plan-take`)
 - **Mehrere Sprachen** nacheinander in denselben Film, und denselben Film mit einer besseren Referenz neu aufbauen, eigene Änderungen wandern mit (`--new-ref`)
 - **Übersetzte Schilder** und Briefe aus dem Bild der Synchronfassung ablesen und als Forced-Untertitel dazulegen (`--sign-subs`)
 - Meldet sich auf dem Handy (ntfy) oder an einer eigenen Adresse, wenn ein Film fertig ist oder auf dich wartet

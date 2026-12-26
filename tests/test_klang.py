@@ -143,6 +143,33 @@ class Klang(Fall):
         with open(j.project_file, encoding="utf-8") as f:
             self.assertEqual(len(json.load(f)["segs"]), 2)
 
+    def test_kurze_ruecksprunge_lesen_nicht_neu(self):
+        """Ruhiger Ton aus der Nähe: Der Puffer reicht weit genug zurück, die Datei wird nicht jedes Mal von vorn gelesen."""
+        from unittest import mock
+        en, de = film(5)
+        a, b = write(self.path("en.flac"), en), write(self.path("de.flac"), de)
+        from dubsync import cutlist as CL
+        seen = []
+
+        def rooms(segs, res):
+            """Alle 10 s eine halbe Sekunde Ton von 25 s weiter vorn"""
+            out = []
+            for k in range(3, 14):
+                out += [dict(segs[0], a=(k - 1) * 10 + 0.5 if out else 0.0, b=k * 10.0), dict(segs[0], a=k * 10.0, b=k * 10 + 0.5, d=-25.0, room=True)]
+            out.append(dict(segs[0], a=130.5, b=segs[-1]["b"]))
+            segs[:] = out
+            return len(out) // 2
+        old = ff.SeekStream.read
+
+        def read(s, start, n):
+            x = old(s, start, n)
+            seen.append((s.label, s.reopens))
+            return x
+        with mock.patch.object(CL.LS, "bridge", rooms), mock.patch.object(ff.SeekStream, "read", read):
+            r, _ = run(job(a, b, self.path("o"), boost="ref"))
+        self.assertEqual(sum(bool(s.get("room")) for s in r["segments"]), 11)
+        self.assertEqual(max(n for label, n in seen if label == "Anzupassen"), 0)
+
     def test_kein_versatz_und_nahtlos(self):
         t = MA.Tone(MA.BANDS, np.where(MA.BANDS > 3000, -8.0, 0.0), np.full(len(MA.BANDS), -60.0), SR)
         x = np.zeros((6000, 2), np.float32)

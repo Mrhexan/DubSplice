@@ -179,7 +179,17 @@ body[data-view=few] .f.x:not(.set) { display: none; }
 #attention:empty { display: none; }
 #jobs, #past { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
 #jobs > li, #past > li { background: var(--sheet); border-radius: 4px; padding: 1.4rem 1.75rem; display: grid; gap: .8rem; grid-template-columns: minmax(0, 1fr); }
-.score { float: right; margin-left: 1.5rem; } .score strong { font: 700 2.25rem/1 var(--din); margin-left: .3rem; }
+.film { display: flex; gap: 1.25rem; align-items: flex-start; } .film-text { flex: 1; min-width: 0; display: grid; gap: .3rem; }
+.poster { height: 7.5rem; width: auto; max-width: 12.5rem; object-fit: cover; border-radius: 3px; background: var(--track); }
+.score { display: grid; justify-items: end; gap: .2rem; } .score strong { font: 700 2.25rem/1 var(--din); }
+.memo { padding-left: .75rem; border-left: 3px solid var(--line); white-space: pre-line; }
+.deeds { position: relative; } .more > summary { list-style: none; min-height: 2.5rem; padding: .3rem .9rem; border: 1px solid var(--line); border-radius: 4px; background: var(--field); cursor: pointer; display: flex; align-items: center; gap: .5rem; }
+.more > summary::-webkit-details-marker { display: none; } .more > summary::after { content: ""; width: .45rem; height: .45rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translate(-1px, -1px); }
+.sheet { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + .35rem); max-width: 46rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 1rem 1.5rem; padding: 1rem 1.25rem 1.25rem; background: var(--sheet); border: 1px solid var(--edge); border-radius: 4px; box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
+.sheet h4 { margin: 0 0 .25rem; font-size: .875rem; font-weight: 600; color: var(--soft); }
+.sheet [role=group] { display: grid; gap: .1rem; align-content: start; } .sheet button { text-align: left; border-color: transparent; background: none; margin: 0 -.6rem; padding: .3rem .6rem; } .sheet button:hover:not(:disabled) { background: var(--pick); }
+.sheet select { width: 100%; margin-top: .25rem; } .sheet .row { display: grid; gap: .25rem; }
+@media (max-width: 40rem) { .film { gap: .9rem; } .poster { height: 5rem; max-width: 6.5rem; } .score strong { font-size: 1.75rem; } }
 #jobs h3, #past h3 { overflow-wrap: anywhere; }
 .steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr)); gap: 0 2.5rem; }
 .steps li { display: flex; gap: .7rem; align-items: baseline; padding: .4rem 0; border-top: 1px solid var(--line); }

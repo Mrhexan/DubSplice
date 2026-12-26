@@ -11,7 +11,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import avsync as AV, azimuth as AZ, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, ocr as OC, output as O, picture as PIC, pitch as PT, quality as QL, refill as RF, release as RL, report, restore as RS, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from . import avsync as AV, azimuth as AZ, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, ocr as OC, output as O, picture as PIC, pitch as PT, plans as PN, quality as QL, refill as RF, release as RL, report, restore as RS, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, check_pair, ENV_HZ
 from .assemble import _air, _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -601,6 +601,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     if job.save_project and not from_project:
         try:
             pj = os.path.join(job.out_dir, f"{stem}.dubsync.json")
+            PN.keep(pj)
             save_project(pj, job, res, shifted(first_segs, -job.shift_ms), warns)     # der Versatz gilt nur für diese Ausgabe
             log(f"Analyse gespeichert: {os.path.basename(pj)} (über „Projekt laden“ wiederverwendbar)")
         except Exception as e:
@@ -972,6 +973,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     res["picture"] = PIC.job_findings(job, pics, en_info, de_info, segs, res["ratio"], (eng_off, da["start_time"] - de_info["start_time"]))
     res["diagnose"] = DG.findings(job, res, segs, warns, RN(job), AN(job))
     res["grade"] = _grade(job, final, new_rel, res, log, T) if video_info and "doctor" in T.keys else None
+    if res["grade"] and job.save_project and not from_project:
+        PN.graded(os.path.join(job.out_dir, f"{stem}.dubsync.json"), res["grade"])
     res["ampel"] = col, why = DG.light(res["diagnose"])
     log(f"Ergebnis: {col.upper()} – {why}")
     if video_info:

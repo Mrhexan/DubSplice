@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, flutter as FL, getff as GF, getgpu as GG, gapsubs as GS, handoff as HO, imdb as IM, namesearch as N, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, ocr as OC, output as O, packets as PK, parts as PA, proofset as PS, quality as QL, release as RL, refill as RF, repair as RP, restore as RS, shelf as SH, signs as SG, soundlab as SL, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, tips as TP, tidyname as TN, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmfacts as FF, flutter as FL, getff as GF, getgpu as GG, gapsubs as GS, handoff as HO, imdb as IM, namesearch as N, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, proofset as PS, quality as QL, release as RL, refill as RF, repair as RP, restore as RS, shelf as SH, signs as SG, soundlab as SL, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, tips as TP, tidyname as TN, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -896,7 +896,7 @@ class Queue:
     def set_titles(self, q):
         """what: imdb (Liste laden und aktuell halten) oder auto (Titel zu Kürzeln von selbst nachschlagen)"""
         what, on, p = q.get("what"), bool(q.get("on")), _data_file("browser_einstellungen.json")
-        if what not in ("imdb", "auto"):
+        if what not in ("imdb", "auto", "poster"):
             raise Problem("Diese Einstellung gibt es nicht.")
         _write_json(p, dict(_read_json(p), **{f"titles_{what}": on}))
         if what == "imdb" and on and not IM.ready():
@@ -1165,6 +1165,15 @@ class Queue:
         try:
             job = RF.job(e["output"], [], SL.changes(q.get("key")))
         except ValueError as x:
+            raise Problem(str(x)) from None
+        return dict(id=self.add(None, job=job), name=job.out_name)
+
+    def plan_take(self, q):
+        """Film mit einem früheren Schnittplan neu schreiben"""
+        e = _past(q)
+        try:
+            job = PN.job(e["output"], e["project"], str(q.get("plan") or ""))
+        except (PN.PlanError, OSError) as x:
             raise Problem(str(x)) from None
         return dict(id=self.add(None, job=job), name=job.out_name)
 
@@ -2422,6 +2431,43 @@ def _keys_save(q):
     return dict(keys=sorted(_keys()))
 
 
+def _film_facts(q):
+    """Hinweise zu Originalsprache und Laufzeit. Gefragt wird im Netz nur, wenn der Nutzer das Nachschlagen eingeschaltet hat."""
+    en, de = (ff.probe(inspect(q.get(k))["path"]) for k in ("en_path", "de_path"))
+    on = bool(_read_json(_data_file("browser_einstellungen.json")).get("titles_auto"))
+    if not on and not IM.ready():
+        return dict(film=None, notes=[])
+    try:
+        x = FF.about(en["path"], de["path"], en["duration"], _keys().get("tmdb", ""), on)
+    except (OSError, ValueError, KeyError) as e:
+        ff.dbg(f"[Filmdaten] {type(e).__name__}: {e}")
+        x = None
+    return dict(film=x, notes=FF.notes(x, en, de, int(q.get("en_track") or 0), q.get("ref_lang") or "en") if x else [])
+
+
+def _key_test(kind):
+    """Funktioniert der gespeicherte Schlüssel? Fragt den Dienst einmal, ohne etwas zu suchen oder zu übersetzen. -> dict(ok, text)"""
+    import urllib.error
+    key = _keys().get(kind)
+    if kind not in ("deepl", "tmdb") or not key:
+        raise Problem("Es ist kein Schlüssel gespeichert.")
+    name = {"deepl": "DeepL", "tmdb": "TMDB"}[kind]
+    try:
+        if kind == "tmdb":
+            N._tmdb(key, "/configuration")
+            return dict(ok=True, text="Der Schlüssel funktioniert.")
+        u = N._get_json(f"https://api{'-free' if key.endswith(':fx') else ''}.deepl.com/v2/usage", {"Authorization": f"DeepL-Auth-Key {key}"})
+        left = max(0, int(u.get("character_limit") or 0) - int(u.get("character_count") or 0))
+        free = f"{left:,}".replace(",", ".")
+        return dict(ok=True, text=f"Der Schlüssel funktioniert, diesen Monat sind noch {free} Zeichen frei." if u.get("character_limit") else "Der Schlüssel funktioniert.")
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            return dict(ok=False, text=f"{name} lehnt diesen Schlüssel ab. Prüfe, ob er vollständig kopiert ist.")
+        return dict(ok=False, text=f"{name} antwortet gerade nicht richtig (Fehler {e.code}). Versuche es später noch einmal.")
+    except (OSError, ValueError):
+        return dict(ok=False, text=f"{name} ist gerade nicht erreichbar. Der Schlüssel bleibt gespeichert.")
+
+
 def _update():
     from . import update as UP
     try:
@@ -2485,7 +2531,7 @@ def config():
         problem = str(e)
     return dict(version=VERSION, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
-                hours=_hours(saved.get("hours")), marks=DO.limits(), limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto"))), spot=bool(saved.get("spot")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
+                hours=_hours(saved.get("hours")), marks=DO.limits(), limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
                              audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history())
 
 
@@ -2765,6 +2811,23 @@ def _answers(said):
     return out[:500]
 
 
+def _picture(q):
+    e, d = _past(q), _read_json(_data_file("browser_einstellungen.json"))
+    with _stills:
+        x = PO.picture(e, _keys().get("tmdb", ""), bool(d.get("titles_poster")), bool(d.get("titles_auto")))
+    if not x:
+        raise Problem("Zu diesem Film gibt es kein Bild.")
+    return x
+
+
+def _plans(q):
+    e = _past(q)
+    try:
+        return dict(items=PN.listing(e["project"]))
+    except PN.PlanError as x:
+        raise Problem(str(x)) from None
+
+
 def _past(q):
     e = next((x for x in ST.history() if x["id"] == q.get("id")), None)
     if e is None or not e["there"]:
@@ -2914,6 +2977,11 @@ ROUTES = {
     ("POST", "profile_import"): lambda s, q: _profile_import(q),
     ("POST", "resume"): lambda s, q: s.queue.resume(q.get("job")),
     ("GET", "history"): lambda s, q: _history(),
+    ("GET", "film_facts"): lambda s, q: _film_facts(q),
+    ("POST", "key_test"): lambda s, q: _key_test(q.get("kind")),
+    ("GET", "picture"): lambda s, q: (_picture(q), "image/jpeg"),
+    ("GET", "plans"): lambda s, q: _plans(q),
+    ("POST", "plan_take"): lambda s, q: s.queue.plan_take(q),
     ("POST", "lab"): lambda s, q: s.queue.lab_start(q),
     ("GET", "lab_wav"): lambda s, q: (s.queue.lab_wav(q), "audio/wav"),
     ("POST", "lab_take"): lambda s, q: s.queue.lab_take(q),

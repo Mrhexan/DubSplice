@@ -162,7 +162,7 @@ def _level_plan(job, ea, da, res, segs, SR, layout, C, P, alt=None, speech=True)
     BLK = SR * 5
     en = ff.SeekStream(ff.decode_cmd(job.en_path, ea["rel"], SR, layout=layout, pre_filters=en_pre(job)), C, BLK, "Referenz")
     de = ff.SeekStream(ff.decode_cmd(job.de_path, da["rel"], SR, layout=layout, pre_filters=de_pre(job, res["ratio"], da)),
-                       C, BLK, "Anzupassen")
+                       C, BLK + _back(segs, SR), "Anzupassen")
     al = _alt_stream(alt, SR, layout, C, BLK)
     hop = int(SR * DY.HOP)
     top, tall, power = 0.0, np.zeros(segs[-1]["n1"] // hop + 2), np.zeros(segs[-1]["n1"] // hop + 2)
@@ -253,6 +253,20 @@ def _air(job, ea, da, res, segs, SR, layout, log):
 DULL = 6.0              # dB: So viel müssten die Höhen fehlen, damit der Bericht das Aufhellen vorschlägt
 
 
+BACK = 60.0             # s: weiter zurück wird lieber neu gelesen als so viel Ton im Speicher gehalten
+
+
+def _back(segs, SR):
+    """So viele Werte muss der Lesepuffer zurückreichen, damit kurze Rücksprünge in der Synchronspur (ruhiger Ton aus der Nähe, andere Aufnahmen) nicht
+    jedes Mal die Datei von vorn lesen: Bei hundert Sprüngen dauerte ein Film sonst eine Stunde länger."""
+    far, most = 0, 0
+    for s in segs:
+        if s["src"] == "de" and not s.get("alt"):
+            most = max(most, min(far - s["src0"], int(BACK * SR)) if far - s["src0"] <= BACK * SR else 0)
+            far = max(far, s["src0"] + s["n1"] - s["n0"])
+    return most + SR if most > 0 else 0
+
+
 def _tones(job, ea, da, res, segs, SR, layout, C, alt):
     """Klangunterschied der Quellen lernen, aus denen Stücke eingesetzt werden: {"en": Tone, "alt1": Tone, …}."""
     if not job.match_sound and not job.clearer:
@@ -305,7 +319,7 @@ def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0,
     BLK = SR * 5
     en = ff.SeekStream(ff.decode_cmd(job.en_path, ea["rel"], SR, layout=layout, pre_filters=en_pre(job)), C, BLK + SR * 2, "Referenz")
     de = ff.SeekStream(ff.decode_cmd(job.de_path, da["rel"], SR, layout=layout, pre_filters=de_flt),
-                       C, BLK + SR * 2, "Anzupassen")
+                       C, BLK + SR * 2 + _back(segs, SR), "Anzupassen")
     al = _alt_stream(alt, SR, layout, C, BLK + SR * 2)
     w = subprocess.Popen(wcmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, **ff._POPEN_KW)
     werr = []
