@@ -40,6 +40,13 @@ jobs:
           choco uninstall ffmpeg ffmpeg-full -y > /dev/null 2>&1 || true
           mkdir probe && cd probe && 7z x ../DubSplice-Windows-x64.zip > /dev/null
           python ../tools/probe_app.py DubSplice/DubSplice.exe
+      - name: Mit dem Windows Defender durchsuchen (nur die Dateien, Verhalten beim Ausführen sieht er so nicht)
+        shell: pwsh
+        run: |
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          & $mp -SignatureUpdate | Select-Object -Last 2
+          & $mp -Scan -ScanType 3 -File "$PWD\bau\dist\DubSplice" -DisableRemediation
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - uses: actions/upload-artifact@v4
         with:
           name: windows

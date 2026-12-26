@@ -435,10 +435,11 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Gemeldet wird, wenn ein Film mehr als 0,5 Prozentpunkte unter seinen ersten Lauf fällt. 100 % wären das falsche Ziel, denn in der Projektdatei stecken auch Korrekturen von Hand.
 - Gerechnet wird nur, wenn sich am Zuordnen etwas geändert hat, zwischen 0 und 6 Uhr oder in der eingestellten Rechenzeit, und nur solange nichts anderes läuft.
 
-### 74. Scheitert Python unter Windows am Zertifikat, lädt das curl von Windows
+### 74. Unter Windows prüft Windows die Zertifikate
 26.12.2026
 - **Lage:** Ein Nutzer konnte ffmpeg nicht laden: „unable to get issuer certificate“. Python kennt unter Windows nur, was schon im Zertifikatsspeicher liegt, Windows selbst holt fehlende Wurzeln bei Bedarf nach.
-- **Entscheidung:** Nur bei diesem Fehler übernimmt das mitgelieferte `curl.exe`, das mit Windows prüft. Die Prüfung abzuschalten kam nicht in Frage, auch wenn die Prüfsumme von ffmpeg feststeht: Über denselben Weg kommen Sprachmodelle.
+- **Erster Versuch, verworfen:** Bei diesem Fehler lud das `curl.exe` von Windows. Der Windows Defender stufte die Fassung danach als verdächtig ein, vermutlich deshalb: Ein unsigniertes Programm, das verdeckt ein anderes Programm zum Herunterladen startet, verhält sich wie Schadsoftware.
+- **Entscheidung:** `truststore` lässt Windows im eigenen Prozess prüfen. DubSplice startet zum Laden kein fremdes Programm und auch keine PowerShell mehr, ein Test wacht darüber. Abgeschaltet wird die Prüfung nie.
 
 ### 75. Selber bauen ist kein Weg mehr für Nutzer
 26.12.2026

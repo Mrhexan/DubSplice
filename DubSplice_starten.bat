@@ -41,7 +41,7 @@ echo Einmalige Einrichtung, bitte warten ...
 "%VPY%" -m pip install -r requirements.txt || goto err
 
 :venv_ok
-"%VPY%" -c "import numpy, PIL" >nul 2>nul || (
+"%VPY%" -c "import numpy, PIL, truststore" >nul 2>nul || (
     echo Fehlende Pakete werden nachinstalliert ...
     "%VPY%" -m pip install -r requirements.txt || goto err
 )

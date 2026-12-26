@@ -142,14 +142,19 @@ def list_gpus():
     """Namen der Grafikkarten (Windows)."""
     if os.name != "nt":
         return []
-    import subprocess
-    try:
-        out = subprocess.run(["powershell", "-NoProfile", "-Command",
-                              "(Get-CimInstance Win32_VideoController).Name"],
-                             capture_output=True, text=True, timeout=20, check=False, **ff._POPEN_KW).stdout
-        return [l.strip() for l in out.splitlines() if l.strip()]
-    except Exception:
-        return []
+    import ctypes
+    from ctypes import wintypes as w
+
+    class Device(ctypes.Structure):
+        _fields_ = [("cb", w.DWORD), ("DeviceName", w.WCHAR * 32), ("DeviceString", w.WCHAR * 128), ("StateFlags", w.DWORD), ("DeviceID", w.WCHAR * 128), ("DeviceKey", w.WCHAR * 128)]
+    out, n = [], 0
+    d = Device(cb=ctypes.sizeof(Device))
+    while ctypes.windll.user32.EnumDisplayDevicesW(None, n, ctypes.byref(d), 0):
+        if d.DeviceString.strip() and d.DeviceString.strip() not in out:
+            out.append(d.DeviceString.strip())
+        n += 1
+        d = Device(cb=ctypes.sizeof(Device))
+    return out
 
 
 def gpu_info():

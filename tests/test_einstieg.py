@@ -4,10 +4,8 @@ import hashlib
 import http.server
 import os
 import shutil
-import ssl
 import threading
 import unittest
-import urllib.error
 import urllib.request
 import zipfile
 from unittest import main, mock
@@ -101,46 +99,20 @@ class Laden(Fall):
         for url, want, names in GG.FILES:
             self.assertTrue(url.startswith("https://files.pythonhosted.org/") and len(want) == 64 and names)
 
-    def test_laden_ueber_curl(self):
-        """Der Ersatzweg liefert dasselbe wie urllib: Inhalt, Länge, Umleitung, Fehler."""
-        exe = shutil.which("curl")
-        if not exe:
-            self.skipTest("ohne curl")
-        with open(self.path("netz", "b.bin"), "wb") as f:
-            f.write(bytes(range(256)) * 9000)
-        get = lambda name: DL._by_system(exe, urllib.request.Request(self.url + name, headers={"X-Probe": 'a "b" \\ c'}), 10, "=http,https")
-        with get("b.bin") as r:
-            self.assertEqual((r.status, int(r.headers["Content-Length"])), (200, 2304000))
-            got = b""
-            while x := r.read(100000):
-                got += x
-        self.assertEqual(got, bytes(range(256)) * 9000)
-        with self.assertRaises(OSError):
-            get("fehlt.bin")
-        with self.assertRaises(OSError):                               # nur https, wenn nichts anderes verlangt ist
-            DL._by_system(exe, urllib.request.Request(self.url + "b.bin"), 10)
-
-    def test_fehlendes_zertifikat(self):
-        """„unable to get issuer certificate“: Dann übernimmt curl, und nur dann."""
-        bad = urllib.error.URLError(ssl.SSLCertVerificationError("unable to get issuer certificate"))
-        q = urllib.request.Request("https://example.org/x")
-        with mock.patch.object(DL.urllib.request, "urlopen", side_effect=bad), mock.patch.object(DL, "_by_system", return_value="gut") as way:
-            with mock.patch.object(DL, "_curl", return_value="curl.exe"):
-                self.assertEqual(DL.open_url(q), "gut")
-                self.assertRaises(urllib.error.URLError, DL.open_url, urllib.request.Request("https://example.org/x", b"daten"))
-            with mock.patch.object(DL, "_curl", return_value=None):
-                self.assertRaises(urllib.error.URLError, DL.open_url, q)
-        with mock.patch.object(DL.urllib.request, "urlopen", side_effect=urllib.error.URLError("kein Netz")), mock.patch.object(DL, "_curl", return_value="curl.exe"):
-            self.assertRaises(urllib.error.URLError, DL.open_url, q)
-        self.assertEqual(way.call_count, 1)
+    def test_kein_fremdes_programm_zum_laden(self):
+        """Ein unsigniertes Programm, das verdeckt curl oder PowerShell startet, hält der Virenschutz für Schadsoftware. Geladen wird deshalb nur mit eigenen Mitteln."""
+        import glob
+        for p in glob.glob(os.path.join(os.path.dirname(DL.__file__), "*.py")):
+            with open(p, encoding="utf-8") as f:
+                self.assertNotRegex(f.read().lower(), r"""["'](curl|curl\.exe|powershell|powershell\.exe|bitsadmin|certutil)["']""", p)
 
     @unittest.skipUnless(os.name == "nt" and os.environ.get("CI"), "braucht Windows und Netz")
-    def test_windows_ohne_zertifikate(self):
-        """Python kennt kein einziges Zertifikat, Windows schon: Die echte Quelle von ffmpeg muss trotzdem erreichbar sein, eine falsch ausgewiesene Seite nicht."""
-        with mock.patch.object(DL, "_certs", return_value=ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)):
-            with DL.open_url(urllib.request.Request(GF.SOURCES["win32", "x86_64"][2][0][0], headers=DL.UA)) as r:
-                self.assertEqual((r.status, r.read(4)), (200, b"PK\x03\x04"))
-            self.assertRaises(OSError, DL.open_url, urllib.request.Request("https://wrong.host.badssl.com/"))
+    def test_windows_prueft_selbst(self):
+        self.assertIn("truststore", type(DL._certs()).__module__)
+        with DL.open_url(urllib.request.Request(GF.SOURCES["win32", "x86_64"][2][0][0], headers=DL.UA)) as r:
+            self.assertEqual((r.status, r.read(4)), (200, b"PK\x03\x04"))
+        for bad in ("wrong.host", "self-signed", "untrusted-root", "expired"):
+            self.assertRaises(OSError, DL.open_url, urllib.request.Request(f"https://{bad}.badssl.com/"))
 
     def test_quellen_sind_festgelegt(self):
         """Jede Datei hat eine feste Fassung und eine vollständige Prüfsumme"""
