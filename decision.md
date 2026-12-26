@@ -411,7 +411,7 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 ### 69. Die englische Oberfläche entsteht erst beim Anzeigen
 26.12.2026
 - **Lage:** Rund 2.000 Sätze stehen verteilt in Python und JavaScript. Schlüssel statt Sätzen hätten jede Datei verändert und den Code schwerer lesbar gemacht.
-- **Entscheidung:** Das Programm spricht weiter Deutsch. Eine kleine Schicht im Browser schlägt jeden Text beim Anzeigen in einer Liste nach. Was fehlt, bleibt deutsch, statt zu stören. Ein Test verlangt für jeden Text der Oberfläche eine Zeile.
+- **Entscheidung:** Das Programm spricht weiter Deutsch. Eine kleine Schicht im Browser schlägt jeden Text beim Anzeigen in einer Liste nach. Was fehlt, bleibt deutsch, statt zu stören. Ein Test verlangt für jeden Text der Oberfläche und jede Meldung aus dem Programm eine Zeile.
 - **Grenze:** Protokoll, HTML-Bericht und Kommandozeile bleiben deutsch.
 
 ### 70. ffmpeg per Knopf, aber nur eine geprüfte Fassung

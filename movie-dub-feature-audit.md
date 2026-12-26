@@ -530,7 +530,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Profile nebeneinander zeigen: Was ist wo hinterlegt? | Implementiert | web/app.js drawMatrix; cli.py --profiles | Mit dem heutigen Stand der Seite als Vergleich, anwenden mit einem Klick | – |
 | ffmpeg per Knopf in DubSplice laden, statt es selbst zu installieren | Implementiert | getff.py; Browser: Hinweis oben auf der Seite; cli.py --get-ffmpeg; Test: tests/test_einstieg.py Laden | Feste Version mit Prüfsumme, landet nur im Ordner von DubSplice | hoch |
 | Kurzer Einstieg mit einem künstlichen Beispielfilm beim ersten Start | Implementiert | selftest.py sample; web/app.js drawGuide; Test: tests/test_einstieg.py Beispiel | Eine Minute künstlicher Film, führt durch Start, Kontrolle und Ergebnis, danach löschbar | mittel |
-| Ganze Oberfläche wahlweise auf Englisch | Implementiert | web/lang.js, web/en.json; tools/texte.py; Test: tests/test_einstieg.py Englisch | Knopf oben rechts, sonst nach der Sprache des Browsers. Protokoll, HTML-Bericht und Kommandozeile bleiben deutsch | mittel |
+| Ganze Oberfläche wahlweise auf Englisch | Implementiert | web/lang.js, web/en.json; tools/texte.py; Test: tests/test_einstieg.py Englisch | Knopf oben rechts, sonst nach der Sprache des Browsers. Tests verlangen für jeden Text und jede Meldung eine Übersetzung. Protokoll, HTML-Bericht und Kommandozeile bleiben deutsch | mittel |
 
 ## Teil B: Bisheriger Katalog
 

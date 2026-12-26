@@ -88,6 +88,15 @@ class Englisch(Fall):
         have = texte.known()
         self.assertEqual([t for t in texte.collect() if t not in have and t not in same], [])
 
+    def test_meldungen_aus_dem_programm(self):
+        """Auch Fehler, Ursachen, Empfehlungen und Schritte brauchen ihre Zeile in en.json."""
+        import shutil
+        import texte
+        if not shutil.which("node"):
+            self.skipTest("ohne Node")
+        self.assertGreater(len(texte.messages()), 1200)          # findet die Suche sie überhaupt noch?
+        self.assertEqual([f"{f}: {t} -> {e}" for f, t, e in texte.german()], [])
+
     def test_platzhalter_passen(self):
         import re
         import texte

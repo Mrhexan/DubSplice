@@ -1,13 +1,17 @@
 """Sammelt alle deutschen Texte der Browser-Oberfläche. Grundlage für die englische Fassung (dubsync/web/en.json).
 
     python tools/texte.py            alle Texte
-    python tools/texte.py --offen    nur, was in en.json noch fehlt
+    python tools/texte.py --offen    nur, was in en.json noch fehlt, auch Meldungen aus dem Programm (braucht Node)
 
 In Vorlagen steht {} für den veränderlichen Teil."""
+import ast
+import glob
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
 
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dubsync", "web")
 CODE = re.compile(r"^[\w\-./#:\[\]=()>+*,;%&?!|^$\\<\"' ]*$")
@@ -128,6 +132,84 @@ def collect():
     return [x for x in dict.fromkeys(out) if human(x)]
 
 
+# Diese Dateien schreiben nur Protokoll, Bericht oder Kommandozeile, und die bleiben deutsch
+ONLY_GERMAN = ("cli.py", "english.py", "report.py", "bugreport.py", "release.py")
+# Suchmuster und Wortlisten, sie erscheinen nie auf der Seite
+CODE_TEXT = ("Konnte keine Tondaten", "klingt nach", "In der Aufnahme (", "liegt der Ton", "setzt der Dialog")
+CODE_START = ("Keine Übereinstimmung zwischen den Spuren|", "[Versatz] ", "der die das und ich", "le la les et je", "het een niet dat")
+LOGS = {"log", "dbg", "P", "say", "print", "_log"}
+GERMAN = re.compile(r"[äöüßÄÖÜ]|\b(der|die|das|und|ist|nicht|mit|von|ein|eine|einer|auf|wird|den|dem|im|zu|bei|noch|kein|keine|oder|aus|nach|nur|vom|zum|zur|statt|je|ab|bis|hier|dort|Stelle|Stellen|Fassung|Bild|Szene|Schnitt)\b")
+
+
+def _text(n):
+    """Zeichenkette aus dem Syntaxbaum, 3 für eingesetzte Werte. None: kein Text"""
+    if isinstance(n, ast.Constant):
+        return n.value if isinstance(n.value, str) else None
+    if isinstance(n, ast.JoinedStr):
+        return "".join(v.value if isinstance(v, ast.Constant) else (_text(v.value) if isinstance(v.value, ast.IfExp) else None) or ("" if isinstance(v.value, ast.IfExp) else "3") for v in n.values)
+    if isinstance(n, ast.IfExp):
+        return _text(n.body)
+    if isinstance(n, ast.Call) and getattr(n.func, "id", "") in ("_n", "n_"):          # Einzahl, Mehrzahl
+        return (_text(n.args[2]) or "3").replace("{}", "3")
+    if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Add):
+        a, b = _text(n.left), _text(n.right)
+        return None if a is None and b is None else ("3" if a is None else a) + ("3" if b is None else b)
+    return None
+
+
+def messages():
+    """Meldungen aus dem Programm: {Text: Datei}"""
+    out = {}
+    for p in sorted(glob.glob(os.path.join(os.path.dirname(WEB), "*.py"))):
+        name = os.path.basename(p)
+        if name in ONLY_GERMAN:
+            continue
+        with open(p, encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        done = set()
+        for n in ast.walk(tree):                    # von außen nach innen: Teile eines Satzes zählen nicht einzeln
+            if isinstance(n, (ast.FunctionDef, ast.ClassDef, ast.Module)) and ast.get_docstring(n) is not None:
+                done.add(id(n.body[0].value))
+            if isinstance(n, ast.Call) and (getattr(n.func, "attr", None) or getattr(n.func, "id", "")) in LOGS:
+                done.update(id(q) for q in ast.walk(n))
+            if id(n) in done:
+                continue
+            t = _text(n)
+            if t is None:
+                continue
+            done.update(id(q) for q in ast.walk(n))
+            t = re.sub(r"\s+", " ", t).strip()
+            t = re.sub(r"^3(?=[A-ZÄÖÜ])", "", t)                                 # Vorspann, der auch leer sein kann
+            if t in CODE_TEXT or t.startswith(CODE_START):
+                continue
+            if len(re.findall("[A-Za-zÄÖÜäöüß]{3,}", t)) > 1 and not re.search(r"[<>=\\]|\(\?|\.\w{3,4}$", t):
+                out.setdefault(t, name)
+    return out
+
+
+def translate(texts):
+    """So wie im Browser, über Node"""
+    sys.path.insert(0, os.path.dirname(os.path.dirname(WEB)))
+    from dubsync import webapp
+    with open(os.path.join(WEB, "lang.js"), encoding="utf-8") as f:
+        js = f.read()
+    run = "const localStorage={getItem:()=>'en'}; const document={}, window={}; class MutationObserver{};\n" + js + "\nlearnWords(" + json.dumps(webapp._english()) + ");console.log(JSON.stringify(" + json.dumps(list(texts)) + ".map(tr)));"
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, "t.js")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(run)
+        r = subprocess.run(["node", p], capture_output=True, text=True, encoding="utf-8")
+    if r.returncode:
+        raise RuntimeError(r.stderr[-600:])
+    return json.loads(r.stdout)
+
+
+def german():
+    """Meldungen, von denen auf der englischen Seite etwas deutsch bliebe: [(Datei, Text, Ergebnis)]"""
+    m = messages()
+    return [(m[t], t, e) for t, e in zip(m, translate(m)) if GERMAN.search(e)]
+
+
 def known():
     try:
         with open(os.path.join(WEB, "en.json"), encoding="utf-8") as f:
@@ -141,3 +223,6 @@ if __name__ == "__main__":
     for x in collect():
         if x not in have:
             print(x)
+    if "--offen" in sys.argv:
+        for f, t, e in german():
+            print(f"{f}: {t}" + (f"  ->  {e}" if e != t else ""))

@@ -22,7 +22,7 @@ python3.12 -m venv .venv
 
 Wo was steht, erklärt [agent.md](agent.md). Warum etwas so ist, steht in [decision.md](decision.md).
 
-- Oberfläche, Meldungen und Kommentare sind deutsch. Neue Texte der Oberfläche brauchen eine Zeile in `dubsync/web/en.json`, was fehlt, zeigt `python tools/texte.py --offen`.
+- Oberfläche, Meldungen und Kommentare sind deutsch. Neue Texte der Oberfläche und Meldungen des Programms brauchen eine Zeile in `dubsync/web/en.json`, was fehlt, zeigt `python tools/texte.py --offen`.
 - Jeder behobene Fehler bekommt einen Test, der ohne die Änderung fehlschlägt.
 - Testfilme werden im Test erzeugt, nie mitgeliefert.
 - Was der Browser kann, kann auch die Kommandozeile, und umgekehrt.
