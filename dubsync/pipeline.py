@@ -602,8 +602,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     if job.subs_mode != "none" and inserts:
         try:
             if job.subs_mode == "auto":
-                if not res.get("speech_win"):
-                    _fetch_insert_audio(job, ea, res, segs, SR, layout, C, T)
+                _fetch_insert_audio(job, ea, res, segs, SR, layout, C, T)
                 for lang, cues in _auto_subs(job, res, segs, log, T, warns).items():
                     if cues:
                         sub_sets.append((cues, TR.BY_CODE[lang][2],
@@ -780,7 +779,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             if lp["cut"] >= 0.5:
                 log(f"{which}Einzelne Spitzen um bis zu {lp['cut']:.1f} dB begrenzt, damit nichts übersteuert.")
             if lp["cut"] > DY.LIMIT_MAX + 2 and job.boost != "max":         # dort betrifft es nur laute Logos am Anfang und Ende
-                warns.append(f"{which}Die Anhebung um {up:.1f} dB übersteuert laute Stellen, sie wurden um bis zu {lp['cut']:.0f} dB begrenzt. Ohne "
+                warns.append(f"{which}Laute Stellen wurden um bis zu {lp['cut']:.0f} dB begrenzt, damit nichts übersteuert." if up < 0.5 else
+                             f"{which}Die Anhebung um {up:.1f} dB übersteuert laute Stellen, sie wurden um bis zu {lp['cut']:.0f} dB begrenzt. Ohne "
                              f"Begrenzen gehen höchstens {max(0.0, BOOST_PEAK - peak):.1f} dB.")
 
         def prog_build(f, a_=a_, b_=b_, ti=ti):

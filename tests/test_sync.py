@@ -300,6 +300,26 @@ class TonUeberMinuten(Fall):
         p = self._plan(folgt=True)
         self.assertEqual([round(x["d_fine"], 3) for x in p], [0.08 if k % 2 else 0.0 for k in range(30)])
 
+    def test_ton_neben_dem_bild_wird_erkannt(self):
+        """Nur 40 % des Tons sind vergleichbar, und er liegt überall 0,3 s neben dem Bild: Eine Gegenprobe an falschen Stellen zeigt, dass
+        die Treffer kein Zufall sind. Stücke ohne eigene Messung folgen ihren Nachbarn. Ohne gemeinsamen Ton bleibt alles, wie es ist."""
+        from dubsync import refine as RF
+        rng, sr = np.random.default_rng(3), 8000
+        ref = rng.normal(0, 0.1, 200 * sr).astype(np.float32)
+        other = rng.normal(0, 0.1, 200 * sr).astype(np.float32)
+        same = other.copy()
+        for k in range(0, 200, 25):
+            same[k * sr + 2400:(k + 10) * sr + 2400] = ref[k * sr:(k + 10) * sr][:len(same[k * sr + 2400:(k + 10) * sr + 2400])]
+
+        def plan():
+            return [dict(start=float(a), end=float(a + n), d=0.0, d_fine=0.0, by_picture=True, n_anchor=0, chunks=[]) for k in range(0, 200, 25) for a, n in ((k, 10), (k + 10, 15))]
+        res = dict(plan=plan())
+        RF._confirm_by_sound(res, (ref, same), lambda m: None)
+        self.assertLess(max(abs(p["d_fine"] - 0.3) for p in res["plan"]), 0.005)
+        res = dict(plan=plan())
+        RF._confirm_by_sound(res, (ref, other), lambda m: None)
+        self.assertEqual({p["d_fine"] for p in res["plan"]}, {0.0})
+
 
 if __name__ == "__main__":
     main()

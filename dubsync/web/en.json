@@ -1209,6 +1209,7 @@
 "Laufwerk verbinden oder die Datei neu auswählen.": "Connect the drive or choose the file again.",
 "Laut Dateinamen sind es Filme aus {} und {}. Ist es wirklich derselbe?": "According to the file names these are films from {} and {}. Is it really the same one?",
 "Laute Stellen verzerren. Das lässt sich nicht mehr reparieren.": "Loud passages distort. This cannot be repaired.",
+"Laute Stellen wurden um bis zu {} dB begrenzt, damit nichts übersteuert.": "Loud passages were limited by up to {} dB so that nothing clips.",
 "Lauter ging es nicht: Die lautesten Stellen würden übersteuern.": "Louder was not possible: the loudest passages would clip.",
 "Lautstärke": "Loudness",
 "Lautstärke angeglichen": "Loudness matched",

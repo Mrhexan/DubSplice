@@ -41,6 +41,18 @@ class Tonhoehe(Fall):
         noise = np.random.default_rng(1).standard_normal(len(x)).astype(np.float32) * 0.1
         self.assertFalse(PT.compare(noise, noise * 0.5)["sure"])
 
+    def test_mitte_zaehlt(self):
+        """Anfang und Ende sind vom Original geliehen und klingen richtig, der Film dazwischen ist zu hoch."""
+        x, k = tune(200), 1.0427
+        n, high = len(x), bend(x, k)
+        t = np.arange(0, n / 8000, 5.0)
+        y = x.copy()
+        for a in t[(t >= 20) & (t < 180)]:                                      # je 5 s zu hoch, an der richtigen Stelle
+            i, j = int(a * 8000), int(a / k * 8000)
+            y[i:i + 40000] = high[j:j + 40000]
+        r = PT.compare(y, x, lambda t: 0.0 if (t % 5 < 0.9 and 20 <= t < 180 and t // 5 % 3 == 0) or t < 15 or t > 181 else None, 400)       # Musik fast nur am Anfang und Ende
+        self.assertAlmostEqual(r["ratio"], k, delta=0.006)
+
     def test_schon_berichtigte_fassung(self):
         """Die Fassung läuft im PAL-Tempo, ihre Tonhöhe stimmt aber schon. Ohne Prüfung klänge sie nachher zu tief."""
         en, de = film(6)

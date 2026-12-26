@@ -24,6 +24,19 @@ GAIN_MAX = 24.0       # höchstens so viel wird ein eingefügtes Stück lauter/l
 ACTIVE_DB = -55.0     # leiser zählt beim Pegelvergleich nicht (Stille, Rauschen)
 
 
+def _env_pair(res, t0, t1, d):
+    """Pegel beider Spuren (dB, je 0,1 s) in t0..t1 bei Versatz d, wo beide hörbar sind, oder None"""
+    eE, eG = res.get("envE"), res.get("envG")
+    if eE is None or eG is None or t1 - t0 < 0.2:
+        return None
+    i = np.arange(max(0, int(t0 * ENV_HZ)), int(t1 * ENV_HZ))
+    j = i + int(round(d * ENV_HZ))
+    ok = (i < len(eE)) & (j >= 0) & (j < len(eG))
+    a, b = eE[i[ok]], eG[j[ok]]
+    act = (a > ACTIVE_DB) & (b > ACTIVE_DB)
+    return (a[act], b[act]) if act.any() else None
+
+
 def _env_diff(res, t0, t1, d):
     """Pegelunterschied anzupassende − Referenz (dB) in t0..t1 bei Versatz d: Median über alle 0,1-s-Schritte, in
     denen beide Spuren hörbar sind. Robust gegen kurze Unterschiede in Musik/Effekten. -> (Wert, Anzahl) oder None"""
@@ -62,36 +75,49 @@ def global_gain(res):
     return g
 
 
+AROUND, FEW = 30.0, 100      # s: so weit um ein Stück wird gemessen. Mit weniger als so vielen Messwerten (je 0,1 s) zieht der Grundunterschied des Films mit
+
+
+def _side(res, segs, i, step):
+    """Pegelunterschied (Wert, Anzahl) auf einer Seite von Stück i (step -1: davor, +1: danach), über alle Stücke der anzupassenden Fassung bis 30 s weit.
+    Neben vielen kurzen Einsätzen stünden sonst nur ein, zwei Sekunden zum Vergleich."""
+    lo, hi = (segs[i]["a"] - AROUND, segs[i]["a"]) if step < 0 else (segs[i]["b"], segs[i]["b"] + AROUND)
+    e, g, k = [], [], i + step
+    while 0 <= k < len(segs) and segs[k]["b"] > lo and segs[k]["a"] < hi:
+        s = segs[k]
+        if s["src"] == "de":
+            x = _env_pair(res, max(lo, s["a"]), min(hi, s["b"]), s["d"])
+            if x:
+                e.append(x[0])
+                g.append(x[1])
+        k += step
+    if not e:
+        return None
+    e, g = np.concatenate(e), np.concatenate(g)
+    if len(e) < 15:
+        return None
+    if res.get("takes"):                        # andere Aufnahmen: Satz und Pause liegen nicht aufeinander, vergleichbar ist nur, wie laut beide insgesamt sind
+        return float(np.mean([np.percentile(g, p) - np.percentile(e, p) for p in (50, 65, 80, 90)])), len(e)
+    return float(np.median(g - e)), len(e)
+
+
 def seg_gain(res, segs, i):
-    """Pegel für ein eingefügtes Referenz-Stück: so laut wie die anzupassende Spur direkt davor und danach
-    (je bis 30 s, Median über hörbare Stellen). Ohne Messung: Grundunterschied des Films."""
+    """Pegel für ein eingefügtes Referenz-Stück: so laut wie die anzupassende Spur davor und danach (je bis 30 s, Median über hörbare Stellen).
+    Ohne Messung: Grundunterschied des Films."""
     s = segs[i]
-    vals = []
-    prv = next((segs[k] for k in range(i - 1, -1, -1) if segs[k]["src"] == "de"), None)
-    nxt = next((segs[k] for k in range(i + 1, len(segs)) if segs[k]["src"] == "de"), None)
-    if prv is not None:
-        r = _env_diff(res, max(prv["a"], s["a"] - 30), s["a"], prv["d"])
-        if r:
-            vals.append(r)
-    if nxt is not None:
-        r = _env_diff(res, s["b"], min(nxt["b"], s["b"] + 30), nxt["d"])
-        if r:
-            vals.append(r)
+    vals = [x for x in (_side(res, segs, i, -1), _side(res, segs, i, 1)) if x]
     gg = global_gain(res)
-    if len(vals) == 2 and abs(vals[0][0] - vals[1][0]) > 6:
-        # vor und nach der Stelle sehr verschieden (andere Abmischung auf einer Seite):
-        # die Seite nehmen, die zum Grundunterschied des Films passt
-        vals = [min(vals, key=lambda v: abs(v[0] - gg))] if gg is not None else vals
-    if vals:
-        g = float(np.average([v for v, n in vals], weights=[n for v, n in vals]))
-        # Unplausibel weit weg vom ganzen Film – aber nur, wenn wenig gemessen wurde: Die Lautstärke alter Aufnahmen
-        # schwankt über den Film stark, und Einschübe müssen zu ihrer direkten Umgebung passen
-        if gg is not None and abs(g - gg) > 10 and sum(n for _, n in vals) < 100:
-            ff.dbg(f"[Lautheit] {ff.fmt_time(s['a'])}: Messung {g:+.1f} dB unplausibel – Grundunterschied "
-                   f"{gg:+.1f} dB")
-            g = gg
-    else:
-        g = gg if gg is not None else 0.0
+    if len(vals) == 2 and abs(vals[0][0] - vals[1][0]) > 6 and gg is not None:
+        # vor und nach der Stelle sehr verschieden (andere Abmischung auf einer Seite): die Seite nehmen, die zum Grundunterschied des Films passt
+        vals = [min(vals, key=lambda v: abs(v[0] - gg))]
+    if not vals:
+        return max(-GAIN_MAX, min(GAIN_MAX, gg if gg is not None else 0.0))
+    n = sum(k for _, k in vals)
+    g = float(np.average([v for v, _ in vals], weights=[k for _, k in vals]))
+    # Unplausibel weit weg vom ganzen Film – aber nur, wenn wenig gemessen wurde: Die Lautstärke alter Aufnahmen
+    # schwankt über den Film stark, und Einschübe müssen zu ihrer direkten Umgebung passen
+    if gg is not None and n < FEW:
+        g = gg if abs(g - gg) > 10 else (n * g + (FEW - n) * gg) / FEW
     return max(-GAIN_MAX, min(GAIN_MAX, g))
 
 
@@ -416,7 +442,7 @@ def _auto_subs(job, res, segs, log, T, warns):
         T.update(0.2 + 0.55 * n / max(1, len(ins)), f"Eingefügte Stelle {n + 1} von {len(ins)} wird erkannt")
         a0, a1 = max(0.0, s["a"] - 1.0), s["b"] + 1.0
         audio, cov = _gather_en(win, a0, a1)
-        if cov < 0.9:
+        if cov * (a1 - a0) < 0.9 * (min(a1, res["E_dur"]) - a0):         # am Filmende gibt es dahinter nichts mehr
             warns.append(f"Untertitel: Referenz-Ton bei {ff.fmt_time(s['a'])} nicht vollständig verfügbar.")
         words = SP.transcribe_words(model, audio, job.ref_lang,
                                     progress=lambda f, n=n: T.update(0.2 + 0.55 * (n + f) / max(1, len(ins))))

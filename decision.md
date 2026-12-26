@@ -461,6 +461,19 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Ablauf:** Ein laufendes Programm kann sich nicht ersetzen. Das neue wartet daneben auf dessen Ende und nimmt dann seinen Platz ein. Misslingt etwas, kommt die bisherige Fassung zurück. ffmpeg, Modelle und Einstellungen bleiben.
 - **Grenze:** Fassungen vom 26.12.2026 und älter kennen den Knopf noch nicht und müssen einmal von Hand ersetzt werden.
 
+### 78. Lautstärke kurzer Einsätze: die Umgebung messen, nicht den Nachbarn
+26.12.2026
+- **Lage:** Ein doppelt gedrehter Film hatte fast 300 kurze Einsätze im Originalton. Jeder bekam seine Lautstärke aus den ein, zwei Sekunden daneben, das ergab Werte von −14 bis +18 dB.
+- **Entscheidung:** Gemessen wird über alle Stücke der anzupassenden Fassung bis 30 s davor und danach. Bei wenig Messwerten zieht der Grundunterschied des Films mit. Bei anderen Aufnahmen liegen Satz und Pause nicht aufeinander, dort zählt nur, wie laut beide Fassungen insgesamt sind.
+- **Preis:** Eine einzelne Stelle, die im Original wirklich viel lauter abgemischt ist, wird weniger genau getroffen.
+
+### 79. Tonkontrolle: Gegenprobe statt fester Grenze
+26.12.2026
+- **Lage:** Zwei DVDs desselben Films waren um rund 0,4 s verschieden synchron. Die Tonkontrolle hätte das gesehen, lief aber nur ab 50 % sicher verfolgter Zeit. Der Film hatte 48 %.
+- **Entscheidung:** Darunter misst das Programm noch einmal an absichtlich falschen Stellen. Trifft der Ton dort mindestens achtmal seltener, sind es keine Zufallstreffer, und die Messung gilt ab 20 %. Stücke ohne eigene Messung, die nur nach dem Bild liegen, folgen ihren Nachbarn.
+- **Beleg:** An diesem Film lagen vorher 17 % der Messstellen auf 80 ms genau, danach 71 %. Die Gegenprobe traf zu 0,5 %.
+- **Preis:** Bei solchen Filmen etwa eine halbe Minute mehr.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

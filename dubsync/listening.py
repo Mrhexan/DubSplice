@@ -5,7 +5,7 @@ import numpy as np
 
 from . import speech as SP
 from .align import _add_long, _snippet_pass
-from .cutlist import _loud_diffs
+from .cutlist import _gather_en, _loud_diffs
 from .jobs import de_pre, en_pre
 from .refine import ref_quiet
 
@@ -75,12 +75,18 @@ def _bw_find(res, which, d, a0, a1):
 
 
 def _fetch_insert_audio(job, ea, res, segs, SR, layout, C, T):
-    """Referenz-Ton der eingefügten Stellen (für Untertitel, wenn keine Analyse-Daten vorliegen)."""
-    en_req, store = [], {}
+    """Referenz-Ton der eingefügten Stellen für die Untertitel nachlesen, soweit er nicht schon aus der Analyse da ist: Nach dem Feinabgleich
+    kommen noch Stellen dazu, vor allem bei Fassungen aus anderen Aufnahmen. -> Anzahl nachgelesener Stellen"""
+    en_req, store, win = [], {}, res.get("speech_win") or {}
     for n, s_ in enumerate(x for x in segs if x["src"] == "en"):
+        if _gather_en(win, max(0.0, s_["a"] - 1.0), min(res["E_dur"], s_["b"] + 1.0))[1] > 0.99:
+            continue
         t0, t1 = max(0.0, s_["a"] - 1.5), min(res["E_dur"], s_["b"] + 1.5)
-        _add_long(en_req, int(round(t0 * SR)), int((t1 - t0) * SR), ("sp", ("sa", n)), SR)
-        res.setdefault("speech_win", {})[("sa", n)] = dict(which="en", t0=t0, t1=t1)
+        _add_long(en_req, int(round(t0 * SR)), int((t1 - t0) * SR), ("sp", ("nach", n)), SR)
+        res.setdefault("speech_win", {})[("nach", n)] = dict(which="en", t0=t0, t1=t1)
+
+    if not en_req:
+        return 0
 
     def handler(key, data):
         store.setdefault(key[1], {})[key[2]] = SP.resample_to_16k(data.mean(1), SR)
@@ -88,6 +94,7 @@ def _fetch_insert_audio(job, ea, res, segs, SR, layout, C, T):
                   T.part(0, 0.2, "Referenz-Ton der eingefügten Stellen"))
     for k, v in store.items():
         res["speech_win"][k]["audio"] = np.concatenate([v[j] for j in sorted(v)])
+    return len(store)
 
 
 def render_at(res, segs, t, path, span=3.0):

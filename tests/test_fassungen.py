@@ -2,7 +2,7 @@
 from unittest import TestCase, main
 
 import numpy as np
-from hilfe import ff                                        # setzt den Suchpfad  # noqa: F401
+from hilfe import SR as RATE, Fall, ff, ffmpeg, film, job, run, write
 from dubsync import control as CT, dubs as DU
 
 SR = DU.SR
@@ -64,6 +64,34 @@ class Stimmen(TestCase):
     def test_fremde_sprache(self):
         found = [(0.0, "de", 0.95), (120.0, "en", 0.97), (240.0, "en", 0.5), (360.0, "nl", 0.9)]
         self.assertEqual(DU.foreign_spans(found, "de"), [(120.0, 145.0, "en")])          # unsicher und leicht verwechselbar zählt nicht
+
+
+class Werbung(Fall):
+    def test_wiederholung_nach_der_werbung(self):
+        """Nach dem Werbeblock laufen die letzten 15 s des Films noch einmal. Sie werden übersprungen, und es kommt kein Originalton hinein."""
+        (en, de), ad = film(11), film(50)[1]
+        r = np.random.default_rng(5)
+
+        def pictures(n):
+            out = []
+            while len(out) < n * 25:
+                out += [np.kron(r.integers(20, 235, (9, 16)), np.ones((10, 10))).astype(np.uint8)] * int(r.integers(25, 100))
+            return out[:n * 25]
+
+        def save(name, frames, sound):
+            wav = write(self.path(name + ".flac"), sound)
+            ffmpeg("-f", "rawvideo", "-pix_fmt", "gray", "-s", "160x90", "-r", "25", "-i", "pipe:0", "-i", wav, "-c:v", "libx264", "-preset", "ultrafast",
+                   "-pix_fmt", "yuv420p", "-c:a", "copy", self.path(name), data=np.stack(frames).tobytes())
+            return self.path(name)
+        a, b, spot = 80, 65, 45
+        V, W = pictures(150), pictures(spot)
+        ref = save("en.mkv", V, en[:150 * RATE])
+        rec = save("de.mkv", V[:a * 25] + W + V[b * 25:], np.concatenate([de[:a * RATE], ad[:spot * RATE], de[b * RATE:150 * RATE]]))
+        res, log = run(job(ref, rec, self.path("out"), out_name="x", tv_recording=True))
+        for t in np.arange(1, 149, 0.5):
+            s = next(s for s in res["segments"] if s["a"] <= t < s["b"])
+            self.assertEqual(s["src"], "de", (t, log[-20:]))
+            self.assertLess(min(abs(s["d"] - d) for x, y, d in ((0, a, 0.0), (b, 150, float(spot + a - b))) if x <= t <= y), 0.03, t)
 
 
 if __name__ == "__main__":

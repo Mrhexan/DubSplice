@@ -3,7 +3,7 @@ from unittest import main
 
 import numpy as np
 from hilfe import Fall
-from dubsync import control as CT, takes as TA
+from dubsync import checks as CK, control as CT, cutlist as CL, takes as TA
 
 HZ = CT.HZ
 
@@ -90,6 +90,43 @@ class Takes(Fall):
             with P(TA, "lines", return_value=text):
                 self.assertTrue(TA.rebuild(job, None, res, (pE, pG), 8000, log.append, ""), log)
         self.assertGreater(sum(p["end"] - p["start"] for p in res["plan"]), dur * 0.7)
+
+    def test_lautheit_vieler_kurzer_einsaetze(self):
+        """Zwischen kurzen Stücken streut jede einzelne Messung. Gemessen wird deshalb über alle Stücke der Umgebung, und alle Einsätze klingen ähnlich laut."""
+        rng, hz = np.random.default_rng(5), CL.ENV_HZ
+        e = rng.normal(-28, 7, 400 * hz).clip(-50, -5)                 # laut und leise wechseln, in beiden Fassungen zu anderen Zeiten
+        g = rng.normal(-28, 7, 400 * hz).clip(-50, -5) + 6             # die andere Fassung ist 6 dB lauter
+        segs = [dict(a=float(t), b=float(t + 2), src="en" if k % 2 else "de", d=0.0, gain=0.0) for k, t in enumerate(range(0, 400, 2))]
+        res = dict(envE=e, envG=g, G_dur=400.0, E_dur=400.0, takes=True, plan=[dict(start=0.0, end=400.0, d=0.0)])
+        gains = [CL.seg_gain(res, segs, i) for i in range(1, 199, 2)]
+        self.assertLess(max(abs(x - 6) for x in gains), 2.5)
+        self.assertEqual(CK.level_fix(res, segs), 0)
+        # gleiche Aufnahme, aber eine Hälfte 10 dB leiser abgemischt: Die Umgebung zählt, nicht der ganze Film
+        g = e + np.where(np.arange(400 * hz) < 200 * hz, 6.0, -4.0)
+        res = dict(res, envG=g, takes=False)
+        self.assertAlmostEqual(CL.seg_gain(res, segs, 41), 6.0, delta=0.5)
+        self.assertAlmostEqual(CL.seg_gain(res, segs, 161), -4.0, delta=0.5)
+
+    def test_ton_fuer_untertitel_wird_nachgelesen(self):
+        """Stellen, die erst nach dem Feinabgleich dazukommen, brauchen ihren Originalton, sonst fehlen dort die Untertitel. Vorhandener wird nicht noch einmal gelesen."""
+        from types import SimpleNamespace
+        from unittest import mock
+        from dubsync import listening as LI
+        sr, asked = 48000, []
+        res = dict(E_dur=100.0, speech_win={("sa", 1): dict(which="en", t0=8.0, t1=15.0, audio=np.ones(7 * 16000, np.float32))})
+        segs = [dict(a=10.0, b=12.0, src="en"), dict(a=12.0, b=50.0, src="de"), dict(a=50.0, b=53.0, src="en"), dict(a=97.0, b=100.0, src="en")]
+
+        def read(path, rel, pre, rate, layout, ch, req, handler, progress):
+            asked.extend(req)
+            for start, n, key in req:
+                handler(key, np.ones((n, 2), np.float32))
+        with mock.patch.object(LI, "_snippet_pass", read), mock.patch.object(LI, "en_pre", return_value=""):
+            args = (SimpleNamespace(en_path="x"), dict(rel=0), res, segs, sr, "stereo", 2, mock.Mock())
+            self.assertEqual(LI._fetch_insert_audio(*args), 2)
+            self.assertGreater(min(r[0] for r in asked) / sr, 48)
+            for a, b in ((9.0, 13.0), (49.0, 54.0), (96.0, 100.0)):
+                self.assertGreater(CL._gather_en(res["speech_win"], a, b)[1], 0.99)
+            self.assertEqual(LI._fetch_insert_audio(*args), 0)
 
 
 if __name__ == "__main__":

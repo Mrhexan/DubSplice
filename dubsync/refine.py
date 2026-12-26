@@ -198,7 +198,9 @@ def _detect_errors(job, ea, da, res, SR, layout, C, log, T, warns):
 
 
 SOUND_SHARE = 0.5      # ab diesem Anteil sicher verfolgter Zeit bestimmt der Ton den Versatz, sonst das Bild
+SOUND_LESS, SOUND_TRUE = 0.2, 8     # darunter genügt dieser Anteil, wenn eine Gegenprobe an falschen Stellen so viel seltener trifft
 SOUND_WIDE = 1.3       # s: Suchbereich für Stücke, bei denen in der Nähe gar nichts passt
+SOUND_NEAR = 180.0     # s: so weit im Umkreis zählt, wie der Ton neben dem Bild liegt
 SOUND_STEP = 0.024     # s: so fein wird eine Drift in kleine, unhörbare Schritte aufgeteilt
 SOUND_FAR = 40.0       # s: so weit gilt eine Linie über ihre letzte sichere Messung hinaus
 
@@ -446,7 +448,7 @@ def _keep_sentences(res, sound, log):
 def _confirm_by_sound(res, sound, log):
     """Letzte Kontrolle am Ton: Stimmt der Versatz jedes Stücks? Die Messpunkte davor suchen nur nahe am groben Wert;
     liegt der weit daneben, bleibt ein Stück sonst um Zehntelsekunden falsch. Nur bei Filmen, deren Ton überwiegend
-    sicher vergleichbar ist – sonst wären es Zufallstreffer."""
+    sicher vergleichbar ist oder bei denen eine Gegenprobe zeigt, dass es keine Zufallstreffer sind."""
     from . import track as TK
     plan = res["plan"]
     meas = TK.measure(*sound, [(p["start"], p["end"], p["d_fine"]) for p in plan])
@@ -454,8 +456,16 @@ def _confirm_by_sound(res, sound, log):
     total = sum(p["end"] - p["start"] for p in plan) or 1.0
     share = sum(x["b"] - x["a"] for ls in lines for x in ls) / total
     ff.dbg(f"[Tonkontrolle] sicher verfolgt {share * 100:.0f} % der Zeit")
-    if share < SOUND_SHARE:
+    if share < SOUND_LESS:
         return
+    if share < SOUND_SHARE:
+        wrong = 0.0             # dieselbe Messung, wo der Ton nicht passen kann: So viel trifft sie zufällig
+        for off in (7.0, -11.0):
+            meas = TK.measure(*sound, [(p["start"], p["end"], p["d_fine"] + off) for p in plan])
+            wrong += sum(x["b"] - x["a"] for m, p in zip(meas, plan) if m is not None for x in TK.follow(m, 0.0, p["d_fine"] + off) if x["sure"]) / total / 2
+        ff.dbg(f"[Tonkontrolle] Gegenprobe an falschen Stellen: {wrong * 100:.1f} %")
+        if share < SOUND_TRUE * wrong:
+            return
     # Stücke ganz ohne Treffer: weiter weg suchen. Auf alten Bändern kann der Ton fast eine Sekunde gegen das Bild
     # verschoben sein; dann stimmt der Bildabgleich, und der Ton ist trotzdem falsch. Meist gilt der Versatz des Nachbarn.
     far = [k for k, ls in enumerate(lines) if not ls and plan[k]["end"] - plan[k]["start"] > 6]
@@ -476,7 +486,7 @@ def _confirm_by_sound(res, sound, log):
                                       n=len(hit), sure=True, first=float(hit[0]), last=float(hit[-1]))]
                         break
         lines[k] = found
-    new, fixed = [], []
+    new, fixed, moves, silent = [], [], [], []
     for p, ls in zip(plan, lines):
         parts = []
         for x in ls:
@@ -486,6 +496,8 @@ def _confirm_by_sound(res, sound, log):
             else:
                 parts.append([x["first"], d, x["last"], x["a"], x["n"]])
         if not parts:
+            if p.get("by_picture"):
+                silent.append(p)
             new.append(p)
             continue
         at = [p["start"]]
@@ -501,11 +513,20 @@ def _confirm_by_sound(res, sound, log):
                 q.update(kind_in="soft", pure_in=True, err=None)
             if i < len(parts) - 1:
                 q["bid_out"] = None
+            moves.append(((at[i] + at[i + 1]) / 2, x[1] - p["d_fine"]))
             if abs(x[1] - p["d_fine"]) >= 0.005:
                 fixed.append(abs(x[1] - p["d_fine"]) * 1000)
                 ff.dbg(f"[Tonkontrolle] {at[i]:.1f}–{at[i + 1]:.1f} s: {p['d_fine'] * 1000:+.0f} → {x[1] * 1000:+.0f} ms "
                        f"({x[4]} sichere Messungen)")
             new.append(q)
+    # Stücke ohne eigene Messung, die nur nach dem Bild liegen: Liegt der Ton ringsum fest neben dem Bild, gilt das auch hier
+    for p in silent:
+        t = (p["start"] + p["end"]) / 2
+        near = [d for u, d in moves if abs(u - t) < SOUND_NEAR and abs(d) < SOUND_WIDE / 2]
+        if len(near) >= 3 and abs(np.median(near)) >= 0.02:
+            p["d_fine"] += float(np.median(near))
+            fixed.append(abs(np.median(near)) * 1000)
+            ff.dbg(f"[Tonkontrolle] {p['start']:.1f}–{p['end']:.1f} s: ohne Messung, wie ringsum {np.median(near) * 1000:+.0f} ms")
     if fixed:
         res["plan"] = new
         log(f"Versatz am Ton kontrolliert ({share * 100:.0f} % sicher): {len(fixed)} Stück(e) um bis zu {max(fixed):.0f} ms "

@@ -124,7 +124,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 
 <details><summary><strong>Zuordnen und synchronisieren</strong></summary>
 
-- Erkennt fehlende, zusätzliche und umgestellte Szenen, auch Werbeblöcke
+- Erkennt fehlende, zusätzliche und umgestellte Szenen, auch Werbeblöcke. Läuft danach ein Stück Film noch einmal, wird es übersprungen
 - Vergleicht Ton und Bild. Andere Auflösung, schwarze Balken und Senderlogos stören nicht
 - Gleicht PAL-Fassungen (4 % schneller), NTSC mit 3:2-Pulldown und variable Bildraten aus. Gibt der Ton keine Antwort, wird das Tempo am Bild erkannt
 - Lernt bei verschieden beschnittenen Fassungen, wie die Bilder zusammengehören, und findet so auch verschobene Szenen ohne gemeinsamen Ton

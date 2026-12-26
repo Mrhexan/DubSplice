@@ -7,6 +7,7 @@ import numpy as np
 SR, N, HOP = 8000, 2048, 256            # 256 ms Fenster, alle 32 ms
 LOW, HIGH = 180.0, 1800.0               # Hz: hier liegen Töne der Musik, darunter Brummen, darüber Rauschen
 WOW = 0.3                               # Prozent: ab hier hört man das Leiern an langen Tönen (saubere Aufnahmen: unter 0,2)
+EDGE = 0.1                              # so viel vom Film gilt als Anfang und Ende: Dort ist der Ton oft vom Original geliehen
 FAR = 0.075                             # so weit (relativ) wird gesucht, etwas mehr als ein Halbton
 
 
@@ -73,7 +74,7 @@ def compare(D, O, offset=0.0, pieces=90, say=lambda f: None):
             rest = np.delete(wide, slice(max(0, g - 130), g + 131))
             if wide[g] < 0.62 or not len(rest) or wide[g] < 1.3 * rest.max():         # Sprache oder Geräusch: kein gemeinsamer Ton
                 continue
-        votes.append((grid[g], s[g]))
+        votes.append((grid[g], t / dur))
         near = grid[g] + np.linspace(-0.02, 0.02, 161)
         line = [x for x in (_ratio(p, q, near) for p, q in zip(a, b)) if x is not None]
         line = np.array([near[int(x.argmax())] for x in line if x.max() > 0.5])
@@ -82,7 +83,8 @@ def compare(D, O, offset=0.0, pieces=90, say=lambda f: None):
             wow.append(float(np.percentile(np.abs(line), 70)))
     if len(votes) < 6:
         return dict(ratio=1.0, sure=False, n=len(votes), wow=None)
-    v = np.array([x for x, _ in votes])
+    mids = [x for x in votes if EDGE <= x[1] <= 1 - EDGE]
+    v = np.array([x for x, _ in (mids if len(mids) >= 6 else votes)])
     mid = float(np.median(v))
     same = np.abs(v - mid) < 0.006
     return dict(ratio=float(np.exp(np.median(v[same]))), sure=bool(same.sum() >= 6 and same.mean() >= 0.6), n=len(v), wow=100 * float(np.median(wow)) if len(wow) >= 6 else None)

@@ -590,7 +590,7 @@ def _jump_at(res, segs, k):
 def level_fix(res, segs, log=None):
     """Eingefügte Referenz-Stücke so nachregeln, dass an beiden Kanten kein Pegelsprung bleibt, den die Referenz
     an der Stelle nicht hat (Ausgleich zwischen Anfangs- und Endkante, höchstens ±12 dB). -> Anzahl geändert"""
-    if res.get("envE") is None or res.get("envG") is None:
+    if res.get("envE") is None or res.get("envG") is None or res.get("takes"):         # andere Aufnahmen: Ein Sprung an der Kante sagt nichts, dort beginnt nur ein anderer Satz
         return 0
     n = 0
     for i, s in enumerate(segs):
