@@ -224,6 +224,35 @@ def _level_plan(job, ea, da, res, segs, SR, layout, C, P, alt=None, speech=True)
     return dict(up=up, peak=peak, aim=aim, have=have, lifted=lifted, cut=float(red.max()), after=after, curve=DY.Curve(total, SR) if busy else None)
 
 
+def _air(job, ea, da, res, segs, SR, layout, log):
+    """Höhen vom Original (air.py) oder None"""
+    from . import air as AI, control as CT
+    if not job.air:
+        return None
+    pre = de_pre(job, res["ratio"], da)
+    k = float(res["ratio"])
+
+    def reader(path, rel):
+        def read(t, n):
+            cmd = [ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{t:.3f}", "-t", f"{n / 48000:.3f}", "-i", path, "-map", f"0:a:{rel}", "-ac", "1", "-ar", "48000", "-f", "f32le", "-"]
+            return np.frombuffer(subprocess.run(cmd, capture_output=True, check=False, **ff._POPEN_KW).stdout, np.float32)
+        return read
+    try:
+        with ThreadPoolExecutor(2) as ex:
+            E, G = ex.map(lambda a: ff.read_all_mono(*a), ((job.en_path, ea["rel"], AI.SR8, en_pre(job)), (job.de_path, da["rel"], AI.SR8, pre)))
+        v = res.get("voices")
+        talk = v[0] if v and v[0] is not None else CT.voice(E)
+        return AI.plan(reader(job.en_path, ea["rel"]), reader(job.de_path, da["rel"]), E, G, segs, talk, len(E) / AI.SR8, len(G) / AI.SR8 / k, SR, log)
+    except ff.Cancelled:
+        raise
+    except Exception as e:      # noqa: BLE001 – ohne geliehene Höhen geht es auch
+        ff.dbg(f"[Höhen] nicht möglich: {e}")
+        return None
+
+
+DULL = 6.0              # dB: So viel müssten die Höhen fehlen, damit der Bericht das Aufhellen vorschlägt
+
+
 def _tones(job, ea, da, res, segs, SR, layout, C, alt):
     """Klangunterschied der Quellen lernen, aus denen Stücke eingesetzt werden: {"en": Tone, "alt1": Tone, …}."""
     if not job.match_sound and not job.clearer:
@@ -231,7 +260,8 @@ def _tones(job, ea, da, res, segs, SR, layout, C, alt):
     kind = lambda s: f"alt{int(s['alt'])}" if s.get("alt") else s["src"]
     need = [k for k in ("en", *(f"alt{n}" for n in range(1, len(alt or ()) + 1))) if sum(s["b"] - s["a"] for s in segs if kind(s) == k) >= 0.5]
     places = MA.spots(segs)
-    if job.clearer and "en" not in need:
+    asked = list(need)
+    if "en" not in need:                    # auch ohne Einsätze: Klingt die Fassung dumpfer als das Original?
         need = ["en", *need]
     if not need or len(places) < 6:
         return {}
@@ -252,10 +282,12 @@ def _tones(job, ea, da, res, segs, SR, layout, C, alt):
             fd = ex.submit(read, ff.decode_cmd(job.de_path, da["rel"], SR, layout=layout, pre_filters=de_pre(job, res["ratio"], da)), {t + d for t, d in places})
             fs = {k: ex.submit(read, cmds[k](), {t for t, _ in places}) for k in need}
             D, S = fd.result(), {k: f.result() for k, f in fs.items()}
-        out = {k: MA.learn(lambda t, n: D[t], lambda t, n, k=k: S[k][t], places, SR) for k in need} if job.match_sound else {}
+        out = {k: MA.learn(lambda t, n: D[t], lambda t, n, k=k: S[k][t], places, SR) for k in (need if job.clearer else asked)} if job.match_sound else {}
+        at = {t: t + d for t, d in places}
+        up = MA.clearer(lambda t, n: S["en"][t], lambda t, n: D[at[t]], places, SR)
+        if up is not None and up.tone.max() >= DULL and not job.clearer:
+            res["dull"] = dict(db=float(up.tone.max()), hz=float(up.bands[int(np.argmax(up.tone))]))
         if job.clearer:
-            at = {t: t + d for t, d in places}
-            up = MA.clearer(lambda t, n: S["en"][t], lambda t, n: D[at[t]], places, SR)
             if up is not None:                      # eingesetzte Stücke müssen dann zum helleren Klang passen
                 out = {k: None if t is None else MA.Tone(t.bands, t.tone + up.tone if np.any(t.tone) else t.tone, t.hiss, SR) for k, t in out.items()}
                 out["de"] = up
@@ -267,7 +299,7 @@ def _tones(job, ea, da, res, segs, SR, layout, C, alt):
     return {k: t for k, t in out.items() if t is not None}
 
 
-def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0, boost=0.0, alt=None, tones=None, curve=None):
+def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0, boost=0.0, alt=None, tones=None, curve=None, air=None):
     hs = [0] + [int(s.get("xf", job.xfade_ms / 1000) * SR / 2) for s in segs[1:]]
     de_flt = de_pre(job, res["ratio"], da)
     BLK = SR * 5
@@ -323,13 +355,17 @@ def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0,
                     blk = tone.shape(stream.read(src0 + j - tone.half, m + 2 * tone.half))
                 else:
                     blk = stream.read(src0 + j, m) if stream is not None else np.zeros((m, C), np.float32)
+                if air is not None and s["src"] == "de" and not s.get("room") and not s.get("alt"):
+                    high = air.take(en, s["n0"] - pre + j, m)
+                    if high is not None:
+                        blk = blk + high
                 if g != 1:
                     blk *= g
                 if tone is not None and tone.noise is not None:
                     blk += (tone.hum(s["n0"] - pre + j, m) * np.float32(10 ** (boost / 20)))[:, None]
                 if curve is not None:
                     blk *= curve.at(s["n0"] - pre + j, m)[:, None]
-                if g != 1 or tone is not None or curve is not None:
+                if g != 1 or tone is not None or curve is not None or air is not None:
                     _softclip(blk)
                 if j < ov_in:
                     e = min(ov_in, j + m)

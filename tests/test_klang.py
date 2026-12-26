@@ -51,6 +51,64 @@ class Klang(Fall):
         cut = lambda x: lambda t, n: x[int(t * SR):int((t + n) * SR), None]
         self.assertIsNone(MA.clearer(cut(en), cut(de), [(t, 0.0) for t in np.arange(2, 145, 2.0)], SR))
 
+    def test_hinweis_auf_dumpfen_ton(self):
+        """Nicht eingeschaltet, aber nötig: Der Bericht schlägt das Aufhellen vor. Bei normalem Klang sagt er nichts."""
+        en, de = film(5)
+        a = write(self.path("en.flac"), en)
+        for n, x, want in (("dumpf", tilt(de, -9), True), ("normal", de, False)):
+            r, log = run(job(a, write(self.path(n + ".flac"), x), self.path(n)))
+            self.assertEqual(any("dumpfer als das Original" in t for t in log), want, n)
+            self.assertNotIn("aufgehellt", r["res"].get("tone") or "")
+
+    def test_hoehen_vom_original(self):
+        """Der Synchronspur fehlt alles oberhalb von 5 kHz. An Stellen ohne Sprache kommt es vom Original dazu, in Dialogen und bei fremdem Ton nicht."""
+        from dubsync import air as AI, control as CT
+        rng, n = np.random.default_rng(12), 60 * SR
+        beat = np.repeat(rng.uniform(0.02, 1.0, 60 * 5), SR // 5)[:n]
+        ref = (rng.normal(0, 0.1, n) * beat).astype(np.float32)
+        F = np.fft.rfft(ref)
+        F[np.fft.rfftfreq(n, 1 / SR) > 5000] = 0
+        dub = (np.fft.irfft(F, n) * 0.5 + rng.normal(0, 2e-4, n)).astype(np.float32)
+        dub[40 * SR:] = rng.normal(0, 0.02, 20 * SR)                              # hier läuft etwas anderes
+        talk = np.zeros(int(61 * CT.HZ))
+        talk[int(20 * CT.HZ):int(30 * CT.HZ)] = 1
+        read = lambda x: lambda t, k: x[int(t * SR):int(t * SR) + k]
+        low = lambda x: x.reshape(-1, SR // 8000).mean(1)
+        segs, log = [dict(src="de", a=0.0, b=60.0, d=0.0)], []
+        air = AI.plan(read(ref), read(dub), low(ref), low(dub), segs, talk, 60, 60, SR, log.append)
+        self.assertIsNotNone(air, log)
+
+        class Stream:
+            def read(self, i, k):
+                x = np.zeros((k, 1), np.float32)
+                u, w = max(0, i), min(n, i + k)
+                x[u - i:w - i, 0] = ref[u:w]
+                return x
+        got = np.zeros(n, np.float32)
+        for i in range(0, n, 5 * SR):
+            x = air.take(Stream(), i, 5 * SR)
+            if x is not None:
+                got[i:i + 5 * SR] = x[:, 0]
+        for u, w, on in ((5, 17, True), (20, 30, False), (44, 58, False)):
+            self.assertEqual(level(got[u * SR:w * SR], 8000, 14000) > level(ref[u * SR:w * SR], 8000, 14000) - 9, on, (u, w))
+        self.assertAlmostEqual(level(got[5 * SR:17 * SR], 8000, 14000), level(ref[5 * SR:17 * SR] * 0.5, 8000, 14000), delta=2.5)     # so laut wie die Synchronspur
+        whole = air.take(Stream(), 6 * SR, 4 * SR)
+        np.testing.assert_allclose(np.concatenate([air.take(Stream(), 6 * SR, SR), air.take(Stream(), 7 * SR, 3 * SR)]), whole, atol=1e-6)      # nahtlos
+        self.assertIsNone(AI.plan(read(ref), read(ref), low(ref), low(ref), segs, talk, 60, 60, SR, log.append))              # nichts zu holen
+
+    def test_entrauschen_macht_keine_loecher(self):
+        """Eine leise, aber hörbare Stelle bleibt als Grund stehen, lautes Rauschen sinkt weiter deutlich."""
+        from dubsync import restore as RS
+        rng = np.random.default_rng(13)
+        db = lambda x: 20 * np.log10(np.sqrt((x ** 2).mean()) + 1e-12)
+        x = rng.normal(0, 10 ** (-60 / 20), (30 * SR, 1)).astype(np.float32)
+        x[10 * SR:15 * SR] += 0.05 * np.sin(np.arange(5 * SR) / 20)[:, None]
+        y = RS.denoise(x, SR, "strong")
+        self.assertGreater(min(db(y[i:i + SR // 10]) for i in range(SR, 29 * SR, SR // 10)), -65)
+        z = rng.normal(0, 10 ** (-40 / 20), (30 * SR, 1)).astype(np.float32)
+        z[10 * SR:15 * SR] += 0.3 * np.sin(np.arange(5 * SR) / 20)[:, None]
+        self.assertLess(db(RS.denoise(z, SR, "strong")[20 * SR:28 * SR]), -50)
+
     def test_kein_versatz_und_nahtlos(self):
         t = MA.Tone(MA.BANDS, np.where(MA.BANDS > 3000, -8.0, 0.0), np.full(len(MA.BANDS), -60.0), SR)
         x = np.zeros((6000, 2), np.float32)

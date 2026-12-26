@@ -14,7 +14,7 @@ import numpy as np
 from . import avsync as AV, azimuth as AZ, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, ocr as OC, output as O, picture as PIC, pitch as PT, quality as QL, refill as RF, release as RL, report, restore as RS, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, check_pair, ENV_HZ
-from .assemble import _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
+from .assemble import _air, _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
 from .cutlist import (_auto_subs, _better_tempo, _by_meaning, _control, _control_words, _foreign_ends, _loose, _NoTracker, _prefer_de, _soft_cuts,
     _speech_masks, build_segments)
 from .jobs import (_fps_ratio, _use_copy, AN, channel_filter, de_pre, default_name, en_pre, guess_tv, Job, orig_names, RN, safe_name, track_title, Tracker, TS_FIX,
@@ -801,7 +801,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             res["tone"] = "; ".join(("Stücke aus der zweiten Fassung: " if k == "alt1" else f"Stücke aus der {int(k[3:]) + 1}. Fassung: " if k.startswith("alt") else f"Fassung {AN(job)} aufgehellt: " if k == "de" else f"Stücke aus {RN(job)}: ") + t.text() for k, t in tones.items())
             log("Eingesetzte Stücke im Klang angeglichen. " + res["tone"] + ".")
         nx, pf = _assemble(job, ea, dx, res, sg_x, SR, layx, Cx, wcmd, prev_dir if ti == 0 else None,
-                           prog_build, dl, up, alt, tones, curve)
+                           prog_build, dl, up, alt, tones, curve, _air(job, ea, dx, res, sg_x, SR, layx, log) if ti == 0 else None)
         if ti == 0:
             n_out, prev_files = nx, pf
         audio_files.append((out_x, lang3, title))

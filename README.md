@@ -155,6 +155,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Schreibt FLAC, AC3, E-AC3, DTS, AAC, Opus, MP3 oder WAV in Stereo, 5.1 oder 7.1, oder eine fertige MKV
 - Übernimmt AC3, E-AC3 und DTS unverändert, wenn nichts geschnitten werden muss
 - Gleicht eingefügte Stellen in Lautstärke und Klangfarbe an ihre Umgebung an, bei stark rauschenden Aufnahmen auch im Rauschen. Der übrige Ton bleibt unberührt. Sehr kurze Einsätze werden durch ruhigen Ton der eigenen Aufnahme ersetzt, statt ständig die Sprache zu wechseln
+- Erkennt dumpfe Fassungen und hellt sie auf Wunsch auf, gemessen am Original. Fehlen die Höhen auf dem Band ganz, leiht es sie an Stellen ohne Sprache vom Original
 - Hebt auf Wunsch die ganze Spur an: so laut wie das Original, auf −23 LUFS oder so weit es ohne Übersteuern geht. Seltene Spitzen fängt ein Limiter ab
 - Hebt auf Wunsch leise Dialoge an, für den Abend auch mit zurückgenommenen lauten Stellen
 - Rekonstruiert auf Wunsch übersteuerte, abgeschnittene Spitzen

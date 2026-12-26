@@ -479,7 +479,7 @@ const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "
 const NUMS = ["sample_rate", "xfade_ms", "maxshift_min", "speech_ext_s", "extra_gain_db", "min_insert_s"];
 // Gilt nur für den einen Film und wird nach dem Start geleert
 const ONCE = ["video_path", "mkv_title", "track_title", "subs_file", "subs_langs"];
-const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "clearer", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "subs_text", "azimuth",
+const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "clearer", "air", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "subs_text", "azimuth",
   "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "debug", "grade"];
 for (const [id, which] of [["hear-before", "vorher"], ["hear-after", "nachher"]]) $(id).addEventListener("click", async ev => {
   const b = ev.currentTarget;
@@ -1827,7 +1827,7 @@ for (const [id, t] of Object.entries({
   speech_cuts: "Legt Schnitte dorthin, wo gerade niemand spricht.", dialog_check: "Vergleicht am Schluss, wann im Original und in der neuen Spur gesprochen wird.",
   video_match: "Vergleicht die Bilder beider Fassungen. Macht das Zuordnen deutlich sicherer.", sensitivity: "Tolerant nimmt mehr Unterschiede hin, etwa bei alten Filmen mit schwankender Geschwindigkeit.",
   loudness: "Gleicht nur die eingefügten Stücke an, nicht die ganze Spur.", match_sound: "Eingefügte Stücke bekommen Klangfarbe und Rauschen ihrer Umgebung.",
-  clearer: "Hebt Sprachverständlichkeit und Höhen an, gemessen am Klang des Originals an denselben Stellen.", declip: "Rekonstruiert Spitzen, die beim Aufnehmen abgeschnitten wurden.", de2_better: "Ersetzt Stellen ab 30 Sekunden, wenn die zweite Fassung dort deutlich besser klingt.",
+  air: "Für Bänder, auf denen oben nur noch Rauschen ist. Nur wo niemand spricht und beide Spuren dieselbe Musik und dieselben Geräusche haben.", clearer: "Hebt Sprachverständlichkeit und Höhen an, gemessen am Klang des Originals an denselben Stellen.", declip: "Rekonstruiert Spitzen, die beim Aufnehmen abgeschnitten wurden.", de2_better: "Ersetzt Stellen ab 30 Sekunden, wenn die zweite Fassung dort deutlich besser klingt.",
   dynamics: "Macht Sätze lauter, die deutlich leiser sind als die übrigen.", restore: "Mindert Rauschen, Brummen und Knackser. Vorher anhören lohnt sich.",
   boost: "Ändert die Lautstärke der ganzen neuen Spur. Seltene Spitzen fängt ein Limiter ab.", trim: "Entfernt zum Beispiel Trailer vor dem Film. Es wird nichts neu kodiert.",
   channel_map: "Gilt nur für diesen Film.", manifest: "Eine JSON-Datei mit Quellen, Einstellungen, jedem Stück der Spur und allen Änderungen. Ohne Ordnernamen.",

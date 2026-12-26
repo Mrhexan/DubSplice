@@ -507,6 +507,18 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Schutz:** Eine Gegenprobe an falschen Stellen muss mindestens achtmal seltener anschlagen. Bei doppelt gedrehten Filmen bleibt die Stufe aus.
 - **Preis:** Etwa eine halbe Minute je Film.
 
+### 85. Höhen, die auf dem Band fehlen, vom Original leihen
+26.12.2026
+- **Lage:** Auf mancher Kassette ist oberhalb von 5 bis 7 kHz nur noch Rauschen. Aufhellen verstärkt dort nichts als das Rauschen.
+- **Entscheidung:** Musik und Geräusche sind in beiden Fassungen dieselben. An Stellen ohne Sprache kommen die Höhen deshalb aus der Originalspur dazu, so laut, wie es zu den Mitten der Synchronspur passt.
+- **Schutz:** Zu bleibt es in Dialogen samt 0,4 s Rand, sonst zischten fremde S-Laute mit. Außerdem muss der Lautstärkeverlauf beider Spuren übereinstimmen. An richtigen Stellen gelingt das zu 65 %, an falschen zu 1,6 %.
+- **Preis:** In Dialogszenen bleibt der Ton dumpfer als dazwischen. Ob das stört, entscheidet das Ohr, deshalb ist es ein Schalter und nicht die Regel.
+
+### 86. Entrauschen macht keine Löcher
+26.12.2026
+- **Lage:** Kräftiges Entrauschen drückte leise Hintergrundgeräusche unter −65 dB. Zwischen zwei Sätzen fiel der Ton in ein Loch, und der Dub Doctor zählte neun Aussetzer.
+- **Entscheidung:** Was vorher zu hören war, bleibt bei mindestens −63 dB stehen.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

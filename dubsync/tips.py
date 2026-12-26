@@ -15,6 +15,7 @@ SETTINGS = {
     "loudness": dict(original=("boost", "ref", "die neue Spur so laut machen wie den Originalton"), max=("boost", "max", "die neue Spur so laut wie möglich machen, ohne zu übersteuern")),
     "restore": dict(light=("restore", "light", "alten Ton auffrischen"), strong=("restore", "strong", "alten Ton kräftig auffrischen")),
     "dynamics": dict(speech=("dynamics", "speech", "leise Dialoge anheben"), night=("dynamics", "night", "leise Dialoge anheben und laute Stellen zurücknehmen")),
+    "air": dict(on=("air", True, "Höhen vom Original leihen")),
     "clearer": dict(on=("clearer", True, "dumpfen Ton aufhellen")),
     "declip": dict(on=("declip", True, "Übersteuerung mindern")),
     "azimuth": dict(on=("azimuth", True, "schiefen Tonkopf ausgleichen")),

@@ -71,6 +71,7 @@ class Job:
     speech_ext_s: float = 3.0    # max. Verlängerung der englischen Stellen je Seite
     whisper_model: str = "small"
     whisper_device: str = "auto"  # auto | cuda | cpu | vulkan
+    air: bool = False             # Höhen, die auf dem Band fehlen, an Stellen ohne Sprache vom Original leihen
     clearer: bool = False         # dumpfe Synchronfassung oben anheben, gemessen am Original
     restore: str = ""             # alten Ton auffrischen: "" = nein | light | strong
     declip: bool = False          # übersteuerte Spitzen der anzupassenden Fassung rekonstruieren

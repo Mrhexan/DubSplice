@@ -14,6 +14,7 @@ import numpy as np
 from . import ff
 
 LEVELS = {"light": (9.0, 1.6), "strong": (16.0, 2.2)}       # größte Absenkung in dB, wie entschieden abgezogen wird
+GROUND = -63.0                         # dB: leiser wird eine Stelle durch das Entrauschen nicht
 CLICKS = "adeclick=w=55:o=75:t=4"      # nur deutliche Knackser; verzögert nicht
 CLIPS = "adeclip=w=55:o=75:t=10:m=s"        # übersteuerte Spitzen; verzögert nicht
 BLOCK, SIDE = 60.0, 20.0               # Rechenstück und Umgebung zum Lernen des Rauschens (s)
@@ -52,6 +53,14 @@ def denoise(x, sr, level):
     g = np.sqrt(np.clip(1 - over * noise[None, :] / (S + 1e-20), 0, 1))
     g = keep + (1 - keep) * g
     g = _smooth(_smooth(g, 2, 1), 1, 0)             # glätten gegen „zwitschernde“ Reste
+    # Leise Stellen dürfen nicht in ein Loch fallen: Was vorher zu hören war, bleibt als leiser Grund stehen
+    unit = 2.0 / (nfft * float((win ** 2).sum()))
+    was, now = P.sum(1) * unit, (P * g ** 2).sum(1) * unit
+    goal = np.minimum(was, 10 ** (GROUND / 10))
+    lift = np.sqrt(np.maximum(1.0, goal / np.maximum(now, 1e-20)))
+    if lift.max() > 1.0:
+        lift = _smooth(np.maximum(lift, np.maximum(np.roll(lift, 1), np.roll(lift, -1)))[:, None], 2, 0)
+        g = np.minimum(np.maximum(g, np.minimum(1.0, g * lift)), 1.0)
     out = np.zeros_like(pad)
     norm = 1.5                                      # Summe der quadrierten Fenster bei Schritt nfft/4
     for c in range(C):

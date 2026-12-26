@@ -125,6 +125,11 @@ def findings(job, res, segs, warns, rn, an):
             "Welche der beiden falsch liegt, ist unklar." if av["wrong"] is None else f"An den Kameraschnitten gemessen liegt die Fassung {(rn, an)[av['wrong']]} neben ihrem eigenen Bild."),
             "Die neue Spur ist nach dem Originalton der Referenz ausgerichtet. " + ("Wirken im fertigen Film beide Sprachen versetzt, liegt das an der Referenz. Die neue Spur lässt sich mit „Ganze Spur verschieben“ verrücken." if av["wrong"] == 0 else "Der Unterschied ist damit ausgeglichen."))
 
+    dull = res.get("dull")
+    if dull:
+        add(INFO, f"Die Fassung {an} klingt deutlich dumpfer als das Original", f"An denselben Stellen fehlen ihr um {_num(dull['hz'] / 1000, 'kHz')} rund {dull['db']:.0f} dB. Das ist typisch für Videobänder.",
+            "Mit „Dumpfen Ton aufhellen“ wird sie klarer, bei hörbarem Bandrauschen zusammen mit „Alten Ton auffrischen“. Am besten zuerst 30 Sekunden testen. Der gespeicherte Schnittplan lässt sich dafür wiederverwenden.")
+
     # --- Bild
     calm = [c for c in checks if "läuft also durch" in c.get("detail", "")]
     bad = [(s["a"], s["b"]) for s in segs if s.get("video_bad")]
