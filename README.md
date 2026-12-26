@@ -159,7 +159,7 @@ Beispiele für die Kommandozeile:
 - Erkennt Lieder, die in beiden Fassungen gleich gesungen werden: Dort wird nicht gefragt, und der Dub Doctor zieht nichts ab
 - „Genauer vergleichen“ in der Kontrolle: Original oder Synchronfassung allein, links und rechts getrennt, schneller oder in Schleife, beide Bilder nebeneinander, und was in beiden Fassungen gesagt wird
 - Kontrolle mit der Tastatur, Wichtiges zuerst, gleichartige Stellen auf einmal, jede eigene Änderung einzeln zurücknehmbar, Lesezeichen
-- Zeigt in der Kontrolle zu jeder Stelle deine Antwort, behält sie im Projekt und übernimmt sie für Vor- und Abspann in den nächsten Folgen
+- Zeigt in der Kontrolle zu jeder Stelle deine Antwort, behält sie im Projekt, merkt sich deine Gewohnheiten und übernimmt sie für Vor- und Abspann in den nächsten Folgen
 - Stellt die Noten zweier Fassungen desselben Films nebeneinander (`--doctor FILM --against FILM2`)
 - Benotet jeden fertigen Film mit dem Dub Doctor. Eine schlechte Note steht auch bei den Befunden
 - Spielt vor dem Schreiben alle Übergänge nacheinander ab, Auffälliges lässt sich merken
@@ -176,7 +176,8 @@ Beispiele für die Kommandozeile:
 - Schreibt einen Bericht mit Hörproben und meldet beschädigte Quellen. Unlesbarer Ton wird durch Stille ersetzt, damit alles dahinter synchron bleibt
 - Dub Doctor: prüft einen fertigen Film mit zwei Tonspuren in etwa einer Minute und findet Versatz, Aussetzer, fehlende Sätze, eingesetzten Originalton, fremde Sprachen, Lautstärkesprünge und Knackser
 - Benennt Bildstörungen: durchlaufendes Bild alter Videobänder, Standbild, langes Schwarzbild, Klötzchen, wechselndes Seitenverhältnis, hochgerechnete Auflösung
-- Vergleicht zwei fertige Fassungen, zeigt, wo welche besser ist, und erkennt, ob es dieselben Sprachaufnahmen sind
+- Bericht des Dub Doctors auf Englisch zum Kopieren (`--english`), und die Datei von innen: Datenrate über den Film, Bilddauer, Verpackung (`--inside`)
+- Vergleicht zwei fertige Fassungen, auf Wunsch blind, zeigt, wo welche besser ist, und erkennt, ob es dieselben Sprachaufnahmen sind
 
 </details>
 <details><summary><strong>Arbeiten mit vielen Filmen</strong></summary>
@@ -187,8 +188,9 @@ Beispiele für die Kommandozeile:
 - Zeigt, welche Tonquelle zu welchem Film passt (`--fit-matrix`)
 - **Lange Fassung:** setzt Szenen, die es nur in der anderen Fassung gibt, samt Bild und Ton in den fertigen Film ein, bildgenau und mit angeglichenem Ausschnitt und Farben. Der ganze Film wird dafür neu kodiert (`--long-cut`). Die Szenen gibt es auch als eigene Datei, ein Kapitel je Szene (`--scenes-only`)
 - **Kurze Fassung** ohne alles, was im Original läuft (`--short-cut`), und **gestörtes Bild** durch das der anderen Fassung ersetzen (`--mend-picture`)
-- **5.1 für die Synchronfassung:** Raumklang vom Original, Stimmen aus der deutschen Stereo-Spur, ohne KI (`--surround`)
+- **5.1 für die Synchronfassung:** Raumklang vom Original, Stimmen aus der deutschen Stereo-Spur, ohne KI (`--surround`). Die Stimmen lassen sich dabei anheben (`--voices 4`)
 - **Einzelne Stellen nachbessern:** Fehlen im fertigen Film Stimmen, lässt sich dort ohne neue Analyse der Originalton einsetzen, aus dem Dub Doctor heraus oder mit `--fill`
+- **Leiernden Ton glätten:** Schwankt ein altes Band, gleicht DubSplice das am Originalton aus, ohne reine Sprachstellen anzufassen (`--steady`)
 - **Bild-Untertitel in Text:** Untertitel von DVD und Blu-ray werden zu einer SRT-Datei, gelesen von der Texterkennung in macOS oder einem installierten tesseract, ohne Internet (`--read-subs`). Auf Wunsch kommen übernommene Bild-Untertitel gleich als Textspur in den Film (`--subs-to-text`)
 - **Schwankendes Tempo begradigen:** Läuft eine Aufnahme mal zu schnell und mal zu langsam, misst DubSplice das am gemeinsamen Ton und schreibt sie gleichmäßig neu, ohne das Bild neu zu kodieren (`--straighten`, im Browser „Schwankt das Tempo?“)
 - Satzliste in der Kontrolle: jeder Satz mit Zustand und Text, verschieben per Knopf

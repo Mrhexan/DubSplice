@@ -49,6 +49,8 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `POST stock` mit `what: advice` | Auswertung des Bestands: `kind` = `missing`, `series`, `second`, `again` oder `check`, Ergebnis `lines` über `GET side` |
 | `POST stock_hide`, `POST spot` | Film ausblenden (`path`, `state`: `done`, `no`, `show`), tägliche Stichprobe (`on`) |
 | `GET ocr_list`, `GET ocr_pic`, `POST ocr_fix` | Umgewandelte Untertitel durchsehen und berichtigen (`i`, `text`) |
+| `POST steady` | Leiernden Ton eines fertigen Films (`id`) glätten |
+| `GET doctor_english`, `GET packets` | Zum zuletzt geprüften Film: Bericht auf Englisch, Datenrate und Bilddauer |
 | `POST signs`, `POST demo`, `POST with_ref` | Zu einem fertigen Film (`id`): Schilder ablesen, Vorher-Nachher-Clip, mit anderer Referenz (`ref`) neu aufbauen |
 | `POST aside` | Offene Kontrolle beiseitelegen, der nächste Auftrag beginnt |
 | `GET peek` | Zehn Sekunden aus einer Datei (`path`, `track`, `t`) |

@@ -7,31 +7,31 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 
 | | Implementiert | Teilweise | Nicht implementiert | Nicht relevant |
 |---|---|---|---|---|
-| Teil A, neue Ideen (82) | 72 | 0 | 10 | – |
-| Teil C, Ideen für Synchronisation und Klang (27) | 23 | 0 | 4 | – |
-| Teil D, Restaurierung und Technik (12) | 10 | 0 | 2 | – |
-| Teil E, Synchronfassungen verstehen (13) | 8 | 0 | 5 | – |
-| Teil F, Dubbing-Plattform (8) | 6 | 0 | 2 | – |
-| Teil G, Serien, Sammlung und Prüfwerkzeuge (12) | 10 | 0 | 2 | – |
-| Teil H, kontrollierter Arbeitsablauf (27) | 25 | 0 | 2 | – |
-| Teil I, eigene Sammlung prüfen (8) | 6 | 0 | 2 | – |
-| Teil J, Werkzeuge für Erfahrene (16) | 13 | 0 | 3 | – |
+| Teil A, neue Ideen (82) | 80 | 0 | 2 | – |
+| Teil C, Ideen für Synchronisation und Klang (27) | 24 | 0 | 3 | – |
+| Teil D, Restaurierung und Technik (12) | 11 | 0 | 1 | – |
+| Teil E, Synchronfassungen verstehen (13) | 10 | 0 | 3 | – |
+| Teil F, Dubbing-Plattform (8) | 7 | 0 | 1 | – |
+| Teil G, Serien, Sammlung und Prüfwerkzeuge (12) | 11 | 0 | 1 | – |
+| Teil H, kontrollierter Arbeitsablauf (27) | 26 | 0 | 1 | – |
+| Teil I, eigene Sammlung prüfen (8) | 7 | 0 | 1 | – |
+| Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (115) | 111 | 0 | 4 | – |
+| Teil M, als Nächstes (115) | 115 | 0 | 0 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 4 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
+Der Katalog ist abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
-1. **Satzliste zum Nachbessern** (Teil M), vor allem für Filme aus anderen Aufnahmen.
+1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
 3. **Unter Windows von Hand ausprobieren.** Die Tests laufen dort bei jeder Änderung, die Fenster hat aber noch niemand bedient.
 
-**Eher nicht:** Lippenvergleich am Bild, Dialog und Musik trennen, Hall entfernen, mehrere Rechner, Dubletten-Suche, Codec-Artefakte. Viel Aufwand oder unzuverlässig.
+**Eher nicht:** Lippenvergleich am Bild, Hall entfernen, mehrere Rechner, Codec-Artefakte, Sprecher erkennen. Viel Aufwand oder unzuverlässig.
 
-**Zur Architektur:** App, Browser und Kommandozeile benutzen dieselbe Verarbeitung (`pipeline.run_job`), die Warteschlange übersteht einen Neustart (`store.py`). Eine Datenbank lohnt sich erst, wenn viele Filme verwaltet werden sollen.
+**Zur Architektur:** App, Browser und Kommandozeile benutzen dieselbe Verarbeitung (`pipeline.run_job`), die Warteschlange übersteht einen Neustart (`store.py`). Der Filmbestand liegt in einer SQLite-Datei (`stock.py`).
 
 ## Teil A: Neue Ideen
 
@@ -42,7 +42,7 @@ Bis auf 4 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weiter
 | Movie Fingerprint | Implementiert | video.py fingerprints, cache.py; Test: tests/test_pruefen.py | Gespeichert und am Inhalt wiedererkannt | – |
 | Release Similarity Score | Implementiert | pipeline.py check_pair (fit) | Passung in Prozent aus Ton und Länge | – |
 | Scene Timeline Mapping | Implementiert | pipeline.py _analyze, _fill_from_shots | – | – |
-| Audio Scene Classification | Nicht implementiert | – | Bewusst nicht: Musik und Effekte zu trennen braucht ein eigenes Modell und hilft beim Anpassen nicht | nein |
+| Audio Scene Classification | Implementiert | control.py shared, voice | Teilweise das Ziel: Stimme, Musik ohne Stimme und Lieder werden unterschieden. Mehr bräuchte ein eigenes Modell | – |
 | Version Confidence | Implementiert | pipeline.py check_pair (fit), checks.py traffic_light | – | – |
 | Opening / Ending Sequence Matcher | Implementiert | checks.py find_checks (head, tail) | – | – |
 | Credits Matcher | Implementiert | checks.py find_checks (tail), pipeline.py _foreign_ends | Abspann als eigener Prüfpunkt | – |
@@ -84,7 +84,7 @@ Bis auf 4 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weiter
 | Variable Bildrate | Implementiert | techinfo.py compare | – | – |
 | Farbraum und Farbbereich vergleichen | Implementiert | techinfo.py compare | – | – |
 | HDR-Metadaten prüfen | Implementiert | techinfo.py lost_hdr, tests/ | Dolby Vision nur Vorhandensein | – |
-| Bitraten-Verteilung | Nicht implementiert | techinfo.py nennt den Mittelwert | – | nein |
+| Bitraten-Verteilung | Implementiert | packets.py; --inside; Test: tests/test_rest.py VonInnen | Als Kurve im Dub Doctor unter „Datei von innen“ | – |
 
 ### 5. Dub Project Templates
 
@@ -105,7 +105,7 @@ Bis auf 4 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weiter
 | Fehlende Spur, defekte Quelle | Implementiert | pipeline.py _verify_output, ff.py read_note, read_all_mono | Liest ffmpeg fast nichts, bricht DubSplice mit klarer Meldung ab | – |
 | Speicherplatz-Warnung | Implementiert | pipeline.py _disk_check | – | – |
 | Metadaten-Verlust | Implementiert | techinfo.py lost_hdr, _verify_output | – | – |
-| Engpass-Erkennung | Nicht implementiert | – | – | nein |
+| Engpass-Erkennung | Implementiert | jobs.py Tracker.spent; pipeline.py | Das Protokoll nennt nach jedem Film die vier längsten Schritte | – |
 
 ### 7. Smart File Management
 
@@ -113,7 +113,7 @@ Bis auf 4 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weiter
 |---|---|---|---|---|
 | Dateinamen, Release-Gruppe | Implementiert | namesearch.py, release.py | – | – |
 | Ordnerstruktur anlegen | Implementiert | library.py folder_for | – | – |
-| Gleiche / ähnliche Dateien finden | Nicht implementiert | – | Eher Aufgabe eines anderen Programms | nein |
+| Gleiche / ähnliche Dateien finden | Implementiert | archive.py duplicates; stock.py; --same-films | – | – |
 | Temporäre Dateien, Quellen geschützt | Implementiert | pipeline.py _deliver, _tmp | – | – |
 | Verlauf der Aufträge | Implementiert | store.py | – | – |
 
@@ -152,18 +152,18 @@ Bis auf 4 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weiter
 | Audio Bit Depth Checker | Implementiert | techinfo.py read | Bei verlustfreiem Ton, sonst gibt es keine Bittiefe | – |
 | True Peak Analyzer, Loudness Range | Implementiert | quality.py _whole, judge | – | – |
 | Subtitle Font Inspector, Attachment Comparison | Implementiert | techinfo.py compare | Zahl der Anhänge | – |
-| Chapter Name Generator | Nicht implementiert | output.py write_chapters | – | nein |
+| Chapter Name Generator | Implementiert | video.py chapters; webapp.py _chapters | Setzt Kapitel an Szenenwechseln und lässt sie in der Kontrolle benennen. Namen erfindet es keine | – |
 | Metadata Consistency | Implementiert | techinfo.py compare, pipeline.py _verify_output | Jahr aus den Dateinamen | – |
 | Stream Duration Checker | Implementiert | losses.py avi_holes, pipeline.py _close_losses | – | – |
 | Timestamp Analyzer | Implementiert | filecheck.py scan, ts_problems | – | – |
-| Variable Frame Duration Analyzer | Nicht implementiert | – | – | nein |
+| Variable Frame Duration Analyzer | Implementiert | packets.py; --inside; Test: tests/test_rest.py VonInnen | – | – |
 | Audio Resampling Warning | Implementiert | techinfo.py compare | – | – |
 | Codec Profile Inspector | Implementiert | techinfo.py compare | – | – |
-| Container Overhead Analyzer | Nicht implementiert | – | – | nein |
+| Container Overhead Analyzer | Implementiert | packets.py; --inside; Test: tests/test_rest.py VonInnen | – | – |
 | Source Reliability Score | Implementiert | quality.py judge, losses.py | Nur für den Ton, nicht für das Bild | – |
 | Automatic Output Verification | Implementiert | pipeline.py _verify_output | – | – |
 | Job Resource Forecast | Implementiert | _disk_check (Platz), store.py pace (Dauer, im Browser) | Dauer aus den letzten Aufträgen | – |
-| Processing Benchmark | Nicht implementiert | tools/genauigkeit.py misst Genauigkeit, nicht Tempo | – | nein |
+| Processing Benchmark | Implementiert | tools/tempo.py | – | – |
 | Preset Import/Export | Implementiert | store.py export_profiles, import_profiles | – | – |
 | Diagnostic Bundle Export | Implementiert | bugreport.py make_zip | – | – |
 
@@ -207,7 +207,7 @@ Neu aufgenommen am 24.12.2026. Aufgeführt ist, was fehlt oder nur teilweise da 
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
 | Musik- und Geräuschwechsel zwischen Quellen erkennen | Implementiert | scenes.py other_music | Im Dub Doctor, ab 30 s ohne Stimmen | – |
-| Dialog und Musik getrennt mischen | Nicht implementiert | – | Trennung per KI hinterlässt hörbare Reste und braucht ein großes Modell | nein |
+| Dialog und Musik getrennt mischen | Implementiert | surround.py; --surround --voices | Ohne KI: Aus dem Original in 5.1 entsteht ein eigener Kanal für die Stimmen, der sich anheben lässt. Nur mit 5.1 im Original | – |
 
 ### Reparatur
 
@@ -243,7 +243,7 @@ Neu aufgenommen am 25.12.2026 aus einer Durchsicht des Codes. **Schon vorhanden*
 | Messungen wiederverwenden (Fingerprint-Cache) | Implementiert | cache.py, video.py fingerprints; Test: tests/test_pruefen.py | Die Bilder, das ist der längste Teil. Ton wird neu gelesen | – |
 | Abgebrochene Analyse fortsetzen | Implementiert | cache.py, store.py load_queue | Bilder und fertige Analysen bleiben erhalten, nur kurze Schritte laufen neu | – |
 | Tempo messen (Benchmark, Apple Silicon) | Implementiert | tools/tempo.py | An einem künstlichen Film, mit Vergleich zu früheren Messungen | – |
-| Einheitliches Protokoll mit Ereignissen | Nicht implementiert | API.md | Bewusst nicht: Für Skripte gibt es API.md, das Protokoll ist für Menschen | nein |
+| Einheitliches Protokoll mit Ereignissen | Implementiert | cli.py --events; Test: tests/test_rest.py Kleines | Eine Zeile JSON je Ereignis | – |
 | pipeline.py in Bausteine aufteilen | Implementiert | jobs.py, align.py, refine.py, cutlist.py, assemble.py, listening.py, verify.py, project.py, versions.py, picture.py | Von über 4000 auf unter 800 Zeilen, Aufbau in agent.md | – |
 | Tests mit echten Problemfilmen | Implementiert | tests/, doctor.py many, worse | Filme dürfen nicht beiliegen. Auf dem eigenen Rechner prüft --doctor-folder acht fertige Filme gegen ihre letzten Noten | – |
 
@@ -264,8 +264,8 @@ Neu aufgenommen am 25.12.2026. **Schon vorhanden** sind daraus: fehlende Sätze,
 | Sprecher gruppieren, gleiche Stimme prüfen (Voice Cast, Consistency) | Nicht implementiert | dna.py | Bewusst nicht: Braucht ein eigenes Stimmenmodell. Ob es dieselbe Aufnahme ist, erkennt dna.py | nein |
 | Nachvertonte Dialoge erkennen (ADR) | Nicht implementiert | – | Jede Synchronfassung ist nachvertont, ein Unterschied ist kaum messbar | nein |
 | Atemgeräusche, Plosive | Nicht implementiert | – | Gehören zur Aufnahme, ein Eingriff schadet eher | nein |
-| Synchronstudio und Fassung speichern (Dub Metadata) | Nicht implementiert | release.py record | Bewusst nicht: Das Studio lässt sich nicht messen, nur eintippen. Quelle und Art der Fassung stehen in den Spurdaten | nein |
-| Sammlung verwalten, Wissensgraph | Nicht implementiert | store.py history | Aufgabe einer Mediathek, siehe decision.md | nein |
+| Synchronstudio und Fassung speichern (Dub Metadata) | Implementiert | issues.py memo; --note | Als freie Notiz zum Film, durchsuchbar. Messen lässt sich das Studio nicht | – |
+| Sammlung verwalten, Wissensgraph | Implementiert | stock.py; advice.py | Filmbestand mit Auswertungen, siehe Teil M. Ein Wissensgraph ist es nicht | – |
 
 ## Teil F: Dubbing-Plattform
 
@@ -278,7 +278,7 @@ Neu aufgenommen am 25.12.2026 aus einer Produkt-Roadmap. **Schon vorhanden** sin
 | Alle Sprachen einer Datei vergleichen (Language Matrix) | Implementiert | doctor.py matrix, matrix_lines | Ab drei Tonspuren | – |
 | Passen Untertitel und Synchronfassung zusammen? | Implementiert | transcript.py agreement; Test: tests/test_suche.py | Untertitel derselben Sprache in derselben Datei | – |
 | Was mit einer Stelle geschah (Dialogue Integrity) | Implementiert | report.py, Projektdatei | Je Stück: Herkunft, Versatz, Pegel, Übergangsnote | – |
-| Quellenkatalog mit früheren Messungen (Dub Database) | Nicht implementiert | cache.py | Bewusst nicht: Messungen werden gemerkt. Filme zu verwalten ist Aufgabe einer Mediathek | nein |
+| Quellenkatalog mit früheren Messungen (Dub Database) | Implementiert | stock.py | Filmbestand mit gespeichertem Klangverlauf | – |
 | Trailer und fremder Vorspann erkennen und abschneiden | Implementiert | pipeline.py _foreign_ends, output.py trim; Test: tests/test_spuren.py | Ab einer Minute, an echtem Film geprüft | – |
 | Lippenbewegung prüfen, Sprecher-Datenbank | Nicht implementiert | – | Bewusst nicht, siehe decision.md | nein |
 
@@ -294,7 +294,7 @@ Neu aufgenommen am 25.12.2026, ausgewählt aus gut hundert Vorschlägen. **Schon
 | Prüfen, ob eine Programmänderung Filme schlechter macht (Quality Regression) | Implementiert | doctor.py many, worse; Test: tests/test_pruefen.py | Merkt sich die Noten je Ordner | – |
 | Einen Satz in der Sammlung wiederfinden (Dialogue DNA Search) | Implementiert | dna.py search, transcript.py search; cli.py --find-sound, --find-text; Test: tests/test_suche.py | Als Tonstück oder als Text. Kommandozeile | – |
 | Bekannte Synchronfassung wiedererkennen (Dub DNA) | Implementiert | dna.py same_dub; cli.py --same-dub; Test: tests/test_suche.py | Auch bei anderem Schnitt und PAL-Tempo. An echten Filmen 100 % gegen 0 % | – |
-| Blind vergleichen (A/B/X) | Nicht implementiert | compare.py | Bewusst nicht: Der Vergleich nennt begründet, was besser ist, und beide Fassungen lassen sich anhören | nein |
+| Blind vergleichen (A/B/X) | Implementiert | compare.py _blind; Test: tests/test_rest.py Kleines | Im Vergleichsbericht, mit Aussage, ob das Ergebnis Zufall sein kann | – |
 | Woher stammt ein Abschnitt fremder Filme? (Dub Autopsy) | Implementiert | scenes.py timbre_changes, width_changes; doctor.py _foreign; dna.py search | Klangwechsel, Mono/Stereo-Wechsel, Originalton. Die Quelle selbst findet dna.py, wenn sie vorliegt | – |
 | 5.1-Ton prüfen: Dialog in der Mitte, Kanäle vertauscht, Verlust beim Mischen | Implementiert | quality.py _surround, judge; Test: tests/test_pruefen.py | Nur an künstlichen Spuren geprüft, 7.1 nicht | – |
 | Netzbrummen erkennen und benennen | Implementiert | quality.py _hum; Test: tests/test_pruefen.py | 50 und 60 Hz | – |
@@ -309,7 +309,7 @@ Neu aufgenommen am 25.12.2026. Leitidee: Jede Änderung nachvollziehbar vorschla
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
 | Reparatur vor dem Anwenden ansehen und hören (Repair Preview) | Implementiert | anchor.py clip; webapp.py restore_sample, sound | Vorschau mit Bild beim Zuordnen, vorher und nachher beim Auffrischen | – |
-| Welche Nachbarstellen eine Änderung berührt (Impact Map) | Nicht implementiert | web/app.js timeline | Bewusst nicht als eigene Karte: Eine Änderung wirkt nur im gewählten Bereich, die Zeitleiste zeigt ihn | nein |
+| Welche Nachbarstellen eine Änderung berührt (Impact Map) | Implementiert | webapp.py _mine; web/app.js timeline | Jede Änderung wirkt nur in ihrem Bereich, die Liste nennt ihn | – |
 | Mehrere Vorschläge für eine Problemstelle, mit Begründung | Implementiert | anchor.py suggest; Test: tests/test_kleinteile.py | Sprechrhythmus, Bild, Bedeutung | – |
 | Eigene Regeln je Stelle: hier immer Original, nichts ersetzen (Constraints) | Implementiert | webapp.py force, anchor.py apply; Test: tests/test_begutachten.py | In der Kontrolle vor dem Schreiben. Was von Hand gesetzt ist, ändert auch eine zweite Fassung nicht | – |
 | Einzelne Eingriffe zurücknehmen | Implementiert | webapp.py anchor_drop, move, choose; Test: tests/test_begutachten.py | Bis zum Schreiben, danach über das Projekt | – |
@@ -348,7 +348,7 @@ Neu aufgenommen am 25.12.2026. **Schon vorhanden** sind daraus: Namen auswerten,
 | Verlauf, Profile und Befunde sichern und zurückspielen | Implementiert | archive.py backup, restore; Test: tests/test_begutachten.py | Ohne Schlüssel der Medienserver. Kommandozeile | – |
 | Austausch ohne Filme: Zeiten, Versatz, Befunde (Exchange, Sidecar) | Implementiert | manifest.py, handoff.py | Manifest und Weitergabe-Paket | – |
 | Versatz über die ganze Laufzeit festhalten (Drift Profile) | Implementiert | project.py save_project, manifest.py pieces | Versatz je Stück in Projekt und Manifest | – |
-| Datenbank aller Fassungen, Beziehungen, Vorschläge daraus (Release Library, Version Graph) | Nicht implementiert | dna.py | Bewusst nicht: Aufgabe einer Mediathek. Wiedererkennen geht mit --same-dub und --find-sound | nein |
+| Datenbank aller Fassungen, Beziehungen, Vorschläge daraus (Release Library, Version Graph) | Implementiert | stock.py versions, pairs; advice.py | – | – |
 | Werkzeuge zum Verpacken und Verbreiten von Releases | Nicht implementiert | – | Bewusst nicht: DubSplice ist für die eigene Sammlung gedacht | nein |
 
 ## Teil J: Werkzeuge für Erfahrene
@@ -370,7 +370,7 @@ Neu aufgenommen am 25.12.2026. **Schon vorhanden** sind daraus: PAL-Tempo und Bi
 | Folgen erkennen, auch bei falschem Namen (Episode Identity) | Implementiert | library.py pair | Am Ton, sobald eine zweite Fassung derselben Staffel da ist | – |
 | Alle Dialoge durchsuchbar (Dialogue Segment Browser) | Implementiert | transcript.py report, search | Mitschrift mit Zeiten | – |
 | Umzug auf einen anderen Rechner (Migration) | Implementiert | archive.py backup, restore; Test: tests/test_begutachten.py | Projekte liegen ohnehin neben den Filmen. Ihre Quellen müssen am selben Ort sein | – |
-| Datenbank für Szenen, Fassungen, Hintergrundgeräusche, Quellen | Nicht implementiert | – | Bewusst nicht: Verglichen wird direkt an den Dateien. Pflege ohne spürbaren Gewinn | nein |
+| Datenbank für Szenen, Fassungen, Hintergrundgeräusche, Quellen | Implementiert | stock.py | Fassungen und Quellen. Szenen und Hintergrundgeräusche einzeln zu speichern brächte nichts | – |
 | Klingt dieselbe Stimme innerhalb einer Szene anders? (Voice Consistency) | Nicht implementiert | scenes.py timbre_changes | Bewusst nicht je Stimme: Dafür bräuchte es ein Stimmenmodell. Klangwechsel der Spur werden gemeldet | nein |
 | Aufträge nach freier CPU, GPU und Speicher verteilen (Scheduler) | Nicht implementiert | ff.py set_gentle | Bewusst nicht: Ein Auftrag nutzt den Rechner schon aus. Rücksicht auf andere Programme gibt es | nein |
 
@@ -419,7 +419,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Werbung mitten im Referenzfilm herausschneiden | Implementiert | longcut.py ads, shorten; cli.py --cut-ads; Test: tests/test_langfassung.py test_werbung_im_bild | Nennt nur Verdachtsstellen und schneidet erst nach Bestätigung, in eine neue Datei. Erkannt an schnellen Schnitten und Schwarzbild. An echter Fernsehwerbung noch nicht erprobt | – |
 | Alle Kerne besser auslasten | Implementiert | ff.py prepare, analysis.py _spread, control.py _locate, track.py _sums, doctor.py _judge | Ein ganzer 88-Minuten-Film in 234 statt 266 s, der Dub Doctor in 48 statt 70 s, bei gleicher Schnittliste und gleichen Befunden. SciPy statt NumPy brachte nichts, siehe decision.md 68 | – |
 | Bild-Untertitel von DVD und Blu-ray in Text umwandeln (OCR) | Implementiert | ocr.py; cli.py --read-subs; Browser: Prüfen, Untertitel; Test: tests/test_untertitel.py BildUntertitel | Liest Film, .idx und .sup. An zwei DVDs in Englisch, Spanisch, Portugiesisch und Tschechisch erprobt, fast fehlerfrei, 60 Untertitel in 2,4 s. Blu-ray bisher nur mit einer künstlichen Datei geprüft. Unter Windows und Linux nur mit installiertem tesseract | – |
-| Leiernden Ton ausgleichen | Nicht implementiert | pitch.py misst und meldet; decision.md 64 | Bewusst nicht: Der Verlauf müsste viel feiner gemessen werden als bei langsamen Schwankungen (die begradigt warp.py), bei Sprache ohne Musik geht das nicht. Bisher war keine Aufnahme betroffen | tief |
+| Leiernden Ton ausgleichen | Implementiert | flutter.py; --steady; Test: tests/test_rest.py Leiern | Misst den winzigen Versatz zum Original zwanzigmal je Sekunde. An einem echten Film sank er von 0,57 auf 0,16 ms. Wo nur gesprochen wird, bleibt der Ton unverändert | – |
 | Browser und Kommandozeile können alles, was das frühere Fenster konnte; danach tkinter löschen | Implementiert | launcher.py main, webapp.py, titles.py, edits.py, cli.py; Test: tests/test_kleinteile.py Gleichstand | Das Fenster ist seit 25.12.2026 gelöscht, rund 7000 Zeilen. Im letzten Stand mit Fenster (bb9b73b) lässt es sich nachsehen | – |
 | Betriebsart „Keine Schnitte“: nur Tempo und Beginn angleichen | Implementiert | edits.py line, straight; pipeline.py _one_piece; Test: tests/test_sync.py test_keine_schnitte | Dreimal so schnell. Meldet, wenn die Fassungen doch verschieden geschnitten sind. Bei schwankenden Bändern ungenauer als die normale Zuordnung (78 statt 92 Punkte im Dub Doctor) | – |
 | Alle kurzen Einfügungen auf einmal zurücknehmen (zum Beispiel unter 3 Sekunden) | Implementiert | edits.py small_refs_to_de, webapp.py edit; Test: tests/test_sync.py test_kurze_einfuegungen_weglassen | In der Kontrolle per Knopf, vorab als Einstellung, `--min-insert`. Gefüllte Aussetzer bleiben gefüllt | – |
@@ -429,7 +429,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Fertige Tonspur behalten, wenn das Zusammenfügen mit dem Bild scheitert | Implementiert | pipeline.py _join; Test: tests/test_spuren.py test_zusammenfuegen_scheitert | Erst zweiter Versuch mit neu verpacktem Bild, sonst liegt die Tonspur im Zielordner | – |
 | Je Stück zeigen, was geschah: verschoben um, Lautstärke, von Hand geändert | Implementiert | web/app.js pieceText | Unter der Zeitleiste für das Stück an der gewählten Stelle | – |
 | Pegelsprung mitten in einer Szene: besseren Schnittpunkt in der Nähe vorschlagen | Implementiert | checks.py level_move; Test: tests/test_diagnose.py Lautstaerke | Verlegt den Wechsel von selbst um höchstens 2,5 s in das Original hinein, nie mitten in einen Satz. Zwischen zwei Stücken der Synchronfassung geht das nicht | – |
-| Fertige App zum Herunterladen | Nicht implementiert | DubSplice_App_bauen.command | Lässt sich mit einem Doppelklick selbst bauen. Zum Verteilen fehlt eine Signatur: Ohne Apple-Entwicklerkonto warnt macOS beim ersten Öffnen. Entscheidung offen | mittel |
+| Fertige App zum Herunterladen | Implementiert | .github/workflows/app.yml | GitHub baut und startet die App auf einem sauberen Mac und legt sie als Entwurf ab. Nicht von Apple beglaubigt, macOS warnt beim ersten Öffnen | – |
 | Filmbestand über mehrere Ordner und Festplatten merken (SQLite): Pfade, Länge, Spuren, Sprachen, Fingerabdruck des Tons | Implementiert | stock.py read, search; cli.py --stock-read, --stock-list; webapp.py stock_start; Test: tests/test_bestand.py | Nur Neues wird gelesen, Umbenanntes wiedererkannt, abgezogene Platten bleiben durchsuchbar. Auch DVD- und Blu-ray-Ordner, keine ISO-Dateien. Etwa drei Sekunden und 0,4 MB je Film | – |
 | Daraus Paare vorschlagen: „Diese Datei (bestes Bild, Englisch) und diese (Deutsch) ergeben Film XY mit beiden Tonspuren“ | Implementiert | stock.py pairs, compare; cli.py --stock-pairs; Test: tests/test_bestand.py | An 36 echten Dateien alle 10 Paare gefunden, keines falsch (echte ab 10 Treffer, fremde höchstens 1). Fassungen ohne gemeinsamen Ton nur mit der langsamen Suche am Bild und nur bei gleichem Jahr im Namen. Titel noch nicht aus der Filmdatenbank | – |
 | Titel im Filmbestand über die frei ladbaren IMDb-Listen zuordnen (Originaltitel, Titel je Land, Jahr, Laufzeit), ohne Internet | Implementiert | imdb.py; cli.py --imdb-load; Test: tests/test_bestand.py test_titel_aus_den_imdb_listen | Die Listen lädt jeder selbst, sie sind nur für private Nutzung frei. Mit den echten Listen noch nicht erprobt. Für die OFDb ist weder eine Schnittstelle noch ein Download bekannt | – |
@@ -448,7 +448,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Eingesetztes Bild alter Bänder entrauschen und nachschärfen | Implementiert | longcut.py _video | Mild und fest eingestellt, für Quellen bis 576 Zeilen | – |
 | Kapitel an Szenenwechseln setzen, wenn die Quelle keine hat | Implementiert | video.py chapters; Test: tests/test_bild.py test_kapitel_an_szenenwechseln | Etwa alle acht Minuten, wo ein anderer Schauplatz beginnt, am liebsten nach Schwarzbild oder Stille | – |
 | Dumpfen Ton anhand der Originalspur klarer machen | Implementiert | match.py clearer; cli.py --clearer; Test: tests/test_klang.py test_dumpfe_fassung_aufhellen | Hebt nur an, höchstens 9 dB zwischen 1,2 und 12 kHz. Was die Aufnahme oben gar nicht enthält, kommt nicht zurück | – |
-| Aus Handkorrekturen lernen und ähnliche Stellen beim nächsten Film besser setzen | Nicht implementiert | store.py, learn.py; decision.md 64 | Bewusst nicht: Jeder Film hat andere Quellen, eine Korrektur sagt wenig über den nächsten. Sinnvoll erst mit vielen gesammelten Beispielen | tief |
+| Aus Handkorrekturen lernen und ähnliche Stellen beim nächsten Film besser setzen | Implementiert | store.py learn_answers, habit; Test: tests/test_rest.py Gewohnheit | Wird eine Art von Stelle mindestens fünfmal und zu 80 % gleich beantwortet, ist das beim nächsten Film voreingestellt und steht dabei. Schnittpunkte lernt es nicht | – |
 | Lieder, die in beiden Fassungen gleich gesungen werden, in der Kontrolle kennzeichnen statt danach zu fragen | Implementiert | control.py shared, same_voices; cutlist.py; Test: tests/test_nacharbeit.py Lieder | Die Kontrolle nennt die Stellen und fragt dort nicht | – |
 | Bild-Untertitel beim Anpassen gleich als Textspur in den Film übernehmen | Implementiert | pipeline.py; ocr.py cues; --subs-to-text; Test: tests/test_untertitel.py test_im_auftrag | Die Bildspur bleibt, der Text kommt dazu | – |
 | Schwankendes Tempo schon beim Schnelltest melden | Implementiert | align.py check_pair; warp.py glance; Test: tests/test_tempo.py | Kurzer Blick an 30 Stellen, etwa 1 s bei einem 90-Minuten-Film | – |
@@ -517,7 +517,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Zwischendateien mit Größe zum Aufräumen anbieten | Implementiert | cache.py; webapp.py cache_clear | – | – |
 | Beide Bilder nebeneinander laufen lassen | Implementiert | webapp.py both; Test: tests/test_nacharbeit.py Kontrolle | Sechs Sekunden mit dem neuen Ton | – |
 | An frühere Aufträge mit denselben Dateien erinnern | Implementiert | shelf.py earlier, odd; Test: tests/test_verlauf.py Regal | – | – |
-| Bericht auf Englisch | Nicht implementiert | decision.md 67 | Bewusst nicht: Das Programm spricht durchgehend Deutsch. Sinnvoll erst, wenn alles übersetzt wird | – |
+| Bericht auf Englisch | Implementiert | english.py; --doctor --english; Test: tests/test_rest.py Englisch | Noten, Befunde und Zeiten des Dub Doctors, zum Kopieren. Ursachen und Ratschläge nur auf Deutsch | – |
 | Untertitel der Referenz zur Stelle einblenden | Implementiert | webapp.py lines | Zusammen mit der Mitschrift | – |
 | Zu leise oder zu laute Quelle schon bei der Auswahl kennzeichnen | Implementiert | webapp.py levels; web/app.js soundstrip | – | – |
 | Ein Profil für mehrere wartende Aufträge | Implementiert | webapp.py use_profile; Test: tests/test_verlauf.py Schlange | – | – |

@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, gapsubs as GS, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, ocr as OC, output as O, parts as PA, quality as QL, release as RL, refill as RF, repair as RP, restore as RS, shelf as SH, signs as SG, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, flutter as FL, gapsubs as GS, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, ocr as OC, output as O, packets as PK, parts as PA, quality as QL, release as RL, refill as RF, repair as RP, restore as RS, shelf as SH, signs as SG, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -753,7 +753,7 @@ class Queue:
 
         def run(P):
             try:
-                return dict(text=SU.told(SU.build(e["output"], e.get("adj_lang") or "de", say=P)))
+                return dict(text=SU.told(SU.build(e["output"], e.get("adj_lang") or "de", say=P, voices=_number(q.get("voices") or 0, -6, 10))))
             except ValueError as x:
                 raise D.DvdError(str(x)) from None
         self._side_start("Raumklang", run)
@@ -1064,6 +1064,23 @@ class Queue:
         r["cues"][i] = (a, b, str(q.get("text") or "").strip()[:500])
         O.write_srt([c for c in r["cues"] if c[2]], r["out"])
 
+    def steady_start(self, q):
+        """Leiernden Ton eines fertigen Films glätten"""
+        e = _past(q)
+
+        def run(P):
+            try:
+                return dict(text=FL.told(FL.steady(e["output"], e.get("adj_lang") or "de", say=P)))
+            except ValueError as x:
+                raise D.DvdError(str(x)) from None
+        self._side_start("Leiern glätten", run)
+
+    def packets(self):
+        """Der zuletzt geprüfte Film von innen: Datenrate, Bilddauer, Verpackung"""
+        r = self._checked()
+        x = PK.read(r["path"])
+        return dict(lines=PK.told(x), rates=(x["video"] or {}).get("rates") or [], dur=x["dur"])
+
     def signs_start(self, q):
         """Übersetzte Schilder der Synchronfassung ablesen, zu einem fertigen Film"""
         e = _past(q)
@@ -1359,6 +1376,11 @@ class Queue:
                 spots.append(dict(t=R["a"], why=". ".join(why) + ".", w=30 + 10 * len(why), sure="Gemessen, ob es stört, entscheidet das Ohr."))
         col, why = d.get("ampel") or ("gelb", "")
         hold = d.get("control")
+        for x in spots:
+            h = ST.habit(f"stelle:{x['why'].rstrip('.')[:80]}")
+            if h:
+                x["habit"] = {"ok": f"Solche Stellen hast du bisher {h[1]} von {h[2]} Mal so gelassen.", "en": f"Bei solchen Stellen hast du bisher {h[1]} von {h[2]} Mal {d['rn']} genommen."}.get(h[0], "")
+                x["w"] = x.get("w", 0) * (0.5 if h[0] == "ok" else 1.5)
         return dict(mine=Queue._mine(d), chapters=d.get("chapters") or [], songs=[[round(a, 1), round(b, 1)] for a, b in d["res"].get("songs") or []], said=d["res"].get("answers") or [], picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
                     anchors=[dict(a=a, b=b, d=x) for a, b, x in d.get("_anchors") or []],
                     can_anchor=bool(getattr(hold, "sound", None) and d["frames"].get("en_video")),
@@ -1724,6 +1746,7 @@ class Queue:
         with self.review_lock, self.lock:
             d = self._cur_review()
             d["res"]["answers"] = _answers(said)            # kommen ins Projekt
+            ST.learn_answers(d["res"]["answers"], d.get("checks"))
             if chapters is not None:
                 d["res"]["own_chapters"] = _chapters(chapters, d["res"]["E_dur"])
             self.pending["_answer"] = True
@@ -2602,6 +2625,9 @@ ROUTES = {
     ("GET", "ocr_pic"): lambda s, q: (s.queue.ocr_pic(q.get("i")), "image/png"),
     ("POST", "ocr_fix"): lambda s, q: s.queue.ocr_fix(q),
     ("GET", "peek"): lambda s, q: (_peek(q), "video/mp4"),
+    ("GET", "doctor_english"): lambda s, q: dict(text="\n".join(EN.lines(s.queue._checked()))),
+    ("GET", "packets"): lambda s, q: s.queue.packets(),
+    ("POST", "steady"): lambda s, q: s.queue.steady_start(q),
     ("POST", "signs"): lambda s, q: s.queue.signs_start(q),
     ("POST", "demo"): lambda s, q: s.queue.demo_start(q),
     ("POST", "with_ref"): lambda s, q: s.queue.with_ref(q),

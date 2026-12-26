@@ -439,7 +439,7 @@ def _judge(side, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX,
             add(DG.LISTEN, "Klang", 15, f"Die neue Spur klingt {PT.words(ph['ratio'])}", "Gemessen an Musik, die in beiden Spuren zugleich läuft. Typisch ist eine PAL-Fassung, deren Tonhöhe beim Anpassen falsch behandelt wurde.",
                 "Den Film mit DubSplice neu anpassen: Die Tonhöhe wird dabei geprüft.")
         if ph["wow"] is not None and ph["wow"] >= PT.WOW:
-            add(DG.LISTEN, "Klang", 8, f"Die Aufnahme leiert, die Tonhöhe schwankt um etwa {ph['wow']:.1f} %".replace(".", ","), "Das kommt von ungleichmäßig laufenden Bändern.", "An langen Tönen anhören. Beheben kann DubSplice es nicht.")
+            add(DG.LISTEN, "Klang", 8, f"Die Aufnahme leiert, die Tonhöhe schwankt um etwa {ph['wow']:.1f} %".replace(".", ","), "Das kommt von ungleichmäßig laufenden Bändern.", "An langen Tönen anhören. Unter „Aufträge“ lässt es sich beim fertigen Film mit „Leiernden Ton glätten“ mindern.")
         dn = [OP.dialnorm(path, k, info["audio"][k]["codec"]) for k in (dub, orig)]
         if None not in dn and abs(dn[0] - dn[1]) >= 3:
             items.append(dict(level=DG.INFO, part="Lautstärke", title=f"Über einen Verstärker spielt die neue Spur {abs(dn[0] - dn[1])} dB {'leiser' if dn[0] > dn[1] else 'lauter'} als gemessen",

@@ -384,10 +384,10 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Ein eigener Schritt davor schreibt die Aufnahme gleichmäßig neu. So bleibt die Zuordnung, wie sie ist. Aufsummierte Tempi laufen mit der Zeit davon, deshalb halten die am Ton gemessenen Stellen die Kurve fest.
 - **Grenze:** Ein sehr kurzer Schnitt sieht aus wie ein kurzer Tempowechsel und wird mit begradigt.
 
-### 64. Was offen bleibt: Leiern und Lernen aus Korrekturen
+### 64. Leiern doch glätten, Gewohnheiten statt Lernen
 26.12.2026
-- **Leiern:** Schnelle Schwankungen verlangen eine Messung mehrmals je Sekunde. Ohne durchgehende Musik ist das geraten. DubSplice meldet das Leiern und lässt den Ton, wie er ist.
-- **Lernen aus Korrekturen:** Quellen unterscheiden sich von Film zu Film. Aus wenigen Beispielen entstünden Regeln, die beim nächsten Film schaden.
+- **Leiern:** Zuerst abgelehnt, weil sich die Tonhöhe ohne durchgehende Musik nicht verfolgen lässt. Der winzige Zeitversatz zum Original lässt sich aber zwanzigmal je Sekunde messen. An einem echten Film sank er von 0,57 auf 0,16 ms, die Tonhöhe schwankt danach ebenfalls weniger. Bringt es nichts, bleibt der Film, wie er ist.
+- **Lernen aus Korrekturen:** Schnittpunkte übertragen sich nicht von Film zu Film, Vorlieben schon. DubSplice zählt, wie Prüfpunkte einer Art beantwortet werden, und stellt die Antwort voreingestellt dazu, wenn sie fünfmal und zu 80 % gleich war. Es steht immer dabei, und jede Antwort lässt sich ändern.
 
 ### 65. Bild-Untertitel mit der Texterkennung des Systems lesen
 26.12.2026
@@ -398,9 +398,9 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Ein tadellos angepasster Film bekam 46 Punkte, weil Vor- und Abspannlied in beiden Fassungen englisch gesungen werden.
 - **Entscheidung:** Liegt die Projektdatei neben dem Film, weiß der Dub Doctor, was aus der Synchronfassung stammt. Läuft dort trotzdem der Originalton, ist er schon in der Quelle so und kostet nichts. Der Film kommt jetzt auf 92.
 
-### 67. Kein englischer Bericht, solange das Programm Deutsch spricht
+### 67. Englisch nur für den Kurzbericht
 26.12.2026
-- Bericht, Befunde und Oberfläche teilen sich hunderte Sätze. Nur den Bericht zu übersetzen hieße, sie doppelt zu pflegen, und die Hälfte bliebe deutsch. Eine Übersetzung lohnt sich für alles zusammen oder gar nicht.
+- Bericht, Befunde und Oberfläche teilen sich hunderte Sätze, eine zweite Sprache dafür müsste jemand pflegen. Zum Weitergeben genügen Noten, Befunde und Zeiten. Die übersetzt DubSplice nach festen Mustern, ein Test prüft, dass keins fehlt.
 
 ### 68. Schneller nur, wo dasselbe herauskommt. SciPy bringt nichts
 26.12.2026
@@ -415,12 +415,10 @@ Stand 26.12.2026. Neue Argumente sind willkommen.
 | Idee | Grund |
 |---|---|
 | Lippen mit dem Bild vergleichen | Bei Synchronfassungen passen sie nie ganz, das Ergebnis wäre unzuverlässig |
-| Dialog und Musik per KI trennen | Hinterlässt hörbare Reste und braucht ein großes Modell |
+| Dialog und Musik per KI trennen | Hinterlässt hörbare Reste und braucht ein großes Modell. Mit 5.1 im Original geht es ohne, siehe Entscheidung 62 |
 | Nachvertonte Dialoge erkennen, Atem und Plosive bearbeiten | Jede Synchronfassung ist nachvertont. Eingriffe in die Stimme schaden eher |
 | Hall entfernen | Klingt schnell künstlich |
 | Aufträge parallel rechnen | Siehe Entscheidung 28 |
 | Mehrere Rechner gleichzeitig | Ein Film dauert Minuten, der Aufwand lohnt sich nicht |
-| Dubletten suchen, Mediathek verwalten | Dafür gibt es bessere Programme |
 | Werkzeuge zum Verpacken und Verbreiten von Releases | DubSplice ist für die eigene Sammlung gedacht |
 | Mit echten Medienservern testen | Dafür müssten sie auf dem Rechner laufen. Geprüft ist gegen eine Nachbildung |
-| Datenbank für Projekte | Erst sinnvoll, wenn sehr viele Filme verwaltet werden |

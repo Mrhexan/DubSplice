@@ -3,6 +3,7 @@
 Beide werden Stück für Stück gegen den Originalton gehalten (der meist als zweite Spur in einer der Dateien steckt):
 Ist die Stelle übersetzt oder Original, ist sie stumm, und wie weit liegt sie neben den Geräuschen und Dialogen?"""
 import html
+import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 
@@ -245,6 +246,23 @@ def _judge(rows, dia, ref):
     return [{k: v for k, v in s.items() if k != "kind"} for s in out if s["better"] or s["b"] - s["a"] > STEP or "liegt" in s["why"]]
 
 
+def _blind(spots):
+    """Blindtest: X ist zufällig A oder B. Wer oft genug richtig liegt, hört wirklich einen Unterschied."""
+    pairs = [[s["wavA"], s["wavB"], fmt_time(s["a"], ms=False)] for s in spots if s.get("wavA") and s.get("wavB")]
+    if len(pairs) < 2:
+        return ""
+    return """<details><summary>Blind vergleichen: Hörst du den Unterschied wirklich?</summary>
+<p>X ist zufällig A oder B. Höre alle drei und entscheide. Ab etwa acht Runden wird das Ergebnis aussagekräftig.</p>
+<p id="bt"></p><p><button onclick="bp('A')">A</button> <button onclick="bp('B')">B</button> <button onclick="bp('X')"><b>X</b></button>
+&nbsp; X ist <button onclick="bg('A')">A</button> <button onclick="bg('B')">B</button></p><p id="br" role="status"></p></details>
+<script>const P=%s;let k=0,x="A",good=0,all=0,au=null;
+const bn=()=>{k=Math.floor(Math.random()*P.length);x=Math.random()<.5?"A":"B";document.getElementById("bt").textContent="Stelle bei "+P[k][2]};
+const bp=w=>{if(au)au.pause();const q=w==="X"?x:w;au=new Audio(P[k][q==="A"?0:1]);au.play()};
+const chance=(g,n)=>{let s=0,c=1;for(let i=0;i<=n;i++){if(i>=g)s+=c;c=c*(n-i)/(i+1)}return s/2**n};
+const bg=w=>{if(au)au.pause();all++;const ok=w===x;good+=ok;const p=chance(good,all);
+document.getElementById("br").textContent=(ok?"Richtig, ":"Falsch, ")+"X war "+x+". "+good+" von "+all+" richtig."+(all<8?"":p<.05?" Das ist kein Zufall: Du hörst den Unterschied.":" Das kann auch geraten sein.");bn()};bn();</script>""" % json.dumps(pairs).replace("</", "<\\/")
+
+
 def _write(path, names, say, spots, dur):
     row = []
     for s in spots:
@@ -264,6 +282,6 @@ rect{{fill:#999}} rect.xA{{fill:#c2185b}} rect.xB{{fill:#1565c0}} .A{{color:#c21
 <p><b class="A">A</b> {html.escape(names[0])}<br><b class="B">B</b> {html.escape(names[1])}</p><p><b>{html.escape(say)}</b></p>
 <svg viewBox="0 0 1000 30" preserveAspectRatio="none">{bars}</svg>
 <p>Farbig: Stellen mit Unterschied. <span class="A">Hier ist A besser</span>, <span class="B">hier B</span>, grau: nicht eindeutig.</p>
-{table}</body></html>"""
+{_blind(spots)}{table}</body></html>"""
     with open(path, "w", encoding="utf-8") as f:
         f.write(ff.anon(doc))

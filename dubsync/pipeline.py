@@ -451,8 +451,11 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         for c in checks:                    # Vor- und Abspann sind in einer Staffel gleich
             key, ref = ST.season_choices(job).get(c["kind"], (None, "")) if c["kind"] in ("head", "tail") else (None, "")
             if any(o["key"] == key for o in c["opts"]):
-                c.update(choice=key, like=ref)
+                c.update(choice=key, like=f"bei „{ref}“")
                 log(f"{c['title']}: wie bei „{ref}“ entschieden.")
+            elif (h_ := ST.habit(f"check:{c['kind']}")) and h_[0] != c["choice"] and any(o["key"] == h_[0] for o in c["opts"]):
+                c.update(choice=h_[0], like=f"in {h_[1]} von {h_[2]} früheren Fällen")
+                log(f"{c['title']}: entschieden wie in {h_[1]} von {h_[2]} früheren Fällen.")
         res["base"], res["checks"] = base, checks
         if checks:
             log(f"Prüfrunde: {len(checks)} Prüfpunkt(e) – " + ", ".join(

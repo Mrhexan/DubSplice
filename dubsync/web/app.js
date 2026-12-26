@@ -1107,7 +1107,7 @@ function fillAnchor(p) {
 let rv = null;
 function questions(p) {
   const v = p.view, now = [...v.checks.map(c => ({ key: "c" + c.id, a: c.a, b: c.b, t: (c.a + c.b) / 2, title: c.title, text: c.detail, check: c, w: 60 + Math.min(40, c.b - c.a) })),
-    ...v.spots.map(s => ({ key: "s" + s.t, a: s.t, b: s.t, t: s.t, title: s.why.replace(/\.$/, ""), w: s.w || 0, sure: s.sure }))];
+    ...v.spots.map(s => ({ key: "s" + s.t, a: s.t, b: s.t, t: s.t, title: s.why.replace(/\.$/, ""), w: s.w || 0, sure: s.sure, habit: s.habit }))];
   // Eine beantwortete Stelle fällt nach der Änderung oft nicht mehr auf. Sie bleibt trotzdem in der Liste, sonst ließe sich die Antwort nicht mehr ansehen
   const known = new Set(now.map(q => q.key)), kept = rv ? [...rv.said].filter(([k, x]) => !known.has(k) && x.kind !== "check").map(([key, x]) => ({ key, a: x.t, b: x.t, t: x.t, title: x.title })) : [];
   return [...now, ...kept].sort((x, y) => x.t - y.t);
@@ -1216,8 +1216,8 @@ function ask(p) {
       h("button", { type: "button", className: "quiet ask-back", disabled: !at, onclick: () => go(at - 1) }, "Zurück"), h("button", { type: "button", className: "quiet ask-next", disabled: at === all.length - 1, onclick: () => go(at + 1) }, "Weiter"),
       has ? null : h("button", { type: "button", className: "quiet ask-later", title: "Kommt am Schluss noch einmal", onclick: () => { rv.later.add(q.key); keepRv(p); const n = upcoming(p, all, at); if (n < 0) banner("Das ist die letzte offene Stelle."); else go(n); } }, "Später"))),
     h("h3", {}, q.title), has ? h("p", { className: "yours" }, "Deine Antwort: ", h("strong", {}, has)) : null, q.text ? h("p", { className: "soft" }, q.text) : null,
-    q.sure ? h("p", { className: "soft" }, q.sure) : null,
-    q.check?.like ? h("p", {}, `Schon eingestellt wie bei „${q.check.like}“.`) : null,
+    q.sure ? h("p", { className: "soft" }, q.sure) : null, q.habit ? h("p", { className: "soft" }, q.habit) : null,
+    q.check?.like ? h("p", {}, `Schon eingestellt wie ${q.check.like}.`) : null,
     v.frames.ref || v.frames.adj ? h("div", { className: "shots" }, v.frames.ref ? shot("ref", q.t, v.ref_name) : null, v.frames.adj ? shot("adj", q.t, v.adj_name) : null) : null,
     h("div", { className: "row hear" }, ...(q.check && q.b - q.a > 6 ? [sound("Anfang anhören", q.a), sound("Ende anhören", q.b)] : [sound("Anhören", q.t)])),
     h("div", { className: "answers" }, ...answers.filter(Boolean)), alike(p, q, all), hearing(p, q));
@@ -1493,7 +1493,11 @@ function cutsPick(id) {
       bar.hidden = true; s.disabled = false;
       return browse("file", "Neue Referenz wählen (Bild und Originalton)", conf.last_dir, async p => { await post("with_ref", { id, ref: p }); await poll(); scrollTo({ top: 0 }); });
     }
-    if (["gapsubs", "surround", "signs", "demo"].includes(v)) {
+    if (v === "surround+4") {
+      try { said.textContent = (await side("surround", { id, voices: 4 }, bar, said)).text; } catch (x) { said.textContent = x.message; }
+      bar.hidden = true; s.disabled = false; return;
+    }
+    if (["gapsubs", "surround", "signs", "demo", "steady"].includes(v)) {
       try { said.textContent = (await side(v, { id }, bar, said)).text; } catch (x) { said.textContent = x.message; }
       bar.hidden = true; s.disabled = false; return;
     }
@@ -1514,7 +1518,7 @@ function cutsPick(id) {
     try { const r = await side("cuts", { id, texts: v === "texts" }, bar, said); said.textContent = `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich${v === "texts" ? `, ${r.texts} Stellen mit anderer Schrift` : ""}. Der Bericht ist geöffnet.`; } catch (x) { said.textContent = x.message; }
     bar.hidden = true; s.disabled = false;
   } }, ...[["", "Schnitte …"], ["cuts", "Fehlende und zusätzliche Szenen mit Bild"], ["texts", "Dazu abweichende Schrift im Bild (dauert einige Minuten)"],
-    ["gapsubs", "Untertitel für Szenen, die im Original laufen"], ["signs", "Übersetzte Schilder als Untertitel ablesen"], ["demo", "Vorher und nachher als kurzer Clip"], ["newref", "Mit anderer Referenz neu aufbauen …"], ["surround", "5.1-Ton: Raumklang vom Original, Stimmen aus der Synchronfassung"], ["long", "Lange Fassung: zusätzliche Szenen samt Bild einsetzen"], ["long-sure", "Lange Fassung, nur auf das Bild genau verortete Szenen"], ["long-scenes", "Nur die zusätzlichen Szenen als eigene Datei"],
+    ["gapsubs", "Untertitel für Szenen, die im Original laufen"], ["signs", "Übersetzte Schilder als Untertitel ablesen"], ["demo", "Vorher und nachher als kurzer Clip"], ["newref", "Mit anderer Referenz neu aufbauen …"], ["surround", "5.1-Ton: Raumklang vom Original, Stimmen aus der Synchronfassung"], ["surround+4", "5.1-Ton mit lauteren Stimmen (4 dB mehr)"], ["steady", "Leiernden Ton glätten"], ["long", "Lange Fassung: zusätzliche Szenen samt Bild einsetzen"], ["long-sure", "Lange Fassung, nur auf das Bild genau verortete Szenen"], ["long-scenes", "Nur die zusätzlichen Szenen als eigene Datei"],
     ["long-short", "Kurze Fassung: weglassen, was im Original läuft"], ["ads", "Werbung im Bild der Referenz suchen und herausschneiden"], ["long-mend", "Gestörtes Bild durch das der anderen Fassung ersetzen"]].map(([v, t]) => h("option", { value: v }, t)));
   return h("span", { className: "row" }, s, bar, said);
 }
@@ -1529,6 +1533,15 @@ function handoff(where, sources) {
     bar.hidden = true; s.disabled = false;
   } }, ...[["", "Paket zum Weitergeben …"], ["film", "Befunde und kurze Ausschnitte (ZIP)"], ...sources ? [["src", "Dazu der Ton beider Quellen an diesen Stellen"]] : []].map(([v, t]) => h("option", { value: v }, t)));
   return h("span", { className: "row" }, s, bar, said);
+}
+// Datenrate des Bildes über den Film
+function ratePlot(x) {
+  if (!(x.rates?.length > 3)) return null;
+  const top = Math.max(...x.rates), s = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "polyline"), ticks = h("div", { className: "ticks", "aria-hidden": "true" });
+  s.setAttribute("viewBox", "0 0 1000 120"); s.setAttribute("preserveAspectRatio", "none"); s.setAttribute("role", "img"); s.setAttribute("aria-label", "Datenrate des Bildes über den Film");
+  p.setAttribute("points", x.rates.map((v, i) => `${i / (x.rates.length - 1) * 1000},${118 - v / top * 112}`).join(" ")); s.append(p);
+  new ResizeObserver(() => scale(ticks, 0, x.dur)).observe(ticks);
+  return h("figure", { className: "tempo" }, h("figcaption", {}, `Datenrate des Bildes, höchstens ${top >= 1e6 ? (top / 1e6).toFixed(1).replace(".", ",") + " Mbit/s" : Math.round(top / 1000) + " kbit/s"}`), s, ticks);
 }
 // Fehlende Stimmen: anhören, ankreuzen, dort den Originalton nehmen
 function fillBox(places, play) {
@@ -1562,6 +1575,9 @@ function drawDoctor(r) {
         d.cause ? h("p", {}, "Ursache: " + d.cause) : null, d.advice ? h("p", {}, "Was tun: " + d.advice) : null, issueBox(d, {}, count))])) : h("p", {}, "Nichts gefunden, der Film ist in Ordnung.")),
     ...r.notes.map(t => h("p", { className: "soft" }, t)),
     h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(() => post("doctor_report")) }, "Bericht speichern und öffnen"),
+      h("button", { type: "button", onclick: attempt(async e => { const b = e.currentTarget, t = (await get("doctor_english")).text; try { await navigator.clipboard.writeText(t); b.textContent = "Kopiert"; } catch { prompt("Englischer Bericht zum Kopieren:", t); } }) }, "Auf Englisch kopieren"),
+      h("button", { type: "button", onclick: attempt(async e => { const b = e.currentTarget, out = h("p", { className: "soft", role: "status" }, "Paketlisten werden gelesen …"); b.disabled = true; b.closest(".row").after(out);
+        try { const x = await get("packets"); out.replaceWith(h("div", {}, ratePlot(x), h("ul", { className: "notes" }, ...x.lines.map(t => h("li", {}, t))))); } catch (y) { out.textContent = y.message; } }) }, "Datei von innen"),
       h("button", { type: "button", onclick: () => browse("file", "Zweite Fassung desselben Films wählen", conf.last_dir, p => { doctor(p, r); }) }, "Mit anderer Fassung vergleichen"), r.items.some(d => d.places.length) ? markerPick({}) : null, handoff({}, false)));
 }
 $("dr-go").addEventListener("click", () => browse("file", "Fertigen Film wählen", conf.last_dir, p => { doctor(p); }));

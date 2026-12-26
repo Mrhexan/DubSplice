@@ -1,5 +1,6 @@
 """Kommandozeile (für Tests und Stapelbetrieb ohne Fenster)."""
 import argparse
+import json
 import os
 import re
 import sys
@@ -34,6 +35,8 @@ def main(argv=None):
         return repair(argv[1:])
     if argv and argv[0] == "--surround":
         return surround(argv[1:])
+    if argv and argv[0] in ("--steady", "--inside"):
+        return finished(argv[0], argv[1:])
     if argv and argv[0] in ("--sign-subs", "--new-ref"):
         return from_project(argv[0], argv[1:])
     if argv and argv[0] == "--profiles":
@@ -123,6 +126,7 @@ def main(argv=None):
     ap.add_argument("--trim", action="store_true", help="Anfang und Schluss der Referenz abschneiden, die es in der anderen Fassung nicht gibt (Trailer, ab 60 s)")
     ap.add_argument("--checksum", action="store_true", help="SHA-256-Prüfsumme neben die fertige Datei schreiben")
     ap.add_argument("--azimuth", action="store_true", help="schiefen Tonkopf ausgleichen: links und rechts zeitgleich machen (nur, wenn beide dieselbe Aufnahme sind)")
+    ap.add_argument("--events", action="store_true", help="statt Text eine Zeile JSON je Ereignis ausgeben (progress, log, finished, error)")
     ap.add_argument("--subs-to-text", action="store_true", help="übernommene Bild-Untertitel (DVD, Blu-ray) zusätzlich als Textspur (Texterkennung)")
     ap.add_argument("--dub-subs", action="store_true", help="Untertitel aus der anzupassenden Spur mitschreiben (Spracherkennung, mit Hörfehlern)")
     ap.add_argument("--manifest", action="store_true", help="Herkunft, Einstellungen und Änderungen als JSON neben die fertige Datei schreiben")
@@ -246,6 +250,22 @@ def main(argv=None):
             print(f"[{p:3d}%] Schritt {d['step_no']}/{d['n_steps']} {d['step']}: {d['detail']}", file=sys.stderr)
 
     job.debug = a.debug
+    if a.events:                                # eine Zeile JSON je Ereignis, für eigene Skripte
+        tell = lambda kind, **k: print(json.dumps(dict(event=kind, **k), ensure_ascii=False), flush=True)
+        seen = [None]
+
+        def step(d):
+            at = (d["step_no"], round(d["overall"], 2))
+            if at != seen[0]:
+                seen[0] = at
+                tell("progress", step=d["step"], number=d["step_no"], steps=d["n_steps"], overall=round(d["overall"], 3), left=d.get("eta_total"))
+        try:
+            r = run_job(job, lambda t: tell("log", text=t.strip()) if t.strip() else None, step)
+        except (RuntimeError, OSError, ValueError) as e:
+            tell("error", text=ff.anon(str(e)).splitlines()[0])
+            return 1
+        tell("finished", output=r["output"], light=(r.get("ampel") or ("", ""))[0], summary=(r.get("ampel") or ("", ""))[1], points=(r.get("grade") or {}).get("total"))
+        return r
     r = run_job(job, print, prog, debug=(lambda m: print(m, file=sys.stderr)) if a.debug else None)
     return r
 
@@ -339,6 +359,7 @@ def doctor(argv):
     ap.add_argument("path")
     ap.add_argument("--dub", type=int, help="Nummer der synchronisierten Tonspur, ab 0")
     ap.add_argument("--orig", type=int, help="Nummer der Originalspur, ab 0")
+    ap.add_argument("--english", action="store_true", help="Bericht auf Englisch, zum Beispiel für ein Forum")
     ap.add_argument("--report", action="store_true", help="Bericht (HTML) neben den Film legen")
     ap.add_argument("--markers", choices=("audacity", "edl", "csv"), help="Befunde als Marker-Datei neben den Film legen")
     ap.add_argument("--source", metavar="DATEI", help="Quelle der Synchronfassung: Was dort schon im Original läuft, etwa Lieder, kostet dann keine Punkte")
@@ -353,6 +374,10 @@ def doctor(argv):
         two = DO.check(a.against, picture=a.picture, source=a.source) if a.against else None
     except DO.DoctorError as e:
         ap.exit(2, f"{e}\n")
+    if a.english:
+        from . import english as EN
+        print("\n".join(EN.lines(r)))
+        return 0
     print("\n".join(DO.lines(r)))
     if two:
         show = lambda x: "–" if x is None else f"{x:.0f}"
@@ -436,9 +461,18 @@ def repair(argv):
 
 
 def surround(argv):
-    """dubsync --surround FILM.mkv [de] – aus der 5.1-Spur des Originals und der angepassten Stereo-Spur eine 5.1-Spur in der neuen Sprache bauen.
+    """dubsync --surround FILM.mkv [de] [--voices DB] – aus der 5.1-Spur des Originals und der angepassten Stereo-Spur eine 5.1-Spur in der neuen Sprache bauen.
     Der Film muss beide Spuren schon enthalten. Schreibt eine Kopie daneben, das Bild bleibt unverändert."""
     from . import surround as SU
+    louder = 0.0
+    if "--voices" in argv[:-1]:                 # Stimmen lauter als im Original, die Musik bleibt
+        k = argv.index("--voices")
+        try:
+            louder = min(10.0, max(-6.0, float(argv[k + 1].replace(",", "."))))
+        except ValueError:
+            print(surround.__doc__)
+            return 2
+        argv = argv[:k] + argv[k + 2:]
     if len(argv) not in (1, 2) or not os.path.isfile(argv[0]):
         print(surround.__doc__)
         return 2
@@ -449,11 +483,39 @@ def surround(argv):
             last[0] = t
             print(f"[{f * 100:3.0f}%] {t}", flush=True)
     try:
-        r = SU.build(argv[0], argv[1] if len(argv) > 1 else "de", say=say)
+        r = SU.build(argv[0], argv[1] if len(argv) > 1 else "de", say=say, voices=louder)
     except (RuntimeError, ValueError, OSError) as e:
         print(str(e).splitlines()[0])
         return 1
     print(SU.told(r) + "\n" + r["out"])
+    return 0
+
+
+def finished(what, argv):
+    """dubsync --steady FILM.mkv [de] (leiernden Ton glätten: Kopie daneben, der Film muss auch den Originalton enthalten) |
+    --inside DATEI (Datenrate über den Film, Bilddauer, Anteil der Verpackung)"""
+    if not argv or not os.path.isfile(argv[0]) or len(argv) > (2 if what == "--steady" else 1):
+        print(finished.__doc__)
+        return 2
+    last = [""]
+
+    def say(f, t=""):
+        if t and t != last[0]:
+            last[0] = t
+            print(f"[{f * 100:3.0f}%] {t}", flush=True)
+    try:
+        if what == "--steady":
+            from . import flutter as FL
+            r = FL.steady(argv[0], argv[1] if len(argv) > 1 else "de", say=say)
+            print(FL.told(r))
+            if r["out"]:
+                print(r["out"])
+        else:
+            from . import packets as PK
+            print("\n".join(PK.told(PK.read(argv[0]))))
+    except (RuntimeError, ValueError, OSError) as e:
+        print(str(e).splitlines()[0])
+        return 1
     return 0
 
 

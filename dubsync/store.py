@@ -200,6 +200,32 @@ def season_choices(job):
     return {}
 
 
+HABIT = (5, 0.8)        # so oft muss etwas gleich beantwortet sein, und zu diesem Anteil
+
+
+def learn_answers(answers, checks):
+    """Zählen, wie Prüfpunkte und Stellen einer Art beantwortet werden. Gespeichert werden nur Art und Anzahl, keine Filme."""
+    d = (_read("gewohnheiten.json") or [{}])[0]
+    by = {f"c{c['id']}": c for c in checks or []}
+    for key, x in answers or []:
+        c = by.get(key)
+        art, what = (f"check:{c['kind']}", c["choice"]) if c else (f"stelle:{x.get('title', '')[:80]}", x.get("kind"))
+        if c is None and x.get("kind") == "check":
+            continue
+        n = d.setdefault(art, {})
+        n[str(what)] = n.get(str(what), 0) + 1
+    _write("gewohnheiten.json", [d])
+
+
+def habit(art):
+    """(Antwort, so oft, von wie vielen), wenn etwas fast immer gleich beantwortet wird, sonst None"""
+    n = (_read("gewohnheiten.json") or [{}])[0].get(art) or {}
+    if not n:
+        return None
+    best, total = max(n, key=n.get), sum(n.values())
+    return (best, n[best], total) if n[best] >= HABIT[0] and n[best] >= HABIT[1] * total else None
+
+
 def drop_history(hid):
     _write("verlauf.json", [x for x in _read("verlauf.json") if x.get("id") != hid])
 

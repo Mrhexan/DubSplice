@@ -102,8 +102,8 @@ def _original(film, dur):
     return [(s["a"], min(dur, s["b"])) for s in segs if s["src"] == "en" and s["b"] - s["a"] > 0.05]
 
 
-def build(film, lang="de", out=None, say=lambda f, t="": None):
-    """Neue 5.1-Spur bauen und als erste Tonspur in eine Kopie des Films schreiben, das Bild bleibt unverändert.
+def build(film, lang="de", out=None, say=lambda f, t="": None, voices=0.0):
+    """voices: Stimmen um so viele dB lauter als im Original, die Musik bleibt. Neue 5.1-Spur bauen und als erste Tonspur in eine Kopie des Films schreiben, das Bild bleibt unverändert.
     Rückgabe: dict(out, less = so viel leiser ist im Center, was von den äußeren Kanälen darin steckte, in dB, quiet = Anteil des Films, in dem außen fast nichts läuft)"""
     info = ff.probe(film)
     dub, full = _tracks(info, lang)
@@ -141,6 +141,7 @@ def build(film, lang="de", out=None, say=lambda f, t="": None):
         outer, mid, was, now = np.concatenate(stat, 1)
         talk = (mid > -45) & (now > -50)
         gain = float(np.clip(10 ** (np.median(mid[talk] - now[talk]) / 20), 0.5, 4.0)) if talk.sum() > 100 else 1.4      # Stimmen so laut wie im Center des Originals
+        gain *= 10 ** (voices / 20)
         only = (outer > -50) & (mid < outer - 6)                                                     # nur Musik und Geräusche: hier zeigt sich, wie gut es ging
         less = float(np.median(was[only] - now[only])) if only.sum() > 50 else None
         orig = np.zeros(total // 480 + 2, np.float32)

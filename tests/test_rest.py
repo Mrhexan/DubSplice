@@ -1,0 +1,142 @@
+"""Leiern glätten, Gewohnheiten, englischer Bericht, Datei von innen, Blindtest, Ereignisse."""
+import ast
+import json
+import os
+import re
+import subprocess
+import sys
+from unittest import main, mock
+
+import numpy as np
+from hilfe import ROOT, SR, Fall, ffmpeg, film, movie, write
+from dubsync import compare as CP, english as EN, ff, flutter as FL, packets as PK, store as ST
+
+
+class Leiern(Fall):
+    def movie(self, amp):
+        """Synchronfassung, die gegen das Original um amp Sekunden hin und her wandert (0,7-mal je Sekunde)"""
+        en, de = film(5)
+        t = np.arange(len(de)) / SR
+        de = np.interp(t + amp * np.sin(2 * np.pi * 0.7 * t), t, de).astype(np.float32)
+        a, b = write(self.path("d.flac"), de), write(self.path("o.flac"), en)
+        ffmpeg("-i", a, "-i", b, "-map", "0", "-map", "1", "-c", "copy", "-metadata:s:a:0", "language=ger", "-metadata:s:a:0", "title=Deutsch", "-metadata:s:a:1", "language=eng", self.path("Film.mka"))
+        return self.path("Film.mka")
+
+    def test_ruhiger_ton_bleibt(self):
+        r = FL.steady(self.movie(0.0))
+        self.assertIsNone(r["out"])
+        self.assertIn("läuft ruhig", FL.told(r))
+
+    def test_glaetten(self):
+        r = FL.steady(self.movie(0.0006), out=self.path("ruhig.mka"))
+        self.assertGreater(r["before"], 0.0004)
+        self.assertLess(r["after"], 0.55 * r["before"])
+        i = ff.probe(r["out"])
+        self.assertEqual([(a["lang"], a["title"]) for a in i["audio"]], [("ger", "Deutsch"), ("eng", "")])
+        D, O = (ff.read_all_mono(r["out"], k, 8000) for k in (0, 1))
+        self.assertAlmostEqual(len(D) / 8000, len(O) / 8000, delta=0.05)
+        whole = FL.measure(D, O)
+        self.assertLess(abs(float(np.median(whole[1][whole[2] > 0.6]))), 0.001)                       # im Ganzen verschiebt sich nichts
+
+    def test_ohne_original(self):
+        with self.assertRaises(ValueError):
+            FL.steady(write(self.path("x.flac"), np.zeros(SR)))
+
+
+class Gewohnheit(Fall):
+    def test_erst_wenn_es_oft_genug_gleich_war(self):
+        with mock.patch.dict(os.environ, APPDATA=self.dir):
+            check = dict(id=3, kind="head", choice="de")
+            for k in range(4):
+                ST.learn_answers([["c3", dict(kind="check")], [f"s{k}", dict(kind="ok", title="Am Schnitt wird gesprochen")]], [check])
+            self.assertIsNone(ST.habit("check:head"))
+            ST.learn_answers([["c3", dict(kind="check")], ["s9", dict(kind="ok", title="Am Schnitt wird gesprochen")]], [check])
+            self.assertEqual(ST.habit("check:head"), ("de", 5, 5))
+            self.assertEqual(ST.habit("stelle:Am Schnitt wird gesprochen"), ("ok", 5, 5))
+            for _ in range(2):                                           # wird es uneinheitlich, gilt es nicht mehr
+                ST.learn_answers([["c3", dict(kind="check")]], [dict(check, choice="en")])
+            self.assertIsNone(ST.habit("check:head"))
+            with open(ST._file("gewohnheiten.json") if hasattr(ST, "_file") else os.path.join(self.dir, "DubSync by MoMoH", "gewohnheiten.json"), encoding="utf-8") as f:
+                self.assertNotIn("s9", f.read())
+
+
+class Englisch(Fall):
+    def test_muster(self):
+        for de, en in (("An 6 Stellen fehlen Stimmen", "Missing voices in 6 places"), ("An einer Stelle fehlen Stimmen", "Missing voices in 1 place"),
+                       ("Die ganze Spur liegt 120 ms zu spät", "The whole track is 120 ms late"), ("An 2 Stellen liegt der Ton leicht daneben, bis zu 90 ms", "Audio slightly out of sync in 2 places, up to 90 ms"),
+                       ("Klang nur bis 8,5 kHz", "Treble ends at 8.5 kHz"), ("An 3 Stellen wird Englisch und Russisch gesprochen", "English and Russian is spoken in 3 places"),
+                       ("Untertitel 2 (Deutsch): 12 Untertitel überlappen sich", "Subtitles 2 (German): 12 subtitles overlap"), ("Eine Stelle ist übersteuert", "Clipping in 1 place"),
+                       ("Ein deutlicher Knackser", "1 loud click"), ("Klötzchen im Bild in diesem Film", "Compression blocks in this film"), ("3 deutliche Knackser", "3 loud clicks"), ("3 Mal wechselt der Ton zwischen Mono und Stereo", "Switches between mono and stereo 3 times"),
+                       ("Eine Stelle ist bis zu 12 dB lauter als der übrige Film", "1 place up to 12 dB louder than the rest of the film")):
+            self.assertEqual(EN.title(de), en)
+        self.assertIsNone(EN.title("Etwas ganz Neues"))
+
+    def test_jeder_befund_hat_ein_muster(self):
+        """Die festen Wörter aller Befundtitel im Programm müssen in den Mustern vorkommen."""
+        have = re.sub(r"\\|\(\?:|[()?|]", "", " ".join(p for p, _ in EN.RULES)).lower()
+        known = lambda w: w.lower() in have
+        lost = []
+        for name in ("doctor", "picture", "trackrules", "subcheck", "quality"):
+            with open(os.path.join(ROOT, "dubsync", name + ".py"), encoding="utf-8") as f:
+                tree = ast.parse(f.read())
+            for n in ast.walk(tree):
+                if not isinstance(n, ast.Call):
+                    continue
+                at = getattr(n.func, "id", getattr(n.func, "attr", ""))
+                pick = [k.value for k in n.keywords if k.arg == "title"]
+                if at == "add" and len(n.args) > 3:
+                    pick.append(n.args[3] if name == "doctor" else n.args[1])
+                if name == "quality" and at == "append" and n.args and isinstance(n.args[0], ast.Tuple) and len(n.args[0].elts) == 3:
+                    pick.append(n.args[0].elts[1])
+                for x in pick:
+                    for c in ast.walk(x):
+                        if isinstance(c, ast.Constant) and isinstance(c.value, str):
+                            lost += [(name, c.value) for w in re.findall(r"[A-Za-zÄÖÜäöüß]{5,}", c.value) if not known(w)]
+        fine = {"ohne Sprache", "ratio", "title", "bitrate"}                 # Schlüssel, keine Texte
+        self.assertEqual([x for x in lost if x[1] not in fine], [])
+
+    def test_ganzer_bericht(self):
+        r = dict(name="F.mkv", total=92, grade="sehr gut", dub_name="Deutsch", orig_name="Englisch", notes=[], parts=[dict(name="Klang", points=91, text="x"), dict(name="Übergänge", points=None, text="")],
+                 items=[dict(level=1, title="An 2 Stellen fehlen Stimmen", places=[[5, 9], [60, 61]], cause="", advice="")])
+        t = "\n".join(EN.lines(r))
+        self.assertIn("F.mkv: 92/100 (very good), checked: German, original: English", t)
+        self.assertIn("Missing voices in 2 places (at 0:00:05", t)
+
+
+class VonInnen(Fall):
+    def test_datenrate_und_bilddauer(self):
+        ffmpeg("-f", "lavfi", "-i", "testsrc2=s=320x240:r=25:d=40", "-f", "lavfi", "-i", "sine=d=40", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "ac3", self.path("a.mkv"))
+        r = PK.read(self.path("a.mkv"))
+        self.assertEqual(len(r["video"]["rates"]), 4)
+        self.assertFalse(r["video"]["variable"])
+        self.assertTrue(0 < r["overhead"] < 0.05)
+        self.assertAlmostEqual(sum(s["bytes"] for s in r["streams"]), r["size"] * (1 - r["overhead"]), delta=10)
+        self.assertIn("gleich lang (40 ms)", " ".join(PK.told(r)))
+        ffmpeg("-i", self.path("a.mkv"), "-vf", "select='lt(t,20)+not(mod(n,3))'", "-fps_mode", "vfr", "-c:v", "libx264", "-preset", "ultrafast", self.path("b.mkv"))
+        r = PK.read(self.path("b.mkv"))
+        self.assertTrue(r["video"]["variable"])
+        self.assertIn("Bilddauer wechselt", " ".join(PK.told(r)))
+
+
+class Kleines(Fall):
+    def test_blindtest_im_vergleich(self):
+        s = [dict(a=5.0, wavA="01_A.wav", wavB="01_B.wav"), dict(a=65.0, wavA="02_A.wav", wavB="02_B.wav")]
+        t = CP._blind(s)
+        self.assertIn('["02_A.wav", "02_B.wav", "0:01:05"]', t)
+        self.assertEqual(CP._blind(s[:1]), "")
+
+    def test_ereignisse_als_json(self):
+        en, de = film(3)
+        a, b = movie(self.path("a.mkv"), en, 3), movie(self.path("b.mkv"), de, 3)
+        r = subprocess.run([sys.executable, "-m", "dubsync", "--en", a, "--de", b, "--out", self.path("o"), "--out-name", "F", "--no-mkv", "--not-tv", "--no-grade", "--no-dialog-check", "--no-speech", "--no-previews", "--events"], cwd=ROOT,
+                           capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, APPDATA=self.dir, PYTHONIOENCODING="utf-8"))
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        es = [json.loads(x) for x in r.stdout.splitlines()]
+        self.assertEqual({e["event"] for e in es}, {"progress", "log", "finished"})
+        self.assertTrue(os.path.isfile(es[-1]["output"]))
+        over = [e["overall"] for e in es if e["event"] == "progress"]
+        self.assertEqual(over, sorted(over))
+
+
+if __name__ == "__main__":
+    main()
