@@ -4,7 +4,7 @@ from unittest import main
 
 import numpy as np
 from hilfe import Fall, ffmpeg, SR
-from dubsync import ff, surround as SU
+from dubsplice import ff, surround as SU
 
 DB = lambda x: 10 * np.log10(float((x ** 2).mean()) + 1e-12)
 
@@ -34,7 +34,7 @@ class Raumklang(Fall):
                "-metadata:s:a:0", "language=ger", "-metadata:s:a:1", "language=eng", self.path("Film.mkv"))
 
     def test_stimme_in_die_mitte_raum_vom_original(self):
-        with open(self.path("Film.dubsync.json"), "w", encoding="utf-8") as f:
+        with open(self.path("Film.dubsplice.json"), "w", encoding="utf-8") as f:
             json.dump(dict(segs=[dict(src="de", a=0, b=30, d=0), dict(src="en", a=30, b=40)]), f)
         r = SU.build(self.path("Film.mkv"))
         i = ff.probe(r["out"])

@@ -25,8 +25,8 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from dubsync import ff, selftest as ST                  # noqa: E402
-from dubsync.pipeline import Job, run_job               # noqa: E402
+from dubsplice import ff, selftest as ST                  # noqa: E402
+from dubsplice.pipeline import Job, run_job               # noqa: E402
 
 SR, DUR, LEAD = 48000, 150.0, 0.3037      # krumme Werte, sonst trifft schon das 10-ms-Raster zufällig genau
 CUT, CUT_LEN = 60.0, 4.2163
@@ -186,7 +186,7 @@ def build(case, seed, tmp):
 def measure(arg):
     case, seed = arg
     t0 = time.time()
-    with tempfile.TemporaryDirectory(prefix="dubsync_mess_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="dubsplice_mess_") as tmp:
         (en, de), S, F = build(case, seed, tmp)
         # Verzögerung durch die Kodierung zählt nicht als Fehler von DubSplice: beide Dateien haben dieselbe
         dbg = []

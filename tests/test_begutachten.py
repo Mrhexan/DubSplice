@@ -8,8 +8,8 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import SR, Fall, ffmpeg, film, job, movie, rich_file, run, write
-from dubsync import anchor as AN, archive as AR, control as CT, doctor as DO, ff, golden as GO, handoff as HO, issues as IS, jobs as JB, manifest as MF, proofset as PS, repair as RP, store as ST, subcheck as SK, trackrules as TRR, webapp as WA
-from dubsync.pipeline import run_job
+from dubsplice import anchor as AN, archive as AR, control as CT, doctor as DO, ff, golden as GO, handoff as HO, issues as IS, jobs as JB, manifest as MF, proofset as PS, repair as RP, store as ST, subcheck as SK, trackrules as TRR, webapp as WA
+from dubsplice.pipeline import run_job
 
 
 def item(title, level=1, places=((10.0, 12.0),)):
@@ -51,11 +51,11 @@ class Begutachtung(Daten):
         a = movie(self.path("bild.mkv"), en, 4)
         f = self.path("Film.mkv")
         ffmpeg("-i", write(self.path("d.flac"), de), "-i", a, "-map", "1:v", "-map", "0:a", "-map", "1:a", "-c", "copy", "-metadata:s:a:0", "language=ger", "-metadata:s:a:1", "language=eng", f)
-        with open(self.path("p.dubsync.json"), "w", encoding="utf-8") as g:
+        with open(self.path("p.dubsplice.json"), "w", encoding="utf-8") as g:
             json.dump(dict(job=dict(en_path=a, en_track=0, de_path=self.path("d.flac"), de_track=0), ratio=[1, 1], segs=[dict(src="de", a=0.0, b=150.0, d=0.5)]), g)
         with open(self.path("b.html"), "w", encoding="utf-8") as g:
             g.write(os.path.expanduser("~/geheim/film.mkv"))
-        out = HO.pack(f, [item("Klang springt", places=((40.0, 41.0),)), item("Nur ein Hinweis", 0)], self.path("b.html"), self.path("p.dubsync.json"), sources=True)
+        out = HO.pack(f, [item("Klang springt", places=((40.0, 41.0),)), item("Nur ein Hinweis", 0)], self.path("b.html"), self.path("p.dubsplice.json"), sources=True)
         with zipfile.ZipFile(out) as z:
             names = z.namelist()
             self.assertNotIn(os.path.expanduser("~"), z.read("b.html").decode())
@@ -197,7 +197,7 @@ class Nachrechnen(Daten):
         self.assertIn("100.00 %  x", t)
         self.assertRegex(t, r": 100\.0 % von")
         self.assertEqual(sorted(n for n in os.listdir(self.path("out")) if "tmp" in n), [])
-        p = self.path("out", "x.dubsync.json")
+        p = self.path("out", "x.dubsplice.json")
         with open(p, encoding="utf-8") as f:
             d = json.load(f)
         d["segs"][0]["d"] = 0.3                       # so, als hätte eine frühere Fassung etwas anderes gefunden
@@ -307,7 +307,7 @@ class Bereiche(Fall):
     def test_pegel_angleichen(self):
         """Ein zu lautes eingesetztes Stück wird leiser, und das bleibt beim Schreiben so."""
         from unittest import mock
-        from dubsync import checks as CK
+        from dubsplice import checks as CK
         segs = [dict(src="de", a=0.0, b=10.0, d=0.0), dict(src="en", a=10.0, b=20.0, gain=6.0), dict(src="de", a=20.0, b=30.0, d=0.0)]
 
         def fix(res, s, log=None):
@@ -319,7 +319,7 @@ class Bereiche(Fall):
         self.assertNotIn("gain_manual", segs[0])
 
     def test_schnittliste(self):
-        from dubsync import edits as ED
+        from dubsplice import edits as ED
         segs = [dict(src="de", a=0.0, b=40.0, d=1.0), dict(src="en", a=40.0, b=42.0), dict(src="de", a=42.0, b=90.0, d=3.0), dict(src="en", a=90.0, b=91.0, glitch=True), dict(src="de", a=91.0, b=99.0, d=3.0),
                 dict(src="en", a=99.0, b=100.0)]
         out, n = ED.small_refs_to_de(segs, 3.0, 102.0)
@@ -331,7 +331,7 @@ class Bereiche(Fall):
         self.assertEqual((len(two), len(ED.tidy(two))), (7, 6))                                              # beim Schreiben ohne hörbare Naht
 
     def test_gerade(self):
-        from dubsync import edits as ED
+        from dubsplice import edits as ED
         t = np.arange(0, 6000, 30.0)
         s, d0, off = ED.line([(x, 4.0 + 50e-6 * x + (9 if i % 7 == 0 else 0)) for i, x in enumerate(t)])
         self.assertAlmostEqual(s, 50e-6, delta=2e-6)

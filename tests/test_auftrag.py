@@ -5,7 +5,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import FLAC, SR, Fall, O, ff, ffmpeg, film, job, movie, run, run_job, write
-from dubsync import pipeline as PL
+from dubsplice import pipeline as PL
 
 
 class Auftrag(Fall):
@@ -25,8 +25,8 @@ class Auftrag(Fall):
         self.out = self.path("ziel")
         os.makedirs(self.out)
         run(self.job(out_name="plan"))              # einmal analysieren, danach nur noch schreiben
-        self.plan = self.path("plan.dubsync.json")
-        os.replace(os.path.join(self.out, "plan.dubsync.json"), self.plan)
+        self.plan = self.path("plan.dubsplice.json")
+        os.replace(os.path.join(self.out, "plan.dubsplice.json"), self.plan)
         for n in os.listdir(self.out):
             os.remove(os.path.join(self.out, n))
         self.old = os.path.join(self.out, "x.mkv")
@@ -126,7 +126,7 @@ class Note(Fall):
         """Der fertige Film bekommt eine Note. Ist sie schlecht, steht das bei den Befunden, und ein Fehler dabei schadet dem Film nicht."""
         from unittest import mock
 
-        from dubsync import doctor as DO
+        from dubsplice import doctor as DO
         en, de = film(5)
         a, b = movie(self.path("a.mkv"), en, 1), write(self.path("b.flac"), de)
         seen = []
@@ -153,7 +153,7 @@ class Testclip(Fall):
         return a, self.path("b.mka"), en, de
 
     def test_clip(self):
-        from dubsync import clip as CL
+        from dubsplice import clip as CL
         a, b, en, de = self.sources()
         base = job(a, b, self.path("out"), mux_mkv=True, fmt=O.SAME_AS_GERMAN, out_name="Film")
         log, seen = [], []
@@ -179,11 +179,11 @@ class Testclip(Fall):
         pe, pd = (place(p, q) - i["audio"][k]["start_time"] for p, q, k in ((y, e8, 1), (x, d8, 0)))
         self.assertAlmostEqual(pe, pd, delta=0.012)
         self.assertTrue(55 < pe < 71, pe)
-        from dubsync import store as ST
+        from dubsplice import store as ST
         self.assertEqual(r["report"], "")
 
     def test_stelle_waehlen_und_fehler(self):
-        from dubsync import clip as CL
+        from dubsplice import clip as CL
         self.assertEqual([CL.parse(x) for x in ("", "90", "1:30", "1:02:03", "0:05,5")], [None, 90, 90, 3723, 5.5])
         for x in ("abc", "1:2:3:4", "-5"):
             self.assertRaises(ValueError, CL.parse, x)

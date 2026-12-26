@@ -202,7 +202,7 @@ ERGEBNIS (im Zielordner)
    <Name>.mkv                 oder nur die Tondatei, wenn ohne Bild
    <Name>_Bericht.html        Schnittliste, Hinweise, Hörproben
    <Name>_Hoerproben          WAV-Dateien der Übergänge
-   <Name>.dubsync.json        gespeicherte Analyse (Projekt)
+   <Name>.dubsplice.json        gespeicherte Analyse (Projekt)
    <Name>_Debug.log           nur mit "Ausführliches Protokoll"
 
 

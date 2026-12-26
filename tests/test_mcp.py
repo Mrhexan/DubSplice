@@ -11,7 +11,7 @@ from unittest import main, mock
 import numpy as np
 
 from hilfe import Fall, ffmpeg, job
-from dubsync import mcp as MC, selftest as SE, store as ST
+from dubsplice import mcp as MC, selftest as SE, store as ST
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NEW = {MC.META + "protocolVersion": "2026-07-28", MC.META + "clientCapabilities": {}}
@@ -142,8 +142,8 @@ class Zugang(Fall):
 
     def test_stelle_und_vorschlag(self):
         """Einzelheiten mit Bildern, dann ein Vorschlag: Er ändert nichts, bis der Benutzer ihn annimmt."""
-        from dubsync import tips as TP, webapp as WA
-        from dubsync.pipeline import run_job
+        from dubsplice import tips as TP, webapp as WA
+        from dubsplice.pipeline import run_job
         en, de = SE.sample(self.path("probe"))
         j = job(en, de, self.path("heim"), mux_mkv=True, save_project=True, out_name="Übung", film_folder=False)
         ST.add_history(j, run_job(j, lambda m: None, lambda d: None, ask=lambda q: True), 5)

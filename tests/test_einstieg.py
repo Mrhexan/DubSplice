@@ -11,7 +11,7 @@ import zipfile
 from unittest import main, mock
 
 from hilfe import Fall
-from dubsync import download as DL, ff, getff as GF, getgpu as GG, selftest as SE, store as ST, webapp as WA
+from dubsplice import download as DL, ff, getff as GF, getgpu as GG, selftest as SE, store as ST, webapp as WA
 
 
 class Laden(Fall):
@@ -63,7 +63,7 @@ class Laden(Fall):
 
     def test_fertiges_programm_mit_python(self):
         """Unter Windows liegt Python bei und paket.json kennzeichnet das fertige Programm: Dann gilt der Knopf, nicht die Startdatei des Quelltexts."""
-        from dubsync import branding as B
+        from dubsplice import branding as B
         with mock.patch.object(ff, "app_dir", return_value=self.dir), mock.patch.object(ff, "FFMPEG", None):
             self.assertFalse(B.packaged())
             self.assertRaisesRegex(RuntimeError, "starten", ff.check_tools)
@@ -152,9 +152,9 @@ class Beispiel(Fall):
 
 class Englisch(Fall):
     def test_jeder_text_hat_eine_uebersetzung(self):
-        """Neue Texte der Oberfläche brauchen eine Zeile in dubsync/web/en.json. Was fehlt, zeigt: python tools/texte.py --offen"""
+        """Neue Texte der Oberfläche brauchen eine Zeile in dubsplice/web/en.json. Was fehlt, zeigt: python tools/texte.py --offen"""
         import texte
-        same = {"use strict", "X-DubSync", "Content-Type", "light gelb", "strip blank", "Enter", "Escape", "spot tlbox", "spot quick", "grün", "Audacity", "Mbit/s", "IMDb", "Files", "Notification", "English", "Deutsch", "DubSplice-Profile.json", "DaVinci Resolve (EDL)", "DubSplice_Fehlerbericht_{}.zip"}
+        same = {"use strict", "X-DubSplice", "Content-Type", "light gelb", "strip blank", "Enter", "Escape", "spot tlbox", "spot quick", "grün", "Audacity", "Mbit/s", "IMDb", "Files", "Notification", "English", "Deutsch", "DubSplice-Profile.json", "DaVinci Resolve (EDL)", "DubSplice_Fehlerbericht_{}.zip"}
         have = texte.known()
         self.assertEqual([t for t in texte.collect() if t not in have and t not in same], [])
 

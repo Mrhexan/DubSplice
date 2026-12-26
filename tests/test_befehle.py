@@ -12,14 +12,14 @@ from unittest import main, mock
 import numpy as np
 from hilfe import ROOT, SR, Fall, ffmpeg, film, movie, rich_file, write
 from test_fassungen import voice
-from dubsync import cli, control as CT, dubs as DU, transcript as TS
+from dubsplice import cli, control as CT, dubs as DU, transcript as TS
 
 
 class Namen(Fall):
     def test_nichts_ist_undefiniert(self):
         """Python meldet einen fehlenden Import erst, wenn die Zeile läuft. Hier fällt er sofort auf."""
         bad = []
-        for p in glob.glob(os.path.join(ROOT, "dubsync", "*.py")) + glob.glob(os.path.join(ROOT, "tools", "*.py")):
+        for p in glob.glob(os.path.join(ROOT, "dubsplice", "*.py")) + glob.glob(os.path.join(ROOT, "tools", "*.py")):
             with open(p, encoding="utf-8") as f:
                 t = ast.parse(f.read())
             known = set(dir(builtins)) | {"__file__", "__path__"}
@@ -74,7 +74,7 @@ class Befehle(Fall):
         code, text = self.call("--doctor-folder", self.path("alle"))
         self.assertEqual(code, 0)
         self.assertIn("Film (1990).mkv", text)
-        self.assertTrue(os.path.isfile(self.path("alle", "dubsync-noten.json")))
+        self.assertTrue(os.path.isfile(self.path("alle", "dubsplice-noten.json")))
         code, text = self.call("--doctor", self.path("alle", "Film (1990).mkv"), "--markers", "csv", "--report")
         self.assertIn("von 100", text)
         self.assertTrue(os.path.isfile(self.path("alle", "Film (1990).marker.csv")))

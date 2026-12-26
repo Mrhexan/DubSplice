@@ -36,7 +36,7 @@ with open(os.path.join(py, "python312._pth"), "w", encoding="ascii") as f:
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--only-binary", ":all:", "--no-compile", "--target", os.path.join(py, "Lib", "site-packages"),
                 "-r", os.path.join(ROOT, "requirements.txt"), "-r", os.path.join(ROOT, "requirements-sprache.txt")], check=True)
 shutil.rmtree(os.path.join(py, "Lib", "site-packages", "bin"), ignore_errors=True)          # Startdateien von pip: unsignierte EXE, die niemand braucht
-shutil.copytree(os.path.join(ROOT, "dubsync"), os.path.join(to, "dubsync"), ignore=shutil.ignore_patterns("__pycache__"))
+shutil.copytree(os.path.join(ROOT, "dubsplice"), os.path.join(to, "dubsplice"), ignore=shutil.ignore_patterns("__pycache__"))
 for n in ("DubSplice.pyw", "LIESMICH.txt", "DRITTANBIETER.txt", "LICENSE", "requirements.txt", "requirements-sprache.txt"):
     shutil.copy2(os.path.join(ROOT, n), to)
 with open(os.path.join(to, "DubSplice.bat"), "w", encoding="ascii", newline="\r\n") as f:

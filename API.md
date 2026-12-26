@@ -2,7 +2,7 @@
 
 Die Browser-Oberfläche spricht mit DubSplice über eine kleine HTTP-Schnittstelle. Eigene Skripte können sie mitbenutzen. Sie ist nur auf dem eigenen Rechner erreichbar.
 
-> Die Schnittstelle gehört zur Oberfläche und kann sich mit jeder Fassung ändern. Für einfache Aufgaben ist die Kommandozeile (`python -m dubsync --help`) die bessere Wahl.
+> Die Schnittstelle gehört zur Oberfläche und kann sich mit jeder Fassung ändern. Für einfache Aufgaben ist die Kommandozeile (`python -m dubsplice --help`) die bessere Wahl.
 
 ## Anmelden
 
@@ -15,7 +15,7 @@ d = json.load(open(ort))
 
 def api(name, daten=None):
     r = urllib.request.Request(f"http://127.0.0.1:{d['port']}/api/{name}", None if daten is None else json.dumps(daten).encode(),
-                               {"X-DubSync": d["key"], "Content-Type": "application/json"})
+                               {"X-DubSplice": d["key"], "Content-Type": "application/json"})
     return json.load(urllib.request.urlopen(r))
 
 print(api("state")["jobs"])

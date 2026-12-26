@@ -12,7 +12,7 @@ import zipfile
 from unittest import main, mock
 
 from hilfe import Fall
-from dubsync import branding as B, store as ST, update as UP, webapp as WA
+from dubsplice import branding as B, store as ST, update as UP, webapp as WA
 
 P = mock.patch.object
 
@@ -54,7 +54,7 @@ class NeueVersion(Fall):
             return f.read()
 
     def fill(self, to, what, when):
-        for n in ("python/pythonw.exe", "dubsync/web/app.js", "DubSplice.pyw", "DubSplice.bat"):
+        for n in ("python/pythonw.exe", "dubsplice/web/app.js", "DubSplice.pyw", "DubSplice.bat"):
             self.put(os.path.join(to, *n.split("/")), what)
         self.put(os.path.join(to, "paket.json"), json.dumps(dict(system="windows", arch="amd64", commit="x", time=when)))
 
@@ -89,7 +89,7 @@ class NeueVersion(Fall):
     def test_laden_und_austauschen(self):
         self.offer(names=["DubSplice/modelle/fremd.txt", "DubSplice/ffmpeg/eigen.txt"])       # selbst wenn das Paket solche Ordner hätte
         app = UP.stage(UP.check()["build"])
-        self.assertEqual(self.text("dubsync", "web", "app.js"), "alt")                       # bis zum Neustart ändert sich nichts
+        self.assertEqual(self.text("dubsplice", "web", "app.js"), "alt")                       # bis zum Neustart ändert sich nichts
         done = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(1)"])
         self.addCleanup(done.wait)
         t = time.time()
@@ -98,7 +98,7 @@ class NeueVersion(Fall):
             UP.swap(self.old, done.pid)
         self.assertGreater(time.time() - t, 0.5)                                              # hat auf das alte Programm gewartet
         self.assertEqual(start.call_args.args[0], [os.path.join(self.old, "python", "pythonw.exe"), os.path.join(self.old, "DubSplice.pyw")])
-        self.assertEqual((self.text("dubsync", "web", "app.js"), self.text("ffmpeg", "eigen.txt"), self.text("modelle", "eigen.txt")), ("neu", "bleibt", "bleibt"))
+        self.assertEqual((self.text("dubsplice", "web", "app.js"), self.text("ffmpeg", "eigen.txt"), self.text("modelle", "eigen.txt")), ("neu", "bleibt", "bleibt"))
         self.assertIsNone(UP.after())
         self.assertEqual([n for n in os.listdir(self.old) if n.startswith(".DubSplice")], [])
         self.assertFalse(UP.check()["new"])
@@ -116,7 +116,7 @@ class NeueVersion(Fall):
         with P(UP.ff, "app_dir", return_value=app), P(UP.subprocess, "Popen") as start, P(UP, "_gone", return_value=True), \
                 P(UP.shutil, "copytree", side_effect=fail):
             UP.swap(self.old, 1)
-        self.assertEqual((self.text("dubsync", "web", "app.js"), self.text("python", "pythonw.exe"), self.text("DubSplice.bat")), ("alt", "alt", "alt"))
+        self.assertEqual((self.text("dubsplice", "web", "app.js"), self.text("python", "pythonw.exe"), self.text("DubSplice.bat")), ("alt", "alt", "alt"))
         self.assertTrue(start.called)                                                         # das alte startet wieder
         self.assertIn("die bisherige läuft weiter", UP.after())
         self.assertIsNone(UP.after())

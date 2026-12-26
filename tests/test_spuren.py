@@ -4,7 +4,7 @@ import subprocess
 from unittest import main, mock
 
 from hilfe import Fall, O, ff, ffmpeg, rich_file
-from dubsync import cli, filecheck as FC, pipeline as PL, techinfo as TI
+from dubsplice import cli, filecheck as FC, pipeline as PL, techinfo as TI
 
 
 def tracks(path, kind="audio"):

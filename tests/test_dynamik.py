@@ -3,8 +3,8 @@ from unittest import main
 
 import numpy as np
 from hilfe import SR, Fall, film, job, run, write
-from dubsync.pipeline import run_job
-from dubsync import control as CT, dynamics as DY, ff, restore as RS, scenes as SC
+from dubsplice.pipeline import run_job
+from dubsplice import control as CT, dynamics as DY, ff, restore as RS, scenes as SC
 
 
 def speechy(levels, every=6.0, length=3.0):

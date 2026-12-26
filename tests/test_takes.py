@@ -3,7 +3,7 @@ from unittest import main
 
 import numpy as np
 from hilfe import Fall
-from dubsync import checks as CK, control as CT, cutlist as CL, takes as TA
+from dubsplice import checks as CK, control as CT, cutlist as CL, takes as TA
 
 HZ = CT.HZ
 
@@ -111,7 +111,7 @@ class Takes(Fall):
         """Stellen, die erst nach dem Feinabgleich dazukommen, brauchen ihren Originalton, sonst fehlen dort die Untertitel. Vorhandener wird nicht noch einmal gelesen."""
         from types import SimpleNamespace
         from unittest import mock
-        from dubsync import listening as LI
+        from dubsplice import listening as LI
         sr, asked = 48000, []
         res = dict(E_dur=100.0, speech_win={("sa", 1): dict(which="en", t0=8.0, t1=15.0, audio=np.ones(7 * 16000, np.float32))})
         segs = [dict(a=10.0, b=12.0, src="en"), dict(a=12.0, b=50.0, src="de"), dict(a=50.0, b=53.0, src="en"), dict(a=97.0, b=100.0, src="en")]
@@ -130,7 +130,7 @@ class Takes(Fall):
 
     def test_kurze_einsaetze_mit_ruhigem_ton(self):
         """Ein Wechsel für eine halbe Sekunde stört mehr als eine Pause. Geräusche, Musik, ganze Wörter und Entschiedenes bleiben."""
-        from dubsync import losses as LS
+        from dubsplice import losses as LS
         rng, n = np.random.default_rng(2), 1000
         e, g = rng.normal(-50, 1, n), rng.normal(-52, 1, n)
         pE, pG = np.zeros(int(100 * HZ)), np.zeros(int(100 * HZ))

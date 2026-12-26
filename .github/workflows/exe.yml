@@ -79,5 +79,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          v="v$(python -c "from dubsync.version import VERSION; print(VERSION.replace(' ', '-').lower())")-$(git log -1 --format=%cd --date=format:%Y%m%d)-windows-entwurf-$GITHUB_RUN_NUMBER"          # eigener Name: Eine veröffentlichte Fassung wird hier nie angefasst
+          v="v$(python -c "from dubsplice.version import VERSION; print(VERSION.replace(' ', '-').lower())")-$(git log -1 --format=%cd --date=format:%Y%m%d)-windows-entwurf-$GITHUB_RUN_NUMBER"          # eigener Name: Eine veröffentlichte Fassung wird hier nie angefasst
           gh release create "$v" --draft --prerelease --target "$GITHUB_SHA" --title "DubSplice ${v#v}" --notes "DubSplice für Windows, Stand $(git rev-parse --short HEAD), GPL 3." DubSplice-Windows-*.zip*

@@ -5,7 +5,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import SR, Fall, ffmpeg, film, job, movie, write
-from dubsync import control as CT, doctor as DO, ff, refill as RF, store as ST, webapp as WA
+from dubsplice import control as CT, doctor as DO, ff, refill as RF, store as ST, webapp as WA
 
 HZ = CT.HZ
 
@@ -55,7 +55,7 @@ class Nachher(Fall):
         import dataclasses
         d = dict(version=1, job=dataclasses.asdict(job(a, b, self.path("out"))), E_dur=100.0, G_dur=100.0, ratio=[1, 1], segs=[dict(src="de", a=0.0, b=100.0, d=0.0, gain=0.0)], **more)
         os.makedirs(self.path("out"), exist_ok=True)
-        p = self.path("out", os.path.splitext(name)[0] + ".dubsync.json")
+        p = self.path("out", os.path.splitext(name)[0] + ".dubsplice.json")
         with open(p, "w", encoding="utf-8") as f:
             json.dump(d, f)
         return p, a, b
@@ -93,7 +93,7 @@ class Nachher(Fall):
 
     def test_ganzer_weg(self):
         """Anpassen, Antwort speichern, danach zwei Sekunden Originalton einsetzen, ohne neu zu analysieren."""
-        from dubsync.pipeline import run_job
+        from dubsplice.pipeline import run_job
         en, de = film(3)
         a, b = movie(self.path("a.mkv"), en, 3), movie(self.path("b.mkv"), de, 3)
 
@@ -101,7 +101,7 @@ class Nachher(Fall):
             d["res"]["answers"] = [["s1.0", dict(kind="ok", t=1.0, title="t")]]
             return d["segs"]
         r = run_job(job(a, b, self.path("out"), mux_mkv=True, review=True, out_name="Film"), lambda m: None, lambda d: None, ask=lambda q: True, review=review)
-        with open(self.path("out", "Film.dubsync.json"), encoding="utf-8") as f:
+        with open(self.path("out", "Film.dubsplice.json"), encoding="utf-8") as f:
             self.assertEqual(json.load(f)["answers"][0][0], "s1.0")
         log = []
         r = run_job(RF.job(r["output"], [(60.0, 62.0)]), log.append, lambda d: None)

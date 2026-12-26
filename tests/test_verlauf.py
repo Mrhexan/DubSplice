@@ -5,7 +5,7 @@ import time
 from unittest import main, mock
 
 from hilfe import Fall, ffmpeg, job
-from dubsync import ff, issues as IS, shelf as SH, store as ST, webapp as WA
+from dubsplice import ff, issues as IS, shelf as SH, store as ST, webapp as WA
 
 
 class Daten(Fall):
@@ -25,7 +25,7 @@ class Daten(Fall):
     def film(self, hid="1", name="Film (1990)", **more):
         en, de = self.put("quellen", hid + "en.mkv", n=100), self.put("quellen", hid + "de.avi", n=50)
         out = self.put("a", name + ".mkv", n=1000)
-        e = dict(id=hid, time=time.time(), output=out, report=self.put("a", name + "_Bericht.html"), project=self.put("a", name + ".dubsync.json"), ref=hid + "en.mkv", adj=hid + "de.avi", ref_lang="en", adj_lang="de",
+        e = dict(id=hid, time=time.time(), output=out, report=self.put("a", name + "_Bericht.html"), project=self.put("a", name + ".dubsplice.json"), ref=hid + "en.mkv", adj=hid + "de.avi", ref_lang="en", adj_lang="de",
                  dur=100.0, bytes=1000, light="grün", why="", secs=10, segs=[], diag=[], hints=[], grade=dict(total=90, grade="gut"), sources=[dict(path=p, size=os.path.getsize(p)) for p in (en, de)])
         ST._write("verlauf.json", [dict(e, **more)] + ST._read("verlauf.json"))
         return out, en, de
@@ -38,7 +38,7 @@ class Regal(Daten):
         IS.memo(out, "Mit Oma geschaut")
         os.makedirs(self.path("a", "Film (1990)_Hoerproben"))
         SH.move("1", self.path("b"))
-        self.assertEqual(sorted(os.listdir(self.path("b"))), ["Film (1990).dubsync.json", "Film (1990).mkv", "Film (1990)_Bericht.html", "Film (1990)_Hoerproben"])
+        self.assertEqual(sorted(os.listdir(self.path("b"))), ["Film (1990).dubsplice.json", "Film (1990).mkv", "Film (1990)_Bericht.html", "Film (1990)_Hoerproben"])
         self.assertEqual(os.listdir(self.path("a")), ["Film (1990) - Lange Fassung.mkv"])                   # eine eigene Fassung, kein Zubehör
         e, = ST.history()
         self.assertTrue(e["there"] and e["has_report"] and e["has_project"])
@@ -66,7 +66,7 @@ class Regal(Daten):
     def test_wiederfinden(self):
         out, *_ = self.film()
         os.makedirs(self.path("b", "Regal", "tief"))
-        for n in ("Film (1990).mkv", "Film (1990).dubsync.json"):
+        for n in ("Film (1990).mkv", "Film (1990).dubsplice.json"):
             os.replace(self.path("a", n), self.path("b", "Regal", "tief", n))
         self.put("b", "Film (1990).mkv", n=7)                       # gleicher Name, andere Datei
         self.assertEqual(SH.relocate(self.path("b")), [("Film (1990).mkv", self.path("b", "Regal", "tief"))])

@@ -2,7 +2,7 @@
 
 Läuft aus tools/hooks bei jedem Commit und vor jedem Hochladen. Gesucht wird nach dem Namen des Benutzers an diesem Rechner (Anmeldename,
 voller Name, globale Git-Angaben), nach Benutzerordnern und nach Zugangsdaten. Diese Wörter stehen nirgends im Projekt, sie werden hier abgefragt.
-Weitere Wörter:  git config dubsync.privat "Wort1, Wort2"
+Weitere Wörter:  git config dubsplice.privat "Wort1, Wort2"
 
   pruefen.py index            was als Nächstes in den Commit kommt
   pruefen.py text DATEI       die Commit-Nachricht
@@ -14,7 +14,7 @@ import subprocess
 import sys
 
 MEDIA = re.compile(r"\.(mk[vas]|mp4|m4[vab]|mov|avi|wmv|webm|flv|mpe?g|m2ts|mts|ts|vob|ifo|bup|iso|e?ac3|ec3|dts|thd|aac|mp[23]|flac|wav|opus|ogg|srt|"
-                   r"ass|sub|idx|sup|nfo|torrent|log|bundle|pem|key)$|_(Debug|Bericht|Doctor)\.(html|log|txt)$|_Hoerproben/|\.dubsync\.json$|Fehlerbericht.*\.zip$|(^|/)(VIDEO_TS|BDMV)/", re.I)
+                   r"ass|sub|idx|sup|nfo|torrent|log|bundle|pem|key)$|_(Debug|Bericht|Doctor)\.(html|log|txt)$|_Hoerproben/|\.dubsplice\.json$|\.dubsync\.json$|Fehlerbericht.*\.zip$|(^|/)(VIDEO_TS|BDMV)/", re.I)
 MAX = 3_000_000         # Bytes: größer ist hier keine Programmdatei
 ALWAYS = [("Benutzerordner", rb"(?:/Users/|/home/|[A-Z]:\\\\?Users\\\\?)(?!runner|name|user|benutzer|public|\.\.\.|<|%|\{)[A-Za-z0-9._-]{2,}"),
           ("Zugangsdaten", rb"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|sk-[A-Za-z0-9_-]{24,}|AKIA[0-9A-Z]{16}")]
@@ -27,7 +27,7 @@ def git(*a, data=None):
 def words():
     """Persönliche Wörter dieses Rechners."""
     raw = [getpass.getuser(), os.path.basename(os.path.expanduser("~"))]
-    for cmd in (["id", "-F"], ["git", "config", "--global", "user.name"], ["git", "config", "--global", "user.email"], ["git", "config", "dubsync.privat"]):
+    for cmd in (["id", "-F"], ["git", "config", "--global", "user.name"], ["git", "config", "--global", "user.email"], ["git", "config", "dubsplice.privat"]):
         try:
             raw.append(subprocess.run(cmd, capture_output=True, text=True, check=False).stdout)
         except OSError:

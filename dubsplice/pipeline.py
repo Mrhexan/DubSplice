@@ -1,0 +1,1011 @@
+"""Gesamtablauf eines Auftrags: Analyse -> Feinabgleich -> Zusammenbau -> Ausgabe.
+
+Die Schritte stehen in eigenen Dateien und hängen nur in eine Richtung voneinander ab: jobs, align, refine, cutlist, project;
+assemble, listening und verify benutzen dieselben Grundlagen. Was von außen gebraucht wird, ist hier weiter unter dem alten Namen zu finden."""
+import contextlib
+import os
+import shutil
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
+
+import numpy as np
+
+from . import avsync as AV, azimuth as AZ, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, ocr as OC, output as O, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, report, restore as RS, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from .loudness import track_loudness
+from .align import _analyze, _envelope, _fine, check_pair, ENV_HZ
+from .assemble import _air, _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
+from .cutlist import (_auto_subs, _better_tempo, _by_meaning, _control, _control_words, _foreign_ends, _loose, _NoTracker, _prefer_de, _soft_cuts,
+    _speech_masks, build_segments)
+from .jobs import (_fps_ratio, _use_copy, AN, channel_filter, de_pre, default_name, en_pre, guess_tv, Job, orig_names, RN, safe_name, track_title, Tracker, TS_FIX,
+    tv_mode)
+from .listening import _bw_find, _fetch_boundary_audio, _fetch_insert_audio, render_at, set_error_action
+from .project import _to_samples, fix_edited, load_project, map_adj_cues, save_project
+from .refine import (_ask_neighbours, _check_language, _close_losses, _confirm_by_sound, _copy_offset, _detect_errors, _fill_by_picture, _fill_from_shots,
+    _follow_picture, _follow_sound, _keep_sentences, _known_losses, _learn_framing, _edges_by_sound, _patch_audio, _pool_sound, _vote_long, _read_sound, _segments_sec)
+from .verify import _verify_output
+
+
+def run_job(job: Job, log, progress, debug=None, ask=None, review=None):
+    ff.check_tools()
+    t_start = time.time()
+    dbg_lines = []
+
+    def _dbg(msg):
+        line = f"{time.strftime('%H:%M:%S')} {msg}"
+        dbg_lines.append(line)
+        if debug:
+            debug(line)
+    ff.set_debug(_dbg)
+    ff.set_gentle(job.gentle)
+    try:
+        if job.clip:
+            from . import clip
+            with ff.awake():
+                return clip.run(job, log, progress, dbg_lines, t_start, ask)
+        with ff.awake():
+            return _run_job(job, log, progress, dbg_lines, t_start, ask, review)
+    except Exception as e:
+        import traceback
+        _dbg("[Fehler] " + traceback.format_exc())
+        why = DG.explain(str(e)) if not isinstance(e, ff.Cancelled) else None
+        if why:
+            log(f"{why['title']}. {why['cause']} Was tun: {why['advice']}")
+        raise
+    finally:
+        for f_ in list(ff.AUDIO_CACHE.values()):   # Kopien gehören zu diesem Auftrag (auch bei Abbruch löschen)
+            try:
+                if os.path.exists(f_):
+                    os.remove(f_)
+            except OSError as e:
+                ff.dbg(f"[Aufräumen] {os.path.basename(f_)} nicht gelöscht: {e}")
+        ff.AUDIO_CACHE.clear()
+        if getattr(job, "_tmp", None):             # auch nach Abbruch oder Fehler bleibt nichts Unfertiges liegen
+            ff.remove_tree(job._tmp)
+        ff.set_debug(None)
+        if job.debug and dbg_lines:
+            try:
+                stem = safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path)
+                os.makedirs(job.out_dir, exist_ok=True)
+                with open(os.path.join(job.out_dir, f"{stem}_Debug.log"), "w", encoding="utf-8") as f:
+                    f.write(ff.anon("\n".join(dbg_lines)))
+            except Exception:
+                pass
+
+
+def _deliver(src, dst, keep):
+    """Fertige Datei aus dem Zwischenordner an ihren Platz legen. Gibt den Pfad zurück.
+    keep: Eine schon vorhandene Datei nicht ersetzen (die neue hat Mängel). Dann, oder wenn die alte gerade geöffnet
+    ist, bekommt die neue einen eigenen Namen."""
+    if not (keep and os.path.exists(dst)):
+        try:
+            os.replace(src, dst)
+            return dst
+        except PermissionError:
+            pass
+    base, ext = os.path.splitext(dst)
+    n = 1
+    while True:
+        p = f"{base} (neu{'' if n == 1 else f' {n}'}){ext}"
+        if not os.path.exists(p):
+            os.replace(src, p)
+            return p
+        n += 1
+
+
+def _frame_info(job, ea, da, en_info, de_info, res):
+    """Wo die Standbilder für die Kontrolle herkommen (Datei + Zeitumrechnung)."""
+    fi = dict(ratio=float(res["ratio"]), en_video=None, en_off=0.0, de_video=None, de_off=0.0)
+    if job.video_path:
+        try:
+            if ff.probe(job.video_path)["video"]:
+                fi["en_video"] = job.video_path
+        except Exception as e:      # noqa: BLE001
+            ff.dbg(f"[Hinweis] pipeline:2051 ignoriert: {e}")
+    elif en_info["video"]:
+        fi["en_video"], fi["en_off"] = job.en_path, ea["start_time"] - en_info["start_time"]
+    if de_info["video"]:
+        fi["de_video"], fi["de_off"] = job.de_path, da["start_time"] - de_info["start_time"]
+    return fi
+
+
+def _disk_check(job, en_info, dur, fmt, C, SR, bitrate, log, ask, n_tracks, ea=None, da=None):
+    spec = O.FORMATS[fmt]
+    if spec["codec"] == "flac":
+        audio = SR * C * 3 * dur * 0.65
+    elif spec["codec"].startswith("pcm"):
+        audio = SR * C * 3 * dur
+    else:
+        br = int(str(bitrate or "640k").rstrip("k")) * 1000
+        audio = br / 8 * dur
+    audio *= n_tracks
+    need = audio * 2 + 300e6
+    # Kopien der beiden Tonspuren (die großen Dateien werden nur einmal gelesen)
+    for a_ in (ea, da):
+        if a_:
+            need += (a_.get("bit_rate") or 1_536_000) / 8 * dur
+    if job.mux_mkv:
+        vp = job.video_path or job.en_path
+        try:
+            need += os.path.getsize(vp)
+        except OSError:
+            pass
+    os.makedirs(job.out_dir, exist_ok=True)
+    free = shutil.disk_usage(job.out_dir).free
+    ff.dbg(f"[Speicher] benötigt ca. {need / 1e9:.2f} GB, frei {free / 1e9:.2f} GB im Zielordner")
+    if free < need:
+        msg = (f"Im Zielordner sind nur {free / 1e9:.1f} GB frei, benötigt werden voraussichtlich etwa "
+               f"{need / 1e9:.1f} GB (fertige Datei und Zwischendateien).")
+        if ask is None or not ask(msg + "\n\nTrotzdem starten?"):
+            raise RuntimeError(msg + " Bitte Platz schaffen oder einen anderen Zielordner wählen.")
+
+
+def _pitch(job, res, sound, log, warns, ask):
+    """Klingt gemeinsame Musik gleich hoch wie im Original? True, wenn die Einstellung zur Tonhöhe falsch war und neu gerechnet werden soll."""
+    if getattr(job, "_pitch_ok", False):
+        return False
+    job._pitch_ok = True
+    try:
+        p = PT.compare(sound[1], sound[0], lambda t: next((x["d"] for x in res["plan"] if x["start"] <= t < x["end"] - 5), None), 70)
+    except (ValueError, IndexError, FloatingPointError) as e:
+        ff.dbg(f"[Tonhöhe] nicht messbar: {e}")
+        return False
+    ff.dbg(f"[Tonhöhe] {p}")
+    res["pitch"] = p
+    if p["wow"] is not None and p["wow"] >= PT.WOW:
+        warns.append(f"Die Aufnahme leiert: Die Tonhöhe schwankt gegenüber dem Original um etwa {p['wow']:.1f} %".replace(".", ",") + ". Das hört man an langen Tönen. Ausgleichen kann DubSplice es nicht.")
+    if not p["sure"]:
+        return False
+    r, tempo = p["ratio"], float(res["ratio"])
+    if abs(r - 1) < 0.012:
+        log(f"Tonhöhe: stimmt mit dem Original überein (an {p['n']} Stellen mit Musik verglichen).")
+        return False
+    if abs(tempo - 1) > 0.02 and abs(np.log(r) + (-1 if job.keep_pitch else 1) * np.log(tempo)) < 0.012:
+        msg = f"Die Fassung {AN(job)} klänge mit der jetzigen Einstellung {PT.words(r)}. " + ("Ihre Tonhöhe wurde nie berichtigt, das muss DubSplice tun." if job.keep_pitch else "Ihre Tonhöhe wurde schon einmal berichtigt.")
+        if ask is None or ask(msg + "\n\nEinstellung ändern und neu rechnen? Das dauert einige Minuten länger."):
+            log("Tonhöhe: " + msg + " Die Einstellung wird geändert, die Analyse beginnt noch einmal.")
+            job.keep_pitch = not job.keep_pitch
+            return True
+    warns.append(f"Die neue Spur klingt gegenüber dem Original {PT.words(r)} (an gemeinsamer Musik gemessen).")
+    return False
+
+
+def _grade(job, final, dub, res, log, T):
+    """Den fertigen Film unabhängig prüfen und benoten. Eine schlechte Note gehört in die Befunde: Die Zuordnung kann sich sicher sein und trotzdem irren."""
+    if len(ff.probe(final)["audio"]) < 2:
+        return None
+    T.begin("doctor", "Fertiger Film wird benotet")
+    try:
+        r = DO.check(final, dub, progress=lambda f, t="": T.update(f, t or None))
+    except ff.Cancelled:                # der Film ist schon fertig, nur die Note entfällt
+        log("Benotung abgebrochen. Der Film ist fertig.")
+        ff.CANCEL.clear()
+        return None
+    except Exception as e:      # noqa: BLE001 – eine Zugabe darf den fertigen Film nicht scheitern lassen
+        ff.dbg(f"[Doctor] keine Note: {e}")
+        return None
+    log(f"Dub Doctor: {r['total']} von 100, {r['grade']} (" + ", ".join(f"{p['name']} {p['points'] if p['points'] is not None else '–'}" for p in r["parts"]) + ")")
+    # Die Zuordnung prüft sich mit ihren eigenen Annahmen. Was an der fertigen Datei nicht passt, gehört deshalb auch in die Befunde
+    for x in r.get("items") or []:
+        if x["part"] == "Synchronität" and "liegt" in x["title"] and x["level"] >= DG.LISTEN:
+            log(f"Nachgemessen an der fertigen Datei: {x['title']} ({DG.where(x['places'])})" if x["places"] else f"Nachgemessen an der fertigen Datei: {x['title']}")
+            res["diagnose"].insert(0, {k: x[k] for k in ("level", "title", "cause", "advice", "places")})
+    if r["total"] < 70:
+        weak = sorted((p for p in r["parts"] if p["points"] is not None), key=lambda p: p["points"])[:2]
+        res["diagnose"].insert(0, dict(level=DG.ACT if r["total"] < 50 else DG.LISTEN, title=f"Der fertige Film bekommt nur {r['total']} von 100 Punkten", places=[],
+                                       cause=". ".join(f"{p['name']}: {p['text']}" for p in weak if p["text"]) + ".", advice="Unter „Prüfen“ den Dub Doctor fragen, er nennt die Stellen."))
+    return dict(total=r["total"], grade=r["grade"], full=r)
+
+
+def _join(job, video_info, audio_files, eng_off, final, plan, subs, chap, T, meta, leads, tmp, stem, log, warns):
+    """Bild und Ton zusammenfügen. Scheitert das am Bild der Quelle, zweiter Versuch mit neu verpacktem Bild und nur den neuen Spuren. Geht auch das nicht,
+    bleibt wenigstens die fertige Tonspur: Darin steckt die ganze Rechenzeit. Rückgabe: der verwendete Spurenplan"""
+    go = lambda info, pl, s: O.mux_mkv(info, audio_files, eng_off, final, pl, s, chap, progress=lambda f: T.update(f), meta=meta, leads=leads)
+    try:
+        go(video_info, plan, subs)
+        return plan
+    except RuntimeError as e:
+        first = ff.anon(str(e)).strip().splitlines()[-1][:200]
+    log(f"Zusammenfügen gescheitert ({first}). Zweiter Versuch mit neu verpacktem Bild.")
+    try:
+        again = os.path.join(tmp, "bild_neu.mkv")
+        T.update(0.0, "Zweiter Versuch: Das Bild wird neu verpackt")
+        ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-fflags", "+genpts+igndts+discardcorrupt", "-err_detect", "ignore_err", "-i", video_info["path"], "-map", "0:V:0", "-c", "copy", "-max_interleave_delta", "0", again])
+        info = ff.probe(again)
+        if not info["video"] or info["duration"] < 0.98 * video_info["duration"] - 2:
+            raise RuntimeError("Das neu verpackte Bild ist unvollständig.")
+        small = tuple([x for x in xs if x["new"] is not None] for xs in plan)
+        go(info, small, subs)
+        warns.append("Die Quelle mit dem Bild ließ sich nicht direkt übernehmen und wurde neu verpackt. Der fertige Film enthält deshalb nur die neuen Spuren, nicht die übrigen der Quelle.")
+        return small
+    except RuntimeError as e:
+        ff.dbg(f"[Zusammenfügen] auch der zweite Versuch scheiterte: {e}")
+    saved = []
+    for n, (p, lang, _) in enumerate(audio_files):
+        to = os.path.join(job.out_dir, f"{stem}.{lang}{'' if n == 0 else n + 1}{os.path.splitext(p)[1]}")
+        shutil.copy2(p, to)
+        saved.append(to)
+    raise RuntimeError(f"Bild und Ton ließen sich nicht zusammenfügen: {first}. Die fertige Tonspur ist gerettet: {', '.join(saved)}. Sie passt genau zum Bild der Referenz.")
+
+
+def _one_piece(job, res, slope):
+    """Betriebsart „Keine Schnitte“: Zuordnung auf ein einziges Stück bringen. Rückgabe: Resttempo (Versatz in s je s)"""
+    r = ED.straight(res["plan"], res["E_dur"], res["G_dur"])
+    if r is None:
+        raise RuntimeError("Beide Fassungen passen nirgends zusammen. „Keine Schnitte“ geht nur, wenn es derselbe Film ist.")
+    res["plan"], slope, res["straight_fit"], res["straight_off"] = r
+    ff.dbg(f"[Ohne Schnitte] Versatz {res['plan'][0]['d']:+.3f} s, Resttempo {slope * 1e6:+.1f} ppm, {res['straight_fit'] * 100:.0f} % der Messpunkte passen")
+    return slope
+
+
+def _tell_straight(job, res, log, warns):
+    fit, off = res["straight_fit"], res["straight_off"]
+    log(f"Keine Schnitte: Die ganze Spur läuft mit einem Versatz von {res['plan'][0]['d']:+.3f} s durch. {fit * 100:.0f} % der Messpunkte liegen auf 0,1 s richtig.")
+    if fit < 0.9 and off:
+        where = ", ".join(ff.fmt_time(t, ms=False) for t, _ in off[::max(1, len(off) // 6)][:6])
+        warns.append(f"„Keine Schnitte“ passt hier nicht überall: An {len(off)} Messpunkten liegt der Ton bis zu {max(abs(o) for _, o in off):.1f} s daneben (zum Beispiel bei {where}). "
+                     "Die Fassungen sind doch unterschiedlich geschnitten. Ohne diese Einstellung wird jedes Stück einzeln zugeordnet.")
+        log("Achtung: " + warns[-1])
+
+
+def _no_small(job, res, segs, SR, log):
+    """Kurze Einfügungen weglassen, wenn so eingestellt"""
+    if not job.min_insert_s:
+        return segs
+    segs, n = ED.small_refs_to_de(segs, job.min_insert_s, res["G_dur"])
+    if n:
+        log(f"{n} Einfügung(en) unter {job.min_insert_s:g} s weggelassen, dort läuft die Fassung {AN(job)} weiter.")
+    return _to_samples(ED.tidy(segs), SR)
+
+
+def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
+    from . import versions as VS                # erst hier: versions.py ruft für jede weitere Fassung wieder diesen Auftrag auf
+    from_project = bool(job.project_file)
+    straight = job.no_cuts and not from_project
+    if straight:                # Bild, umgestellte Szenen und Schnittstellen spielen keine Rolle
+        job.video_match = job.allow_reorder = False
+    want_speech = bool(job.speech_cuts) and not from_project and not straight
+    want_subs = job.subs_mode == "auto"
+    want_review = bool(job.review and review)
+    second = ["second"] if VS.listed(job) else []
+    job._ask = ask
+    if abs(job.shift_ms) > 2000:
+        raise RuntimeError("Der Versatz der ganzen Spur darf höchstens 2000 ms betragen.")
+    if from_project:
+        keys = ["probe"] + second + (["subs"] if want_subs else []) + (["review"] if want_review else []) + \
+            ["build"] + (["mux"] if job.mux_mkv else []) + ["verify"]
+    else:
+        keys = ["probe", "en", "de"] + (["vid"] if job.video_match else []) + ["offs", "fine"] + \
+            ([] if straight else ["errs", "check"]) + \
+            (["speech"] if want_speech else []) + second + (["subs"] if want_subs else []) + \
+            (["review"] if want_review else []) + ["build"] + (["mux"] if job.mux_mkv else []) + ["verify"]
+    if job.grade and job.mux_mkv and job.keep_orig and not job.clip:
+        keys.append("doctor")
+    T = Tracker(progress, keys, {"en": f"Referenz-Spur ({RN(job)}) einlesen",
+                                 "de": f"Anzupassende Spur ({AN(job)}) einlesen, Tempo prüfen"})
+    T.begin("probe", "Dateien werden untersucht")
+    ff.dbg(f"[Auftrag] {asdict(job) | {'deepl_key': '***' if job.deepl_key else ''}}")
+    ff.dbg(f"[System] ffmpeg: {ff.FFMPEG}, soxr: {ff.has_soxr()}, CPU-Threads: {os.cpu_count()}")
+    warns = []
+    en_info = ff.probe(job.en_path)
+    de_info = ff.probe(job.de_path)
+    job._fps_hint = _fps_ratio(en_info, de_info)
+    if job.en_track >= len(en_info["audio"]) or job.de_track >= len(de_info["audio"]):
+        raise RuntimeError("Gewählte Tonspur existiert nicht.")
+    ea = en_info["audio"][job.en_track]
+    da = de_info["audio"][job.de_track]
+    extra = [de_info["audio"][x] for x in job.extra_tracks
+             if 0 <= x < len(de_info["audio"]) and x != job.de_track]
+    if job.ts_gapfill:
+        job._en_ts = "mpegts" in en_info.get("format_name", "")
+        job._de_ts = "mpegts" in de_info.get("format_name", "")
+        if job._en_ts or job._de_ts:
+            log("TV-Aufnahme (MPEG-TS) erkannt: Lücken im Datenstrom werden anhand der Zeitstempel "
+                "in der richtigen Länge aufgefüllt.")
+    job._vid_ok = False
+    job._vfp = None
+    if job.video_match and not from_project:
+        vref_info = en_info if en_info["video"] else (ff.probe(job.video_path) if job.video_path else None)
+        if vref_info and vref_info["video"] and de_info["video"]:
+            job._vid_ok = True
+            job._vref_path, job._vref_info, job._de_info = vref_info["path"], vref_info, de_info
+            job._ea_off = ea["start_time"] - en_info["start_time"] if vref_info is en_info else 0.0
+            job._da_off = da["start_time"] - de_info["start_time"]
+        else:
+            log("Bildabgleich nicht möglich (eine der Dateien hat kein Video) – es wird nur der Ton verglichen.")
+    try:
+        tech = TI.compare(TI.read(job.en_path), TI.read(job.de_path), job.en_track, job.de_track)
+        for n_ in tech["notes"]:
+            log("Quellen: " + n_)
+    except (RuntimeError, ValueError, KeyError) as e:       # nur eine Zusatzangabe für den Bericht
+        ff.dbg(f"[Quellen] Vergleich nicht möglich: {e}")
+        tech = None
+    try:
+        channel_filter(job.channel_map, da)
+    except ValueError as e:
+        raise RuntimeError(str(e)) from None
+    pics = PIC.look_both(en_info, de_info) if job.video_match else None
+    if job.azimuth and da["channels"] == 2 and getattr(job, "_skew", None) is None:
+        T.update(0.2, "Tonkopf: links und rechts werden verglichen")
+        job._skew = AZ.measure(job.de_path, da) or 0.0
+        log(f"Schiefer Tonkopf: {'links' if job._skew > 0 else 'rechts'} lag {abs(job._skew) * 1000:.2f} ms zurück, beide Kanäle sind jetzt zeitgleich." if job._skew else
+            "Schiefer Tonkopf: nichts auszugleichen (die Kanäle sind zeitgleich, oder es ist echtes Stereo).")
+    log(f"Referenz ({RN(job)}): {ff.describe_audio(ea)}")
+    log(f"Anzupassen ({AN(job)}): {ff.describe_audio(da)}")
+    for x in extra:
+        log(f"Zusätzlich anzupassen: {ff.describe_audio(x)}")
+
+    if job.dialog_check and not from_project and not getattr(job, "_lang_ok", False):
+        T.update(0.4, "Gesprochene Sprache wird erkannt")
+        _check_language(job, da, log, warns, ask)
+
+    fmt = O.resolve_format(job.fmt, da)
+    spec = O.FORMATS[fmt]
+    C = O.resolve_channels(job.channels, da)
+    if C > spec["maxch"]:
+        warns.append(f"{fmt} kann höchstens {spec['maxch']} Kanäle – es wird auf "
+                     f"{O.LAYOUTS[spec['maxch']]} heruntergemischt.")
+        C = spec["maxch"]
+    layout = O.LAYOUTS[C]
+    SR = job.sample_rate or (48000 if da["sample_rate"] >= 48000 or ea["sample_rate"] >= 48000 else 44100)
+    if spec.get("srs") and SR not in spec["srs"]:
+        SR = 48000 if 48000 in spec["srs"] else spec["srs"][-1]
+    same = job.fmt == O.SAME_AS_GERMAN and da["codec"] in ("ac3", "eac3", "dts", "aac", "opus", "mp3")
+    bitrate = job.bitrate or O.default_bitrate(fmt, C, da, same)
+    log(f"Ziel: {fmt}, {layout}, {SR} Hz" + (f", {bitrate}" if bitrate else ""))
+    if da["codec"] == "truehd" or "MA" in (da.get("profile") or "") or "X" in (da.get("profile") or ""):
+        warns.append("Die anzupassende Quelle ist ein HD-/Objekt-Format (TrueHD/Atmos/DTS-HD/DTS:X). "
+                     "Es wird als PCM verarbeitet; Atmos-/DTS:X-Objektdaten können nicht erhalten werden.")
+    _disk_check(job, en_info, ea["duration"] or en_info["duration"], fmt, C, SR, bitrate, log, ask, 1 + len(extra),
+                ea=ea, da=da)
+    stem = safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path)
+    if job.film_folder and not job.clip:
+        job.out_dir = LI.folder_for(job.out_dir, stem, "film")
+    os.makedirs(job.out_dir, exist_ok=True)
+    goal = os.path.join(job.out_dir, stem)
+    for p_ in (job.en_path, job.de_path, job.video_path, *(x_ for x_, _ in VS.listed(job))):
+        if p_ and any(os.path.exists(goal + e_) and os.path.samefile(p_, goal + e_) for e_ in (".mkv", ".mp4", "." + spec["ext"])):
+            raise RuntimeError(f"Der Name der neuen Datei ist derselbe wie der einer Quelle ({os.path.basename(p_)}). "
+                               "Bitte einen anderen Namen oder Zielordner wählen.")
+
+    # Zwischenordner gleich zu Beginn: dort landen auch die Kopien der Tonspuren
+    tmp = os.path.join(job.out_dir, f"_{stem}_tmp")
+    os.makedirs(tmp, exist_ok=True)
+    job._tmp = tmp
+    holes = _patch_audio(job, de_info, [da] + extra, tmp, log, T, warns)
+
+    # --- Analyse ---------------------------------------------------------
+    if from_project:
+        res, segs = load_project(job.project_file, job, log, warns)
+        _to_samples(segs, SR)
+        ff.prepare(job.de_path, da["rel"], de_pre(job, res["ratio"], da), SR, os.path.join(tmp, "tempo.flac"))
+    else:
+        res = _analyze(job, ea, da, log, T)
+        ff.prepare(job.de_path, da["rel"], de_pre(job, res["ratio"], da), SR, os.path.join(tmp, "tempo.flac"))
+        slope = _fine(job, ea, da, res, SR, layout, C, log, T, want_speech, want_subs)
+        if straight:
+            slope = _one_piece(job, res, slope)
+        newr = _better_tempo(res["ratio"], slope) if job.tempo_auto else None
+        if newr is not None:
+            log(f"Leichte Tempoabweichung erkannt ({slope * 1e6:+.1f} ppm) – Analyse wird mit Faktor "
+                f"{float(newr):.7f} wiederholt.")
+            res = _analyze(job, ea, da, log, T, forced_ratio=newr)
+            res["tempo_name"] = f"individuell ({float(newr):.6f})"
+            ff.prepare(job.de_path, da["rel"], de_pre(job, res["ratio"], da), SR, os.path.join(tmp, "tempo2.flac"))
+            slope = _fine(job, ea, da, res, SR, layout, C, log, T, want_speech, want_subs)
+            if straight:
+                slope = _one_piece(job, res, slope)
+        for p_, r_, n_ in ((job.en_path, ea["rel"], RN(job)), (job.de_path, da["rel"], AN(job))):
+            if ff.read_note(p_, r_):
+                warns.append(f"Quelle {n_} ({os.path.basename(p_)}): {ff.read_note(p_, r_)}.")
+                log("Achtung: " + warns[-1])
+        if abs(slope) > 4e-6:
+            warns.append(f"Restliche Tempoabweichung von {slope * 1e6:+.1f} ppm (≈ "
+                         f"{abs(slope) * res['E_dur'] * 1000:.0f} ms über den Film).")
+        sound = _read_sound(job, ea, da, res, T)
+        if _pitch(job, res, sound, log, warns, ask):
+            ff.AUDIO_CACHE.clear()
+            return _run_job(job, log, progress, dbg_lines, t_start, ask, review)
+        if holes:
+            res["lost"] = _known_losses(job, res, sound, holes)
+        lossy = not holes and not straight and _close_losses(job, res, sound, log, T, warns)
+        drifting = straight or lossy or _follow_sound(res, sound, log, T)
+        if not lossy and not straight:
+            _detect_errors(job, ea, da, res, SR, layout, C, log, T, warns)
+        if not drifting:
+            _follow_picture(res, log)
+            _fill_from_shots(res, sound, log)
+            if _learn_framing(job, res, log):
+                _fill_by_picture(res, log)
+            _confirm_by_sound(res, sound, log)
+            _ask_neighbours(res, sound, log)
+            for _ in range(3):                              # nach dem Berichtigen zeigen sich manchmal weitere Stellen
+                if not _pool_sound(res, sound, log):
+                    break
+        if not lossy and not straight:
+            _keep_sentences(res, sound, log)
+        taken = False
+        if job.dialog_check and not lossy and not straight and SP.whisper_available():
+            try:
+                taken = TA.rebuild(job, ea, res, sound, 8000, log, tmp, lambda f, t="": T.update(f, t or None))
+            except ff.Cancelled:
+                raise
+            except Exception as e:      # noqa: BLE001 – dann bleibt die bisherige Zuordnung
+                ff.dbg(f"[Takes] nicht möglich: {e}")
+        if not lossy and not straight and not drifting:
+            if not taken:
+                _edges_by_sound(res, sound, log)
+            _vote_long(res, sound, log)
+        res["loose"] = [] if taken or straight else _loose(res["plan"])
+        for a_, _ in res["loose"]:
+            warns.append(f"Bereich ab {ff.fmt_time(a_)}: Feinabgleich nicht möglich, "
+                         "der Ton kann hörbar neben dem Bild liegen – bitte Dialoge prüfen.")
+        base = _segments_sec(res, job.err_mode)
+        if straight:
+            _tell_straight(job, res, log, warns)
+        else:
+            T.begin("check", "Ton und Bild werden gegengeprüft")
+        if lossy:
+            LS.room_tone(base, res["lost"])
+        elif not taken and not straight:
+            base = _prefer_de(job, res, base, log)
+        if job.dialog_check and not lossy and not taken and not straight and not getattr(job, "_deaf", False):
+            base = CT.refill(res, base, sound, log, CK.Ctx(res).video_sim)
+        checks = [] if taken or straight else CK.find_checks(job, res, base, log, AN(job), RN(job))
+        for c in checks:                    # Vor- und Abspann sind in einer Staffel gleich
+            key, ref = ST.season_choices(job).get(c["kind"], (None, "")) if c["kind"] in ("head", "tail") else (None, "")
+            if any(o["key"] == key for o in c["opts"]):
+                c.update(choice=key, like=f"bei „{ref}“")
+                log(f"{c['title']}: wie bei „{ref}“ entschieden.")
+            elif (h_ := ST.habit(f"check:{c['kind']}")) and h_[0] != c["choice"] and any(o["key"] == h_[0] for o in c["opts"]):
+                c.update(choice=h_[0], like=f"in {h_[1]} von {h_[2]} früheren Fällen")
+                log(f"{c['title']}: entschieden wie in {h_[1]} von {h_[2]} früheren Fällen.")
+        res["base"], res["checks"] = base, checks
+        if checks:
+            log(f"Prüfrunde: {len(checks)} Prüfpunkt(e) – " + ", ".join(
+                f"{c['title']} ({ff.fmt_time(c['a'])})" for c in checks[:6]) + (" …" if len(checks) > 6 else ""))
+        else:
+            log("Prüfrunde: alles eindeutig, keine Prüfpunkte.")
+        if want_speech and not lossy and not taken:
+            _speech_masks(job, res, log, T, warns)
+    if not from_project:
+        if job.dialog_check:
+            v_ = [CT.voice(x_) for x_ in sound]
+            res["voices"] = tuple(v_) if all(x_ is not None for x_ in v_) else None
+        if not (lossy or drifting or taken or straight):
+            try:
+                res["avsync"] = AV.check(res, sound)
+                ff.dbg(f"[Quellen synchron?] {res['avsync']}")
+            except (ValueError, IndexError, FloatingPointError) as e:
+                ff.dbg(f"[Quellen synchron?] nicht messbar: {e}")
+        res["sound8"] = sound if not tv_mode(job) and job.detect_errors and not res.get("takes") else None
+        segs, dyn = build_segments(job, res, SR, log)
+        segs = _no_small(job, res, segs, SR, log)
+        if job.carry:
+            segs, n_ = RF.carry(job.carry, segs, res["G_dur"])
+            segs = _to_samples(segs, SR)
+            log(f"{n_} eigene Änderung(en) aus der früheren Fassung übernommen.")
+        res.pop("sound8", None)
+    else:                     # Projekt: gespeicherte Schnittliste unverändert übernehmen
+        dyn = []
+    if job.shift_ms:
+        segs = _to_samples(shifted(segs, job.shift_ms), SR)
+        log(f"Ganze Spur um {abs(job.shift_ms):.0f} ms {'später' if job.shift_ms > 0 else 'früher'} gelegt.")
+    control = _control(job, ea, da, res, None if from_project else sound, T, log) if job.dialog_check else None
+    if not from_project:
+        del sound
+    if control:
+        control(segs)
+        try:
+            _by_meaning(job, res, segs, getattr(control, "sound", None), getattr(control, "voices", None), log, T)
+        except ff.Cancelled:
+            raise
+        except Exception as e:      # noqa: BLE001 – eine Zusatzkontrolle darf den Auftrag nicht scheitern lassen
+            ff.dbg(f"[Bedeutung] Prüfung nicht möglich: {e}")
+
+    def ins_list():
+        return [s_ for s_ in segs if s_["src"] == "en" and not s_.get("glitch") and not s_.get("alt")]
+
+    # --- Plausibilität ------------------------------------------------------
+    share = sum(s_["b"] - s_["a"] for s_ in ins_list()) / max(1.0, res["E_dur"])
+    mf = res.get("match_frac", 1.0)
+    ff.dbg(f"[Prüfung] Anteil Referenz-Ton {share * 100:.1f} %, zugeordnete Abschnitte {mf * 100:.0f} %")
+    if not from_project:       # bei Projekten steht der Hinweis schon in den übernommenen Hinweisen
+        res["different"] = CK.very_different(job, res, segs, en_info, de_info)
+    if res.get("different") and not from_project:
+        msg_d = ("Die beiden Fassungen sind sehr verschieden: " + ", ".join(res["different"]) +
+                 ". Bitte die markierten Stellen besonders genau prüfen.")
+        warns.append(msg_d)
+        log("Achtung: " + msg_d)
+    if (share > 0.2 or mf < 0.5) and not res.get("takes"):          # dort ist der Film an den Sätzen bestätigt
+        res["plaus"] = True
+        msg = (f"{ff.fmt_time(share * res['E_dur'], ms=False)} des Films ({share * 100:.0f} %) bleiben im Original ({RN(job)}).\n"
+               "Es ist derselbe Film, aber so viele Szenen sind anders geschnitten oder ließen sich nicht sicher zuordnen.") if getattr(job, "_same_film", False) else \
+              (f"Auffällig: {share * 100:.0f} % der neuen Spur wären Ton der Referenz ({RN(job)}), "
+               f"nur {mf * 100:.0f} % der Abschnitte wurden in der anzupassenden Spur gefunden.\n"
+               "Vielleicht ist die falsche Datei, Folge oder Tonspur gewählt.")
+        warns.append(msg.replace("\n", " "))
+        log("Achtung: " + msg.replace("\n", " "))
+        if ask is not None and not ask(msg + "\n\nTrotzdem fortfahren?"):
+            raise ff.Cancelled()
+
+    # --- Ausgabe vorbereiten --------------------------------------------
+    video_info = None
+    if job.mux_mkv:
+        vp = job.video_path or job.en_path
+        video_info = en_info if vp == job.en_path else ff.probe(vp)
+        if not video_info["video"]:
+            warns.append("Die Videoquelle enthält kein Video – es wird nur die Tonspur ausgegeben.")
+            video_info = None
+    if video_info is not None and video_info["path"] == job.en_path:
+        eng_off = ea["start_time"] - video_info["start_time"]
+    else:
+        eng_off = 0.0
+
+    more = VS.listed(job)
+    second = [x for x in (VS.fetch(job, res, C, SR, tmp, log, T, warns, p_, t_, n_, len(more)) for n_, (p_, t_) in enumerate(more, 1)) if x]
+    for n_, x_ in enumerate(second, 1):
+        x_["n"] = n_
+
+    # --- Prüfen vor dem Schreiben ------------------------------------------
+    if want_review:
+        T.begin("review", "Übergänge werden für die Kontrolle vorbereitet")
+        _fetch_boundary_audio(job, ea, da, res, segs, SR, layout, C, T)
+        T.update(1.0, "Warte auf Bestätigung in der Kontrolle")
+        state = dict(dyn=dyn)
+
+        def rebuild():
+            sg, dy = build_segments(job, res, SR, lambda m: None)
+            sg = _no_small(job, res, sg, SR, lambda m: None)
+            state["dyn"] = dy
+            return _to_samples(shifted(sg, job.shift_ms), SR)
+        col, why = CK.traffic_light(res, segs, res.get("checks", []), _control_words(res))
+        res["picture"] = PIC.job_findings(job, pics, en_info, de_info, segs, res["ratio"], (ea["start_time"] - en_info["start_time"], da["start_time"] - de_info["start_time"]))
+        edited = review(dict(job=job, res=res, segs=segs, rn=RN(job), an=AN(job), SR=SR,
+                             checks=res.get("checks", []), rebuild=rebuild if res.get("base") is not None else None,
+                             frames=_frame_info(job, ea, da, en_info, de_info, res),
+                             chapters=[[round(c["start"] - (ea["start_time"] if c["start"] > ea["start_time"] else 0.0), 1), c["title"]] for c in en_info["chapters"]],
+                             ampel=(col, why), different=res.get("different") or [],
+                             edit_mode=bool(res.get("edit_mode")),
+                             ea=ea, da=da, tmp=tmp, control=control, second=bool(second),
+                             video=dict(path=job.en_path if en_info["video"] else None,
+                                        off=ea["start_time"] - en_info["start_time"])))
+        if edited is None:
+            raise ff.Cancelled()
+        dyn = state["dyn"]
+        try:                                  # Lern-Daten (nur lokal): Vorschlag gegen Ergebnis, nur Zahlen
+            LR.save_record(LR.build_record(job, res, segs, edited, res.get("checks")))
+        except Exception as e:      # noqa: BLE001
+            ff.dbg(f"[Lernen] Datensatz nicht gespeichert: {e}")
+        segs = _to_samples(fix_edited(edited, res, job), SR)
+        if control:
+            control(segs)
+        ff.dbg("[Prüfung] Schnittliste nach Kontrolle übernommen: " +
+               ", ".join(f"{s_['src']} {s_['a']:.3f}-{s_['b']:.3f}" for s_ in segs))
+    control = None                       # gibt den Ton im Speicher frei
+    first_segs = segs
+    for x_ in second:
+        segs = VS.splice(job, da, res, segs, x_, SR, log, T, ask if want_review else None)
+    inserts = ins_list()
+    log(f"{len(inserts)} Stelle(n) mit Ton der Referenz ({RN(job)}), insgesamt "
+        f"{sum((s_['n1'] - s_['n0']) for s_ in inserts) / SR:.1f} s.")
+    for s_ in inserts:
+        log(f"  {RN(job)} {ff.fmt_time(s_['a'])} – {ff.fmt_time(s_['b'])} "
+            f"({(s_['n1'] - s_['n0']) / SR:.3f} s, Pegel {s_['gain']:+.1f} dB)" +
+            next((" – " + w_["why"] for w_ in res.get("why") or [] if abs(w_["a"] - s_["a"]) < 0.05), ""))
+    for x_ in res.get("dialog") or []:
+        warns.append(f"{ff.fmt_time(x_['a'], ms=False)}–{ff.fmt_time(x_['b'], ms=False)}: {CT.text(x_, AN(job))} – bitte ansehen.")
+    for a_, b_ in res.get("silent") or []:
+        warns.append(f"{ff.fmt_time(a_, ms=False)}–{ff.fmt_time(b_, ms=False)}: Im Original wird hier gesprochen, in der neuen "
+                     "Spur nicht – bitte anhören.")
+    if job.save_project and not from_project:
+        try:
+            pj = os.path.join(job.out_dir, stem + PF.END)
+            PN.keep(PF.beside(os.path.join(job.out_dir, stem)))
+            save_project(pj, job, res, shifted(first_segs, -job.shift_ms), warns)     # der Versatz gilt nur für diese Ausgabe
+            PF.written(pj)
+            log(f"Analyse gespeichert: {os.path.basename(pj)} (über „Projekt laden“ wiederverwendbar)")
+        except Exception as e:
+            ff.dbg(f"[Projekt] Speichern fehlgeschlagen: {e}")
+
+    # --- Untertitel -----------------------------------------------------------
+    image_subs = []
+    sub_sets = []   # [(cues in Zeit der Referenz-Spur, sprache3, titel, forced)]
+    if job.subs_mode != "none" and inserts:
+        try:
+            if job.subs_mode == "auto":
+                _fetch_insert_audio(job, ea, res, segs, SR, layout, C, T)
+                for lang, cues in _auto_subs(job, res, segs, log, T, warns).items():
+                    if cues:
+                        sub_sets.append((cues, TR.BY_CODE[lang][2],
+                                         f"Forced – {TR.lang_name(lang)} (automatisch)", True))
+            else:
+                if job.subs_mode == "track":
+                    src = video_info or (ff.probe(job.video_path) if job.video_path else en_info)
+                    sinfo = src["subs"][job.subs_track]
+                    sub_lang = sinfo["lang"] if sinfo["lang"] != "und" else TR.iso3(job.adj_lang)
+                    cues = O.extract_sub_track(src["path"], job.subs_track, tmp)
+                else:
+                    sub_lang = TR.iso3(job.adj_lang)
+                    cues = O.parse_srt(O.read_text_file(job.subs_file))
+                fc = O.forced_cues(cues, [(s_["a"], s_["b"]) for s_ in inserts], eng_off)
+                if fc:
+                    sub_sets.append((fc, sub_lang, f"Forced (Stellen in {RN(job)})", True))
+                else:
+                    warns.append("Für die eingefügten Stellen wurden keine passenden Untertitel gefunden.")
+        except ff.Cancelled:
+            raise
+        except Exception as e:
+            warns.append(f"Untertitel konnten nicht erstellt werden: {e}")
+    if job.adj_subs_mode != "none":
+        try:
+            de_off = da["start_time"] - de_info["start_time"]
+            sinfo = de_info["subs"][job.adj_subs_track] if job.adj_subs_mode == "track" else None
+            lang3 = sinfo["lang"] if sinfo and sinfo["lang"] != "und" else TR.iso3(job.adj_lang)
+            if sinfo and sinfo["codec"] in SS.IMAGE:
+                cues = mc = None
+                if not video_info:
+                    warns.append("Bild-Untertitel lassen sich nur in eine Filmdatei übernehmen, nicht einzeln speichern.")
+                else:
+                    pth = os.path.join(tmp, "subs_bild.mks")
+                    n0, n1 = SS.move_images(job.de_path, job.adj_subs_track, sinfo["codec"], segs, res["ratio"], de_off, pth)
+                    if n1:
+                        image_subs.append((pth, lang3, f"{AN(job)} (angepasst)", False))
+                        log(f"Bild-Untertitel ({SS.IMAGE[sinfo['codec']]}) der anzupassenden Fassung übertragen: {n1} von {n0} Paketen.")
+                        if job.subs_text:
+                            T.update(0.0, "Bild-Untertitel werden in Text umgewandelt")
+                            got = OC.cues(job.de_path, job.adj_subs_track, TR.lang_from_tag(sinfo["lang"]) if sinfo["lang"] != "und" else job.adj_lang, lambda f, t="": T.update(f, t or None))
+                            cues = got["cues"]
+                            log(OC.told(got) + " Sie kommen als Textspur dazu.")
+                    else:
+                        warns.append("Die Untertitel der anzupassenden Fassung passten an keiner Stelle.")
+            elif sinfo:
+                cues = O.extract_sub_track(job.de_path, job.adj_subs_track, tmp)
+            else:
+                cues = O.parse_srt(O.read_text_file(job.adj_subs_file))
+                if res.get("voices"):                   # eine fremde Datei passt oft nicht zum Film
+                    fit = SS.align([((a_ - de_off) * float(res["ratio"]), (b_ - de_off) * float(res["ratio"]), t_) for a_, b_, t_ in cues], res["voices"][1], CT.HZ)
+                    log("Untertitel-Datei geprüft: " + SS.words(fit))
+                    if fit and fit["sure"] and SS.words(fit) != "Die Untertitel passen zum Film.":
+                        cues = SS.corrected(cues, dict(fit, shift=fit["shift"] / float(res["ratio"])))
+                        log("Die Zeiten wurden berichtigt.")
+                    elif fit and not fit["sure"]:
+                        warns.append("Die Untertitel-Datei passt nicht erkennbar zur anzupassenden Fassung – bitte prüfen.")
+            if cues is not None:
+                mc = map_adj_cues(cues, segs, res["ratio"], de_off)
+            if cues is None:
+                pass
+            elif mc:
+                sub_sets.append((mc, lang3, f"{AN(job)} (angepasst)", False))
+                log(f"Untertitel der anzupassenden Fassung übertragen: {len(mc)} von {len(cues)} Zeilen.")
+            else:
+                warns.append("Die Untertitel der anzupassenden Fassung passten an keiner Stelle.")
+        except Exception as e:
+            warns.append(f"Untertitel der anzupassenden Fassung konnten nicht übertragen werden: {e}")
+    if job.dub_subs and job.adj_subs_mode == "none" and not job.clip:
+        try:
+            T.update(0.0, "Der Dialog wird mitgeschrieben")
+            said = TS.write(job.de_path, da["rel"], job.adj_lang, job.whisper_model, log, lambda f: T.update(f, f"Der Dialog wird mitgeschrieben ({f * 100:.0f} %)"))
+            mc = map_adj_cues(said, segs, res["ratio"], 0.0)
+            if mc:
+                sub_sets.append((mc, TR.iso3(job.adj_lang), f"{AN(job)} (automatisch)", False))
+                log(f"Untertitel aus der Synchronspur: {len(mc)} Zeilen, von der Spracherkennung und mit Hörfehlern.")
+        except ff.Cancelled:
+            raise
+        except Exception as e:      # noqa: BLE001 – eine Zugabe
+            warns.append(f"Untertitel aus der Synchronspur gingen nicht: {str(e).splitlines()[0]}")
+    sub_files = []
+    for n, (cues, lang3, title, forced) in enumerate(sub_sets):
+        if video_info:
+            pth = os.path.join(tmp, f"subs_{n}.srt")
+            O.write_srt(cues, pth)
+        else:
+            pth = os.path.join(tmp, f"{stem}.{'forced.' if forced else ''}{lang3}.srt")
+            O.write_srt([(a + eng_off, b + eng_off, t) for a, b, t in cues], pth)
+        sub_files.append((pth, lang3, title, forced))
+        log(f"Untertitel „{title}“: {len(cues)} Zeilen.")
+    sub_files += image_subs
+    n_forced = sum(len(c) for c, _, _, f in sub_sets if f)
+
+    # Alles entsteht im Zwischenordner und kommt erst nach der Kontrolle an seinen Platz: Ein Abbruch lässt so weder
+    # Unfertiges zurück noch beschädigt er eine Datei, die es unter diesem Namen schon gibt
+    prev_dir = os.path.join(tmp, "Hoerproben") if job.previews else None
+
+    # --- Zusammenbau ------------------------------------------------------
+    T.begin("build", "Encoder wird geprüft")
+    delay = calibrate_delay(fmt, C, SR, bitrate, tmp, video_info is not None)
+    if delay:
+        log(f"Encoder-Verzögerung {delay} Samples ({delay / SR * 1000:.2f} ms) wird ausgeglichen.")
+    total_s = segs[-1]["n1"] / SR
+    tracks = [(da, track_title(job), TR.iso3(job.adj_lang))]
+    for n, x in enumerate(extra, 2):
+        tracks.append((x, (x.get("title") or f"{AN(job)} #{n}") + " (angepasst)",
+                       x["lang"] if x["lang"] != "und" else TR.iso3(job.adj_lang)))
+    audio_files = []
+    prev_files = []
+    norm = O.dialnorm(job.en_path, ea["rel"], ea["codec"])          # dieselbe Angabe wie die Referenz: Der Verstärker behandelt dann beide gleich
+    if norm and spec["codec"] in ("ac3", "eac3"):
+        ff.dbg(f"[Dialnorm] Referenz und neue Spur: {norm} dB")
+    n_out = 0
+    alt = [x_["path"] for x_ in second]
+    if job.declip:
+        for ti, (dx, *_) in enumerate(tracks):
+            o_ = os.path.join(tmp, f"entzerrt_{ti}.mka")
+            s_ = RS.declip(job.de_path, dx["rel"], dx, o_, [TS_FIX] if job._de_ts else ff.gap_filter(job.de_path, dx["rel"]),
+                           lambda f: T.update(0.0, f"Übersteuerte Spitzen werden rekonstruiert ({f * 100:.0f} %)"))
+            _use_copy(job.de_path, dx["rel"], o_)
+            log(f"Übersteuerung der Fassung {AN(job)}: " + (f"abgeschnittene Spitzen an Stellen von zusammen {s_:.0f} s rekonstruiert." if s_ else "keine gefunden."))
+    if job.restore:
+        for ti, (dx, *_) in enumerate(tracks):
+            o_ = os.path.join(tmp, f"aufgefrischt_{ti}.flac")
+            RS.clean(job.de_path, dx["rel"], dx, o_, job.restore, () if job.declip else [TS_FIX] if job._de_ts else ff.gap_filter(job.de_path, dx["rel"]),
+                     lambda f, ti=ti: T.update(0.45 * (ti + f) / len(tracks), "Alter Ton wird aufgefrischt"))
+            _use_copy(job.de_path, dx["rel"], o_)
+        log(f"Ton der Fassung {AN(job)} aufgefrischt (" + ("vorsichtig" if job.restore == "light" else "kräftig") +
+            "): Rauschen, Brummen und Knackser gemindert.")
+    b0 = 0.45 if job.restore else 0.0
+    leads = {}
+    for ti, (dx, title, lang3) in enumerate(tracks):
+        d_copy = _copy_offset(job, dx, segs if ti == 0 else first_segs, res, SR) if video_info and not holes else None
+        if d_copy is not None:
+            out_x = os.path.join(tmp, f"{stem}.kopie{ti + 1}.{dx['codec']}")
+            T.update(b0 + (1 - b0) * ti / len(tracks), "Tonspur wird unverändert übernommen")
+            lead = O.copy_packets(job.de_path, dx["rel"], dx["codec"], d_copy, res["E_dur"], eng_off, out_x)
+            if lead is not None:
+                leads[ti] = lead
+                audio_files.append((out_x, lang3, title))
+                if ti == 0:
+                    n_out = segs[-1]["n1"]
+                    res["copied"] = True
+                log((f"Spur {ti + 1}: " if len(tracks) > 1 else "") + f"Nichts zu schneiden: Der Ton wird unverändert übernommen, ohne Neukodieren (Versatz {d_copy:+.3f} s).")
+                continue
+        sg_x = segs if ti == 0 else first_segs          # weitere Spuren (z. B. Kommentar) gibt es in der zweiten Fassung nicht
+        Cx = C if ti == 0 or job.channels != "auto" else min(spec["maxch"], O.resolve_channels("auto", dx))
+        layx = O.LAYOUTS[Cx]
+        brx = bitrate if Cx == C else (job.bitrate or O.default_bitrate(fmt, Cx, dx, same))
+        dl = delay if Cx == C else calibrate_delay(fmt, Cx, SR, brx, tmp, video_info is not None)
+        out_x = os.path.join(tmp,
+                             f"{stem}.{spec['ext']}" if ti == 0 else f"{stem}.spur{ti + 1}.{spec['ext']}")
+        wcmd = O.writer_cmd(fmt, Cx, SR, brx, out_x, lang=lang3, title=title, norm=norm)
+        a_, b_ = b0 + (1 - b0) * ti / len(tracks), b0 + (1 - b0) * (ti + 1) / len(tracks)
+        up, curve = 0.0, None
+        if job.boost or job.dynamics or job.declip:
+            mid = a_ + (b_ - a_) * 0.35
+            lp = _level_plan(job, ea, dx, res, sg_x, SR, layx, Cx,
+                                 lambda f, a_=a_, mid=mid: T.update(a_ + (mid - a_) * f, "Pegel der neuen Spur wird gemessen"),
+                                 alt, ti == 0)
+            up, peak, aim, have, curve = (lp[k] for k in ("up", "peak", "aim", "have", "curve"))
+            a_ = mid
+            which = f"Spur {ti + 1}: " if len(tracks) > 1 else ""
+            if aim is not None and have is not None:
+                log(f"{which}Lautheit {have:.1f} → {lp['after']:.1f} LUFS (Ziel {aim:.1f}), Änderung {up:+.1f} dB.")
+                if aim - lp["after"] > 1.0:
+                    warns.append(f"{which}Das Lautheitsziel von {aim:.1f} LUFS geht nicht ohne hörbares Übersteuern. Die neue Spur hat {lp['after']:.1f} LUFS.")
+            elif up:
+                log(f"{which}Neue Spur um {up:+.1f} dB geändert (höchster Pegel {peak:.1f} → {min(BOOST_PEAK if curve else 0.0, peak + up):.1f} dB).")
+            elif job.boost:
+                log(f"{which}Lautstärke bleibt: Die neue Spur ist schon voll ausgesteuert (höchster Pegel {peak:.1f} dB).")
+            if job.dynamics and ti == 0:
+                log(f"{which}Leise Dialoge: {lp['lifted']} Äußerungen angehoben." if lp["lifted"] else f"{which}Leise Dialoge: nichts anzuheben, alle Stimmen sind ähnlich laut.")
+                res["lifted"] = lp["lifted"]
+            if lp["cut"] >= 0.5:
+                log(f"{which}Einzelne Spitzen um bis zu {lp['cut']:.1f} dB begrenzt, damit nichts übersteuert.")
+            if lp["cut"] > DY.LIMIT_MAX + 2 and job.boost != "max":         # dort betrifft es nur laute Logos am Anfang und Ende
+                warns.append(f"{which}Laute Stellen wurden um bis zu {lp['cut']:.0f} dB begrenzt, damit nichts übersteuert." if up < 0.5 else
+                             f"{which}Die Anhebung um {up:.1f} dB übersteuert laute Stellen, sie wurden um bis zu {lp['cut']:.0f} dB begrenzt. Ohne "
+                             f"Begrenzen gehen höchstens {max(0.0, BOOST_PEAK - peak):.1f} dB.")
+
+        def prog_build(f, a_=a_, b_=b_, ti=ti):
+            T.update(a_ + (b_ - a_) * f, (f"Spur {ti + 1}/{len(tracks)}: " if len(tracks) > 1 else "") +
+                     f"{ff.fmt_time(f * total_s, ms=False)} von {ff.fmt_time(total_s, ms=False)} geschrieben")
+        tones = _tones(job, ea, dx, res, sg_x, SR, layx, Cx, alt)
+        if tones and ti == 0:
+            res["tone"] = "; ".join(("Stücke aus der zweiten Fassung: " if k == "alt1" else f"Stücke aus der {int(k[3:]) + 1}. Fassung: " if k.startswith("alt") else f"Fassung {AN(job)} aufgehellt: " if k == "de" else f"Stücke aus {RN(job)}: ") + t.text() for k, t in tones.items())
+            log("Eingesetzte Stücke im Klang angeglichen. " + res["tone"] + ".")
+        nx, pf = _assemble(job, ea, dx, res, sg_x, SR, layx, Cx, wcmd, prev_dir if ti == 0 else None,
+                           prog_build, dl, up, alt, tones, curve, _air(job, ea, dx, res, sg_x, SR, layx, log) if ti == 0 else None)
+        if ti == 0:
+            n_out, prev_files = nx, pf
+        audio_files.append((out_x, lang3, title))
+    if (job.restore or job.declip or job.dynamics or res.get("better")) and not job.clip:
+        try:                                      # was hat die Bearbeitung gebracht?
+            with ThreadPoolExecutor(2) as ex:
+                w_ = [ex.submit(lambda p_, r_: QL.judge(QL.measure(p_, r_)), p_, r_) for p_, r_ in ((job.de_path, da["rel"]), (audio_files[0][0], 0))]
+                res["grades"] = [x_.result()["points"] for x_ in w_]
+            log(f"Klangnote: vorher {res['grades'][0]}, nachher {res['grades'][1]} von 100.")
+        except ff.Cancelled:
+            raise
+        except Exception as e:      # noqa: BLE001
+            ff.dbg(f"[Klangnote] {e}")
+    log(f"Länge neue Spur: {ff.fmt_time(n_out / SR)} (Referenz: {ff.fmt_time(res['E_dur'])})")
+    with ThreadPoolExecutor(2) as ex:
+        fs = ex.submit(track_loudness, audio_files[0][0], 0), ex.submit(track_loudness, job.en_path, ea["rel"], en_pre(job))
+        res["loud"] = dict(new=fs[0].result(), ref=fs[1].result())
+    if None not in res["loud"].values():
+        gap = res["loud"]["new"] - res["loud"]["ref"]
+        log(f"Lautheit: neue Spur {res['loud']['new']:.1f} LUFS, Referenz {res['loud']['ref']:.1f} LUFS.")
+        if abs(gap) >= 4 and not job.boost:
+            warns.append(f"Die neue Spur ist {abs(gap):.0f} dB {'lauter' if gap > 0 else 'leiser'} als der Originalton. Mit der Einstellung "
+                         "„So laut wie der Originalton“ gleicht DubSplice das an.")
+
+    # --- Kapitel + MKV -----------------------------------------------------
+    final, plan = audio_files[0][0], None
+    if video_info:
+        T.begin("mux", "Video, Ton und Untertitel werden zusammengefügt")
+        plan = O.plan_tracks(video_info, audio_files, sub_files, job.keep_orig, job.default_audio,
+                             orig_names(job, video_info["audio"]), job.tracks)
+        if job.keep_langs and not job.tracks:
+            plan, gone = O.only_langs(plan, video_info, job.keep_langs)
+            if gone:
+                log(f"Nur gewünschte Sprachen behalten: {gone} Spur(en) der Referenz weggelassen.")
+        if job.tracks:
+            log(f"Spuren nach Auswahl: {len(plan[0])} Ton, {len(plan[1])} Untertitel.")
+        chap = None
+        moved = SS.move_chapters([dict(c, start=c["start"] - de_info["start_time"]) for c in de_info["chapters"]], segs, res["ratio"], da["start_time"] - de_info["start_time"]) \
+            if job.chapters and len(de_info["chapters"]) > 1 else []
+        own = [c["start"] - video_info["start_time"] for c in video_info["chapters"]]
+        if moved and len(own) > 1:
+            log(f"Kapitel verglichen: {SS.same_chapters([t_ + eng_off for t_, _ in moved], own)} von {len(moved)} der Fassung {AN(job)} gibt es auch in der Referenz. Es gelten die der Referenz.")
+        elif moved:
+            log(f"Kapitel: Die Referenz hat keine, {len(moved)} werden aus der Fassung {AN(job)} übernommen.")
+        made = []
+        if job.chapters and len(own) <= 1 and not moved and not job.clip and getattr(job, "_vfp", None) and job._vfp[0] and res["E_dur"] > 1800:
+            made = VID.chapters(VID.VideoTrack(job._vfp[0], getattr(job, "_ea_off", 0.0), 1), res.get("envE"), ENV_HZ, res["E_dur"])
+            if len(made) > 1:
+                log(f"Die Quellen haben keine Kapitel: {len(made)} an Szenenwechseln gesetzt.")
+            else:
+                made = []
+        if res.get("own_chapters"):
+            made = []
+        if job.chapters and (inserts or moved and len(own) <= 1 or made) or res.get("own_chapters"):
+            chs = [(c["start"] - video_info["start_time"], c["title"] or f"Kapitel {i + 1}")
+                   for i, c in enumerate(video_info["chapters"])]
+            if len(own) <= 1 and moved:
+                chs = [(t_ + eng_off, n_ or f"Kapitel {i + 1}") for i, (t_, n_) in enumerate(moved)]
+            if made:
+                chs = [(t_ + (eng_off if t_ else 0.0), f"Kapitel {i + 1}") for i, t_ in enumerate(made)]
+            if res.get("own_chapters"):
+                chs = [(t_ + (eng_off if t_ else 0.0), n_) for t_, n_ in res["own_chapters"]]
+                log(f"Kapitel: {len(chs)} nach deinen Angaben.")
+            if not chs:
+                chs.append((0.0, "Anfang"))
+            for n, s_ in enumerate(inserts if not res.get("own_chapters") else [], 1):
+                chs.append((s_["a"] + eng_off, f"{RN(job)} eingefügt #{n} ({(s_['b'] - s_['a']):.1f} s)"))
+                if s_["b"] < res["E_dur"] - 1:
+                    chs.append((s_["b"] + eng_off, f"{AN(job)} weiter (nach #{n})"))
+            chap = os.path.join(tmp, "chapters.txt")
+            O.write_chapters(chap, chs, video_info["duration"])
+        final = os.path.join(tmp, "fertig", f"{stem}.mkv")
+        os.makedirs(os.path.dirname(final), exist_ok=True)
+        meta = dict(job.mkv_ids or ())
+        if job.mkv_title.strip():
+            meta["title"] = job.mkv_title.strip()
+        plan = _join(job, video_info, audio_files, eng_off, final, plan, sub_files, chap, T, meta, leads, tmp, stem, log, warns)
+        T.update(1.0)
+
+    # --- Kontrolle der fertigen Datei, unbenutzte Teile, Ampel ---------------
+    T.begin("verify", "Fertige Datei wird eingelesen")
+    log("Kontrolle der fertigen Datei:")
+    try:
+        fc = _verify_output(job, final, audio_files, video_info, plan, res, segs, log,
+                            lambda f, txt="Fertige Datei wird geprüft": T.update(f, txt), eng_off)
+    except ff.Cancelled:
+        raise
+    except Exception as e:
+        fc = dict(ok=False, lines=[], problems=[f"Kontrolle nicht möglich: {e}"])
+        log(f"  ✗ Kontrolle nicht möglich: {e}")
+    res["final_check"] = fc
+    if not fc["ok"]:
+        warns.append("Kontrolle der fertigen Datei: " + "; ".join(fc["problems"]))
+    T.update(1.0)
+    CK.unused_report(res, segs, AN(job), warns)
+    try:
+        T.update(1.0, "Übergänge werden benotet")
+        new_rel = next((i_ for i_, p_ in enumerate(plan[0]) if p_["new"] == 0), 0) if plan else 0
+        with ThreadPoolExecutor(2) as ex:
+            x_ = ex.submit(ff.read_all_mono, final, new_rel, TN.SR)
+            y_ = ex.submit(ff.read_all_mono, job.en_path, ea["rel"], TN.SR, en_pre(job))
+            res["cuts"] = TN.rate(x_.result(), y_.result(), segs)
+        log(TN.summary(res["cuts"]))
+    except ff.Cancelled:
+        raise
+    except Exception as e:      # noqa: BLE001 – eine Zugabe
+        ff.dbg(f"[Übergänge] nicht benotet: {e}")
+    if job.previews and res.get("dialog"):
+        os.makedirs(prev_dir, exist_ok=True)
+        for n, x_ in enumerate(res["dialog"][:20], 1):
+            f_ = os.path.join(prev_dir, f"Dialog_{n:02d}.wav")
+            if CT.snippet(final, next(i_ for i_, p_ in enumerate(plan[0]) if p_["new"] == 0) if plan else 0, (x_["a"] + x_["b"]) / 2, f_, start=eng_off if video_info else 0.0):
+                x_["wav"] = f_
+    if video_info and job.trim and not job.clip and fc["ok"]:
+        x0, x1 = _foreign_ends(segs, res["E_dur"])
+        if x0 or x1 < res["E_dur"]:
+            T.update(1.0, "Fremder Anfang und Schluss werden abgeschnitten")
+            cut = os.path.join(tmp, "fertig", f"{stem}.zugeschnitten.mkv")
+            at = O.trim(final, cut, x0 + eng_off if x0 else 0.0, x1 + eng_off if x1 < res["E_dur"] else video_info["duration"])
+            os.replace(cut, final)
+            res["trimmed"] = (at, x1)
+            log(f"Zugeschnitten: Der Film beginnt jetzt bei {ff.fmt_time(at, ms=False)} der Referenz" + (f" und endet bei {ff.fmt_time(x1, ms=False)}." if x1 < res["E_dur"] else "."))
+            warns.append(f"Zeitangaben im Bericht zählen ab dem Beginn der Referenz. Die fertige Datei beginnt {ff.fmt_time(at, ms=False)} später.")
+        else:
+            log("Zuschneiden: Die Referenz hat keinen fremden Anfang oder Schluss.")
+    if video_info and job.container == "mp4":
+        T.update(1.0, "Als MP4 speichern")
+        mp4 = os.path.join(tmp, "fertig", f"{stem}.mp4")
+        try:
+            gone = LI.to_mp4(final, mp4)
+            final = mp4
+            if gone:
+                warns.append("MP4 kann nicht alles aufnehmen, weggelassen wurde: " + ", ".join(gone) + ".")
+        except RuntimeError as e:
+            warns.append(f"Als MKV gespeichert, MP4 geht hier nicht: {str(e).splitlines()[0]}")
+    done = [final] if video_info else [a[0] for a in audio_files] + [s_[0] for s_ in sub_files]
+    done = [_deliver(p_, os.path.join(job.out_dir, os.path.basename(p_)), not fc["ok"]) for p_ in done]
+    for p_ in done:
+        if " (neu" in os.path.basename(p_):
+            warns.append(f"Die neue Datei heißt „{os.path.basename(p_)}“: Die vorhandene Datei " +
+                         ("ist gerade geöffnet." if fc["ok"] else "wurde nicht ersetzt, weil die neue bei der Kontrolle auffiel."))
+    final = done[0]
+    if job.release is not None and video_info:
+        rec = RL.record(job, res, segs, plan, ff.probe(final), video_info, de_info, os.path.splitext(os.path.basename(final))[0])
+        tag = rec["audio"][next(i_ for i_, p_ in enumerate(plan[0]) if p_["new"] == 0)]["processing_tag"]
+        if "AI-ADAPT" in rec["release_name"] and tag != "AI-ADAPT":      # der Name darf nur nennen, was wirklich geschah
+            final = _deliver(final, final.replace("AI-ADAPT", tag), False)
+            rec["release_name"] = os.path.splitext(os.path.basename(final))[0]
+        log("NFO und Spurdaten: " + ", ".join(os.path.basename(p_) for p_ in RL.write(final, rec)))
+    sha = ""
+    if job.checksum and not job.clip:
+        for p_ in [final] if video_info else done:
+            sha = LI.checksum(p_, lambda f: T.update(1.0, f"Prüfsumme wird berechnet ({f * 100:.0f} %)"))
+            log("Prüfsumme: " + os.path.basename(sha))
+    log("Fertig: " + (final if video_info else ", ".join(os.path.basename(p_) for p_ in done)))
+    old_prev = os.path.join(job.out_dir, f"{stem}_Hoerproben")
+    if prev_dir:
+        shutil.rmtree(old_prev, ignore_errors=True)
+        if os.path.isdir(prev_dir):
+            shutil.copytree(prev_dir, old_prev, dirs_exist_ok=True)
+        prev_files = [(i_, os.path.join(old_prev, os.path.basename(f_))) for i_, f_ in prev_files]
+        for x_ in res.get("dialog") or []:
+            if x_.get("wav"):
+                x_["wav"] = os.path.join(old_prev, os.path.basename(x_["wav"]))
+
+    # --- Diagnose, Ampel, Bericht ----------------------------------------------
+    warns = warns + [w_ for w_ in dyn if w_ not in warns]
+    res["picture"] = PIC.job_findings(job, pics, en_info, de_info, segs, res["ratio"], (eng_off, da["start_time"] - de_info["start_time"]))
+    res["diagnose"] = DG.findings(job, res, segs, warns, RN(job), AN(job))
+    res["grade"] = _grade(job, final, new_rel, res, log, T) if video_info and "doctor" in T.keys else None
+    if res["grade"] and job.save_project and not from_project:
+        PN.graded(PF.beside(os.path.join(job.out_dir, stem)), res["grade"])
+    res["ampel"] = col, why = DG.light(res["diagnose"])
+    log(f"Ergebnis: {col.upper()} – {why}")
+    if video_info:
+        for x_ in TRR.check(ff.probe(final)):
+            log(f"Spuren: {x_['title']}. {x_['cause']}")
+    res["times"] = T.spent()
+    log("Rechenzeit: " + ", ".join(f"{n_} {s_:.0f} s" for n_, s_ in res["times"][:4] if s_ >= 1))
+    if job.manifest and not job.clip:
+        try:
+            with open(sha, encoding="utf-8") if sha else contextlib.nullcontext() as f_:
+                sum_ = f_.read().split()[0] if f_ else ""
+            log("Manifest: " + os.path.basename(MF.write(final, MF.build(job, final, res, segs, warns, video_info, sum_))))
+        except (OSError, RuntimeError, ValueError, KeyError) as e:
+            warns.append(f"Das Manifest ließ sich nicht schreiben: {e}")
+    rep = os.path.join(job.out_dir, f"{stem}_Bericht.html")
+    res["tech"] = tech
+    jd = asdict(job)
+    jd["deepl_key"] = "***" if job.deepl_key else ""
+    report.write(rep, dict(job=jd, rn=RN(job), an=AN(job), ea=ff.describe_audio(ea), da=ff.describe_audio(da),
+                           fmt=fmt, layout=layout, sr=SR, bitrate=bitrate, res=res, segs=segs, warns=warns,
+                           previews=prev_files, out=final, n_out=n_out, n_forced=n_forced,
+                           secs=time.time() - t_start, report_dir=job.out_dir))
+    ff.remove_tree(tmp)
+    for x_ in DG.lines(res["diagnose"]):
+        log(x_)
+    if warns:
+        log("Alle Einzelhinweise stehen im Bericht.")
+    res["video_used"] = res.get("vE") is not None
+    for k_ in ("FE16", "FG16", "vE", "vG", "bw2", "masks"):    # Speicher freigeben (Warteschlange)
+        res.pop(k_, None)
+    for k_ in ("voice", "level", "spans"):
+        (res.get("lost") or {}).pop(k_, None)
+    return dict(output=final, report=rep, warnings=warns, segments=segs, res=res, SR=SR, ampel=res["ampel"], grade=res.pop("grade", None))

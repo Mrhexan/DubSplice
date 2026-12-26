@@ -15,7 +15,7 @@ import urllib.request as u
 app = os.path.abspath(sys.argv[1])
 mac = sys.platform == "darwin"
 home = os.path.dirname(app) if mac else app
-data = tempfile.mkdtemp(prefix="dubsync_probe_")
+data = tempfile.mkdtemp(prefix="dubsplice_probe_")
 env = dict(os.environ, APPDATA=data)
 cmd = [os.path.join(app, "Contents", "MacOS", "DubSplice")] if mac else [os.path.join(app, "python", "pythonw.exe"), os.path.join(app, "DubSplice.pyw")]
 
@@ -46,12 +46,12 @@ def info(old=None):
 
 
 def api(d, name, body=None):
-    r = u.Request(f"http://127.0.0.1:{d['port']}/api/{name}", None if body is None else json.dumps(body).encode(), {"X-DubSync": d["key"], "Content-Type": "application/json"})
+    r = u.Request(f"http://127.0.0.1:{d['port']}/api/{name}", None if body is None else json.dumps(body).encode(), {"X-DubSplice": d["key"], "Content-Type": "application/json"})
     with u.urlopen(r, timeout=60) as a:
         return json.load(a)
 
 
-spare = os.path.join(tempfile.mkdtemp(prefix="dubsync_probe_"), os.path.basename(app))
+spare = os.path.join(tempfile.mkdtemp(prefix="dubsplice_probe_"), os.path.basename(app))
 shutil.copytree(app, spare, symlinks=True)
 stamp(spare, 2000000000)
 if mac:

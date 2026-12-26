@@ -22,7 +22,7 @@ python3.12 -m venv .venv
 
 Wo was steht, erklärt [agent.md](agent.md). Warum etwas so ist, steht in [decision.md](decision.md).
 
-- Oberfläche, Meldungen und Kommentare sind deutsch. Neue Texte der Oberfläche und Meldungen des Programms brauchen eine Zeile in `dubsync/web/en.json`, was fehlt, zeigt `python tools/texte.py --offen`.
+- Oberfläche, Meldungen und Kommentare sind deutsch. Neue Texte der Oberfläche und Meldungen des Programms brauchen eine Zeile in `dubsplice/web/en.json`, was fehlt, zeigt `python tools/texte.py --offen`.
 - Jeder behobene Fehler bekommt einen Test, der ohne die Änderung fehlschlägt.
 - Testfilme werden im Test erzeugt, nie mitgeliefert.
 - Was der Browser kann, kann auch die Kommandozeile, und umgekehrt.
@@ -35,6 +35,6 @@ Wo was steht, erklärt [agent.md](agent.md). Warum etwas so ist, steht in [decis
 - Einen Film mit einem Format prüfen, das in der [Qualitätsseite](QUALITAET.md) als ungeprüft steht (4K, HDR, DTS-HD, TrueHD)
 - Die Oberfläche unter Windows oder Linux von Hand durchgehen
 - Eine unverständliche Meldung verbessern
-- Die Projektdatei `.dubsync.json` beschreiben
+- Die Projektdatei `.dubsplice.json` beschreiben
 
 Beiträge stehen wie das ganze Programm unter der GPL 3.

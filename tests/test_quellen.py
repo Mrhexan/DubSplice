@@ -8,7 +8,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import SR, Fall, ffmpeg, film, job, movie, run, write
-from dubsync import azimuth as AZ, bluray as BR, cutreport as CR, dvd, ff, output as O, parts as PA, pitch as PT, quality as QL, texts as TX, transcript as TS, webapp as WA
+from dubsplice import azimuth as AZ, bluray as BR, cutreport as CR, dvd, ff, output as O, parts as PA, pitch as PT, quality as QL, texts as TX, transcript as TS, webapp as WA
 
 
 def tune(dur=120, seed=1, sr=8000, hold=2):
@@ -202,7 +202,7 @@ class Schrift(Fall):
     def test_schnittbericht(self):
         en, de = film(5)
         a = movie(self.path("a.mkv"), en, 4)
-        p = self.path("x.dubsync.json")
+        p = self.path("x.dubsplice.json")
         with open(p, "w", encoding="utf-8") as f:
             json.dump(dict(job=dict(en_path=a, de_path=a, en_track=0, de_track=0), ratio=[1, 1], E_dur=150.0, G_dur=150.0,
                            segs=[dict(src="de", a=0.0, b=50.0, d=0.0), dict(src="en", a=50.0, b=62.0), dict(src="de", a=62.0, b=100.0, d=0.0), dict(src="de", a=100.0, b=130.0, d=20.0)]), f)

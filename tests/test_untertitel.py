@@ -6,7 +6,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import Fall, ffmpeg, film, job, movie, run, write
-from dubsync import control as CT, ff, subsync as SS
+from dubsplice import control as CT, ff, subsync as SS
 
 
 def words_sup(path, cues):
@@ -98,7 +98,7 @@ class Bilder(Fall):
         with open(self.path("k.txt"), "w", encoding="utf-8") as f:
             f.write(";FFMETADATA1\n" + "".join(f"[CHAPTER]\nTIMEBASE=1/1\nSTART={x}\nEND={y}\ntitle={n}\n" for x, y, n in ((0, 62, "Anfang"), (62, 150, "Mitte"))))
         ffmpeg("-copyts", "-i", b, "-i", self.path("u.sup"), "-i", self.path("k.txt"), "-map", "0", "-map", "1", "-map_chapters", "2", "-c", "copy", "-metadata:s:s:0", "language=ger", self.path("de.mkv"))
-        with mock.patch("dubsync.ocr.engine", return_value="nachgebildet"), mock.patch("dubsync.ocr.read", side_effect=lambda images, *k, **kw: ["Eins", "Zwei"][:len(images)]):
+        with mock.patch("dubsplice.ocr.engine", return_value="nachgebildet"), mock.patch("dubsplice.ocr.read", side_effect=lambda images, *k, **kw: ["Eins", "Zwei"][:len(images)]):
             r, log = run(job(a, self.path("de.mkv"), self.path("o"), mux_mkv=True, video_match=False, adj_subs_mode="track", adj_subs_track=0, subs_text=True, save_project=False))
         i = ff.probe(r["output"])
         self.assertEqual(sorted((s["codec"], s["lang"]) for s in i["subs"]), [("hdmv_pgs_subtitle", "ger"), ("subrip", "ger")], log[-30:])
@@ -161,7 +161,7 @@ class BildUntertitel(Fall):
 
     def test_bilder_zeiten_und_text(self):
         """Blu-ray- und DVD-Untertitel: Zeiten stimmen, die Schrift ist schwarz auf weiß, und wo es eine Texterkennung gibt, stimmt der Text."""
-        from dubsync import ocr as OC
+        from dubsplice import ocr as OC
         try:
             import av                                                       # noqa: F401
         except ImportError:
@@ -185,7 +185,7 @@ class BildUntertitel(Fall):
                     self.assertIn(t, text, path)
 
     def test_ordnen(self):
-        from dubsync import ocr as OC
+        from dubsplice import ocr as OC
         # DVD: zeigen bei 0, löschen nach 176 Schritten zu 1024/90000 s
         d = struct.pack(">HHHH", 16, 4, 0, 10) + b"\x01\xff" + struct.pack(">HH", 176, 10) + b"\x02\xff"
         self.assertAlmostEqual(OC._spu_end(d), 2.0, delta=0.01)
@@ -194,7 +194,7 @@ class BildUntertitel(Fall):
         self.assertEqual(OC.join([(1, 2, "a"), (2.05, 3, "a"), (3, 5, "b"), (4, 6, ""), (4.5, 6, "c")]), [(1, 3, "a"), (3, 4.5, "b"), (4.5, 6, "c")])
 
     def test_ohne_bilder(self):
-        from dubsync import ocr as OC
+        from dubsplice import ocr as OC
         with self.assertRaisesRegex(ValueError, "keine Bild-Untertitel"):
             OC.convert(write(self.path("a.flac"), np.zeros(48000)))
 

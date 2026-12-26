@@ -3,7 +3,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import SR, Fall, ffmpeg, film, write
-from dubsync import control as CT, doctor as DO, ff
+from dubsplice import control as CT, doctor as DO, ff
 
 HZ = CT.HZ
 
@@ -59,7 +59,7 @@ class Doctor(Fall):
         got = []
         for src in (None, "de", "en"):
             if src:
-                with open(path[:-4] + ".dubsync.json", "w", encoding="utf-8") as f:
+                with open(path[:-4] + ".dubsplice.json", "w", encoding="utf-8") as f:
                     json.dump(dict(E_dur=len(x) / SR, segs=[dict(src="de", a=0, b=50), dict(src=src, a=50, b=110), dict(src="de", a=110, b=len(x) / SR)]), f)
             r = self.check(path)
             got.append((points(r) == 100, any("schon in der anderen Fassung" in i["title"] for i in r["items"]), any("mitsamt" in i["title"] for i in r["items"])))

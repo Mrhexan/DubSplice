@@ -3,7 +3,7 @@ from unittest import main
 
 import numpy as np
 from hilfe import SR, Fall, ff, film, job, run, write
-from dubsync import match as MA
+from dubsplice import match as MA
 
 
 def tilt(x, db_at_8k):
@@ -62,7 +62,7 @@ class Klang(Fall):
 
     def test_hoehen_vom_original(self):
         """Der Synchronspur fehlt alles oberhalb von 5 kHz. An Stellen ohne Sprache kommt es vom Original dazu, in Dialogen und bei fremdem Ton nicht."""
-        from dubsync import air as AI, control as CT
+        from dubsplice import air as AI, control as CT
         rng, n = np.random.default_rng(12), 60 * SR
         beat = np.repeat(rng.uniform(0.02, 1.0, 60 * 5), SR // 5)[:n]
         ref = (rng.normal(0, 0.1, n) * beat).astype(np.float32)
@@ -98,7 +98,7 @@ class Klang(Fall):
 
     def test_entrauschen_macht_keine_loecher(self):
         """Eine leise, aber hörbare Stelle bleibt als Grund stehen, lautes Rauschen sinkt weiter deutlich."""
-        from dubsync import restore as RS
+        from dubsplice import restore as RS
         rng = np.random.default_rng(13)
         db = lambda x: 20 * np.log10(np.sqrt((x ** 2).mean()) + 1e-12)
         x = rng.normal(0, 10 ** (-60 / 20), (30 * SR, 1)).astype(np.float32)
@@ -114,11 +114,11 @@ class Klang(Fall):
         import json
         import wave
         from unittest import mock
-        from dubsync import refill as RF, soundlab as SL
+        from dubsplice import refill as RF, soundlab as SL
         en, de = film(5)
         dumpf = tilt(de, -9) + np.random.default_rng(3).normal(0, 2e-3, len(de)).astype(np.float32)
         a, b = write(self.path("en.flac"), en), write(self.path("de.flac"), dumpf)
-        with open(self.path("film.dubsync.json"), "w", encoding="utf-8") as f:
+        with open(self.path("film.dubsplice.json"), "w", encoding="utf-8") as f:
             json.dump(dict(job=dict(en_path=a, de_path=b, en_track=0, de_track=0, out_dir=self.dir, ref_lang="en", adj_lang="de"), ratio=[1, 1], E_dur=150.0, G_dur=150.0,
                            segs=[dict(src="de", a=0.0, b=100.0, d=0.0, gain=0.0), dict(src="en", a=100.0, b=150.0, d=0.0, gain=0.0)]), f)
         out = self.path("film.mkv")
@@ -148,7 +148,7 @@ class Klang(Fall):
         from unittest import mock
         en, de = film(5)
         a, b = write(self.path("en.flac"), en), write(self.path("de.flac"), de)
-        from dubsync import cutlist as CL
+        from dubsplice import cutlist as CL
         seen = []
 
         def rooms(segs, res):

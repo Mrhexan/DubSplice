@@ -6,7 +6,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import Fall, ffmpeg, film, SR, write
-from dubsync import advice as AD, stock as S, webapp as WA
+from dubsplice import advice as AD, stock as S, webapp as WA
 
 
 class Bestand(Fall):
@@ -165,7 +165,7 @@ class Bestand(Fall):
     def test_titel_aus_den_imdb_listen(self):
         """Zwei Dateien mit ganz verschiedenen Namen sind laut Liste derselbe Film."""
         import gzip
-        from dubsync import imdb
+        from dubsplice import imdb
         os.makedirs(self.path("imdb"))
 
         def tsv(name, head, rows):
@@ -230,7 +230,7 @@ class Auswerten(Fall):
             c.execute("insert into same values(?, ?, 'Ton', ?, 60, 1.0)", (a, b, hit))
 
     def past(self, **e):
-        from dubsync import store as ST
+        from dubsplice import store as ST
         d = dict(id=str(len(ST._read("verlauf.json"))), time=time.time() - 1e8, report="", project="", ref="r", adj="d", ref_lang="en", adj_lang="de", dur=5400.0, light="grün", why="", secs=1, segs=[], diag=[], hints=[], grade=None, sources=[])
         ST._write("verlauf.json", [dict(d, **e)] + ST._read("verlauf.json"))
 
@@ -279,7 +279,7 @@ class Auswerten(Fall):
         long_, good = self.put("Lang.mkv", ["en"], dur=5700.0), self.put("Gut.avi", ["de"])
         for a, b in (("Ref.mkv", "Dub.avi"), ("Lang.mkv", "Dub.avi"), ("Ref.mkv", "Gut.avi")):
             self.same(a, b)
-        from dubsync import quality as QL
+        from dubsplice import quality as QL
         with mock.patch.object(AD.ff, "probe", return_value=dict(duration=5400.0)), mock.patch.object(QL, "measure", lambda p, k=0: p), mock.patch.object(QL, "judge", lambda p: dict(points=90 if p == good else 60)):
             a, b = AD.better(job(ref, dub, self.dir))
         self.assertIn("0:05:00 längere Fassung", a)

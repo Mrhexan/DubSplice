@@ -1,4 +1,4 @@
-<h1><picture><source media="(prefers-color-scheme: dark)" srcset="dubsync/res/logo_dunkel.svg"><img src="dubsync/res/logo_hell.svg" width="340" alt="DubSplice"></picture></h1>
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="dubsplice/res/logo_dunkel.svg"><img src="dubsplice/res/logo_hell.svg" width="340" alt="DubSplice"></picture></h1>
 
 **Setzt die Tonspur einer Filmfassung passend auf das Bild einer anderen.**
 
@@ -91,19 +91,19 @@ Beispiele für die Kommandozeile:
 
 ```bash
 # Film anpassen, Tonspuren „Deutsch“ und „Englisch“ nennen
-.venv/bin/python -m dubsync --en film.mkv --de alt.avi --out Zielordner --not-tv --track-names german
+.venv/bin/python -m dubsplice --en film.mkv --de alt.avi --out Zielordner --not-tv --track-names german
 
 # erst 30 Sekunden zur Probe
-.venv/bin/python -m dubsync --en film.mkv --de alt.avi --out Zielordner --clip 12:30
+.venv/bin/python -m dubsplice --en film.mkv --de alt.avi --out Zielordner --clip 12:30
 
 # fertigen Film prüfen
-.venv/bin/python -m dubsync --doctor fertig.mkv
+.venv/bin/python -m dubsplice --doctor fertig.mkv
 
 # Welche Tonspur ist die beste?
-.venv/bin/python -m dubsync --rate alt.avi andere.mkv
+.venv/bin/python -m dubsplice --rate alt.avi andere.mkv
 
 # Ist das derselbe Film?
-.venv/bin/python -m dubsync --check-pair film.mkv alt.avi
+.venv/bin/python -m dubsplice --check-pair film.mkv alt.avi
 ```
 
 `--not-tv` heißt: Die anzupassende Fassung ist keine TV-Aufnahme. Alle Schalter zeigt `--help`.

@@ -1,0 +1,756 @@
+"""Lange Fassung zusammensetzen: Szenen, die es nur in der anzupassenden Fassung gibt, samt Bild und Ton in den fertigen Film einsetzen.
+
+Grundlage ist die Projektdatei eines fertigen Films. Der Ton der eingesetzten Szenen kommt aus der anzupassenden Fassung, auch auf der Originalspur, denn
+im Original gibt es sie nicht. Das Bild wird an Größe, Ausschnitt, Bildrate und Farben der Referenz angeglichen und der ganze Film neu kodiert."""
+import gc
+import json
+import os
+import re
+import subprocess
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from fractions import Fraction
+from types import SimpleNamespace
+
+import numpy as np
+
+from . import ff, projectfile as PF, translate as TR, video as VID
+from .jobs import de_pre
+
+LEAST = 1.0             # s: Kürzeres einzusetzen lohnt nicht
+JOIN = 0.6              # s: so nah müssen Stück und Lücke aneinanderstoßen
+
+
+def load(project):
+    """Projektdatei, fertiger Film daneben und die anzupassende Fassung: dict"""
+    with open(project, encoding="utf-8") as f:
+        data = json.load(f)
+    j, film, adj = data["job"], PF.stem(project) + ".mkv", data["job"]["de_path"]
+    for x, what in ((film, "Der fertige Film"), (adj, "Die anzupassende Fassung")):
+        if not os.path.isfile(x):
+            raise ValueError(f"{what} {os.path.basename(x)} liegt nicht mehr dort.")
+    ie, ig = ff.probe(film), ff.probe(adj)
+    if not ie["video"] or not ig["video"]:
+        raise ValueError("Beide Fassungen brauchen ein Bild.")
+    if not ie["audio"] or data.get("patched"):
+        raise ValueError("Mit dieser Aufnahme geht das nicht: Ihr fehlt laufend Ton.")
+    return dict(data=data, job=j, ref=film, adj=adj, ie=ie, ig=ig, r=data["ratio"][0] / data["ratio"][1], oe=ie["audio"][0]["start_time"] - ie["start_time"],
+                og=ig["audio"][j["de_track"]]["start_time"] - ig["start_time"])
+
+
+def scenes(p, say=lambda f, t="": None, least=LEAST):
+    """Welche Szenen gibt es nur in der anzupassenden Fassung, und wo genau setzen sie ein?
+    Rückgabe: [dict(at, u, v, shift, sure)], at = Zeit der Referenz, u..v = Zeit der anzupassenden Tonspur (im Tempo der Referenz), shift = Bild gegen Ton."""
+    fe = VID.fingerprints(p["ref"], p["ie"], lambda f: say(0.5 * f, "Bild der Referenz wird gelesen"))
+    fg = VID.fingerprints(p["adj"], p["ig"], lambda f: say(0.5 + 0.4 * f, "Bild der anderen Fassung wird gelesen"))
+    vE, vG = VID.VideoTrack(fe, p["oe"], 1), VID.VideoTrack(fg, p["og"], p["r"])
+    segs = [dict(s) for s in p["data"]["segs"]]
+    de = [s for s in segs if s["src"] == "de" and not s.get("room") and s["b"] - s["a"] > 0.2]
+    if not de:
+        return [], vE, vG
+    # Fester Abstand Bild − Ton der anzupassenden Datei, aus den langen Stücken
+    off = []
+    for s in sorted(de, key=lambda s: s["a"] - s["b"])[:40]:
+        d, c = VID._fit(vE, vG, s["a"] + 0.5, min(s["b"] - 0.5, s["a"] + 60), s["d"], span=0.24)
+        if c > 0.3:
+            off.append(d - s["d"])
+    shift = float(np.median(off)) if len(off) >= 3 else 0.0
+    vG.shift(-shift)                                        # ab hier gilt der Versatz des Tons auch für das Bild
+
+    def local(*ks):
+        """Alte Bänder verschieben Bild gegen Ton stellenweise: der Abstand in den Stücken direkt neben der Szene"""
+        got = []
+        for k, end in ks:
+            s = de[k]
+            a, b = (max(s["a"] + 0.2, s["b"] - 25), s["b"] - 0.2) if end else (s["a"] + 0.2, min(s["b"] - 0.2, s["a"] + 25))
+            if b - a >= 2.5:
+                d, c = VID._fit(vE, vG, a, b, s["d"], span=0.36)
+                if c > 0.4:
+                    got.append(d - s["d"])
+        return shift + (float(np.mean(got)) if got else 0.0)
+
+    def edge(k):
+        """Bildgenauer Schnitt der Referenz zwischen den Stücken k und k + 1 (nach dem Ton)"""
+        L, R = de[k], de[k + 1]
+        t = L["b"] if R["a"] - L["b"] < JOIN else None
+        if t is None:
+            return None
+        got = VID.locate_cut(vE, vG, t, L["d"], R["d"], 0.0, win=min(3.0, 0.45 * max(1.2, min(L["b"] - L["a"], R["b"] - R["a"]) * 2)))
+        return (got[0], got[1], got[2]) if got and got[1] >= 0.15 else (t, 0.0, False)
+    order = sorted(range(len(de)), key=lambda k: de[k]["a"] + de[k]["d"])
+    out, last = [], None
+    end = float("-inf")
+    for k in order:
+        s = de[k]
+        a, b = s["a"] + s["d"], s["b"] + s["d"]
+        if last is not None and a - end >= least:
+            P = de[last]
+            after = edge(last) if last + 1 < len(de) else None             # wo die Szene davor in der Referenz aufhört
+            before = edge(k - 1) if k > 0 else None                         # wo die danach anfängt
+            tp, tn = after[0] if after else P["b"], before[0] if before else s["a"]
+            u, v = tp + P["d"], tn + s["d"]
+            if v - u >= least:
+                out.append(dict(at=float(tp), u=float(u), v=float(v), shift=local((last, True), (k, False)), sure=bool(after and before and after[1] >= 0.15 and before[1] >= 0.15), straight=k == last + 1, snapped=bool(after and after[2])))
+        if b > end:
+            end, last = b, k
+    return sorted(out, key=lambda x: (x["at"], x["u"])), vE, vG
+
+
+# ---------------------------------------------------------------------------- Bild angleichen
+SMALL = (96, 72)
+
+
+def _frame(path, t, w, h, deint=True):
+    """Ein Bild als YUV 4:4:4, float32[3, h, w], oder None"""
+    p = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{max(0.0, t):.3f}", "-i", path, "-map", "0:V:0", "-frames:v", "1", "-vf", ("yadif=deint=interlaced," if deint else "") +
+                        f"scale={w}:{h}:flags=area,format=yuv444p", "-f", "rawvideo", "pipe:1"], capture_output=True, check=False, **ff._POPEN_KW)
+    x = np.frombuffer(p.stdout, np.uint8)
+    return x.reshape(3, h, w).astype(np.float32) if len(x) == 3 * w * h else None
+
+
+def pairs(p, xs, near=6):
+    """Bildpaare (Referenz, andere Fassung) rund um jede Einsatzstelle, dort wo beide dasselbe zeigen: [(Nummer der Stelle, a, b)]"""
+    de = [s for s in p["data"]["segs"] if s["src"] == "de" and s["b"] - s["a"] > 1.5]
+    want = []
+    for n, x in enumerate(xs):
+        ts = [(abs(t - x["at"]), t, s["d"] + x["shift"]) for s in de if s["a"] < x["at"] + 40 and s["b"] > x["at"] - 40 for t in np.arange(s["a"] + 0.6, s["b"] - 0.6, 1.7)]
+        want += [(n, t, d) for _, t, d in sorted(ts)[:near]]
+
+    def get(w):
+        n, t, d = w
+        a, b = _frame(p["ref"], t + p["oe"], *SMALL), _frame(p["adj"], (t + d) / p["r"] + p["og"], *SMALL)
+        return None if a is None or b is None else (n, a, b)
+    with ThreadPoolExecutor(8) as ex:
+        return [x for x in ex.map(get, want) if x]
+
+
+def _warp(b, box):
+    """Bild(er) [..., h, w] auf den Ausschnitt box = (x0, y0, Breite, Höhe; 0..1) bringen, außerhalb NaN"""
+    h, w = b.shape[-2:]
+    x = (box[0] + (np.arange(w) + 0.5) / w * box[2]) * w - 0.5
+    y = (box[1] + (np.arange(h) + 0.5) / h * box[3]) * h - 0.5
+    i, j = np.clip(np.floor(x).astype(int), 0, w - 2), np.clip(np.floor(y).astype(int), 0, h - 2)
+    fx, fy = np.clip(x - i, 0, 1), np.clip(y - j, 0, 1)[:, None]
+    g = lambda jj, ii: b[..., jj[:, None], ii[None, :]]
+    out = (g(j, i) * (1 - fx) + g(j, i + 1) * fx) * (1 - fy) + (g(j + 1, i) * (1 - fx) + g(j + 1, i + 1) * fx) * fy
+    out[..., :, (x < -0.5) | (x > w - 0.5)] = np.nan
+    out[..., (y < -0.5) | (y > h - 0.5), :] = np.nan
+    return out
+
+
+def _like(A, B, box):
+    """Ähnlichkeit der Helligkeit im Mittel über alle Paare (Korrelation je Bild)"""
+    W = _warp(B, box)
+    ok = np.isfinite(W[0])
+    if ok.mean() < 0.55:
+        return -1.0
+    a, w = A[:, ok], W[:, ok]
+    a, w = a - a.mean(1, keepdims=True), w - w.mean(1, keepdims=True)
+    return float(np.median((a * w).sum(1) / np.sqrt((a ** 2).sum(1) * (w ** 2).sum(1) + 1e-6)))
+
+
+def framing(got):
+    """Welcher Ausschnitt der anderen Fassung zeigt dasselbe wie das Referenzbild? ((x0, y0, Breite, Höhe) als Anteil 0..1, Ähnlichkeit)"""
+    pick = [x for x in got if x[1][0].std() > 12][::max(1, len(got) // 60)]
+    A, B = np.stack([x[1][0] for x in pick]), np.stack([x[2][0] for x in pick])
+    best = (max((_like(A, B, (0.5 - w / 2 + x, 0.5 - h / 2 + y, w, h)), (0.5 - w / 2 + x, 0.5 - h / 2 + y, w, h)) for w in np.arange(0.8, 1.21, 0.1) for h in np.arange(0.7, 1.31, 0.1)
+                 for x in (-0.05, 0, 0.05) for y in (-0.06, 0, 0.06)))
+    step = 0.04
+    while step > 0.0012:
+        moved = False
+        for k in range(4):
+            for q in (-step, step):
+                box = list(best[1])
+                box[k] += q
+                if k >= 2:
+                    box[k - 2] -= q / 2                 # um die Mitte wachsen
+                v = _like(A, B, tuple(box))
+                if v > best[0] + 1e-5:
+                    best, moved = (v, tuple(box)), True
+        if not moved:
+            step /= 2
+    return best[1], best[0]
+
+
+def colours(got, box, n):
+    """Je Einsatzstelle 3 x 4 Zahlen: Y, U und V der Referenz als Mischung von Y, U, V der anderen Fassung und einer Zugabe. Gelernt an den Bildern
+    ringsum, mit Rückhalt am ganzen Film: Bandfarben schwanken von Szene zu Szene, und der Farbton ist oft verdreht."""
+    sums = {}
+    for k, a, b in got:
+        w = _warp(b, box)
+        ok = np.isfinite(w[0])
+        x, y = w[:, ok], a[:, ok]
+        if np.corrcoef(x[0], y[0])[0, 1] < 0.8:                     # zeigt doch nicht dasselbe
+            continue
+        x = np.stack([x[0], x[1] - 128, x[2] - 128, np.full(x.shape[1], 50.0)])
+        y = np.stack([y[0], y[1] - 128, y[2] - 128])
+        q = sums.setdefault(k, [np.zeros((4, 4)), np.zeros((4, 3)), 0])
+        q[0] += x @ x.T / x.shape[1]
+        q[1] += x @ y.T / x.shape[1]
+        q[2] += 1
+
+    def fit(XX, XY, m, to):
+        """Ausgleichsrechnung, die ohne deutlichen Grund bei to bleibt"""
+        out, keep = np.zeros((3, 4)), np.diag([60.0, 25.0, 25.0, 60.0])
+        for c, use in enumerate(([0, 3], [1, 2, 3], [1, 2, 3])):    # Helligkeit und Farbe nicht vermischen
+            i = np.ix_(use, use)
+            out[c, use] = np.linalg.solve(XX[i] / m + keep[i], XY[use, c] / m + keep[i] @ to[c, use])
+        return out
+    same = np.hstack([np.eye(3), np.zeros((3, 1))])
+    if not sums:
+        return [same] * n
+    whole = fit(sum(q[0] for q in sums.values()), sum(q[1] for q in sums.values()), sum(q[2] for q in sums.values()), same)
+    return [fit(*sums[k], whole) if k in sums and sums[k][2] >= 2 else whole for k in range(n)]
+
+
+def _paint(b, w, h, C):
+    """Bild (yuv420p, Bytes) umfärben"""
+    x = np.frombuffer(b, np.uint8)
+    q = w * h // 4
+    y, u, v = x[:w * h], x[w * h:w * h + q].astype(np.float32) - 128, x[w * h + q:].astype(np.float32) - 128
+    lut = np.clip(np.arange(256) * C[0, 0] + 50 * C[0, 3], 16, 235).round().astype(np.uint8)
+    f = lambda c: np.clip(u * C[c, 1] + v * C[c, 2] + 50 * C[c, 3] + 128, 16, 240).round().astype(np.uint8).tobytes()
+    return lut[y].tobytes() + f(1) + f(2)
+
+
+# ---------------------------------------------------------------------------- Zusammensetzen
+SR = 48000
+SOFT = 0.012            # s: so weich gehen die Tonstücke ineinander über
+CRF = 17
+
+
+def _rate(v):
+    try:
+        a, b = (int(x) for x in str(v.get("fps") or "0/1").split("/"))
+        return Fraction(a, b)
+    except (ValueError, ZeroDivisionError):
+        return Fraction(0)
+
+
+def _nature(path, dur, v):
+    """Wie das Bild wirklich gespeichert ist: (Bilder je Sekunde, verkämmt). Die Angabe in der Datei stimmt bei DVDs oft nicht"""
+    at = max(0.0, min(dur * 0.4, dur - 25))
+    r = ff.run([ff.FFPROBE, "-v", "error", "-select_streams", "V:0", "-read_intervals", f"{at:.1f}%+20", "-show_entries", "packet=pts_time", "-of", "csv=p=0", path], check=False)
+    t = sorted(float(x) for x in re.findall(r"^\d+\.\d+", r.stdout, re.M))
+    rate = (len(t) - 1) / (t[-1] - t[0]) if len(t) > 50 and t[-1] > t[0] else float(_rate(v))
+    p = ff.run([ff.FFMPEG, "-v", "info", "-nostdin", "-ss", f"{at:.1f}", "-t", "20", "-i", path, "-map", "0:V:0", "-vf", "idet", "-f", "null", "-"], check=False)
+    n = [int(x) for x in re.findall(r"Multi frame detection: TFF:\s*(\d+) BFF:\s*(\d+) Progressive:\s*(\d+)", p.stderr)[-1]] if "Multi frame" in p.stderr else [0, 0, 1]
+    return rate, n[0] + n[1] > 0.05 * max(1, sum(n))
+
+
+def looks(p):
+    """Wie das Bild beider Fassungen zu lesen ist: dict(fps, ref, adj = Filter)"""
+    v = p["ie"]["video"][0]
+    rate, woven = _nature(p["ref"], p["ie"]["duration"], v)
+    fps = min((Fraction(24000, 1001), Fraction(24), Fraction(25), Fraction(30000, 1001), Fraction(30), Fraction(50), Fraction(60000, 1001)), key=lambda x: abs(float(x) - rate))
+    if abs(float(fps) - rate) > 0.02 * rate:
+        fps = _rate(v) if 10 < float(_rate(v)) < 121 else Fraction(24000, 1001)
+    ref = ""
+    if woven and abs(rate - 30000 / 1001) < 0.1 and abs(p["r"] - 25025 / 24000) < 0.002:
+        fps, ref = Fraction(24000, 1001), "fieldmatch=order=auto:combmatch=full,yadif=deint=interlaced,decimate,"        # 3:2-Pulldown rückgängig machen
+    elif woven:
+        ref = "bwdif=mode=send_frame:deint=interlaced,"
+    adj = "fieldmatch=order=auto:combmatch=full,yadif=deint=interlaced," if _nature(p["adj"], p["ig"]["duration"], p["ig"]["video"][0])[1] else ""
+    ff.dbg(f"[Lange Fassung] Referenz {rate:.3f} Bilder/s, {'verkämmt' if woven else 'Vollbilder'}, Ausgabe {float(fps):.3f}; andere Fassung {'verkämmt' if adj else 'Vollbilder'}")
+    return dict(fps=fps, ref=ref, adj=adj)
+
+
+def _cut_near(path, t, flt, back=0.17, ahead=0.17, take="best"):
+    """Den Kameraschnitt nahe t bildgenau finden: Dateizeit des ersten neuen Bildes, sonst None.
+    take: der deutlichste (best), der erste (first) oder der letzte (last): Sonst blitzen am Rand ein, zwei Bilder der Nachbarszene auf."""
+    a = max(0.0, t - 0.7)
+    p = subprocess.run([ff.FFMPEG, "-v", "info", "-nostdin", "-ss", f"{a:.4f}", "-t", "1.5", "-i", path, "-map", "0:V:0", "-vf", f"{flt}scale=48:36:flags=area,format=gray,showinfo", "-fps_mode", "passthrough",
+                        "-f", "rawvideo", "pipe:1"], capture_output=True, check=False, **ff._POPEN_KW)
+    x = np.frombuffer(p.stdout, np.uint8)
+    x = x[:len(x) // 1728 * 1728].reshape(-1, 1728).astype(np.float32)
+    at = np.array([float(v) for v in re.findall(r"pts_time:(-?[\d.]+)", p.stderr.decode("utf-8", "replace"))]) + a
+    if len(x) < 8 or len(at) != len(x):
+        return None
+    d, at = np.abs(np.diff(x, axis=0)).mean(1), at[1:]
+    ok = np.flatnonzero((at >= t - back) & (at <= t + ahead) & (d > 3) & (d > 3 * (np.median(d) + 0.5)))
+    if not len(ok):
+        return None
+    ok = [i for i in ok if d[i] > 0.4 * d[ok].max()]
+    return float(at[{"best": max(ok, key=lambda i: d[i]), "first": ok[0], "last": ok[-1]}[take]])
+
+
+def refine(p, xs, look):
+    """Einsatzstelle, Anfang und Ende jeder Szene auf das Bild genau: ergänzt cut (Referenz), p0 und p1 (Dateizeit der anderen Fassung)"""
+    late, late_adj = (max(0.0, (i["video"][0].get("start_time") or i["start_time"]) - i["start_time"]) for i in (p["ie"], p["ig"]))
+
+    def one(x):
+        x = dict(x, at=x["at"] - late, u=x["u"] - late, v=x["v"] - late)
+        f0, f1 = ((x[k] + x["shift"] + late) / p["r"] + p["og"] - late_adj for k in ("u", "v"))
+        t = _cut_near(p["ref"], x["at"] + p["oe"], look["ref"])
+        a = _cut_near(p["adj"], f0, look["adj"], ahead=0.25, take="last")
+        b = _cut_near(p["adj"], f1, look["adj"], back=0.25, take="first")
+        p0, p1 = f0 if a is None else a, f1 if b is None else b
+        sound = lambda f: (f - p["og"] + late_adj) * p["r"] - x["shift"] - late               # der Ton gehört genau zu diesem Bild
+        return dict(x, cut=x["at"] if t is None else t - p["oe"], p0=p0, p1=p1, u=sound(p0), v=sound(p1), exact=sum(v is not None for v in (t, a, b)))
+    with ThreadPoolExecutor(6) as ex:
+        return list(ex.map(one, xs))
+
+
+def timeline(xs, dur, fps):
+    """Ablauf der langen Fassung: [dict(kind, a, b, n0, n1, x)] – Bilder n0..n1 des Ergebnisses"""
+    out, pos, n = [], 0.0, 0
+
+    def add(kind, a, b, x=None, secs=None):
+        nonlocal n
+        k = int(round((b - a if secs is None else secs) * float(fps)))
+        if k > 0:
+            out.append(dict(kind=kind, a=a, b=b, n0=n, n1=n + k, x=x))
+            n += k
+    for k, x in enumerate(xs):
+        if x["cut"] > pos:
+            add("ref", pos, x["cut"])
+            pos = x["cut"]
+        add("adj", x["u"], x["v"], k)
+    add("ref", pos, dur)
+    return out
+
+
+def reel(xs, dur, fps, around):
+    """Nur die zusätzlichen Szenen hintereinander, mit so vielen Sekunden Film davor und danach. Wie timeline"""
+    out, n = [], 0
+    for k, x in enumerate(xs):
+        for kind, a, b in (("ref", max(0.0, x["cut"] - around), x["cut"]), ("adj", x["u"], x["v"]), ("ref", x["cut"], min(dur, x["cut"] + around))):
+            m = int(round((b - a) * float(fps)))
+            if m > 0:
+                out.append(dict(kind=kind, a=a, b=b, n0=n, n1=n + m, x=k if kind == "adj" else None, scene=k))
+                n += m
+    return out
+
+
+def _video(p, line, xs, look, box, cols, out, say):
+    fps = look["fps"]
+    v = p["ie"]["video"][0]
+    w, h = v["width"] // 2 * 2, v["height"] // 2 * 2
+    sar = ff.run([ff.FFPROBE, "-v", "error", "-select_streams", "V:0", "-show_entries", "stream=sample_aspect_ratio", "-of", "csv=p=0", p["ref"]], check=False).stdout.strip().strip(",").replace(":", "/")
+    sar = sar if re.fullmatch(r"[1-9]\d*/[1-9]\d*", sar) else "1/1"
+    size, total = w * h * 3 // 2, line[-1]["n1"]
+    x0, y0 = max(0.0, box[0]), max(0.0, box[1])
+    x1, y1 = min(1.0, box[0] + box[2]), min(1.0, box[1] + box[3])
+
+    half = 0.4 / float(fps)
+    calm = (p["ig"]["video"][0].get("height") or 0) <= 576          # Bandaufnahmen rauschen: mild beruhigen und nachschärfen, damit der Wechsel weniger auffällt
+
+    def start(s):
+        """Leser für ein Stück: genau die Bilder von seinem Anfang bis vor den nächsten Schnitt"""
+        if s["kind"] == "ref":
+            path, t0, t1, flt, slow, crop = p["ref"], s["a"] + p["oe"], s["b"] + p["oe"], look["ref"], 1.0, ""
+        else:
+            x = xs[s["x"]]
+            path, t0, t1, flt, slow = p["adj"], x["p0"], x["p1"], look["adj"], p["r"]
+            crop = f"crop=iw*{x1 - x0:.5f}:ih*{y1 - y0:.5f}:iw*{x0:.5f}:ih*{y0:.5f}:exact=1,"
+            if calm:
+                crop = "hqdn3d=2.5:2.5:5:5," + crop
+        lead = min(t0, 0.5)
+        # Nach der Zeit verteilen, ab dem ersten Bild gerechnet: Rundungen der DVD schaden dann nicht, und fehlende Bilder verschieben nichts
+        pace = f"setpts=(PTS-STARTPTS)*{slow:.8f},fps=fps={fps}:start_time=0:round=near"
+        vf = f"{flt}trim=start={max(0.0, lead - half / slow):.4f}:end={t1 - t0 + lead - half / slow:.4f},{pace},{crop}scale={w}:{h}:flags=lanczos,{'unsharp=5:5:0.5:3:3:0,' if s['kind'] != 'ref' and calm else ''}format=yuv420p"
+        return subprocess.Popen([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{t0 - lead:.4f}", "-t", f"{t1 - t0 + lead + 1:.3f}", "-i", path, "-map", "0:V:0", "-an", "-sn", "-vf", vf, "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1"],
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=size, **ff._POPEN_KW)
+    enc = subprocess.Popen([ff.FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{w}x{h}", "-r", str(fps), "-i", "pipe:0", "-vf", f"setsar={sar}", "-c:v", "libx264", "-preset", "medium",
+                            "-crf", str(CRF), "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE, stderr=subprocess.PIPE, **ff._POPEN_KW)
+    ahead, done, off = [], 0, 0
+    try:
+        for k, s in enumerate(line):
+            while len(ahead) < 3 and k + len(ahead) < len(line):            # die nächsten Stücke lesen schon voraus
+                ahead.append(start(line[k + len(ahead)]))
+            q, n = ahead[0], 0
+            while len(b := q.stdout.read(size)) == size:
+                enc.stdin.write(_paint(b, w, h, cols[s["x"]]) if s["kind"] != "ref" else b)
+                n += 1
+                if n % 48 == 0:
+                    if ff.CANCEL.is_set():
+                        raise ff.Cancelled()
+                    say(min(1.0, (done + n) / total))
+            ahead.pop(0)
+            q.stdout.close()
+            q.wait()
+            off = max(off, abs(n - (s["n1"] - s["n0"])))
+            if n < 0.9 * (s["n1"] - s["n0"]) - 3:
+                raise RuntimeError(f"Ein Stück Bild ließ sich nicht lesen ({ff.fmt_time(s['a'], ms=False)}).")
+            s.update(n0=done, n1=done + n)                                  # ab hier zählt, was wirklich geschrieben wurde: Der Ton richtet sich danach
+            done += n
+        enc.stdin.close()
+        err = enc.stderr.read().decode("utf-8", "replace")
+        if enc.wait():
+            raise RuntimeError("Das Bild ließ sich nicht schreiben: " + ff.anon(err)[-300:])
+    finally:
+        for q in ahead + [enc]:
+            if q.poll() is None:
+                ff.kill(q)
+                q.wait()
+    ff.dbg(f"[Lange Fassung] {done} Bilder, je Stück höchstens {off} anders als gerechnet")
+
+
+def _pcm(path, rel, out, ch, pre=()):
+    """Tonspur als PCM 16 Bit auf die Platte, damit sich beliebige Stellen lesen lassen"""
+    layout = {1: "mono", 2: "stereo", 6: "5.1", 8: "7.1"}[ch]
+    cmd = ff.decode_cmd(path, rel, SR, layout=layout, pre_filters=pre)
+    ff.run(cmd[:cmd.index("-f")] + ["-f", "s16le", "-y", out])
+    return np.memmap(out, np.int16, "r").reshape(-1, ch)
+
+
+def _piece(m, a, n):
+    """n Werte ab a, außerhalb Stille"""
+    out = np.zeros((n, m.shape[1]), np.float32)
+    lo, hi = max(0, a), min(len(m), a + n)
+    if hi > lo:
+        out[lo - a:hi - a] = m[lo:hi]
+    return out
+
+
+def _levels(p, xs, dub, adj):
+    """Wie laut die andere Fassung im fertigen Film gespielt wird: Faktor je Szene, aus den Stücken ringsum"""
+    out, de = [], [s for s in p["data"]["segs"] if s["src"] == "de" and s["b"] - s["a"] > 2]
+    for x in xs:
+        g = []
+        for s in sorted(de, key=lambda s: min(abs(s["a"] - x["at"]), abs(s["b"] - x["at"])))[:4]:
+            t = min(max(x["at"], s["a"] + 0.5), s["b"] - 1.5)
+            n = int(min(6.0, s["b"] - 0.5 - t if t > x["at"] else 6.0) * SR)
+            t0 = t if t > x["at"] or s["b"] - t > 6 else max(s["a"] + 0.5, s["b"] - 6.5)
+            u, w = _piece(dub, int(t0 * SR), max(n, SR)), _piece(adj, int((t0 + s["d"]) * SR), max(n, SR))
+            if w.std() > 30:
+                g.append(float((u * w).sum() / (w * w).sum()))
+        g = [v for v in g if 0.1 < v < 10]
+        out.append(float(np.median(g)) if g else 1.0)
+    return out
+
+
+def _sound(line, xs, segs, own, adj, gain, dubbed, fps, enc):
+    """Eine Tonspur Stück für Stück schreiben. dubbed: die angepasste Spur; bei ihr sind die Schnitte des Tons an die des Bildes zu legen."""
+    ch, soft = own.shape[1], int(SOFT * SR)
+    parts = []                                              # (Beginn im Ergebnis, Länge, Quelle, Beginn darin, Faktor)
+
+    def put(at, n, m, a, g):
+        if n > 0:
+            parts.append((at, n, m, a, g))
+    de = [s for s in segs if s["src"] == "de"]
+    for s in line:
+        o, e = int(round(s["n0"] / fps * SR)), int(round(s["n1"] / fps * SR))
+        if s["kind"] == "adj":
+            put(o, e - o, adj, int(round(s["a"] * SR)), gain[s["x"]])
+            continue
+        a, n = int(round(s["a"] * SR)), e - o
+        head = tail = 0
+        if dubbed:
+            # Der Ton wechselt absichtlich in einer Sprechpause neben dem Bildschnitt. Hier liegt am Bildschnitt die neue Szene, also muss auch der Ton genau dort wechseln
+            k = next((i for i, x in enumerate(xs) if abs(x["cut"] - s["a"]) < 1e-6), None)
+            if k is not None:
+                R = next((q for q in de if q["a"] > s["a"] and q["a"] - s["a"] < 3 and q["b"] > s["a"] + 0.2), None)
+                if R:
+                    head = min(n, int((R["a"] - s["a"]) * SR))
+                    put(o, head, adj, a + int(round(R["d"] * SR)), gain[k])
+            k = next((i for i, x in enumerate(xs) if abs(x["cut"] - s["b"]) < 1e-6), None)
+            if k is not None:
+                P = next((q for q in reversed(de) if q["b"] < s["b"] and s["b"] - q["b"] < 3 and q["a"] < s["b"] - 0.2), None)
+                if P:
+                    tail = min(n - head, int((s["b"] - P["b"]) * SR))
+                    put(e - tail, tail, adj, a + n - tail + int(round(P["d"] * SR)), gain[k])
+        put(o + head, n - head - tail, own, a + head, 1.0)
+    parts.sort(key=lambda x: x[0])
+    ramp = np.linspace(0, 1, 2 * soft, dtype=np.float32)[:, None]
+    carry = None
+    for i, (at, n, m, a, g) in enumerate(parts):
+        pos, first = 0, True
+        while pos < n:
+            if ff.CANCEL.is_set():
+                raise ff.Cancelled()
+            k = min(n - pos, 20 * SR)
+            y = _piece(m, a + pos, k) * g
+            if first and carry is not None and k >= 2 * soft:
+                q = len(carry)
+                y[:q] = y[:q] * ramp[:q] + carry * (1 - ramp[:q])
+            first = False
+            enc.write(np.clip(np.round(y), -32768, 32767).astype("<i2").tobytes())
+            pos += k
+        carry = _piece(m, a + n, 2 * soft) * g if i + 1 < len(parts) and parts[i + 1][2].shape[1] == ch else None
+
+
+def _moved(t, line, fps):
+    """Zeit der Referenz -> Zeit der langen Fassung"""
+    for s in line:
+        if s["kind"] != "adj" and s["a"] <= t < s["b"]:
+            return s["n0"] / fps + t - s["a"]
+    return line[-1]["n1"] / fps
+
+
+def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, only=None, around=None):
+    """Lange Fassung schreiben. least: nur Szenen ab dieser Länge (s). sure: nur bildgenau verortete. only: (von, bis) der Referenz als Probe.
+    around: statt des ganzen Films nur die zusätzlichen Szenen als eigene Datei, mit so vielen Sekunden davor und danach und einem Kapitel je Szene.
+    Rückgabe: dict(out, scenes, seconds, skipped, report)"""
+    p = load(project)
+    xs, _, _ = scenes(p, lambda f, t="": say(0.12 * f, t), least)
+    skipped = [x for x in xs if sure and not x["sure"]]
+    xs = [x for x in xs if not sure or x["sure"]]
+    if only:
+        xs = [x for x in xs if only[0] < x["at"] < only[1]]
+    if not xs:
+        raise ValueError("Die anzupassende Fassung hat keine zusätzlichen Szenen, die sich einsetzen lassen.")
+    say(0.13, "Schnittstellen werden auf das Bild genau gesucht")
+    look = looks(p)
+    xs = refine(p, xs, look)
+    xs.sort(key=lambda x: (x["cut"], x["u"]))
+    say(0.17, "Ausschnitt und Farben werden angeglichen")
+    got = pairs(p, xs)
+    box, like = framing(got) if len(got) >= 8 else ((0.0, 0.0, 1.0, 1.0), 0.0)
+    cols = colours(got, box, len(xs)) if got else [np.hstack([np.eye(3), np.zeros((3, 1))])] * len(xs)
+    fps = float(look["fps"])
+    line = timeline(xs, p["data"]["E_dur"], look["fps"]) if around is None else reel(xs, p["data"]["E_dur"], look["fps"], around)
+    if only:
+        line = [s for s in line if s["b"] > only[0] and (s["kind"] == "adj" or s["a"] < only[1])]
+        line[0].update(a=max(line[0]["a"], only[0]))
+        line[-1].update(b=min(line[-1]["b"], only[1]))
+        n = 0
+        for s in line:
+            k = int(round((s["b"] - s["a"]) * fps))
+            s.update(n0=n, n1=n + k)
+            n += k
+    out = out or PF.stem(project) + (" - Lange Fassung.mkv" if around is None else " - Zusätzliche Szenen.mkv")
+    _render(p, line, xs, look, box, cols, out, say, names=None if around is None else [f"Szene {k + 1}, im Film bei {ff.fmt_time(x['cut'], ms=False)}" for k, x in enumerate(xs)], extras=not only and around is None)
+    secs = sum((s["n1"] - s["n0"]) / fps for s in line if s["kind"] == "adj")
+    where = [dict(at=_out_at(line, k, fps), secs=x["v"] - x["u"], sure=x["sure"] and x["exact"] >= 2) for k, x in enumerate(xs)]
+    return dict(out=out, reel=around is not None, scenes=len(xs), seconds=secs, skipped=len(skipped), where=where, like=like, dur=line[-1]["n1"] / fps)
+
+
+def _render(p, line, xs, look, box, cols, out, say, names=None, extras=True):
+    """Bild und alle Tonspuren nach dem Ablauf line schreiben. names: ein Kapitel je Szene statt der Kapitel des Films. extras: Untertitel und Kapitel mitführen"""
+    fps = float(look["fps"])
+    tmp = tempfile.mkdtemp(prefix="_lang_", dir=os.path.dirname(os.path.abspath(out)))
+    try:
+        vid = os.path.join(tmp, "bild.mkv")
+        _video(p, line, xs, look, box, cols, vid, lambda f: say(0.2 + 0.6 * f, "Film wird geschnitten und kodiert"))
+        say(0.8, "Ton wird zusammengesetzt")
+        da = p["ig"]["audio"][p["job"]["de_track"]]
+        tempo = de_pre(SimpleNamespace(channel_map=p["job"].get("channel_map") or "", keep_pitch=p["job"].get("keep_pitch", False), de_track=p["job"]["de_track"], _de_ts="mpegts" in p["ig"]["format_name"]),
+                       Fraction(*p["data"]["ratio"]), da)
+        adjs, files = {}, []
+        tracks = p["ie"]["audio"]
+        for k, t in enumerate(tracks):
+            ch = t["channels"] if t["channels"] in (1, 2, 6, 8) else 2
+            raw = os.path.join(tmp, f"spur{k}.pcm")                # eigener Name je Spur: Windows überschreibt keine Datei, die noch eingeblendet ist
+            own = _pcm(p["ref"], k, raw, ch)
+            if ch not in adjs and any(s["kind"] == "adj" for s in line):
+                adjs[ch] = _pcm(p["adj"], p["job"]["de_track"], os.path.join(tmp, f"andere{ch}.pcm"), ch, tempo)
+            if k == 0:
+                gain = _levels(p, xs, own, adjs[ch]) if ch in adjs else []
+            f = os.path.join(tmp, f"ton{k}.mka")
+            enc = subprocess.Popen([ff.FFMPEG, "-v", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", str(ch), "-i", "pipe:0", *(["-c:a", "ac3", "-b:a", "448k" if ch > 2 else "224k"] if ch <= 6 else ["-c:a", "flac"]), f],
+                                   stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
+            _sound(line, xs, p["data"]["segs"], own, adjs.get(ch), gain, k == 0 and ch in adjs, fps, enc.stdin)
+            enc.stdin.close()
+            if enc.wait():
+                raise RuntimeError("Der Ton ließ sich nicht schreiben.")
+            files.append((f, t))
+            del own
+            gc.collect()
+            os.remove(raw)
+            say(0.8 + 0.14 * (k + 1) / len(tracks), "Ton wird zusammengesetzt")
+        chap = os.path.join(tmp, "kapitel.txt")
+        with open(chap, "w", encoding="utf-8") as f:
+            f.write(";FFMETADATA1\n")
+            for k, title in enumerate(names or []):
+                own = [s for s in line if s["scene"] == k]
+                f.write(f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={int(own[0]['n0'] / fps * 1000)}\nEND={int(own[-1]['n1'] / fps * 1000)}\ntitle={title}\n")
+            for c in p["ie"]["chapters"] if extras else []:
+                a, b = (_moved(max(0.0, c[x] - p["oe"]), line, fps) for x in ("start", "end"))
+                if b > a:
+                    f.write(f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={int(a * 1000)}\nEND={int(b * 1000)}\ntitle={c['title']}\n")
+        cmd = [ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-i", vid]
+        for f, _ in files:
+            cmd += ["-i", f]
+        cmd += ["-i", chap, "-i", p["ref"], "-map", "0:v"]
+        for k in range(len(files)):
+            cmd += ["-map", f"{k + 1}:a"]
+        subs = p["ie"]["subs"] if extras else []
+        jump = "+".join(f"gte(TS*TB,{s['a']:.3f})*{s['n0'] / fps - s['a'] - (o['n0'] / fps - o['a'] if o else 0):.3f}" for o, s in _steps(line))
+        for _ in subs[:1]:
+            cmd += ["-map", f"{len(files) + 2}:s", "-c:s", "copy"] + (["-bsf:s", f"setts=ts='TS+({jump})/TB'"] if jump else [])
+        cmd += ["-map_chapters", str(len(files) + 1), "-map_metadata:g", "-1", "-c:v", "copy", "-c:a", "copy"]
+        adjs_used = any(s["kind"] == "adj" for s in line)
+        other = TR.lang_name(p["job"].get("adj_lang") or "de")
+        for k, (_, t) in enumerate(files):
+            cmd += [f"-metadata:s:a:{k}", f"language={t['lang']}", f"-metadata:s:a:{k}", "title=" + ((t["title"] or TR.lang_name(TR.lang_from_tag(t["lang"]) or "en")) + ("" if k == 0 or not adjs_used else f", eingesetzte Szenen {other}"))]
+            cmd += [f"-disposition:a:{k}", "default" if k == 0 else "0"]
+        for k, s in enumerate(subs):
+            cmd += [f"-metadata:s:s:{k}", f"language={s['lang']}"] + ([f"-metadata:s:s:{k}", f"title={s['title']}"] if s["title"] else [])
+        say(0.95, "Datei wird geschrieben")
+        ff.run(cmd + ["-default_mode", "infer_no_subs", out])
+    finally:
+        own = adjs = None
+        gc.collect()
+        ff.remove_tree(tmp)
+    say(1.0, "Fertig")
+
+
+def told(r):
+    """Das Ergebnis in einem Satz"""
+    if "cut" in r:
+        return f"{r['cut']} Stelle{'n' if r['cut'] != 1 else ''} herausgenommen, zusammen {ff.fmt_time(r['seconds'], ms=False)}. Der Film ist jetzt {ff.fmt_time(r['dur'], ms=False)} lang."
+    if "spans" in r:
+        return f"Gestörtes Bild an {len(r['spans'])} Stelle{'n' if len(r['spans']) != 1 else ''} ersetzt, zusammen {r['seconds']:.0f} s (bei {', '.join(ff.fmt_time(a, ms=False) for a, _ in r['spans'][:8])}). Der Ton ist unverändert."
+    n, m = r["scenes"], sum(not w["sure"] for w in r["where"])
+    if r["reel"]:
+        return f"{n} zusätzliche Szene{'n' if n != 1 else ''} als eigene Datei gespeichert, zusammen {ff.fmt_time(r['seconds'], ms=False)}. Die Kapitel nennen die Stelle im Film."
+    return (f"{n} Szene{'n' if n != 1 else ''} eingesetzt, zusammen {ff.fmt_time(r['seconds'], ms=False)}. Der Film ist jetzt {ff.fmt_time(r['dur'], ms=False)} lang."
+            + (f" Bei {m} davon ließ sich der Schnitt nicht auf das Bild genau bestimmen." if m else "") + (f" {r['skipped']} unsichere blieben draußen." if r["skipped"] else ""))
+
+
+def _steps(line):
+    """(voriges Stück, Stück) der Referenz: dort springt die Zeit"""
+    refs = [s for s in line if s["kind"] != "adj"]
+    return list(zip([None, *refs], refs))
+
+
+def _out_at(line, k, fps):
+    return next((s["n0"] / fps for s in line if s["x"] == k), 0.0)
+
+
+# ---------------------------------------------------------------------------- Film auf die Synchronfassung kürzen
+AD_LEAST, AD_MOST = 40.0, 900.0         # s: so lang ist ein Werbeblock
+
+
+def ads(project, say=lambda f, t="": None):
+    """Werbeblöcke mitten im Bild der Referenz: Stellen, die der Synchronfassung fehlen, mit auffällig schnellen Schnitten und Schwarzbild am Rand.
+    Nur ein Verdacht, entscheiden muss ein Mensch: Eine Szene, die der anderen Fassung fehlt, sieht ähnlich aus. Rückgabe: [dict(a, b, cuts, dark)]"""
+    p = load(project)
+    fe = VID.fingerprints(p["ref"], p["ie"], lambda f: say(f, "Bild der Referenz wird gelesen"))
+    vE = VID.VideoTrack(fe, p["oe"], 1)
+    dur, bright = p["data"]["E_dur"], fe["frames"].reshape(len(fe["frames"]), -1).mean(1)
+    usual = len(vE.cuts) / dur * 60
+    out, gone = [], []
+    for s in p["data"]["segs"]:
+        if s["src"] == "en" and not s.get("glitch"):
+            if gone and s["a"] - gone[-1][1] < 0.5:
+                gone[-1][1] = s["b"]
+            else:
+                gone.append([s["a"], s["b"]])
+
+    def dark(t):
+        i, j = np.searchsorted(vE.t, (t - 2.5, t + 2.5))
+        return bool(j > i and bright[i:j].min() < 20)
+    for a, b in gone:
+        if not AD_LEAST <= b - a <= AD_MOST or a < 60 or b > dur - 60:
+            continue
+        rate = float(((vE.cuts > a) & (vE.cuts < b)).sum() / (b - a) * 60)
+        edges = dark(a) + dark(b)
+        if rate > 1.8 * usual and rate > 12 or rate > 1.3 * usual and edges == 2:
+            out.append(dict(a=float(a), b=float(b), cuts=rate / max(usual, 0.1), dark=edges))
+    return out
+
+
+def shorten(project, out=None, least=LEAST, say=lambda f, t="": None, spans=None):
+    """Kurze Fassung: alles weglassen, was im Original läuft. Übrig bleibt der Film so, wie ihn die Synchronfassung kennt. spans: nur diese Stellen (Werbung).
+    Rückgabe: dict(out, cut, seconds, dur)"""
+    p = load(project)
+    gone = [list(x) for x in spans or ()]
+    for s in p["data"]["segs"] if spans is None else ():
+        if s["src"] == "en" and not s.get("glitch"):
+            if gone and s["a"] - gone[-1][1] < 0.3:
+                gone[-1][1] = s["b"]
+            else:
+                gone.append([s["a"], s["b"]])
+    gone = [(a, b) for a, b in gone if b - a >= least]
+    if not gone:
+        raise ValueError("Der Film läuft schon überall in der neuen Sprache, es gibt nichts zu kürzen.")
+    say(0.02, "Schnittstellen werden auf das Bild genau gesucht")
+    look, dur = looks(p), p["data"]["E_dur"]
+
+    def near(t):
+        c = _cut_near(p["ref"], t + p["oe"], look["ref"], back=0.6, ahead=0.6) if 1 < t < dur - 1 else None
+        return t if c is None else c - p["oe"]
+    with ThreadPoolExecutor(6) as ex:
+        ends = list(ex.map(near, [t for g in gone for t in g]))
+    gone = [(a, b) for a, b in zip(ends[::2], ends[1::2]) if b - a >= least]
+    line, pos, n, fps = [], 0.0, 0, look["fps"]
+    for a, b in [*gone, (dur, dur)]:
+        k = int(round((a - pos) * float(fps)))
+        if k > 2:
+            line.append(dict(kind="ref", a=pos, b=a, n0=n, n1=n + k, x=None))
+            n += k
+        pos = max(pos, b)
+    if not line:
+        raise ValueError("Von diesem Film bliebe nichts übrig.")
+    out = out or PF.stem(project) + (" - Kurze Fassung.mkv" if spans is None else " - ohne Werbung.mkv")
+    _render(p, line, [], look, (0.0, 0.0, 1.0, 1.0), [], out, say)
+    return dict(out=out, cut=len(gone), seconds=sum(b - a for a, b in gone), dur=line[-1]["n1"] / float(fps))
+
+
+# ---------------------------------------------------------------------------- Defektes Bild ersetzen
+def broken(p, say=lambda f, t="": None):
+    """Wo ist das Bild der Referenz gestört, das der anderen Fassung aber nicht? [(von, bis)] in Zeit der Referenz. Dazu die Bildspuren beider Fassungen."""
+    from . import picture as PI, refine as RF
+    fe = VID.fingerprints(p["ref"], p["ie"], lambda f: say(0.5 * f, "Bild der Referenz wird gelesen"))
+    fg = VID.fingerprints(p["adj"], p["ig"], lambda f: say(0.5 + 0.4 * f, "Bild der anderen Fassung wird gelesen"))
+    vE, vG = VID.VideoTrack(fe, p["oe"], 1), VID.VideoTrack(fg, p["og"], p["r"])
+    de = [s for s in p["data"]["segs"] if s["src"] == "de" and s["b"] - s["a"] > 0.2]
+    RF._learn_framing(SimpleNamespace(_vfp=(fe, fg)), dict(vE=vE, vG=vG, plan=[dict(start=s["a"], end=s["b"], d_fine=s["d"]) for s in de]), lambda m: None)
+    step, ts, sim, move = 1.0 / VID.VFPS, [], [], []
+    for s in de:
+        t = np.arange(s["a"], s["b"], step)
+        q = np.stack([np.nan_to_num(vE.sim(vG, t, t + s["d"] + o), nan=1.0) for o in (-0.12, -0.06, 0.0, 0.06, 0.12)]).max(0)
+        ts.append(t)
+        sim.append(q)
+        move.append(np.abs(VID._motion(vG, t + s["d"])).sum(1))
+    t, q, m = np.concatenate(ts), np.concatenate(sim), np.concatenate(move)
+    k = np.ones(VID.VFPS) / VID.VFPS
+    low = np.convolve(q, k, "same") < 0.6
+    usual = np.convolve(q, np.ones(60 * VID.VFPS) / (60 * VID.VFPS), "same") > 0.8              # ringsum passt das Bild gut
+    faults = [x for x in PI.faults(fe) if x["kind"] in ("still", "roll")]
+    still = np.zeros(len(t), bool)
+    for x in faults:
+        still |= (t + p["oe"] >= x["a"]) & (t + p["oe"] <= x["b"]) & (np.convolve(m, k, "same") > 0.05)                 # die andere Fassung bewegt sich
+    bad = still | (low & usual if fe.get("faulty") and not fg.get("faulty") else np.zeros(len(t), bool))
+    e = np.flatnonzero(np.diff(np.concatenate([[0], bad.astype(np.int8), [0]])))
+    out = []
+    for i, j in zip(e[::2], e[1::2]):
+        a, b = float(t[i]) - 0.2, float(t[min(j, len(t) - 1)]) + 0.2
+        if out and a - out[-1][1] < 3.0:
+            out[-1][1] = b
+        elif b - a >= 2.5:
+            out.append([a, b])
+    return [(max(0.0, a), min(p["data"]["E_dur"], b)) for a, b in out], vE, vG
+
+
+def mend(project, spans=None, out=None, say=lambda f, t="": None):
+    """Gestörtes Bild der Referenz durch das der anderen Fassung ersetzen, der Ton bleibt. spans: [(von, bis)] in Zeit des Films, sonst sucht DubSplice.
+    Rückgabe: dict(out, spans, seconds, dur)"""
+    p = load(project)
+    found, _, _ = broken(p, lambda f, t="": say(0.15 * f, t))
+    spans = [(max(0.0, a), min(p["data"]["E_dur"], b)) for a, b in spans if b - a > 0.2] if spans else found
+    if not spans:
+        raise ValueError("Es wurde kein gestörtes Bild gefunden, das die andere Fassung besser zeigt.")
+    say(0.16, "Ausschnitt und Farben werden angeglichen")
+    look, de = looks(p), [s for s in p["data"]["segs"] if s["src"] == "de"]
+    late, late_adj = (max(0.0, (i["video"][0].get("start_time") or i["start_time"]) - i["start_time"]) for i in (p["ie"], p["ig"]))
+    xs, line, pos, n, fps = [], [], 0.0, 0, look["fps"]
+
+    def add(kind, a, b, x=None):
+        nonlocal n
+        k = int(round((b - a) * float(fps)))
+        if k > 0:
+            line.append(dict(kind=kind, a=a, b=b, n0=n, n1=n + k, x=x))
+            n += k
+    for a, b in sorted(spans):
+        for s in de:                                        # nur dort, wo die andere Fassung dieselbe Szene hat
+            u, v = max(a, s["a"], pos), min(b, s["b"])
+            if v - u < 0.2:
+                continue
+            add("ref", pos, u)
+            at = lambda t, s=s: (t + s["d"] + late) / p["r"] + p["og"] - late_adj
+            xs.append(dict(at=u, shift=0.0, p0=at(u), p1=at(v)))
+            add("fix", u, v, len(xs) - 1)
+            pos = v
+    if not xs:
+        raise ValueError("Die andere Fassung zeigt diese Stellen nicht.")
+    add("ref", pos, p["data"]["E_dur"])
+    clean = [s for s in p["data"]["segs"] if s["src"] == "de"]
+    got = [g for g in pairs(p, xs, near=14) if g[1][0].std() > 5]
+    box, like = framing(got) if len(got) >= 8 else ((0.0, 0.0, 1.0, 1.0), 0.0)
+    cols = colours(got, box, len(xs)) if got and clean else [np.hstack([np.eye(3), np.zeros((3, 1))])] * len(xs)
+    out = out or PF.stem(project) + " - Bild ausgebessert.mkv"
+    _render(p, line, xs, look, box, cols, out, say)
+    return dict(out=out, spans=[(x["a"], x["b"]) for x in line if x["kind"] == "fix"], seconds=sum(x["b"] - x["a"] for x in line if x["kind"] == "fix"), dur=line[-1]["n1"] / float(fps))

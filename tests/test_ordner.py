@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest import main, mock
 
 from hilfe import Fall, ffmpeg, rich_file
-from dubsync import branding as B, ff, library as LI, store as ST, webapp as WA
+from dubsplice import branding as B, ff, library as LI, store as ST, webapp as WA
 
 
 class Paare(Fall):

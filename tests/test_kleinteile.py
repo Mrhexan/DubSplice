@@ -10,13 +10,13 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import SR, Fall, film, rich_file
-from dubsync import analysis as A, pipeline as PL
-from dubsync import anchor as AN, control as CT, dvd, restore as RS, webapp as WA
+from dubsplice import analysis as A, pipeline as PL
+from dubsplice import anchor as AN, control as CT, dvd, restore as RS, webapp as WA
 
 
 class Start(Fall):
     def run_with(self, *args, app=False):
-        from dubsync import branding as B, launcher as LA
+        from dubsplice import branding as B, launcher as LA
         with mock.patch.object(LA.sys, "argv", ["DubSplice", *args]), mock.patch.object(WA, "main") as web, \
                 mock.patch.object(B, "frozen", return_value=app), mock.patch.object(B.M, "MAC", app), mock.patch.object(LA.subprocess, "Popen") as child:
             LA.main()
@@ -58,7 +58,7 @@ class Gleichstand(Fall):
     def test_jedes_feld_erreichbar(self):
         import dataclasses
 
-        from dubsync import cli
+        from dubsplice import cli
         names = {f.name for f in dataclasses.fields(PL.Job)} - self.INNER
 
         def read(m):
@@ -98,7 +98,7 @@ class Gleichstand(Fall):
             WA.levels(self.path("fehlt.mkv"), 0)
 
     def test_schritte(self):
-        from dubsync.jobs import Tracker
+        from dubsplice.jobs import Tracker
         seen = []
         T = Tracker(seen.append, ["probe", "speech", "build", "mux"])
         T.begin("probe")
@@ -107,7 +107,7 @@ class Gleichstand(Fall):
         self.assertEqual(seen[-1]["steps"][2][0], seen[-1]["step"])
 
     def test_namen(self):
-        from dubsync import namesearch as N, titles as TT
+        from dubsplice import namesearch as N, titles as TT
         p = TT.guess("The.Wog.Boy.2000.1080p.WEB-DL.DDP5.1.H.264-X.mkv")
         marks = TT.tags("", p, "FLAC (verlustfrei)", 2, "de", ["en"])
         self.assertEqual(TT.name("The Wog Boy", 2000), ("The Wog Boy (2000)", "The Wog Boy (2000)"))
@@ -121,7 +121,7 @@ class Gleichstand(Fall):
 
 class Tonformat(Fall):
     def test_passend_zum_geraet_und_zur_quelle(self):
-        from dubsync import output as O
+        from dubsplice import output as O
         q = lambda c, n=2: dict(codec=c, channels=n)
         self.assertEqual([O.FORMATS[O.resolve_format(d, q("mp2"))]["codec"] for d in O.DEVICES], ["ac3", "flac", "aac"])
         auto = lambda *a: O.FORMATS[O.resolve_format(O.SAME_AS_GERMAN, q(*a))]["codec"]
@@ -143,7 +143,7 @@ class Drift(Fall):
 
 class Selbsttest(Fall):
     def test_besteht(self):
-        from dubsync import selftest
+        from dubsplice import selftest
         ok, lines = selftest.run(lambda m: None)
         self.assertTrue(ok, "\n".join(lines))
 
@@ -156,7 +156,7 @@ class Selbsttest(Fall):
 
     def test_schnitt_am_rand_der_aufnahme(self):
         """Liegt ein Schnitt kurz vor dem Ende der anderen Fassung, darf die Überblendung nicht darüber hinaus nachsehen."""
-        from dubsync import checks as CK, cutlist as CL
+        from dubsplice import checks as CK, cutlist as CL
         segs = [dict(src="en", a=0.0, b=80.0), dict(src="de", a=80.0, b=90.0, d=30.0)]
         quiet = np.zeros(int(100 * CT.HZ), np.float32)
         levels = iter([-20.0, -40.0, -20.0, -20.0])
@@ -170,7 +170,7 @@ class Netz(Fall):
         """Fehlen Python die Zertifikate, gelten die von macOS. Geprüft wird die Gegenstelle immer."""
         import ssl
 
-        from dubsync import download as D
+        from dubsplice import download as D
         if os.name == "nt":                                 # dort prüft Windows selbst
             self.assertIn("truststore", type(D._certs()).__module__)
             self.assertEqual(D._certs().verify_mode, ssl.CERT_REQUIRED)
@@ -460,7 +460,7 @@ class Browser(Fall):
 
     def ask(self, path, data=None, **head):
         rq = urllib.request.Request(f"http://127.0.0.1:{self.srv.server_port}/api/{path}", None if data is None else json.dumps(data).encode(),
-                                    dict({"X-DubSync": self.srv.key}, **head))
+                                    dict({"X-DubSplice": self.srv.key}, **head))
         try:
             with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(rq, timeout=20) as r:
                 return r.status, json.loads(r.read())
@@ -469,12 +469,12 @@ class Browser(Fall):
 
     def test_schutz(self):
         self.assertEqual(self.ask("config")[0], 200)
-        self.assertEqual(self.ask("config", **{"X-DubSync": "falsch"})[0], 403)
+        self.assertEqual(self.ask("config", **{"X-DubSplice": "falsch"})[0], 403)
         self.assertEqual(self.ask("config", Host="boese.example")[0], 403)
 
     def test_einstellungsordner_zieht_um(self):
         """Der Ordner hieß früher anders. Er wird mit allem umbenannt; geht das nicht, wird dort weitergearbeitet."""
-        from dubsync import branding as B
+        from dubsplice import branding as B
         base = self.path("umzug")
         old, new = os.path.join(base, B.OLD_DATA), os.path.join(base, B.DATA_NAME)
         os.makedirs(old)
@@ -489,6 +489,29 @@ class Browser(Fall):
             self.assertFalse(os.path.exists(old))
             os.makedirs(old)                                            # eine ältere Version legt ihn neu an: bleibt unbeachtet
             self.assertEqual(B.data_dir(), new)
+
+    def test_alte_namen_gelten_weiter(self):
+        """Projektdateien und Merkzettel von früher werden gefunden, neue bekommen den neuen Namen."""
+        from dubsplice import projectfile as PF
+        base = self.path("Film")
+        self.assertEqual(PF.beside(base), base + ".dubsplice.json")
+        for p in (base + PF.OLD, self.path("dubsync-noten.json")):
+            open(p, "w").close()
+        self.assertEqual((PF.beside(base), PF.stem(base + PF.OLD), PF.stem(base + PF.END), PF.stem(base + ".mkv")), (base + PF.OLD, base, base, base + ".mkv"))
+        self.assertTrue(PF.is_project("Film.dubsync.json") and PF.is_project("Film.dubsplice.json") and not PF.is_project("Film.json"))
+        self.assertEqual(PF.memo(self.dir, "dubsplice-noten.json"), self.path("dubsplice-noten.json"))
+        self.assertFalse(os.path.exists(self.path("dubsync-noten.json")))
+        PF.written(base + PF.END)                                       # die neue fehlt noch: Die alte bleibt
+        self.assertTrue(os.path.exists(base + PF.OLD))
+        open(base + PF.END, "w").close()
+        PF.written(base + PF.END)
+        self.assertEqual((PF.beside(base), os.path.exists(base + PF.OLD)), (base + PF.END, False))
+
+    def test_neuigkeiten_auch_am_alten_ort(self):
+        """Die ersten Beta-Fassungen fragen dort nach, ob es Neues gibt."""
+        root = os.path.dirname(os.path.dirname(WA.WEB))
+        read = lambda d: open(os.path.join(root, d, "web", "news.json"), encoding="utf-8").read()
+        self.assertEqual(read("dubsync"), read("dubsplice"))
 
     def test_schluessel_uebersteht_neustart(self):
         """Offene Seiten sollen nach einem Neustart weiter gelten. Nach drei Monaten gibt es einen neuen Schlüssel."""

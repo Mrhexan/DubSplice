@@ -12,7 +12,7 @@ import tempfile
 import time
 import urllib.request as u
 
-data = tempfile.mkdtemp(prefix="dubsync_probe_")
+data = tempfile.mkdtemp(prefix="dubsplice_probe_")
 env = dict(os.environ, APPDATA=data)
 cmd = [os.path.abspath(sys.argv[1]), *sys.argv[2:]]             # cmd.exe verträgt keine Schrägstriche im Pfad
 by_bat = cmd[0].lower().endswith(".bat")            # die Startdatei kehrt sofort zurück, DubSplice läuft daneben weiter
@@ -42,7 +42,7 @@ with open(found[0], encoding="utf-8") as f:
 
 
 def api(name, body=None):
-    r = u.Request(f"http://127.0.0.1:{d['port']}/api/{name}", None if body is None else json.dumps(body).encode(), {"X-DubSync": d["key"], "Content-Type": "application/json"})
+    r = u.Request(f"http://127.0.0.1:{d['port']}/api/{name}", None if body is None else json.dumps(body).encode(), {"X-DubSplice": d["key"], "Content-Type": "application/json"})
     with u.urlopen(r, timeout=60) as a:
         return json.load(a)
 

@@ -9,7 +9,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import ROOT, SR, Fall, ffmpeg, film, movie, write
-from dubsync import compare as CP, english as EN, ff, flutter as FL, packets as PK, store as ST
+from dubsplice import compare as CP, english as EN, ff, flutter as FL, packets as PK, store as ST
 
 
 class Leiern(Fall):
@@ -77,7 +77,7 @@ class Englisch(Fall):
         known = lambda w: w.lower() in have
         lost = []
         for name in ("doctor", "picture", "trackrules", "subcheck", "quality"):
-            with open(os.path.join(ROOT, "dubsync", name + ".py"), encoding="utf-8") as f:
+            with open(os.path.join(ROOT, "dubsplice", name + ".py"), encoding="utf-8") as f:
                 tree = ast.parse(f.read())
             for n in ast.walk(tree):
                 if not isinstance(n, ast.Call):
@@ -128,7 +128,7 @@ class Kleines(Fall):
     def test_ereignisse_als_json(self):
         en, de = film(3)
         a, b = movie(self.path("a.mkv"), en, 3), movie(self.path("b.mkv"), de, 3)
-        r = subprocess.run([sys.executable, "-m", "dubsync", "--en", a, "--de", b, "--out", self.path("o"), "--out-name", "F", "--no-mkv", "--not-tv", "--no-grade", "--no-dialog-check", "--no-speech", "--no-previews", "--events"], cwd=ROOT,
+        r = subprocess.run([sys.executable, "-m", "dubsplice", "--en", a, "--de", b, "--out", self.path("o"), "--out-name", "F", "--no-mkv", "--not-tv", "--no-grade", "--no-dialog-check", "--no-speech", "--no-previews", "--events"], cwd=ROOT,
                            capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, APPDATA=self.dir, PYTHONIOENCODING="utf-8"))
         self.assertEqual(r.returncode, 0, r.stderr[-800:])
         es = [json.loads(x) for x in r.stdout.splitlines()]

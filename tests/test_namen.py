@@ -4,7 +4,7 @@ import os
 from unittest import main, mock
 
 from hilfe import Fall, ffmpeg
-from dubsync import imdb as IM, jobs as J, namesearch as N, store as ST, tidyname as TN, titles as TT, webapp as WA
+from dubsplice import imdb as IM, jobs as J, namesearch as N, store as ST, tidyname as TN, titles as TT, webapp as WA
 
 NONE = "\\N"
 
@@ -131,8 +131,8 @@ class Namen(Fall):
     def test_bild_zum_film(self):
         """Cover aus der Datei, auf Wunsch das Plakat von TMDB, sonst ein Standbild. Ohne Einschalten oder Schlüssel geht nichts ins Netz."""
         import json
-        from dubsync import poster as PO
-        film, pj = self.path("film.mkv"), self.path("film.dubsync.json")
+        from dubsplice import poster as PO
+        film, pj = self.path("film.mkv"), self.path("film.dubsplice.json")
         ffmpeg("-f", "lavfi", "-i", "color=c=red:s=160x120:r=5:d=4,pad=160:180:0:30:black", "-c:v", "libx264", film)
         with open(pj, "w", encoding="utf-8") as g:
             json.dump(dict(job=dict(en_path=film, de_path=film, mkv_ids=[["IMDB", "tt0098508"]])), g)
@@ -172,7 +172,7 @@ class Namen(Fall):
 
     def test_originalplakat(self):
         """Das Plakat in der Originalsprache zählt, davon das beste. Fehlt es, bleibt das übliche."""
-        from dubsync import poster as PO
+        from dubsplice import poster as PO
         film = dict(id=5, original_language="it", poster_path="/deutsch.jpg")
         pics = [dict(iso_639_1="de", file_path="/de.jpg", vote_average=9), dict(iso_639_1="it", file_path="/a.jpg", vote_average=5), dict(iso_639_1="it", file_path="/b.jpg", vote_average=6)]
         with mock.patch.object(N, "_tmdb", return_value=dict(posters=pics)):
@@ -183,7 +183,7 @@ class Namen(Fall):
 
     def test_seiten_im_netz(self):
         """Links zu TMDB und IMDb. Ohne Einschalten wird nicht gefragt, und nur Nummern in der erwarteten Form werden zu Adressen."""
-        from dubsync import filmfacts as FF, poster as PO
+        from dubsplice import filmfacts as FF, poster as PO
         film = self.path("Das Tal (1990).mkv")
         with open(film, "wb") as f:
             f.write(b"x")
@@ -218,14 +218,14 @@ class Namen(Fall):
     def test_fertige_filme_aufnehmen(self):
         """Ein Ordner mit fertigen Filmen kommt in den Verlauf, aber nur, was noch seinen Film hat, und nur einmal."""
         import json
-        from dubsync import store as ST
+        from dubsplice import store as ST
         d = self.path("Fertig", "Film (1990)")
         os.makedirs(d)
         p = dict(job=dict(en_path="/x/bild.mkv", de_path="/x/ton.avi", ref_lang="en", adj_lang="de"), E_dur=100.0, segs=[dict(src="de", a=0.0, b=60.0), dict(src="de", a=60.0, b=100.0)], warns=["Hinweis"], ampel=["gelb", "Bitte prüfen"])
         for n in ("Film (1990).mkv", "Allein (1991).txt"):
             open(os.path.join(d, n), "wb").close()
         for n in ("Film (1990)", "Allein (1991)"):
-            with open(os.path.join(d, n + ".dubsync.json"), "w", encoding="utf-8") as f:
+            with open(os.path.join(d, n + ".dubsplice.json"), "w", encoding="utf-8") as f:
                 json.dump(p, f)
         with mock.patch.dict(os.environ, APPDATA=self.path("daten")):
             self.assertEqual(ST.adopt(self.path("Fertig")), ["Film (1990)"])
@@ -250,7 +250,7 @@ class Namen(Fall):
         self.assertEqual(WA._keys()["tmdb"], "geheim123")
 
     def test_originalsprache_und_laufzeit(self):
-        from dubsync import filmfacts as FF
+        from dubsplice import filmfacts as FF
         info = lambda mins, fps, *langs: dict(duration=mins * 60, video=[dict(fps=fps)], audio=[dict(rel=k, lang=x) for k, x in enumerate(langs)])
         self.assertIsNone(FF.length(96 * 60, 25, 100))                              # PAL-Tempo, nichts fehlt
         self.assertAlmostEqual(FF.length(96 * 60 - 480, 25, 100), -8.3, delta=0.2)
@@ -283,7 +283,7 @@ class Namen(Fall):
 
     def test_liste_laden(self):
         """Laden, einlesen, die großen Dateien wieder löschen. Im Browser erst nach dem Einschalten, dann einmal im Monat."""
-        from dubsync import download as DL
+        from dubsplice import download as DL
         self.lists()
 
         def fetch(url, dest, progress=None, **k):

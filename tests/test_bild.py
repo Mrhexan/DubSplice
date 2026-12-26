@@ -3,7 +3,7 @@ from unittest import main
 
 import numpy as np
 from hilfe import Fall, ffmpeg
-from dubsync import diagnose as DG, ff, picture as PI, pipeline as PL, video as VID
+from dubsplice import diagnose as DG, ff, picture as PI, pipeline as PL, video as VID
 
 
 def scenes(n, seed=0):
@@ -71,7 +71,7 @@ class Bild(Fall):
         """Der Ton hat nichts Gemeinsames: Ein stark gekürzter Film in PAL-Tempo wird am Bild erkannt, ein fremder nicht."""
         from fractions import Fraction
         from types import SimpleNamespace
-        from dubsync.align import _tempo_by_picture
+        from dubsplice.align import _tempo_by_picture
         j, r = SimpleNamespace(_ea_off=0.0, _da_off=0.0, tempo_auto=True, maxshift_min=5), Fraction(25025, 24000)
         F = scenes(15000)                                               # 10 min
         G = np.concatenate([F[1000:6000], F[8000:14000]])
@@ -82,7 +82,7 @@ class Bild(Fall):
 
         # 24 → 25 und 23,976 → 25 passen beide ein wenig. Die Bildraten der Dateien entscheiden, sonst liefe der Ton über den Film um Sekunden davon
         from unittest import mock
-        from dubsync import align as AL
+        from dubsplice import align as AL
         hits = {c: n for c, n in ((Fraction(25025, 24000), 5), (Fraction(25, 24), 9))}
         for hint, want in ((r, r), (Fraction(25, 24), Fraction(25, 24)), (None, Fraction(25, 24)), (Fraction(1), Fraction(25, 24))):
             order = iter([Fraction(1)] + [c for c, _ in AL.A.TEMPO_CANDIDATES if c != 1])
@@ -92,7 +92,7 @@ class Bild(Fall):
     def test_anderer_bildausschnitt(self):
         """Die andere Fassung ist seitlich beschnitten und hat helle Schrift im Bild. Aus sicheren Stellen gelernt, findet sich auch eine verschobene Szene."""
         from types import SimpleNamespace
-        from dubsync import refine as R
+        from dubsplice import refine as R
         F = scenes(15000).astype(float)
         for _ in range(3):                                              # echte Bilder ändern sich von Block zu Block nur allmählich
             F = (np.roll(F, 1, 2) + 2 * F + np.roll(F, -1, 2)) / 4
@@ -113,7 +113,7 @@ class Bild(Fall):
 
     def test_gleicher_bildausschnitt_bleibt(self):
         from types import SimpleNamespace
-        from dubsync import refine as R
+        from dubsplice import refine as R
         F = scenes(8000)
         res = dict(vE=VID.VideoTrack(self.fp(F), 0.0, 1), vG=VID.VideoTrack(self.fp(F), 0.0, 1), plan=[dict(start=10.0 * k, end=10.0 * k + 9, d=0.0, d_fine=0.0) for k in range(30)])
         self.assertFalse(R._learn_framing(SimpleNamespace(_vfp=(self.fp(F), self.fp(F))), res, lambda t: None))

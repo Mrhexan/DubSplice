@@ -16,9 +16,9 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
-os.environ.setdefault("APPDATA", tempfile.mkdtemp(prefix="dubsync_tempo_"))         # nicht den eigenen Zwischenspeicher benutzen
+os.environ.setdefault("APPDATA", tempfile.mkdtemp(prefix="dubsplice_tempo_"))         # nicht den eigenen Zwischenspeicher benutzen
 from hilfe import SR, film, job, movie, run, write              # noqa: E402
-from dubsync import analysis as A, control as CT, ff, scenes as SC, speech as SP, video as V   # noqa: E402
+from dubsplice import analysis as A, control as CT, ff, scenes as SC, speech as SP, video as V   # noqa: E402
 
 
 def clock(fn):
@@ -29,7 +29,7 @@ def clock(fn):
 
 def measure():
     out = {}
-    with tempfile.TemporaryDirectory(prefix="dubsync_tempo_") as td:
+    with tempfile.TemporaryDirectory(prefix="dubsplice_tempo_") as td:
         en, de = film(3)
         a, b = movie(os.path.join(td, "a.mkv"), en, 5), movie(os.path.join(td, "b.mkv"), np.concatenate([de[:60 * SR], de[64 * SR:]]), 5)
         long = write(os.path.join(td, "lang.flac"), np.tile(de, 8))                    # 20 Minuten

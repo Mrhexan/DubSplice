@@ -3,7 +3,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import SR, Fall, film, job, run, write
-from dubsync import diagnose as DG, pipeline as PL, quality as QL
+from dubsplice import diagnose as DG, pipeline as PL, quality as QL
 
 
 class Bewerten(Fall):

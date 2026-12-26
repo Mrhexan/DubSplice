@@ -4,7 +4,7 @@ Diese Datei sagt, wie in diesem Projekt gearbeitet wird. Sie gilt für jeden Ass
 
 ## Worum es geht
 
-DubSplice setzt die Tonspur einer Filmfassung (meist Deutsch) auf das Bild einer anderen. Es baut auf [DubSync 2.1 Beta von xXMoMoHXx](https://github.com/xXMoMoHXx/DubSync) auf und steht unter der GPL v3, entwickelt auf dem Mac, Arbeitsbranch `macos`. Sichtbar heißt das Programm DubSplice, das Python-Paket weiter `dubsync` (decision.md, 44).
+DubSplice setzt die Tonspur einer Filmfassung (meist Deutsch) auf das Bild einer anderen. Es baut auf [DubSync 2.1 Beta von xXMoMoHXx](https://github.com/xXMoMoHXx/DubSync) auf und steht unter der GPL v3, entwickelt auf dem Mac, Arbeitsbranch `macos`. Sichtbar heißt das Programm DubSplice, das Python-Paket weiter `dubsplice` (decision.md, 44).
 
 | Begriff | Bedeutung |
 |---|---|
@@ -33,16 +33,16 @@ DubSplice setzt die Tonspur einer Filmfassung (meist Deutsch) auf das Bild einer
 .venv/bin/python tests sync doctor              # nur einzelne Gruppen
 .venv/bin/python tools/tempo.py                # Messstand: wie schnell?
 .venv/bin/python tools/genauigkeit.py           # Messstand: wie genau wird zugeordnet?
-.venv/bin/python -m dubsync --help              # Kommandozeile
-.venv/bin/python -m dubsync --doctor film.mkv   # fertigen Film prüfen
+.venv/bin/python -m dubsplice --help              # Kommandozeile
+.venv/bin/python -m dubsplice --doctor film.mkv   # fertigen Film prüfen
 ./DubSplice_App_bauen.command </dev/null          # dist/DubSplice.app bauen
-node --check dubsync/web/app.js                 # Syntax der Browser-Oberfläche
+node --check dubsplice/web/app.js                 # Syntax der Browser-Oberfläche
 ```
 
 Eigene Browser-Sitzung zum Ausprobieren, getrennt von echten Einstellungen und Aufträgen:
 
 ```bash
-APPDATA=/tmp/probe .venv/bin/python -c "from dubsync import webapp; webapp.main(['--no-open'])"
+APPDATA=/tmp/probe .venv/bin/python -c "from dubsplice import webapp; webapp.main(['--no-open'])"
 ```
 
 ## Aufbau
@@ -128,7 +128,7 @@ git config core.hooksPath tools/hooks
 ```
 
 - `pre-commit` erneuert `movie-dub-feature-audit.html` (nie von Hand ändern) und lässt `tools/pruefen.py` laufen. Die Sperre stoppt Filme, Protokolle, persönliche Angaben, Zugangsdaten und Dateien über 3 MB.
-- `pre-push` prüft alles noch einmal. `post-commit` lädt den Branch hoch, wenn `dubsync.autopush` gesetzt ist.
+- `pre-push` prüft alles noch einmal. `post-commit` lädt den Branch hoch, wenn `dubsplice.autopush` gesetzt ist.
 - Die Sperre nie mit `--no-verify` umgehen. Meldet sie etwas zu Unrecht, wird das Muster genauer gemacht.
 - Nachricht: eine Zeile, was sich für den Benutzer ändert, darunter Stichpunkte. Keine Mitautor-Zeilen und keine Werbung für Werkzeuge.
 - `upstream` ist das Original und nur zum Abholen da. Dorthin wird nichts hochgeladen.

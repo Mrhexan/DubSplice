@@ -548,6 +548,13 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Er heißt jetzt „DubSplice“. Beim ersten Start wird der alte umbenannt, mit allem, was darin liegt. Gelingt das nicht, weil ihn noch ein Fenster benutzt, arbeitet DubSplice dort weiter und versucht es beim nächsten Start wieder.
 - **Folge:** Wer danach eine ältere Version startet, beginnt dort mit leeren Einstellungen.
 
+### 92. Alles heißt DubSplice
+26.12.2026
+- **Lage:** Nach außen hieß das Programm schon DubSplice, innen noch dubsync: Paket, Befehl, Projektdateien, Merkzettel.
+- **Entscheidung:** Alles heißt jetzt dubsplice, auch die Projektdatei (`.dubsplice.json`). Projektdateien mit der alten Endung gehen weiter auf. Wird ein Film neu geschrieben, ersetzt die neue Projektdatei die alte.
+- **Folge:** Änderungen aus dem ursprünglichen Projekt lassen sich nicht mehr mit einem Befehl übernehmen, nur noch von Hand. Der Ordner `dubsync` enthält nur noch eine Kopie der Neuigkeiten: Die ersten Beta-Fassungen fragen dort nach neuen Versionen.
+- **Bleibt:** Nennung und Verweis auf DubSync von xXMoMoHXx, dazu die alten Einträge der Versionsgeschichte.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

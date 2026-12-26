@@ -9,7 +9,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import SR, Fall, ffmpeg, film, job, movie, write
-from dubsync import doctor as DO, ff, library as LI, ocr as OC, pipeline as PL, refill as RF, signs as SG, store as ST, webapp as WA
+from dubsplice import doctor as DO, ff, library as LI, ocr as OC, pipeline as PL, refill as RF, signs as SG, store as ST, webapp as WA
 
 
 class Daten(Fall):
@@ -78,10 +78,10 @@ class Kleines(Daten):
     def test_eigene_aenderungen_wandern_mit(self):
         """Die neue Referenz beginnt 10 s später und hat ab 60 s eine Lücke von 5 s: Die von Hand gewählte Stelle landet trotzdem beim selben Satz."""
         old = dict(job={}, segs=[dict(src="de", a=0.0, b=70.0, d=2.0), dict(src="en", a=70.0, b=73.0, edited_src=True), dict(src="de", a=73.0, b=100.0, d=2.0), dict(src="en", a=100.0, b=110.0)])
-        with open(self.path("alt.dubsync.json"), "w") as f:
+        with open(self.path("alt.dubsplice.json"), "w") as f:
             json.dump(old, f)
         new = [dict(src="en", a=0.0, b=10.0), dict(src="de", a=10.0, b=60.0, d=-8.0, gain=0.0), dict(src="de", a=60.0, b=115.0, d=-3.0, gain=0.0)]
-        segs, n = RF.carry(self.path("alt.dubsync.json"), new)
+        segs, n = RF.carry(self.path("alt.dubsplice.json"), new)
         self.assertEqual((n, [(s["src"], s["a"], s["b"]) for s in segs if s["src"] == "en"]), (1, [("en", 0.0, 10.0), ("en", 75.0, 78.0)]))
 
 
@@ -99,7 +99,7 @@ class Schilder(Daten):
         src = ["-f", "lavfi", "-i", "color=0x203040:s=640x480:r=25:d=40"]
         ffmpeg(*src, "-i", wav, "-c:v", "libx264", "-preset", "ultrafast", self.path("en.mkv"))
         ffmpeg(*src, "-i", wav, "-i", self.path("s.png"), "-filter_complex", "[0:v][2:v]overlay=enable='between(t,20,26)'[v]", "-map", "[v]", "-map", "1:a", "-c:v", "libx264", "-preset", "ultrafast", self.path("de.mkv"))
-        p = self.path("Film.dubsync.json")
+        p = self.path("Film.dubsplice.json")
         with open(p, "w") as f:
             json.dump(dict(job=dataclasses.asdict(job(self.path("en.mkv"), self.path("de.mkv"), self.dir)), ratio=[1, 1], segs=[dict(src="de", a=0.0, b=40.0, d=0.0)]), f)
         if OC.engine():

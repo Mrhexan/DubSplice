@@ -99,11 +99,11 @@ for(const a of document.querySelectorAll("nav a"))a.addEventListener("click",()=
 tools='<div class="tools" role="search"><input id="q" type="search" placeholder="Funktion suchen" aria-label="Funktion suchen">'+"".join(f'<button type="button" data-s="{k}" aria-pressed="{"true" if not k else "false"}">{t}</button>' for k,t in(("","Alle"),("i","Vorhanden"),("t","Teilweise"),("n","Fehlt")))+'<span id="n" role="status"></span></div>'
 body=body.replace('<h2 id="teil-a">',tools+'<h2 id="teil-a">',1)
 for name in sorted(set(re.findall(r"\b[a-z_]+\.(?:py|js)\b", "\n".join(L)))):          # Belege, die es nicht mehr gibt
-    if not any(os.path.exists(os.path.join(ROOT, d, name)) for d in ("dubsync", "dubsync/web", "tests", "tools", "")):
+    if not any(os.path.exists(os.path.join(ROOT, d, name)) for d in ("dubsplice", "dubsplice/web", "tests", "tools", "")):
         print(f"Achtung: In der Liste steht {name}, diese Datei gibt es nicht.")
 stand = f"<p>Stand {time.strftime('%d.%m.%Y, %H:%M')} Uhr, erneuert mit jedem Commit.</p>"
 with open(OUT, "w", encoding="utf-8", newline="\n") as f:
-    f.write(f'<!DOCTYPE html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DubSplice: Feature-Ideen und Bestand</title><link rel="icon" href="dubsync/res/icon.svg" type="image/svg+xml"><style>{css}</style><div class="page"><nav aria-label="Inhalt"><ul><li class="h"><a href="./">DubSplice, zur Startseite</a>{navh}</ul></nav><main><header><h1>DubSplice: Feature-Ideen und Bestand</h1>{stand}{"".join(intro)}</header>{body}</main></div><script>{js}</script></html>')
+    f.write(f'<!DOCTYPE html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DubSplice: Feature-Ideen und Bestand</title><link rel="icon" href="dubsplice/res/icon.svg" type="image/svg+xml"><style>{css}</style><div class="page"><nav aria-label="Inhalt"><ul><li class="h"><a href="./">DubSplice, zur Startseite</a>{navh}</ul></nav><main><header><h1>DubSplice: Feature-Ideen und Bestand</h1>{stand}{"".join(intro)}</header>{body}</main></div><script>{js}</script></html>')
 # Zahlen auf der Startseite
 p=os.path.join(ROOT,"index.html") if "ROOT" in globals() else "index.html"
 if os.path.isfile(p):

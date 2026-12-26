@@ -3,7 +3,7 @@ from unittest import main
 
 import numpy as np
 from hilfe import Fall, ffmpeg, film, SR, write
-from dubsync import align as AL, analysis as A, ff, warp as W
+from dubsplice import align as AL, analysis as A, ff, warp as W
 
 
 class Begradigen(Fall):

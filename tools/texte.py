@@ -1,4 +1,4 @@
-"""Sammelt alle deutschen Texte der Browser-Oberfläche. Grundlage für die englische Fassung (dubsync/web/en.json).
+"""Sammelt alle deutschen Texte der Browser-Oberfläche. Grundlage für die englische Fassung (dubsplice/web/en.json).
 
     python tools/texte.py            alle Texte
     python tools/texte.py --offen    nur, was in en.json noch fehlt, auch Meldungen aus dem Programm (braucht Node)
@@ -13,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 
-WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dubsync", "web")
+WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dubsplice", "web")
 CODE = re.compile(r"^[\w\-./#:\[\]=()>+*,;%&?!|^$\\<\"' ]*$")
 
 
@@ -190,7 +190,7 @@ def messages():
 def translate(texts):
     """So wie im Browser, über Node"""
     sys.path.insert(0, os.path.dirname(os.path.dirname(WEB)))
-    from dubsync import webapp
+    from dubsplice import webapp
     with open(os.path.join(WEB, "lang.js"), encoding="utf-8") as f:
         js = f.read()
     run = "const localStorage={getItem:()=>'en'}; const document={}, window={}; class MutationObserver{};\n" + js + "\nlearnWords(" + json.dumps(webapp._english()) + ");console.log(JSON.stringify(" + json.dumps(list(texts)) + ".map(tr)));"

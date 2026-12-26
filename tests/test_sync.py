@@ -5,7 +5,7 @@ from unittest import main
 
 import numpy as np
 from hilfe import FLAC, O, SR, Fall, ff, ffmpeg, film, holey_avi, job, movie, run, run_job, write
-from dubsync.pipeline import check_pair
+from dubsplice.pipeline import check_pair
 
 DUR = 150.0
 
@@ -141,7 +141,7 @@ class Sync(Fall):
         for b in lost:                                              # nirgends ein Loch
             self.assertGreater(level[int(b * 3.2) + 1:int(b * 3.2) + 3].max(), 1e-4, f"Loch bei {b * 0.032:.2f} s")
         # gespeicherte Analyse: gleiche Spur ohne neue Analyse
-        p = next(self.path("out", f) for f in os.listdir(self.path("out")) if f.endswith(".dubsync.json"))
+        p = next(self.path("out", f) for f in os.listdir(self.path("out")) if f.endswith(".dubsplice.json"))
         r2, _ = run(job(a, self.path("b.avi"), self.path("out2"), project_file=p))
         y = ff.read_all_mono(r2["output"], 0, 8000)
         np.testing.assert_allclose(x, y, atol=2e-3)
@@ -150,7 +150,7 @@ class Sync(Fall):
     def test_gestoertes_bild_bei_gleichem_versatz(self):
         """Bild und Ton passen eine Weile nicht: Bei gleichem Versatz davor und danach läuft die Fassung durch, sonst fehlt die Szene."""
         from unittest import mock
-        from dubsync import checks as CK
+        from dubsplice import checks as CK
 
         def choice(d_mid, d_end):
             base = [dict(src="de", a=x, b=x + 100.0, d=d) for x, d in ((0.0, -5.4), (100.0, d_mid), (200.0, d_mid), (300.0, d_end))]
@@ -196,7 +196,7 @@ class Sync(Fall):
 
     def test_ton_entscheidet_gegen_falschen_versatz(self):
         """Ein Stück liegt anders als seine Nachbarn: Der Ton stellt es richtig, einen echten Sprung lässt er stehen."""
-        from dubsync import pipeline as PL
+        from dubsplice import pipeline as PL
         en, de = film(8)
         de = np.concatenate([de[:80 * SR], np.zeros(int(0.2 * SR), np.float32), de[80 * SR:]])          # ab 80 s wirklich 0,2 s später
         snd = [x[:len(x) // 6 * 6].reshape(-1, 6).mean(1) for x in (en, de)]
@@ -221,7 +221,7 @@ class Sync(Fall):
 class Prognose(Fall):
     def test_wie_viel_bleibt_im_original(self):
         """40 s fehlen in der Mitte, 30 s gibt es zusätzlich, eine Szene ist umgestellt, dazu ein Fehltreffer durch wiederkehrende Musik."""
-        from dubsync.align import forecast, forecast_text
+        from dubsplice.align import forecast, forecast_text
         p = [(t, 2.0) for t in range(5, 1000, 8)] + [(t, -38.0) for t in range(1048, 2000, 8)] + [(t, -8.0) for t in range(2008, 3000, 8)]
         p += [(t, -400.0) for t in range(3008, 3080, 8)] + [(t, -8.0) for t in range(3088, 3600, 8)]
         p = [(t, 700.0) if t in (501, 509) else (t, d) for t, d in p]
@@ -242,7 +242,7 @@ class TonUeberMinuten(Fall):
     """Schwach vergleichbarer Ton, dazu ein Bild, das ständig um 80 ms springt."""
 
     def _plan(self, folgt):
-        from dubsync import refine as R, track as TK
+        from dubsplice import refine as R, track as TK
         r, n = np.random.default_rng(5), 600 * TK.SR
         gemeinsam, a, b = (np.convolve(r.standard_normal(n), [1, -0.6], "same").astype(np.float32) for _ in range(3))
         wahr = [0.08 if not folgt or k % 2 else 0.0 for k in range(30)]
@@ -261,7 +261,7 @@ class TonUeberMinuten(Fall):
 
     def test_letzte_kontrolle_vor_dem_schreiben(self):
         """Ein Stück liegt 0,15 s falsch, mitten in einem längeren: Es wird nur dort berichtigt. Eine richtige Schnittliste bleibt, wie sie ist."""
-        from dubsync import cutlist as CL, track as TK
+        from dubsplice import cutlist as CL, track as TK
         r, n = np.random.default_rng(7), 900 * TK.SR
         gemeinsam, a, b = (np.convolve(r.standard_normal(n), [1, -0.6], "same").astype(np.float32) for _ in range(3))
         en, de = 0.35 * gemeinsam + a, b.copy()
@@ -281,7 +281,7 @@ class TonUeberMinuten(Fall):
 
     def test_weit_daneben_und_mitten_im_stueck(self):
         """Der Ton liegt 0,3 s neben dem Bild und springt mitten in einem langen Stück: Es wird geteilt."""
-        from dubsync import refine as R, track as TK
+        from dubsplice import refine as R, track as TK
         r, n = np.random.default_rng(6), 900 * TK.SR
         gemeinsam, a, b = (np.convolve(r.standard_normal(n), [1, -0.6], "same").astype(np.float32) for _ in range(3))
         en, de = 0.35 * gemeinsam + a, b.copy()
@@ -303,7 +303,7 @@ class TonUeberMinuten(Fall):
     def test_ton_neben_dem_bild_wird_erkannt(self):
         """Nur 40 % des Tons sind vergleichbar, und er liegt überall 0,3 s neben dem Bild: Eine Gegenprobe an falschen Stellen zeigt, dass
         die Treffer kein Zufall sind. Stücke ohne eigene Messung folgen ihren Nachbarn. Ohne gemeinsamen Ton bleibt alles, wie es ist."""
-        from dubsync import refine as RF
+        from dubsplice import refine as RF
         rng, sr = np.random.default_rng(3), 8000
         ref = rng.normal(0, 0.1, 200 * sr).astype(np.float32)
         other = rng.normal(0, 0.1, 200 * sr).astype(np.float32)
@@ -322,7 +322,7 @@ class TonUeberMinuten(Fall):
 
     def test_viele_schwache_messungen_stimmen_ab(self):
         """Abspann: Das gemeinsame Lied ist leise, der Ton 0,4 s falsch eingestellt. Ohne gemeinsamen Ton bleibt alles."""
-        from dubsync import refine as RF
+        from dubsplice import refine as RF
         rng, sr = np.random.default_rng(8), 8000
         song, a, b = (rng.normal(0, 1, 170 * sr).astype(np.float32) for _ in range(3))
         ref, dub = 0.25 * song + a, b.copy()
@@ -335,7 +335,7 @@ class TonUeberMinuten(Fall):
 
     def test_kurzes_stueck_mit_klarem_ton(self):
         """Nur 5,5 s lang, aber der Ton passt eindeutig: Das genügt. Fremder Ton gilt weiter nicht."""
-        from dubsync import track as TK
+        from dubsplice import track as TK
         rng, sr = np.random.default_rng(9), TK.SR
         ref, other = (rng.normal(0, 0.1, 30 * sr).astype(np.float32) for _ in range(2))
         dub = np.concatenate([np.zeros(int(0.25 * sr), np.float32), ref])[:len(ref)] + 0.3 * other
@@ -348,7 +348,7 @@ class TonUeberMinuten(Fall):
 
     def test_grenze_sitzt_ein_paar_sekunden_falsch(self):
         """Der Versatz wechselt bei 60 s, eingetragen ist 66 s. Ohne gemeinsamen Ton bleibt alles, ein Unterschied von 5 ms auch."""
-        from dubsync import refine as RF
+        from dubsplice import refine as RF
         rng, sr = np.random.default_rng(11), 8000
         ref, other = (rng.normal(0, 0.1, 130 * sr).astype(np.float32) for _ in range(2))
         dub = other * 0.5

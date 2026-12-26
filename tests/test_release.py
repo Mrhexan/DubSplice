@@ -2,7 +2,7 @@
 import unittest
 
 import hilfe                            # noqa: F401 – setzt den Suchpfad
-from dubsync import release as R
+from dubsplice import release as R
 
 HD = dict(width=1920, height=1080, codec_name="h264")
 

@@ -7,7 +7,7 @@ import os
 from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RES = os.path.join(ROOT, "dubsync", "res")
+RES = os.path.join(ROOT, "dubsplice", "res")
 INK, PAPER = "#111614", "#ffffff"
 SMALL = 24              # bis zu dieser Größe ohne Pegelbalken, sie verschwimmen dort nur
 T = 22                  # Strichstärke des Bogens; das D ist 108 hoch, die Fläche des Symbols 180 mal 180

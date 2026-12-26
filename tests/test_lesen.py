@@ -5,8 +5,8 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import SR, Fall, O, ff, film, job, run, write
-from dubsync.loudness import track_loudness
-from dubsync.pipeline import valid_boost
+from dubsplice.loudness import track_loudness
+from dubsplice.pipeline import valid_boost
 
 TONES = {1: [200], 2: [200, 400], 6: [200, 400, 800, 50, 1600, 3200], 8: [200, 400, 800, 50, 1600, 3200, 600, 1200]}
 

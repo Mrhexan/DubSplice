@@ -6,7 +6,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import FLAC, SR, Fall, ff, film, job, write
-from dubsync import cli, store as ST, webapp as WA
+from dubsplice import cli, store as ST, webapp as WA
 
 
 class Merken(Fall):
@@ -35,8 +35,8 @@ class Merken(Fall):
 
     def test_fruehere_schnittplaene(self):
         """Neu angepasst: Der alte Schnittplan bleibt, mit Note und Unterschieden, und lässt sich zurückholen."""
-        from dubsync import plans as PN
-        pj, film_ = self.path("Film.dubsync.json"), self.path("Film.mkv")
+        from dubsplice import plans as PN
+        pj, film_ = self.path("Film.dubsplice.json"), self.path("Film.mkv")
         en, de = self.films()
         de_ = lambda a, b, d: dict(src="de", a=a, b=b, d=d, gain=0.0)
         first = [de_(0.0, 30.0, 0.0), dict(src="en", a=30.0, b=34.0, d=0.0, gain=0.0), de_(34.0, 70.0, -4.0)]
@@ -69,18 +69,18 @@ class Merken(Fall):
         self.assertEqual(len(PN.listing(pj)), PN.MOST + 1)
 
     def test_neu_anpassen_behaelt_den_alten_plan(self):
-        from dubsync import plans as PN
-        from dubsync.pipeline import run_job
+        from dubsplice import plans as PN
+        from dubsplice.pipeline import run_job
         en, de = self.films()
         d = dict(speech_cuts=False, save_project=True, out_name="Film")
         for _ in range(2):
             run_job(job(en, de, self.dir, **d), lambda m: None, lambda d: None, ask=lambda q: True)
-        got = PN.listing(self.path("Film.dubsync.json"))
+        got = PN.listing(self.path("Film.dubsplice.json"))
         self.assertEqual(([x["now"] for x in got], got[1]["places"]), ([True, False], []))
 
     def test_pruefsatz_auch_ohne_verlauf(self):
-        from dubsync import proofset as PS
-        p = self.path("Alt.dubsync.json")
+        from dubsplice import proofset as PS
+        p = self.path("Alt.dubsplice.json")
         with self.assertRaises(ValueError):
             PS.add_project(p)
         with open(p, "w", encoding="utf-8") as g:
@@ -147,10 +147,10 @@ class Merken(Fall):
     def test_fertige_analyse_wird_weiterverwendet(self):
         en, de = self.films()
         j = job(en, de, self.dir, out_name="x")
-        with open(self.path("x.dubsync.json"), "w", encoding="utf-8") as f:
+        with open(self.path("x.dubsplice.json"), "w", encoding="utf-8") as f:
             f.write("{}")
         ST.save_queue("test", [(j, time.time() - 5)])
-        self.assertEqual(ST.load_queue("test")[0].project_file, self.path("x.dubsync.json"))
+        self.assertEqual(ST.load_queue("test")[0].project_file, self.path("x.dubsplice.json"))
         ST.save_queue("test", [(j, time.time() + 5)])           # Projekt ist älter als der Auftrag: gehört nicht dazu
         self.assertEqual(ST.load_queue("test")[0].project_file, "")
 
@@ -178,14 +178,14 @@ class Merken(Fall):
         self.assertEqual(seen[1].boost, "max")
 
     def test_projekt_pruefen(self):
-        p = self.path("p.dubsync.json")
+        p = self.path("p.dubsplice.json")
         for d, text in (({}, "kein DubSplice-Projekt"), (dict(segs=[1], job=dict(en_path="/fehlt.mkv", de_path="/x")), "nicht mehr am alten Ort")):
             with open(p, "w", encoding="utf-8") as f:
                 json.dump(d, f)
             with self.assertRaisesRegex(WA.Problem, text):
                 WA.project(p)
-        self.assertEqual([x["name"] for x in WA.browse(self.dir)["projects"]], ["p.dubsync.json"])
-        self.assertEqual([x["name"] for x in WA.search(self.dir, "p", "project")["files"]], ["p.dubsync.json"])
+        self.assertEqual([x["name"] for x in WA.browse(self.dir)["projects"]], ["p.dubsplice.json"])
+        self.assertEqual([x["name"] for x in WA.search(self.dir, "p", "project")["files"]], ["p.dubsplice.json"])
 
 
 if __name__ == "__main__":

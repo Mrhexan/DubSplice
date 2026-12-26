@@ -3,7 +3,7 @@ from unittest import TestCase, main, mock
 
 import numpy as np
 from hilfe import job
-from dubsync import control as CT, meaning as MN, pipeline as PL
+from dubsplice import control as CT, meaning as MN, pipeline as PL
 
 EN = [(10.0, 12.0, "The captain locked the airlock before the explosion"), (13.0, 14.0, "Where is Doctor Banks?"), (16.0, 18.0, "She took the medicine from the cargo bay"),
       (20.0, 21.0, "I don't know."), (24.0, 26.0, "We have oxygen for five days")]

@@ -7,7 +7,7 @@ from unittest import TestCase, main
 
 import numpy as np
 from hilfe import job
-from dubsync import checks as CK, diagnose as DG, pipeline as PL
+from dubsplice import checks as CK, diagnose as DG, pipeline as PL
 
 
 def de(a, b, d, **k):
@@ -104,7 +104,7 @@ class Lautstaerke(TestCase):
     def test_verlegter_schnitt_kommt_in_die_datei(self):
         """Geschrieben wird nach Samples (n0, n1, src0). Sie müssen zu den Zeiten passen, auch wenn der Schnitt zuletzt noch verlegt wurde."""
         from types import SimpleNamespace
-        from dubsync import cutlist as CL
+        from dubsplice import cutlist as CL
         hz, sr = CK.ENV_HZ, 48000
         eG = np.full(200 * hz, -30.0, np.float32)
         eG[int(48.5 * hz):50 * hz] = -8.0                       # kurz vor dem Schnitt wird die Fassung laut
@@ -131,12 +131,12 @@ class Lautstaerke(TestCase):
 class Bericht(TestCase):
     def test_ohne_filmnamen(self):
         """Der Fehlerbericht verrät nicht, um welchen Film es geht, bleibt aber lesbar: gleicher Film, gleiche Nummer."""
-        from dubsync import bugreport as BR
+        from dubsplice import bugreport as BR
         a, b = "/x/Downloads/Der Geheime Film 1988 GRP/Der.Geheime.Film.1988.1080p-GRP.mkv", "/x/JD/Secret Movie DVD.mkv"
         names = BR.film_names([a, b, None], ["Der geheime Film (1988) DE-IT"])
         self.assertNotIn("Downloads", names)
         with tempfile.TemporaryDirectory() as d:
-            pj = os.path.join(d, "Der geheime Film (1988) DE-IT.dubsync.json")
+            pj = os.path.join(d, "Der geheime Film (1988) DE-IT.dubsplice.json")
             with open(pj, "w", encoding="utf-8") as g:
                 json.dump(dict(job=dict(en_path=a, deepl_key="geheim")), g)
             z = BR.make_zip(os.path.join(d, "x.zip"), f"Lese \"{a}\"\nLese {b}\nder geheime film fertig\nWieder \"{a}\"\nFremd: /y/Ganz Anderer.mp4\n0:12:04 ton_referenz.mka", dict(last="Secret Movie DVD"), [pj], names)
@@ -155,7 +155,7 @@ class QuelleSynchron(TestCase):
         """An den Kameraschnitten wechselt der Klang. In der zweiten Quelle kommt er 0,3 s zu spät: Sie ist die falsche."""
         from types import SimpleNamespace
         from unittest import mock
-        from dubsync import avsync as AV
+        from dubsplice import avsync as AV
         rng, sr = np.random.default_rng(4), 8000
         cuts = np.cumsum(rng.uniform(1.0, 4.0, 200))
         n = int((cuts[-1] + 5) * sr)

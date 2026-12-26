@@ -3,7 +3,7 @@ from unittest import TestCase, main
 
 import numpy as np
 from hilfe import SR as RATE, Fall, ff, ffmpeg, film, job, run, write
-from dubsync import control as CT, dubs as DU
+from dubsplice import control as CT, dubs as DU
 
 SR = DU.SR
 

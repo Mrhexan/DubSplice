@@ -12,8 +12,8 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tools")]
 import genauigkeit as GZ                                    # noqa: E402
-from dubsync import ff, output as O                         # noqa: E402
-from dubsync.pipeline import Job, run_job                   # noqa: E402
+from dubsplice import ff, output as O                         # noqa: E402
+from dubsplice.pipeline import Job, run_job                   # noqa: E402
 
 SR = 48000
 FLAC = next(f for f in O.FORMAT_NAMES if f.startswith("FLAC"))
@@ -23,7 +23,7 @@ class Fall(unittest.TestCase):
     """Test mit eigenem Ordner, der danach verschwindet."""
 
     def setUp(self):
-        self.dir = tempfile.mkdtemp(prefix="dubsync_test_")
+        self.dir = tempfile.mkdtemp(prefix="dubsplice_test_")
         self.addCleanup(shutil.rmtree, self.dir, True)
         self.addCleanup(ff.CANCEL.clear)
         ff.CANCEL.clear()

@@ -6,7 +6,7 @@ import numpy as np
 from hilfe import SR, Fall, film, job, run, write
 from test_diagnose import Befunde, de
 from test_fassungen import voice
-from dubsync import branding as B, cache as CA, checks as CK, control as CT, dna, dubs as DU, ff, losses as LS, pipeline as PL, transcript as TS
+from dubsplice import branding as B, cache as CA, checks as CK, control as CT, dna, dubs as DU, ff, losses as LS, pipeline as PL, transcript as TS
 
 
 class Suche(Fall):
