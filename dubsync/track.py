@@ -16,6 +16,7 @@ FLOOR = 1.5             # so viel Güte hat jeder Versatz auch zufällig
 TOP = 8.0               # ein einzelnes Fenster zählt höchstens so viel
 JUMP = 14.0             # Hürde für einen Sprung
 STRONG = 6.0            # ab dieser Güte bestätigt ein Fenster die Linie eindeutig
+CLEAR = 11.0            # ab hier genügen zwei Fenster: Zwischen zwei Schnitten bleiben oft nur zwei, drei Sekunden
 SLOPES = np.concatenate([[0.0], np.arange(-1200, 1201, 100) * 1e-6])    # Steigungen, die probiert werden
 
 
@@ -129,7 +130,7 @@ def find_slope(meas):
 
 def follow(meas, slope, d):
     """Linienstücke eines Bereichs: [dict(a, b, t0, d0, slope, n, sure)] – Versatz bei t: d0 + slope·(t − t0).
-    n = Zahl der Fenster, die das Stück eindeutig bestätigen; sure = genug davon und nicht nur an einer Stelle."""
+    n = Zahl der Fenster, die das Stück eindeutig bestätigen; sure = genug davon und nicht nur an einer Stelle, oder zwei besonders klare."""
     ts, C = meas
     n = C.shape[1]
     Z = _shear(np.clip(C - FLOOR, 0, TOP), ts, slope)
@@ -149,7 +150,7 @@ def follow(meas, slope, d):
         d0 = float(np.sum(w * (o - slope * (t - t[0]))) / np.sum(w))
         span = float(t[hit][-1] - t[hit][0]) if hit.any() else 0.0
         out.append(dict(a=float(ts[i]), b=float(ts[j - 1] + HOP), t0=float(t[0]), d0=d0, slope=slope, n=int(hit.sum()),
-                        sure=bool(hit.sum() >= 3 and span >= 4.0), first=float(t[hit][0]) if hit.any() else None,
+                        sure=bool(hit.sum() >= 3 and span >= 4.0 or hit.sum() >= 2 and np.median(q[hit]) >= CLEAR), first=float(t[hit][0]) if hit.any() else None,
                         last=float(t[hit][-1]) if hit.any() else None))
     return out
 

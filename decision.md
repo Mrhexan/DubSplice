@@ -472,6 +472,7 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Zwei DVDs desselben Films waren um rund 0,4 s verschieden synchron. Die Tonkontrolle hätte das gesehen, lief aber nur ab 50 % sicher verfolgter Zeit. Der Film hatte 48 %.
 - **Entscheidung:** Darunter misst das Programm noch einmal an absichtlich falschen Stellen. Trifft der Ton dort mindestens achtmal seltener, sind es keine Zufallstreffer, und die Messung gilt ab 20 %. Stücke ohne eigene Messung, die nur nach dem Bild liegen, folgen ihren Nachbarn.
 - **Beleg:** An diesem Film lagen vorher 17 % der Messstellen auf 80 ms genau, danach 71 %. Die Gegenprobe traf zu 0,5 %.
+- **Ergänzung:** Zwei besonders klare Messfenster genügen, auch wenn sie keine 4 s auseinanderliegen. Damit wurden an diesem Film 86 statt 77 % der Messstellen auf 80 ms genau, die Gegenprobe stieg auf 1 %.
 - **Preis:** Bei solchen Filmen etwa eine halbe Minute mehr.
 
 ### 80. Sehr kurze Einsätze im Originalton: lieber eine Pause

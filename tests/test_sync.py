@@ -333,6 +333,19 @@ class TonUeberMinuten(Fall):
             self.assertEqual(RF._vote_long(res, (ref, other), lambda m: None), int(want > 0))
             self.assertAlmostEqual(res["plan"][0]["d_fine"], want, delta=0.02)
 
+    def test_kurzes_stueck_mit_klarem_ton(self):
+        """Nur 5,5 s lang, aber der Ton passt eindeutig: Das genügt. Fremder Ton gilt weiter nicht."""
+        from dubsync import track as TK
+        rng, sr = np.random.default_rng(9), TK.SR
+        ref, other = (rng.normal(0, 0.1, 30 * sr).astype(np.float32) for _ in range(2))
+        dub = np.concatenate([np.zeros(int(0.25 * sr), np.float32), ref])[:len(ref)] + 0.3 * other
+        for snd, want in ((dub, True), (other, False)):
+            m = TK.measure(ref, snd, [(10.0, 15.5, 0.0)])[0]
+            sure = [x for x in TK.follow(m, 0.0, 0.0) if x["sure"]]
+            self.assertEqual(bool(sure), want)
+            if want:
+                self.assertAlmostEqual(sure[0]["d0"], 0.25, delta=0.002)
+
 
 if __name__ == "__main__":
     main()
