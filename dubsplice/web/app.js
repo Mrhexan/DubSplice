@@ -1780,8 +1780,21 @@ $("past-adopt").addEventListener("click", () => browse("dir", "Ordner mit fertig
 }));
 // Links zur Seite des Films bei TMDB und IMDb, soweit bekannt, und zur Suche bei OFDb und Schnittberichte. where: { id } aus dem Verlauf oder { path } aus dem Bestand
 function filmLinks(box, where) {
-  get("film_pages", where).then(r => box.replaceChildren(...[["TMDB", r.tmdb], ["IMDb", r.imdb], ["OFDb", r.ofdb], ["Schnittberichte", r.cuts]].filter(x => x[1]).map(([n, u]) => h("a", { href: u, target: "_blank", rel: "noopener" }, n)))).catch(() => {});
+  get("film_pages", where).then(r => box.replaceChildren(...[["TMDB", r.tmdb], ["IMDb", r.imdb], ["OFDb", r.ofdb], ["Synchronkartei", r.dubs], ["Schnittberichte", r.cuts], ["Videotapes", r.tapes], ...r.own || []].filter(x => x[1]).map(([n, u]) => h("a", { href: u, target: "_blank", rel: "noopener" }, n)))).catch(() => {});
   return box;
+}
+// Eigene Links: je Zeile Name und Adresse mit Platzhaltern, gespeichert wird beim Verlassen des Felds
+function drawOwnLinks(rows) {
+  const line = ([n, u]) => h("li", { className: "row" }, h("input", { type: "text", value: n, maxLength: 30, placeholder: "Name", "aria-label": "Name des Links" }), h("input", { type: "text", value: u, spellcheck: false, placeholder: "https://…?q={titel}", "aria-label": "Adresse mit Platzhalter" }),
+    h("button", { type: "button", className: "quiet", onclick: attempt(async e => { e.currentTarget.closest("li").remove(); await save(); }) }, "Entfernen"));
+  const box = $("links-own"), save = async () => {
+    const got = [...box.children].map(li => [...li.querySelectorAll("input")].map(i => i.value.trim()));
+    $("links-text").textContent = "";
+    if (got.some(([n, u]) => !n !== !u)) return;          // erst speichern, wenn beides da steht
+    try { conf.links = (await post("links", { links: got })).links; $("links-text").textContent = "Gespeichert."; } catch (e) { $("links-text").textContent = e.message; }
+  };
+  box.replaceChildren(...rows.map(line)); box.onchange = save;
+  $("links-add").onclick = () => { box.append(line(["", ""])); box.lastChild.querySelector("input").focus(); };
 }
 const linkBox = () => h("span", { className: "links", "data-own": "" });
 // Bild zu einem Film, geladen erst, wenn es in Sicht kommt. box bekommt die Klasse „pic“, sobald eines da ist
@@ -2523,6 +2536,7 @@ $("ui-theme").addEventListener("click", () => setTheme((document.documentElement
   if (conf.get_ffmpeg) needFfmpeg(); else if (conf.problem) banner(conf.problem);
   drawGuide();
   setupRules();
+  drawOwnLinks(conf.links);
   [$("mark-good").value, $("mark-weak").value] = conf.marks;
   $("titles-auto").checked = conf.titles.auto; $("titles-imdb").checked = conf.titles.imdb; $("titles-poster").checked = conf.titles.poster; titlesSay(conf.titles);
   $("limit").value = conf.limit || 0; $("spot").checked = !!conf.spot;

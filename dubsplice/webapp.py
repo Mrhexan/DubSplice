@@ -2533,7 +2533,7 @@ def config():
         problem = str(e)
     return dict(version=VERSION, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
-                hours=_hours(saved.get("hours")), marks=DO.limits(), limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
+                hours=_hours(saved.get("hours")), marks=DO.limits(), links=_own_links(), limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
                              audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history())
 
 
@@ -2851,7 +2851,25 @@ def _film_picture(q):
 
 def _film_pages(q):
     key, poster, auto = _film_ask()
-    return PO.pages(_film_entry(q), key, poster or auto, auto)
+    return PO.pages(_film_entry(q), key, poster or auto, auto, _own_links())
+
+
+def _own_links():
+    try:
+        return PO.check_links(_read_json(_data_file("browser_einstellungen.json")).get("links") or [])
+    except ValueError:
+        return []
+
+
+def _links(q):
+    """Eigene Links zu Filmseiten speichern"""
+    try:
+        rows = PO.check_links(q.get("links"))
+    except ValueError as e:
+        raise Problem(str(e)) from None
+    p = _data_file("browser_einstellungen.json")
+    _write_json(p, dict(_read_json(p), links=rows))
+    return dict(links=rows)
 
 
 def _adopt(q):
@@ -3071,6 +3089,7 @@ ROUTES = {
     ("POST", "demo"): lambda s, q: s.queue.demo_start(q),
     ("POST", "with_ref"): lambda s, q: s.queue.with_ref(q),
     ("POST", "aside"): lambda s, q: s.queue.aside(q.get("said")),
+    ("POST", "links"): lambda s, q: _links(q),
     ("POST", "marks"): lambda s, q: _marks(q),
     ("POST", "refill"): lambda s, q: s.queue.refill(q),
     ("POST", "read_subs"): lambda s, q: s.queue.read_subs_start(q),

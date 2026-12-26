@@ -80,12 +80,43 @@ def _original(kind, x, key):
     return max(got, key=lambda p: (p.get("vote_average") or 0, p.get("vote_count") or 0))["file_path"] if got else x.get("poster_path")
 
 
-def pages(entry, key="", online=False, ask=False):
-    """Seiten des Films im Netz: dict(tmdb, imdb, ofdb, cuts), soweit bekannt. ofdb, cuts: Suche nach dem Titel bei ofdb.de und schnittberichte.com. Gefragt wird nur, wenn der Nutzer es eingeschaltet hat."""
+MOST_LINKS = 8
+SITES = (("TMDB", "tmdb"), ("IMDb", "imdb"), ("OFDb", "ofdb"), ("Synchronkartei", "dubs"), ("Schnittberichte", "cuts"), ("Videotapes", "tapes"))
+
+
+def check_links(rows):
+    """Eigene Links des Nutzers prüfen: [[Name, Adresse]]. Platzhalter: {titel}, {jahr}, {imdb}. ValueError mit einem Satz für den Nutzer"""
+    out = []
+    for r in rows if isinstance(rows, list) else []:
+        name, url = (str(x or "").strip() for x in (list(r) + ["", ""])[:2]) if isinstance(r, list) else ("", "")
+        if not name and not url:
+            continue
+        if not name or len(name) > 30:
+            raise ValueError("Jeder Link braucht einen Namen mit höchstens 30 Zeichen.")
+        u = urllib.parse.urlsplit(url)
+        if u.scheme not in ("http", "https") or not u.netloc or "{" in u.netloc or len(url) > 500 or re.search(r"[\s<>\"]", url):
+            raise ValueError(f"Die Adresse zu „{name}“ muss mit https:// beginnen und darf keine Leerzeichen enthalten.")
+        if not re.search(r"\{(titel|jahr|imdb)\}", url) or re.search(r"\{(?!(titel|jahr|imdb)\})", url):
+            raise ValueError(f"Die Adresse zu „{name}“ braucht einen der Platzhalter {{titel}}, {{jahr}} oder {{imdb}}.")
+        out.append([name, url])
+    if len(out) > MOST_LINKS:
+        raise ValueError(f"Mehr als {MOST_LINKS} eigene Links sind nicht möglich.")
+    return out
+
+
+def _fill(url, **have):
+    """Platzhalter ersetzen, None, wenn einer davon nicht bekannt ist"""
+    need = re.findall(r"\{(\w+)\}", url)
+    return re.sub(r"\{(\w+)\}", lambda m: urllib.parse.quote_plus(str(have[m[1]])), url) if all(have.get(n) for n in need) else None
+
+
+def pages(entry, key="", online=False, ask=False, own=()):
+    """Seiten des Films im Netz: dict(tmdb, imdb, tapes, ofdb, dubs, cuts, own=[[Name, Adresse]]), soweit bekannt. ofdb, dubs, cuts: Suche nach dem Titel bei ofdb.de, synchronkartei.de und schnittberichte.com. Gefragt wird nur, wenn der Nutzer es eingeschaltet hat."""
     from . import filmfacts as FF
     out, film, i = {}, entry["output"], film_id(entry, key, ask)
     if i:
         out["imdb"] = f"https://www.imdb.com/title/{i}/"
+        out["tapes"] = f"https://videotapes.io/?q={i}"
     c = TT.known(film)
     at = c.ids.get("TMDB") if c else None
     try:
@@ -102,8 +133,10 @@ def pages(entry, key="", online=False, ask=False):
     if i or title:                              # OFDb findet auch die IMDb-Nummer, das ist genauer. Der Suchbegriff steht dort ohne Feldnamen
         out["ofdb"] = "https://www.ofdb.de/suchergebnis/?" + urllib.parse.quote_plus(i or title)
     if title:
+        out["dubs"] = "https://www.synchronkartei.de/suche?" + urllib.parse.urlencode(dict(q=title))
         out["cuts"] = "https://www.schnittberichte.com/svds.php?" + urllib.parse.urlencode(dict(Page="Suche", String=title))
-    return out
+    mine = [[n, u] for n, x in own if (u := _fill(x, titel=title, jahr=c.year if c else p["year"], imdb=i))]
+    return dict(out, own=mine) if mine else out
 
 
 def by_title(names, key):

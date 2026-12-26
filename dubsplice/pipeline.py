@@ -170,6 +170,9 @@ def _pitch(job, res, sound, log, warns, ask):
     return False
 
 
+MOST_ALIEN = 35         # höchste Note für zwei verschieden gedrehte Fassungen
+
+
 def _grade(job, final, dub, res, log, T):
     """Den fertigen Film unabhängig prüfen und benoten. Eine schlechte Note gehört in die Befunde: Die Zuordnung kann sich sicher sein und trotzdem irren."""
     if len(ff.probe(final)["audio"]) < 2:
@@ -190,6 +193,9 @@ def _grade(job, final, dub, res, log, T):
         if x["part"] == "Synchronität" and "liegt" in x["title"] and x["level"] >= DG.LISTEN:
             log(f"Nachgemessen an der fertigen Datei: {x['title']} ({DG.where(x['places'])})" if x["places"] else f"Nachgemessen an der fertigen Datei: {x['title']}")
             res["diagnose"].insert(0, {k: x[k] for k in ("level", "title", "cause", "advice", "places")})
+    if res.get("alien") and r["total"] > MOST_ALIEN:         # die Note misst, was sich messen lässt, und das ist hier fast nichts
+        log(f"Die Note ist auf {MOST_ALIEN} begrenzt: Die Fassungen zeigen verschiedene Aufnahmen.")
+        r = dict(r, total=MOST_ALIEN, grade="schwach")
     if r["total"] < 70:
         weak = sorted((p for p in r["parts"] if p["points"] is not None), key=lambda p: p["points"])[:2]
         res["diagnose"].insert(0, dict(level=DG.ACT if r["total"] < 50 else DG.LISTEN, title=f"Der fertige Film bekommt nur {r['total']} von 100 Punkten", places=[],
@@ -512,12 +518,20 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     ff.dbg(f"[Prüfung] Anteil Referenz-Ton {share * 100:.1f} %, zugeordnete Abschnitte {mf * 100:.0f} %")
     if not from_project:       # bei Projekten steht der Hinweis schon in den übernommenen Hinweisen
         res["different"] = CK.very_different(job, res, segs, en_info, de_info)
+        res["alien"] = CK.other_takes(res, segs)
+    if res.get("alien") and not from_project:
+        msg_a = (f"Die beiden Fassungen zeigen offenbar verschiedene Aufnahmen: Nur an {res['alien']['same'] * 100:.0f} % der Stellen bewegt sich dasselbe im Bild, und gemeinsame Geräusche gibt es kaum. "
+                 "Der Film wurde vermutlich in zwei Fassungen gedreht oder völlig neu geschnitten. Der Ton passt dann nie richtig zu den Lippen.")
+        warns.append(msg_a)
+        log("Achtung: " + msg_a)
+        if ask is not None and not ask(msg_a + "\n\nTrotzdem fortfahren?"):
+            raise ff.Cancelled()
     if res.get("different") and not from_project:
         msg_d = ("Die beiden Fassungen sind sehr verschieden: " + ", ".join(res["different"]) +
                  ". Bitte die markierten Stellen besonders genau prüfen.")
         warns.append(msg_d)
         log("Achtung: " + msg_d)
-    if (share > 0.2 or mf < 0.5) and not res.get("takes"):          # dort ist der Film an den Sätzen bestätigt
+    if (share > 0.2 or mf < 0.5) and not res.get("takes") and not res.get("alien"):          # dort ist der Film an den Sätzen bestätigt
         res["plaus"] = True
         msg = (f"{ff.fmt_time(share * res['E_dur'], ms=False)} des Films ({share * 100:.0f} %) bleiben im Original ({RN(job)}).\n"
                "Es ist derselbe Film, aber so viele Szenen sind anders geschnitten oder ließen sich nicht sicher zuordnen.") if getattr(job, "_same_film", False) else \

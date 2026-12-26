@@ -731,6 +731,38 @@ def _ar(info, crop):
     return dar
 
 
+MOVES, HEARD, LEAST_DE = 0.35, 0.20, 600.0       # an 24 Rechnungen gemessen: gewöhnliche Filme ab 52 % und 27 %, zwei verschieden gedrehte Fassungen bei 14–19 % und 0–1 %
+
+
+def other_takes(res, segs):
+    """Zeigen die beiden Fassungen überhaupt dieselben Aufnahmen? Manche Filme wurden in zwei Sprachen gedreht oder völlig neu geschnitten. Die Szenen
+    gleichen sich dann, aber die Bewegung im Bild und die Geräusche nicht. Rückgabe: dict(same, sound) als Anteile, wenn beides fast nie passt, sonst None."""
+    from . import video as VID
+    vE, vG = res.get("vE"), res.get("vG")
+    if vE is None or vG is None:
+        return None
+    runs = []
+    for s in segs:
+        if s["src"] == "de" and not s.get("alt"):
+            if runs and abs(runs[-1][2] - s["d"]) < 0.05 and s["a"] - runs[-1][1] < 0.05:
+                runs[-1][1] = s["b"]
+            else:
+                runs.append([s["a"], s["b"], s["d"]])
+    if sum(b - a for a, b, _ in runs) < LEAST_DE:
+        return None
+    all_ = hit = 0.0
+    for a, b, d in runs:
+        for t in np.arange(a, b - 3, 12.0):
+            e = min(b, t + 12)
+            all_ += e - t
+            hit += (e - t) * (VID._fit(vE, vG, t, e, d, span=0.12, step=0.02)[1] >= 0.25)
+    plan = res.get("plan") or []
+    sound = float(np.mean([(p.get("n_anchor") or 0) >= 3 for p in plan])) if plan else 0.0
+    same = hit / all_ if all_ else 0.0             # nur Schnipsel unter drei Sekunden: auch das ist keine Übereinstimmung
+    ff.dbg(f"[Prüfung] gleiche Bewegung im Bild {same * 100:.0f} %, Stücke mit gemeinsamem Ton {sound * 100:.0f} %")
+    return dict(same=float(same), sound=sound) if same < MOVES and sound < HEARD else None
+
+
 def very_different(job, res, segs, en_info, de_info):
     """Gründe, warum die Fassungen sehr verschieden sind (leere Liste = nicht auffällig)."""
     why = []

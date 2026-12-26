@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (200) | 159 | 0 | 41 | – |
+| Teil M, als Nächstes (211) | 159 | 0 | 52 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 41 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 52 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -613,6 +613,17 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Einstellungen eines Films nach Thema gliedern, mit Zwischentiteln | Implementiert | web/index.html .fg | Abgleich, Ton, Sprache und Untertitel, Spuren, Datei. Abhängiges erscheint erst, wenn es gebraucht wird | – |
 | Fassungen desselben Films als Tabelle vergleichen | Implementiert | web/app.js versionCard, drawVersus | Länge, Bild, Ton, Größe, das Beste hervorgehoben. Zwei fertige Fassungen als Zeitleiste A gegen B | – |
 | Laufende Nebenarbeiten nach dem Neuladen wieder anzeigen | Implementiert | web/app.js sideResume, SIDE_AT | Fortschritt in der Kopfzeile, Klick führt zur Stelle | – |
+| Vor dem Rechnen warnen, wenn beide Fassungen anders gedreht oder geschnitten sind | Nicht implementiert | – | Kaum gemeinsame Aufnahmen: Dann passt der Ton nie, egal wie gut gerechnet wird | Hoch |
+| Bekannte Fassungen eines Films mit Laufzeit zeigen und die eigene Datei zuordnen | Nicht implementiert | – | Eine freie Quelle dafür muss erst gefunden werden | Mittel |
+| Link zur Deutschen Synchronkartei | Nicht implementiert | – | Sprecher und mehrere Synchronfassungen | Mittel |
+| Links zu Blu-ray- und DVD-Datenbanken | Nicht implementiert | – | Welche Veröffentlichung hat deutschen Ton oder ein besseres Bild? | Mittel |
+| Eigene Links mit Platzhalter für Titel, Jahr und IMDb-Nummer | Nicht implementiert | – | Neue Seiten ohne neues Programm | Hoch |
+| Kurzinfos von TMDB auf der Filmkarte | Nicht implementiert | – | Regie, Darsteller, Genre und Inhalt beim Aufklappen | Mittel |
+| Plakat selbst wählen | Nicht implementiert | – | Klick aufs Cover zeigt alle Plakate | Mittel |
+| Fertige Filme und Sammlung nach Genre oder Jahrzehnt ordnen | Nicht implementiert | – | Braucht die Kurzinfos von TMDB | Niedrig |
+| NFO-Datei und Plakat für Kodi, Jellyfin und Plex neben den Film legen | Nicht implementiert | – | Medienserver zeigen sofort Titel und Bild | Hoch |
+| Einrichtungs-Assistent beim ersten Start | Nicht implementiert | – | Fünf Schritte: Sprache, fehlende Teile, Ordner, Filmdaten, Beispiel. Jederzeit unter Einstellungen wiederholbar | Hoch |
+| Bild nach dem deutschen Schnitt neu zusammensetzen, wo dieselbe Aufnahme in besserer Qualität vorliegt | Nicht implementiert | – | Für Filme mit zwei gedrehten Fassungen | Mittel |
 
 ## Teil B: Bisheriger Katalog
 

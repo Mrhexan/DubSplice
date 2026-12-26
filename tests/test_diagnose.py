@@ -23,6 +23,23 @@ class Befunde(TestCase):
         self.assertEqual(self.find({}, warns=["Restliche Tempoabweichung von +5.0 ppm (≈ 20 ms über den Film)."]), [])
         self.assertIn("nichts zu tun", DG.lines([])[0])
 
+    def test_verschiedene_aufnahmen(self):
+        """Zwei verschieden gedrehte Fassungen fallen auf, dieselbe Aufnahme in anderer Farbe nicht, auch ohne gemeinsamen Ton."""
+        from dubsplice import video as VID
+        r, n = np.random.default_rng(3), 900 * VID.VFPS
+        walk = lambda: np.repeat(r.integers(40, 200, (n // 3 + 1, VID.H, VID.W)), 3, 0)[:n].astype(np.uint8)
+        a, b = walk(), walk()
+        track = lambda f: VID.VideoTrack(dict(times=np.arange(n) / VID.VFPS, frames=f, crop=None), 0.0)
+        heard, deaf = [dict(n_anchor=5)] * 9, [dict(n_anchor=0)] * 9
+        go = lambda f, plan: CK.other_takes(dict(vE=track(a), vG=track(f), plan=plan), [de(0, 890, 0)])
+        self.assertIsNone(go((a * 0.6 + 30).astype(np.uint8), deaf))
+        self.assertIsNone(go(b, heard))                                 # der Ton passt: nur ein anderes Bild
+        got = go(b, deaf)
+        self.assertLess(got["same"], 0.1)
+        self.assertIsNone(CK.other_takes(dict(vE=None, vG=None), []))
+        x = self.find(dict(alien=got, different=["159 eingefügte Stellen"], plaus=True), warns=["Auffällig: 16 % der neuen Spur"])
+        self.assertEqual([(i["level"], i["title"]) for i in x], [(DG.ACT, "Die beiden Fassungen zeigen verschiedene Aufnahmen")])
+
     def test_gestoertes_bild_ist_kein_grund_zur_sorge(self):
         c = dict(kind="uncertain", title="Abschnitt passt nicht sicher", a=100.0, b=200.0, choice="base", detail="Bild passt nicht; davor und danach passt alles beim "
                  "selben Versatz, die Fassung läuft also durch")

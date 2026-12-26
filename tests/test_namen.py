@@ -187,17 +187,31 @@ class Namen(Fall):
         film = self.path("Das Tal (1990).mkv")
         with open(film, "wb") as f:
             f.write(b"x")
-        e, more = dict(output=film, project="", dur=5400), dict(ofdb="https://www.ofdb.de/suchergebnis/?Das+Tal", cuts="https://www.schnittberichte.com/svds.php?Page=Suche&String=Das+Tal")
+        e, more = dict(output=film, project="", dur=5400), dict(ofdb="https://www.ofdb.de/suchergebnis/?Das+Tal", dubs="https://www.synchronkartei.de/suche?q=Das+Tal", cuts="https://www.schnittberichte.com/svds.php?Page=Suche&String=Das+Tal")
         with mock.patch.object(N, "_tmdb", side_effect=AssertionError("ungefragt")):
             self.assertEqual(PO.pages(e, "k"), dict(**more))
         with mock.patch.object(TT, "best", return_value=None), mock.patch.object(PO, "_by_title", return_value=dict(id=7)):
             self.assertEqual(PO.pages(e, "k", True, True), dict(tmdb="https://www.themoviedb.org/movie/7", **more))
         TT.remember(N.Candidate("IMDb-Listen", "Das Tal", 1990, "movie", 1, {"IMDB": "tt0000001"}), film)
         with mock.patch.object(FF, "details", return_value=dict(tmdb=9)):
-            self.assertEqual(PO.pages(e, "k", True, True), dict(tmdb="https://www.themoviedb.org/movie/9", imdb="https://www.imdb.com/title/tt0000001/", cuts=more["cuts"], ofdb="https://www.ofdb.de/suchergebnis/?tt0000001"))
+            self.assertEqual(PO.pages(e, "k", True, True), dict(tmdb="https://www.themoviedb.org/movie/9", imdb="https://www.imdb.com/title/tt0000001/", **dict(more, ofdb="https://www.ofdb.de/suchergebnis/?tt0000001", tapes="https://videotapes.io/?q=tt0000001")))
         TT.remember(N.Candidate("TMDB", "Das Tal", 1990, "movie", 1, {"TMDB": "movie/7?x=1"}), film)
         self.assertEqual(PO.pages(e, "k", True), dict(**more))
         self.assertNotIn("cuts", PO.pages(dict(output=self.path("Di89Wo.avi"), project="", dur=1), "k"))        # ein Kürzel ist kein Titel
+
+    def test_eigene_links(self):
+        """Platzhalter werden gefüllt, was nicht bekannt ist, entfällt. Andere Adressen als http(s) sind nicht möglich."""
+        from dubsplice import poster as PO
+        rows = [["Suche", "https://beispiel.de/?q={titel}&j={jahr}"], ["Nummer", "https://beispiel.de/{imdb}"], ["", ""]]
+        own = PO.check_links(rows)
+        self.assertEqual(len(own), 2)
+        got = PO.pages(dict(output=self.path("Das & Tal (1990).mkv"), project="", dur=1), own=own)
+        self.assertEqual(got["own"], [["Suche", "https://beispiel.de/?q=Das+%26+Tal&j=1990"]])
+        for bad in (["X", "javascript:alert({titel})"], ["X", "https://beispiel.de/"], ["", "https://beispiel.de/{titel}"], ["X", "https://{titel}.de/"], ["X", "https://beispiel.de/{pfad}{titel}"], ["X", "https://a.de/ {titel}"]):
+            with self.assertRaises(ValueError):
+                PO.check_links([bad])
+        with self.assertRaises(ValueError):
+            PO.check_links([["X", "https://a.de/{titel}"]] * 9)
 
     def test_einmal_erkannt(self):
         """Steht fest, welcher Film eine Datei ist, wird nicht noch einmal gesucht, auch nicht nach dem Verschieben. Was der Nutzer wählt, gilt."""

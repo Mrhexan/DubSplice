@@ -68,7 +68,11 @@ def findings(job, res, segs, warns, rn, an):
             "Den Auftrag noch einmal rechnen. Bleibt es dabei, mit eingeschaltetem Debug-Modus wiederholen und einen Fehlerbericht erstellen.")
     used.append("Kontrolle der fertigen Datei")
     foreign = sum(s["b"] - s["a"] for s in segs if s["src"] == "en" and not s.get("alt")) / max(1.0, float(res["E_dur"]))
-    if res.get("plaus") and foreign <= 0.2 and not res.get("different"):
+    if res.get("alien"):
+        add(ACT, "Die beiden Fassungen zeigen verschiedene Aufnahmen", f"Nur an {res['alien']['same'] * 100:.0f} % der Stellen bewegt sich dasselbe im Bild. Der Film wurde vermutlich in zwei Fassungen gedreht oder völlig neu geschnitten.",
+            "Eine Bildfassung suchen, die zur Synchronfassung gehört. Mit dieser hier passt der Ton nie richtig zu den Lippen.",
+            covers=["Die beiden Fassungen zeigen offenbar", "Die beiden Fassungen sind sehr verschieden", "Auffällig:"])
+    elif res.get("plaus") and foreign <= 0.2 and not res.get("different"):
         add(LISTEN, "Die Fassungen haben wenig gemeinsamen Ton", "Nur ein kleiner Teil ließ sich am Ton wiedererkennen. Das kommt bei viel Dialog oder neuer Musik vor.",
             "Einige Stellen über den Film verteilt anhören.", covers=["Auffällig:"])
     elif len(res.get("different") or []) == 1 and "Bildformat" in res["different"][0] and not res.get("plaus") and foreign <= 0.05:

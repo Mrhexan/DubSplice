@@ -388,6 +388,9 @@ def film_facts(argv):
         return 1
     print(f"{x['title']} ({x['year']}), Original: {TR.lang_name(x['lang']) if x['lang'] else 'unbekannt'}, Laufzeit: {round(x['mins']) if x['mins'] else '?'} min, Quelle: {x['source']}")
     print(*(n["text"] for n in FF.notes(x, en, de, 0, TR.lang_from_tag(en["audio"][0]["lang"]) or "en")), sep="\n")
+    from . import poster as PO, webapp
+    r = PO.pages(dict(output=ps[0], dur=en["duration"]), os.environ.get("TMDB_KEY", ""), "--offline" not in argv, "--offline" not in argv, webapp._own_links())
+    print(*([n + ": " + r[k] for n, k in PO.SITES if r.get(k)] + [f"{n}: {u}" for n, u in r.get("own", [])]), sep="\n")
     return 0
 
 
