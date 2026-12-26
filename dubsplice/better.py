@@ -10,14 +10,33 @@ from . import doctor as DO, ff, plans as PN, projectfile as PF
 
 ASIDE = ".vorher"
 TOTAL, PART = 3, 8              # Punkte: so viel schlechter darf die Gesamtnote und eine der beiden wichtigen Teilnoten nicht werden
+FEW = 10                        # so viele Punkte darf die Gesamtnote fallen, wenn dafür deutlich mehr synchronisiert ist
 MAIN = ("Synchronität", "Vollständigkeit")
 
 
-def worse(old, new):
-    """Warum die neue Fassung schlechter ist, als Satz, sonst None. old, new: Ergebnisse des Dub Doctors"""
+def _orig(raw):
+    """Wie viele Sekunden eines Schnittplans laufen im Originalton? None, wenn es nicht zu lesen ist"""
+    try:
+        return sum(x["b"] - x["a"] for x in json.loads(raw)["segs"] if x["src"] == "en")
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+def worse(old, new, orig=None):
+    """Warum die neue Fassung schlechter ist, als Satz, sonst None. old, new: Ergebnisse des Dub Doctors, orig: Sekunden Originalton (bisher, neu)
+
+    Läuft in der einen viel weniger in der Synchronsprache, sagen die Teilnoten wenig: Was Original ist, liegt immer richtig, und unter null Punkte
+    fällt die Vollständigkeit nicht. Dann zählt zuerst, wie viel synchronisiert ist."""
     a, b = ({p["name"]: p["points"] for p in x["parts"]} for x in (old, new))
+    diff = old["total"] - new["total"]
+    if orig and None not in orig:
+        was, now = orig
+        if now < 0.8 * was - 30 and diff <= FEW:
+            return None
+        if now > 1.25 * was + 30 and diff >= 0:
+            return f"{old['total']} Punkte gegen {new['total']}, und es bleiben {now:.0f} statt {was:.0f} s im Original"
     drop = [f"{n} {a[n]} → {b[n]}" for n in MAIN if a.get(n) is not None and b.get(n) is not None and a[n] - b[n] >= PART]
-    if old["total"] - new["total"] >= TOTAL or drop and new["total"] <= old["total"]:
+    if diff >= TOTAL or drop and diff >= 0:
         return f"{old['total']} Punkte gegen {new['total']}" + (f" ({', '.join(drop)})" if drop else "")
     return None
 
@@ -77,7 +96,12 @@ class Guard:
         if new is not None:
             try:
                 old = DO.check(self.film + ASIDE, progress=progress)
-                why = worse(old, new)
+                try:
+                    with open(self.project, "rb") as f:
+                        plan = f.read()
+                except OSError:
+                    plan = b""
+                why = worse(old, new, (_orig(self.raw), _orig(plan)))
                 log(f"Verglichen mit der bisherigen Fassung: {old['total']} Punkte, die neue hat {new['total']}.")
             except ff.Cancelled:
                 raise

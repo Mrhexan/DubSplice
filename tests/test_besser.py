@@ -65,6 +65,21 @@ class Besser(Fall):
         self.assertIsNone(BT.worse(note(80, 95), note(92, 80)))                 # insgesamt klar besser
         self.assertIsNone(BT.worse(note(90, None), note(90, 50)))
 
+    def test_mehr_synchronisiert_schlaegt_teilnoten(self):
+        """81 % Original gegen 20 %: Die Synchronität der ersten sieht besser aus, weil Original immer richtig liegt."""
+        a, b = note(30, 83, 0), note(30, 63, 0)
+        self.assertIsNotNone(BT.worse(a, b))
+        self.assertIsNone(BT.worse(a, b, (4915.0, 1229.0)))
+        self.assertIn("4915 statt 1229 s", BT.worse(b, a, (1229.0, 4915.0)))
+        self.assertIsNotNone(BT.worse(note(90), note(70), (300.0, 100.0)))       # viel schlechter bleibt schlechter
+        self.assertIsNone(BT.worse(note(90), note(90), (100.0, 110.0)))
+        g = self.redo()
+        g.raw = json.dumps(dict(segs=[dict(src="en", a=0, b=4915)])).encode()
+        self.put(self.base + ".dubsplice.json", json.dumps(dict(segs=[dict(src="en", a=0, b=1229)])))
+        with mock.patch.object(BT.DO, "check", return_value=a):
+            self.assertIsNone(g.settle(b))
+        self.assertEqual(self.read(".mkv"), "neu")
+
     def test_abbruch_und_fehler(self):
         g = BT.watch(self.job, "Film")
         g.aside(self.base + ".mkv")

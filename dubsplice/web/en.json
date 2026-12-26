@@ -2393,6 +2393,7 @@
 "{} Punkte": "{} points",
 "{} Punkte brauchen": "{} points need",
 "{} Punkte gegen {}": "{} points against {}",
+"{} Punkte gegen {}, und es bleiben {} statt {} s im Original": "{} points against {}, and {} instead of {} s stay in the original",
 "{} Schnitt(e) mitten im Wort": "{} cut(s) in the middle of a word",
 "{} Schnitte": "{} cuts",
 "{} Spracherkennung (faster-whisper) {}": "{} Speech recognition (faster-whisper) {}",
