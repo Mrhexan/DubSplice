@@ -6,7 +6,7 @@ Du hast einen Film in guter Bildqualität, aber nur mit englischem Ton. Die deut
 
 DubSplice findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt echte Lücken mit dem Originalton und schreibt eine fertige MKV. Das geht mit Filmen, Serien, Anime und Dokus und in jeder Sprachrichtung.
 
-> **DubSplice ist ein eigenständiges Programm für Mac und Windows.** Begonnen hat es im Dezember 2026 auf der Grundlage von [DubSync 2.1 Beta von xXMoMoHXx](https://github.com/xXMoMoHXx/DubSync), der Großteil des Codes ist seither neu. Einstellungen und Projekte aus DubSync gelten weiter. Fertige Fassungen für beide Systeme stehen unter [Releases](https://github.com/Mrhexan/DubSplice/releases). Entwickelt und im Alltag benutzt wird es auf dem Mac. Unter Windows wird jede fertige Fassung auf x64 und ARM64 automatisch geprüft, ganze Filme wurden dort aber noch kaum gerechnet. Unter Linux laufen die [automatischen Tests](https://github.com/Mrhexan/DubSplice/actions/workflows/tests.yml), eine fertige Fassung gibt es dafür nicht.
+> **DubSplice ist ein eigenständiges Programm für Mac und Windows.** Begonnen hat es im Dezember 2026 auf der Grundlage von [DubSync 2.1 Beta von xXMoMoHXx](https://github.com/xXMoMoHXx/DubSync), der Großteil des Codes ist seither neu. Einstellungen und Projekte aus DubSync gelten weiter. Fertige Fassungen stehen unter [Releases](https://github.com/Mrhexan/DubSplice/releases). Entwickelt und im Alltag benutzt wird es auf dem Mac. Unter Windows wird jede fertige Fassung auf x64 und ARM64 automatisch geprüft, ganze Filme wurden dort aber noch kaum gerechnet. Unter Linux laufen die [automatischen Tests](https://github.com/Mrhexan/DubSplice/actions/workflows/tests.yml), eine fertige Fassung gibt es dafür nicht.
 
 **Inhalt:** [Was dazukommt](#was-gegenüber-dubsync-dazukommt) · [Installation](#installation) · [Der erste Film](#der-erste-film) · [Browser, Kommandozeile](#browser-oder-kommandozeile) · [Alle Funktionen](#alle-funktionen) · [Grenzen](#grenzen) · [Fehler melden](#fehler-melden) · [Entwicklung](#entwicklung) · [Lizenz](#lizenz)
 
@@ -49,7 +49,7 @@ Blockiert macOS die Datei: *Systemeinstellungen → Datenschutz & Sicherheit →
 
 ### Windows
 
-**Fertiges Programm:** [Vorabversion herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.0-beta-20261226-windows) (64 Bit), ganz entpacken und `DubSplice.exe` starten. ffmpeg lädt DubSplice auf Knopfdruck. Die Datei ist nicht signiert: Warnt Windows, „Weitere Informationen“ und „Trotzdem ausführen“ wählen.
+**Fertiges Programm:** vorübergehend offline. Der Windows Defender kann die Fassung vom 26.12.2026, 12:45 Uhr, als verdächtig melden, wir vermuten einen Fehlalarm. Die korrigierte Fassung wird gerade geprüft. Wer die alte schon hat: Bitte die Meldung nicht zulassen und auf die neue warten.
 
 **Oder aus dem Quelltext:** `DubSplice_starten.bat` richtet Python, Spracherkennung und ffmpeg selbst ein und öffnet DubSplice im Browser.
 
