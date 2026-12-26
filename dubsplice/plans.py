@@ -18,7 +18,8 @@ class PlanError(ValueError):
 
 
 def _folder(project):
-    return os.path.join(B.data_dir(), "schnittplaene", hashlib.sha1(os.path.normcase(os.path.abspath(project)).encode()).hexdigest()[:16])
+    # immer mit der alten Endung gerechnet: So gehören Stände von vor und nach der Umbenennung zusammen
+    return os.path.join(B.data_dir(), "schnittplaene", hashlib.sha1(os.path.normcase(PF.stem(os.path.abspath(project)) + PF.OLD).encode()).hexdigest()[:16])
 
 
 def _read(path):

@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import time
+import urllib.parse
 import urllib.request
 
 from . import branding as B, ff, imdb as IM, namesearch as N, tidyname as TN, titles as TT
@@ -80,7 +81,7 @@ def _original(kind, x, key):
 
 
 def pages(entry, key="", online=False, ask=False):
-    """Seiten des Films im Netz: dict(tmdb, imdb), soweit bekannt. Gefragt wird nur, wenn der Nutzer es eingeschaltet hat."""
+    """Seiten des Films im Netz: dict(tmdb, imdb, cuts), soweit bekannt. cuts: Suche nach dem Titel bei schnittberichte.com. Gefragt wird nur, wenn der Nutzer es eingeschaltet hat."""
     from . import filmfacts as FF
     out, film, i = {}, entry["output"], film_id(entry, key, ask)
     if i:
@@ -96,6 +97,10 @@ def pages(entry, key="", online=False, ask=False):
         ff.dbg(f"[Seiten] {type(e).__name__}")
     if at and re.fullmatch(r"(movie|tv)/\d+", at):
         out["tmdb"] = f"https://www.themoviedb.org/{at}"
+    p = TT.guess(film)
+    title = c.title if c else "" if p["code"] or N.code_name(p["title"] or "") else (p["title"] or "").strip(" [(-_")
+    if title:
+        out["cuts"] = "https://www.schnittberichte.com/svds.php?" + urllib.parse.urlencode(dict(Page="Suche", String=title))
     return out
 
 

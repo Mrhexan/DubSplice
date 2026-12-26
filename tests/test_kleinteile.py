@@ -507,6 +507,14 @@ class Browser(Fall):
         PF.written(base + PF.END)
         self.assertEqual((PF.beside(base), os.path.exists(base + PF.OLD)), (base + PF.END, False))
 
+    def test_schnittplaene_ueberstehen_die_neue_endung(self):
+        from dubsplice import plans as PN
+        old, new = self.path("Film.dubsync.json"), self.path("Film.dubsplice.json")
+        with open(old, "w", encoding="utf-8") as f:
+            json.dump(dict(segs=[dict(src="de", a=0.0, b=9.0)]), f)
+        PN.keep(old)
+        self.assertEqual(PN._folder(old), PN._folder(new))
+
     def test_neuigkeiten_auch_am_alten_ort(self):
         """Die ersten Beta-Fassungen fragen dort nach, ob es Neues gibt."""
         root = os.path.dirname(os.path.dirname(WA.WEB))

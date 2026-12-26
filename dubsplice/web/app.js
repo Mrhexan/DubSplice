@@ -1778,9 +1778,9 @@ $("past-adopt").addEventListener("click", () => browse("dir", "Ordner mit fertig
   $("past-adopted").textContent = !n ? "Hier liegt kein weiterer fertiger Film mit Projektdatei." : n === 1 ? "Ein Film aufgenommen." : `${n} Filme aufgenommen.`;
   await drawPast();
 }));
-// Links zur Seite des Films bei TMDB und IMDb, soweit bekannt. where: { id } aus dem Verlauf oder { path } aus dem Bestand
+// Links zur Seite des Films bei TMDB und IMDb, soweit bekannt, und zur Suche bei Schnittberichte. where: { id } aus dem Verlauf oder { path } aus dem Bestand
 function filmLinks(box, where) {
-  get("film_pages", where).then(r => box.replaceChildren(...[["TMDB", r.tmdb], ["IMDb", r.imdb]].filter(x => x[1]).map(([n, u]) => h("a", { href: u, target: "_blank", rel: "noopener" }, n)))).catch(() => {});
+  get("film_pages", where).then(r => box.replaceChildren(...[["TMDB", r.tmdb], ["IMDb", r.imdb], ["Schnittberichte", r.cuts]].filter(x => x[1]).map(([n, u]) => h("a", { href: u, target: "_blank", rel: "noopener" }, n)))).catch(() => {});
   return box;
 }
 const linkBox = () => h("span", { className: "links", "data-own": "" });
