@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       rechner:
-        description: Mac bei GitHub (Apple-Prozessor)
+        description: Mac bei GitHub (macos-15-intel baut für Intel, die übrigen für Apple-Prozessoren)
         default: macos-latest
 
 permissions:
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   mac:
-    runs-on: ${{ inputs.rechner }}          # ist keiner frei, hilft oft eine andere Sorte: macos-latest, macos-26, macos-15
+    runs-on: ${{ inputs.rechner }}          # ist keiner frei, hilft oft eine andere Sorte: macos-latest, macos-26, macos-15, macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -41,14 +41,14 @@ jobs:
           curl -fsS -H "X-DubSync: $key" -H "Content-Type: application/json" -d '{"force":true}' "http://127.0.0.1:$port/api/quit"
       - name: Packen
         run: |
-          ditto -c -k --keepParent dist/DubSplice.app DubSplice-macOS-arm64.zip
-          shasum -a 256 DubSplice-macOS-arm64.zip | tee DubSplice-macOS-arm64.zip.sha256
+          ditto -c -k --keepParent dist/DubSplice.app DubSplice-macOS-$(uname -m).zip
+          shasum -a 256 DubSplice-macOS-$(uname -m).zip | tee DubSplice-macOS-$(uname -m).zip.sha256
       - name: Entwurf ablegen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           v="v$(python3 -c "from dubsync.version import VERSION; print(VERSION.replace(' ', '-').lower())")-$(git log -1 --format=%cd --date=format:%Y%m%d)"
-          printf '%s\n' "App für Macs mit Apple-Prozessor. Sie ist nicht von Apple beglaubigt: Beim ersten Start mit der rechten Maustaste anklicken und „Öffnen“ wählen, oder unter Systemeinstellungen, Datenschutz und Sicherheit freigeben." "" \
+          printf '%s\n' "App für Macs mit $([ "$(uname -m)" = arm64 ] && echo Apple || echo Intel)-Prozessor. Sie ist nicht von Apple beglaubigt: Beim ersten Start mit der rechten Maustaste anklicken und „Öffnen“ wählen, oder unter Systemeinstellungen, Datenschutz und Sicherheit freigeben." "" \
             "ffmpeg muss installiert sein: \`brew install ffmpeg\`. Sprachmodelle lädt DubSplice beim ersten Gebrauch." "" "Quelltext: Stand $(git rev-parse --short HEAD), GPL 3." > notiz.md
           gh release delete "$v" --yes 2>/dev/null || true
-          gh release create "$v" --draft --prerelease --target "$GITHUB_SHA" --title "DubSplice ${v#v}" --notes-file notiz.md DubSplice-macOS-arm64.zip DubSplice-macOS-arm64.zip.sha256
+          gh release create "$v" --draft --prerelease --target "$GITHUB_SHA" --title "DubSplice ${v#v}" --notes-file notiz.md DubSplice-macOS-$(uname -m).zip DubSplice-macOS-$(uname -m).zip.sha256
