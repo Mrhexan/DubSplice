@@ -25,7 +25,8 @@ jobs:
         run: python -m pip install -q -r requirements.txt -r requirements-sprache.txt pyinstaller
       - name: EXE bauen
         run: |
-          python -m PyInstaller --noconfirm --windowed --name DubSplice --icon "$PWD/dubsync/res/icon.ico" --add-data "$PWD/dubsync/res;dubsync/res" --add-data "$PWD/dubsync/web;dubsync/web" \
+          HIER=$(cygpath -m "$PWD")          # D:/a/… statt /d/a/…, sonst findet PyInstaller die Ordner nicht
+          python -m PyInstaller --noconfirm --windowed --name DubSplice --icon "$HIER/dubsync/res/icon.ico" --add-data "$HIER/dubsync/res;dubsync/res" --add-data "$HIER/dubsync/web;dubsync/web" \
             --exclude-module tkinter --distpath bau/dist --workpath bau/work --specpath bau $(python tools/exe_pakete.py) DubSplice.pyw
           cp LIESMICH.txt DRITTANBIETER.txt LICENSE bau/dist/DubSplice/
       - name: Packen
