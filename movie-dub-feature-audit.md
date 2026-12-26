@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (115) | 114 | 1 | 0 | – |
+| Teil M, als Nächstes (115) | 115 | 0 | 0 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Der Katalog ist bis auf die App zum Herunterladen abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Der Katalog ist abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -429,7 +429,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Fertige Tonspur behalten, wenn das Zusammenfügen mit dem Bild scheitert | Implementiert | pipeline.py _join; Test: tests/test_spuren.py test_zusammenfuegen_scheitert | Erst zweiter Versuch mit neu verpacktem Bild, sonst liegt die Tonspur im Zielordner | – |
 | Je Stück zeigen, was geschah: verschoben um, Lautstärke, von Hand geändert | Implementiert | web/app.js pieceText | Unter der Zeitleiste für das Stück an der gewählten Stelle | – |
 | Pegelsprung mitten in einer Szene: besseren Schnittpunkt in der Nähe vorschlagen | Implementiert | checks.py level_move; Test: tests/test_diagnose.py Lautstaerke | Verlegt den Wechsel von selbst um höchstens 2,5 s in das Original hinein, nie mitten in einen Satz. Zwischen zwei Stücken der Synchronfassung geht das nicht | – |
-| Fertige App zum Herunterladen | Teilweise | .github/workflows/app.yml; DubSplice_App_bauen.command | Der Bau auf GitHub ist eingerichtet, bei zwölf Versuchen war dort aber kein Mac frei. Auf dem eigenen Mac gebaut und gestartet ist sie. Nicht von Apple beglaubigt, macOS warnt beim ersten Öffnen | mittel |
+| Fertige App zum Herunterladen | Implementiert | .github/workflows/app.yml; DubSplice_App_bauen.command | GitHub baut die App auf einem sauberen Mac, startet sie zur Probe und legt sie als Entwurf ab. Für Intel gelungen, für Apple-Prozessoren war bei GitHub noch kein Mac frei, auf dem eigenen gebaut läuft sie. Nicht von Apple beglaubigt | – |
 | Filmbestand über mehrere Ordner und Festplatten merken (SQLite): Pfade, Länge, Spuren, Sprachen, Fingerabdruck des Tons | Implementiert | stock.py read, search; cli.py --stock-read, --stock-list; webapp.py stock_start; Test: tests/test_bestand.py | Nur Neues wird gelesen, Umbenanntes wiedererkannt, abgezogene Platten bleiben durchsuchbar. Auch DVD- und Blu-ray-Ordner, keine ISO-Dateien. Etwa drei Sekunden und 0,4 MB je Film | – |
 | Daraus Paare vorschlagen: „Diese Datei (bestes Bild, Englisch) und diese (Deutsch) ergeben Film XY mit beiden Tonspuren“ | Implementiert | stock.py pairs, compare; cli.py --stock-pairs; Test: tests/test_bestand.py | An 36 echten Dateien alle 10 Paare gefunden, keines falsch (echte ab 10 Treffer, fremde höchstens 1). Fassungen ohne gemeinsamen Ton nur mit der langsamen Suche am Bild und nur bei gleichem Jahr im Namen. Titel noch nicht aus der Filmdatenbank | – |
 | Titel im Filmbestand über die frei ladbaren IMDb-Listen zuordnen (Originaltitel, Titel je Land, Jahr, Laufzeit), ohne Internet | Implementiert | imdb.py; cli.py --imdb-load; Test: tests/test_bestand.py test_titel_aus_den_imdb_listen | Die Listen lädt jeder selbst, sie sind nur für private Nutzung frei. Mit den echten Listen noch nicht erprobt. Für die OFDb ist weder eine Schnittstelle noch ein Download bekannt | – |
