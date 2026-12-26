@@ -3,7 +3,22 @@
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2026-12-25",
   "text": "Aus der erweiterten Fassung von DubSync wird DubSplice: Browser-Oberfläche, Mac-App, Dub Doctor mit Reparatur, Schnittbericht und vieles mehr.",
-  "builds": {},
+  "builds": {
+    "windows-amd64": {
+      "time": 1798294407,
+      "commit": "929f57b",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.0-beta-20261226-windows-3/DubSplice-Windows-x64.zip",
+      "sha256": "e110164cf0905040b782a2ee50af0ed609c3e6ba08b28d3ef62ba78f7fda0c71",
+      "mb": 115
+    },
+    "windows-arm64": {
+      "time": 1798294407,
+      "commit": "929f57b",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.0-beta-20261226-windows-3/DubSplice-Windows-arm64.zip",
+      "sha256": "47e4e9c9182a2bd8a159648fcf3f88eb9b1bd7d35b458d535cf9a53af1bfa3a0",
+      "mb": 78
+    }
+  },
   "changes": {
     "3.0 Beta": [
       "Neu: Eigener Name. DubSplice baut auf DubSync 2.1 Beta von xXMoMoHXx auf. Einstellungen, Verlauf, Profile und Projekte gelten weiter.",

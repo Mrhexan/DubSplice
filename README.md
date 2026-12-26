@@ -49,7 +49,7 @@ Blockiert macOS die Datei: *Systemeinstellungen → Datenschutz & Sicherheit →
 
 ### Windows
 
-**Fertiges Programm:** [Vorabversion herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.0-beta-20261226-windows-2), `x64` für normale PCs, `arm64` für Windows auf ARM. ZIP ganz entpacken und `DubSplice.bat` starten. Python liegt bei, signiert von der Python Software Foundation, und ffmpeg lädt DubSplice auf Knopfdruck. Fragt Windows nach dem unbekannten Herausgeber: „Weitere Informationen“, dann „Trotzdem ausführen“.
+**Fertiges Programm:** [Vorabversion herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.0-beta-20261226-windows-3), `x64` für normale PCs, `arm64` für Windows auf ARM. ZIP ganz entpacken und `DubSplice.bat` starten. Python liegt bei, signiert von der Python Software Foundation, und ffmpeg lädt DubSplice auf Knopfdruck. Fragt Windows nach dem unbekannten Herausgeber: „Weitere Informationen“, dann „Trotzdem ausführen“.
 
 Eine ältere Fassung mit `DubSplice.exe` bitte löschen: Der Windows Defender meldete sie als verdächtig, wahrscheinlich ein Fehlalarm. Diese Datei gibt es nicht mehr.
 
