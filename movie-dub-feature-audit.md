@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (159) | 136 | 0 | 23 | – |
+| Teil M, als Nächstes (167) | 139 | 0 | 28 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 23 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 28 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -572,6 +572,14 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Viele kurze Original-Einsätze gleichmäßig laut | Implementiert | cutlist.py _side, seg_gain, checks.py level_fix; Test: tests/test_takes.py | Bei vielen kurzen Stücken zählt die Umgebung bis 30 s, bei anderen Aufnahmen die Gesamtlautstärke statt Satz gegen Satz | hoch |
 | Untertitel auch für spät dazugekommene Original-Einsätze | Implementiert | listening.py _fetch_insert_audio; Test: tests/test_takes.py | Fehlender Originalton wird nachgelesen, vorher blieben solche Stellen ohne Untertitel | hoch |
 | Fester Versatz zwischen Ton und Bild auch bei schwach vergleichbarem Ton erkennen | Implementiert | refine.py _confirm_by_sound; Test: tests/test_sync.py | Eine Gegenprobe an falschen Stellen ersetzt die starre Grenze von 50 %. Stücke ohne eigene Messung folgen ihren Nachbarn | hoch |
+| Kurze Original-Einsätze zusammenfassen oder weglassen, wenn dort nur Geräusche sind | Implementiert | losses.py bridge; Test: tests/test_takes.py | Bis 1 s, mit ruhigem Ton der eigenen Aufnahme. Bei Musik, einzelnen Geräuschen und ganzen Wörtern bleibt das Original. An zwei Filmen: 286 auf 161 und 79 auf 47 Einsätze | hoch |
+| Quelle prüfen: Liegt ihr Ton neben ihrem eigenen Bild? Sagen, welche Fassung vermutlich falsch liegt | Implementiert | avsync.py; Test: tests/test_diagnose.py | Nennt den Unterschied und, wenn beide Quellen klar messbar sind, welche falsch liegt. Ausgerichtet wird immer nach dem Originalton der Referenz | hoch |
+| In der Zeitleiste zeigen, was am Ton gemessen, vom Bild abgeleitet oder von Nachbarn übernommen ist | Nicht implementiert | – | Nur die unsicheren Stellen anhören. Neu aufgenommen am 26.12.2026 | hoch |
+| Von Hand gesetzte Stelle strahlt aus: Unsichere Nachbarstücke rücken mit | Nicht implementiert | – | Eine Korrektur statt vieler. Neu aufgenommen am 26.12.2026 | hoch |
+| Nach einem Update nur die geänderten Schritte neu rechnen | Nicht implementiert | – | Heute läuft der ganze Film neu. Neu aufgenommen am 26.12.2026 | hoch |
+| Nur die Tonspur im fertigen Film austauschen, statt die ganze Datei neu daneben zu schreiben | Nicht implementiert | – | Spart Platz und Zeit. Neu aufgenommen am 26.12.2026 | mittel |
+| Was hat sich geändert? Zwei Durchläufe vergleichen, je Stelle alt und neu anhören | Implementiert | compare.py, Bereich Vergleichen, dubsync --compare | War schon da: Stelle für Stelle mit Hörproben und Urteil | hoch |
+| Knopf „Klingt falsch“ mit Auswahl: zu früh, zu spät, zu laut, Satz fehlt | Nicht implementiert | – | Rückmeldung bekommt Zeitpunkt und Messwerte. Neu aufgenommen am 26.12.2026 | mittel |
 
 ## Teil B: Bisheriger Katalog
 

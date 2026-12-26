@@ -336,6 +336,44 @@ def room_tone(segs, found):
     return n
 
 
+BRIDGE, BRIDGE_ALWAYS = 1.0, 0.6       # s: so kurze Einsätze sind nur ein Zucken; bis zur zweiten Länge auch mit Sprache, das ist ein halbes Wort
+BRIDGE_CALM = 8.0                       # dB: so viel lauter als der ruhige Ton darf es ringsum höchstens sein, sonst klänge er wie ein Loch
+BRIDGE_NEAR = 30.0                      # s: so weit im Umkreis wird ruhiger Ton gesucht
+
+
+def bridge(segs, res):
+    """Sehr kurze Einsätze der Referenz zwischen zwei Stücken der eigenen Aufnahme durch deren ruhigen Ton ersetzen: Ein Wechsel für eine halbe
+    Sekunde fällt mehr auf als eine Pause. Der Originalton bleibt, wo ein Geräusch, Musik oder ein ganzes Wort zu hören ist. -> Anzahl"""
+    from . import control as CT
+    eE, eG, v = res.get("envE"), res.get("envG"), res.get("voices")
+    if eE is None or eG is None or not v or v[0] is None or v[1] is None:
+        return 0
+    hz, n, talk = 10, 0, np.convolve(np.asarray(v[1]) > 0.5, np.ones(11), "same") > 0
+    for i in range(1, len(segs) - 1):
+        p, s, q = segs[i - 1:i + 2]
+        long = s["b"] - s["a"]
+        if s["src"] != "en" or long > BRIDGE or any(x["src"] != "de" or x.get("room") for x in (p, q)) or any(s.get(k) for k in ("check", "edited_src", "glitch", "err", "alt")):
+            continue
+        if long > BRIDGE_ALWAYS and (np.asarray(v[0])[int(s["a"] * CT.HZ):int(np.ceil(s["b"] * CT.HZ))] > 0.5).sum() / CT.HZ >= 0.08:
+            continue
+        a, b = int(s["a"] * hz), int(np.ceil(s["b"] * hz)) + 1
+        around = np.concatenate([eE[max(0, a - 3 * hz):a], eE[b:b + 3 * hz]])
+        if len(around) and eE[a:b].max(initial=-99.0) > np.percentile(around, 75) + BRIDGE_CALM:         # ein Geräusch, das nur hier kommt
+            continue
+        k, j = b - a + 2, int((s["a"] + p["d"]) * hz)
+        spots = [x for x in range(max(0, j - int(BRIDGE_NEAR * hz)), min(len(eG) - k, j + int(BRIDGE_NEAR * hz)))
+                 if not talk[int(x / hz * CT.HZ):int((x + k) / hz * CT.HZ) + 1].any() and eG[x:x + k].min() > -75]
+        ends = np.concatenate([eG[max(0, j - 3):j], eG[max(0, int((s["b"] + q["d"]) * hz)):][:3]])
+        if not spots or not len(ends):
+            continue
+        t = min(spots, key=lambda x: (float(eG[x:x + k].max() - eG[x:x + k].min() > 6), float(eG[x:x + k].max())))
+        if ends.min() > eG[t:t + k].max() + BRIDGE_CALM:
+            continue
+        s.update(src="de", d=(t + 1) / hz - s["a"], gain=0.0, room=True, reorder=False)
+        n += 1
+    return n
+
+
 # ---------------------------------------------------------------------------
 # AVI: Die Datei kennt ihre Verluste selbst
 # ---------------------------------------------------------------------------

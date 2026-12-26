@@ -128,6 +128,32 @@ class Takes(Fall):
                 self.assertGreater(CL._gather_en(res["speech_win"], a, b)[1], 0.99)
             self.assertEqual(LI._fetch_insert_audio(*args), 0)
 
+    def test_kurze_einsaetze_mit_ruhigem_ton(self):
+        """Ein Wechsel für eine halbe Sekunde stört mehr als eine Pause. Geräusche, Musik, ganze Wörter und Entschiedenes bleiben."""
+        from dubsync import losses as LS
+        rng, n = np.random.default_rng(2), 1000
+        e, g = rng.normal(-50, 1, n), rng.normal(-52, 1, n)
+        pE, pG = np.zeros(int(100 * HZ)), np.zeros(int(100 * HZ))
+        g[600:800] += 30                                        # hier läuft Musik in der anderen Fassung
+        e[302:304] += 30                                        # ein Schlag, den nur das Original hat
+        pE[int(40.1 * HZ):int(40.7 * HZ)] = 1                   # ein ganzes Wort
+        pG[int(12 * HZ):int(18 * HZ)] = 1
+        cuts = [(10.0, 0.4), (20.0, 0.9), (30.0, 0.5), (40.0, 0.9), (50.0, 3.0), (70.0, 0.4), (90.0, 0.4)]
+        segs, at = [], 0.0
+        for a, w in cuts:
+            segs += [dict(a=at, b=a, src="de", d=0.0, gain=0.0), dict(a=a, b=a + w, src="en", d=0.0, gain=3.0)]
+            at = a + w
+        segs.append(dict(a=at, b=100.0, src="de", d=0.0, gain=0.0))
+        segs[-2]["check"] = 1                                   # hat der Nutzer entschieden
+        res = dict(envE=e.astype(np.float32), envG=g.astype(np.float32), voices=(pE, pG))
+        self.assertEqual(LS.bridge(segs, res), 2)
+        room = [s for s in segs if s.get("room")]
+        self.assertEqual([s["a"] for s in room], [10.0, 20.0])
+        for s in room:                                          # der ruhige Ton enthält keine Sprache
+            x = int((s["a"] + s["d"]) * HZ)
+            self.assertFalse(pG[x:x + int((s["b"] - s["a"]) * HZ)].any())
+        self.assertEqual(LS.bridge(segs, dict(res, voices=None)), 0)
+
 
 if __name__ == "__main__":
     main()

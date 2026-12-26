@@ -175,12 +175,14 @@ class VideoTrack:
         self.vec = block_vectors(fp["frames"])
         self.reg = region_series(fp["frames"], self.vec)
         self.cuts = (shot_cuts(self.vec, fp["times"]) - audio_start_rel) * self.ratio
+        self.moved = 0.0        # um so viel (s) hat shift() das Bild verschoben
         self.loose = 0.0        # so weit (s) kann der Ton der Datei zusätzlich um ihr Bild schwanken
 
     def shift(self, dt):
         """Bild auf den Ton der Datei beziehen: Liegt ihr Ton fest um dt gegen das Bild versetzt, würden sonst alle
         Bildvergleiche beim (richtigen) Versatz des Tons das falsche Bild prüfen."""
         self.t = self.t + dt
+        self.moved += dt
         self.cuts = self.cuts + dt
 
     def idx(self, t):

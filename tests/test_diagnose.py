@@ -134,5 +134,39 @@ class Bericht(TestCase):
         self.assertIn("0:12:04 ton_referenz.mka", log[-1])
 
 
+class QuelleSynchron(TestCase):
+    def test_ton_neben_dem_eigenen_bild(self):
+        """An den Kameraschnitten wechselt der Klang. In der zweiten Quelle kommt er 0,3 s zu spät: Sie ist die falsche."""
+        from types import SimpleNamespace
+        from unittest import mock
+        from dubsync import avsync as AV
+        rng, sr = np.random.default_rng(4), 8000
+        cuts = np.cumsum(rng.uniform(1.0, 4.0, 200))
+        n = int((cuts[-1] + 5) * sr)
+
+        def sound(late):
+            x, at = rng.normal(0, 0.05, n), 0
+            for k, c in enumerate([*cuts, n / sr]):
+                j = min(n, int((c + late) * sr))
+                if k % 2:                                   # jede zweite Einstellung klingt dumpfer
+                    x[at:j] = np.convolve(x[at:j], np.ones(6) / 6, "same")
+                at = j
+            return x.astype(np.float32)
+        good, bad = sound(0.0), sound(0.3)
+        self.assertAlmostEqual(AV.own(good, cuts)[0], 0.0, delta=0.04)
+        self.assertAlmostEqual(AV.own(bad, cuts)[0], 0.3, delta=0.04)
+        self.assertLess(AV.own(rng.normal(0, 0.05, n), cuts)[1], AV.CLEAR + 1)
+        plan = [dict(start=10.0 * k, end=10.0 * k + 9, d_fine=0.3, n_anchor=5) for k in range(20)]
+        E, G = SimpleNamespace(cuts=cuts, moved=0.0), SimpleNamespace(cuts=cuts + 0.1, moved=0.1)
+        for pic, snd, want in ((0.1, (good, bad), 1), (0.4, (good, good), "gleich")):       # das Bild ist schon um 0,1 s verschoben
+            with mock.patch.object(AV.VID, "track_offset", lambda vE, vG, a, b, d, pic=pic: [(a, b, pic, 0.8)]):
+                r = AV.check(dict(plan=plan, vE=E, vG=G), snd)
+            if want == "gleich":
+                self.assertIsNone(r)
+            else:
+                self.assertAlmostEqual(r["apart"], 0.3, delta=0.01)
+                self.assertEqual(r["wrong"], want)
+
+
 if __name__ == "__main__":
     main()

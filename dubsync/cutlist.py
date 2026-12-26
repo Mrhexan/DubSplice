@@ -856,6 +856,10 @@ def build_segments(job, res, SR, log):
             log(f"{n} Schnitt(e) in eine Sprechpause verlegt, damit kein Wort zerteilt wird.")
     if not lost.get("traced") and not res.get("takes") and (not res.get("lost") or res["lost"].get("short")):
         segs = _last_look(res, segs, log)
+    if not lost.get("traced"):
+        n = LS.bridge(segs, res)
+        if n:
+            log(f"Sehr kurze Einsätze: {n} Stelle(n) mit ruhigem Ton der eigenen Aufnahme gefüllt, statt für einen Augenblick auf {RN(job)} zu wechseln.")
     _soft_cuts(res, segs)
     segs = _finalize(segs, res, SR, job.xfade_ms, job.extra_gain_db, job.loudness)
     if not res.get("takes"):              # die Bilder können hier nicht übereinstimmen

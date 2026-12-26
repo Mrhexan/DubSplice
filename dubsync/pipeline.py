@@ -11,7 +11,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import azimuth as AZ, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, ocr as OC, output as O, picture as PIC, pitch as PT, quality as QL, refill as RF, release as RL, report, restore as RS, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from . import avsync as AV, azimuth as AZ, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, ocr as OC, output as O, picture as PIC, pitch as PT, quality as QL, refill as RF, release as RL, report, restore as RS, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, check_pair, ENV_HZ
 from .assemble import _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -468,6 +468,12 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         if job.dialog_check:
             v_ = [CT.voice(x_) for x_ in sound]
             res["voices"] = tuple(v_) if all(x_ is not None for x_ in v_) else None
+        if not (lossy or drifting or taken or straight):
+            try:
+                res["avsync"] = AV.check(res, sound)
+                ff.dbg(f"[Quellen synchron?] {res['avsync']}")
+            except (ValueError, IndexError, FloatingPointError) as e:
+                ff.dbg(f"[Quellen synchron?] nicht messbar: {e}")
         res["sound8"] = sound if not tv_mode(job) and job.detect_errors and not res.get("takes") else None
         segs, dyn = build_segments(job, res, SR, log)
         segs = _no_small(job, res, segs, SR, log)

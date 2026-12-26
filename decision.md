@@ -474,6 +474,18 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Beleg:** An diesem Film lagen vorher 17 % der Messstellen auf 80 ms genau, danach 71 %. Die Gegenprobe traf zu 0,5 %.
 - **Preis:** Bei solchen Filmen etwa eine halbe Minute mehr.
 
+### 80. Sehr kurze Einsätze im Originalton: lieber eine Pause
+26.12.2026
+- **Lage:** Von 286 Einsätzen eines Films waren 130 kürzer als eine halbe Sekunde. Der ständige Wechsel klang unruhig.
+- **Entscheidung:** Bis 1 s füllt ruhiger Ton der eigenen Aufnahme aus der Nähe die Stelle. Das Original bleibt bei Musik, bei einem Geräusch, das nur dort kommt, bei einem ganzen Wort ab 0,6 s und überall, wo der Nutzer entschieden hat.
+- **Preis:** Ein sehr kurzer Ausruf kann fehlen.
+
+### 81. Quellen gegen ihr eigenes Bild prüfen
+26.12.2026
+- **Lage:** Zwei DVDs waren um rund 0,4 s verschieden synchron. Im Bericht stand davon nichts.
+- **Entscheidung:** Der Unterschied wird am Bild und an gemeinsamen Geräuschen gemessen. Welche Quelle falsch liegt, zeigt der Klangwechsel an den Kameraschnitten. Genannt wird sie nur, wenn beide Messungen klar sind und den Unterschied erklären.
+- **Nicht gemacht:** Den Originalton der Referenz verschieben. Er bleibt, wie er ist, und die neue Spur folgt ihm.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

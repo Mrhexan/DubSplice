@@ -118,6 +118,13 @@ def findings(job, res, segs, warns, rn, an):
         add(LISTEN, _n(len(_join(sil)), "An einer Stelle", "An {} Stellen") + " fehlen Stimmen", "Im Original wird dort gesprochen, in der neuen Spur nicht. Entweder ist die Fassung dort stumm, oder "
             "die Szene wurde nicht synchronisiert.", f"Anhören. Fehlt wirklich etwas, dort {rn} einsetzen.", sil, ["Im Original wird hier gesprochen"])
 
+    av = res.get("avsync")
+    if av:
+        late = an if av["apart"] > 0 else rn          # Diese Fassung hat den späteren Ton
+        add(INFO, f"Ton und Bild liegen in beiden Quellen verschieden, um {_num(abs(av['apart']), 's')}", f"Gemessen am Bild kommt der Ton der Fassung {late} später. " + (
+            "Welche der beiden falsch liegt, ist unklar." if av["wrong"] is None else f"An den Kameraschnitten gemessen liegt die Fassung {(rn, an)[av['wrong']]} neben ihrem eigenen Bild."),
+            "Die neue Spur ist nach dem Originalton der Referenz ausgerichtet. " + ("Wirken im fertigen Film beide Sprachen versetzt, liegt das an der Referenz. Die neue Spur lässt sich mit „Ganze Spur verschieben“ verrücken." if av["wrong"] == 0 else "Der Unterschied ist damit ausgeglichen."))
+
     # --- Bild
     calm = [c for c in checks if "läuft also durch" in c.get("detail", "")]
     bad = [(s["a"], s["b"]) for s in segs if s.get("video_bad")]
