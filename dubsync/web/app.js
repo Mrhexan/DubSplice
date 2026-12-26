@@ -184,6 +184,7 @@ function drawView() {
     $("bitrate").value = rates.includes(was) ? was : "";
   }
   $("bitrate").disabled = !rates.length;
+  for (const e of document.querySelectorAll("[data-needs]")) e.hidden = !$(e.dataset.needs).checked;
   for (const e of document.querySelectorAll(".f.x")) {
     const c = e.querySelector("select, input"), usual = conf.usual?.[c?.id];
     e.classList.toggle("set", c && (c.type === "checkbox" ? c.checked !== !!usual : usual !== undefined ? String(c.value) !== String(usual) : !!c.value && c.value !== "0"));
@@ -199,7 +200,7 @@ $("seek").addEventListener("input", () => {
   let n = 0;
   for (const p of document.querySelectorAll(".fs")) {
     let here = 0;
-    for (const f of p.querySelectorAll(".f")) { const hit = !words.length || words.every(w => (said(f) + p.dataset.title).toLowerCase().includes(w)); f.classList.toggle("miss", !hit); if (hit && !f.hidden) here++; }
+    for (const f of p.querySelectorAll(".f")) { const hit = !words.length || words.every(w => [said(f), f.closest(".fg").firstElementChild.textContent, p.dataset.title].join(" ").toLowerCase().includes(w)); f.classList.toggle("miss", !hit); if (hit && !f.hidden) here++; }
     p.classList.toggle("empty", !here); n += here;
   }
   $("seek-none").hidden = n > 0;
@@ -214,11 +215,10 @@ function summary() {
   $("sum-tracks").textContent = !mkv ? "Nur die neue Tonspur" : list(`${n(false)} Ton`, `${n(true)} Untertitel`, tracksTouched && "eigene Auswahl");
   const shift = +$("shift_ms").value;
   $("sum-sound").textContent = list($("fmt").selectedIndex ? text("fmt").replace(/ \(.*/, "") : "Format wie Quelle", $("channels").value !== "auto" && text("channels"),
-    { max: "so laut wie möglich", ref: "laut wie Original", "lufs-23": "−23 LUFS" }[$("boost").value] || $("boost").value && text("boost"), $("restore").value && "aufgefrischt", $("declip").checked && "entzerrt", $("dynamics").value && "Dialoge angehoben",
-    shift && `${Math.abs(shift)} ms ${shift > 0 ? "später" : "früher"}`);
+    { max: "so laut wie möglich", ref: "laut wie Original", "lufs-23": "−23 LUFS" }[$("boost").value] || $("boost").value && text("boost"), $("restore").value && "aufgefrischt", $("declip").checked && "entzerrt", $("dynamics").value && "Dialoge angehoben");
   $("sum-check").textContent = list(document.querySelector("input[name=tv]:checked").value === "1" ? "TV-Aufnahme" : "Keine TV-Aufnahme",
-    $("no_cuts").checked && "keine Schnitte", $("sensitivity").value === "tolerant" && "tolerant", $("review").checked ? "mit Kontrolle" : "ohne Kontrolle");
-  $("sum-speech").textContent = list(text("whisper_model").replace(/ \(.*/, ""), $("speech_cuts").checked && "Pausen beachten", { auto: "Untertitel automatisch", track: "Untertitel der Referenz", file: "eigene Untertitel" }[$("subs_mode").value]);
+    $("no_cuts").checked && "keine Schnitte", $("sensitivity").value === "tolerant" && "tolerant", shift && `${Math.abs(shift)} ms ${shift > 0 ? "später" : "früher"}`, $("review").checked ? "mit Kontrolle" : "ohne Kontrolle");
+  $("sum-speech").textContent = list({ none: "Keine Untertitel", auto: "Untertitel automatisch", track: "Untertitel der Referenz", file: "eigene Untertitel" }[$("subs_mode").value], text("whisper_model").replace(/ \(.*/, ""));
   $("will").replaceChildren("Schreibt ", h("strong", {}, ($("out_name").value || "die neue Datei") + (mkv ? "." + $("container").value : "")), ` nach ${$("out_dir").value || "…"}`, conf.pace && pick.en ? `, dauert etwa ${Math.max(1, Math.round(pick.en.duration * conf.pace / 60))} Minuten` : "");
 }
 for (const t of ["input", "change"]) $("new").addEventListener(t, summary);
@@ -2015,8 +2015,17 @@ async function installUpdate() {
     document.querySelectorAll(".top nav, .look").forEach(n => { n.hidden = true; }); $("live").hidden = true;
   }) }, "Neu starten"), h("span", { className: "soft" }, "Dauert etwa eine Minute. Einstellungen, Verlauf und Modelle bleiben.")));
 }
-$("news").addEventListener("click", () => tellProgram(h("h3", {}, "Was ist neu?"), h("ul", { className: "notes", "data-own": "" }, ...newsList(conf.news.all))));
-$("fresh-ok").addEventListener("click", attempt(async () => { $("fresh").hidden = true; await post("news_seen", {}); }));
+function showNews(xs) {
+  $("whatsnew-body").replaceChildren(...xs.flatMap(x => [
+    h("h3", {}, new Date(x.time * 1000).toLocaleDateString(ENGLISH ? "en-GB" : "de-DE", { dateStyle: "long" })), h("ul", {}, ...newsList([x]))]));
+  $("whatsnew").showModal(); $("whatsnew-body").scrollTop = 0;
+}
+const newsSeen = async () => { $("fresh").hidden = true; await post("news_seen", {}); };
+$("news").addEventListener("click", () => showNews(conf.news.all));
+$("fresh-show").addEventListener("click", attempt(async () => { showNews(conf.news.new); await newsSeen(); }));
+$("fresh-ok").addEventListener("click", attempt(newsSeen));
+$("whatsnew-close").addEventListener("click", () => $("whatsnew").close());
+$("whatsnew").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 for (const [id, fn] of [["update", async () => {
   const u = await get("update");
   if (!u.new) return tellProgram("Du hast die neueste Fassung.");
@@ -2405,7 +2414,7 @@ $("ui-theme").addEventListener("click", () => setTheme((document.documentElement
   for (const k of BOXES) $(k).checked = conf.settings[k];
   drawKeys();
   drawCuda();
-  if (conf.news.new.length) { $("fresh-list").replaceChildren(...newsList(conf.news.new)); $("fresh").hidden = false; }
+  if (conf.news.new.length) { const n = newsList(conf.news.new).length; $("fresh-text").textContent = n === 1 ? "Eine Neuerung in DubSplice" : `${n} Neuerungen in DubSplice`; $("fresh").hidden = false; }
   if (conf.update_note) banner(conf.update_note);
   if (conf.get_ffmpeg) needFfmpeg(); else if (conf.problem) banner(conf.problem);
   drawGuide();

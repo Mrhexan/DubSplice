@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (196) | 156 | 0 | 40 | – |
+| Teil M, als Nächstes (198) | 157 | 0 | 41 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 40 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 41 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -609,6 +609,8 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Filmkarte mit Inhaltsangabe, Regie, Darstellern und Altersfreigabe | Nicht implementiert | – | Einmal laden, dann vom Rechner. Neu aufgenommen am 26.12.2026 | mittel |
 | Filmreihen erkennen und fehlende Teile im Filmbestand nennen | Nicht implementiert | – | Aus den Sammlungen von TMDB. Neu aufgenommen am 26.12.2026 | mittel |
 | Schlüssel für TMDB und DeepL beim Speichern prüfen | Implementiert | webapp.py _key_test; Test: tests/test_namen.py | Auch per Knopf, unterscheidet abgelehnt und nicht erreichbar | mittel |
+| Hat das Original mehrere Tonspuren, die zum Vergleichen geeignetste vorschlagen | Nicht implementiert | – | Bei einem Film aus Hongkong passten die Geräusche der einen Spur an 123 von 133 Stücken, die der anderen an 94. Bisher wählt man die Spur selbst | Hoch |
+| Einstellungen eines Films nach Thema gliedern, mit Zwischentiteln | Implementiert | web/index.html .fg | Abgleich, Ton, Sprache und Untertitel, Spuren, Datei. Abhängiges erscheint erst, wenn es gebraucht wird | – |
 
 ## Teil B: Bisheriger Katalog
 

@@ -530,6 +530,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Zuerst das Cover aus der Datei, sonst ein Standbild aus dem Film. Beides braucht kein Netz. Plakate kommen auf Wunsch von TMDB, gefunden über die IMDb-Nummer, mit dem Schlüssel des Nutzers.
 - **Grund:** IMDb erlaubt Programmen das Abrufen seiner Bilder nicht, und die freien IMDb-Listen enthalten keine.
 
+### 89. Einstellungen stehen dort, wo sie wirken
+26.12.2026
+- **Lage:** Die fünf Rubriken waren lange Listen. Tempo und Überblendung standen unter „Ton“, Schnitte in Sprechpausen unter „Sprache“, das Protokoll unter „Abgleich“.
+- **Entscheidung:** Die Rubriken folgen dem Ablauf: Abgleich, Ton, Sprache und Untertitel, Spuren, Datei. Jede ist mit Zwischentiteln nach Thema gegliedert. Was nur zusammen mit einer anderen Einstellung wirkt, steht eingerückt darunter und erscheint erst mit ihr.
+- **Folge:** Namen und Wirkung der Einstellungen sind gleich geblieben, Profile gelten weiter.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.
