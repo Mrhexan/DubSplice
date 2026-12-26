@@ -10,7 +10,7 @@ Läuft DubSplice im Browser, steht im Einstellungsordner die Datei `browser.json
 
 ```python
 import json, os, urllib.request
-ort = os.path.expanduser("~/Library/Application Support/DubSync by MoMoH/browser.json")      # Windows: %APPDATA%
+ort = os.path.expanduser("~/Library/Application Support/DubSplice/browser.json")      # Windows: %APPDATA%
 d = json.load(open(ort))
 
 def api(name, daten=None):

@@ -56,7 +56,7 @@ class Gewohnheit(Fall):
             for _ in range(2):                                           # wird es uneinheitlich, gilt es nicht mehr
                 ST.learn_answers([["c3", dict(kind="check")]], [dict(check, choice="en")])
             self.assertIsNone(ST.habit("check:head"))
-            with open(ST._file("gewohnheiten.json") if hasattr(ST, "_file") else os.path.join(self.dir, "DubSync by MoMoH", "gewohnheiten.json"), encoding="utf-8") as f:
+            with open(ST._file("gewohnheiten.json") if hasattr(ST, "_file") else os.path.join(self.dir, "DubSplice", "gewohnheiten.json"), encoding="utf-8") as f:
                 self.assertNotIn("s9", f.read())
 
 

@@ -157,7 +157,7 @@ class Namen(Fall):
         ffmpeg("-i", film, "-i", self.path("cover.png"), "-map", "0", "-map", "1", "-c", "copy", "-disposition:v:1", "attached_pic", self.path("mit.mp4"))
         x = PO.cover(self.path("mit.mp4"))
         self.assertEqual(x[:2], b"\xff\xd8")
-        with mock.patch.object(N, "_tmdb", return_value=dict(movie_results=[dict(poster_path=None)], tv_results=[])):
+        with mock.patch.object(N, "_tmdb", return_value=dict(movie_results=[dict(id=1, poster_path=None)], tv_results=[])):
             self.assertIsNone(PO.from_tmdb("tt1", "k"))
         hit = lambda t, y, p="/a.jpg": dict(title=t, release_date=f"{y}-01-01", poster_path=p)
         with mock.patch.object(PO, "_load", lambda p: p):                           # über den Titel: nur wenn genau ein Film genau so heißt
@@ -169,6 +169,34 @@ class Namen(Fall):
             with mock.patch.object(N, "_tmdb", return_value=dict(results=[hit("Ganz anders", 1990), hit("Noch anders", 1970)])):      # unter einem anderen Titel geführt
                 self.assertEqual(PO.by_title(["Das Tal (1990).mkv"], "k"), "/a.jpg")
                 self.assertIsNone(PO.by_title(["Das Tal (1971).mkv"], "k"))
+
+    def test_originalplakat(self):
+        """Das Plakat in der Originalsprache zählt, davon das beste. Fehlt es, bleibt das übliche."""
+        from dubsync import poster as PO
+        film = dict(id=5, original_language="it", poster_path="/deutsch.jpg")
+        pics = [dict(iso_639_1="de", file_path="/de.jpg", vote_average=9), dict(iso_639_1="it", file_path="/a.jpg", vote_average=5), dict(iso_639_1="it", file_path="/b.jpg", vote_average=6)]
+        with mock.patch.object(N, "_tmdb", return_value=dict(posters=pics)):
+            self.assertEqual(PO._original("movie", film, "k"), "/b.jpg")
+            self.assertEqual(PO._original("movie", dict(film, original_language="fr"), "k"), "/deutsch.jpg")
+        with mock.patch.object(N, "_tmdb", side_effect=OSError):
+            self.assertEqual(PO._original("movie", film, "k"), "/deutsch.jpg")
+
+    def test_seiten_im_netz(self):
+        """Links zu TMDB und IMDb. Ohne Einschalten wird nicht gefragt, und nur Nummern in der erwarteten Form werden zu Adressen."""
+        from dubsync import filmfacts as FF, poster as PO
+        film = self.path("Das Tal (1990).mkv")
+        with open(film, "wb") as f:
+            f.write(b"x")
+        e = dict(output=film, project="", dur=5400)
+        with mock.patch.object(N, "_tmdb", side_effect=AssertionError("ungefragt")):
+            self.assertEqual(PO.pages(e, "k"), {})
+        with mock.patch.object(TT, "best", return_value=None), mock.patch.object(PO, "_by_title", return_value=dict(id=7)):
+            self.assertEqual(PO.pages(e, "k", True, True), dict(tmdb="https://www.themoviedb.org/movie/7"))
+        TT.remember(N.Candidate("IMDb-Listen", "Das Tal", 1990, "movie", 1, {"IMDB": "tt0000001"}), film)
+        with mock.patch.object(FF, "details", return_value=dict(tmdb=9)):
+            self.assertEqual(PO.pages(e, "k", True, True), dict(tmdb="https://www.themoviedb.org/movie/9", imdb="https://www.imdb.com/title/tt0000001/"))
+        TT.remember(N.Candidate("TMDB", "Das Tal", 1990, "movie", 1, {"TMDB": "movie/7?x=1"}), film)
+        self.assertEqual(PO.pages(e, "k", True), {})
 
     def test_einmal_erkannt(self):
         """Steht fest, welcher Film eine Datei ist, wird nicht noch einmal gesucht, auch nicht nach dem Verschieben. Was der Nutzer wählt, gilt."""
@@ -249,7 +277,7 @@ class Namen(Fall):
             return dict(movie_results=[dict(id=7)]) if path.startswith("/find") else dict(original_language="cn", runtime=100, title="T", release_date="1997-01-01")
         with mock.patch.object(N, "_tmdb", tmdb):
             for _ in range(2):
-                self.assertEqual(FF.details("tt1234567", "k"), dict(lang="zh", mins=100, title="T", year=1997))
+                self.assertEqual(FF.details("tt1234567", "k"), dict(lang="zh", mins=100, title="T", year=1997, tmdb=FF.details("tt1234567", "k")["tmdb"]))
             self.assertIsNone(FF.details("../x", "k"))
         self.assertEqual(calls, ["/find/tt1234567", "/movie/7"])                    # beim zweiten Mal aus dem Gedächtnis
 

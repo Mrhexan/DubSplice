@@ -27,14 +27,16 @@ def details(imdb, key):
     try:
         if time.time() - os.path.getmtime(p) < FRESH:
             with open(p, encoding="utf-8") as f:
-                return json.load(f) or None
+                d = json.load(f)
+            if not d or "tmdb" in d:            # frühere Stände kannten die Nummer bei TMDB noch nicht
+                return d or None
     except (OSError, ValueError):
         pass
     hit = (N._tmdb(key, f"/find/{imdb}", external_source="imdb_id").get("movie_results") or [None])[0]
     out = None
     if hit:
         d = N._tmdb(key, f"/movie/{int(hit['id'])}", language="de-DE")
-        out = dict(lang={"cn": "zh"}.get(d.get("original_language"), d.get("original_language")) or None, mins=d.get("runtime") or None, title=d.get("title") or "", year=int((d.get("release_date") or "0")[:4] or 0) or None)
+        out = dict(lang={"cn": "zh"}.get(d.get("original_language"), d.get("original_language")) or None, mins=d.get("runtime") or None, title=d.get("title") or "", year=int((d.get("release_date") or "0")[:4] or 0) or None, tmdb=int(hit["id"]))
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w", encoding="utf-8") as f:
         json.dump(out or {}, f, ensure_ascii=False)

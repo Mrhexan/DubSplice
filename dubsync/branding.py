@@ -5,7 +5,8 @@ import sys
 from . import mac as M
 from .version import VERSION
 
-DATA_NAME = "DubSync by MoMoH"     # Ordnername für Einstellungen – der alte Name bleibt, sonst wären Verlauf und Profile weg
+DATA_NAME = "DubSplice"            # Ordnername für Einstellungen, Verlauf und Profile
+OLD_DATA = "DubSync by MoMoH"      # so hieß er bis Ende 2026, er wird beim ersten Start umbenannt
 
 RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "res")
 
@@ -21,13 +22,19 @@ def portable_dir():
 
 
 def data_dir():
-    """Ordner für Einstellungen, Lern-Daten und Absturz-Protokoll (%APPDATA%\\DubSync by MoMoH,
-    auf dem Mac ~/Library/Application Support/DubSync by MoMoH)."""
+    """Ordner für Einstellungen, Lern-Daten und Absturz-Protokoll (%APPDATA%\\DubSplice,
+    auf dem Mac ~/Library/Application Support/DubSplice)."""
     own = None if os.environ.get("APPDATA") and os.name != "nt" else portable_dir()
     if own:
         return own
     base = os.environ.get("APPDATA") or (M.support_dir() if M.MAC else os.path.expanduser("~/.config"))
-    return os.path.join(base, DATA_NAME)
+    new, old = os.path.join(base, DATA_NAME), os.path.join(base, OLD_DATA)
+    if not os.path.exists(new) and os.path.isdir(old):
+        try:
+            os.rename(old, new)
+        except OSError:                         # noch von einem anderen Fenster benutzt: vorerst dort weiter, beim nächsten Start wieder
+            return new if os.path.isdir(new) else old
+    return new
 
 
 def crash_log_path():

@@ -3,7 +3,7 @@
 Gespeichert werden NUR Zahlen zu jeder Entscheidung (Messwerte, Entscheidung, was der Nutzer daraus gemacht
 hat) – keine Dateinamen, Titel, Pfade, Benutzernamen, kein Ton und kein Bild.
 
-Die Daten bleiben auf dem PC (%APPDATA%\\DubSync by MoMoH\\lerndaten); ein Fehlerbericht legt die neuesten bei.
+Die Daten bleiben auf dem PC (%APPDATA%\\DubSplice\\lerndaten); ein Fehlerbericht legt die neuesten bei.
 Es wird nichts gesendet.
 """
 import json

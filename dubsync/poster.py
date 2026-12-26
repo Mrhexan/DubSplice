@@ -1,10 +1,11 @@
-"""Bild zu einem fertigen Film: das Cover in der Datei, auf Wunsch das Plakat von TMDB, sonst ein Standbild.
+"""Bild zu einem fertigen Film: auf Wunsch das Originalplakat von TMDB, sonst das Cover in der Datei, sonst ein Standbild.
 
 Ins Netz geht nur die IMDb-Nummer, und nur, wenn der Nutzer Plakate eingeschaltet und einen TMDB-Schlüssel hinterlegt hat. IMDb selbst erlaubt das Abrufen
 seiner Bilder nicht. Was einmal geladen ist, liegt danach auf dem Rechner."""
 import hashlib
 import json
 import os
+import re
 import subprocess
 import time
 import urllib.request
@@ -17,7 +18,7 @@ MOST = 400              # so viele Bilder bleiben
 
 
 def _file(film, end):
-    return os.path.join(B.data_dir(), "plakate", hashlib.sha1((os.path.normcase(os.path.abspath(film)) + "|groß").encode()).hexdigest()[:16] + end)
+    return os.path.join(B.data_dir(), "plakate", hashlib.sha1((os.path.normcase(os.path.abspath(film)) + "|original").encode()).hexdigest()[:16] + end)
 
 
 def _jpeg(args, first=""):
@@ -63,12 +64,49 @@ def film_id(entry, key="", ask=False):
 def from_tmdb(imdb, key):
     """Plakat als JPEG oder None, wenn TMDB keines hat"""
     d = N._tmdb(key, f"/find/{imdb}", external_source="imdb_id", language="de-DE")
-    path = next((x["poster_path"] for k in ("movie_results", "tv_results") for x in d.get(k) or [] if x.get("poster_path")), None)
-    return _load(path)
+    kind, x = next(((k[:-8], x) for k in ("movie_results", "tv_results") for x in d.get(k) or []), (None, None))
+    return _load(_original(kind, x, key)) if x else None
+
+
+def _original(kind, x, key):
+    """Pfad des Plakats in der Originalsprache des Films, das beste zuerst. Gibt es keines, das übliche."""
+    lang = x.get("original_language") or ""
+    same = {"cn": ("cn", "zh"), "zh": ("zh", "cn")}.get(lang, (lang,))         # TMDB trennt Kantonesisch und Mandarin
+    try:
+        got = [p for p in N._tmdb(key, f"/{kind}/{int(x['id'])}/images", include_image_language=",".join(same)).get("posters") or [] if p.get("iso_639_1") in same and p.get("file_path")] if lang else []
+    except (OSError, ValueError, KeyError):
+        got = []
+    return max(got, key=lambda p: (p.get("vote_average") or 0, p.get("vote_count") or 0))["file_path"] if got else x.get("poster_path")
+
+
+def pages(entry, key="", online=False, ask=False):
+    """Seiten des Films im Netz: dict(tmdb, imdb), soweit bekannt. Gefragt wird nur, wenn der Nutzer es eingeschaltet hat."""
+    from . import filmfacts as FF
+    out, film, i = {}, entry["output"], film_id(entry, key, ask)
+    if i:
+        out["imdb"] = f"https://www.imdb.com/title/{i}/"
+    c = TT.known(film)
+    at = c.ids.get("TMDB") if c else None
+    try:
+        if not at and online and key:
+            d = FF.details(i, key) if i else None
+            hit = None if i or not ask else _by_title((film, entry.get("ref")), key)
+            at = f"movie/{d['tmdb']}" if d else f"movie/{int(hit['id'])}" if hit else None
+    except (OSError, ValueError, KeyError) as e:
+        ff.dbg(f"[Seiten] {type(e).__name__}")
+    if at and re.fullmatch(r"(movie|tv)/\d+", at):
+        out["tmdb"] = f"https://www.themoviedb.org/{at}"
+    return out
 
 
 def by_title(names, key):
-    """Plakat über den Titel, wenn TMDB genau einen Film genau so nennt. Für Filme ohne IMDb-Nummer oder ohne Jahr im Namen."""
+    """Plakat zu _by_title oder None"""
+    x = _by_title(names, key)
+    return _load(_original("movie", x, key)) if x else None
+
+
+def _by_title(names, key):
+    """Film über den Titel, wenn TMDB genau einen Film genau so nennt. Für Filme ohne IMDb-Nummer oder ohne Jahr im Namen."""
     for name in dict.fromkeys(n for n in names if n):
         p = TT.guess(name)
         text, same = (p["title"] or "").strip(" [(-_"), lambda t: bool(t) and IM.norm(t) == IM.norm(text)
@@ -80,7 +118,7 @@ def by_title(names, key):
         if not got and p["year"]:           # TMDB sucht auch in weiteren Titeln: im selben Jahr nur einer, oder überhaupt nur einer und höchstens ein Jahr daneben
             got = [x for x in hits if year(x) == p["year"]] or [x for x in hits if len(hits) == 1 and abs(year(x) - p["year"]) == 1]
         if len(got) == 1:
-            return _load(got[0].get("poster_path"))
+            return got[0]
     return None
 
 
@@ -106,8 +144,8 @@ def _picture(entry, key, online, ask, stills):
     if os.path.isfile(kept):
         with open(kept, "rb") as f:
             return f.read()
-    x = cover(film)
-    if x is None and online and key and not (os.path.isfile(none) and time.time() - os.path.getmtime(none) < AGAIN):
+    x = None
+    if online and key and not (os.path.isfile(none) and time.time() - os.path.getmtime(none) < AGAIN):
         try:
             i = film_id(entry, key, ask)
             x = from_tmdb(i, key) if i else None
@@ -115,11 +153,13 @@ def _picture(entry, key, online, ask, stills):
                 x = by_title((film, entry.get("ref")), key)
         except (OSError, ValueError, KeyError) as e:         # kein Netz, falscher Schlüssel: beim nächsten Mal wieder
             ff.dbg(f"[Plakat] {type(e).__name__}")
-            return still(entry) if stills else None
+            return cover(film) or (still(entry) if stills else None)
         if x is None:
             os.makedirs(os.path.dirname(none), exist_ok=True)
             with open(none, "w", encoding="utf-8"):
                 pass
+    if x is None:
+        x = cover(film)
     if x is None:
         return still(entry) if stills else None                                    # nicht aufheben: Ein Plakat kann später dazukommen
     os.makedirs(os.path.dirname(kept), exist_ok=True)

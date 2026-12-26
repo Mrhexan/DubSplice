@@ -472,6 +472,24 @@ class Browser(Fall):
         self.assertEqual(self.ask("config", **{"X-DubSync": "falsch"})[0], 403)
         self.assertEqual(self.ask("config", Host="boese.example")[0], 403)
 
+    def test_einstellungsordner_zieht_um(self):
+        """Der Ordner hieß früher anders. Er wird mit allem umbenannt; geht das nicht, wird dort weitergearbeitet."""
+        from dubsync import branding as B
+        base = self.path("umzug")
+        old, new = os.path.join(base, B.OLD_DATA), os.path.join(base, B.DATA_NAME)
+        os.makedirs(old)
+        with open(os.path.join(old, "verlauf.json"), "w") as f:
+            f.write("[1]")
+        with mock.patch.dict(os.environ, APPDATA=base):
+            with mock.patch.object(B.os, "rename", side_effect=PermissionError):
+                self.assertEqual(B.data_dir(), old)
+            self.assertEqual(B.data_dir(), new)
+            with open(os.path.join(B.data_dir(), "verlauf.json")) as f:
+                self.assertEqual(f.read(), "[1]")
+            self.assertFalse(os.path.exists(old))
+            os.makedirs(old)                                            # eine ältere Version legt ihn neu an: bleibt unbeachtet
+            self.assertEqual(B.data_dir(), new)
+
     def test_schluessel_uebersteht_neustart(self):
         """Offene Seiten sollen nach einem Neustart weiter gelten. Nach drei Monaten gibt es einen neuen Schlüssel."""
         now = 1_800_000_000

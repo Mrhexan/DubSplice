@@ -413,7 +413,7 @@ async function drawFacts() {
   if (r.film) {           // schon beim Auswählen zeigen, als welcher Film die Dateien erkannt wurden
     const f = r.film, box = h("div", { className: "known" }, h("div", {}, h("strong", { "data-own": "" }, f.title + (f.year ? ` (${f.year})` : "")),
       h("p", { className: "soft" }, [f.language && `Original ${f.language}`, f.mins && `${Math.round(f.mins)} Minuten`, `erkannt über ${f.source}`].filter(Boolean).join(", ")),
-      h("button", { type: "button", className: "quiet", onclick: () => $("name-open").click() }, "Anderer Film?")));
+      h("div", { className: "row" }, filmLinks(linkBox(), { path: pick.en.path, cover: 1 }), h("button", { type: "button", className: "quiet", onclick: () => $("name-open").click() }, "Anderer Film?"))));
     $("film-known").replaceChildren(box); $("film-known").hidden = false;
     get("film_picture", { path: pick.en.path, cover: 1 }).then(b => { if (no === factsNo) box.prepend(h("img", { className: "poster", alt: "", src: URL.createObjectURL(b) })); }).catch(() => {});
   }
@@ -1778,11 +1778,19 @@ $("past-adopt").addEventListener("click", () => browse("dir", "Ordner mit fertig
   $("past-adopted").textContent = !n ? "Hier liegt kein weiterer fertiger Film mit Projektdatei." : n === 1 ? "Ein Film aufgenommen." : `${n} Filme aufgenommen.`;
   await drawPast();
 }));
+// Links zur Seite des Films bei TMDB und IMDb, soweit bekannt. where: { id } aus dem Verlauf oder { path } aus dem Bestand
+function filmLinks(box, where) {
+  get("film_pages", where).then(r => box.replaceChildren(...[["TMDB", r.tmdb], ["IMDb", r.imdb]].filter(x => x[1]).map(([n, u]) => h("a", { href: u, target: "_blank", rel: "noopener" }, n)))).catch(() => {});
+  return box;
+}
+const linkBox = () => h("span", { className: "links", "data-own": "" });
 // Bild zu einem Film, geladen erst, wenn es in Sicht kommt. box bekommt die Klasse „pic“, sobald eines da ist
 function filmPicture(box, path) {
+  const links = linkBox();
   const pic = h("img", { className: "poster", alt: "", hidden: true });
   pic.addEventListener("load", () => { pic.hidden = false; box.classList.add("pic"); });
-  new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); get("film_picture", { path }).then(b => { pic.src = URL.createObjectURL(b); }).catch(() => {}); } }, { rootMargin: "300px" }).observe(box);
+  new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); get("film_picture", { path }).then(b => { pic.src = URL.createObjectURL(b); }).catch(() => {}).then(() => filmLinks(links, { path })); } }, { rootMargin: "300px" }).observe(box);
+  box.querySelector("h3").append(links);
   box.prepend(pic);
   return box;
 }
@@ -1898,9 +1906,9 @@ async function drawPast() {
       group("Weitergeben", x.there && spots.length ? markerPick({ id: x.id }) : null, whole ? handoff({ id: x.id }, x.has_project) : null),
       group("Ordnen", item("Notiz", () => { show("memo"); memo.focus(); }, !!memo), item("Verschieben", () => browse("dir", "Wohin verschieben?", x.folder, async p => { await post("history_move", { id: x.id, folder: p }); await drawPast(); }), whole),
         item("Aus der Liste entfernen", async () => { await post("history_drop", { id: x.id }); await drawPast(); }))));
-    const pic = h("img", { className: "poster", alt: "", hidden: true });
+    const pic = h("img", { className: "poster", alt: "", hidden: true }), links = linkBox();
     pic.addEventListener("load", () => { pic.classList.toggle("wide", pic.naturalWidth > pic.naturalHeight); pic.hidden = false; });
-    const li = h("li", {}, pic, h("div", { className: "film" }, h("div", { className: "film-text" }, h("h3", { "data-own": "" }, x.name.replace(/\.(mkv|mp4)$/i, "")), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}`),
+    const li = h("li", {}, pic, h("div", { className: "film" }, h("div", { className: "film-text" }, h("h3", { "data-own": "" }, x.name.replace(/\.(mkv|mp4)$/i, "")), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}`, links),
         x.changed.length ? h("p", { className: "light gelb" }, `Seitdem verändert: ${x.changed.join(", ")}. Neu schreiben geht damit nicht, nur neu anpassen.`) : null,
         h("p", {}, x.light === "grün" ? null : h("span", { className: "light " + x.light }, { gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), ` ${x.verdict || x.why}`), note, x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`)),
       x.grade ? h("p", { className: "score", title: "Note des Dub Doctors, höchstens 100" }, h("strong", {}, String(x.grade.total)), h("span", { className: "soft" }, x.grade.grade), h("span", { className: "hush" }, " von 100")) : null),
@@ -1908,7 +1916,7 @@ async function drawPast() {
       h("div", {}, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name, spots, whole ? () => levelsOf(x.path, 0) : null), box),
       h("div", { className: "row deeds" }, x.there && x.clip ? h("button", { type: "button", className: "primary", onclick: () => play(0) }, "Hier ansehen") : go("Abspielen", "file", x.there), x.there && x.clip ? go("Im eigenen Player", "file", x.there) : null, walk ? walk.firstChild : null, known, menu),
       walk, ...Object.values(panels)));
-    if (whole) new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); get("picture", { id: x.id }).then(b => { pic.src = URL.createObjectURL(b); }).catch(() => {}); } }, { rootMargin: "300px" }).observe(li);
+    if (whole) new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); get("picture", { id: x.id }).then(b => { pic.src = URL.createObjectURL(b); }).catch(() => {}).then(() => filmLinks(links, { id: x.id })); } }, { rootMargin: "300px" }).observe(li);
     if (!x.clip) li.querySelector(".deeds button")?.classList.add("primary");
     show(x.diag.some(d => d.level === "Bitte handeln") ? "keep" : "");
     if (x.diag.some(d => d.level === "Bitte handeln") && facts) { facts.hidden = false; known.setAttribute("aria-expanded", "true"); grown(); }

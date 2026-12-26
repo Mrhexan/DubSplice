@@ -2822,20 +2822,36 @@ def _picture(q):
     return x
 
 
-def _film_picture(q):
-    """Bild zu einem Film aus dem Bestand. Nur was dort steht, wird geöffnet."""
-    x, d = SO.film(str(q.get("path") or "")), _read_json(_data_file("browser_einstellungen.json"))
-    cover = q.get("cover") == "1"                   # Auswahl unter „Neuer Film“: nur ein echtes Cover, kein Standbild
-    if cover:
+def _film_entry(q):
+    """Film aus dem Verlauf (id), aus dem Bestand (path) oder gerade unter „Neuer Film“ gewählt (path, cover=1)"""
+    if q.get("id"):
+        return _past(q)
+    if q.get("cover") == "1":
         i = inspect(q.get("path"))
-        x = dict(path=i["path"], dur=i["duration"])
+        return dict(output=i["path"], dur=i["duration"])
+    x = SO.film(str(q.get("path") or ""))
     if not x or not os.path.isfile(x["path"]):
         raise Problem("Zu diesem Film gibt es kein Bild.")
+    return dict(output=x["path"], dur=x["dur"])
+
+
+def _film_ask():
+    d = _read_json(_data_file("browser_einstellungen.json"))
+    return _keys().get("tmdb", ""), bool(d.get("titles_poster")), bool(d.get("titles_auto"))
+
+
+def _film_picture(q):
+    """Bild zu einem Film. Unter „Neuer Film“ nur ein echtes Cover, kein Standbild."""
     with _stills:
-        got = PO.picture(dict(output=x["path"], dur=x["dur"]), _keys().get("tmdb", ""), bool(d.get("titles_poster")), bool(d.get("titles_auto")), not cover)
+        got = PO.picture(_film_entry(q), *_film_ask(), q.get("cover") != "1")
     if not got:
         raise Problem("Zu diesem Film gibt es kein Bild.")
     return got
+
+
+def _film_pages(q):
+    key, poster, auto = _film_ask()
+    return PO.pages(_film_entry(q), key, poster or auto, auto)
 
 
 def _adopt(q):
@@ -3039,6 +3055,7 @@ ROUTES = {
     ("POST", "memo"): lambda s, q: dict(memo=IS.memo(_past(q)["output"], str(q.get("text") or ""))),
     ("POST", "history_move"): lambda s, q: dict(paths=_shelf(lambda: SH.move(q.get("id"), q.get("folder")))),
     ("POST", "history_adopt"): lambda s, q: _adopt(q),
+    ("GET", "film_pages"): lambda s, q: _film_pages(q),
     ("GET", "film_picture"): lambda s, q: (_film_picture(q), "image/jpeg"),
     ("POST", "history_find"): lambda s, q: s.queue.history_find(q),
     ("POST", "use_profile"): lambda s, q: s.queue.use_profile(q.get("name")),

@@ -269,7 +269,7 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 ### 44. Eigener Name: DubSplice
 25.12.2026
 - **Lage:** Die Fassung unterscheidet sich stark vom Original. Mit demselben Namen landen Fehlermeldungen und Hinweise auf neue Versionen am falschen Ort.
-- **Entscheidung:** Sichtbar heißt alles DubSplice (Splice: die Klebestelle im Film). Intern bleiben das Python-Paket `dubsync`, der Einstellungsordner „DubSync by MoMoH“, die Endung `.dubsync.json` und der Kopfteil `X-DubSync`: So gehen keine Einstellungen verloren, und Änderungen des Originals lassen sich weiter übernehmen. Der Urheber steht in README, „Über“ und LICENSE.
+- **Entscheidung:** Sichtbar heißt alles DubSplice (Splice: die Klebestelle im Film). Intern bleiben das Python-Paket `dubsync`, die Endung `.dubsync.json` und der Kopfteil `X-DubSync`: So gehen keine Einstellungen verloren, und Änderungen des Originals lassen sich weiter übernehmen. Der Urheber steht in README, „Über“ und LICENSE.
 - **Preis:** Wer in den Code schaut, sieht zwei Namen.
 
 ### 45. Tempo-Umrechnung nur einmal
@@ -541,6 +541,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Jeder Start machte einen neuen Schlüssel. Offene Seiten und Lesezeichen zeigten danach nur „Kein Zugriff“.
 - **Entscheidung:** Der Schlüssel liegt im Einstellungsordner, nur für den eigenen Benutzer lesbar, und wird alle drei Monate erneuert. Der Browser merkt ihn sich für die Adresse statt für einen Tab. Offene Seiten verbinden sich nach einem Neustart selbst wieder.
 - **Abwägung:** Ein Schlüssel gilt damit länger. Erreichbar ist DubSplice weiter nur vom eigenen Rechner, und fremde Webseiten kommen nicht an ihn heran.
+
+### 91. Auch der Einstellungsordner heißt DubSplice
+26.12.2026
+- **Lage:** Der Ordner trug noch den alten Namen „DubSync by MoMoH“ (Entscheidung zum Namen vom selben Monat).
+- **Entscheidung:** Er heißt jetzt „DubSplice“. Beim ersten Start wird der alte umbenannt, mit allem, was darin liegt. Gelingt das nicht, weil ihn noch ein Fenster benutzt, arbeitet DubSplice dort weiter und versucht es beim nächsten Start wieder.
+- **Folge:** Wer danach eine ältere Version startet, beginnt dort mit leeren Einstellungen.
 
 ## Bewusst nicht gebaut
 
