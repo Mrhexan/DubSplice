@@ -49,7 +49,7 @@ Blockiert macOS die Datei: *Systemeinstellungen → Datenschutz & Sicherheit →
 
 ### Windows
 
-**Fertiges Programm:** vorübergehend offline. Der Windows Defender kann die Fassung vom 26.12.2026, 12:45 Uhr, als verdächtig melden, wir vermuten einen Fehlalarm. Die korrigierte Fassung wird gerade geprüft. Wer die alte schon hat: Bitte die Meldung nicht zulassen und auf die neue warten.
+**Fertiges Programm:** vorübergehend offline. Der Windows Defender meldet es als verdächtig, zuletzt als „Trojan:Win32/Bearfoos.B!ml“. Wir halten einen Fehlalarm für wahrscheinlich, haben die Ursache aber noch nicht gefunden. Wer das Programm schon hat: Bitte die Meldung nicht zulassen und auf eine neue Fassung warten.
 
 **Oder aus dem Quelltext:** `DubSplice_starten.bat` richtet Python, Spracherkennung und ffmpeg selbst ein und öffnet DubSplice im Browser.
 

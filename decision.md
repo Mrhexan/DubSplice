@@ -438,7 +438,7 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 ### 74. Unter Windows prüft Windows die Zertifikate
 26.12.2026
 - **Lage:** Ein Nutzer konnte ffmpeg nicht laden: „unable to get issuer certificate“. Python kennt unter Windows nur, was schon im Zertifikatsspeicher liegt, Windows selbst holt fehlende Wurzeln bei Bedarf nach.
-- **Erster Versuch, verworfen:** Bei diesem Fehler lud das `curl.exe` von Windows. Der Windows Defender stufte die Fassung danach als verdächtig ein, vermutlich deshalb: Ein unsigniertes Programm, das verdeckt ein anderes Programm zum Herunterladen startet, verhält sich wie Schadsoftware.
+- **Erster Versuch, verworfen:** Bei diesem Fehler lud das `curl.exe` von Windows. Der Windows Defender stufte die Fassung danach als verdächtig ein. Ohne `curl` meldete er sich weiter, es war also nicht die alleinige Ursache. Verdeckt ein anderes Programm zum Herunterladen zu starten ist trotzdem keine gute Idee.
 - **Entscheidung:** `truststore` lässt Windows im eigenen Prozess prüfen. DubSplice startet zum Laden kein fremdes Programm und auch keine PowerShell mehr, ein Test wacht darüber. Abgeschaltet wird die Prüfung nie.
 
 ### 75. Selber bauen ist kein Weg mehr für Nutzer
