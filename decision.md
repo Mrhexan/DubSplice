@@ -604,6 +604,18 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Zusammengehöriges zusammen:** Fehlt eine Szene und läuft an derselben Stelle eine andere, stehen beide untereinander als „Verschieden“.
 - **Viele kleine Unterschiede** unter 5 Sekunden sind ab 40 Stellen zuerst ausgeblendet. Der Bericht bleibt eine einzige Datei ohne Zugriff aufs Internet.
 
+### 100. Korrekturen beim Anhören vormerken
+27.12.2026
+- **Lage:** Wer beim Ansehen einen Fehler hörte, musste den Schnittplan öffnen und die Stelle dort wiederfinden.
+- **Entscheidung:** Im Player lässt sich der Ton einer Szene verschieben oder ein Stück Originalton wählen. Das wird vorgemerkt und danach zusammen eingebaut, ohne neue Analyse.
+- **Eine Szene** ist, was nahtlos und mit fast demselben Versatz läuft. Die nächste bleibt, wo sie ist.
+- **Gleich laut** ist beim Vergleichen eine Wahl und nicht die Regel, sonst blieben echte Lautstärkefehler verborgen.
+
+### 101. Nachrichten nur, wenn sie gewünscht sind
+27.12.2026
+- **Entscheidung:** Fertig, Fehler, Entscheidung und Zwischenstand sind einzeln wählbar, dazu eine Ruhezeit. Was darin anfällt, kommt danach in einer Nachricht.
+- **Neue Versionen** sucht DubSplice nur von selbst, wenn man es einschaltet. Dafür fragt es einmal in der Woche die Projektseite.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

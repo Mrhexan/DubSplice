@@ -350,5 +350,42 @@ class Namen(Fall):
             self.assertEqual(q.name_auto(dict(en_path="/x/Ein Film.mkv", de_path="/y/Der Film.avi")), dict(code=None))
 
 
+
+class Filmkarte(Fall):
+    def tmdb(self, key, path, **q):
+        self.asked.append(path)
+        film = lambda n, y="1990-05-01": dict(id=n, title=f"Teil {n}", release_date=y)
+        if path.startswith("/find/"):
+            return dict(movie_results=[dict(id=int(path[-1]))])
+        if path.startswith("/collection/"):
+            return dict(parts=[film(3, "1994-01-01"), film(1), film(2, "1992-01-01"), film(4, "2999-01-01"), dict(id=5, title="Geplant")])
+        if path.endswith("/images"):
+            return dict(posters=[dict(file_path="/en.jpg", iso_639_1="en", vote_average=9), dict(file_path="/de.jpg", iso_639_1="de", vote_average=1), dict(file_path="/../x.jpg"), dict(file_path="/x.png")])
+        n = int(path.rsplit("/", 1)[1])
+        return dict(film(n), original_title="Part", runtime=90, overview="" if q["language"] == "de-DE" else "Plot", genres=[dict(name="Drama")], belongs_to_collection=dict(id=77, name="Reihe") if n in (1, 2) else None,
+                    credits=dict(cast=[dict(name=f"D{i}") for i in range(9)], crew=[dict(name="R", job="Director"), dict(name="K", job="Editor")]), release_dates=dict(results=[dict(iso_3166_1="DE", release_dates=[dict(certification=""), dict(certification="12")])]))
+
+    def test_kurzinfos_reihen_plakate(self):
+        """Einmal laden, danach vom Rechner. Fehlende Teile einer Reihe, aber keine, die es noch nicht gibt."""
+        from dubsplice import filmcard as FC, namesearch as N, poster as PO
+        self.asked = []
+        with mock.patch.dict(os.environ, APPDATA=self.path("daten")), mock.patch.object(N, "_tmdb", self.tmdb):
+            self.assertIsNone(FC.info("tt0000001", "k"))                    # nicht eingeschaltet: keine Frage ins Netz
+            self.assertEqual(self.asked, [])
+            x = FC.info("tt0000001", "k", True)
+            self.assertEqual((x["director"], len(x["cast"]), x["genres"], x["plot"], x["age"], x["series"]), (["R"], 5, ["Drama"], "Plot", "12", [77, "Reihe"]))
+            n = len(self.asked)
+            self.assertEqual((FC.info("tt0000001", "k", True), FC.info("tt0000001")), (x, x))
+            self.assertEqual(len(self.asked), n)
+            self.assertIsNone(FC.info("../../etc", "k", True))
+            ids = {"a": "tt0000001", "b": "tt0000002", "c": "tt0000009"}
+            with mock.patch.object(PO, "film_id", lambda e, *a: ids[e["output"]]):
+                (r,) = FC.series([dict(output=k, dur=1) for k in "abc"], "k")
+            self.assertEqual((r["have"], r["gone"]), (["Teil 1", "Teil 2"], [("Teil 3", 1994)]))
+            self.assertIn("Es fehlen Teil 3 (1994)", FC.tell_series(r))
+            self.assertEqual([p["path"] for p in FC.posters(1, "k")], ["/de.jpg", "/en.jpg"])
+            self.assertRaises(ValueError, FC.thumb, "/../x.jpg")
+
+
 if __name__ == "__main__":
     main()

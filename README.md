@@ -271,6 +271,8 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Warteschlange: Reihenfolge durch Ziehen, geschätzte Fertig-Uhrzeit, ein Profil für alle, Höchstdauer je Auftrag
 - Merkt sich unfertige Aufträge und den Verlauf
 - Speichert Analysen als Projekt, zum Beispiel für ein anderes Ausgabeformat
+- **Filmkarte:** Regie, Darsteller, Genre, Freigabe und Inhalt von TMDB, Plakat zum Auswählen, Ordnen nach Genre oder Jahrzehnt. Im Filmbestand nennt DubSplice fehlende Teile von Filmreihen (`--stock-advice sagas`). Braucht deinen eigenen kostenlosen TMDB-Schlüssel
+- **Beim Anhören korrigieren:** Ton einer Szene verschieben oder ein Stück Originalton wählen, vormerken und alles zusammen einbauen. Dazu Schleife, Zeitlupe, beide Fassungen nebeneinander oder mit Schieber übereinander
 - Jeder fertige Film zeigt oben eine Empfehlung mit dem nächsten Schritt. Darunter steht getrennt, was auf dich wartet („Zu tun“), was freiwillig ist („Wenn du möchtest“) und alles rund um die Datei
 - **Für Medienserver:** Auf Wunsch liegen NFO-Datei und Plakat für Kodi, Jellyfin, Emby und Plex neben dem Film (`--media-files`)
 - **Nie schlechter:** Rechnest du einen Film neu, vergleicht der Dub Doctor beide Fassungen, und die bessere bleibt (abschaltbar, `--always-new`)

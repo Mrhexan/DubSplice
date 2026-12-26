@@ -487,6 +487,12 @@ def build(project, out=None, keep=(), say=lambda f, t="": None):
     return dict(x, out=out)
 
 
+def _twice(x):
+    """Gleiche Kulisse und Haltung, aber andere Bewegung über weite Strecken: Der Film wurde für jede Sprache eigens gedreht"""
+    near = sum(b - a for a, b, o, s, mv in x["raw"] if o is not None and LIKE <= s < 0.8 and mv < 0.15)
+    return x["share"] < 0.7 and near > 0.22 * x["n"]
+
+
 def spans(texts):
     """„0:00-1:52“ -> [(0.0, 112.0)]"""
     out = []
@@ -506,4 +512,6 @@ def told(x):
     dur, own, pct = ff.fmt_time(x["dur"], ms=False), ff.fmt_time(x["own"], ms=False), round(x["share"] * 100)
     if "out" in x:
         return f"Der Synchronton läuft durch, {dur} lang. {pct} % des Bildes kommen aus der Referenz, {own} zeigen das Bild der Synchronfassung."
+    if _twice(x):
+        return f"Nur {pct} % der Synchronfassung gibt es auch im Bild der Referenz. Viele Szenen sehen ähnlich aus, sind aber anders gedreht: Der Film entstand wohl in zwei Sprachfassungen."
     return f"So liefe der Synchronton durch, {dur} lang. {pct} % des Bildes kämen aus der Referenz, {own} zeigten das Bild der Synchronfassung."

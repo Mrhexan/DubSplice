@@ -75,6 +75,61 @@ class Kleines(Daten):
         ST.tell_servers("/x/Mein Film.mkv", "grün", "Alles passt.", 600)
         self.assertEqual(got, [("/film", "DubSplice wartet auf dich", "Mein Film: Eine Entscheidung wartet."), ("/film", "Film fertig", "Mein Film.mkv: Alles passt. (10 min)")])
 
+        # Nur, was gewünscht ist. In der Ruhezeit wird gesammelt
+        got.clear()
+        h = time.localtime().tm_hour
+        with mock.patch.object(WA, "_data_file", ST._path):
+            os.makedirs(os.path.dirname(ST._path("x")), exist_ok=True)
+            self.assertRaises(WA.Problem, WA._tell_rules, {"done": True, "quiet": True, "from": 5, "to": 5})
+            WA._tell_rules(dict(done=False, error=True, waiting=False, progress=True))
+            ST.tell_waiting("A")
+            ST.tell_servers("/x/A.mkv", "grün", "gut", 60)
+            ST.tell_progress("A", 0.5, 1200)
+            ST.tell_error("A", "Datei fehlt.")
+            self.assertEqual([x[2] for x in got], ["A: 50 % geschafft, noch etwa 20 min.", "A: Der Auftrag ist fehlgeschlagen. Datei fehlt."])
+            got.clear()
+            WA._tell_rules({"done": True, "error": True, "progress": True, "quiet": True, "from": h, "to": (h + 2) % 24})
+            ST.tell_servers("/x/B.mkv", "grün", "Alles passt.", 60)
+            ST.tell_progress("B", 0.5, None)
+            ST.tell_held()
+            self.assertEqual(got, [])
+            WA._tell_rules(dict(done=True))
+            ST.tell_held()
+            ST.tell_held()
+            self.assertEqual([x[2] for x in got], ["In der Ruhezeit: B.mkv: Alles passt."])
+
+    def test_einstellungen_gleichzeitig(self):
+        """Viele Klicks auf einmal: Keine Änderung geht verloren, keine Datei bleibt liegen."""
+        with mock.patch.object(WA, "_data_file", ST._path):
+            ts = [threading.Thread(target=WA._change, kwargs={f"k{i}": i}) for i in range(40)]
+            for t in ts:
+                t.start()
+            for t in ts:
+                t.join()
+            self.assertEqual(WA._read_json(ST._path(WA.SETTINGS)), {f"k{i}": i for i in range(40)})
+            self.assertEqual([n for n in os.listdir(os.path.dirname(ST._path("x"))) if n.endswith(".neu")], [])
+
+    def test_nur_am_strom(self):
+        """Ohne Strom beginnt nichts Neues und Laufendes hält an, mit Strom geht es von selbst weiter."""
+        from dubsplice import power as PW
+        q = WA.Queue()
+        q.mains, battery = True, [True]
+        with mock.patch.object(PW, "on_battery", lambda: battery[0]), mock.patch.object(q, "busy", return_value=True):
+            self.assertFalse(q.in_hours())
+            q.power_check()
+            self.assertTrue(ff.CANCEL.paused and q.unplugged)
+            q.set_mains(dict(anyway=True))
+            self.assertFalse(ff.CANCEL.paused or q.unplugged)
+            self.assertTrue(q.in_hours())
+            battery[0] = False
+            q.power_check()
+            battery[0] = True
+            q.power_check()
+            self.assertTrue(ff.CANCEL.paused)                   # „Trotzdem“ gilt nur bis zum nächsten Einstecken
+            battery[0] = False
+            q.power_check()
+            self.assertFalse(ff.CANCEL.paused)
+
     def test_eigene_aenderungen_wandern_mit(self):
         """Die neue Referenz beginnt 10 s später und hat ab 60 s eine Lücke von 5 s: Die von Hand gewählte Stelle landet trotzdem beim selben Satz."""
         old = dict(job={}, segs=[dict(src="de", a=0.0, b=70.0, d=2.0), dict(src="en", a=70.0, b=73.0, edited_src=True), dict(src="de", a=73.0, b=100.0, d=2.0), dict(src="en", a=100.0, b=110.0)])

@@ -57,5 +57,5 @@ def save(q):
             d["titles_" + k] = bool(q[k])
     if q.get("seen"):
         d["setup_seen"] = True
-    WA._write_json(WA._data_file(FILE), d)
+    WA._change(**d)
     return now()

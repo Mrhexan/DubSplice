@@ -260,6 +260,13 @@ def lines(kind, lang="de", say=lambda f, t="": None):
         return [dict(text=x["text"], path=x["path"]) for x in missing(lang)] or [dict(text=f"Zu jedem Film gibt es Ton in {TR.lang_name(lang)}.")]
     if kind == "series":
         return [dict(text=tell_series(s, lang)) for s in series(lang)] or [dict(text="Im Bestand sind keine Serien. Folgen werden an Namen wie S01E02 oder 1x02 erkannt.")]
+    if kind == "sagas":
+        from . import filmcard as FC, webapp as WA
+        key, _, auto = WA._film_ask()
+        if not key or not auto:
+            return [dict(text="Dafür braucht es den TMDB-Schlüssel und „Filmdaten nachschlagen“ in den Einstellungen.")]
+        fs = [dict(output=x["path"], dur=x["dur"]) for x in _stock() if (x["dur"] or 0) >= SO.SHORT]
+        return [dict(text=FC.tell_series(x)) for x in FC.series(fs, key, say)] or [dict(text="Im Bestand fehlt zu keiner Filmreihe ein Teil.")]
     if kind == "second":
         return [dict(text=f"{x['name']}: {x['secs']} s laufen im Original. Vielleicht füllt sie: " + "; ".join(f"{p['path']} ({p['text']})" for p in x["paths"]), id=x["id"]) for x in second()] or [dict(text="Zu keinem Film mit Lücken liegt eine weitere Fassung im Bestand.")]
     if kind == "again":

@@ -102,11 +102,77 @@ def save_server(d):
     _write("medienserver.json", rest + ([LI.check_server(d)] if str(d.get("url") or "").strip() else []))
 
 
+PHONE = ("webhook", "ntfy")
+TELL = dict(done=True, error=True, waiting=True, progress=False)         # wofür eine Nachricht kommt, solange nichts anderes eingestellt ist
+
+
+def tell_rules():
+    """dict(done, error, waiting, progress, quiet): wofür und wann Nachrichten kommen. quiet = (von, bis) in vollen Stunden oder None"""
+    try:
+        with open(_path("browser_einstellungen.json"), encoding="utf-8") as f:
+            d = json.load(f).get("tell") or {}
+    except (OSError, ValueError, AttributeError):
+        d = {}
+    q = d.get("quiet")
+    ok = isinstance(q, list) and len(q) == 2 and all(isinstance(x, int) and 0 <= x < 24 for x in q) and q[0] != q[1]
+    return dict({k: bool(d.get(k, v)) for k, v in TELL.items()}, quiet=tuple(q) if ok else None)
+
+
+def quiet_now(rules, now=None):
+    """Ist gerade Ruhezeit? Auch über Mitternacht"""
+    if not rules["quiet"]:
+        return False
+    (a, b), h = rules["quiet"], time.localtime(now).tm_hour
+    return a <= h < b if a < b else h >= a or h < b
+
+
+HELD = []               # Nachrichten aus der Ruhezeit, sie kommen danach zusammen
+
+
+def _phone(kind, facts, log):
+    """Nachricht an Handy und eigene Adresse, sofern gewünscht. In der Ruhezeit wartet sie."""
+    r = tell_rules()
+    if not r[kind]:
+        return
+    if quiet_now(r):
+        if kind != "progress":
+            HELD.append(facts["summary"] if facts["event"] != "finished" else f"{facts['file']}: {facts['summary']}")
+        return
+    for s in servers():
+        if s["kind"] in PHONE:
+            err = LI.notify(s, facts)
+            log(f"{s['kind'].capitalize()}: " + (err or "Bescheid gegeben."))
+
+
+def tell_held(log=lambda m: None):
+    """Nach der Ruhezeit nachreichen, was sich angesammelt hat"""
+    if not HELD or quiet_now(tell_rules()):
+        return
+    xs = HELD[:]
+    HELD.clear()
+    for s in servers():
+        if s["kind"] in PHONE:
+            LI.notify(s, dict(event="note", program="DubSplice", summary="In der Ruhezeit: " + " | ".join(xs[:12]) + (f" | und {len(xs) - 12} weitere" if len(xs) > 12 else ""), time=time.strftime("%Y-%m-%dT%H:%M:%S")))
+
+
+def tell_error(name, why, log=lambda m: None):
+    _phone("error", dict(event="failed", program="DubSplice", file=name, summary=f"{name}: Der Auftrag ist fehlgeschlagen. {why}".strip(), time=time.strftime("%Y-%m-%dT%H:%M:%S")), log)
+
+
+def tell_progress(name, share, left, log=lambda m: None):
+    """Zwischenstand langer Aufträge. left: Sekunden bis zum Ende oder None"""
+    rest = "" if left is None else f", noch etwa {max(1, round(left / 60))} min"
+    _phone("progress", dict(event="progress", program="DubSplice", file=name, share=round(share, 2), summary=f"{name}: {share * 100:.0f} % geschafft{rest}.", time=time.strftime("%Y-%m-%dT%H:%M:%S")), log)
+
+
 def tell_servers(output, light, why, secs, log=lambda m: None):
     """Allen eingerichteten Servern Bescheid geben. Ein Fehler dabei schadet dem Auftrag nicht."""
     for s in servers():
+        if s["kind"] in PHONE:
+            continue
         err = LI.notify(s, LI.facts(output, light, why, secs))
         log(f"{s['kind'].capitalize()}: " + (err or "Bescheid gegeben."))
+    _phone("done", LI.facts(output, light, why, secs), log)
 
 
 def tell_phone(summary, log=lambda m: None):
@@ -119,10 +185,7 @@ def tell_phone(summary, log=lambda m: None):
 
 def tell_waiting(name, log=lambda m: None):
     """Bescheid geben, dass ein Auftrag auf eine Antwort wartet. Nur an Handy und eigene Adresse, Medienserver geht das nichts an."""
-    for s in servers():
-        if s["kind"] in ("webhook", "ntfy"):
-            err = LI.notify(s, dict(event="waiting", program="DubSplice", file=name, summary=f"{name}: Eine Entscheidung wartet.", time=time.strftime("%Y-%m-%dT%H:%M:%S")))
-            log(f"{s['kind'].capitalize()}: " + (err or "Bescheid gegeben, dass etwas wartet."))
+    _phone("waiting", dict(event="waiting", program="DubSplice", file=name, summary=f"{name}: Eine Entscheidung wartet.", time=time.strftime("%Y-%m-%dT%H:%M:%S")), log)
 
 
 def add_history(job, r, secs):

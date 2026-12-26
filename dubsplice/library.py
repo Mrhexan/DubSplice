@@ -232,7 +232,7 @@ def notify(server, facts, timeout=10):
         req = urllib.request.Request(url + "/library/sections/all/refresh", None, {**head, "X-Plex-Token": token})
     elif kind == "ntfy":                    # reiner Text, der als Meldung auf dem Handy erscheint
         text = facts["summary"] if "minutes" not in facts else f"{facts['file']}: {facts['summary']} ({facts['minutes']:.0f} min)"
-        req = urllib.request.Request(url, text.encode(), {**head, "Title": {"waiting": "DubSplice wartet auf dich", "note": "DubSplice"}.get(facts["event"], "Film fertig"), **({"Authorization": "Bearer " + token} if token else {})}, method="POST")
+        req = urllib.request.Request(url, text.encode(), {**head, "Title": {"waiting": "DubSplice wartet auf dich", "note": "DubSplice", "failed": "Auftrag fehlgeschlagen", "progress": "DubSplice rechnet"}.get(facts["event"], "Film fertig"), **({"Authorization": "Bearer " + token} if token else {})}, method="POST")
     else:
         body = json.dumps(facts, ensure_ascii=False).encode()
         req = urllib.request.Request(url, body, {**head, "Content-Type": "application/json", **({"Authorization": "Bearer " + token} if token else {})}, method="POST")

@@ -6,6 +6,7 @@ Befund bleiben: Was auch im Originalton vorkommt (Geräusche, die wie Knackser a
 import html
 import json
 import os
+import re
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -651,8 +652,19 @@ def lines(r):
     return out + ["  " + n for n in r["notes"]]
 
 
-def clip(path, rel, t, length=10.0, shift=0.0, ch=None):
-    """Kurzes Video (MP4) um die Stelle t mit einer der Tonspuren. shift: Ton zur Probe um so viele Sekunden später, ch: nur diesen Kanal."""
+EVEN = -23.0            # dB: So laut klingt jede Spur im Mittel, wenn sie zum Vergleich gleich laut sein sollen
+
+
+def _level(src, rel):
+    """Mittlere Lautstärke des Stücks in dB, None bei Stille"""
+    p = subprocess.run([ff.FFMPEG, "-v", "info", "-nostdin", *src, "-map", f"0:a:{int(rel)}", "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True, errors="replace", check=False, timeout=60, **ff._POPEN_KW)
+    m = re.search(r"mean_volume: (-?[\d.]+) dB", p.stderr)
+    return float(m[1]) if m and float(m[1]) > -60 else None
+
+
+def clip(path, rel, t, length=10.0, shift=0.0, ch=None, even=False):
+    """Kurzes Video (MP4) um die Stelle t mit einer der Tonspuren. shift: Ton zur Probe um so viele Sekunden später, ch: nur diesen Kanal, even: auf eine
+    gemeinsame Lautstärke bringen, denn sonst wirkt beim Vergleichen immer die lautere Spur besser."""
     info = ff.probe(path)
     a = max(0.0, t - 3.0)
     n = info["audio"][int(rel)]["channels"]
@@ -665,6 +677,8 @@ def clip(path, rel, t, length=10.0, shift=0.0, ch=None):
     if str(path).lower().endswith((".avi", ".divx")):
         k = cmd.index(path) + 1
         cmd[k:k], src = ff.sound_at(path, a, length), "1"
+    if even and (now := _level(ff.sound_at(path, a, length), rel)) is not None:
+        flt.append(f"volume={min(15.0, EVEN - now):.1f}dB,alimiter=limit=0.95")
     p = subprocess.run(cmd + ["-map", f"{src}:a:{int(rel)}", *(["-af", ",".join(flt)] if flt else []), "-ac", "2", "-ar", "48000", "-c:a", "aac", "-b:a", "160k", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"],
                        capture_output=True, check=False, timeout=90, **ff._POPEN_KW)
     if not p.stdout:

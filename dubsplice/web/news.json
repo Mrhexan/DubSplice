@@ -7,13 +7,13 @@
    "Neu gerechnete Filme werden nie schlechter: Die bessere der beiden Fassungen bleibt.",
    "Neuer Schnittbericht: beide Fassungen als Leisten übereinander, darunter jede Szene mit Bildern, filterbar und nach Länge geordnet.",
    "Alte AVI-Dateien mit kaputtem Verzeichnis werden jetzt ganz gelesen.",
-   "Der Player öffnet sich direkt an der angeklickten Stelle.",
    "Neuer Player mit klarer Ordnung: Bild, Spur, genaues Prüfen. „Beide nebeneinander“ zeigt den fertigen Film und die andere Fassung zugleich, der Ton lässt sich beim Abspielen umschalten.",
-   "Einrichtung in fünf Schritten, beim ersten Start und jederzeit unter „Einstellungen“.",
-   "Fester Ordner für fertige Filme.",
-   "NFO-Datei und Plakat für Kodi, Jellyfin, Emby und Plex neben dem Film.",
+   "Einrichtung in fünf Schritten, fester Ordner für fertige Filme, auf Wunsch nur am Strom rechnen.",
+   "Filmkarte mit Regie, Darstellern, Genre und Inhalt, Plakat zum Auswählen, Ordnen nach Genre oder Jahrzehnt, fehlende Teile von Filmreihen. Dazu NFO und Plakat für Medienserver.",
    "Fertige Filme als kompakte Liste. Aufgeklappt steht getrennt da, was zu tun ist, was freiwillig ist und was die Datei betrifft.",
-   "„Was ist neu?“ ist nach Rubriken geordnet."
+   "„Was ist neu?“ ist nach Rubriken geordnet.",
+   "Fehler beim Anhören vormerken: Ton einer Szene verschieben oder Originalton wählen, danach alles zusammen einbauen.",
+   "Nachrichten aufs Handy: wählen, wofür sie kommen, mit Ruhezeit und Zwischenstand."
   ],
   "en": [
    "Picture following the cut of the dubbed version: if the two versions select different scenes, the dubbed audio runs without gaps and the better picture is cut to fit.",
@@ -21,13 +21,13 @@
    "Recalculated films never get worse: the better of the two versions stays.",
    "New cut report: both versions as bars above each other, below them every scene with pictures, filterable and sortable by length.",
    "Old AVI files with a broken index are now read completely.",
-   "The player opens right at the passage you clicked.",
    "New, clearly arranged player: picture, track, close checks. “Both side by side” shows the finished film and the other version together, and you can switch the audio while it plays.",
-   "Setup in five steps, at first start and any time under “Settings”.",
-   "A fixed folder for finished films.",
-   "NFO file and poster for Kodi, Jellyfin, Emby and Plex next to the film.",
+   "Setup in five steps, a fixed folder for finished films, and calculating only on mains power if you like.",
+   "Film card with director, cast, genre and plot, choice of posters, sorting by genre or decade, missing parts of film series. Plus NFO and poster for media servers.",
    "Finished films as a compact list. Expanded, it separates what needs doing, what is optional and what concerns the file.",
-   "“What's new?” is grouped by topic."
+   "“What's new?” is grouped by topic.",
+   "Note errors while listening: shift the audio of a scene or choose original audio, then apply everything together.",
+   "Messages to your phone: choose what they are for, with quiet hours and progress."
   ],
   "in": [
    "cut",
@@ -36,12 +36,12 @@
    "cut",
    "sound",
    "player",
-   "player",
-   "settings",
    "settings",
    "collection",
    "look",
-   "look"
+   "look",
+   "player",
+   "settings"
   ]
  },
  {

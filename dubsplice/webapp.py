@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, shelf as SH, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, shelf as SH, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -78,7 +78,7 @@ def _read_json(path):
 def _write_json(path, data):
     """Nur für den eigenen Benutzer lesbar (enthält bei „browser.json“ den Schlüssel)."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".neu"
+    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.neu"
     with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)
     os.replace(tmp, path)
@@ -376,6 +376,8 @@ class Queue:
         self.sample_lock = threading.Lock()
         self.hours = _hours(_read_json(_data_file("browser_einstellungen.json")).get("hours"))
         self.limit = float(_read_json(_data_file("browser_einstellungen.json")).get("limit") or 0)
+        self.mains = bool(_read_json(_data_file("browser_einstellungen.json")).get("mains"))       # nur am Strom rechnen
+        self.unplugged, self.anyway = False, False
         self.alarm = None
         self.watch = ST.load_watch()
         self._watch_start()
@@ -404,7 +406,7 @@ class Queue:
     def state(self, since=0):
         with self.lock:
             p = self.pending
-            return dict(jobs=[self._view(j) for j in self.jobs], ends=self._ends(), busy=self.busy(), paused=ff.CANCEL.paused, watch=self.watch_view(), hours=self.hours, resting=not self.in_hours(),
+            return dict(jobs=[self._view(j) for j in self.jobs], ends=self._ends(), busy=self.busy(), paused=ff.CANCEL.paused, watch=self.watch_view(), hours=self.hours, resting=not self.in_hours(), unplugged=self.unplugged or self.mains and not self.anyway and any(j["status"] == "wartet" for j in self.jobs) and PW.on_battery(),
                         pending={k: v for k, v in p.items() if not k.startswith("_")} if p else None,
                         log=[t for n, t in self.log if n > since], log_no=self.n_log, tips=len(TP.pending()),
                         side=dict(what=self.side["what"], progress=self.side["progress"]) if self.side and self.side["running"] else None)
@@ -470,6 +472,8 @@ class Queue:
 
     def in_hours(self, now=None):
         """Darf jetzt gerechnet werden? hours = (von, bis) in vollen Stunden, auch über Mitternacht, oder None."""
+        if self.mains and not self.anyway and PW.on_battery():
+            return False
         if not self.hours:
             return True
         a, b = self.hours
@@ -481,8 +485,7 @@ class Queue:
         if q.get("on") and h is None:
             raise Problem("Gib zwei verschiedene volle Stunden an, zum Beispiel 23 und 7.")
         self.hours = h
-        d = _read_json(_data_file("browser_einstellungen.json"))
-        _write_json(_data_file("browser_einstellungen.json"), dict(d, hours=list(h) if h else None))
+        _change(hours=list(h) if h else None)
         self.start()
 
     def start(self):
@@ -524,13 +527,11 @@ class Queue:
     def set_limit(self, q):
         """Höchstdauer je Auftrag in Stunden, 0 schaltet sie ab. Wartezeit auf den Benutzer und Pausen zählen nicht."""
         self.limit = _number(q.get("hours") or 0, 0, 48)
-        d = _read_json(_data_file("browser_einstellungen.json"))
-        _write_json(_data_file("browser_einstellungen.json"), dict(d, limit=self.limit))
+        _change(limit=self.limit)
 
     def set_spot(self, q):
         """Fertige Filme einmal am Tag stichprobenartig prüfen, wenn nichts anderes läuft"""
-        p = _data_file("browser_einstellungen.json")
-        _write_json(p, dict(_read_json(p), spot=bool(q.get("on"))))
+        _change(spot=bool(q.get("on")))
 
     def spot_due(self, now=None):
         """Ist die tägliche Stichprobe fällig? Startet sie. Nur wenn DubSplice gerade nichts zu tun hat."""
@@ -538,12 +539,12 @@ class Queue:
         d = _read_json(p)
         if not d.get("spot") or now - float(d.get("spot_last") or 0) < 86400 or self.busy() or self.side and self.side["running"] or any(j["status"] == "wartet" for j in self.jobs):
             return False
-        _write_json(p, dict(d, spot_last=now))
+        _change(spot_last=now)
 
         def run(P):
             got = AD.spot_check(3, P)
             bad = [f"{os.path.basename(x['path'])}: {x['bad']}" for x in got if x["bad"]]
-            _write_json(p, dict(_read_json(p), spot_bad=bad))
+            _change(spot_bad=bad)
             for t in bad:
                 self.say("Stichprobe: " + t)
             return dict(kind="check", lines=[dict(text=f"{os.path.basename(x['path'])}: {x['bad'] or 'in Ordnung'}") for x in got])
@@ -578,15 +579,24 @@ class Queue:
         while not self.closing:
             time.sleep(every)
             try:
+                ST.tell_held(self.say)
+                self.power_check()
+                _update_due()
                 self.spot_due() or self.imdb_due() or self.proof_due()
             except Problem:
                 pass                        # gerade beschäftigt, beim nächsten Mal wieder
 
     def _guard(self, j, stop, every=5.0):
         """Notbremse: zählt nur, was wirklich gerechnet wird"""
-        used, last = 0.0, time.time()
+        used, last, told = 0.0, time.time(), 0.25
         while not stop.wait(every):
-            now = time.time()
+            now, p = time.time(), j.get("progress") or {}
+            if self.mains:
+                self.power_check()
+            if used > 300 and (p.get("overall") or 0) >= told:                 # kurze Aufträge brauchen keinen Zwischenstand
+                told = 0.25 * (int(p["overall"] / 0.25) + 1)
+                if p["overall"] < 0.97:
+                    ST.tell_progress(j["name"], p["overall"], p.get("eta_total"), self.say)
             if not self.pending and not ff.CANCEL.paused:
                 used += now - last
             last = now
@@ -622,7 +632,31 @@ class Queue:
     def pause(self, on):
         if on and not self.busy():
             raise Problem("Gerade läuft kein Auftrag.")
+        self.unplugged = False
         ff.CANCEL.pause(bool(on))
+
+    def set_mains(self, q):
+        """on: nur am Strom rechnen. anyway: diesmal trotzdem weiter, bis der Rechner wieder am Strom war"""
+        if "on" in q:
+            _change(mains=bool(q["on"]))
+            self.mains = bool(q["on"])
+        self.anyway = bool(q.get("anyway"))
+        self.power_check()
+
+    def power_check(self):
+        """Ohne Strom anhalten, mit Strom von selbst weiter"""
+        off = self.mains and PW.on_battery()
+        if not off:
+            self.anyway = False
+        if off and not self.anyway and self.busy() and not ff.CANCEL.paused and not self.pending:
+            self.say("Der Rechner läuft auf Akku. Es geht weiter, sobald er am Strom hängt.")
+            ff.CANCEL.pause(True)
+            self.unplugged = True
+        elif self.unplugged and (not off or self.anyway):
+            self.unplugged = False
+            ff.CANCEL.pause(False)
+        if not off or self.anyway:
+            self.start()
 
     # ---- Filmordner
     def pairs_start(self, ref, adj):
@@ -918,7 +952,7 @@ class Queue:
         what, on, p = q.get("what"), bool(q.get("on")), _data_file("browser_einstellungen.json")
         if what not in ("imdb", "auto", "poster"):
             raise Problem("Diese Einstellung gibt es nicht.")
-        _write_json(p, dict(_read_json(p), **{f"titles_{what}": on}))
+        _change(**{f"titles_{what}": on})
         if what == "imdb" and on and not IM.ready():
             self.imdb_start()
             return dict(started=True, **IM.state())
@@ -939,7 +973,7 @@ class Queue:
             return False
         if s["ready"] and (now or time.time()) - s["time"] < IM.OLD or (now or time.time()) - float(d.get("titles_try") or 0) < 86400:
             return False
-        _write_json(_data_file("browser_einstellungen.json"), dict(d, titles_try=now or time.time()))       # höchstens ein Versuch am Tag
+        _change(titles_try=now or time.time())       # höchstens ein Versuch am Tag
         self.imdb_start()
         return True
 
@@ -1155,6 +1189,31 @@ class Queue:
             raise Problem(str(e)) from None
         return dict(id=self.add(None, job=job), name=job.out_name)
 
+    def history_fix(self, q):
+        """Vorgemerkte Korrekturen eines fertigen Films zusammen einbauen, ohne neue Analyse: places = hier Originalton, shifts = [(Zeit, ms später)]"""
+        e = _past(q)
+        ps = [(_number(a, 0, e["dur"] + 1), _number(b, 0, e["dur"] + 1)) for a, b in (q.get("places") or [])[:200]]
+        sh = [(_number(t, 0, e["dur"] + 1), _number(ms, -2000, 2000) / 1000) for t, ms in (q.get("shifts") or [])[:200]]
+        try:
+            job = RF.job(e["output"], [(a, b) for a, b in ps if b > a], None, [x for x in sh if x[1]])
+        except ValueError as x:
+            raise Problem(str(x)) from None
+        return dict(id=self.add(None, job=job), name=job.out_name)
+
+    def history_lines(self, q):
+        """Was wird in den zehn Sekunden um t gesagt, in der neuen Spur und im Original?"""
+        e = _past(q)
+        t, info, out = float(q.get("t") or 0) - float(e.get("start") or 0), ff.probe(e["output"]), {}
+        for key, rel, lang in zip(("dub", "orig"), DO.tracks(info), (e.get("adj_lang") or "de", e.get("ref_lang") or "en")):
+            if rel is None:
+                continue
+            p = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{max(0.0, t - 3):.2f}", "-t", "10", "-i", e["output"], "-map", f"0:a:{rel}", "-ac", "1", "-ar", str(AN.TK.SR), "-f", "f32le", "pipe:1"], capture_output=True, check=False, **ff._POPEN_KW)
+            try:
+                out[key] = AN.spoken(AN.np.frombuffer(p.stdout, AN.np.float32), 0.0, 10.0, lang)
+            except RuntimeError as x:
+                raise Problem(str(x)) from None
+        return out
+
     def lab_start(self, q):
         """Klangvarianten einer Stelle eines fertigen Films rechnen"""
         e, t = _past(q), float(q.get("t") or 0)
@@ -1286,7 +1345,7 @@ class Queue:
             return self._side_start("Filmbestand", lambda P: dict(versions=SO.versions(P)))
         if what == "advice":
             kind = str(q.get("kind") or "")
-            if kind not in ("missing", "series", "second", "again", "check") or lang not in TR.BY_CODE:
+            if kind not in ("missing", "series", "sagas", "second", "again", "check") or lang not in TR.BY_CODE:
                 raise Problem("Diese Auswertung gibt es nicht.")
             return self._side_start("Auswertung", lambda P: dict(kind=kind, lines=AD.lines(kind, lang, P)[:500]))
         if what not in ("pairs", "news") or lang not in TR.BY_CODE:
@@ -1598,6 +1657,7 @@ class Queue:
                 upd = dict(status="wartet")
             else:
                 upd = dict(status="Fehler", why=why, error=ff.anon(str(e)).strip()[:1500])
+                ST.tell_error(j["name"], why if isinstance(why, str) else "", self.say)
         finally:
             stop.set()
             with self.lock:
@@ -2393,7 +2453,7 @@ def make_job(d, keep=True):
     if "mux_mkv" in d:
         data["mux_mkv"] = bool(d["mux_mkv"])
     if keep and os.path.normcase(en["dir"]) != os.path.normcase(_data_file("Beispiel")):        # der Beispielfilm soll keine Vorlieben ändern
-        _write_json(_data_file("browser_einstellungen.json"), data)
+        _change(**{k: v for k, v in data.items() if k in KEEP or k in ("last_dir", "release", "release_on")})
     job = Job(en_path=en["path"], en_track=te, de_path=de["path"], de_track=td, out_dir=out, out_name=name, **kw)
     if d.get("clip") is not None:
         if not en["video"]:
@@ -2434,6 +2494,17 @@ def _profile_import(q):
     return dict(names=names, profiles=_profiles())
 
 
+SETTINGS = "browser_einstellungen.json"
+_SAVING = threading.RLock()
+
+
+def _change(**new):
+    """Einzelne Einstellungen ändern. Lesen und Schreiben gehören zusammen, sonst geht bei zwei schnellen Klicks einer verloren."""
+    with _SAVING:
+        p = _data_file(SETTINGS)
+        _write_json(p, dict(_read_json(p), **new))
+
+
 def _keys():
     """Schlüssel für DeepL (Übersetzung) und TMDB (Namenssuche). Sie bleiben auf diesem Rechner, auch der Browser bekommt sie nie zurück."""
     d = _read_json(_data_file("browser_einstellungen.json")).get("keys")
@@ -2447,8 +2518,7 @@ def _keys_save(q):
     k, v = q.get("kind"), str(q.get("value") or "").strip()
     if k not in ("deepl", "tmdb"):
         raise Problem("Unbekannter Schlüssel.")
-    d = _read_json(_data_file("browser_einstellungen.json"))
-    _write_json(_data_file("browser_einstellungen.json"), dict(d, keys={x: y for x, y in {**_keys(), k: v}.items() if y}))
+    _change(keys={x: y for x, y in {**_keys(), k: v}.items() if y})
     return dict(keys=sorted(_keys()))
 
 
@@ -2499,9 +2569,37 @@ def _update():
     return {k: v for k, v in u.items() if k != "build"}
 
 
+def _update_due(now=None):
+    """Einmal in der Woche von selbst nach einer neuen Version sehen, nur wenn eingeschaltet. Merkt sich das Ergebnis für den Punkt an „Einstellungen“"""
+    p, now = _data_file("browser_einstellungen.json"), now or time.time()
+    d = _read_json(p)
+    if not d.get("update_auto") or now - float(d.get("update_time") or 0) < 7 * 86400:
+        return False
+    try:
+        new = bool(_update()["new"])
+    except Problem:
+        return False
+    _change(update_time=now, update_new=new)
+    return True
+
+
+def _update_auto(q):
+    _change(update_auto=bool(q.get("on")), update_time=0, update_new=False)
+    _update_due()
+    return dict(new=bool(_read_json(_data_file(SETTINGS)).get("update_new")))
+
+
+def _tell_rules(q):
+    """Wofür und wann Nachrichten aufs Handy kommen"""
+    quiet = _hours([q.get("from"), q.get("to")]) if q.get("quiet") else None
+    if q.get("quiet") and quiet is None:
+        raise Problem("Gib zwei verschiedene volle Stunden an, zum Beispiel 23 und 7.")
+    _change(tell=dict({k: bool(q.get(k)) for k in ST.TELL}, quiet=list(quiet) if quiet else None))
+    return ST.tell_rules()
+
+
 def _news_seen():
-    p = _data_file("browser_einstellungen.json")
-    _write_json(p, dict(_read_json(p), news_seen=time.time()))
+    _change(news_seen=time.time())
 
 
 def _news(saved):
@@ -2566,7 +2664,7 @@ def config():
     return dict(version=VERSION, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
                 hours=_hours(saved.get("hours")), marks=DO.limits(), links=_own_links(), limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
-                             audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history(), home=_home())
+                             audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history(), home=_home(), tell=ST.tell_rules(), mains=bool(saved.get("mains")), update_auto=bool(saved.get("update_auto")), update_new=bool(saved.get("update_new")))
 
 
 # ---------------------------------------------------------------------------- Server
@@ -2672,6 +2770,12 @@ def _history_open(q):
     open_path(e["report"] if what == "report" else e["output"], reveal=what == "folder")
 
 
+def _brief(e):
+    """Genre und Jahr zum Ordnen, nur was schon auf dem Rechner liegt"""
+    x = FC.of(e)
+    return dict(genres=x["genres"], year=x["year"]) if x else None
+
+
 def _findings(e):
     """Befunde für die Liste. Die Note selbst ist keine Aufgabe, sie steht schon daneben."""
     return [dict(i, level=DG.INFO) if re.search(r"bekommt nur \d+ von", i["title"]) else i for i in IS.annotate(e["output"], e.get("diag") or [])]
@@ -2686,7 +2790,7 @@ def _history():
                             grade=x.get("grade"), tips=tips.get(x["id"], []), hints=x.get("hints") or [], verdict=DG.summary(_findings(x), bool(x.get("grade")) and x["grade"]["total"] < DO.limits()[1]) if x.get("diag") else "",
                             diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12), places=i["places"][:60],
                                        **{k: i[k] for k in ("id", "state", "note")}) for i in _findings(x)],
-                            memo=IS.memo(x["output"]) if x["there"] else "", program=x.get("program") or "", changed=[os.path.basename(p) for p in SH.changed(x)] if x["there"] else [],
+                            memo=IS.memo(x["output"]) if x["there"] else "", card=_brief(x), program=x.get("program") or "", changed=[os.path.basename(p) for p in SH.changed(x)] if x["there"] else [],
                             ref_name=TR.lang_name(x["ref_lang"]), adj_name=TR.lang_name(x["adj_lang"])) for x in ST.history()])
 
 
@@ -2708,8 +2812,7 @@ def _marks(q):
     good, weak = int(_number(q.get("good"), 2, 99)), int(_number(q.get("weak"), 1, 98))
     if weak >= good:
         raise Problem("„Schwach“ muss unter „gut“ liegen.")
-    p = _data_file("browser_einstellungen.json")
-    _write_json(p, dict(_read_json(p), marks=[good, weak]))
+    _change(marks=[good, weak])
     return dict(marks=[good, weak])
 
 
@@ -2764,8 +2867,7 @@ def _needed(path):
 
 def _gentle(q):
     """Einstellung merken; sie gilt ab dem nächsten Auftrag."""
-    d = _read_json(_data_file("browser_einstellungen.json"))
-    _write_json(_data_file("browser_einstellungen.json"), dict(d, gentle=bool(q.get("on"))))
+    _change(gentle=bool(q.get("on")))
 
 
 def _cache_clear():
@@ -2796,7 +2898,7 @@ def _ear(q):
     if not abs(s) <= 2000:
         raise Problem("Der Versatz darf höchstens 2000 ms betragen.")
     c = str(q.get("ch") or "")
-    return dict(shift=s / 1000, ch=int(c) if c.isdigit() else None, length=min(40.0, max(2.0, float(q.get("n") or 10))))
+    return dict(shift=s / 1000, even=q.get("even") == "1", ch=int(c) if c.isdigit() else None, length=min(40.0, max(2.0, float(q.get("n") or 10))))
 
 
 def _bytes(path):
@@ -2886,6 +2988,31 @@ def _film_picture(q):
     return got
 
 
+def _film_card(q):
+    """Kurzinfos zu einem Film: Regie, Darsteller, Genre, Inhalt"""
+    key, poster, auto = _film_ask()
+    return dict(card=FC.of(_film_entry(q), key, poster or auto, auto))
+
+
+def _film_posters(q):
+    """Alle Plakate zur Auswahl"""
+    key, poster, auto = _film_ask()
+    x = FC.of(_film_entry(q), key, poster or auto, auto)
+    if not key or not x:
+        raise Problem("Zu diesem Film sind bei TMDB keine Plakate zu finden. Dafür braucht es den TMDB-Schlüssel und einen erkannten Film.")
+    try:
+        return dict(posters=FC.posters(x["tmdb"], key))
+    except (OSError, ValueError, KeyError):
+        raise Problem("TMDB ist gerade nicht erreichbar.") from None
+
+
+def _film_poster(q, choose=False):
+    try:
+        return FC.choose(_film_entry(q)["output"], q.get("path")) if choose else FC.thumb(q.get("path"))
+    except (OSError, ValueError) as e:
+        raise Problem(str(e) if isinstance(e, ValueError) else "TMDB ist gerade nicht erreichbar.") from None
+
+
 def _film_pages(q):
     key, poster, auto = _film_ask()
     return PO.pages(_film_entry(q), key, poster or auto, auto, _own_links())
@@ -2904,8 +3031,7 @@ def _links(q):
         rows = PO.check_links(q.get("links"))
     except ValueError as e:
         raise Problem(str(e)) from None
-    p = _data_file("browser_einstellungen.json")
-    _write_json(p, dict(_read_json(p), links=rows))
+    _change(links=rows)
     return dict(links=rows)
 
 
@@ -3150,8 +3276,14 @@ ROUTES = {
     ("POST", "memo"): lambda s, q: dict(memo=IS.memo(_past(q)["output"], str(q.get("text") or ""))),
     ("POST", "history_move"): lambda s, q: dict(paths=_shelf(lambda: SH.move(q.get("id"), q.get("folder")))),
     ("POST", "history_adopt"): lambda s, q: _adopt(q),
+    ("GET", "film_card"): lambda s, q: _film_card(q),
+    ("GET", "film_posters"): lambda s, q: _film_posters(q),
+    ("GET", "film_poster"): lambda s, q: (_film_poster(q), "image/jpeg"),
+    ("POST", "film_poster"): lambda s, q: _film_poster(q, True) or {},
     ("GET", "film_pages"): lambda s, q: _film_pages(q),
     ("GET", "film_picture"): lambda s, q: (_film_picture(q), "image/jpeg"),
+    ("POST", "history_fix"): lambda s, q: s.queue.history_fix(q),
+    ("GET", "history_lines"): lambda s, q: s.queue.history_lines(q),
     ("POST", "history_find"): lambda s, q: s.queue.history_find(q),
     ("POST", "use_profile"): lambda s, q: s.queue.use_profile(q.get("name")),
     ("POST", "limit"): lambda s, q: s.queue.set_limit(q),
@@ -3201,6 +3333,9 @@ ROUTES = {
     ("GET", "bugreport"): lambda s, q: (s.queue.bugreport(q.get("job")), "application/zip"),
     ("POST", "file"): lambda s, q: s.queue.file_start(q.get("path"), q.get("repair")),
     ("POST", "selftest"): lambda s, q: s.queue.selftest_start(),
+    ("POST", "tell"): lambda s, q: _tell_rules(q),
+    ("POST", "mains"): lambda s, q: s.queue.set_mains(q),
+    ("POST", "update_auto"): lambda s, q: _update_auto(q),
     ("POST", "key"): lambda s, q: _keys_save(q),
     ("GET", "setup"): lambda s, q: _setup(),
     ("POST", "setup"): lambda s, q: _setup(q),

@@ -86,6 +86,12 @@ class Nachher(Fall):
         with self.assertRaisesRegex(ValueError, "keine Projektdatei"):
             RF.job(self.path("out", "Anderer.mkv"), [(1.0, 2.0)])
 
+    def test_szene_verschieben(self):
+        """Verschoben wird die ganze Szene, aber nicht die nächste."""
+        d = lambda a, b, x: dict(src="de", a=a, b=b, d=x)
+        segs = [d(0, 10, 0.0), d(10, 20, 0.01), d(20, 30, 1.5), dict(src="en", a=30, b=40)]
+        self.assertEqual([RF.scene_of(segs, t) for t in (5, 25, 35)], [[0, 1], [2], []])
+
     def test_antworten_werden_geprueft(self):
         good = ["s12.5", dict(kind="en", t=12.5, title="Satz fehlt", a=11.0, b=13.0, was="de", fremd="x")]
         self.assertEqual(WA._answers([good, ["x", dict(kind="böse")], "quatsch", [1, 2]]), [["s12.5", dict(kind="en", t=12.5, title="Satz fehlt", a=11.0, b=13.0, was="de")]])
@@ -111,6 +117,28 @@ class Nachher(Fall):
         same = lambda t: np.corrcoef(new[int(t * 8000):int((t + 1) * 8000)], ref[int(t * 8000):int((t + 1) * 8000)])[0, 1]
         self.assertGreater(same(60.5), 0.95)
         self.assertLess(same(30.5), 0.6)
+
+        # Beim Anhören vorgemerkt: Ton dieser Szene 0,2 s später. Gemessen an der fertigen Datei
+        film_ = self.path("out", "Film.mkv")
+        e = dict(id="x", output=film_, there=True, has_project=True, dur=120.0)
+        q = WA.Queue()
+        with mock.patch.object(WA, "_past", return_value=e), mock.patch.object(q, "add", side_effect=lambda d, job=None: self.__setattr__("auftrag", job) or 1):
+            self.assertRaises(WA.Problem, q.history_fix, dict(id="x"))
+            q.history_fix(dict(id="x", shifts=[[30, 200]], places=[[80, 82]]))
+        r2 = run_job(self.auftrag, log.append, lambda d: None)
+        old, new2 = ff.read_all_mono(film_, 0, 8000), ff.read_all_mono(r2["output"], 0, 8000)
+        x, y = old[25 * 8000:35 * 8000], new2[24 * 8000:36 * 8000]
+        k = int(np.argmax(np.correlate(y, x, "valid"))) - 8000
+        self.assertAlmostEqual(k / 8000, 0.2, delta=0.01)
+        self.assertGreater(np.corrcoef(new2[int(80.5 * 8000):int(81.5 * 8000)], ff.read_all_mono(r2["output"], 1, 8000)[int(80.5 * 8000):int(81.5 * 8000)])[0, 1], 0.95)
+
+        # Zum Vergleichen gleich laut: beide Spuren mit derselben mittleren Lautstärke
+        lv = []
+        for k in (0, 1):
+            with open(self.path(f"laut{k}.mp4"), "wb") as f:
+                f.write(DO.clip(film_, k, 30.0, even=True))
+            lv.append(DO._level(["-i", self.path(f"laut{k}.mp4")], 0))
+        self.assertAlmostEqual(lv[0], lv[1], delta=1.0)
 
 
 class Kontrolle(Fall):

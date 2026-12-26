@@ -139,6 +139,13 @@ class NeueVersion(Fall):
                 self.assertEqual(WA._news({})["new"], xs)
             self.assertEqual(WA._news(dict(news_seen=50))["new"], xs)
             self.assertEqual((WA._news(dict(news_seen=150))["new"], WA._news(dict(news_seen=150))["all"]), ([], xs))
+        # Von selbst sehen, ob es Neues gibt: nur eingeschaltet, höchstens einmal in der Woche
+        with P(WA, "_data_file", lambda n: self.path("daten", n)), P(WA, "_update", return_value=dict(new=True)) as ask:
+            self.assertFalse(WA._update_due())
+            self.assertEqual(WA._update_auto(dict(on=True)), dict(new=True))
+            self.assertFalse(WA._update_due())
+            self.assertEqual(WA._update_auto(dict(on=False)), dict(new=False))
+            self.assertEqual(ask.call_count, 1)
         for x in UP.news():
             self.assertEqual(len(x["in"]), len(x["de"]))                                      # und unter einer Rubrik
             self.assertEqual(len(x["de"]), len(x["en"]))                                      # jede Neuigkeit in beiden Sprachen

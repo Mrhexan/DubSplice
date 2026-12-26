@@ -1129,7 +1129,7 @@ def stock(what, argv):
     --stock-pairs [de] [--eye] (passende Fassungen vorschlagen, --eye auch am Bild suchen) | --stock-forget ORDNER |
     --stock-versions (Fassungen desselben Films vergleichen) | --stock-news [de] (Ordner auffrischen, nur neue Paare nennen) |
     --stock-run ZIELORDNER [de] [ZAHL] (alle sicheren Vorschläge nacheinander rechnen, höchstens ZAHL, mit Übersicht am Schluss) |
-    --stock-advice missing|series|second|again [de] (Filme ohne diese Sprache, Lücken in Serien, zweite Fassung für Filme mit Lücken, wo sich Neurechnen lohnt) |
+    --stock-advice missing|series|sagas|second|again [de] (Filme ohne diese Sprache, Lücken in Serien, fehlende Teile von Filmreihen, zweite Fassung für Filme mit Lücken, wo sich Neurechnen lohnt) |
     --stock-hide PFAD done|no|show (Film als erledigt oder unerwünscht ausblenden, wieder zeigen) | --spot-check [ZAHL] (fertige Filme stichprobenartig auf Dateischäden prüfen) |
     --imdb-get (IMDb-Filmliste laden und einlesen, rund 760 MB, nur für private Nutzung) |
     --imdb-load ORDNER (Titel aus title.basics.tsv.gz und title.akas.tsv.gz übernehmen, selbst zu laden von datasets.imdbws.com, nur für private Nutzung)"""
@@ -1158,7 +1158,7 @@ def stock(what, argv):
         elif what == "--imdb-load" and len(argv) == 1:
             from . import imdb
             print(f"{imdb.load(argv[0], say)} Filme übernommen. Die Listen in diesem Ordner werden nicht mehr gebraucht.")
-        elif what == "--stock-advice" and len(argv) in (1, 2) and argv[0] in ("missing", "series", "second", "again"):
+        elif what == "--stock-advice" and len(argv) in (1, 2) and argv[0] in ("missing", "series", "sagas", "second", "again"):
             from . import advice
             print("\n".join(x["text"] for x in advice.lines(argv[0], argv[1] if len(argv) == 2 else "de")))
         elif what == "--stock-hide" and len(argv) == 2:

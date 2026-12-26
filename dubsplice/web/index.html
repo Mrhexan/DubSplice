@@ -66,7 +66,7 @@
       </div>
       <div class="fields">
         <div class="head"><input type="search" id="seek" placeholder="Einstellung suchen" aria-label="Einstellung suchen" autocomplete="off" spellcheck="false">
-          <span class="seg" role="group" aria-label="Umfang"><button type="button" id="view-few">Übliche</button><button type="button" id="view-all">Alle</button></span></div>
+          <button type="button" class="quiet" id="to-usual" hidden></button><span class="seg" role="group" aria-label="Umfang"><button type="button" id="view-few">Übliche</button><button type="button" id="view-all">Alle</button></span></div>
         <p id="seek-none" class="soft" role="status" hidden>Keine Einstellung gefunden.</p>
 <div class="fs" role="tabpanel" id="p-check" aria-labelledby="tab-check" data-title="Abgleich">
 <section class="fg" aria-labelledby="g-check-0"><h3 id="g-check-0">Die anzupassende Fassung</h3>
@@ -212,6 +212,7 @@
   </form>
 
   <section class="jobs">
+    <div id="unplugged" class="note-card" role="status" hidden><p>Der Rechner läuft auf Akku. DubSplice wartet, bis er wieder am Strom hängt.</p><button type="button" id="anyway">Trotzdem weiterrechnen</button></div>
     <div id="attention" aria-live="polite"></div>
     <div id="open" class="stack" hidden>
       <div class="row"><h2>In Arbeit</h2><button type="button" id="resume" hidden>Alle fortsetzen</button><button type="button" id="pause" hidden aria-pressed="false">Pause</button></div>
@@ -222,8 +223,8 @@
       <div class="row"><h2>Fertig</h2><span id="past-sum" class="soft"></span><button type="button" class="quiet" id="past-adopt" title="Nimmt fertige Filme auf, neben denen noch ihre Projektdatei liegt">Ordner aufnehmen</button><span id="past-adopted" class="soft" role="status"></span></div>
       <p id="past-empty" class="soft">Noch kein fertiger Film. Wähle unter „Neuer Film“ zwei Fassungen und starte.</p>
       <div class="row" id="past-tools" hidden><label class="row">Suchen <input type="search" id="past-q" placeholder="Titel, Quelle oder Notiz"></label>
-        <label class="row">Ordnen <select id="past-by"><option value="time">Neueste zuerst</option><option value="todo">Offene zuerst</option><option value="low">Schwächste Note zuerst</option><option value="high">Beste Note zuerst</option><option value="name">Nach Titel</option></select></label>
-        <button type="button" class="quiet" id="past-find" hidden>Verschobene Filme wiederfinden</button><progress id="past-bar" class="short" max="1" value="0" hidden aria-label="Fortschritt"></progress><span id="past-text" class="soft" role="status"></span></div>
+        <label class="row">Ordnen <select id="past-by"><option value="time">Neueste zuerst</option><option value="todo">Offene zuerst</option><option value="low">Schwächste Note zuerst</option><option value="high">Beste Note zuerst</option><option value="name">Nach Titel</option><option value="genre">Nach Genre</option><option value="decade">Nach Jahrzehnt</option></select></label>
+        <button type="button" class="quiet" id="past-look" hidden title="Schlägt die übrigen Filme bei TMDB nach">Fehlende Angaben holen</button><button type="button" class="quiet" id="past-find" hidden>Verschobene Filme wiederfinden</button><progress id="past-bar" class="short" max="1" value="0" hidden aria-label="Fortschritt"></progress><span id="past-text" class="soft" role="status"></span></div>
       <ul id="past"></ul>
     </div>
     <details id="logbox"><summary>Protokoll</summary><pre id="log" tabindex="0"></pre></details>
@@ -235,7 +236,7 @@
       <ul id="sk-places" class="places"></ul>
       <div class="grid"><label class="wide">Ordner oder Festplatte hinzufügen <span class="with-button"><input type="text" id="sk-folder" spellcheck="false"><button type="button" data-pick="sk-folder">Wählen</button></span></label></div>
       <div class="row"><button type="button" id="sk-read">Einlesen</button><button type="button" class="primary" id="sk-pairs">Paare vorschlagen</button><button type="button" id="sk-news">Auffrischen, nur Neues zeigen</button><button type="button" id="sk-versions">Fassungen vergleichen</button>
-        <select id="sk-advice" aria-label="Auswerten"><option value="">Auswerten …</option><option value="missing">Filme ohne Ton in dieser Sprache</option><option value="series">Serien: fehlende und schwache Folgen</option><option value="second">Zweite Fassung für Filme mit Lücken</option><option value="again">Wo lohnt sich Neurechnen?</option><option value="check">Fertige Filme auf Dateischäden prüfen</option></select>
+        <select id="sk-advice" aria-label="Auswerten"><option value="">Auswerten …</option><option value="missing">Filme ohne Ton in dieser Sprache</option><option value="series">Serien: fehlende und schwache Folgen</option><option value="sagas">Filmreihen: fehlende Teile</option><option value="second">Zweite Fassung für Filme mit Lücken</option><option value="again">Wo lohnt sich Neurechnen?</option><option value="check">Fertige Filme auf Dateischäden prüfen</option></select>
         <label>Gesucht wird Ton in <select id="sk-lang"></select></label>
         <label title="Hilft bei stark gekürzten Fassungen ohne gemeinsamen Ton. Dauert ein bis zwei Minuten je Film."><input type="checkbox" id="sk-eye"> Auch am Bild suchen (langsam)</label><button type="button" id="sk-stop" hidden>Abbrechen</button></div>
       <p id="sk-error" class="error" role="alert"></p>
@@ -299,7 +300,7 @@
     <section class="topic" aria-labelledby="pg-app"><h2 id="pg-app">Version und Hilfe</h2>
       <div>
         <div class="set"><div><h3>DubSplice</h3><p class="soft" id="version"></p></div>
-          <div><div class="row"><button type="button" id="update">Nach neuer Version suchen</button><button type="button" class="quiet" id="news">Was ist neu?</button></div></div></div>
+          <div><div class="row"><button type="button" id="update">Nach neuer Version suchen</button><button type="button" class="quiet" id="news">Was ist neu?</button></div><label class="switch"><input type="checkbox" id="update-auto"> Einmal in der Woche von selbst nachsehen</label></div></div>
         <div class="set"><div><h3>Einrichtung</h3><p class="soft">Fünf kurze Schritte: Darstellung, Programmteile, Sprache und Ordner, Filmdaten, Beispiel. Was schon eingestellt ist, bleibt, bis du es änderst.</p></div>
           <div><button type="button" id="wz-open">Einrichtung öffnen</button></div></div>
         <div class="set"><div><h3>Selbsttest</h3><p class="soft">Rechnet einen künstlichen Film und prüft, ob alles richtig eingerichtet ist.</p></div>
@@ -328,6 +329,8 @@
           <div><label class="switch"><input type="checkbox" id="gentle"> Einschalten</label></div></div>
         <div class="set"><div><h3>Nur zu bestimmten Zeiten</h3><p class="soft">Neue Aufträge beginnen nur in dieser Zeit. Ein laufender rechnet zu Ende.</p></div>
           <div><div class="row hours"><label><input type="checkbox" id="hours"> Zwischen</label> <input type="number" id="hours-from" min="0" max="23" value="23" aria-label="von (Stunde)"> und <input type="number" id="hours-to" min="0" max="23" value="7" aria-label="bis (Stunde)"> Uhr</div><p id="hours-text" class="soft" role="status"></p></div></div>
+        <div class="set"><div><h3>Nur am Strom rechnen</h3><p class="soft">Läuft der Rechner auf Akku, hält DubSplice an und macht von selbst weiter, sobald er wieder am Strom hängt.</p></div>
+          <div><label class="switch"><input type="checkbox" id="mains"> Einschalten</label></div></div>
         <div class="set"><div><h3>Höchstdauer je Auftrag</h3><p class="soft">Rechnet einer länger, hält DubSplice ihn an. 0 heißt: keine Grenze.</p></div>
           <div><label class="row"><input type="number" id="limit" min="0" max="48" step="0.5" value="0" aria-label="Höchstdauer in Stunden"> Stunden</label></div></div>
         <div class="set" id="cudabox" hidden><div><h3>NVIDIA-Grafikkarte nutzen</h3><p class="soft">Die Spracherkennung läuft damit um ein Vielfaches schneller. Geladen werden Bibliotheken von NVIDIA, es gilt deren Lizenz. Danach belegen sie rund 2 GB im Ordner von DubSplice.</p></div>
@@ -340,6 +343,9 @@
           <div><label class="switch"><input type="checkbox" id="notify"> Einschalten</label><p id="notify-text" class="soft" role="status"></p></div></div>
         <div class="set" id="phonebox"><div><h3>Handy (ntfy)</h3><p class="soft">Schickt eine Meldung, wenn ein Film fertig ist oder eine Entscheidung wartet. Installiere dafür die App ntfy und wähle ein eigenes Thema. Wer das Thema kennt, kann mitlesen, auch Filmnamen: Nimm einen Namen, den niemand errät.</p></div>
           <div><label class="field">Adresse des Themas<input type="text" id="nt-url" spellcheck="false" placeholder="https://ntfy.sh/dein-thema"></label><label class="field">Zugangsschlüssel (nur bei geschützten Themen)<input type="password" id="nt-token" autocomplete="off"></label><div class="row"><button type="button" id="nt-save">Testmeldung senden und speichern</button><button type="button" class="quiet" id="nt-drop" hidden>Eintrag löschen</button></div><span id="nt-text" role="status"></span></div></div>
+        <div class="set" id="tellbox"><div><h3>Wofür und wann</h3><p class="soft">Gilt für Handy und eigene Adresse. Was in der Ruhezeit anfällt, kommt danach gesammelt.</p></div>
+          <div class="ticklist"><label class="switch"><input type="checkbox" id="tell-done"> Ein Film ist fertig</label><label class="switch"><input type="checkbox" id="tell-error"> Ein Auftrag ist fehlgeschlagen</label><label class="switch"><input type="checkbox" id="tell-waiting"> Eine Entscheidung wartet</label>
+            <label class="switch"><input type="checkbox" id="tell-progress"> Zwischenstand bei langen Aufträgen</label><div class="row hours"><label><input type="checkbox" id="tell-quiet"> Ruhe zwischen</label> <input type="number" id="tell-from" min="0" max="23" value="22" aria-label="Ruhe von (Stunde)"> und <input type="number" id="tell-to" min="0" max="23" value="7" aria-label="Ruhe bis (Stunde)"> Uhr</div><p id="tell-text" class="error" role="alert"></p></div></div>
         <div class="set" id="hookbox"><div><h3>Eigene Adresse (Webhook)</h3><p class="soft">Für eigene Automatisierungen. Die Adresse bekommt Dateiname, Ampel und Dauer als JSON.</p></div>
           <div><label class="field">Adresse<input type="text" id="wh-url" spellcheck="false" placeholder="http://192.168.1.10:8123/api/webhook/film"></label><label class="field">Zugangsschlüssel (falls nötig)<input type="password" id="wh-token" autocomplete="off"></label><div class="row"><button type="button" id="wh-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="wh-drop" hidden>Eintrag löschen</button></div><span id="wh-text" role="status"></span></div></div>
       </div>
@@ -478,6 +484,7 @@
   <div class="row end"><button type="button" class="quiet" id="wz-later">Später</button><button type="button" id="wz-back">Zurück</button><button type="button" id="wz-end" hidden>Ohne Beispiel fertig</button><button type="button" class="primary" id="wz-next">Weiter</button></div>
 </dialog>
 <dialog id="whatsnew" aria-labelledby="whatsnew-title"><h2 id="whatsnew-title">Was ist neu?</h2><div id="whatsnew-body" tabindex="0"></div><div class="row end"><button type="button" class="primary" id="whatsnew-close">Schließen</button></div></dialog>
+<dialog id="posters" aria-labelledby="posters-title"><div class="row"><h2 id="posters-title">Plakat wählen</h2><button type="button" class="quiet" id="posters-close">Schließen</button></div><p id="posters-text" class="soft" role="status"></p><div id="posters-body"></div></dialog>
 <dialog id="matrix" aria-labelledby="matrix-title"><div class="row"><h2 id="matrix-title">Profile im Vergleich</h2><button type="button" class="quiet" id="matrix-close">Schließen</button></div>
   <label class="row"><input type="checkbox" id="matrix-diff" checked> Nur Einstellungen, in denen sie sich unterscheiden</label><div id="matrix-body" tabindex="0"></div></dialog>
 <dialog id="names" aria-labelledby="names-title">

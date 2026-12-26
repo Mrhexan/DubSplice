@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (233) | 171 | 1 | 61 | – |
+| Teil M, als Nächstes (233) | 192 | 1 | 40 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 62 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 41 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -550,16 +550,16 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Hilfesuche in der Oberfläche: Wie mache ich …? | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
 | Untertitel für Hörgeschädigte aus der neuen Spur, mit Hinweisen wie [Musik] | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | DubSplice ohne Bildschirm auf Server oder NAS, als Docker-Paket | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
-| Eigener Player für den fertigen Film: Sprache per Taste wechseln, ohne dass das Bild springt, Fehler beim Schauen markieren und danach gesammelt nachbessern, mit Hinweisen zu den Tasten | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
-| Nur rechnen, wenn der Rechner am Strom hängt, mit Hinweis und „Trotzdem weiterrechnen“ | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
+| Eigener Player für den fertigen Film: Sprache per Taste wechseln, ohne dass das Bild springt, Fehler beim Schauen markieren und danach gesammelt nachbessern, mit Hinweisen zu den Tasten | Implementiert | web/app.js clipBox, flagRow; refill.py job; tests/test_nacharbeit.py | Tasten für Stelle, Pause, Original und Schleife. Beim Umschalten bleibt die Stelle. Korrekturen werden vorgemerkt und zusammen eingebaut | hoch |
+| Nur rechnen, wenn der Rechner am Strom hängt, mit Hinweis und „Trotzdem weiterrechnen“ | Implementiert | power.py; webapp.py power_check; tests/test_letzte.py | Hält an und macht von selbst weiter | mittel |
 | Was ist neu? Kurzer Kasten beim ersten Start nach einem Update, unter „Programm“ wieder aufrufbar | Implementiert | web/news.json; web/app.js; Test: tests/test_neueversion.py test_was_ist_neu | Nach einem Update einmal, danach unter Einstellungen | mittel |
-| Auswählen, wofür eine Nachricht kommt: fertig, Fehler, Entscheidung nötig | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
-| Ruhezeit für Nachrichten in der Nacht | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
-| Punkt an „Einstellungen“, wenn eine neue Version da ist | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
-| Tasten 1 bis 5 zum Wechseln der Bereiche | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | niedrig |
+| Auswählen, wofür eine Nachricht kommt: fertig, Fehler, Entscheidung nötig | Implementiert | store.py tell_rules; tests/test_letzte.py | Auch Fehler werden jetzt gemeldet, bisher blieb das Handy dann still | hoch |
+| Ruhezeit für Nachrichten in der Nacht | Implementiert | store.py quiet_now, tell_held; tests/test_letzte.py | Was anfällt, kommt danach gesammelt | mittel |
+| Punkt an „Einstellungen“, wenn eine neue Version da ist | Implementiert | webapp.py _update_due | Nur wer die wöchentliche Suche einschaltet | mittel |
+| Tasten 1 bis 5 zum Wechseln der Bereiche | Implementiert | web/app.js | In der Kontrolle gehören die Ziffern den Antworten | niedrig |
 | Umschalter für Hell, Dunkel oder wie das System | Implementiert | web/theme.js, web/app.js setTheme; Browser: Symbol oben rechts und unter Einstellungen | Merkt sich der Browser | mittel |
-| Einstellungen je Thema auf Standard zurücksetzen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
-| Geänderte Einstellungen kennzeichnen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | niedrig |
+| Einstellungen je Thema auf Standard zurücksetzen | Implementiert | web/app.js drawUsual | – | mittel |
+| Geänderte Einstellungen kennzeichnen | Implementiert | web/app.js drawView | – | niedrig |
 | Leiern auch in reinen Dialogstellen glätten (VHS-Bänder), möglichst ohne Stimmen zu verfälschen | Nicht implementiert | flutter.py glättet bisher nur mit gemeinsamer Musik | Vorschlag eines Nutzers, vielleicht mit einem KI-Modell. Zuerst braucht es eine Hörprobe | hoch |
 | Laute Studio- und Verleih-Logos bei der Lautstärke nicht mitzählen | Implementiert | assemble.py _without_ends; Test: tests/test_dynamik.py | Idee eines Nutzers. Betrifft „So laut wie möglich“: Die ersten und letzten 90 s bestimmen nicht mehr, wie laut der Film wird, und werden selbst begrenzt | mittel |
 | Wiederholungen nach Werbeblöcken erkennen und überspringen, auch lange | Implementiert | cutlist.py, align.py (Zuordnung); Test: tests/test_fassungen.py | Künstlich geprüft mit 5 bis 90 s Wiederholung, eine echte Aufnahme fehlt noch. Reine Tondateien ohne Bild bekommen am Blockrand etwas Originalton | hoch |
@@ -579,7 +579,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Nach einem Update nur die geänderten Schritte neu rechnen | Nicht implementiert | – | Heute läuft der ganze Film neu. Neu aufgenommen am 26.12.2026 | hoch |
 | Nur die Tonspur im fertigen Film austauschen, statt die ganze Datei neu daneben zu schreiben | Nicht implementiert | – | Spart Platz und Zeit. Neu aufgenommen am 26.12.2026 | mittel |
 | Was hat sich geändert? Zwei Durchläufe vergleichen, je Stelle alt und neu anhören | Implementiert | compare.py, Bereich Vergleichen, dubsplice --compare | War schon da: Stelle für Stelle mit Hörproben und Urteil | hoch |
-| Knopf „Klingt falsch“ mit Auswahl: zu früh, zu spät, zu laut, Satz fehlt | Nicht implementiert | – | Rückmeldung bekommt Zeitpunkt und Messwerte. Neu aufgenommen am 26.12.2026 | mittel |
+| Knopf „Klingt falsch“ mit Auswahl: zu früh, zu spät, zu laut, Satz fehlt | Implementiert | web/app.js clipBox; refill.py job | Als vorgemerkte Korrektur im Player: Ton verschieben oder Originalton nehmen | mittel |
 | Lange Stücke ohne sichere Messung, etwa der Abspann: viele schwache Messungen stimmen ab | Implementiert | refine.py _vote_long; Test: tests/test_sync.py | An einem Film um 346 ms berichtigt, an 320 absichtlich falschen Stellen kein Fehlalarm | mittel |
 | Kürzel im Dateinamen erkennen, Film nachschlagen und sauber benennen | Implementiert | namesearch.py code_name, wikidata_search, titles.py best; Test: tests/test_namen.py | Nachgeschlagen wird nur, wenn eingeschaltet. Titel und Jahr oder Laufzeit müssen passen, sonst bleibt es beim Hinweis | hoch |
 | Originaldatei auf Wunsch umbenennen, mit Rückgängig | Implementiert | tidyname.py; Test: tests/test_namen.py | Nur einzelne Dateien und nur nach Klick. Untertitel kommen mit, Projekte finden die Datei weiter | hoch |
@@ -606,8 +606,8 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Aufgeräumte Filmkarte unter „Fertig“: Bild, Note, ein Satz, ansehen, alles andere im Menü | Implementiert | web/app.js drawPast; poster.py; Test: tests/test_namen.py | Cover aus der Datei oder Standbild. Plakate von TMDB nur, wenn eingeschaltet und mit eigenem Schlüssel | hoch |
 | Originalsprache von TMDB: Referenzsprache gleich richtig einstellen und warnen, wenn die Referenz selbst synchronisiert ist | Implementiert | filmfacts.py notes, web/app.js drawFacts; cli.py --film-facts; Test: tests/test_namen.py | Auch ohne Schlüssel über Wikidata, dort fehlt die Sprache aber oft. Ein Knopf stellt die richtige Tonspur ein | hoch |
 | Offizielle Laufzeit zeigen: Ist eine Fassung gekürzt oder länger? | Implementiert | filmfacts.py length; Test: tests/test_namen.py | Bei 25 Bildern pro Sekunde zählt auch das PAL-Tempo. Gemeldet wird ab 4 % und 3 Minuten Unterschied | hoch |
-| Filmkarte mit Inhaltsangabe, Regie, Darstellern und Altersfreigabe | Nicht implementiert | – | Einmal laden, dann vom Rechner. Neu aufgenommen am 26.12.2026 | mittel |
-| Filmreihen erkennen und fehlende Teile im Filmbestand nennen | Nicht implementiert | – | Aus den Sammlungen von TMDB. Neu aufgenommen am 26.12.2026 | mittel |
+| Filmkarte mit Inhaltsangabe, Regie, Darstellern und Altersfreigabe | Implementiert | filmcard.py info; tests/test_namen.py | Einmal geladen, danach vom Rechner | mittel |
+| Filmreihen erkennen und fehlende Teile im Filmbestand nennen | Implementiert | filmcard.py series; advice.py lines; cli.py --stock-advice sagas; tests/test_namen.py | Teile, die noch nicht erschienen sind, zählen nicht | mittel |
 | Schlüssel für TMDB und DeepL beim Speichern prüfen | Implementiert | webapp.py _key_test; Test: tests/test_namen.py | Auch per Knopf, unterscheidet abgelehnt und nicht erreichbar | mittel |
 | Hat das Original mehrere Tonspuren, die zum Vergleichen geeignetste vorschlagen | Nicht implementiert | – | Bei einem Film aus Hongkong passten die Geräusche der einen Spur an 123 von 133 Stücken, die der anderen an 94. Bisher wählt man die Spur selbst | Hoch |
 | Einstellungen eines Films nach Thema gliedern, mit Zwischentiteln | Implementiert | web/index.html .fg | Abgleich, Ton, Sprache und Untertitel, Spuren, Datei. Abhängiges erscheint erst, wenn es gebraucht wird | – |
@@ -618,9 +618,9 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Link zur Deutschen Synchronkartei | Implementiert | poster.py pages | Suche nach dem Titel | Mittel |
 | Links zu Blu-ray- und DVD-Datenbanken | Nicht implementiert | – | Welche Veröffentlichung hat deutschen Ton oder ein besseres Bild? | Mittel |
 | Eigene Links mit Platzhalter für Titel, Jahr und IMDb-Nummer | Implementiert | poster.py check_links; webapp.py _links | Bis zu acht, in den Einstellungen | Hoch |
-| Kurzinfos von TMDB auf der Filmkarte | Nicht implementiert | – | Regie, Darsteller, Genre und Inhalt beim Aufklappen | Mittel |
-| Plakat selbst wählen | Nicht implementiert | – | Klick aufs Cover zeigt alle Plakate | Mittel |
-| Fertige Filme und Sammlung nach Genre oder Jahrzehnt ordnen | Nicht implementiert | – | Braucht die Kurzinfos von TMDB | Niedrig |
+| Kurzinfos von TMDB auf der Filmkarte | Implementiert | filmcard.py; web/app.js drawPast | Regie, Darsteller, Genre, Freigabe, Filmreihe und Inhalt beim Aufklappen | Mittel |
+| Plakat selbst wählen | Implementiert | filmcard.py posters, choose; web/app.js pickPoster | Klick aufs Plakat eines aufgeklappten Films | Mittel |
+| Fertige Filme und Sammlung nach Genre oder Jahrzehnt ordnen | Implementiert | web/app.js drawPast | Mit Überschriften, bei den fertigen Filmen | Niedrig |
 | NFO-Datei und Plakat für Kodi, Jellyfin und Plex neben den Film legen | Implementiert | mediafiles.py; tests/test_namen.py | Was schon daneben liegt und nicht von DubSplice stammt, bleibt | Hoch |
 | Einrichtungs-Assistent beim ersten Start | Implementiert | firstsetup.py; app.js wizard; cli.py setup; tests/test_einrichten.py | Fünf Schritte: Darstellung, Programmteile, Sprache und Ordner, Filmdaten, Beispiel. Jederzeit unter Einstellungen wiederholbar, in der Befehlszeile mit `--setup` | Hoch |
 | Bild nach dem Schnitt der Synchronfassung neu zusammensetzen, wo dieselbe Aufnahme in besserer Qualität vorliegt | Implementiert | recut.py; webapp.py recut_start; cli.py --recut; tests/test_bildschnitt.py | Für Filme mit verschiedener Szenenauswahl. Grundlage ist ein fertiger Film mit Projektdatei. Sagt vorher, wie viel Bild aus der Referenz käme | Hoch |
@@ -629,18 +629,18 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Übrig gebliebenes Bild aus der TV-Aufnahme in Farbe, Kontrast und Ausschnitt angleichen | Implementiert | recut.py _colours; longcut.py colours | Gelernt an den Szenen ringsum, die es in beiden Fassungen gibt | Mittel |
 | Schnittvergleich als Bericht mit Bildern: Szene für Szene, was nur in der einen oder nur in der anderen Fassung vorkommt | Implementiert | cutreport.py; webapp.py cuts_start; cli.py --cut-report; tests/test_quellen.py | Beide Fassungen als Leisten übereinander, jede Szene mit Bildern davor und danach, Filter und Reihenfolge nach Länge | Hoch |
 | Ganze Sammlung nach Filmen durchsuchen, bei denen sich ein neu zusammengesetztes Bild lohnt | Nicht implementiert | – | Kandidaten: gleiche Aufnahmen, aber viel Originalton wegen anderer Szenenauswahl. Setzt den Umbau voraus | Mittel |
-| Im Player mit den Pfeiltasten zum nächsten Schnitt oder zur nächsten unsicheren Stelle springen | Nicht implementiert | – | – | Hoch |
-| Versatz beim Hören korrigieren: Ton in kleinen Schritten verschieben und für diese Szene übernehmen | Nicht implementiert | – | Fehler werden dort behoben, wo man sie hört | Hoch |
-| Im Player eine Stelle in Schleife spielen, auch verlangsamt | Nicht implementiert | – | Um die Lippen genau zu prüfen. In der Kontrolle vor dem Schreiben gibt es die Schleife schon | Mittel |
-| Bildvergleich mit Schieber: altes und neues Bild derselben Szene übereinander | Nicht implementiert | – | – | Mittel |
-| Erkannten Dialog beider Sprachen beim Abspielen einblenden | Nicht implementiert | – | Falsch zugeordnete Sätze fallen sofort auf | Mittel |
-| Beim Umschalten zwischen Original und Synchronton die Lautstärke angleichen | Nicht implementiert | – | Sonst wirkt die lautere Spur immer besser | Mittel |
+| Im Player mit den Pfeiltasten zum nächsten Schnitt oder zur nächsten unsicheren Stelle springen | Implementiert | web/app.js clipBox | Innerhalb der Stellen eines Befunds oder einer Marke auf der Zeitleiste | Hoch |
+| Versatz beim Hören korrigieren: Ton in kleinen Schritten verschieben und für diese Szene übernehmen | Implementiert | web/app.js clipBox; refill.py scene_of, job; tests/test_nacharbeit.py | Verschoben wird die ganze Szene, die nächste bleibt | Hoch |
+| Im Player eine Stelle in Schleife spielen, auch verlangsamt | Implementiert | web/app.js clipBox | Dazu halbes und viertel Tempo | Mittel |
+| Bildvergleich mit Schieber: altes und neues Bild derselben Szene übereinander | Implementiert | web/app.js pairView | Fertiger Film und andere Fassung | Mittel |
+| Erkannten Dialog beider Sprachen beim Abspielen einblenden | Implementiert | webapp.py history_lines | Als Text unter dem Bild, auf Knopfdruck | Mittel |
+| Beim Umschalten zwischen Original und Synchronton die Lautstärke angleichen | Implementiert | doctor.py clip | Wahlweise, denn sonst überhört man echte Lautstärkefehler | Mittel |
 | Netzbrummen und Knackser gezielt entfernen, statt die ganze Spur zu entrauschen | Nicht implementiert | – | Das Brummen erkennt DubSplice schon, entfernt wird es bisher nur mit „Alten Ton auffrischen“ | Mittel |
 | Lautstärkesprünge zwischen Szenen glätten | Nicht implementiert | – | Wie sie bei alten TV-Aufnahmen vorkommen. Gewollte Unterschiede müssen bleiben | Mittel |
 | Längere Aussetzer aus einer weiteren Fassung füllen | Nicht implementiert | – | Kurze Löcher bis 2 s füllt DubSplice schon | Hoch |
 | Bei mehreren Synchronfassungen für jede Szene die am besten klingende Spur wählen | Nicht implementiert | – | Aus der zweiten Fassung lassen sich besser klingende Stellen schon übernehmen (`de2_better`), es fehlt der Vergleich über alle Fassungen | Mittel |
 | Hörprobe vorher und nachher für jede einzelne Tonkorrektur | Nicht implementiert | – | Gibt es schon für „Alten Ton auffrischen“ | Mittel |
-| Restzeit und Fortschritt aufs Handy schicken | Nicht implementiert | – | Bisher kommt nur eine Meldung am Ende oder bei einer Frage | Mittel |
+| Restzeit und Fortschritt aufs Handy schicken | Implementiert | store.py tell_progress; webapp.py _guard | Alle 25 %, nur wenn gewünscht und der Auftrag länger als fünf Minuten rechnet | Mittel |
 | Nachmessen, wenn die Schnittliste steht: falsch gelegte Stellen umlegen, unnötigen Originalton zurückholen | Implementiert | remeasure.py; tests/test_nachmessen.py | Zwei unabhängige Messungen müssen übereinstimmen. An einem schwierigen Film stieg die Synchronität von 60 auf 96 Punkte, gut eine Minute Originalton entfiel | Hoch |
 | Beim Neuberechnen nie schlechter werden: bisherige und neue Fassung benoten, die bessere behalten | Implementiert | better.py; tests/test_besser.py | Beide werden mit demselben Stand des Dub Doctors benotet. Der verworfene Schnittplan bleibt abrufbar | Hoch |
 | Prüfsatz unterscheidet „anders“ von „schlechter“ | Implementiert | golden.py _fits; proofset.py; remeasure.py score | Weicht die Schnittliste ab, entscheiden die gemeinsamen Geräusche | Hoch |
