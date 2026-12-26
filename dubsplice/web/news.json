@@ -1,5 +1,28 @@
 [
  {
+  "time": 1798310737,
+  "de": [
+   "Alles heißt jetzt DubSplice, auch Projektdateien und Einstellungsordner. Deine bisherigen Projekte und Einstellungen kommen von selbst mit.",
+   "Fertige Filme mit Cover, Kurzbeschreibung und Links zu TMDB, IMDb, OFDb, Synchronkartei, Schnittberichte und Videotapes.",
+   "Einstellungen beim Anpassen nach Thema geordnet, mit Zwischentiteln und Suche.",
+   "Fassungen desselben Films im Vergleich: Länge, Bild, Ton und Größe auf einen Blick.",
+   "Dumpfer Ton wird erkannt und lässt sich aufhellen. „Klang auswählen“ vergleicht mehrere Bearbeitungen derselben Stelle.",
+   "Filmtitel zu Kürzeln im Dateinamen finden und Dateien auf Wunsch sauber benennen.",
+   "Frühere Schnittpläne bleiben erhalten und lassen sich zurückholen.",
+   "Warnung, wenn beide Fassungen verschieden gedreht oder ganz anders geschnitten sind."
+  ],
+  "en": [
+   "Everything is now called DubSplice, including project files and the settings folder. Your existing projects and settings come along by themselves.",
+   "Finished films with cover, short summary and links to TMDB, IMDb, OFDb, Synchronkartei, Schnittberichte and Videotapes.",
+   "Settings for adapting are sorted by topic, with headings and search.",
+   "Compare versions of the same film: length, picture, audio and size at a glance.",
+   "Dull sound is detected and can be brightened. “Choose the sound” compares several treatments of the same passage.",
+   "Find film titles for abbreviations in file names and give files clean names if you like.",
+   "Earlier cut plans are kept and can be brought back.",
+   "A warning when the two versions were shot differently or cut completely differently."
+  ]
+ },
+ {
   "time": 1798289007,
   "de": [
    "Neue Versionen lassen sich ab jetzt mit einem Klick einspielen, unter „Einstellungen“.",

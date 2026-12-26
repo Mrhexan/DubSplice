@@ -34,6 +34,12 @@ jobs:
           shasum -a 256 DubSplice-macOS-$(uname -m).zip | tee DubSplice-macOS-$(uname -m).zip.sha256
       - name: Neue Version einspielen
         run: mkdir probe && ditto -x -k DubSplice-macOS-$(uname -m).zip probe && python tools/probe_update.py probe/DubSplice.app
+      - name: Von der ersten veröffentlichten Fassung auf diese aktualisieren
+        run: |
+          [ "$(uname -m)" = arm64 ] || exit 0          # die erste Intel-Fassung kannte den Knopf noch nicht
+          curl -fsSL -o alt.zip https://github.com/Mrhexan/DubSplice/releases/download/v3.0-beta-20261226/DubSplice-macOS-arm64.zip
+          mkdir alt frisch && ditto -x -k alt.zip alt && ditto -x -k DubSplice-macOS-arm64.zip frisch
+          python tools/probe_update.py alt/DubSplice.app frisch/DubSplice.app
       - name: Entwurf ablegen
         env:
           GH_TOKEN: ${{ github.token }}
