@@ -1823,19 +1823,29 @@ $("fo-watch").addEventListener("change", async e => {
   try { await post("watch", { on: e.target.checked, ref: $("fo-ref").value, adj: $("fo-adj").value, out: $("fo-out").value, settings: settingsNow() }); }
   catch (x) { e.target.checked = false; $("fo-error").textContent = x.message; }
 });
-function drawServer() {
-  const s = conf.servers.find(x => x.kind === $("sv-kind").value);
-  $("sv-url").value = s ? s.url : ""; $("sv-token").value = ""; $("sv-token").placeholder = s ? "gespeichert" : "";
-  $("sv-drop").hidden = !s; $("sv-text").textContent = "";
+// Medienserver, Handy und eigene Adresse: drei Zeilen, ein Ablauf
+const TELL = { sv: () => $("sv-kind").value, nt: () => "ntfy", wh: () => "webhook" };
+function drawServer(p) {
+  const s = conf.servers.find(x => x.kind === TELL[p]());
+  $(p + "-url").value = s ? s.url : ""; $(p + "-token").value = ""; $(p + "-token").placeholder = s ? "gespeichert" : "";
+  $(p + "-drop").hidden = !s; $(p + "-text").textContent = "";
 }
-async function saveServer(url) {
-  $("sv-text").textContent = "Wird geprüft …";
-  try { conf.servers = (await post("server", { kind: $("sv-kind").value, url, token: $("sv-token").value })).servers; drawServer(); $("sv-text").textContent = url ? "Verbindung klappt, gespeichert." : "Gelöscht."; }
-  catch (e) { $("sv-text").textContent = e.message; }
+function drawServers() {
+  const m = conf.servers.find(x => ["jellyfin", "emby", "plex"].includes(x.kind));
+  if (m) $("sv-kind").value = m.kind;
+  Object.keys(TELL).forEach(drawServer);
 }
-$("sv-kind").addEventListener("change", drawServer);
-$("sv-save").addEventListener("click", () => $("sv-url").value.trim() ? saveServer($("sv-url").value) : $("sv-text").textContent = "Gib zuerst die Adresse ein.");
-$("sv-drop").addEventListener("click", () => saveServer(""));
+async function saveServer(p, url) {
+  const say = t => { $(p + "-text").textContent = t; };
+  say("Wird geprüft …");
+  try { conf.servers = (await post("server", { kind: TELL[p](), url, token: $(p + "-token").value })).servers; drawServer(p); say(!url ? "Gelöscht." : p === "nt" ? "Gespeichert. Auf dem Handy sollte jetzt eine Testmeldung stehen." : "Verbindung klappt, gespeichert."); }
+  catch (e) { say(e.message); }
+}
+$("sv-kind").addEventListener("change", () => drawServer("sv"));
+for (const p of Object.keys(TELL)) {
+  $(p + "-save").addEventListener("click", () => { if ($(p + "-url").value.trim()) saveServer(p, $(p + "-url").value); else $(p + "-text").textContent = "Gib zuerst die Adresse ein."; });
+  $(p + "-drop").addEventListener("click", () => saveServer(p, ""));
+}
 const cacheSize = attempt(async () => { $("cache-size").textContent = `Belegt: ${size((await get("cache")).bytes)}`; });
 for (const k of ["deepl", "tmdb"]) $("save-" + k).addEventListener("click", attempt(async () => {
   conf.keys = (await post("key", { kind: k, value: $("key-" + k).value })).keys;
@@ -2122,7 +2132,7 @@ $("quit").addEventListener("click", attempt(async () => {
   stopped = true;
   await post("quit", { force: true });
   document.querySelector("main").replaceChildren(h("p", { id: "banner" }, "DubSplice ist beendet. Du kannst diese Seite schließen."));
-  document.querySelector(".top nav").hidden = $("live").hidden = true;
+  document.querySelectorAll(".top nav").forEach(n => { n.hidden = true; }); $("live").hidden = true;
 }));
 // ---------------------------------------------------------------- ffmpeg fehlt: auf Knopfdruck laden
 function needFfmpeg() {
@@ -2171,7 +2181,7 @@ function drawGuide(s) {
   if (job.status === "läuft" || job.status === "wartet") return say("DubSplice arbeitet", "Es vergleicht Bild und Ton beider Fassungen, gleicht das Tempo an und sucht, was fehlt. Bei einem ganzen Film dauert das einige Minuten.", end);
   if (job.status === "fertig") return say("3. Fertig", "Die Szene, die in der Synchronfassung fehlt, läuft jetzt mit Originalton. Unter „Fertig“ kannst du den Film ansehen, die Note des Dub Doctors lesen und einzelne Stellen nachbessern. Jetzt bist du mit einem eigenen Film dran.", btn("Beispiel wieder löschen", async () => {
     await post("remove", { job: job.id }).catch(() => {}); await post("sample_drop"); tour1 = null; sessionStorage.removeItem("guide"); localStorage.setItem("guide", "off"); box.hidden = true; await poll(); await drawPast(); openMode("adapt"); }, "primary"), end);
-  return say("Das hat nicht geklappt", "Der Beispielfilm ließ sich nicht anpassen. Der Selbsttest unter „Programm“ zeigt, woran es liegt.", end);
+  return say("Das hat nicht geklappt", "Der Beispielfilm ließ sich nicht anpassen. Der Selbsttest unter „Einstellungen“ zeigt, woran es liegt.", end);
 }
 $("ui-lang").textContent = ENGLISH ? "Deutsch" : "English";
 $("ui-lang").addEventListener("click", () => { localStorage.setItem("ui", ENGLISH ? "de" : "en"); location.reload(); });
@@ -2196,7 +2206,7 @@ $("ui-lang").addEventListener("click", () => { localStorage.setItem("ui", ENGLIS
   get("proof").then(r => { const t = r.items.filter(x => x.bad); if (t.length) banner("Im Prüfsatz fiel auf: " + t.map(x => x.text).join("; ")); }).catch(() => {});
   if (conf.spot_bad?.length) banner("Bei der letzten Stichprobe fiel auf: " + conf.spot_bad.join(" "));
   if (conf.hours) { $("hours").checked = true; [$("hours-from").value, $("hours-to").value] = conf.hours; }
-  drawServer();
+  drawServers();
   drawLanes();
   loop();
   const s = await get("side").catch(() => ({}));

@@ -2472,7 +2472,8 @@ def _server(q):
         q = dict(q, token=old["token"])                 # der Schlüssel wird nie zurück in den Browser geschickt
     try:
         if str(q.get("url") or "").strip():
-            err = LI.notify(LI.check_server(q), LI.facts("Test", "grün", "Verbindungstest", 0))
+            c = LI.check_server(q)
+            err = LI.notify(c, dict(event="note", program="DubSplice", summary="Testmeldung: Die Verbindung klappt.") if c["kind"] == "ntfy" else LI.facts("Test", "grün", "Verbindungstest", 0))
             if err:
                 raise Problem(err)
         ST.save_server(q)

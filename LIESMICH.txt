@@ -84,7 +84,7 @@ Aus dem Quelltext:
 Meldet Windows "Der Computer wurde durch Windows geschützt": "Weitere Informationen",
 dann "Trotzdem ausführen".
 
-NVIDIA-Grafikkarte: Unter "Programm" erscheint der Knopf "NVIDIA-Unterstützung laden"
+NVIDIA-Grafikkarte: Unter "Einstellungen" erscheint der Knopf "NVIDIA-Unterstützung laden"
 (1,3 GB). Die Spracherkennung wird damit viel schneller.
 Neue Version: neben die alte entpacken und DubSplice_starten.bat ausführen. ffmpeg,
 Modelle und Einstellungen werden übernommen.
@@ -103,7 +103,7 @@ die geladenen Modelle.
 BEDIENUNG
 ---------
 DubSplice öffnet sich als Seite im Browser. Gerechnet wird auf deinem Rechner, nichts wird
-hochgeladen, andere Geräte kommen nicht darauf. Beenden: "Programm", "DubSplice beenden".
+hochgeladen, andere Geräte kommen nicht darauf. Beenden: "Einstellungen", "DubSplice beenden".
 Ist die Seite zu und nichts zu tun, endet es nach zwei Stunden von selbst.
 
 NEUER FILM
@@ -239,7 +239,7 @@ HÄUFIGE PROBLEME
   installieren und dabei "Add python.exe to PATH" anhaken.
 - Spracherkennung fehlt: Meist hilft Python 3.12. Danach die Datei
   .venv\sprache_fehlgeschlagen.txt löschen und neu starten.
-- NVIDIA-Karte wird nicht genutzt: unter "Programm" die NVIDIA-Unterstützung laden.
+- NVIDIA-Karte wird nicht genutzt: unter "Einstellungen" die NVIDIA-Unterstützung laden.
 - ffmpeg-Download klappt nicht: ffmpeg.exe und ffprobe.exe von gyan.dev/ffmpeg/builds
   laden und in den Ordner ffmpeg\bin legen.
 - "Kein Zugriff" im Browser: DubSplice wurde neu gestartet. Öffne es über die Startdatei.
@@ -266,7 +266,7 @@ PROJEKTSEITE UND FEHLER MELDEN
 Projektseite:        https://mrhexan.github.io/DubSplice/
 Quelltext:           https://github.com/Mrhexan/DubSplice
 Fehler melden:       https://github.com/Mrhexan/DubSplice/issues
-                     Bitte den Fehlerbericht aus "Programm" anhängen. Benutzername, Ordner
+                     Bitte den Fehlerbericht aus "Einstellungen" anhängen. Benutzername, Ordner
                      und Schlüssel sind nicht darin, Filmnamen schon.
 Baut auf (Original): https://github.com/xXMoMoHXx/DubSync
 

@@ -444,7 +444,7 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 ### 75. Selber bauen ist kein Weg mehr für Nutzer
 26.12.2026
 - **Entscheidung:** Das fertige Programm für Windows baut und prüft GitHub. `DubSplice_starten.bat` richtet nur noch den Quelltext ein. Die Frage nach einer eigenen EXE, `DubSplice_Browser.bat` und `GPU_Unterstuetzung_installieren.bat` sind weg.
-- **Grund:** Selbst gebaute Fassungen hat niemand geprüft, und die GPU-Datei half nur mit dem Quelltext. Die NVIDIA-Bibliotheken lädt jetzt ein Knopf unter „Programm“, für beide Wege gleich.
+- **Grund:** Selbst gebaute Fassungen hat niemand geprüft, und die GPU-Datei half nur mit dem Quelltext. Die NVIDIA-Bibliotheken lädt jetzt ein Knopf unter „Einstellungen“, für beide Wege gleich.
 
 ### 76. Windows: Python und Quelltext statt einer eigenen EXE
 26.12.2026

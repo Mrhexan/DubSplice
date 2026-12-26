@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (140) | 122 | 0 | 18 | – |
+| Teil M, als Nächstes (144) | 122 | 0 | 22 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 18 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 22 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -541,7 +541,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Kontrolle am Handy oder Tablet im eigenen WLAN | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
 | HTML-Bericht auf Englisch | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Bedienung nur mit Tastatur und Vorleseprogramm durchprüfen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
-| Schwierige Filme als fester Prüfsatz, nachts nachgerechnet, mit Meldung bei Verschlechterung | Implementiert | proofset.py, golden.py redo; --proof-set; Browser: Programm, Prüfsatz; Test: tests/test_begutachten.py Pruefsatz | Nur nach Änderungen am Zuordnen, nachts oder in der Rechenzeit. Meldung im Browser und aufs Handy | hoch |
+| Schwierige Filme als fester Prüfsatz, nachts nachgerechnet, mit Meldung bei Verschlechterung | Implementiert | proofset.py, golden.py redo; --proof-set; Browser: Einstellungen, Prüfsatz; Test: tests/test_begutachten.py Pruefsatz | Nur nach Änderungen am Zuordnen, nachts oder in der Rechenzeit. Meldung im Browser und aufs Handy | hoch |
 | Fehlerbericht aus einer einzelnen Stelle, ohne Filmnamen und ohne Ton | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Zuordnung ohne Film weitergeben: nur die Zeiten, für andere mit denselben zwei Fassungen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
 | Suchliste: welche Tonquelle fehlt noch, mit Titel, Jahr und Laufzeit | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
@@ -553,6 +553,10 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Eigener Player für den fertigen Film: Sprache per Taste wechseln, Fehler beim Schauen markieren, mit Hinweisen zu den Tasten | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
 | Nur rechnen, wenn der Rechner am Strom hängt, mit Hinweis und „Trotzdem weiterrechnen“ | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Was ist neu? Kurzer Kasten beim ersten Start nach einem Update, unter „Programm“ wieder aufrufbar | Nicht implementiert | – | Zusammen mit der neuen Version per Knopf. Neu aufgenommen am 26.12.2026 | mittel |
+| Auswählen, wofür eine Nachricht kommt: fertig, Fehler, Entscheidung nötig | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
+| Ruhezeit für Nachrichten in der Nacht | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
+| Punkt an „Einstellungen“, wenn eine neue Version da ist | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
+| Tasten 1 bis 5 zum Wechseln der Bereiche | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | niedrig |
 
 ## Teil B: Bisheriger Katalog
 

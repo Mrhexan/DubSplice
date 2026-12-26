@@ -65,7 +65,7 @@ Beim ersten Start bietet DubSplice einen Einstieg an: Ein künstlicher Beispielf
 4. **Tonspur anpassen:** Ein ganzer Film dauert meist 5 bis 10 Minuten (gemessen auf einem Apple M4 Pro).
 5. **Ergebnis ansehen:** Eine Ampel sagt, wie sicher alles zugeordnet ist, und nennt die Stellen zum Nachhören.
 
-Die Originaldateien werden nie verändert. Der **Selbsttest** unter „Programm“ zeigt, ob alles richtig eingerichtet ist.
+Die Originaldateien werden nie verändert. Der **Selbsttest** unter „Einstellungen“ zeigt, ob alles richtig eingerichtet ist.
 
 ## Browser oder Kommandozeile
 
@@ -81,7 +81,7 @@ Der Browser ist die Oberfläche für alle, die Kommandozeile für Automatisierun
 | Ganze Filmordner zuordnen | ja | nur anzeigen |
 | Ordner überwachen | ja | nein |
 | Von einem KI-Programm befragen lassen | nein | `--mcp` |
-| Selbsttest, neue Version, Fehlerbericht | unter „Programm“ | `--selftest`, `--update`, `--bug-report` |
+| Selbsttest, neue Version, Fehlerbericht | unter „Einstellungen“ | `--selftest`, `--update`, `--bug-report` |
 
 Beispiele für die Kommandozeile:
 

@@ -57,7 +57,8 @@ summary { cursor: pointer; width: fit-content; }
 
 /* ---------------------------------------------------------------- Kopf */
 .top { display: flex; align-items: center; gap: .7rem; padding: 0 var(--side); background: var(--sheet); border-bottom: 1px solid var(--line); min-height: 4rem; }
-.top nav { display: flex; align-self: stretch; margin-left: 1.4rem; }
+.top nav { display: flex; align-self: stretch; } .top .main { margin-left: 1.4rem; } .top .aside { margin-left: auto; }
+.top .aside button { padding: 0 .75rem; font-size: .9375rem; } .top .aside button:last-child { margin-right: -.75rem; } #live:not([hidden]) + .aside { margin-left: 0; padding-left: .5rem; border-left: 1px solid var(--line); }
 .top nav button { border: 0; border-block: 3px solid transparent; border-radius: 0; background: none; padding: 0 1rem; color: var(--soft); min-height: 4rem; white-space: nowrap; }
 .top nav button:hover { color: var(--ink); }
 .top nav button[aria-current=page] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
@@ -346,8 +347,8 @@ dialog::backdrop { background: rgb(0 0 0 / .6); }
 @media (max-width: 64rem) {
   :root { --side: 1.25rem; }
   .top { flex-wrap: wrap; gap: 0 .7rem; padding-top: .6rem; }
-  .top nav { order: 3; width: calc(100% + 1rem); margin: 0 -.5rem; overflow-x: auto; }
-  .top nav button { min-height: 3rem; padding: 0 .8rem; }
+  .top .main { order: 3; width: calc(100% + 1rem); margin: 0 -.5rem; overflow-x: auto; }
+  .top nav button, .top .aside button { min-height: 3rem; padding: 0 .6rem; } #live { order: 4; width: 100%; padding: .5rem 0; } #live-name { flex: 1; max-width: none; text-align: left; } #live + .aside, #live:not([hidden]) + .aside { border: 0; padding: 0; margin-left: auto; }
   #ask { margin-top: 1.25rem; }
   .lane, .setup { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
   .lane + .lane { margin-top: .75rem; }
@@ -389,7 +390,6 @@ dialog::backdrop { background: rgb(0 0 0 / .6); }
 #co-result video { display: block; max-width: 30rem; width: 100%; margin-top: .5rem; }
 #clip-with { width: auto; max-width: 13rem; flex: 0 1 13rem; } #clip { white-space: nowrap; }
 .note-card { background: var(--sheet); border-left: 4px solid var(--sig); padding: 1.1rem 1.25rem; margin-bottom: 1.25rem; } .note-card h2 { margin: 0 0 .4rem; } .note-card p { max-width: 46rem; margin: 0 0 .8rem; }
-#ui-lang { margin-left: auto; font-size: .875rem; } #live:not([hidden]) + #ui-lang { margin-left: 1rem; }
 .tip { border-left: 4px solid var(--sig); padding: .25rem 0 .25rem 1rem; margin: .75rem 0; } .tip h4 { margin: 0; font-size: 1rem; }
 #banner.calm { border-color: var(--sig); } #limit { width: 5.5rem; }
 .tip .notes li { margin: .25rem 0; } .tip .soft { margin: .5rem 0; }

@@ -179,7 +179,7 @@ def gpu_info():
         ff.dbg(f"[Hinweis] speech:157 ignoriert: {e}")
     if n:
         ok, miss = cuda_libs_ok()
-        parts.append("CUDA bereit" if ok else f"CUDA-Bibliotheken fehlen ({miss}). Unter „Programm“ lassen sie sich mit einem Klick laden")
+        parts.append("CUDA bereit" if ok else f"CUDA-Bibliotheken fehlen ({miss}). Unter „Einstellungen“ lassen sie sich mit einem Klick laden")
     if any(("AMD" in x or "Radeon" in x or "Intel" in x and "Arc" in x) for x in names):
         parts.append("AMD/Intel: Vulkan wählen")
     return bool(names), " · ".join(parts) or "keine Grafikkarte erkannt"
@@ -339,7 +339,7 @@ def get_model(name, log, device="auto", progress=None):
                     raise last
             except Exception as e:
                 model = None
-                msg = (f"NVIDIA-Grafikkarte nicht nutzbar ({e}). Unter „Programm“ lässt sich die NVIDIA-Unterstützung laden. "
+                msg = (f"NVIDIA-Grafikkarte nicht nutzbar ({e}). Unter „Einstellungen“ lässt sich die NVIDIA-Unterstützung laden. "
                        "Es wird der Prozessor verwendet.")
                 (log if device == "cuda" else ff.dbg)("Hinweis: " + msg)
         if model is None and M.MAC and device in ("auto", "mps"):

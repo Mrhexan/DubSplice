@@ -11,9 +11,9 @@
 <header class="top">
   <img src="/icon.svg" alt="" width="30" height="30">
   <h1>DubSplice</h1>
-  <nav aria-label="Ansicht"><button type="button" id="mode-adapt" aria-current="page">Neuer Film</button><button type="button" id="mode-jobs">Aufträge<span id="jobs-state"></span></button><button type="button" id="mode-compare">Prüfen</button><button type="button" id="mode-collection">Sammlung</button><button type="button" id="mode-program">Programm</button></nav>
+  <nav class="main" aria-label="Ansicht"><button type="button" id="mode-adapt" aria-current="page">Neuer Film</button><button type="button" id="mode-jobs">Aufträge<span id="jobs-state"></span></button><button type="button" id="mode-compare">Prüfen</button><button type="button" id="mode-collection">Sammlung</button></nav>
   <button type="button" id="live" hidden><span id="live-name"></span><progress id="live-bar" max="1" value="0" aria-label="Fortschritt"></progress><span id="live-text" class="num"></span></button>
-  <button type="button" class="quiet" id="ui-lang" data-own></button>
+  <nav class="aside" aria-label="Einstellungen und Sprache"><button type="button" id="mode-program">Einstellungen</button><button type="button" id="ui-lang" data-own></button></nav>
 </header>
 <main>
   <p id="banner" role="alert" hidden></p>
@@ -261,8 +261,16 @@
       <div>
         <div class="set" id="notifybox"><div><h3>Im Browser</h3><p class="soft">Meldet, wenn ein Film fertig ist, ein Fehler auftritt oder eine Entscheidung wartet.</p></div>
           <div><label class="switch"><input type="checkbox" id="notify"> Einschalten</label><p id="notify-text" class="soft" role="status"></p></div></div>
-        <div class="set" id="serverbox"><div><h3>Medienserver oder Handy</h3><p class="soft">Nach jedem fertigen Film liest der Server seine Mediathek neu ein. Der Schlüssel bleibt auf diesem Rechner. Eine eigene Adresse bekommt Dateiname, Ampel und Dauer als JSON.</p></div>
-          <div><label class="field">Server <select id="sv-kind"><option value="jellyfin">Jellyfin</option><option value="emby">Emby</option><option value="plex">Plex</option><option value="webhook">Eigene Adresse (Webhook)</option><option value="ntfy">Handy über ntfy</option></select></label><label class="field">Adresse<input type="text" id="sv-url" spellcheck="false" placeholder="http://192.168.1.10:8096"></label><label class="field">Schlüssel (API-Key)<input type="password" id="sv-token" autocomplete="off"></label><div class="row"><button type="button" id="sv-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="sv-drop" hidden>Eintrag löschen</button></div><span id="sv-text" role="status"></span></div></div>
+        <div class="set" id="phonebox"><div><h3>Handy (ntfy)</h3><p class="soft">Schickt eine Meldung, wenn ein Film fertig ist oder eine Entscheidung wartet. Installiere dafür die App ntfy und wähle ein eigenes Thema. Wer das Thema kennt, kann mitlesen, auch Filmnamen: Nimm einen Namen, den niemand errät.</p></div>
+          <div><label class="field">Adresse des Themas<input type="text" id="nt-url" spellcheck="false" placeholder="https://ntfy.sh/dein-thema"></label><label class="field">Zugangsschlüssel (nur bei geschützten Themen)<input type="password" id="nt-token" autocomplete="off"></label><div class="row"><button type="button" id="nt-save">Testmeldung senden und speichern</button><button type="button" class="quiet" id="nt-drop" hidden>Eintrag löschen</button></div><span id="nt-text" role="status"></span></div></div>
+        <div class="set" id="hookbox"><div><h3>Eigene Adresse (Webhook)</h3><p class="soft">Für eigene Automatisierungen. Die Adresse bekommt Dateiname, Ampel und Dauer als JSON.</p></div>
+          <div><label class="field">Adresse<input type="text" id="wh-url" spellcheck="false" placeholder="http://192.168.1.10:8123/api/webhook/film"></label><label class="field">Zugangsschlüssel (falls nötig)<input type="password" id="wh-token" autocomplete="off"></label><div class="row"><button type="button" id="wh-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="wh-drop" hidden>Eintrag löschen</button></div><span id="wh-text" role="status"></span></div></div>
+      </div>
+    </section>
+    <section class="topic" aria-labelledby="pg-media"><h2 id="pg-media">Medienserver</h2>
+      <div>
+        <div class="set" id="serverbox"><div><h3>Mediathek neu einlesen</h3><p class="soft">Nach jedem fertigen Film liest der Server seine Mediathek neu ein, der Film erscheint dort von selbst. Der Schlüssel bleibt auf diesem Rechner.</p></div>
+          <div><label class="field">Server <select id="sv-kind"><option value="jellyfin">Jellyfin</option><option value="emby">Emby</option><option value="plex">Plex</option></select></label><label class="field">Adresse<input type="text" id="sv-url" spellcheck="false" placeholder="http://192.168.1.10:8096"></label><label class="field">Schlüssel (API-Key)<input type="password" id="sv-token" autocomplete="off"></label><div class="row"><button type="button" id="sv-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="sv-drop" hidden>Eintrag löschen</button></div><span id="sv-text" role="status"></span></div></div>
       </div>
     </section>
     <section class="topic" aria-labelledby="pg-check"><h2 id="pg-check">Qualität überwachen</h2>
