@@ -378,9 +378,29 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Beide Spuren liegen nach dem Anpassen genau übereinander und enthalten dieselbe Musik. Wie die äußeren Kanäle des Originals in der Stereo-Spur stecken, lässt sich deshalb je Frequenz messen und abziehen. Übrig bleibt der Center.
 - **Grenze:** Hat die Synchronfassung eine eigene Musik oder stammt sie von einem alten Band, passt das nicht mehr zusammen. Das Programm misst, wie gut es ging, und sagt es.
 
+### 63. Schwankendes Tempo vor dem Anpassen begradigen
+26.12.2026
+- **Lage:** Die Zuordnung rechnet mit einem Tempo je Film und folgt nur kleinem Wandern. Aufnahmen, die mal zu schnell und mal zu langsam laufen, waren nicht lösbar.
+- **Entscheidung:** Ein eigener Schritt davor schreibt die Aufnahme gleichmäßig neu. So bleibt die Zuordnung, wie sie ist. Aufsummierte Tempi laufen mit der Zeit davon, deshalb halten die am Ton gemessenen Stellen die Kurve fest.
+- **Grenze:** Ein sehr kurzer Schnitt sieht aus wie ein kurzer Tempowechsel und wird mit begradigt.
+
+### 64. Was offen bleibt: Leiern und Lernen aus Korrekturen
+26.12.2026
+- **Leiern:** Schnelle Schwankungen verlangen eine Messung mehrmals je Sekunde. Ohne durchgehende Musik ist das geraten. DubSplice meldet das Leiern und lässt den Ton, wie er ist.
+- **Lernen aus Korrekturen:** Quellen unterscheiden sich von Film zu Film. Aus wenigen Beispielen entstünden Regeln, die beim nächsten Film schaden.
+
+### 65. Bild-Untertitel mit der Texterkennung des Systems lesen
+26.12.2026
+- **Entscheidung:** macOS bringt eine sehr gute Texterkennung mit, sie läuft ohne Internet und ohne Zusatzprogramm. Anderswo nutzt DubSplice ein installiertes tesseract. Mitgeliefert wird keins.
+
+### 66. Der Dub Doctor bestraft kein Lied
+26.12.2026
+- **Lage:** Ein tadellos angepasster Film bekam 46 Punkte, weil Vor- und Abspannlied in beiden Fassungen englisch gesungen werden.
+- **Entscheidung:** Liegt die Projektdatei neben dem Film, weiß der Dub Doctor, was aus der Synchronfassung stammt. Läuft dort trotzdem der Originalton, ist er schon in der Quelle so und kostet nichts. Der Film kommt jetzt auf 92.
+
 ## Bewusst nicht gebaut
 
-Stand 25.12.2026. Neue Argumente sind willkommen.
+Stand 26.12.2026. Neue Argumente sind willkommen.
 
 | Idee | Grund |
 |---|---|

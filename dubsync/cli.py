@@ -34,6 +34,10 @@ def main(argv=None):
         return repair(argv[1:])
     if argv and argv[0] == "--surround":
         return surround(argv[1:])
+    if argv and argv[0] == "--read-subs":
+        return read_subs(argv[1:])
+    if argv and argv[0] == "--straighten":
+        return straighten(argv[1:])
     if argv and argv[0] == "--gap-subs":
         return gap_subs(argv[1:])
     if argv and argv[0] in ("--short-cut", "--mend-picture", "--cut-ads"):
@@ -433,6 +437,48 @@ def surround(argv):
         print(str(e).splitlines()[0])
         return 1
     print(SU.told(r) + "\n" + r["out"])
+    return 0
+
+
+def read_subs(argv):
+    """dubsync --read-subs FILM [SPUR] [--lang de] – Bild-Untertitel von DVD oder Blu-ray (auch .idx, .sup) in Text umwandeln, als .srt daneben.
+    SPUR zählt ab 0 unter den Untertiteln, ohne Angabe nimmt DubSplice die erste mit Bildern. Nutzt die Texterkennung von macOS, sonst tesseract."""
+    from . import ocr as OC
+    lang = None
+    if "--lang" in argv[:-1]:
+        k = argv.index("--lang")
+        lang, argv = argv[k + 1], argv[:k] + argv[k + 2:]
+    if len(argv) not in (1, 2) or not os.path.isfile(argv[0]) or len(argv) == 2 and not argv[1].isdigit():
+        print(read_subs.__doc__)
+        return 2
+    try:
+        r = OC.convert(argv[0], int(argv[1]) if len(argv) == 2 else None, lang)
+    except (RuntimeError, ValueError, OSError) as e:
+        print(str(e).splitlines()[0])
+        return 1
+    print(OC.told(r) + "\n" + r["out"])
+    return 0
+
+
+def straighten(argv):
+    """dubsync --straighten REFERENZ AUFNAHME [ZIEL.mkv] – eine Aufnahme begradigen, deren Tempo unterwegs schwankt.
+    Verwendet wird jeweils die erste Tonspur. Schreibt eine neue Datei neben die Aufnahme, die sich danach normal anpassen lässt. Das Bild wird nicht neu kodiert."""
+    from . import warp as W
+    if len(argv) not in (2, 3) or not all(os.path.isfile(p) for p in argv[:2]) or len(argv) == 3 and os.path.exists(argv[2]):
+        print(straighten.__doc__)
+        return 2
+    last = [""]
+
+    def say(f, t=""):
+        if t and t != last[0]:
+            last[0] = t
+            print(f"[{f * 100:3.0f}%] {t}", flush=True)
+    try:
+        r = W.straighten(argv[0], 0, argv[1], 0, argv[2] if len(argv) == 3 else None, say)
+    except (RuntimeError, ValueError, OSError) as e:
+        print(str(e).splitlines()[0])
+        return 1
+    print(W.told(r) + ("\n" + r["out"] if r["out"] else ""))
     return 0
 
 

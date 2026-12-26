@@ -183,6 +183,8 @@ Beispiele für die Kommandozeile:
 - **Lange Fassung:** setzt Szenen, die es nur in der anderen Fassung gibt, samt Bild und Ton in den fertigen Film ein, bildgenau und mit angeglichenem Ausschnitt und Farben. Der ganze Film wird dafür neu kodiert (`--long-cut`). Die Szenen gibt es auch als eigene Datei, ein Kapitel je Szene (`--scenes-only`)
 - **Kurze Fassung** ohne alles, was im Original läuft (`--short-cut`), und **gestörtes Bild** durch das der anderen Fassung ersetzen (`--mend-picture`)
 - **5.1 für die Synchronfassung:** Raumklang vom Original, Stimmen aus der deutschen Stereo-Spur, ohne KI (`--surround`)
+- **Bild-Untertitel in Text:** Untertitel von DVD und Blu-ray werden zu einer SRT-Datei, gelesen von der Texterkennung in macOS oder einem installierten tesseract, ohne Internet (`--read-subs`)
+- **Schwankendes Tempo begradigen:** Läuft eine Aufnahme mal zu schnell und mal zu langsam, misst DubSplice das am gemeinsamen Ton und schreibt sie gleichmäßig neu, ohne das Bild neu zu kodieren (`--straighten`, im Browser „Schwankt das Tempo?“)
 - Satzliste in der Kontrolle: jeder Satz mit Zustand und Text, verschieben per Knopf
 - Hellt dumpfe Fassungen auf, gemessen am Original (`--clearer`), und setzt Kapitel an Szenenwechseln, wenn die Quelle keine hat
 - Untertitel für Szenen, die im Original laufen, auch nachträglich (`--gap-subs`)

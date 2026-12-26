@@ -42,6 +42,8 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `POST handoff` | Paket zum Weitergeben (`id`, `sources`). Ergebnis über `GET side` |
 | `POST hours` | Rechenzeit (`on`, `from`, `to` in vollen Stunden) |
 | `POST join` | Teile einer Aufnahme verbinden (`path`). Ergebnis über `GET side` |
+| `POST read_subs` | Bild-Untertitel in Text umwandeln (`film`, `track` ab 0). Ergebnis über `GET side`: `text`, `path` |
+| `POST straighten` | Aufnahme mit schwankendem Tempo begradigen (`en_path`, `en_track`, `de_path`, `de_track`). Ergebnis über `GET side`: `text`, `path` (leer, wenn das Tempo gleichmäßig ist) |
 | `POST surround` | 5.1-Spur zu einem fertigen Film (`id`). Ergebnis über `GET side` |
 | `GET sentences?at=&odd=&text=` | Satzliste der offenen Kontrolle |
 | `POST gapsubs` | Untertitel für Stellen im Original (`id`). Ergebnis über `GET side` |

@@ -5,8 +5,31 @@ import subprocess
 from unittest import main
 
 import numpy as np
-from hilfe import Fall, ffmpeg, film, job, movie, run
+from hilfe import Fall, ffmpeg, film, job, movie, run, write
 from dubsync import control as CT, ff, subsync as SS
+
+
+def words_sup(path, cues):
+    """Blu-ray-Untertitel mit echtem Text: helle Schrift mit dunklem Rand auf durchsichtigem Grund"""
+    from PIL import Image, ImageDraw, ImageFont
+
+    def seg(t, kind, data):
+        return b"PG" + struct.pack(">II", int(t * 90000), 0) + bytes([kind]) + struct.pack(">H", len(data)) + data
+    out = []
+    for n, (a, b, text) in enumerate(cues):
+        im = Image.new("L", (640, 100), 3)
+        ImageDraw.Draw(im).multiline_text((320, 50), text, fill=2, font=ImageFont.load_default(34), anchor="mm", align="center", stroke_width=2, stroke_fill=1)
+        im = np.clip(np.asarray(im), 1, 3)
+        rle = b"".join(r.tobytes() + b"\x00\x00" for r in im)
+        win = b"\x01\x00" + struct.pack(">HHHH", 40, 360, 640, 100)
+        pcs = lambda state, objs: struct.pack(">HHBHBBBB", 720, 480, 0x10, 2 * n, state, 0, 0, objs)
+        colours = b"\x00\x00" + bytes([1, 16, 128, 128, 255, 2, 235, 128, 128, 255, 3, 16, 128, 128, 0])
+        body = struct.pack(">HBB", 0, 0, 0xC0) + (len(rle) + 4).to_bytes(3, "big") + struct.pack(">HH", 640, 100) + rle
+        out += [seg(a, 0x16, pcs(0x80, 1) + struct.pack(">HBBHH", 0, 0, 0, 40, 360)), seg(a, 0x17, win), seg(a, 0x14, colours)]
+        out += [seg(a, 0x15, body), seg(a, 0x80, b""), seg(b, 0x16, pcs(0, 0)), seg(b, 0x17, win), seg(b, 0x80, b"")]
+    with open(path, "wb") as f:
+        f.write(b"".join(out))
+    return path
 
 
 def pgs(path, cues):
@@ -128,6 +151,49 @@ class Rhythmus(Fall):
         self.assertFalse(fit["sure"], fit)
         self.assertIn("nicht erkennbar", SS.words(fit))
         self.assertIsNone(SS.align(cues[:3], v, CT.HZ))
+
+
+class BildUntertitel(Fall):
+    CUES = [(1.0, 2.5, "Where have you been?"), (3.0, 4.0, "Nobody knows the answer.\nNot even your mother."), (6.0, 8.0, "Then we leave tonight.")]
+
+    def test_bilder_zeiten_und_text(self):
+        """Blu-ray- und DVD-Untertitel: Zeiten stimmen, die Schrift ist schwarz auf weiß, und wo es eine Texterkennung gibt, stimmt der Text."""
+        from dubsync import ocr as OC
+        try:
+            import av                                                       # noqa: F401
+        except ImportError:
+            self.skipTest("ohne PyAV")
+        sup = words_sup(self.path("film.sup"), self.CUES)
+        ffmpeg("-copyts", "-i", sup, "-c:s", "dvdsub", self.path("dvd.mkv"))
+        for path in (sup, self.path("dvd.mkv")):
+            pics = OC.pictures(path, 0)
+            self.assertEqual(len(pics), 3, path)
+            for (a, b, x), want in zip(pics, self.CUES):
+                self.assertAlmostEqual(a, want[0], delta=0.05, msg=path)
+                if path == sup:                                             # beim Umwandeln nach DVD kennt ffmpeg das Ende nicht
+                    self.assertAlmostEqual(b, want[1], delta=0.05, msg=path)
+                self.assertTrue(0.005 < (x < 128).mean() < 0.2, (path, (x < 128).mean()))
+            if OC.engine():
+                r = OC.convert(path, lang="en")
+                with open(r["out"], encoding="utf-8") as f:
+                    text = f.read()
+                self.assertEqual((r["n"], r["empty"]), (3, 0))
+                for _, _, t in self.CUES:
+                    self.assertIn(t, text, path)
+
+    def test_ordnen(self):
+        from dubsync import ocr as OC
+        # DVD: zeigen bei 0, löschen nach 176 Schritten zu 1024/90000 s
+        d = struct.pack(">HHHH", 16, 4, 0, 10) + b"\x01\xff" + struct.pack(">HH", 176, 10) + b"\x02\xff"
+        self.assertAlmostEqual(OC._spu_end(d), 2.0, delta=0.01)
+        self.assertIsNone(OC._spu_end(d[:3]))
+        self.assertEqual(OC.tidy("l'm here.\n- just watch.\n| know", "en"), "I'm here.\n-I just watch.\nI know")
+        self.assertEqual(OC.join([(1, 2, "a"), (2.05, 3, "a"), (3, 5, "b"), (4, 6, ""), (4.5, 6, "c")]), [(1, 3, "a"), (3, 4.5, "b"), (4.5, 6, "c")])
+
+    def test_ohne_bilder(self):
+        from dubsync import ocr as OC
+        with self.assertRaisesRegex(ValueError, "keine Bild-Untertitel"):
+            OC.convert(write(self.path("a.flac"), np.zeros(48000)))
 
 
 if __name__ == "__main__":

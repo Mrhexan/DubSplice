@@ -247,6 +247,11 @@ pre { background: var(--sheet); border-radius: 4px; padding: 1rem; margin: 0; ma
 .ask { border: 1px solid var(--line); padding: 1.1rem 1.25rem 1.25rem; display: grid; gap: .85rem; grid-template-columns: minmax(0, 1fr); }
 .ask:focus { outline: none; }
 .ask h3 { margin: 0; font-size: 1.15rem; } .ask h3 .soft { font-weight: 400; font-size: 1rem; }
+.yours { margin: 0; padding-left: .75rem; border-left: 3px solid var(--sig); }
+.said h3 { margin: 0 0 .5rem; font-size: 1.05rem; } .said ol { list-style: none; margin: 0; padding: 0; }
+.said li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) minmax(0, 12rem) auto; gap: .25rem 1rem; align-items: center; padding: .4rem 0; border-top: 1px solid var(--line); }
+.said .num { font-variant-numeric: tabular-nums; color: var(--soft); }
+@media (max-width: 40rem) { .said li { grid-template-columns: 4.5rem minmax(0, 1fr) auto; } .said li strong { grid-column: 2; grid-row: 2; } }
 .ask-top { justify-content: space-between; font-variant-numeric: tabular-nums; color: var(--soft); }
 .answers { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
 .answer { display: grid; gap: .1rem; text-align: left; padding: .75rem 1rem; align-content: start; }

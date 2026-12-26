@@ -4,6 +4,7 @@ Verglichen wird die synchronisierte Tonspur mit dem Originalton derselben Datei:
 sie gleich laut? Jede Teilnote beruht auf genannten Befunden mit Zeitangabe. Alle Schwellen sind so gewählt, dass einwandfreie Filme ohne
 Befund bleiben: Was auch im Originalton vorkommt (Geräusche, die wie Knackser aussehen), zählt nicht."""
 import html
+import json
 import os
 import subprocess
 import tempfile
@@ -179,6 +180,24 @@ def _foreign(D, O, pO):
         r = np.array(list(ex.map(one, range(count)))).reshape(-1, 2)
     # Musik ohne Stimmen ist in beiden Fassungen gleich und zählt nicht, außer sie hängt an einer Stelle mit Stimmen
     return [(a / 2, b / 2 + 2) for a, b in _runs(r[:, 0], 1) if r[a:b, 1].any()]
+
+
+def _from_dub(path, dur):
+    """[(von, bis)], wo der Ton laut der Projektdatei neben dem Film aus der anderen Fassung stammt. Leer, wenn es keine passende gibt."""
+    try:
+        with open(os.path.splitext(path)[0] + ".dubsync.json", encoding="utf-8") as f:
+            d = json.load(f)
+        return DG._join([(s["a"], s["b"]) for s in d["segs"] if s["src"] in ("de", "alt")], 0.1) if abs(d["E_dur"] - dur) < 2 else []
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+def _same_there(places, own):
+    """Aufteilen in (fehlt, läuft schon in der anderen Fassung so)"""
+    out = [], []
+    for u, w in places:
+        out[sum(max(0.0, min(w, y) - max(u, x)) for x, y in own) >= 0.8 * (w - u)].append((u, w))
+    return out
 
 
 def _meant(late, O, D, pO, pD, whole, lang_o, lang_d, log):
@@ -383,7 +402,11 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
         # --- Vollständigkeit
         P(0.82, "Stimmen beider Fassungen werden verglichen")
         if pO is not None and pD is not None:
-            for_ = _foreign(D, O, pO)
+            both = _foreign(D, O, pO)
+            for_, same = _same_there(both, _from_dub(path, sec))
+            if same:
+                items.append(dict(level=DG.INFO, part="Vollständigkeit", title=n_(len(same), "An einer Stelle", "An {} Stellen") + f" ist schon in der anderen Fassung der Originalton zu hören, zusammen {sum(w - u for u, w in same):.0f} s",
+                                  cause="Meist sind das Lieder, zum Beispiel im Vor- und Abspann, seltener Szenen, die nie vertont wurden. Beim Anpassen ging dort nichts verloren.", advice="", places=DG._join(same, 1.0)))
             tune = SC.other_music(sD, sO, raw, (pD, pO)) if n_ok >= 12 else []
             if tune:
                 items.append(dict(level=DG.INFO, part="Klang", title=n_(len(tune), "An einer Stelle", "An {} Stellen") + " läuft andere Musik als im Original",
@@ -392,7 +415,7 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
                 s = sum(w - u for u, w in for_)
                 add(DG.LISTEN, "Vollständigkeit", min(60, 2 * len(for_) + s / 6), n_(len(for_), "An einer Stelle", "An {} Stellen") + f" läuft der Originalton mitsamt Stimmen, zusammen {s:.0f} s",
                     "Dort fehlt die Synchronfassung, zum Beispiel weil die Szene für sie nie vertont wurde.", "Mit einer anderen Aufnahme als zweiter Fassung lassen sich solche Stellen vielleicht füllen.", for_)
-            still = [(u, w) for u, w in CT.missing(pO, pD, [dict(src="de", a=0.0, b=sec, d=whole)], (O, D)) if not any(u < y and w > x for x, y in list(gone) + for_)]
+            still = [(u, w) for u, w in CT.missing(pO, pD, [dict(src="de", a=0.0, b=sec, d=whole)], (O, D)) if not any(u < y and w > x for x, y in list(gone) + both)]
             if still:
                 add(DG.LISTEN, "Vollständigkeit", min(40, sum(6 if w - u >= 6 else 2 for u, w in still)), n_(len(DG._join(still, 1.0)), "An einer Stelle", "An {} Stellen") + " fehlen Stimmen",
                     "Im Original wird gesprochen, in der neuen Spur ist nur Hintergrund zu hören.", "Anhören. Vielleicht wurde hier nicht synchronisiert.", still)
@@ -405,7 +428,7 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
             if tm:
                 notes.append(DU.timing_words(tm))
             P(0.93, "Gesprochene Sprache wird geprüft")
-            tongue = [x for x in DU.foreign_spans(DU.language_map(D, pD), code(dub)) if not any(x[0] < w and x[1] > u for u, w in for_)] if code(dub) else []
+            tongue = [x for x in DU.foreign_spans(DU.language_map(D, pD), code(dub)) if not any(x[0] < w and x[1] > u for u, w in both)] if code(dub) else []
             if tongue:
                 add(DG.LISTEN, "Vollständigkeit", min(30, 6 * len(tongue)), n_(len(tongue), "An einer Stelle", "An {} Stellen") + f" wird {' und '.join(sorted({TR.lang_name(c) for *_, c in tongue}))} gesprochen",
                     f"Die Spur soll {TR.lang_name(code(dub))} sein. Das kann zum Film gehören, etwa in einer fremdsprachigen Szene.", "Kurz anhören.", [(u, w) for u, w, _ in tongue])

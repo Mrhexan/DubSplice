@@ -48,6 +48,23 @@ class Doctor(Fall):
         with open(DO.write_report(r), encoding="utf-8") as f:
             self.assertIn("Synchronität", f.read())
 
+    def test_lied_in_beiden_fassungen(self):
+        """Läuft auch in der Synchronfassung selbst der Originalton, etwa bei einem Lied, kostet das keine Punkte. Ohne Projektdatei lässt sich das nicht wissen."""
+        import json
+        en, de = pair()
+        x = de.copy()
+        x[60 * SR:100 * SR] = en[60 * SR:100 * SR]
+        path = self.movie("lied", x, en)
+        points = lambda r: next(p["points"] for p in r["parts"] if p["name"] == "Vollständigkeit")
+        got = []
+        for src in (None, "de", "en"):
+            if src:
+                with open(path[:-4] + ".dubsync.json", "w", encoding="utf-8") as f:
+                    json.dump(dict(E_dur=len(x) / SR, segs=[dict(src="de", a=0, b=50), dict(src=src, a=50, b=110), dict(src="de", a=110, b=len(x) / SR)]), f)
+            r = self.check(path)
+            got.append((points(r) == 100, any("schon in der anderen Fassung" in i["title"] for i in r["items"]), any("mitsamt" in i["title"] for i in r["items"])))
+        self.assertEqual(got, [(False, False, True), (True, True, False), (False, False, True)])
+
     def test_schaeden(self):
         en, de = pair()
         x, T = de.copy(), lambda t: int(t * SR)

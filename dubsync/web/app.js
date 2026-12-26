@@ -422,6 +422,17 @@ $("out_dir").addEventListener("input", e => { dirTouched = e.target.value !== ""
 $("pick-dir").addEventListener("click", () => browse("dir", "Zielordner wählen", $("out_dir").value || conf.last_dir,
   p => { $("out_dir").value = p; dirTouched = true; }));
 
+// Aufnahme, die mal zu schnell und mal zu langsam läuft: messen, begradigen, die neue Datei gleich nehmen
+$("straighten").addEventListener("click", async () => {
+  const all = [$("pair"), $("straighten")];
+  all.forEach(b => b.disabled = true); $("pair-bar").hidden = false; $("pair-text").textContent = "";
+  try {
+    const r = await side("straighten", source(), $("pair-bar"), $("pair-text"));
+    if (r.path) await choose("de", r.path);
+    $("pair-text").textContent = r.text + (r.path ? " Sie liegt neben dem Original und ist schon ausgewählt." : "");
+  } catch (e) { $("pair-text").textContent = e.message; }
+  all.forEach(b => b.disabled = false); $("pair-bar").hidden = true;
+});
 const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "boost", "restore", "dynamics", "container", "bitrate", "err_mode", "whisper_model", "whisper_device"];
 const NUMS = ["sample_rate", "xfade_ms", "maxshift_min", "speech_ext_s", "extra_gain_db", "min_insert_s"];
 // Gilt nur für den einen Film und wird nach dem Start geleert
@@ -660,7 +671,7 @@ function cutLane(segs, dur, refName, adjName, marks = [], wave = null) {
   if (wave) new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); wave().then(v => { levels = v; paint(); }); } }).observe(c);
   const box = h("div", { className: "cut" }, c);
   for (const m of marks) {
-    const b = h("button", { type: "button", className: "mark", title: `${clock(m.a)}: ${m.title || ""}`, "aria-label": `${clock(m.a)}: ${m.title || "Stelle"}`, tabIndex: -1 });
+    const b = h("button", { type: "button", className: "mark", title: `${clock(m.a)}: ${m.title || ""}${m.said ? `\nDeine Antwort: ${m.said}` : ""}`, "aria-label": `${clock(m.a)}: ${m.title || "Stelle"}`, tabIndex: -1 });
     if (m.on) b.addEventListener("click", m.on);
     if (m.now) b.classList.add("now"); if (m.done) b.classList.add("done");
     b.style.left = `${m.a / dur * 100}%`; b.style.width = `${(m.b - m.a) / dur * 100}%`;
@@ -670,7 +681,7 @@ function cutLane(segs, dur, refName, adjName, marks = [], wave = null) {
   new ResizeObserver(() => scale(ticks, 0, dur)).observe(ticks);
   // Nummern über der Leiste. Liegen Stellen dicht beieinander, rücken die Nummern auseinander, ein Strich zeigt auf die Stelle
   const pins = marks.some(m => m.on) ? h("div", { className: "pins" }, ...marks.map((m, i) => h("button", { type: "button", className: "pin" + (m.now ? " now" : "") + (m.done ? " done" : ""), "aria-current": m.now ? "step" : null,
-    "aria-label": `Stelle ${i + 1} bei ${clock(m.a)}${m.done ? ", erledigt" : ""}`, title: `${clock(m.a)}: ${m.title}`, onclick: m.on }, String(i + 1)))) : null;
+    "aria-label": `Stelle ${i + 1} bei ${clock(m.a)}${m.said ? `, deine Antwort: ${m.said}` : ""}`, title: `${clock(m.a)}: ${m.title}${m.said ? `\nDeine Antwort: ${m.said}` : ""}`, onclick: m.on }, String(i + 1)))) : null;
   if (pins) new ResizeObserver(() => {
     const W = pins.clientWidth, w = marks.length > 9 ? 30 : 26, x = marks.map(m => m.a / dur * W);
     for (let i = 1; i < x.length; i++) x[i] = Math.max(x[i], x[i - 1] + w);
@@ -993,49 +1004,82 @@ function fillAnchor(p) {
         h("div", { className: "row" }, ...[[-1, "1 s"], [-.1, "0,1 s"]].map(([x, t]) => h("button", { type: "button", onclick: () => nudge(-x) }, `Ton ${t} früher`)),
           ...[[.1, "0,1 s"], [1, "1 s"]].map(([x, t]) => h("button", { type: "button", onclick: () => nudge(-x) }, `Ton ${t} später`)))),
       h("div", { className: "field" }, video, note, h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: attempt(async () => {
-        p.view = await post("anchor_set", { a: anc.a, b: anc.b, d: cur.d }); anc = null; drawAttention(p, true); }) }, "Diese Stelle nehmen"),
+        const { a, b } = anc, q = rv?.asked;
+        p.view = await post("anchor_set", { a, b, d: cur.d }); anc = null;
+        if (q && q.t >= a - 2 && q.t <= b + 2) { rv.asked = null; decide(p, q, "anchor", { a, b }); } else drawAttention(p, true); }) }, "Diese Stelle nehmen"),
         h("button", { type: "button", className: "quiet", onclick: () => { anc = null; ancNo++; fillAnchor(p); } }, "Schließen")))));
   if (cur) show();
 }
 // Eine Frage nach der anderen: ansehen, anhören, antworten. Alles andere steht zugeklappt darunter
 let rv = null;
 function questions(p) {
-  const v = p.view;
-  return [...v.checks.map(c => ({ key: "c" + c.id, a: c.a, b: c.b, t: (c.a + c.b) / 2, title: c.title, text: c.detail, check: c })),
-    ...v.spots.map(s => ({ key: "s" + s.t, a: s.t, b: s.t, t: s.t, title: s.why.replace(/\.$/, ""), spot: s }))].sort((x, y) => x.t - y.t);
+  const v = p.view, now = [...v.checks.map(c => ({ key: "c" + c.id, a: c.a, b: c.b, t: (c.a + c.b) / 2, title: c.title, text: c.detail, check: c })),
+    ...v.spots.map(s => ({ key: "s" + s.t, a: s.t, b: s.t, t: s.t, title: s.why.replace(/\.$/, "") }))];
+  // Eine beantwortete Stelle fällt nach der Änderung oft nicht mehr auf. Sie bleibt trotzdem in der Liste, sonst ließe sich die Antwort nicht mehr ansehen
+  const known = new Set(now.map(q => q.key)), kept = rv ? [...rv.said].filter(([k, x]) => !known.has(k) && x.kind !== "check").map(([key, x]) => ({ key, a: x.t, b: x.t, t: x.t, title: x.title })) : [];
+  return [...now, ...kept].sort((x, y) => x.t - y.t);
+}
+const srcAt = (v, t) => (v.segs.find(x => t < x.b) || v.segs[v.segs.length - 1]).src;
+const saidStore = p => `said:${p.id}:${p.name}`;
+// Was wurde hier entschieden? Gilt nur, solange die Änderung noch in der Spur steht (sie kann zurückgenommen sein)
+function decision(p, q) {
+  const x = rv.said.get(q.key), v = p.view;
+  if (!x) return null;
+  if (q.check) return q.check.opts.find(o => o.key === q.check.choice)?.label || null;
+  if (x.kind === "en") return srcAt(v, x.t) === "en" ? `${v.ref_name} genommen` : null;
+  if (x.kind === "anchor") return v.anchors.some(k => k.a < x.b && k.b > x.a) ? "Andere Stelle gewählt" : null;
+  return "Passt so";
+}
+function decide(p, q, kind, more = {}) {
+  rv.said.set(q.key, { kind, t: q.t, title: q.title, ...more });
+  const all = questions(p), at = all.findIndex(x => x.key === q.key), open = (x, i) => i !== at && !decision(p, x), m = all.findIndex((x, i) => i > at && open(x, i)), n = m < 0 ? all.findIndex(open) : m;
+  sessionStorage.setItem(saidStore(p), JSON.stringify([...rv.said]));
+  if (player) player.pause();
+  rv.closed = n < 0; rv.at = Math.max(0, n < 0 ? at : n);
+  drawAttention(p, true);
+  if (rv.closed) document.querySelector(".finish")?.scrollIntoView({ block: "nearest" }); else document.querySelector(".ask")?.focus();
 }
 function ask(p) {
-  const v = p.view, all = questions(p), left = all.filter(q => !rv.seen.has(q.key));
+  const v = p.view, all = questions(p);
   if (!all.length) return null;
-  const at = Math.min(rv.at, all.length - 1), q = all[at];
-  const go = i => { rv.at = Math.max(0, Math.min(all.length - 1, i)); if (player) player.pause(); drawAttention(p, true); document.querySelector(".ask")?.focus(); };
-  const done = () => { rv.seen.add(q.key); const n = all.findIndex((x, i) => i > at && !rv.seen.has(x.key)), m = n < 0 ? all.findIndex(x => !rv.seen.has(x.key)) : n; if (m < 0) { drawAttention(p, true); document.querySelector(".finish")?.scrollIntoView({ block: "nearest" }); } else go(m); };
+  const go = i => { rv.closed = false; rv.at = Math.max(0, Math.min(all.length - 1, i)); if (player) player.pause(); drawAttention(p, true); document.querySelector(".ask")?.focus(); };
+  if (rv.closed) return h("section", { className: "said" }, h("h3", {}, "Deine Entscheidungen"), h("ol", {}, ...all.map((q, i) => h("li", {}, h("span", { className: "num" }, clock(q.t)), h("span", {}, q.title), h("strong", {}, decision(p, q) || "Offen"),
+    h("button", { type: "button", className: "quiet", "aria-label": `Stelle ${i + 1} ändern`, onclick: () => go(i) }, "Ändern")))));
+  const at = Math.min(rv.at, all.length - 1), q = all[at], has = decision(p, q), x = has ? rv.said.get(q.key) : null;
   const answer = (label, note, fn, on) => h("button", { type: "button", className: "answer", "aria-pressed": on === undefined ? null : String(on), onclick: attempt(fn) }, h("strong", {}, label), note ? h("span", {}, note) : null);
+  const taken = x?.kind === "en";
   const answers = q.check ? q.check.opts.map(o => answer(o.label, o.key === q.check.default ? "Vorschlag von DubSplice" : "", async () => {
     if (o.key !== q.check.choice) p.view = await post("choose", { check: q.check.id, key: o.key });
-    done();
+    decide(p, q, "check");
   }, o.key === q.check.choice)) : [
-    answer("Passt so", "Nichts ändern", async () => done()),
+    taken ? (["de", "sil"].includes(x.was) ? answer(x.was === "de" ? `Zurück zu ${v.adj_name}` : "Zurück zur Stille", "Wie von DubSplice vorgeschlagen", async () => {
+      p.view = await post("edit", { a: x.a, b: x.b, what: "src", src: x.was }); decide(p, q, "ok");
+    }) : null) : answer("Passt so", "Nichts ändern", async () => decide(p, q, "ok"), x ? x.kind === "ok" : undefined),
     v.editable ? answer(`Hier ${v.ref_name} nehmen`, "Nur für diesen Satz", async () => {
-      const s = v.can_anchor ? await get("anchor_at", { t: q.t }) : { a: Math.max(0, q.t - 1.5), b: Math.min(v.dur, q.t + 1.5) };
-      p.view = await post("edit", { a: s.a, b: s.b, what: "src", src: "en" }); done();
-    }) : null,
-    v.can_anchor ? answer("Andere Stelle suchen", "DubSplice macht Vorschläge", () => { rv.own = true; return openAnchor(p, q.t); }) : null];
+      if (taken) return decide(p, q, "en", x);
+      const s = v.can_anchor ? await get("anchor_at", { t: q.t }) : { a: Math.max(0, q.t - 1.5), b: Math.min(v.dur, q.t + 1.5) }, was = srcAt(v, q.t);
+      p.view = await post("edit", { a: s.a, b: s.b, what: "src", src: "en" }); decide(p, q, "en", { a: s.a, b: s.b, was });
+    }, x ? taken : undefined) : null,
+    v.can_anchor ? answer("Andere Stelle suchen", "DubSplice macht Vorschläge", () => { rv.own = true; rv.asked = q; return openAnchor(p, q.t); }, x ? x.kind === "anchor" : undefined) : null];
   const box = h("section", { className: "ask", tabIndex: -1, "aria-label": `Stelle ${at + 1} von ${all.length}` },
     h("div", { className: "row ask-top" }, h("span", {}, `Stelle ${at + 1} von ${all.length}, bei ${clock(q.t)}`), h("span", { className: "row" },
       h("button", { type: "button", className: "quiet", disabled: !at, onclick: () => go(at - 1) }, "Zurück"), h("button", { type: "button", className: "quiet", disabled: at === all.length - 1, onclick: () => go(at + 1) }, "Weiter"))),
-    h("h3", {}, q.title, rv.seen.has(q.key) ? h("span", { className: "soft" }, " (erledigt)") : ""), q.text ? h("p", { className: "soft" }, q.text) : null,
+    h("h3", {}, q.title), has ? h("p", { className: "yours" }, "Deine Antwort: ", h("strong", {}, has)) : null, q.text ? h("p", { className: "soft" }, q.text) : null,
     v.frames.ref || v.frames.adj ? h("div", { className: "shots" }, v.frames.ref ? shot("ref", q.t, v.ref_name) : null, v.frames.adj ? shot("adj", q.t, v.adj_name) : null) : null,
     h("div", { className: "row" }, ...(q.check && q.b - q.a > 6 ? [sound("Anfang anhören", q.a), sound("Ende anhören", q.b)] : [sound("Anhören", q.t)])),
     h("div", { className: "answers" }, ...answers.filter(Boolean)));
-  rv.left = left.length;
   return box;
 }
 function drawReview(p) {
-  if (rv?.id !== p.id) rv = { id: p.id, at: 0, seen: new Set(), own: false, left: 0 };
-  const v = p.view, all = questions(p), left = all.filter(q => !rv.seen.has(q.key)).length;
+  if (rv?.id !== p.id) {
+    rv = { id: p.id, at: 0, said: new Map(JSON.parse(sessionStorage.getItem(saidStore(p)) || "[]")), own: false };
+    const all = questions(p), n = all.findIndex(q => !decision(p, q));
+    rv.closed = all.length > 0 && n < 0; rv.at = Math.max(0, n);
+  }
+  const v = p.view, all = questions(p), left = all.filter(q => !decision(p, q)).length;
+  if (left && rv.closed) { rv.closed = false; rv.at = all.findIndex(q => !decision(p, q)); }        // eine Antwort wurde zurückgenommen
   const send = (path, data) => attempt(async () => { banner(""); if (player) player.pause(); await post(path, data); await poll(); });
-  const marks = all.map((q, i) => ({ a: q.a, b: Math.max(q.b, q.a), title: q.title, now: i === Math.min(rv.at, all.length - 1), done: rv.seen.has(q.key), on: () => { rv.at = i; drawAttention(p, true); document.querySelector(".ask")?.scrollIntoView({ block: "nearest" }); } }));
+  const marks = all.map((q, i) => ({ a: q.a, b: Math.max(q.b, q.a), title: q.title, said: decision(p, q), now: !rv.closed && i === Math.min(rv.at, all.length - 1), done: !!decision(p, q), on: () => { rv.closed = false; rv.at = i; drawAttention(p, true); document.querySelector(".ask")?.scrollIntoView({ block: "nearest" }); } }));
   const own = h("details", { className: "own", open: rv.own }, h("summary", {}, "Selbst bearbeiten"),
     h("p", { className: "soft" }, "Zeitleiste, einzelne Sätze, Schnitte und Lautstärke. Für die meisten Filme brauchst du das nicht."));
   own.addEventListener("toggle", () => { rv.own = own.open; });
@@ -1692,13 +1736,21 @@ $("notify").addEventListener("change", async e => {
 });
 
 // ---------------------------------------------------------------- Untertitel ausrichten
-const su = { film: null, subs: [] };
+const su = { film: null, subs: [], pics: [] };
 function drawSubs() {
   $("su-files").hidden = !su.film && !su.subs.length; $("su-go").disabled = !su.film || !su.subs.length;
   const base = f => f.split(/[\\/]/).pop();
   $("su-files").replaceChildren(...su.film ? [h("li", {}, "Film: " + base(su.film))] : [], ...su.subs.map(f => h("li", {}, base(f), " ", h("button", { type: "button", className: "quiet", onclick: () => { su.subs = su.subs.filter(x => x !== f); drawSubs(); } }, "Entfernen"))));
+  // Untertitel als Bilder (DVD, Blu-ray): Text daraus machen, dann lassen sie sich wie jede andere Datei prüfen
+  $("su-files").append(...su.pics.map(t => h("li", {}, `${t.text}${t.lang ? `, ${conf.langs.find(l => l[0] === t.lang)?.[1] || t.lang}` : ""}${t.title ? `, ${t.title}` : ""} `, h("button", { type: "button", className: "quiet", disabled: su.busy, onclick: () => readSubs(t) }, "In Text umwandeln"))));
 }
-$("su-film").addEventListener("click", () => browse("file", "Film wählen", su.film || conf.last_dir, p => { su.film = p; drawSubs(); }));
+async function readSubs(t) {
+  $("su-error").textContent = ""; $("su-busy").hidden = $("su-stop").hidden = false; su.busy = true; drawSubs(); $("su-go").disabled = true;
+  try { const r = await side("read_subs", { film: su.film, track: t.rel }, $("su-bar"), $("su-text")); su.subs.push(r.path); $("su-result").replaceChildren(h("p", {}, r.text + " Gespeichert neben dem Film.")); }
+  catch (e) { $("su-error").textContent = e.message; }
+  su.busy = false; $("su-busy").hidden = $("su-stop").hidden = true; drawSubs();
+}
+$("su-film").addEventListener("click", () => browse("file", "Film wählen", su.film || conf.last_dir, async p => { su.film = p; su.pics = (await get("inspect", { path: p })).tracks.filter(t => t.kind === "sub" && /^Bild/.test(t.text)); drawSubs(); }));
 $("su-add").addEventListener("click", () => browse("text", "Untertitel-Datei wählen", su.subs[0] || su.film || conf.last_dir, p => { if (!su.subs.includes(p)) su.subs.push(p); drawSubs(); }));
 $("su-stop").addEventListener("click", attempt(() => post("side_stop")));
 $("su-go").addEventListener("click", async () => {

@@ -70,7 +70,9 @@ class Stille(TestCase):
         hz = CK.ENV_HZ
         still, laut = np.full(100 * hz, -30.0, np.float32), np.full(100 * hz, -30.0, np.float32)
         still[:2 * hz] = -110.0
-        for eG, n in ((still, 0), (laut, 1)):
+        knack, logo = still.copy(), still.copy()
+        knack[4], logo[2:9] = -25.0, -25.0
+        for eG, n in ((still, 0), (knack, 0), (logo, 1), (laut, 1)):
             res = dict(G_dur=100.0, E_dur=100.0, envE=still, envG=eG, edge=dict(head=1.3), plan=[])
             self.assertEqual(len([c for c in CK.find_checks(job("a", "b", "c"), res, [de(0, 100, 0.0)], lambda m: None) if c["kind"] == "head"]), n)
 

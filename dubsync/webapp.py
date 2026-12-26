@@ -25,7 +25,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, gapsubs as GS, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, titles as TT, transcript as TS, translate as TR
+from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, gapsubs as GS, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, ocr as OC, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
@@ -701,6 +701,21 @@ class Queue:
             raise Problem("Diese Tonspur gibt es nicht.")
         self._side_start("Schnelltest", lambda P: check_pair(en["path"], te, de["path"], td, P))
 
+    def straighten_start(self, q):
+        """Aufnahme mit schwankendem Tempo begradigen. Ergebnis: path der neuen Datei oder None, wenn das Tempo gleichmäßig ist."""
+        en, de = inspect(q.get("en_path")), inspect(q.get("de_path"))
+        te, td = int(q.get("en_track") or 0), int(q.get("de_track") or 0)
+        if not (0 <= te < len(en["audio"]) and 0 <= td < len(de["audio"])):
+            raise Problem("Diese Tonspur gibt es nicht.")
+
+        def run(P):
+            try:
+                r = WP.straighten(en["path"], te, de["path"], td, say=P)
+            except ValueError as x:
+                raise D.DvdError(str(x)) from None
+            return dict(text=WP.told(r), path=r["out"])
+        self._side_start("Tempo begradigen", run)
+
     def doctor_start(self, path, picture=False):
         p = inspect(path)["path"]
 
@@ -884,6 +899,18 @@ class Queue:
             return [dict(name=r["name"], text=r["text"], out=os.path.basename(r["out"]), score=r["score"],
                          items=[dict(level=DG.NAMES[x["level"]], title=x["title"], cause=x["cause"], where=DG.where(x["places"], 6)) for x in r["items"]]) for r in SK.fit_files(f["path"], ps, 0, P)]
         self._side_start("Untertitel", run)
+
+    def read_subs_start(self, q):
+        """Bild-Untertitel eines Films in Text umwandeln. Ergebnis: path der neuen SRT-Datei"""
+        f, rel = inspect(q.get("film")), int(q.get("track") or 0)
+
+        def run(P):
+            try:
+                r = OC.convert(f["path"], rel, say=P)
+            except ValueError as x:
+                raise D.DvdError(str(x)) from None
+            return dict(text=OC.told(r), path=r["out"])
+        self._side_start("Untertitel lesen", run)
 
     def handoff_start(self, q):
         """Paket zum Weitergeben, aus dem Verlauf (id) oder vom Dub Doctor."""
@@ -2110,6 +2137,8 @@ ROUTES = {
     ("POST", "watch"): lambda s, q: s.queue.watch_set(q),
     ("POST", "server"): lambda s, q: _server(q),
     ("POST", "hours"): lambda s, q: s.queue.set_hours(q),
+    ("POST", "read_subs"): lambda s, q: s.queue.read_subs_start(q),
+    ("POST", "straighten"): lambda s, q: s.queue.straighten_start(q),
     ("POST", "surround"): lambda s, q: s.queue.surround_start(q),
     ("POST", "gapsubs"): lambda s, q: s.queue.gapsubs_start(q),
     ("POST", "long"): lambda s, q: s.queue.long_start(q),

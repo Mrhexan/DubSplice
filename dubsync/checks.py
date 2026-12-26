@@ -19,6 +19,7 @@ import numpy as np
 from . import ff, analysis as A, video as VID
 
 ENV_HZ = 10
+CLICK = 2                  # so viele Zehntelsekunden Ton in einer sonst stillen Stelle sind ein Störgeräusch, kein anderer Inhalt
 SILENT_DB = -60.0       # anzupassende Spur gilt als stumm
 REF_LOUD_DB = -45.0     # Referenz hat hörbaren Ton
 SILENT_MIN_S = 2.0
@@ -272,9 +273,9 @@ def find_checks(job, res, base, log, an="Deutsch", rn="Englisch"):
     de_segs = [s for s in base if s["src"] == "de"]
 
     def mute(a, b, d):
-        """Ist es in beiden Fassungen ganz still? Dann ist gleich, woher die Stille kommt, und niemand muss gefragt werden."""
-        top = lambda env, x, y: -120.0 if env is None or y <= 0 or not len(env[max(0, int(x * ENV_HZ)):int(np.ceil(y * ENV_HZ))]) else float(env[max(0, int(x * ENV_HZ)):int(np.ceil(y * ENV_HZ))].max())
-        return ctx.envE is not None and ctx.envG is not None and top(ctx.envE, a, b) < -60 and top(ctx.envG, a + d, b + d) < -60
+        """Ist es in beiden Fassungen still, abgesehen von einem kurzen Knacken? Dann ist gleich, woher die Stille kommt, und niemand muss gefragt werden."""
+        loud = lambda env, x, y: 0 if y <= 0 else int((env[max(0, int(x * ENV_HZ)):int(np.ceil(y * ENV_HZ))] >= -60).sum())
+        return ctx.envE is not None and ctx.envG is not None and loud(ctx.envE, a, b) <= CLICK and loud(ctx.envG, a + d, b + d) <= CLICK
 
     # --- 1. Filmanfang / -ende -------------------------------------------
     edge = res.get("edge") or {}
