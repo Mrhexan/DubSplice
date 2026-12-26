@@ -15,6 +15,7 @@ import sys
 
 MEDIA = re.compile(r"\.(mk[vas]|mp4|m4[vab]|mov|avi|wmv|webm|flv|mpe?g|m2ts|mts|ts|vob|ifo|bup|iso|e?ac3|ec3|dts|thd|aac|mp[23]|flac|wav|opus|ogg|srt|"
                    r"ass|sub|idx|sup|nfo|torrent|log|bundle|pem|key)$|_(Debug|Bericht|Doctor)\.(html|log|txt)$|_Hoerproben/|\.dubsplice\.json$|\.dubsync\.json$|Fehlerbericht.*\.zip$|(^|/)(VIDEO_TS|BDMV)/", re.I)
+SHOWN = {"website/auftrag.mp4", "website/auftrag_dunkel.mp4"}       # die Aufnahme der Oberfläche auf der Website, mit freien Filmen gemacht
 MAX = 3_000_000         # Bytes: größer ist hier keine Programmdatei
 ALWAYS = [("Benutzerordner", rb"(?:/Users/|/home/|[A-Z]:\\\\?Users\\\\?)(?!runner|name|user|benutzer|public|\.\.\.|<|%|\{)[A-Za-z0-9._-]{2,}"),
           ("Zugangsdaten", rb"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|sk-[A-Za-z0-9_-]{24,}|AKIA[0-9A-Z]{16}")]
@@ -60,7 +61,7 @@ def blobs(items, pats):
     """items: [(Pfad, Objekt)]"""
     out = []
     for path, oid in items:
-        if MEDIA.search(path):
+        if MEDIA.search(path) and path not in SHOWN:
             out.append(f"{path}: Film, Ton, Protokoll oder private Datei")
             continue
         out += look(f"Dateiname {path}", path.encode(), pats)
