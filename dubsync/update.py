@@ -17,6 +17,7 @@ from . import branding as B, download as DL, ff, getff as GF, version as V
 NEWS_URL = V.UPDATE_URL.rsplit("/", 1)[0] + "/dubsync/web/news.json"
 HOME = "https://github.com/Mrhexan/DubSplice/releases/download/"
 OLD, NEW = ".DubSplice.alt", ".DubSplice.neu"
+OWN = ("ffmpeg", "modelle", "cuda", "dubsplice-daten")          # gehört dem Benutzer, wird nie ersetzt, auch wenn ein Paket so einen Ordner enthielte
 NOTE = "neue_version.json"                      # Ergebnis des Austauschs, für den nächsten Start
 
 
@@ -174,7 +175,7 @@ def exchange(new, old):
     aside = os.path.join(home, OLD)
     shutil.rmtree(aside, ignore_errors=True)
     os.makedirs(aside, exist_ok=True)
-    pairs = [(new, old)] if B.M.MAC else [(os.path.join(new, n), os.path.join(old, n)) for n in sorted(os.listdir(new))]
+    pairs = [(new, old)] if B.M.MAC else [(os.path.join(new, n), os.path.join(old, n)) for n in sorted(os.listdir(new)) if n.lower() not in OWN]
     moved, made = [], []
     try:
         for src, dst in pairs:

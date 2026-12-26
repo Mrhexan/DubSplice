@@ -87,7 +87,7 @@ class NeueVersion(Fall):
         self.assertEqual((u["new"], u["packaged"]), (True, False))
 
     def test_laden_und_austauschen(self):
-        self.offer()
+        self.offer(names=["DubSplice/modelle/fremd.txt", "DubSplice/ffmpeg/eigen.txt"])       # selbst wenn das Paket solche Ordner hätte
         app = UP.stage(UP.check()["build"])
         self.assertEqual(self.text("dubsync", "web", "app.js"), "alt")                       # bis zum Neustart ändert sich nichts
         done = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(1)"])
