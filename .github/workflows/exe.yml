@@ -10,6 +10,7 @@ permissions:
 jobs:
   paket:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { art: x64, rechner: windows-latest }

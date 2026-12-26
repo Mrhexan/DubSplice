@@ -14,11 +14,11 @@ import urllib.request as u
 
 data = tempfile.mkdtemp(prefix="dubsync_probe_")
 env = dict(os.environ, APPDATA=data)
-cmd = sys.argv[1:]
+cmd = [os.path.abspath(sys.argv[1]), *sys.argv[2:]]             # cmd.exe verträgt keine Schrägstriche im Pfad
 by_bat = cmd[0].lower().endswith(".bat")            # die Startdatei kehrt sofort zurück, DubSplice läuft daneben weiter
 p = subprocess.Popen([*(["cmd", "/c"] if by_bat else []), *cmd, "--browser", "--no-open"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 found = []
-for _ in range(120):
+for _ in range(60 if by_bat else 120):
     found = [f for d in (data, os.path.dirname(os.path.abspath(sys.argv[1]))) for f in glob.glob(os.path.join(d, "**", "browser.json"), recursive=True)]
     if found:
         break
@@ -26,7 +26,17 @@ for _ in range(120):
         sys.exit(f"Das Programm endete sofort (Code {p.returncode}).")
     time.sleep(1)
 else:
-    sys.exit("Das Programm ist nach zwei Minuten nicht bereit.")
+    if by_bat:                                      # pythonw schweigt bei Fehlern: noch einmal mit python.exe, das sie nennt
+        x = os.path.join(os.path.dirname(cmd[0]), "python", "python.exe")
+        for a in (["-c", "import sys; print(sys.version, sys.path); import numpy, PIL, truststore, faster_whisper, sentencepiece; print('Pakete gefunden')"], [os.path.join(os.path.dirname(cmd[0]), "DubSplice.pyw"), "--browser", "--no-open"]):
+            try:
+                r = subprocess.run([x, *a], env=env, capture_output=True, text=True, errors="replace", timeout=20)
+                print(r.returncode, r.stdout[-1500:], r.stderr[-3000:])
+            except subprocess.TimeoutExpired as e:
+                print("läuft mit python.exe:", (e.stdout or b"")[-800:], (e.stderr or b"")[-1500:])
+        r = subprocess.run(["cmd", "/c", *cmd, "--browser", "--no-open"], env=env, capture_output=True, text=True, errors="replace")
+        print("Startdatei:", r.returncode, r.stdout, r.stderr)
+    sys.exit("Das Programm ist nicht bereit geworden.")
 with open(found[0], encoding="utf-8") as f:
     d = json.load(f)
 
