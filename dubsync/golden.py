@@ -82,6 +82,20 @@ def projects(place):
     return sorted(os.path.join(d, f) for d, _, fs in os.walk(place) for f in fs if f.endswith(".dubsync.json") and "_tmp" not in d)
 
 
+def redo(path, progress=None):
+    """Ein Projekt nachrechnen: dict(got=wie compare, segs, plan)"""
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    with tempfile.TemporaryDirectory(prefix="dubsync_") as td:
+        job = ST.job_from(data["job"], out_dir=td, project_file="", review=True, previews=False, save_project=False, debug=False, shift_ms=0.0, film_folder=False,
+                          de2_path="", de_more=(), subs_mode="none", adj_subs_mode="none", clip=(), deepl_key="")
+        for q in (job.en_path, job.de_path):
+            if not os.path.exists(q):
+                raise RuntimeError(f"Die Quelle {os.path.basename(q)} liegt nicht mehr dort.")
+        segs, plan, spans = analyse(job, progress=progress)
+    return dict(got=compare(data["segs"], segs, data["E_dur"], () if data.get("patched") else spans), segs=segs, plan=plan)
+
+
 def run(place, say=lambda t: None):
     """Alle Projekte eines Ordners nachrechnen. Rückgabe: Zeilen."""
     files = projects(place)
@@ -98,20 +112,12 @@ def run(place, say=lambda t: None):
         name = os.path.basename(p)[:-len(".dubsync.json")]
         say(f"[{n}/{len(files)}] {name}")
         try:
-            with open(p, encoding="utf-8") as f:
-                data = json.load(f)
-            with tempfile.TemporaryDirectory(prefix="dubsync_") as td:
-                job = ST.job_from(data["job"], out_dir=td, project_file="", review=True, previews=False, save_project=False, debug=False, shift_ms=0.0, film_folder=False,
-                                  de2_path="", de_more=(), subs_mode="none", adj_subs_mode="none", clip=(), deepl_key="")
-                for q in (job.en_path, job.de_path):
-                    if not os.path.isfile(q):
-                        raise RuntimeError(f"Die Quelle {os.path.basename(q)} liegt nicht mehr dort.")
-                segs, plan, spans = analyse(job)
+            d = redo(p)
         except (RuntimeError, ValueError, KeyError, OSError, TypeError) as e:
             out.append(f"   –     {name}: nicht nachgerechnet ({str(e).splitlines()[0][:140]})")
             continue
-        r = compare(data["segs"], segs, data["E_dur"], () if data.get("patched") else spans)
-        sure(segs, plan, r["ok"], tally)
+        r = d["got"]
+        sure(d["segs"], d["plan"], r["ok"], tally)
         now[name] = round(100 * r["share"], 2)
         o = was.get(name)
         out.append(f"{100 * r['share']:6.2f} %  {name}" + (f"  (zuletzt {o:.2f} %)" if o is not None and abs(o - now[name]) >= 0.01 else "")

@@ -80,6 +80,8 @@ def main(argv=None):
         return cut_report(argv[1:])
     if argv and argv[0] == "--join":
         return join(argv[1:])
+    if argv and argv[0] == "--proof-set":
+        return proof_set(argv[1:])
     if argv and argv[0] == "--golden":
         return golden(argv[1:])
     if argv and argv[0] in ("--stock-read", "--stock-list", "--stock-pairs", "--stock-forget", "--stock-versions", "--stock-news", "--stock-run", "--imdb-load", "--stock-advice", "--stock-hide", "--spot-check"):
@@ -807,6 +809,33 @@ def join(argv):
         print(str(e).splitlines()[0])
         return 1
     return 0
+
+
+def proof_set(argv):
+    """dubsync --proof-set [--add FILM | --drop FILM | --run] – Prüfsatz: Filme, die nach Änderungen am Programm nachgerechnet werden. FILM = Kennung oder Teil des Namens."""
+    from . import proofset as PS, store as ST
+    if argv[:1] in (["--add"], ["--drop"]) and len(argv) == 2:
+        es = [(e["id"], os.path.basename(e["output"])) for e in ST.history() if e["has_project"] and not e["clip"]] if argv[0] == "--add" else [(x["id"], x["name"]) for x in PS.members()]
+        hit = [i for i, n in es if i == argv[1]] or [i for i, n in es if argv[1].lower() in n.lower()]
+        if len(hit) != 1:
+            print("Dazu passt kein Film." if not hit else "Mehrere Filme passen:\n" + "\n".join(f"{i}  {n}" for i, n in es if i in hit))
+            return 1
+        try:
+            (PS.add if argv[0] == "--add" else PS.drop)(hit[0])
+        except ValueError as e:
+            print(e)
+            return 1
+    elif argv and argv != ["--run"]:
+        print(proof_set.__doc__)
+        return 2
+    got = PS.members()
+    if argv == ["--run"]:
+        got = []
+        for x in PS.members():
+            print(f"{x['name']} …", flush=True)
+            got.append(PS.check(x))
+    print("\n".join(PS.tell(x) for x in got) or "Im Prüfsatz ist noch kein Film.")
+    return 1 if any(PS.bad(x) for x in got) else 0
 
 
 def golden(argv):

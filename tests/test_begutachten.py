@@ -2,12 +2,14 @@
 import json
 import os
 import sys
+import time
 import zipfile
 from unittest import main, mock
 
 import numpy as np
 from hilfe import SR, Fall, ffmpeg, film, job, movie, rich_file, run, write
-from dubsync import anchor as AN, archive as AR, control as CT, doctor as DO, ff, golden as GO, handoff as HO, issues as IS, jobs as JB, manifest as MF, repair as RP, store as ST, subcheck as SK, trackrules as TRR, webapp as WA
+from dubsync import anchor as AN, archive as AR, control as CT, doctor as DO, ff, golden as GO, handoff as HO, issues as IS, jobs as JB, manifest as MF, proofset as PS, repair as RP, store as ST, subcheck as SK, trackrules as TRR, webapp as WA
+from dubsync.pipeline import run_job
 
 
 def item(title, level=1, places=((10.0, 12.0),)):
@@ -210,6 +212,50 @@ class Nachrechnen(Daten):
         self.assertGreater(GO.compare(old, new, 100.0, [(48.0, 50.0)])["share"], 0.97)
         os.remove(b)
         self.assertIn("liegt nicht mehr dort", "\n".join(GO.run(self.path("out"))))
+
+
+class Pruefsatz(Daten):
+    def test_verschlechterung_wird_gemeldet(self):
+        """Aufnehmen, nachts nachrechnen, danach Ruhe bis zur nächsten Änderung. Ein Rückschritt wird genannt."""
+        en, de = film(3)
+        a, b = write(self.path("en.flac"), en[:100 * SR]), write(self.path("de.flac"), np.concatenate([de[:30 * SR], de[34 * SR:100 * SR]]))
+        os.makedirs(self.path("out"))
+        j = job(a, b, self.path("out"), save_project=True, out_name="x")
+        ST.add_history(j, run_job(j, lambda m: None, lambda d: None), 5)
+        hid = ST.history()[0]["id"]
+        self.assertRaisesRegex(ValueError, "Verlauf nicht", PS.add, "fehlt")
+        PS.add(hid)
+        PS.add(hid)
+        self.assertEqual(len(PS.members()), 1)
+        q = WA.Queue()
+        self.addCleanup(setattr, q, "closing", True)
+        q.hours = None
+        day = lambda h: time.mktime((2026, 12, 26, h, 30, 0, 0, 0, -1))
+        self.assertFalse(q.proof_due(day(14)))                           # tagsüber nicht
+        self.assertTrue(q.proof_due(day(3)))
+        q.side_worker.join(120)
+        self.assertIsNone(q.side["error"])
+        self.assertIn("in Ordnung, 100,0 % gleich", q.side["result"]["lines"][0]["text"])
+        self.assertFalse(q.proof_due(day(3)))                            # nichts geändert, nichts zu tun
+        with open(PS.members()[0]["project"], encoding="utf-8") as f:
+            d = json.load(f)
+        for s in d["segs"]:
+            s["d"] = (s.get("d") or 0) + 0.3
+        with open(PS.members()[0]["project"], "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        with mock.patch.object(PS, "stamp", return_value="neu"):
+            x = PS.check(PS.due())
+            self.assertIsNone(PS.due())
+        self.assertTrue(PS.bad(x))
+        self.assertIn("schlechter als am Anfang", PS.tell(x))
+        self.assertTrue(WA._proof()["items"][0]["bad"])
+        os.remove(b)
+        x = PS.check(x)
+        self.assertIn("liegt nicht mehr dort", PS.tell(x))
+        self.assertIsNone(PS.due())                                      # fehlende Quelle: nicht jede Nacht wieder
+        self.assertIsNotNone(PS.due(time.time() + 8 * 86400))
+        PS.drop(hid)
+        self.assertEqual(PS.members(), [])
 
 
 class Bereiche(Fall):

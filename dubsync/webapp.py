@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, flutter as FL, getff as GF, gapsubs as GS, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, ocr as OC, output as O, packets as PK, parts as PA, quality as QL, release as RL, refill as RF, repair as RP, restore as RS, shelf as SH, signs as SG, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, flutter as FL, getff as GF, gapsubs as GS, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, ocr as OC, output as O, packets as PK, parts as PA, proofset as PS, quality as QL, release as RL, refill as RF, repair as RP, restore as RS, shelf as SH, signs as SG, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -367,7 +367,7 @@ class Queue:
             p = self.pending
             return dict(jobs=[self._view(j) for j in self.jobs], ends=self._ends(), busy=self.busy(), paused=ff.CANCEL.paused, watch=self.watch_view(), hours=self.hours, resting=not self.in_hours(),
                         pending={k: v for k, v in p.items() if not k.startswith("_")} if p else None,
-                        log=[t for n, t in self.log if n > since], log_no=self.n_log)
+                        log=[t for n, t in self.log if n > since], log_no=self.n_log, tips=len(TP.pending()))
 
     def _ends(self):
         """Geschätzte Fertig-Zeit der laufenden und wartenden Aufträge: {Nummer: Unixzeit}. Nur mit Erfahrung und solange nichts auf den Benutzer wartet."""
@@ -510,11 +510,35 @@ class Queue:
         self._side_start("Stichprobe", run)
         return True
 
+    def proof_run(self, xs):
+        """Filme des Prüfsatzes nachrechnen und Verschlechterungen melden"""
+        def run(P):
+            got = []
+            for n, x in enumerate(xs):
+                got.append(PS.check(x, lambda f, t="", n=n, x=x: P((n + f) / len(xs), f"{x['name']}: {t}" if t else x["name"])))
+                if PS.bad(got[-1]):
+                    self.say("Prüfsatz: " + PS.tell(got[-1]))
+                    ST.tell_phone("Prüfsatz: " + PS.tell(got[-1]), self.say)
+            return dict(kind="proof", lines=[dict(text=PS.tell(x)) for x in got])
+        self._side_start("Prüfsatz", run)
+
+    def proof_due(self, now=None):
+        """Nachts, wenn nichts anderes läuft: einen Film des Prüfsatzes nachrechnen. Gilt eine eigene Rechenzeit, dann in dieser."""
+        if self.busy() or self.side and self.side["running"] or any(j["status"] == "wartet" for j in self.jobs):
+            return False
+        if not (self.in_hours(now) if self.hours else time.localtime(now).tm_hour < 6):
+            return False
+        x = PS.due(now)
+        if x is None:
+            return False
+        self.proof_run([x])
+        return True
+
     def spot_watch(self, every=600):
         while not self.closing:
             time.sleep(every)
             try:
-                self.spot_due()
+                self.spot_due() or self.proof_due()
             except Problem:
                 pass                        # gerade beschäftigt, beim nächsten Mal wieder
 
@@ -945,6 +969,15 @@ class Queue:
         except ValueError as e:
             raise Problem(str(e)) from None
         return dict(id=self.add(None, job=job), name=job.out_name)
+
+    def tip(self, q):
+        """Vorschlag eines KI-Programms annehmen (on) oder ablehnen"""
+        out = {}
+        if q.get("on"):
+            job = _shelf(lambda: TP.job(q.get("id")))
+            out = dict(id=self.add(None, job=job), name=job.out_name)
+        TP.drop(q.get("id"))
+        return out
 
     def repair(self):
         """Den zuletzt geprüften Film als Auftrag zum Reparieren einreihen."""
@@ -2314,6 +2347,14 @@ def _open(srv, q):
     open_path(j["_report"] if what == "report" else j["_output"], reveal=what == "folder")
 
 
+def _proof():
+    return dict(items=[dict(id=x["id"], text=PS.tell(x), bad=PS.bad(x), time=x.get("time")) for x in PS.members()])
+
+
+def _none_yet():
+    raise Problem("Im Prüfsatz ist noch kein Film.")
+
+
 def _history_open(q):
     e = next((x for x in ST.history() if x["id"] == q.get("id")), None)
     if e is None:
@@ -2323,9 +2364,12 @@ def _history_open(q):
 
 
 def _history():
+    tips = {}
+    for x in TP.pending():
+        tips.setdefault(x["film"], []).append(dict(id=x["id"], what=TP.tell(x), reason=x["reason"], places=x["places"]))
     return dict(items=[dict({k: x[k] for k in ("id", "time", "secs", "light", "why", "ref", "adj", "dur", "segs", "there", "has_report", "has_project", "clip",
                                                "project")}, name=os.path.basename(x["output"]), path=x["output"], folder=os.path.dirname(x["output"]),
-                            grade=x.get("grade"), hints=x.get("hints") or [], verdict=DG.summary(x["diag"]) if x.get("diag") else "",
+                            grade=x.get("grade"), tips=tips.get(x["id"], []), hints=x.get("hints") or [], verdict=DG.summary(x["diag"]) if x.get("diag") else "",
                             diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12), places=i["places"][:60],
                                        **{k: i[k] for k in ("id", "state", "note")}) for i in (IS.annotate(x["output"], x.get("diag") or []))],
                             memo=IS.memo(x["output"]) if x["there"] else "", program=x.get("program") or "", changed=[os.path.basename(p) for p in SH.changed(x)] if x["there"] else [],
@@ -2656,6 +2700,10 @@ ROUTES = {
     ("POST", "odd"): lambda s, q: _odd(q),
     ("POST", "stock_hide"): lambda s, q: _shelf(lambda: AD.hide(str(q.get("path") or ""), str(q.get("state") or ""))) or {},
     ("POST", "spot"): lambda s, q: s.queue.set_spot(q),
+    ("POST", "tip"): lambda s, q: s.queue.tip(q),
+    ("GET", "proof"): lambda s, q: _proof(),
+    ("POST", "proof"): lambda s, q: _shelf(lambda: (PS.add if q.get("on") else PS.drop)(str(q.get("id") or ""))) or _proof(),
+    ("POST", "proof_now"): lambda s, q: s.queue.proof_run(PS.members()) if PS.members() else _none_yet(),
     ("GET", "english"): lambda s, q: _english(),
     ("GET", "needed"): lambda s, q: _needed(q.get("path")),
     ("POST", "memo"): lambda s, q: dict(memo=IS.memo(_past(q)["output"], str(q.get("text") or ""))),

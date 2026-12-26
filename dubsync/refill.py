@@ -57,12 +57,12 @@ def with_ref(project, ref):
     return ST.job_from(j, en_path=os.path.abspath(ref), en_track=k, video_path="", project_file="", carry=os.path.abspath(project), out_dir=os.path.dirname(os.path.abspath(project)), out_name=stem + " (neue Referenz)", tracks=(), subs_mode="none", film_folder=False)
 
 
-def job(path, places):
-    """Auftrag, der den Film neu schreibt und an places [(von, bis)] (Zeit im fertigen Film) den Originalton nimmt. ValueError, wenn es nicht geht."""
+def job(path, places, changes=None):
+    """Auftrag, der den Film neu schreibt und an places [(von, bis)] (Zeit im fertigen Film) den Originalton nimmt. changes: geänderte Einstellungen. ValueError, wenn es nicht geht."""
     got = project_of(path)
     if not got:
         raise ValueError("Zu diesem Film gibt es keine Projektdatei mehr. Passe ihn neu an und entscheide in der Kontrolle.")
-    if not places:
+    if not places and not changes:
         raise ValueError("Es ist keine Stelle gewählt.")
     with open(got[0], encoding="utf-8") as f:
         d = json.load(f)
@@ -84,4 +84,4 @@ def job(path, places):
     d["segs"] = segs
     with open(stem + ".dubsync.json", "w", encoding="utf-8") as f:
         json.dump(d, f, ensure_ascii=False, indent=1, default=float)
-    return ST.job_from(d["job"], project_file=stem + ".dubsync.json", out_dir=os.path.dirname(os.path.abspath(path)), out_name=os.path.basename(stem), film_folder=False, review=False)
+    return ST.job_from(d["job"], project_file=stem + ".dubsync.json", out_dir=os.path.dirname(os.path.abspath(path)), out_name=os.path.basename(stem), film_folder=False, review=False, **(changes or {}))

@@ -105,6 +105,14 @@ def tell_servers(output, light, why, secs, log=lambda m: None):
         log(f"{s['kind'].capitalize()}: " + (err or "Bescheid gegeben."))
 
 
+def tell_phone(summary, log=lambda m: None):
+    """Einen Satz ohne Filmdatei an Handy und eigene Adresse schicken"""
+    for s in servers():
+        if s["kind"] in ("webhook", "ntfy"):
+            err = LI.notify(s, dict(event="note", program="DubSplice", summary=summary, time=time.strftime("%Y-%m-%dT%H:%M:%S")))
+            log(f"{s['kind'].capitalize()}: " + (err or "Bescheid gegeben."))
+
+
 def tell_waiting(name, log=lambda m: None):
     """Bescheid geben, dass ein Auftrag auf eine Antwort wartet. Nur an Handy und eigene Adresse, Medienserver geht das nichts an."""
     for s in servers():

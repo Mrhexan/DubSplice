@@ -119,6 +119,8 @@ class Befehle(Fall):
         self.assertIn("Nichts als", self.call("--mistakes")[1])
         self.assertIn("keine Projektdateien", self.call("--golden", self.dir)[1])
         self.assertEqual(self.call("--golden")[0], 2)
+        self.assertIn("noch kein Film", self.call("--proof-set")[1])
+        self.assertEqual((self.call("--proof-set", "--add", "x")[0], self.call("--proof-set", "--quatsch")[0]), (1, 2))
         self.assertIn("✓ Film (1990).mkv", self.call("--archive", self.dir)[1])
         self.assertIn("derselbe Film", self.call("--fit-matrix", f, self.path("bild.mkv"))[1])
         self.assertEqual(self.call("--backup", self.path("s.zip"))[0], 1)

@@ -8,7 +8,9 @@ import threading
 import time
 from unittest import main, mock
 
-from hilfe import Fall, ffmpeg
+import numpy as np
+
+from hilfe import Fall, ffmpeg, job
 from dubsync import mcp as MC, selftest as SE, store as ST
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -57,8 +59,9 @@ class Zugang(Fall):
         self.assertEqual((r["resultType"], r["supportedVersions"][0], r["_meta"][MC.META + "serverInfo"]["name"]), ("complete", "2026-07-28", "dubsplice"))
         r = self.ask(p, "tools/list", _meta=NEW)["result"]
         self.assertGreater(r["ttlMs"], 0)
-        self.assertEqual([t["name"] for t in r["tools"]], ["search_library", "library_advice", "finished_films", "film_report", "check_film"])
-        self.assertTrue(all(t["annotations"]["readOnlyHint"] and "run" not in t for t in r["tools"]))
+        self.assertEqual([t["name"] for t in r["tools"]], ["search_library", "library_advice", "finished_films", "film_report", "place_details", "propose_change", "check_film"])
+        self.assertEqual([t["name"] for t in r["tools"] if not t["annotations"]["readOnlyHint"]], ["propose_change"])
+        self.assertFalse(any("run" in t or t["annotations"]["destructiveHint"] for t in r["tools"]))
         r = self.ask(p, "tools/call", _meta=NEW, name="finished_films")["result"]
         self.assertEqual((r["resultType"], r["isError"], r["content"][0]["text"]), ("complete", False, "Kein fertiger Film gefunden."))
         e = self.ask(p, "tools/list", _meta={MC.META + "protocolVersion": "1900-01-01"})["error"]
@@ -125,6 +128,58 @@ class Zugang(Fall):
         self.assertRegex(m["result"]["content"][0]["text"], r"Übung.mkv: \d+ von 100")
         self.assertTrue(steps and steps == sorted(set(steps)), steps)
         self.assertEqual(look(), old)
+
+    def test_versatz_messen(self):
+        r = np.random.default_rng(1)
+        x = r.normal(0, 0.1, 20 * 8000).astype(np.float32)
+        late, sure = MC._lag(np.concatenate([np.zeros(800, np.float32), x[:-800]]), x)
+        self.assertAlmostEqual(late, 0.1, 3)
+        self.assertGreater(sure, 0.9)
+        self.assertLess(MC._lag(r.normal(0, 0.1, len(x)).astype(np.float32), x)[1], 0.1)
+        self.assertEqual([MC._when(t) for t in ("0:18:15", "18:15", "1095", "1:00:00,5")], [1095, 1095, 1095, 3600.5])
+        for t in ("abc", "1:2:3:4", "-5", ""):
+            self.assertRaises(MC.Refused, MC._when, t)
+
+    def test_stelle_und_vorschlag(self):
+        """Einzelheiten mit Bildern, dann ein Vorschlag: Er ändert nichts, bis der Benutzer ihn annimmt."""
+        from dubsync import tips as TP, webapp as WA
+        from dubsync.pipeline import run_job
+        en, de = SE.sample(self.path("probe"))
+        j = job(en, de, self.path("heim"), mux_mkv=True, save_project=True, out_name="Übung", film_folder=False)
+        ST.add_history(j, run_job(j, lambda m: None, lambda d: None, ask=lambda q: True), 5)
+        p = self.start()
+        r = self.ask(p, "tools/call", name="place_details", arguments=dict(film="übung", time="0:00:10", pictures=True))["result"]
+        self.assertFalse(r["isError"], r)
+        text = r["content"][0]["text"]
+        for part in ("Zu hören: ", "Deutsch", "Lautstärke je 2 Sekunden (neue Spur / Original)", "Bild 2: Bild der anderen Fassung"):
+            self.assertIn(part, text)
+        self.assertEqual([c["mimeType"] for c in r["content"][1:]], ["image/jpeg"] * 2)
+        self.assertIn("reicht von", self.tool(p, "place_details", film="übung", time="2:00:00")[1])
+        for bad in (dict(places=["quatsch"]), dict(places=["0:00:20-0:00:10"]), dict(settings=dict(loudness="lauter")), dict(settings=dict(out_dir="/")), dict()):
+            self.assertTrue(self.tool(p, "propose_change", film="übung", reason="weil", **bad)[0], bad)
+        self.assertEqual(TP.pending(), [])
+        before = sorted(os.listdir(self.path("heim")))
+        for _ in "ab":                                                  # zweimal derselbe Vorschlag zählt einmal
+            bad, text = self.tool(p, "propose_change", film="übung", reason="Dort fehlt <b>Text</b>", places=["0:00:10-0:00:12"], settings=dict(loudness="original"))
+            self.assertFalse(bad, text)
+        self.assertIn("geändert ist noch nichts", text)
+        self.assertEqual(sorted(os.listdir(self.path("heim"))), before)
+        q = WA.Queue()
+        self.addCleanup(setattr, q, "closing", True)
+        self.assertEqual(q.state()["tips"], 1)
+        t = WA._history()["items"][0]["tips"][0]
+        self.assertEqual(t["what"], ["Von 0:00:10 bis 0:00:12 den Originalton nehmen", "Die neue Spur so laut machen wie den Originalton"])
+        with mock.patch.object(q, "add", return_value=7) as add:
+            self.assertEqual(q.tip(dict(id=t["id"], on=True))["id"], 7)
+            new = add.call_args.kwargs["job"]
+            self.assertEqual((new.boost, new.out_name), ("ref", "Übung (ergänzt)"))
+            with open(new.project_file, encoding="utf-8") as f:
+                self.assertTrue(any(s["src"] == "en" and s["a"] <= 10 and s["b"] >= 12 for s in json.load(f)["segs"]))
+            self.assertEqual(q.state()["tips"], 0)
+            self.assertRaises(WA.Problem, q.tip, dict(id=t["id"], on=True))
+            TP.add(ST.history()[0], [], dict(declip="on"), "x")
+            q.tip(dict(id=TP.pending()[0]["id"]))                       # ablehnen
+            self.assertEqual((add.call_count, TP.pending()), (1, []))
 
     def test_abbrechen(self):
         """Eine abgebrochene Prüfung antwortet nicht mehr, die nächste Frage geht trotzdem."""

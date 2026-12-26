@@ -267,6 +267,13 @@
       <div class="checks"><label><input type="checkbox" id="spot"> Einmal am Tag drei fertige Filme auf Dateischäden prüfen, wenn sonst nichts läuft</label></div>
     </div>
 
+    <div id="proofbox" class="card"><h2>Prüfsatz</h2>
+      <p class="soft">Schwierige Filme, die DubSplice nach jeder Änderung am Programm nachrechnet, nachts oder in deiner Rechenzeit. Wird einer schlechter, erfährst du es hier. An den Filmen ändert sich nichts. Aufnehmen lässt sich ein Film unter „Fertig“.</p>
+      <ul id="proof-list" class="notes"></ul>
+      <div class="row"><button type="button" id="proof-go">Jetzt nachrechnen</button><button type="button" id="proof-stop" hidden>Abbrechen</button><span id="proof-text" role="status"></span></div>
+      <progress id="proof-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress>
+    </div>
+
     <div id="markbox" class="card"><h2>Noten des Dub Doctors</h2>
       <div class="row"><label class="row">Gut ab <input type="number" id="mark-good" min="2" max="99"></label><label class="row">Schwach unter <input type="number" id="mark-weak" min="1" max="98"></label><span class="soft">Üblich sind 78 und 60. Die Punkte selbst ändern sich nicht.</span></div>
     </div>

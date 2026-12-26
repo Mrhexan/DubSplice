@@ -29,7 +29,7 @@ async function call(method, path, data) {
   return (r.headers.get("Content-Type") || "").startsWith("application/json") ? r.json() : r.blob();
 }
 const get = (p, d) => call("GET", p, d), post = (p, d) => call("POST", p, d);
-function banner(text) { $("banner").textContent = text; $("banner").hidden = !text; }
+function banner(text, calm) { $("banner").textContent = text; $("banner").hidden = !text; $("banner").classList.toggle("calm", !!calm); }
 const attempt = fn => async (...a) => { try { await fn(...a); } catch (e) { banner(e.message); scrollTo({ top: 0 }); } };
 
 function clock(t, tenth) {
@@ -1683,7 +1683,21 @@ function filterPast() {
   for (const li of $("past").children) { li.hidden = !!q && !q.split(/\s+/).every(w => li.dataset.words.includes(w)); n += !li.hidden; }
   if (q) $("past-text").textContent = n ? `${n} gefunden` : "Nichts gefunden."; else if (/gefunden|found/.test($("past-text").textContent)) $("past-text").textContent = "";
 }
+// Vorschlag eines KI-Programms: Was geschieht, sagt DubSplice, die Begründung stammt von der KI
+function tipBox(t, play) {
+  const end = on => attempt(async () => { await post("tip", { id: t.id, on }); await poll(); await drawPast(); if (on) scrollTo({ top: 0 }); });
+  return h("div", { className: "tip" }, h("h4", {}, "Vorschlag der KI"), h("ul", { className: "notes" }, ...t.what.map((w, i) => h("li", {}, w + " ", t.places[i] ? h("button", { type: "button", className: "quiet", onclick: () => play(t.places[i][0]) }, "Anhören") : null))),
+    t.reason ? h("p", { className: "soft" }, "Begründung der KI: ", h("span", { "data-own": "" }, t.reason)) : null,
+    h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: end(true) }, "Annehmen und neu schreiben"), h("button", { type: "button", onclick: end(false) }, "Ablehnen"), h("span", { className: "soft" }, "Der neue Film entsteht daneben, der bisherige bleibt.")));
+}
+let tipCount = null;
+function proofButton(id) {
+  const has = () => proof.some(p => p.id === id), text = () => has() ? "Aus dem Prüfsatz nehmen" : "In den Prüfsatz";
+  const b = h("button", { type: "button", title: "Nach Änderungen am Programm nachrechnen und melden, wenn das Ergebnis schlechter wird", onclick: attempt(async () => { drawProof(await post("proof", { id, on: !has() })); b.textContent = text(); }) }, text());
+  return b;
+}
 async function drawPast() {
+  drawProof(await get("proof"));
   const { items } = await get("history"), by = $("past-by").value, pts = x => x.grade?.total;
   if (by === "name") items.sort((a, b) => a.name.localeCompare(b.name, "de"));
   if (by === "low" || by === "high") items.sort((a, b) => (pts(a) === undefined) - (pts(b) === undefined) || (by === "low" ? pts(a) - pts(b) : pts(b) - pts(a)) || 0);
@@ -1702,6 +1716,7 @@ async function drawPast() {
       h("h3", { "data-own": "" }, x.name), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}${x.program ? `, DubSplice ${x.program}` : ""}`),
       x.changed.length ? h("p", { className: "light gelb" }, `Seitdem verändert: ${x.changed.join(", ")}. Neu schreiben geht damit nicht, nur neu anpassen.`) : null,
       h("p", {}, h("span", { className: "light " + x.light }, { grün: "Gut", gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), `: ${x.why}`)),
+      ...x.tips.map(t => tipBox(t, play)),
       h("div", {}, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name, spots, x.there && !x.clip ? () => levelsOf(x.path, 0) : null), box),
       x.diag.length ? h("details", { open: x.diag.some(d => d.level === "Bitte handeln") }, h("summary", {}, "Ursachen und Empfehlungen ", state),
         h("dl", { className: "diag" }, ...x.diag.flatMap(d => [h("dt", {}, h("span", { className: "lv " + d.level.split(" ").pop() }, d.level), " ", d.title),
@@ -1713,7 +1728,7 @@ async function drawPast() {
         ...x.clip || !/\.mkv$/i.test(x.name) ? [] : [h("button", { type: "button", disabled: !x.there, onclick: () => { openMode("compare"); scrollTo({ top: 0 }); doctor(x.path); } }, "Doctor fragen")], ...x.clip ? [] : [go("Bericht öffnen", "report", x.has_report),
         h("button", { type: "button", disabled: !x.has_project, onclick: attempt(async () => { await openProject(x.project); openMode("adapt"); }) }, "Neu schreiben")],
         x.there && !x.clip ? h("button", { type: "button", onclick: () => browse("dir", "Wohin verschieben?", x.folder, async p => { await post("history_move", { id: x.id, folder: p }); await drawPast(); }) }, "Verschieben") : null,
-        x.there && spots.length ? markerPick({ id: x.id }) : null, x.there && !x.clip ? handoff({ id: x.id }, x.has_project) : null, x.has_project && !x.clip ? cutsPick(x.id) : null,
+        x.has_project && !x.clip ? proofButton(x.id) : null, x.there && spots.length ? markerPick({ id: x.id }) : null, x.there && !x.clip ? handoff({ id: x.id }, x.has_project) : null, x.has_project && !x.clip ? cutsPick(x.id) : null,
         h("button", { type: "button", className: "quiet", onclick: attempt(async () => { await post("history_drop", { id: x.id }); await drawPast(); }) }, "Aus der Liste entfernen")));
     li.querySelectorAll(".cut .mark").forEach((r, i) => r.addEventListener("click", () => play(spots[i].a)));
     li.dataset.words = [x.name, x.adj, x.ref, x.memo, x.grade?.grade].join(" ").toLowerCase();
@@ -1967,6 +1982,20 @@ function watchJobs(s) {
   if (s.pending && s.pending.id !== askedFor) tell("DubSplice braucht dich", s.pending.kind === "review" ? "Bitte die Stellen prüfen." : "Eine Entscheidung wartet.");
   known = now; askedFor = s.pending?.id ?? null;
 }
+// Prüfsatz: ausgewählte Filme nach Änderungen am Programm nachrechnen
+let proof = [];
+function drawProof(r) {
+  proof = r.items;
+  $("proof-list").replaceChildren(...proof.length ? proof.map(x => h("li", { className: x.bad ? "bad" : "" }, x.text + " ", h("button", { type: "button", className: "quiet", onclick: attempt(async () => drawProof(await post("proof", { id: x.id, on: false }))) }, "Herausnehmen"))) : [h("li", {}, "Noch kein Film aufgenommen.")]);
+  $("proof-go").disabled = !proof.length;
+}
+$("proof-go").addEventListener("click", async () => {
+  const run = on => { $("proof-go").disabled = on; $("proof-stop").hidden = $("proof-bar").hidden = !on; };
+  $("proof-text").textContent = "Startet …"; run(true);
+  try { await side("proof_now", {}, $("proof-bar"), $("proof-text")); $("proof-text").textContent = "Fertig."; } catch (e) { $("proof-text").textContent = e.message; }
+  run(false); await attempt(async () => drawProof(await get("proof")))();
+});
+$("proof-stop").addEventListener("click", attempt(() => post("side_stop", {})));
 // Rechenzeit
 const sendHours = attempt(async () => { await post("hours", { on: $("hours").checked, from: $("hours-from").value, to: $("hours-to").value }); await poll(); });
 for (const id of ["mark-good", "mark-weak"]) $(id).addEventListener("change", attempt(async () => { conf.marks = (await post("marks", { good: $("mark-good").value, weak: $("mark-weak").value })).marks; }));
@@ -2071,6 +2100,12 @@ async function refresh() {
   const waiting = now.filter(j => ["wartet", "gemerkt"].includes(j.status)), names = Object.keys(conf.profiles || {});
   $("all-profile").hidden = waiting.length < 2 || !names.length;
   if (!$("all-profile").hidden && $("use-profile").options.length !== names.length + 1) $("use-profile").replaceChildren(h("option", { value: "" }, "wählen …"), ...names.map(n => h("option", { value: n }, n)));
+  if (s.tips !== tipCount) {
+    if (s.tips > (tipCount || 0)) banner(s.tips === 1 ? "Ein Vorschlag der KI wartet unter „Aufträge“, „Fertig“." : `${s.tips} Vorschläge der KI warten unter „Aufträge“, „Fertig“.`, true);
+    else if (!s.tips && $("banner").classList.contains("calm")) banner("");
+    if (tipCount !== null) attempt(drawPast)();
+    tipCount = s.tips;
+  }
   if (tour1) drawGuide(s);
   $("start").textContent = s.busy ? "In die Warteschlange" : "Tonspur anpassen";
   drawAttention(s.pending);
@@ -2139,6 +2174,7 @@ $("ui-lang").addEventListener("click", () => { localStorage.setItem("ui", ENGLIS
   setupRules();
   [$("mark-good").value, $("mark-weak").value] = conf.marks;
   $("limit").value = conf.limit || 0; $("spot").checked = !!conf.spot;
+  get("proof").then(r => { const t = r.items.filter(x => x.bad); if (t.length) banner("Im Prüfsatz fiel auf: " + t.map(x => x.text).join("; ")); }).catch(() => {});
   if (conf.spot_bad?.length) banner("Bei der letzten Stichprobe fiel auf: " + conf.spot_bad.join(" "));
   if (conf.hours) { $("hours").checked = true; [$("hours-from").value, $("hours-to").value] = conf.hours; }
   drawServer();

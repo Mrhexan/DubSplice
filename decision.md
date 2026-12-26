@@ -425,6 +425,16 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Der Zugang liest nur und kennt nur Filme aus Bestand und Verlauf. Dateinamen und Notizen könnten Anweisungen enthalten, denen ein Modell folgt: Solange nichts geschrieben wird, bleibt der Schaden klein.
 - **Entscheidung:** Ohne fremdes Paket. Gebraucht werden fünf Nachrichtenarten, das sind rund 100 Zeilen. Es gehen die Fassung von Juli 2026 und die älteren, weil viele Programme noch die alte sprechen.
 
+### 72. Vorschläge der KI liegen auf einem Zettel
+26.12.2026
+- **Entscheidung:** Ein KI-Programm kann nur einen Vorschlag hinterlegen, und nur aus einer festen Auswahl: Originalton an einer Stelle oder eine von sechs Ton-Einstellungen. Annehmen kann ihn allein der Benutzer im Browser. Was dann geschieht, formuliert DubSplice selbst, die Begründung der KI steht getrennt daneben.
+- **Grund:** Ein Modell kann sich irren oder durch einen präparierten Dateinamen gelenkt werden. So kostet ein schlechter Vorschlag einen Klick und keinen Film.
+
+### 73. Der Prüfsatz misst gegen den ersten Lauf
+26.12.2026
+- **Entscheidung:** Gemeldet wird, wenn ein Film mehr als 0,5 Prozentpunkte unter seinen ersten Lauf fällt. 100 % wären das falsche Ziel, denn in der Projektdatei stecken auch Korrekturen von Hand.
+- Gerechnet wird nur, wenn sich am Zuordnen etwas geändert hat, zwischen 0 und 6 Uhr oder in der eingestellten Rechenzeit, und nur solange nichts anderes läuft.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

@@ -102,15 +102,16 @@ Beispiele für die Kommandozeile:
 
 ### Mit einem KI-Programm fragen (MCP)
 
-Programme, die das Model Context Protocol sprechen, können DubSplice befragen: „Welche fertigen Filme sind am schwächsten und warum?“, „Zu welchen Filmen fehlt mir deutscher Ton?“, „Prüf diesen Film neu.“ Den Eintrag für die Einstellungen des KI-Programms gibt DubSplice aus:
+Programme, die das Model Context Protocol sprechen, können DubSplice befragen: „Welche fertigen Filme sind am schwächsten und warum?“, „Zu welchen Filmen fehlt mir deutscher Ton?“, „Was ist bei 0:18:20 los?“ Den Eintrag für die Einstellungen des KI-Programms gibt DubSplice aus:
 
 ```bash
 .venv/bin/python DubSplice.pyw --mcp --config
 ```
 
-- **Nur lesen:** Bestand, Verlauf, Befunde und der Dub Doctor. Anpassen, löschen oder verschieben geht über diesen Weg nicht.
+- **Nur lesen:** Bestand, Verlauf, Befunde, einzelne Stellen und der Dub Doctor. Anpassen, löschen oder verschieben kann die KI nicht.
+- **Vorschläge entscheidest du:** Die KI kann vorschlagen, an einer Stelle den Originalton zu nehmen oder eine Einstellung zu ändern. Der Vorschlag wartet unter „Aufträge“, „Fertig“, bis du ihn annimmst oder ablehnst. Der neue Film entsteht neben dem bisherigen.
 - **Nur bekannte Filme:** Geprüft wird, was im Filmbestand oder im Verlauf steht.
-- **Datenschutz:** DubSplice schickt selbst nichts ins Netz. Was das KI-Programm abfragt, etwa Filmtitel, Pfade, Befunde und deine Notizen, geht aber an dessen Anbieter, wenn das Modell nicht auf deinem Rechner läuft. Dein Benutzerordner erscheint nur als `~`.
+- **Datenschutz:** DubSplice schickt selbst nichts ins Netz. Was das KI-Programm abfragt, etwa Filmtitel, Pfade, Befunde, deine Notizen, Mitschriften und auf Wunsch Standbilder, geht aber an dessen Anbieter, wenn das Modell nicht auf deinem Rechner läuft. Dein Benutzerordner erscheint nur als `~`.
 
 ## Alle Funktionen
 
@@ -188,6 +189,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Spektrogramm, einzelne Kanäle und verschobener Ton zur Probe an jeder Stelle, vergleicht alle Sprachen einer Datei
 - Schreibt Original und Synchronfassung nebeneinander mit und prüft, ob die Untertitel zum Gesprochenen passen (`--transcript`)
 - Findet einen Satz oder ein Tonstück in der ganzen Sammlung (`--find-text`, `--find-sound`) und erkennt dieselbe Synchronfassung wieder (`--same-dub`)
+- Prüfsatz: rechnet ausgewählte schwierige Filme nach jeder Änderung am Programm nachts nach und meldet, wenn einer schlechter wird (`--proof-set`)
 - Gibt Befunde als Marker für Audacity, DaVinci Resolve und als Tabelle aus
 - Schnittbericht mit Standbildern: Was fehlt in der deutschen Fassung, was hat sie zusätzlich? Auf Wunsch auch abweichende Schrift im Bild, etwa deutsche Tafeln (`--cut-report`)
 - Schreibt einen Bericht mit Hörproben und meldet beschädigte Quellen. Unlesbarer Ton wird durch Stille ersetzt, damit alles dahinter synchron bleibt

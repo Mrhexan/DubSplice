@@ -53,6 +53,8 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `GET english` | Wörter und Muster für die englische Oberfläche. Antworten der API selbst sind immer deutsch |
 | `POST get_ffmpeg` | ffmpeg laden, Fortschritt und Ergebnis über `GET side`. `GET config` nennt mit `get_ffmpeg`, ob es fehlt und wie groß es ist |
 | `POST sample`, `POST sample_drop` | Beispielfilm für den Einstieg erzeugen (Ergebnis `en`, `de` über `GET side`) und wieder löschen |
+| `POST tip` | Vorschlag eines KI-Programms (`id` aus `tips` in `GET history`) annehmen (`on`) oder ablehnen |
+| `GET proof`, `POST proof`, `POST proof_now` | Prüfsatz: Stand, Film aufnehmen oder herausnehmen (`id`, `on`), jetzt nachrechnen |
 | `GET doctor_english`, `GET packets` | Zum zuletzt geprüften Film: Bericht auf Englisch, Datenrate und Bilddauer |
 | `POST signs`, `POST demo`, `POST with_ref` | Zu einem fertigen Film (`id`): Schilder ablesen, Vorher-Nachher-Clip, mit anderer Referenz (`ref`) neu aufbauen |
 | `POST aside` | Offene Kontrolle beiseitelegen, der nächste Auftrag beginnt |
@@ -88,7 +90,7 @@ Unter „Medienserver Bescheid geben“ lässt sich eine eigene Adresse eintrage
 
 ## MCP
 
-`DubSplice.pyw --mcp` spricht JSON-RPC über Standard-Ein- und -Ausgabe, nur lesend und ohne laufenden Browser-Dienst. Unterstützt werden 2026-07-28 und die älteren Fassungen mit `initialize`.
+`DubSplice.pyw --mcp` spricht JSON-RPC über Standard-Ein- und -Ausgabe, liest nur und ohne laufenden Browser-Dienst. Unterstützt werden 2026-07-28 und die älteren Fassungen mit `initialize`.
 
 | Werkzeug | Zweck |
 |---|---|
@@ -96,4 +98,6 @@ Unter „Medienserver Bescheid geben“ lässt sich eine eigene Adresse eintrage
 | `library_advice` | Bestand auswerten: `kind` = `missing`, `series`, `second` oder `again`, dazu `language` |
 | `finished_films` | Fertige Filme mit Kennung und Note (`words`, `worst_first`, `limit`) |
 | `film_report` | Befunde, Ursachen und Empfehlungen zu einem Film (`film` = Kennung oder Teil des Namens) |
+| `place_details` | Eine Stelle genauer (`film`, `time`): Quelle, Lautstärke, Versatz, Mitschrift, mit `pictures` auch Standbilder |
+| `propose_change` | Vorschlag ablegen (`film`, `reason`, `places` wie `0:18:15-0:18:26`, `settings`). Ändert nichts, bis der Nutzer im Browser annimmt |
 | `check_film` | Dub Doctor neu rechnen, etwa eine Minute (`path`, `picture`) |
