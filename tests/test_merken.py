@@ -122,6 +122,7 @@ class Merken(Fall):
         q2.resume()
         done = self.wait(q2, "fertig", "Fehler")
         self.assertEqual((done["status"], done["error"]), ("fertig", None))
+        q2.worker and q2.worker.join(10)                        # gemerkt wird einen Augenblick nach „fertig“
         self.assertEqual(WA.Queue().jobs, [])
 
         (h,) = ST.history()

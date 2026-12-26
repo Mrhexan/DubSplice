@@ -2672,15 +2672,20 @@ def _history_open(q):
     open_path(e["report"] if what == "report" else e["output"], reveal=what == "folder")
 
 
+def _findings(e):
+    """Befunde für die Liste. Die Note selbst ist keine Aufgabe, sie steht schon daneben."""
+    return [dict(i, level=DG.INFO) if re.search(r"bekommt nur \d+ von", i["title"]) else i for i in IS.annotate(e["output"], e.get("diag") or [])]
+
+
 def _history():
     tips = {}
     for x in TP.pending():
         tips.setdefault(x["film"], []).append(dict(id=x["id"], what=TP.tell(x), reason=x["reason"], places=x["places"]))
     return dict(items=[dict({k: x[k] for k in ("id", "time", "secs", "light", "why", "ref", "adj", "dur", "segs", "there", "has_report", "has_project", "clip",
-                                               "project")}, name=os.path.basename(x["output"]), path=x["output"], folder=os.path.dirname(x["output"]),
-                            grade=x.get("grade"), tips=tips.get(x["id"], []), hints=x.get("hints") or [], verdict=DG.summary(x["diag"], bool(x.get("grade")) and x["grade"]["total"] < DO.limits()[1]) if x.get("diag") else "",
+                                               "project")}, name=os.path.basename(x["output"]), label=TT.label(os.path.basename(x["output"])), bytes=x.get("bytes") or 0, path=x["output"], folder=os.path.dirname(x["output"]),
+                            grade=x.get("grade"), tips=tips.get(x["id"], []), hints=x.get("hints") or [], verdict=DG.summary(_findings(x), bool(x.get("grade")) and x["grade"]["total"] < DO.limits()[1]) if x.get("diag") else "",
                             diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12), places=i["places"][:60],
-                                       **{k: i[k] for k in ("id", "state", "note")}) for i in (IS.annotate(x["output"], x.get("diag") or []))],
+                                       **{k: i[k] for k in ("id", "state", "note")}) for i in _findings(x)],
                             memo=IS.memo(x["output"]) if x["there"] else "", program=x.get("program") or "", changed=[os.path.basename(p) for p in SH.changed(x)] if x["there"] else [],
                             ref_name=TR.lang_name(x["ref_lang"]), adj_name=TR.lang_name(x["adj_lang"])) for x in ST.history()])
 

@@ -39,7 +39,7 @@ class Bildschnitt(Fall):
         E, at = np.concatenate(S[:20]), np.cumsum([0] + [len(x) for x in S[:20]])
         want = np.concatenate([np.arange(len(S[k])) + at[k] if k < 20 else np.full(len(S[k]), -1) for k in order])
         G = np.concatenate([S[k] for k in order])
-        rand = np.full((len(G), 144, 200), 16, np.uint8)
+        rand = np.full((len(G), 144, 200), 0, np.uint8)
         rand[:, 12:132, 20:180] = (G * 0.7 + 30).astype(np.uint8)
         en, de = film(2)
         r = 1001 / 960
@@ -84,6 +84,10 @@ class Bildschnitt(Fall):
         y = RC.plan(p, RC.spans(["0:00-0:06"]))                 # Vorspann behalten: ohne neue Analyse
         self.assertEqual(y["line"][0][:3], [0, 150, None])
         self.assertIn("So liefe", RC.told(y))
+        z = RC.build(p, self.path("vorspann.mkv"), RC.spans(["0:00-0:06"]))        # dort das ganze Bild der Synchronfassung, ohne ihren schwarzen Rand
+        r = subprocess.run([ff.FFMPEG, "-v", "error", "-ss", "3", "-i", z["out"], "-frames:v", "1", "-vf", "scale=40:30:flags=area,format=gray", "-f", "rawvideo", "-"], capture_output=True, check=True)
+        a, b = np.frombuffer(r.stdout, np.uint8).reshape(30, 40).astype(float), G[75].reshape(30, 4, 40, 4).mean((1, 3))
+        self.assertGreater(float(np.corrcoef(a.ravel(), b.ravel())[0, 1]), 0.94)
 
         e = dict(output=self.path("Film.mkv"), project=p, has_project=True, there=True, dur=50, id="x")
         with mock.patch.object(WA, "_past", return_value=e):    # beide nebeneinander, Ton links und rechts gleichzeitig
@@ -115,6 +119,7 @@ class Bildschnitt(Fall):
         self.assertEqual(RC.decide([s(0, 100, 5), s(100, 150, 6, 0.55, 0.0)]), [[0, 100, 5, 0], [100, 150, 6, 0]])
         self.assertEqual(RC.decide([s(0, 100, 5), s(100, 150, 900, 0.55, 0.0)]), [[0, 100, 5, 0], [100, 150, None, 0]])
         self.assertEqual(RC.decide([s(0, 100, 5)], [(20, 40)]), [[0, 20, 5, 0], [20, 40, None, 0], [40, 100, 5, 0]])
+        self.assertEqual(RC.decide([s(0, 100, None)], [(20, 40)]), [[0, 20, None, 0], [20, 40, None, 0], [40, 100, None, 0]])
         self.assertRaises(ValueError, RC.spans, ["5-3"])
 
 

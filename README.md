@@ -271,7 +271,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Warteschlange: Reihenfolge durch Ziehen, geschätzte Fertig-Uhrzeit, ein Profil für alle, Höchstdauer je Auftrag
 - Merkt sich unfertige Aufträge und den Verlauf
 - Speichert Analysen als Projekt, zum Beispiel für ein anderes Ausgabeformat
-- Jeder fertige Film zeigt oben eine Empfehlung mit dem nächsten Schritt. Darunter liegen vier Bereiche: Stellen, Verbessern, Neue Fassung und Verwalten
+- Jeder fertige Film zeigt oben eine Empfehlung mit dem nächsten Schritt. Darunter steht getrennt, was auf dich wartet („Zu tun“), was freiwillig ist („Wenn du möchtest“) und alles rund um die Datei
 - **Für Medienserver:** Auf Wunsch liegen NFO-Datei und Plakat für Kodi, Jellyfin, Emby und Plex neben dem Film (`--media-files`)
 - **Nie schlechter:** Rechnest du einen Film neu, vergleicht der Dub Doctor beide Fassungen, und die bessere bleibt (abschaltbar, `--always-new`)
 - **Frühere Schnittpläne:** Wird ein Film neu angepasst, bleibt der bisherige Schnittplan mit seiner Note erhalten. DubSplice zeigt die Unterschiede und schreibt den Film auf Wunsch wieder damit (`--plans`, `--plan-take`)

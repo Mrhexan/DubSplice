@@ -1435,7 +1435,7 @@ async function doctor(path, other = null) {
 // Kleiner Player für eine Stelle: load(t, spur) liefert das Video, tracks: [[Schlüssel, Name]]
 // Beide Fassungen nebeneinander stecken in einem Video: Der linke Kanal ist die eine Tonspur, der rechte die andere. Umschalten geht mitten im Bild
 function pairView(names) {
-  const video = h("video", { controls: true, playsInline: true }), gains = [h("button", { type: "button" }, names[0]), h("button", { type: "button" }, names[1])]; let ctx, amps, now = 0;
+  const video = h("video", { controls: true, playsInline: true }), gains = names.map(n => h("button", { type: "button" }, n)); let ctx, amps, now = 0;
   const hear = k => { now = k; gains.forEach((b, i) => { b.setAttribute("aria-pressed", i === k); if (amps) amps[i].gain.setTargetAtTime(i === k ? 1 : 0, ctx.currentTime, .01); }); };
   gains.forEach((b, i) => b.addEventListener("click", () => hear(i)));
   const start = async blob => {
@@ -1445,50 +1445,60 @@ function pairView(names) {
     }
     ctx.resume(); hear(now); URL.revokeObjectURL(video.src); video.src = URL.createObjectURL(blob); await video.play().catch(() => {});
   };
-  const box = h("div", { className: "two", hidden: true }, h("div", { className: "row" }, ...names.map(n => h("span", { className: "soft" }, n))), video, h("div", { className: "row" }, h("span", {}, "Ton:"), ...gains));
+  // Der Ton wird direkt unter dem Bild gewählt, zu dem er gehört
+  const box = h("div", { className: "two", hidden: true }, video, h("div", { className: "sides" }, ...gains));
   return { box, start, stop: () => video.pause() };
 }
-function clipBox(load, tracks, spec, missing) {
-  const pair = tracks.some(t => t[0] === "pair") ? pairView(["Fertiger Film", "Andere Fassung"]) : null;
-  const video = h("video", { controls: true, playsInline: true }), cap = h("p", { className: "soft" });
+// Der Player für eine Stelle. Oben, wo man ist, in der Mitte das Bild, darunter die Wahl der Spur. Was nur manchmal hilft, klappt auf
+function clipBox(load, tracks, spec, missing, moved) {
+  const pair = tracks.some(t => t[0] === "pair") ? pairView(["Ton vom fertigen Film", "Ton der anderen Fassung"]) : null;
+  const video = h("video", { controls: true, playsInline: true }), cap = h("p", { className: "soft", role: "status" }), time = h("strong", { className: "num" });
   let at = 0, which = tracks[0][0], no = 0;
   const show = async () => {
     const my = ++no;
-    cap.textContent = `${clock(at)} wird geladen …`; box.hidden = false;
+    time.textContent = clock(at); cap.textContent = "wird geladen …"; box.hidden = false; box.classList.add("loading"); moved?.(at);
+    for (const [k, b2] of sw) b2.setAttribute("aria-pressed", k === which);
     try {
       const b = await load(at, which, { shift: slide.value, ch: chan.value });
       if (my !== no) return;
-      const two = which === "pair"; for (const e of single) e.hidden = two;
+      const two = which === "pair"; for (const e of [video, more]) e.hidden = two;
       if (pair) { pair.box.hidden = !two; box.classList.toggle("wide", two); if (!two) pair.stop(); }
       if (two) video.pause(); else { URL.revokeObjectURL(video.src); video.src = URL.createObjectURL(b); }
-      cap.textContent = two && missing?.(at) ? `${clock(at)}. Diese Stelle gibt es in der anderen Fassung nicht. Rechts läuft, was ihr am nächsten liegt.` : `${clock(at)}, ${tracks.find(t => t[0] === which)[1]}` + (+slide.value ? `, ${nudge()}. Passt es so, trag das unter „Ganze Spur verschieben“ ein.` : "");
-      for (const [k, b2] of sw) b2.setAttribute("aria-pressed", k === which);
-      if (two) { pic.hidden = true; more?.setAttribute("aria-pressed", "false"); return await pair.start(b); }
+      cap.textContent = two && missing?.(at) ? "Diese Stelle gibt es in der anderen Fassung nicht. Rechts läuft, was ihr am nächsten liegt." : +slide.value ? `Ton ${nudge()}. Passt es so, trag das unter „Ganze Spur verschieben“ ein.` : "";
+      box.classList.remove("loading");
+      if (two) return await pair.start(b);
       drawSpec().catch(() => {});
       await video.play().catch(() => {});
-    } catch (e) { cap.textContent = e.message; }
+    } catch (e) { if (my === no) { cap.textContent = e.message; box.classList.remove("loading"); } }
   };
   const sw = tracks.map(([k, t]) => [k, h("button", { type: "button", onclick: () => { which = k; show(); } }, t)]);      // in der gegebenen Reihenfolge
-  // Spektrogramm derselben zehn Sekunden, auf Wunsch
-  const pic = h("img", { className: "spec", hidden: true, alt: "Spektrogramm: Zeit nach rechts, Tonhöhe nach oben" });
-  const drawSpec = async () => { if (pic.hidden || !spec) return; const b = await spec(at, which); URL.revokeObjectURL(pic.src); pic.src = URL.createObjectURL(b); };
-  // Zur Probe: Ton verschieben oder nur einen Kanal hören
+  // Zum genauen Prüfen: Spektrogramm derselben zehn Sekunden, nur ein Kanal, Ton zur Probe verschoben
+  const pic = h("img", { className: "spec", alt: "Spektrogramm: Zeit nach rechts, Tonhöhe nach oben" });
+  const drawSpec = async () => { if (!more.open || !spec) return; const b = await spec(at, which); URL.revokeObjectURL(pic.src); pic.src = URL.createObjectURL(b); };
   const slide = h("input", { type: "range", min: -500, max: 500, step: 20, value: 0, "aria-label": "Ton zur Probe verschieben", oninput: () => { val.textContent = nudge(); }, onchange: () => show() });
   const nudge = () => +slide.value ? `${Math.abs(slide.value)} ms ${slide.value > 0 ? "später" : "früher"}` : "unverschoben";
-  const val = h("span", {}, "unverschoben");
+  const val = h("span", { className: "num" }, "unverschoben");
   const chan = h("select", { "aria-label": "Kanal", onchange: () => show() }, ...[["", "Alle Kanäle"], ["0", "Nur links"], ["1", "Nur rechts"], ["2", "Nur Mitte"], ["3", "Nur Bass"]].map(([v, t]) => h("option", { value: v }, t)));
-  const more = spec ? h("button", { type: "button", "aria-pressed": "false", onclick: attempt(async e => { pic.hidden = !pic.hidden; e.currentTarget.setAttribute("aria-pressed", !pic.hidden); await drawSpec(); }) }, "Spektrogramm") : null;
-  const shift = h("label", { className: "row nudge" }, "Ton zur Probe verschieben", slide, val), single = [video, more, chan, shift].filter(Boolean);
-  const box = h("div", { className: "dr-play", hidden: true }, video, pair?.box, pic, cap, h("div", { className: "row" }, ...sw.map(x => x[1]), more, chan,
-    h("button", { type: "button", className: "quiet", onclick: () => { no++; video.pause(); pair?.stop(); box.hidden = true; mark(null); } }, "Schließen")), shift);
+  const more = h("details", { className: "exact", ontoggle: () => { drawSpec().catch(() => {}); } }, h("summary", {}, "Genauer prüfen"), h("div", { className: "exact-grid" }, h("label", {}, "Kanal", chan), h("label", {}, h("span", {}, "Ton zur Probe verschieben: ", val), slide)), spec ? pic : null);
+  // Vor und zurück zwischen den Stellen derselben Zeile
+  let row = [], here = -1; const count = h("span", { className: "soft" });
+  const step = d => { const b = row[here + d]; if (b) box.play(+b.dataset.t, b); };
+  const back = h("button", { type: "button", title: "Vorige Stelle", "aria-label": "Vorige Stelle", onclick: () => step(-1) }, "‹"), next = h("button", { type: "button", title: "Nächste Stelle", "aria-label": "Nächste Stelle", onclick: () => step(1) }, "›");
+  const again = h("button", { type: "button", onclick: () => { const v = which === "pair" ? pair.box.querySelector("video") : video; v.currentTime = 0; v.play().catch(() => {}); } }, "Noch einmal");
+  const box = h("div", { className: "dr-play", hidden: true, role: "group", "aria-label": "Player" },
+    h("div", { className: "bar" }, time, count, h("span", { className: "hops" }, back, next), again, h("button", { type: "button", className: "shut-it", title: "Schließen", "aria-label": "Schließen", onclick: () => { no++; video.pause(); pair?.stop(); box.hidden = true; mark(null); moved?.(null); } }, "×")),
+    video, pair?.box, h("div", { className: "tracks" }, h("span", { className: "soft" }, "Spur"), h("span", { className: "seg", role: "group", "aria-label": "Spur" }, ...sw.map(x => x[1]))), cap, more);
   // Der Player kommt dorthin, wo geklickt wurde, und geht für die Zeitleiste an seinen Platz zurück
   let place = null, lit = null;
   const mark = b => { lit?.removeAttribute("aria-current"); lit = b; b?.setAttribute("aria-current", "true"); };
-  return { box, home: () => { if (place) place.after(box); box.hidden = true; video.pause(); pair?.stop(); }, play: (t, from) => {
+  box.play = (t, from) => {
     if (!place) { place = document.createComment(""); box.before(place); }
-    const row = from?.closest(".places"); if (row) row.after(box); else place.after(box);
-    mark(row ? from : null); at = t; show(); box.scrollIntoView({ block: "nearest" });
-  } };
+    const line = from?.closest(".places"); if (line) line.after(box); else place.after(box);
+    row = line ? [...line.querySelectorAll("button[data-t]")] : []; here = row.indexOf(from);
+    count.textContent = row.length > 1 ? `Stelle ${here + 1} von ${row.length}` : ""; back.parentElement.hidden = row.length < 2; back.disabled = here <= 0; next.disabled = here >= row.length - 1;
+    mark(line ? from : null); at = t; show(); box.scrollIntoView({ block: "nearest" });
+  };
+  return { box, play: box.play, home: () => { if (place) place.after(box); box.hidden = true; video.pause(); pair?.stop(); moved?.(null); } };
 }
 // Befunde für andere Programme ausgeben
 function markerPick(what) {
@@ -1526,13 +1536,18 @@ function drStrip(r, play) {
 }
 // Stand und Notiz eines Befunds; gilt für diesen Film und bleibt beim nächsten Prüfen erhalten
 const STATES = [["open", "Offen"], ["done", "Erledigt"], ["later", "Später"], ["wrong", "Kein Fehler"]];
+const sendIssue = (d, where, x) => post("issue", { ...where, issue: d.id, title: d.title, ...x });
+function noteBox(d, where) {
+  return d.id ? h("input", { type: "text", value: d.note, placeholder: "Notiz", maxLength: 500, "aria-label": `Notiz zu: ${d.title}`, onchange: attempt(async e => { d.note = e.target.value; await sendIssue(d, where, { note: d.note }); }) }) : null;
+}
+function stateBox(d, where, changed) {
+  if (!d.id) return null;
+  const s = h("select", { "aria-label": `Stand von: ${d.title}`, onchange: attempt(async e => { d.state = e.target.value; await sendIssue(d, where, { state: d.state }); changed(); }) }, ...STATES.map(([v, t]) => h("option", { value: v }, t)));
+  s.value = d.state; return s;
+}
 function issueBox(d, where, changed) {
   if (!d.id) return null;
-  const send = x => post("issue", { ...where, issue: d.id, title: d.title, ...x });
-  const note = h("input", { type: "text", value: d.note, placeholder: "Notiz", maxLength: 500, "aria-label": `Notiz zu: ${d.title}`, onchange: attempt(async e => { d.note = e.target.value; await send({ note: d.note }); }) });
-  const s = h("select", { "aria-label": `Stand von: ${d.title}`, onchange: attempt(async e => { d.state = e.target.value; await send({ state: d.state }); changed(); }) }, ...STATES.map(([v, t]) => h("option", { value: v }, t)));
-  s.value = d.state;
-  const row = h("div", { className: "row issue" }, s, note);
+  const row = h("div", { className: "row issue" }, stateBox(d, where, changed), noteBox(d, where));
   return d.level === "Gut zu wissen" && d.state === "open" && !d.note ? h("details", { className: "soft" }, h("summary", {}, "Stand und Notiz"), row) : row;
 }
 const openLeft = items => { const n = items.filter(d => d.id && d.level !== "Gut zu wissen" && ["open", "later"].includes(d.state)).length, all = items.filter(d => d.level !== "Gut zu wissen").length;
@@ -1548,7 +1563,7 @@ function tour(items, load, mark, done) {
   const fetchClip = k => k < stops.length ? load(stops[k].t).catch(e => e) : null;
   const show = async () => {
     const my = ++no, s = stops[i];
-    head.replaceChildren(h("strong", {}, `${i + 1} von ${stops.length}`), `  ${clock(s.t)}  ${s.d.title}`);
+    head.replaceChildren(h("strong", { className: "num" }, clock(s.t)), h("span", {}, s.d.title), h("span", { className: "soft" }, `${i + 1} von ${stops.length}`)); box.style.setProperty("--done", i / stops.length); box.dispatchEvent(new CustomEvent("at", { detail: s.t }));
     note.textContent = "wird geladen …";
     const b = await (next || fetchClip(i));
     if (my !== no) return;
@@ -1557,7 +1572,7 @@ function tour(items, load, mark, done) {
     URL.revokeObjectURL(video.src); video.src = URL.createObjectURL(b); note.textContent = "";
     await video.play().catch(() => { note.textContent = "Zum Abspielen das Bild anklicken."; });
   };
-  const end = () => { no++; next = null; video.pause(); box.hidden = true; start.hidden = false; done(); };
+  const end = () => { box.dispatchEvent(new CustomEvent("at", { detail: null })); no++; next = null; video.pause(); box.hidden = true; start.hidden = false; done(); };
   const step = attempt(async verdict => {
     const s = stops[i], all = said.get(s.d) || { good: 0, bad: [] };
     if (verdict === "good") all.good++; else if (verdict === "bad") all.bad.push(clock(s.t));
@@ -1572,8 +1587,9 @@ function tour(items, load, mark, done) {
   });
   const again = () => { video.currentTime = 0; video.play().catch(() => {}); };
   video.addEventListener("click", again);
-  box.append(head, video, note, h("div", { className: "row" }, h("button", { type: "button", onclick: () => step("good") }, "Gut (G)"), h("button", { type: "button", onclick: () => step("bad") }, "Schlecht (S)"),
-    h("button", { type: "button", onclick: () => step(null) }, "Weiter (W)"), h("button", { type: "button", onclick: again }, "Noch einmal (N)"), h("button", { type: "button", className: "quiet", onclick: end }, "Beenden (Esc)")));
+  const key = (t, k, fn, cls = "") => h("button", { type: "button", className: cls, onclick: fn }, t, h("kbd", {}, k));
+  box.append(h("div", { className: "bar" }, head, h("button", { type: "button", className: "shut-it", title: "Beenden (Esc)", "aria-label": "Beenden", onclick: end }, "×")), video,
+    h("div", { className: "verdict" }, key("Passt", "G", () => step("good"), "good"), key("Passt nicht", "S", () => step("bad"), "bad"), key("Überspringen", "W", () => step(null)), key("Noch einmal", "N", again)), note);
   box.addEventListener("keydown", e => {
     const f = { g: () => step("good"), s: () => step("bad"), w: () => step(null), n: again, escape: end }[e.key.toLowerCase()];
     if (f && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); f(); }
@@ -1597,22 +1613,16 @@ const work = (path, data, end = r => r.text) => async (bar, said) => { bar.hidde
 const beside = r => `${r.text} Gespeichert neben dem Film.`;
 // Klappt etwas unter der Zeile auf und zu
 const folds = el => { el.hidden = true; return async () => { el.hidden = !el.hidden; if ("open" in el) el.open = !el.hidden; }; };
-function betterDeeds(x, play) {
-  const lab = soundLab(x), plans = planBox(x, play);
-  return [deed("Stellen von Hand korrigieren", "Öffnet den Schnittplan: Sätze verschieben oder Originalton wählen, dann neu schreiben. Ohne neue Analyse.", [["Öffnen", async () => { await openProject(x.project); openMode("adapt"); }]]),
-    deed("Klang auswählen", "Dieselbe Stelle in mehreren Bearbeitungen anhören und die beste nehmen.", [["Anhören", folds(lab)]], lab),
-    deed("Leiernden Ton glätten", "Für alte Bänder, deren Musik schwankt.", [["Glätten", work("steady", { id: x.id })]]),
-    deed("Besseres Bild verwenden", "Der fertige Ton kommt auf eine andere Bilddatei, deine Änderungen wandern mit.", [["Datei wählen", async () => browse("file", "Neue Referenz wählen (Bild und Originalton)", conf.last_dir, async p => { await post("with_ref", { id: x.id, ref: p }); await poll(); scrollTo({ top: 0 }); })]]),
-    deed("Gestörtes Bild ersetzen", "Sucht Bildfehler und nimmt dort das Bild der anderen Fassung.", [["Suchen", work("long", { id: x.id, what: "mend" }, beside)]]),
-    deed("Werbung herausschneiden", "Sucht Werbeblöcke im Bild und fragt vor dem Schneiden nach.", [["Suchen", async (bar, said) => {
-      const ads = await work("long", { id: x.id, what: "ads" }, r => r.ads)(bar, said);
-      if (!ads.length) return "Keine Werbung gefunden.";
-      if (!confirm(`Verdacht auf Werbung im Bild:\n\n${ads.map(a => `${clock(a.a)} bis ${clock(a.b)}, ${Math.round(a.b - a.a)} s`).join("\n")}\n\nHast du nachgesehen, dass dort keine Szene des Films läuft? Dann werden diese Stellen in einer neuen Datei herausgeschnitten.`)) return "Nichts geändert.";
-      return work("long", { id: x.id, what: "noads", spans: ads.map(a => [a.a, a.b]) }, beside)(bar, said);
-    }]]),
-    deed("Früheren Schnittplan zurückholen", "Nach jedem neuen Anpassen bleibt der vorige Stand erhalten.", [["Ansehen", folds(plans)]], plans)];
+// Eine Gruppe: links Symbol und Thema, rechts ihre Zeilen. Dieselbe Ordnung wie auf der Seite „Einstellungen“
+const ICONS = { star: "M12 4l2.4 5 5.6.7-4.1 3.8 1 5.5-4.9-2.7L7.100 19l1-5.500L4 9.700 9.600 9z", sound: "M4 10v4h3l5 4V6L7 10zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11", picture: "M4 5.500h16v13H4zM4 15l4.500-4 4 3.500 3-2.500 4.500 4M15.500 9.500h.01", cut: "M6.500 8.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6.500 19.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 8l11 9M8 16l11-9",
+  words: "M4 5.500h16v13H4zM7 12h4M13 12h4M7 15.500h7", file: "M6 3.500h8l4 4v13H6zM14 3.500v4h4", check: "M5 12.500l4.500 4.500L19 7.500", share: "M12 15V4M8 7.500L12 4l4 3.500M5 13v7h14v-7", note: "M5 19l1-4L16 5l3 3L9 18z" };
+function ico(name) {
+  const s = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "ico"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", ICONS[name]); s.append(p); return s;
 }
-function newDeeds(x) {
+const group = (icon, title, ...rows) => { rows = rows.filter(Boolean); return rows.length ? h("section", { className: "group" }, h("h4", {}, ico(icon), title), h("ul", {}, ...rows)) : null; };
+// Freiwilliges nach Thema. Passt etwas besonders zu diesem Film, steht es zuoberst
+function choices(x, play, gaps) {
+  const lab = soundLab(x), plans = planBox(x, play);
   // Synchronton ohne Lücke: erst nachsehen, wie viel Bild es dafür gibt, dann in der Zeile bestätigen. Der Plan wird dabei nur einmal gerechnet
   const keep = h("input", { type: "text", spellcheck: false, placeholder: "0:00-1:52" }), sure = h("div", { className: "row", hidden: true }), write = h("button", { type: "button", className: "primary" }, "So schreiben");
   sure.append(h("label", { className: "field" }, "Hier das Bild der Synchronfassung behalten, etwa im Vorspann mit übersetzten Titeln (freiwillig)", keep), write);
@@ -1624,13 +1634,25 @@ function newDeeds(x) {
     bar.hidden = true; write.disabled = false;
   });
   const long = more => work("long", { id: x.id, ...more }, beside);
-  return [recut,
-    deed("Lange Fassung", "Setzt Szenen ein, die es nur in der anderen Fassung gibt, samt Bild und Ton.", [["Erstellen", long({ sure: false })], ["Nur sichere Szenen", long({ sure: true })], ["Nur die Szenen einzeln", long({ scenes: true })]]),
-    deed("Kurze Fassung", "Lässt weg, was im Original läuft.", [["Erstellen", long({ what: "short" })]]),
-    deed("Raumklang 5.1", "Musik und Geräusche vom Original, Stimmen aus der Synchronfassung.", [["Erstellen", work("surround", { id: x.id })], ["Mit lauteren Stimmen", work("surround", { id: x.id, voices: 4 })]]),
-    deed("Untertitel für Szenen im Original", "Erkennt den Dialog dort und übersetzt ihn.", [["Erstellen", work("gapsubs", { id: x.id })]]),
-    deed("Untertitel für Schilder und Briefe", "Liest ab, was nur die Synchronfassung übersetzt im Bild zeigt.", [["Erstellen", work("signs", { id: x.id })]]),
-    deed("Vorher und nachher", "Kurzer Clip: dieselbe Stelle erst in der Quelle, dann im fertigen Film.", [["Erstellen", work("demo", { id: x.id })]])];
+  const best = gaps ? group("star", "Empfohlen", recut) : null; best?.classList.add("best");
+  return h("div", {}, h("p", { className: "soft" }, "Alles hier ist freiwillig. Dein Film bleibt immer liegen, das Ergebnis kommt als eigene Datei daneben."), best,
+    group("sound", "Ton", deed("Klang auswählen", "Dieselbe Stelle in mehreren Bearbeitungen anhören und die beste nehmen.", [["Anhören", folds(lab)]], lab),
+      deed("Leiernden Ton glätten", "Für alte Bänder, deren Musik schwankt.", [["Glätten", work("steady", { id: x.id })]]),
+      deed("Raumklang 5.1", "Musik und Geräusche vom Original, Stimmen aus der Synchronfassung.", [["Erstellen", work("surround", { id: x.id })], ["Mit lauteren Stimmen", work("surround", { id: x.id, voices: 4 })]])),
+    group("picture", "Bild", deed("Besseres Bild verwenden", "Der fertige Ton kommt auf eine andere Bilddatei, deine Änderungen wandern mit.", [["Datei wählen", async () => browse("file", "Neue Referenz wählen (Bild und Originalton)", conf.last_dir, async p => { await post("with_ref", { id: x.id, ref: p }); await poll(); scrollTo({ top: 0 }); })]]),
+      deed("Gestörtes Bild ersetzen", "Sucht Bildfehler und nimmt dort das Bild der anderen Fassung.", [["Suchen", work("long", { id: x.id, what: "mend" }, beside)]])),
+    group("cut", "Schnitt", deed("Stellen von Hand korrigieren", "Öffnet den Schnittplan: Sätze verschieben oder Originalton wählen, dann neu schreiben. Ohne neue Analyse.", [["Öffnen", async () => { await openProject(x.project); openMode("adapt"); }]]),
+      gaps ? null : recut, deed("Lange Fassung", "Setzt Szenen ein, die es nur in der anderen Fassung gibt, samt Bild und Ton.", [["Erstellen", long({ sure: false })], ["Nur sichere Szenen", long({ sure: true })], ["Nur die Szenen einzeln", long({ scenes: true })]]),
+      deed("Kurze Fassung", "Lässt weg, was im Original läuft.", [["Erstellen", long({ what: "short" })]]),
+      deed("Werbung herausschneiden", "Sucht Werbeblöcke im Bild und fragt vor dem Schneiden nach.", [["Suchen", async (bar, said) => {
+      const ads = await work("long", { id: x.id, what: "ads" }, r => r.ads)(bar, said);
+      if (!ads.length) return "Keine Werbung gefunden.";
+      if (!confirm(`Verdacht auf Werbung im Bild:\n\n${ads.map(a => `${clock(a.a)} bis ${clock(a.b)}, ${Math.round(a.b - a.a)} s`).join("\n")}\n\nHast du nachgesehen, dass dort keine Szene des Films läuft? Dann werden diese Stellen in einer neuen Datei herausgeschnitten.`)) return "Nichts geändert.";
+      return work("long", { id: x.id, what: "noads", spans: ads.map(a => [a.a, a.b]) }, beside)(bar, said);
+    }]]),
+      deed("Früheren Schnittplan zurückholen", "Nach jedem neuen Anpassen bleibt der vorige Stand erhalten.", [["Ansehen", folds(plans)]], plans)),
+    group("words", "Untertitel", deed("Untertitel für Szenen im Original", "Erkennt den Dialog dort und übersetzt ihn.", [["Erstellen", work("gapsubs", { id: x.id })]]),
+      deed("Untertitel für Schilder und Briefe", "Liest ab, was nur die Synchronfassung übersetzt im Bild zeigt.", [["Erstellen", work("signs", { id: x.id })]])));
 }
 // Paket zum Weitergeben
 function handoff(where, sources) {
@@ -1678,7 +1700,7 @@ function drawDoctor(r) {
     tour(r.items, t => get("doctor_clip", { t: Math.max(0, t), which: r.dub, n: 6 }), (d, x) => post("issue", { issue: d.id, title: d.title, ...x }), () => drawDoctor(r)) || "",
     drStrip(r, play),
     h("div", { className: "dr-body" }, box, r.items.length ? h("dl", { className: "diag" }, ...r.items.flatMap(d => [h("dt", {}, h("span", { className: "lv " + d.level.split(" ").pop() }, d.level), " ", d.title),
-      h("dd", {}, d.places.length ? h("div", { className: "row places" }, ...d.places.slice(0, 14).map(([a]) => h("button", { type: "button", title: "Stelle abspielen", onclick: e => play(a, matchMedia("(min-width: 64rem)").matches ? null : e.currentTarget) }, clock(a))),
+      h("dd", {}, d.places.length ? h("div", { className: "row places" }, ...d.places.slice(0, 14).map(([a]) => h("button", { type: "button", title: "Stelle abspielen", "data-t": a, onclick: e => play(a, matchMedia("(min-width: 64rem)").matches ? null : e.currentTarget) }, clock(a))),
         d.places.length > 14 ? h("span", { className: "soft" }, `und ${d.places.length - 14} weitere im Bericht`) : null) : null,
         r.can_fill && d.places.length && /fehlen Stimmen/.test(d.title) ? fillBox(d.places, play) : null,
         /mitsamt Stimmen/.test(d.title) ? h("div", { className: "row" }, h("button", { type: "button", onclick: () => browse("file", "Quelle der Synchronfassung wählen", conf.last_dir, p => { drSource = p; doctor(r.path); }) }, "Lief das schon in der Quelle so?")) : null,
@@ -1917,47 +1939,58 @@ function proofButton(id) {
   const b = h("button", { type: "button", title: "Nach Änderungen am Programm nachrechnen und melden, wenn das Ergebnis schlechter wird", onclick: attempt(async () => { drawProof(await post("proof", { id, on: !has() })); b.textContent = text(); }) }, text());
   return b;
 }
-const pastTab = new Map();
+const pastTab = new Map(), pastOpen = new Set(); let pastSeen = false;
 async function drawPast() {
   drawProof(await get("proof"));
   const { items } = await get("history"), by = $("past-by").value, pts = x => x.grade?.total;
   if (by === "name") items.sort((a, b) => a.name.localeCompare(b.name, "de"));
+  const waits = x => x.diag.filter(d => d.level !== "Gut zu wissen" && ["open", "later"].includes(d.state)).length;
+  if (by === "todo") items.sort((a, b) => !waits(a) - !waits(b));
   if (by === "low" || by === "high") items.sort((a, b) => (pts(a) === undefined) - (pts(b) === undefined) || (by === "low" ? pts(a) - pts(b) : pts(b) - pts(a)) || 0);
   $("past-tools").hidden = items.length < 2; $("past-find").hidden = !items.some(x => !x.there);
   $("past-empty").hidden = items.length > 0;
+  const open = items.filter(x => x.there && waits(x)).length; $("past-sum").textContent = !items.length ? "" : `${items.length === 1 ? "1 Film" : items.length + " Filme"}${open ? `, bei ${open} wartet noch etwas auf dich` : ", nichts offen"}`;
   $("past").replaceChildren(...items.map(x => {
     const day = new Date(x.time * 1000).toLocaleString(ENGLISH ? "en-GB" : "de-DE", { dateStyle: "medium", timeStyle: "short" });
     // Befunde auf der Spur: Ein Klick auf Marke oder Zeit spielt die Stelle im fertigen Film
     const spots = x.there ? x.diag.filter(d => d.level !== "Gut zu wissen").flatMap(d => (d.places || []).map(([a, b]) => ({ a, b: Math.max(b, a + 1), title: d.title }))) : [];
-    const { box, play, home } = clipBox((t, which, ear) => get("history_clip", { id: x.id, t, which, ...ear, ...x.clip ? { n: Math.ceil(x.dur) + 1 } : {} }), [["dub", x.adj_name], ["orig", x.ref_name], ...(x.has_project ? [["other", "Andere Fassung mit eigenem Bild"], ["pair", "Beide nebeneinander"]] : [])], (t, which) => get("spectrum", { id: x.id, t, which: which === "other" ? "dub" : which }),
-      t => x.segs.find(s => s.a <= t && t < s.b)?.src === "en");
+    const { box, play, home } = clipBox((t, which, ear) => get("history_clip", { id: x.id, t, which, ...ear, ...x.clip ? { n: Math.ceil(x.dur) + 1 } : {} }), [["dub", x.adj_name], ["orig", x.ref_name], ...(x.has_project ? [["other", "Andere Fassung"], ["pair", "Beide nebeneinander"]] : [])], (t, which) => get("spectrum", { id: x.id, t, which: which === "other" ? "dub" : which }),
+      t => x.segs.find(s => s.a <= t && t < s.b)?.src === "en", t => { needle.hidden = t === null; needle.style.left = `${(t || 0) / x.dur * 100}%`; });
+    const needle = h("i", { className: "needle", hidden: true, "aria-hidden": "true" });
     const whole = x.there && !x.clip, plan = whole && x.has_project;
     const go = (what, end = "") => async () => { await post("history_open", { id: x.id, what }); return end; };
-    // Stellen: Zeile je Befund, Ursache und Notiz klappen auf. Was nur gut zu wissen ist, steht gesammelt am Schluss
-    const state = h("p", { className: "soft", role: "status" }), count = () => { state.textContent = openLeft(x.diag); };
-    const spot = d => h("li", { className: "spot-row" }, h("p", {}, d.level === "Gut zu wissen" ? null : h("span", { className: "lv " + d.level.split(" ").pop() }, d.level), " ", h("strong", {}, d.title)),
-      x.there && d.places?.length ? h("div", { className: "row places" }, ...d.places.slice(0, 14).map(([a]) => h("button", { type: "button", title: "Stelle abspielen", onclick: e => play(a, e.currentTarget) }, clock(a))), d.places.length > 14 ? h("span", { className: "soft" }, `und ${d.places.length - 14} weitere im Bericht`) : null) : d.where ? h("p", {}, "Stellen: " + d.where) : null,
-      h("details", { open: d.level === "Bitte handeln" }, h("summary", { className: "soft" }, "Ursache und was zu tun ist"), d.cause ? h("p", {}, "Ursache: " + d.cause) : null, d.advice ? h("p", {}, "Was tun: " + d.advice) : null, issueBox(d, { id: x.id }, count)));
-    const main = x.diag.filter(d => d.level !== "Gut zu wissen"), known = x.diag.filter(d => d.level === "Gut zu wissen");
-    count();
-    const facts = x.diag.length ? h("div", {}, state, h("ul", {}, ...main.map(spot)), known.length ? h("details", { className: "known-list", open: !main.length }, h("summary", {}, `Gut zu wissen (${known.length})`), h("ul", {}, ...known.map(spot))) : null)
-      : x.hints?.length ? h("ul", { className: "notes" }, ...x.hints.map(t => h("li", {}, t))) : null;
+    // Zu tun: eine Zeile je Befund, das Wichtigste zuerst. Vorn die Aussage, dann die Zeiten, rechts der Stand. Ursache, Rat und Notiz klappen darunter auf
+    const isOpen = d => d.level !== "Gut zu wissen" && (!d.id || ["open", "later"].includes(d.state)), rank = d => d.level === "Bitte handeln" ? 0 : d.places?.length ? 1 : 2;
+    const spot = d => {
+      const all = x.there ? d.places || [] : [], time = ([a]) => h("button", { type: "button", title: "Stelle abspielen", "data-t": a, onclick: e => play(a, e.currentTarget) }, clock(a)), few = all.slice(0, 4).map(time);
+      const rest = all.length > 4 ? h("button", { type: "button", className: "quiet", onclick: e => { e.currentTarget.replaceWith(...all.slice(4).map(time)); } }, `${all.length - 4} weitere`) : null;
+      const more = h("div", { className: "why", hidden: true }, h("dl", {}, ...[["Ursache", d.cause], ["Was tun", d.advice]].filter(k => k[1]).flatMap(([k, t]) => [h("dt", {}, k), h("dd", {}, t)])), noteBox(d, { id: x.id }));
+      const tell = h("button", { type: "button", className: "quiet", "aria-expanded": "false", onclick: () => { more.hidden = !more.hidden; tell.setAttribute("aria-expanded", !more.hidden); } }, "Warum?");
+      return h("li", { className: "task" + (d.level === "Bitte handeln" ? " must" : "") }, h("div", { className: "what" }, h("strong", {}, d.title), tell),
+        h("div", { className: "places" }, ...few, rest, !all.length && d.where ? h("span", { className: "soft" }, d.where) : null), stateBox(d, { id: x.id }, () => attempt(drawPast)()), more);
+    };
+    const todo = x.diag.filter(isOpen).sort((a, b) => rank(a) - rank(b)), done = x.diag.filter(d => d.level !== "Gut zu wissen" && !isOpen(d)), known = x.diag.filter(d => d.level === "Gut zu wissen");
+    const fold = (title, ds) => ds.length ? h("details", { className: "known-list" }, h("summary", {}, `${title} (${ds.length})`), h("ul", { className: "tasks" }, ...ds.map(spot))) : null;
+    const facts = x.diag.length ? h("div", {}, h("p", { className: "soft" }, todo.length ? "Klick auf eine Zeit, dann läuft die Stelle direkt darunter. Passt sie, stell den Befund rechts auf „Erledigt“." : "Hier wartet nichts auf dich. Der Film kann so bleiben."),
+      todo.length ? h("ul", { className: "tasks" }, ...todo.map(spot)) : null, fold("Erledigt", done), fold("Gut zu wissen", known)) : x.hints?.length ? h("ul", { className: "notes" }, ...x.hints.map(t => h("li", {}, t))) : null;
     const memo = x.there ? h("textarea", { rows: 2, value: x.memo, placeholder: "Was willst du dir zu diesem Film merken?", "aria-label": "Notiz", onchange: attempt(async () => { await post("memo", { id: x.id, text: memo.value }); note.textContent = memo.value; note.hidden = !memo.value; }) }) : null;
     const note = h("p", { className: "memo", "data-own": "", hidden: !x.memo }, x.memo);
-    const list = (intro, xs) => h("div", {}, h("p", { className: "soft" }, intro), h("ul", {}, ...xs.filter(Boolean)));
-    // Vier Bereiche. Gezeichnet wird ein Bereich erst, wenn er geöffnet wird
-    const parts = [[main.length ? `Stellen (${main.length})` : "Stellen", facts && (() => facts)],
-      ["Verbessern", plan && (() => list("Derselbe Film, nur besser. Der bisherige bleibt liegen, das Ergebnis kommt daneben.", betterDeeds(x, play)))],
-      ["Neue Fassung", plan && (() => list("Anderer Umfang oder anderes Format, als weitere Datei daneben. Dieser Film bleibt, wie er ist.", newDeeds(x)))],
-      ["Verwalten", () => list("Rund um die Datei.", [
-        x.there ? deed("Datei", x.folder, [["Im Ordner zeigen", go("folder")], whole ? ["Verschieben", async () => browse("dir", "Wohin verschieben?", x.folder, async p => { await post("history_move", { id: x.id, folder: p }); await drawPast(); })] : null]) : null,
-        x.has_report ? deed("Bericht", "Alle Befunde, Hörproben und technischen Angaben.", [["Öffnen", go("report")]]) : null,
-        plan ? deed("Schnittvergleich", "Szene für Szene mit Bild, was fehlt und was zusätzlich ist.", [["Erstellen", work("cuts", { id: x.id, texts: false }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich. Der Bericht ist geöffnet.`)], ["Auch andere Schrift im Bild", work("cuts", { id: x.id, texts: true }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich, ${r.texts} Stellen mit anderer Schrift. Der Bericht ist geöffnet.`)]]) : null,
-        whole && /\.mkv$/i.test(x.name) ? deed("Neu benoten", "Der Dub Doctor prüft den Film noch einmal, etwa eine halbe Minute lang.", [["Doctor fragen", async () => { openMode("compare"); scrollTo({ top: 0 }); doctor(x.path); }]]) : null,
-        plan ? deed("Prüfsatz", "DubSplice rechnet diesen Film nach jeder Änderung am Programm nach.", [[proofButton(x.id)]]) : null,
-        memo ? deed("Notiz", "Steht danach oben beim Film.", [], memo) : null,
-        whole ? deed("Weitergeben", "Marker für Schnittprogramme oder ein Paket mit Befunden und Ausschnitten.", [x.there && spots.length ? [markerPick({ id: x.id })] : null, [handoff({ id: x.id }, x.has_project)]]) : null,
-        deed("Aus der Liste entfernen", "Die Datei selbst bleibt.", [["Entfernen", async () => { await post("history_drop", { id: x.id }); await drawPast(); }]])])]].filter(p => p[1]);
+    // Drei Bereiche: was auf dich wartet, was du zusätzlich tun kannst, und alles rund um die Datei. Gezeichnet wird ein Bereich erst, wenn er geöffnet wird
+    const orig = x.segs.reduce((n, q) => n + (q.src === "en" ? q.b - q.a : 0), 0) / Math.max(1, x.dur);
+    const parts = [[todo.length ? `Zu tun (${todo.length})` : "Zu tun", facts && (() => facts)],
+      ["Wenn du möchtest", plan && (() => choices(x, play, orig > .08))],
+      ["Datei", () => h("div", {}, h("section", { className: "group" }, h("h4", {}, ico("file"), "Angaben"), h("div", {}, h("dl", { className: "facts" },
+          ...[["Datei", x.name], ["Ordner", x.folder], x.bytes ? ["Größe", size(x.bytes)] : null, ["Länge", clock(x.dur)], ["Ton aus", x.adj], ["Bild aus", x.ref], ["Fertig seit", day]].filter(Boolean).flatMap(([k, v]) => [h("dt", {}, k), h("dd", { "data-own": "" }, v)])),
+          x.there ? h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(go("folder")) }, "Im Ordner zeigen"), whole ? h("button", { type: "button", onclick: () => browse("dir", "Wohin verschieben?", x.folder, async p => { await post("history_move", { id: x.id, folder: p }); await drawPast(); }) }, "Verschieben") : null) : null)),
+        memo ? h("section", { className: "group" }, h("h4", {}, ico("note"), "Notiz"), memo) : null,
+        group("check", "Berichte und Prüfung", x.has_report ? deed("Bericht", "Alle Befunde, Hörproben und technischen Angaben.", [["Öffnen", go("report")]]) : null,
+          plan ? deed("Schnittbericht", "Beide Fassungen im Vergleich: Szene für Szene mit Bild, was fehlt und was zusätzlich ist.", [["Erstellen", work("cuts", { id: x.id, texts: false }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich. Der Bericht ist geöffnet.`)], ["Auch andere Schrift im Bild", work("cuts", { id: x.id, texts: true }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich, ${r.texts} Stellen mit anderer Schrift. Der Bericht ist geöffnet.`)]]) : null,
+          whole && /\.mkv$/i.test(x.name) ? deed("Neu benoten", "Der Dub Doctor prüft den Film noch einmal, etwa eine halbe Minute lang.", [["Doctor fragen", async () => { openMode("compare"); scrollTo({ top: 0 }); doctor(x.path); }]]) : null,
+          plan ? deed("Prüfsatz", "DubSplice rechnet diesen Film nach jeder Änderung am Programm nach.", [[proofButton(x.id)]]) : null),
+        group("share", "Weitergeben", whole ? deed("Paket", "Befunde und kurze Ausschnitte als ZIP, ohne den ganzen Film.", [[handoff({ id: x.id }, x.has_project)]]) : null,
+          whole && spots.length ? deed("Marker", "Die Stellen als Marken für ein Schnittprogramm.", [[markerPick({ id: x.id })]]) : null,
+          plan ? deed("Vorher und nachher", "Kurzer Clip: dieselbe Stelle erst in der Quelle, dann im fertigen Film.", [["Erstellen", work("demo", { id: x.id })]]) : null),
+        h("div", { className: "row leave" }, h("button", { type: "button", className: "quiet", onclick: attempt(async () => { await post("history_drop", { id: x.id }); await drawPast(); }) }, "Aus der Liste entfernen"), h("span", { className: "soft" }, "Die Datei selbst bleibt.")))]].filter(p => p[1]);
     const area = h("div", { className: "area", hidden: true }), tabs = parts.map(([name, make], i) => h("button", { type: "button", "aria-expanded": "false", onclick: () => open(i) }, name)), drawn = [];
     // Der geöffnete Bereich bleibt offen, auch wenn die Liste neu gezeichnet wird. Noch ein Klick schließt ihn
     const open = (i, stay) => {
@@ -1968,23 +2001,37 @@ async function drawPast() {
     const walk = x.there ? tour(x.diag, t => get("history_clip", { id: x.id, t: Math.max(0, t), which: "dub", n: 6 }), (d, m) => post("issue", { id: x.id, issue: d.id, title: d.title, ...m }), () => attempt(drawPast)()) : null;
     const pic = h("img", { className: "poster", alt: "", hidden: true }), links = linkBox();
     pic.addEventListener("load", () => { pic.classList.toggle("wide", pic.naturalWidth > pic.naturalHeight); pic.hidden = false; });
+    // Zugeklappt ist ein Film eine Zeile: Bild, Titel, Stand, Note
+    const twin = items.some(y => y !== x && y.label.join() === x.label.join()), [name, year] = x.label;
+    const bar = h("button", { type: "button", className: "toggle", "data-own": "", "aria-expanded": "false" }, twin ? x.name.replace(/\.(mkv|mp4)$/i, "") : name, !twin && year ? h("span", { className: "year" }, ` ${year}`) : null);
+    const badge = !x.there ? h("span", { className: "tag-off" }, "Datei fehlt") : todo.length ? h("span", { className: "tag" }, `${todo.length} zu tun`) : null;
     const first = walk?.firstChild, film = h("button", { type: "button", disabled: !x.there, onclick: x.clip ? () => play(0) : attempt(go("file")) }, x.clip ? "Hier ansehen" : "Film abspielen");
     (first || film).classList.add("primary");
-    const li = h("li", {}, pic, h("div", { className: "film" }, h("div", { className: "film-text" }, h("h3", { "data-own": "" }, x.name.replace(/\.(mkv|mp4)$/i, "")), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}`, links),
+    const li = h("li", {}, pic, h("div", { className: "film" }, h("div", { className: "film-text" }, h("h3", {}, bar), h("p", { className: "soft brief" }, `${clock(x.dur)}, ${[...new Set([x.adj_name, x.ref_name])].join(" und ")}`, badge),
+        h("p", { className: "soft full" }, x.name), h("p", { className: "soft full" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}`), h("p", { className: "full" }, links),
         x.changed.length ? h("p", { className: "light gelb" }, `Seitdem verändert: ${x.changed.join(", ")}. Neu schreiben geht damit nicht, nur neu anpassen.`) : null,
-        !(x.verdict || x.why) && x.light === "grün" ? null : h("p", { className: "advice " + x.light }, x.light === "grün" ? null : h("strong", {}, { gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), ` ${x.verdict || x.why}`), note, x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`),
+        x.diag.length && !todo.length ? h("p", { className: "advice" }, h("strong", {}, "Fertig."), " Hier wartet nichts mehr auf dich.") : !(x.verdict || x.why) && x.light === "grün" ? null : h("p", { className: "advice " + x.light }, x.light === "grün" ? null : h("strong", {}, { gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), ` ${x.verdict || x.why}`), note, x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`),
         h("div", { className: "row deeds" }, first, film, x.there && x.clip ? h("button", { type: "button", onclick: attempt(go("file")) }, "Im eigenen Player") : null)),
-      x.grade ? h("p", { className: "score", title: "Note des Dub Doctors, höchstens 100" }, h("strong", {}, String(x.grade.total)), h("span", { className: "soft" }, x.grade.grade), h("span", { className: "hush" }, " von 100")) : null),
+      x.grade ? h("p", { className: "score", title: "Note des Dub Doctors, höchstens 100" }, h("strong", {}, String(x.grade.total)), h("span", { className: "soft" }, x.grade.grade), h("span", { className: "hush" }, " von 100")) : h("p", { className: "score-none" }, h("span", { className: "soft" }, "ohne Note")), h("span", { className: "arrow", "aria-hidden": "true" })),
       h("div", { className: "rest" }, walk, ...x.tips.map(t => tipBox(t, play)),
       h("div", {}, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name, spots, whole ? () => levelsOf(x.path, 0) : null), box),
       h("div", { className: "tabs", role: "group", "aria-label": "Bereiche" }, ...tabs), area));
-    const last = parts.findIndex(p => p[0].split(" (")[0] === (pastTab.get(x.id) || (x.diag.some(d => d.level === "Bitte handeln") ? "Stellen" : "")));
+    const wide = on => { li.classList.toggle("shut", !on); bar.setAttribute("aria-expanded", on); if (on) pastOpen.add(x.id); else { pastOpen.delete(x.id); home(); } };
+    li.querySelector(".film").addEventListener("click", e => { if (li.classList.contains("shut") || e.target.closest(".toggle, .arrow")) wide(li.classList.contains("shut")); });
+    pic.addEventListener("click", () => wide(li.classList.contains("shut")));
+    walk?.lastChild.addEventListener("at", e => { needle.hidden = e.detail === null; needle.style.left = `${(e.detail || 0) / x.dur * 100}%`; });
+    li.querySelector(".cut").append(needle);
+    li.querySelector(".cut").addEventListener("click", e => { if (e.target.tagName === "CANVAS" && x.there) play(e.offsetX / e.target.clientWidth * x.dur); });
+    if (!pastSeen && x === items[0]) pastOpen.add(x.id);
+    wide(pastOpen.has(x.id));
+    const last = parts.findIndex(p => p[0].split(" (")[0] === (pastTab.get(x.id) || (todo.some(d => d.level === "Bitte handeln") ? "Zu tun" : "")));
     if (last >= 0) open(last, true);
     if (whole) new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); get("picture", { id: x.id }).then(b => { pic.src = URL.createObjectURL(b); }).catch(() => {}).then(() => filmLinks(links, { id: x.id })); } }, { rootMargin: "300px" }).observe(li);
     li.querySelectorAll(".cut .mark").forEach((r, i) => r.addEventListener("click", () => play(spots[i].a)));
     li.dataset.words = [x.name, x.adj, x.ref, x.memo, x.grade?.grade].join(" ").toLowerCase();
     return li;
   }));
+  pastSeen = true;
   filterPast();
 }
 const TABS = [...document.querySelectorAll("[role=tab]")];

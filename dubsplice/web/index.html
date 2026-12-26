@@ -219,10 +219,10 @@
       <ul id="jobs"></ul>
     </div>
     <div class="stack">
-      <div class="row"><h2>Fertig</h2><button type="button" class="quiet" id="past-adopt" title="Nimmt fertige Filme auf, neben denen noch ihre Projektdatei liegt">Ordner aufnehmen</button><span id="past-adopted" class="soft" role="status"></span></div>
+      <div class="row"><h2>Fertig</h2><span id="past-sum" class="soft"></span><button type="button" class="quiet" id="past-adopt" title="Nimmt fertige Filme auf, neben denen noch ihre Projektdatei liegt">Ordner aufnehmen</button><span id="past-adopted" class="soft" role="status"></span></div>
       <p id="past-empty" class="soft">Noch kein fertiger Film. Wähle unter „Neuer Film“ zwei Fassungen und starte.</p>
       <div class="row" id="past-tools" hidden><label class="row">Suchen <input type="search" id="past-q" placeholder="Titel, Quelle oder Notiz"></label>
-        <label class="row">Ordnen <select id="past-by"><option value="time">Neueste zuerst</option><option value="low">Schwächste Note zuerst</option><option value="high">Beste Note zuerst</option><option value="name">Nach Titel</option></select></label>
+        <label class="row">Ordnen <select id="past-by"><option value="time">Neueste zuerst</option><option value="todo">Offene zuerst</option><option value="low">Schwächste Note zuerst</option><option value="high">Beste Note zuerst</option><option value="name">Nach Titel</option></select></label>
         <button type="button" class="quiet" id="past-find" hidden>Verschobene Filme wiederfinden</button><progress id="past-bar" class="short" max="1" value="0" hidden aria-label="Fortschritt"></progress><span id="past-text" class="soft" role="status"></span></div>
       <ul id="past"></ul>
     </div>

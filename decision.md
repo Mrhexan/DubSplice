@@ -587,12 +587,22 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Bei vielen Befunden stand das Video weit oben, man musste nach jedem Klick zurückscrollen.
 - **Entscheidung:** Es öffnet sich unter der angeklickten Zeile. „Beide nebeneinander“ zeigt beide Fassungen in einem gemeinsamen Video, mit je einer Tonspur links und rechts. So bleibt das Bild beim Umschalten stehen, wo es ist.
 
-### 98. Fertige Filme: eine Empfehlung, vier Bereiche
+### 98. Fertige Filme: Zu tun, freiwillig, Datei
 26.12.2026
 - **Lage:** Beim fertigen Film waren über dreißig Möglichkeiten in einem Menü mit weiteren Auswahllisten versteckt. Wer neu war, fand nichts und wusste nicht, was geändert wird.
-- **Entscheidung:** Oben steht ein Satz, was als Nächstes sinnvoll ist, mit genau einem Hauptknopf. Darunter: Stellen, Verbessern (derselbe Film, besser), Neue Fassung (anderer Umfang oder anderes Format) und Verwalten.
+- **Entscheidung:** Oben steht ein Satz, was als Nächstes sinnvoll ist, mit genau einem Hauptknopf. Darunter drei Bereiche: „Zu tun“ (nur was eine Entscheidung braucht), „Wenn du möchtest“ (verbessern oder eine weitere Fassung erstellen) und „Datei“.
 - **Jede Möglichkeit ist eine Zeile** mit einem Satz und ihrem Knopf. Fortschritt, Rückfragen und Ergebnis erscheinen in derselben Zeile.
-- **Der bisherige Film bleibt immer liegen**, das steht am Anfang beider Bereiche.
+- **Zugeklappt ist ein Film eine Zeile:** Bild, Titel, Stand, Note. Als Überschrift steht der Titel, nicht der Dateiname, außer zwei Dateien heißen sonst gleich.
+- **Zeitleiste:** Befunde sind schmale Kerben über der Spur. Als Flächen darauf verdeckten sie bei schwierigen Filmen den ganzen Ton.
+- **Die Note selbst ist keine Aufgabe** und steht deshalb nicht unter „Zu tun“.
+- **Der bisherige Film bleibt immer liegen**, das steht über den freiwilligen Möglichkeiten.
+
+### 99. Schnittbericht: erst das Ganze, dann die Szenen
+27.12.2026
+- **Lage:** Der Bericht war eine lange Liste von Zeiten und Bildern. Wo sich die Fassungen im Ganzen unterscheiden, sah man nicht.
+- **Entscheidung:** Oben stehen beide Fassungen als Leisten, Bänder dazwischen verbinden, was zusammengehört. Ein Klick auf eine Lücke springt zur Szene.
+- **Zusammengehöriges zusammen:** Fehlt eine Szene und läuft an derselben Stelle eine andere, stehen beide untereinander als „Verschieden“.
+- **Viele kleine Unterschiede** unter 5 Sekunden sind ab 40 Stellen zuerst ausgeblendet. Der Bericht bleibt eine einzige Datei ohne Zugriff aufs Internet.
 
 ## Bewusst nicht gebaut
 

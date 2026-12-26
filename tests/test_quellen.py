@@ -210,7 +210,7 @@ class Schrift(Fall):
         self.assertEqual((r["missing"], r["extra"], r["texts"]), ([(50.0, 62.0)], [(50.0, 62.0), (100.0, 120.0)], []))
         with open(r["report"], encoding="utf-8") as f:
             t = f.read()
-        self.assertEqual(t.count("<img "), 9)
+        self.assertEqual(t.count("<img src"), 15)                                  # je drei aus der Szene, dazu davor und danach
         self.assertNotIn(self.dir, t)
 
 

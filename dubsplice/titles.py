@@ -1,6 +1,7 @@
 """Namen suchen: Titel und Jahr aus TMDB, Wikipedia und TVmaze, daraus der Dateiname und der Titel in der Datei. Ohne Fenster, für Browser und Kommandozeile."""
 import json
 import os
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -196,3 +197,13 @@ def track_format(fmt, stream):
     """(Name des Formats, Kanäle) der neuen Spur, soweit schon bekannt"""
     f = fmt if fmt in O.FORMATS else next((x for x in O.FORMATS if x.upper().startswith((stream.get("codec") or "?").upper().replace("EAC3", "E-AC3"))), "FLAC")
     return f, stream.get("channels") or 2
+
+
+def label(name):
+    """Dateiname -> (Titel, Jahr) für die Überschrift: ohne Punkte, Technik und Endung"""
+    stem = re.sub(r"\.[A-Z]{2}-angepasst$", "", os.path.splitext(name)[0])
+    m = re.match(r"(.{2,}?)[ ._]*[(\[ ._]((?:19|20)\d\d)(?!\d)", stem)
+    title, year = (m[1], int(m[2])) if m else ((N.parse_release(stem) or {}).get("title") or stem, None)
+    if " " not in title:
+        title = re.sub(r"[._]+", " ", title)
+    return title.strip(" -([") or stem, year

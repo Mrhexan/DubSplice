@@ -556,6 +556,11 @@ class Browser(Fall):
             with self.assertRaises(WA.Problem):
                 WA.still(path, t)
 
+    def test_titel_aus_dateinamen(self):
+        """Die Liste zeigt Titel und Jahr statt Punkten und Technik."""
+        for n, want in (("Ein.Alter.Film.1972.XviD-GRP.DE-angepasst.mkv", ("Ein Alter Film", 1972)), ("Film - Zweiter Teil (1980) FR-EN.mkv", ("Film - Zweiter Teil", 1980)), ("2001 Odyssee (1968).mkv", ("2001 Odyssee", 1968)), ("Ohne Jahr.mkv", ("Ohne Jahr", None))):
+            self.assertEqual(WA.TT.label(n), want)
+
     def test_oberflaeche_vollstaendig(self):
         """Jedes Element, das app.js anspricht, muss es in der Seite genau einmal geben."""
         read = lambda n: open(os.path.join(WA.WEB, n), encoding="utf-8").read()

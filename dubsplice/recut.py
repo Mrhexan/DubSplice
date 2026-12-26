@@ -94,6 +94,20 @@ def shots(v, gap=6):
     return [int(x) for x in keep if v[max(0, x - 3)] @ v[min(n - 1, x + 3)] < 0.85]
 
 
+def _shown(G):
+    """Sichtbarer Bereich ohne schwarze Balken: (x0, y0, Breite, Höhe; 0..1). Einzelne helle Punkte im Rand, etwa Reste des Videotexts, zählen nicht."""
+    F = np.asarray(G[::max(1, len(G) // 400)]).astype(np.float32)
+    F = F[F.reshape(len(F), -1).mean(1) > 30]
+    if len(F) < 10:
+        return 0.0, 0.0, 1.0, 1.0
+
+    def span(v):
+        ok = np.flatnonzero(v > v.min() + 0.35 * (np.median(v) - v.min())) if np.median(v) - v.min() > 12 else np.arange(len(v))
+        return ok[0] / len(v), (ok[-1] + 1) / len(v)
+    (x0, x1), (y0, y1) = (span(np.percentile(F.mean(k), 60, axis=0)) for k in (1, 2))
+    return x0, y0, x1 - x0, y1 - y0
+
+
 class Match:
     """Findet zu Einstellungen der Synchronfassung (Bilder a..b) die Stelle der Referenz. Ein Versatz o heißt: Bild q der einen ist Bild q + o der anderen."""
 
@@ -274,6 +288,12 @@ def decide(P, keep=()):
             out[-1][1], out[-1][3] = b, out[-1][3] + b - a
         else:
             out.append([a, b, o, 0])
+    ends = {t for z in keep for t in z}                     # behaltene Stellen bleiben eigene Stücke: Sie zeigen ihr ganzes Bild
+    for t in sorted(ends):
+        k = next((i for i, x in enumerate(out) if x[2] is None and x[0] < t < x[1]), None)
+        if k is not None:
+            a, b, _, h = out[k]
+            out[k:k + 1] = [[a, t, None, 0], [t, b, None, h]]
     return out
 
 
@@ -348,19 +368,20 @@ def plan(project, keep=(), say=lambda f, t="": None):
                 if i % 20 == 0:
                     say(0.9 + 0.05 * i / len(joined), "Bewegungen werden verglichen")
         del m
-        n = len(G)
+        n, shown = len(G), _shown(G)
         del E, G
     _LAST.clear()
-    _LAST[key] = dict(p=p, look=look, fps=fps, box=box, n=n, dur=n / float(fps), raw=P)
+    _LAST[key] = dict(p=p, look=look, fps=fps, box=box, shown=shown, n=n, dur=n / float(fps), raw=P)
     say(0.95, "Plan steht")
     return _arrange(_LAST[key], keep)
 
 
 def _arrange(x, keep):
     fps, n = float(x["fps"]), x["n"]
-    line = decide(x["raw"], [(int(round(a * fps)), int(round(b * fps))) for a, b in keep])
+    keep = [(int(round(a * fps)), int(round(b * fps))) for a, b in keep]
+    line = decide(x["raw"], keep)
     own = sum(b - a for a, b, o, _ in line if o is None)
-    return dict(x, line=line, share=1 - own / n, own=own / fps, pieces=len(line))
+    return dict(x, keep=keep, line=line, share=1 - own / n, own=own / fps, pieces=len(line))
 
 
 # ---------------------------------------------------------------------------- Schreiben
@@ -393,11 +414,19 @@ def _picture(x, out, say):
     x1, y1, x0, y0 = min(1.0, x0 + bw), min(1.0, y0 + bh), max(0.0, x0), max(0.0, y0)
     crop = f"hqdn3d=2:1.5:3:3,crop=iw*{x1 - x0:.5f}:ih*{y1 - y0:.5f}:iw*{x0:.5f}:ih*{y0:.5f}:exact=1,"
     size, cols = w * h * 3 // 2, _colours(x)
+    whole = ""
+    if x["keep"]:                                           # behaltene Stellen ohne Beschnitt, sonst fehlen Titel am Rand. Nur schwarze Balken fallen weg
+        cx, cy, cw, ch = x["shown"]
+        big = min(1.0, bw / cw, bh / ch)
+        fw, fh = (min(o, int(round(o * c / b * big / 2)) * 2) for o, c, b in ((w, cw, bw), (h, ch, bh)))
+        whole = f"hqdn3d=2:1.5:3:3,crop=iw*{cw:.5f}:ih*{ch:.5f}:iw*{cx:.5f}:ih*{cy:.5f}:exact=1,scale={fw}:{fh}:flags=lanczos,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,"
 
     def start(s):
         a, b, o, hold = s
         path, rate, flt, more = (p["adj"], fps, look["adj"], crop) if o is None else (p["ref"], look["fps"], look["ref"], "")
         t0, n = (a + (o or 0)) / float(rate), b - a - hold
+        if o is None and any(u <= a and b <= v for u, v in x["keep"]):
+            more = whole
         lead, half = min(t0, 0.5), 0.4 / float(rate)
         vf = f"{flt}trim=start={max(0.0, lead - half):.4f},setpts=PTS-{max(0.0, lead):.6f}/TB,fps=fps={rate}:start_time=0:round=near,{more}scale={w}:{h}:flags=lanczos,format=yuv420p"
         return subprocess.Popen([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{t0 - lead:.4f}", "-t", f"{n / float(rate) + lead + 1:.3f}", "-i", path, "-map", "0:V:0", "-an", "-sn", "-vf", vf, "-frames:v", str(n),
