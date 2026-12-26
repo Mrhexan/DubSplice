@@ -593,7 +593,7 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Oben steht ein Satz, was als Nächstes sinnvoll ist, mit genau einem Hauptknopf. Darunter drei Bereiche: „Zu tun“ (nur was eine Entscheidung braucht), „Wenn du möchtest“ (verbessern oder eine weitere Fassung erstellen) und „Datei“.
 - **Jede Möglichkeit ist eine Zeile** mit einem Satz und ihrem Knopf. Fortschritt, Rückfragen und Ergebnis erscheinen in derselben Zeile.
 - **Zugeklappt ist ein Film eine Zeile:** Bild, Titel, Stand, Note. Als Überschrift steht der Titel, nicht der Dateiname, außer zwei Dateien heißen sonst gleich.
-- **Zeitleiste:** Befunde sind schmale Kerben über der Spur. Als Flächen darauf verdeckten sie bei schwierigen Filmen den ganzen Ton.
+- **Zeitleiste:** Offene Stellen stehen in einer eigenen Zeile darüber, dicht beieinander liegende als eine Marke mit Anzahl. Auf der Spur selbst verdeckten sie bei schwierigen Filmen den ganzen Ton.
 - **Die Note selbst ist keine Aufgabe** und steht deshalb nicht unter „Zu tun“.
 - **Der bisherige Film bleibt immer liegen**, das steht über den freiwilligen Möglichkeiten.
 

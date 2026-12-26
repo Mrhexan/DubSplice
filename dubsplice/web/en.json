@@ -2808,5 +2808,8 @@
 "Passt": "Fits",
 "Passt nicht": "Does not fit",
 "Überspringen": "Skip",
-"Beenden": "Finish"
+"Beenden": "Finish",
+"Offene Stellen": "Open passages",
+"{} Stellen, {} bis {}": "{} passages, {} to {}",
+"{} Stellen ab {}": "{} passages from {}"
 }

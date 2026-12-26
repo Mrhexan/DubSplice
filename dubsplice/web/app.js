@@ -1449,6 +1449,21 @@ function pairView(names) {
   const box = h("div", { className: "two", hidden: true }, video, h("div", { className: "sides" }, ...gains));
   return { box, start, stop: () => video.pause() };
 }
+// Offene Stellen in einer eigenen Zeile über der Spur. Was dicht beieinander liegt, wird eine Marke mit Anzahl, ein Strich zeigt, wie weit sie reicht
+function flagRow(spots, dur, play) {
+  const row = h("div", { className: "flags", role: "group", "aria-label": "Offene Stellen" }), all = [...spots].sort((a, b) => a.a - b.a);
+  const draw = () => {
+    const W = row.clientWidth; if (!W) return;
+    const sets = [];
+    for (const m of all) { const x = m.a / dur * W, l = sets.at(-1); if (l && x - l.end < 22) { l.end = x; l.marks.push(m); } else sets.push({ start: x, end: x, marks: [m] }); }
+    row.replaceChildren(...sets.map(g => {
+      const n = g.marks.length, steps = g.marks.map(m => h("button", { type: "button", "data-t": m.a })), first = g.marks[0], must = g.marks.some(m => m.must);
+      const b = h("button", { type: "button", className: must ? "must" : "", title: n > 1 ? `${n} Stellen, ${clock(first.a)} bis ${clock(g.marks[n - 1].a)}` : `${clock(first.a)}: ${first.title}`, "aria-label": n > 1 ? `${n} Stellen ab ${clock(first.a)}` : `${clock(first.a)}: ${first.title}`, onclick: () => play(first.a, steps[0], steps) }, h("i", {}), n > 1 ? h("span", {}, String(n)) : h("b", {}));
+      b.style.left = `${Math.max(0, Math.min(W - 18, (g.start + g.end) / 2 - 9))}px`; const s = b.firstChild; s.style.width = `${Math.max(2, g.end - g.start)}px`; return b;
+    }));
+  };
+  new ResizeObserver(draw).observe(row); return row;
+}
 // Der Player für eine Stelle. Oben, wo man ist, in der Mitte das Bild, darunter die Wahl der Spur. Was nur manchmal hilft, klappt auf
 function clipBox(load, tracks, spec, missing, moved) {
   const pair = tracks.some(t => t[0] === "pair") ? pairView(["Ton vom fertigen Film", "Ton der anderen Fassung"]) : null;
@@ -1481,8 +1496,8 @@ function clipBox(load, tracks, spec, missing, moved) {
   const chan = h("select", { "aria-label": "Kanal", onchange: () => show() }, ...[["", "Alle Kanäle"], ["0", "Nur links"], ["1", "Nur rechts"], ["2", "Nur Mitte"], ["3", "Nur Bass"]].map(([v, t]) => h("option", { value: v }, t)));
   const more = h("details", { className: "exact", ontoggle: () => { drawSpec().catch(() => {}); } }, h("summary", {}, "Genauer prüfen"), h("div", { className: "exact-grid" }, h("label", {}, "Kanal", chan), h("label", {}, h("span", {}, "Ton zur Probe verschieben: ", val), slide)), spec ? pic : null);
   // Vor und zurück zwischen den Stellen derselben Zeile
-  let row = [], here = -1; const count = h("span", { className: "soft" });
-  const step = d => { const b = row[here + d]; if (b) box.play(+b.dataset.t, b); };
+  let row = [], here = -1, group = null; const count = h("span", { className: "soft" });
+  const step = d => { const b = row[here + d]; if (b) box.play(+b.dataset.t, b, group); };
   const back = h("button", { type: "button", title: "Vorige Stelle", "aria-label": "Vorige Stelle", onclick: () => step(-1) }, "‹"), next = h("button", { type: "button", title: "Nächste Stelle", "aria-label": "Nächste Stelle", onclick: () => step(1) }, "›");
   const again = h("button", { type: "button", onclick: () => { const v = which === "pair" ? pair.box.querySelector("video") : video; v.currentTime = 0; v.play().catch(() => {}); } }, "Noch einmal");
   const box = h("div", { className: "dr-play", hidden: true, role: "group", "aria-label": "Player" },
@@ -1491,10 +1506,10 @@ function clipBox(load, tracks, spec, missing, moved) {
   // Der Player kommt dorthin, wo geklickt wurde, und geht für die Zeitleiste an seinen Platz zurück
   let place = null, lit = null;
   const mark = b => { lit?.removeAttribute("aria-current"); lit = b; b?.setAttribute("aria-current", "true"); };
-  box.play = (t, from) => {
+  box.play = (t, from, set = null) => {
     if (!place) { place = document.createComment(""); box.before(place); }
     const line = from?.closest(".places"); if (line) line.after(box); else place.after(box);
-    row = line ? [...line.querySelectorAll("button[data-t]")] : []; here = row.indexOf(from);
+    group = set; row = set || (line ? [...line.querySelectorAll("button[data-t]")] : []); here = row.indexOf(from);
     count.textContent = row.length > 1 ? `Stelle ${here + 1} von ${row.length}` : ""; back.parentElement.hidden = row.length < 2; back.disabled = here <= 0; next.disabled = here >= row.length - 1;
     mark(line ? from : null); at = t; show(); box.scrollIntoView({ block: "nearest" });
   };
@@ -1970,6 +1985,7 @@ async function drawPast() {
         h("div", { className: "places" }, ...few, rest, !all.length && d.where ? h("span", { className: "soft" }, d.where) : null), stateBox(d, { id: x.id }, () => attempt(drawPast)()), more);
     };
     const todo = x.diag.filter(isOpen).sort((a, b) => rank(a) - rank(b)), done = x.diag.filter(d => d.level !== "Gut zu wissen" && !isOpen(d)), known = x.diag.filter(d => d.level === "Gut zu wissen");
+    const wait = x.there ? todo.flatMap(d => (d.places || []).map(([a]) => ({ a, title: d.title, must: d.level === "Bitte handeln" }))) : [];
     const fold = (title, ds) => ds.length ? h("details", { className: "known-list" }, h("summary", {}, `${title} (${ds.length})`), h("ul", { className: "tasks" }, ...ds.map(spot))) : null;
     const facts = x.diag.length ? h("div", {}, h("p", { className: "soft" }, todo.length ? "Klick auf eine Zeit, dann läuft die Stelle direkt darunter. Passt sie, stell den Befund rechts auf „Erledigt“." : "Hier wartet nichts auf dich. Der Film kann so bleiben."),
       todo.length ? h("ul", { className: "tasks" }, ...todo.map(spot)) : null, fold("Erledigt", done), fold("Gut zu wissen", known)) : x.hints?.length ? h("ul", { className: "notes" }, ...x.hints.map(t => h("li", {}, t))) : null;
@@ -2014,7 +2030,7 @@ async function drawPast() {
         h("div", { className: "row deeds" }, first, film, x.there && x.clip ? h("button", { type: "button", onclick: attempt(go("file")) }, "Im eigenen Player") : null)),
       x.grade ? h("p", { className: "score", title: "Note des Dub Doctors, höchstens 100" }, h("strong", {}, String(x.grade.total)), h("span", { className: "soft" }, x.grade.grade), h("span", { className: "hush" }, " von 100")) : h("p", { className: "score-none" }, h("span", { className: "soft" }, "ohne Note")), h("span", { className: "arrow", "aria-hidden": "true" })),
       h("div", { className: "rest" }, walk, ...x.tips.map(t => tipBox(t, play)),
-      h("div", {}, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name, spots, whole ? () => levelsOf(x.path, 0) : null), box),
+      h("div", {}, wait.length ? flagRow(wait, x.dur, play) : null, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name, [], whole ? () => levelsOf(x.path, 0) : null), box),
       h("div", { className: "tabs", role: "group", "aria-label": "Bereiche" }, ...tabs), area));
     const wide = on => { li.classList.toggle("shut", !on); bar.setAttribute("aria-expanded", on); if (on) pastOpen.add(x.id); else { pastOpen.delete(x.id); home(); } };
     li.querySelector(".film").addEventListener("click", e => { if (li.classList.contains("shut") || e.target.closest(".toggle, .arrow")) wide(li.classList.contains("shut")); });
@@ -2027,7 +2043,7 @@ async function drawPast() {
     const last = parts.findIndex(p => p[0].split(" (")[0] === (pastTab.get(x.id) || (todo.some(d => d.level === "Bitte handeln") ? "Zu tun" : "")));
     if (last >= 0) open(last, true);
     if (whole) new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); get("picture", { id: x.id }).then(b => { pic.src = URL.createObjectURL(b); }).catch(() => {}).then(() => filmLinks(links, { id: x.id })); } }, { rootMargin: "300px" }).observe(li);
-    li.querySelectorAll(".cut .mark").forEach((r, i) => r.addEventListener("click", () => play(spots[i].a)));
+    if (wait.length) li.querySelector(".key").append(h("span", { className: "you" }, "Offene Stellen"));
     li.dataset.words = [x.name, x.adj, x.ref, x.memo, x.grade?.grade].join(" ").toLowerCase();
     return li;
   }));
