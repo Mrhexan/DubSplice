@@ -320,6 +320,19 @@ class TonUeberMinuten(Fall):
         RF._confirm_by_sound(res, (ref, other), lambda m: None)
         self.assertEqual({p["d_fine"] for p in res["plan"]}, {0.0})
 
+    def test_viele_schwache_messungen_stimmen_ab(self):
+        """Abspann: Das gemeinsame Lied ist leise, der Ton 0,4 s falsch eingestellt. Ohne gemeinsamen Ton bleibt alles."""
+        from dubsync import refine as RF
+        rng, sr = np.random.default_rng(8), 8000
+        song, a, b = (rng.normal(0, 1, 170 * sr).astype(np.float32) for _ in range(3))
+        ref, dub = 0.25 * song + a, b.copy()
+        dub[int(0.4 * sr):] += 0.25 * song[:-int(0.4 * sr)]
+        plan = lambda: [dict(start=5.0, end=155.0, d=0.0, d_fine=0.0, n_anchor=0)]
+        for other, want in ((dub, 0.4), (b, 0.0)):
+            res = dict(plan=plan())
+            self.assertEqual(RF._vote_long(res, (ref, other), lambda m: None), int(want > 0))
+            self.assertAlmostEqual(res["plan"][0]["d_fine"], want, delta=0.02)
+
 
 if __name__ == "__main__":
     main()

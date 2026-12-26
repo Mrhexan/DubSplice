@@ -486,6 +486,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Der Unterschied wird am Bild und an gemeinsamen Geräuschen gemessen. Welche Quelle falsch liegt, zeigt der Klangwechsel an den Kameraschnitten. Genannt wird sie nur, wenn beide Messungen klar sind und den Unterschied erklären.
 - **Nicht gemacht:** Den Originalton der Referenz verschieben. Er bleibt, wie er ist, und die neue Spur folgt ihm.
 
+### 82. Lange Stücke ohne sichere Messung stimmen ab
+26.12.2026
+- **Lage:** Der Abspann eines Films lag 0,35 s daneben. Jede einzelne Messung dort war zu schwach, um zu zählen.
+- **Entscheidung:** Ab 40 s Länge stimmen Fenster von 8 s ab. Landet mindestens die Hälfte innerhalb von 60 ms beim selben Versatz, gilt er.
+- **Beleg:** 14 von 19 Fenstern waren sich einig. An 320 absichtlich falschen Stellen kam nie eine Mehrheit zustande.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

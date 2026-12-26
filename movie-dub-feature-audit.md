@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (167) | 140 | 0 | 27 | – |
+| Teil M, als Nächstes (168) | 142 | 0 | 26 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 27 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 26 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -575,11 +575,12 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Kurze Original-Einsätze zusammenfassen oder weglassen, wenn dort nur Geräusche sind | Implementiert | losses.py bridge; Test: tests/test_takes.py | Bis 1 s, mit ruhigem Ton der eigenen Aufnahme. Bei Musik, einzelnen Geräuschen und ganzen Wörtern bleibt das Original. An zwei Filmen: 286 auf 161 und 79 auf 47 Einsätze | hoch |
 | Quelle prüfen: Liegt ihr Ton neben ihrem eigenen Bild? Sagen, welche Fassung vermutlich falsch liegt | Implementiert | avsync.py; Test: tests/test_diagnose.py | Nennt den Unterschied und, wenn beide Quellen klar messbar sind, welche falsch liegt. Ausgerichtet wird immer nach dem Originalton der Referenz | hoch |
 | In der Zeitleiste zeigen, was am Ton gemessen, vom Bild abgeleitet oder von Nachbarn übernommen ist | Implementiert | webapp.py _trust, web/app.js timeline; Test: tests/test_nacharbeit.py | Streifen in der Mitte und Knopf „Nächste ungemessene Stelle“. Bei Projekten von früher fehlt die Angabe „von Nachbarn übernommen“ | hoch |
-| Von Hand gesetzte Stelle strahlt aus: Unsichere Nachbarstücke rücken mit | Nicht implementiert | – | Eine Korrektur statt vieler. Neu aufgenommen am 26.12.2026 | hoch |
+| Von Hand gesetzte Stelle strahlt aus: Unsichere Nachbarstücke rücken mit | Implementiert | webapp.py _follow; Test: tests/test_nacharbeit.py | Häkchen in „Neu schreiben“ und in der Satzliste. Bis zur nächsten gemessenen Stelle, höchstens zwei Minuten weit | hoch |
 | Nach einem Update nur die geänderten Schritte neu rechnen | Nicht implementiert | – | Heute läuft der ganze Film neu. Neu aufgenommen am 26.12.2026 | hoch |
 | Nur die Tonspur im fertigen Film austauschen, statt die ganze Datei neu daneben zu schreiben | Nicht implementiert | – | Spart Platz und Zeit. Neu aufgenommen am 26.12.2026 | mittel |
 | Was hat sich geändert? Zwei Durchläufe vergleichen, je Stelle alt und neu anhören | Implementiert | compare.py, Bereich Vergleichen, dubsync --compare | War schon da: Stelle für Stelle mit Hörproben und Urteil | hoch |
 | Knopf „Klingt falsch“ mit Auswahl: zu früh, zu spät, zu laut, Satz fehlt | Nicht implementiert | – | Rückmeldung bekommt Zeitpunkt und Messwerte. Neu aufgenommen am 26.12.2026 | mittel |
+| Lange Stücke ohne sichere Messung, etwa der Abspann: viele schwache Messungen stimmen ab | Implementiert | refine.py _vote_long; Test: tests/test_sync.py | An einem Film um 346 ms berichtigt, an 320 absichtlich falschen Stellen kein Fehlalarm | mittel |
 
 ## Teil B: Bisheriger Katalog
 

@@ -866,7 +866,9 @@ def build_segments(job, res, SR, log):
         _video_verify(res, segs, dyn, log)
     if job.loudness:
         CK.level_fix(res, segs, log)         # Pegelsprünge an den Übergängen ausgleichen
-        CK.level_move(res, segs, log)        # was bleibt, liegt oft nur an einer ungünstigen Stelle
+        if CK.level_move(res, segs, log):    # was bleibt, liegt oft nur an einer ungünstigen Stelle
+            from .project import _to_samples
+            _to_samples(segs, SR)            # geschrieben wird nach Samples: ohne das bliebe der Schnitt in der Datei, wo er war
     CK.level_jumps(res, segs, dyn)
     return segs, dyn
 

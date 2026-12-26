@@ -106,7 +106,7 @@ def _trust(plan, s):
     if not hit:
         return "near"
     p = max(hit, key=lambda x: x[0])[1]
-    return "sound" if p.get("n_anchor") else "sentence" if p.get("by_sentence") else "near" if p.get("by_near") or not p.get("by_picture") else "picture"
+    return "sentence" if p.get("by_sentence") else "sound" if p.get("n_anchor") else "near" if p.get("by_near") or not p.get("by_picture") else "picture"
 
 
 def _follow(plan, segs, a, b, old, new, far=120.0):

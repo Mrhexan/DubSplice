@@ -101,6 +101,22 @@ class Lautstaerke(TestCase):
         segs = cut()
         self.assertEqual((CK.level_move(dict(res, voices=(voice, voice)), segs), segs[0]["b"]), (0, 50.0))
 
+    def test_verlegter_schnitt_kommt_in_die_datei(self):
+        """Geschrieben wird nach Samples (n0, n1, src0). Sie müssen zu den Zeiten passen, auch wenn der Schnitt zuletzt noch verlegt wurde."""
+        from types import SimpleNamespace
+        from dubsync import cutlist as CL
+        hz, sr = CK.ENV_HZ, 48000
+        eG = np.full(200 * hz, -30.0, np.float32)
+        eG[int(48.5 * hz):50 * hz] = -8.0                       # kurz vor dem Schnitt wird die Fassung laut
+        base = [de(0, 50, 0.0), dict(src="en", a=50.0, b=60.0, d=0.0), de(60, 100, 0.0)]
+        res = dict(envE=np.full(200 * hz, -30.0, np.float32), envG=eG, base=base, checks=[], takes=True, E_dur=100.0, G_dur=200.0, plan=[], errors=[])
+        log = []
+        segs, _ = CL.build_segments(SimpleNamespace(loudness=True, xfade_ms=20, extra_gain_db=0.0, ref_lang="en", adj_lang="de"), res, sr, log.append)
+        self.assertTrue(any("verlegt" in x for x in log), log)
+        self.assertLess(segs[1]["a"], 49)
+        for s in segs:
+            self.assertEqual((s["n0"], s["n1"], s["src0"]), (round(s["a"] * sr), round(s["b"] * sr), round((s["a"] + (s["d"] if s["src"] == "de" else 0)) * sr)))
+
     def test_pegelsprung_nur_an_echten_schnitten(self):
         """Der Film wird bei 50 s lauter. Läuft dieselbe Aufnahme weiter, ist das kein Fehler, an einem Schnitt oder zur Referenz schon."""
         hz = CK.ENV_HZ

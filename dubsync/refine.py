@@ -586,6 +586,39 @@ def _ask_neighbours(res, sound, log):
         log(f"Ton gegen Bild geprüft: {len(fixed)} Stück(e) liegen wie ihre Nachbarn, um bis zu {max(fixed):.0f} ms berichtigt.")
 
 
+VOTE_LONG, VOTE_WIN = 40.0, 8.0     # s: ab dieser Länge stimmen Messfenster dieser Länge über den Versatz ab
+VOTE_NEAR, VOTE_SHARE = 0.06, 0.5   # so eng (s) und so viele davon müssen sich einig sein
+
+
+def _vote_long(res, sound, log):
+    """Lange Stücke ohne sichere Messung, vor allem der Abspann: Jede einzelne Messung ist zu schwach, aber zufällig landen nie die Hälfte
+    der Fenster auf demselben Versatz. -> Anzahl berichtigter Stücke"""
+    snd, fixed = LS._Sound(*sound), []
+    for p in res["plan"]:
+        a, b, d = p["start"], p["end"], p["d_fine"]
+        if b - a < VOTE_LONG or p.get("reorder") or p.get("extra") or (p.get("n_anchor") or 0) >= 3 and not p.get("by_sentence"):          # dort zählt n_anchor Sätze
+            continue
+        ts = np.arange(a, b - VOTE_WIN + 0.01, max(VOTE_WIN, (b - a) / 40))
+        got = []
+        for t in ts:
+            c, l0 = snd.curve(t, VOTE_WIN, d - SOUND_WIDE, d + SOUND_WIDE, 1.0)
+            if len(c) and np.max(c) > 0:
+                got.append(l0 + int(np.argmax(np.convolve(c, np.ones(9), "same"))) / LS.SR)
+        if len(got) < 5:
+            continue
+        got = np.array(got)
+        near = [np.abs(got - x) <= VOTE_NEAR for x in got]
+        best = max(near, key=np.sum)
+        new = float(np.median(got[best]))
+        if best.sum() >= max(5, VOTE_SHARE * len(ts)) and abs(new - d) > VOTE_NEAR:
+            ff.dbg(f"[Abstimmung] {ff.fmt_time(a)}–{ff.fmt_time(b)}: {d:+.3f} → {new:+.3f} s, {best.sum()} von {len(ts)} Fenstern einig")
+            fixed.append(abs(new - d) * 1000)
+            p.update(d_fine=new, d=new, by_picture=None, by_sound=True, by_near=None, by_sentence=None, n_anchor=int(best.sum()))
+    if fixed:
+        log(f"Lange Stücke ohne sichere Messung: {len(fixed)} Stück(e) nach vielen schwachen Messungen um bis zu {max(fixed):.0f} ms berichtigt.")
+    return len(fixed)
+
+
 LONG_WIN, LONG_HOP = 240.0, 60.0    # s: über so lange Stücke wird der Ton gemeinsam ausgewertet,
 LONG_FINE = 120.0, 30.0             # und wo es reicht, über kürzere: Der Versatz kann sich alle paar Minuten ändern
 LONG_REACH = 0.45                   # s: Suchbereich um den Versatz, der an der Stelle bisher gilt
