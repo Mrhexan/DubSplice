@@ -68,7 +68,7 @@
           <span class="seg" role="group" aria-label="Umfang"><button type="button" id="view-few">Übliche</button><button type="button" id="view-all">Alle</button></span></div>
         <p id="seek-none" class="soft" role="status" hidden>Keine Einstellung gefunden.</p>
 <div class="fs" role="tabpanel" id="p-file" aria-labelledby="tab-file" data-title="Datei" hidden>
-<div class="f"><label for="out_name">Name der neuen Datei</label><span class="with-button"><input id="out_name" type="text" spellcheck="false"><button type="button" id="name-open">Suchen</button></span></div>
+<div class="f"><label for="out_name">Name der neuen Datei</label><span class="with-button"><input id="out_name" type="text" spellcheck="false"><button type="button" id="name-open">Suchen</button></span><p id="name-hint" class="soft" role="status"></p></div>
 <div class="f"><label for="out_dir">Zielordner</label><span class="with-button"><input id="out_dir" type="text" spellcheck="false"><button type="button" id="pick-dir">Wählen</button></span></div>
 <label class="f">Dateiformat<select id="container"><option value="mkv">MKV, nimmt alles auf</option><option value="mp4">MP4, für Geräte ohne MKV</option></select></label>
 <label class="f">Mit Bild speichern, sonst nur die Tonspur<input type="checkbox" id="mux_mkv"></label>
@@ -202,6 +202,17 @@
         <div class="row"><span class="with-button"><input type="text" id="sk-imdb" spellcheck="false" aria-label="Ordner mit den IMDb-Listen"><button type="button" data-pick="sk-imdb">Wählen</button></span><button type="button" id="sk-imdb-go">Einlesen</button></div></details>
     </div>
 
+    <div id="tidy" class="card"><h2>Dateinamen aufräumen</h2>
+      <p class="soft">DubSplice sucht zu jeder Filmdatei eines Ordners den Film und schlägt einen sauberen Namen vor. Umbenannt wird nur, was du ankreuzt, und ein Knopf nimmt alles zurück. DVD-Ordner und Serienfolgen bleiben, wie sie sind.</p>
+      <label class="wide">Ordner samt Unterordnern <span class="with-button"><input type="text" id="ti-folder" spellcheck="false"><button type="button" data-pick="ti-folder">Wählen</button></span></label>
+      <div class="row"><label><input type="checkbox" id="ti-tech" checked> Auflösung, Ton und Codec anhängen</label><label><input type="checkbox" id="ti-dots" checked> Punkte statt Leerzeichen</label>
+        <label title="Übertragen werden nur die Titel aus den Dateinamen."><input type="checkbox" id="ti-net" checked> Auch im Internet suchen (Wikidata, Wikipedia)</label></div>
+      <div class="row"><button type="button" class="primary" id="ti-go">Namen vorschlagen</button><button type="button" id="ti-stop" hidden>Abbrechen</button></div>
+      <p id="ti-error" class="error" role="alert"></p>
+      <div id="ti-busy" role="status" hidden><p id="ti-text"></p><progress id="ti-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
+      <div id="ti-result"></div>
+    </div>
+
     <div id="folders" class="card"><h2>Ganze Ordner anpassen</h2>
       <p class="soft">DubSplice ordnet Filme zweier Ordner einander zu, auch bei verschiedenen Titeln: Länge und Jahr grenzen ein, der Ton entscheidet. Es gelten die Einstellungen unter „Neuer Film“, ohne Kontrolle vor dem Schreiben.</p>
       <div class="grid three"><label>Referenz (Bild und Länge)<span class="with-button"><input type="text" id="fo-ref" spellcheck="false"><button type="button" data-pick="fo-ref">Wählen</button></span></label>
@@ -291,6 +302,14 @@
           <div><label class="switch"><input type="checkbox" id="spot"> Einschalten</label></div></div>
         <div class="set" id="markbox"><div><h3>Noten des Dub Doctors</h3><p class="soft">Üblich sind 78 und 60. Die Punkte selbst ändern sich nicht.</p></div>
           <div><div class="row"><label class="row">Gut ab <input type="number" id="mark-good" min="2" max="99"></label><label class="row">Schwach unter <input type="number" id="mark-weak" min="1" max="98"></label></div></div></div>
+      </div>
+    </section>
+    <section class="topic" aria-labelledby="pg-names"><h2 id="pg-names">Filmtitel</h2>
+      <div>
+        <div class="set" id="namebox"><div><h3>Titel zu Kürzeln nachschlagen</h3><p class="soft">Heißt eine Datei „Di89Wo.avi“, sucht DubSplice den Film und schlägt einen sauberen Namen vor. Gefragt wird zuerst die Liste auf diesem Rechner, sonst Wikidata und Wikipedia. Übertragen wird nur der Titel.</p></div>
+          <div><label class="switch"><input type="checkbox" id="titles-auto"> Einschalten</label></div></div>
+        <div class="set"><div><h3>Filmliste von IMDb</h3><p class="soft">Lädt rund 760 MB, liest sie ein und frischt sie einmal im Monat auf. Danach findet DubSplice Titel ohne Internet, auch zu Kürzeln. IMDb erlaubt die Liste nur für private, nicht kommerzielle Nutzung.</p></div>
+          <div><label class="switch"><input type="checkbox" id="titles-imdb"> Laden und aktuell halten</label><p id="titles-text" class="soft" role="status"></p><progress id="titles-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress></div></div>
       </div>
     </section>
     <section class="topic" aria-labelledby="pg-keys"><h2 id="pg-keys">Zugänge</h2>

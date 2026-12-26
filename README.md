@@ -83,6 +83,7 @@ Der Browser ist die Oberfläche für alle, die Kommandozeile für Automatisierun
 | Ganze Filmordner zuordnen | ja | nur anzeigen |
 | Ordner überwachen | ja | nein |
 | Von einem KI-Programm befragen lassen | nein | `--mcp` |
+| Filmtitel nachschlagen, Originaldatei umbenennen | „Suchen“ neben dem Namen, Liste und Automatik unter „Einstellungen“ | `--find-name`, `--tidy-name`, `--tidy-folder`, `--untidy-name`, `--imdb-get` |
 | Selbsttest, Fehlerbericht | unter „Einstellungen“ | `--selftest`, `--bug-report` |
 | Neue Version | suchen und mit einem Klick einspielen | `--update` sucht nur |
 
@@ -200,6 +201,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Gibt Befunde als Marker für Audacity, DaVinci Resolve und als Tabelle aus
 - Schnittbericht mit Standbildern: Was fehlt in der deutschen Fassung, was hat sie zusätzlich? Auf Wunsch auch abweichende Schrift im Bild, etwa deutsche Tafeln (`--cut-report`)
 - Schreibt einen Bericht mit Hörproben und meldet beschädigte Quellen. Unlesbarer Ton wird durch Stille ersetzt, damit alles dahinter synchron bleibt
+- Erkennt Kürzel im Dateinamen wie `Di89Wo.avi`, schlägt den Film auf Wunsch nach und benennt den fertigen Film sauber. Auch die Originaldatei lässt sich per Klick umbenennen und wieder zurück, auf Wunsch mit Auflösung, Ton und Codec im Namen, als `Titel.Jahr.Angaben` oder `Titel (Jahr) Angaben`. Mit der Filmliste von IMDb geht das ohne Internet. Unter „Sammlung“ räumt es die Namen ganzer Ordner auf, und der Filmbestand bringt Fassungen auch über dieselbe IMDb-Nummer zusammen
 - Dub Doctor: prüft einen fertigen Film mit zwei Tonspuren in etwa einer Minute und findet Versatz, Aussetzer, fehlende Sätze, eingesetzten Originalton, fremde Sprachen, Lautstärkesprünge und Knackser
 - Benennt Bildstörungen: durchlaufendes Bild alter Videobänder, Standbild, langes Schwarzbild, Klötzchen, wechselndes Seitenverhältnis, hochgerechnete Auflösung
 - Bericht des Dub Doctors auf Englisch zum Kopieren (`--english`, im Browser die ganze Oberfläche), und die Datei von innen: Datenrate über den Film, Bilddauer, Verpackung (`--inside`)

@@ -426,7 +426,7 @@ async function suggest() {
   } catch (e) { if (no === nameNo) $("rules-note").textContent = e.message; return; }
   if (no !== nameNo) return;
   if (!nameTouched) $("out_name").value = r.name;
-  summary();
+  summary(); autoName();
   $("rules-note").replaceChildren(...!release() ? [] : [(r.missing.length ? `Noch unbekannt und deshalb nicht im Namen: ${r.missing.join(", ")}. ` : "") +
     (nameTouched ? `Nach den Regeln hieße die Datei ${r.name}. Leere das Namensfeld, um das zu übernehmen.` : "")]);
   for (const [id, found] of [["r-video_source", r.video_source], ["r-audio_source", r.audio_source]])
@@ -579,9 +579,9 @@ async function pickTitle(i, c) {
   const show = async ep => {
     try {
       const r = await get("name_pick", { ...ask, ep });
-      out.replaceChildren(h("ul", {}, ...[...new Set(r.names)].map(n => row("dir", n, "Übernehmen", () => {
+      out.replaceChildren(h("ul", {}, ...[...new Set(dots ? [...r.names].reverse() : r.names)].map(n => row("dir", n, "Übernehmen", () => {
         $("out_name").value = n; nameTouched = true; $("mkv_title").value = r.title; mkvIds = r.ids; $("names").close(); summary();
-      }))));
+      }))), ...await renameRows(i, out));
     } catch (e) { $("names-text").textContent = e.message; }
   };
   $("names-text").textContent = c.kind === "tv" ? "Folgen werden geladen …" : ""; box.hidden = false;
@@ -594,6 +594,46 @@ async function pickTitle(i, c) {
     box.replaceChildren(s, out);
     if (r.best !== null) show(r.best);
   } catch (e) { $("names-text").textContent = e.message; }
+}
+// Auf Wunsch auch die Originaldatei umbenennen: alter und neuer Name sichtbar, der neue lässt sich ändern, ein Knopf macht es rückgängig
+let withTech = true, dots = localStorage.getItem("dots") !== "0";
+async function renameRows(i) {
+  const swap = (key, f) => { pick[key] = f; $("sum-file").textContent = $("out_name").value; later(); };
+  const files = c => (c === null ? [] : c.files);
+  const names = async () => files(await get("rename_plan", { i, tech: withTech, dots, en_path: pick.en.path, de_path: pick.de.path, en_lang: lang.en, de_lang: lang.de, en_track: track.en, de_track: track.de }).catch(() => null));
+  const plan = await names(), fields = {};
+  if (!plan.length) return [];
+  return [h("details", {}, h("summary", {}, "Auch die Originaldatei umbenennen"), h("p", { className: "soft" }, "Der Film selbst bleibt unverändert. Untertitel mit demselben Namen kommen mit."),
+    h("div", { className: "row" }, ...[["Auflösung, Ton und Codec anhängen", withTech, v => { withTech = v; }], ["Punkte statt Leerzeichen", dots, v => { dots = v; localStorage.setItem("dots", v ? "1" : "0"); }]].map(([t, on, set]) =>
+      h("label", { className: "row" }, h("input", { type: "checkbox", checked: on, onchange: async e => {
+        set(e.target.checked);
+        for (const x of await names()) if (fields[x.key] && !fields[x.key].disabled) fields[x.key].value = x.new;
+      } }), t))),
+    ...plan.map(x => {
+      const field = h("input", { type: "text", value: x.new, spellcheck: false, "aria-label": `Neuer Name für ${x.old}` }), said = h("p", { className: "soft", role: "status" });
+      fields[x.key] = field;
+      const go = h("button", { type: "button", onclick: async () => {
+        go.disabled = true; said.textContent = "";
+        try {
+          if (x.done) { swap(x.key, await post("rename", { path: x.done, undo: true })); x.done = null; go.textContent = "Umbenennen"; field.disabled = false; said.textContent = "Rückgängig gemacht."; }
+          else { const f = await post("rename", { i, path: x.path, new: field.value }); x.done = f.path; swap(x.key, f); go.textContent = "Rückgängig"; field.disabled = true; said.textContent = "Umbenannt."; }
+        } catch (e) { said.textContent = e.message; }
+        go.disabled = false;
+      } }, "Umbenennen");
+      return h("div", { className: "field" }, h("p", { "data-own": "" }, x.old), h("span", { className: "with-button" }, field, go), said);
+    }))];
+}
+// Kürzel im Dateinamen: Titel vorschlagen, wenn eingeschaltet, sonst nur auf die Suche hinweisen
+let autoNo = 0;
+async function autoName() {
+  const my = ++autoNo, box = $("name-hint"), key = pick.en.path + pick.de.path;
+  if (autoName.key === key) return;
+  autoName.key = key; box.replaceChildren();
+  const r = await get("name_auto", { en_path: pick.en.path, de_path: pick.de.path, de_track: track.de, fmt: $("fmt").value, channels: $("channels").value, adj_lang: lang.de, keep_orig: $("keep_orig").checked }).catch(() => null);
+  if (my !== autoNo || !r?.code) return;
+  const ask = h("button", { type: "button", className: "quiet", onclick: () => $("name-open").click() }, r.label ? "Anderen Titel suchen oder Originaldatei umbenennen" : "Filmtitel suchen");
+  if (r.label && !nameTouched) { $("out_name").value = r.names[dots ? 1 : 0]; nameTouched = true; $("mkv_title").value = r.title; mkvIds = r.ids; summary(); }
+  box.replaceChildren(r.label ? `Titel gefunden: ${r.label} (${r.source}). ` : r.tried ? `Zu „${r.code}“ fand sich kein eindeutiger Film. ` : `„${r.code}“ ist ein Kürzel. `, ask);
 }
 $("name-open").addEventListener("click", () => { $("names").showModal(); findName({}); });
 $("names-close").addEventListener("click", () => $("names").close());
@@ -1807,6 +1847,17 @@ for (const b of document.querySelectorAll("[data-pick]")) b.addEventListener("cl
 $("pick-subs").addEventListener("click", () => browse("text", "Untertitel-Datei wählen", pick.en?.dir || conf.last_dir, p => { $("subs_file").value = p; }));
 $("pick-video").addEventListener("click", () => browse("file", "Datei mit dem Bild wählen", pick.en?.dir || conf.last_dir, p => { $("video_path").value = p; summary(); }));
 $("pick-srt").addEventListener("click", () => browse("text", "Untertitel-Datei wählen", pick.de?.dir || conf.last_dir, p => { $("adj_srt").value = p; }));
+const titlesSay = s => { $("titles-text").textContent = s.ready ? `Stand ${new Date(s.time * 1000).toLocaleDateString()}, ${s.mb} MB auf diesem Rechner.` : ""; };
+$("titles-auto").addEventListener("change", attempt(() => post("titles", { what: "auto", on: $("titles-auto").checked }).then(() => { autoName.key = null; })));
+$("titles-imdb").addEventListener("change", attempt(async () => {
+  const s = await post("titles", { what: "imdb", on: $("titles-imdb").checked }).catch(e => { $("titles-imdb").checked = false; throw e; });
+  titlesSay(s);
+  if (!s.started) return;
+  $("titles-bar").hidden = false;
+  try { const r = await follow($("titles-bar"), $("titles-text")); conf = await get("config"); titlesSay(conf.titles); $("titles-text").prepend(r.text + " "); }
+  catch (e) { $("titles-imdb").checked = false; await post("titles", { what: "imdb", on: false }); $("titles-text").textContent = e.message; }
+  finally { $("titles-bar").hidden = true; }
+}));
 $("gentle").addEventListener("change", () => post("gentle", { on: $("gentle").checked }).catch(() => {}));
 const settingsNow = () => ({ ...profileNow(), subs_mode: $("subs_mode").value === "auto" ? "auto" : "none", ref_lang: lang.en, adj_lang: lang.de });
 $("fo-go").addEventListener("click", async () => {
@@ -1932,13 +1983,49 @@ const stockRead = r => {
   $("sk-folder").value = "";
   $("sk-result").replaceChildren(h("p", {}, r.text), r.bad.length ? h("details", {}, h("summary", {}, "Hinweise"), h("ul", { className: "lines" }, ...r.bad.map(t => h("li", {}, t)))) : "");
 };
+// ---- Dateinamen eines Ordners aufräumen: Vorschläge ansehen, ankreuzen, umbenennen, alles zurücknehmen
+$("ti-stop").addEventListener("click", attempt(() => post("side_stop")));
+$("ti-go").addEventListener("click", async () => {
+  const box = $("ti-result"), busy = on => { $("ti-busy").hidden = $("ti-stop").hidden = !on; $("ti-go").disabled = on; };
+  $("ti-error").textContent = ""; $("ti-text").textContent = "Startet …"; box.replaceChildren(); busy(true);
+  try {
+    const r = await side("tidy", { folder: $("ti-folder").value, tech: $("ti-tech").checked, dots: $("ti-dots").checked, online: $("ti-net").checked }, $("ti-bar"), $("ti-text"));
+    tidyList(r.files);
+  } catch (e) { $("ti-error").textContent = e.message; }
+  busy(false);
+});
+function tidyList(files) {
+  const box = $("ti-result"), good = files.filter(x => x.new), rest = files.filter(x => !x.new);
+  const rows = good.map(x => ({ x, on: h("input", { type: "checkbox", checked: !x.why, "aria-label": `Umbenennen: ${x.old}`, onchange: () => count() }), name: h("input", { type: "text", value: x.new, spellcheck: false, "aria-label": `Neuer Name für ${x.old}` }) }));
+  const go = h("button", { type: "button", className: "primary" }), said = h("p", { role: "status" });
+  const count = () => { const n = rows.filter(r => r.on.checked).length; go.textContent = n === 1 ? "Eine Datei umbenennen" : `${n} Dateien umbenennen`; go.disabled = !n; };
+  const all = on => { for (const r of rows) r.on.checked = on && !r.x.why; count(); };
+  go.addEventListener("click", async () => {
+    go.disabled = true;
+    try {
+      const r = await post("tidy_do", { files: rows.filter(r => r.on.checked).map(r => ({ path: r.x.path, new: r.name.value })) });
+      const back = h("button", { type: "button", onclick: async () => {
+        back.disabled = true;
+        try { const u = await post("tidy_do", { undo: r.batch }); box.replaceChildren(h("p", { role: "status" }, `${u.done} Datei(en) heißen wieder wie vorher.`), failed(u.failed)); }
+        catch (e) { $("ti-error").textContent = e.message; back.disabled = false; }
+      } }, "Alles rückgängig machen");
+      box.replaceChildren(h("p", { role: "status" }, `${r.done.length} Datei(en) umbenannt.`), failed(r.failed), r.done.length ? h("div", { className: "row" }, back) : "");
+    } catch (e) { said.textContent = e.message; go.disabled = false; }
+  });
+  const failed = xs => xs.length ? h("ul", { className: "lines" }, ...xs.map(([n, why]) => h("li", {}, h("span", { "data-own": "" }, n), h("div", { className: "soft" }, why)))) : "";
+  count();
+  box.replaceChildren(good.length ? h("div", { className: "row" }, go, h("button", { type: "button", className: "quiet", onclick: () => all(true) }, "Alle ankreuzen"), h("button", { type: "button", className: "quiet", onclick: () => all(false) }, "Keine"))
+    : h("p", {}, files.length ? "Zu keiner Datei fand sich ein eindeutiger Film." : "Hier gibt es nichts aufzuräumen."), said,
+  h("ul", { className: "tidy" }, ...rows.map(r => h("li", {}, r.on, h("p", { "data-own": "" }, r.x.old), r.name, r.x.why || r.x.source ? h("p", { className: "soft" }, r.x.why || r.x.source) : null))),
+  rest.length ? h("details", {}, h("summary", {}, `Ohne Vorschlag: ${rest.length}`), h("ul", { className: "lines" }, ...rest.map(x => h("li", {}, h("span", { "data-own": "" }, x.old), h("div", { className: "soft" }, x.why))))) : "");
+}
 const stockPairs = r => {
   const names = c => conf.langs.find(l => l[0] === c)?.[1] || c, open = r.pairs.filter(p => !p.done), done = r.pairs.filter(p => p.done);
   const card = p => {
     const use = h("button", { type: "button", className: "primary", disabled: !p.here || p.disc, onclick: attempt(async () => {
       lang.de = p.langs[0]; lang.en = p.langs[1] || lang.en; openMode("adapt"); await choose("en", p.ref); await choose("de", p.adj);
     }) }, "Übernehmen");
-    return h("li", {}, h("h3", {}, p.name), p.also.length ? h("p", { className: "soft" }, p.also.join(", ")) : "", h("p", {}, `${p.langs.map(names).join(" und ")}, Passung ${p.fit} %${p.sure ? "" : ", bitte prüfen"}${p.how === "Bild" ? ", am Bild erkannt" : ""}`),
+    return h("li", {}, h("h3", {}, p.name), p.also.length ? h("p", { className: "soft" }, p.also.join(", ")) : "", h("p", {}, `${p.langs.map(names).join(" und ")}, Passung ${p.fit} %${p.sure ? "" : ", bitte prüfen"}${p.how === "Bild" ? ", am Bild erkannt" : p.how === "IMDb" ? ", gleiche IMDb-Nummer, am Ton nicht zu erkennen" : ""}`),
       h("dl", {}, h("dt", {}, "Bild und Originalton"), h("dd", {}, p.ref, h("div", { className: "soft" }, p.ref_text)),
         h("dt", {}, `Ton in ${names(p.langs[0])}`), h("dd", {}, p.adj, h("div", { className: "soft" }, p.adj_text)),
         ...(p.more.length && !p.done ? [h("dt", {}, "Auch möglich"), h("dd", {}, ...p.more.map(x => h("div", {}, x)))] : []),
@@ -2243,6 +2330,7 @@ $("ui-theme").addEventListener("click", () => setTheme((document.documentElement
   drawGuide();
   setupRules();
   [$("mark-good").value, $("mark-weak").value] = conf.marks;
+  $("titles-auto").checked = conf.titles.auto; $("titles-imdb").checked = conf.titles.imdb; titlesSay(conf.titles);
   $("limit").value = conf.limit || 0; $("spot").checked = !!conf.spot;
   get("proof").then(r => { const t = r.items.filter(x => x.bad); if (t.length) banner("Im Prüfsatz fiel auf: " + t.map(x => x.text).join("; ")); }).catch(() => {});
   if (conf.spot_bad?.length) banner("Bei der letzten Stichprobe fiel auf: " + conf.spot_bad.join(" "));

@@ -231,7 +231,7 @@ class Prognose(Fall):
         self.assertEqual(f["worth"], "gut")
         self.assertIn("lohnt sich", forecast_text(f))
         self.assertIsNone(forecast(p[:5], 3600.0, 3592.0))
-        vage = forecast_text(dict(orig=424.8, extra=133.8, cuts=13, seen=0.283, share=0.0673, worth="mittel"))          # „Ein himmlischer Teufel“: 25 % wurden es
+        vage = forecast_text(dict(orig=424.8, extra=133.8, cuts=13, seen=0.283, share=0.0673, worth="mittel"))          # doppelt gedrehter Film 25 % wurden es
         self.assertIn("Zwischen 7 und 30 %", vage)
         self.assertIn("(9 %)", forecast_text(dict(orig=555.7, extra=20.1, cuts=49, seen=0.61, share=0.091, worth="mittel")))
         q = forecast([(t, 0.0 if t < 900 else -1500.0) for t in [*range(5, 900, 8), *range(2408, 3600, 8)]], 3600.0, 2100.0)
@@ -345,6 +345,27 @@ class TonUeberMinuten(Fall):
             self.assertEqual(bool(sure), want)
             if want:
                 self.assertAlmostEqual(sure[0]["d0"], 0.25, delta=0.002)
+
+    def test_grenze_sitzt_ein_paar_sekunden_falsch(self):
+        """Der Versatz wechselt bei 60 s, eingetragen ist 66 s. Ohne gemeinsamen Ton bleibt alles, ein Unterschied von 5 ms auch."""
+        from dubsync import refine as RF
+        rng, sr = np.random.default_rng(11), 8000
+        ref, other = (rng.normal(0, 0.1, 130 * sr).astype(np.float32) for _ in range(2))
+        dub = other * 0.5
+        for a, b, d in ((0, 60, 0.0), (60, 120, 0.4)):
+            dub[int((a + d) * sr):int((b + d) * sr)] += ref[a * sr:b * sr]
+        plan = lambda: [dict(start=a, end=b, d=d, d_fine=d, n_anchor=3, kind_in=k, chunks=[]) for a, b, d, k in ((0.0, 66.0, 0.0, None), (66.0, 120.0, 0.4, "soft"))]
+        res = dict(plan=plan())
+        self.assertAlmostEqual(RF._edges_by_sound(res, (ref, dub), lambda m: None), 6, delta=1.1)
+        self.assertEqual(len(res["plan"]), 2)
+        self.assertAlmostEqual(res["plan"][0]["end"], 60, delta=0.9)
+        self.assertEqual((res["plan"][0]["start"], res["plan"][1]["end"]), (0.0, 120.0))
+        res = dict(plan=plan())
+        self.assertEqual(RF._edges_by_sound(res, (ref, other), lambda m: None), 0)
+        self.assertEqual(res["plan"], plan())
+        near = [dict(p, start=p["start"] - (6 if p["start"] else 0), end=60.0 if p["end"] == 66 else p["end"], d_fine=p["d_fine"] + 0.005) for p in plan()]
+        res = dict(plan=[dict(p) for p in near])
+        self.assertEqual(RF._edges_by_sound(res, (ref, dub), lambda m: None), 0)
 
 
 if __name__ == "__main__":

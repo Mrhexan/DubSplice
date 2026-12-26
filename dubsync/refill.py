@@ -4,7 +4,7 @@ import os
 
 import numpy as np
 
-from . import edits as ED, store as ST
+from . import edits as ED, store as ST, tidyname as TN
 
 SIDE = 0.25             # s: so viel davor und danach, damit kein Wort angeschnitten wird
 
@@ -66,6 +66,8 @@ def job(path, places, changes=None):
         raise ValueError("Es ist keine Stelle gewählt.")
     with open(got[0], encoding="utf-8") as f:
         d = json.load(f)
+    for k in ("en_path", "de_path"):
+        d["job"][k] = TN.now(d["job"][k])
     lost = [os.path.basename(p) for p in (d["job"]["en_path"], d["job"]["de_path"]) if not os.path.exists(p)]
     if lost:
         raise ValueError("Diese Quelle ist nicht mehr da, wo sie war: " + ", ".join(lost))

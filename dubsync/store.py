@@ -48,6 +48,10 @@ def job_from(d, **more):
         if f.name in d:
             v = d[f.name]
             kw[f.name] = tuple(tuple(x) if isinstance(x, list) else x for x in v) if isinstance(f.default, tuple) and isinstance(v, list) else v
+    from . import tidyname as TN
+    for k in ("en_path", "de_path", "video_path"):          # inzwischen umbenannt?
+        if isinstance(kw.get(k), str):
+            kw[k] = TN.now(kw[k])
     return Job(**dict(kw, **more))
 
 

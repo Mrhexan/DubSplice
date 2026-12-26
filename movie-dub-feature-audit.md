@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (168) | 142 | 0 | 26 | – |
+| Teil M, als Nächstes (179) | 148 | 0 | 31 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 26 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 31 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -581,6 +581,17 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Was hat sich geändert? Zwei Durchläufe vergleichen, je Stelle alt und neu anhören | Implementiert | compare.py, Bereich Vergleichen, dubsync --compare | War schon da: Stelle für Stelle mit Hörproben und Urteil | hoch |
 | Knopf „Klingt falsch“ mit Auswahl: zu früh, zu spät, zu laut, Satz fehlt | Nicht implementiert | – | Rückmeldung bekommt Zeitpunkt und Messwerte. Neu aufgenommen am 26.12.2026 | mittel |
 | Lange Stücke ohne sichere Messung, etwa der Abspann: viele schwache Messungen stimmen ab | Implementiert | refine.py _vote_long; Test: tests/test_sync.py | An einem Film um 346 ms berichtigt, an 320 absichtlich falschen Stellen kein Fehlalarm | mittel |
+| Kürzel im Dateinamen erkennen, Film nachschlagen und sauber benennen | Implementiert | namesearch.py code_name, wikidata_search, titles.py best; Test: tests/test_namen.py | Nachgeschlagen wird nur, wenn eingeschaltet. Titel und Jahr oder Laufzeit müssen passen, sonst bleibt es beim Hinweis | hoch |
+| Originaldatei auf Wunsch umbenennen, mit Rückgängig | Implementiert | tidyname.py; Test: tests/test_namen.py | Nur einzelne Dateien und nur nach Klick. Untertitel kommen mit, Projekte finden die Datei weiter | hoch |
+| IMDb-Filmliste selbst laden und monatlich auffrischen | Implementiert | imdb.py update, begins, by_code; Test: tests/test_namen.py | Rund 760 MB, erst nach dem Einschalten, weil IMDb die Liste nur für private Nutzung erlaubt | hoch |
+| Fassungen über die IMDb-Nummer zusammenbringen | Implementiert | stock.py pairs, tidyname.py film_of; Test: tests/test_bestand.py | Gleiche Nummer und andere Sprache ergibt einen Vorschlag, auch bei sehr verschiedener Länge. Bestätigt ihn der Ton nicht, gilt er als unsicher | hoch |
+| Dateinamen eines ganzen Ordners aufräumen: Vorschläge ankreuzen, alles auf einmal zurücknehmen | Implementiert | tidyname.py scan, rename_all, undo_all; Test: tests/test_namen.py | Unklare Treffer und doppelte neue Namen sind nicht angekreuzt. Serienfolgen bleiben, wie sie sind | hoch |
+| Titel aus Vor- und Abspann lesen, wenn der Dateiname nichts verrät | Nicht implementiert | – | Regisseur und Darsteller machen den Treffer sicherer. Neu aufgenommen am 26.12.2026 | hoch |
+| Quelle am Bild erkennen (VHS, DVD, TV) und für den Namen vorschlagen | Nicht implementiert | – | Vorschlagen, nicht einfach eintragen. Neu aufgenommen am 26.12.2026 | mittel |
+| Schnittfassung in den Namen: Uncut, Extended oder gekürzt, aus Laufzeit und Vergleich | Nicht implementiert | – | Gleiche IMDb-Nummer heißt nicht gleicher Schnitt. Neu aufgenommen am 26.12.2026 | mittel |
+| Eigene Namensvorlage auch für Originaldateien | Nicht implementiert | – | Für fertige Filme gibt es Vorlagen schon. Neu aufgenommen am 26.12.2026 | mittel |
+| Vor dem Umbenennen warnen, wenn Name und Inhalt nicht passen, etwa bei der Sprache | Nicht implementiert | – | Mit kurzer Hörprobe, sie könnte auch eine fehlende Sprachangabe ergänzen. Neu aufgenommen am 26.12.2026 | mittel |
+| Schnittgrenzen dort setzen, wo der Versatz am Ton wirklich wechselt | Implementiert | refine.py _edges_by_sound; Test: tests/test_sync.py | An einem oft umgeschnittenen Film 96 statt 81 % der klaren Stellen auf 40 ms genau | hoch |
 
 ## Teil B: Bisheriger Katalog
 

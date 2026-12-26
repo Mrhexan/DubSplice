@@ -84,7 +84,7 @@ def main(argv=None):
         return proof_set(argv[1:])
     if argv and argv[0] == "--golden":
         return golden(argv[1:])
-    if argv and argv[0] in ("--stock-read", "--stock-list", "--stock-pairs", "--stock-forget", "--stock-versions", "--stock-news", "--stock-run", "--imdb-load", "--stock-advice", "--stock-hide", "--spot-check"):
+    if argv and argv[0] in ("--stock-read", "--stock-list", "--stock-pairs", "--stock-forget", "--stock-versions", "--stock-news", "--stock-run", "--imdb-load", "--imdb-get", "--stock-advice", "--stock-hide", "--spot-check"):
         return stock(argv[0], argv[1:])
     if argv and argv[0] in ("--archive", "--fit-matrix", "--same-films", "--catalog", "--check-tools", "--backup", "--restore-backup"):
         return archive(argv[0], argv[1:])
@@ -106,6 +106,8 @@ def main(argv=None):
         return service(argv[0], argv[1:])
     if argv and argv[0] == "--find-name":
         return find_name(argv[1:])
+    if argv and argv[0] in ("--tidy-name", "--tidy-folder", "--untidy-name"):
+        return tidy_name(argv[0], argv[1:])
     if argv and argv[0] == "--check-file":
         return check_file(argv[1:])
     ap = argparse.ArgumentParser(prog="dubsync", description="Deutsche Tonspur an englische Fassung anpassen")
@@ -336,6 +338,57 @@ def service(what, argv):
         files += [stem + y for y in ("_Debug.log", "_Bericht.html", ".dubsync.json")]
     print("Gespeichert: " + BR.make_zip(argv[0], "", None, files + learn.recent(5) + B.crash_logs(), names))
     return 0
+
+
+def tidy_name(what, argv):
+    """dubsync --tidy-name DATEI … [--partner DATEI] [--lang de] [--plain] [--spaces] [--do] – Originaldateien sauber benennen, ohne --do nur zeigen | --untidy-name DATEI (zurücknehmen) |
+    --tidy-folder ORDNER [--plain] [--spaces] [--offline] [--do] (alle Filme eines Ordners samt Unterordnern)"""
+    from . import tidyname as TN, titles as TT
+    try:
+        if what == "--untidy-name" and len(argv) == 1:
+            print("Heißt wieder: " + TN.undo(argv[0]))
+            return 0
+        if what == "--tidy-folder":
+            ap = argparse.ArgumentParser(prog="dubsync --tidy-folder")
+            ap.add_argument("folder")
+            ap.add_argument("--plain", action="store_true", help="ohne Auflösung, Ton und Codec")
+            ap.add_argument("--spaces", action="store_true", help="„Titel (Jahr) Angaben“ statt „Titel.Jahr.Angaben“")
+            ap.add_argument("--offline", action="store_true", help="nur die Filmliste auf diesem Rechner fragen")
+            ap.add_argument("--tmdb-key", default=os.environ.get("TMDB_KEY", ""))
+            ap.add_argument("--do", action="store_true", help="alle eindeutigen wirklich umbenennen")
+            a = ap.parse_args(argv)
+            xs = TN.scan(a.folder, a.tmdb_key, tech=not a.plain, dots=not a.spaces, online=not a.offline)
+            for x in xs:
+                print(f"{x['old']}\n   " + (f"→ {x['new']}  ({x['why'] or x['source']})" if x["new"] else x["why"]))
+            if a.do:
+                r = TN.rename_all([(x["path"], x["new"], x["film"]) for x in xs if x["new"] and not x["why"]])
+                print(f"{len(r['done'])} Datei(en) umbenannt.", *(f"{n}: {why}" for n, why in r["failed"]), sep="\n")
+            return 0
+        ap = argparse.ArgumentParser(prog="dubsync --tidy-name")
+        ap.add_argument("files", nargs="+")
+        ap.add_argument("--partner", default="", help="andere Fassung desselben Films, falls deren Name mehr verrät")
+        ap.add_argument("--lang", default="", help="Sprache des Tons, kommt in den Namen: de, en, fr …")
+        ap.add_argument("--tmdb-key", default=os.environ.get("TMDB_KEY", ""))
+        ap.add_argument("--plain", action="store_true", help="ohne Auflösung, Ton und Codec")
+        ap.add_argument("--spaces", action="store_true", help="„Titel (Jahr) Angaben“ statt „Titel.Jahr.Angaben“")
+        ap.add_argument("--do", action="store_true", help="wirklich umbenennen")
+        a, bad = ap.parse_args(argv), 0
+        for f in a.files:
+            c = TT.best(f, a.partner, ff.probe(f)["duration"], a.tmdb_key) if TN.can(f) else None
+            if c is None:
+                print(f"{f}\n   " + ("kein eindeutiger Film gefunden" if TN.can(f) else "keine einzelne Filmdatei"))
+                bad += 1
+                continue
+            new = TN.proposal(f, c.title, c.year, a.lang, not a.plain, dots=not a.spaces)
+            print(f"{f}\n   → {new}  ({c.source})")
+            if a.do:
+                TN.rename(f, new, film=dict(id=c.ids["IMDB"], title=c.title, year=c.year) if c.ids.get("IMDB") else None)
+        if not a.do and bad < len(a.files):
+            print("Mit --do wird umbenannt, --untidy-name nimmt es zurück.")
+        return 1 if bad else 0
+    except (ValueError, RuntimeError) as e:
+        print(e)
+        return 1
 
 
 def find_name(argv):
@@ -862,6 +915,7 @@ def stock(what, argv):
     --stock-run ZIELORDNER [de] [ZAHL] (alle sicheren Vorschläge nacheinander rechnen, höchstens ZAHL, mit Übersicht am Schluss) |
     --stock-advice missing|series|second|again [de] (Filme ohne diese Sprache, Lücken in Serien, zweite Fassung für Filme mit Lücken, wo sich Neurechnen lohnt) |
     --stock-hide PFAD done|no|show (Film als erledigt oder unerwünscht ausblenden, wieder zeigen) | --spot-check [ZAHL] (fertige Filme stichprobenartig auf Dateischäden prüfen) |
+    --imdb-get (IMDb-Filmliste laden und einlesen, rund 760 MB, nur für private Nutzung) |
     --imdb-load ORDNER (Titel aus title.basics.tsv.gz und title.akas.tsv.gz übernehmen, selbst zu laden von datasets.imdbws.com, nur für private Nutzung)"""
     from . import stock as ST
     last = []
@@ -882,6 +936,9 @@ def stock(what, argv):
         elif what == "--stock-pairs" and len([x for x in argv if x != "--eye"]) <= 1:
             lang = next((x for x in argv if x != "--eye"), "de")
             print("\n\n".join(map(ST.tell, ST.pairs(lang, say, "--eye" in argv))) or "Keine passenden Fassungen gefunden.")
+        elif what == "--imdb-get" and not argv:
+            from . import imdb
+            print(f"{imdb.update(say)} Filme übernommen.")
         elif what == "--imdb-load" and len(argv) == 1:
             from . import imdb
             print(f"{imdb.load(argv[0], say)} Filme übernommen. Die Listen in diesem Ordner werden nicht mehr gebraucht.")

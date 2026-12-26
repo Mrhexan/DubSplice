@@ -489,6 +489,10 @@ def pairs(lang="de", say=lambda f, t: None, eye=False):
         want = [(r, d) for d in dub for r in rest + [b for b in both if b is not d] if _lengths(r, d)]
         if len(want) > MANY:
             want = [(r, d) for r, d in want if not (r["year"] and d["year"]) or abs(int(r["year"]) - int(d["year"])) <= 2]
+        film = {x["sign"]: (_title(x) or {}).get("id") for x in fs}                # gleiche IMDb-Nummer: auch vergleichen, wenn die Längen weit auseinanderliegen
+        same = {(r["sign"], d["sign"]) for d in dub for r in rest if film[r["sign"]] and film[r["sign"]] == film[d["sign"]] and 0.6 < r["dur"] / d["dur"] < 1.6}
+        asked, by_sign = {(r["sign"], d["sign"]) for r, d in want}, {x["sign"]: x for x in fs}
+        want += [(by_sign[r], by_sign[d]) for r, d in sorted(same - asked)]
         old, got = _known(c), {}
         _measure(c, want, old, got, lambda f, t: say(0.9 * f, t))
         if eye:
@@ -508,10 +512,14 @@ def pairs(lang="de", say=lambda f, t: None, eye=False):
                 c.commit()
                 if v[0]:
                     got[k[:2]] = (*v, "Bild")
+    for k in same:                              # derselbe Film, am Ton aber nicht zu erkennen: vorschlagen, doch als unsicher
+        if got.get(k, (0,))[0] < MAYBE:
+            v = got.get(k, (0, 1, 1.0))
+            got[k] = (v[0], v[1], v[2], "IMDb")
     by = {x["sign"]: x for x in fs}
     out = []
     for d in dub:
-        hits = {r: v for (r, q), v in got.items() if q == d["sign"] and (v[0] >= MAYBE)}
+        hits = {r: v for (r, q), v in got.items() if q == d["sign"] and (v[0] >= MAYBE or v[3] == "IMDb")}
         refs = sorted((by[r] for r in hits if lang not in by[r]["langs"]), key=_rank, reverse=True)
         if not refs:
             continue
@@ -523,20 +531,24 @@ def pairs(lang="de", say=lambda f, t: None, eye=False):
         done = next((x for x in ready if _rank(x)[0] >= _rank(ref)[0]), None)
         titled = max((ref, d), key=lambda x: (bool(x["year"]) + (" " in x["title"]), len(x["title"])))
         known = _title(titled) or _title(d) or _title(ref)
-        out.append(dict(name=f"{known['title']} ({known['year']})" if known else name(titled), also=[t for t in dict.fromkeys((known["de"], known["orig"])) if t and t != known["title"]] if known else [], ref=ref["path"], adj=d["path"], ref_text=line(ref), adj_text=line(d), sure=hit >= SURE, how=how, hit=hit, n=n, tempo=round(tempo, 6),
+        out.append(dict(name=f"{known['title']} ({known['year']})" if known else name(titled), also=[t for t in dict.fromkeys((known["de"], known["orig"])) if t and t != known["title"]] if known else [], ref=ref["path"], adj=d["path"], ref_text=line(ref), adj_text=line(d), sure=hit >= SURE and how != "IMDb", how=how, hit=hit, n=n, tempo=round(tempo, 6),
                         fit=int(round(100 * (1 - np.exp(-(hit / n) / 0.12)))), warn=[f"{os.path.basename(x['path'])} ist {x['note']}" for x in (ref, d) if (x["note"] or "").startswith(DAMAGED)], langs=[lang, *[x for x in ref["langs"] if x != lang]], done=done["path"] if done else "",
                         here=os.path.exists(ref["path"]) and os.path.exists(d["path"]), more=[r["path"] for r in refs if r is not ref]))
     return sorted(out, key=lambda x: (bool(x["done"]), not x["sure"], not x["here"], -x["hit"]))
 
 
 def _title(x):
+    from . import tidyname as TN
+    k = TN.film_of(x["path"])                       # beim Umbenennen bestätigt, das zählt mehr als jede Suche
+    if k:
+        return IM.by_id(k["id"]) or dict(id=k["id"], title=k["title"], orig=k["title"], de=k["title"], year=k["year"], mins=None)
     return IM.lookup(x["title"], x["year"], x["dur"])
 
 
 def tell(p):
     """Ein Vorschlag als Text"""
     langs = " + ".join(TR.lang_name(x) for x in p["langs"])
-    out = [f"{p['name']}{' / ' + ' / '.join(p['also']) if p['also'] else ''}: {langs}, Passung {p['fit']} % ({p['hit']} von {p['n']} Stellen am {p['how']})" + ("" if p["sure"] else ", unsicher"),
+    out = [f"{p['name']}{' / ' + ' / '.join(p['also']) if p['also'] else ''}: {langs}, " + ("gleiche IMDb-Nummer, am Ton nicht zu erkennen" if p["how"] == "IMDb" else f"Passung {p['fit']} % ({p['hit']} von {p['n']} Stellen am {p['how']})") + ("" if p["sure"] else ", unsicher"),
            f"   Bild und Originalton: {p['ref']}", f"   {TR.lang_name(p['langs'][0])}: {p['adj']}"]
     out += [f"   Auch möglich: {x}" for x in p["more"]] + [f"   Achtung: {x}" for x in p["warn"]]
     if p["done"]:

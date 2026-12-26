@@ -619,6 +619,133 @@ def _vote_long(res, sound, log):
     return len(fixed)
 
 
+EDGE_HOP, EDGE_WIN, EDGE_NEAR = 0.5, 2.0, 15.0      # s: Raster, Messfenster und Umkreis, aus dem Versätze in Frage kommen
+EDGE_JUMP, EDGE_OWN = 18.0, 0.5     # Hürde für einen Wechsel, Vorteil des bisherigen Versatzes
+EDGE_FLOOR, EDGE_TOP = 5.0, 14.0    # so viel Güte ist Zufall, mehr als so viel zählt ein Fenster nicht
+EDGE_LEAST = 0.02                   # s: kleinere Unterschiede hört niemand, dort bleibt alles, wie es ist
+EDGE_PEAK = 15.0                    # ab hier gilt eine Messung über 4 s für sich allein
+
+
+def _edges_by_sound(res, sound, log):
+    """Wo genau wechselt der Versatz? Stücke liegen oft richtig, nur ihre Grenzen sitzen ein paar Sekunden falsch: Bild und Ton sind nicht an derselben
+    Stelle geschnitten. Für jede halbe Sekunde stehen die Versätze der Umgebung und deutliche eigene Messungen zur Wahl, gesucht ist die Folge, die am
+    besten zum Ton passt (Viterbi). Eine Gegenprobe an falschen Stellen schützt vor Zufall. -> Sekunden, die sich geändert haben"""
+    plan = res["plan"]
+    if len(plan) < 2 or any(p.get("reorder") for p in plan):
+        return 0.0
+    snd = LS._Sound(*sound)
+    A, B, D = (np.array([p[k] for p in plan], float) for k in ("start", "end", "d_fine"))
+    if np.any(A[1:] < B[:-1] - 1e-6):
+        return 0.0
+    T = np.arange(A[0] + EDGE_HOP / 2, B[-1], EDGE_HOP)
+    cur = np.clip(np.searchsorted(A, T, side="right") - 1, 0, len(plan) - 1)
+    inside = T < B[cur]
+
+    def peak(x):
+        t, d = x
+        c, l0 = snd.curve(t - 2, 4.0, d - 1.5, d + 1.5, 1.0)
+        c = np.convolve(c, np.ones(5), "same")
+        k = int(c.argmax())
+        return l0 + k / LS.SR, float(c[k] / (c.std() + 1e-9))
+    at = np.flatnonzero(inside)[::3]
+    with ThreadPoolExecutor(8) as ex:
+        found = [(T[i], d) for i, (d, z) in zip(at, ex.map(peak, [(T[i], D[cur[i]]) for i in at])) if z > EDGE_PEAK]
+        some = at[::3]
+        wrong = sum(z > EDGE_PEAK for off in (7.0, -11.0) for _, z in ex.map(peak, [(T[i], D[cur[i]] + off) for i in some])) / 2 * len(at) / max(1, len(some))
+    ff.dbg(f"[Schnittgrenzen] {len(found)} von {len(at)} Messungen deutlich, Gegenprobe {wrong:.0f}")
+    if len(found) < 0.1 * len(at) or len(found) < SOUND_TRUE * wrong:
+        return 0.0
+    ft, fd = np.array(found).T
+
+    def rate(i):
+        """[(Versatz, Güte)] für das Fenster um T[i]"""
+        t, own, ds = T[i], D[cur[i]], []
+        for d in [own, *D[(A < t + EDGE_NEAR) & (B > t - EDGE_NEAR)], *fd[np.abs(ft - t) < 6]]:
+            if abs(d - own) < 3 and all(abs(d - o) > 0.004 for o in ds):
+                ds.append(float(d))
+        c, l0 = snd.curve(t - EDGE_WIN / 2, EDGE_WIN, min(ds) - 0.3, max(ds) + 0.3, 1.0)
+        c = c / (1.4826 * np.median(np.abs(c)) + 1e-9) if np.any(c) else c
+        g = lambda k: float(c[max(0, k - 24):k + 25].max(initial=0.0))
+        return [(d, min(max(g(int(round((d - l0) * LS.SR))) - EDGE_FLOOR, 0.0), EDGE_TOP) + (EDGE_OWN if d == own else 0.0)) for d in ds]
+    with ThreadPoolExecutor(8) as ex:
+        rows = list(ex.map(lambda i: rate(i) if inside[i] else None, range(len(T))))
+    score, steps = {}, []
+    for row in rows:
+        if row is None:                         # hier läuft die Referenz, danach beginnt es von vorn
+            score = {}
+            steps.append(None)
+            continue
+        new, came, top = {}, {}, max(score, key=score.get) if score else None
+        for d, g in row:
+            same = next((o for o in score if abs(o - d) <= 0.004), None)
+            best, frm = (score[same], same) if same is not None else (-1e9, None)
+            if top is not None and score[top] - EDGE_JUMP > best:
+                best, frm = score[top] - EDGE_JUMP, top
+            new[d], came[d] = (best if score else 0.0) + g, frm
+        steps.append((new, came))
+        score = new
+    way, d = [None] * len(T), None
+    for i in range(len(T) - 1, -1, -1):
+        if steps[i] is None:
+            d = None
+            continue
+        new, came = steps[i]
+        d = d if d in new else max(new, key=new.get)
+        way[i], d = d, came[d]
+    # Eine Änderung braucht einen eigenen Beleg: eine deutliche Messung genau dort, und zusammen klar mehr Güte als bisher
+    good = [dict(r) if r else {} for r in rows]
+    i = 0
+    while i < len(T):
+        if way[i] is None or abs(way[i] - D[cur[i]]) <= 0.004:
+            i += 1
+            continue
+        j = i
+        while j < len(T) and way[j] is not None and abs(way[j] - way[i]) <= 0.004 and abs(way[j] - D[cur[j]]) > 0.004:
+            j += 1
+        proof = np.any((ft >= T[i] - 1) & (ft <= T[j - 1] + 1) & (np.abs(fd - way[i]) <= 0.01))
+        gain = sum(max((g for d, g in good[n].items() if abs(d - way[n]) <= 0.004), default=0.0) - good[n].get(float(D[cur[n]]), 0.0) for n in range(i, j))
+        for n in range(i, j):
+            if not proof or gain < EDGE_JUMP or abs(way[n] - D[cur[n]]) < EDGE_LEAST:
+                way[n] = float(D[cur[n]])
+        i = j
+    out, moved, far = [], 0.0, 0.0
+    for k, p in enumerate(plan):
+        idx = np.flatnonzero(inside & (cur == k))
+        parts = []
+        for i in idx:
+            if parts and abs(parts[-1][1] - way[i]) <= 0.004:
+                parts[-1][2] = T[i] + EDGE_HOP / 2
+            else:
+                parts.append([T[i] - EDGE_HOP / 2, way[i], T[i] + EDGE_HOP / 2])
+        if not parts:
+            out.append(p)
+            continue
+        cuts = [p["start"], *(min(max(_quiet_cut(res, v[0] - 0.3, v[0] + 0.3, u[1], v[1], v[0]), u[0] + 0.1), v[2] - 0.1) for u, v in zip(parts, parts[1:])), p["end"]]
+        for n, (_, d, _) in enumerate(parts):
+            q = dict(p, start=float(cuts[n]), end=float(cuts[n + 1]))
+            if abs(d - p["d_fine"]) > 0.004:
+                moved, far = moved + q["end"] - q["start"], max(far, abs(d - p["d_fine"]))
+                q.update(d_fine=d, by_picture=None, by_near=None, by_sound=True, n_anchor=max(1, int(((ft >= q["start"]) & (ft < q["end"])).sum())))
+            if n:
+                q.update(kind_in="soft", pure_in=True, err=None)
+            if n < len(parts) - 1:
+                q["bid_out"] = None
+            out.append(q)
+    if moved < 1:
+        return 0.0
+    # Nachbarn mit demselben Versatz zusammenlegen, sonst bliebe an jeder alten Grenze ein Schnitt
+    res["plan"] = keep = out[:1]
+    for p in out[1:]:
+        q = keep[-1]
+        if abs(p["start"] - q["end"]) < 1e-6 and abs(p["d_fine"] - q["d_fine"]) <= 0.004:
+            q["end"], q["bid_out"], q["n_anchor"] = p["end"], p.get("bid_out"), max(q.get("n_anchor") or 0, p.get("n_anchor") or 0)
+            q["chunks"] = [*(q.get("chunks") or []), *(p.get("chunks") or [])]
+        else:
+            keep.append(p)
+    log(f"Schnittgrenzen am Ton nachgeführt: {moved:.0f} s lagen beim Nachbarn oder daneben, um bis zu {far * 1000:.0f} ms. {len(plan)} Stücke wurden zu {len(keep)}.")
+    return moved
+
+
 LONG_WIN, LONG_HOP = 240.0, 60.0    # s: über so lange Stücke wird der Ton gemeinsam ausgewertet,
 LONG_FINE = 120.0, 30.0             # und wo es reicht, über kürzere: Der Versatz kann sich alle paar Minuten ändern
 LONG_REACH = 0.45                   # s: Suchbereich um den Versatz, der an der Stelle bisher gilt

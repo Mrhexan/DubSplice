@@ -1,6 +1,7 @@
 """Hilfsfunktionen rund um ffmpeg/ffprobe: Programme finden, Dateien untersuchen,
 Ton sequentiell als float32-PCM lesen."""
 import functools
+import gc
 import json
 import os
 import shutil
@@ -217,8 +218,10 @@ def kill(p):
 
 def remove_tree(path):
     """Zwischenordner löschen. Windows gibt eine Datei manchmal erst kurz nach dem Ende eines Programms frei (auch der Virenscanner schaut hinein)."""
-    for wait in (0, 0.2, 0.5, 1, 2):
+    for wait in (0, 0.2, 0.5, 1, 2, 4):
         time.sleep(wait)
+        if wait:
+            gc.collect()                        # eine Datei, die nach einem Abbruch noch in einer Fehlerkette hängt, gilt unter Windows als offen
         shutil.rmtree(path, ignore_errors=True)
         if not os.path.isdir(path) or sys.platform != "win32":
             return

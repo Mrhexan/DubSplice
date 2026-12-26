@@ -294,7 +294,7 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Sind sich die Bilder trotz passenden Tons zu unähnlich (Mitte unter 0,82, bei allen anderen Filmen über 0,86), wird jedes Sprechstück einzeln gesetzt (`takes.py`). Whisper rechnet aus, wie wahrscheinlich eine Zeile des Originals die Übersetzung des Tonstücks ist. Es zählt nur, was Nachbarsätze bestätigen, und das Ergebnis gilt nur, wenn deutlich mehr Sätze richtig liegen als vorher.
 - **Gemessen wird ehrlich:** Ein Satz, der beim Setzen geholfen hat, liegt natürlich richtig. Deshalb prüft jede Hälfte der Sätze die andere. Im ersten echten Film stieg die Quote so von 26 auf 58 %, der Dub Doctor gab 68 statt 45 Punkte, und statt 118 fehlten noch 9 Sprechstücke, die meisten davon aus einer Szene, die es nur auf Deutsch gibt.
 - **Preis:** Drei bis vier Minuten mehr, nur bei solchen Filmen. Die Referenz muss Englisch sein oder englische Untertitel haben, denn Whisper übersetzt nur dorthin. Lippengenau kann es nicht werden: Es sind andere Aufnahmen.
-- **Nachtrag 26.12.2026:** Bei „Ein himmlischer Teufel“ erkannte nicht einmal das Bild die Szenen wieder. Das Zeichen dafür: In beiden Fassungen bleibt mehr als 15 % übrig. Dann zählt neben den Sätzen auch, wie viel Film eine Zuordnung bekommt. Gemessen an zurückgehaltenen Sätzen 33 statt 27 % auf eine halbe Sekunde, zugeordnet 85 statt 75 % des Films.
+- **Nachtrag 26.12.2026:** Bei einem doppelt gedrehten Film erkannte nicht einmal das Bild die Szenen wieder. Das Zeichen dafür: In beiden Fassungen bleibt mehr als 15 % übrig. Dann zählt neben den Sätzen auch, wie viel Film eine Zuordnung bekommt. Gemessen an zurückgehaltenen Sätzen 33 statt 27 % auf eine halbe Sekunde, zugeordnet 85 statt 75 % des Films.
 
 ### 49. Browser und Kommandozeile statt Programmfenster
 25.12.2026
@@ -492,6 +492,20 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Der Abspann eines Films lag 0,35 s daneben. Jede einzelne Messung dort war zu schwach, um zu zählen.
 - **Entscheidung:** Ab 40 s Länge stimmen Fenster von 8 s ab. Landet mindestens die Hälfte innerhalb von 60 ms beim selben Versatz, gilt er.
 - **Beleg:** 14 von 19 Fenstern waren sich einig. An 320 absichtlich falschen Stellen kam nie eine Mehrheit zustande.
+
+### 83. Filmtitel nachschlagen und Originaldateien umbenennen: nur auf Wunsch
+26.12.2026
+- **Lage:** Aufnahmen heißen oft nur nach einem Kürzel aus Wortanfängen und Jahr. Der fertige Film bekam dann denselben unbrauchbaren Namen.
+- **Entscheidung:** DubSplice erkennt solche Kürzel, nutzt das Jahr daraus und nimmt den Namen der anderen Fassung. Nachschlagen muss man einschalten. Zuerst zählt die IMDb-Liste auf dem Rechner, dann Wikidata und Wikipedia. Übernommen wird ein Titel nur, wenn auch Jahr oder Laufzeit passen und kein zweiter Film in Frage kommt.
+- **Originaldateien:** Umbenannt wird nur per Klick, mit sichtbarem altem und neuem Namen. Ein Protokoll macht es rückgängig und lässt alte Projekte die Datei weiter finden.
+- **IMDb:** Die Liste ist nur für private, nicht kommerzielle Nutzung erlaubt. Deshalb liefert DubSplice sie nicht mit und lädt sie erst nach dem Einschalten.
+
+### 84. Schnittgrenzen nach dem Ton
+26.12.2026
+- **Lage:** Nach allen Kontrollen stimmte der Versatz der Stücke, aber viele Grenzen saßen ein paar Sekunden falsch. Bild und Ton einer Fassung sind nicht immer an derselben Stelle geschnitten.
+- **Entscheidung:** Für jede halbe Sekunde stehen die Versätze der Umgebung und deutliche eigene Messungen zur Wahl. Gewählt wird die Folge, die am besten zum Ton passt. Eine Änderung braucht eine deutliche Messung genau dort und mindestens 20 ms Unterschied.
+- **Schutz:** Eine Gegenprobe an falschen Stellen muss mindestens achtmal seltener anschlagen. Bei doppelt gedrehten Filmen bleibt die Stufe aus.
+- **Preis:** Etwa eine halbe Minute je Film.
 
 ## Bewusst nicht gebaut
 

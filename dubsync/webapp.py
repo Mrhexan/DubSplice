@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, flutter as FL, getff as GF, getgpu as GG, gapsubs as GS, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, ocr as OC, output as O, packets as PK, parts as PA, proofset as PS, quality as QL, release as RL, refill as RF, repair as RP, restore as RS, shelf as SH, signs as SG, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, flutter as FL, getff as GF, getgpu as GG, gapsubs as GS, handoff as HO, imdb as IM, namesearch as N, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, ocr as OC, output as O, packets as PK, parts as PA, proofset as PS, quality as QL, release as RL, refill as RF, repair as RP, restore as RS, shelf as SH, signs as SG, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, tips as TP, tidyname as TN, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -577,7 +577,7 @@ class Queue:
         while not self.closing:
             time.sleep(every)
             try:
-                self.spot_due() or self.proof_due()
+                self.spot_due() or self.imdb_due() or self.proof_due()
             except Problem:
                 pass                        # gerade beschäftigt, beim nächsten Mal wieder
 
@@ -893,6 +893,106 @@ class Queue:
                         items=[dict(level=DG.NAMES[x["level"]], title=x["title"], cause=x["cause"], advice=x["advice"], places=x["places"], **{k: x[k] for k in ("id", "state", "note")}) for x in IS.annotate(p, r["items"])])
         self._side_start("Dub Doctor", run)
 
+    def set_titles(self, q):
+        """what: imdb (Liste laden und aktuell halten) oder auto (Titel zu Kürzeln von selbst nachschlagen)"""
+        what, on, p = q.get("what"), bool(q.get("on")), _data_file("browser_einstellungen.json")
+        if what not in ("imdb", "auto"):
+            raise Problem("Diese Einstellung gibt es nicht.")
+        _write_json(p, dict(_read_json(p), **{f"titles_{what}": on}))
+        if what == "imdb" and on and not IM.ready():
+            self.imdb_start()
+            return dict(started=True, **IM.state())
+        return dict(started=False, **IM.state())
+
+    def imdb_start(self):
+        def run(P):
+            try:
+                return dict(text=f"{IM.update(P)} Filme übernommen.", bad=[])
+            except (ValueError, RuntimeError) as e:
+                raise D.DvdError(str(e)) from None
+        self._side_start("Filmtitel", run)
+
+    def imdb_due(self, now=None):
+        """Einmal im Monat auffrischen, wenn eingeschaltet und gerade nichts zu tun ist"""
+        d, s = _read_json(_data_file("browser_einstellungen.json")), IM.state()
+        if not d.get("titles_imdb") or self.busy() or self.side and self.side["running"] or any(j["status"] == "wartet" for j in self.jobs):
+            return False
+        if s["ready"] and (now or time.time()) - s["time"] < IM.OLD or (now or time.time()) - float(d.get("titles_try") or 0) < 86400:
+            return False
+        _write_json(_data_file("browser_einstellungen.json"), dict(d, titles_try=now or time.time()))       # höchstens ein Versuch am Tag
+        self.imdb_start()
+        return True
+
+    def _used(self):
+        """Dateien, die ein Auftrag noch braucht"""
+        with self.lock:
+            return [p for j in self.jobs if j["status"] in ("wartet", "läuft", "gemerkt") for p in (j["_job"].en_path, j["_job"].de_path, j["_job"].video_path) if p]
+
+    def name_auto(self, q):
+        """Zu einem Kürzel im Dateinamen den Filmtitel nennen. Nachgeschlagen wird nur, wenn der Nutzer das eingeschaltet hat."""
+        en, de = str(q.get("en_path") or ""), str(q.get("de_path") or "")
+        code = next((os.path.basename(p) for p in (de, en) if p and N.code_name(p)), None)
+        if not code:
+            return dict(code=None)
+        if not _read_json(_data_file("browser_einstellungen.json")).get("titles_auto"):
+            return dict(code=code)
+        try:
+            c = TT.best(en, de, inspect(en)["duration"], _keys().get("tmdb", ""))
+        except (OSError, ValueError) as e:
+            ff.dbg(f"[Name] {e}")
+            c = None
+        if c is None:
+            return dict(code=code, tried=True)
+        self.titles = dict(hits=[c], parsed=TT.guess(en, de))
+        return dict(self.name_pick(dict(q, i=0)), code=code, label=c.label(), source=c.source)
+
+    def rename_plan(self, q):
+        """Vorschläge für die Originaldateien zum gewählten Titel"""
+        c, _ = self._title(q)
+        out = []
+        for key in ("de", "en"):
+            p = str(q.get(key + "_path") or "")
+            if TN.can(p):
+                out.append(dict(key=key, path=p, old=os.path.basename(p), new=TN.proposal(p, c.title, c.year, q.get(key + "_lang") or "", q.get("tech") != "false", int(q.get(key + "_track") or 0), q.get("dots") != "false")))
+        return dict(files=[x for x in out if x["old"] != x["new"]])
+
+    def tidy_start(self, q):
+        """Einen Ordner durchsehen und Namen vorschlagen. Gefragt wird im Netz nur, wenn der Nutzer das hier ankreuzt."""
+        folder = os.path.abspath(os.path.expanduser(str(q.get("folder") or "").strip()))
+        if not str(q.get("folder") or "").strip() or not os.path.isdir(folder):
+            raise Problem("Wähle zuerst einen Ordner.")
+        if not q.get("online") and not IM.ready():
+            raise Problem("Ohne Internet braucht DubSplice die Filmliste von IMDb. Sie lässt sich unter „Einstellungen“ laden.")
+
+        def run(P):
+            try:
+                self.tidy = {x["path"]: x for x in TN.scan(folder, _keys().get("tmdb", ""), P, bool(q.get("tech", True)), bool(q.get("dots", True)), bool(q.get("online")))}
+            except TN.NameError_ as e:
+                raise D.DvdError(str(e)) from None
+            return dict(files=list(self.tidy.values()))
+        self._side_start("Namen vorschlagen", run)
+
+    def tidy_do(self, q):
+        """Die angekreuzten umbenennen, oder einen ganzen Durchgang zurücknehmen"""
+        if q.get("undo"):
+            return TN.undo_all(str(q["undo"]), self._used())
+        known = getattr(self, "tidy", None) or {}
+        rows = [(str(x.get("path")), str(x.get("new") or ""), known[x["path"]]["film"]) for x in q.get("files") or [] if x.get("path") in known]
+        if not rows:
+            raise Problem("Kreuze mindestens eine Datei an.")
+        return TN.rename_all(rows, self._used())
+
+    def rename(self, q):
+        film = None
+        if not q.get("undo"):
+            c, _ = self._title(q)
+            film = dict(id=c.ids.get("IMDB"), title=c.title, year=c.year) if c.ids.get("IMDB") else None
+        try:
+            p = TN.undo(q.get("path"), self._used()) if q.get("undo") else TN.rename(str(q.get("path") or ""), str(q.get("new") or ""), self._used(), film)
+        except (TN.NameError_, TypeError) as e:
+            raise Problem(str(e)) from None
+        return inspect(p)
+
     def name_find(self, q):
         """Titel suchen. Die Treffer bleiben hier, der Browser bekommt nur ihre Nummern."""
         p = TT.guess(q.get("en_path"), q.get("de_path"))
@@ -900,7 +1000,13 @@ class Queue:
         kind = q.get("kind") if q.get("kind") in ("movie", "tv") else None if q.get("q") else "tv" if p["code"] else "movie"
         if not text:
             raise Problem("Gib einen Titel ein.")
-        hits, notes = TT.search(text, int(year) if year.isdigit() else None, kind, _keys().get("tmdb", ""))
+        y = int(year) if year.isdigit() else None
+        code = bool(N.code_name(text))
+        here = TT.offline(q.get("en_path"), q.get("de_path"), query="" if code else text, year=y) if kind != "tv" else []
+        hits, notes = ([], []) if code else TT.search(text, y, kind, _keys().get("tmdb", ""))
+        if code and not here:
+            notes = ["„" + text + "“ ist ein Kürzel. Gib den Titel ein" + ("." if IM.ready() else ", oder lade unter „Einstellungen“ die Filmtitel von IMDb, dann findet DubSplice ihn oft auch so.")]
+        hits = here + hits
         self.titles = dict(hits=hits, parsed=p)
         return dict(q=text, year=year, kind=kind or "", notes=notes, hits=[dict(label=c.label(), source=c.source, kind=c.kind) for c in hits[:24]])
 
@@ -2345,7 +2451,7 @@ def config():
         problem = str(e)
     return dict(version=VERSION, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
-                hours=_hours(saved.get("hours")), marks=DO.limits(), limit=saved.get("limit") or 0, spot=bool(saved.get("spot")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
+                hours=_hours(saved.get("hours")), marks=DO.limits(), limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto"))), spot=bool(saved.get("spot")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
                              audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history())
 
 
@@ -2833,6 +2939,12 @@ ROUTES = {
     ("POST", "choose"): lambda s, q: s.queue.choose(q["check"], q["key"]),
     ("POST", "accept"): lambda s, q: s.queue.accept(q.get("said"), q.get("chapters")),
     ("POST", "open"): _open,
+    ("GET", "name_auto"): lambda s, q: s.queue.name_auto(q),
+    ("GET", "rename_plan"): lambda s, q: s.queue.rename_plan(q),
+    ("POST", "tidy"): lambda s, q: s.queue.tidy_start(q),
+    ("POST", "tidy_do"): lambda s, q: s.queue.tidy_do(q),
+    ("POST", "rename"): lambda s, q: s.queue.rename(q),
+    ("POST", "titles"): lambda s, q: s.queue.set_titles(q),
     ("GET", "name_find"): lambda s, q: s.queue.name_find(q),
     ("GET", "name_episodes"): lambda s, q: s.queue.name_episodes(q),
     ("GET", "name_pick"): lambda s, q: s.queue.name_pick(q),

@@ -235,11 +235,28 @@ REC_RX = re.compile(r"(?i)(\d{1,2}[._-]\d{1,2}[._-]\d{2,4}|\d{2}[._-]\d{2}[._ -]
                     r"\.mpg\.|_tvoon_|\bhq\b\.avi|^\d+$|^(video|film|aufnahme|rec|track|title|vts)[ _.-]*[a-z]?\d*$)")
 
 
+CODE_RX = re.compile(r"(?:[A-ZÄÖÜ][a-zäöüß]{0,4}[-_]?){1,4}(\d{2})((?:[-_]?[A-ZÄÖÜ][a-zäöüß]{0,4}){0,4})")
+
+
+def code_name(name):
+    """Kürzel statt Titel, wie „Di89Wo“ oder „UndeGra93“: Anfänge der Wörter und das Jahr. -> (Anfänge davor, Jahr, Anfänge danach) oder None"""
+    base = re.split(r"[. ]", re.sub(r"\.[A-Za-z0-9]{2,4}$", "", os.path.basename(name or "")))[0]
+    m = CODE_RX.fullmatch(base)
+    if not m:
+        return None
+    split = lambda t: [w for x in re.split(r"[-_]", t) for w in re.split(r"(?=[A-Z\xc4\xd6\xdc])", x) if w]
+    a, b = split(base[:m.start(1)]), split(m.group(2))
+    if len(a) + len(b) < 2:                     # „Area51“ ist ein Titel
+        return None
+    y = int(m.group(1))
+    return a, (1900 if y >= 25 else 2000) + y, b
+
+
 def usable_title(name):
     """Taugt der Dateiname als Titel-Quelle? (Nicht bei Rekorder-Namen wie
     „MythBusters_14.03.10_20-15_dmax_60_TVOON_DE.mpg.HQ.avi“ oder „title_t00.mkv“.)"""
     base = re.sub(r"\.[A-Za-z0-9]{2,4}$", "", os.path.basename(name or ""))
-    if not base or REC_RX.search(base):
+    if not base or REC_RX.search(base) or code_name(name):
         return False
     p = parse_release(base)
     return len(re.findall(r"[^\W\d_]", p["title"] + p["ep_title"])) >= 3 or bool(p["code"])
@@ -252,6 +269,9 @@ def merge_parsed(ref_name, adj_name="", groups=None):
     pr = parse_release(os.path.basename(ref_name or ""), groups)
     pa = parse_release(os.path.basename(adj_name), groups) if adj_name and usable_title(adj_name) else None
     m = dict(pr)
+    code = code_name(adj_name) or code_name(ref_name)
+    if code and not m["year"]:
+        m["year"] = code[1]
     m["ep_ref"] = pr["ep_title"]          # Folgentitel der Referenz (oft englisch) – nur zum Suchen
     if pa:
         title, ep = pa["title"], pa["ep_title"]
@@ -281,6 +301,9 @@ def default_base(ref_name, adj_name=""):
     und Datei stammen von dort. Taugt der Name der anzupassenden Datei nicht, bleibt der Referenz-Name."""
     ref_base = os.path.splitext(os.path.basename(ref_name or ""))[0]
     if not adj_name or not usable_title(adj_name):
+        code = code_name(adj_name)
+        if code and not code_name(ref_name) and not parse_release(ref_base)["year"] and " " in ref_base:
+            return (ref_base.title() if ref_base.islower() else ref_base) + f" ({code[1]})"
         return ref_base
     m, pr, pa = merge_parsed(ref_name, adj_name)
     code = (m["code"] or "").upper()
@@ -585,6 +608,37 @@ def wiki_search(lang, query, kind=None):
         title = re.sub(r"\s*\((?:[^)]*)\)$", "", t)
         out.append(Candidate(f"Wikipedia {lang.upper()}", title, _year(t) or _year(snip), k, t, {},
                              f"https://{lang}.wikipedia.org/wiki/{urllib.parse.quote(t.replace(' ', '_'))}"))
+    return out
+
+
+FILM_CLASSES = {"Q11424", "Q506240", "Q24862", "Q202866", "Q24856", "Q226730", "Q130232", "Q157443", "Q188473", "Q200092", "Q959790", "Q93204", "Q20650540", "Q18011172"}
+
+
+def wikidata_search(query):
+    """Filme bei Wikidata: auch zu halben Titeln, mit Jahr, Laufzeit und Kennungen. Der deutsche Titel gilt, wenn es einen gibt."""
+    api = lambda **p: _get_json("https://www.wikidata.org/w/api.php?" + urllib.parse.urlencode(dict(p, format="json", formatversion=2)))
+    ids = []
+    for lang in ("de", "en"):
+        ids += [x["id"] for x in api(action="wbsearchentities", search=query, language=lang, uselang=lang, type="item", limit=8).get("search") or []]
+    ids = list(dict.fromkeys(ids))[:14]
+    if not ids:
+        return []
+    got, out = api(action="wbgetentities", ids="|".join(ids), props="labels|claims|descriptions", languages="de|en").get("entities") or {}, []
+    for i in ids:
+        x = got.get(i) or {}
+        val = lambda p, x=x: [((c.get("mainsnak") or {}).get("datavalue") or {}).get("value") for c in (x.get("claims") or {}).get(p) or []]
+        kinds = {v.get("id") for v in val("P31") if isinstance(v, dict)}
+        if not kinds & FILM_CLASSES and not re.search(r"(?i)\bfilm\b", ((x.get("descriptions") or {}).get("en") or {}).get("value", "")) or kinds & {"Q5", "Q5398426"}:
+            continue
+        name = {k: v["value"] for k, v in (x.get("labels") or {}).items()}
+        title = name.get("de") or name.get("en")
+        if not title:
+            continue
+        years = [int(m[1]) for v in val("P577") if isinstance(v, dict) and (m := re.match(r"\+(\d{4})", v.get("time", "")))]
+        mins = next((float(v["amount"]) for v in val("P2047") if isinstance(v, dict) and str(v.get("unit", "")).endswith("Q7727")), None)
+        orig = next((v["text"] for v in val("P1476") if isinstance(v, dict) and v.get("text")), name.get("en") or title)
+        known = {k: v[0] for k, v in (("IMDB", val("P345")), ("TMDB", val("P4947"))) if v and isinstance(v[0], str)}
+        out.append(Candidate("Wikidata", re.sub(r"\s*\((?:Film|\d{4}|film).*\)$", "", title), min(years) if years else None, "movie", i, known, f"https://www.wikidata.org/wiki/{i}", dict(mins=mins, orig=orig)))
     return out
 
 

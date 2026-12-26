@@ -341,7 +341,7 @@ def forecast(points, E_dur, G_dur):
 
 
 VAGUE, UNSEEN = 0.45, 0.35      # unter diesem belegten Anteil ist die Prognose unsicher; so viel vom Rest kann im schlechten Fall im Original bleiben
-# Gemessen: „Ein himmlischer Teufel“, 28 % belegt, vorhergesagt 7 %, geworden sind es 25 %
+# Gemessen: doppelt gedrehter Film, 28 % belegt, vorhergesagt 7 %, geworden sind es 25 %
 
 
 def forecast_text(f, other="der anzupassenden Fassung"):

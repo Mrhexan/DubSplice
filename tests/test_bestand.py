@@ -61,6 +61,20 @@ class Bestand(Fall):
         self.assertEqual(S.forget(self.path("a")), 3)
         self.assertEqual(S.pairs("de"), [])
 
+    def test_gleiche_imdb_nummer(self):
+        """Kein gemeinsamer Ton und viel kürzer, aber laut Nummer derselbe Film: ein Vorschlag, aber ein unsicherer."""
+        self.movie("a", "Some.Movie.1990.mkv", film(5)[0], "eng")
+        self.movie("b", "Ganz.anders.mkv", film(6)[1][:110 * SR], "ger")
+        S.read([self.path("a"), self.path("b")], langs=False)
+        self.assertEqual(S.pairs("de"), [])
+        tell = lambda same: lambda x: dict(id="tt1" if same or "Some" in x["path"] else "tt2", title="Some Movie", orig="Some Movie", de="Ganz anders", year=1990)
+        with mock.patch.object(S, "_title", tell(True)):
+            p, = S.pairs("de")
+        self.assertEqual((p["how"], p["sure"], p["name"]), ("IMDb", False, "Some Movie (1990)"))
+        self.assertIn("gleiche IMDb-Nummer", S.tell(p))
+        with mock.patch.object(S, "_title", tell(False)):
+            self.assertEqual(S.pairs("de"), [])
+
     def test_schon_fertig(self):
         en, de = film(5)
         self.movie("a", "Film.1990.mkv", en, "eng")

@@ -267,6 +267,9 @@ pre { background: var(--sheet); border-radius: 4px; padding: 1rem; margin: 0; ma
 .sentences > li { border-top: 1px solid var(--line); padding-top: .7rem; display: grid; gap: .45rem; }
 .sentences dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .2rem .9rem; } .sentences dt { color: var(--soft); } .sentences dd { margin: 0; }
 .sentences .early > .row:first-child span, .sentences .late > .row:first-child span, .sentences .missing > .row:first-child span { background: var(--sig); color: #0a0a0a; padding: 0 .4rem; }
+.tidy { list-style: none; margin: 1rem 0; padding: 0; }
+.tidy li { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: .3rem .75rem; align-items: center; padding: .7rem 0; border-top: 1px solid var(--line); }
+.tidy li > :not(input:first-child) { grid-column: 2; } .tidy p { margin: 0; overflow-wrap: anywhere; } .tidy input[type=text] { width: 100%; }
 .tl-wrap { position: relative; }
 .ticks { position: relative; height: 1.7rem; border-top: 1px solid var(--edge); font-size: .8125rem; font-variant-numeric: tabular-nums; overflow: hidden; }
 .ticks span { position: absolute; top: 0; padding: .3rem 0 0 .35rem; border-left: 1px solid var(--ink); height: 1.4rem; line-height: 1.2; white-space: nowrap; }
