@@ -233,61 +233,64 @@
   </section>
 
   <section class="program">
-    <div class="card"><h2>DubSplice</h2>
-      <p id="version"></p>
-      <div class="row"><button type="button" id="update">Nach neuer Version suchen</button><button type="button" id="selftest">Selbsttest</button><button type="button" id="bugreport">Fehlerbericht speichern</button><button id="quit" type="button">DubSplice beenden</button></div>
-      <div id="st-busy" role="status" hidden><p id="st-text"></p><progress id="st-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
-      <div id="program-text" class="lines" role="status"></div>
-      <p class="soft">Der Fehlerbericht enthält das Protokoll und den Bericht des letzten Auftrags, aber keinen Benutzernamen, keine Ordner und keine Schlüssel. Filmnamen stehen darin.</p>
-    </div>
-    <div id="cudabox" class="card" hidden><h2>NVIDIA-Grafikkarte nutzen</h2>
-      <p class="soft">Die Spracherkennung läuft damit um ein Vielfaches schneller. Geladen werden Bibliotheken von NVIDIA, es gilt deren Lizenz. Danach belegen sie rund 2 GB im Ordner von DubSplice.</p>
-      <div class="row"><button type="button" id="cu-get">NVIDIA-Unterstützung laden</button><button type="button" id="cu-stop" hidden>Abbrechen</button><span id="cu-text" role="status"></span></div>
-      <progress id="cu-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress>
-    </div>
-    <div id="keybox" class="card"><h2>Schlüssel für Übersetzung und Namenssuche</h2>
-      <p class="soft">Beide sind freiwillig und bleiben auf diesem Rechner. Mit einem DeepL-Schlüssel werden automatische Untertitel besser übersetzt.</p>
-      <div class="grid"><label>DeepL<span class="with-button"><input type="password" id="key-deepl" autocomplete="off"><button type="button" id="save-deepl">Speichern</button></span></label>
-        <label>TMDB<span class="with-button"><input type="password" id="key-tmdb" autocomplete="off"><button type="button" id="save-tmdb">Speichern</button></span></label></div>
-      <p id="key-text" class="soft" role="status"></p>
-    </div>
-    <div id="serverbox" class="card"><h2>Medienserver Bescheid geben</h2>
-      <p class="soft">Nach jedem fertigen Film liest der Server seine Mediathek neu ein. Der Schlüssel bleibt auf diesem Rechner. Eine eigene Adresse bekommt Dateiname, Ampel und Dauer als JSON.</p>
-      <div class="grid three"><label>Server <select id="sv-kind"><option value="jellyfin">Jellyfin</option><option value="emby">Emby</option><option value="plex">Plex</option><option value="webhook">Eigene Adresse (Webhook)</option><option value="ntfy">Handy über ntfy</option></select></label>
-        <label>Adresse<input type="text" id="sv-url" spellcheck="false" placeholder="http://192.168.1.10:8096"></label>
-        <label>Schlüssel (API-Key)<input type="password" id="sv-token" autocomplete="off"></label></div>
-      <div class="row"><button type="button" id="sv-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="sv-drop" hidden>Eintrag löschen</button><span id="sv-text" role="status"></span></div>
-    </div>
-
-    <div id="notifybox" class="card"><h2>Benachrichtigungen</h2>
-      <div class="checks"><label><input type="checkbox" id="notify"> Im Browser melden, wenn ein Film fertig ist, ein Fehler auftritt oder eine Entscheidung wartet</label></div>
-      <p id="notify-text" class="soft" role="status"></p>
-    </div>
-
-    <div id="gentlebox" class="card"><h2>Rücksicht auf andere Programme</h2>
-      <div class="checks"><label><input type="checkbox" id="gentle"> Nur die halben Kerne und niedrige Priorität verwenden. Dauert länger, der Rechner bleibt flüssig</label></div>
-      <div class="row hours"><label><input type="checkbox" id="hours"> Neue Aufträge nur beginnen zwischen</label> <input type="number" id="hours-from" min="0" max="23" value="23" aria-label="von (Stunde)"> und <input type="number" id="hours-to" min="0" max="23" value="7" aria-label="bis (Stunde)"> Uhr</div>
-      <p id="hours-text" class="soft" role="status"></p>
-      <div class="row"><label class="row">Einen Auftrag anhalten, wenn er länger rechnet als <input type="number" id="limit" min="0" max="48" step="0.5" value="0"> Stunden</label><span class="soft">0 heißt: keine Grenze</span></div>
-      <div class="checks"><label><input type="checkbox" id="spot"> Einmal am Tag drei fertige Filme auf Dateischäden prüfen, wenn sonst nichts läuft</label></div>
-    </div>
-
-    <div id="proofbox" class="card"><h2>Prüfsatz</h2>
-      <p class="soft">Schwierige Filme, die DubSplice nach jeder Änderung am Programm nachrechnet, nachts oder in deiner Rechenzeit. Wird einer schlechter, erfährst du es hier. An den Filmen ändert sich nichts. Aufnehmen lässt sich ein Film unter „Fertig“.</p>
-      <ul id="proof-list" class="notes"></ul>
-      <div class="row"><button type="button" id="proof-go">Jetzt nachrechnen</button><button type="button" id="proof-stop" hidden>Abbrechen</button><span id="proof-text" role="status"></span></div>
-      <progress id="proof-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress>
-    </div>
-
-    <div id="markbox" class="card"><h2>Noten des Dub Doctors</h2>
-      <div class="row"><label class="row">Gut ab <input type="number" id="mark-good" min="2" max="99"></label><label class="row">Schwach unter <input type="number" id="mark-weak" min="1" max="98"></label><span class="soft">Üblich sind 78 und 60. Die Punkte selbst ändern sich nicht.</span></div>
-    </div>
-
-    <div id="cachebox" class="card"><h2>Gespeicherte Messungen</h2>
-      <p class="soft">DubSplice hebt Messwerte bereits gelesener Filme auf, damit ein zweiter Lauf schneller geht. Kein Ton, kein Bild, keine Namen. Das Älteste wird von selbst gelöscht.</p>
-      <div class="row"><span id="cache-size"></span><button type="button" class="quiet" id="cache-clear">Messungen löschen</button></div>
-    </div>
-
+    <section class="topic" aria-labelledby="pg-app"><h2 id="pg-app">Version und Hilfe</h2>
+      <div>
+        <div class="set"><div><h3>DubSplice</h3><p class="soft" id="version"></p></div>
+          <div><button type="button" id="update">Nach neuer Version suchen</button></div></div>
+        <div class="set"><div><h3>Selbsttest</h3><p class="soft">Rechnet einen künstlichen Film und prüft, ob alles richtig eingerichtet ist.</p></div>
+          <div><button type="button" id="selftest">Selbsttest</button></div></div>
+        <div class="set"><div><h3>Fehlerbericht</h3><p class="soft">Enthält das Protokoll und den Bericht des letzten Auftrags, aber keinen Benutzernamen, keine Ordner und keine Schlüssel. Filmnamen stehen darin.</p></div>
+          <div><button type="button" id="bugreport">Fehlerbericht speichern</button></div></div>
+        <div id="st-busy" role="status" hidden><p id="st-text"></p><progress id="st-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
+        <div id="program-text" class="lines" role="status"></div>
+      </div>
+    </section>
+    <section class="topic" aria-labelledby="pg-calc"><h2 id="pg-calc">Rechenzeit</h2>
+      <div>
+        <div class="set" id="gentlebox"><div><h3>Andere Programme vorlassen</h3><p class="soft">Nur die halben Kerne und niedrige Priorität. Dauert länger, der Rechner bleibt flüssig.</p></div>
+          <div><label class="switch"><input type="checkbox" id="gentle"> Einschalten</label></div></div>
+        <div class="set"><div><h3>Nur zu bestimmten Zeiten</h3><p class="soft">Neue Aufträge beginnen nur in dieser Zeit. Ein laufender rechnet zu Ende.</p></div>
+          <div><div class="row hours"><label><input type="checkbox" id="hours"> Zwischen</label> <input type="number" id="hours-from" min="0" max="23" value="23" aria-label="von (Stunde)"> und <input type="number" id="hours-to" min="0" max="23" value="7" aria-label="bis (Stunde)"> Uhr</div><p id="hours-text" class="soft" role="status"></p></div></div>
+        <div class="set"><div><h3>Höchstdauer je Auftrag</h3><p class="soft">Rechnet einer länger, hält DubSplice ihn an. 0 heißt: keine Grenze.</p></div>
+          <div><label class="row"><input type="number" id="limit" min="0" max="48" step="0.5" value="0" aria-label="Höchstdauer in Stunden"> Stunden</label></div></div>
+        <div class="set" id="cudabox" hidden><div><h3>NVIDIA-Grafikkarte nutzen</h3><p class="soft">Die Spracherkennung läuft damit um ein Vielfaches schneller. Geladen werden Bibliotheken von NVIDIA, es gilt deren Lizenz. Danach belegen sie rund 2 GB im Ordner von DubSplice.</p></div>
+          <div><div class="row"><button type="button" id="cu-get">NVIDIA-Unterstützung laden</button><button type="button" id="cu-stop" hidden>Abbrechen</button></div><span id="cu-text" class="soft" role="status"></span><progress id="cu-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress></div></div>
+      </div>
+    </section>
+    <section class="topic" aria-labelledby="pg-tell"><h2 id="pg-tell">Bescheid geben</h2>
+      <div>
+        <div class="set" id="notifybox"><div><h3>Im Browser</h3><p class="soft">Meldet, wenn ein Film fertig ist, ein Fehler auftritt oder eine Entscheidung wartet.</p></div>
+          <div><label class="switch"><input type="checkbox" id="notify"> Einschalten</label><p id="notify-text" class="soft" role="status"></p></div></div>
+        <div class="set" id="serverbox"><div><h3>Medienserver oder Handy</h3><p class="soft">Nach jedem fertigen Film liest der Server seine Mediathek neu ein. Der Schlüssel bleibt auf diesem Rechner. Eine eigene Adresse bekommt Dateiname, Ampel und Dauer als JSON.</p></div>
+          <div><label class="field">Server <select id="sv-kind"><option value="jellyfin">Jellyfin</option><option value="emby">Emby</option><option value="plex">Plex</option><option value="webhook">Eigene Adresse (Webhook)</option><option value="ntfy">Handy über ntfy</option></select></label><label class="field">Adresse<input type="text" id="sv-url" spellcheck="false" placeholder="http://192.168.1.10:8096"></label><label class="field">Schlüssel (API-Key)<input type="password" id="sv-token" autocomplete="off"></label><div class="row"><button type="button" id="sv-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="sv-drop" hidden>Eintrag löschen</button></div><span id="sv-text" role="status"></span></div></div>
+      </div>
+    </section>
+    <section class="topic" aria-labelledby="pg-check"><h2 id="pg-check">Qualität überwachen</h2>
+      <div>
+        <div class="set" id="proofbox"><div><h3>Prüfsatz</h3><p class="soft">Schwierige Filme, die DubSplice nach jeder Änderung am Programm nachrechnet, nachts oder in deiner Rechenzeit. Wird einer schlechter, erfährst du es hier. An den Filmen ändert sich nichts. Aufnehmen lässt sich ein Film unter „Fertig“.</p></div>
+          <div><ul id="proof-list" class="notes"></ul><div class="row"><button type="button" id="proof-go">Jetzt nachrechnen</button><button type="button" id="proof-stop" hidden>Abbrechen</button><span id="proof-text" role="status"></span></div><progress id="proof-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress></div></div>
+        <div class="set"><div><h3>Dateischäden früh bemerken</h3><p class="soft">Einmal am Tag drei fertige Filme prüfen, wenn sonst nichts läuft.</p></div>
+          <div><label class="switch"><input type="checkbox" id="spot"> Einschalten</label></div></div>
+        <div class="set" id="markbox"><div><h3>Noten des Dub Doctors</h3><p class="soft">Üblich sind 78 und 60. Die Punkte selbst ändern sich nicht.</p></div>
+          <div><div class="row"><label class="row">Gut ab <input type="number" id="mark-good" min="2" max="99"></label><label class="row">Schwach unter <input type="number" id="mark-weak" min="1" max="98"></label></div></div></div>
+      </div>
+    </section>
+    <section class="topic" aria-labelledby="pg-keys"><h2 id="pg-keys">Zugänge</h2>
+      <div>
+        <div class="set" id="keybox"><div><h3>DeepL</h3><p class="soft">Freiwillig. Übersetzt automatische Untertitel besser. Der Schlüssel bleibt auf diesem Rechner.</p></div>
+          <div><span class="with-button"><input type="password" id="key-deepl" autocomplete="off" aria-label="Schlüssel für DeepL"><button type="button" id="save-deepl">Speichern</button></span></div></div>
+        <div class="set"><div><h3>TMDB</h3><p class="soft">Freiwillig. Macht die Namenssuche genauer. Der Schlüssel bleibt auf diesem Rechner.</p></div>
+          <div><span class="with-button"><input type="password" id="key-tmdb" autocomplete="off" aria-label="Schlüssel für TMDB"><button type="button" id="save-tmdb">Speichern</button></span><p id="key-text" class="soft" role="status"></p></div></div>
+      </div>
+    </section>
+    <section class="topic" aria-labelledby="pg-disk"><h2 id="pg-disk">Speicher und Beenden</h2>
+      <div>
+        <div class="set" id="cachebox"><div><h3>Gespeicherte Messungen</h3><p class="soft">DubSplice hebt Messwerte bereits gelesener Filme auf, damit ein zweiter Lauf schneller geht. Kein Ton, kein Bild, keine Namen. Das Älteste wird von selbst gelöscht.</p></div>
+          <div><div class="row"><span id="cache-size"></span><button type="button" id="cache-clear">Messungen löschen</button></div></div></div>
+        <div class="set"><div><h3>DubSplice beenden</h3><p class="soft">Ein laufender Auftrag wird abgebrochen, vorher fragt DubSplice nach.</p></div>
+          <div><button id="quit" type="button">DubSplice beenden</button></div></div>
+      </div>
+    </section>
   </section>
 
   <section class="versus">
