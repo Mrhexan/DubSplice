@@ -315,6 +315,13 @@ def picture(x):
     return (f"{x['height']}p {codec}" if x["height"] else "kein Bild") + (" (DVD)" if x["codec"] == "mpeg2video" and not x["rate"] else "")
 
 
+def film(path):
+    """Ein Film des Bestands oder None"""
+    with _open() as c:
+        r = c.execute("select path, dur, title, year from films where path = ?", (path,)).fetchone()
+    return dict(r) if r else None
+
+
 def search(words=""):
     """Bestand durchsuchen, auch abgezogene Festplatten: [dict(path, text, here)]"""
     ws = words.lower().split()
@@ -567,7 +574,8 @@ def versions(say=lambda f, t: None):
     Rückgabe: [dict(name, films=[dict(path, text, best=[…], warn, here)], tips=[Text])], nur Filme mit mindestens zwei verschiedenen Dateien"""
     words = lambda x: LI._words(x["title"])
     with _open() as c:
-        everything = _films(c, True)
+        # was vom angeschlossenen Ort verschwunden ist, zählt nicht mehr mit; abgezogene Festplatten schon
+        everything = [x for x in _films(c, True) if os.path.exists(x["path"]) or not os.path.isdir(x["place"])]
         fs = _unique(everything)
         want, old, got = [], _known(c), {}
         for i, a in enumerate(fs):
@@ -626,7 +634,11 @@ def versions(say=lambda f, t: None):
                 tips.append(f"{os.path.basename(x['path'])} ist {x['note']}." + (f" Besser: {sharp['path']}" if sharp is not x else ""))
         named = max(g, key=lambda x: (bool(x["year"]) + (" " in x["title"]), len(x["title"])))
         copies = lambda x: [y["path"] for y in everything if y["sign"] == x["sign"] and y["path"] != x["path"]]
-        out.append(dict(name=name(named), tips=tips, films=[dict(path=x["path"], text=line(x), best=best[x["sign"]], here=os.path.exists(x["path"]), copies=copies(x)) for x in sorted(g, key=_rank, reverse=True)]))
+        wins = lambda x: [k for k, w in (("long", "am längsten"), ("picture", "bestes Bild"), ("sound", "bester Ton")) if any(b.startswith(w) for b in best[x["sign"]])]
+        out.append(dict(name=name(named), tips=tips, films=[dict(path=x["path"], text=line(x), best=best[x["sign"]], wins=wins(x), here=os.path.exists(x["path"]), copies=copies(x), dur=x["dur"] or 0, same_speed=pal[x["sign"]] or 0,
+                                                                picture=picture(x), rate=x["rate"] or 0, size=x["size"] or 0, bad=(x["note"] or "").startswith(DAMAGED),
+                                                                sound=[dict(lang=TR.lang_name(a["lang"]) if a["lang"] else "unbekannt", ch={1: "Mono", 2: "Stereo", 6: "5.1", 8: "7.1"}.get(a["channels"], "")) for a in x["audio"]])
+                                                           for x in sorted(g, key=_rank, reverse=True)]))
     return sorted(out, key=lambda g: (not g["tips"], g["name"].lower()))
 
 

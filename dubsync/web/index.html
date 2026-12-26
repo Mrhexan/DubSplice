@@ -37,6 +37,7 @@
       <div class="findings">
         <div id="more-box" hidden><ul id="more"></ul><div class="row"><button type="button" class="quiet" id="more-add">Noch eine Fassung hinzufügen</button><span class="soft">Füllt der Reihe nach, was dann noch fehlt.</span></div></div>
         <div class="row" id="project"></div>
+        <div id="film-known" hidden></div>
         <div class="row" id="facts" hidden><p id="compare"></p><ul id="film-notes" class="notes" aria-live="polite"></ul>
           <button type="button" class="quiet" id="pair">Ist das derselbe Film?</button>
           <button type="button" class="quiet" id="straighten" title="Für Aufnahmen, die mal zu schnell und mal zu langsam laufen">Schwankt das Tempo?</button>
@@ -216,7 +217,7 @@
       <ul id="jobs"></ul>
     </div>
     <div class="stack">
-      <h2>Fertig</h2>
+      <div class="row"><h2>Fertig</h2><button type="button" class="quiet" id="past-adopt" title="Nimmt fertige Filme auf, neben denen noch ihre Projektdatei liegt">Ordner aufnehmen</button><span id="past-adopted" class="soft" role="status"></span></div>
       <p id="past-empty" class="soft">Noch kein fertiger Film. Wähle unter „Neuer Film“ zwei Fassungen und starte.</p>
       <div class="row" id="past-tools" hidden><label class="row">Suchen <input type="search" id="past-q" placeholder="Titel, Quelle oder Notiz"></label>
         <label class="row">Ordnen <select id="past-by"><option value="time">Neueste zuerst</option><option value="low">Schwächste Note zuerst</option><option value="high">Beste Note zuerst</option><option value="name">Nach Titel</option></select></label>

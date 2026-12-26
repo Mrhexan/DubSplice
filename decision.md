@@ -536,6 +536,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Die Rubriken folgen dem Ablauf: Abgleich, Ton, Sprache und Untertitel, Spuren, Datei. Jede ist mit Zwischentiteln nach Thema gegliedert. Was nur zusammen mit einer anderen Einstellung wirkt, steht eingerückt darunter und erscheint erst mit ihr.
 - **Folge:** Namen und Wirkung der Einstellungen sind gleich geblieben, Profile gelten weiter.
 
+### 90. Der Zugangsschlüssel übersteht einen Neustart
+26.12.2026
+- **Lage:** Jeder Start machte einen neuen Schlüssel. Offene Seiten und Lesezeichen zeigten danach nur „Kein Zugriff“.
+- **Entscheidung:** Der Schlüssel liegt im Einstellungsordner, nur für den eigenen Benutzer lesbar, und wird alle drei Monate erneuert. Der Browser merkt ihn sich für die Adresse statt für einen Tab. Offene Seiten verbinden sich nach einem Neustart selbst wieder.
+- **Abwägung:** Ein Schlüssel gilt damit länger. Erreichbar ist DubSplice weiter nur vom eigenen Rechner, und fremde Webseiten kommen nicht an ihn heran.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

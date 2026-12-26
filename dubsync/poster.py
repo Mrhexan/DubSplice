@@ -9,19 +9,19 @@ import subprocess
 import time
 import urllib.request
 
-from . import branding as B, ff, namesearch as N, tidyname as TN, titles as TT
+from . import branding as B, ff, imdb as IM, namesearch as N, tidyname as TN, titles as TT
 
-IMAGES = "https://image.tmdb.org/t/p/w342"
+IMAGES = "https://image.tmdb.org/t/p/w500"
 AGAIN = 30 * 86400      # s: nach so langer Zeit wird noch einmal gefragt, wenn nichts da war
 MOST = 400              # so viele Bilder bleiben
 
 
 def _file(film, end):
-    return os.path.join(B.data_dir(), "plakate", hashlib.sha1(os.path.normcase(os.path.abspath(film)).encode()).hexdigest()[:16] + end)
+    return os.path.join(B.data_dir(), "plakate", hashlib.sha1((os.path.normcase(os.path.abspath(film)) + "|groß").encode()).hexdigest()[:16] + end)
 
 
 def _jpeg(args, first=""):
-    p = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", *args, "-frames:v", "1", "-vf", first + "scale='trunc(oh*dar/2)*2':360", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4", "pipe:1"],
+    p = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", *args, "-frames:v", "1", "-vf", first + "scale='trunc(oh*dar/2)*2':'min(720,ih)'", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4", "pipe:1"],
                        capture_output=True, check=False, timeout=60, **ff._POPEN_KW)
     return p.stdout or None
 
@@ -51,9 +51,12 @@ def film_id(entry, key="", ask=False):
         x = TN.film_of(p) if p else None
         if x:
             return x["id"]
+        c = TT.known(p) if p else None
+        if c and c.ids.get("IMDB"):
+            return c.ids["IMDB"]
     if not ask:
         return None
-    c = TT.best(entry["output"], job.get("de_path") or "", entry.get("dur"), key)
+    c = TT.which(entry["output"], job.get("de_path") or "", entry.get("dur"), key)
     return c.ids.get("IMDB") if c else None
 
 
@@ -61,6 +64,27 @@ def from_tmdb(imdb, key):
     """Plakat als JPEG oder None, wenn TMDB keines hat"""
     d = N._tmdb(key, f"/find/{imdb}", external_source="imdb_id", language="de-DE")
     path = next((x["poster_path"] for k in ("movie_results", "tv_results") for x in d.get(k) or [] if x.get("poster_path")), None)
+    return _load(path)
+
+
+def by_title(names, key):
+    """Plakat über den Titel, wenn TMDB genau einen Film genau so nennt. Für Filme ohne IMDb-Nummer oder ohne Jahr im Namen."""
+    for name in dict.fromkeys(n for n in names if n):
+        p = TT.guess(name)
+        text, same = (p["title"] or "").strip(" [(-_"), lambda t: bool(t) and IM.norm(t) == IM.norm(text)
+        if not text or p["code"] or N.code_name(text):
+            continue
+        hits = N._tmdb(key, "/search/movie", query=text, language="de-DE").get("results") or []
+        year = lambda x: int(str(x.get("release_date") or "")[:4] or 0)
+        got = [x for x in hits if (same(x.get("title")) or same(x.get("original_title"))) and (not p["year"] or year(x) == p["year"])]
+        if not got and p["year"]:           # TMDB sucht auch in weiteren Titeln: im selben Jahr nur einer, oder überhaupt nur einer und höchstens ein Jahr daneben
+            got = [x for x in hits if year(x) == p["year"]] or [x for x in hits if len(hits) == 1 and abs(year(x) - p["year"]) == 1]
+        if len(got) == 1:
+            return _load(got[0].get("poster_path"))
+    return None
+
+
+def _load(path):
     if not path or not path.startswith("/"):
         return None
     from .download import open_url
@@ -69,8 +93,15 @@ def from_tmdb(imdb, key):
     return x if x[:2] == b"\xff\xd8" else None
 
 
-def picture(entry, key="", online=False, ask=False):
+def picture(entry, key="", online=False, ask=False, stills=True):
     """JPEG zu einem Eintrag des Verlaufs oder None"""
+    try:
+        return _picture(entry, key, online, ask, stills)
+    except subprocess.TimeoutExpired:           # Rechner ausgelastet oder Festplatte im Schlaf: beim nächsten Mal wieder
+        return None
+
+
+def _picture(entry, key, online, ask, stills):
     film, kept, none = entry["output"], _file(entry["output"], ".jpg"), _file(entry["output"], ".keins")
     if os.path.isfile(kept):
         with open(kept, "rb") as f:
@@ -80,21 +111,23 @@ def picture(entry, key="", online=False, ask=False):
         try:
             i = film_id(entry, key, ask)
             x = from_tmdb(i, key) if i else None
+            if x is None and ask:
+                x = by_title((film, entry.get("ref")), key)
         except (OSError, ValueError, KeyError) as e:         # kein Netz, falscher Schlüssel: beim nächsten Mal wieder
             ff.dbg(f"[Plakat] {type(e).__name__}")
-            return still(entry)
+            return still(entry) if stills else None
         if x is None:
             os.makedirs(os.path.dirname(none), exist_ok=True)
             with open(none, "w", encoding="utf-8"):
                 pass
     if x is None:
-        return still(entry)                                    # nicht aufheben: Ein Plakat kann später dazukommen
+        return still(entry) if stills else None                                    # nicht aufheben: Ein Plakat kann später dazukommen
     os.makedirs(os.path.dirname(kept), exist_ok=True)
     with open(kept + ".neu", "wb") as f:
         f.write(x)
     os.replace(kept + ".neu", kept)
     d = os.path.dirname(kept)
-    old = sorted((p for n in os.listdir(d) if n.endswith(".jpg") and (p := os.path.join(d, n))), key=os.path.getmtime)
+    old = sorted((p for n in os.listdir(d) if n.endswith((".jpg", ".still")) and (p := os.path.join(d, n))), key=os.path.getmtime)
     for p in old[:-MOST]:
         os.remove(p)
     return x

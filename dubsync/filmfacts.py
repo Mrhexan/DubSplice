@@ -43,7 +43,7 @@ def details(imdb, key):
 
 def about(ref, adj, secs, key="", online=False):
     """dict(title, year, lang, mins, source) zum Film hinter diesen Dateien oder None, wenn er nicht sicher zu bestimmen ist"""
-    c = TT.best(ref, adj, secs, key, online)
+    c = TT.which(ref, adj, secs, key, online)
     if c is None:
         return None
     out = dict(title=c.title, year=c.year, lang=c.extra.get("lang"), mins=c.extra.get("mins"), source=c.source)

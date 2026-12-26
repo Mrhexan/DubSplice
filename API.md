@@ -6,7 +6,7 @@ Die Browser-Oberfläche spricht mit DubSplice über eine kleine HTTP-Schnittstel
 
 ## Anmelden
 
-Läuft DubSplice im Browser, steht im Einstellungsordner die Datei `browser.json` mit `port` und `key`. Der Schlüssel gilt bis zum Beenden und gehört in jede Anfrage:
+Läuft DubSplice im Browser, steht im Einstellungsordner die Datei `browser.json` mit `port` und `key`. Der Schlüssel wird alle drei Monate erneuert und gehört in jede Anfrage:
 
 ```python
 import json, os, urllib.request

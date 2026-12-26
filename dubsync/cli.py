@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sys
+import time
 import zipfile
 
 from . import dvd, ff, output as O, release as RL
@@ -78,6 +79,8 @@ def main(argv=None):
         return long_cut(argv[1:])
     if argv and argv[0] == "--cut-report":
         return cut_report(argv[1:])
+    if argv and argv[0] == "--adopt":
+        return adopt(argv[1:])
     if argv and argv[0] == "--join":
         return join(argv[1:])
     if argv and argv[0] == "--proof-set":
@@ -273,7 +276,7 @@ def main(argv=None):
             job = CL.make(job, safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path), CL.parse(a.clip))
         except ValueError as e:
             ap.exit(2, f"{e}\n")
-    last = [-1]
+    last, began = [-1], time.time()
 
     def prog(d):
         p = int(d["overall"] * 100)
@@ -296,10 +299,34 @@ def main(argv=None):
         except (RuntimeError, OSError, ValueError) as e:
             tell("error", text=ff.anon(str(e)).splitlines()[0])
             return 1
+        _remember(job, r, began)
         tell("finished", output=r["output"], light=(r.get("ampel") or ("", ""))[0], summary=(r.get("ampel") or ("", ""))[1], points=(r.get("grade") or {}).get("total"))
         return r
     r = run_job(job, print, prog, debug=(lambda m: print(m, file=sys.stderr)) if a.debug else None)
+    _remember(job, r, began)
     return r
+
+
+def _remember(job, r, began):
+    """Fertige Filme stehen auch im Browser unter „Fertig“"""
+    from . import store as ST
+    if not r:
+        return
+    try:
+        ST.add_history(job, r, time.time() - began)
+    except (OSError, KeyError, ValueError) as e:
+        ff.dbg(f"[Verlauf] {e}")
+
+
+def adopt(argv):
+    """--adopt ORDNER: fertige Filme samt Projektdatei unter „Fertig“ aufnehmen"""
+    from . import store as ST
+    if len(argv) != 1 or not os.path.isdir(argv[0]):
+        print("Aufruf: dubsync --adopt ORDNER", file=sys.stderr)
+        return 2
+    got = ST.adopt(argv[0])
+    print("\n".join(got) + ("\n" if got else "") + (f"{len(got)} Filme aufgenommen." if len(got) != 1 else "Ein Film aufgenommen."))
+    return 0
 
 
 def _ids(items, ap):

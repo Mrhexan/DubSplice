@@ -144,7 +144,8 @@ class Namen(Fall):
             self.assertEqual(PO.picture(e, "schluessel", False), pic)
         with open(self.path("s.jpg"), "wb") as g:
             g.write(pic)
-        self.assertAlmostEqual(PO.ff.probe(self.path("s.jpg"))["video"][0]["width"] / 360, 160 / 120, delta=0.05)
+        v = PO.ff.probe(self.path("s.jpg"))["video"][0]
+        self.assertAlmostEqual(v["width"] / v["height"], 160 / 120, delta=0.05)
         with mock.patch.object(PO, "from_tmdb", lambda i, key: asked.append((i, key))):
             PO.picture(e, "schluessel", True), PO.picture(e, "schluessel", True)     # nichts gefunden: erst nach einem Monat wieder
         self.assertEqual(asked, [("tt0098508", "schluessel")])
@@ -158,6 +159,51 @@ class Namen(Fall):
         self.assertEqual(x[:2], b"\xff\xd8")
         with mock.patch.object(N, "_tmdb", return_value=dict(movie_results=[dict(poster_path=None)], tv_results=[])):
             self.assertIsNone(PO.from_tmdb("tt1", "k"))
+        hit = lambda t, y, p="/a.jpg": dict(title=t, release_date=f"{y}-01-01", poster_path=p)
+        with mock.patch.object(PO, "_load", lambda p: p):                           # über den Titel: nur wenn genau ein Film genau so heißt
+            with mock.patch.object(N, "_tmdb", return_value=dict(results=[hit("Das Tal der Wölfe", 1990), hit("Das Tal der Wölfe 2", 1994)])):
+                self.assertEqual(PO.by_title(["Das Tal der Wölfe [ ENGLISH.mkv"], "k"), "/a.jpg")
+                self.assertIsNone(PO.by_title(["Das.Tal.der.Woelfe.1985.mkv", "Anderes Tal.mkv"], "k"))
+            with mock.patch.object(N, "_tmdb", return_value=dict(results=[hit("Das Tal", 1990), hit("Das Tal", 1994)])):
+                self.assertIsNone(PO.by_title(["Das Tal.mkv"], "k"))
+            with mock.patch.object(N, "_tmdb", return_value=dict(results=[hit("Ganz anders", 1990), hit("Noch anders", 1970)])):      # unter einem anderen Titel geführt
+                self.assertEqual(PO.by_title(["Das Tal (1990).mkv"], "k"), "/a.jpg")
+                self.assertIsNone(PO.by_title(["Das Tal (1971).mkv"], "k"))
+
+    def test_einmal_erkannt(self):
+        """Steht fest, welcher Film eine Datei ist, wird nicht noch einmal gesucht, auch nicht nach dem Verschieben. Was der Nutzer wählt, gilt."""
+        a, b = self.path("a.mkv"), self.path("b.avi")
+        for p, n in ((a, 5), (b, 7)):
+            with open(p, "wb") as f:
+                f.write(b"x" * n)
+        c = N.Candidate("TMDB", "Das Tal", 1990, "movie", 1, {"IMDB": "tt0000001"}, "", dict(mins=90))
+        with mock.patch.object(TT, "best", return_value=c) as ask:
+            self.assertEqual(TT.which(a, b).title, "Das Tal")
+            os.makedirs(self.path("neu"))
+            os.rename(b, self.path("neu", "b.avi"))
+            x = TT.which("", self.path("neu", "b.avi"))
+        self.assertEqual((x.year, x.ids, x.extra["mins"], ask.call_count), (1990, {"IMDB": "tt0000001"}, 90, 1))
+        TT.remember(N.Candidate("TMDB", "Anderes Tal", 1991, "movie", 2, {"IMDB": "tt0000002"}), a)
+        self.assertEqual(TT.known(a).title, "Anderes Tal")
+        self.assertIsNone(TT.known(self.path("fehlt.mkv")))
+
+    def test_fertige_filme_aufnehmen(self):
+        """Ein Ordner mit fertigen Filmen kommt in den Verlauf, aber nur, was noch seinen Film hat, und nur einmal."""
+        import json
+        from dubsync import store as ST
+        d = self.path("Fertig", "Film (1990)")
+        os.makedirs(d)
+        p = dict(job=dict(en_path="/x/bild.mkv", de_path="/x/ton.avi", ref_lang="en", adj_lang="de"), E_dur=100.0, segs=[dict(src="de", a=0.0, b=60.0), dict(src="de", a=60.0, b=100.0)], warns=["Hinweis"], ampel=["gelb", "Bitte prüfen"])
+        for n in ("Film (1990).mkv", "Allein (1991).txt"):
+            open(os.path.join(d, n), "wb").close()
+        for n in ("Film (1990)", "Allein (1991)"):
+            with open(os.path.join(d, n + ".dubsync.json"), "w", encoding="utf-8") as f:
+                json.dump(p, f)
+        with mock.patch.dict(os.environ, APPDATA=self.path("daten")):
+            self.assertEqual(ST.adopt(self.path("Fertig")), ["Film (1990)"])
+            self.assertEqual(ST.adopt(self.path("Fertig")), [])
+            e, = ST.history()
+        self.assertEqual((e["light"], e["adj"], e["there"], e["has_project"], e["segs"]), ("gelb", "ton.avi", True, True, [dict(src="de", a=0.0, b=100.0)]))
 
     def test_schluessel_pruefen(self):
         """Gut, abgelehnt oder nicht erreichbar: Jeder Fall bekommt einen eigenen Satz. Der Schlüssel selbst steht in keiner Antwort."""

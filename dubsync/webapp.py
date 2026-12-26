@@ -406,7 +406,8 @@ class Queue:
             p = self.pending
             return dict(jobs=[self._view(j) for j in self.jobs], ends=self._ends(), busy=self.busy(), paused=ff.CANCEL.paused, watch=self.watch_view(), hours=self.hours, resting=not self.in_hours(),
                         pending={k: v for k, v in p.items() if not k.startswith("_")} if p else None,
-                        log=[t for n, t in self.log if n > since], log_no=self.n_log, tips=len(TP.pending()))
+                        log=[t for n, t in self.log if n > since], log_no=self.n_log, tips=len(TP.pending()),
+                        side=dict(what=self.side["what"], progress=self.side["progress"]) if self.side and self.side["running"] else None)
 
     def _ends(self):
         """Geschätzte Fertig-Zeit der laufenden und wartenden Aufträge: {Nummer: Unixzeit}. Nur mit Erfahrung und solange nichts auf den Benutzer wartet."""
@@ -855,7 +856,7 @@ class Queue:
         def run(P):
             r = CP.compare(a, b, self.say, P)
             self.report = r["report"]
-            return dict(summary=r["summary"], better=r["better"], names=r["names"], n=len(r["rows"]),
+            return dict(summary=r["summary"], better=r["better"], names=r["names"], n=len(r["rows"]), dur=r["dur"],
                         rows=[dict(a=x["a"], b=x["b"], why=x["why"], better=x["better"]) for x in r["rows"][:200]])
         self._side_start("Vergleich", run)
 
@@ -937,7 +938,7 @@ class Queue:
         if not _read_json(_data_file("browser_einstellungen.json")).get("titles_auto"):
             return dict(code=code)
         try:
-            c = TT.best(en, de, inspect(en)["duration"], _keys().get("tmdb", ""))
+            c = TT.which(en, de, inspect(en)["duration"], _keys().get("tmdb", ""))
         except (OSError, ValueError) as e:
             ff.dbg(f"[Name] {e}")
             c = None
@@ -1039,6 +1040,7 @@ class Queue:
         marks = TT.tags(en["path"] if en["video"] else "", p, fmt, {"stereo": 2, "5.1": 6, "7.1": 8, "mono": 1}.get(q.get("channels"), ch), q.get("adj_lang") or "de",
                         [TR.lang_from_tag(a["lang"]) for a in en["audio"]] if q.get("keep_orig") == "true" else ())
         names = {s: TT.name(c.title, c.year, ep, s, marks) for s in TT.STYLES}
+        TT.remember(c, en["path"], de["path"])          # vom Nutzer bestimmt oder sicher erkannt: gilt ab jetzt überall
         return dict(names=[names[s][0] for s in TT.STYLES], title=names["plain"][1], ids=TT.ids(c, _keys().get("tmdb", "")))
 
     def file_start(self, path, repair):
@@ -2442,7 +2444,7 @@ def _film_facts(q):
     except (OSError, ValueError, KeyError) as e:
         ff.dbg(f"[Filmdaten] {type(e).__name__}: {e}")
         x = None
-    return dict(film=x, notes=FF.notes(x, en, de, int(q.get("en_track") or 0), q.get("ref_lang") or "en") if x else [])
+    return dict(film=dict(x, language=TR.lang_name(x["lang"]) if x.get("lang") in TR.BY_CODE else "") if x else None, notes=FF.notes(x, en, de, int(q.get("en_track") or 0), q.get("ref_lang") or "en") if x else [])
 
 
 def _key_test(kind):
@@ -2820,6 +2822,29 @@ def _picture(q):
     return x
 
 
+def _film_picture(q):
+    """Bild zu einem Film aus dem Bestand. Nur was dort steht, wird geöffnet."""
+    x, d = SO.film(str(q.get("path") or "")), _read_json(_data_file("browser_einstellungen.json"))
+    cover = q.get("cover") == "1"                   # Auswahl unter „Neuer Film“: nur ein echtes Cover, kein Standbild
+    if cover:
+        i = inspect(q.get("path"))
+        x = dict(path=i["path"], dur=i["duration"])
+    if not x or not os.path.isfile(x["path"]):
+        raise Problem("Zu diesem Film gibt es kein Bild.")
+    with _stills:
+        got = PO.picture(dict(output=x["path"], dur=x["dur"]), _keys().get("tmdb", ""), bool(d.get("titles_poster")), bool(d.get("titles_auto")), not cover)
+    if not got:
+        raise Problem("Zu diesem Film gibt es kein Bild.")
+    return got
+
+
+def _adopt(q):
+    d = os.path.abspath(os.path.expanduser(str(q.get("folder") or "")))
+    if not q.get("folder") or not os.path.isdir(d):
+        raise Problem("Diesen Ordner gibt es nicht.")
+    return dict(names=ST.adopt(d))
+
+
 def _plans(q):
     e = _past(q)
     try:
@@ -3013,6 +3038,8 @@ ROUTES = {
     ("GET", "needed"): lambda s, q: _needed(q.get("path")),
     ("POST", "memo"): lambda s, q: dict(memo=IS.memo(_past(q)["output"], str(q.get("text") or ""))),
     ("POST", "history_move"): lambda s, q: dict(paths=_shelf(lambda: SH.move(q.get("id"), q.get("folder")))),
+    ("POST", "history_adopt"): lambda s, q: _adopt(q),
+    ("GET", "film_picture"): lambda s, q: (_film_picture(q), "image/jpeg"),
     ("POST", "history_find"): lambda s, q: s.queue.history_find(q),
     ("POST", "use_profile"): lambda s, q: s.queue.use_profile(q.get("name")),
     ("POST", "limit"): lambda s, q: s.queue.set_limit(q),
@@ -3103,6 +3130,16 @@ def make_server(port=PORT):
     raise RuntimeError("Kein freier Port gefunden.")
 
 
+def _access(now=None):
+    """Zugangsschlüssel des Browsers. Er übersteht einen Neustart, damit offene Seiten weiter gelten, und wird nach drei Monaten erneuert."""
+    p, now = _data_file("zugang.json"), now or time.time()
+    d = _read_json(p)
+    if not (isinstance(d.get("key"), str) and len(d["key"]) >= 32 and 0 <= now - float(d.get("time") or 0) < 90 * 86400):
+        d = dict(key=secrets.token_urlsafe(24), time=now)
+        _write_json(p, d)
+    return d["key"]
+
+
 def _running():
     """Läuft die Browser-Version schon? Dann deren Adresse, sonst None."""
     d = _read_json(_data_file("browser.json"))
@@ -3128,6 +3165,7 @@ def main(argv=()):
     from . import update as UP
     UPDATE_NOTE[0] = UP.after()
     srv = make_server()
+    srv.key = _access()
     path = _data_file("browser.json")
     _write_json(path, dict(port=srv.server_port, key=srv.key))
     print(f"DubSplice läuft im Browser:\n  {srv.url}\n\nZum Beenden dieses Fenster schließen oder Strg+C drücken.", flush=True)

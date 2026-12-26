@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (198) | 157 | 0 | 41 | – |
+| Teil M, als Nächstes (200) | 159 | 0 | 41 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -611,6 +611,8 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Schlüssel für TMDB und DeepL beim Speichern prüfen | Implementiert | webapp.py _key_test; Test: tests/test_namen.py | Auch per Knopf, unterscheidet abgelehnt und nicht erreichbar | mittel |
 | Hat das Original mehrere Tonspuren, die zum Vergleichen geeignetste vorschlagen | Nicht implementiert | – | Bei einem Film aus Hongkong passten die Geräusche der einen Spur an 123 von 133 Stücken, die der anderen an 94. Bisher wählt man die Spur selbst | Hoch |
 | Einstellungen eines Films nach Thema gliedern, mit Zwischentiteln | Implementiert | web/index.html .fg | Abgleich, Ton, Sprache und Untertitel, Spuren, Datei. Abhängiges erscheint erst, wenn es gebraucht wird | – |
+| Fassungen desselben Films als Tabelle vergleichen | Implementiert | web/app.js versionCard, drawVersus | Länge, Bild, Ton, Größe, das Beste hervorgehoben. Zwei fertige Fassungen als Zeitleiste A gegen B | – |
+| Laufende Nebenarbeiten nach dem Neuladen wieder anzeigen | Implementiert | web/app.js sideResume, SIDE_AT | Fortschritt in der Kopfzeile, Klick führt zur Stelle | – |
 
 ## Teil B: Bisheriger Katalog
 

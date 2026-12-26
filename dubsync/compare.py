@@ -201,7 +201,7 @@ def compare(path_a, path_b, log=lambda m: None, progress=None, out=None, tracks=
     _write(rep, names, say, spots, n)
     log(f"Bericht: {rep}")
     P(1.0, "Fertig")
-    return dict(rows=spots, summary=say, better=better, report=rep, names=names, offset=off, gain=gain, same_voices=voices["same"])
+    return dict(rows=spots, summary=say, better=better, dur=n, report=rep, names=names, offset=off, gain=gain, same_voices=voices["same"])
 
 
 def _judge(rows, dia, ref):

@@ -472,6 +472,18 @@ class Browser(Fall):
         self.assertEqual(self.ask("config", **{"X-DubSync": "falsch"})[0], 403)
         self.assertEqual(self.ask("config", Host="boese.example")[0], 403)
 
+    def test_schluessel_uebersteht_neustart(self):
+        """Offene Seiten sollen nach einem Neustart weiter gelten. Nach drei Monaten gibt es einen neuen Schlüssel."""
+        now = 1_800_000_000
+        a = WA._access(now)
+        self.assertGreaterEqual(len(a), 32)
+        self.assertEqual(WA._access(now + 80 * 86400), a)
+        self.assertNotEqual(WA._access(now + 91 * 86400), a)
+        if os.name != "nt":
+            self.assertEqual(os.stat(WA._data_file("zugang.json")).st_mode & 0o077, 0)
+        WA._write_json(WA._data_file("zugang.json"), dict(key="kurz", time=now))
+        self.assertGreaterEqual(len(WA._access(now)), 32)
+
     def test_bild_fuer_den_filmstreifen(self):
         q = self.path("q.mkv")
         rich_file(q, self.dir)

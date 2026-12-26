@@ -1,10 +1,13 @@
 """Namen suchen: Titel und Jahr aus TMDB, Wikipedia und TVmaze, daraus der Dateiname und der Titel in der Datei. Ohne Fenster, für Browser und Kommandozeile."""
+import json
 import os
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from . import ff, imdb as IM, namesearch as N, output as O
+from . import branding as B, ff, imdb as IM, namesearch as N, output as O
 
+LOCK = threading.Lock()
 STYLES = {"plain": "Titel (Jahr)", "release": "Titel.Jahr.Kennzeichen"}
 
 
@@ -68,6 +71,56 @@ def best(ref, adj="", secs=None, key="", online=True):
         good = [c for c in hits if _fits(c, text, p["year"], secs)]
     films = {(IM.norm(c.title), c.year): c for c in reversed(good)}
     return next(iter(films.values())) if len(films) == 1 else None
+
+
+def _mark(path):
+    try:
+        return f"{os.path.basename(path)}|{os.path.getsize(path)}"      # gilt auch nach dem Verschieben
+    except (OSError, TypeError):
+        return None
+
+
+def _memory():
+    try:
+        with open(os.path.join(B.data_dir(), "erkannt.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def known(path):
+    """Der Film, als der diese Datei schon erkannt oder vom Nutzer bestimmt wurde, sonst None"""
+    k = _mark(path)
+    x = _memory().get(k) if k else None
+    return N.Candidate(x["source"], x["title"], x["year"], "movie", x["ids"].get("IMDB"), x["ids"], x.get("url") or "", x.get("extra")) if x else None
+
+
+def remember(c, *paths):
+    """Ein Film, viele Stellen: Titel, Filmdaten und Plakat fragen danach dieselbe Zuordnung ab"""
+    keys = [k for k in map(_mark, paths) if k]
+    if not keys or c.kind != "movie":
+        return
+    with LOCK:
+        d = _memory()
+        for k in keys:
+            d.pop(k, None)
+            d[k] = dict(source=c.source, title=c.title, year=c.year, ids=c.ids, url=c.url, extra={n: c.extra[n] for n in ("mins", "orig", "lang") if c.extra.get(n)})
+        p = os.path.join(B.data_dir(), "erkannt.json")
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p + ".neu", "w", encoding="utf-8") as f:
+            json.dump(dict(list(d.items())[-5000:]), f, ensure_ascii=False)
+        os.replace(p + ".neu", p)
+
+
+def which(ref, adj="", secs=None, key="", online=True):
+    """Welcher Film ist das? Einmal erkannt, wird nicht noch einmal gesucht."""
+    c = known(ref) or known(adj)
+    if c is None:
+        c = best(ref, adj, secs, key, online)
+        if c is not None:
+            remember(c, ref, adj)
+    return c
 
 
 def search(query, year=None, kind=None, key=""):

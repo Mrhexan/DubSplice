@@ -145,6 +145,34 @@ def add_history(job, r, secs):
     _write("verlauf.json", [e] + [x for x in _read("verlauf.json") if x.get("output") != e["output"]][:MAX_HISTORY - 1])
 
 
+def adopt(folder):
+    """Fertige Filme eines Ordners samt Unterordnern in den Verlauf aufnehmen: jede Projektdatei, neben der ihr Film liegt. Rückgabe: Namen der neuen"""
+    have, new = {os.path.normcase(x.get("output") or "") for x in _read("verlauf.json")}, []
+    for d, _, names in os.walk(os.path.abspath(os.path.expanduser(folder))):
+        for n in sorted(names):
+            if not n.endswith(".dubsync.json") or n.startswith("._"):
+                continue
+            stem, pj = n[:-len(".dubsync.json")], os.path.join(d, n)
+            films = [x for x in names if x.lower().endswith((".mkv", ".mp4")) and not x.startswith("._")]
+            film = next((x for x in films if os.path.splitext(x)[0] == stem), None) or next((x for x in films if x.startswith(stem) and sum(y.startswith(stem) for y in films) == 1), None)
+            if not film or os.path.normcase(os.path.join(d, film)) in have:
+                continue
+            try:
+                with open(pj, encoding="utf-8") as f:
+                    p = json.load(f)
+                j, film = p["job"], os.path.join(d, film)
+                light, why = p.get("ampel") or ("grün", "")
+                g, rep = p.get("grade"), os.path.join(d, stem + "_Bericht.html")
+                new.append(dict(id=secrets.token_hex(6), program=p.get("program") or "", sources=[], bytes=os.path.getsize(film), time=os.path.getmtime(film), secs=0, output=film, report=rep if os.path.isfile(rep) else "", project=pj,
+                                light=light, why=why, ref=os.path.basename(j["en_path"]), adj=os.path.basename(j["de_path"]), ref_lang=j.get("ref_lang") or "", adj_lang=j.get("adj_lang") or "", start=0.0, dur=float(p["E_dur"]),
+                                grade={k: g[k] for k in ("total", "grade")} if isinstance(g, dict) and g.get("grade") else None, segs=_merged(p["segs"]), clip=False, diag=[], hints=[ff.anon(str(w)) for w in (p.get("warns") or [])[:40]]))
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+    if new:
+        _write("verlauf.json", sorted(new + _read("verlauf.json"), key=lambda x: -(x.get("time") or 0))[:MAX_HISTORY])
+    return [os.path.splitext(os.path.basename(x["output"]))[0] for x in new]
+
+
 def history():
     """Einträge, neueste zuerst; dazu, was davon noch da ist."""
     return [dict(x, clip=bool(x.get("clip")), there=os.path.isfile(x["output"]), has_report=os.path.isfile(x.get("report") or ""),

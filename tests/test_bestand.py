@@ -127,6 +127,11 @@ class Bestand(Fall):
         self.assertTrue(any("defekt" in t and "Besser" in t for t in g["tips"]))
         self.assertIn("Dieselbe Datei noch einmal", S.tell_versions(g))
         self.assertEqual(S.versions(), [g])                             # beim zweiten Mal aus dem Gedächtnis
+        x = next(f for f in g["films"] if f["path"] == lang)
+        self.assertEqual((x["wins"], x["sound"][0]["lang"], x["bad"]), (["long"], "Deutsch", False))
+        self.assertGreater(x["same_speed"], 0)
+        os.rename(lang, self.path("weg.mkv"))                           # verschoben oder gelöscht: zählt nicht mehr mit
+        self.assertNotIn(lang, [f["path"] for v in S.versions() for f in v["films"]])
 
     def test_neues_und_nachtlauf(self):
         en, de = film(5)

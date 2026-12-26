@@ -12,10 +12,11 @@ function h(tag, props = {}, ...kids) {
 }
 // Schlüssel aus der Adresse nehmen, für Neuladen merken und aus Adresszeile und Verlauf entfernen
 if (location.hash.length > 1) {
-  sessionStorage.setItem("key", location.hash.slice(1));
+  localStorage.setItem("key", location.hash.slice(1));         // gilt für alle Tabs dieser Adresse, auch für ein Lesezeichen
   history.replaceState(null, "", "/");
 }
-const KEY = sessionStorage.getItem("key") || "";
+const KEY = localStorage.getItem("key") || sessionStorage.getItem("key") || "";
+if (!KEY && location.hostname === "localhost") location.replace(`http://127.0.0.1:${location.port}/`);      // dieselbe Seite, aber dort kennt der Browser den Schlüssel
 addEventListener("hashchange", () => { if (location.hash.length > 1) location.reload(); });       // neu gestartet, im selben Tab geöffnet
 
 async function call(method, path, data) {
@@ -24,7 +25,7 @@ async function call(method, path, data) {
   try {
     r = await fetch("/api/" + path + q, { method, headers: { "X-DubSync": KEY },
       body: method === "POST" ? JSON.stringify(data || {}) : undefined });
-  } catch { throw Object.assign(new Error("DubSplice läuft nicht mehr. Starte es neu, dann öffnet sich eine neue Seite."), { gone: true }); }
+  } catch { throw Object.assign(new Error("DubSplice läuft nicht mehr. Starte es neu, dann geht es hier weiter."), { gone: true }); }
   if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error || "Unerwarteter Fehler."), { status: r.status });
   return (r.headers.get("Content-Type") || "").startsWith("application/json") ? r.json() : r.blob();
 }
@@ -219,7 +220,7 @@ function summary() {
   $("sum-check").textContent = list(document.querySelector("input[name=tv]:checked").value === "1" ? "TV-Aufnahme" : "Keine TV-Aufnahme",
     $("no_cuts").checked && "keine Schnitte", $("sensitivity").value === "tolerant" && "tolerant", shift && `${Math.abs(shift)} ms ${shift > 0 ? "später" : "früher"}`, $("review").checked ? "mit Kontrolle" : "ohne Kontrolle");
   $("sum-speech").textContent = list({ none: "Keine Untertitel", auto: "Untertitel automatisch", track: "Untertitel der Referenz", file: "eigene Untertitel" }[$("subs_mode").value], text("whisper_model").replace(/ \(.*/, ""));
-  $("will").replaceChildren("Schreibt ", h("strong", {}, ($("out_name").value || "die neue Datei") + (mkv ? "." + $("container").value : "")), ` nach ${$("out_dir").value || "…"}`, conf.pace && pick.en ? `, dauert etwa ${Math.max(1, Math.round(pick.en.duration * conf.pace / 60))} Minuten` : "");
+  $("will").replaceChildren("Schreibt ", h("strong", {}, ($("out_name").value || "die neue Datei") + (mkv ? "." + $("container").value : "")), " ", h("span", {}, "nach"), " ", h("span", { "data-own": "" }, $("out_dir").value || "…"), conf.pace && pick.en ? `, dauert etwa ${Math.max(1, Math.round(pick.en.duration * conf.pace / 60))} Minuten` : "");
 }
 for (const t of ["input", "change"]) $("new").addEventListener(t, summary);
 // ---------------------------------------------------------------- Profile: alles, was nicht vom einzelnen Film abhängt
@@ -405,10 +406,17 @@ async function drawTech() {
 // Was über den Film bekannt ist: gekürzt? Originalton dabei? Ein Knopf stellt die richtige Spur ein
 let factsNo = 0;
 async function drawFacts() {
-  const no = ++factsNo; $("film-notes").replaceChildren();
+  const no = ++factsNo; $("film-notes").replaceChildren(); $("film-known").hidden = true;
   if (!(pick.en && pick.de)) return;
   const r = await get("film_facts", source()).catch(() => null);
   if (!r || no !== factsNo) return;
+  if (r.film) {           // schon beim Auswählen zeigen, als welcher Film die Dateien erkannt wurden
+    const f = r.film, box = h("div", { className: "known" }, h("div", {}, h("strong", { "data-own": "" }, f.title + (f.year ? ` (${f.year})` : "")),
+      h("p", { className: "soft" }, [f.language && `Original ${f.language}`, f.mins && `${Math.round(f.mins)} Minuten`, `erkannt über ${f.source}`].filter(Boolean).join(", ")),
+      h("button", { type: "button", className: "quiet", onclick: () => $("name-open").click() }, "Anderer Film?")));
+    $("film-known").replaceChildren(box); $("film-known").hidden = false;
+    get("film_picture", { path: pick.en.path, cover: 1 }).then(b => { if (no === factsNo) box.prepend(h("img", { className: "poster", alt: "", src: URL.createObjectURL(b) })); }).catch(() => {});
+  }
   $("film-notes").replaceChildren(...r.notes.map(n => h("li", {}, n.text + " ", n.pick ? h("button", { type: "button", onclick: () => { [track.en, lang.en] = n.pick; drawLanes(); drawFacts(); later(); } }, "Einstellen") : null)));
 }
 async function swap() {
@@ -1420,7 +1428,7 @@ async function doctor(path, other = null) {
   drPrev = other;
   $("dr-error").textContent = ""; $("dr-result").replaceChildren(); $("dr-text").textContent = "Startet …";
   $("dr-go").disabled = true; $("dr-busy").hidden = $("dr-stop").hidden = false;
-  try { drawDoctor(await side("doctor", { path, picture: $("dr-pic").checked, ...drSource ? { source: drSource } : {} }, $("dr-bar"), $("dr-text"))); }
+  try { drawDoctor(await (path ? side("doctor", { path, picture: $("dr-pic").checked, ...drSource ? { source: drSource } : {} }, $("dr-bar"), $("dr-text")) : follow($("dr-bar"), $("dr-text")))); }      // ohne Pfad: eine laufende Prüfung weiter anzeigen
   catch (e) { $("dr-error").textContent = e.message; }
   drSource = null; $("dr-go").disabled = false; $("dr-busy").hidden = $("dr-stop").hidden = true;
 }
@@ -1696,25 +1704,37 @@ $("rt-go").addEventListener("click", async () => {
 
 // ---------------------------------------------------------------- Zwei Fassungen vergleichen
 const vs = { a: null, b: null };
-for (const k of ["a", "b"]) $("vs-" + k).addEventListener("click", () =>
-  browse("file", `Fassung ${k.toUpperCase()} wählen`, (vs[k] || vs.a || vs.b)?.dir || conf.last_dir, async p => {
-    vs[k] = await get("inspect", { path: p });
-    $("vs-" + k).textContent = `${k.toUpperCase()}: ${vs[k].name}`;
-    $("vs-go").disabled = !(vs.a && vs.b);
-  }));
+async function versusSet(k, path) {
+  vs[k] = await get("inspect", { path });
+  $("vs-" + k).textContent = `${k.toUpperCase()}: ${vs[k].name}`;
+  $("vs-go").disabled = !(vs.a && vs.b);
+}
+for (const k of ["a", "b"]) $("vs-" + k).addEventListener("click", () => browse("file", `Fassung ${k.toUpperCase()} wählen`, (vs[k] || vs.a || vs.b)?.dir || conf.last_dir, p => versusSet(k, p)));
+// Ergebnis: Urteil, beide Seiten im Verhältnis, Zeitleiste mit einer Bahn je Fassung, darunter die Stellen
+function drawVersus(r) {
+  const secs = k => r.rows.filter(x => x.better === k).reduce((n, x) => n + x.b - x.a, 0), A = secs("A"), B = secs("B"), dur = r.dur || Math.max(1, ...r.rows.map(x => x.b));
+  const lane = k => h("div", { className: "vlane" }, h("strong", {}, k), h("div", { className: "vtrack" }, ...r.rows.filter(x => x.better === k || !x.better).map(x => {
+    const i = h("i", { className: x.better ? "on" : "", title: `${clock(x.a)} bis ${clock(x.b)}: ${x.why}` }); i.style.left = `${x.a / dur * 100}%`; i.style.width = `${(x.b - x.a) / dur * 100}%`; return i; })));
+  const ticks = h("div", { className: "ticks", "aria-hidden": "true" }), side = (k, n, sum) => h("div", { className: "vside" + (r.better === k ? " first" : "") }, h("p", {}, h("strong", {}, k), " ", h("span", { "data-own": "" }, n)), h("p", { className: "vsum" }, clock(sum)), h("small", {}, "Ton besser als in der anderen"));
+  new ResizeObserver(() => scale(ticks, 0, dur)).observe(ticks);
+  const more = r.rows.length > 12, body = h("tbody", {}, ...r.rows.map((x, i) => h("tr", { hidden: more && i >= 12 }, h("td", {}, `${clock(x.a)} bis ${clock(x.b)}`), h("td", {}, x.why), h("td", {}, x.better ? h("span", { className: "win" }, x.better) : "Unklar"))));
+  const all = more ? h("button", { type: "button", className: "quiet", onclick: () => { for (const t of body.children) t.hidden = false; all.remove(); } }, `Alle ${r.rows.length} Stellen zeigen`) : null;
+  $("vs-result").replaceChildren(h("div", { className: "vresult" }, h("h3", {}, !r.rows.length ? "Beide klingen praktisch gleich" : r.better ? `Fassung ${r.better} ist besser` : "Keine der beiden ist klar besser"),
+    r.rows.length ? h("div", { className: "vsides" }, side("A", r.names[0], A), side("B", r.names[1], B)) : null, h("p", { className: "soft" }, r.summary),
+    r.rows.length ? h("figure", { className: "vline" }, h("figcaption", {}, "Dunkel: Hier ist diese Fassung besser. Hell in beiden Bahnen: verschieden, aber nicht eindeutig."), lane("A"), lane("B"), ticks) : null,
+    r.rows.length ? h("table", { className: "vs" }, h("thead", {}, h("tr", {}, ...["Stelle", "Unterschied", "Besser"].map(t => h("th", {}, t)))), body) : null, all,
+    h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(() => post("compare_open")) }, "Bericht mit Hörproben öffnen"))));
+}
 $("vs-stop").addEventListener("click", attempt(() => post("side_stop")));
-$("vs-go").addEventListener("click", async () => {
+$("vs-go").addEventListener("click", () => versusRun(() => side("compare", { a: vs.a.path, b: vs.b.path }, $("vs-bar"), $("vs-text"))));
+async function versusRun(work) {
   $("vs-error").textContent = ""; $("vs-result").replaceChildren(); $("vs-text").textContent = "Startet …";
   $("vs-go").disabled = true; $("vs-busy").hidden = $("vs-stop").hidden = false;
   try {
-    const r = await side("compare", { a: vs.a.path, b: vs.b.path }, $("vs-bar"), $("vs-text"));
-    $("vs-result").replaceChildren(h("p", {}, h("strong", {}, r.summary)),
-      ...(r.rows.length ? [h("table", { className: "vs" }, h("thead", {}, h("tr", {}, ...["Stelle", "Unterschied", "Besser"].map(t => h("th", {}, t)))),
-        h("tbody", {}, ...r.rows.map(x => h("tr", {}, h("td", {}, `${clock(x.a)} bis ${clock(x.b)}`), h("td", {}, x.why), h("td", {}, x.better || "unklar")))))] : []),
-      h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(() => post("compare_open")) }, "Bericht mit Hörproben öffnen")));
+    drawVersus(await work());
   } catch (e) { $("vs-error").textContent = e.message; }
-  $("vs-go").disabled = false; $("vs-busy").hidden = $("vs-stop").hidden = true;
-});
+  $("vs-go").disabled = !(vs.a && vs.b); $("vs-busy").hidden = $("vs-stop").hidden = true;
+}
 
 addEventListener("resize", () => drawRuler(Math.max(pick.en?.duration || 0, pick.de?.duration || 0)));
 
@@ -1730,11 +1750,42 @@ function openMode(m) {
   scrollTo({ top: 0 });
 }
 for (const m of MODES) $("mode-" + m).addEventListener("click", () => openMode(m));
-$("live").addEventListener("click", () => openMode("jobs"));
+// Wo eine Nebenarbeit angezeigt wird: Ein Klick oben führt dorthin, auch nach dem Neuladen der Seite
+const SIDE_AT = { "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "update"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "stock"], "Sammlung": ["collection"], "Filme zuordnen": ["collection"],
+  "Namen vorschlagen": ["collection"], "Vergleich": ["compare", "vs-go"], "Dub Doctor": ["compare", "dr-go"], "Bewertung": ["compare", "rt-go"], "Datei prüfen": ["compare", "fi-go"], "Untertitel": ["compare", "su-go"] };
+let sideNow = null;
+$("live").addEventListener("click", () => {
+  const [mode, id] = sideNow ? SIDE_AT[sideNow] || [] : ["jobs"];
+  if (!mode) return;
+  openMode(mode);
+  if (id) $(id).scrollIntoView({ block: "center" });
+});
+// Läuft noch etwas vom letzten Besuch? Dann Fortschritt und Ergebnis wieder dort zeigen, wo es begonnen wurde
+async function sideResume() {
+  const s = await get("side").catch(() => ({}));
+  if (!s.running) return;
+  if (s.what === "Filmtitel") { openMode("program"); $("titles-imdb").scrollIntoView({ block: "center" }); await titlesFollow(); }
+  else if (s.what === "Filmbestand") openMode("collection");
+  else if (s.what === "Vergleich") { openMode("compare"); $("vs-go").closest(".card").scrollIntoView(); await versusRun(() => follow($("vs-bar"), $("vs-text"))); }
+  else if (s.what === "Dub Doctor") { openMode("compare"); await doctor(null); }
+}
 $("resume").addEventListener("click", attempt(async () => { await post("resume"); await poll(); }));
 
 $("past-q").addEventListener("input", () => filterPast());
 $("past-by").addEventListener("change", attempt(() => drawPast()));
+$("past-adopt").addEventListener("click", () => browse("dir", "Ordner mit fertigen Filmen wählen", conf.last_dir, async p => {
+  const n = (await post("history_adopt", { folder: p })).names.length;
+  $("past-adopted").textContent = !n ? "Hier liegt kein weiterer fertiger Film mit Projektdatei." : n === 1 ? "Ein Film aufgenommen." : `${n} Filme aufgenommen.`;
+  await drawPast();
+}));
+// Bild zu einem Film, geladen erst, wenn es in Sicht kommt. box bekommt die Klasse „pic“, sobald eines da ist
+function filmPicture(box, path) {
+  const pic = h("img", { className: "poster", alt: "", hidden: true });
+  pic.addEventListener("load", () => { pic.hidden = false; box.classList.add("pic"); });
+  new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); get("film_picture", { path }).then(b => { pic.src = URL.createObjectURL(b); }).catch(() => {}); } }, { rootMargin: "300px" }).observe(box);
+  box.prepend(pic);
+  return box;
+}
 $("past-find").addEventListener("click", () => browse("dir", "Wo liegen die Filme jetzt?", conf.last_dir, async p => {
   $("past-bar").hidden = false;
   try { const { found } = await side("history_find", { folder: p }, $("past-bar"), $("past-text")); await drawPast(); $("past-text").textContent = found.length ? `${found.length} wiedergefunden: ${found.map(x => x.name).slice(0, 4).join(", ")}` : "Dort liegt keiner der vermissten Filme."; }
@@ -1833,7 +1884,8 @@ async function drawPast() {
     const memo = x.there ? h("textarea", { rows: 2, value: x.memo, placeholder: "Was willst du dir zu diesem Film merken?", "aria-label": "Notiz", onchange: attempt(async () => { await post("memo", { id: x.id, text: memo.value }); note.textContent = memo.value; note.hidden = !memo.value; }) }) : null;
     const note = h("p", { className: "memo", "data-own": "", hidden: !x.memo }, x.memo);
     const panels = { facts, sound: whole && x.has_project ? soundLab(x) : null, plans: whole && x.has_project ? planBox(x, play) : null, memo };
-    const show = name => { for (const [k, p] of Object.entries(panels)) if (p) { const on = k === name && (p.hidden || name === "keep"); p.hidden = !on; if ("open" in p) p.open = on; } known.setAttribute("aria-expanded", !!facts && !facts.hidden); };
+    const show = name => { for (const [k, p] of Object.entries(panels)) if (p) { const on = k === name && (p.hidden || name === "keep"); p.hidden = !on; if ("open" in p) p.open = on; } known.setAttribute("aria-expanded", !!facts && !facts.hidden); grown(); };
+    const grown = () => li.classList.toggle("open", Object.values(panels).some(p => p && !p.hidden));      // aufgeklappt steht das Bild groß daneben
     const known = h("button", { type: "button", "aria-expanded": "false", hidden: !facts, onclick: () => show("facts") }, x.diag.length ? serious ? `${serious} ${serious === 1 ? "Befund" : "Befunde"}` : "Hinweise" : "Hinweise");
     const walk = x.there ? tour(x.diag, t => get("history_clip", { id: x.id, t: Math.max(0, t), which: "dub", n: 6 }), (d, m) => post("issue", { id: x.id, issue: d.id, title: d.title, ...m }), () => attempt(drawPast)()) : null;
     const item = (label, fn, ok = true) => ok ? h("button", { type: "button", onclick: attempt(async () => { menu.open = false; await fn(); }) }, label) : null;
@@ -1847,18 +1899,19 @@ async function drawPast() {
       group("Ordnen", item("Notiz", () => { show("memo"); memo.focus(); }, !!memo), item("Verschieben", () => browse("dir", "Wohin verschieben?", x.folder, async p => { await post("history_move", { id: x.id, folder: p }); await drawPast(); }), whole),
         item("Aus der Liste entfernen", async () => { await post("history_drop", { id: x.id }); await drawPast(); }))));
     const pic = h("img", { className: "poster", alt: "", hidden: true });
-    if (whole) new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); get("picture", { id: x.id }).then(b => { pic.src = URL.createObjectURL(b); pic.hidden = false; }).catch(() => {}); } }, { rootMargin: "300px" }).observe($("past"));
-    const li = h("li", {}, h("div", { className: "film" }, pic, h("div", { className: "film-text" }, h("h3", { "data-own": "" }, x.name.replace(/\.(mkv|mp4)$/i, "")), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}`),
+    pic.addEventListener("load", () => { pic.classList.toggle("wide", pic.naturalWidth > pic.naturalHeight); pic.hidden = false; });
+    const li = h("li", {}, pic, h("div", { className: "film" }, h("div", { className: "film-text" }, h("h3", { "data-own": "" }, x.name.replace(/\.(mkv|mp4)$/i, "")), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}`),
         x.changed.length ? h("p", { className: "light gelb" }, `Seitdem verändert: ${x.changed.join(", ")}. Neu schreiben geht damit nicht, nur neu anpassen.`) : null,
         h("p", {}, x.light === "grün" ? null : h("span", { className: "light " + x.light }, { gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), ` ${x.verdict || x.why}`), note, x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`)),
       x.grade ? h("p", { className: "score", title: "Note des Dub Doctors, höchstens 100" }, h("strong", {}, String(x.grade.total)), h("span", { className: "soft" }, x.grade.grade), h("span", { className: "hush" }, " von 100")) : null),
-      ...x.tips.map(t => tipBox(t, play)),
+      h("div", { className: "rest" }, ...x.tips.map(t => tipBox(t, play)),
       h("div", {}, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name, spots, whole ? () => levelsOf(x.path, 0) : null), box),
       h("div", { className: "row deeds" }, x.there && x.clip ? h("button", { type: "button", className: "primary", onclick: () => play(0) }, "Hier ansehen") : go("Abspielen", "file", x.there), x.there && x.clip ? go("Im eigenen Player", "file", x.there) : null, walk ? walk.firstChild : null, known, menu),
-      walk, ...Object.values(panels));
-    if (!x.clip) li.querySelector(".film ~ .row button")?.classList.add("primary");
+      walk, ...Object.values(panels)));
+    if (whole) new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); get("picture", { id: x.id }).then(b => { pic.src = URL.createObjectURL(b); }).catch(() => {}); } }, { rootMargin: "300px" }).observe(li);
+    if (!x.clip) li.querySelector(".deeds button")?.classList.add("primary");
     show(x.diag.some(d => d.level === "Bitte handeln") ? "keep" : "");
-    if (x.diag.some(d => d.level === "Bitte handeln") && facts) { facts.hidden = false; known.setAttribute("aria-expanded", "true"); }
+    if (x.diag.some(d => d.level === "Bitte handeln") && facts) { facts.hidden = false; known.setAttribute("aria-expanded", "true"); grown(); }
     li.querySelectorAll(".cut .mark").forEach((r, i) => r.addEventListener("click", () => play(spots[i].a)));
     li.dataset.words = [x.name, x.adj, x.ref, x.memo, x.grade?.grade].join(" ").toLowerCase();
     return li;
@@ -1924,12 +1977,14 @@ $("titles-poster").addEventListener("change", attempt(async () => { await post("
 $("titles-imdb").addEventListener("change", attempt(async () => {
   const s = await post("titles", { what: "imdb", on: $("titles-imdb").checked }).catch(e => { $("titles-imdb").checked = false; throw e; });
   titlesSay(s);
-  if (!s.started) return;
+  if (s.started) await titlesFollow();
+}));
+async function titlesFollow() {
   $("titles-bar").hidden = false;
   try { const r = await follow($("titles-bar"), $("titles-text")); conf = await get("config"); titlesSay(conf.titles); $("titles-text").prepend(r.text + " "); }
   catch (e) { $("titles-imdb").checked = false; await post("titles", { what: "imdb", on: false }); $("titles-text").textContent = e.message; }
   finally { $("titles-bar").hidden = true; }
-}));
+}
 $("gentle").addEventListener("change", () => post("gentle", { on: $("gentle").checked }).catch(() => {}));
 const settingsNow = () => ({ ...profileNow(), subs_mode: $("subs_mode").value === "auto" ? "auto" : "none", ref_lang: lang.en, adj_lang: lang.de });
 $("fo-go").addEventListener("click", async () => {
@@ -2115,24 +2170,56 @@ const stockPairs = r => {
     const use = h("button", { type: "button", className: "primary", disabled: !p.here || p.disc, onclick: attempt(async () => {
       lang.de = p.langs[0]; lang.en = p.langs[1] || lang.en; openMode("adapt"); await choose("en", p.ref); await choose("de", p.adj);
     }) }, "Übernehmen");
-    return h("li", {}, h("h3", {}, p.name), p.also.length ? h("p", { className: "soft" }, p.also.join(", ")) : "", h("p", {}, `${p.langs.map(names).join(" und ")}, Passung ${p.fit} %${p.sure ? "" : ", bitte prüfen"}${p.how === "Bild" ? ", am Bild erkannt" : p.how === "IMDb" ? ", gleiche IMDb-Nummer, am Ton nicht zu erkennen" : ""}`),
+    const li = h("li", { className: "withpic" }, h("div", { className: "pictext" }, h("h3", {}, p.name), p.also.length ? h("p", { className: "soft" }, p.also.join(", ")) : "", h("p", {}, `${p.langs.map(names).join(" und ")}, Passung ${p.fit} %${p.sure ? "" : ", bitte prüfen"}${p.how === "Bild" ? ", am Bild erkannt" : p.how === "IMDb" ? ", gleiche IMDb-Nummer, am Ton nicht zu erkennen" : ""}`),
       h("dl", {}, h("dt", {}, "Bild und Originalton"), h("dd", {}, p.ref, h("div", { className: "soft" }, p.ref_text)),
         h("dt", {}, `Ton in ${names(p.langs[0])}`), h("dd", {}, p.adj, h("div", { className: "soft" }, p.adj_text)),
         ...(p.more.length && !p.done ? [h("dt", {}, "Auch möglich"), h("dd", {}, ...p.more.map(x => h("div", {}, x)))] : []),
         ...(p.warn.length ? [h("dt", {}, "Achtung"), h("dd", { className: "error" }, ...p.warn.map(x => h("div", {}, x)))] : []),
         ...(p.done ? [h("dt", {}, "Schon fertig"), h("dd", {}, p.done)] : [])),
-      p.done ? "" : h("div", { className: "row" }, use, h("span", { className: "soft" }, !p.here ? "Eine Festplatte ist gerade nicht angeschlossen." : p.disc ? "DVD oder Blu-ray: Wähle sie unter „Neuer Film“, dort wird sie ausgelesen." : "")));
+      p.done ? "" : h("div", { className: "row" }, use, h("span", { className: "soft" }, !p.here ? "Eine Festplatte ist gerade nicht angeschlossen." : p.disc ? "DVD oder Blu-ray: Wähle sie unter „Neuer Film“, dort wird sie ausgelesen." : ""))));
+    return p.disc ? li : filmPicture(li, p.ref);
   };
   $("sk-result").replaceChildren(open.length ? h("ul", { className: "duo" }, ...open.map(card)) : h("p", {}, r.news ? "Nichts Neues seit dem letzten Mal." : "Keine neuen Paare gefunden."),
     ...((stockOpen = open.filter(p => p.sure && p.here && !p.disc).map(p => ({ ref: p.ref, adj: p.adj }))), ($("sk-all").hidden = stockOpen.length < 2), []),
     done.length ? h("details", {}, h("summary", {}, `Schon fertig (${done.length})`), h("ul", { className: "duo" }, ...done.map(card))) : "");
 };
-const stockVersions = r => $("sk-result").replaceChildren(r.versions.length ? h("ul", { className: "duo" }, ...r.versions.map(g => h("li", {}, h("h3", {}, g.name),
-  h("ul", { className: "lines" }, ...g.films.map(f => h("li", {}, f.path, h("div", { className: "soft" }, f.text + (f.here ? "" : ", nicht angeschlossen")), f.best.length ? h("strong", {}, f.best.join(", ")) : "",
-    f.copies.length ? h("div", { className: "soft" }, `Dieselbe Datei noch einmal: ${f.copies.join(", ")}`) : ""))),
-  ...g.tips.map(t => h("p", {}, t))))) : h("p", {}, "Kein Film liegt in mehreren Fassungen vor."));
-$("sk-news").addEventListener("click", () => stock("news", stockPairs));
-$("sk-imdb-go").addEventListener("click", () => stock("imdb", stockRead));
+// Fassungen desselben Films nebeneinander: je Datei eine Zeile, das Beste jeder Spalte hervorgehoben
+function versionCard(g) {
+  const top = Math.max(...g.films.map(f => f.same_speed), 1), base = p => p.split(/[\\/]/).pop(), here = g.films.filter(f => f.here && !f.bad);
+  const cell = (label, win, ...x) => h("td", { "data-label": label }, win ? h("span", { className: "win", title: "Am besten von allen" }, x[0]) : x[0], ...x.slice(1));
+  const row = f => {
+    const bar = h("i", { className: "length", "aria-hidden": "true" }), slow = Math.abs(f.same_speed - f.dur) > 30;
+    bar.style.setProperty("--v", `${f.same_speed / top * 100}%`);
+    return h("tr", { className: f.here ? "" : "away" }, h("th", { scope: "row" }, h("span", { "data-own": "" }, base(f.path)), h("small", { "data-own": "", title: f.path }, f.path.slice(0, -base(f.path).length - 1)),
+      f.bad ? h("small", { className: "error" }, "Beschädigt") : null, f.here ? null : h("small", {}, "Nicht angeschlossen"),
+      f.copies.length ? h("details", {}, h("summary", {}, f.copies.length === 1 ? "Eine Kopie" : `${f.copies.length} Kopien`), ...f.copies.map(p => h("small", { "data-own": "" }, p))) : null),
+    cell("Länge", f.wins.includes("long"), clock(f.dur), bar, slow ? h("small", {}, `läuft schneller, sonst ${clock(f.same_speed)}`) : null),
+    cell("Bild", f.wins.includes("picture"), f.picture, f.rate ? h("small", {}, `${(f.rate / 1e6).toFixed(1).replace(".", ENGLISH ? "." : ",")} Mbit/s`) : null),
+    cell("Ton", f.wins.includes("sound"), f.sound.length ? h("span", { className: "langs2" }, ...f.sound.map(a => h("span", {}, h("span", {}, a.lang), " " + a.ch))) : "Kein Ton"),
+    cell("Größe", false, f.size ? `${(f.size / 1e9).toFixed(1).replace(".", ENGLISH ? "." : ",")} GB` : "–"));
+  };
+  const li = h("li", { className: "withpic" }, h("div", { className: "pictext" }, h("h3", { "data-own": "" }, g.name),
+    h("table", {}, h("thead", {}, h("tr", {}, ...["Datei", "Länge", "Bild", "Ton", "Größe"].map(t => h("th", { scope: "col" }, t)))), h("tbody", {}, ...g.films.map(row))),
+    ...g.tips.map(t => h("p", { className: "hint" }, t)),
+    here.length > 1 && here.length < 5 ? h("div", { className: "row" }, ...here.length === 2 ? [h("button", { type: "button", onclick: attempt(() => versusOf(here[0].path, here[1].path)) }, "Tonspuren genau vergleichen")]
+      : [versusPick(here, base)]) : null));
+  li.classList.add("vcard");
+  return here.length ? filmPicture(li, (here.find(f => /\(\d{4}\)/.test(base(f.path))) || here[0]).path) : li;
+}
+function versusPick(films, base) {
+  const pick = n => h("select", { "aria-label": n ? "Zweite Fassung" : "Erste Fassung" }, ...films.map((f, i) => h("option", { value: f.path, selected: i === n }, base(f.path)))), a = pick(0), b = pick(1);
+  return h("details", {}, h("summary", {}, "Tonspuren genau vergleichen"), h("div", { className: "row" }, a, b, h("button", { type: "button", onclick: attempt(() => { if (a.value === b.value) throw new Error("Wähle zwei verschiedene Fassungen."); return versusOf(a.value, b.value); }) }, "Vergleichen")));
+}
+async function versusOf(a, b) {
+  for (const [k, p] of [["a", a], ["b", b]]) await versusSet(k, p);
+  openMode("compare"); $("vs-go").closest(".card").scrollIntoView(); $("vs-go").focus();
+}
+const stockVersions = r => {
+  const list = h("ul", { className: "vcards" }, ...r.versions.map(g => { const li = versionCard(g); li.dataset.words = [g.name, ...g.films.map(f => f.path)].join(" ").toLowerCase(); return li; }));
+  const seek = h("input", { type: "search", placeholder: "Titel oder Ordner", "aria-label": "Fassungen durchsuchen", oninput: () => { const w = seek.value.toLowerCase(); for (const li of list.children) li.hidden = !li.dataset.words.includes(w); } });
+  $("sk-result").replaceChildren(r.versions.length ? h("div", { className: "row vhead" }, h("p", {}, r.versions.length === 1 ? "Ein Film liegt in mehreren Fassungen vor." : `${r.versions.length} Filme liegen in mehreren Fassungen vor.`), h("span", { className: "soft" }, "Hervorgehoben ist jeweils die beste."), r.versions.length > 5 ? seek : null)
+    : h("p", {}, "Kein Film liegt in mehreren Fassungen vor."), list);
+};
 $("sk-versions").addEventListener("click", () => stock("versions", stockVersions));
 let stockOpen = [];
 $("sk-queue").addEventListener("click", async () => {
@@ -2288,7 +2375,9 @@ async function refresh() {
   $("open").hidden = !now.length;
   const waits = now.filter(j => j.status === "gemerkt").length;
   $("jobs-state").textContent = s.pending ? "bitte prüfen" : waits ? `${waits} offen` : "";
-  $("live").hidden = !run;
+  sideNow = !run && s.side ? s.side.what : null;
+  $("live").hidden = !run && !s.side;
+  if (sideNow) { $("live-name").textContent = sideNow; $("live-bar").value = s.side.progress; $("live-text").textContent = `${Math.round(s.side.progress * 100)} %`; }
   if (run) { $("live-name").textContent = run.name.replace(/\.[a-z0-9]{2,4}$/i, ""); $("live-bar").value = run.progress?.overall || 0; $("live-text").textContent = `${Math.round((run.progress?.overall || 0) * 100)} %`; }
   $("mode-jobs").classList.toggle("needs", !!s.pending);
   if (s.pending) s.pending.name = s.jobs.find(j => j.id === s.pending.job)?.name || "";
@@ -2328,7 +2417,14 @@ async function refresh() {
 }
 async function loop() {
   while (!stopped) {
-    try { await poll(); } catch (e) { banner(e.message); if (e.gone || e.status === 403) return; }
+    try { await poll(); } catch (e) {
+      banner(e.message);
+      if (e.status === 403) return;
+      while (e.gone && !stopped) {              // neu gestartet? Dann geht es auf derselben Seite weiter
+        await new Promise(r => setTimeout(r, 2000));
+        try { await get("side"); location.reload(); return; } catch (x) { if (!x.gone) { banner(x.message); return; } }
+      }
+    }
     await new Promise(r => setTimeout(r, 700));
   }
 }
@@ -2428,6 +2524,5 @@ $("ui-theme").addEventListener("click", () => setTheme((document.documentElement
   drawServers();
   drawLanes();
   loop();
-  const s = await get("side").catch(() => ({}));
-  if (s.running && s.what === "Filmbestand") openMode("collection");
+  await sideResume();
 })();

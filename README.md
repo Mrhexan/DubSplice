@@ -256,7 +256,8 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Erkennt Trailer vor dem Film und schneidet sie auf Wunsch ab
 - Legt auf Wunsch je Film einen Ordner „Titel (Jahr)“ an, schreibt Prüfsummen und lässt den Medienserver neu einlesen
 - Ordnet Staffeln automatisch zu (S01E02, 1x02, „Folge 2“), arbeitet sie nacheinander ab und übernimmt das Tempo früherer Folgen
-- **Filmkarte:** Bild, Note, ein Satz und ansehen, alles andere liegt in einem Menü. Das Bild ist das Cover aus der Datei oder ein Standbild, auf Wunsch das Plakat von TMDB (mit eigenem, kostenlosem Schlüssel)
+- **Filmkarte:** Bild, Note, ein Satz und ansehen, alles andere liegt in einem Menü. Das Bild ist das Cover aus der Datei oder ein Standbild, auf Wunsch das Plakat von TMDB (mit eigenem, kostenlosem Schlüssel). Aufgeklappt steht es groß neben den Einzelheiten
+- **Fassungen im Vergleich:** Liegt ein Film mehrfach in der Sammlung, zeigt eine Tabelle Länge, Bild, Ton und Größe jeder Datei und hebt das Beste hervor
 - Verlauf mit Suche, Sortierung nach Note und eigenen Notizen. Verschiebt fertige Filme samt Bericht und Projekt, findet verschobene wieder und weiß, welche Quelle noch gebraucht wird (`--history`, `--move-film`, `--find-moved`, `--needed-by`, `--note`)
 - Fragt vor dem Start nach, wenn etwas auffällt: schon einmal angepasst, Quelle verändert, unpassende Einstellung
 - Warteschlange: Reihenfolge durch Ziehen, geschätzte Fertig-Uhrzeit, ein Profil für alle, Höchstdauer je Auftrag
