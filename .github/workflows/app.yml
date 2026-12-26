@@ -20,8 +20,6 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - name: ffmpeg
-        run: brew install ffmpeg
       - name: App bauen
         run: ./DubSplice_App_bauen.command </dev/null
       - name: Unterschrift und Inhalt prüfen
@@ -47,7 +45,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          v="v$(python3 -c "from dubsync.version import VERSION; print(VERSION.replace(' ', '-').lower())")-$(git log -1 --format=%cd --date=format:%Y%m%d)"
+          v="v$(python3 -c "from dubsync.version import VERSION; print(VERSION.replace(' ', '-').lower())")-$(git log -1 --format=%cd --date=format:%Y%m%d)-$(uname -m)"
           printf '%s\n' "App für Macs mit $([ "$(uname -m)" = arm64 ] && echo Apple || echo Intel)-Prozessor. Sie ist nicht von Apple beglaubigt: Beim ersten Start mit der rechten Maustaste anklicken und „Öffnen“ wählen, oder unter Systemeinstellungen, Datenschutz und Sicherheit freigeben." "" \
             "ffmpeg muss installiert sein: \`brew install ffmpeg\`. Sprachmodelle lädt DubSplice beim ersten Gebrauch." "" "Quelltext: Stand $(git rev-parse --short HEAD), GPL 3." > notiz.md
           gh release delete "$v" --yes 2>/dev/null || true

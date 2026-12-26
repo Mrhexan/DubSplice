@@ -49,6 +49,8 @@ if [ ! -e .venv/sprache_fehlgeschlagen.txt ] && ! "$VPY" -c "import faster_whisp
     fi
 fi
 
+[ "$1" = "--nur-pakete" ] && exit 0          # zum Bauen der App genügt das
+
 # ---- ffmpeg ----
 ffmpeg_da() { { [ -x ffmpeg/bin/ffmpeg ] && [ -x ffmpeg/bin/ffprobe ]; } || { command -v ffmpeg && command -v ffprobe; } >/dev/null; }
 if ! ffmpeg_da; then

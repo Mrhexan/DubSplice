@@ -1,7 +1,7 @@
 #!/bin/bash
 # Baut eine eigenständige DubSplice.app (Ergebnis: dist/DubSplice.app). ffmpeg kommt weiterhin von Homebrew.
 cd "$(dirname "$0")" || exit 1
-./DubSplice_starten.command --nur-einrichten || exit 1
+./DubSplice_starten.command $([ -n "$CI" ] && echo --nur-pakete || echo --nur-einrichten) || exit 1
 VPY=.venv/bin/python
 "$VPY" -m pip install -q pyinstaller || exit 1
 # shellcheck disable=SC2046
