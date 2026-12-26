@@ -166,6 +166,8 @@ if os.name == "nt":
 
 def check_tools():
     if not FFMPEG or not FFPROBE:
+        if os.name == "nt" and getattr(sys, "frozen", False):
+            raise RuntimeError("ffmpeg fehlt noch. Beende DubSplice, klicke im selben Ordner doppelt auf „FFmpeg_laden.bat“ und starte DubSplice danach neu.")
         raise RuntimeError(M.t("ffmpeg/ffprobe wurde nicht gefunden. Bitte DubSplice_starten.bat ausführen "
                                "(lädt ffmpeg automatisch) oder ffmpeg in den Ordner 'ffmpeg' legen."))
 
