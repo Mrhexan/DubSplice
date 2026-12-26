@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (155) | 128 | 0 | 27 | – |
+| Teil M, als Nächstes (156) | 129 | 0 | 27 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -568,6 +568,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Unsichere Prognose als Spanne zeigen | Implementiert | align.py forecast_text; Test: tests/test_sync.py | Wenn weniger als 45 % des Films gemeinsame Geräusche haben | hoch |
 | Fehlerbericht mit einem Klick neben der Fehlermeldung, ohne Filmnamen | Nicht implementiert | – | Zusammen mit dem Bericht aus einer einzelnen Stelle. Neu aufgenommen am 26.12.2026 | hoch |
 | Technische Fehler verständlich melden und sagen, wie es weitergeht | Nicht implementiert | – | Anlass: „WinError 206“ bei einem Nutzer. Neu aufgenommen am 26.12.2026 | mittel |
+| Doppelt gedrehte Filme auch ohne englischen Originalton Satz für Satz zuordnen | Implementiert | takes.py doubled, lines, rebuild; Test: tests/test_takes.py | Braucht englische Untertitel in der Referenz. Lippengenau wird es nicht, es sind andere Aufnahmen | mittel |
 
 ## Teil B: Bisheriger Katalog
 

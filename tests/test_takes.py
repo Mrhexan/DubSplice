@@ -64,6 +64,33 @@ class Takes(Fall):
         self.assertFalse(TA.suspect(V(0.75), V(0), [(0, 100, 0.0)]))                 # zu wenig für ein Urteil
         self.assertFalse(TA.suspect(None, None, []))
 
+    def test_doppelt_gedreht(self):
+        """Auf beiden Seiten bleibt viel übrig: andere Aufnahmen. Nur auf einer: gekürzt oder länger, das ist der Normalfall."""
+        self.assertTrue(TA.doubled([(0, 750, 0.0)], 1000, 1000))
+        self.assertFalse(TA.doubled([(0, 750, 0.0)], 1000, 760))
+        self.assertFalse(TA.doubled([(0, 750, 0.0)], 760, 1000))
+        votes = [(t, 5.0, 1.0) for t in range(0, 100, 4)]
+        self.assertEqual(TA.covered(votes, [(0, 50, 5.1)]), 13 / 25)             # ohne Zuordnung zählt als falsch
+        self.assertIsNone(TA.covered(votes[:5], [(0, 50, 5.1)]))
+
+    def test_andere_sprache_braucht_englische_untertitel(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        a, b, pE, pG, dur = talk(3)
+        res = dict(plan=[dict(start=0.0, end=dur * 0.5, d=20.0)], vE=object(), vG=object(), E_dur=dur, G_dur=dur)
+        job, log = SimpleNamespace(ref_lang="it", adj_lang="de", whisper_model="small", en_path="x"), []
+        text = [(x, y, "line") for x, y in a]
+        raw = [(x[0], y[0] - x[0], 1.0) for x, y in zip(a, b)]
+        P = mock.patch.object
+        with P(TA.CT, "voice", side_effect=lambda x: x), P(TA, "listen", return_value=raw) as ear:
+            with P(TA, "lines", return_value=[]):
+                self.assertFalse(TA.rebuild(job, None, res, (pE, pG), 8000, log.append, ""))
+            self.assertIn("englische Untertitel", log[-1])
+            self.assertFalse(ear.called)
+            with P(TA, "lines", return_value=text):
+                self.assertTrue(TA.rebuild(job, None, res, (pE, pG), 8000, log.append, ""), log)
+        self.assertGreater(sum(p["end"] - p["start"] for p in res["plan"]), dur * 0.7)
+
 
 if __name__ == "__main__":
     main()

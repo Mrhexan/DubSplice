@@ -293,7 +293,8 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Manche Filme wurden für mehrere Sprachen doppelt gedreht. Die Szenen sind gleich, aber jede Einstellung ist ein anderer Take und anders lang. DubSplice folgte der Musik, nur 26 % der Sätze lagen auf eine halbe Sekunde richtig.
 - **Entscheidung:** Sind sich die Bilder trotz passenden Tons zu unähnlich (Mitte unter 0,82, bei allen anderen Filmen über 0,86), wird jedes Sprechstück einzeln gesetzt (`takes.py`). Whisper rechnet aus, wie wahrscheinlich eine Zeile des Originals die Übersetzung des Tonstücks ist. Es zählt nur, was Nachbarsätze bestätigen, und das Ergebnis gilt nur, wenn deutlich mehr Sätze richtig liegen als vorher.
 - **Gemessen wird ehrlich:** Ein Satz, der beim Setzen geholfen hat, liegt natürlich richtig. Deshalb prüft jede Hälfte der Sätze die andere. Im ersten echten Film stieg die Quote so von 26 auf 58 %, der Dub Doctor gab 68 statt 45 Punkte, und statt 118 fehlten noch 9 Sprechstücke, die meisten davon aus einer Szene, die es nur auf Deutsch gibt.
-- **Preis:** Drei bis vier Minuten mehr, nur bei solchen Filmen. Die Referenz muss Englisch sein, denn Whisper übersetzt nur dorthin. Lippengenau kann es nicht werden: Es sind andere Aufnahmen.
+- **Preis:** Drei bis vier Minuten mehr, nur bei solchen Filmen. Die Referenz muss Englisch sein oder englische Untertitel haben, denn Whisper übersetzt nur dorthin. Lippengenau kann es nicht werden: Es sind andere Aufnahmen.
+- **Nachtrag 26.12.2026:** Bei „Ein himmlischer Teufel“ erkannte nicht einmal das Bild die Szenen wieder. Das Zeichen dafür: In beiden Fassungen bleibt mehr als 15 % übrig. Dann zählt neben den Sätzen auch, wie viel Film eine Zuordnung bekommt. Gemessen an zurückgehaltenen Sätzen 33 statt 27 % auf eine halbe Sekunde, zugeordnet 85 statt 75 % des Films.
 
 ### 49. Browser und Kommandozeile statt Programmfenster
 25.12.2026

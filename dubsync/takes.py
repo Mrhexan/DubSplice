@@ -124,15 +124,18 @@ AROUND = 20.0           # s: so weit um den bisherigen Versatz werden Zeilen gep
 
 
 def lines(job, ea, log, tmp):
-    """Was wird in der Referenz gesagt? Ihre Untertitel, sonst eine Mitschrift: [(von, bis, Text)] in Zeit der Tonspur"""
+    """Was wird in der Referenz gesagt, auf Englisch? Ihre Untertitel, bei englischem Ton sonst eine Mitschrift: [(von, bis, Text)] in Zeit der Tonspur.
+    Leer, wenn die Referenz nicht englisch ist und keine englischen Untertitel hat: Whisper rechnet nur mit englischen Übersetzungen."""
     from . import output as O, transcript as TS, translate as TR
     info = ff.probe(job.en_path)
-    s = next((s for s in info["subs"] if s["text"] and TR.lang_from_tag(s["lang"]) == job.ref_lang and not s["forced"] and "forced" not in s["title"].lower()), None)
+    s = next((s for s in info["subs"] if s["text"] and TR.lang_from_tag(s["lang"]) == "en" and not s["forced"] and "forced" not in s["title"].lower()), None)
     if s:
         off = ea["start_time"] - info["start_time"]
         out = [(a - off, b - off, t) for a, b, t in O.extract_sub_track(job.en_path, s["rel"], tmp)]
         if len(out) >= 100:
             return out
+    if job.ref_lang != "en":
+        return []
     return TS.write(job.en_path, ea["rel"], job.ref_lang, job.whisper_model, log)
 
 
@@ -180,6 +183,12 @@ def error(votes, offset):
     """Anteil der Satzpaare, die mit offset(Zeit in E) auf eine halbe Sekunde richtig liegen"""
     d = [abs(x[1] - o) for x in votes for o in (offset(x[0]),) if o is not None]
     return float(np.mean(np.array(d) < 0.5)) if len(d) >= 20 else None
+
+
+def covered(votes, cut, near=0.5):
+    """Wie error(), aber ein Satzpaar an einer Stelle ohne Zuordnung zählt als falsch"""
+    d = [next((o for a, b, o in cut if a - 0.3 <= t < b), None) for t, _, _ in votes]
+    return float(np.mean([o is not None and abs(x[1] - o) < near for x, o in zip(votes, d)])) if len(votes) >= 20 else None
 
 
 def honest(votes, cut):
@@ -300,11 +309,29 @@ def suspect(vE, vG, segs):
     return bool(np.median(q) < LOOK and np.mean(q < 0.8) > LOW)
 
 
+def doubled(old, E_dur, G_dur):
+    """Bleibt in beiden Fassungen viel übrig, das in der anderen fehlt? Gekürzte Fassungen lassen nur auf einer Seite etwas übrig. Auf beiden zugleich
+    heißt: Die Szenen sind da, aber in anderen Aufnahmen, und nicht einmal das Bild erkennt sie wieder."""
+    free = max(0.0, G_dur - sum(b - a for a, b, _ in old)) / max(1.0, G_dur)
+    miss = max(0.0, E_dur - sum(b - a for a, b, _ in old)) / max(1.0, E_dur)
+    ff.dbg(f"[Takes] nicht zugeordnet: Referenz {miss:.2f}, anzupassende Fassung {free:.2f}")
+    return miss > 0.15 and free > 0.15
+
+
 def rebuild(job, ea, res, sound, sr, log, tmp, progress=lambda f, t="": None):
     """Schnittliste Satz für Satz neu bestimmen, wenn der Film dafür in Frage kommt. Rückgabe: True, wenn res["plan"] jetzt danach gilt."""
     old = [(p["start"], p["end"], p.get("d_fine", p["d"])) for p in res["plan"]]
-    if job.ref_lang != "en" or job.adj_lang == "en" or not suspect(res.get("vE"), res.get("vG"), old):
+    if job.adj_lang == "en" or res.get("vE") is None or res.get("vG") is None:
         return False
+    other = doubled(old, res["E_dur"], res["G_dur"])
+    if not other and not suspect(res.get("vE"), res.get("vG"), old):
+        return False
+    text = None
+    if job.ref_lang != "en":
+        text = lines(job, ea, log, tmp)
+        if not text:
+            log("Vielleicht sind es verschiedene Aufnahmen derselben Szenen. Satz für Satz zuordnen könnte helfen, dafür braucht die Referenz englische Untertitel.")
+            return False
     log("Die Bilder der beiden Fassungen unterscheiden sich stark, vielleicht sind es verschiedene Aufnahmen derselben Szenen. Die Sätze werden deshalb zusätzlich einzeln nach ihrer Bedeutung zugeordnet. Das dauert bei langen Filmen eine Viertelstunde und länger, und es zählt nur, wenn es besser passt.")
     pE, pG = CT.voice(sound[0]), CT.voice(sound[1])
     if pE is None or pG is None:
@@ -314,10 +341,10 @@ def rebuild(job, ea, res, sound, sr, log, tmp, progress=lambda f, t="": None):
     prior = lambda t: float(np.interp(t, at[:, 0], at[:, 1]))
     inside = lambda t: next((d for a, b, d in old if a <= t < b), None)
     progress(0.0, "Zeilen der Referenz werden gelesen")
-    text = lines(job, ea, log, tmp)
+    text = text or lines(job, ea, log, tmp)
     raw = listen(sound[1], sr, groups(pG), text, prior, job.adj_lang, "small", log, lambda f: progress(0.05 + 0.9 * f, "Jeder Satz wird gesucht"))
     votes = confirm(raw)
-    before = error(votes, inside)
+    before = covered(votes, old) if other else error(votes, inside)
     ff.dbg(f"[Takes] {len(text)} Zeilen, {len(raw)} Treffer, {len(votes)} bestätigt, bisher richtig: {before}")
     if before is None or len(votes) < 60:
         log("Zu wenige Sätze ließen sich zuordnen, es bleibt bei der bisherigen Zuordnung.")
@@ -326,10 +353,18 @@ def rebuild(job, ea, res, sound, sr, log, tmp, progress=lambda f, t="": None):
     def cut(v):
         p = place(pE, pG, follow(v, prior), v)
         return p, pieces(p, old, pG, res["E_dur"])
-    after = honest(votes, lambda v: cut(v)[1])
     placed, new = cut(votes)
+    if other:                                           # hier zählt auch, wie viel überhaupt eine Zuordnung bekommt
+        halves = [covered(votes[1 - k::2], cut(votes[k::2])[1]) for k in (0, 1)]
+        after, least = None if None in halves else sum(halves) / 2, 0.03
+        more = (sum(b - a for a, b, _ in new) - sum(b - a for a, b, _ in old)) / res["E_dur"]
+        ff.dbg(f"[Takes] mehr Film zugeordnet: {more:+.3f}")
+        if more < 0.05:
+            after = None
+    else:
+        after, least = honest(votes, lambda v: cut(v)[1]), 0.15
     ff.dbg(f"[Takes] nachher richtig: {after}, {len(new)} Stücke")
-    if after is None or after < before + 0.15:
+    if after is None or after < before + least:
         log("Satz für Satz ist hier nicht besser, es bleibt bei der bisherigen Zuordnung.")
         return False
     log(f"Satz für Satz gesetzt: {len(placed)} Sprechstücke. Zur Probe zurückgehaltene Sätze liegen damit zu {after * 100:.0f} % auf eine halbe Sekunde richtig, vorher waren es {before * 100:.0f} %.")
