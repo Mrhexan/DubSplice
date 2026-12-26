@@ -63,7 +63,7 @@ Unter Windows bestehen beide die automatischen Prüfungen, sind dort aber noch n
 
 ## Der erste Film
 
-Beim ersten Start bietet DubSplice einen Einstieg an: Ein künstlicher Beispielfilm von einer Minute führt in etwa zwei Minuten durch alle Schritte und lässt sich danach wieder löschen.
+Beim ersten Start führt DubSplice in fünf kurzen Schritten durch die Einrichtung: Darstellung, fehlende Programmteile, Sprache und Ordner, Filmdaten, Beispiel. Geladen wird nur, was du auswählst. Später findest du sie unter „Einstellungen“, in der Kommandozeile mit `--setup`. Ein künstlicher Beispielfilm von einer Minute führt in etwa zwei Minuten durch alle Schritte und lässt sich danach wieder löschen.
 
 1. **Referenz wählen:** der Film mit dem guten Bild. Er bestimmt Bild und Länge.
 2. **Anzupassende Fassung wählen:** die Datei mit dem gewünschten Ton, zum Beispiel Deutsch.
@@ -88,6 +88,7 @@ Der Browser ist die Oberfläche für alle, die Kommandozeile für Automatisierun
 | Von einem KI-Programm befragen lassen | nein | `--mcp` |
 | Filmtitel suchen, Dateien umbenennen | ja, einzeln und ordnerweise | `--find-name`, `--tidy-name`, `--tidy-folder`, `--untidy-name` |
 | Klangvarianten anhören und übernehmen | ja, bei jedem fertigen Film | `--sound-lab`, `--sound-take` |
+| Einrichtung, fester Zielordner | beim ersten Start und unter „Einstellungen“ | `--setup`, auch ohne Fragen: `--setup --dub-lang de --out ORDNER` |
 | Selbsttest, Fehlerbericht | unter „Einstellungen“ | `--selftest`, `--bug-report` |
 | Neue Version | suchen und mit einem Klick einspielen | `--update` sucht nur |
 

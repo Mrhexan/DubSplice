@@ -2373,7 +2373,7 @@ def make_job(d, keep=True):
         data["subs_mode"] = "none"              # gilt nur für diesen Film
     if "mux_mkv" in d:
         data["mux_mkv"] = bool(d["mux_mkv"])
-    if keep:
+    if keep and os.path.normcase(en["dir"]) != os.path.normcase(_data_file("Beispiel")):        # der Beispielfilm soll keine Vorlieben ändern
         _write_json(_data_file("browser_einstellungen.json"), data)
     job = Job(en_path=en["path"], en_track=te, de_path=de["path"], de_track=td, out_dir=out, out_name=name, **kw)
     if d.get("clip") is not None:
@@ -2495,6 +2495,19 @@ def _news(saved):
     return dict(all=xs[:8], new=[x for x in xs if x["time"] > seen] if seen is not None else xs[:1])
 
 
+def _setup(q=None):
+    from . import firstsetup as FS
+    try:
+        return FS.now() if q is None else FS.save(q)
+    except ValueError as e:
+        raise Problem(str(e)) from None
+
+
+def _home():
+    from . import firstsetup as FS
+    return FS.home()
+
+
 def _restart(srv):
     """Neue Version einspielen: Das neue Programm wartet daneben, dieses beendet sich"""
     from . import update as UP
@@ -2534,7 +2547,7 @@ def config():
     return dict(version=VERSION, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
                 hours=_hours(saved.get("hours")), marks=DO.limits(), links=_own_links(), limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
-                             audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history())
+                             audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history(), home=_home())
 
 
 # ---------------------------------------------------------------------------- Server
@@ -3124,6 +3137,8 @@ ROUTES = {
     ("POST", "file"): lambda s, q: s.queue.file_start(q.get("path"), q.get("repair")),
     ("POST", "selftest"): lambda s, q: s.queue.selftest_start(),
     ("POST", "key"): lambda s, q: _keys_save(q),
+    ("GET", "setup"): lambda s, q: _setup(),
+    ("POST", "setup"): lambda s, q: _setup(q),
     ("POST", "quit"): _quit,
 }
 

@@ -300,6 +300,8 @@
       <div>
         <div class="set"><div><h3>DubSplice</h3><p class="soft" id="version"></p></div>
           <div><div class="row"><button type="button" id="update">Nach neuer Version suchen</button><button type="button" class="quiet" id="news">Was ist neu?</button></div></div></div>
+        <div class="set"><div><h3>Einrichtung</h3><p class="soft">Fünf kurze Schritte: Darstellung, Programmteile, Sprache und Ordner, Filmdaten, Beispiel. Was schon eingestellt ist, bleibt, bis du es änderst.</p></div>
+          <div><button type="button" id="wz-open">Einrichtung öffnen</button></div></div>
         <div class="set"><div><h3>Selbsttest</h3><p class="soft">Rechnet einen künstlichen Film und prüft, ob alles richtig eingerichtet ist.</p></div>
           <div><button type="button" id="selftest">Selbsttest</button></div></div>
         <div class="set"><div><h3>Fehlerbericht</h3><p class="soft">Enthält das Protokoll und den Bericht des letzten Auftrags, aber keinen Benutzernamen, keine Ordner, keine Filmnamen und keine Schlüssel.</p></div>
@@ -312,6 +314,12 @@
       <div>
         <div class="set"><div><h3>Hell oder dunkel</h3><p class="soft">Gilt nur in diesem Browser.</p></div>
           <div><select id="theme" aria-label="Darstellung"><option value="">Wie das System</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></div></div>
+      </div>
+    </section>
+    <section class="topic" aria-labelledby="pg-home"><h2 id="pg-home">Ordner</h2>
+      <div>
+        <div class="set"><div><h3>Ordner für fertige Filme</h3><p class="soft">Steht bei jedem neuen Film schon als Ziel da. Leer: neben dem Film mit dem guten Bild.</p></div>
+          <div><span class="with-button"><input type="text" id="home-out" spellcheck="false" aria-label="Ordner für fertige Filme"><button type="button" data-pick="home-out">Wählen</button></span></div></div>
       </div>
     </section>
     <section class="topic" aria-labelledby="pg-calc"><h2 id="pg-calc">Rechenzeit</h2>
@@ -437,6 +445,37 @@
   <ul id="entries"></ul>
   <div class="row end"><button type="button" id="files-close">Abbrechen</button>
     <button type="button" class="primary" id="use-dir">Diesen Ordner nehmen</button></div>
+</dialog>
+<dialog id="wizard" aria-labelledby="wz-title">
+  <ol id="wz-steps" aria-label="Schritte"></ol>
+  <div id="wz-body">
+    <h2 id="wz-title" tabindex="-1"></h2>
+    <section data-title="Willkommen bei DubSplice">
+      <p>DubSplice legt die Tonspur einer Fassung passend auf das Bild einer anderen. Fünf kurze Schritte, alles lässt sich später ändern.</p>
+      <div class="field"><span>Sprache der Oberfläche</span><span class="seg" role="group" aria-label="Sprache"><button type="button" id="wz-de" lang="de" data-own>Deutsch</button><button type="button" id="wz-en" lang="en" data-own>English</button></span></div>
+      <label class="field">Hell oder dunkel<select id="wz-theme"><option value="">Wie das System</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></label>
+    </section>
+    <section data-title="Ist alles da?" hidden><ul id="wz-parts"></ul>
+      <div id="wz-busy" role="status" hidden><p id="wz-text"></p><progress id="wz-bar" max="1" value="0" aria-label="Fortschritt"></progress></div></section>
+    <section data-title="Was willst du hören, und wohin damit?" hidden>
+      <label class="field">Sprache, in der du Filme hören willst<select id="wz-lang"></select></label>
+      <label class="field">Ordner für fertige Filme<span class="with-button"><input type="text" id="wz-out" spellcheck="false" placeholder="Neben dem Film mit dem guten Bild"><button type="button" data-pick="wz-out">Wählen</button></span></label>
+      <label class="field">Ordner deiner Sammlung (freiwillig)<span class="with-button"><input type="text" id="wz-stock" spellcheck="false"><button type="button" data-pick="wz-stock">Wählen</button></span></label>
+      <p class="soft">In der Sammlung findet DubSplice, welche Fassungen zusammenpassen. Gelesen wird sie erst nach dem letzten Schritt, geändert wird an ihr nichts.</p><p id="wz-places" class="soft"></p>
+    </section>
+    <section data-title="Titel und Plakate" hidden>
+      <p>Alles freiwillig. Ohne Internet arbeitet DubSplice genauso, nur Namen und Plakate fehlen dann.</p>
+      <label class="tick"><input type="checkbox" id="wz-auto"><span>Titel im Internet nachschlagen<small>Erkennt den Film und schlägt einen sauberen Namen vor. Übertragen wird nur der Titel.</small></span></label>
+      <div class="field"><label for="wz-key">TMDB-Schlüssel für Filmplakate</label><span class="with-button"><input type="password" id="wz-key" autocomplete="off"><button type="button" id="wz-key-save">Prüfen und speichern</button></span>
+        <small>Kostenlos bei TMDB unter „Einstellungen“, „API“. Er bleibt auf diesem Rechner. <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">Schlüsselseite von TMDB öffnen</a></small><p id="wz-key-said" class="soft" role="status"></p></div>
+      <label class="tick"><input type="checkbox" id="wz-poster"><span>Filmplakate zeigen<small>Braucht den Schlüssel. Übertragen wird die IMDb-Nummer.</small></span></label>
+      <label class="tick"><input type="checkbox" id="wz-imdb"><span>Filmliste von IMDb laden<small>Rund 760 MB, nur für private Nutzung. Danach geht die Titelsuche auch ohne Internet.</small></span></label>
+    </section>
+    <section data-title="So ist es eingestellt" hidden><dl id="wz-sum"></dl>
+      <p id="wz-try">Am schnellsten lernst du DubSplice mit dem Beispielfilm kennen: eine Minute lang, künstlich erzeugt, in etwa zwei Minuten fertig.</p></section>
+    <p id="wz-error" class="error" role="alert"></p>
+  </div>
+  <div class="row end"><button type="button" class="quiet" id="wz-later">Später</button><button type="button" id="wz-back">Zurück</button><button type="button" id="wz-end" hidden>Ohne Beispiel fertig</button><button type="button" class="primary" id="wz-next">Weiter</button></div>
 </dialog>
 <dialog id="whatsnew" aria-labelledby="whatsnew-title"><h2 id="whatsnew-title">Was ist neu?</h2><div id="whatsnew-body" data-own tabindex="0"></div><div class="row end"><button type="button" class="primary" id="whatsnew-close">Schließen</button></div></dialog>
 <dialog id="matrix" aria-labelledby="matrix-title"><div class="row"><h2 id="matrix-title">Profile im Vergleich</h2><button type="button" class="quiet" id="matrix-close">Schließen</button></div>

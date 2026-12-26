@@ -477,3 +477,16 @@ dialog::backdrop { background: rgb(0 0 0 / .6); }
 .langs { display: flex; align-items: center; gap: .15rem; } .langs .ico { margin-right: .35rem; }
 .langs button { min-height: 1.9rem; padding: 0 .55rem; border: 1px solid transparent; background: none; font-size: .875rem; color: var(--soft); } .langs button:hover { color: var(--ink); } .langs button[aria-pressed=true] { background: var(--pick); color: var(--ink); font-weight: 600; cursor: default; }
 @media (max-width: 40rem) { .top .aside button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .langs .ico { display: none; } .look { gap: .4rem; padding-left: .4rem; } }
+/* Einrichtung: links steht der Weg, rechts der Schritt */
+#wizard { width: min(56rem, calc(100vw - 2rem)); padding: 0; } #wizard[open] { display: grid; grid-template: minmax(0, 1fr) auto / 13rem minmax(0, 1fr); gap: 0; }
+#wz-steps { grid-row: 1 / 3; background: var(--page); padding: 1.75rem 1.5rem; display: grid; align-content: start; gap: .9rem; color: var(--soft); }
+#wz-steps li { padding-left: 1.5rem; position: relative; } #wz-steps li::before { content: ""; position: absolute; left: 0; top: .45rem; width: .6rem; height: .6rem; border: 1px solid var(--edge); transform: skewX(-12deg); }
+#wz-steps .done::before { background: var(--ink); border-color: var(--ink); } #wz-steps [aria-current] { color: var(--ink); font-weight: 600; } #wz-steps [aria-current]::before { background: var(--sig); border-color: var(--sig); }
+#wz-body { padding: 1.75rem 2rem; overflow-y: auto; min-height: 29rem; } #wz-body a { color: inherit; } #wz-body h2 { margin-bottom: 1rem; } #wz-body h2:focus { outline: none; }
+#wz-body > section { display: grid; gap: 1.1rem; justify-items: start; } #wz-body p { max-width: 36rem; } #wz-body p:empty { display: none; }
+#wz-body .field, #wz-body .with-button, #wz-parts, #wz-sum, #wz-busy, #wz-busy progress { width: 100%; } #wz-body .field { display: grid; gap: .35rem; justify-items: start; } #wz-body .field select { max-width: 20rem; }
+#wz-body .tick { display: grid; grid-template-columns: auto 1fr; gap: .7rem; align-items: start; } #wz-body .tick input { margin-top: .15rem; } #wz-body .tick small { display: block; }
+#wz-parts li { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: .9rem 0; border-bottom: 1px solid var(--line); } #wz-parts li:last-child { border: 0; } #wz-parts li div { display: grid; } #wz-parts button { flex: none; }
+#wz-sum { display: grid; grid-template-columns: auto 1fr; gap: .5rem 1.5rem; margin: 0; } #wz-sum dt { color: var(--soft); } #wz-sum dd { margin: 0; overflow-wrap: anywhere; }
+#wizard > .row { padding: 1rem 2rem; border-top: 1px solid var(--line); } #wz-later { margin-right: auto; }
+@media (max-width: 44rem) { #wizard[open] { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); } #wz-steps { grid-row: auto; padding: 1rem 1.25rem .5rem; } #wz-steps li:not([aria-current]) { display: none; } #wz-body, #wizard > .row { padding-inline: 1.25rem; } }

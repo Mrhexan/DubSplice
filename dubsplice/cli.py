@@ -58,6 +58,8 @@ def main(argv=None):
             print(e)
             return 1
         return 0
+    if argv and argv[0] == "--setup":
+        return setup(argv[1:])
     if argv and argv[0] == "--mcp":
         from . import mcp
         return mcp.main(argv[1:])
@@ -136,14 +138,14 @@ def main(argv=None):
     ap.add_argument("--de-more", action="append", default=[], metavar="DATEI[#SPUR]", help="noch eine Fassung, mehrfach möglich: füllt, was nach der zweiten fehlt")
     ap.add_argument("--de2-better", action="store_true", help="Stellen aus der zweiten Fassung nehmen, an denen sie deutlich besser klingt")
     ap.add_argument("--no-dialog-check", action="store_true", help="Dialoge und Lücken nicht einzeln nachprüfen")
-    ap.add_argument("--out", required=True, help="Zielordner")
+    ap.add_argument("--out", default="", help="Zielordner, ohne Angabe der aus --setup")
     ap.add_argument("--out-name", default="", help="Name der neuen Datei ohne Endung")
     ap.add_argument("--boost", type=boost, default="", metavar="max|ref|lufs-23|DB",
                     help="Lautstärke der neuen Spur: max = so laut wie ohne Übersteuern möglich, ref = wie die Referenz, lufs-23 = Zielwert, oder dB")
     ap.add_argument("--format", default="Wie anzupassende Spur (automatisch)", help="Tonformat, zum Beispiel FLAC, AC3 oder AAC")
     ap.add_argument("--device", choices=["tv", "player", "mobile"], help="statt --format: Tonformat passend zum Abspielgerät (tv = Fernseher und Soundbar, player = Computer und Mediaplayer, mobile = Handy, Tablet, Browser)")
     ap.add_argument("--ref-lang", default="en", help="Sprache der Referenz")
-    ap.add_argument("--adj-lang", default="de", help="Sprache der anzupassenden Fassung")
+    ap.add_argument("--adj-lang", default="", help="Sprache der anzupassenden Fassung, ohne Angabe die aus --setup, sonst de")
     ap.add_argument("--channels", default="auto", help="auto, stereo, 5.1, 7.1 oder mono")
     ap.add_argument("--bitrate", default="", help="zum Beispiel 448k, leer = automatisch")
     ap.add_argument("--shift", type=float, default=0.0, metavar="MS", help="ganze neue Spur verschieben, + = später (höchstens 2000 ms)")
@@ -218,6 +220,14 @@ def main(argv=None):
     ap.add_argument("--max-shift", type=float, default=15.0, metavar="MIN", help="größter Versatz bei der Suche")
     ap.add_argument("--whisper-device", default="auto", help="auto, cpu, mps, cuda oder vulkan")
     a = ap.parse_args(argv)
+    if not a.out or not a.adj_lang:
+        from . import firstsetup
+        home = firstsetup.home()
+        a.adj_lang = a.adj_lang or home["lang"] or "de"
+        if not a.out:
+            if not home["there"]:
+                ap.error("Der Zielordner ist gerade nicht erreichbar: " + home["out"] if home["out"] else "--out fehlt. Einen festen Zielordner merkt sich dubsplice --setup.")
+            a.out = home["out"]
     try:
         a.en, a.de = dvd.resolve(a.en, print, title=a.en_title), dvd.resolve(a.de, print, title=a.de_title)
         a.de2 = dvd.resolve(a.de2, print)
@@ -723,6 +733,82 @@ def from_project(what, argv):
     except (RuntimeError, ValueError, OSError) as e:
         print(str(e).splitlines()[0])
         return 1
+    return 0
+
+
+def setup(argv):
+    """dubsplice --setup – Einrichtung in fünf Schritten, Enter lässt alles, wie es ist
+    dubsplice --setup --show – zeigt nur, was eingestellt ist
+    Ohne Fragen: --dub-lang de, --out ORDNER, --lookup, --posters und --imdb-list je mit on oder off"""
+    from . import firstsetup as FS, translate as TR
+    ap = argparse.ArgumentParser(prog="dubsplice --setup", description=setup.__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--show", action="store_true")
+    ap.add_argument("--dub-lang", choices=sorted(TR.BY_CODE), metavar="KÜRZEL")
+    ap.add_argument("--out", metavar="ORDNER", help='"" löscht den festen Zielordner')
+    for n in ("--lookup", "--posters", "--imdb-list"):
+        ap.add_argument(n, choices=("on", "off"))
+    a = ap.parse_args(argv)
+    given = {k: v for k, v in dict(lang=a.dub_lang, out=a.out, **{k: v and v == "on" for k, v in (("auto", a.lookup), ("poster", a.posters), ("imdb", a.imdb_list))}).items() if v is not None}
+
+    def ask(text, check=lambda v: v):
+        while True:
+            v = input(text + " ").strip()
+            if not v:
+                return None
+            try:
+                return check(v)
+            except ValueError as e:
+                print(f"  {e}")
+
+    def yes(v):
+        if v.lower() not in ("j", "ja", "y", "yes", "n", "nein", "no"):
+            raise ValueError("Bitte ja oder nein.")
+        return v.lower()[0] in "jy"
+
+    def code(v):
+        if v.lower() not in TR.BY_CODE:
+            raise ValueError("Möglich sind: " + ", ".join(sorted(TR.BY_CODE)))
+        return v.lower()
+    word = lambda x: "ja" if x else "nein"
+    try:
+        n = FS.now()
+        if not given and not a.show:
+            if not sys.stdin.isatty():
+                print("Hier kann DubSplice nichts fragen. Gib die Antworten mit, siehe dubsplice --setup --help.")
+                return 2
+            print("Enter lässt alles, wie es ist.\n\n1/5 Programmteile")
+            if n["ffmpeg"] and ask(f"  ffmpeg fehlt. Jetzt laden, rund {n['ffmpeg']['mb']} MB von {n['ffmpeg']['source']}? (ja/nein)", yes):
+                main(["--get-ffmpeg"])
+            elif not n["ffmpeg"]:
+                print("  " + (n["problem"] or "Alles da."))
+            print("2/5 Sprache")
+            given["lang"] = ask(f"  In welcher Sprache willst du Filme hören? ({n['lang'] or 'de'})", code) or n["lang"] or "de"
+            print("3/5 Ordner")
+            given["out"] = ask(f"  Wohin mit fertigen Filmen? ({n['out'] or 'neben den Film mit dem guten Bild'})", FS.folder)
+            read = ask("  Ordner deiner Sammlung, um passende Fassungen zu finden (leer: überspringen):", FS.folder)
+            print("4/5 Filmdaten")
+            given["auto"] = ask(f"  Titel im Internet nachschlagen? Übertragen wird nur der Titel. ({word(n['auto'])})", yes)
+            if "tmdb" in n["keys"]:
+                given["poster"] = ask(f"  Filmplakate von TMDB zeigen? ({word(n['poster'])})", yes)
+            else:
+                print("  Filmplakate brauchen einen kostenlosen TMDB-Schlüssel. Eintragen kannst du ihn im Browser unter „Einstellungen“.")
+            n = FS.save({**{k: v for k, v in given.items() if v is not None}, "seen": True})
+            if read:
+                stock("--stock-read", [read])
+                n = FS.now()
+            print("5/5 Fertig\n")
+        elif given:
+            n = FS.save(dict(given, seen=True))
+    except (EOFError, KeyboardInterrupt):
+        print("\nAbgebrochen.")
+        return 1
+    except ValueError as e:
+        print(e)
+        return 1
+    for k, v in (("Programmteile", n["problem"] or "vollständig"), ("Sprache", TR.lang_name(n["lang"] or "de")), ("Zielordner", (n["out"] + ("" if n["there"] else " (nicht erreichbar)")) if n["out"] else "neben dem Film mit dem guten Bild"),
+                 ("Sammlung", ", ".join(n["places"]) or "noch nicht eingelesen"), ("Titel nachschlagen", word(n["auto"])), ("Filmplakate", word(n["poster"])),
+                 ("Filmliste von IMDb", "geladen" if n["imdb_ready"] else "noch nicht geladen, das macht dubsplice --imdb-get" if n["imdb"] else "nein")):
+        print(f"{k + ':':20} {v}")
     return 0
 
 

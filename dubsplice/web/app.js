@@ -382,7 +382,7 @@ async function choose(w, path) {
   if (w === "de") {
     document.querySelector(`input[name=tv][value="${f.tv ? 1 : 0}"]`).checked = true;
     $("tv-hint").textContent = f.tv === null ? "DubSplice kann das am Dateinamen nicht erkennen." : `Vorschlag wegen: ${f.tv_why}`;
-  } else if (!dirTouched) $("out_dir").value = f.dir;
+  } else if (!dirTouched) $("out_dir").value = conf.home.there ? conf.home.out : f.dir;
   $("pair-text").textContent = "";
   drawLanes();
   drawTech(); drawFacts();
@@ -1989,7 +1989,7 @@ for (const [id, t] of Object.entries({
   const e = $(id); e.setAttribute("aria-description", t); e.closest(".f").append(h("small", { "aria-hidden": "true" }, t));
 }
 // ---------------------------------------------------------------- Ganze Ordner und Medienserver
-for (const b of document.querySelectorAll("[data-pick]")) b.addEventListener("click", () => browse("dir", "Ordner wählen", $(b.dataset.pick).value || conf.last_dir, p => { $(b.dataset.pick).value = p; }));
+for (const b of document.querySelectorAll("[data-pick]")) b.addEventListener("click", () => browse("dir", "Ordner wählen", $(b.dataset.pick).value || conf.last_dir, p => { $(b.dataset.pick).value = p; if (b.dataset.pick === "home-out") $("home-out").dispatchEvent(new Event("change")); }));
 $("pick-subs").addEventListener("click", () => browse("text", "Untertitel-Datei wählen", pick.en?.dir || conf.last_dir, p => { $("subs_file").value = p; }));
 $("pick-video").addEventListener("click", () => browse("file", "Datei mit dem Bild wählen", pick.en?.dir || conf.last_dir, p => { $("video_path").value = p; summary(); }));
 $("pick-srt").addEventListener("click", () => browse("text", "Untertitel-Datei wählen", pick.de?.dir || conf.last_dir, p => { $("adj_srt").value = p; }));
@@ -2491,26 +2491,104 @@ $("ff-get").addEventListener("click", async () => {
 let tour1 = JSON.parse(sessionStorage.getItem("guide") || "null");
 function drawGuide(s) {
   const box = $("guide"), say = (t, x, ...b) => { if (box.dataset.step === t && !box.hidden) return; box.dataset.step = $("guide-title").textContent = t; $("guide-text").textContent = x; $("guide-row").replaceChildren(...b); box.hidden = false; };
-  const btn = (t, fn, cls = "quiet") => h("button", { type: "button", className: cls, onclick: attempt(fn) }, t), end = btn("Einstieg beenden", async () => { tour1 = null; sessionStorage.removeItem("guide"); localStorage.setItem("guide", "off"); box.hidden = true; });
+  const btn = (t, fn, cls = "quiet") => h("button", { type: "button", className: cls, onclick: attempt(fn) }, t), end = btn("Einstieg beenden", async () => { tour1 = null; sessionStorage.removeItem("guide"); localStorage.setItem("guide", "off"); box.hidden = true; applySetup(); });
   const first = !tour1 && conf.fresh && !conf.get_ffmpeg && !conf.problem && localStorage.getItem("guide") !== "off";
   if (!tour1 && !first) { box.hidden = true; return; }
-  if (first) return say("Neu hier?", "Probiere DubSplice mit einem Beispielfilm aus, eine Minute lang und künstlich erzeugt. In der Synchronfassung fehlt eine Szene, und sie läuft schneller. Es dauert etwa zwei Minuten.", btn("Beispiel starten", async () => {
-    $("guide-text").textContent = "Der Beispielfilm wird erzeugt …"; $("guide-row").replaceChildren();
-    const bar = h("progress", { max: 1, value: 0 }), t = h("span", {}), r = await side("sample", {}, bar, t);
-    await choose("en", r.en); await choose("de", r.de); tour1 = { en: r.en }; sessionStorage.setItem("guide", JSON.stringify(tour1)); box.dataset.step = ""; openMode("adapt"); drawGuide();
-  }, "primary"), btn("Nein, danke", async () => { localStorage.setItem("guide", "off"); box.hidden = true; }));
+  if (first) return say("Neu hier?", "Probiere DubSplice mit einem Beispielfilm aus, eine Minute lang und künstlich erzeugt. In der Synchronfassung fehlt eine Szene, und sie läuft schneller. Es dauert etwa zwei Minuten.", btn("Beispiel starten", startSample, "primary"), btn("Einrichtung öffnen", () => wizard(0)), btn("Nein, danke", async () => { localStorage.setItem("guide", "off"); box.hidden = true; }));
   const job = s?.jobs.find(j => j.ref === tour1.en.split(/[\\/]/).pop());
   if (!job) return say("1. Zwei Fassungen, ein Film", "Oben steht der Film mit dem guten Bild, darunter die Fassung, deren Ton du haben willst. Bei eigenen Filmen wählst du beides selbst. Die Einstellungen passen meistens. Klicke unten auf „Tonspur anpassen“.", end);
   if (s.pending?.kind === "review") return say("2. Kontrolle vor dem Schreiben", "Die Leiste zeigt den ganzen Film: dunkel ist die Synchronfassung, gestreift das Original, wo eine Szene fehlt. Höre die Stellen an, wenn welche gefragt sind. Dann „Übernehmen und schreiben“.", end);
   if (job.status === "läuft" || job.status === "wartet") return say("DubSplice arbeitet", "Es vergleicht Bild und Ton beider Fassungen, gleicht das Tempo an und sucht, was fehlt. Bei einem ganzen Film dauert das einige Minuten.", end);
   if (job.status === "fertig") return say("3. Fertig", "Die Szene, die in der Synchronfassung fehlt, läuft jetzt mit Originalton. Unter „Fertig“ kannst du den Film ansehen, die Note des Dub Doctors lesen und einzelne Stellen nachbessern. Jetzt bist du mit einem eigenen Film dran.", btn("Beispiel wieder löschen", async () => {
-    await post("remove", { job: job.id }).catch(() => {}); await post("sample_drop"); tour1 = null; sessionStorage.removeItem("guide"); localStorage.setItem("guide", "off"); box.hidden = true; await poll(); await drawPast(); openMode("adapt"); }, "primary"), end);
+    await post("remove", { job: job.id }).catch(() => {}); await post("sample_drop"); tour1 = null; sessionStorage.removeItem("guide"); localStorage.setItem("guide", "off"); box.hidden = true; applySetup(); await poll(); await drawPast(); openMode("adapt"); }, "primary"), end);
   return say("Das hat nicht geklappt", "Der Beispielfilm ließ sich nicht anpassen. Der Selbsttest unter „Einstellungen“ zeigt, woran es liegt.", end);
 }
-for (const [l, on] of [["de", !ENGLISH], ["en", ENGLISH]]) {
-  $("ui-" + l).setAttribute("aria-pressed", on);
-  $("ui-" + l).addEventListener("click", () => { if (on) return; localStorage.setItem("ui", l); location.reload(); });
+async function startSample() {
+  const box = $("guide"); openMode("adapt"); box.hidden = false; $("guide-title").textContent = "Beispielfilm";
+  $("guide-text").textContent = "Der Beispielfilm wird erzeugt …"; $("guide-row").replaceChildren();
+  const bar = h("progress", { max: 1, value: 0 }), t = h("span", {}), r = await side("sample", {}, bar, t);
+  lang.en = "en"; lang.de = "de"; await choose("en", r.en); await choose("de", r.de); $("out_dir").value = pick.en.dir; summary();      // bleibt beisammen und lässt sich ganz löschen
+  tour1 = { en: r.en }; sessionStorage.setItem("guide", JSON.stringify(tour1)); box.dataset.step = ""; drawGuide();
 }
+for (const [l, on] of [["de", !ENGLISH], ["en", ENGLISH]]) for (const p of ["ui-", "wz-"]) {
+  $(p + l).setAttribute("aria-pressed", on);
+  $(p + l).addEventListener("click", () => { if (on) return; if (p === "wz-") sessionStorage.setItem("wizard", "0"); localStorage.setItem("ui", l); location.reload(); });
+}
+// ---------------------------------------------------------------- Einrichtung in fünf Schritten. Gespeichert wird mit jedem „Weiter“, geladen nur auf Knopfdruck
+const wzPages = [...document.querySelectorAll("#wz-body > section")], WZ_STEPS = ["Darstellung", "Programmteile", "Sprache und Ordner", "Filmdaten", "Fertig"];
+let wzAt = 0, wzNow = {}, wzStock = "";
+async function wizard(at = 0) {
+  conf = await get("config");
+  $("wz-lang").replaceChildren(...conf.langs.map(([c, n]) => h("option", { value: c, selected: c === (conf.home.lang || conf.settings.adj_lang) }, n)));
+  $("wz-out").value = conf.home.out; $("wz-stock").value = wzStock = ""; $("wz-theme").value = $("theme").value;
+  $("wz-auto").checked = conf.titles.auto; $("wz-poster").checked = conf.titles.poster; $("wz-imdb").checked = conf.titles.imdb; $("wz-key-said").textContent = "";
+  await wzShow(at); if (!$("wizard").open) $("wizard").showModal(); $("wz-title").focus();
+}
+async function wzShow(at) {
+  wzNow = await get("setup"); wzAt = at; $("wz-error").textContent = "";
+  wzPages.forEach((p, i) => { p.hidden = i !== at; });
+  $("wz-title").textContent = wzPages[at].dataset.title;
+  $("wz-steps").replaceChildren(...wzPages.map((p, i) => h("li", { className: i < at ? "done" : "" , ...i === at ? { "aria-current": "step" } : {} }, WZ_STEPS[i])));
+  const last = at === wzPages.length - 1;
+  $("wz-back").hidden = !at; $("wz-end").hidden = !last || !!wzNow.problem; $("wz-later").hidden = last;
+  $("wz-next").textContent = !last ? "Weiter" : wzNow.problem ? "Fertig" : "Beispiel ausprobieren";
+  $("wz-try").hidden = !!wzNow.problem;
+  if (at === 1) wzParts();
+  $("wz-places").textContent = wzNow.places.length ? `Schon eingelesen: ${wzNow.places.join(", ")}` : "";
+  wzKey();
+  if (last) $("wz-sum").replaceChildren(...[["Sprache", conf.langs.find(l => l[0] === $("wz-lang").value)?.[1]], ["Fertige Filme", wzNow.out || "Neben dem Film mit dem guten Bild"],
+    ["Sammlung", wzStock ? `${wzStock} (wird jetzt eingelesen)` : wzNow.places.join(", ") || "Keine"], ["Titel nachschlagen", wzNow.auto ? "Ja" : "Nein"], ["Filmplakate", wzNow.poster && wzNow.keys.includes("tmdb") ? "Ja" : "Nein"],
+    ["Filmliste von IMDb", wzNow.imdb_ready ? "Geladen" : wzNow.imdb ? "Wird im Hintergrund geladen" : "Nein"], ...wzNow.problem ? [["Es fehlt noch", "ffmpeg"]] : []].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]));
+}
+function wzKey() { const on = wzNow.keys.includes("tmdb"); $("wz-key").value = ""; $("wz-key").placeholder = on ? "gespeichert" : "nicht hinterlegt"; $("wz-poster").disabled = !on; if (!on) $("wz-poster").checked = false; }
+function wzParts() {
+  const load = (path, what) => h("button", { type: "button", className: "primary", onclick: async e => {
+    e.currentTarget.disabled = $("wz-next").disabled = $("wz-back").disabled = true; $("wz-busy").hidden = false; $("wz-error").textContent = "";
+    try { await side(path, {}, $("wz-bar"), $("wz-text")); conf = await get("config"); $("need-ffmpeg").hidden = !conf.get_ffmpeg; drawCuda(); } catch (x) { $("wz-error").textContent = x.message; }
+    $("wz-busy").hidden = true; $("wz-next").disabled = $("wz-back").disabled = false; wzNow = await get("setup"); wzParts();
+  } }, what);
+  const part = (ok, name, text, ...more) => h("li", { className: ok ? "ok" : "open" }, h("div", {}, h("strong", {}, name), h("span", { className: "soft" }, text)), ...more);
+  $("wz-parts").replaceChildren(
+    wzNow.ffmpeg ? part(false, "ffmpeg fehlt", `Damit liest und schreibt DubSplice Filme. Rund ${wzNow.ffmpeg.mb} MB von ${wzNow.ffmpeg.source}, Prüfsumme wird verglichen.`, load("get_ffmpeg", "ffmpeg laden"))
+      : part(!wzNow.problem, "ffmpeg", wzNow.problem || "Ist da. Damit liest und schreibt DubSplice Filme."),
+    wzNow.cuda ? part(false, "NVIDIA-Unterstützung", `Freiwillig. Die Spracherkennung läuft damit viel schneller. Rund ${wzNow.cuda.mb} MB von ${wzNow.cuda.source}, es gilt deren Lizenz.`, load("get_cuda", "Laden")) : "",
+    part(true, "Grafikeinheit und Spracherkennung", "Darum kümmert sich DubSplice selbst. Ein Modell für die Spracherkennung lädt es erst, wenn du sie zum ersten Mal brauchst."));
+}
+async function wzSave() {
+  if (wzAt === 2) {
+    if ($("wz-stock").value.trim()) { wzStock = (await get("browse", { path: $("wz-stock").value.trim() })).path; }
+    else wzStock = "";
+    await post("setup", { lang: $("wz-lang").value, out: $("wz-out").value });
+  }
+  if (wzAt === 3) await post("setup", { auto: $("wz-auto").checked, poster: $("wz-poster").checked, imdb: $("wz-imdb").checked });
+}
+const wzTry = fn => async () => { try { $("wz-error").textContent = ""; await fn(); } catch (e) { $("wz-error").textContent = e.message; } };
+// Schließen in jedem Fall: nicht noch einmal von selbst öffnen, und was gespeichert ist, gleich in der Seite zeigen
+async function wzClose() { await post("setup", { seen: true }); $("wizard").close(); conf = await get("config"); applySetup(); }
+async function wzDone(sample) { await wzClose(); await attempt(wzStart)(sample); }
+async function wzStart(sample) {
+  if (sample) await startSample();
+  if (wzStock) { openMode(sample ? "adapt" : "collection"); $("sk-folder").value = wzStock; const run = stock("read", r => { $("sk-result").replaceChildren(h("p", {}, r.text)); drawPlaces(); }); if (!sample) await run; }
+  else if (conf.titles.imdb && !conf.titles.ready) await post("titles", { what: "imdb", on: true });
+}
+function applySetup() {
+  if (!pick.en && !pick.de) { lang.en = conf.settings.ref_lang; lang.de = conf.settings.adj_lang; drawLanes(); }
+  $("titles-auto").checked = conf.titles.auto; $("titles-imdb").checked = conf.titles.imdb; $("titles-poster").checked = conf.titles.poster; $("home-out").value = conf.home.out; drawKeys();
+  if (conf.home.there) for (const id of ["fo-out", "sk-out"]) if (!$(id).value) $(id).value = conf.home.out;
+}
+$("wz-open").addEventListener("click", attempt(() => wizard()));
+$("wz-theme").addEventListener("change", () => setTheme($("wz-theme").value));
+$("wz-back").addEventListener("click", wzTry(() => wzShow(wzAt - 1)));
+$("wz-next").addEventListener("click", wzTry(async () => { if (wzAt === wzPages.length - 1) return wzDone(!wzNow.problem); await wzSave(); await wzShow(wzAt + 1); $("wz-title").focus(); }));
+$("wz-end").addEventListener("click", wzTry(() => wzDone(false)));
+$("wz-later").addEventListener("click", wzTry(wzClose));
+$("wizard").addEventListener("cancel", e => { e.preventDefault(); if (e.target === e.currentTarget && $("wz-busy").hidden) wzTry(wzClose)(); });
+$("wz-key-save").addEventListener("click", wzTry(async () => {
+  conf.keys = (await post("key", { kind: "tmdb", value: $("wz-key").value })).keys; wzNow.keys = conf.keys; wzKey();
+  if (!conf.keys.includes("tmdb")) { $("wz-key-said").textContent = "Gelöscht."; return; }
+  const r = await post("key_test", { kind: "tmdb" }); $("wz-key-said").textContent = r.text; $("wz-poster").checked = r.ok;
+}));
+$("home-out").addEventListener("change", attempt(async () => { await post("setup", { out: $("home-out").value }); conf = await get("config"); applySetup(); }));
 // Hell, dunkel oder wie das System
 function setTheme(t) {
   if (t) { localStorage.setItem("theme", t); document.documentElement.dataset.theme = t; } else { localStorage.removeItem("theme"); delete document.documentElement.dataset.theme; }
@@ -2546,6 +2624,10 @@ $("ui-theme").addEventListener("click", () => setTheme((document.documentElement
   if (conf.hours) { $("hours").checked = true; [$("hours-from").value, $("hours-to").value] = conf.hours; }
   drawServers();
   drawLanes();
+  applySetup();
   loop();
+  // Beim allerersten Start von selbst, sonst nur auf Wunsch
+  const again = sessionStorage.getItem("wizard"); sessionStorage.removeItem("wizard");
+  if (again !== null || conf.fresh && !conf.home.seen && !tour1) await wizard();
   await sideResume();
 })();

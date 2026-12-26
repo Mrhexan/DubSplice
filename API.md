@@ -62,6 +62,7 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `POST signs`, `POST demo`, `POST with_ref` | Zu einem fertigen Film (`id`): Schilder ablesen, Vorher-Nachher-Clip, mit anderer Referenz (`ref`) neu aufbauen |
 | `POST aside` | Offene Kontrolle beiseitelegen, der nächste Auftrag beginnt |
 | `GET peek` | Zehn Sekunden aus einer Datei (`path`, `track`, `t`) |
+| `GET setup`, `POST setup` | Einrichtung lesen und ändern: `lang` (gewünschte Sprache), `out` (fester Zielordner, leer löscht ihn), `auto`, `poster`, `imdb` (Filmdaten), `seen`. Nur Angegebenes ändert sich, geladen wird dabei nichts |
 | `POST marks` | Ab wann eine Note gut (`good`) und schwach (`weak`) ist |
 | `POST odd` | Hinweise vor dem Start: dieselben Angaben wie bei `POST add`, Ergebnis `notes` |
 | `GET needed` | Fertige Filme, die aus der Datei `path` entstanden |

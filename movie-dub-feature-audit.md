@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (216) | 167 | 0 | 49 | – |
+| Teil M, als Nächstes (216) | 168 | 0 | 48 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 49 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 48 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -622,7 +622,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Plakat selbst wählen | Nicht implementiert | – | Klick aufs Cover zeigt alle Plakate | Mittel |
 | Fertige Filme und Sammlung nach Genre oder Jahrzehnt ordnen | Nicht implementiert | – | Braucht die Kurzinfos von TMDB | Niedrig |
 | NFO-Datei und Plakat für Kodi, Jellyfin und Plex neben den Film legen | Implementiert | mediafiles.py; tests/test_namen.py | Was schon daneben liegt und nicht von DubSplice stammt, bleibt | Hoch |
-| Einrichtungs-Assistent beim ersten Start | Nicht implementiert | – | Fünf Schritte: Sprache, fehlende Teile, Ordner, Filmdaten, Beispiel. Jederzeit unter Einstellungen wiederholbar | Hoch |
+| Einrichtungs-Assistent beim ersten Start | Implementiert | firstsetup.py; app.js wizard; cli.py setup; tests/test_einrichten.py | Fünf Schritte: Darstellung, Programmteile, Sprache und Ordner, Filmdaten, Beispiel. Jederzeit unter Einstellungen wiederholbar, in der Befehlszeile mit `--setup` | Hoch |
 | Bild nach dem deutschen Schnitt neu zusammensetzen, wo dieselbe Aufnahme in besserer Qualität vorliegt | Nicht implementiert | – | Für Filme mit zwei gedrehten Fassungen | Mittel |
 | Nachmessen, wenn die Schnittliste steht: falsch gelegte Stellen umlegen, unnötigen Originalton zurückholen | Implementiert | remeasure.py; tests/test_nachmessen.py | Zwei unabhängige Messungen müssen übereinstimmen. An einem schwierigen Film stieg die Synchronität von 60 auf 96 Punkte, gut eine Minute Originalton entfiel | Hoch |
 | Beim Neuberechnen nie schlechter werden: bisherige und neue Fassung benoten, die bessere behalten | Implementiert | better.py; tests/test_besser.py | Beide werden mit demselben Stand des Dub Doctors benotet. Der verworfene Schnittplan bleibt abrufbar | Hoch |

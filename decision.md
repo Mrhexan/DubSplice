@@ -568,6 +568,13 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung im Programm:** Liegt am Zielort schon eine Fassung aus denselben Quellen, wird sie nicht überschrieben, sondern mit der neuen verglichen. Die bessere bleibt. Eigene Entscheidungen in der Kontrolle gehen jeder Note vor.
 - **Prüfsatz:** Anders heißt nicht schlechter. Weicht eine Schnittliste ab, entscheidet, welche besser zu den gemeinsamen Geräuschen passt.
 
+### 95. Einrichtung in fünf Schritten
+26.12.2026
+- **Lage:** Neue Nutzer sahen zuerst das Formular für einen Film. Fehlende Programmteile, Zielordner und Filmdaten standen an verschiedenen Stellen.
+- **Entscheidung:** Beim allerersten Start öffnet sich eine Einrichtung in fünf Schritten, jederzeit mit „Später“ zu verlassen. Wer schon Filme gemacht hat, sieht sie nur auf Wunsch.
+- **Geladen wird nichts ungefragt.** Große Dateien nennen vorher Größe und Herkunft, die Sammlung wird erst nach dem letzten Schritt gelesen.
+- **Befehlszeile:** `--setup` fragt dasselbe. Ohne `--out` und `--adj-lang` gilt danach, was eingerichtet ist, eine Angabe hat Vorrang.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.
