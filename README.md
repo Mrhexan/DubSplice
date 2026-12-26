@@ -10,6 +10,10 @@ DubSplice findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt 
 
 **Inhalt:** [Was es kann](#was-dubsplice-kann) · [Installation](#installation) · [Der erste Film](#der-erste-film) · [Browser, Kommandozeile](#browser-oder-kommandozeile) · [Alle Funktionen](#alle-funktionen) · [Grenzen](#grenzen) · [Fehler melden](#fehler-melden) · [Entwicklung](#entwicklung) · [Lizenz](#lizenz)
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="website/karte_dunkel.jpg"><img src="website/karte.jpg" width="820" alt="Ein fertiger Film in DubSplice: Cover, Note 100, Zeitleiste mit einer gelb markierten Stelle und den Befunden darunter"></picture>
+
+<sub>Bild: „Tears of Steel“, © [Blender Foundation](https://studio.blender.org/films/), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/deed.de). Die alte Fassung mit der fehlenden Szene ist nachgestellt. Eine kurze Aufnahme zeigt die [Website](https://mrhexan.github.io/DubSplice/).</sub>
+
 ## Was DubSplice kann
 
 | Bereich | Das Wichtigste |
@@ -34,7 +38,7 @@ Diese Seite beschreibt den neuesten Stand im Quelltext. Die fertigen Fassungen k
 
 ### Mac
 
-**Fertige App:** [Vorabversion herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.0-beta-20261226), für Apple-Prozessoren oder Intel. Auf Apple-Prozessoren lädt DubSplice ffmpeg auf Knopfdruck, die Intel-Fassung braucht es noch installiert (`brew install ffmpeg`). Sie ist nicht von Apple beglaubigt: Beim ersten Start mit der rechten Maustaste anklicken und „Öffnen“ wählen.
+**Fertige App:** [Vorabversion herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.0-beta-20261226-mac-2), für Apple-Prozessoren. ffmpeg lädt DubSplice auf Knopfdruck. Für Intel gibt es eine [ältere Fassung](https://github.com/Mrhexan/DubSplice/releases/tag/v3.0-beta-20261226), sie braucht ffmpeg installiert (`brew install ffmpeg`). Sie ist nicht von Apple beglaubigt: Beim ersten Start mit der rechten Maustaste anklicken und „Öffnen“ wählen.
 
 **Oder aus dem Quelltext**, immer der neueste Stand. Nötig sind Python 3.11 bis 3.13 und ffmpeg. Mit [Homebrew](https://brew.sh) bietet die Startdatei an, beides zu installieren.
 
@@ -49,7 +53,7 @@ Blockiert macOS die Datei: *Systemeinstellungen → Datenschutz & Sicherheit →
 
 ### Windows
 
-**Fertiges Programm:** [Vorabversion herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.0-beta-20261226-windows-3), `x64` für normale PCs, `arm64` für Windows auf ARM. ZIP ganz entpacken und `DubSplice.bat` starten. Python liegt bei, signiert von der Python Software Foundation, und ffmpeg lädt DubSplice auf Knopfdruck. Fragt Windows nach dem unbekannten Herausgeber: „Weitere Informationen“, dann „Trotzdem ausführen“.
+**Fertiges Programm:** [Vorabversion herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.0-beta-20261226-windows-4), `x64` für normale PCs, `arm64` für Windows auf ARM. ZIP ganz entpacken und `DubSplice.bat` starten. Python liegt bei, signiert von der Python Software Foundation, und ffmpeg lädt DubSplice auf Knopfdruck. Fragt Windows nach dem unbekannten Herausgeber: „Weitere Informationen“, dann „Trotzdem ausführen“.
 
 Eine ältere Fassung mit `DubSplice.exe` bitte löschen: Der Windows Defender meldete sie als verdächtig, wahrscheinlich ein Fehlalarm. Diese Datei gibt es nicht mehr.
 

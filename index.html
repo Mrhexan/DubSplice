@@ -51,7 +51,7 @@ a:hover { text-decoration-color: currentColor; }
 .piece:first-child { --l: 0px; } .piece.last { --r: 0px; }
 .piece small { position: absolute; left: calc(var(--k) + .3rem); top: .35rem; font-size: .8125rem; line-height: 1.3; background: var(--track); color: var(--wave); padding: 0 .35rem; white-space: nowrap; }
 .piece:first-child small { left: .3rem; }
-.film .piece > div { display: flex; height: 100%; gap: 2px; } .film svg { flex: 1; min-width: 0; height: 100%; display: block; }
+.film .piece > div { display: flex; height: 100%; gap: 2px; } .film img { flex: 1 1 0; min-width: 0; height: 100%; object-fit: cover; display: block; }
 .dub .piece { transition: transform 1s cubic-bezier(.6, .05, .2, 1) .5s; transform: translateX(var(--from)); }
 .dub .piece > div { display: flex; align-items: center; gap: 2px; height: 100%; padding: 1.4rem .4rem .4rem; }
 .dub i { flex: 1; min-width: 1px; background: currentColor; }
@@ -73,18 +73,10 @@ section { padding: clamp(3rem, 7vw, 5.5rem) var(--side); display: grid; gap: 2re
 .pair { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 2rem 4rem; align-items: start; }
 .pair > div { display: grid; gap: 1.1rem; justify-items: start; }
 
-/* Ein Auftrag bei der Arbeit */
-.pair > .app { display: block; justify-items: stretch; } .app { border: 1px solid var(--line); border-radius: 6px; background: var(--page); overflow: hidden; width: 100%; }
-.app header { display: flex; gap: 1.2rem; align-items: center; background: var(--sheet); border-bottom: 1px solid var(--line); padding: 0 1.2rem; font-size: .9rem; color: var(--soft); min-height: 3rem; }
-.app header img { width: 22px; height: 22px; } .app header b { color: var(--ink); border-block: 3px solid transparent; border-bottom-color: var(--ink); padding: .5rem 0; }
-.app article { background: var(--sheet); margin: 1.2rem; border-radius: 4px; padding: 1.2rem 1.4rem; display: grid; gap: .7rem; font-size: .95rem; }
-.bar { height: .4rem; background: var(--line); } .bar div { height: 100%; background: var(--ink); width: 0; transition: width .5s linear; }
-.steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: 0 2rem; }
-.steps li { display: flex; gap: .7rem; align-items: center; padding: .4rem 0; border-top: 1px solid var(--line); color: var(--soft); line-height: 1.35; }
-.steps li::before { content: ""; flex: none; width: 1rem; height: 1rem; border: 2px solid var(--edge); border-radius: 50%; }
-.steps .now { color: var(--ink); font-weight: 600; } .steps .now::before { border-color: var(--ink); background: linear-gradient(var(--ink), var(--ink)) center / 45% 45% no-repeat; }
-.steps .done { color: var(--ink); } .steps .done::before { border: 0; border-radius: 0; background: var(--ink); clip-path: polygon(8% 52%, 22% 38%, 40% 57%, 79% 14%, 93% 28%, 40% 86%); }
-
+/* Aufnahmen der echten Oberfläche */
+.screen { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--sheet); box-shadow: 0 18px 50px rgb(0 0 0 / .14); }
+.screen img, .screen video { display: block; width: 100%; height: auto; }
+.stage { display: grid; gap: 2rem; } .stage > div:first-child { display: grid; gap: 1rem; }
 .note { display: flex; justify-content: space-between; align-items: end; gap: 1rem; } .note .num { font-size: 4.5rem; line-height: .8; }
 .marks { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 1.4rem; margin-top: 1.8rem; }
 .marks li { border-top: 4px solid var(--line); position: relative; padding-top: .5rem; line-height: 1.35; }
@@ -96,12 +88,12 @@ section { padding: clamp(3rem, 7vw, 5.5rem) var(--side); display: grid; gap: 2re
 .counts dd { font: 700 2.2rem/1 var(--din); font-variant-numeric: tabular-nums; }
 .many { columns: 2 19rem; column-gap: 4rem; }
 .many li { break-inside: avoid; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.get li { grid-template-rows: auto 1fr auto; } .get code { font: .95em ui-monospace, Menlo, Consolas, monospace; }
 pre { margin: 0; padding: 1.1rem 1.3rem; background: var(--track); color: var(--wave); border-radius: 4px; overflow-x: auto; font: .95rem/1.6 ui-monospace, Menlo, Consolas, monospace; width: 100%; }
 footer { padding: 2rem var(--side) 3rem; border-top: 1px solid var(--line); display: grid; gap: .6rem; }
 @media (max-width: 52rem) {
   .pair, .lane, .under { grid-template-columns: minmax(0, 1fr); } .lane { gap: .4rem; margin-bottom: 1rem; } .under > :first-child:empty { display: none; }
-  .track { height: 6rem; } :root { --k: 1rem; } .piece small { font-size: .75rem; } .film svg:nth-child(even), .dub .fill small { display: none; }
-  .app article { margin: .7rem; padding: 1rem; } .app header span:nth-of-type(n+3) { display: none; }
+  .track { height: 6rem; } :root { --k: 1rem; } .piece small { font-size: .75rem; } .film img:nth-child(even), .dub .fill small { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 </style>
@@ -133,16 +125,33 @@ footer { padding: 2rem var(--side) 3rem; border-top: 1px solid var(--line); disp
 </section>
 
 <section>
-  <div class="pair">
+  <div class="stage">
     <div>
       <h2>Du siehst, was gerade geschieht</h2>
       <p>DubSplice bedienst du im Browser, gerechnet wird auf deinem Rechner. Kein Konto, nichts wird hochgeladen, die Originaldateien bleiben unverändert.</p>
       <p>Ein ganzer Film dauert auf einem aktuellen Mac meist fünf bis zehn Minuten. Wer es lieber automatisiert, nimmt die Kommandozeile: Sie kennt dieselben Einstellungen.</p>
     </div>
-    <div class="app" id="app" role="img" aria-label="Oberfläche von DubSplice: Ein Auftrag arbeitet zwölf Schritte ab, erledigte sind abgehakt">
-      <header><img src="dubsplice/res/icon.svg" alt=""><span>Neuer Film</span><b>Aufträge</b><span>Prüfen</span><span>Sammlung</span></header>
-      <article><h3>Nordlicht (1987)</h3><div class="bar"><div></div></div><p class="soft" id="what"></p><ol class="steps"><li>Dateien prüfen</li><li>Originalton einlesen</li><li>Synchronton einlesen, Tempo prüfen</li><li>Bilder vergleichen</li><li>Fehlende Szenen suchen</li><li>Auf die Millisekunde ausrichten</li><li>Sprünge und Aussetzer prüfen</li><li>Ton und Bild gegenprüfen</li><li>Sprechpausen erkennen</li><li>Neue Tonspur zusammensetzen</li><li>Mit dem Bild verbinden</li><li>Fertige Datei kontrollieren</li></ol></article>
+    <div class="screen"><video data-name="auftrag" width="1280" height="800" muted loop playsinline preload="none" aria-label="Aufnahme der Oberfläche: Zwei Fassungen werden gewählt, DubSplice erkennt den Film, arbeitet den Auftrag ab und zeigt den fertigen Film mit Cover und Note"></video></div>
+  </div>
+</section>
+
+<section class="sheet">
+  <div class="stage">
+    <div>
+      <h2>Jeder fertige Film mit Cover, Note und Befund</h2>
+      <p>DubSplice erkennt den Film schon beim Auswählen, holt auf Wunsch das Originalplakat und verlinkt ihn bei TMDB, IMDb, OFDb, Synchronkartei und Schnittberichte. Ein Klick auf eine gelbe Marke spielt genau diese Stelle ab.</p>
     </div>
+    <div class="screen"><picture><source media="(prefers-color-scheme: dark)" srcset="website/karte_dunkel.jpg"><img src="website/karte.jpg" width="1600" height="1068" alt="Fertiger Film mit Cover, Note, Zeitleiste und Befunden" loading="lazy"></picture></div>
+  </div>
+</section>
+
+<section>
+  <div class="stage">
+    <div>
+      <h2>Mehrere Fassungen? Die beste steht schon fest</h2>
+      <p>Liegt ein Film mehrfach in deiner Sammlung, zeigt eine Tabelle Länge, Bild, Ton und Größe. Das jeweils Beste ist hervorgehoben.</p>
+    </div>
+    <div class="screen"><picture><source media="(prefers-color-scheme: dark)" srcset="website/fassungen_dunkel.jpg"><img src="website/fassungen.jpg" width="1600" height="876" alt="Tabelle mit mehreren Fassungen desselben Films, die beste je Spalte hervorgehoben" loading="lazy"></picture></div>
   </div>
 </section>
 
@@ -187,19 +196,18 @@ footer { padding: 2rem var(--side) 3rem; border-top: 1px solid var(--line); disp
 </section>
 
 <section id="installieren">
-  <div class="pair">
-    <div>
-      <h2>Auf dem Mac installieren</h2>
-      <p>Nötig sind Python 3.11 bis 3.13 und ffmpeg. Mit <a href="https://brew.sh">Homebrew</a> bietet die Startdatei an, beides einzurichten.</p>
-      <p class="soft">Für Windows gibt es ein <a href="https://github.com/Mrhexan/DubSplice/releases/tag/v3.0-beta-20261226-windows-3">fertiges Programm als Vorabversion</a>, für normale PCs und für ARM. Es besteht die automatischen Prüfungen, im Alltag ist es noch wenig erprobt.</p>
-    </div>
-    <div>
-      <pre><code>git clone https://github.com/Mrhexan/DubSplice.git
-cd DubSplice
-./DubSplice_starten.command</code></pre>
-      <div class="row"><a class="button" href="https://github.com/Mrhexan/DubSplice/archive/refs/heads/macos.zip">ZIP herunterladen</a><a href="https://github.com/Mrhexan/DubSplice#der-erste-film">Anleitung zum ersten Film</a></div>
-    </div>
-  </div>
+  <h2>Laden, entpacken, loslegen</h2>
+  <ul class="three get">
+    <li><h3>Windows 10 und 11</h3><p>ZIP ganz entpacken und <code>DubSplice.bat</code> starten. Python liegt bei.</p>
+      <p><a class="button" href="https://github.com/Mrhexan/DubSplice/releases/download/v3.0-beta-20261226-windows-4/DubSplice-Windows-x64.zip">Für normale PCs</a></p>
+      <p class="soft">115 MB. <a href="https://github.com/Mrhexan/DubSplice/releases/download/v3.0-beta-20261226-windows-4/DubSplice-Windows-arm64.zip">Für Windows auf ARM</a></p></li>
+    <li><h3>Mac</h3><p>ZIP entpacken, DubSplice in „Programme“ ziehen und beim ersten Mal mit der rechten Maustaste öffnen.</p>
+      <p><a class="button" href="https://github.com/Mrhexan/DubSplice/releases/download/v3.0-beta-20261226-mac-2/DubSplice-macOS-arm64.zip">Für Apple-Prozessoren</a></p>
+      <p class="soft">79 MB. <a href="https://github.com/Mrhexan/DubSplice/releases/tag/v3.0-beta-20261226">Ältere Fassung für Intel</a></p></li>
+    <li><h3>Aus dem Quelltext</h3><p>Immer der neueste Stand. Nötig sind Python 3.11 bis 3.13 und ffmpeg, auf dem Mac richtet die Startdatei beides ein.</p>
+      <p><a href="https://github.com/Mrhexan/DubSplice#installation">Anleitung auf GitHub</a></p></li>
+  </ul>
+  <p class="soft">Beides sind Vorabversionen und nicht signiert, deshalb fragt das System beim ersten Start nach. Neue Fassungen lädt DubSplice später auf Knopfdruck. <a href="https://github.com/Mrhexan/DubSplice#der-erste-film">Anleitung zum ersten Film</a></p>
 </section>
 
 <section class="sheet">
@@ -215,22 +223,22 @@ cd DubSplice
 
 <footer>
   <p>DubSplice ist freie Software unter der <a href="https://github.com/Mrhexan/DubSplice/blob/macos/LICENSE">GNU GPL v3</a>. Es baut auf <a href="https://github.com/xXMoMoHXx/DubSync">DubSync von xXMoMoHXx</a> auf.</p>
+  <p class="soft">Bilder: „Tears of Steel“ und „Sintel“, © <a href="https://studio.blender.org/films/">Blender Foundation</a>, <a href="https://creativecommons.org/licenses/by/3.0/deed.de">CC BY 3.0</a>, Ausschnitte. Die alte Fassung mit der fehlenden Szene ist für die Vorführung nachgestellt.</p>
   <p class="soft">Fehler gefunden? <a href="https://github.com/Mrhexan/DubSplice/issues">Auf GitHub melden</a></p>
 </footer>
 
 <script>
 "use strict";
 // Szenen mit Länge in Prozent. In der Synchronfassung fehlt die dritte
-const scenes = [["Hafen", 21], ["Küche", 17], ["Auto", 15], ["Konzert", 26], ["Ende", 21]], gone = 2;
+const scenes = [["Stadt", 21], ["Gasse", 17], ["Brücke", 15], ["Begegnung", 26], ["Ende", 21]], gone = 2, SHOTS = [24, 70, 108, 140, 172, 192, 212, 226, 262, 300, 340, 372, 408, 446, 480, 520, 556, 590];
 const bench = document.getElementById("bench"), [film, dub] = bench.querySelectorAll(".track");
-let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, g = v => `rgb(${v | 0},${v | 0},${v | 0})`;
-const still = a => { const h = 45 + rnd() * 25, x = 25 + rnd() * 110, s = .8 + rnd() * .8, v = Math.max(45, Math.min(215, a + rnd() * 30 - 15));
-  return `<svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice"><rect width="160" height="90" fill="${g(v)}"/><circle cx="${160 - x}" cy="${h - 18}" r="${6 + rnd() * 9}" fill="${g(Math.min(245, v + 45))}"/><path d="M0 ${h}L${40 + rnd() * 30} ${h - 12 * rnd()}L160 ${h + 6 * rnd()}V90H0Z" fill="${g(v * .55)}"/><g fill="${g(v * .2)}" transform="translate(${x} 90) scale(${s})"><circle cy="-46" r="7"/><path d="M-13 0C-13-26-9-37 0-37S13-26 13 0Z"/></g></svg>`; };
+let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+let shot = 0;
 let at = 0;
 scenes.forEach(([name, n], i) => {
   const box = (track, cls) => { const e = document.createElement("div"); e.className = "piece " + cls + (i === scenes.length - 1 ? " last" : ""); e.style.left = at + "%"; e.style.width = i === scenes.length - 1 ? n + "%" : `calc(${n}% + var(--k))`; const d = document.createElement("div"), t = document.createElement("small"); t.textContent = name; e.append(d, t); track.append(e); return [e, d, t]; };
-  const [, pics] = box(film, ""); const tone = 60 + rnd() * 140;
-  pics.innerHTML = Array.from({ length: Math.round(n / 6) }, () => still(tone)).join("");
+  const [, pics] = box(film, "");
+  pics.innerHTML = Array.from({ length: Math.round(n / 6) }, () => `<img src="website/b${SHOTS[shot++]}.jpg" alt="">`).join("");
   const [piece, wave, label] = box(dub, i === gone ? "fill" : "");
   if (i === gone) label.textContent = "Original";
   else { let v = .5; for (let k = 0; k < n * 1.6; k++) { v = Math.max(.12, Math.min(1, v + (rnd() - .5) * .6)); const b = document.createElement("i"); b.style.height = v * 100 + "%"; wave.append(b); } }
@@ -254,15 +262,13 @@ let touched = false;
 for (const b of bench.querySelectorAll("button")) b.addEventListener("click", () => { touched = true; show(b.dataset.to); });
 show(calm ? "cut" : "over");
 if (!calm) once(bench, .6, () => setTimeout(() => touched || show("cut"), 1800));
-// Der Auftrag läuft einmal durch, sobald er zu sehen ist
-const app = document.getElementById("app"), steps = [...app.querySelectorAll("li")], bar = app.querySelector(".bar div"), what = document.getElementById("what");
-function step(n) {
-  steps.forEach((e, i) => { e.className = i < n ? "done" : i === n ? "now" : ""; });
-  bar.style.width = n / steps.length * 100 + "%";
-  what.textContent = n < steps.length ? `${Math.round(n / steps.length * 100)} %: ${steps[n].textContent}` : "Fertig. Alles in Ordnung, nichts zu tun.";
+// Aufnahmen: passend zu Hell oder Dunkel, nur solange sie zu sehen sind. Wer wenig Bewegung will, bekommt das Standbild und startet selbst
+const night = matchMedia("(prefers-color-scheme: dark)");
+for (const v of document.querySelectorAll("video[data-name]")) {
+  const load = () => { const n = `website/${v.dataset.name}${night.matches ? "_dunkel" : ""}`; v.poster = n + ".jpg"; v.src = n + ".mp4"; };
+  load(); night.addEventListener("change", load);
+  if (calm) v.controls = true; else new IntersectionObserver(x => x[0].isIntersecting ? v.play().catch(() => {}) : v.pause(), { threshold: .4 }).observe(v);
 }
-step(calm ? steps.length : 0);
-if (!calm) once(app, .5, () => { let n = 0; const t = setInterval(() => { step(++n); if (n === steps.length) clearInterval(t); }, 650); });
 </script>
 </body>
 </html>

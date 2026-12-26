@@ -108,9 +108,9 @@ body:not([data-mode=adapt]) .adapt, body:not([data-mode=compare]) .versus, body:
 .ruler span, .ruler i { position: absolute; top: 0; border-left: 1px solid var(--edge); height: .35rem; }
 .ruler span { border-left-color: var(--ink); height: 1.5rem; padding: .35rem 0 0 .4rem; line-height: 1.2; }
 .findings { display: grid; gap: .6rem; margin: .5rem 0 2.2rem calc(var(--plate) + 1.5rem); justify-items: start; grid-template-columns: minmax(0, 1fr); }
-.links a { color: inherit; font: 400 .875rem/1.4 "Avenir Next", "Segoe UI", sans-serif; text-decoration-color: var(--edge); text-underline-offset: .22em; margin-left: .8rem; } .links a:hover { text-decoration-color: currentColor; } .row > .links a:first-child { margin-left: 0; }
+.links a { color: inherit; font: 400 .875rem/1.4 "Avenir Next", "Segoe UI", sans-serif; text-decoration-color: var(--edge); text-underline-offset: .22em; } .links a:hover { text-decoration-color: currentColor; } h3 > .links { margin-left: .8rem; } p > .links { display: flex; margin-top: .15rem; }
 #links-own { width: 100%; display: grid; gap: .75rem; } #links-own:empty { display: none; } #links-own input:first-child { flex: 1 1 8rem; } #links-own input + input { flex: 2 1 14rem; }
-.links { display: inline-flex; flex-wrap: wrap; } .known { display: flex; gap: 1rem; align-items: flex-start; } .known .poster { margin: 0; }
+.links { display: inline-flex; flex-wrap: wrap; gap: 0 .8rem; } .known { display: flex; gap: 1rem; align-items: flex-start; } .known .poster { margin: 0; }
 #pair-text:empty, #tech-notes:empty, #tech-swap:empty { display: none; }
 .ruler { order: 1; } .lane.more:has(.blank) { order: 2; } .findings { order: 3; }
 .lane.more:has(.blank) + .ruler + .findings { margin-top: 0; }
@@ -406,6 +406,7 @@ dialog::backdrop { background: rgb(0 0 0 / .6); }
 #program-text:empty, #fi-result:empty { display: none; }
 #entries li > p { padding: .45rem .6rem; }
 
+@media (min-width: 64.01rem) and (max-width: 78rem) { #live-name { display: none; } }
 @media (max-width: 64rem) {
   :root { --side: 1.25rem; }
   .top { flex-wrap: wrap; gap: 0 .7rem; padding-top: .6rem; }

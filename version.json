@@ -5,24 +5,24 @@
   "text": "Aus der erweiterten Fassung von DubSync wird DubSplice: Browser-Oberfläche, Mac-App, Dub Doctor mit Reparatur, Schnittbericht und vieles mehr.",
   "builds": {
     "windows-amd64": {
-      "time": 1798294407,
-      "commit": "929f57b",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.0-beta-20261226-windows-3/DubSplice-Windows-x64.zip",
-      "sha256": "e110164cf0905040b782a2ee50af0ed609c3e6ba08b28d3ef62ba78f7fda0c71",
+      "time": 1798310902,
+      "commit": "a87778a",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.0-beta-20261226-windows-4/DubSplice-Windows-x64.zip",
+      "sha256": "2f6530e222c582d7816e35167d491b9e7c7fe81e86409d0c5e08ad5aff313c1d",
       "mb": 115
     },
     "windows-arm64": {
-      "time": 1798294407,
-      "commit": "929f57b",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.0-beta-20261226-windows-3/DubSplice-Windows-arm64.zip",
-      "sha256": "47e4e9c9182a2bd8a159648fcf3f88eb9b1bd7d35b458d535cf9a53af1bfa3a0",
+      "time": 1798310902,
+      "commit": "a87778a",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.0-beta-20261226-windows-4/DubSplice-Windows-arm64.zip",
+      "sha256": "285c14b68fe859166f4139e0f0ea41d040852372638133bbb30fc1ac93bb0595",
       "mb": 78
     },
     "mac-arm64": {
-      "time": 1798294781,
-      "commit": "129ae0c",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.0-beta-20261226/DubSplice-macOS-arm64.zip",
-      "sha256": "a5e04ffe4df578e763719c3404cb3d83e24e396b3be4fe3b2bd12cabc0cda046",
+      "time": 1798310902,
+      "commit": "a87778a",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.0-beta-20261226-mac-2/DubSplice-macOS-arm64.zip",
+      "sha256": "e9616a8a6e682ac55eb88a733778f57decf4657eef28da54d0152a604e095803",
       "mb": 79
     }
   },

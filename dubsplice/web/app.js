@@ -2217,7 +2217,7 @@ function versionCard(g) {
     cell("Länge", f.wins.includes("long"), clock(f.dur), bar, slow ? h("small", {}, `läuft schneller, sonst ${clock(f.same_speed)}`) : null),
     cell("Bild", f.wins.includes("picture"), f.picture, f.rate ? h("small", {}, `${(f.rate / 1e6).toFixed(1).replace(".", ENGLISH ? "." : ",")} Mbit/s`) : null),
     cell("Ton", f.wins.includes("sound"), f.sound.length ? h("span", { className: "langs2" }, ...f.sound.map(a => h("span", {}, h("span", {}, a.lang), " " + a.ch))) : "Kein Ton"),
-    cell("Größe", false, f.size ? `${(f.size / 1e9).toFixed(1).replace(".", ENGLISH ? "." : ",")} GB` : "–"));
+    cell("Größe", false, f.size ? size(f.size) : "–"));
   };
   const li = h("li", { className: "withpic" }, h("div", { className: "pictext" }, h("h3", { "data-own": "" }, g.name),
     h("table", {}, h("thead", {}, h("tr", {}, ...["Datei", "Länge", "Bild", "Ton", "Größe"].map(t => h("th", { scope: "col" }, t)))), h("tbody", {}, ...g.films.map(row))),
