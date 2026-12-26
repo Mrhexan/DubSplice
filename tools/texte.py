@@ -133,7 +133,7 @@ def collect():
 
 
 # Diese Dateien schreiben nur Protokoll, Bericht oder Kommandozeile, und die bleiben deutsch
-ONLY_GERMAN = ("cli.py", "english.py", "report.py", "bugreport.py", "release.py")
+ONLY_GERMAN = ("cli.py", "english.py", "report.py", "bugreport.py", "release.py", "mcp.py")
 # Suchmuster und Wortlisten, sie erscheinen nie auf der Seite
 CODE_TEXT = ("Konnte keine Tondaten", "klingt nach", "In der Aufnahme (", "liegt der Ton", "setzt der Dialog")
 CODE_START = ("Keine Übereinstimmung zwischen den Spuren|", "[Versatz] ", "der die das und ich", "le la les et je", "het een niet dat")

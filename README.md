@@ -76,6 +76,7 @@ Der Browser ist die Oberfläche für alle, die Kommandozeile für Automatisierun
 | Namen suchen (TMDB, Wikipedia, TVmaze) | ja | `--find-name` |
 | Ganze Filmordner zuordnen | ja | nur anzeigen |
 | Ordner überwachen | ja | nein |
+| Von einem KI-Programm befragen lassen | nein | `--mcp` |
 | Selbsttest, neue Version, Fehlerbericht | unter „Programm“ | `--selftest`, `--update`, `--bug-report` |
 
 Beispiele für die Kommandozeile:
@@ -98,6 +99,18 @@ Beispiele für die Kommandozeile:
 ```
 
 `--not-tv` heißt: Die anzupassende Fassung ist keine TV-Aufnahme. Alle Schalter zeigt `--help`.
+
+### Mit einem KI-Programm fragen (MCP)
+
+Programme, die das Model Context Protocol sprechen, können DubSplice befragen: „Welche fertigen Filme sind am schwächsten und warum?“, „Zu welchen Filmen fehlt mir deutscher Ton?“, „Prüf diesen Film neu.“ Den Eintrag für die Einstellungen des KI-Programms gibt DubSplice aus:
+
+```bash
+.venv/bin/python DubSplice.pyw --mcp --config
+```
+
+- **Nur lesen:** Bestand, Verlauf, Befunde und der Dub Doctor. Anpassen, löschen oder verschieben geht über diesen Weg nicht.
+- **Nur bekannte Filme:** Geprüft wird, was im Filmbestand oder im Verlauf steht.
+- **Datenschutz:** DubSplice schickt selbst nichts ins Netz. Was das KI-Programm abfragt, etwa Filmtitel, Pfade, Befunde und deine Notizen, geht aber an dessen Anbieter, wenn das Modell nicht auf deinem Rechner läuft. Dein Benutzerordner erscheint nur als `~`.
 
 ## Alle Funktionen
 

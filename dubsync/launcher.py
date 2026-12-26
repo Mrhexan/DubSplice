@@ -6,6 +6,9 @@ import sys
 def main():
     from . import branding
     args = sys.argv[1:]
+    if args[:1] == ["--mcp"]:               # ein KI-Programm startet DubSplice und spricht über Ein- und Ausgabe mit ihm
+        from .mcp import main as mcp
+        return sys.exit(mcp(args[1:]))
     if "--browser" not in args:             # ohne Konsole: Das Programm ist unsichtbar und muss sich selbst beenden, wenn es niemand mehr braucht
         args += ["--browser", "--idle-end"]
         if branding.M.MAC and branding.frozen():

@@ -85,3 +85,15 @@ Unter „Medienserver Bescheid geben“ lässt sich eine eigene Adresse eintrage
 ```json
 {"event": "finished", "program": "DubSplice", "file": "Film.mkv", "light": "grün", "summary": "Alles in Ordnung, nichts zu tun.", "minutes": 5.2, "time": "2026-12-25T02:10:00"}
 ```
+
+## MCP
+
+`DubSplice.pyw --mcp` spricht JSON-RPC über Standard-Ein- und -Ausgabe, nur lesend und ohne laufenden Browser-Dienst. Unterstützt werden 2026-07-28 und die älteren Fassungen mit `initialize`.
+
+| Werkzeug | Zweck |
+|---|---|
+| `search_library` | Filmbestand durchsuchen (`words`, `limit`) |
+| `library_advice` | Bestand auswerten: `kind` = `missing`, `series`, `second` oder `again`, dazu `language` |
+| `finished_films` | Fertige Filme mit Kennung und Note (`words`, `worst_first`, `limit`) |
+| `film_report` | Befunde, Ursachen und Empfehlungen zu einem Film (`film` = Kennung oder Teil des Namens) |
+| `check_film` | Dub Doctor neu rechnen, etwa eine Minute (`path`, `picture`) |

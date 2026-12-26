@@ -59,4 +59,13 @@ finally:
         api("quit", {"force": True})
     except OSError:
         pass
-sys.exit(0 if ok else 1)
+# Zugang für KI-Programme: Unter Windows hat die App keine Konsole, Ein- und Ausgabe müssen trotzdem ankommen
+q = subprocess.Popen([sys.argv[1], "--mcp"], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+try:
+    out, _ = q.communicate(b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}\n', timeout=120)
+except subprocess.TimeoutExpired:
+    q.kill()
+    out = b""
+talks = b'"dubsplice"' in out
+print("--- MCP:", "antwortet" if talks else f"keine Antwort ({out[:200]!r})")
+sys.exit(0 if ok and talks else 1)

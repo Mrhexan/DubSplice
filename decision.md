@@ -419,6 +419,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Die App lädt ffmpeg erst, wenn jemand den Knopf drückt, und legt es in den eigenen Ordner. Version und SHA-256 stehen fest im Code. Passt die Prüfsumme nicht, wird die Datei verworfen und nie gestartet.
 - **Folge:** Eine neue ffmpeg-Fassung braucht eine Änderung in `getff.py`. Mitgeliefert wird ffmpeg nicht, die App bleibt klein.
 
+### 71. KI-Programme dürfen fragen, aber nichts ändern
+26.12.2026
+- **Lage:** Über MCP kann ein KI-Programm Befunde mehrerer Filme verbinden und in Worten erklären. Hören kann es nichts.
+- **Entscheidung:** Der Zugang liest nur und kennt nur Filme aus Bestand und Verlauf. Dateinamen und Notizen könnten Anweisungen enthalten, denen ein Modell folgt: Solange nichts geschrieben wird, bleibt der Schaden klein.
+- **Entscheidung:** Ohne fremdes Paket. Gebraucht werden fünf Nachrichtenarten, das sind rund 100 Zeilen. Es gehen die Fassung von Juli 2026 und die älteren, weil viele Programme noch die alte sprechen.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

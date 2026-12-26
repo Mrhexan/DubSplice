@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (118) | 118 | 0 | 0 | – |
+| Teil M, als Nächstes (119) | 119 | 0 | 0 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -531,6 +531,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | ffmpeg per Knopf in DubSplice laden, statt es selbst zu installieren | Implementiert | getff.py; Browser: Hinweis oben auf der Seite; cli.py --get-ffmpeg; Test: tests/test_einstieg.py Laden | Feste Version mit Prüfsumme, landet nur im Ordner von DubSplice | hoch |
 | Kurzer Einstieg mit einem künstlichen Beispielfilm beim ersten Start | Implementiert | selftest.py sample; web/app.js drawGuide; Test: tests/test_einstieg.py Beispiel | Eine Minute künstlicher Film, führt durch Start, Kontrolle und Ergebnis, danach löschbar | mittel |
 | Ganze Oberfläche wahlweise auf Englisch | Implementiert | web/lang.js, web/en.json; tools/texte.py; Test: tests/test_einstieg.py Englisch | Knopf oben rechts, sonst nach der Sprache des Browsers. Tests verlangen für jeden Text und jede Meldung eine Übersetzung. Protokoll, HTML-Bericht und Kommandozeile bleiben deutsch | mittel |
+| KI-Programme dürfen Bestand, Berichte und Befunde abfragen (MCP) | Implementiert | mcp.py; --mcp, --mcp --config; Test: tests/test_mcp.py | Nur lesend, nur bekannte Filme. Anpassen über MCP ist nicht dabei | mittel |
 
 ## Teil B: Bisheriger Katalog
 

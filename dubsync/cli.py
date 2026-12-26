@@ -57,6 +57,9 @@ def main(argv=None):
             print(e)
             return 1
         return 0
+    if argv and argv[0] == "--mcp":
+        from . import mcp
+        return mcp.main(argv[1:])
     if argv and argv[0] == "--profiles":
         return profiles()
     if argv and argv[0] in ("--history", "--move-film", "--find-moved", "--needed-by", "--note"):
