@@ -81,7 +81,7 @@ def _original(kind, x, key):
 
 
 def pages(entry, key="", online=False, ask=False):
-    """Seiten des Films im Netz: dict(tmdb, imdb, cuts), soweit bekannt. cuts: Suche nach dem Titel bei schnittberichte.com. Gefragt wird nur, wenn der Nutzer es eingeschaltet hat."""
+    """Seiten des Films im Netz: dict(tmdb, imdb, ofdb, cuts), soweit bekannt. ofdb, cuts: Suche nach dem Titel bei ofdb.de und schnittberichte.com. Gefragt wird nur, wenn der Nutzer es eingeschaltet hat."""
     from . import filmfacts as FF
     out, film, i = {}, entry["output"], film_id(entry, key, ask)
     if i:
@@ -99,6 +99,8 @@ def pages(entry, key="", online=False, ask=False):
         out["tmdb"] = f"https://www.themoviedb.org/{at}"
     p = TT.guess(film)
     title = c.title if c else "" if p["code"] or N.code_name(p["title"] or "") else (p["title"] or "").strip(" [(-_")
+    if i or title:                              # OFDb findet auch die IMDb-Nummer, das ist genauer. Der Suchbegriff steht dort ohne Feldnamen
+        out["ofdb"] = "https://www.ofdb.de/suchergebnis/?" + urllib.parse.quote_plus(i or title)
     if title:
         out["cuts"] = "https://www.schnittberichte.com/svds.php?" + urllib.parse.urlencode(dict(Page="Suche", String=title))
     return out

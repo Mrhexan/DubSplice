@@ -187,16 +187,16 @@ class Namen(Fall):
         film = self.path("Das Tal (1990).mkv")
         with open(film, "wb") as f:
             f.write(b"x")
-        e, cuts = dict(output=film, project="", dur=5400), "https://www.schnittberichte.com/svds.php?Page=Suche&String=Das+Tal"
+        e, more = dict(output=film, project="", dur=5400), dict(ofdb="https://www.ofdb.de/suchergebnis/?Das+Tal", cuts="https://www.schnittberichte.com/svds.php?Page=Suche&String=Das+Tal")
         with mock.patch.object(N, "_tmdb", side_effect=AssertionError("ungefragt")):
-            self.assertEqual(PO.pages(e, "k"), dict(cuts=cuts))
+            self.assertEqual(PO.pages(e, "k"), dict(**more))
         with mock.patch.object(TT, "best", return_value=None), mock.patch.object(PO, "_by_title", return_value=dict(id=7)):
-            self.assertEqual(PO.pages(e, "k", True, True), dict(tmdb="https://www.themoviedb.org/movie/7", cuts=cuts))
+            self.assertEqual(PO.pages(e, "k", True, True), dict(tmdb="https://www.themoviedb.org/movie/7", **more))
         TT.remember(N.Candidate("IMDb-Listen", "Das Tal", 1990, "movie", 1, {"IMDB": "tt0000001"}), film)
         with mock.patch.object(FF, "details", return_value=dict(tmdb=9)):
-            self.assertEqual(PO.pages(e, "k", True, True), dict(tmdb="https://www.themoviedb.org/movie/9", imdb="https://www.imdb.com/title/tt0000001/", cuts=cuts))
+            self.assertEqual(PO.pages(e, "k", True, True), dict(tmdb="https://www.themoviedb.org/movie/9", imdb="https://www.imdb.com/title/tt0000001/", cuts=more["cuts"], ofdb="https://www.ofdb.de/suchergebnis/?tt0000001"))
         TT.remember(N.Candidate("TMDB", "Das Tal", 1990, "movie", 1, {"TMDB": "movie/7?x=1"}), film)
-        self.assertEqual(PO.pages(e, "k", True), dict(cuts=cuts))
+        self.assertEqual(PO.pages(e, "k", True), dict(**more))
         self.assertNotIn("cuts", PO.pages(dict(output=self.path("Di89Wo.avi"), project="", dur=1), "k"))        # ein Kürzel ist kein Titel
 
     def test_einmal_erkannt(self):
