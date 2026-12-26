@@ -25,6 +25,9 @@ class Begradigen(Fall):
         marks = "+".join(f"between(t,{np.interp(s, t, band):.3f},{np.interp(s, t, band) + 1:.3f})" for s in (60, 270, 420))
         ffmpeg("-f", "lavfi", "-i", f"color=black:s=64x64:r=25:d={y[-1]:.2f}", "-i", self.path("x.flac"), "-vf", f"drawbox=c=white:t=fill:enable='{marks}'", "-c:v", "libx264", "-g", "25", "-bf", "2", "-c:a", "copy",
                "-metadata:s:a:0", "language=ger", self.path("band.mkv"))
+        got = AL.check_pair(self.ref, 0, self.path("band.mkv"), 0)            # schon der Schnelltest sagt es
+        self.assertIsNotNone(got["sway"])
+        self.assertIn("Tempo der Aufnahme schwankt", got["text"])
         r = W.straighten(self.ref, 0, self.path("band.mkv"), 0)
         self.assertLess(r["low"], 0.965)
         self.assertGreater(r["high"], 1.03)
@@ -44,6 +47,7 @@ class Begradigen(Fall):
 
     def test_gleichmaessiges_tempo_bleibt(self):
         r = W.straighten(self.ref, 0, write(self.path("de.flac"), self.de), 0)
+        self.assertIsNone(AL.check_pair(self.ref, 0, self.path("de.flac"), 0)["sway"])
         self.assertIsNone(r["out"])
         self.assertIn("nicht nötig", W.told(r))
 

@@ -34,6 +34,8 @@ def main(argv=None):
         return repair(argv[1:])
     if argv and argv[0] == "--surround":
         return surround(argv[1:])
+    if argv and argv[0] == "--fill":
+        return fill(argv[1:])
     if argv and argv[0] == "--read-subs":
         return read_subs(argv[1:])
     if argv and argv[0] == "--straighten":
@@ -115,6 +117,7 @@ def main(argv=None):
     ap.add_argument("--trim", action="store_true", help="Anfang und Schluss der Referenz abschneiden, die es in der anderen Fassung nicht gibt (Trailer, ab 60 s)")
     ap.add_argument("--checksum", action="store_true", help="SHA-256-Prüfsumme neben die fertige Datei schreiben")
     ap.add_argument("--azimuth", action="store_true", help="schiefen Tonkopf ausgleichen: links und rechts zeitgleich machen (nur, wenn beide dieselbe Aufnahme sind)")
+    ap.add_argument("--subs-to-text", action="store_true", help="übernommene Bild-Untertitel (DVD, Blu-ray) zusätzlich als Textspur (Texterkennung)")
     ap.add_argument("--dub-subs", action="store_true", help="Untertitel aus der anzupassenden Spur mitschreiben (Spracherkennung, mit Hörfehlern)")
     ap.add_argument("--manifest", action="store_true", help="Herkunft, Einstellungen und Änderungen als JSON neben die fertige Datei schreiben")
     ap.add_argument("--channel-map", default="", metavar="1,0", help="Kanäle der anzupassenden Spur umsortieren: je Zielkanal die Nummer des Quellkanals ab 0 (1,0 = links und rechts tauschen)")
@@ -192,7 +195,7 @@ def main(argv=None):
         print(f"Name: {a.out_name}" + (f"  (unbekannt und deshalb nicht im Namen: {', '.join(s['missing'])})" if s["missing"] else ""))
     if a.device:
         a.format = list(O.DEVICES)[["tv", "player", "mobile"].index(a.device)]
-    job = Job(match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, de_more=tuple(_version(x) for x in a.de_more), container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, manifest=a.manifest, channel_map=a.channel_map, azimuth=a.azimuth, dub_subs=a.dub_subs, trim=a.trim, keep_langs=a.keep_langs, gentle=a.gentle, restore=a.restore, clearer=a.clearer, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
+    job = Job(match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, de_more=tuple(_version(x) for x in a.de_more), container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, manifest=a.manifest, channel_map=a.channel_map, azimuth=a.azimuth, dub_subs=a.dub_subs, subs_text=a.subs_to_text, trim=a.trim, keep_langs=a.keep_langs, gentle=a.gentle, restore=a.restore, clearer=a.clearer, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
               fmt=a.format, channels=a.channels, bitrate=a.bitrate, mux_mkv=not a.no_mkv,
               speech_cuts=not a.no_speech, speech_ext_s=a.ext, whisper_model=a.whisper_model,
               deepl_key=a.deepl_key, ref_lang=a.ref_lang, adj_lang=a.adj_lang, track_names=a.track_names, err_mode=a.err_mode,
@@ -332,16 +335,24 @@ def doctor(argv):
     ap.add_argument("--orig", type=int, help="Nummer der Originalspur, ab 0")
     ap.add_argument("--report", action="store_true", help="Bericht (HTML) neben den Film legen")
     ap.add_argument("--markers", choices=("audacity", "edl", "csv"), help="Befunde als Marker-Datei neben den Film legen")
+    ap.add_argument("--source", metavar="DATEI", help="Quelle der Synchronfassung: Was dort schon im Original läuft, etwa Lieder, kostet dann keine Punkte")
+    ap.add_argument("--against", metavar="FILM2", help="zweite Fassung desselben Films prüfen und die Noten nebeneinander zeigen")
     ap.add_argument("--picture", action="store_true", help="auch jedes Bild prüfen: Standbild, Schwarzbild, durchlaufendes Bild (dauert länger)")
     a = ap.parse_args(argv)
     n = len(ff.probe(a.path)["audio"])
     if any(x is not None and not 0 <= x < n for x in (a.dub, a.orig)) or a.dub is not None and a.dub == a.orig:
         ap.exit(2, f"Diese Tonspur gibt es nicht (vorhanden: 0 bis {n - 1}, beide verschieden).\n")
     try:
-        r = DO.check(a.path, a.dub, a.orig, picture=a.picture)
+        r = DO.check(a.path, a.dub, a.orig, picture=a.picture, source=a.source)
+        two = DO.check(a.against, picture=a.picture, source=a.source) if a.against else None
     except DO.DoctorError as e:
         ap.exit(2, f"{e}\n")
     print("\n".join(DO.lines(r)))
+    if two:
+        show = lambda x: "–" if x is None else f"{x:.0f}"
+        print(f"\nIm Vergleich mit {two['name']}:\n  {'Gesamt':16s} {r['total']:>4} {two['total']:>4}")
+        for x, y in zip(r["parts"], two["parts"]):
+            print(f"  {x['name']:16s} {show(x['points']):>4} {show(y['points']):>4}  {y['text']}")
     from . import issues as IS
     ch = IS.changes(a.path, r["items"], r["total"])
     if ch:
@@ -437,6 +448,29 @@ def surround(argv):
         print(str(e).splitlines()[0])
         return 1
     print(SU.told(r) + "\n" + r["out"])
+    return 0
+
+
+def fill(argv):
+    """dubsync --fill FILM VON-BIS … – im fertigen Film an diesen Stellen (wie 0:06:48-0:07:06) den Originalton nehmen und ihn daneben neu schreiben, ohne neu zu analysieren.
+    Braucht die Projektdatei, die DubSplice neben den Film legt, und beide Quellen."""
+    from . import refill as RF
+    from .pipeline import run_job
+    try:
+        secs = lambda t: sum(float(x.replace(",", ".")) * 60 ** k for k, x in enumerate(reversed(t.split(":"))))
+        places = [tuple(secs(t) for t in x.split("-")) for x in argv[1:]]
+        ok = places and os.path.isfile(argv[0]) and all(len(x) == 2 and x[0] < x[1] for x in places)
+    except ValueError:
+        ok = False
+    if not ok:
+        print(fill.__doc__)
+        return 2
+    try:
+        r = run_job(RF.job(argv[0], places), print, lambda d: None)
+    except (RuntimeError, ValueError, OSError) as e:
+        print(str(e).splitlines()[0])
+        return 1
+    print(r["output"])
     return 0
 
 

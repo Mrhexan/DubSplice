@@ -9,7 +9,7 @@ import secrets
 import time
 
 from . import branding as B, ff, library as LI, output as O
-from .pipeline import Job
+from .jobs import Job
 from .season import episode_key
 
 MAX_HISTORY = 300
@@ -163,6 +163,28 @@ def season_ratio(job):
     return f"{got[0][0]}/{got[0][1]}"
 
 
+def season_choices(job):
+    """Was in der letzten Folge derselben beiden Ordner zu Filmanfang und -ende entschieden wurde: {Art: (Antwort, Datei der Folge)}. Nur eigene Antworten zählen."""
+    if episode_key(job.en_path) is None or episode_key(job.de_path) is None or job.project_file:
+        return {}
+    where = lambda *p: [os.path.normcase(os.path.dirname(os.path.abspath(x))) for x in p]
+    for e in _read("verlauf.json"):
+        if e.get("clip") or episode_key(str(e.get("ref"))) is None or not os.path.isfile(e.get("project") or ""):
+            continue
+        try:
+            with open(e["project"], encoding="utf-8") as f:
+                d = json.load(f)
+            if where(d["job"]["en_path"], d["job"]["de_path"]) != where(job.en_path, job.de_path) or os.path.abspath(d["job"]["en_path"]) == os.path.abspath(job.en_path):
+                continue
+            mine = {k for k, _ in d.get("answers") or []}
+            got = {c["kind"]: (c["choice"], e["ref"]) for c in d.get("checks") or [] if c["kind"] in ("head", "tail") and f"c{c['id']}" in mine}
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if got:
+            return got
+    return {}
+
+
 def drop_history(hid):
     _write("verlauf.json", [x for x in _read("verlauf.json") if x.get("id") != hid])
 
@@ -170,7 +192,7 @@ def drop_history(hid):
 # ---------------------------------------------------------------------------- Profile
 # Was zu einem Profil gehört: alles, was nicht vom einzelnen Film abhängt
 PROFILE = ("fmt", "channels", "boost", "restore", "declip", "dynamics", "de2_better", "loudness", "match_sound", "mux_mkv", "keep_orig", "track_names", "sensitivity", "video_match", "speech_cuts",
-           "dialog_check", "review", "subs_mode", "container", "film_folder", "checksum", "manifest", "azimuth", "dub_subs", "trim", "keep_langs", "gentle", "ref_lang", "adj_lang",
+           "dialog_check", "review", "subs_mode", "container", "film_folder", "checksum", "manifest", "azimuth", "dub_subs", "subs_text", "trim", "keep_langs", "gentle", "ref_lang", "adj_lang",
            "bitrate", "sample_rate", "err_mode", "whisper_model", "whisper_device", "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "xfade_ms", "maxshift_min",
            "speech_ext_s", "extra_gain_db", "min_insert_s", "grade")
 

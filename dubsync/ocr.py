@@ -217,8 +217,8 @@ def join(cues):
     return [tuple(x) for x in out if x[1] - x[0] > 0.05]
 
 
-def convert(path, rel=None, lang=None, out=None, say=lambda f, t="": None):
-    """Bild-Untertitelspur einer Datei (Film, .idx, .sup) als .srt daneben speichern. Rückgabe: dict(out, lang, n, empty)
+def cues(path, rel=None, lang=None, say=lambda f, t="": None):
+    """Bild-Untertitelspur einer Datei (Film, .idx, .sup) lesen. Rückgabe: dict(cues=[(von, bis, Text)], lang, n, empty)
     rel: Nummer unter den Untertitelspuren ab 0, sonst die erste mit Bildern. lang: Kürzel, sonst laut Datei oder am Text erkannt."""
     from . import subcheck as SK
     info = ff.probe(path)
@@ -239,14 +239,20 @@ def convert(path, rel=None, lang=None, out=None, say=lambda f, t="": None):
         mid = [x[2] for x in pics[len(pics) // 4:][:60]]
         lang = SK.language([(0, 0, t) for t in read(mid, "en")]) or "en"
     texts = read([x[2] for x in pics], lang, lambda f: say(0.3 + 0.69 * f, "Text wird erkannt"))
-    cues = join([(a, b, t) for (a, b, _), t in zip(pics, texts)])
+    got = join([(a, b, t) for (a, b, _), t in zip(pics, texts)])
+    return dict(cues=got, lang=lang, n=len(got), empty=sum(not t for t in texts))
+
+
+def convert(path, rel=None, lang=None, out=None, say=lambda f, t="": None):
+    """Wie cues, dazu als .srt neben der Datei gespeichert: out"""
+    r = cues(path, rel, lang, say)
     if out is None:
-        base, n = f"{os.path.splitext(path)[0]}.{lang}", 1
+        base, n = f"{os.path.splitext(path)[0]}.{r['lang']}", 1
         while os.path.exists(out := base + (f".{n}" if n > 1 else "") + ".srt"):
             n += 1
-    O.write_srt(cues, out)
+    O.write_srt(r["cues"], out)
     say(1.0, "Fertig")
-    return dict(out=out, lang=lang, n=len(cues), empty=sum(not t for t in texts))
+    return dict(r, out=out)
 
 
 def told(r):

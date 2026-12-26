@@ -374,3 +374,4 @@ dialog::backdrop { background: rgb(0 0 0 / .6); }
   .go { gap: .5rem; } .clip { flex: 1; } .clip label { display: none; } .clip button { flex: 1; padding-inline: .5rem; white-space: nowrap; } .go .primary { flex: 1; padding-inline: .8rem; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.versus { border-collapse: collapse; font-variant-numeric: tabular-nums; } .versus th, .versus td { padding: .35rem 1rem .35rem 0; text-align: left; border-bottom: 1px solid var(--line); font-weight: 400; vertical-align: top; overflow-wrap: anywhere; } .versus .best { font-weight: 700; }

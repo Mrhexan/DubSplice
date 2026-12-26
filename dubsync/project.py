@@ -40,7 +40,7 @@ def save_project(path, job, res, segs, warns):
                 filled=[[n, r, ff.GAPS[ff._cache_key(p, r)]] for n, p in (("en", job.en_path), ("de", job.de_path)) for r in range(32)
                         if ff._cache_key(p, r) in ff.GAPS],
                 base=[{k: s_[k] for k in SEG_KEYS if k in s_} for s_ in (res.get("base") or [])] or None,
-                checks=res.get("checks", []), edit_mode=bool(res.get("edit_mode")),
+                checks=res.get("checks", []), answers=res.get("answers") or [], songs=res.get("songs") or [], edit_mode=bool(res.get("edit_mode")),
                 ampel=res.get("ampel"), different=res.get("different") or [], patched=bool((res.get("lost") or {}).get("spans")),
                 lost={k: res["lost"][k] for k in ("steps", "total")} if res.get("lost") else None)
     with open(path, "w", encoding="utf-8") as f:
@@ -62,7 +62,7 @@ def load_project(path, job, log, warns):
     res = dict(plan=data["plan"], ratio=Fraction(*data["ratio"]), tempo_name=data.get("tempo_name", ""),
                E_dur=data["E_dur"], G_dur=data["G_dur"], match_frac=data.get("match_frac", 1.0),
                errors=data.get("errors", []), transitions=data.get("transitions", []), speech_win={}, chunks=[],
-               base=data.get("base"), checks=data.get("checks") or [], edit_mode=data.get("edit_mode", False),
+               base=data.get("base"), checks=data.get("checks") or [], answers=data.get("answers") or [], edit_mode=data.get("edit_mode", False),
                different=data.get("different") or [])
     for n, r, secs in data.get("filled") or []:                 # die Zeiten dieser Analyse gelten für den gefüllten Ton
         ff.GAPS[ff._cache_key(job.en_path if n == "en" else job.de_path, r)] = secs

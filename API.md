@@ -42,6 +42,7 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `POST handoff` | Paket zum Weitergeben (`id`, `sources`). Ergebnis über `GET side` |
 | `POST hours` | Rechenzeit (`on`, `from`, `to` in vollen Stunden) |
 | `POST join` | Teile einer Aufnahme verbinden (`path`). Ergebnis über `GET side` |
+| `POST refill` | Im zuletzt geprüften Film an `places` `[[von, bis], …]` den Originalton nehmen und ihn neu schreiben, ohne neue Analyse |
 | `POST read_subs` | Bild-Untertitel in Text umwandeln (`film`, `track` ab 0). Ergebnis über `GET side`: `text`, `path` |
 | `POST straighten` | Aufnahme mit schwankendem Tempo begradigen (`en_path`, `en_track`, `de_path`, `de_track`). Ergebnis über `GET side`: `text`, `path` (leer, wenn das Tempo gleichmäßig ist) |
 | `POST surround` | 5.1-Spur zu einem fertigen Film (`id`). Ergebnis über `GET side` |

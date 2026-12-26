@@ -19,57 +19,122 @@ GOOD = 0.33
 EVEN = 0.006                                # weniger Schwankung lohnt nicht
 
 
-def measure(CE, CG, say=lambda f: None, reach=1200.0):
-    """Stützpunkte [(Zeit der Aufnahme, Zeit der Referenz, Tempo, Güte)] aus den groben Tonmerkmalen beider Fassungen.
-    Erst breit gesucht, dann in den Lücken eng um die Stelle, die sich aus den Nachbarn ergibt."""
-    W, n = int(PIECE * A.FPS), CG.shape[1]
+THIN = 5                                    # so viele Felder zusammengefasst, solange die Stelle noch gesucht wird
 
-    def look(i, mid, wide, tempi, good):
-        g = CG[:, i:i + W]
-        if ff.CANCEL.is_set() or g.shape[1] < W or g.std() < 0.05:
+
+def _thin(C):
+    n = C.shape[1] // THIN * THIN
+    return A.norm_rows(C[:, :n].reshape(C.shape[0], -1, THIN).mean(2))
+
+
+def _search(x, G):
+    """Beste Lage von x in G, wie analysis.ncc_search, ohne dessen Merkliste: (Feld, Güte)"""
+    W = x.shape[1]
+    L = G.shape[1] - W + 1
+    if L < 1:
+        return None
+    n = A.fast_len(G.shape[1] + W)
+    num = np.fft.irfft(np.fft.rfft(G, n, axis=1) * np.conj(np.fft.rfft(x, n, axis=1)), n, axis=1).sum(0)[:L]
+    c = np.concatenate([[0.0], np.cumsum((G.astype(np.float64) ** 2).sum(0))])
+    m = np.cumsum(np.pad(G.astype(np.float64), ((0, 0), (1, 0))), axis=1)
+    den = c[W:] - c[:-W] - ((m[:, W:] - m[:, :-W]) ** 2).sum(0) / W
+    q = num / (np.sqrt((x.astype(np.float64) ** 2).sum()) * np.sqrt(np.maximum(den[:L], 1e-6)) + 1e-9)
+    k = int(q.argmax())
+    return k, float(q[k])
+
+
+def _look(CE, CG, i, mid, wide, tempi, good, small=None):
+    """Ein Stück der Aufnahme ab Feld i in der Referenz suchen, um mid herum: (Zeit, Zeit der Referenz, Tempo, Güte) oder None"""
+    W = int(PIECE * A.FPS)
+    g = CG[:, i:i + W]
+    if ff.CANCEL.is_set() or g.shape[1] < W or g.std() < 0.05:
+        return None
+    best = None
+    if small is not None:                   # breite Suche in groben Feldern, danach genau an der gefundenen Stelle
+        sE, sG = small
+        g4 = sG[:, i // THIN:(i + W) // THIN]
+        for r in tempi:
+            x = A.norm_rows(A._resample_feat(g4, float(r)))
+            if x.shape[1] > sE.shape[1]:
+                continue
+            at = mid / THIN - x.shape[1] / 2
+            q = A.ncc_search(x, sE, int(at - wide * A.FPS / THIN), int(at + wide * A.FPS / THIN))
+            if q and (best is None or q[1] > best[1]):
+                best = ((q[0] + x.shape[1] / 2) * THIN, q[1], float(r))
+        if best is None or best[1] < good:
             return None
-        best = None
-        for fine in (False, True):
-            for r in (best[2] + np.arange(-0.008, 0.0081, 0.002) if fine else tempi):
-                x = A.norm_rows(A._resample_feat(g, float(r)))
-                if x.shape[1] > CE.shape[1]:
-                    continue
-                at = mid - x.shape[1] / 2
-                q = A.ncc_search(x, CE, int(at - wide * A.FPS), int(at + wide * A.FPS))
-                if q and (best is None or q[1] > best[3]):
-                    best = ((i + W / 2) / A.FPS, (q[0] + x.shape[1] / 2) / A.FPS, float(r), q[1])
-            if best is None or best[3] < good:
-                return None
-        return best
+        mid, wide, tempi, best = best[0], 1.0, best[2] + np.arange(-0.01, 0.0101, 0.01), None
+    for fine in (False, True):
+        for r in (best[2] + np.arange(-0.008, 0.0081, 0.002) if fine else tempi):
+            x = A.norm_rows(A._resample_feat(g, float(r)))
+            if x.shape[1] > CE.shape[1]:
+                continue
+            at, w = (best[1] * A.FPS, 1.0) if fine else (mid, wide)          # beim Feinabstimmen ist die Stelle schon bekannt
+            at -= x.shape[1] / 2
+            lo, hi = max(0, int(at - w * A.FPS)), int(at + w * A.FPS)
+            near = CE[:, lo:hi + x.shape[1]]                    # nur der Ausschnitt, sonst zählt jedes Mal der ganze Film
+            q = _search(x, near)
+            if q and (best is None or q[1] > best[3]):
+                best = ((i + W / 2) / A.FPS, (lo + q[0] + x.shape[1] / 2) / A.FPS, float(r), q[1])
+        if best is None or best[3] < good:
+            return None
+    return best
 
-    def run(todo, a, b):
-        out = []
-        for k, x in enumerate(ex.map(lambda q: look(*q), todo)):
-            say(a + (b - a) * k / len(todo))
+
+def _run(CE, CG, todo, say=lambda f: None, broad=False):
+    out, small = [], (_thin(CE), _thin(CG)) if broad else None
+    with ThreadPoolExecutor(A._workers()) as ex:
+        for k, x in enumerate(ex.map(lambda q: _look(CE, CG, *q, small), todo)):
+            say(k / len(todo))
             if x:
                 out.append(x)
-        if ff.CANCEL.is_set():
-            raise ff.Cancelled()
-        return out
-    with ThreadPoolExecutor(A._workers()) as ex:
-        starts = range(0, max(1, n - W), int(HOP * A.FPS))
-        sure = chain(run([(i, i * CE.shape[1] / max(1, n) + W / 2, reach, TEMPI, GOOD) for i in starts], 0.0, 0.8))
+    if ff.CANCEL.is_set():
+        raise ff.Cancelled()
+    return out
+
+
+def _wide(CE, CG, pieces, reach, least=HOP):
+    """Aufgaben für die breite Suche: Stücke gleichmäßig über die Aufnahme"""
+    W, n = int(PIECE * A.FPS), CG.shape[1]
+    return [(int(i), i * CE.shape[1] / max(1, n) + W / 2, reach, TEMPI, GOOD) for i in np.arange(0, max(1, n - W), max(least * A.FPS, n / pieces))]
+
+
+def glance(CE, CG, say=lambda f: None):
+    """Schwankt das Tempo? Kurzer Blick an 30 Stellen. Rückgabe: (langsamstes, schnellstes) oder None, wenn es gleichmäßig ist oder sich nicht messen lässt"""
+    r = [p[2] for p in _run(CE, CG, _wide(CE, CG, 30, 600.0), say, True)]
+    if len(r) < 8:
+        return None
+    lo, hi = (float(x) for x in np.percentile(r, (15, 85)))
+    return (lo, hi) if hi - lo >= 0.015 else None
+
+
+def measure(CE, CG, say=lambda f: None, reach=900.0):
+    """Stützpunkte [(Zeit der Aufnahme, Zeit der Referenz, Tempo, Güte)] aus den groben Tonmerkmalen beider Fassungen.
+    Erst breit an höchstens 90 Stellen gesucht, dann dazwischen eng um die Stelle, die sich aus den Nachbarn ergibt."""
+    W, n = int(PIECE * A.FPS), CG.shape[1]
+    todo = _wide(CE, CG, 90, reach)
+    far = max(60.0, 2.2 * n / 90 / A.FPS)
+    sure = chain(_run(CE, CG, todo, lambda f: say(0.6 * f), True), far)
+    hop = float(np.clip(n / A.FPS / 400, HOP / 2, 12.0))
+    for turn in range(2):                   # beim zweiten Mal helfen die eben gefundenen Nachbarn
+        if len(sure) < 2:
+            break
+        t, e, r = (np.array([p[k] for p in sure]) for k in range(3))
         more = []
-        if len(sure) > 1:
-            t, e, r = (np.array([p[k] for p in sure]) for k in range(3))
-            for i in range(0, max(1, n - W), int(HOP / 2 * A.FPS)):
-                g = (i + W / 2) / A.FPS
-                if np.abs(t - g).min() < 1.0:
-                    continue
-                k = int(np.clip(np.searchsorted(t, g), 1, len(t) - 1))
-                lo, hi = sorted((r[k - 1], r[k]))
-                near = k if abs(t[k] - g) < abs(t[k - 1] - g) else k - 1
-                if t[0] < g < t[-1] and _joined(sure[k - 1], sure[k]):
-                    mid = float(np.interp(g, t, e))
-                else:
-                    mid = e[near] + r[near] * (g - t[near])
-                more.append((i, mid * A.FPS, 1.0 + 0.03 * abs(g - t[near]), np.arange(lo - 0.01, hi + 0.0101, 0.01), 0.24))
-        return chain(sorted(sure + (run(more, 0.8, 1.0) if more else [])))
+        for i in range(0, max(1, n - W), int(hop * A.FPS)):
+            g = (i + W / 2) / A.FPS
+            if np.abs(t - g).min() < 1.0:
+                continue
+            k = int(np.clip(np.searchsorted(t, g), 1, len(t) - 1))
+            lo, hi = sorted((r[k - 1], r[k]))
+            near = k if abs(t[k] - g) < abs(t[k - 1] - g) else k - 1
+            mid = float(np.interp(g, t, e)) if t[0] < g < t[-1] and _joined(sure[k - 1], sure[k]) else e[near] + r[near] * (g - t[near])
+            more.append((i, mid * A.FPS, 1.0 + 0.03 * abs(g - t[near]), np.arange(lo - 0.01, hi + 0.0101, 0.01), 0.24))
+        if not more:
+            break
+        a = 0.6 + 0.2 * turn
+        sure = chain(sorted(sure + _run(CE, CG, more, lambda f: say(a + 0.2 * f))), 60.0)
+    return sure
 
 
 def _joined(p, q):
@@ -79,9 +144,9 @@ def _joined(p, q):
     return dt > 0 and lo - 0.006 - 0.15 / dt <= (q[1] - p[1]) / dt <= hi + 0.006 + 0.15 / dt
 
 
-def chain(points):
+def chain(points, far=60.0):
     """Nur Messungen, die mit einem Nachbarn zusammenpassen: Ein Zufallstreffer passt zu keinem."""
-    return [p for i, p in enumerate(points) if any(q is not p and abs(q[0] - p[0]) <= 60 and _joined(*sorted((p, q))) for q in points[max(0, i - 4):i + 5])]
+    return [p for i, p in enumerate(points) if any(q is not p and abs(q[0] - p[0]) <= far and _joined(*sorted((p, q))) for q in points[max(0, i - 4):i + 5])]
 
 
 def curve(points, dur):
@@ -123,7 +188,7 @@ def straighten(ref, ref_track, dub, dub_track, out=None, say=lambda f, t="": Non
     if got is None:
         raise ValueError("Beide Fassungen haben zu wenig gemeinsame Geräusche, das Tempo lässt sich nicht verfolgen.")
     t, w, v = got
-    share = min(1.0, len(pts) * HOP / 2 / dur)
+    share = min(1.0, len(pts) * max(HOP / 2, min(12.0, dur / 400)) / dur)
     lo, hi = float(np.percentile(v, 6)), float(np.percentile(v, 94))
     if hi - lo < EVEN:
         return dict(out=None, low=lo, high=hi, share=share)

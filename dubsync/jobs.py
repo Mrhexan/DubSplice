@@ -44,6 +44,7 @@ class Job:
     trim: bool = False           # fremden Anfang und Schluss der Referenz (Trailer, Hinweise) abschneiden
     checksum: bool = False       # SHA-256-Prüfsumme neben die fertige Datei schreiben
     azimuth: bool = False        # schiefen Tonkopf ausgleichen: links und rechts zeitgleich machen (azimuth.py)
+    subs_text: bool = False      # übernommene Bild-Untertitel zusätzlich als Text (Texterkennung)
     dub_subs: bool = False       # Untertitel aus der anzupassenden Spur selbst mitschreiben (Spracherkennung)
     manifest: bool = False       # Herkunft und Änderungen als JSON neben die fertige Datei schreiben (manifest.py)
     channel_map: str = ""        # Kanäle der anzupassenden Spur umsortieren: je Zielkanal die Nummer des Quellkanals ab 0, z. B. "1,0"

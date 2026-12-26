@@ -861,7 +861,14 @@ def _control(job, ea, da, res, sound, T, log):
     def run(segs):
         ok = pE is not None and pG is not None
         res["dialog"] = CT.dialogs(pE, pG, segs, sound) if ok else []
-        res["silent"] = CT.missing(pE, pG, segs, sound) if ok else []
+        if ok and "songs" not in res:
+            res["songs"] = CT.shared(pE, segs, sound)
+            if res["songs"]:
+                log(f"In beiden Fassungen gleich gesungen oder gesprochen, meist Lieder: {len(res['songs'])} Stelle(n), zusammen {sum(b - a for a, b in res['songs']):.0f} s – "
+                    + ", ".join(ff.fmt_time(a, ms=False) for a, _ in res["songs"][:8]) + ". Dort wird nicht gefragt.")
+        song = lambda a, b: sum(max(0.0, min(b, y) - max(a, x)) for x, y in res.get("songs") or []) >= 0.5 * (b - a)
+        res["dialog"] = [x for x in res["dialog"] if not song(x["a"], x["b"])]
+        res["silent"] = [x for x in CT.missing(pE, pG, segs, sound) if not song(*x)] if ok else []
         res["chopped"] = CT.chopped(segs, pG) if ok and not (res.get("lost") or {}).get("traced") else []
         res["why"] = CT.reasons(res, segs, sound, pE if ok else None, pG, AN(job))
         if ok:

@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from . import control as CT, diagnose as DG, dubs as DU, ff, losses as LS, output as OP, picture as PIC, pitch as PT, quality as QL, scenes as SC, subcheck as SK, trackrules as TRR, translate as TR, video as VID
+from . import analysis as A, control as CT, diagnose as DG, dubs as DU, ff, losses as LS, output as OP, picture as PIC, pitch as PT, quality as QL, scenes as SC, subcheck as SK, trackrules as TRR, translate as TR, video as VID
 from .ff import fmt_time
 
 SR, FINE = 8000, 24000
@@ -160,36 +160,56 @@ def _over_minutes(D, O, dur, known, win=90.0, hop=30.0):
     return out
 
 
-def _foreign(D, O, pO):
-    """Stellen, an denen in der neuen Spur der Originalton mitsamt Stimmen läuft: [(von, bis)]."""
-    W, M = 2 * SR, SR // 50
-    n = 1 << 15
-    count = max(0, (min(len(O), len(D)) - W - 2 * M) // (SR // 2))
-
-    def one(i):
-        t = i * (SR // 2)
-        a, b = O[t + M:t + M + W], D[t:t + W + 2 * M]
-        ea = float(np.sqrt((a * a).sum()))
-        if ea < 0.3:
-            return False, False
-        c = np.abs(np.fft.irfft(np.fft.rfft(b, n) * np.conj(np.fft.rfft(a, n)), n)[:2 * M + 1])
-        s = np.concatenate([[0.0], np.cumsum(b.astype(np.float64) ** 2)])
-        same = float((c / (ea * np.sqrt(s[W:W + 2 * M + 1] - s[:2 * M + 1]) + 1e-9)).max()) > 0.9
-        return same, same and (pO[int((t + M) / SR * CT.HZ):int((t + M + W) / SR * CT.HZ)] > .5).mean() > 0.35
-    with ThreadPoolExecutor(8) as ex:
-        r = np.array(list(ex.map(one, range(count)))).reshape(-1, 2)
-    # Musik ohne Stimmen ist in beiden Fassungen gleich und zählt nicht, außer sie hängt an einer Stelle mit Stimmen
-    return [(a / 2, b / 2 + 2) for a, b in _runs(r[:, 0], 1) if r[a:b, 1].any()]
-
-
 def _from_dub(path, dur):
     """[(von, bis)], wo der Ton laut der Projektdatei neben dem Film aus der anderen Fassung stammt. Leer, wenn es keine passende gibt."""
+    from . import refill
     try:
-        with open(os.path.splitext(path)[0] + ".dubsync.json", encoding="utf-8") as f:
+        p, start = refill.project_of(path) or ("", 0.0)
+        with open(p, encoding="utf-8") as f:
             d = json.load(f)
-        return DG._join([(s["a"], s["b"]) for s in d["segs"] if s["src"] in ("de", "alt")], 0.1) if abs(d["E_dur"] - dur) < 2 else []
+        return DG._join([(s["a"] - start, s["b"] - start) for s in d["segs"] if s["src"] in ("de", "alt")], 0.1) if start or abs(d["E_dur"] - dur) < 2 else []
     except (OSError, ValueError, KeyError, TypeError):
         return []
+
+
+def _in_source(places, O, src, say=lambda f: None):
+    """Welche Stellen laufen auch in der Quelle der Synchronfassung im Original? Für Filme ohne Projektdatei. Rückgabe: [(von, bis)]"""
+    info = ff.probe(src)
+    if not info["audio"]:
+        return []
+    k = next((a["rel"] for a in info["audio"] if TR.lang_from_tag(a["lang"]) == "de"), 0)
+    x = ff.read_all_mono(src, k, SR)
+    CO, CX = (A.coarse_feat(A.features(y)) for y in (O, x))
+    n, out, tempo = 6 * SR, [], (1.0, 25 / (24000 / 1001), (24000 / 1001) / 25)
+    for i, (u, w) in enumerate(places):
+        say(i / len(places))
+        spots = [t for t in np.linspace(u + 0.5, max(u + 0.5, w - 6.5), int(min(5, max(1, (w - u) // 8)))) if t + 6 <= len(O) / SR]
+        hits = 0
+        for t in spots:
+            e = CO[:, int(t * A.FPS):int((t + 6) * A.FPS)]
+            best = (0.0, 0, 1.0)
+            for r in tempo:
+                g = A.norm_rows(A._resample_feat(e, 1 / r))                        # so lang ist die Stelle in der Quelle
+                q = A.ncc_search(g, CX, 0, CX.shape[1])
+                if q and q[1] > best[0]:
+                    best = (q[1], q[0], r)
+            q, at, r = best
+            ref = O[int(t * SR):int(t * SR) + n]
+            a0 = max(0, int(at / A.FPS * SR) - SR // 10)
+            y = x[a0:a0 + int((n + SR // 5) / r) + 8]
+            if r != 1:
+                y = np.interp(np.arange(int(len(y) * r)) / r, np.arange(len(y)), y).astype(np.float32)
+            if q < 0.3 or len(y) < SR or len(ref) < n:
+                continue
+            m = 1 << int(np.ceil(np.log2(len(y) + n)))
+            part = ref[n // 3:n // 3 + SR]                                          # eine Sekunde: länger laufen alte Bänder auseinander
+            c = np.abs(np.fft.irfft(np.fft.rfft(y, m) * np.conj(np.fft.rfft(part, m)), m)[:max(1, len(y) - SR)])
+            s = np.concatenate([[0.0], np.cumsum(y.astype(np.float64) ** 2)])
+            lev = np.sqrt((part ** 2).sum()) * np.sqrt(s[SR:SR + len(c)] - s[:len(c)]) + 1e-9
+            hits += float((c / lev).max()) > 0.75
+        if spots and hits >= 0.5 * len(spots):
+            out.append((u, w))
+    return out
 
 
 def _same_there(places, own):
@@ -231,8 +251,8 @@ def _picture(path, info, full):
     return PIC.findings("diesem Film", seen, r, True, info["duration"])
 
 
-def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=False):
-    """Film prüfen, mit picture auch jedes einzelne Bild. Rückgabe: dict(total, grade, parts=[dict(name, points, text)], items=[wie diagnose.findings], …)."""
+def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=False, source=None):
+    """Film prüfen, mit picture auch jedes einzelne Bild. source: Quelle der Synchronfassung, um zu wissen, was dort schon im Original lief. Rückgabe: dict(total, grade, parts=[dict(name, points, text)], items=[wie diagnose.findings], …)."""
     P = progress or (lambda f, t="": None)
     ff.check_tools()
     info = ff.probe(path)
@@ -402,8 +422,12 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
         # --- Vollständigkeit
         P(0.82, "Stimmen beider Fassungen werden verglichen")
         if pO is not None and pD is not None:
-            both = _foreign(D, O, pO)
-            for_, same = _same_there(both, _from_dub(path, sec))
+            both = CT.same_voices(D, O, pO)
+            own = _from_dub(path, sec)
+            if both and source and not own:
+                P(0.83, "Lieder werden in der Quelle gesucht")
+                own = _in_source(both, O, source)
+            for_, same = _same_there(both, own)
             if same:
                 items.append(dict(level=DG.INFO, part="Vollständigkeit", title=n_(len(same), "An einer Stelle", "An {} Stellen") + f" ist schon in der anderen Fassung der Originalton zu hören, zusammen {sum(w - u for u, w in same):.0f} s",
                                   cause="Meist sind das Lieder, zum Beispiel im Vor- und Abspann, seltener Szenen, die nie vertont wurden. Beim Anpassen ging dort nichts verloren.", advice="", places=DG._join(same, 1.0)))

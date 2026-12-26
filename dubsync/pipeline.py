@@ -11,7 +11,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import azimuth as AZ, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, output as O, picture as PIC, pitch as PT, quality as QL, release as RL, report, restore as RS, speech as SP, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from . import azimuth as AZ, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, ocr as OC, output as O, picture as PIC, pitch as PT, quality as QL, release as RL, report, restore as RS, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, check_pair, ENV_HZ
 from .assemble import _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -448,6 +448,11 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         if job.dialog_check and not lossy and not taken and not straight and not getattr(job, "_deaf", False):
             base = CT.refill(res, base, sound, log, CK.Ctx(res).video_sim)
         checks = [] if taken or straight else CK.find_checks(job, res, base, log, AN(job), RN(job))
+        for c in checks:                    # Vor- und Abspann sind in einer Staffel gleich
+            key, ref = ST.season_choices(job).get(c["kind"], (None, "")) if c["kind"] in ("head", "tail") else (None, "")
+            if any(o["key"] == key for o in c["opts"]):
+                c.update(choice=key, like=ref)
+                log(f"{c['title']}: wie bei „{ref}“ entschieden.")
         res["base"], res["checks"] = base, checks
         if checks:
             log(f"Prüfrunde: {len(checks)} Prüfpunkt(e) – " + ", ".join(
@@ -625,6 +630,11 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                     if n1:
                         image_subs.append((pth, lang3, f"{AN(job)} (angepasst)", False))
                         log(f"Bild-Untertitel ({SS.IMAGE[sinfo['codec']]}) der anzupassenden Fassung übertragen: {n1} von {n0} Paketen.")
+                        if job.subs_text:
+                            T.update(0.0, "Bild-Untertitel werden in Text umgewandelt")
+                            got = OC.cues(job.de_path, job.adj_subs_track, TR.lang_from_tag(sinfo["lang"]) if sinfo["lang"] != "und" else job.adj_lang, lambda f, t="": T.update(f, t or None))
+                            cues = got["cues"]
+                            log(OC.told(got) + " Sie kommen als Textspur dazu.")
                     else:
                         warns.append("Die Untertitel der anzupassenden Fassung passten an keiner Stelle.")
             elif sinfo:

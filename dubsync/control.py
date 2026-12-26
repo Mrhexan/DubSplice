@@ -205,6 +205,43 @@ def sentences(pE, pG, segs, sound):
     return out
 
 
+def _spans(mask):
+    e = np.flatnonzero(np.diff(np.concatenate([[0], np.asarray(mask).astype(np.int8), [0]])))
+    return list(zip(e[::2].tolist(), e[1::2].tolist()))
+
+
+def same_voices(D, O, pO):
+    """Stellen, an denen in der neuen Spur der Originalton mitsamt Stimmen läuft: [(von, bis)]."""
+    W, M = 2 * TK.SR, TK.SR // 50
+    n = 1 << 15
+    if len(pO) < min(len(O), len(D)) / TK.SR * HZ - HZ:
+        return []
+    count = max(0, (min(len(O), len(D)) - W - 2 * M) // (TK.SR // 2))
+
+    def one(i):
+        t = i * (TK.SR // 2)
+        a, b = O[t + M:t + M + W], D[t:t + W + 2 * M]
+        ea = float(np.sqrt((a * a).sum()))
+        if ea < 0.3:
+            return False, False
+        c = np.abs(np.fft.irfft(np.fft.rfft(b, n) * np.conj(np.fft.rfft(a, n)), n)[:2 * M + 1])
+        s = np.concatenate([[0.0], np.cumsum(b.astype(np.float64) ** 2)])
+        same = float((c / (ea * np.sqrt(s[W:W + 2 * M + 1] - s[:2 * M + 1]) + 1e-9)).max()) > 0.9
+        return same, same and (pO[int((t + M) / TK.SR * HZ):int((t + M + W) / TK.SR * HZ)] > .5).mean() > 0.35
+    with ThreadPoolExecutor(8) as ex:
+        r = np.array(list(ex.map(one, range(count)))).reshape(-1, 2)
+    # Musik ohne Stimmen ist in beiden Fassungen gleich und zählt nicht, außer sie hängt an einer Stelle mit Stimmen
+    return [(a / 2, b / 2 + 2) for a, b in _spans(r[:, 0]) if r[a:b, 1].any()]
+
+
+def shared(pE, segs, sound):
+    """Wo in der anderen Fassung selbst schon der Originalton mit Stimmen läuft, meist Lieder: [(von, bis)] in Zeit der Referenz"""
+    only = [s for s in segs if s["src"] == "de"]
+    dur = len(pE) / HZ
+    x = _sound_of(sound, [dict(s, b=min(s["b"], dur)) for s in only], 0.0, dur)
+    return [(max(a, s["a"]), min(b, s["b"])) for a, b in same_voices(x, sound[0], pE) for s in only if min(b, s["b"]) - max(a, s["a"]) >= 2]
+
+
 def missing(pE, pG, segs, sound):
     """Alle Stellen ohne Stimmen: lange (silent) und einzelne Sätze, ohne Überschneidung."""
     out = silent(pE, pG, segs)

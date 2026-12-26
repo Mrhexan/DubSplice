@@ -437,7 +437,7 @@ const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "
 const NUMS = ["sample_rate", "xfade_ms", "maxshift_min", "speech_ext_s", "extra_gain_db", "min_insert_s"];
 // Gilt nur für den einen Film und wird nach dem Start geleert
 const ONCE = ["video_path", "mkv_title", "track_title", "subs_file", "subs_langs"];
-const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "clearer", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "azimuth",
+const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "clearer", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "subs_text", "azimuth",
   "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "debug", "grade"];
 for (const [id, which] of [["hear-before", "vorher"], ["hear-after", "nachher"]]) $(id).addEventListener("click", async ev => {
   const b = ev.currentTarget;
@@ -1027,7 +1027,7 @@ function decision(p, q) {
   if (!x) return null;
   if (q.check) return q.check.opts.find(o => o.key === q.check.choice)?.label || null;
   if (x.kind === "en") return srcAt(v, x.t) === "en" ? `${v.ref_name} genommen` : null;
-  if (x.kind === "anchor") return v.anchors.some(k => k.a < x.b && k.b > x.a) ? "Andere Stelle gewählt" : null;
+  if (x.kind === "anchor") return x.kept || v.anchors.some(k => k.a < x.b && k.b > x.a) ? "Andere Stelle gewählt" : null;
   return "Passt so";
 }
 function decide(p, q, kind, more = {}) {
@@ -1039,12 +1039,33 @@ function decide(p, q, kind, more = {}) {
   drawAttention(p, true);
   if (rv.closed) document.querySelector(".finish")?.scrollIntoView({ block: "nearest" }); else document.querySelector(".ask")?.focus();
 }
+// Alle Stellen, an denen etwas geändert wurde, am Stück anhören
+function playAll(qs) {
+  const said = h("span", { className: "soft", role: "status" }), b = h("button", { type: "button" }, qs.length > 1 ? `Die ${qs.length} geänderten Stellen am Stück anhören` : "Die geänderte Stelle anhören"), label = b.textContent;
+  let no = 0;
+  b.addEventListener("click", attempt(async () => {
+    if (b.getAttribute("aria-pressed")) { no++; player?.pause(); return; }
+    const my = ++no; b.setAttribute("aria-pressed", "true"); b.textContent = "Anhalten";
+    try {
+      for (const [i, q] of qs.entries()) {
+        if (my !== no) break;
+        said.textContent = `${i + 1} von ${qs.length}, bei ${clock(q.t)}`;
+        const x = rv.said.get(q.key), blob = await get("sound", { t: x?.a !== undefined ? Math.min(x.b, x.a + 2.5) : q.a });
+        if (my !== no) break;
+        await play(blob);
+        await new Promise(r => { player.addEventListener("ended", r, { once: true }); player.addEventListener("pause", r, { once: true }); });
+      }
+    } finally { b.removeAttribute("aria-pressed"); b.textContent = label; said.textContent = ""; }
+  }));
+  return h("div", { className: "row" }, b, said);
+}
 function ask(p) {
   const v = p.view, all = questions(p);
   if (!all.length) return null;
   const go = i => { rv.closed = false; rv.at = Math.max(0, Math.min(all.length - 1, i)); if (player) player.pause(); drawAttention(p, true); document.querySelector(".ask")?.focus(); };
   if (rv.closed) return h("section", { className: "said" }, h("h3", {}, "Deine Entscheidungen"), h("ol", {}, ...all.map((q, i) => h("li", {}, h("span", { className: "num" }, clock(q.t)), h("span", {}, q.title), h("strong", {}, decision(p, q) || "Offen"),
-    h("button", { type: "button", className: "quiet", "aria-label": `Stelle ${i + 1} ändern`, onclick: () => go(i) }, "Ändern")))));
+    h("button", { type: "button", className: "quiet", "aria-label": `Stelle ${i + 1} ändern`, onclick: () => go(i) }, "Ändern")))),
+    ((c = all.filter(q => { const x = rv.said.get(q.key); return q.check ? q.check.choice !== q.check.default : x && (x.kind === "en" || x.kind === "anchor") && decision(p, q); })) => c.length ? playAll(c) : null)());
   const at = Math.min(rv.at, all.length - 1), q = all[at], has = decision(p, q), x = has ? rv.said.get(q.key) : null;
   const answer = (label, note, fn, on) => h("button", { type: "button", className: "answer", "aria-pressed": on === undefined ? null : String(on), onclick: attempt(fn) }, h("strong", {}, label), note ? h("span", {}, note) : null);
   const taken = x?.kind === "en";
@@ -1065,6 +1086,7 @@ function ask(p) {
     h("div", { className: "row ask-top" }, h("span", {}, `Stelle ${at + 1} von ${all.length}, bei ${clock(q.t)}`), h("span", { className: "row" },
       h("button", { type: "button", className: "quiet", disabled: !at, onclick: () => go(at - 1) }, "Zurück"), h("button", { type: "button", className: "quiet", disabled: at === all.length - 1, onclick: () => go(at + 1) }, "Weiter"))),
     h("h3", {}, q.title), has ? h("p", { className: "yours" }, "Deine Antwort: ", h("strong", {}, has)) : null, q.text ? h("p", { className: "soft" }, q.text) : null,
+    q.check?.like ? h("p", {}, `Schon eingestellt wie bei „${q.check.like}“.`) : null,
     v.frames.ref || v.frames.adj ? h("div", { className: "shots" }, v.frames.ref ? shot("ref", q.t, v.ref_name) : null, v.frames.adj ? shot("adj", q.t, v.adj_name) : null) : null,
     h("div", { className: "row" }, ...(q.check && q.b - q.a > 6 ? [sound("Anfang anhören", q.a), sound("Ende anhören", q.b)] : [sound("Anhören", q.t)])),
     h("div", { className: "answers" }, ...answers.filter(Boolean)));
@@ -1072,7 +1094,7 @@ function ask(p) {
 }
 function drawReview(p) {
   if (rv?.id !== p.id) {
-    rv = { id: p.id, at: 0, said: new Map(JSON.parse(sessionStorage.getItem(saidStore(p)) || "[]")), own: false };
+    rv = { id: p.id, at: 0, said: new Map(JSON.parse(sessionStorage.getItem(saidStore(p)) || "null") || (p.view.said || []).map(([k, x]) => [k, { ...x, kept: true }])), own: false };
     const all = questions(p), n = all.findIndex(q => !decision(p, q));
     rv.closed = all.length > 0 && n < 0; rv.at = Math.max(0, n);
   }
@@ -1092,10 +1114,11 @@ function drawReview(p) {
     h("h2", {}, !all.length ? "Alles eindeutig, bereit zum Schreiben" : left ? `Noch ${left === 1 ? "eine Stelle" : left + " Stellen"} zum Anhören` : "Alles angehört, bereit zum Schreiben"),
     left ? h("p", {}, "Überall ist schon ein Vorschlag gewählt. Du kannst die Stellen kurz anhören oder den Film gleich schreiben.") : null,
     ...cutLane(v.segs, v.dur, v.ref_name, v.adj_name, marks), coarse(v.coarse),
+    v.songs?.length ? h("p", { className: "soft" }, `In beiden Fassungen gleich gesungen oder gesprochen, meist Lieder: ${v.songs.slice(0, 6).map(([a, b]) => `${clock(a)} bis ${clock(b)}`).join(", ")}${v.songs.length > 6 ? ` und ${v.songs.length - 6} weitere` : ""}. Dazu gibt es keine Fragen.`) : null,
     ...(v.picture || []).map(t => h("p", { className: "light gelb" }, t)),
     v.second && v.segs.some(s => s.src === "en") ? h("p", {}, `Stellen mit ${v.ref_name} werden beim Schreiben noch aus der zweiten Fassung gefüllt, soweit sie dort vorkommen.`) : null,
     ask(p),
-    h("div", { className: "row finish" }, h("button", { type: "button", className: "primary", onclick: send("accept") }, "Übernehmen und schreiben"),
+    h("div", { className: "row finish" }, h("button", { type: "button", className: "primary", onclick: attempt(() => send("accept", { said: [...rv.said].filter(([k]) => { const q = all.find(x => x.key === k); return q && decision(p, q); }) })()) }, "Übernehmen und schreiben"),
       h("button", { type: "button", disabled: !v.undo, onclick: attempt(async () => { p.view = await post("undo"); drawAttention(p, true); }) }, "Letzte Änderung zurücknehmen"),
       h("button", { type: "button", className: "quiet", onclick: attempt(async () => { if (confirm("Diesen Auftrag abbrechen?")) await send("cancel", { job: p.job })(); }) }, "Auftrag abbrechen")),
     own.children.length > 2 ? own : null);
@@ -1175,12 +1198,14 @@ function drawAttention(p, force) {
 
 // ---------------------------------------------------------------- Dub Doctor
 const mark = p => p === null ? "" : p >= 78 ? "grün" : p >= 60 ? "gelb" : "rot";
-async function doctor(path) {
+let drPrev = null, drSource = null;
+async function doctor(path, other = null) {
+  drPrev = other;
   $("dr-error").textContent = ""; $("dr-result").replaceChildren(); $("dr-text").textContent = "Startet …";
   $("dr-go").disabled = true; $("dr-busy").hidden = $("dr-stop").hidden = false;
-  try { drawDoctor(await side("doctor", { path, picture: $("dr-pic").checked }, $("dr-bar"), $("dr-text"))); }
+  try { drawDoctor(await side("doctor", { path, picture: $("dr-pic").checked, ...drSource ? { source: drSource } : {} }, $("dr-bar"), $("dr-text"))); }
   catch (e) { $("dr-error").textContent = e.message; }
-  $("dr-go").disabled = false; $("dr-busy").hidden = $("dr-stop").hidden = true;
+  drSource = null; $("dr-go").disabled = false; $("dr-busy").hidden = $("dr-stop").hidden = true;
 }
 // Kleiner Player für eine Stelle: load(t, spur) liefert das Video, tracks: [[Schlüssel, Name]]
 function clipBox(load, tracks, spec) {
@@ -1347,6 +1372,14 @@ function handoff(where, sources) {
   } }, ...[["", "Paket zum Weitergeben …"], ["film", "Befunde und kurze Ausschnitte (ZIP)"], ...sources ? [["src", "Dazu der Ton beider Quellen an diesen Stellen"]] : []].map(([v, t]) => h("option", { value: v }, t)));
   return h("span", { className: "row" }, s, bar, said);
 }
+// Fehlende Stimmen: anhören, ankreuzen, dort den Originalton nehmen
+function fillBox(places, play) {
+  const on = places.map(() => h("input", { type: "checkbox" })), go = h("button", { type: "button", disabled: true, onclick: attempt(async () => {
+    await post("refill", { places: places.filter((_, i) => on[i].checked) }); await poll(); openMode("jobs"); }) }, "Dort den Originalton nehmen");
+  on.forEach(x => x.addEventListener("change", () => { go.disabled = !on.some(y => y.checked); }));
+  return h("details", {}, h("summary", {}, "Hier den Originalton nehmen"), h("ul", { className: "picks" }, ...places.map(([a, b], i) => h("li", { className: "row" }, h("label", { className: "row" }, on[i], `${clock(a)} bis ${clock(b)}`), h("button", { type: "button", className: "quiet", onclick: () => play(a) }, "Ansehen")))),
+    h("div", { className: "row" }, go, h("span", { className: "soft" }, "Ohne neue Analyse. Der Film bleibt, das Ergebnis liegt daneben.")));
+}
 function drawDoctor(r) {
   const state = h("p", { className: "soft", role: "status" }), count = () => { state.textContent = openLeft(r.items); };
   count();
@@ -1357,6 +1390,8 @@ function drawDoctor(r) {
       h("p", { className: "dr-total" }, h("span", { className: "soft" }, r.grade + " "), h("strong", {}, String(r.total)), h("span", { className: "hush" }, " von 100"))),
     h("ul", { className: "marks" }, ...r.parts.map(p => { const e = h("li", {}, h("strong", { className: "num" }, p.points === null ? "–" : String(p.points)), h("span", {}, p.name), h("small", {}, p.text)); e.style.setProperty("--v", `${p.points || 0}%`); return e; })),
     news, state,
+    drPrev ? h("table", { className: "versus" }, h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, drPrev.name), h("th", {}, r.name))), h("tbody", {}, h("tr", {}, h("th", {}, "Gesamt"), h("td", {}, String(drPrev.total)), h("td", {}, String(r.total))),
+      ...r.parts.map((x, i) => { const o = drPrev.parts[i].points, n = x.points; return h("tr", {}, h("th", {}, x.name), h("td", { className: o > n ? "best" : "" }, o === null ? "–" : String(o)), h("td", { className: n > o ? "best" : "" }, n === null ? "–" : String(n))); }))) : "",
     r.can_repair ? h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: attempt(async () => { await post("repair"); await poll(); openMode("jobs"); }) }, "Beheben"),
       h("span", { className: "soft" }, "Richtet die Synchronspur neu am Originalton aus und füllt Aussetzer. Der Film bleibt, das Ergebnis liegt daneben.")) : "",
     tour(r.items, t => get("doctor_clip", { t: Math.max(0, t), which: r.dub, n: 6 }), (d, x) => post("issue", { issue: d.id, title: d.title, ...x }), () => drawDoctor(r)) || "",
@@ -1364,9 +1399,12 @@ function drawDoctor(r) {
     h("div", { className: "dr-body" }, box, r.items.length ? h("dl", { className: "diag" }, ...r.items.flatMap(d => [h("dt", {}, h("span", { className: "lv " + d.level.split(" ").pop() }, d.level), " ", d.title),
       h("dd", {}, d.places.length ? h("div", { className: "row places" }, ...d.places.slice(0, 14).map(([a]) => h("button", { type: "button", title: "Stelle abspielen", onclick: () => play(a) }, clock(a))),
         d.places.length > 14 ? h("span", { className: "soft" }, `und ${d.places.length - 14} weitere im Bericht`) : null) : null,
+        r.can_fill && d.places.length && /fehlen Stimmen/.test(d.title) ? fillBox(d.places, play) : null,
+        /mitsamt Stimmen/.test(d.title) ? h("div", { className: "row" }, h("button", { type: "button", onclick: () => browse("file", "Quelle der Synchronfassung wählen", conf.last_dir, p => { drSource = p; doctor(r.path); }) }, "Lief das schon in der Quelle so?")) : null,
         d.cause ? h("p", {}, "Ursache: " + d.cause) : null, d.advice ? h("p", {}, "Was tun: " + d.advice) : null, issueBox(d, {}, count))])) : h("p", {}, "Nichts gefunden, der Film ist in Ordnung.")),
     ...r.notes.map(t => h("p", { className: "soft" }, t)),
-    h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(() => post("doctor_report")) }, "Bericht speichern und öffnen"), r.items.some(d => d.places.length) ? markerPick({}) : null, handoff({}, false)));
+    h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(() => post("doctor_report")) }, "Bericht speichern und öffnen"),
+      h("button", { type: "button", onclick: () => browse("file", "Zweite Fassung desselben Films wählen", conf.last_dir, p => { doctor(p, r); }) }, "Mit anderer Fassung vergleichen"), r.items.some(d => d.places.length) ? markerPick({}) : null, handoff({}, false)));
 }
 $("dr-go").addEventListener("click", () => browse("file", "Fertigen Film wählen", conf.last_dir, p => { doctor(p); }));
 $("dr-stop").addEventListener("click", attempt(() => post("side_stop")));
@@ -1531,6 +1569,7 @@ for (const [id, t] of Object.entries({
   no_cuts: "Gleicht nur Tempo und Beginn an, setzt nichts ein und ist etwa dreimal so schnell. Bei Videobändern liegt der Ton dafür bis zu einer Zehntelsekunde daneben. Fehlt irgendwo eine Szene, läuft er danach versetzt.", min_insert_s: "Dort läuft die anzupassende Fassung weiter. 0 behält alle.",
   grade: "Dauert etwa eine Minute. Die Note steht danach bei den fertigen Filmen.",
   keep_pitch: "Sonst wird sie beim Angleichen des Tempos mitkorrigiert.", err_mode: "Nur bei TV-Aufnahmen.", whisper_model: "Größere Modelle hören genauer, brauchen aber deutlich länger und werden beim ersten Mal geladen.",
+  subs_text: "Für übernommene Untertitel von DVD und Blu-ray. Die Texterkennung verliest sich selten.",
   video_path: "Sie muss genauso lang sein wie die Referenz.", dub_subs: "Mit Spracherkennung, dauert einige Minuten und enthält Hörfehler.", azimuth: "Für Bandaufnahmen: links und rechts werden zeitgleich.",
   maxshift_min: "So weit darf eine Szene in der anderen Fassung verschoben sein.", debug: "Hilft bei der Fehlersuche. Enthält Datei- und Ordnernamen.",
  shift_ms: "Verschiebt die ganze neue Tonspur. Positiv heißt später." })) {

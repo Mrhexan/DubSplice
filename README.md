@@ -156,6 +156,9 @@ Beispiele für die Kommandozeile:
 - Nimmt kurze Einfügungen des Originals auf einmal zurück oder lässt sie von vornherein weg
 - Betriebsart „Keine Schnitte“ für gleich geschnittene Fassungen: gleicht nur Tempo und Beginn an, etwa dreimal so schnell
 - Merkt sich zu jedem Befund Stand und Notiz (offen, erledigt, später, kein Fehler) und zeigt beim nächsten Prüfen, was neu und was behoben ist
+- Erkennt Lieder, die in beiden Fassungen gleich gesungen werden: Dort wird nicht gefragt, und der Dub Doctor zieht nichts ab
+- Zeigt in der Kontrolle zu jeder Stelle deine Antwort, behält sie im Projekt und übernimmt sie für Vor- und Abspann in den nächsten Folgen
+- Stellt die Noten zweier Fassungen desselben Films nebeneinander (`--doctor FILM --against FILM2`)
 - Benotet jeden fertigen Film mit dem Dub Doctor. Eine schlechte Note steht auch bei den Befunden
 - Spielt vor dem Schreiben alle Übergänge nacheinander ab, Auffälliges lässt sich merken
 - Hör-Rundgang im Browser: alle offenen Stellen nacheinander, je sechs Sekunden mit Bild, mit einer Taste beurteilt
@@ -183,7 +186,8 @@ Beispiele für die Kommandozeile:
 - **Lange Fassung:** setzt Szenen, die es nur in der anderen Fassung gibt, samt Bild und Ton in den fertigen Film ein, bildgenau und mit angeglichenem Ausschnitt und Farben. Der ganze Film wird dafür neu kodiert (`--long-cut`). Die Szenen gibt es auch als eigene Datei, ein Kapitel je Szene (`--scenes-only`)
 - **Kurze Fassung** ohne alles, was im Original läuft (`--short-cut`), und **gestörtes Bild** durch das der anderen Fassung ersetzen (`--mend-picture`)
 - **5.1 für die Synchronfassung:** Raumklang vom Original, Stimmen aus der deutschen Stereo-Spur, ohne KI (`--surround`)
-- **Bild-Untertitel in Text:** Untertitel von DVD und Blu-ray werden zu einer SRT-Datei, gelesen von der Texterkennung in macOS oder einem installierten tesseract, ohne Internet (`--read-subs`)
+- **Einzelne Stellen nachbessern:** Fehlen im fertigen Film Stimmen, lässt sich dort ohne neue Analyse der Originalton einsetzen, aus dem Dub Doctor heraus oder mit `--fill`
+- **Bild-Untertitel in Text:** Untertitel von DVD und Blu-ray werden zu einer SRT-Datei, gelesen von der Texterkennung in macOS oder einem installierten tesseract, ohne Internet (`--read-subs`). Auf Wunsch kommen übernommene Bild-Untertitel gleich als Textspur in den Film (`--subs-to-text`)
 - **Schwankendes Tempo begradigen:** Läuft eine Aufnahme mal zu schnell und mal zu langsam, misst DubSplice das am gemeinsamen Ton und schreibt sie gleichmäßig neu, ohne das Bild neu zu kodieren (`--straighten`, im Browser „Schwankt das Tempo?“)
 - Satzliste in der Kontrolle: jeder Satz mit Zustand und Text, verschieben per Knopf
 - Hellt dumpfe Fassungen auf, gemessen am Original (`--clearer`), und setzt Kapitel an Szenenwechseln, wenn die Quelle keine hat

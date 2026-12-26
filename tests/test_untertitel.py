@@ -2,7 +2,7 @@
 import os
 import struct
 import subprocess
-from unittest import main
+from unittest import main, mock
 
 import numpy as np
 from hilfe import Fall, ffmpeg, film, job, movie, run, write
@@ -94,14 +94,17 @@ class Bilder(Fall):
         a = movie(self.path("en.mkv"), en, 3)
         late = np.concatenate([np.zeros(2 * 48000, np.float32), de])[:len(de)]
         b = movie(self.path("de0.mkv"), late, 3)
-        pgs(self.path("u.sup"), [(30, 32), (80, 83)])
+        words_sup(self.path("u.sup"), [(30, 32, "Eins"), (80, 83, "Zwei")])
         with open(self.path("k.txt"), "w", encoding="utf-8") as f:
             f.write(";FFMETADATA1\n" + "".join(f"[CHAPTER]\nTIMEBASE=1/1\nSTART={x}\nEND={y}\ntitle={n}\n" for x, y, n in ((0, 62, "Anfang"), (62, 150, "Mitte"))))
         ffmpeg("-copyts", "-i", b, "-i", self.path("u.sup"), "-i", self.path("k.txt"), "-map", "0", "-map", "1", "-map_chapters", "2", "-c", "copy", "-metadata:s:s:0", "language=ger", self.path("de.mkv"))
-        r, log = run(job(a, self.path("de.mkv"), self.path("o"), mux_mkv=True, video_match=False, adj_subs_mode="track", adj_subs_track=0, save_project=False))
+        with mock.patch("dubsync.ocr.engine", return_value="nachgebildet"), mock.patch("dubsync.ocr.read", side_effect=lambda images, *k, **kw: ["Eins", "Zwei"][:len(images)]):
+            r, log = run(job(a, self.path("de.mkv"), self.path("o"), mux_mkv=True, video_match=False, adj_subs_mode="track", adj_subs_track=0, subs_text=True, save_project=False))
         i = ff.probe(r["output"])
-        self.assertEqual([(s["codec"], s["lang"]) for s in i["subs"]], [("hdmv_pgs_subtitle", "ger")])
-        self.assertEqual([round(t) for t, s in times(r["output"]) if s >= 80], [28, 78])
+        self.assertEqual(sorted((s["codec"], s["lang"]) for s in i["subs"]), [("hdmv_pgs_subtitle", "ger"), ("subrip", "ger")], log[-30:])
+        bild, text = (next(s["rel"] for s in i["subs"] if s["codec"] == c) for c in ("hdmv_pgs_subtitle", "subrip"))
+        self.assertEqual([round(t) for t, s in times(r["output"], bild) if s >= 80], [28, 78])
+        self.assertEqual([round(t) for t, _ in times(r["output"], text)], [28, 78])
         self.assertEqual([(round(c["start"]), c["title"]) for c in i["chapters"]][:2], [(0, "Anfang"), (60, "Mitte")])
 
 

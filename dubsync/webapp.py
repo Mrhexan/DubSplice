@@ -25,7 +25,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, gapsubs as GS, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, ocr as OC, output as O, parts as PA, quality as QL, release as RL, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, gapsubs as GS, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, ocr as OC, output as O, parts as PA, quality as QL, release as RL, refill as RF, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
@@ -47,7 +47,7 @@ CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": 
            "restore": ("", "light", "strong"), "dynamics": ("", "speech", "night"),
            "fmt": tuple(O.FORMAT_NAMES), "container": ("mkv", "mp4"),
            "ref_lang": tuple(TR.BY_CODE), "adj_lang": tuple(TR.BY_CODE)}
-SWITCHES = ("no_cuts", "grade", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "clearer", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "azimuth",
+SWITCHES = ("no_cuts", "grade", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "clearer", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "subs_text", "azimuth",
             "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "debug")
 NUMBERS = {"xfade_ms": (0, 200), "maxshift_min": (2, 120), "speech_ext_s": (0, 15), "extra_gain_db": (-12, 12), "min_insert_s": (0, 30)}       # erlaubter Bereich
 KEEP = tuple(CHOICES) + tuple(NUMBERS) + tuple(s for s in SWITCHES if s not in ("tv_recording", "no_cuts"))
@@ -716,15 +716,15 @@ class Queue:
             return dict(text=WP.told(r), path=r["out"])
         self._side_start("Tempo begradigen", run)
 
-    def doctor_start(self, path, picture=False):
-        p = inspect(path)["path"]
+    def doctor_start(self, path, picture=False, source=None):
+        p, src = inspect(path)["path"], inspect(source)["path"] if source else None
 
         def run(P):
             g = getattr(self, "graded", None)
-            known = g["full"] if g and not picture and os.path.normcase(g["path"]) == os.path.normcase(p) and g["stamp"] == _stamp(p) else None
-            r = self.checked = known or DO.check(p, progress=P, log=self.say, picture=picture)
+            known = g["full"] if g and not picture and not src and os.path.normcase(g["path"]) == os.path.normcase(p) and g["stamp"] == _stamp(p) else None
+            r = self.checked = known or DO.check(p, progress=P, log=self.say, picture=picture, source=src)
             r["changes"] = IS.changes(p, r["items"], r["total"])
-            return dict({k: r[k] for k in ("changes", "name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes", "tracks", "dub")}, can_repair=bool(r["orig"] is not None and RP.fixable(r["items"])),
+            return dict({k: r[k] for k in ("path", "changes", "name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes", "tracks", "dub")}, can_repair=bool(r["orig"] is not None and RP.fixable(r["items"])), can_fill=bool(r["orig"] is not None and RF.project_of(p)),
                         items=[dict(level=DG.NAMES[x["level"]], title=x["title"], cause=x["cause"], advice=x["advice"], places=x["places"], **{k: x[k] for k in ("id", "state", "note")}) for x in IS.annotate(p, r["items"])])
         self._side_start("Dub Doctor", run)
 
@@ -804,6 +804,16 @@ class Queue:
             p = BR.make_zip(os.path.join(tmp, "bericht.zip"), log, st, files + learn.recent(5) + B.crash_logs())
             with open(p, "rb") as f:
                 return f.read()
+
+    def refill(self, q):
+        """Im zuletzt geprüften Film an diesen Stellen den Originalton nehmen und ihn neu schreiben."""
+        r = self._checked()
+        ps = [(float(a), float(b)) for a, b in q.get("places") or [] if 0 <= float(a) < float(b) <= r["dur"] + 1]
+        try:
+            job = RF.job(r["path"], ps)
+        except ValueError as e:
+            raise Problem(str(e)) from None
+        return dict(id=self.add(None, job=job), name=job.out_name)
 
     def repair(self):
         """Den zuletzt geprüften Film als Auftrag zum Reparieren einreihen."""
@@ -1111,7 +1121,7 @@ class Queue:
                 spots.append(dict(t=R["a"], why=". ".join(why) + "."))
         col, why = d.get("ampel") or ("gelb", "")
         hold = d.get("control")
-        return dict(picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
+        return dict(songs=[[round(a, 1), round(b, 1)] for a, b in d["res"].get("songs") or []], said=d["res"].get("answers") or [], picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
                     anchors=[dict(a=a, b=b, d=x) for a, b, x in d.get("_anchors") or []],
                     can_anchor=bool(getattr(hold, "sound", None) and d["frames"].get("en_video")),
                     pieces=[dict(src="alt" if s.get("alt") else s["src"], a=round(s["a"], 2), b=round(s["b"], 2), d=round(s["d"], 3) if s["src"] == "de" else None, gain=round(s.get("gain", 0.0), 1), own=bool(s.get("manual")))
@@ -1121,7 +1131,7 @@ class Queue:
                     ref_name=d["rn"], adj_name=d["an"], coarse=_coarse(d["res"]), editable=d.get("rebuild") is not None,
                     frames=dict(ref=bool(d["frames"].get("en_video")), adj=bool(d["frames"].get("de_video"))),
                     checks=[dict(id=c["id"], title=c["title"], detail=c["detail"], a=c["a"], b=c["b"], choice=c["choice"],
-                                 default=c["default"], opts=[dict(key=o["key"], label=o["label"]) for o in c["opts"]])
+                                 default=c["default"], like=c.get("like"), opts=[dict(key=o["key"], label=o["label"]) for o in c["opts"]])
                             for c in d.get("checks") or []])
 
     def _cur_review(self):
@@ -1472,9 +1482,10 @@ class Queue:
                 out.append([round(v / top, 3) for v in pk])
             return dict(a=round(a, 3), b=round(b, 3), left=out[0], right=out[1])
 
-    def accept(self):
+    def accept(self, said=None):
         with self.review_lock, self.lock:
-            self._cur_review()
+            d = self._cur_review()
+            d["res"]["answers"] = _answers(said)            # kommen ins Projekt
             self.pending["_answer"] = True
             self.pending["_event"].set()
 
@@ -1981,6 +1992,15 @@ def _ear(q):
     return dict(shift=s / 1000, ch=int(c) if c.isdigit() else None, length=min(40.0, max(2.0, float(q.get("n") or 10))))
 
 
+def _answers(said):
+    """Antworten aus der Kontrolle prüfen: [[Schlüssel, dict(kind, t, title, …)]]"""
+    out = []
+    for x in said if isinstance(said, list) else []:
+        if isinstance(x, list) and len(x) == 2 and isinstance(x[0], str) and isinstance(x[1], dict) and x[1].get("kind") in ("ok", "en", "anchor", "check"):
+            out.append([x[0][:80], {k: v for k, v in x[1].items() if k in ("kind", "t", "title", "a", "b", "was") and (isinstance(v, (int, float)) or isinstance(v, str) and len(v) < 300)}])
+    return out[:500]
+
+
 def _past(q):
     e = next((x for x in ST.history() if x["id"] == q.get("id")), None)
     if e is None or not e["there"]:
@@ -2089,7 +2109,7 @@ ROUTES = {
     ("POST", "side_stop"): lambda s, q: s.queue.side_stop(),
     ("POST", "dvd"): lambda s, q: s.queue.dvd_start(q.get("path"), q.get("title")),
     ("POST", "compare"): lambda s, q: s.queue.compare_start(q.get("a"), q.get("b")),
-    ("POST", "doctor"): lambda s, q: s.queue.doctor_start(q.get("path"), bool(q.get("picture"))),
+    ("POST", "doctor"): lambda s, q: s.queue.doctor_start(q.get("path"), bool(q.get("picture")), q.get("source")),
     ("GET", "doctor_clip"): lambda s, q: (s.queue.doctor_clip(q), "video/mp4"),
     ("POST", "doctor_report"): lambda s, q: s.queue.doctor_report(),
     ("POST", "rate"): lambda s, q: s.queue.rate_start(q.get("paths")),
@@ -2137,6 +2157,7 @@ ROUTES = {
     ("POST", "watch"): lambda s, q: s.queue.watch_set(q),
     ("POST", "server"): lambda s, q: _server(q),
     ("POST", "hours"): lambda s, q: s.queue.set_hours(q),
+    ("POST", "refill"): lambda s, q: s.queue.refill(q),
     ("POST", "read_subs"): lambda s, q: s.queue.read_subs_start(q),
     ("POST", "straighten"): lambda s, q: s.queue.straighten_start(q),
     ("POST", "surround"): lambda s, q: s.queue.surround_start(q),
@@ -2150,7 +2171,7 @@ ROUTES = {
     ("POST", "retry"): lambda s, q: s.queue.retry(q["job"]),
     ("POST", "answer"): lambda s, q: s.queue.answer(q["id"], q["value"]),
     ("POST", "choose"): lambda s, q: s.queue.choose(q["check"], q["key"]),
-    ("POST", "accept"): lambda s, q: s.queue.accept(),
+    ("POST", "accept"): lambda s, q: s.queue.accept(q.get("said")),
     ("POST", "open"): _open,
     ("GET", "name_find"): lambda s, q: s.queue.name_find(q),
     ("GET", "name_episodes"): lambda s, q: s.queue.name_episodes(q),

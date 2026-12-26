@@ -390,8 +390,13 @@ def check_pair(en_path, en_track, de_path, de_track, progress=None, maxshift_min
         G = CG if r == 1 else A._resample_feat(CG, r)
         look = forecast(anchors(CE, G, int(max(maxshift_min * 60, abs(CE.shape[1] - G.shape[1]) / A.FPS + 120) * A.FPS)), CE.shape[1] / A.FPS, G.shape[1] / A.FPS)
         text += " " + forecast_text(look)
+    P(0.95, "Schwankt das Tempo?")
+    from . import warp
+    sway = warp.glance(CE, CG)
+    if sway:
+        text += " Achtung: Das Tempo der Aufnahme schwankt (" + " bis ".join(f"{100 * x:.1f}" for x in sway).replace(".", ",") + " % der Referenz). Lass sie zuerst mit „Schwankt das Tempo?“ begradigen."
     P(1.0, "Fertig")
-    return dict(verdict=v, hit=hit, n=n, text=text, tempo=round(r, 6), fit=fit, forecast=look)
+    return dict(verdict=v, hit=hit, n=n, text=text, tempo=round(r, 6), fit=fit, forecast=look, sway=sway)
 
 
 def _run_curves(R, FEf, FGf, vE, vG, cand):

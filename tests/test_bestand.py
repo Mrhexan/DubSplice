@@ -24,7 +24,7 @@ class Bestand(Fall):
         os.makedirs(self.path(folder), exist_ok=True)
         wav = write(self.path("t.flac"), sound)
         ffmpeg("-f", "lavfi", "-i", f"color=s=160x{height}:r=5", "-i", wav, "-map", "0", "-map", "1", *(["-af", f"asetrate={round(SR * tempo)},aresample={SR}"] if tempo != 1 else []),
-               "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "ac3", "-metadata:s:a:0", f"language={lang}", "-shortest", self.path(folder, name))
+               "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "ac3", "-metadata:s:a:0", f"language={lang}", "-t", f"{len(sound) / SR / tempo:.2f}", self.path(folder, name))
         return os.path.realpath(self.path(folder, name))
 
     def test_paar_ueber_zwei_platten(self):
