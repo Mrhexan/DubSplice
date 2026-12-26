@@ -3,13 +3,17 @@ name: App
 # Baut DubSplice.app auf einem sauberen Rechner und legt sie als Entwurf unter „Releases“ ab. Öffentlich wird sie erst, wenn jemand den Entwurf freigibt.
 on:
   workflow_dispatch:
+    inputs:
+      rechner:
+        description: Mac bei GitHub (Apple-Prozessor)
+        default: macos-14
 
 permissions:
   contents: write
 
 jobs:
   mac:
-    runs-on: macos-15            # Apple-Prozessor
+    runs-on: ${{ inputs.rechner }}          # ist keiner frei, hilft oft eine andere Sorte: macos-14, macos-15, macos-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
