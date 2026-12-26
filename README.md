@@ -49,7 +49,11 @@ Blockiert macOS die Datei: *Systemeinstellungen → Datenschutz & Sicherheit →
 
 ### Windows
 
-`DubSplice_starten.bat` richtet Python, Spracherkennung und ffmpeg selbst ein und öffnet DubSplice im Browser. Diese Fassung besteht unter Windows die automatischen Tests, ist dort aber noch nicht im Alltag erprobt.
+**Fertiges Programm:** [Vorabversion herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.0-beta-20261226-windows) (64 Bit), ganz entpacken und `DubSplice.exe` starten. ffmpeg lädt DubSplice auf Knopfdruck. Die Datei ist nicht signiert: Warnt Windows, „Weitere Informationen“ und „Trotzdem ausführen“ wählen.
+
+**Oder aus dem Quelltext:** `DubSplice_starten.bat` richtet Python, Spracherkennung und ffmpeg selbst ein und öffnet DubSplice im Browser.
+
+Unter Windows bestehen beide die automatischen Prüfungen, sind dort aber noch nicht im Alltag erprobt.
 
 ## Der erste Film
 
