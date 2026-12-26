@@ -34,7 +34,7 @@ Eine kurze Vorstellung zum Ausprobieren steht auf der **[Website](https://mrhexa
 
 ### Mac
 
-**Fertige App:** [Vorabversion herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.0-beta-20261226), für Apple-Prozessoren oder Intel. ffmpeg muss installiert sein (`brew install ffmpeg`). Sie ist nicht von Apple beglaubigt: Beim ersten Start mit der rechten Maustaste anklicken und „Öffnen“ wählen.
+**Fertige App:** [Vorabversion herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.0-beta-20261226), für Apple-Prozessoren oder Intel. Auf Apple-Prozessoren lädt DubSplice ffmpeg auf Knopfdruck, die Intel-Fassung braucht es noch installiert (`brew install ffmpeg`). Sie ist nicht von Apple beglaubigt: Beim ersten Start mit der rechten Maustaste anklicken und „Öffnen“ wählen.
 
 **Oder aus dem Quelltext**, immer der neueste Stand. Nötig sind Python 3.11 bis 3.13 und ffmpeg. Mit [Homebrew](https://brew.sh) bietet die Startdatei an, beides zu installieren.
 
