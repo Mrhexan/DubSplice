@@ -100,15 +100,43 @@ def rename(path, new, busy=(), film=None, batch=None):
     return os.path.join(folder, new)
 
 
+def _place(r):
+    """Ordner, in dem die Dateien eines Eintrags danach liegen"""
+    return r.get("to") or r["folder"]
+
+
+def move(path, folder, busy=(), batch=None):
+    """Quelle samt Untertiteln in einen anderen Ordner desselben Laufwerks legen. Steht im selben Protokoll wie das Umbenennen: Projekte finden sie, und es lässt sich zurücknehmen."""
+    path, folder = os.path.abspath(path), os.path.abspath(folder)
+    if not can(path) or not os.path.isdir(folder):
+        raise NameError_("Verschieben lassen sich nur einzelne Filmdateien in beschreibbaren Ordnern.")
+    if any(p and os.path.exists(p) and os.path.samefile(p, path) for p in busy):
+        raise NameError_("Ein Auftrag benutzt diese Datei noch. Verschiebe sie, wenn er fertig ist.")
+    old, _, names = _family(path)
+    if any(os.path.exists(os.path.join(folder, n)) for n in names):
+        raise NameError_(f"Im Ordner „{os.path.basename(folder)}“ gibt es schon eine Datei mit diesem Namen.")
+    done = []
+    try:
+        for n in names:
+            os.rename(os.path.join(old, n), os.path.join(folder, n))
+            done.append(n)
+    except OSError as e:
+        for n in done:                              # ganz oder gar nicht
+            os.rename(os.path.join(folder, n), os.path.join(old, n))
+        raise NameError_(f"Verschieben ging nicht: {e.strerror or e}") from None
+    _save([*entries(), dict(time=int(time.time()), folder=old, to=folder, files=[(n, n) for n in names], size=os.path.getsize(os.path.join(folder, names[0])), film=film_of(path) or None, **(dict(batch=batch) if batch else {}))])
+    return os.path.join(folder, names[0])
+
+
 def undo(path, busy=()):
     """Die Umbenennung zurücknehmen, durch die path entstanden ist. -> alter Pfad"""
     path, rows = os.path.abspath(path), entries()
-    x = next((r for r in reversed(rows) if os.path.join(r["folder"], r["files"][0][1]) == path), None)
+    x = next((r for r in reversed(rows) if os.path.join(_place(r), r["files"][0][1]) == path), None)
     if x is None or not os.path.isfile(path):
         raise NameError_("Zu dieser Datei gibt es keine Umbenennung, die sich zurücknehmen lässt.")
     if any(p and os.path.exists(p) and os.path.samefile(p, path) for p in busy):
         raise NameError_("Ein Auftrag benutzt diese Datei noch. Benenne sie um, wenn er fertig ist.")
-    todo = [(os.path.join(x["folder"], b), os.path.join(x["folder"], a)) for a, b in x["files"] if os.path.exists(os.path.join(x["folder"], b))]
+    todo = [(os.path.join(_place(x), b), os.path.join(x["folder"], a)) for a, b in x["files"] if os.path.exists(os.path.join(_place(x), b))]
     if any(os.path.exists(b) and not os.path.samefile(a, b) for a, b in todo):
         raise NameError_("Unter dem alten Namen gibt es inzwischen eine andere Datei.")
     for a, b in todo:
@@ -187,7 +215,7 @@ def undo_all(batch, busy=()):
     done, failed = 0, []
     for r in [r for r in reversed(entries()) if r.get("batch") == batch]:
         try:
-            undo(os.path.join(r["folder"], r["files"][0][1]), busy)
+            undo(os.path.join(_place(r), r["files"][0][1]), busy)
             done += 1
         except NameError_ as e:
             failed.append((r["files"][0][1], str(e)))
@@ -211,6 +239,6 @@ def now(path):
     for r in entries():                         # der Reihe nach, eine Datei kann mehrmals umbenannt worden sein
         for a, b in r["files"]:
             if os.path.join(r["folder"], a) == p:
-                p = os.path.join(r["folder"], b)
+                p = os.path.join(_place(r), b)
                 break
     return p if os.path.exists(p) else path

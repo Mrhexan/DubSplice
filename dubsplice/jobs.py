@@ -75,6 +75,9 @@ class Job:
     air: bool = False             # Höhen, die auf dem Band fehlen, an Stellen ohne Sprache vom Original leihen
     clearer: bool = False         # dumpfe Synchronfassung oben anheben, gemessen am Original
     restore: str = ""             # alten Ton auffrischen: "" = nein | light | strong
+    fix_hum: bool = False         # Netzbrummen gezielt entfernen
+    fix_clicks: bool = False      # Knackser entfernen, ohne zu entrauschen
+    fix_balance: bool = False     # schiefe Balance zwischen links und rechts ausgleichen
     declip: bool = False          # übersteuerte Spitzen der anzupassenden Fassung rekonstruieren
     dynamics: str = ""            # Lautstärke im Verlauf: "" = nein | speech (leise Dialoge anheben) | night (dazu laute Stellen zurücknehmen)
     dialog_check: bool = True     # Dialoge und eingefügte Stellen zum Schluss einzeln nachprüfen

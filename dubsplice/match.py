@@ -92,21 +92,79 @@ def learn(read_dub, read_src, places, SR):
     return Tone(use_a, tone, hiss, SR)
 
 
+PART = 18               # so viele Stellen braucht ein Abschnitt des Bandes, um eigens gemessen zu werden
+
+
 def clearer(read_orig, read_dub, places, SR, most=9.0):
     """Dumpfe Synchronfassung: Um wie viel müsste sie oben angehoben werden, damit sie klingt wie das Original an denselben Stellen? Nur anheben, nur den
-    Bereich der Sprachverständlichkeit und nur, wo die Aufnahme dort noch etwas enthält. Tone oder None"""
-    global LIFT
-    was, LIFT = LIFT, most
-    try:
-        t = learn(lambda x, n: read_orig(x, n), lambda x, n: read_dub(x, n), [(x, 0.0) for x, _ in places], SR)
-    finally:
-        LIFT = was
-    if t is None:
+    Bereich der Sprachverständlichkeit und nur, wo die Aufnahme dort noch etwas enthält. Bright oder None
+
+    Bänder klingen nicht überall gleich dumpf: Gibt es genug Stellen, wird jeder Abschnitt eigens gemessen und zum ganzen Film hin gemildert."""
+    def up(xs):
+        global LIFT
+        was, LIFT = LIFT, most
+        try:
+            t = learn(read_orig, read_dub, [(x, 0.0) for x, _ in xs], SR)
+        finally:
+            LIFT = was
+        return None if t is None else (t.bands, np.where((t.bands >= 1200) & (t.bands <= 12000), np.clip(t.tone, 0, most), 0.0))
+    whole = up(places)
+    if whole is None or whole[1].max() < 3.0:       # so wenig lohnt den Eingriff nicht
         return None
-    up = np.where((t.bands >= 1200) & (t.bands <= 12000), np.clip(t.tone, 0, most), 0.0)
-    if up.max() < 3.0:                              # so wenig lohnt den Eingriff nicht
-        return None
-    return Tone(t.bands, up, None, SR)
+    bands, tone, xs = *whole, sorted(places)
+    # Lohnen sich eigene Werte je Abschnitt? Gelernt wird an jeder zweiten Stelle, geprüft an den übrigen. Nur ein klarer Gewinn zählt
+    n = min(6, len(xs) // PART)
+    parts = _parts(up, xs, tone, bands, n) if n >= 2 else []
+    if parts:
+        trial, seen = _parts(up, xs[::2], tone, bands, n), {}
+        for t, _ in xs[1::2]:
+            seen[t] = _bands(read_orig(t, SECS), bands, SR) - _bands(read_dub(t, SECS), bands, SR)
+        use = (bands >= 1200) & (bands <= 12000)
+        at = lambda t: np.array([np.interp(t, [m for m, _ in trial], [p[k] for _, p in trial]) for k in range(len(bands))]) if trial else tone
+        miss = lambda f: float(np.median([np.abs(np.clip(d, 0, most) - f(t))[use].mean() for t, d in seen.items()]))
+        if not trial or miss(at) > miss(lambda t: tone) - 0.2:
+            parts = []
+    sharp, plain = _sharp(read_orig, xs, SR), Tone(bands, tone, None, SR)
+    if sharp is not None:                           # werden S-Laute durch das Anheben wirklich schärfer als im Original?
+        bright = lambda t, n: plain.shape(np.pad(read_dub(t, n), ((plain.half, plain.half), (0, 0))))
+        now = _sharp(bright, xs, SR)
+        sharp = sharp if now is not None and now > sharp + 1.0 else None
+    return Bright(bands, tone, SR, parts, sharp)
+
+
+def _bands(x, bands, SR):
+    """Klangfarbe eines Stücks: Pegel je Band, bezogen auf den Bereich der Stimme"""
+    f, P = np.fft.rfftfreq(N, 1 / SR), _frames(x.mean(1)).mean(0)
+    q = np.array([10 * np.log10(P[(f > b / 1.28) & (f < b * 1.28)].mean() + 1e-20) for b in bands])
+    return q - q[(bands >= 300) & (bands <= 3200)].mean()
+
+
+def _parts(up, xs, tone, bands, n):
+    """Je Abschnitt des Films (mittlere Zeit, Anhebung je Band), zum ganzen Film hin gemildert. Leer, wenn es überall gleich klingt"""
+    out = []
+    for q in np.array_split(np.arange(len(xs)), n):
+        here = up([xs[i] for i in q])
+        own = here[1] if here is not None else np.zeros(len(bands))
+        out.append((float(np.mean([xs[i][0] for i in q])), 0.35 * tone + 0.65 * own))
+    return out if max(np.abs(p - tone).max() for _, p in out) >= 1.5 else []
+
+
+HISSES, SPEECH = (4500.0, 9500.0), (300.0, 3000.0)      # Hz: Zischlaute und Stimme
+
+
+def _sharp(read, places, SR):
+    """Wie scharf sind S-Laute im Original höchstens? Verhältnis Zischlaute zu Stimme in dB, das nur 3 % der Augenblicke überschreiten"""
+    f, k = np.fft.rfftfreq(512, 1 / SR), []
+    hi, lo = (f > HISSES[0]) & (f < HISSES[1]), (f > SPEECH[0]) & (f < SPEECH[1])
+    for t, _ in places:
+        x = read(t, SECS).mean(1)
+        x = x[:len(x) // 512 * 512].reshape(-1, 512)
+        P = np.abs(np.fft.rfft(x * np.hanning(512), axis=1)) ** 2
+        a, b = P[:, hi].sum(1), P[:, lo].sum(1)
+        ok = a + b > 1e-3
+        k.append(10 * np.log10((a[ok] + 1e-9) / (b[ok] + 1e-9)))
+    k = np.concatenate(k) if k else np.zeros(0)
+    return float(np.percentile(k, 97)) if len(k) > 200 else None
 
 
 class Tone:
@@ -130,8 +188,8 @@ class Tone:
         h = np.roll(np.fft.irfft(g, 4 * TAPS), self.half)[:TAPS]
         return (h * np.hanning(TAPS)).astype(np.float32)
 
-    def shape(self, x):
-        """x: Ton mit je half Werten Rand vorn und hinten -> gefilterter Ton ohne Rand."""
+    def shape(self, x, at=0):
+        """x: Ton mit je half Werten Rand vorn und hinten -> gefilterter Ton ohne Rand. at: Platz des ersten Werts in der neuen Spur, hier ohne Belang"""
         if self.fir is None:
             return x[self.half:len(x) - self.half].copy()
         return np.stack([_convolve(x[:, c], self.fir) for c in range(x.shape[1])], 1)
@@ -158,6 +216,55 @@ class Tone:
         if self.noise is not None:
             t.append("Rauschen der Aufnahme beigemischt")
         return ", ".join(t)
+
+
+class Bright(Tone):
+    """Aufhellen einer dumpfen Fassung, im Verlauf des Bandes verschieden stark. S-Laute werden dabei nicht schärfer, als sie im Original sind."""
+    WIN = 241                       # Werte, über die der Augenblick eines S-Lauts gemittelt wird
+
+    def __init__(self, bands, tone, SR, parts=(), sharp=None):
+        super().__init__(bands, tone, None, SR)
+        self.parts, self.sharp = [(t, self._fir(10 ** (np.asarray(p) / 20))) for t, p in parts], sharp
+        self.fine = 256             # halbe Länge der Bandfilter
+        self.inner = self.half      # Rand des Klangfilters
+        if sharp is not None:
+            self.half += self.fine + self.WIN // 2
+            self.s_, self.v_ = (self._pass(*b) for b in (HISSES, SPEECH))
+
+    def _pass(self, lo, hi):
+        k = np.arange(-self.fine, self.fine + 1)
+        h = 2 * hi / self.SR * np.sinc(2 * hi / self.SR * k) - 2 * lo / self.SR * np.sinc(2 * lo / self.SR * k)
+        return (h * np.hanning(len(k))).astype(np.float32)
+
+    def shape(self, x, at=0):
+        w = None
+        if self.parts:                      # zwischen zwei Abschnitten gleitend, an jeder Stelle dasselbe Ergebnis, egal wie der Ton in Blöcke fällt
+            t = (at + np.arange(len(x) - 2 * self.inner) - (self.half - self.inner)) / self.SR
+            mids = np.array([m for m, _ in self.parts])
+            pos = np.interp(t, mids, np.arange(len(mids)))
+            w = [np.clip(1 - np.abs(pos - k), 0, 1).astype(np.float32) for k in range(len(mids))]
+        out = []
+        for c in range(x.shape[1]):
+            if w is None:
+                out.append(_convolve(x[:, c], self.fir))
+            else:
+                out.append(sum(_convolve(x[:, c], h) * g for g, (_, h) in zip(w, self.parts) if g.any()))
+        y = np.stack(out, 1)
+        return y if self.sharp is None else self._soften(y)
+
+    def _soften(self, y):
+        """Nur der Bereich der Zischlaute wird leiser, nur im Augenblick des S-Lauts und nur um das, was über die Schärfe des Originals hinausgeht, höchstens 8 dB"""
+        m, d = y.mean(1), self.WIN // 2
+        s, v = _convolve(m, self.s_), _convolve(m, self.v_)
+        box = lambda p: np.convolve(p, np.hanning(self.WIN + 2)[1:-1] / np.hanning(self.WIN + 2)[1:-1].sum(), "valid")
+        a, b = box(s * s), box(v * v)
+        over = 10 * np.log10((a + 1e-10) / (b + 1e-10)) - self.sharp
+        g = np.where(a > 1e-6, 10 ** (-np.clip(over, 0, 8) / 20) - 1, 0.0)
+        cut = lambda z, r: z[r:len(z) - r]
+        return np.stack([cut(y[:, c], self.fine + d) + (cut(_convolve(y[:, c], self.s_), d) * g if g.any() else 0) for c in range(y.shape[1])], 1).astype(np.float32)
+
+    def text(self):
+        return super().text() + (", je nach Abschnitt verschieden" if self.parts else "")
 
 
 def _convolve(x, h):

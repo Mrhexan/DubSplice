@@ -4,7 +4,7 @@ import os
 import shutil
 import time
 
-from . import ff, issues as IS, store as ST
+from . import ff, issues as IS, store as ST, tidyname as TN
 
 ENDS = (".", "_")                   # so geht der Name bei Bericht, Projekt, Hörproben und Untertiteln weiter
 
@@ -16,10 +16,10 @@ def _same(a, b):
 def sources(e):
     """Quelldateien eines Eintrags: [dict(path, size, mtime)]. Ältere Einträge verraten sie nur in ihrer Projektdatei."""
     if e.get("sources"):
-        return e["sources"]
+        return [dict(x, path=TN.now(x["path"])) for x in e["sources"]]
     try:
         with open(e.get("project") or "", encoding="utf-8") as f:
-            return [x for x in json.load(f)["sources"].values() if x.get("path")]
+            return [dict(x, path=TN.now(x["path"])) for x in json.load(f)["sources"].values() if x.get("path")]
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return []
 

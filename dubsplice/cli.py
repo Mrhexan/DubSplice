@@ -60,6 +60,8 @@ def main(argv=None):
         return 0
     if argv and argv[0] == "--setup":
         return setup(argv[1:])
+    if argv and argv[0] in ("--unneeded", "--sort-folder", "--wishlist"):
+        return clean(argv[0], argv[1:])
     if argv and argv[0] == "--mcp":
         from . import mcp
         return mcp.main(argv[1:])
@@ -135,6 +137,9 @@ def main(argv=None):
     ap.add_argument("--restore", default="", choices=["", "light", "strong"], help="Rauschen, Brummen und Knackser mindern")
     ap.add_argument("--air", action="store_true", help="fehlende Höhen an Stellen ohne Sprache vom Original leihen")
     ap.add_argument("--clearer", action="store_true", help="dumpfe Fassung aufhellen, gemessen am Klang des Originals")
+    ap.add_argument("--fix-hum", action="store_true", help="Netzbrummen gezielt entfernen, sofern messbar")
+    ap.add_argument("--fix-clicks", action="store_true", help="Knackser entfernen, ohne zu entrauschen")
+    ap.add_argument("--fix-balance", action="store_true", help="schiefe Balance zwischen links und rechts gerade rücken")
     ap.add_argument("--declip", action="store_true", help="übersteuerte Spitzen der anzupassenden Fassung rekonstruieren")
     ap.add_argument("--dynamics", default="", choices=["", "speech", "night"], help="speech = leise Dialoge anheben, night = dazu laute Stellen zurücknehmen")
     ap.add_argument("--de-more", action="append", default=[], metavar="DATEI[#SPUR]", help="noch eine Fassung, mehrfach möglich: füllt, was nach der zweiten fehlt")
@@ -254,7 +259,7 @@ def main(argv=None):
         print(f"Name: {a.out_name}" + (f"  (unbekannt und deshalb nicht im Namen: {', '.join(s['missing'])})" if s["missing"] else ""))
     if a.device:
         a.format = list(O.DEVICES)[["tv", "player", "mobile"].index(a.device)]
-    job = Job(air=a.air, match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, de_more=tuple(_version(x) for x in a.de_more), container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, manifest=a.manifest, media_files=a.media_files, channel_map=a.channel_map, azimuth=a.azimuth, dub_subs=a.dub_subs, subs_text=a.subs_to_text, trim=a.trim, keep_langs=a.keep_langs, gentle=a.gentle, restore=a.restore, clearer=a.clearer, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
+    job = Job(air=a.air, fix_hum=a.fix_hum, fix_clicks=a.fix_clicks, fix_balance=a.fix_balance, match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, de_more=tuple(_version(x) for x in a.de_more), container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, manifest=a.manifest, media_files=a.media_files, channel_map=a.channel_map, azimuth=a.azimuth, dub_subs=a.dub_subs, subs_text=a.subs_to_text, trim=a.trim, keep_langs=a.keep_langs, gentle=a.gentle, restore=a.restore, clearer=a.clearer, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
               fmt=a.format, channels=a.channels, bitrate=a.bitrate, mux_mkv=not a.no_mkv,
               speech_cuts=not a.no_speech, speech_ext_s=a.ext, whisper_model=a.whisper_model,
               deepl_key=a.deepl_key, ref_lang=a.ref_lang, adj_lang=a.adj_lang, track_names=a.track_names, err_mode=a.err_mode,
@@ -738,6 +743,44 @@ def from_project(what, argv):
     return 0
 
 
+def clean(what, argv):
+    """dubsplice --unneeded ORDNER [--trash DATEI …] (Quellen, die kein fertiger Film mehr braucht, und ausgelesene DVD-Ordner; --trash legt genannte in den Papierkorb) |
+    --sort-folder ORDNER [--do] (lose Filme in Ordner je Titel legen, ohne --do nur zeigen) |
+    --wishlist [de] (Suchliste als CSV: welche Tonquelle fehlt noch?)"""
+    from . import advice as AD, cleanup as CU
+    size = lambda n: f"{n / 1e9:.1f} GB"
+    try:
+        if what == "--wishlist" and len(argv) <= 1:
+            print(AD.wishlist(argv[0] if argv else "de").lstrip("\ufeff"), end="")
+        elif what == "--unneeded" and argv and (len(argv) == 1 or argv[1] == "--trash" and len(argv) > 2):
+            found = CU.scan(argv[0])
+            if len(argv) == 1:
+                for k, t in (("dvd", "Ausgelesene DVD-Ordner"), ("free", "Von keinem fertigen Film gebraucht"), ("used", "Noch gebraucht")):
+                    xs = [x for x in found if x["kind"] == k]
+                    if xs:
+                        print(f"{t} ({size(sum(x['size'] for x in xs))}):")
+                        print("\n".join(f"  {size(x['size']):>8}  {x['path']}\n            {x['why']}" for x in xs))
+                return 0
+            n, got, bad = CU.drop([os.path.abspath(os.path.expanduser(p)) for p in argv[2:]], found)
+            print("\n".join([f"{n} im Papierkorb, {size(got)}", *bad]))
+            return 1 if bad else 0
+        elif what == "--sort-folder" and argv and argv[1:] in ([], ["--do"]):
+            rows = CU.sort_plan(argv[0])
+            if len(argv) == 1:
+                print("\n".join(f"{x['name']}  ->  {x['to']}/" for x in rows) or "Hier liegen keine losen Filme.")
+                return 0
+            n, bad = CU.sort_do(argv[0], rows)
+            print("\n".join([f"{n} einsortiert", *bad]))
+            return 1 if bad else 0
+        else:
+            print(clean.__doc__)
+            return 2
+    except ValueError as e:
+        print(e)
+        return 1
+    return 0
+
+
 def setup(argv):
     """dubsplice --setup – Einrichtung in fünf Schritten, Enter lässt alles, wie es ist
     dubsplice --setup --show – zeigt nur, was eingestellt ist
@@ -1129,7 +1172,7 @@ def stock(what, argv):
     --stock-pairs [de] [--eye] (passende Fassungen vorschlagen, --eye auch am Bild suchen) | --stock-forget ORDNER |
     --stock-versions (Fassungen desselben Films vergleichen) | --stock-news [de] (Ordner auffrischen, nur neue Paare nennen) |
     --stock-run ZIELORDNER [de] [ZAHL] (alle sicheren Vorschläge nacheinander rechnen, höchstens ZAHL, mit Übersicht am Schluss) |
-    --stock-advice missing|series|sagas|second|again [de] (Filme ohne diese Sprache, Lücken in Serien, fehlende Teile von Filmreihen, zweite Fassung für Filme mit Lücken, wo sich Neurechnen lohnt) |
+    --stock-advice missing|series|sagas|second|again|recut|patterns [de] (Filme ohne diese Sprache, Lücken in Serien, fehlende Teile von Filmreihen, zweite Fassung für Filme mit Lücken, wo sich Neurechnen lohnt) |
     --stock-hide PFAD done|no|show (Film als erledigt oder unerwünscht ausblenden, wieder zeigen) | --spot-check [ZAHL] (fertige Filme stichprobenartig auf Dateischäden prüfen) |
     --imdb-get (IMDb-Filmliste laden und einlesen, rund 760 MB, nur für private Nutzung) |
     --imdb-load ORDNER (Titel aus title.basics.tsv.gz und title.akas.tsv.gz übernehmen, selbst zu laden von datasets.imdbws.com, nur für private Nutzung)"""
@@ -1158,7 +1201,7 @@ def stock(what, argv):
         elif what == "--imdb-load" and len(argv) == 1:
             from . import imdb
             print(f"{imdb.load(argv[0], say)} Filme übernommen. Die Listen in diesem Ordner werden nicht mehr gebraucht.")
-        elif what == "--stock-advice" and len(argv) in (1, 2) and argv[0] in ("missing", "series", "sagas", "second", "again"):
+        elif what == "--stock-advice" and len(argv) in (1, 2) and argv[0] in ("missing", "series", "sagas", "second", "again", "recut", "patterns"):
             from . import advice
             print("\n".join(x["text"] for x in advice.lines(argv[0], argv[1] if len(argv) == 2 else "de")))
         elif what == "--stock-hide" and len(argv) == 2:

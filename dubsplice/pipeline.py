@@ -11,7 +11,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from . import avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, soundfix as SX, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, check_pair, ENV_HZ
 from .assemble import _air, _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -759,10 +759,23 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                            lambda f: T.update(0.0, f"Übersteuerte Spitzen werden rekonstruiert ({f * 100:.0f} %)"))
             _use_copy(job.de_path, dx["rel"], o_)
             log(f"Übersteuerung der Fassung {AN(job)}: " + (f"abgeschnittene Spitzen an Stellen von zusammen {s_:.0f} s rekonstruiert." if s_ else "keine gefunden."))
+    clean_ = {dx["rel"] for dx, *_ in tracks} if job.declip else set()      # diese Spuren liegen schon als fertige Kopie ohne Lücken vor
+    fixes = {k for k in ("hum", "clicks", "balance") if getattr(job, "fix_" + k)}
+    if fixes:
+        for ti, (dx, *_) in enumerate(tracks):
+            pre_ = () if dx["rel"] in clean_ else tuple([TS_FIX] if job._de_ts else ff.gap_filter(job.de_path, dx["rel"]))
+            T.update(0.0, "Fehler der Tonspur werden gemessen")
+            flt, told = SX.plan(job.de_path, dx["rel"], dx, fixes, pre_)
+            if flt:
+                o_ = os.path.join(tmp, f"berichtigt_{ti}.flac")
+                SX.apply(job.de_path, dx["rel"], dx, flt, o_, pre_, lambda f: T.update(0.0, f"Fehler der Tonspur werden berichtigt ({f * 100:.0f} %)"))
+                _use_copy(job.de_path, dx["rel"], o_)
+                clean_.add(dx["rel"])
+            log(f"Ton der Fassung {AN(job)}: " + ", ".join(told) + ".")
     if job.restore:
         for ti, (dx, *_) in enumerate(tracks):
             o_ = os.path.join(tmp, f"aufgefrischt_{ti}.flac")
-            RS.clean(job.de_path, dx["rel"], dx, o_, job.restore, () if job.declip else [TS_FIX] if job._de_ts else ff.gap_filter(job.de_path, dx["rel"]),
+            RS.clean(job.de_path, dx["rel"], dx, o_, job.restore, () if dx["rel"] in clean_ else [TS_FIX] if job._de_ts else ff.gap_filter(job.de_path, dx["rel"]),
                      lambda f, ti=ti: T.update(0.45 * (ti + f) / len(tracks), "Alter Ton wird aufgefrischt"))
             _use_copy(job.de_path, dx["rel"], o_)
         log(f"Ton der Fassung {AN(job)} aufgefrischt (" + ("vorsichtig" if job.restore == "light" else "kräftig") +
@@ -831,7 +844,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         if ti == 0:
             n_out, prev_files = nx, pf
         audio_files.append((out_x, lang3, title))
-    if (job.restore or job.declip or job.dynamics or res.get("better")) and not job.clip:
+    if (job.restore or job.declip or job.dynamics or fixes or res.get("better")) and not job.clip:
         try:                                      # was hat die Bearbeitung gebracht?
             with ThreadPoolExecutor(2) as ex:
                 w_ = [ex.submit(lambda p_, r_: QL.judge(QL.measure(p_, r_)), p_, r_) for p_, r_ in ((job.de_path, da["rel"]), (audio_files[0][0], 0))]

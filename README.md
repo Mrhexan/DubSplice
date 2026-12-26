@@ -271,6 +271,8 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Warteschlange: Reihenfolge durch Ziehen, geschätzte Fertig-Uhrzeit, ein Profil für alle, Höchstdauer je Auftrag
 - Merkt sich unfertige Aufträge und den Verlauf
 - Speichert Analysen als Projekt, zum Beispiel für ein anderes Ausgabeformat
+- **Aufräumen:** nennt Quellen, die kein fertiger Film mehr braucht, und vollständig ausgelesene DVD-Ordner, legt lose Filme in Ordner je Titel und speichert eine Suchliste fehlender Tonquellen (`--unneeded`, `--sort-folder`, `--wishlist`). Immer in den Papierkorb, nie endgültig
+- **Tonfehler einzeln beheben:** Netzbrummen, Knackser und schiefe Balance, jeweils nur wenn messbar (`--fix-hum`, `--fix-clicks`, `--fix-balance`)
 - **Filmkarte:** Regie, Darsteller, Genre, Freigabe und Inhalt von TMDB, Plakat zum Auswählen, Ordnen nach Genre oder Jahrzehnt. Im Filmbestand nennt DubSplice fehlende Teile von Filmreihen (`--stock-advice sagas`). Braucht deinen eigenen kostenlosen TMDB-Schlüssel
 - **Beim Anhören korrigieren:** Ton einer Szene verschieben oder ein Stück Originalton wählen, vormerken und alles zusammen einbauen. Dazu Schleife, Zeitlupe, beide Fassungen nebeneinander oder mit Schieber übereinander
 - Jeder fertige Film zeigt oben eine Empfehlung mit dem nächsten Schritt. Darunter steht getrennt, was auf dich wartet („Zu tun“), was freiwillig ist („Wenn du möchtest“) und alles rund um die Datei

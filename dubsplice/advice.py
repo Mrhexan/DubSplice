@@ -5,7 +5,7 @@ import re
 import subprocess
 import time
 
-from . import cache as CA, ff, shelf as SH, stock as SO, store as ST, translate as TR
+from . import cache as CA, ff, shelf as SH, stock as SO, store as ST, tidyname as TN, translate as TR
 from .season import episode_key
 
 WEAK = 70               # Punkte: darunter gilt eine Folge als schwach
@@ -74,8 +74,57 @@ def missing(lang="de"):
         if lang in x["langs"] or x["sign"] in matched or k in have or not k[1] and k[0] in titled or k in seen:
             continue
         seen.add(k)
-        out.append(dict(name=SO.name(x), path=x["path"], text=SO.line(x)))
+        out.append(dict(name=SO.name(x), path=x["path"], text=SO.line(x), title=x["title"], year=x["year"], dur=x["dur"], langs=x["langs"]))
     return out
+
+
+def wishlist(lang="de"):
+    """Suchliste als Tabelle (CSV für Excel und Numbers): welche Tonquelle noch fehlt, mit Titel, Jahr, Laufzeit in Minuten und PAL-Laufzeit"""
+    import csv
+    import io
+    f = io.StringIO()
+    w = csv.writer(f, delimiter=";")
+    w.writerow(["Titel", "Jahr", "Laufzeit (min)", "Laufzeit als PAL-Aufnahme (min)", "Vorhandene Sprachen", "Datei"])
+    for x in sorted(missing(lang), key=lambda x: x["title"].lower()):
+        w.writerow([x["title"], x["year"] or "", round((x["dur"] or 0) / 60), round((x["dur"] or 0) / 60 * 960 / 1001), ", ".join(TR.lang_name(k) for k in x["langs"] if k in TR.BY_CODE), os.path.basename(x["path"])])
+    return "\ufeff" + f.getvalue()
+
+
+def recuts(least=0.08):
+    """Fertige Filme mit viel Originalton, obwohl beide Quellen noch da sind: Dort könnte sich das Bild nach dem Schnitt der Synchronfassung lohnen. [dict(id, name, share)]"""
+    out = []
+    for e in ST.history():
+        if e.get("clip") or not e["there"] or not e["has_project"] or not e.get("dur"):
+            continue
+        orig = sum(s["b"] - s["a"] for s in e["segs"] if s["src"] == "en") / e["dur"]
+        if orig < least:
+            continue
+        try:
+            with open(e["project"], encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if os.path.isfile(TN.now(d["job"]["de_path"])) and not d.get("patched"):
+            out.append(dict(id=e["id"], name=os.path.basename(e["output"]), share=orig))
+    return sorted(out, key=lambda x: -x["share"])
+
+
+HABITS = (("deutlich dumpfer", "Dumpfen Ton aufhellen"), ("Lautstärke", "Eingefügte Stellen in der Lautstärke angleichen"), ("Aussetzer", "Zweite Fassung dazunehmen"), ("übersteuert", "Übersteuerung mindern"),
+          ("Rausch", "Alten Ton auffrischen: Vorsichtig"), ("rumm", "Netzbrummen entfernen"), ("mitten in einem Satz", "Übergänge in Sprechpausen legen"), ("Tempo", "Schwankt das Tempo?"))
+
+
+def patterns(least=3):
+    """Was sich über alle fertigen Filme wiederholt: [dict(text)], mit der Einstellung, die dagegen hilft"""
+    seen, films = {}, [e for e in ST.history() if e.get("diag") and not e.get("clip")]
+    for e in films:
+        for k in {re.sub(r"\d[\d:.,]*", "…", d["title"]) for d in e["diag"] if d["level"] != 0 and not d["title"].startswith("Der fertige Film bekommt")}:
+            seen.setdefault(k, []).append(e)
+    out = []
+    for k, xs in sorted(seen.items(), key=lambda z: -len(z[1])):
+        if len(xs) >= least and len(xs) >= 0.25 * len(films):
+            tip = next((t for word, t in HABITS if word in k), None)
+            out.append(dict(text=f"{k}: bei {len(xs)} von {len(films)} Filmen." + (f" Dagegen hilft oft: {tip}." if tip else "")))
+    return out, len(films)
 
 
 def _show(path):
@@ -267,6 +316,11 @@ def lines(kind, lang="de", say=lambda f, t="": None):
             return [dict(text="Dafür braucht es den TMDB-Schlüssel und „Filmdaten nachschlagen“ in den Einstellungen.")]
         fs = [dict(output=x["path"], dur=x["dur"]) for x in _stock() if (x["dur"] or 0) >= SO.SHORT]
         return [dict(text=FC.tell_series(x)) for x in FC.series(fs, key, say)] or [dict(text="Im Bestand fehlt zu keiner Filmreihe ein Teil.")]
+    if kind == "recut":
+        return [dict(text=f"{x['name']}: {x['share'] * 100:.0f} % laufen im Original. Unter „Aufträge“, „Wenn du möchtest“ sagt „Synchronton ohne Lücke“, ob es besser geht.", id=x["id"]) for x in recuts()] or [dict(text="Kein fertiger Film hat viel Originalton, bei dem beide Quellen noch da sind.")]
+    if kind == "patterns":
+        got, n = patterns()
+        return got or [dict(text=f"Noch kein Muster zu erkennen ({n} Filme mit Befunden). Gemeldet wird, was sich bei mindestens drei Filmen wiederholt.")]
     if kind == "second":
         return [dict(text=f"{x['name']}: {x['secs']} s laufen im Original. Vielleicht füllt sie: " + "; ".join(f"{p['path']} ({p['text']})" for p in x["paths"]), id=x["id"]) for x in second()] or [dict(text="Zu keinem Film mit Lücken liegt eine weitere Fassung im Bestand.")]
     if kind == "again":

@@ -366,7 +366,7 @@ def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0,
             while j < n_total:
                 m = min(BLK, n_total - j)
                 if tone is not None:
-                    blk = tone.shape(stream.read(src0 + j - tone.half, m + 2 * tone.half))
+                    blk = tone.shape(stream.read(src0 + j - tone.half, m + 2 * tone.half), s["n0"] - pre + j)
                 else:
                     blk = stream.read(src0 + j, m) if stream is not None else np.zeros((m, C), np.float32)
                 if air is not None and s["src"] == "de" and not s.get("room") and not s.get("alt"):

@@ -115,6 +115,9 @@
 </section>
 <section class="fg" aria-labelledby="g-sound-2"><h3 id="g-sound-2">Klang verbessern</h3>
 <div class="f"><label for="restore">Alten Ton auffrischen</label><span class="with-button"><select id="restore"><option value="">Nein</option><option value="light">Vorsichtig</option><option value="strong">Kräftig, für sehr verrauschte Aufnahmen</option></select><button type="button" id="hear-before" title="Eine Probe ohne Auffrischen anhören">Vorher</button><button type="button" id="hear-after" title="Eine Probe mit Auffrischen anhören">Nachher</button></span></div>
+<label class="f">Netzbrummen entfernen<input type="checkbox" id="fix_hum"></label>
+<label class="f">Knackser entfernen<input type="checkbox" id="fix_clicks"></label>
+<label class="f x">Schiefe Balance gerade rücken<input type="checkbox" id="fix_balance"></label>
 <label class="f">Dumpfen Ton aufhellen<input type="checkbox" id="clearer"></label>
 <label class="f">Fehlende Höhen vom Original leihen<input type="checkbox" id="air"></label>
 <label class="f">Übersteuerung mindern<input type="checkbox" id="declip"></label>
@@ -236,9 +239,9 @@
       <ul id="sk-places" class="places"></ul>
       <div class="grid"><label class="wide">Ordner oder Festplatte hinzufügen <span class="with-button"><input type="text" id="sk-folder" spellcheck="false"><button type="button" data-pick="sk-folder">Wählen</button></span></label></div>
       <div class="row"><button type="button" id="sk-read">Einlesen</button><button type="button" class="primary" id="sk-pairs">Paare vorschlagen</button><button type="button" id="sk-news">Auffrischen, nur Neues zeigen</button><button type="button" id="sk-versions">Fassungen vergleichen</button>
-        <select id="sk-advice" aria-label="Auswerten"><option value="">Auswerten …</option><option value="missing">Filme ohne Ton in dieser Sprache</option><option value="series">Serien: fehlende und schwache Folgen</option><option value="sagas">Filmreihen: fehlende Teile</option><option value="second">Zweite Fassung für Filme mit Lücken</option><option value="again">Wo lohnt sich Neurechnen?</option><option value="check">Fertige Filme auf Dateischäden prüfen</option></select>
+        <select id="sk-advice" aria-label="Auswerten"><option value="">Auswerten …</option><option value="missing">Filme ohne Ton in dieser Sprache</option><option value="series">Serien: fehlende und schwache Folgen</option><option value="sagas">Filmreihen: fehlende Teile</option><option value="recut">Filme, bei denen sich ein neuer Bildschnitt lohnt</option><option value="patterns">Was sich über alle Filme wiederholt</option><option value="second">Zweite Fassung für Filme mit Lücken</option><option value="again">Wo lohnt sich Neurechnen?</option><option value="check">Fertige Filme auf Dateischäden prüfen</option></select>
         <label>Gesucht wird Ton in <select id="sk-lang"></select></label>
-        <label title="Hilft bei stark gekürzten Fassungen ohne gemeinsamen Ton. Dauert ein bis zwei Minuten je Film."><input type="checkbox" id="sk-eye"> Auch am Bild suchen (langsam)</label><button type="button" id="sk-stop" hidden>Abbrechen</button></div>
+        <label title="Hilft bei stark gekürzten Fassungen ohne gemeinsamen Ton. Dauert ein bis zwei Minuten je Film."><input type="checkbox" id="sk-eye"> Auch am Bild suchen (langsam)</label><button type="button" class="quiet" id="sk-wish" title="Tabelle für Excel oder Numbers mit Titel, Jahr und Laufzeit">Suchliste speichern</button><button type="button" id="sk-stop" hidden>Abbrechen</button></div>
       <p id="sk-error" class="error" role="alert"></p>
       <div id="sk-busy" role="status" hidden><p id="sk-text"></p><progress id="sk-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
       <div id="sk-result"></div>
@@ -249,6 +252,15 @@
       <details><summary>Titel aus den IMDb-Listen übernehmen</summary>
         <p class="soft">Damit nennt der Bestand Originaltitel und deutschen Titel, ganz ohne Internet. IMDb stellt die Listen nur für private, nicht kommerzielle Nutzung bereit. Lade title.basics.tsv.gz und title.akas.tsv.gz selbst von datasets.imdbws.com und wähle den Ordner. Das Einlesen dauert einige Minuten.</p>
         <div class="row"><span class="with-button"><input type="text" id="sk-imdb" spellcheck="false" aria-label="Ordner mit den IMDb-Listen"><button type="button" data-pick="sk-imdb">Wählen</button></span><button type="button" id="sk-imdb-go">Einlesen</button></div></details>
+    </div>
+
+    <div id="clean" class="card"><h2>Aufräumen</h2>
+    <p class="soft">Zeigt, welche Quellen noch gebraucht werden, und legt lose Filme in Ordner wie „Titel (Jahr)“. Es passiert nur, was du ankreuzt. Weggeräumtes kommt in den Papierkorb, nie endgültig gelöscht.</p>
+    <div class="grid"><label class="wide">Ordner <span class="with-button"><input type="text" id="cl-folder" spellcheck="false"><button type="button" data-pick="cl-folder">Wählen</button></span></label></div>
+    <div class="row"><button type="button" class="primary" id="cl-scan">Was wird noch gebraucht?</button><button type="button" id="cl-plan">In Ordner je Titel legen</button><button type="button" id="cl-stop" hidden>Abbrechen</button></div>
+    <p id="cl-error" class="error" role="alert"></p>
+    <div id="cl-busy" role="status" hidden><p id="cl-text"></p><progress id="cl-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
+    <div id="cl-result"></div>
     </div>
 
     <div id="tidy" class="card"><h2>Dateinamen aufräumen</h2>

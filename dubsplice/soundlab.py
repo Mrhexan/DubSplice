@@ -4,6 +4,7 @@ Gleich laut ist wichtig: Von zwei Proben gefällt fast immer die lautere. Gerech
 Film gemessen werden müsste, wird aus der Umgebung der Stelle geschätzt; im fertigen Film kann es deshalb eine Spur anders klingen."""
 import json
 import os
+import re
 import subprocess
 import wave
 from concurrent.futures import ThreadPoolExecutor
@@ -17,6 +18,9 @@ from .loudness import integrated_loudness
 SR, SECS, SIDE = 48000, 20.0, 25.0      # s: Länge der Probe und Umgebung zum Lernen des Rauschens
 LOUD = -20.0                            # LUFS: so laut sind alle Proben
 VARIANTS = (("raw", "Unbearbeitet", dict(restore="", clearer=False, air=False)),
+            ("hum", "Nur Netzbrummen entfernt", dict(fix_hum=True)),
+            ("clicks", "Nur Knackser entfernt", dict(fix_clicks=True)),
+            ("balance", "Nur Balance gerade gerückt", dict(fix_balance=True)),
             ("light", "Vorsichtig aufgefrischt", dict(restore="light", clearer=False, air=False)),
             ("bright", "Aufgefrischt und aufgehellt", dict(restore="light", clearer=True, air=False)),
             ("clean", "Kräftig entrauscht", dict(restore="strong", clearer=False, air=False)),
@@ -79,7 +83,7 @@ def make(film, at, folder, say=lambda f, t: None):
         raise LabError("An dieser Stelle läuft kaum Ton der Synchronfassung. Wähle eine andere.")
     # Ein zusammenhängendes Stück mit einem Versatz: Hier geht es um den Klang, nicht um den Schnitt
     a = at if at + SECS <= s["b"] else max(s["a"], s["b"] - SECS)
-    n, off, half = int(SECS * SR), s["d"], MA.TAPS // 2
+    n, off = int(SECS * SR), s["d"]
     lo, whole = a - SIDE, SECS + 2 * SIDE
     from fractions import Fraction
     pre = de_pre(job, Fraction(*d["ratio"]), da)
@@ -105,6 +109,17 @@ def make(film, at, folder, say=lambda f, t: None):
     except (ValueError, IndexError, RuntimeError) as e:
         ff.dbg(f"[Klangproben] Höhen: {e}")
         high = None
+    say(0.5, "Fehler der Tonspur werden gemessen")
+    from . import soundfix as SX
+    fixed = {}
+    for want in ("hum", "clicks", "balance"):
+        flt, _ = SX.plan(job.de_path, da["rel"], da, {want})
+        if flt:                                     # im Tempo der Datei gemessen, hier läuft der Ton schon im Tempo der Referenz
+            flt = [re.sub(r"bandreject=f=([\d.]+)", lambda m: f"bandreject=f={float(m[1]) / k:.3f}", x) for x in flt]
+            p = subprocess.run([ff.FFMPEG, "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "pipe:0", "-af", ",".join(flt), "-f", "f32le", "pipe:1"], input=dub.tobytes(), capture_output=True, check=False, **ff._POPEN_KW)
+            fixed[want] = fit(np.frombuffer(p.stdout, np.float32).reshape(-1, 2), size)
+    if "clicks" in fixed and np.abs(fixed["clicks"] - dub)[int(SIDE * SR):int((SIDE + SECS) * SR)].max(initial=0) < 0.01:
+        del fixed["clicks"]                         # an dieser Stelle knackt nichts
     say(0.6, "Varianten werden gerechnet")
     os.makedirs(folder, exist_ok=True)
     i0 = int(SIDE * SR)
@@ -121,10 +136,14 @@ def make(film, at, folder, say=lambda f, t: None):
             return x
     out = []
     for key, name, c in VARIANTS:
+        if key in ("hum", "clicks", "balance"):
+            if key in fixed:
+                out.append(dict(key=key, name=name, path=_save(os.path.join(folder, key + ".wav"), _same_loud(fixed[key][i0:i0 + n]))))
+            continue
         if c["clearer"] and up is None and not c["air"] or c["air"] and high is None or key == "clean" and up is not None:
             continue                                # hier gäbe es nichts zu hören, was sich unterscheidet
         x = clean[c["restore"]]
-        x = up.shape(x[i0 - half:i0 + n + half]) if c["clearer"] and up is not None else x[i0:i0 + n].copy()
+        x = up.shape(x[i0 - up.half:i0 + n + up.half], int(a * SR)) if c["clearer"] and up is not None else x[i0:i0 + n].copy()
         if c["air"]:
             h = high.take(Ref(), i0, n)
             x = x + h if h is not None else x

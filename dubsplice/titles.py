@@ -204,6 +204,8 @@ def label(name):
     stem = re.sub(r"\.[A-Z]{2}-angepasst$", "", os.path.splitext(name)[0])
     m = re.match(r"(.{2,}?)[ ._]*[(\[ ._]((?:19|20)\d\d)(?!\d)", stem)
     title, year = (m[1], int(m[2])) if m else ((N.parse_release(stem) or {}).get("title") or stem, None)
+    if title.count("(") > title.count(")"):
+        title = title[:title.rindex("(")]
     if " " not in title:
         title = re.sub(r"[._]+", " ", title)
     return title.strip(" -([") or stem, year

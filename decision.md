@@ -616,6 +616,17 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Fertig, Fehler, Entscheidung und Zwischenstand sind einzeln wählbar, dazu eine Ruhezeit. Was darin anfällt, kommt danach in einer Nachricht.
 - **Neue Versionen** sucht DubSplice nur von selbst, wenn man es einschaltet. Dafür fragt es einmal in der Woche die Projektseite.
 
+### 102. Tonfehler einzeln beheben, erst messen, dann eingreifen
+27.12.2026
+- **Lage:** Gegen ein Brummen half nur „Alten Ton auffrischen“, das die ganze Spur entrauscht.
+- **Entscheidung:** Netzbrummen, Knackser und schiefe Balance sind eigene Schalter. Jede Korrektur misst zuerst und lässt die Spur unberührt, wenn sich der Fehler nicht klar zeigt.
+- **Aufhellen** richtet sich nur dann nach Abschnitten des Bandes und dämpft S-Laute, wenn eine Gegenprobe an anderen Stellen desselben Films besser ausfällt.
+
+### 103. Aufräumen nur mit Ankreuzen und Papierkorb
+27.12.2026
+- **Entscheidung:** DubSplice sagt, welche Quellen kein fertiger Film mehr braucht. Vorausgewählt ist nichts, gelöscht wird nie endgültig, und vor jeder Datei wird noch einmal nachgesehen.
+- **Im Zweifel gebraucht:** Alles, was im Ordner eines fertigen Films liegt, bleibt, denn dort liegen auch lange Fassungen und eigene Schnitte.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.
@@ -629,4 +640,5 @@ Stand 26.12.2026. Neue Argumente sind willkommen.
 | Aufträge parallel rechnen | Siehe Entscheidung 28 |
 | Mehrere Rechner gleichzeitig | Ein Film dauert Minuten, der Aufwand lohnt sich nicht |
 | Werkzeuge zum Verpacken und Verbreiten von Releases | DubSplice ist für die eigene Sammlung gedacht |
+| Lautstärkesprünge zwischen Szenen glätten | An 20 fertigen Filmen gemessen: Synchronfassungen mischen fast jede Szene anders als das Original, oft um mehr als 5 dB. Von Fehlern der Aufnahme ließ sich das nicht unterscheiden, gute Filme wären schlechter geworden |
 | Mit echten Medienservern testen | Dafür müssten sie auf dem Rechner laufen. Geprüft ist gegen eine Nachbildung |

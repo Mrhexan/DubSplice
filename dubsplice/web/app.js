@@ -504,7 +504,7 @@ const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "
 const NUMS = ["sample_rate", "xfade_ms", "maxshift_min", "speech_ext_s", "extra_gain_db", "min_insert_s"];
 // Gilt nur für den einen Film und wird nach dem Start geleert
 const ONCE = ["video_path", "mkv_title", "track_title", "subs_file", "subs_langs"];
-const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "clearer", "air", "de2_better", "film_folder", "checksum", "manifest", "media_files", "trim", "gentle", "dub_subs", "subs_text", "azimuth",
+const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "fix_hum", "fix_clicks", "fix_balance", "clearer", "air", "de2_better", "film_folder", "checksum", "manifest", "media_files", "trim", "gentle", "dub_subs", "subs_text", "azimuth",
   "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "debug", "grade", "keep_better"];
 for (const [id, which] of [["hear-before", "vorher"], ["hear-after", "nachher"]]) $(id).addEventListener("click", async ev => {
   const b = ev.currentTarget;
@@ -2159,7 +2159,7 @@ for (const [id, t] of Object.entries({
   speech_cuts: "Legt Schnitte dorthin, wo gerade niemand spricht.", dialog_check: "Vergleicht am Schluss, wann im Original und in der neuen Spur gesprochen wird.",
   video_match: "Vergleicht die Bilder beider Fassungen. Macht das Zuordnen deutlich sicherer.", sensitivity: "Tolerant nimmt mehr Unterschiede hin, etwa bei alten Filmen mit schwankender Geschwindigkeit.",
   loudness: "Gleicht nur die eingefügten Stücke an, nicht die ganze Spur.", match_sound: "Eingefügte Stücke bekommen Klangfarbe und Rauschen ihrer Umgebung.",
-  air: "Für Bänder, auf denen oben nur noch Rauschen ist. Nur wo niemand spricht und beide Spuren dieselbe Musik und dieselben Geräusche haben.", clearer: "Hebt Sprachverständlichkeit und Höhen an, gemessen am Klang des Originals an denselben Stellen.", declip: "Rekonstruiert Spitzen, die beim Aufnehmen abgeschnitten wurden.", de2_better: "Ersetzt Stellen ab 30 Sekunden, wenn die zweite Fassung dort deutlich besser klingt.",
+  air: "Für Bänder, auf denen oben nur noch Rauschen ist. Nur wo niemand spricht und beide Spuren dieselbe Musik und dieselben Geräusche haben.", clearer: "Hebt Sprachverständlichkeit und Höhen an, gemessen am Klang des Originals an denselben Stellen.", fix_hum: "Misst das Brummen an den leisesten Stellen und nimmt nur diese Töne heraus. Ohne deutliches Brummen geschieht nichts.", fix_clicks: "Nur einzelne Knackser, ohne die Spur zu entrauschen.", fix_balance: "Für Stereo-Aufnahmen, bei denen Stimmen zu weit links oder rechts sitzen. Wird gemessen und nur bei klarer Schieflage geändert.", declip: "Rekonstruiert Spitzen, die beim Aufnehmen abgeschnitten wurden.", de2_better: "Ersetzt Stellen ab 30 Sekunden, wenn die zweite Fassung dort deutlich besser klingt.",
   dynamics: "Macht Sätze lauter, die deutlich leiser sind als die übrigen.", restore: "Mindert Rauschen, Brummen und Knackser. Vorher anhören lohnt sich.",
   boost: "Ändert die Lautstärke der ganzen neuen Spur. Seltene Spitzen fängt ein Limiter ab.", trim: "Entfernt zum Beispiel Trailer vor dem Film. Es wird nichts neu kodiert.",
   channel_map: "Gilt nur für diesen Film.", media_files: "Damit zeigen Kodi, Jellyfin, Emby und Plex sofort den richtigen Titel und das richtige Bild. Plakate kommen von TMDB, wenn du sie eingeschaltet hast.", manifest: "Eine JSON-Datei mit Quellen, Einstellungen, jedem Stück der Spur und allen Änderungen. Ohne Ordnernamen.",
@@ -2453,6 +2453,40 @@ async function stockResume() {
   const s = await get("side");
   if (s.running && s.what === "Filmbestand" && $("sk-busy").hidden) stock("", r => (r.pairs ? stockPairs : r.versions ? stockVersions : stockRead)(r), true);
 }
+$("sk-wish").addEventListener("click", attempt(async () => {
+  const a = h("a", { href: URL.createObjectURL(await get("wishlist", { lang: $("sk-lang").value })), download: `Suchliste ${$("sk-lang").selectedOptions[0]?.textContent || ""}.csv` });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}));
+// ---- Aufräumen: ansehen, ankreuzen, bestätigen
+const CLEAN = { dvd: ["Ausgelesene DVD-Ordner", "Die MKV daneben ist vollständig und so lang wie der Hauptfilm."], free: ["Von keinem fertigen Film gebraucht", "Soweit DubSplice weiß. Sieh nach, ob du sie noch anpassen willst."], used: ["Noch gebraucht", "Ohne diese Dateien lassen sich die Filme nicht neu schreiben."] };
+$("cl-stop").addEventListener("click", attempt(() => post("side_stop")));
+async function clean(what, extra = {}) {
+  $("cl-error").textContent = ""; $("cl-text").textContent = "Startet …"; $("cl-busy").hidden = $("cl-stop").hidden = false; $("cl-scan").disabled = $("cl-plan").disabled = true;
+  try { return await side("clean", { what, folder: $("cl-folder").value, ...extra }, $("cl-bar"), $("cl-text")); }
+  catch (e) { $("cl-error").textContent = e.message; return null; }
+  finally { $("cl-busy").hidden = $("cl-stop").hidden = true; $("cl-scan").disabled = $("cl-plan").disabled = false; }
+}
+$("cl-scan").addEventListener("click", async () => {
+  const box = $("cl-result"); box.replaceChildren(); const r = await clean("scan"); if (!r) return;
+  if (!r.rows.length) { box.replaceChildren(h("p", {}, "Hier liegen keine Quellen.")); return; }
+  const on = new Map(), go = h("button", { type: "button", className: "primary", disabled: true }, "In den Papierkorb"), sum = h("span", { className: "soft", role: "status" });
+  const count = () => { const xs = r.rows.filter(x => on.get(x.path)?.checked); go.disabled = !xs.length; sum.textContent = xs.length ? `${xs.length} ausgewählt, ${size(xs.reduce((n, x) => n + x.size, 0))}` : ""; };
+  const part = k => { const xs = r.rows.filter(x => x.kind === k); return xs.length ? h("details", { open: k !== "used", className: "clean" }, h("summary", {}, h("strong", {}, `${CLEAN[k][0]} (${xs.length}, ${size(xs.reduce((n, x) => n + x.size, 0))})`), h("span", { className: "soft" }, ` ${CLEAN[k][1]}`)),
+    h("ul", {}, ...xs.map(x => { const c = k === "used" ? null : h("input", { type: "checkbox", onchange: count }); if (c) on.set(x.path, c); return h("li", {}, h("label", {}, c, h("span", {}, h("span", { "data-own": "" }, x.name), h("small", {}, x.why)), h("span", { className: "num" }, size(x.size)))); }))) : null; };
+  go.addEventListener("click", attempt(async () => {
+    const xs = r.rows.filter(x => on.get(x.path)?.checked);
+    if (!confirm(`${xs.length === 1 ? "Diese Datei" : `Diese ${xs.length} Dateien`} in den Papierkorb legen?\n\n${xs.slice(0, 12).map(x => x.name).join("\n")}${xs.length > 12 ? `\nund ${xs.length - 12} weitere` : ""}`)) return;
+    const d = await post("clean_drop", { paths: xs.map(x => x.path) }); box.replaceChildren(h("p", {}, `${d.n === 1 ? "Eine Datei liegt" : `${d.n} Dateien liegen`} im Papierkorb, ${size(d.bytes)}. Der Platz wird frei, wenn du ihn leerst.`), ...d.bad.map(t => h("p", { className: "error" }, t)));
+  }));
+  box.replaceChildren(...["dvd", "free", "used"].map(part).filter(Boolean), h("div", { className: "row" }, go, sum));
+});
+$("cl-plan").addEventListener("click", async () => {
+  const box = $("cl-result"); box.replaceChildren(); const r = await clean("plan"); if (!r) return;
+  if (!r.rows.length) { box.replaceChildren(h("p", {}, "Hier liegen keine losen Filme. Was schon in einem Unterordner liegt, bleibt dort.")); return; }
+  const on = r.rows.map(() => h("input", { type: "checkbox", checked: true }));
+  box.replaceChildren(h("p", { className: "soft" }, "Projekte und die Liste der fertigen Filme finden alles am neuen Platz. Überschrieben wird nichts."), h("ul", { className: "clean" }, ...r.rows.map((x, i) => h("li", {}, h("label", {}, on[i], h("span", {}, h("span", { "data-own": "" }, x.name), h("small", {}, "nach ", h("span", { "data-own": "" }, x.to + "/"))))))),
+    h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: async () => { const d = await clean("sort", { paths: r.rows.filter((_, i) => on[i].checked).map(x => x.path) }); if (d) box.replaceChildren(h("p", {}, d.n === 1 ? "Ein Film einsortiert." : `${d.n} Filme einsortiert.`), ...d.bad.map(t => h("p", { className: "error" }, t))); } }, "Einsortieren")));
+});
 let stockTimer;
 $("sk-find").addEventListener("input", () => { clearTimeout(stockTimer); stockTimer = setTimeout(attempt(async () => {
   const text = $("sk-find").value.trim();

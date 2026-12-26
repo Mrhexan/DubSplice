@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (233) | 192 | 1 | 40 | – |
+| Teil M, als Nächstes (232) | 203 | 1 | 28 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 41 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 29 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -534,7 +534,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | KI-Programme dürfen Bestand, Berichte und Befunde abfragen (MCP) | Implementiert | mcp.py; --mcp, --mcp --config; Test: tests/test_mcp.py | Nur lesend, nur bekannte Filme. Anpassen über MCP ist nicht dabei | mittel |
 | KI schlägt Änderungen vor, bestätigt wird im Browser | Implementiert | tips.py; mcp.py propose_change; web/app.js tipBox; Test: tests/test_mcp.py test_stelle_und_vorschlag | Originalton an Stellen oder sechs Ton-Einstellungen. Der Film entsteht neu neben dem bisherigen | hoch |
 | Der KI Einzelheiten zu einer Stelle geben: gesprochener Text, Standbilder, Messwerte | Implementiert | mcp.py place_details; Test: tests/test_mcp.py | Quelle, Lautstärke, Versatz, Mitschrift, auf Wunsch Standbilder beider Fassungen | hoch |
-| Muster über alle fertigen Filme nennen, mit passender Einstellung | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
+| Muster über alle fertigen Filme nennen, mit passender Einstellung | Implementiert | advice.py patterns; cli.py --stock-advice patterns; tests/test_aufraeumen.py | Ab drei Filmen und einem Viertel aller | mittel |
 | Neue Version per Knopf einspielen | Implementiert | update.py; Browser: Einstellungen; tools/probe_update.py; Test: tests/test_neueversion.py | Feste Prüfsumme, bei Fehlern zurück zur bisherigen Fassung. Austausch auf dem Mac in 2 bis 4 Sekunden | hoch |
 | Installation mit einem Befehl über Homebrew und winget | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Rechtsklick auf eine Datei im Finder oder Explorer: Mit DubSplice prüfen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
@@ -544,8 +544,8 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Schwierige Filme als fester Prüfsatz, nachts nachgerechnet, mit Meldung bei Verschlechterung | Implementiert | proofset.py, golden.py redo; --proof-set; Browser: Einstellungen, Prüfsatz; Test: tests/test_begutachten.py Pruefsatz | Nur nach Änderungen am Zuordnen, nachts oder in der Rechenzeit. Meldung im Browser und aufs Handy | hoch |
 | Fehlerbericht aus einer einzelnen Stelle, ohne Filmnamen und ohne Ton | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Zuordnung ohne Film weitergeben: nur die Zeiten, für andere mit denselben zwei Fassungen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
-| Suchliste: welche Tonquelle fehlt noch, mit Titel, Jahr und Laufzeit | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
-| Quellen nennen, die kein fertiger Film mehr braucht, und in den Papierkorb legen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
+| Suchliste: welche Tonquelle fehlt noch, mit Titel, Jahr und Laufzeit | Implementiert | advice.py wishlist; cli.py --wishlist; tests/test_aufraeumen.py | Als Tabelle, mit umgerechneter PAL-Laufzeit | mittel |
+| Quellen nennen, die kein fertiger Film mehr braucht, und in den Papierkorb legen | Implementiert | cleanup.py scan, drop, trash; cli.py --unneeded; tests/test_aufraeumen.py | Immer in den Papierkorb, nur Angekreuztes. Was bei einem fertigen Film liegt, bleibt | hoch |
 | Audiokommentar einer anderen Ausgabe mit derselben Zuordnung übernehmen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Hilfesuche in der Oberfläche: Wie mache ich …? | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
 | Untertitel für Hörgeschädigte aus der neuen Spur, mit Hinweisen wie [Musik] | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
@@ -595,13 +595,13 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Dumpfen Ton von selbst erkennen und das Aufhellen vorschlagen | Implementiert | assemble.py _tones, diagnose.py; Test: tests/test_klang.py | Vergleich mit dem Original an denselben Stellen. Geändert wird nichts von allein | mittel |
 | Echte Höhen vom Original leihen, wo niemand spricht | Implementiert | air.py; cli.py --air; Test: tests/test_klang.py | Nur ohne Sprache und nur, wo beide Spuren nachweislich dasselbe enthalten. Oberhalb von 6 kHz, von Haus aus aus | hoch |
 | Klangvarianten derselben Stelle gleich laut anhören und eine übernehmen | Implementiert | soundlab.py, web/app.js soundLab; cli.py --sound-lab, --sound-take; Test: tests/test_klang.py | Unter „Fertig“ bei jedem Film mit Projekt. Rund zehn Sekunden für sechs Proben, Umschalten mitten im Hören | hoch |
-| Aufhellen im Verlauf anpassen, je nach Stelle auf dem Band | Nicht implementiert | – | Heute gilt eine Einstellung für den ganzen Film. Neu aufgenommen am 26.12.2026 | mittel |
-| Scharfe Zischlaute nach dem Aufhellen dämpfen | Nicht implementiert | – | Aufhellen hebt auch S und Sch an. Neu aufgenommen am 26.12.2026 | mittel |
-| DVD-Ordner nach dem Auslesen für den Papierkorb anbieten, wenn die MKV vollständig ist | Nicht implementiert | – | Nur mit Ja des Nutzers. Neu aufgenommen am 26.12.2026 | hoch |
-| Quellen und fertige Filme in Ordner je Titel einsortieren, Projekte ziehen mit um | Nicht implementiert | – | Gleicher Aufbau für Quellen und Fertiges. Neu aufgenommen am 26.12.2026 | hoch |
+| Aufhellen im Verlauf anpassen, je nach Stelle auf dem Band | Implementiert | match.py clearer, _parts; tests/test_klang.py | Nur wenn eine Gegenprobe am Film selbst besser ausfällt | mittel |
+| Scharfe Zischlaute nach dem Aufhellen dämpfen | Implementiert | match.py Bright; tests/test_klang.py | Nur wenn S-Laute nach dem Aufhellen schärfer wären als im Original | mittel |
+| DVD-Ordner nach dem Auslesen für den Papierkorb anbieten, wenn die MKV vollständig ist | Implementiert | cleanup.py _ripped; tests/test_aufraeumen.py | Nur wenn die MKV daneben so lang ist wie der Hauptfilm | hoch |
+| Quellen und fertige Filme in Ordner je Titel einsortieren, Projekte ziehen mit um | Implementiert | cleanup.py sort_plan, sort_do; tidyname.py move; cli.py --sort-folder; tests/test_aufraeumen.py | Projekte und Verlauf finden alles am neuen Platz | hoch |
 | Mehrere Schnittpläne je Film behalten, vergleichen und zurückholen | Implementiert | plans.py, web/app.js planBox; cli.py --plans, --plan-take; Test: tests/test_merken.py | Bis zu zwölf Stände je Film im Datenordner, mit Note und Unterschieden. Zurückholen schreibt den Film daneben neu | hoch |
 | Neue Filme der Mediathek von selbst prüfen und schwache Tonspuren melden | Nicht implementiert | – | Nur melden, Aufträge starten nicht ungefragt. Neu aufgenommen am 26.12.2026 | mittel |
-| Balance zwischen links und rechts angleichen | Nicht implementiert | – | Bei alten Kassetten oft schief. Neu aufgenommen am 26.12.2026 | mittel |
+| Balance zwischen links und rechts angleichen | Implementiert | soundfix.py balance; cli.py --fix-balance; tests/test_klang.py | Gemessen am Dialog in der Mitte, nur bei klarer Schieflage | mittel |
 | Kapitel prüfen: fehlende, doppelte oder hinter dem Filmende | Nicht implementiert | – | Zusammen mit der Dateiprüfung. Neu aufgenommen am 26.12.2026 | niedrig |
 | Aufgeräumte Filmkarte unter „Fertig“: Bild, Note, ein Satz, ansehen, alles andere im Menü | Implementiert | web/app.js drawPast; poster.py; Test: tests/test_namen.py | Cover aus der Datei oder Standbild. Plakate von TMDB nur, wenn eingeschaltet und mit eigenem Schlüssel | hoch |
 | Originalsprache von TMDB: Referenzsprache gleich richtig einstellen und warnen, wenn die Referenz selbst synchronisiert ist | Implementiert | filmfacts.py notes, web/app.js drawFacts; cli.py --film-facts; Test: tests/test_namen.py | Auch ohne Schlüssel über Wikidata, dort fehlt die Sprache aber oft. Ein Knopf stellt die richtige Tonspur ein | hoch |
@@ -628,18 +628,17 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Senderlogo und schwarze Ränder einer TV-Aufnahme erkennen und durch das saubere Bild der anderen Fassung ersetzen | Teilweise | recut.py plan, _picture | Ränder fallen weg, und wo das Bild der Referenz kommt, auch das Logo. In übrig gebliebenen Szenen bleibt ein Logo stehen | Mittel |
 | Übrig gebliebenes Bild aus der TV-Aufnahme in Farbe, Kontrast und Ausschnitt angleichen | Implementiert | recut.py _colours; longcut.py colours | Gelernt an den Szenen ringsum, die es in beiden Fassungen gibt | Mittel |
 | Schnittvergleich als Bericht mit Bildern: Szene für Szene, was nur in der einen oder nur in der anderen Fassung vorkommt | Implementiert | cutreport.py; webapp.py cuts_start; cli.py --cut-report; tests/test_quellen.py | Beide Fassungen als Leisten übereinander, jede Szene mit Bildern davor und danach, Filter und Reihenfolge nach Länge | Hoch |
-| Ganze Sammlung nach Filmen durchsuchen, bei denen sich ein neu zusammengesetztes Bild lohnt | Nicht implementiert | – | Kandidaten: gleiche Aufnahmen, aber viel Originalton wegen anderer Szenenauswahl. Setzt den Umbau voraus | Mittel |
+| Ganze Sammlung nach Filmen durchsuchen, bei denen sich ein neu zusammengesetztes Bild lohnt | Implementiert | advice.py recuts; cli.py --stock-advice recut | Ab 8 % Originalton, wenn beide Quellen noch da sind | Mittel |
 | Im Player mit den Pfeiltasten zum nächsten Schnitt oder zur nächsten unsicheren Stelle springen | Implementiert | web/app.js clipBox | Innerhalb der Stellen eines Befunds oder einer Marke auf der Zeitleiste | Hoch |
 | Versatz beim Hören korrigieren: Ton in kleinen Schritten verschieben und für diese Szene übernehmen | Implementiert | web/app.js clipBox; refill.py scene_of, job; tests/test_nacharbeit.py | Verschoben wird die ganze Szene, die nächste bleibt | Hoch |
 | Im Player eine Stelle in Schleife spielen, auch verlangsamt | Implementiert | web/app.js clipBox | Dazu halbes und viertel Tempo | Mittel |
 | Bildvergleich mit Schieber: altes und neues Bild derselben Szene übereinander | Implementiert | web/app.js pairView | Fertiger Film und andere Fassung | Mittel |
 | Erkannten Dialog beider Sprachen beim Abspielen einblenden | Implementiert | webapp.py history_lines | Als Text unter dem Bild, auf Knopfdruck | Mittel |
 | Beim Umschalten zwischen Original und Synchronton die Lautstärke angleichen | Implementiert | doctor.py clip | Wahlweise, denn sonst überhört man echte Lautstärkefehler | Mittel |
-| Netzbrummen und Knackser gezielt entfernen, statt die ganze Spur zu entrauschen | Nicht implementiert | – | Das Brummen erkennt DubSplice schon, entfernt wird es bisher nur mit „Alten Ton auffrischen“ | Mittel |
-| Lautstärkesprünge zwischen Szenen glätten | Nicht implementiert | – | Wie sie bei alten TV-Aufnahmen vorkommen. Gewollte Unterschiede müssen bleiben | Mittel |
+| Netzbrummen und Knackser gezielt entfernen, statt die ganze Spur zu entrauschen | Implementiert | soundfix.py; cli.py --fix-hum, --fix-clicks; tests/test_klang.py | An 19 Filmen gemessen: 7 brummen bei genau 50 Hz, kein Fehlalarm bei den anderen | Mittel |
 | Längere Aussetzer aus einer weiteren Fassung füllen | Nicht implementiert | – | Kurze Löcher bis 2 s füllt DubSplice schon | Hoch |
 | Bei mehreren Synchronfassungen für jede Szene die am besten klingende Spur wählen | Nicht implementiert | – | Aus der zweiten Fassung lassen sich besser klingende Stellen schon übernehmen (`de2_better`), es fehlt der Vergleich über alle Fassungen | Mittel |
-| Hörprobe vorher und nachher für jede einzelne Tonkorrektur | Nicht implementiert | – | Gibt es schon für „Alten Ton auffrischen“ | Mittel |
+| Hörprobe vorher und nachher für jede einzelne Tonkorrektur | Implementiert | soundlab.py | Brummen, Knackser und Balance einzeln unter „Klang auswählen“ | Mittel |
 | Restzeit und Fortschritt aufs Handy schicken | Implementiert | store.py tell_progress; webapp.py _guard | Alle 25 %, nur wenn gewünscht und der Auftrag länger als fünf Minuten rechnet | Mittel |
 | Nachmessen, wenn die Schnittliste steht: falsch gelegte Stellen umlegen, unnötigen Originalton zurückholen | Implementiert | remeasure.py; tests/test_nachmessen.py | Zwei unabhängige Messungen müssen übereinstimmen. An einem schwierigen Film stieg die Synchronität von 60 auf 96 Punkte, gut eine Minute Originalton entfiel | Hoch |
 | Beim Neuberechnen nie schlechter werden: bisherige und neue Fassung benoten, die bessere behalten | Implementiert | better.py; tests/test_besser.py | Beide werden mit demselben Stand des Dub Doctors benotet. Der verworfene Schnittplan bleibt abrufbar | Hoch |

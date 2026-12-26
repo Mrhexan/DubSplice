@@ -124,7 +124,7 @@ class Klang(Fall):
         out = self.path("film.mkv")
         with mock.patch.object(SL.AI, "plan", return_value=None):
             got = {x["key"]: x["path"] for x in SL.make(out, 50, self.path("proben"))}
-        self.assertEqual(list(got), ["raw", "light", "bright", "strong", "orig"])                   # ohne geliehene Höhen keine Probe dafür
+        self.assertEqual([k for k in got if k != "clicks"], ["raw", "light", "bright", "strong", "orig"])                   # ohne geliehene Höhen keine Probe dafür
         y = {}
         for k, p in got.items():
             with wave.open(p) as w:
@@ -196,6 +196,65 @@ class Klang(Fall):
             self.assertLessEqual(abs((int(k.argmax()) + (1 << 19)) % (1 << 20) - (1 << 19)), 1)       # auf den Wert genau an derselben Stelle
         self.assertAlmostEqual(got[False], 0, delta=0.5)
         self.assertLess(got[True], -6)
+
+
+
+class Gezielt(Fall):
+    def ton(self, brumm=0.0, base=50.2, links=1.0, secs=150):
+        en, de = film(6)
+        x = np.asarray(de[:secs * SR], np.float32)
+        x = (x if x.ndim == 2 else np.stack([x, x], 1)).copy()
+        t = np.arange(len(x)) / SR
+        for k in (1, 2, 3, 5):
+            x += (brumm / k * np.sin(2 * np.pi * k * base * t)).astype(np.float32)[:, None]
+        x[:, 0] *= links
+        return x
+
+    def test_brummen(self):
+        """Nur echtes Brummen wird gefunden, auch wenn das Band nicht genau läuft, und nur das verschwindet."""
+        from dubsplice import soundfix as SX
+        laut, rein = write(self.path("b.flac"), self.ton(0.02)), write(self.path("r.flac"), self.ton())
+        i = ff.probe(laut)["audio"][0]
+        self.assertEqual(SX.hum(SX._mono(rein, 0, SX.LOW)[:, 0]), [])
+        got = SX.hum(SX._mono(laut, 0, SX.LOW)[:, 0])
+        self.assertAlmostEqual(got[0][0], 50.2, delta=0.15)
+        flt, told = SX.plan(laut, 0, i, {"hum"})
+        self.assertIn("Netzbrummen bei 50,", told[0])
+        SX.apply(laut, 0, i, flt, self.path("o.flac"))
+        a, b, o = (SX._mono(self.path(n), 0, 8000)[:, 0] for n in ("r.flac", "b.flac", "o.flac"))
+        self.assertEqual(len(a), len(o))
+        self.assertLess(np.sqrt(np.mean((o - a)[8000:] ** 2)), 0.3 * np.sqrt(np.mean((b - a)[8000:] ** 2)))
+        self.assertEqual(SX.plan(rein, 0, i, {"hum"})[0], [])
+
+    def test_balance(self):
+        from dubsplice import soundfix as SX
+        p = write(self.path("s.flac"), self.ton(links=0.6))
+        i = ff.probe(p)["audio"][0]
+        self.assertAlmostEqual(SX.balance(SX._mono(p, 0, 8000, (), 2)), 20 * np.log10(0.6), delta=0.2)
+        SX.apply(p, 0, i, SX.plan(p, 0, i, {"balance"})[0], self.path("o.flac"))
+        x = SX._mono(self.path("o.flac"), 0, 8000, (), 2)
+        self.assertAlmostEqual(20 * np.log10(np.sqrt((x[:, 0] ** 2).mean() / (x[:, 1] ** 2).mean())), 0.0, delta=0.2)
+        self.assertIsNone(SX.balance(SX._mono(write(self.path("g.flac"), self.ton()), 0, 8000, (), 2)))
+
+    def test_aufhellen_in_bloecken(self):
+        """Egal, wie der Ton in Blöcke fällt: Das Ergebnis ist dasselbe, auch mit Abschnitten und gedämpften S-Lauten. Ohne scharfe Laute bleibt alles, wie es ist."""
+        B, rng = MA.BANDS, np.random.default_rng(1)
+        lift = lambda v: np.where((B > 2500) & (B < 12000), float(v), 0.0)
+        t = MA.Bright(B, lift(5), SR, [(1.0, lift(2)), (3.0, lift(8))], sharp=-6.0)
+        x = (rng.standard_normal((5 * SR, 2)) * 0.05).astype(np.float32)
+        x[2 * SR:2 * SR + SR // 5] += (0.3 * np.sin(2 * np.pi * 7000 * np.arange(SR // 5) / SR))[:, None].astype(np.float32)
+        full = np.pad(x, ((t.half, t.half), (0, 0)))
+        whole = t.shape(full, 0)
+        self.assertEqual(len(whole), len(x))
+        parts = np.concatenate([t.shape(full[a:a + 30000 + 2 * t.half], a) for a in range(0, len(x), 30000)])
+        self.assertLess(float(np.abs(parts - whole).max()), 1e-4)
+        hart = MA.Bright(B, lift(5), SR, [(1.0, lift(2)), (3.0, lift(8))])
+        h = np.pad(x, ((hart.half, hart.half), (0, 0)))
+        roh = hart.shape(h, 0)
+        e = lambda y, a, b: float(np.sqrt((y[a:b] ** 2).mean()))
+        self.assertLess(e(whole, 2 * SR, 2 * SR + SR // 5), 0.7 * e(roh, 2 * SR, 2 * SR + SR // 5))
+        still = MA.Bright(B, lift(5), SR, sharp=60.0)
+        self.assertLess(float(np.abs(still.shape(np.pad(x, ((still.half, still.half), (0, 0)))) - MA.Tone(B, lift(5), None, SR).shape(np.pad(x, ((MA.TAPS // 2,) * 2, (0, 0))))).max()), 1e-4)
 
 
 if __name__ == "__main__":

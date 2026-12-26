@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, shelf as SH, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, shelf as SH, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -50,7 +50,7 @@ CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": 
            "restore": ("", "light", "strong"), "dynamics": ("", "speech", "night"),
            "fmt": tuple(O.FORMAT_NAMES), "container": ("mkv", "mp4"),
            "ref_lang": tuple(TR.BY_CODE), "adj_lang": tuple(TR.BY_CODE)}
-SWITCHES = ("no_cuts", "grade", "keep_better", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "clearer", "air", "de2_better", "film_folder", "checksum", "manifest", "media_files", "trim", "gentle", "dub_subs", "subs_text", "azimuth",
+SWITCHES = ("no_cuts", "grade", "keep_better", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "fix_hum", "fix_clicks", "fix_balance", "clearer", "air", "de2_better", "film_folder", "checksum", "manifest", "media_files", "trim", "gentle", "dub_subs", "subs_text", "azimuth",
             "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "debug")
 NUMBERS = {"xfade_ms": (0, 200), "maxshift_min": (2, 120), "speech_ext_s": (0, 15), "extra_gain_db": (-12, 12), "min_insert_s": (0, 30)}       # erlaubter Bereich
 KEEP = tuple(CHOICES) + tuple(NUMBERS) + tuple(s for s in SWITCHES if s not in ("tv_recording", "no_cuts"))
@@ -1319,6 +1319,37 @@ class Queue:
         self._side_start("Sammlung", lambda P: dict(lines=run(P)))
         return dict(started=True)
 
+    def _busy_files(self):
+        """Dateien wartender und laufender Aufträge"""
+        with self.lock:
+            return [p for j in self.jobs if j["status"] in ("wartet", "läuft", "gemerkt") for p in (j["_job"].en_path, j["_job"].de_path, j["_job"].de2_path, *(x[0] for x in j["_job"].de_more or ()))]
+
+    def clean_start(self, q):
+        """what: scan (was wird noch gebraucht?), plan (Ordner je Titel vorschlagen) oder sort (einsortieren)"""
+        what, folder = q.get("what"), str(q.get("folder") or "")
+
+        def run(P):
+            try:
+                if what == "scan":
+                    self.found = CU.scan(folder, self._busy_files(), P)
+                    return dict(rows=self.found[:1000])
+                if what == "plan":
+                    self.sorting = (folder, CU.sort_plan(folder, self._busy_files(), P))
+                    return dict(rows=self.sorting[1][:1000])
+                if what == "sort":
+                    want = set(q.get("paths") or [])
+                    n, bad = CU.sort_do(self.sorting[0], [x for x in self.sorting[1] if x["path"] in want], self._busy_files(), P)
+                    return dict(n=n, bad=bad[:50])
+            except ValueError as x:
+                raise D.DvdError(str(x)) from None
+            raise D.DvdError("Das gibt es nicht.")
+        self._side_start("Aufräumen", run)
+
+    def clean_drop(self, q):
+        """Angekreuztes in den Papierkorb, nur was die letzte Suche als frei gemeldet hat"""
+        n, size, bad = CU.drop([str(p) for p in q.get("paths") or []], getattr(self, "found", []), self._busy_files())
+        return dict(n=n, bytes=size, bad=bad[:50])
+
     def stock_start(self, q):
         """Filmbestand: einlesen, Paare vorschlagen."""
         what, folder, lang = q.get("what"), str(q.get("folder") or "").strip(), str(q.get("lang") or "de")
@@ -1345,7 +1376,7 @@ class Queue:
             return self._side_start("Filmbestand", lambda P: dict(versions=SO.versions(P)))
         if what == "advice":
             kind = str(q.get("kind") or "")
-            if kind not in ("missing", "series", "sagas", "second", "again", "check") or lang not in TR.BY_CODE:
+            if kind not in ("missing", "series", "sagas", "second", "again", "recut", "patterns", "check") or lang not in TR.BY_CODE:
                 raise Problem("Diese Auswertung gibt es nicht.")
             return self._side_start("Auswertung", lambda P: dict(kind=kind, lines=AD.lines(kind, lang, P)[:500]))
         if what not in ("pairs", "news") or lang not in TR.BY_CODE:
@@ -3224,6 +3255,9 @@ ROUTES = {
     ("POST", "repair"): lambda s, q: s.queue.repair(),
     ("GET", "stock"): lambda s, q: dict(places=SO.places()),
     ("POST", "stock"): lambda s, q: s.queue.stock_start(q),
+    ("POST", "clean"): lambda s, q: s.queue.clean_start(q),
+    ("POST", "clean_drop"): lambda s, q: s.queue.clean_drop(q),
+    ("GET", "wishlist"): lambda s, q: (AD.wishlist(str(q.get("lang") or "de")).encode(), "text/csv"),
     ("POST", "stock_find"): lambda s, q: dict(films=SO.search(str(q.get("text") or ""))[:300]),
     ("POST", "stock_forget"): lambda s, q: dict(n=_told(SO.forget, str(q.get("folder") or ""))),
     ("POST", "collection"): lambda s, q: s.queue.collection_start(q),
