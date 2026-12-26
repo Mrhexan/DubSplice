@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (144) | 122 | 0 | 22 | – |
+| Teil M, als Nächstes (147) | 123 | 0 | 24 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 22 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 24 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -557,6 +557,9 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Ruhezeit für Nachrichten in der Nacht | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Punkt an „Einstellungen“, wenn eine neue Version da ist | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Tasten 1 bis 5 zum Wechseln der Bereiche | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | niedrig |
+| Umschalter für Hell, Dunkel oder wie das System | Implementiert | web/theme.js, web/app.js setTheme; Browser: Symbol oben rechts und unter Einstellungen | Merkt sich der Browser | mittel |
+| Einstellungen je Thema auf Standard zurücksetzen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
+| Geänderte Einstellungen kennzeichnen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | niedrig |
 
 ## Teil B: Bisheriger Katalog
 

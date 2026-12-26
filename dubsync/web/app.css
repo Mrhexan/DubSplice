@@ -7,9 +7,12 @@
   --side: max(2rem, calc(50vw - 42rem)); --plate: 15.5rem;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --page: #161718; --sheet: #1f2123; --field: #1a1c1d; --line: #34383b; --edge: #6b7278; --ink: #f2f3f4; --soft: #a4aab0; --pick: #2e3235;
+  :root:not([data-theme=light]) { --page: #161718; --sheet: #1f2123; --field: #1a1c1d; --line: #34383b; --edge: #6b7278; --ink: #f2f3f4; --soft: #a4aab0; --pick: #2e3235;
     --track: #000; --mid-track: #596067; --wave: #e9ebec; --fill: #f2f3f4; --on: #0a0a0a; --bad: #ff8a80; }
 }
+:root[data-theme=dark] { color-scheme: dark; --page: #161718; --sheet: #1f2123; --field: #1a1c1d; --line: #34383b; --edge: #6b7278; --ink: #f2f3f4; --soft: #a4aab0; --pick: #2e3235;
+    --track: #000; --mid-track: #596067; --wave: #e9ebec; --fill: #f2f3f4; --on: #0a0a0a; --bad: #ff8a80; }
+:root[data-theme=light] { color-scheme: light; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 "Avenir Next", "Segoe UI Variable Text", "Segoe UI", "Noto Sans", sans-serif; }
@@ -406,3 +409,11 @@ dialog::backdrop { background: rgb(0 0 0 / .6); }
 @media (max-width: 60rem) { .topic { grid-template-columns: minmax(0, 1fr); gap: 1rem; } }
 @media (max-width: 40rem) { .program { padding: 0 1.25rem; } .set { grid-template-columns: minmax(0, 1fr); } }
 .set .hours { flex-wrap: nowrap; gap: .5rem; } .set .hours input[type=number] { width: 3.9rem; padding-right: .2rem; } .set h3 { font-weight: 600; }
+/* Rechts im Kopf: Einstellungen, dann Aussehen und Sprache */
+.ico { width: 1.2rem; height: 1.2rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; } .ico .half { fill: currentColor; stroke: none; }
+.top .aside button { display: flex; align-items: center; gap: .5rem; margin: 0 !important; }
+.look { display: flex; align-items: center; gap: .9rem; padding-left: 1rem; border-left: 1px solid var(--line); color: var(--soft); }
+#ui-theme { border: 0; background: none; padding: 0; min-height: 2.25rem; width: 2.25rem; display: grid; place-items: center; } #ui-theme:hover { color: var(--ink); }
+.langs { display: flex; align-items: center; gap: .15rem; } .langs .ico { margin-right: .35rem; }
+.langs button { min-height: 1.9rem; padding: 0 .55rem; border: 1px solid transparent; background: none; font-size: .875rem; color: var(--soft); } .langs button:hover { color: var(--ink); } .langs button[aria-pressed=true] { background: var(--pick); color: var(--ink); font-weight: 600; cursor: default; }
+@media (max-width: 40rem) { .top .aside button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .langs .ico { display: none; } .look { gap: .4rem; padding-left: .4rem; } }

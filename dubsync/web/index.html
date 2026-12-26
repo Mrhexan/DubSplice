@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DubSplice</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<script src="/theme.js"></script>
 <link rel="stylesheet" href="/app.css">
 </head>
 <body data-mode="adapt">
@@ -13,7 +14,9 @@
   <h1>DubSplice</h1>
   <nav class="main" aria-label="Ansicht"><button type="button" id="mode-adapt" aria-current="page">Neuer Film</button><button type="button" id="mode-jobs">Aufträge<span id="jobs-state"></span></button><button type="button" id="mode-compare">Prüfen</button><button type="button" id="mode-collection">Sammlung</button></nav>
   <button type="button" id="live" hidden><span id="live-name"></span><progress id="live-bar" max="1" value="0" aria-label="Fortschritt"></progress><span id="live-text" class="num"></span></button>
-  <nav class="aside" aria-label="Einstellungen und Sprache"><button type="button" id="mode-program">Einstellungen</button><button type="button" id="ui-lang" data-own></button></nav>
+  <nav class="aside" aria-label="Einstellungen"><button type="button" id="mode-program"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg><span>Einstellungen</span></button></nav>
+  <div class="look"><button type="button" id="ui-theme" aria-label="Zwischen Hell und Dunkel wechseln" title="Zwischen Hell und Dunkel wechseln"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path class="half" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg></button>
+    <div class="langs" role="group" aria-label="Sprache"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5.2 5 11.8 0 17M12 3.5c-5 5.2-5 11.8 0 17"/></svg><button type="button" id="ui-de" lang="de" aria-label="Deutsch" data-own>DE</button><button type="button" id="ui-en" lang="en" aria-label="English" data-own>EN</button></div></div>
 </header>
 <main>
   <p id="banner" role="alert" hidden></p>
@@ -243,6 +246,12 @@
           <div><button type="button" id="bugreport">Fehlerbericht speichern</button></div></div>
         <div id="st-busy" role="status" hidden><p id="st-text"></p><progress id="st-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
         <div id="program-text" class="lines" role="status"></div>
+      </div>
+    </section>
+    <section class="topic" aria-labelledby="pg-look"><h2 id="pg-look">Darstellung</h2>
+      <div>
+        <div class="set"><div><h3>Hell oder dunkel</h3><p class="soft">Gilt nur in diesem Browser.</p></div>
+          <div><select id="theme" aria-label="Darstellung"><option value="">Wie das System</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></div></div>
       </div>
     </section>
     <section class="topic" aria-labelledby="pg-calc"><h2 id="pg-calc">Rechenzeit</h2>

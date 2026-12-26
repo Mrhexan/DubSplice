@@ -727,7 +727,7 @@ function cutLane(segs, dur, refName, adjName, marks = [], wave = null, peek = fa
     segs.forEach(s => { if (X(s.b) - X(s.a) < 2 * D && s.src !== "de") { g.fillStyle = col("--soft"); g.fillRect(X(s.a), 0, Math.max(D, X(s.b) - X(s.a)), y); } });      // zu schmal zum Schrägstellen
   };
   new ResizeObserver(paint).observe(c);
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint); addEventListener("theme", paint);
   if (wave) new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); wave().then(v => { levels = v; paint(); }); } }).observe(c);
   const box = h("div", { className: "cut" }, c);
   if (peek) {
@@ -2132,7 +2132,7 @@ $("quit").addEventListener("click", attempt(async () => {
   stopped = true;
   await post("quit", { force: true });
   document.querySelector("main").replaceChildren(h("p", { id: "banner" }, "DubSplice ist beendet. Du kannst diese Seite schließen."));
-  document.querySelectorAll(".top nav").forEach(n => { n.hidden = true; }); $("live").hidden = true;
+  document.querySelectorAll(".top nav").forEach(n => { n.hidden = true; }); $("live").hidden = document.querySelector(".look").hidden = true;
 }));
 // ---------------------------------------------------------------- ffmpeg fehlt: auf Knopfdruck laden
 function needFfmpeg() {
@@ -2183,8 +2183,18 @@ function drawGuide(s) {
     await post("remove", { job: job.id }).catch(() => {}); await post("sample_drop"); tour1 = null; sessionStorage.removeItem("guide"); localStorage.setItem("guide", "off"); box.hidden = true; await poll(); await drawPast(); openMode("adapt"); }, "primary"), end);
   return say("Das hat nicht geklappt", "Der Beispielfilm ließ sich nicht anpassen. Der Selbsttest unter „Einstellungen“ zeigt, woran es liegt.", end);
 }
-$("ui-lang").textContent = ENGLISH ? "Deutsch" : "English";
-$("ui-lang").addEventListener("click", () => { localStorage.setItem("ui", ENGLISH ? "de" : "en"); location.reload(); });
+for (const [l, on] of [["de", !ENGLISH], ["en", ENGLISH]]) {
+  $("ui-" + l).setAttribute("aria-pressed", on);
+  $("ui-" + l).addEventListener("click", () => { if (on) return; localStorage.setItem("ui", l); location.reload(); });
+}
+// Hell, dunkel oder wie das System
+function setTheme(t) {
+  if (t) { localStorage.setItem("theme", t); document.documentElement.dataset.theme = t; } else { localStorage.removeItem("theme"); delete document.documentElement.dataset.theme; }
+  $("theme").value = t; dispatchEvent(new Event("theme"));
+}
+$("theme").value = document.documentElement.dataset.theme || "";
+$("theme").addEventListener("change", () => setTheme($("theme").value));
+$("ui-theme").addEventListener("click", () => setTheme((document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark" ? "light" : "dark"));
 (async () => {
   await startEnglish(() => get("english")).catch(() => {});
   try { conf = await get("config"); }
