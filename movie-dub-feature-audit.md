@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (139) | 122 | 0 | 17 | – |
+| Teil M, als Nächstes (140) | 122 | 0 | 18 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 17 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 18 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -552,6 +552,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | DubSplice ohne Bildschirm auf Server oder NAS, als Docker-Paket | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Eigener Player für den fertigen Film: Sprache per Taste wechseln, Fehler beim Schauen markieren, mit Hinweisen zu den Tasten | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
 | Nur rechnen, wenn der Rechner am Strom hängt, mit Hinweis und „Trotzdem weiterrechnen“ | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
+| Was ist neu? Kurzer Kasten beim ersten Start nach einem Update, unter „Programm“ wieder aufrufbar | Nicht implementiert | – | Zusammen mit der neuen Version per Knopf. Neu aufgenommen am 26.12.2026 | mittel |
 
 ## Teil B: Bisheriger Katalog
 
