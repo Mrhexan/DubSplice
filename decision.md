@@ -399,7 +399,7 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Liegt die Projektdatei neben dem Film, weiß der Dub Doctor, was aus der Synchronfassung stammt. Läuft dort trotzdem der Originalton, ist er schon in der Quelle so und kostet nichts. Der Film kommt jetzt auf 92.
 
 ### 67. Englisch nur für den Kurzbericht
-26.12.2026
+26.12.2026, für die Oberfläche durch Entscheidung 69 ersetzt
 - Bericht, Befunde und Oberfläche teilen sich hunderte Sätze, eine zweite Sprache dafür müsste jemand pflegen. Zum Weitergeben genügen Noten, Befunde und Zeiten. Die übersetzt DubSplice nach festen Mustern, ein Test prüft, dass keins fehlt.
 
 ### 68. Schneller nur, wo dasselbe herauskommt. SciPy bringt nichts
@@ -407,6 +407,17 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Gemessen** an einem ganzen Film (88 min, ohne Zwischenspeicher, 12 Kerne): 266 s. Mit den Fourier-Rechnungen aus SciPy 270 s, bei gleicher Schnittliste. Dafür lohnen sich 98 MB mehr nicht.
 - **Entscheidung:** Der Dub Doctor misst jetzt gleichzeitig, was voneinander nichts wissen muss, und der Feinabgleich prüft alle Neigungen in einem Zug. Ein ganzer Film dauert damit 234 s oder etwas weniger, der Dub Doctor allein 48 statt 70 s. Schnittliste und Befunde sind Zeichen für Zeichen gleich.
 - **Regel:** Eine Beschleunigung kommt nur hinein, wenn ein ganzer Film vorher und nachher dieselbe Schnittliste ergibt.
+
+### 69. Die englische Oberfläche entsteht erst beim Anzeigen
+26.12.2026
+- **Lage:** Rund 2.000 Sätze stehen verteilt in Python und JavaScript. Schlüssel statt Sätzen hätten jede Datei verändert und den Code schwerer lesbar gemacht.
+- **Entscheidung:** Das Programm spricht weiter Deutsch. Eine kleine Schicht im Browser schlägt jeden Text beim Anzeigen in einer Liste nach. Was fehlt, bleibt deutsch, statt zu stören. Ein Test verlangt für jeden Text der Oberfläche eine Zeile.
+- **Grenze:** Protokoll, HTML-Bericht und Kommandozeile bleiben deutsch.
+
+### 70. ffmpeg per Knopf, aber nur eine geprüfte Fassung
+26.12.2026
+- **Entscheidung:** Die App lädt ffmpeg erst, wenn jemand den Knopf drückt, und legt es in den eigenen Ordner. Version und SHA-256 stehen fest im Code. Passt die Prüfsumme nicht, wird die Datei verworfen und nie gestartet.
+- **Folge:** Eine neue ffmpeg-Fassung braucht eine Änderung in `getff.py`. Mitgeliefert wird ffmpeg nicht, die App bleibt klein.
 
 ## Bewusst nicht gebaut
 

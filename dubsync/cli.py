@@ -39,6 +39,24 @@ def main(argv=None):
         return finished(argv[0], argv[1:])
     if argv and argv[0] in ("--sign-subs", "--new-ref"):
         return from_project(argv[0], argv[1:])
+    if argv == ["--get-ffmpeg"]:
+        from . import getff
+        if not getff.offer():
+            print("ffmpeg ist schon da: " + ff.FFMPEG if ff.FFMPEG and ff.FFPROBE else "Für dieses System gibt es keine fertige Fassung. Installiere ffmpeg mit der Paketverwaltung.")
+            return 0 if ff.FFMPEG and ff.FFPROBE else 1
+        o, last = getff.offer(), [-1]
+
+        def say(f, t=""):
+            if int(f * 10) != last[0]:
+                last[0] = int(f * 10)
+                print(f"[{f * 100:3.0f}%] {t}", flush=True)
+        print(f"Quelle: {o['source']}, rund {o['mb']} MB, Ziel: {o['folder']}")
+        try:
+            print("Fertig: " + getff.install(say))
+        except RuntimeError as e:
+            print(e)
+            return 1
+        return 0
     if argv and argv[0] == "--profiles":
         return profiles()
     if argv and argv[0] in ("--history", "--move-film", "--find-moved", "--needed-by", "--note"):

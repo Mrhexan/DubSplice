@@ -348,7 +348,7 @@ $("mux_mkv").addEventListener("change", () => drawTracks());
 let project = null;
 function drawProject() {
   const open = () => browse("project", "Projekt öffnen", $("out_dir").value || conf.last_dir, openProject);
-  $("project").replaceChildren(...project ? [h("strong", {}, "Projekt"), h("span", { title: project.path }, `${project.name}, vom ${new Date(project.created.replace(" ", "T")).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })}. Die Analyse wird übernommen.`),
+  $("project").replaceChildren(...project ? [h("strong", {}, "Projekt"), h("span", { title: project.path }, `${project.name}, vom ${new Date(project.created.replace(" ", "T")).toLocaleString(ENGLISH ? "en-GB" : "de-DE", { dateStyle: "medium", timeStyle: "short" })}. Die Analyse wird übernommen.`),
     h("button", { type: "button", className: "quiet", onclick: () => { project = null; drawProject(); } }, "Neu analysieren")]
     : pick.en || pick.de ? [] : [h("span", {}, "Einen fertigen Film ändern, ohne ihn neu zu analysieren:"), h("button", { type: "button", onclick: open }, "Projekt öffnen")]);
   $("project").hidden = !$("project").children.length;
@@ -771,7 +771,7 @@ const coarse = ([n, all]) => n ? h("p", { className: "light gelb" }, (n === all 
 const lasted = s => s < 1 ? "" : s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min`;
 const stepList = p => h("ol", { className: "steps" }, ...(p?.steps || []).map(([name, state, secs]) => h("li", { className: { fertig: "done", "läuft": "now", offen: "open", "entfällt": "skip" }[state] },
   h("span", {}, name, h("span", { className: "hush" }, `, ${state}`)), h("small", {}, state === "fertig" ? lasted(secs) : state === "läuft" ? `${Math.round((p.step_frac || 0) * 100)} %` : state === "entfällt" ? "entfällt" : ""))));
-const at = t => new Date(t * 1000).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+const at = t => new Date(t * 1000).toLocaleTimeString(ENGLISH ? "en-GB" : "de-DE", { hour: "2-digit", minute: "2-digit" });
 $("use-profile").addEventListener("change", attempt(async e => {
   const name = e.target.value; e.target.value = "";
   if (!name || !confirm(`Das Profil „${name}“ auf alle wartenden Aufträge anwenden? Dateien, Namen und Zielordner bleiben.`)) return;
@@ -789,7 +789,7 @@ function movable(li, j) {
 }
 const act = (label, path, data, cls = "") => h("button", { type: "button", className: cls, onclick: attempt(async () => { banner(""); await post(path, data); await poll(); }) }, label);
 function drawJob(j) {
-  const li = h("li", {}, h("h3", {}, j.name), h("p", { className: "soft" }, `Ton aus ${j.adj}, passend zu ${j.ref}`));
+  const li = h("li", {}, h("h3", { "data-own": "" }, j.name), h("p", { className: "soft" }, `Ton aus ${j.adj}, passend zu ${j.ref}`));
   const row = h("div", { className: "row" });
   if (j.status === "läuft") {
     const p = j.progress;
@@ -995,7 +995,7 @@ function timeline(p) {
     h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(e => listen(tl.at, e.currentTarget)) }, "Stelle anhören"), btn("Lesezeichen setzen", () => { if (!rv.marks.some(t => Math.abs(t - tl.at) < .5)) rv.marks.push(tl.at); rv.marks.sort((a, b) => a - b); keepRv(p); drawAttention(p, true); }), h("label", { className: "row" }, "Bereich von", from), h("label", { className: "row" }, "bis", to), btn("Ganzes Stück", () => { const s = pieceAt(v, tl.at); if (s) { tl.sel = [s.a, s.b]; mark(); } }), other), about,
     h("div", { className: "row" }, h("span", {}, "Im Bereich gilt:"), ...acts.slice(0, 3)), h("div", { className: "row" }, h("span", {}, "Lautstärke:"), ...acts.slice(3)), shots);
   box.addEventListener("toggle", () => { tl.open = box.open; if (box.open) { mark(); attempt(load)(); } });
-  if (window.ResizeObserver) new ResizeObserver(() => scale(ticks, tl.a, tl.b)).observe(ticks);
+  if (window.ResizeObserver) new ResizeObserver(() => tl && scale(ticks, tl.a, tl.b)).observe(ticks);
   mark();
   return box;
 }
@@ -1253,7 +1253,7 @@ function drawReview(p) {
   if (left && rv.closed) { rv.closed = false; rv.at = all.findIndex(q => !decision(p, q)); }        // eine Antwort wurde zurückgenommen
   const send = (path, data) => attempt(async () => { banner(""); if (player) player.pause(); await post(path, data); await poll(); });
   const marks = all.map((q, i) => ({ a: q.a, b: Math.max(q.b, q.a), title: q.title, said: decision(p, q), now: !rv.closed && i === Math.min(rv.at, all.length - 1), done: !!decision(p, q), on: () => { rv.closed = false; rv.at = i; drawAttention(p, true); document.querySelector(".ask")?.scrollIntoView({ block: "nearest" }); } }));
-  const answered = () => [...rv.said].filter(([k]) => { const q = all.find(x => x.key === k); return q && decision(p, q); }), later = [...document.querySelectorAll("#jobs li")].some(e => /^Wartet/.test(e.querySelector("p:nth-of-type(2)")?.textContent || ""));
+  const answered = () => [...rv.said].filter(([k]) => { const q = all.find(x => x.key === k); return q && decision(p, q); }), later = [...document.querySelectorAll("#jobs li")].some(e => /^(Wartet|Waiting)/.test(e.querySelector("p:nth-of-type(2)")?.textContent || ""));
   const own = h("details", { className: "own", open: rv.own }, h("summary", {}, "Selbst bearbeiten"),
     h("p", { className: "soft" }, "Zeitleiste, einzelne Sätze, Schnitte und Lautstärke. Für die meisten Filme brauchst du das nicht."));
   own.addEventListener("toggle", () => { rv.own = own.open; });
@@ -1681,7 +1681,7 @@ $("past-find").addEventListener("click", () => browse("dir", "Wo liegen die Film
 function filterPast() {
   const q = $("past-q").value.trim().toLowerCase(); let n = 0;
   for (const li of $("past").children) { li.hidden = !!q && !q.split(/\s+/).every(w => li.dataset.words.includes(w)); n += !li.hidden; }
-  if (q) $("past-text").textContent = n ? `${n} gefunden` : "Nichts gefunden."; else if (/gefunden/.test($("past-text").textContent)) $("past-text").textContent = "";
+  if (q) $("past-text").textContent = n ? `${n} gefunden` : "Nichts gefunden."; else if (/gefunden|found/.test($("past-text").textContent)) $("past-text").textContent = "";
 }
 async function drawPast() {
   const { items } = await get("history"), by = $("past-by").value, pts = x => x.grade?.total;
@@ -1691,7 +1691,7 @@ async function drawPast() {
   $("past-empty").hidden = items.length > 0;
   $("past").replaceChildren(...items.map(x => {
     const go = (label, what, ok) => h("button", { type: "button", disabled: !ok, onclick: attempt(() => post("history_open", { id: x.id, what })) }, label);
-    const day = new Date(x.time * 1000).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+    const day = new Date(x.time * 1000).toLocaleString(ENGLISH ? "en-GB" : "de-DE", { dateStyle: "medium", timeStyle: "short" });
     // Befunde auf der Spur: Ein Klick auf Marke oder Zeit spielt die Stelle im fertigen Film
     const spots = x.there ? x.diag.filter(d => d.level !== "Gut zu wissen").flatMap(d => (d.places || []).map(([a, b]) => ({ a, b: Math.max(b, a + 1), title: d.title }))) : [];
     const { box, play } = clipBox((t, which, ear) => get("history_clip", { id: x.id, t, which, ...ear, ...x.clip ? { n: Math.ceil(x.dur) + 1 } : {} }), [["dub", x.adj_name], ["orig", x.ref_name], ...(x.has_project ? [["other", "Andere Fassung mit eigenem Bild"]] : [])], (t, which) => get("spectrum", { id: x.id, t, which: which === "other" ? "dub" : which }));
@@ -1699,7 +1699,7 @@ async function drawPast() {
     const state = h("span", { className: "soft", role: "status" }), count = () => { const t = openLeft(x.diag); state.textContent = t ? `(${t})` : ""; };
     count();
     const li = h("li", {}, h("div", { className: "past-head" }, x.grade ? h("p", { className: "score", title: "Note des Dub Doctors, höchstens 100" }, h("span", { className: "soft" }, x.grade.grade + " "), h("strong", {}, String(x.grade.total)), h("span", { className: "hush" }, " von 100")) : null,
-      h("h3", {}, x.name), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}${x.program ? `, DubSplice ${x.program}` : ""}`),
+      h("h3", { "data-own": "" }, x.name), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}${x.program ? `, DubSplice ${x.program}` : ""}`),
       x.changed.length ? h("p", { className: "light gelb" }, `Seitdem verändert: ${x.changed.join(", ")}. Neu schreiben geht damit nicht, nur neu anpassen.`) : null,
       h("p", {}, h("span", { className: "light " + x.light }, { grün: "Gut", gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), `: ${x.why}`)),
       h("div", {}, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name, spots, x.there && !x.clip ? () => levelsOf(x.path, 0) : null), box),
@@ -2071,6 +2071,7 @@ async function refresh() {
   const waiting = now.filter(j => ["wartet", "gemerkt"].includes(j.status)), names = Object.keys(conf.profiles || {});
   $("all-profile").hidden = waiting.length < 2 || !names.length;
   if (!$("all-profile").hidden && $("use-profile").options.length !== names.length + 1) $("use-profile").replaceChildren(h("option", { value: "" }, "wählen …"), ...names.map(n => h("option", { value: n }, n)));
+  if (tour1) drawGuide(s);
   $("start").textContent = s.busy ? "In die Warteschlange" : "Tonspur anpassen";
   drawAttention(s.pending);
 }
@@ -2088,7 +2089,41 @@ $("quit").addEventListener("click", attempt(async () => {
   document.querySelector("main").replaceChildren(h("p", { id: "banner" }, "DubSplice ist beendet. Du kannst diese Seite schließen."));
   document.querySelector(".top nav").hidden = $("live").hidden = true;
 }));
+// ---------------------------------------------------------------- ffmpeg fehlt: auf Knopfdruck laden
+function needFfmpeg() {
+  const f = conf.get_ffmpeg;
+  $("need-ffmpeg").hidden = false; $("ff-from").textContent = `rund ${f.mb} MB von ${f.source}, Prüfsumme wird verglichen`;
+}
+$("ff-get").addEventListener("click", async () => {
+  $("ff-get").disabled = true; $("ff-busy").hidden = false; $("ff-error").textContent = "";
+  try { await side("get_ffmpeg", {}, $("ff-bar"), $("ff-text")); conf = await get("config"); $("need-ffmpeg").hidden = true; drawGuide(); }
+  catch (e) { $("ff-error").textContent = e.message; }
+  $("ff-get").disabled = false; $("ff-busy").hidden = true;
+});
+// ---------------------------------------------------------------- Einstieg mit einem Beispielfilm: Der Text folgt dem, was gerade geschieht
+let tour1 = JSON.parse(sessionStorage.getItem("guide") || "null");
+function drawGuide(s) {
+  const box = $("guide"), say = (t, x, ...b) => { if (box.dataset.step === t && !box.hidden) return; box.dataset.step = $("guide-title").textContent = t; $("guide-text").textContent = x; $("guide-row").replaceChildren(...b); box.hidden = false; };
+  const btn = (t, fn, cls = "quiet") => h("button", { type: "button", className: cls, onclick: attempt(fn) }, t), end = btn("Einstieg beenden", async () => { tour1 = null; sessionStorage.removeItem("guide"); localStorage.setItem("guide", "off"); box.hidden = true; });
+  const first = !tour1 && conf.fresh && !conf.get_ffmpeg && !conf.problem && localStorage.getItem("guide") !== "off";
+  if (!tour1 && !first) { box.hidden = true; return; }
+  if (first) return say("Neu hier?", "Probiere DubSplice mit einem Beispielfilm aus, eine Minute lang und künstlich erzeugt. In der Synchronfassung fehlt eine Szene, und sie läuft schneller. Es dauert etwa zwei Minuten.", btn("Beispiel starten", async () => {
+    $("guide-text").textContent = "Der Beispielfilm wird erzeugt …"; $("guide-row").replaceChildren();
+    const bar = h("progress", { max: 1, value: 0 }), t = h("span", {}), r = await side("sample", {}, bar, t);
+    await choose("en", r.en); await choose("de", r.de); tour1 = { en: r.en }; sessionStorage.setItem("guide", JSON.stringify(tour1)); box.dataset.step = ""; openMode("adapt"); drawGuide();
+  }, "primary"), btn("Nein, danke", async () => { localStorage.setItem("guide", "off"); box.hidden = true; }));
+  const job = s?.jobs.find(j => j.ref === tour1.en.split(/[\\/]/).pop());
+  if (!job) return say("1. Zwei Fassungen, ein Film", "Oben steht der Film mit dem guten Bild, darunter die Fassung, deren Ton du haben willst. Bei eigenen Filmen wählst du beides selbst. Die Einstellungen passen meistens. Klicke unten auf „Tonspur anpassen“.", end);
+  if (s.pending?.kind === "review") return say("2. Kontrolle vor dem Schreiben", "Die Leiste zeigt den ganzen Film: dunkel ist die Synchronfassung, gestreift das Original, wo eine Szene fehlt. Höre die Stellen an, wenn welche gefragt sind. Dann „Übernehmen und schreiben“.", end);
+  if (job.status === "läuft" || job.status === "wartet") return say("DubSplice arbeitet", "Es vergleicht Bild und Ton beider Fassungen, gleicht das Tempo an und sucht, was fehlt. Bei einem ganzen Film dauert das einige Minuten.", end);
+  if (job.status === "fertig") return say("3. Fertig", "Die Szene, die in der Synchronfassung fehlt, läuft jetzt mit Originalton. Unter „Fertig“ kannst du den Film ansehen, die Note des Dub Doctors lesen und einzelne Stellen nachbessern. Jetzt bist du mit einem eigenen Film dran.", btn("Beispiel wieder löschen", async () => {
+    await post("remove", { job: job.id }).catch(() => {}); await post("sample_drop"); tour1 = null; sessionStorage.removeItem("guide"); localStorage.setItem("guide", "off"); box.hidden = true; await poll(); await drawPast(); openMode("adapt"); }, "primary"), end);
+  return say("Das hat nicht geklappt", "Der Beispielfilm ließ sich nicht anpassen. Der Selbsttest unter „Programm“ zeigt, woran es liegt.", end);
+}
+$("ui-lang").textContent = ENGLISH ? "Deutsch" : "English";
+$("ui-lang").addEventListener("click", () => { localStorage.setItem("ui", ENGLISH ? "de" : "en"); location.reload(); });
 (async () => {
+  await startEnglish(() => get("english")).catch(() => {});
   try { conf = await get("config"); }
   catch (e) { $("new").hidden = true; return banner(e.message); }
   $("version").textContent = "Version " + conf.version;
@@ -2099,7 +2134,8 @@ $("quit").addEventListener("click", attempt(async () => {
   for (const k of [...SELECTS, ...NUMS]) $(k).value = conf.settings[k];
   for (const k of BOXES) $(k).checked = conf.settings[k];
   drawKeys();
-  if (conf.problem) banner(conf.problem);
+  if (conf.get_ffmpeg) needFfmpeg(); else if (conf.problem) banner(conf.problem);
+  drawGuide();
   setupRules();
   [$("mark-good").value, $("mark-weak").value] = conf.marks;
   $("limit").value = conf.limit || 0; $("spot").checked = !!conf.spot;

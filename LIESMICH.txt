@@ -90,8 +90,8 @@ INSTALLATION AUF DEM MAC
 ------------------------
 1. DubSplice_starten.command doppelklicken. Blockiert macOS die Datei: Systemeinstellungen,
    Datenschutz & Sicherheit, "Dennoch öffnen".
-2. Auf Wunsch DubSplice_App_bauen.command: baut dist/DubSplice.app. ffmpeg muss
-   installiert bleiben.
+2. Auf Wunsch DubSplice_App_bauen.command: baut dist/DubSplice.app. Fehlt
+   ffmpeg, lädt sie es auf Knopfdruck.
 Einstellungen liegen in ~/Library/Application Support/DubSync by MoMoH, bei der App auch
 die geladenen Modelle.
 

@@ -388,3 +388,5 @@ dialog::backdrop { background: rgb(0 0 0 / .6); }
 .fix { list-style: none; padding: 0; margin: .75rem 0; } .fix li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; padding: .6rem 0; border-top: 1px solid var(--line); align-items: start; } .fix img { max-width: 100%; background: #fff; } .fix textarea, .chapters textarea { width: 100%; font: inherit; padding: .5rem .6rem; border: 1px solid var(--edge); background: var(--sheet); color: var(--ink); }
 #co-result video { display: block; max-width: 30rem; width: 100%; margin-top: .5rem; }
 #clip-with { width: auto; max-width: 13rem; flex: 0 1 13rem; } #clip { white-space: nowrap; }
+.note-card { background: var(--sheet); border-left: 4px solid var(--sig); padding: 1.1rem 1.25rem; margin-bottom: 1.25rem; } .note-card h2 { margin: 0 0 .4rem; } .note-card p { max-width: 46rem; margin: 0 0 .8rem; }
+#ui-lang { margin-left: auto; font-size: .875rem; } #live:not([hidden]) + #ui-lang { margin-left: 1rem; }

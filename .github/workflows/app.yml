@@ -26,17 +26,8 @@ jobs:
         run: |
           codesign --verify --deep dist/DubSplice.app
           test -f dist/DubSplice.app/Contents/Resources/LICENSE -o -f dist/DubSplice.app/Contents/Frameworks/LICENSE
-      - name: App starten und Seite abrufen
-        run: |
-          export APPDATA="$RUNNER_TEMP/daten"
-          mkdir -p "$APPDATA"
-          dist/DubSplice.app/Contents/MacOS/DubSplice --browser --no-open > "$RUNNER_TEMP/start.txt" 2>&1 &
-          for i in $(seq 60); do f=$(find "$APPDATA" -name browser.json | head -1); [ -n "$f" ] && break; sleep 1; done
-          port=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['port'])" "$f")
-          key=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['key'])" "$f")
-          curl -fsS "http://127.0.0.1:$port/" | grep -q DubSplice
-          curl -fsS -H "X-DubSync: $key" "http://127.0.0.1:$port/api/config" > /dev/null
-          curl -fsS -H "X-DubSync: $key" -H "Content-Type: application/json" -d '{"force":true}' "http://127.0.0.1:$port/api/quit"
+      - name: Starten, ffmpeg per Knopf laden, Selbsttest
+        run: python tools/probe_app.py dist/DubSplice.app/Contents/MacOS/DubSplice
       - name: Packen
         run: |
           ditto -c -k --keepParent dist/DubSplice.app DubSplice-macOS-$(uname -m).zip
@@ -47,6 +38,6 @@ jobs:
         run: |
           v="v$(python3 -c "from dubsync.version import VERSION; print(VERSION.replace(' ', '-').lower())")-$(git log -1 --format=%cd --date=format:%Y%m%d)-$(uname -m)"
           printf '%s\n' "App für Macs mit $([ "$(uname -m)" = arm64 ] && echo Apple || echo Intel)-Prozessor. Sie ist nicht von Apple beglaubigt: Beim ersten Start mit der rechten Maustaste anklicken und „Öffnen“ wählen, oder unter Systemeinstellungen, Datenschutz und Sicherheit freigeben." "" \
-            "ffmpeg muss installiert sein: \`brew install ffmpeg\`. Sprachmodelle lädt DubSplice beim ersten Gebrauch." "" "Quelltext: Stand $(git rev-parse --short HEAD), GPL 3." > notiz.md
+            "ffmpeg lädt DubSplice auf Knopfdruck, falls es fehlt. Sprachmodelle lädt es beim ersten Gebrauch." "" "Quelltext: Stand $(git rev-parse --short HEAD), GPL 3." > notiz.md
           gh release delete "$v" --yes 2>/dev/null || true
           gh release create "$v" --draft --prerelease --target "$GITHUB_SHA" --title "DubSplice ${v#v}" --notes-file notiz.md DubSplice-macOS-$(uname -m).zip DubSplice-macOS-$(uname -m).zip.sha256

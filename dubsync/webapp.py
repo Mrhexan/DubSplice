@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, flutter as FL, gapsubs as GS, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, ocr as OC, output as O, packets as PK, parts as PA, quality as QL, release as RL, refill as RF, repair as RP, restore as RS, shelf as SH, signs as SG, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, flutter as FL, getff as GF, gapsubs as GS, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, ocr as OC, output as O, packets as PK, parts as PA, quality as QL, release as RL, refill as RF, repair as RP, restore as RS, shelf as SH, signs as SG, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -37,7 +37,7 @@ from .version import VERSION
 PORT = 8765
 IDLE_END = 7200     # s: Ohne offene Seite und ohne Arbeit beendet sich ein unsichtbar gestartetes DubSplice
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
-STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
+STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/lang.js": ("lang.js", "text/javascript"),
           "/app.css": ("app.css", "text/css"), "/icon.png": (B.res("icon_256.png"), "image/png"), "/icon.svg": (B.res("icon.svg"), "image/svg+xml")}
 MEDIA = set(".mkv .mp4 .m4v .avi .mov .ts .m2ts .mts .vob .mpg .mpeg .wmv .webm .flv .ogm .ogv .3gp .ac3 .eac3 .ec3 "
             ".dts .dtshd .thd .truehd .mlp .mka .mp3 .mp2 .aac .m4a .flac .wav .w64 .opus .ogg .wma .aiff .aif .ape "
@@ -881,6 +881,28 @@ class Queue:
             r = filecheck.check_file(p, self.say, P, ask_repair=lambda text: bool(repair))
             return dict(ok=r["ok"], problems=list(r["problems"]), repaired=os.path.basename(r["repaired"]) if r["repaired"] else "")
         self._side_start("Datei prüfen", run)
+
+    def ffmpeg_start(self):
+        """ffmpeg laden, auf ausdrücklichen Wunsch"""
+        if not GF.offer():
+            raise Problem("ffmpeg ist schon da." if ff.FFMPEG and ff.FFPROBE else "Für dieses System gibt es keine fertige Fassung. Installiere ffmpeg mit der Paketverwaltung.")
+
+        def run(P):
+            try:
+                GF.install(P)
+            except RuntimeError as x:
+                raise D.DvdError(str(x)) from None
+            return dict(ok=True)
+        self._side_start("ffmpeg laden", run)
+
+    def sample_start(self):
+        """Beispielfilm für den Einstieg erzeugen"""
+        from . import selftest
+
+        def run(P):
+            en, de = selftest.sample(_data_file("Beispiel"), P)
+            return dict(en=en, de=de)
+        self._side_start("Beispielfilm", run)
 
     def selftest_start(self):
         from . import selftest
@@ -2202,7 +2224,7 @@ def config():
     return dict(version=VERSION, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
                 hours=_hours(saved.get("hours")), marks=DO.limits(), limit=saved.get("limit") or 0, spot=bool(saved.get("spot")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
-                             audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem)
+                             audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), fresh=not ST.history())
 
 
 # ---------------------------------------------------------------------------- Server
@@ -2349,6 +2371,22 @@ def _shelf(fn):
         return fn()
     except ValueError as e:
         raise Problem(str(e)) from None
+
+
+def _english():
+    """Wörter für die englische Oberfläche: feste Texte aus en.json, Befunde aus english.py"""
+    with open(os.path.join(WEB, "en.json"), encoding="utf-8") as f:
+        return dict(words=json.load(f), rules=[[p, e] for p, e in EN.RULES])
+
+
+def _sample_drop():
+    """Den Beispielfilm samt Ergebnis wieder entfernen, auch aus dem Verlauf"""
+    d = _data_file("Beispiel")
+    for e in ST.history():
+        if os.path.normcase(os.path.dirname(e["output"])) == os.path.normcase(d):
+            ST.drop_history(e["id"])
+    if os.path.isdir(d):
+        ff.remove_tree(d)
 
 
 def _odd(q):
@@ -2612,9 +2650,13 @@ ROUTES = {
     ("POST", "watch"): lambda s, q: s.queue.watch_set(q),
     ("POST", "server"): lambda s, q: _server(q),
     ("POST", "hours"): lambda s, q: s.queue.set_hours(q),
+    ("POST", "get_ffmpeg"): lambda s, q: s.queue.ffmpeg_start(),
+    ("POST", "sample"): lambda s, q: s.queue.sample_start(),
+    ("POST", "sample_drop"): lambda s, q: _sample_drop(),
     ("POST", "odd"): lambda s, q: _odd(q),
     ("POST", "stock_hide"): lambda s, q: _shelf(lambda: AD.hide(str(q.get("path") or ""), str(q.get("state") or ""))) or {},
     ("POST", "spot"): lambda s, q: s.queue.set_spot(q),
+    ("GET", "english"): lambda s, q: _english(),
     ("GET", "needed"): lambda s, q: _needed(q.get("path")),
     ("POST", "memo"): lambda s, q: dict(memo=IS.memo(_past(q)["output"], str(q.get("text") or ""))),
     ("POST", "history_move"): lambda s, q: dict(paths=_shelf(lambda: SH.move(q.get("id"), q.get("folder")))),

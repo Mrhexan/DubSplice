@@ -8,6 +8,8 @@ Programme und Bibliotheken
 - FFmpeg (Windows-Build von gyan.dev) – GPL v3        https://ffmpeg.org  /  https://www.gyan.dev/ffmpeg/builds/
   (geladen über Gyans GitHub-Seite https://github.com/GyanD/codexffmpeg, ersatzweise
    BtbN-Build https://github.com/BtbN/FFmpeg-Builds oder direkt von gyan.dev)
+- FFmpeg (Mac-Build von Martin Riedl) – GPL v3        https://ffmpeg.martin-riedl.de
+  (nur geladen, wenn der Knopf „ffmpeg laden“ gedrückt wird)
 - Python                               – PSF-Lizenz     https://www.python.org
 - NumPy                                – BSD             https://numpy.org
 - Pillow (Spektrogramme)               – MIT-CMU         https://python-pillow.org

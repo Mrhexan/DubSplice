@@ -23,8 +23,10 @@ DubSplice findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt 
 | **Dub Doctor** | Prüft einen fertigen Film, egal womit er gemacht wurde: Noten für Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke, Klang im Verlauf, auf Wunsch jedes Bild, Problemstellen direkt abspielen. **Beheben** richtet die Synchronspur derselben Datei neu aus |
 | **Kontrolle** | Diagnose mit Ursache und Empfehlung statt einer Liste von Warnungen, Testclip von 30 Sekunden, Dialog-Kontrolle, Zeitleiste zum Hineinzoomen im Browser, Sätze von Hand zuordnen, Befunde mit Stand und Notiz |
 | **Ausgabe** | Ton ohne Neukodieren, wenn nichts zu schneiden ist. Eingesetzte Stücke klingen wie ihre Umgebung. Lautheit nach LUFS mit Limiter, leise Dialoge anheben, Spuren auswählen und benennen, Namen nach Release-Regeln mit NFO |
-| **Komfort** | Profile mit Vorlagen, Warteschlange und Verlauf bleiben nach dem Beenden erhalten. Pause, Reihenfolge ändern, MP4, Prüfsummen |
+| **Komfort** | Oberfläche auf Deutsch oder Englisch. Profile mit Vorlagen, Warteschlange und Verlauf bleiben nach dem Beenden erhalten. Pause, Reihenfolge ändern, MP4, Prüfsummen |
 | **Viele Filme** | Ordnet ganze Filmordner einander zu, auch bei verschiedenen Titeln. Überwacht Ordner, gibt Jellyfin, Emby und Plex Bescheid |
+
+**English:** DubSplice puts the dubbed audio track of one version onto another cut of the same film. The whole browser interface is available in English, use the button at the top right.
 
 Eine kurze Vorstellung zum Ausprobieren steht auf der **[Website](https://mrhexan.github.io/DubSplice/)**. Was es schon gibt, was teilweise geht und was noch fehlt, zeigt die **[Ideenliste mit Suche und Filter](https://mrhexan.github.io/DubSplice/movie-dub-feature-audit.html)**.
 
@@ -41,7 +43,7 @@ Eine kurze Vorstellung zum Ausprobieren steht auf der **[Website](https://mrhexa
    git clone https://github.com/Mrhexan/DubSplice.git
    ```
 2. `DubSplice_starten.command` doppelklicken. Beim ersten Mal wird alles eingerichtet, danach öffnet sich DubSplice im Browser. Gerechnet wird nur auf dem eigenen Rechner.
-3. Wer mag, baut mit `DubSplice_App_bauen.command` eine eigenständige `dist/DubSplice.app`. Sie öffnet ebenfalls den Browser. ffmpeg muss dafür installiert bleiben.
+3. Wer mag, baut mit `DubSplice_App_bauen.command` eine eigenständige `dist/DubSplice.app`. Sie öffnet ebenfalls den Browser. Fehlt ffmpeg, lädt sie es auf Knopfdruck.
 
 Blockiert macOS die Datei: *Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“*.
 
@@ -50,6 +52,8 @@ Blockiert macOS die Datei: *Systemeinstellungen → Datenschutz & Sicherheit →
 `DubSplice_starten.bat` richtet Python, Spracherkennung und ffmpeg selbst ein und öffnet DubSplice im Browser. Diese Fassung besteht unter Windows die automatischen Tests, ist dort aber noch nicht im Alltag erprobt.
 
 ## Der erste Film
+
+Beim ersten Start bietet DubSplice einen Einstieg an: Ein künstlicher Beispielfilm von einer Minute führt in etwa zwei Minuten durch alle Schritte und lässt sich danach wieder löschen.
 
 1. **Referenz wählen:** der Film mit dem guten Bild. Er bestimmt Bild und Länge.
 2. **Anzupassende Fassung wählen:** die Datei mit dem gewünschten Ton, zum Beispiel Deutsch.
@@ -176,7 +180,7 @@ Beispiele für die Kommandozeile:
 - Schreibt einen Bericht mit Hörproben und meldet beschädigte Quellen. Unlesbarer Ton wird durch Stille ersetzt, damit alles dahinter synchron bleibt
 - Dub Doctor: prüft einen fertigen Film mit zwei Tonspuren in etwa einer Minute und findet Versatz, Aussetzer, fehlende Sätze, eingesetzten Originalton, fremde Sprachen, Lautstärkesprünge und Knackser
 - Benennt Bildstörungen: durchlaufendes Bild alter Videobänder, Standbild, langes Schwarzbild, Klötzchen, wechselndes Seitenverhältnis, hochgerechnete Auflösung
-- Bericht des Dub Doctors auf Englisch zum Kopieren (`--english`), und die Datei von innen: Datenrate über den Film, Bilddauer, Verpackung (`--inside`)
+- Bericht des Dub Doctors auf Englisch zum Kopieren (`--english`, im Browser die ganze Oberfläche), und die Datei von innen: Datenrate über den Film, Bilddauer, Verpackung (`--inside`)
 - Vergleicht zwei fertige Fassungen, auf Wunsch blind, zeigt, wo welche besser ist, und erkennt, ob es dieselben Sprachaufnahmen sind
 
 </details>

@@ -27,39 +27,16 @@ jobs:
         run: |
           python -m PyInstaller --noconfirm --windowed --name DubSplice --icon "$PWD/dubsync/res/icon.ico" --add-data "$PWD/dubsync/res;dubsync/res" --add-data "$PWD/dubsync/web;dubsync/web" \
             --exclude-module tkinter --distpath bau/dist --workpath bau/work --specpath bau $(python tools/exe_pakete.py) DubSplice.pyw
-          cp LIESMICH.txt DRITTANBIETER.txt LICENSE FFmpeg_laden.bat bau/dist/DubSplice/
-          mkdir bau/dist/DubSplice/tools && cp tools/ffmpeg_laden.ps1 bau/dist/DubSplice/tools/
+          cp LIESMICH.txt DRITTANBIETER.txt LICENSE bau/dist/DubSplice/
       - name: Packen
         run: |
           cd bau/dist && 7z a -tzip -mx=9 ../../DubSplice-Windows-x64.zip DubSplice > /dev/null
           cd ../.. && sha256sum DubSplice-Windows-x64.zip | tee DubSplice-Windows-x64.zip.sha256
-      - name: Entpacken, ffmpeg laden, starten, Selbsttest
+      - name: Entpacken, starten, ffmpeg per Knopf laden, Selbsttest
         run: |
-          mkdir probe && cd probe && 7z x ../DubSplice-Windows-x64.zip > /dev/null && cd DubSplice
-          cmd //c "FFmpeg_laden.bat --ohne-pause"
-          test -f ffmpeg/bin/ffmpeg.exe
-          ./DubSplice.exe --browser --no-open &
-          cat > "$RUNNER_TEMP/probe.py" <<'PY'
-          import glob, json, os, sys, time, urllib.request as u
-          for _ in range(90):
-              f = [p for d in (os.environ["APPDATA"], os.getcwd()) for p in glob.glob(d + "/**/browser.json", recursive=True)]
-              if f:
-                  break
-              time.sleep(1)
-          d = json.load(open(f[0]))
-          def api(n, b=None):
-              r = u.Request(f"http://127.0.0.1:{d['port']}/api/{n}", None if b is None else json.dumps(b).encode(), {"X-DubSync": d["key"], "Content-Type": "application/json"})
-              return json.load(u.urlopen(r, timeout=30))
-          assert b"DubSplice" in u.urlopen(f"http://127.0.0.1:{d['port']}/").read()
-          api("config")
-          api("selftest", {})
-          while (s := api("side"))["running"]:
-              time.sleep(1)
-          print(json.dumps(s, ensure_ascii=False, indent=1))
-          api("quit", {"force": True})
-          sys.exit(0 if s["result"] and s["result"]["ok"] else 1)
-          PY
-          python "$RUNNER_TEMP/probe.py"
+          choco uninstall ffmpeg ffmpeg-full -y > /dev/null 2>&1 || true
+          mkdir probe && cd probe && 7z x ../DubSplice-Windows-x64.zip > /dev/null
+          python ../tools/probe_app.py DubSplice/DubSplice.exe
       - name: Entwurf ablegen
         env:
           GH_TOKEN: ${{ github.token }}

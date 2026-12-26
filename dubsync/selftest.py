@@ -50,6 +50,22 @@ def _film(rng, dur):
     return en, de * 0.7
 
 
+def sample(folder, say=lambda f, t="": None):
+    """Beispielfilm für den Einstieg, eine Minute, künstlich: (Original, Synchronfassung). In der zweiten fehlt eine Szene, sie läuft schneller, ist kleiner und hat schwarze Balken."""
+    names = [os.path.join(folder, n) for n in ("Beispielfilm (Original).mkv", "Beispielfilm (Synchronfassung, gekürzt).mkv")]
+    if all(os.path.isfile(p) for p in names):
+        return tuple(names)
+    os.makedirs(folder, exist_ok=True)
+    say(0.1, "Beispielfilm wird erzeugt")
+    with tempfile.TemporaryDirectory(prefix="dubsync_") as td:
+        _video_film(td)
+        for src, dst, lang in (("v_en.mkv", names[0], "eng"), ("v_de.mkv", names[1], "ger")):
+            say(0.8, "Beispielfilm wird erzeugt")
+            ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-i", os.path.join(td, src), "-map", "0", "-c", "copy", "-metadata:s:a:0", f"language={lang}", dst])
+    say(1.0, "Fertig")
+    return tuple(names)
+
+
 def _enc(arr, ch, path, args):
     p = subprocess.Popen([ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", str(ch), "-i",
                           "pipe:0", *args, path], stdin=subprocess.PIPE, **ff._POPEN_KW)

@@ -50,6 +50,9 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `POST stock_hide`, `POST spot` | Film ausblenden (`path`, `state`: `done`, `no`, `show`), tägliche Stichprobe (`on`) |
 | `GET ocr_list`, `GET ocr_pic`, `POST ocr_fix` | Umgewandelte Untertitel durchsehen und berichtigen (`i`, `text`) |
 | `POST steady` | Leiernden Ton eines fertigen Films (`id`) glätten |
+| `GET english` | Wörter und Muster für die englische Oberfläche. Antworten der API selbst sind immer deutsch |
+| `POST get_ffmpeg` | ffmpeg laden, Fortschritt und Ergebnis über `GET side`. `GET config` nennt mit `get_ffmpeg`, ob es fehlt und wie groß es ist |
+| `POST sample`, `POST sample_drop` | Beispielfilm für den Einstieg erzeugen (Ergebnis `en`, `de` über `GET side`) und wieder löschen |
 | `GET doctor_english`, `GET packets` | Zum zuletzt geprüften Film: Bericht auf Englisch, Datenrate und Bilddauer |
 | `POST signs`, `POST demo`, `POST with_ref` | Zu einem fertigen Film (`id`): Schilder ablesen, Vorher-Nachher-Clip, mit anderer Referenz (`ref`) neu aufbauen |
 | `POST aside` | Offene Kontrolle beiseitelegen, der nächste Auftrag beginnt |

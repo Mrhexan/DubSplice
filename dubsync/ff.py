@@ -111,6 +111,13 @@ def _find_tool(name):
 FFMPEG = _find_tool("ffmpeg")
 FFPROBE = _find_tool("ffprobe")
 
+
+def find_again():
+    """Nach dem Laden von ffmpeg: neu suchen, ohne das Programm neu zu starten"""
+    global FFMPEG, FFPROBE, _SOXR
+    FFMPEG, FFPROBE, _SOXR = _find_tool("ffmpeg"), _find_tool("ffprobe"), None
+
+
 _POPEN_KW = {}
 GENTLE = False
 
@@ -166,8 +173,8 @@ if os.name == "nt":
 
 def check_tools():
     if not FFMPEG or not FFPROBE:
-        if os.name == "nt" and getattr(sys, "frozen", False):
-            raise RuntimeError("ffmpeg fehlt noch. Beende DubSplice, klicke im selben Ordner doppelt auf „FFmpeg_laden.bat“ und starte DubSplice danach neu.")
+        if getattr(sys, "frozen", False):
+            raise RuntimeError("ffmpeg fehlt noch. Oben auf der Seite lässt es sich mit einem Klick laden.")
         raise RuntimeError(M.t("ffmpeg/ffprobe wurde nicht gefunden. Bitte DubSplice_starten.bat ausführen "
                                "(lädt ffmpeg automatisch) oder ffmpeg in den Ordner 'ffmpeg' legen."))
 
