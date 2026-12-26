@@ -231,6 +231,9 @@ class Prognose(Fall):
         self.assertEqual(f["worth"], "gut")
         self.assertIn("lohnt sich", forecast_text(f))
         self.assertIsNone(forecast(p[:5], 3600.0, 3592.0))
+        vage = forecast_text(dict(orig=424.8, extra=133.8, cuts=13, seen=0.283, share=0.0673, worth="mittel"))          # „Ein himmlischer Teufel“: 25 % wurden es
+        self.assertIn("Zwischen 7 und 30 %", vage)
+        self.assertIn("(9 %)", forecast_text(dict(orig=555.7, extra=20.1, cuts=49, seen=0.61, share=0.091, worth="mittel")))
         q = forecast([(t, 0.0 if t < 900 else -1500.0) for t in [*range(5, 900, 8), *range(2408, 3600, 8)]], 3600.0, 2100.0)
         self.assertEqual(q["worth"], "schlecht")
 

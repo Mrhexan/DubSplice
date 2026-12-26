@@ -20,7 +20,7 @@ def _other_film(job, hit, n, log):
         raise ff.Cancelled()
 
 
-def _tempo_by_picture(fpE, fpG, job, E_dur, G_raw, now):
+def _tempo_by_picture(fpE, fpG, job, E_dur, G_raw, now, hint=None):
     """Derselbe Film, und in welchem Tempo? Für Fassungen, deren Ton nichts Gemeinsames hat. Rückgabe: (Faktor, Treffer, geprüft) oder None."""
     E = A.norm_rows(VID.VideoTrack(fpE, job._ea_off, 1).coarse(int(E_dur * A.FPS), A.FPS, A.FRAME_T0))
     got = []
@@ -34,6 +34,10 @@ def _tempo_by_picture(fpE, fpG, job, E_dur, G_raw, now):
     hit, r, n = got[0]
     # 24 und 23,976 Bilder/s liegen so nah beieinander, dass beide ein wenig passen können
     rest = max((x[0] for x in got if abs(float(x[1] / r) - 1) > 0.002), default=0)
+    # … und welches von beiden stimmt, sagt die Bildrate der Dateien: Falsch gewählt liefe der Ton über den Film um sechs Sekunden davon
+    near = [x for x in got if hint and x[1] != 1 and abs(float(x[1] / r) - 1) <= 0.002 and abs(float(x[1]) / float(hint) - 1) < 0.0005]
+    if near and near[0][0] >= max(2, hit / 3):
+        r = near[0][1]
     return (r, hit, n) if hit >= 3 and hit >= 3 * rest and A.pair_verdict(hit, n) == "same" else None
 
 
@@ -95,6 +99,7 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
         verdict = A.pair_verdict(hit, n_)
         ff.dbg(f"[Gleicher Film?] {hit} von {n_} Stellen bestätigt: {verdict}")
         if verdict == "same":
+            job._same_film = True
             log("Schnelltest: Beide Dateien enthalten denselben Film.")
         elif getattr(job, "_vid_ok", False):
             by_eye = f"{'keine' if not hit else 'nur eine' if hit == 1 else f'nur {hit}'} von {n_} Stellen"      # das Bild entscheidet, sobald es gelesen ist
@@ -140,11 +145,12 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
                 return vE_, vG_, CEu_, CGu_
             if by_eye:
                 T.begin("vid", "Tempo wird am Bild geprüft")
-                seen = _tempo_by_picture(fpE, fpG, job, E_dur, G_dur / float(r), r)
+                seen = _tempo_by_picture(fpE, fpG, job, E_dur, G_dur / float(r), r, getattr(job, "_fps_hint", None))
                 if seen is None:
                     if verdict == "different":
                         _other_film(job, hit, n_, log)
                 else:
+                    job._same_film = True
                     log(f"Am Ton passen {by_eye} zusammen, am Bild {seen[1]} von {seen[2]}: Es ist derselbe Film.")
                     if seen[0] != r and job.tempo_auto:
                         r, tname = seen[0], next(n for c, n in A.TEMPO_CANDIDATES if c == seen[0]) + ", am Bild erkannt"
@@ -334,9 +340,17 @@ def forecast(points, E_dur, G_dur):
     return dict(orig=float(orig), extra=float(extra), cuts=cuts, seen=float(seen), share=float(share), worth=worth)
 
 
+VAGUE, UNSEEN = 0.45, 0.35      # unter diesem belegten Anteil ist die Prognose unsicher; so viel vom Rest kann im schlechten Fall im Original bleiben
+# Gemessen: „Ein himmlischer Teufel“, 28 % belegt, vorhergesagt 7 %, geworden sind es 25 %
+
+
 def forecast_text(f, other="der anzupassenden Fassung"):
     if f is None:
         return "Wie viel davon in der neuen Sprache läuft, lässt sich vorab nicht sagen: Beide Fassungen haben zu wenig gemeinsame Geräusche."
+    if f["seen"] < VAGUE:                              # für den größten Teil des Films fehlt der Beleg: keine genaue Zahl vortäuschen
+        lo, hi = 100 * f["share"], 100 * min(0.9, f["share"] + UNSEEN * (1 - f["seen"]))
+        return (f"Prognose unsicher: Zwischen {lo:.0f} und {5 * round(hi / 5):.0f} % bleiben im Original. Beide Fassungen haben nur in {100 * f['seen']:.0f} % des Films gemeinsame Geräusche, "
+                "den Rest muss das Bild zuordnen. Genau zeigt es sich erst beim Rechnen.")
     word = {"gut": "Das lohnt sich.", "mittel": "Das geht, einige Szenen bleiben aber im Original.", "schlecht": "Überlege dir das: Ein großer Teil bleibt im Original, der Ton wechselt oft."}[f["worth"]]
     return (f"Prognose: Etwa {ff.fmt_time(f['orig'], ms=False)} bleiben im Original ({100 * f['share']:.0f} %), {f['cuts']} Schnitte sind anders" +
             (f", {ff.fmt_time(f['extra'], ms=False)} gibt es nur in {other}" if f["extra"] >= 20 else "") + f". {word}")

@@ -80,6 +80,15 @@ class Bild(Fall):
         self.assertEqual(got[0], r)
         self.assertIsNone(_tempo_by_picture(self.fp(F), self.fp(scenes(11000, 9)), j, 600.0, 440.0, Fraction(1)))
 
+        # 24 → 25 und 23,976 → 25 passen beide ein wenig. Die Bildraten der Dateien entscheiden, sonst liefe der Ton über den Film um Sekunden davon
+        from unittest import mock
+        from dubsync import align as AL
+        hits = {c: n for c, n in ((Fraction(25025, 24000), 5), (Fraction(25, 24), 9))}
+        for hint, want in ((r, r), (Fraction(25, 24), Fraction(25, 24)), (None, Fraction(25, 24)), (Fraction(1), Fraction(25, 24))):
+            order = iter([Fraction(1)] + [c for c, _ in AL.A.TEMPO_CANDIDATES if c != 1])
+            with mock.patch.object(AL.A, "pair_score", side_effect=lambda *a, o=order: (hits.get(next(o), 0), 45)), mock.patch.object(AL.A, "pair_verdict", return_value="same"):
+                self.assertEqual(_tempo_by_picture(self.fp(F), pal, j, 600.0, 400.0, Fraction(1), hint)[0], want)
+
     def test_anderer_bildausschnitt(self):
         """Die andere Fassung ist seitlich beschnitten und hat helle Schrift im Bild. Aus sicheren Stellen gelernt, findet sich auch eine verschobene Szene."""
         from types import SimpleNamespace

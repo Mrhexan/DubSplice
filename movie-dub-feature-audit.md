@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (151) | 126 | 0 | 25 | – |
+| Teil M, als Nächstes (155) | 128 | 0 | 27 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 25 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 27 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -564,6 +564,10 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Laute Studio- und Verleih-Logos bei der Lautstärke nicht mitzählen | Implementiert | assemble.py _without_ends; Test: tests/test_dynamik.py | Idee eines Nutzers. Betrifft „So laut wie möglich“: Die ersten und letzten 90 s bestimmen nicht mehr, wie laut der Film wird, und werden selbst begrenzt | mittel |
 | Wiederholungen nach Werbeblöcken erkennen und überspringen, auch lange | Nicht implementiert | – | Vorschlag eines Nutzers. Als Testmaterial fehlt noch eine solche Aufnahme | hoch |
 | Tonhöhe bevorzugt in der Filmmitte vergleichen, Anfang und Ende sind oft vom Original geliehen | Nicht implementiert | – | Vorschlag eines Nutzers | mittel |
+| Nachfragen, bevor ein Film geschrieben wird, der zu großen Teilen im Original bleibt | Implementiert | pipeline.py, ab 20 % Originalton; Browser: Rückfrage | Nennt Minuten und Anteil und unterscheidet einen anderen Schnitt von einer falschen Datei | hoch |
+| Unsichere Prognose als Spanne zeigen | Implementiert | align.py forecast_text; Test: tests/test_sync.py | Wenn weniger als 45 % des Films gemeinsame Geräusche haben | hoch |
+| Fehlerbericht mit einem Klick neben der Fehlermeldung, ohne Filmnamen | Nicht implementiert | – | Zusammen mit dem Bericht aus einer einzelnen Stelle. Neu aufgenommen am 26.12.2026 | hoch |
+| Technische Fehler verständlich melden und sagen, wie es weitergeht | Nicht implementiert | – | Anlass: „WinError 206“ bei einem Nutzer. Neu aufgenommen am 26.12.2026 | mittel |
 
 ## Teil B: Bisheriger Katalog
 

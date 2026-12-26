@@ -509,10 +509,13 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         log("Achtung: " + msg_d)
     if (share > 0.2 or mf < 0.5) and not res.get("takes"):          # dort ist der Film an den Sätzen bestätigt
         res["plaus"] = True
-        msg = (f"Auffällig: {share * 100:.0f} % der neuen Spur wären Ton der Referenz ({RN(job)}), "
+        msg = (f"{ff.fmt_time(share * res['E_dur'], ms=False)} des Films ({share * 100:.0f} %) bleiben im Original ({RN(job)}).\n"
+               "Es ist derselbe Film, aber so viele Szenen sind anders geschnitten oder ließen sich nicht sicher zuordnen.") if getattr(job, "_same_film", False) else \
+              (f"Auffällig: {share * 100:.0f} % der neuen Spur wären Ton der Referenz ({RN(job)}), "
                f"nur {mf * 100:.0f} % der Abschnitte wurden in der anzupassenden Spur gefunden.\n"
                "Vielleicht ist die falsche Datei, Folge oder Tonspur gewählt.")
         warns.append(msg.replace("\n", " "))
+        log("Achtung: " + msg.replace("\n", " "))
         if ask is not None and not ask(msg + "\n\nTrotzdem fortfahren?"):
             raise ff.Cancelled()
 

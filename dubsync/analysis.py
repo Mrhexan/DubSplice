@@ -243,6 +243,11 @@ def detect_tempo(CE, CG, maxshift, log, hint=None):
                     break
     scores.sort(key=lambda s: -s[0])
     sc, r, name = scores[0]
+    # 24 und 23,976 Bilder/s lassen sich am Ton kaum trennen: Dann gilt, was die Bildraten der Dateien sagen
+    if hint_r is not None and r not in (1, hint_r) and abs(float(r / hint_r) - 1) <= 0.002:
+        same = next((s for s in scores if s[1] == hint_r), None)
+        if same and same[0] >= sc - 0.03:
+            sc, r, name = same
     base = next(s for s in scores if s[1] == 1)[0]
     if r != 1 and sc < base + 0.05:
         r, name = Fraction(1), "keine"
