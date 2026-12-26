@@ -496,8 +496,8 @@ const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "
 const NUMS = ["sample_rate", "xfade_ms", "maxshift_min", "speech_ext_s", "extra_gain_db", "min_insert_s"];
 // Gilt nur für den einen Film und wird nach dem Start geleert
 const ONCE = ["video_path", "mkv_title", "track_title", "subs_file", "subs_langs"];
-const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "clearer", "air", "de2_better", "film_folder", "checksum", "manifest", "trim", "gentle", "dub_subs", "subs_text", "azimuth",
-  "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "debug", "grade"];
+const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "clearer", "air", "de2_better", "film_folder", "checksum", "manifest", "media_files", "trim", "gentle", "dub_subs", "subs_text", "azimuth",
+  "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "debug", "grade", "keep_better"];
 for (const [id, which] of [["hear-before", "vorher"], ["hear-after", "nachher"]]) $(id).addEventListener("click", async ev => {
   const b = ev.currentTarget;
   $("form-error").textContent = "";
@@ -1975,12 +1975,13 @@ for (const [id, t] of Object.entries({
   air: "Für Bänder, auf denen oben nur noch Rauschen ist. Nur wo niemand spricht und beide Spuren dieselbe Musik und dieselben Geräusche haben.", clearer: "Hebt Sprachverständlichkeit und Höhen an, gemessen am Klang des Originals an denselben Stellen.", declip: "Rekonstruiert Spitzen, die beim Aufnehmen abgeschnitten wurden.", de2_better: "Ersetzt Stellen ab 30 Sekunden, wenn die zweite Fassung dort deutlich besser klingt.",
   dynamics: "Macht Sätze lauter, die deutlich leiser sind als die übrigen.", restore: "Mindert Rauschen, Brummen und Knackser. Vorher anhören lohnt sich.",
   boost: "Ändert die Lautstärke der ganzen neuen Spur. Seltene Spitzen fängt ein Limiter ab.", trim: "Entfernt zum Beispiel Trailer vor dem Film. Es wird nichts neu kodiert.",
-  channel_map: "Gilt nur für diesen Film.", manifest: "Eine JSON-Datei mit Quellen, Einstellungen, jedem Stück der Spur und allen Änderungen. Ohne Ordnernamen.",
+  channel_map: "Gilt nur für diesen Film.", media_files: "Damit zeigen Kodi, Jellyfin, Emby und Plex sofort den richtigen Titel und das richtige Bild. Plakate kommen von TMDB, wenn du sie eingeschaltet hast.", manifest: "Eine JSON-Datei mit Quellen, Einstellungen, jedem Stück der Spur und allen Änderungen. Ohne Ordnernamen.",
   checksum: "Damit lässt sich später prüfen, ob die Datei noch unverändert ist.", film_folder: "Legt im Zielordner einen Unterordner mit Titel und Jahr an.",
   container: "MP4 nimmt nicht alles auf, zum Beispiel keine Bild-Untertitel.", review: "Hält vor dem Schreiben an und zeigt Stellen, bei denen DubSplice unsicher ist.",
   no_cuts: "Gleicht nur Tempo und Beginn an, setzt nichts ein und ist etwa dreimal so schnell. Bei Videobändern liegt der Ton dafür bis zu einer Zehntelsekunde daneben. Fehlt irgendwo eine Szene, läuft er danach versetzt.", min_insert_s: "Dort läuft die anzupassende Fassung weiter. 0 behält alle.",
+  keep_better: "Liegt am Zielort schon eine Fassung aus denselben Dateien, benotet DubSplice beide und behält die bessere. Eigene Entscheidungen in der Kontrolle gehen vor.",
   grade: "Dauert etwa eine Minute. Die Note steht danach bei den fertigen Filmen.",
-  keep_pitch: "Sonst wird sie beim Angleichen des Tempos mitkorrigiert.", err_mode: "Nur bei TV-Aufnahmen.", whisper_model: "Größere Modelle hören genauer, brauchen aber deutlich länger und werden beim ersten Mal geladen.",
+  keep_pitch: "Aus: Stimmen und Musik werden zusammen tiefer, richtig für Kino-Synchros. An: für Video-Synchros, die auf schnelleres PAL-Material gesprochen wurden, sonst klingen die Stimmen zu tief. Im Zweifel 30 Sekunden mit einer bekannten Stimme testen.", err_mode: "Nur bei TV-Aufnahmen.", whisper_model: "Größere Modelle hören genauer, brauchen aber deutlich länger und werden beim ersten Mal geladen.",
   subs_text: "Für übernommene Untertitel von DVD und Blu-ray. Die Texterkennung verliest sich selten.",
   video_path: "Sie muss genauso lang sein wie die Referenz.", dub_subs: "Mit Spracherkennung, dauert einige Minuten und enthält Hörfehler.", azimuth: "Für Bandaufnahmen: links und rechts werden zeitgleich.",
   maxshift_min: "So weit darf eine Szene in der anderen Fassung verschoben sein.", debug: "Hilft bei der Fehlersuche. Enthält Datei- und Ordnernamen.",

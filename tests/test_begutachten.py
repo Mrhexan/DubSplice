@@ -244,8 +244,12 @@ class Pruefsatz(Daten):
         with open(PS.members()[0]["project"], "w", encoding="utf-8") as f:
             json.dump(d, f)
         with mock.patch.object(PS, "stamp", return_value="neu"):
-            x = PS.check(PS.due())
+            x = PS.check(PS.due())                                       # anders, aber die gespeicherte Liste liegt daneben und die neue richtig
             self.assertIsNone(PS.due())
+        self.assertFalse(PS.bad(x))
+        self.assertIn("aber besser", PS.tell(x))
+        with mock.patch.object(PS, "stamp", return_value="neuer"), mock.patch.object(PS.GO, "_fits", return_value=(0.5, 0.4)):
+            x = PS.check(PS.due())
         self.assertTrue(PS.bad(x))
         self.assertIn("schlechter als am Anfang", PS.tell(x))
         self.assertTrue(WA._proof()["items"][0]["bad"])

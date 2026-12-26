@@ -47,6 +47,7 @@ class Job:
     carry: str = ""              # Projekt mit anderer Referenz, dessen eigene Änderungen übernommen werden
     subs_text: bool = False      # übernommene Bild-Untertitel zusätzlich als Text (Texterkennung)
     dub_subs: bool = False       # Untertitel aus der anzupassenden Spur selbst mitschreiben (Spracherkennung)
+    media_files: bool = False    # NFO-Datei und Plakat für Kodi, Jellyfin, Emby und Plex dazulegen (mediafiles.py)
     manifest: bool = False       # Herkunft und Änderungen als JSON neben die fertige Datei schreiben (manifest.py)
     channel_map: str = ""        # Kanäle der anzupassenden Spur umsortieren: je Zielkanal die Nummer des Quellkanals ab 0, z. B. "1,0"
     video_path: str = ""         # "" = englische Quelle
@@ -93,6 +94,7 @@ class Job:
     previews: bool = True
     xfade_ms: float = 20.0
     maxshift_min: float = 15.0
+    keep_better: bool = True      # liegt dort schon eine besser benotete Fassung aus denselben Quellen, bleibt sie
     grade: bool = True            # fertigen Film mit dem Dub Doctor prüfen und benoten
     clip: tuple = ()              # nur einen Testclip rechnen: (Beginn in s oder -1, Länge in s), siehe clip.py
 

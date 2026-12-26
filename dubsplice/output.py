@@ -228,7 +228,7 @@ def copy_packets(path, a_rel, codec, d, dur, room, out):
     vor dem Film beginnen. Rückgabe: Beginn des ersten Pakets auf der Zeitachse des Films (s, unter eine Paketlänge) oder None."""
     whole = out + ".ganz." + COPY_CODECS[codec]
     try:
-        for cmd in ([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-i", path, "-map", f"0:a:{a_rel}", "-c", "copy", "-f", COPY_CODECS[codec], whole], None):
+        for cmd in ([ff.FFMPEG, "-v", "error", "-nostdin", "-y", *ff.inp(path), "-map", f"0:a:{a_rel}", "-c", "copy", "-f", COPY_CODECS[codec], whole], None):
             if cmd is None:
                 r = subprocess.run([ff.FFPROBE, "-v", "error", "-select_streams", "a:0", "-read_intervals", "%+#3", "-show_entries",
                                     "frame=nb_samples:stream=sample_rate", "-of", "json", whole], capture_output=True, text=True, check=True, **ff._POPEN_KW)
@@ -271,7 +271,7 @@ def mux_mkv(video_info, audios, offset, out_path, plan, subs=(), chapters_path=N
         # Videodatei, wartet es dort auf den nächsten Untertitel und schreibt die neue Tonspur als
         # Block weit hinten in die Datei – Player bleiben dann hängen (Fehler bis 1.9.1).
         side = out_path[:-4] + ".untertitel.mks"
-        xc = [ff.FFMPEG, "-v", "error", "-y", "-i", vp, "-map", "0:s", "-c", "copy"]
+        xc = [ff.FFMPEG, "-v", "error", "-y", *ff.inp(vp), "-map", "0:s", "-c", "copy"]
         if any(s["codec"] == "mov_text" for s in video_info["subs"]):
             xc += ["-c:s", "srt"]  # MP4-Untertitel können nicht 1:1 ins MKV
         xc += ["-default_mode", "infer_no_subs", "-f", "matroska", side]
@@ -423,7 +423,7 @@ def only_langs(plan, video_info, langs):
 
 def _mux(video_info, audios, offset, out_path, plan, subs, chapters_path, P, side, meta=None, leads={}):
     # AVI (DivX/Xvid mit B-Bildern) hat Bilder ohne Zeitstempel – die nimmt das MKV-Format nicht an
-    cmd = [ff.FFMPEG, "-v", "error", "-y", "-fflags", "+genpts", "-i", video_info["path"]]
+    cmd = [ff.FFMPEG, "-v", "error", "-y", "-fflags", "+genpts", *ff.inp(video_info["path"])]
     n_in = 1
     a0 = n_in
     for k, (pth, _, _) in enumerate(audios):

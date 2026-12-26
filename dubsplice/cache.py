@@ -30,6 +30,8 @@ def sign(path):
 
 
 def _file(path, what):
+    if len(ff.inp(path)) > 2:                    # kaputtes Verzeichnis: Was vor dieser Erkennung gemessen wurde, reicht nur bis zum Abbruch
+        what += "-ganz"
     return os.path.join(folder(), f"{sign(path)}.{what}.npz")
 
 

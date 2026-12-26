@@ -472,6 +472,21 @@ class Browser(Fall):
         self.assertEqual(self.ask("config", **{"X-DubSplice": "falsch"})[0], 403)
         self.assertEqual(self.ask("config", Host="boese.example")[0], 403)
 
+    def test_avi_mit_kaputtem_verzeichnis(self):
+        """Hört das Durchlesen vorzeitig auf, wird der erweiterte Teil des Verzeichnisses übergangen. Gesunde Dateien und andere Formate bleiben, wie sie sind."""
+        from dubsplice import ff
+        for n in ("krank.avi", "gesund.avi", "kurz.avi", "film.mkv"):
+            with open(self.path(n), "wb") as f:
+                f.write(n.encode())
+        reach = {"krank.avi": (1212.0, 5681.0), "gesund.avi": (5684.0, 5684.0), "kurz.avi": (3000.0, 3000.0)}         # die dritte ist wirklich abgeschnitten
+        with mock.patch.object(ff, "probe", return_value=dict(duration=5685.0)), mock.patch.object(ff, "_reaches", side_effect=lambda p, *o: reach[os.path.basename(p)][bool(o)]) as r:
+            self.assertEqual(ff.inp(self.path("krank.avi")), ["-use_odml", "0", "-i", self.path("krank.avi")])
+            n = r.call_count
+            ff.inp(self.path("krank.avi"))
+            self.assertEqual(r.call_count, n)                           # nur einmal geprüft
+            for x in ("gesund.avi", "kurz.avi", "film.mkv", "fehlt.avi"):
+                self.assertEqual(ff.inp(self.path(x)), ["-i", self.path(x)])
+
     def test_einstellungsordner_zieht_um(self):
         """Der Ordner hieß früher anders. Er wird mit allem umbenannt; geht das nicht, wird dort weitergearbeitet."""
         from dubsplice import branding as B

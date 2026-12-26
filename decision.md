@@ -555,6 +555,19 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Folge:** Änderungen aus dem ursprünglichen Projekt lassen sich nicht mehr mit einem Befehl übernehmen, nur noch von Hand. Der Ordner `dubsync` enthält nur noch eine Kopie der Neuigkeiten: Die ersten Beta-Fassungen fragen dort nach neuen Versionen.
 - **Bleibt:** Nennung und Verweis auf DubSync von xXMoMoHXx, dazu die alten Einträge der Versionsgeschichte.
 
+### 93. Nach dem Zuordnen noch einmal messen
+26.12.2026
+- **Lage:** Bei einem schwierigen Film lag der Ton an 16 Stellen daneben, und an sieben Stellen lief Originalton, obwohl es dort deutschen Dialog gab.
+- **Entscheidung:** Steht die Schnittliste, wird der ganze Film mit einem zweiten Verfahren geprüft: Klangänderungen in zwanzig Frequenzbändern statt des Tonsignals. Umgelegt wird nur, was dort sehr eindeutig ist und was die Feinmessung am Tonsignal bestätigt.
+- **Geprüft:** An zehn fertigen Filmen findet es höchstens neun Stellen je Film, meist um 0,1 bis 0,3 s. Was der Nutzer selbst festgelegt hat, bleibt.
+
+### 94. Verbesserungen müssen allen Filmen nützen
+26.12.2026
+- **Lage:** Viele Verbesserungen entstehen an einem einzelnen schwierigen Film. Sie können andere, schon gute Filme verschlechtern.
+- **Entscheidung für die Entwicklung:** Änderungen an Zuordnung, Schnitt oder Klang werden an einem breiten Prüfsatz verglichen, bevor sie hineinkommen. Wird ein Film klar schlechter, bleibt die Änderung draußen.
+- **Entscheidung im Programm:** Liegt am Zielort schon eine Fassung aus denselben Quellen, wird sie nicht überschrieben, sondern mit der neuen verglichen. Die bessere bleibt. Eigene Entscheidungen in der Kontrolle gehen jeder Note vor.
+- **Prüfsatz:** Anders heißt nicht schlechter. Weicht eine Schnittliste ab, entscheidet, welche besser zu den gemeinsamen Geräuschen passt.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

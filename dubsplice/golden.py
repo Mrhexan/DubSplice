@@ -93,7 +93,22 @@ def redo(path, progress=None):
             if not os.path.exists(q):
                 raise RuntimeError(f"Die Quelle {os.path.basename(q)} liegt nicht mehr dort.")
         segs, plan, spans = analyse(job, progress=progress)
-    return dict(got=compare(data["segs"], segs, data["E_dur"], () if data.get("patched") else spans), segs=segs, plan=plan)
+    r = compare(data["segs"], segs, data["E_dur"], () if data.get("patched") else spans)
+    fit = _fits(job, data, segs) if r["share"] < 0.999 and not spans and not data.get("patched") else None        # bei reparierten Bändern zählen die Zeiten verschieden
+    return dict(got=r, segs=segs, plan=plan, fit=fit)
+
+
+def _fits(job, data, segs):
+    """(Güte der gespeicherten, Güte der neuen Schnittliste) an den gemeinsamen Geräuschen, oder None. Anders heißt nicht schlechter."""
+    from fractions import Fraction
+    from . import refine as RF, remeasure as RM
+    try:
+        ea, da = ff.probe(job.en_path)["audio"][job.en_track], ff.probe(job.de_path)["audio"][job.de_track]
+        sound = (ff.read_all_mono(job.en_path, ea["rel"], RM.SR, RF.en_pre(job)), ff.read_all_mono(job.de_path, da["rel"], RM.SR, RF.de_pre(job, Fraction(*data["ratio"]), da)))
+        return tuple(round(x, 5) for x in RM.score((data["segs"], segs), sound))
+    except (OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError) as e:
+        ff.dbg(f"[Nachrechnen] Güte nicht messbar: {e}")
+        return None
 
 
 def run(place, say=lambda t: None):

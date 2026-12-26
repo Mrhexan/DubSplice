@@ -1,6 +1,7 @@
 """Prüfsatz: ausgewählte fertige Filme, die nach jeder Änderung am Zuordnen nachgerechnet werden. Fällt einer zurück, meldet DubSplice das.
 
-Verglichen wird mit dem ersten Lauf, nicht mit 100 %: In der Projektdatei können Korrekturen von Hand stecken, die keine Berechnung findet."""
+Verglichen wird mit dem ersten Lauf, nicht mit 100 %: In der Projektdatei können Korrekturen von Hand stecken, die keine Berechnung findet.
+Anders heißt nicht schlechter: Weicht die Schnittliste ab, entscheiden die gemeinsamen Geräusche, welche besser passt."""
 import hashlib
 import os
 import sys
@@ -10,9 +11,10 @@ from . import ff, golden as GO, projectfile as PF, store as ST
 from .version import VERSION
 
 FILE = "pruefsatz.json"
-WORSE = 0.5                     # Prozentpunkte: ab hier gilt ein Film als schlechter
+WORSE = 0.5                     # Prozentpunkte: ab hier ist ein Film anders als am Anfang
+FIT = 0.985                     # so viel der bisherigen Güte muss eine andere Schnittliste mindestens haben
 MOST = 30
-PARTS = ("align", "analysis", "anchor", "assemble", "checks", "control", "cutlist", "edits", "ff", "jobs", "losses", "meaning", "pipeline", "refine", "takes", "track", "transitions", "video")
+PARTS = ("align", "analysis", "anchor", "assemble", "checks", "control", "cutlist", "edits", "ff", "jobs", "losses", "meaning", "pipeline", "refine", "remeasure", "takes", "track", "transitions", "video")
 
 
 def stamp():
@@ -76,6 +78,8 @@ def tell(x):
         return f"{x['name']}: nicht nachgerechnet, {x['miss']}"
     if x.get("share") is None:
         return f"{x['name']}: noch nicht nachgerechnet"
+    if other(x) and not bad(x):
+        return f"{x['name']}: anders geschnitten als am Anfang ({_pc(x['share'])} % gleich), aber " + ("besser" if x["fit"][1] > x["fit"][0] / FIT else "ebenso gut")
     if bad(x):
         return f"{x['name']}: schlechter als am Anfang, {_pc(x['share'])} statt {_pc(x['first'])} % gleich" + (f", anders bei {x['where']}" if x.get("where") else "")
     return f"{x['name']}: in Ordnung, {_pc(x['share'])} % gleich"
@@ -85,16 +89,21 @@ def _pc(v):
     return f"{v:.1f}".replace(".", ",")
 
 
-def bad(x):
+def other(x):
     return x.get("share") is not None and not x.get("miss") and x["share"] < x["first"] - WORSE
+
+
+def bad(x):
+    return other(x) and not (x.get("fit") and x["fit"][1] >= FIT * x["fit"][0])
 
 
 def check(x, progress=None):
     """Einen Film nachrechnen und das Ergebnis merken. Rückgabe: der neue Eintrag"""
     new = dict(x, time=time.time(), stamp=stamp())
     try:
-        r = GO.redo(x["project"], (lambda d: progress(d["overall"], d.get("step") or "")) if progress else None)["got"]
-        new.update(share=round(100 * r["share"], 2), where=", ".join(ff.fmt_time(a, ms=False) for a, _, _ in r["places"][:6]))
+        d = GO.redo(x["project"], (lambda d: progress(d["overall"], d.get("step") or "")) if progress else None)
+        r = d["got"]
+        new.update(share=round(100 * r["share"], 2), fit=d.get("fit"), where=", ".join(ff.fmt_time(a, ms=False) for a, _, _ in r["places"][:6]))
         new.setdefault("first", new["share"])
         new.pop("miss", None)
     except (RuntimeError, ValueError, KeyError, OSError, TypeError) as e:

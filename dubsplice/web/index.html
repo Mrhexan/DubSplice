@@ -87,8 +87,8 @@
 <label class="f x">Kurze Einfügungen der Referenz weglassen, unter (Sekunden)<input type="number" id="min_insert_s" min="0" max="30" step="0.5"></label>
 </section>
 <section class="fg" aria-labelledby="g-check-3"><h3 id="g-check-3">Tempo und Versatz</h3>
-<label class="f x">Tempo erkennen und angleichen (PAL und andere)<input type="checkbox" id="tempo_auto"></label>
-<label class="f x sub" data-needs="tempo_auto">Dabei die Tonhöhe lassen, wie sie ist<input type="checkbox" id="keep_pitch"></label>
+<label class="f">Tempo erkennen und angleichen (PAL und andere)<input type="checkbox" id="tempo_auto"></label>
+<label class="f sub" data-needs="tempo_auto">Dabei die Tonhöhe lassen, wie sie ist<input type="checkbox" id="keep_pitch"></label>
 <label class="f x">Ganze Spur verschieben (ms)<input type="number" id="shift_ms" min="-2000" max="2000" step="10" value="0"></label>
 </section>
 <section class="fg" aria-labelledby="g-check-4"><h3 id="g-check-4">Empfangsfehler</h3>
@@ -99,6 +99,7 @@
 <label class="f">Vor dem Schreiben unsichere Stellen zeigen<input type="checkbox" id="review"></label>
 <label class="f">Dialoge und eingefügte Stellen einzeln nachprüfen<input type="checkbox" id="dialog_check"></label>
 <label class="f x">Fertigen Film mit dem Dub Doctor benoten<input type="checkbox" id="grade"></label>
+<label class="f x sub" data-needs="grade">Bisherige Fassung behalten, wenn sie besser ist<input type="checkbox" id="keep_better"></label>
 </section>
 </div>
 <div class="fs" role="tabpanel" id="p-sound" aria-labelledby="tab-sound" data-title="Ton" hidden>
@@ -197,6 +198,7 @@
 </section>
 <section class="fg" aria-labelledby="g-file-3"><h3 id="g-file-3">Dazu speichern</h3>
 <label class="f x">Bericht mit Hörproben der Übergänge<input type="checkbox" id="previews"></label>
+<label class="f">NFO und Plakat für Medienserver<input type="checkbox" id="media_files"></label>
 <label class="f x">Prüfsumme (SHA-256) dazu schreiben<input type="checkbox" id="checksum"></label>
 <label class="f x">Protokoll zur Herkunft (Manifest) dazu schreiben<input type="checkbox" id="manifest"></label>
 <label class="f x">Ausführliches Protokoll als Datei speichern<input type="checkbox" id="debug"></label>

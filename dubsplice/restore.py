@@ -74,7 +74,7 @@ def denoise(x, sr, level):
 def _decode(path, rel, sr, ch, pre=(), start=None, length=None):
     cut = (["-ss", f"{start:.3f}"] if start else []) + (["-t", f"{length:.3f}"] if length else [])
     p, r = ff.cached_audio(path, rel)
-    return [ff.FFMPEG, "-v", "error", "-nostdin", *cut, "-i", p, "-map", f"0:a:{r}", "-vn", "-sn", "-dn", "-af",
+    return [ff.FFMPEG, "-v", "error", "-nostdin", *cut, *(["-i", p] if cut else ff.inp(p)), "-map", f"0:a:{r}", "-vn", "-sn", "-dn", "-af",
             ",".join([*pre, CLICKS]), "-ar", str(sr), "-ac", str(ch), "-f", "f32le", "pipe:1"]
 
 
@@ -83,7 +83,7 @@ def declip(path, rel, info, out, pre=(), progress=None):
     Rückgabe: Sekunden, die bearbeitet wurden."""
     sr, ch = info["sample_rate"], info["channels"]
     p, r = ff.cached_audio(path, rel)
-    src = ff.PCMStream([ff.FFMPEG, "-v", "error", "-nostdin", "-i", p, "-map", f"0:a:{r}", "-vn", "-sn", "-dn", *(["-af", ",".join(pre)] if pre else []),
+    src = ff.PCMStream([ff.FFMPEG, "-v", "error", "-nostdin", *ff.inp(p), "-map", f"0:a:{r}", "-vn", "-sn", "-dn", *(["-af", ",".join(pre)] if pre else []),
                         "-ar", str(sr), "-ac", str(ch), "-f", "f32le", "pipe:1"], ch, sr)
     w = subprocess.Popen([ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", str(ch), "-i", "pipe:0", "-c:a", "pcm_f32le", out],
                          stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)

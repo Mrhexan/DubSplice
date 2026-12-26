@@ -86,7 +86,7 @@ def fingerprints(path, info, progress=None, hw=True):
     flt += [f"scale={W}:{H}:flags=area", "format=gray"]
     # -skip_loop_filter: Glättungsstufe des Dekoders auslassen (schneller; für die winzigen Fingerabdrücke egal)
     cmd = [ff.FFMPEG, "-v", "error", "-nostdin"] + (["-hwaccel", "auto"] if hw else []) + \
-          ["-skip_loop_filter", "all", "-i", path, "-map", f"0:V:{v['rel']}", "-an", "-sn", "-dn", "-vf", ",".join(flt),
+          ["-skip_loop_filter", "all", *ff.inp(path), "-map", f"0:V:{v['rel']}", "-an", "-sn", "-dn", "-vf", ",".join(flt),
            "-f", "rawvideo", "pipe:1"]
     ff.dbg(f"[Bild] {ff.cmd_str(cmd)}")
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **ff._POPEN_KW)

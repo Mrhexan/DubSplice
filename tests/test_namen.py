@@ -213,6 +213,30 @@ class Namen(Fall):
         with self.assertRaises(ValueError):
             PO.check_links([["X", "https://a.de/{titel}"]] * 9)
 
+    def test_dateien_fuer_medienserver(self):
+        """NFO mit Titel und Nummern, Plakat daneben. Fremde Dateien bleiben, und ohne sicheren Film entsteht nichts."""
+        from xml.etree import ElementTree as X
+        from dubsplice import mediafiles as MD, poster as PO
+        film, src = self.path("Das Tal (1990)", "Das Tal (1990).mkv"), self.path("quelle.mkv")
+        os.makedirs(os.path.dirname(film))
+        for p in (film, src):
+            with open(p, "wb") as f:
+                f.write(b"x")
+        with mock.patch.object(TT, "best", return_value=None):
+            self.assertEqual(MD.write(film, (src,), 5400), [])
+        TT.remember(N.Candidate("TMDB", "Das Tal & der Berg", 1990, "movie", 1, {"IMDB": "tt0000001", "TMDB": "movie/7"}, "", dict(mins=89.6)), src)
+        with mock.patch.object(PO, "picture", return_value=b"\xff\xd8bild"):
+            got = MD.write(film, (src,), 5400, own_folder=True)
+        self.assertEqual([os.path.basename(p) for p in got], ["movie.nfo", "poster.jpg"])
+        r = X.parse(got[0]).getroot()
+        self.assertEqual((r.tag, r.findtext("title"), r.findtext("year"), r.findtext("runtime")), ("movie", "Das Tal & der Berg", "1990", "90"))
+        self.assertEqual({u.get("type"): u.text for u in r.findall("uniqueid")}, {"imdb": "tt0000001", "tmdb": "7"})
+        with open(got[0], "w", encoding="utf-8") as f:
+            f.write("<movie><title>Von Hand</title></movie>")
+        with mock.patch.object(PO, "picture", return_value=b"neu"):
+            self.assertEqual(MD.write(film, (src,), 5400, own_folder=True), [])           # von Hand geschrieben und schon da: bleibt
+            self.assertEqual([os.path.basename(p) for p in MD.write(film, (src,), 5400)], ["Das Tal (1990).nfo", "Das Tal (1990)-poster.jpg"])
+
     def test_einmal_erkannt(self):
         """Steht fest, welcher Film eine Datei ist, wird nicht noch einmal gesucht, auch nicht nach dem Verschieben. Was der Nutzer wählt, gilt."""
         a, b = self.path("a.mkv"), self.path("b.avi")

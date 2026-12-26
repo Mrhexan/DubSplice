@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (211) | 159 | 0 | 52 | – |
+| Teil M, als Nächstes (216) | 167 | 0 | 49 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 52 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 49 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -613,17 +613,22 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Einstellungen eines Films nach Thema gliedern, mit Zwischentiteln | Implementiert | web/index.html .fg | Abgleich, Ton, Sprache und Untertitel, Spuren, Datei. Abhängiges erscheint erst, wenn es gebraucht wird | – |
 | Fassungen desselben Films als Tabelle vergleichen | Implementiert | web/app.js versionCard, drawVersus | Länge, Bild, Ton, Größe, das Beste hervorgehoben. Zwei fertige Fassungen als Zeitleiste A gegen B | – |
 | Laufende Nebenarbeiten nach dem Neuladen wieder anzeigen | Implementiert | web/app.js sideResume, SIDE_AT | Fortschritt in der Kopfzeile, Klick führt zur Stelle | – |
-| Vor dem Rechnen warnen, wenn beide Fassungen anders gedreht oder geschnitten sind | Nicht implementiert | – | Kaum gemeinsame Aufnahmen: Dann passt der Ton nie, egal wie gut gerechnet wird | Hoch |
+| Vor dem Rechnen warnen, wenn beide Fassungen anders gedreht oder geschnitten sind | Implementiert | checks.py other_takes; tests/test_diagnose.py | Geprüft wird nach dem Zuordnen, vor dem Schreiben. An 21 Filmen: zwei Warnungen, beide richtig | Hoch |
 | Bekannte Fassungen eines Films mit Laufzeit zeigen und die eigene Datei zuordnen | Nicht implementiert | – | Eine freie Quelle dafür muss erst gefunden werden | Mittel |
-| Link zur Deutschen Synchronkartei | Nicht implementiert | – | Sprecher und mehrere Synchronfassungen | Mittel |
+| Link zur Deutschen Synchronkartei | Implementiert | poster.py pages | Suche nach dem Titel | Mittel |
 | Links zu Blu-ray- und DVD-Datenbanken | Nicht implementiert | – | Welche Veröffentlichung hat deutschen Ton oder ein besseres Bild? | Mittel |
-| Eigene Links mit Platzhalter für Titel, Jahr und IMDb-Nummer | Nicht implementiert | – | Neue Seiten ohne neues Programm | Hoch |
+| Eigene Links mit Platzhalter für Titel, Jahr und IMDb-Nummer | Implementiert | poster.py check_links; webapp.py _links | Bis zu acht, in den Einstellungen | Hoch |
 | Kurzinfos von TMDB auf der Filmkarte | Nicht implementiert | – | Regie, Darsteller, Genre und Inhalt beim Aufklappen | Mittel |
 | Plakat selbst wählen | Nicht implementiert | – | Klick aufs Cover zeigt alle Plakate | Mittel |
 | Fertige Filme und Sammlung nach Genre oder Jahrzehnt ordnen | Nicht implementiert | – | Braucht die Kurzinfos von TMDB | Niedrig |
-| NFO-Datei und Plakat für Kodi, Jellyfin und Plex neben den Film legen | Nicht implementiert | – | Medienserver zeigen sofort Titel und Bild | Hoch |
+| NFO-Datei und Plakat für Kodi, Jellyfin und Plex neben den Film legen | Implementiert | mediafiles.py; tests/test_namen.py | Was schon daneben liegt und nicht von DubSplice stammt, bleibt | Hoch |
 | Einrichtungs-Assistent beim ersten Start | Nicht implementiert | – | Fünf Schritte: Sprache, fehlende Teile, Ordner, Filmdaten, Beispiel. Jederzeit unter Einstellungen wiederholbar | Hoch |
 | Bild nach dem deutschen Schnitt neu zusammensetzen, wo dieselbe Aufnahme in besserer Qualität vorliegt | Nicht implementiert | – | Für Filme mit zwei gedrehten Fassungen | Mittel |
+| Nachmessen, wenn die Schnittliste steht: falsch gelegte Stellen umlegen, unnötigen Originalton zurückholen | Implementiert | remeasure.py; tests/test_nachmessen.py | Zwei unabhängige Messungen müssen übereinstimmen. An einem schwierigen Film stieg die Synchronität von 60 auf 96 Punkte, gut eine Minute Originalton entfiel | Hoch |
+| Beim Neuberechnen nie schlechter werden: bisherige und neue Fassung benoten, die bessere behalten | Implementiert | better.py; tests/test_besser.py | Beide werden mit demselben Stand des Dub Doctors benotet. Der verworfene Schnittplan bleibt abrufbar | Hoch |
+| Prüfsatz unterscheidet „anders“ von „schlechter“ | Implementiert | golden.py _fits; proofset.py; remeasure.py score | Weicht die Schnittliste ab, entscheiden die gemeinsamen Geräusche | Hoch |
+| Alte AVI-Dateien mit kaputtem Verzeichnis ganz lesen | Implementiert | ff.py inp; tests/test_kleinteile.py | Beim Durchlesen hörte Ton und Bild nach 20 Minuten auf, obwohl die Datei vollständig war | Hoch |
+| Kino- und Video-Synchro an der Stimmlage unterscheiden und die Tonhöhe danach vorschlagen | Nicht implementiert | – | Heute entscheidet der Schalter „Dabei die Tonhöhe lassen, wie sie ist“. Die Musik allein verrät den Unterschied nicht | Mittel |
 
 ## Teil B: Bisheriger Katalog
 

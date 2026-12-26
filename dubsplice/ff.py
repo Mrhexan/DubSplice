@@ -4,6 +4,7 @@ import functools
 import gc
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -448,6 +449,40 @@ def cached_audio(path, a_rel):
     return path, a_rel
 
 
+_INDEX, _INDEX_LOCK = {}, threading.Lock()
+
+
+def _reaches(path, *opts):
+    """Bis zu welcher Sekunde kommt man, wenn man die Datei von vorn bis hinten liest? Nur auspacken, nichts dekodieren"""
+    p = subprocess.run([FFMPEG, "-v", "error", "-nostdin", *opts, "-i", path, "-map", "0:a:0?", "-map", "0:V:0?", "-c", "copy", "-f", "null", "-progress", "pipe:1", "-"], capture_output=True, text=True, errors="replace", check=False, **_POPEN_KW)
+    got = re.findall(r"out_time_us=(\d+)", p.stdout)
+    return int(got[-1]) / 1e6 if got else 0.0
+
+
+def inp(path):
+    """Eingabe für ffmpeg, wenn eine Datei ganz durchgelesen wird. Alte AVI-Dateien haben manchmal ein kaputtes Verzeichnis: Springen geht, aber beim Durchlesen
+    hört der Ton nach einigen Minuten auf. Ohne den erweiterten Teil des Verzeichnisses kommt dann alles."""
+    path = str(path)
+    if not path.lower().endswith((".avi", ".divx")):
+        return ["-i", path]
+    try:
+        st = os.stat(path)
+        key = (path, st.st_size, int(st.st_mtime))
+    except OSError:
+        return ["-i", path]
+    with _INDEX_LOCK:
+        if key not in _INDEX:
+            _INDEX[key] = ()
+            try:
+                dur, got = probe(path)["duration"], _reaches(path)
+                if got < 0.95 * dur - 5 and _reaches(path, "-use_odml", "0") > got + 30:
+                    _INDEX[key] = ("-use_odml", "0")
+                    dbg(f"[Lesen] {os.path.basename(path)}: Das Verzeichnis der AVI ist kaputt, das Lesen endete bei {got:.0f} von {dur:.0f} s. Es wird jetzt übergangen.")
+            except (RuntimeError, OSError, ValueError, KeyError):
+                pass
+    return [*_INDEX[key], "-i", path]
+
+
 def decode_cmd(path, a_rel, sr, layout=None, mono=False, pre_filters=(), copy_to=None):
     """ffmpeg-Befehl zum Dekodieren. copy_to: im selben Durchgang die Tonspur unverändert in diese
     (kleine) Datei kopieren – danach liest DubSplice nur noch die Kopie."""
@@ -469,7 +504,7 @@ def decode_cmd(path, a_rel, sr, layout=None, mono=False, pre_filters=(), copy_to
         filters.append(f"aformat=sample_fmts=flt:channel_layouts={layout}")
     else:
         filters.append("aformat=sample_fmts=flt")
-    cmd = [FFMPEG, "-v", "error", "-nostdin", "-i", path]
+    cmd = [FFMPEG, "-v", "error", "-nostdin", *inp(path)]
     if copy_to is not None:
         cmd += ["-y", "-map", f"0:a:{a_rel}", "-vn", "-sn", "-dn", "-c:a", "copy", *(["-bsf:a", "aac_adtstoasc"] if adts else []), "-f", "matroska", copy_to]
     return cmd + ["-map", f"0:a:{a_rel}", "-vn", "-sn", "-dn", "-af", ",".join(filters), "-f", "f32le", "pipe:1"]
@@ -485,7 +520,7 @@ def prepare(path, a_rel, pre_filters, sr, out):
         if shutil.disk_usage(os.path.dirname(out)).free < 6e9:
             return
         src, rel = cached_audio(path, a_rel)
-        run([FFMPEG, "-v", "error", "-nostdin", "-y", "-i", src, "-map", f"0:a:{rel}", "-vn", "-sn", "-dn", "-af", ",".join(gap_filter(path, a_rel, pre) + pre + [resample_filter(sr), "volume=0.5:precision=double", "aformat=sample_fmts=s32"]),
+        run([FFMPEG, "-v", "error", "-nostdin", "-y", *inp(src), "-map", f"0:a:{rel}", "-vn", "-sn", "-dn", "-af", ",".join(gap_filter(path, a_rel, pre) + pre + [resample_filter(sr), "volume=0.5:precision=double", "aformat=sample_fmts=s32"]),
              "-c:a", "flac", "-compression_level", "0", out])
         READY[(_cache_key(path, a_rel), tuple(pre))] = out
     except (OSError, RuntimeError) as e:
@@ -611,7 +646,7 @@ def _copy_is_exact(path, a_rel, copy, secs=10):
     """Liefert die Kopie Sample für Sample denselben Ton wie das Original? (Bei MP3/AAC kann beim Kopieren
     die Encoder-Verzögerung verloren gehen – dann wird die Kopie nicht benutzt.)"""
     def head(p, rel):
-        cmd = [FFMPEG, "-v", "error", "-nostdin", "-i", p, "-map", f"0:a:{rel}", "-vn", "-sn", "-dn",
+        cmd = [FFMPEG, "-v", "error", "-nostdin", *inp(p), "-map", f"0:a:{rel}", "-vn", "-sn", "-dn",
                "-t", str(secs), "-f", "f32le", "pipe:1"]
         r = subprocess.run(cmd, capture_output=True, check=False, **_POPEN_KW)
         return np.frombuffer(r.stdout, np.float32) if r.returncode == 0 else None

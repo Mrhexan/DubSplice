@@ -86,7 +86,7 @@ def _result(text):
 def track_loudness(path, a_rel, pre=()):
     """LUFS einer Tonspur (rund 4 s für einen Film)."""
     path, a_rel = ff.cached_audio(path, a_rel)
-    p = subprocess.Popen([ff.FFMPEG, "-hide_banner", "-nostats", "-nostdin", "-i", path, "-map", f"0:a:{a_rel}", "-vn", "-sn", "-dn", "-af",
+    p = subprocess.Popen([ff.FFMPEG, "-hide_banner", "-nostats", "-nostdin", *ff.inp(path), "-map", f"0:a:{a_rel}", "-vn", "-sn", "-dn", "-af",
                           ",".join([*pre, "ebur128=framelog=verbose"]), "-f", "null", "-"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **ff._POPEN_KW)
     try:
         while True:

@@ -247,6 +247,8 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - **Filmbestand:** bringt Fassungen am Ton und über dieselbe IMDb-Nummer zusammen. Er merkt sich Filme aus beliebig vielen Ordnern und Festplatten und schlägt vor, welche zwei Dateien zusammen einen Film mit beiden Sprachen ergeben, auch bei völlig verschiedenen Namen (`--stock-read`, `--stock-pairs`, `--stock-list`). Vergleicht Fassungen desselben Films, warnt vor beschädigten Dateien und rechnet auf Wunsch alle sicheren Paare über Nacht (`--stock-versions`, `--stock-run`)
 - **Filmbestand auswerten:** Filme ohne Ton in deiner Sprache, fehlende und schwache Folgen je Staffel, zweite Fassungen für Filme mit Lücken, wo sich Neurechnen lohnt (`--stock-advice`). Erledigtes lässt sich ausblenden (`--stock-hide`)
 - Prüft fertige Filme stichprobenartig auf stille Dateischäden, auf Wunsch jeden Tag (`--spot-check`), und warnt vor dem Start, wenn im Bestand eine längere oder besser klingende Fassung liegt
+- Misst nach dem Zuordnen den ganzen Film ein zweites Mal nach und legt Stellen genauer, wenn zwei unabhängige Messungen übereinstimmen
+- Warnt, wenn beide Fassungen verschieden gedreht oder ganz anders geschnitten sind
 - Vergleicht vor dem Start mit der offiziellen Laufzeit und der Originalsprache des Films: Ist eine Fassung gekürzt, hat die Referenz den Originalton? (`--film-facts`, im Browser nach dem Einschalten von „Filmdaten nachschlagen“)
 - Sagt schon vor dem Rechnen, wie viel im Original bleiben wird und ob es sich lohnt (`--check-pair`)
 - Behält Ordner im Blick: beschädigte, veränderte, verschwundene und doppelte Dateien, und Namen, die nicht stimmen (`--archive`). Der Bestand lässt sich danach auch ohne Laufwerk durchsuchen (`--catalog`)
@@ -267,6 +269,8 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Warteschlange: Reihenfolge durch Ziehen, geschätzte Fertig-Uhrzeit, ein Profil für alle, Höchstdauer je Auftrag
 - Merkt sich unfertige Aufträge und den Verlauf
 - Speichert Analysen als Projekt, zum Beispiel für ein anderes Ausgabeformat
+- **Für Medienserver:** Auf Wunsch liegen NFO-Datei und Plakat für Kodi, Jellyfin, Emby und Plex neben dem Film (`--media-files`)
+- **Nie schlechter:** Rechnest du einen Film neu, vergleicht der Dub Doctor beide Fassungen, und die bessere bleibt (abschaltbar, `--always-new`)
 - **Frühere Schnittpläne:** Wird ein Film neu angepasst, bleibt der bisherige Schnittplan mit seiner Note erhalten. DubSplice zeigt die Unterschiede und schreibt den Film auf Wunsch wieder damit (`--plans`, `--plan-take`)
 - **Mehrere Sprachen** nacheinander in denselben Film, und denselben Film mit einer besseren Referenz neu aufbauen, eigene Änderungen wandern mit (`--new-ref`)
 - **Übersetzte Schilder** und Briefe aus dem Bild der Synchronfassung ablesen und als Forced-Untertitel dazulegen (`--sign-subs`)

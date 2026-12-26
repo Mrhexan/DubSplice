@@ -11,7 +11,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import avsync as AV, azimuth as AZ, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, ocr as OC, output as O, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, report, restore as RS, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from . import avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, check_pair, ENV_HZ
 from .assemble import _air, _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -53,6 +53,8 @@ def run_job(job: Job, log, progress, debug=None, ask=None, review=None):
             log(f"{why['title']}. {why['cause']} Was tun: {why['advice']}")
         raise
     finally:
+        if getattr(job, "_guard", None):
+            job._guard.leave()
         for f_ in list(ff.AUDIO_CACHE.values()):   # Kopien gehören zu diesem Auftrag (auch bei Abbruch löschen)
             try:
                 if os.path.exists(f_):
@@ -487,6 +489,13 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         res["sound8"] = sound if not tv_mode(job) and job.detect_errors and not res.get("takes") else None
         segs, dyn = build_segments(job, res, SR, log)
         segs = _no_small(job, res, segs, SR, log)
+        if not (lossy or taken or straight):
+            try:
+                segs, moved_ = RM.run(segs, sound, res["E_dur"], res["G_dur"], log)
+                res["remeasured"] = [[round(float(z_[0]), 2), round(float(z_[1]), 2)] for z_ in moved_]
+                segs = _to_samples(segs, SR)
+            except (ValueError, IndexError, FloatingPointError) as e:       # eine Zugabe: Dann gilt die bisherige Schnittliste
+                ff.dbg(f"[Nachmessung] nicht möglich: {e}")
         if job.carry:
             segs, n_ = RF.carry(job.carry, segs, res["G_dur"])
             segs = _to_samples(segs, SR)
@@ -614,6 +623,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                      "Spur nicht – bitte anhören.")
     if job.save_project and not from_project:
         try:
+            job._guard = BT.watch(job, stem)
             pj = os.path.join(job.out_dir, stem + PF.END)
             PN.keep(PF.beside(os.path.join(job.out_dir, stem)))
             save_project(pj, job, res, shifted(first_segs, -job.shift_ms), warns)     # der Versatz gilt nur für diese Ausgabe
@@ -954,6 +964,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         except RuntimeError as e:
             warns.append(f"Als MKV gespeichert, MP4 geht hier nicht: {str(e).splitlines()[0]}")
     done = [final] if video_info else [a[0] for a in audio_files] + [s_[0] for s_ in sub_files]
+    guard = getattr(job, "_guard", None)
+    if guard and fc["ok"] and not any(s_.get("manual") for s_ in segs):         # eigene Entscheidungen in der Kontrolle gehen jeder Note vor
+        guard.aside(os.path.join(job.out_dir, os.path.basename(final)))
     done = [_deliver(p_, os.path.join(job.out_dir, os.path.basename(p_)), not fc["ok"]) for p_ in done]
     for p_ in done:
         if " (neu" in os.path.basename(p_):
@@ -967,6 +980,11 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             final = _deliver(final, final.replace("AI-ADAPT", tag), False)
             rec["release_name"] = os.path.splitext(os.path.basename(final))[0]
         log("NFO und Spurdaten: " + ", ".join(os.path.basename(p_) for p_ in RL.write(final, rec)))
+    if job.media_files and video_info and not job.clip and job.release is None:         # mit Release-Regeln gibt es schon eine NFO anderer Art
+        try:
+            MD.write(final, (job.en_path, job.de_path), res["E_dur"], job.film_folder, log)
+        except (OSError, ValueError, KeyError) as e:
+            log(f"NFO und Plakat ließen sich nicht schreiben: {ff.anon(str(e))[:200]}")
     sha = ""
     if job.checksum and not job.clip:
         for p_ in [final] if video_info else done:
@@ -990,7 +1008,10 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     res["grade"] = _grade(job, final, new_rel, res, log, T) if video_info and "doctor" in T.keys else None
     if res["grade"] and job.save_project and not from_project:
         PN.graded(PF.beside(os.path.join(job.out_dir, stem)), res["grade"])
-    res["ampel"] = col, why = DG.light(res["diagnose"])
+    kept = guard.settle((res["grade"] or {}).get("full"), lambda f, t="": T.update(f, "Bisherige Fassung wird zum Vergleich benotet"), log) if guard else None
+    if kept:
+        res["diagnose"], res["grade"], warns = [], None, [kept]
+    res["ampel"] = col, why = ("grün", kept) if kept else DG.light(res["diagnose"])
     log(f"Ergebnis: {col.upper()} – {why}")
     if video_info:
         for x_ in TRR.check(ff.probe(final)):
@@ -1008,10 +1029,11 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     res["tech"] = tech
     jd = asdict(job)
     jd["deepl_key"] = "***" if job.deepl_key else ""
-    report.write(rep, dict(job=jd, rn=RN(job), an=AN(job), ea=ff.describe_audio(ea), da=ff.describe_audio(da),
-                           fmt=fmt, layout=layout, sr=SR, bitrate=bitrate, res=res, segs=segs, warns=warns,
-                           previews=prev_files, out=final, n_out=n_out, n_forced=n_forced,
-                           secs=time.time() - t_start, report_dir=job.out_dir))
+    if not kept:
+        report.write(rep, dict(job=jd, rn=RN(job), an=AN(job), ea=ff.describe_audio(ea), da=ff.describe_audio(da),
+                               fmt=fmt, layout=layout, sr=SR, bitrate=bitrate, res=res, segs=segs, warns=warns,
+                               previews=prev_files, out=final, n_out=n_out, n_forced=n_forced,
+                               secs=time.time() - t_start, report_dir=job.out_dir))
     ff.remove_tree(tmp)
     for x_ in DG.lines(res["diagnose"]):
         log(x_)
@@ -1022,4 +1044,4 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         res.pop(k_, None)
     for k_ in ("voice", "level", "spans"):
         (res.get("lost") or {}).pop(k_, None)
-    return dict(output=final, report=rep, warnings=warns, segments=segs, res=res, SR=SR, ampel=res["ampel"], grade=res.pop("grade", None))
+    return dict(output=final, report=rep, warnings=warns, segments=segs, res=res, SR=SR, ampel=res["ampel"], grade=res.pop("grade", None), kept=kept)

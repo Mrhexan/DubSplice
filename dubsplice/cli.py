@@ -164,6 +164,7 @@ def main(argv=None):
     ap.add_argument("--events", action="store_true", help="statt Text eine Zeile JSON je Ereignis ausgeben (progress, log, finished, error)")
     ap.add_argument("--subs-to-text", action="store_true", help="übernommene Bild-Untertitel (DVD, Blu-ray) zusätzlich als Textspur (Texterkennung)")
     ap.add_argument("--dub-subs", action="store_true", help="Untertitel aus der anzupassenden Spur mitschreiben (Spracherkennung, mit Hörfehlern)")
+    ap.add_argument("--media-files", action="store_true", help="NFO-Datei und Plakat für Kodi, Jellyfin, Emby und Plex dazulegen")
     ap.add_argument("--manifest", action="store_true", help="Herkunft, Einstellungen und Änderungen als JSON neben die fertige Datei schreiben")
     ap.add_argument("--channel-map", default="", metavar="1,0", help="Kanäle der anzupassenden Spur umsortieren: je Zielkanal die Nummer des Quellkanals ab 0 (1,0 = links und rechts tauschen)")
     ap.add_argument("--no-mkv", action="store_true", help="nur die Tonspur schreiben")
@@ -211,6 +212,7 @@ def main(argv=None):
     ap.add_argument("--no-previews", action="store_true", help="keine Hörproben und keinen Bericht")
     ap.add_argument("--crossfade", type=float, default=20.0, metavar="MS", help="Überblendung an Schnitten")
     ap.add_argument("--no-grade", action="store_true", help="fertigen Film nicht mit dem Dub Doctor benoten (spart etwa eine Minute)")
+    ap.add_argument("--always-new", action="store_true", help="eine vorhandene Fassung am Zielort immer ersetzen, auch wenn sie besser benotet ist")
     ap.add_argument("--no-cuts", action="store_true", help="beide Fassungen sind gleich geschnitten: nur Tempo und Beginn angleichen")
     ap.add_argument("--min-insert", type=float, default=0.0, metavar="S", help="Einfügungen der Referenz unter S Sekunden weglassen")
     ap.add_argument("--max-shift", type=float, default=15.0, metavar="MIN", help="größter Versatz bei der Suche")
@@ -240,7 +242,7 @@ def main(argv=None):
         print(f"Name: {a.out_name}" + (f"  (unbekannt und deshalb nicht im Namen: {', '.join(s['missing'])})" if s["missing"] else ""))
     if a.device:
         a.format = list(O.DEVICES)[["tv", "player", "mobile"].index(a.device)]
-    job = Job(air=a.air, match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, de_more=tuple(_version(x) for x in a.de_more), container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, manifest=a.manifest, channel_map=a.channel_map, azimuth=a.azimuth, dub_subs=a.dub_subs, subs_text=a.subs_to_text, trim=a.trim, keep_langs=a.keep_langs, gentle=a.gentle, restore=a.restore, clearer=a.clearer, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
+    job = Job(air=a.air, match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, de_more=tuple(_version(x) for x in a.de_more), container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, manifest=a.manifest, media_files=a.media_files, channel_map=a.channel_map, azimuth=a.azimuth, dub_subs=a.dub_subs, subs_text=a.subs_to_text, trim=a.trim, keep_langs=a.keep_langs, gentle=a.gentle, restore=a.restore, clearer=a.clearer, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
               fmt=a.format, channels=a.channels, bitrate=a.bitrate, mux_mkv=not a.no_mkv,
               speech_cuts=not a.no_speech, speech_ext_s=a.ext, whisper_model=a.whisper_model,
               deepl_key=a.deepl_key, ref_lang=a.ref_lang, adj_lang=a.adj_lang, track_names=a.track_names, err_mode=a.err_mode,
@@ -250,7 +252,7 @@ def main(argv=None):
               extra_tracks=tuple(int(x) for x in a.extra_tracks.split(",") if x.strip()),
               video_path=a.video, mkv_title=a.title_tag, mkv_ids=_ids(a.id, ap), track_title=a.track_title, default_audio=a.default_audio, sample_rate=a.sample_rate, extra_gain_db=a.insert_gain,
               loudness=not a.no_loudness, tempo_auto=not a.no_tempo, keep_pitch=a.keep_pitch, keep_orig=not a.only_new, chapters=not a.no_chapters, previews=not a.no_previews,
-              grade=not a.no_grade, no_cuts=a.no_cuts, min_insert_s=a.min_insert, xfade_ms=a.crossfade, maxshift_min=a.max_shift, whisper_device=a.whisper_device)
+              grade=not a.no_grade, keep_better=not a.always_new, no_cuts=a.no_cuts, min_insert_s=a.min_insert, xfade_ms=a.crossfade, maxshift_min=a.max_shift, whisper_device=a.whisper_device)
     if a.profile:
         from . import store as ST
         ps = ST.offers()
