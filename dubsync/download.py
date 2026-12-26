@@ -2,8 +2,13 @@
 import collections
 import json
 import os
+import email
+import shutil
 import ssl
+import subprocess
+import tempfile
 import time
+import urllib.error
 import urllib.request
 
 from . import ff
@@ -20,8 +25,79 @@ def _certs():
     return c
 
 
+def _curl():
+    """Das curl, das Windows 10 und 11 mitbringen. Es prüft Zertifikate mit Windows selbst."""
+    p = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "curl.exe")
+    return p if os.name == "nt" and os.path.isfile(p) else None
+
+
+class _Answer:
+    """Antwort von curl, zu benutzen wie die von urllib: status, headers, read, with"""
+
+    def __init__(self, exe, req, timeout, proto):
+        quote = lambda s: '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+        self.dir = tempfile.mkdtemp(prefix="dubsync_")
+        head = os.path.join(self.dir, "kopf")
+        # Die Angaben gehen über die Eingabe: Auf der Befehlszeile könnten andere Programme einen Schlüssel mitlesen
+        lines = [f"url = {quote(req.full_url)}", f"proto = {quote(proto)}", f"proto-redir = {quote(proto)}", "location", "silent", "show-error", "fail", f"connect-timeout = {int(timeout)}", f"dump-header = {quote(head)}", *(["head"] if req.get_method() == "HEAD" else [])]
+        lines += [f"header = {quote(f'{k}: {v}')}" for k, v in req.header_items()]
+        if any("\n" in x or "\r" in x for x in lines):
+            raise ValueError("Ungültige Adresse.")
+        self.err = open(os.path.join(self.dir, "fehler"), "w+b")
+        self.p = subprocess.Popen([exe, "-q", "-K", "-"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.err, **ff._POPEN_KW)
+        self.p.stdin.write("\n".join(lines).encode("utf-8"))
+        self.p.stdin.close()
+        self.first = self.p.stdout.read(1)                      # ab jetzt steht der Kopf der letzten Antwort fest
+        if not self.first and self.p.wait():
+            self.err.seek(0)
+            text = self.err.read().decode("utf-8", "replace").strip()
+            self.close()
+            raise urllib.error.URLError(text or f"curl {self.p.returncode}")
+        with open(head, encoding="latin-1") as f:
+            block = [b for b in f.read().replace("\r\n", "\n").split("\n\n") if b.startswith("HTTP/")][-1]
+        line, _, rest = block.partition("\n")
+        self.status, self.headers = int(line.split()[1]), email.message_from_string(rest)
+
+    def read(self, n=-1):
+        first, self.first = self.first, b""
+        data = first + (self.p.stdout.read(n - len(first)) if n > 0 else self.p.stdout.read())
+        if not data and self.p.wait():
+            raise OSError("Die Verbindung brach ab.")
+        return data
+
+    def close(self):
+        if self.p.poll() is None:
+            self.p.kill()
+        self.p.wait()
+        self.p.stdout.close()
+        self.err.close()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        self.close()
+
+
+def _by_system(exe, req, timeout, proto="=https"):
+    return _Answer(exe, req, timeout, proto)
+
+
 def open_url(req, timeout=60):
-    return urllib.request.urlopen(req, timeout=timeout, context=_certs())
+    """Adresse öffnen, die Gegenstelle wird immer geprüft.
+
+    Python kennt unter Windows nur Zertifikate, die schon auf dem Rechner liegen. Windows holt fehlende bei Bedarf nach, deshalb scheitert Python dort manchmal
+    an Seiten, die jeder Browser öffnet. Dann übernimmt das curl von Windows, das genauso streng prüft."""
+    try:
+        return urllib.request.urlopen(req, timeout=timeout, context=_certs())
+    except urllib.error.URLError as e:
+        exe = _curl()
+        r = req if isinstance(req, urllib.request.Request) else urllib.request.Request(req)
+        if not exe or not isinstance(e.reason, ssl.SSLCertVerificationError) or r.data is not None or r.get_method() not in ("GET", "HEAD"):
+            raise
+        ff.dbg(f"[Download] {e.reason}: weiter mit dem curl von Windows")
+        return _by_system(exe, r, timeout)
 
 
 def fmt_size(b):

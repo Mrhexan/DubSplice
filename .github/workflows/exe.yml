@@ -23,6 +23,8 @@ jobs:
           python-version: "3.12"
       - name: Pakete
         run: python -m pip install -q -r requirements.txt -r requirements-sprache.txt pyinstaller
+      - name: Laden prüfen, auch wenn Python keine Zertifikate kennt
+        run: python tests/test_einstieg.py Laden
       - name: EXE bauen
         run: |
           HIER=$(cygpath -m "$PWD")          # D:/a/… statt /d/a/…, sonst findet PyInstaller die Ordner nicht
