@@ -20,6 +20,17 @@ PARTS = ("Synchronität", "Vollständigkeit", "Klang", "Übergänge", "Lautstär
 WEIGHT = (0.35, 0.25, 0.15, 0.1, 0.15)
 
 
+def limits():
+    """(ab hier gut, darunter schwach): 78 und 60, außer in den Einstellungen steht etwas anderes"""
+    from . import branding as B
+    try:
+        with open(os.path.join(B.data_dir(), "browser_einstellungen.json"), encoding="utf-8") as f:
+            a, b = json.load(f)["marks"]
+        return (int(a), int(b)) if 1 <= int(b) < int(a) <= 99 else (78, 60)
+    except (OSError, ValueError, KeyError, TypeError):
+        return 78, 60
+
+
 class DoctorError(RuntimeError):
     pass
 
@@ -297,8 +308,22 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
     O, lO, cO = rest[0] if rest else (None, None, [])
     sec = len(D) / SR
     P(0.32, "Stimmen werden gesucht")
-    pD = CT.voice(D)
-    pO = CT.voice(O) if O is not None else None
+    # Was voneinander nichts wissen muss, wird gleichzeitig gemessen. Verwendet werden die Werte unten in derselben Reihenfolge wie immer
+    side = ThreadPoolExecutor(6)
+    try:
+        return _judge(side, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX, items, notes, pts, text, add, n_, P, a, source, log)
+    finally:
+        side.shutdown(wait=True, cancel_futures=True)
+
+
+def _judge(side, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX, items, notes, pts, text, add, n_, P, a, source, log):
+    """Zweiter Teil von check: aus den gelesenen Spuren die Befunde und Noten bilden"""
+    first = [side.submit(CT.voice, x) for x in (D, O) if x is not None]
+    raw_ = side.submit(_offsets, D, O, min(sec, len(O) / SR), lambda f: None) if O is not None else None
+    pD, pO = first[0].result(), first[1].result() if len(first) > 1 else None
+    code_ = TR.lang_from_tag(info["audio"][dub]["lang"])
+    talk_ = side.submit(DU.language_map, D, pD) if pO is not None and pD is not None and code_ else None
+    both_ = side.submit(CT.same_voices, D, O, pO) if pO is not None and pD is not None else None
 
     P(0.36, "Klang wird Stelle für Stelle gemessen")
     with ThreadPoolExecutor(2) as ex:
@@ -380,7 +405,7 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
         whole = 0.0
         # --- Lage
         P(0.45, "Lage der Tonspur wird gemessen")
-        raw = _offsets(D, O, min(sec, len(O) / SR), lambda f: P(0.45 + 0.35 * f, "Lage der Tonspur wird gemessen"))
+        raw = raw_.result()
         good = _agree(raw)
         good = sorted(good + _over_minutes(D, O, min(sec, len(O) / SR), good))
         n_ok = sum(k for *_, k in good)
@@ -422,7 +447,7 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
         # --- Vollständigkeit
         P(0.82, "Stimmen beider Fassungen werden verglichen")
         if pO is not None and pD is not None:
-            both = CT.same_voices(D, O, pO)
+            both = both_.result()
             own = _from_dub(path, sec)
             if both and source and not own:
                 P(0.83, "Lieder werden in der Quelle gesucht")
@@ -452,7 +477,7 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
             if tm:
                 notes.append(DU.timing_words(tm))
             P(0.93, "Gesprochene Sprache wird geprüft")
-            tongue = [x for x in DU.foreign_spans(DU.language_map(D, pD), code(dub)) if not any(x[0] < w and x[1] > u for u, w in both)] if code(dub) else []
+            tongue = [x for x in DU.foreign_spans(talk_.result(), code(dub)) if not any(x[0] < w and x[1] > u for u, w in both)] if code(dub) else []
             if tongue:
                 add(DG.LISTEN, "Vollständigkeit", min(30, 6 * len(tongue)), n_(len(tongue), "An einer Stelle", "An {} Stellen") + f" wird {' und '.join(sorted({TR.lang_name(c) for *_, c in tongue}))} gesprochen",
                     f"Die Spur soll {TR.lang_name(code(dub))} sein. Das kann zum Film gehören, etwa in einer fremdsprachigen Szene.", "Kurz anhören.", [(u, w) for u, w, _ in tongue])
@@ -487,7 +512,8 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
     total = int(round(min(mean, min(p for p, _ in known) + 30)))               # eine schlechte Teilnote lässt sich nicht wegmitteln
     if any(x["level"] == DG.ACT for x in items):
         total = min(total, 70)
-    grade = next(g for lim, g in ((90, "sehr gut"), (78, "gut"), (60, "brauchbar"), (0, "schwach")) if total >= lim)
+    good, weak = limits()
+    grade = next(g for lim, g in ((max(90, good), "sehr gut"), (good, "gut"), (weak, "brauchbar"), (0, "schwach")) if total >= lim)
     P(1.0, "Fertig")
     items.sort(key=lambda x: -x["level"])
     r = dict(path=path, dub=dub, orig=orig, name=os.path.basename(path), dub_name=_name(info, dub), orig_name=_name(info, orig) if orig is not None else "", dur=sec, total=total, lufs=q["lufs"], matrix=more,

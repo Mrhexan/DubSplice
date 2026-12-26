@@ -19,6 +19,44 @@ def project_of(path):
     return (p, 0.0) if os.path.isfile(p) else None
 
 
+def carry(project, segs, G_dur=None):
+    """Eigene Änderungen (Originalton an einer Stelle) aus einem Projekt mit anderer Referenz übernehmen. Brücke ist die Zeit in der Synchronfassung.
+    Rückgabe: (Schnittliste, Zahl der übernommenen)"""
+    with open(project, encoding="utf-8") as f:
+        old = json.load(f)["segs"]
+    n = 0
+    for i, s in enumerate(old):
+        if s["src"] != "en" or not s.get("edited_src"):
+            continue
+        near = next((x for x in [*reversed(old[:i]), *old[i + 1:]] if x["src"] == "de"), None)
+        if near is None:
+            continue
+        g = s["a"] + near["d"], s["b"] + near["d"]
+        hit = next((x for x in segs if x["src"] == "de" and x["a"] <= g[0] - x["d"] < x["b"]), None)
+        if hit is None:
+            continue
+        a, b = g[0] - hit["d"], min(hit["b"], g[1] - hit["d"])
+        if b - a > 0.2:
+            segs = ED.set_range(segs, a, b, "en", G_dur=G_dur)
+            n += 1
+    return segs, n
+
+
+def with_ref(project, ref):
+    """Auftrag: derselbe Ton, dieselben Einstellungen und eigenen Änderungen, aber eine andere Referenz (etwa Blu-ray statt DVD)."""
+    from . import ff, translate as TR
+    with open(project, encoding="utf-8") as f:
+        j = json.load(f)["job"]
+    if not os.path.exists(j["de_path"]):
+        raise ValueError("Die Synchronfassung ist nicht mehr da, wo sie war: " + os.path.basename(j["de_path"]))
+    info = ff.probe(ref)
+    if not info["audio"] or not info["video"]:
+        raise ValueError("Die neue Referenz braucht Bild und Ton.")
+    k = next((a["rel"] for a in info["audio"] if TR.lang_from_tag(a["lang"]) == j.get("ref_lang", "en")), 0)
+    stem = os.path.basename(project)[:-len(".dubsync.json")]
+    return ST.job_from(j, en_path=os.path.abspath(ref), en_track=k, video_path="", project_file="", carry=os.path.abspath(project), out_dir=os.path.dirname(os.path.abspath(project)), out_name=stem + " (neue Referenz)", tracks=(), subs_mode="none", film_folder=False)
+
+
 def job(path, places):
     """Auftrag, der den Film neu schreibt und an places [(von, bis)] (Zeit im fertigen Film) den Originalton nimmt. ValueError, wenn es nicht geht."""
     got = project_of(path)

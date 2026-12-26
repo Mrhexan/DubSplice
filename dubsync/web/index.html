@@ -47,10 +47,10 @@
         <button type="button" role="tab" id="tab-check" aria-controls="p-check" aria-selected="false" tabindex=-1><strong>Abgleich</strong><span id="sum-check"></span></button>
         <button type="button" role="tab" id="tab-speech" aria-controls="p-speech" aria-selected="false" tabindex=-1><strong>Sprache und Untertitel</strong><span id="sum-speech"></span></button>
       </div>
-      <div class="profile" id="profile-box"><label>Profil <select id="profile"></select></label><button type="button" class="quiet" id="profile-table">Profile vergleichen</button>
+      <div class="profile" id="profile-box"><label>Profil <select id="profile"></select></label>
         <div class="row"><button type="button" class="quiet" id="profile-save">Als Profil speichern</button>
         <button type="button" class="quiet" id="profile-drop" hidden>Profil löschen</button>
-        <button type="button" class="quiet" id="profile-export">Sichern</button>
+        <button type="button" class="quiet" id="profile-table">Profile vergleichen</button><button type="button" class="quiet" id="profile-export">Sichern</button>
         <button type="button" class="quiet" id="profile-import">Laden</button></div><input type="file" id="profile-file" accept=".json,application/json" hidden></div>
       </div>
       <div class="fields">
@@ -140,6 +140,7 @@
 <label class="f" id="subs-auto">In diesen Sprachen<input type="text" id="subs_langs" spellcheck="false" placeholder="wie die neue Spur, oder de,fr"></label>
 <label class="f" id="subs-track">Untertitel der Referenz<select id="subs_track"></select></label>
 <div class="f" id="subs-file"><label for="subs_file">Untertitel-Datei</label><span class="with-button"><input type="text" id="subs_file" spellcheck="false" placeholder="keine"><button type="button" id="pick-subs">Wählen</button></span></div>
+<div class="f"><span>Danach noch eine Sprache in denselben Film</span><span class="with-button"><button type="button" id="then-add">Tonquelle wählen</button></span><ul id="then" class="notes"></ul></div>
 <label class="f" id="adj-subs-box" hidden>Untertitel der anzupassenden Fassung mitnehmen<select id="adj_subs"></select></label>
 <div class="f x"><label for="adj_srt">Eigene Untertitel zur anzupassenden Fassung</label><span class="with-button"><input type="text" id="adj_srt" spellcheck="false" placeholder="keine"><button type="button" id="pick-srt">Wählen</button></span></div>
 <label class="f x">Bild-Untertitel zusätzlich als Text<input type="checkbox" id="subs_text"></label>
@@ -148,7 +149,7 @@
       </div>
     </section>
     <div class="go" id="go" hidden><p id="will"></p><p id="form-error" class="error" role="alert"></p>
-      <div class="clip" id="clip-box"><label for="clip-at">Probe ab</label> <input id="clip-at" type="text" inputmode="numeric" placeholder="12:30" size="7" spellcheck="false" aria-describedby="clip-help"> <button type="button" id="clip">30 Sekunden testen</button><span id="clip-help" class="hush">Leer: DubSplice wählt die Stelle</span></div>
+      <div class="clip" id="clip-box"><label for="clip-at">Probe ab</label> <input id="clip-at" type="text" inputmode="numeric" placeholder="12:30" size="7" spellcheck="false" aria-describedby="clip-help"> <button type="button" id="clip">30 Sekunden testen</button> <select id="clip-with" aria-label="Zum Vergleich mit einem Profil" hidden></select><span id="clip-help" class="hush">Leer: DubSplice wählt die Stelle</span></div>
       <button class="primary" id="start">Tonspur anpassen</button></div>
   </form>
 
@@ -241,7 +242,7 @@
     </div>
     <div id="serverbox" class="card"><h2>Medienserver Bescheid geben</h2>
       <p class="soft">Nach jedem fertigen Film liest der Server seine Mediathek neu ein. Der Schlüssel bleibt auf diesem Rechner. Eine eigene Adresse bekommt Dateiname, Ampel und Dauer als JSON.</p>
-      <div class="grid three"><label>Server <select id="sv-kind"><option value="jellyfin">Jellyfin</option><option value="emby">Emby</option><option value="plex">Plex</option><option value="webhook">Eigene Adresse (Webhook)</option></select></label>
+      <div class="grid three"><label>Server <select id="sv-kind"><option value="jellyfin">Jellyfin</option><option value="emby">Emby</option><option value="plex">Plex</option><option value="webhook">Eigene Adresse (Webhook)</option><option value="ntfy">Handy über ntfy</option></select></label>
         <label>Adresse<input type="text" id="sv-url" spellcheck="false" placeholder="http://192.168.1.10:8096"></label>
         <label>Schlüssel (API-Key)<input type="password" id="sv-token" autocomplete="off"></label></div>
       <div class="row"><button type="button" id="sv-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="sv-drop" hidden>Eintrag löschen</button><span id="sv-text" role="status"></span></div>
@@ -258,6 +259,10 @@
       <p id="hours-text" class="soft" role="status"></p>
       <div class="row"><label class="row">Einen Auftrag anhalten, wenn er länger rechnet als <input type="number" id="limit" min="0" max="48" step="0.5" value="0"> Stunden</label><span class="soft">0 heißt: keine Grenze</span></div>
       <div class="checks"><label><input type="checkbox" id="spot"> Einmal am Tag drei fertige Filme auf Dateischäden prüfen, wenn sonst nichts läuft</label></div>
+    </div>
+
+    <div id="markbox" class="card"><h2>Noten des Dub Doctors</h2>
+      <div class="row"><label class="row">Gut ab <input type="number" id="mark-good" min="2" max="99"></label><label class="row">Schwach unter <input type="number" id="mark-weak" min="1" max="98"></label><span class="soft">Üblich sind 78 und 60. Die Punkte selbst ändern sich nicht.</span></div>
     </div>
 
     <div id="cachebox" class="card"><h2>Gespeicherte Messungen</h2>

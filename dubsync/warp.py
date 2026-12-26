@@ -190,8 +190,9 @@ def straighten(ref, ref_track, dub, dub_track, out=None, say=lambda f, t="": Non
     t, w, v = got
     share = min(1.0, len(pts) * max(HOP / 2, min(12.0, dur / 400)) / dur)
     lo, hi = float(np.percentile(v, 6)), float(np.percentile(v, 94))
+    line = [round(100 * float(x), 2) for x in v[::max(1, len(v) // 200)]]              # für die Kurve in der Oberfläche
     if hi - lo < EVEN:
-        return dict(out=None, low=lo, high=hi, share=share)
+        return dict(out=None, low=lo, high=hi, share=share, line=line, dur=dur)
     if out is None:
         base, n = os.path.splitext(dub)[0] + " (Tempo begradigt", 1
         while os.path.exists(out := f"{base}{f' {n}' if n > 1 else ''}).mkv"):
@@ -248,7 +249,7 @@ def straighten(ref, ref_track, dub, dub_track, out=None, say=lambda f, t="": Non
         say(0.92, "Datei wird geschrieben")
         ff.run(cmd + (["-metadata:s:a:0", f"language={lang}"] if lang else []) + [out])
     say(1.0, "Fertig")
-    return dict(out=out, low=lo, high=hi, share=share)
+    return dict(out=out, low=lo, high=hi, share=share, line=line, dur=dur)
 
 
 def told(r):

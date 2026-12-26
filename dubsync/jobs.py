@@ -44,6 +44,7 @@ class Job:
     trim: bool = False           # fremden Anfang und Schluss der Referenz (Trailer, Hinweise) abschneiden
     checksum: bool = False       # SHA-256-Prüfsumme neben die fertige Datei schreiben
     azimuth: bool = False        # schiefen Tonkopf ausgleichen: links und rechts zeitgleich machen (azimuth.py)
+    carry: str = ""              # Projekt mit anderer Referenz, dessen eigene Änderungen übernommen werden
     subs_text: bool = False      # übernommene Bild-Untertitel zusätzlich als Text (Texterkennung)
     dub_subs: bool = False       # Untertitel aus der anzupassenden Spur selbst mitschreiben (Spracherkennung)
     manifest: bool = False       # Herkunft und Änderungen als JSON neben die fertige Datei schreiben (manifest.py)

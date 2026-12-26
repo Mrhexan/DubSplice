@@ -163,8 +163,8 @@ def tidy(t, lang):
     return "\n".join(x for x in (re.sub(r"\s+", " ", x).strip() for x in t.split("\n")) if x)
 
 
-def read(images, lang, say=lambda f: None, how=None):
-    """[Text] zu den Bildern"""
+def read(images, lang, say=lambda f: None, how=None, sure=None):
+    """[Text] zu den Bildern. sure: Liste, die je Bild die kleinste Sicherheit bekommt (0 bis 1, tesseract kennt sie hier nicht)"""
     from PIL import Image
     how = how or engine()
     if not how:
@@ -181,7 +181,9 @@ def read(images, lang, say=lambda f: None, how=None):
             r = subprocess.run(["osascript", "-l", "JavaScript", "-", VISION.get(lang, "en-US"), td, *part], input=SCRIPT, capture_output=True, text=True)
             if r.returncode:
                 raise RuntimeError("Die Texterkennung von macOS meldet: " + r.stderr.strip()[:200])
-            return {n: _rows(ls) for n, ls in map(json.loads, filter(None, r.stdout.split("\n")))}
+            rows = [json.loads(x) for x in r.stdout.split("\n") if x]
+            conf.update({n: min((x[4] for x in ls), default=0.0) for n, ls in rows})
+            return {n: _rows(ls) for n, ls in rows}
 
         def tess(part):
             got = {}
@@ -191,6 +193,7 @@ def read(images, lang, say=lambda f: None, how=None):
                     raise RuntimeError("tesseract meldet: " + r.stderr.strip()[:200])
                 got[n] = r.stdout.strip()
             return got
+        conf = {}
         parts, got = [names[i:i + 25] for i in range(0, len(names), 25)], {}
         with ThreadPoolExecutor(min(4, max(1, ff.cores() // 2))) as ex:
             for k, r in enumerate(ex.map(vision if how == "vision" else tess, parts), 1):
@@ -199,6 +202,8 @@ def read(images, lang, say=lambda f: None, how=None):
                     raise ff.Cancelled()
                 got.update(r)
                 say(k / len(parts))
+    if sure is not None:
+        sure += [conf.get(n, 1.0 if got.get(n) else 0.0) for n in names]
     return [tidy(got.get(n, ""), lang) for n in names]
 
 
@@ -238,9 +243,11 @@ def cues(path, rel=None, lang=None, say=lambda f, t="": None):
     if lang is None:                        # Probe lesen, am Text erkennen
         mid = [x[2] for x in pics[len(pics) // 4:][:60]]
         lang = SK.language([(0, 0, t) for t in read(mid, "en")]) or "en"
-    texts = read([x[2] for x in pics], lang, lambda f: say(0.3 + 0.69 * f, "Text wird erkannt"))
+    sure = []
+    texts = read([x[2] for x in pics], lang, lambda f: say(0.3 + 0.69 * f, "Text wird erkannt"), sure=sure)
     got = join([(a, b, t) for (a, b, _), t in zip(pics, texts)])
-    return dict(cues=got, lang=lang, n=len(got), empty=sum(not t for t in texts))
+    at = {round(a, 3): (x, s) for (a, _, x), s in zip(pics, sure)}
+    return dict(cues=got, shots=[at.get(round(a, 3), (None, 1.0)) for a, *_ in got], lang=lang, n=len(got), empty=sum(not t for t in texts))
 
 
 def convert(path, rel=None, lang=None, out=None, say=lambda f, t="": None):

@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 13 | 0 | 3 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (115) | 97 | 5 | 13 | – |
+| Teil M, als Nächstes (115) | 111 | 0 | 4 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 18 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
+Bis auf 4 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
 
 1. **Satzliste zum Nachbessern** (Teil M), vor allem für Filme aus anderen Aufnahmen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -417,7 +417,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Satzliste zum Nachbessern: Original und Synchronfassung nebeneinander, Sätze per Klick verschieben | Implementiert | anchor.py sentences, spoken; webapp.py sentences; web/app.js sentences; Test: tests/test_kleinteile.py Satzliste | In der Kontrolle vor dem Schreiben: jeder Satz mit Zustand, auf Wunsch mit Text beider Fassungen, verschieben per Knopf. Für fertige Filme über „Projekt laden“ | – |
 | Bei schwierigen Filmen mehrere Verfahren rechnen und das beste nehmen | Implementiert | takes.py rebuild; warp.py; pipeline.py _one_piece | Satz für Satz tritt gegen die übliche Zuordnung an und gewinnt nur, wenn deutlich mehr Sätze richtig liegen, bisher bei englischer Referenz. Alle Verfahren immer zu rechnen würde jeden Film verlangsamen und ist bewusst nicht gebaut | – |
 | Werbung mitten im Referenzfilm herausschneiden | Implementiert | longcut.py ads, shorten; cli.py --cut-ads; Test: tests/test_langfassung.py test_werbung_im_bild | Nennt nur Verdachtsstellen und schneidet erst nach Bestätigung, in eine neue Datei. Erkannt an schnellen Schnitten und Schwarzbild. An echter Fernsehwerbung noch nicht erprobt | – |
-| Alle Kerne besser auslasten | Implementiert | ff.py prepare, analysis.py _spread, control.py _locate | Szenensuche 2,7-mal so schnell, ein Lesedurchgang bei PAL 2 bis 5 statt 25 bis 47 s. Ein ganzer Film dauert trotzdem etwas länger als im Original (288 statt 237 s), weil DubSplice mehr prüft | – |
+| Alle Kerne besser auslasten | Implementiert | ff.py prepare, analysis.py _spread, control.py _locate, track.py _sums, doctor.py _judge | Ein ganzer 88-Minuten-Film in 234 statt 266 s, der Dub Doctor in 48 statt 70 s, bei gleicher Schnittliste und gleichen Befunden. SciPy statt NumPy brachte nichts, siehe decision.md 68 | – |
 | Bild-Untertitel von DVD und Blu-ray in Text umwandeln (OCR) | Implementiert | ocr.py; cli.py --read-subs; Browser: Prüfen, Untertitel; Test: tests/test_untertitel.py BildUntertitel | Liest Film, .idx und .sup. An zwei DVDs in Englisch, Spanisch, Portugiesisch und Tschechisch erprobt, fast fehlerfrei, 60 Untertitel in 2,4 s. Blu-ray bisher nur mit einer künstlichen Datei geprüft. Unter Windows und Linux nur mit installiertem tesseract | – |
 | Leiernden Ton ausgleichen | Nicht implementiert | pitch.py misst und meldet; decision.md 64 | Bewusst nicht: Der Verlauf müsste viel feiner gemessen werden als bei langsamen Schwankungen (die begradigt warp.py), bei Sprache ohne Musik geht das nicht. Bisher war keine Aufnahme betroffen | tief |
 | Browser und Kommandozeile können alles, was das frühere Fenster konnte; danach tkinter löschen | Implementiert | launcher.py main, webapp.py, titles.py, edits.py, cli.py; Test: tests/test_kleinteile.py Gleichstand | Das Fenster ist seit 25.12.2026 gelöscht, rund 7000 Zeilen. Im letzten Stand mit Fenster (bb9b73b) lässt es sich nachsehen | – |
@@ -459,11 +459,11 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Vor- und Abspannlied einmal je Staffel erkennen und für alle Folgen übernehmen | Implementiert | store.py season_choices; pipeline.py; Test: tests/test_nacharbeit.py | Übernimmt die eigene Antwort zu Filmanfang und -ende aus der letzten Folge | – |
 | Zwei Fassungen desselben fertigen Films im Dub Doctor nebeneinander | Implementiert | web/app.js drawDoctor; --doctor --against | Noten nebeneinander, beide Male voll geprüft | – |
 | „Lied“-Knopf: eine ganze Liedstelle auf einmal bestätigen | Implementiert | control.py shared | Nicht nötig: Lieder werden erkannt, dort wird gar nicht mehr gefragt | – |
-| Gesprochenen Text im fertigen Film suchen und zur Stelle springen | Teilweise | transcript.py; cli.py --find-text | Suche über Ordner gibt es, der Sprung zur Stelle fehlt | mittel |
+| Gesprochenen Text im fertigen Film suchen und zur Stelle springen | Implementiert | transcript.py; webapp.py _peek; Test: tests/test_letzte.py | Unter „Sammlung“, jeder Treffer lässt sich ansehen | – |
 | Vor dem Start warnen, wenn der Platz auf dem Ziel nicht reicht | Implementiert | pipeline.py; stock.py night | – | – |
 | Eingesetzten Originalsatz in der Lautstärke an die Umgebung angleichen | Implementiert | edits.py; webapp.py edit levels | Als Knopf in der Kontrolle | – |
-| Falsch erkannte Buchstaben umgewandelter Untertitel neben dem Bild korrigieren | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Gemessenes Tempo beim Begradigen als Kurve zeigen | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Falsch erkannte Buchstaben umgewandelter Untertitel neben dem Bild korrigieren | Implementiert | webapp.py ocr_list, ocr_fix; web/app.js fixBox; Test: tests/test_letzte.py | Das Unsicherste zuerst | – |
+| Gemessenes Tempo beim Begradigen als Kurve zeigen | Implementiert | warp.py; web/app.js tempoCurve | – | – |
 | Anzeigen, bei welchen fertigen Filmen sich Neurechnen lohnt | Implementiert | advice.py again; --stock-advice again; Test: tests/test_bestand.py Auswerten | Unter 80 Punkten und älter als die jetzige Zuordnung | – |
 | Stellen in der Kontrolle nach Wichtigkeit sortieren | Implementiert | web/app.js upcoming; webapp.py _review_view; Test: tests/test_nacharbeit.py Kontrolle | Schalter „Wichtiges zuerst“ | – |
 | Tastenkürzel in der Kontrolle | Implementiert | web/app.js hearing | Leertaste, 1 bis 3, Pfeile, S | – |
@@ -473,10 +473,10 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | In der Kontrolle zwischen Original und Synchronfassung umschalten | Implementiert | webapp.py sound; Test: tests/test_nacharbeit.py Kontrolle | – | – |
 | Fertige Datei gleich in den Filmordner einsortieren | Implementiert | pipeline.py film_folder | Ordner „Titel (Jahr)“ im Zielordner | – |
 | Serien: übrige Folgen mit denselben Einstellungen rechnen | Implementiert | library.py pair; webapp.py pairs_add | Ganze Ordner auf einmal | – |
-| Probelauf mit zwei Einstellungen zum Vergleichen | Nicht implementiert | clip.py kann einen Probelauf | Von einem Nutzer gewünscht | mittel |
+| Probelauf mit zwei Einstellungen zum Vergleichen | Implementiert | web/app.js begin | Dieselbe Stelle, einmal wie eingestellt und einmal mit einem Profil | – |
 | Übersicht je Serie: fehlende und schwache Folgen | Implementiert | advice.py series; --stock-advice series; Test: tests/test_bestand.py Auswerten | Folgen werden am Namen erkannt | – |
 | Erinnern, wenn zu einem Film mit Lücken eine zweite Fassung auftaucht | Implementiert | advice.py second; --stock-advice second; Test: tests/test_bestand.py Auswerten | Auf Abruf unter „Auswerten“ | – |
-| Lautstärke über alle Folgen einer Staffel angleichen | Teilweise | --boost lufs-23 | Feste Lautheit je Folge, Ausreißer nennt --doctor-folder | mittel |
+| Lautstärke über alle Folgen einer Staffel angleichen | Implementiert | loudness.py; --boost lufs-23 | Gleiche Lautheit für jede Folge, im Profil gespeichert. Ausreißer nennt --doctor-folder | – |
 | Zu jeder Stelle sagen, wie sicher sich DubSplice ist | Implementiert | webapp.py _review_view; Test: tests/test_nacharbeit.py Kontrolle | In Worten, mit Grund | – |
 | Verschobene Filme im Verlauf wiederfinden | Implementiert | shelf.py relocate; --find-moved; Test: tests/test_verlauf.py Regal | Gleicher Name und gleiche Größe, bei älteren Einträgen gleiche Länge | – |
 | Vorschaubild beim Überfahren der Zeitleiste | Implementiert | web/app.js cutLane | Nur mit der Maus | – |
@@ -484,12 +484,12 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Hinweisen, wenn eine Quelldatei seit dem letzten Rechnen verändert wurde | Implementiert | shelf.py changed; Test: tests/test_verlauf.py Regal | Im Verlauf und vor dem Start | – |
 | Nach dem Schreiben die kritischsten Stellen am Stück anhören | Implementiert | web/app.js tour | Der Dub Doctor prüft jeden fertigen Film und spielt die offenen Stellen im Rundgang nacheinander | – |
 | Warteschlange per Ziehen umsortieren | Implementiert | webapp.py shift; web/app.js movable; Test: tests/test_verlauf.py Schlange | Die Knöpfe bleiben | – |
-| Kapitelnamen in der Kontrolle vergeben | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Offene Kontrolle beiseitelegen, während der nächste Film rechnet | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Kapitelnamen in der Kontrolle vergeben | Implementiert | webapp.py _chapters; pipeline.py; Test: tests/test_letzte.py | – | – |
+| Offene Kontrolle beiseitelegen, während der nächste Film rechnet | Implementiert | webapp.py aside; Test: tests/test_letzte.py | Der Stand liegt im Projekt, Fortsetzen öffnet die Kontrolle wieder | – |
 | Liste der eigenen Änderungen, jede einzeln zurücknehmbar | Implementiert | webapp.py _mine, drop_edit; Test: tests/test_nacharbeit.py Kontrolle | – | – |
 | Hörprobe mit Original links und Synchronfassung rechts | Implementiert | webapp.py _side_by_side; Test: tests/test_nacharbeit.py Kontrolle | – | – |
-| Übersetzte Schilder im Bild als Forced-Untertitel vorschlagen | Teilweise | texts.py; cutreport.py | Findet abweichende Schrift, macht daraus keine Untertitel | mittel |
-| Fertigen Film mit neuer Referenz und denselben Entscheidungen aufbauen | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Übersetzte Schilder im Bild als Forced-Untertitel vorschlagen | Implementiert | signs.py; --sign-subs; Test: tests/test_letzte.py | Liest den deutschen Text aus dem Bild der Synchronfassung ab, ohne Übersetzung. An einem künstlichen Film geprüft | – |
+| Fertigen Film mit neuer Referenz und denselben Entscheidungen aufbauen | Implementiert | refill.py with_ref, carry; --new-ref; Test: tests/test_letzte.py | Rechnet neu und übernimmt die Stellen, an denen von Hand der Originalton gewählt wurde. Verschobene Schnitte wandern nicht mit | – |
 | Geschätzte Fertig-Uhrzeit für die Warteschlange | Implementiert | webapp.py _ends; store.py pace; Test: tests/test_verlauf.py Schlange | Aus den letzten Aufträgen, nicht solange etwas auf eine Antwort wartet | – |
 | Hörproben mit Untertiteln beider Sprachen | Implementiert | webapp.py lines; web/app.js hearing | Als Text unter den Knöpfen, nicht im Bild | – |
 | Warnen, wenn die Referenz gekürzt ist und eine längere Fassung im Filmbestand liegt | Implementiert | advice.py better; Test: tests/test_bestand.py Auswerten | Vor dem Start | – |
@@ -499,15 +499,15 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Lesezeichen in der Kontrolle | Implementiert | web/app.js changesOf | In der Zeitleiste setzen | – |
 | Dub Doctor für mehrere Filme, nach Note sortiert | Implementiert | doctor.py many; cli.py --doctor-folder; Browser: Sammlung | – | – |
 | Abspielgeschwindigkeit beim Anhören | Implementiert | web/app.js hearing | 0,75- bis doppelt | – |
-| Meldung aufs Handy, wenn ein Film fertig ist oder wartet | Teilweise | library.py webhook | Nur an eine eigene Adresse, nur bei fertigen Filmen | mittel |
+| Meldung aufs Handy, wenn ein Film fertig ist oder wartet | Implementiert | library.py ntfy; store.py tell_waiting; Test: tests/test_letzte.py | Über ntfy oder eine eigene Adresse, nur wenn eingerichtet. Gemeldet wird der Dateiname | – |
 | Ton um einen Schnitt in Schleife | Implementiert | web/app.js hearing | – | – |
 | Verlauf nach Titel, Note oder Datum filtern | Implementiert | web/app.js filterPast; --history | Suche auch in Quellen und Notizen | – |
 | Zeigen, welche fertigen Filme eine Quelldatei noch brauchen | Implementiert | shelf.py needed_by; --needed-by; Test: tests/test_verlauf.py Regal | Im Browser über die Suche im Verlauf nach dem Namen der Quelle | – |
 | Stelle bildweise früher oder später schieben | Implementiert | web/app.js fillAnchor | Beim Zuordnen von Hand | – |
 | Vor ungewöhnlichen Einstellungen warnen | Implementiert | shelf.py odd; Test: tests/test_verlauf.py Regal | Eine Rückfrage vor dem Start, nur wenn etwas auffällt | – |
-| Vorher-Nachher-Beispiel als kurzen Clip | Teilweise | handoff.py | Ausschnitte nur im Paket zum Weitergeben | mittel |
+| Vorher-Nachher-Beispiel als kurzen Clip | Implementiert | webapp.py demo_start | Erst die Quelle, dann der fertige Film, je zehn Sekunden | – |
 | Stelle als unsicher markieren und am Schluss noch einmal sehen | Implementiert | web/app.js upcoming | „Später“, kommt am Schluss noch einmal | – |
-| Mehrere Sprachen in einem Durchgang anpassen | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Mehrere Sprachen in einem Durchgang anpassen | Implementiert | webapp.py _next_language; Test: tests/test_letzte.py | Nacheinander, jede Zwischenstufe bleibt als eigener Film liegen | – |
 | Zusammenfassung in einfachen Worten oben im Bericht | Implementiert | diagnose.py; report.py | – | – |
 | Wellenformen von Original und Synchronfassung übereinander | Implementiert | web/app.js timeline | In der Zeitleiste, beliebig vergrößert | – |
 | Auftrag nach einer Höchstdauer anhalten | Implementiert | webapp.py _guard; Test: tests/test_verlauf.py Schlange | Unter „Programm“. Pausen und Rückfragen zählen nicht mit | – |
@@ -517,15 +517,15 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Zwischendateien mit Größe zum Aufräumen anbieten | Implementiert | cache.py; webapp.py cache_clear | – | – |
 | Beide Bilder nebeneinander laufen lassen | Implementiert | webapp.py both; Test: tests/test_nacharbeit.py Kontrolle | Sechs Sekunden mit dem neuen Ton | – |
 | An frühere Aufträge mit denselben Dateien erinnern | Implementiert | shelf.py earlier, odd; Test: tests/test_verlauf.py Regal | – | – |
-| Bericht auf Englisch | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Bericht auf Englisch | Nicht implementiert | decision.md 67 | Bewusst nicht: Das Programm spricht durchgehend Deutsch. Sinnvoll erst, wenn alles übersetzt wird | – |
 | Untertitel der Referenz zur Stelle einblenden | Implementiert | webapp.py lines | Zusammen mit der Mitschrift | – |
-| Zu leise oder zu laute Quelle schon bei der Auswahl kennzeichnen | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Zu leise oder zu laute Quelle schon bei der Auswahl kennzeichnen | Implementiert | webapp.py levels; web/app.js soundstrip | – | – |
 | Ein Profil für mehrere wartende Aufträge | Implementiert | webapp.py use_profile; Test: tests/test_verlauf.py Schlange | – | – |
 | Gesprochenen Text beider Fassungen je Stelle zeigen | Implementiert | webapp.py lines | Mit Spracherkennung, auf Knopfdruck | – |
 | Filmbestand: Filme ohne deutsche Tonspur auflisten | Implementiert | advice.py missing; --stock-advice missing; Test: tests/test_bestand.py Auswerten | Für jede Sprache | – |
 | Fertige Filme regelmäßig auf Dateischäden prüfen | Implementiert | advice.py spot_check; --spot-check; Test: tests/test_bestand.py Auswerten | Einmal am Tag drei Filme, abgeschaltet, bis man es einschaltet | – |
 | Nach dem Anhören von selbst zur nächsten Stelle | Implementiert | web/app.js listen | Abschaltbar, antwortet nicht von selbst | – |
-| Eigene Schwellen für die Noten des Dub Doctors | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Eigene Schwellen für die Noten des Dub Doctors | Implementiert | doctor.py limits; webapp.py _marks; Test: tests/test_letzte.py | Unter „Programm“ | – |
 | Filme im Filmbestand als erledigt oder unerwünscht ausblenden | Implementiert | advice.py hide; --stock-hide; Test: tests/test_bestand.py Auswerten | – | – |
 | Profile nebeneinander zeigen: Was ist wo hinterlegt? | Implementiert | web/app.js drawMatrix; cli.py --profiles | Mit dem heutigen Stand der Seite als Vergleich, anwenden mit einem Klick | – |
 

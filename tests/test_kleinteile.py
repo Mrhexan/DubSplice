@@ -53,7 +53,7 @@ class Start(Fall):
 
 class Gleichstand(Fall):
     """Browser und Kommandozeile müssen alles einstellen können, was ein Auftrag kennt."""
-    INNER = {"ts_gapfill", "save_project", "clip"}                            # Technik bzw. eigener Knopf
+    INNER = {"ts_gapfill", "save_project", "clip", "carry"}                   # Technik bzw. eigener Knopf und Schalter (--new-ref)
 
     def test_jedes_feld_erreichbar(self):
         import dataclasses
@@ -65,7 +65,7 @@ class Gleichstand(Fall):
             with open(m.__file__, encoding="utf-8") as f:
                 return f.read()
         set_by = lambda src, n: re.search(rf"\b{n}\s*=[^=]", src) or re.search(rf'kw\["{n}"\]', src) or re.search(rf"job\.{n}\b", src) or re.search(rf'"{n}"', src)
-        self.assertEqual([n for n in sorted(names) if not set_by(read(WA), n)], ["default_audio"])          # steht im Browser an den Spuren
+        self.assertEqual([n for n in sorted(names) if not set_by(read(WA), n)], [])
         self.assertEqual([n for n in sorted(names) if not set_by(read(cli), n)], [])
 
     def test_alle_einstellungen_haben_ein_feld(self):

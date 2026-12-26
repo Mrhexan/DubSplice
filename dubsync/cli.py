@@ -34,6 +34,8 @@ def main(argv=None):
         return repair(argv[1:])
     if argv and argv[0] == "--surround":
         return surround(argv[1:])
+    if argv and argv[0] in ("--sign-subs", "--new-ref"):
+        return from_project(argv[0], argv[1:])
     if argv and argv[0] == "--profiles":
         return profiles()
     if argv and argv[0] in ("--history", "--move-film", "--find-moved", "--needed-by", "--note"):
@@ -452,6 +454,34 @@ def surround(argv):
         print(str(e).splitlines()[0])
         return 1
     print(SU.told(r) + "\n" + r["out"])
+    return 0
+
+
+def from_project(what, argv):
+    """dubsync --sign-subs PROJEKT.dubsync.json (übersetzte Schilder, die nur die Synchronfassung zeigt, als Forced-Untertitel ablesen) |
+    --new-ref PROJEKT.dubsync.json REFERENZ (denselben Film mit einer anderen Referenz neu aufbauen, eigene Änderungen wandern mit)"""
+    if len(argv) != (1 if what == "--sign-subs" else 2) or not all(os.path.isfile(p) for p in argv) or not argv[0].endswith(".dubsync.json"):
+        print(from_project.__doc__)
+        return 2
+    last = [""]
+
+    def say(f, t=""):
+        if t and t != last[0]:
+            last[0] = t
+            print(f"[{f * 100:3.0f}%] {t}", flush=True)
+    try:
+        if what == "--sign-subs":
+            from . import signs as SG
+            r = SG.build(argv[0], say=say)
+            print(SG.told(r) + (chr(10) + r["out"] if r["out"] else ""))
+        else:
+            import dataclasses
+            from . import refill as RF
+            from .pipeline import run_job
+            print(run_job(dataclasses.replace(RF.with_ref(argv[0], argv[1]), review=False), print, lambda d: None)["output"])
+    except (RuntimeError, ValueError, OSError) as e:
+        print(str(e).splitlines()[0])
+        return 1
     return 0
 
 

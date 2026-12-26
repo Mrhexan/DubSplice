@@ -11,7 +11,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import azimuth as AZ, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, ocr as OC, output as O, picture as PIC, pitch as PT, quality as QL, release as RL, report, restore as RS, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from . import azimuth as AZ, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, ocr as OC, output as O, picture as PIC, pitch as PT, quality as QL, refill as RF, release as RL, report, restore as RS, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, check_pair, ENV_HZ
 from .assemble import _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -468,6 +468,10 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         res["sound8"] = sound if not tv_mode(job) and job.detect_errors and not res.get("takes") else None
         segs, dyn = build_segments(job, res, SR, log)
         segs = _no_small(job, res, segs, SR, log)
+        if job.carry:
+            segs, n_ = RF.carry(job.carry, segs, res["G_dur"])
+            segs = _to_samples(segs, SR)
+            log(f"{n_} eigene Änderung(en) aus der früheren Fassung übernommen.")
         res.pop("sound8", None)
     else:                     # Projekt: gespeicherte Schnittliste unverändert übernehmen
         dyn = []
@@ -544,6 +548,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         edited = review(dict(job=job, res=res, segs=segs, rn=RN(job), an=AN(job), SR=SR,
                              checks=res.get("checks", []), rebuild=rebuild if res.get("base") is not None else None,
                              frames=_frame_info(job, ea, da, en_info, de_info, res),
+                             chapters=[[round(c["start"] - (ea["start_time"] if c["start"] > ea["start_time"] else 0.0), 1), c["title"]] for c in en_info["chapters"]],
                              ampel=(col, why), different=res.get("different") or [],
                              edit_mode=bool(res.get("edit_mode")),
                              ea=ea, da=da, tmp=tmp, control=control, second=bool(second),
@@ -832,16 +837,21 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                 log(f"Die Quellen haben keine Kapitel: {len(made)} an Szenenwechseln gesetzt.")
             else:
                 made = []
-        if job.chapters and (inserts or moved and len(own) <= 1 or made):
+        if res.get("own_chapters"):
+            made = []
+        if job.chapters and (inserts or moved and len(own) <= 1 or made) or res.get("own_chapters"):
             chs = [(c["start"] - video_info["start_time"], c["title"] or f"Kapitel {i + 1}")
                    for i, c in enumerate(video_info["chapters"])]
             if len(own) <= 1 and moved:
                 chs = [(t_ + eng_off, n_ or f"Kapitel {i + 1}") for i, (t_, n_) in enumerate(moved)]
             if made:
                 chs = [(t_ + (eng_off if t_ else 0.0), f"Kapitel {i + 1}") for i, t_ in enumerate(made)]
+            if res.get("own_chapters"):
+                chs = [(t_ + (eng_off if t_ else 0.0), n_) for t_, n_ in res["own_chapters"]]
+                log(f"Kapitel: {len(chs)} nach deinen Angaben.")
             if not chs:
                 chs.append((0.0, "Anfang"))
-            for n, s_ in enumerate(inserts, 1):
+            for n, s_ in enumerate(inserts if not res.get("own_chapters") else [], 1):
                 chs.append((s_["a"] + eng_off, f"{RN(job)} eingefügt #{n} ({(s_['b'] - s_['a']):.1f} s)"))
                 if s_["b"] < res["E_dur"] - 1:
                     chs.append((s_["b"] + eng_off, f"{AN(job)} weiter (nach #{n})"))

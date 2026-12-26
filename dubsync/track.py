@@ -84,6 +84,20 @@ def _path(C):
     return float(S.max()), p
 
 
+def _sums(C, ts, slopes):
+    """_path(_shear(C, ts, s))[0] für alle Steigungen auf einmal: dieselben Rechenschritte, nur nebeneinander statt nacheinander"""
+    n = C.shape[1]
+    here = np.arange(n)
+    sh = np.round((ts - ts[0])[:, None] * slopes[None, :] * 1000).astype(int)            # (Fenster, Steigung)
+    S = np.stack([C[0][(here + s) % n] for s in sh[0]])
+    for i in range(1, len(C)):
+        best = S.copy()
+        for o in (-1, 1):
+            np.maximum(best, np.roll(S, o, 1) - 0.4, out=best)
+        S = np.maximum(best, S.max(1, keepdims=True) - JUMP) + C[i][(here + sh[i][:, None]) % n]
+    return S.max(1)
+
+
 def measure(E, G, ranges, reach=REACH):
     """Messkurven je Bereich. ranges: [(von, bis, bekannter Versatz)]"""
     out = []
@@ -100,15 +114,16 @@ def find_slope(meas):
         return 0.0
     prep = [(ts, np.clip(C - FLOOR, 0, TOP)) for ts, C in long]
 
-    def total(s):
-        return sum(_path(_shear(C, ts, s))[0] for ts, C in prep)
     with ThreadPoolExecutor(8) as ex:
-        val = list(ex.map(total, SLOPES))
+        def total(slopes):
+            got = list(ex.map(lambda q: _sums(q[1], q[0], slopes), prep))
+            return [sum(float(g[k]) for g in got) for k in range(len(slopes))]
+        val = total(SLOPES)
         i = int(np.argmax(val))
         if SLOPES[i] == 0 or val[i] < 1.05 * val[0] + JUMP:
             return 0.0
         fine = SLOPES[i] + np.arange(-80, 81, 20) * 1e-6
-        v = list(ex.map(total, fine))
+        v = total(fine)
     return float(fine[int(np.argmax(v))])
 
 

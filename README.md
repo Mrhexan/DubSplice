@@ -215,6 +215,10 @@ Beispiele für die Kommandozeile:
 - Warteschlange: Reihenfolge durch Ziehen, geschätzte Fertig-Uhrzeit, ein Profil für alle, Höchstdauer je Auftrag
 - Merkt sich unfertige Aufträge und den Verlauf
 - Speichert Analysen als Projekt, zum Beispiel für ein anderes Ausgabeformat
+- **Mehrere Sprachen** nacheinander in denselben Film, und denselben Film mit einer besseren Referenz neu aufbauen, eigene Änderungen wandern mit (`--new-ref`)
+- **Übersetzte Schilder** und Briefe aus dem Bild der Synchronfassung ablesen und als Forced-Untertitel dazulegen (`--sign-subs`)
+- Meldet sich auf dem Handy (ntfy) oder an einer eigenen Adresse, wenn ein Film fertig ist oder auf dich wartet
+- Eine offene Kontrolle lässt sich beiseitelegen, solange der nächste Film rechnet. Kapitel lassen sich dort benennen
 - Speichert Einstellungen als Profil, gemeinsam für Browser und Kommandozeile, und zeigt alle Profile nebeneinander (`--profiles`)
 
 </details>

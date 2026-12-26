@@ -398,6 +398,16 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Ein tadellos angepasster Film bekam 46 Punkte, weil Vor- und Abspannlied in beiden Fassungen englisch gesungen werden.
 - **Entscheidung:** Liegt die Projektdatei neben dem Film, weiß der Dub Doctor, was aus der Synchronfassung stammt. Läuft dort trotzdem der Originalton, ist er schon in der Quelle so und kostet nichts. Der Film kommt jetzt auf 92.
 
+### 67. Kein englischer Bericht, solange das Programm Deutsch spricht
+26.12.2026
+- Bericht, Befunde und Oberfläche teilen sich hunderte Sätze. Nur den Bericht zu übersetzen hieße, sie doppelt zu pflegen, und die Hälfte bliebe deutsch. Eine Übersetzung lohnt sich für alles zusammen oder gar nicht.
+
+### 68. Schneller nur, wo dasselbe herauskommt. SciPy bringt nichts
+26.12.2026
+- **Gemessen** an einem ganzen Film (88 min, ohne Zwischenspeicher, 12 Kerne): 266 s. Mit den Fourier-Rechnungen aus SciPy 270 s, bei gleicher Schnittliste. Dafür lohnen sich 98 MB mehr nicht.
+- **Entscheidung:** Der Dub Doctor misst jetzt gleichzeitig, was voneinander nichts wissen muss, und der Feinabgleich prüft alle Neigungen in einem Zug. Ein ganzer Film dauert damit 234 s oder etwas weniger, der Dub Doctor allein 48 statt 70 s. Schnittliste und Befunde sind Zeichen für Zeichen gleich.
+- **Regel:** Eine Beschleunigung kommt nur hinein, wenn ein ganzer Film vorher und nachher dieselbe Schnittliste ergibt.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

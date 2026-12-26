@@ -105,6 +105,14 @@ def tell_servers(output, light, why, secs, log=lambda m: None):
         log(f"{s['kind'].capitalize()}: " + (err or "Bescheid gegeben."))
 
 
+def tell_waiting(name, log=lambda m: None):
+    """Bescheid geben, dass ein Auftrag auf eine Antwort wartet. Nur an Handy und eigene Adresse, Medienserver geht das nichts an."""
+    for s in servers():
+        if s["kind"] in ("webhook", "ntfy"):
+            err = LI.notify(s, dict(event="waiting", program="DubSplice", file=name, summary=f"{name}: Eine Entscheidung wartet.", time=time.strftime("%Y-%m-%dT%H:%M:%S")))
+            log(f"{s['kind'].capitalize()}: " + (err or "Bescheid gegeben, dass etwas wartet."))
+
+
 def add_history(job, r, secs):
     """Fertigen Auftrag eintragen. r: Rückgabe von run_job."""
     col, why = r.get("ampel") or ("gelb", "")

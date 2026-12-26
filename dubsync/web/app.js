@@ -71,7 +71,7 @@ function filmstrip(w, f) {
 const waves = new Map();
 function levelsOf(path, rel) {
   const k = path + "|" + rel;
-  if (!waves.has(k)) waves.set(k, get("levels", { path, track: rel }).then(r => r.levels, () => []));
+  if (!waves.has(k)) waves.set(k, get("levels", { path, track: rel }).then(r => Object.assign(r.levels, { loud: r.loud }), () => []));
   return waves.get(k);
 }
 function soundstrip(f, rel) {
@@ -81,6 +81,8 @@ function soundstrip(f, rel) {
     svg.setAttribute("viewBox", `0 0 ${v.length * 5 || 5} 100`); svg.setAttribute("preserveAspectRatio", "none");
     v.forEach((x, i) => { const r = document.createElementNS(NS, "rect"); for (const [a, b] of [["x", i * 5], ["width", 3], ["y", 50 - 48 * x], ["height", 96 * x]]) r.setAttribute(a, b); svg.append(r); });
     box.append(svg);
+    // Auffällig leise oder laut: gleich sagen, nicht erst nach dem Rechnen
+    if (v.loud > -100 && (v.loud < -36 || v.loud > -9)) box.after(h("small", { className: "light gelb" }, v.loud < -36 ? "Sehr leise" : "Sehr laut, vielleicht übersteuert"));
   });
   return box;
 }
@@ -227,6 +229,7 @@ function drawProfiles() {
   $("profile").disabled = !names.length;
   const given = cur.startsWith("Vorlage:");
   $("profile-drop").hidden = !cur || given; $("profile-save").hidden = !!cur && !given;
+  drawClipWith();
 }
 // "input" kommt vor "change" und zeichnet die Liste neu; die Wahl muss vorher angewendet sein
 $("profile").addEventListener("input", e => { e.stopPropagation(); useProfile($("profile").value); });
@@ -446,6 +449,16 @@ $("out_dir").addEventListener("input", e => { dirTouched = e.target.value !== ""
 $("pick-dir").addEventListener("click", () => browse("dir", "Zielordner wählen", $("out_dir").value || conf.last_dir,
   p => { $("out_dir").value = p; dirTouched = true; }));
 
+// Gemessenes Tempo über die Zeit der Aufnahme, 100 % ist das Tempo der Referenz
+function tempoCurve(r) {
+  document.querySelector(".tempo")?.remove();
+  const lo = Math.min(99, ...r.line) - .3, hi = Math.max(101, ...r.line) + .3, W = 1000, H = 120, y = v => H - (v - lo) / (hi - lo) * H, el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const s = el("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", role: "img", "aria-label": `Tempo zwischen ${Math.min(...r.line)} und ${Math.max(...r.line)} Prozent` });
+  s.append(el("line", { x1: 0, x2: W, y1: y(100), y2: y(100), class: "even" }), el("polyline", { points: r.line.map((v, i) => `${i / (r.line.length - 1) * W},${y(v)}`).join(" ") }));
+  const ticks = h("div", { className: "ticks", "aria-hidden": "true" });
+  new ResizeObserver(() => scale(ticks, 0, r.dur)).observe(ticks);
+  return h("figure", { className: "tempo" }, h("figcaption", {}, `Tempo der Aufnahme, ${Math.min(...r.line).toFixed(1).replace(".", ",")} bis ${Math.max(...r.line).toFixed(1).replace(".", ",")} % der Referenz. Die gerade Linie ist 100 %.`), s, ticks);
+}
 // Aufnahme, die mal zu schnell und mal zu langsam läuft: messen, begradigen, die neue Datei gleich nehmen
 $("straighten").addEventListener("click", async () => {
   const all = [$("pair"), $("straighten")];
@@ -453,6 +466,7 @@ $("straighten").addEventListener("click", async () => {
   try {
     const r = await side("straighten", source(), $("pair-bar"), $("pair-text"));
     if (r.path) await choose("de", r.path);
+    if (r.line?.length > 3) $("pair-text").closest(".row").after(tempoCurve(r));
     $("pair-text").textContent = r.text + (r.path ? " Sie liegt neben dem Original und ist schon ausgewählt." : "");
   } catch (e) { $("pair-text").textContent = e.message; }
   all.forEach(b => b.disabled = false); $("pair-bar").hidden = true;
@@ -476,6 +490,20 @@ $("new").addEventListener("submit", ev => { ev.preventDefault(); begin(null); })
 $("clip").addEventListener("click", () => begin($("clip-at").value));
 $("clip-at").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); begin(e.target.value); } });
 // clip: null = ganzer Film, sonst die Stelle für den Testclip
+let then = [];
+function drawThen() {
+  $("then").replaceChildren(...then.map(x => h("li", { className: "row" }, x.path.split(/[\\/]/).pop(), h("select", { "aria-label": "Sprache", onchange: e => { x.lang = e.target.value; } }, ...conf.langs.map(l => h("option", { value: l[0], selected: l[0] === x.lang }, l[1]))),
+    h("button", { type: "button", className: "quiet", onclick: () => { then = then.filter(y => y !== x); drawThen(); } }, "Entfernen"))));
+}
+$("then-add").addEventListener("click", () => browse("file", "Tonquelle für die nächste Sprache wählen", pick.de?.dir || conf.last_dir, async p => {
+  const f = await get("inspect", { path: p }), used = [lang.en, lang.de, ...then.map(x => x.lang)];
+  then.push({ path: p, lang: f.audio.map(a => a.lang).find(l => l && !used.includes(l)) || conf.langs.find(l => !used.includes(l[0]))[0] }); drawThen();
+}));
+function drawClipWith() {
+  const names = Object.keys(conf.profiles || {});
+  $("clip-with").hidden = !names.length;
+  $("clip-with").replaceChildren(h("option", { value: "" }, "nur so"), ...names.map(n => h("option", { value: n }, `und mit „${n.replace(/^Vorlage: /, "")}“`)));
+}
 async function begin(clip) {
   $("form-error").textContent = "";
   if (!pick.en || !pick.de) {
@@ -497,11 +525,16 @@ async function begin(clip) {
   d.adj_subs = $("adj_subs").value; d.adj_srt = $("adj_srt").value.trim(); d.keep_langs = $("keep_langs").value;
   d.extra_tracks = [...extraDe]; d.shift_ms = $("shift_ms").value; d.channel_map = $("channel_map").value; d.release = release();
   if (clip !== null) d.clip = clip;
+  if (clip === null && then.length) d.then = then;
   $("start").disabled = $("clip").disabled = true;
   try {
     const notes = clip === null && !project ? (await post("odd", d)).notes : [];
     if (notes.length && !confirm(`Bevor es losgeht:\n\n${notes.map(t => "• " + t).join("\n")}\n\nTrotzdem starten?`)) return;
     await post("add", d);
+    if (clip !== null && $("clip-with").value) {        // dieselbe Stelle noch einmal mit dem anderen Profil, danach stehen beide unter „Fertig“
+      const name = $("clip-with").value, v = conf.profiles[name];
+      await post("add", { ...d, ...Object.fromEntries(Object.entries(v).filter(([k]) => k in d && k !== "release")), out_name: `${d.out_name || "Probe"} (${name.replace(/^Vorlage: /, "")})` });
+    }
     if (clip !== null) {                        // alles bleibt eingestellt: nach dem Hören geht es hier weiter
       await poll();
       openMode("jobs");
@@ -512,6 +545,7 @@ async function begin(clip) {
     resetTracks();
     $("shift_ms").value = 0; $("adj_srt").value = $("channel_map").value = "";
     for (const k of ONCE) $(k).value = "";
+    then = []; drawThen();
     mkvIds = []; $("no_cuts").checked = false;
     if (["track", "file"].includes($("subs_mode").value)) $("subs_mode").value = "none";
     for (const k of RULES) if (!["group", "template"].includes(k)) $("r-" + k).value = "";
@@ -766,7 +800,7 @@ function drawJob(j) {
     if (j.status === "Fehler" && j.why) li.append(h("p", { className: "error" }, `Fehlgeschlagen: ${j.why.title}.`), h("p", {}, `${j.why.cause} ${j.why.advice}`),
       h("details", {}, h("summary", {}, "Genaue Meldung"), h("p", { className: "raw" }, j.error)));
     else if (j.status === "Fehler") li.append(h("p", { className: "error" }, "Fehlgeschlagen: " + j.error));
-    else li.append(h("p", {}, { wartet: "Wartet, bis die Aufträge davor fertig sind." + (j.ends ? ` Fertig gegen ${at(j.ends)} Uhr.` : ""), gemerkt: "Vom letzten Mal übrig." }[j.status] || (j.late ? "Angehalten, weil er länger rechnete als eingestellt." : "Abgebrochen.")));
+    else li.append(h("p", {}, { wartet: "Wartet, bis die Aufträge davor fertig sind." + (j.ends ? ` Fertig gegen ${at(j.ends)} Uhr.` : ""), gemerkt: j.aside ? "Beiseitegelegt. Fortsetzen öffnet die Kontrolle mit allen Antworten wieder." : "Vom letzten Mal übrig." }[j.status] || (j.late ? "Angehalten, weil er länger rechnete als eingestellt." : "Abgebrochen.")));
     if (["wartet", "gemerkt"].includes(j.status)) movable(li, j);
     if (j.status === "gemerkt") row.append(act("Fortsetzen", "resume", { job: j.id }));
     else if (j.status !== "wartet") row.append(act("Noch einmal versuchen", "retry", { job: j.id }));
@@ -1189,6 +1223,14 @@ function ask(p) {
     h("div", { className: "answers" }, ...answers.filter(Boolean)), alike(p, q, all), hearing(p, q));
   return box;
 }
+// Kapitel: eine Zeile je Kapitel, Zeit und Name
+const chapterText = v => (v.chapters || []).map(([t, n]) => `${clock(t)} ${n || ""}`.trim()).join("\n");
+function chaptersOf(p) {
+  const v = p.view, t = h("textarea", { rows: 6, value: rv.chapters ?? chapterText(v), "aria-label": "Kapitel", oninput: () => { rv.chapters = t.value; } });
+  return h("details", { className: "chapters", open: rv.chaptersOpen, ontoggle: e => { rv.chaptersOpen = e.currentTarget.open; } }, h("summary", {}, "Kapitel benennen"),
+    h("p", { className: "soft" }, "Eine Zeile je Kapitel, zum Beispiel „0:12:30 Die Flucht“. Änderst du nichts, setzt DubSplice die Kapitel wie sonst."), t,
+    h("div", { className: "row" }, h("button", { type: "button", onclick: () => { t.value += `${t.value && !t.value.endsWith("\n") ? "\n" : ""}${clock(tl?.at || 0)} `; rv.chapters = t.value; t.focus(); } }, "Stelle aus der Zeitleiste einfügen")));
+}
 // Eigene Änderungen, jede einzeln zurücknehmbar, und Lesezeichen
 function changesOf(p) {
   const v = p.view, mine = v.mine || [], marks = rv.marks;
@@ -1211,6 +1253,7 @@ function drawReview(p) {
   if (left && rv.closed) { rv.closed = false; rv.at = all.findIndex(q => !decision(p, q)); }        // eine Antwort wurde zurückgenommen
   const send = (path, data) => attempt(async () => { banner(""); if (player) player.pause(); await post(path, data); await poll(); });
   const marks = all.map((q, i) => ({ a: q.a, b: Math.max(q.b, q.a), title: q.title, said: decision(p, q), now: !rv.closed && i === Math.min(rv.at, all.length - 1), done: !!decision(p, q), on: () => { rv.closed = false; rv.at = i; drawAttention(p, true); document.querySelector(".ask")?.scrollIntoView({ block: "nearest" }); } }));
+  const answered = () => [...rv.said].filter(([k]) => { const q = all.find(x => x.key === k); return q && decision(p, q); }), later = [...document.querySelectorAll("#jobs li")].some(e => /^Wartet/.test(e.querySelector("p:nth-of-type(2)")?.textContent || ""));
   const own = h("details", { className: "own", open: rv.own }, h("summary", {}, "Selbst bearbeiten"),
     h("p", { className: "soft" }, "Zeitleiste, einzelne Sätze, Schnitte und Lautstärke. Für die meisten Filme brauchst du das nicht."));
   own.addEventListener("toggle", () => { rv.own = own.open; });
@@ -1227,8 +1270,9 @@ function drawReview(p) {
     ...(v.picture || []).map(t => h("p", { className: "light gelb" }, t)),
     v.second && v.segs.some(s => s.src === "en") ? h("p", {}, `Stellen mit ${v.ref_name} werden beim Schreiben noch aus der zweiten Fassung gefüllt, soweit sie dort vorkommen.`) : null,
     left > 2 && !rv.closed ? h("label", { className: "row" }, h("input", { type: "checkbox", checked: rv.first, onchange: e => { rv.first = e.target.checked; keepRv(p); rv.at = Math.max(0, upcoming(p, all, -1)); drawAttention(p, true); } }), "Wichtiges zuerst") : null,
-    ask(p), changesOf(p),
-    h("div", { className: "row finish" }, h("button", { type: "button", className: "primary", onclick: attempt(() => send("accept", { said: [...rv.said].filter(([k]) => { const q = all.find(x => x.key === k); return q && decision(p, q); }) })()) }, "Übernehmen und schreiben"),
+    ask(p), changesOf(p), chaptersOf(p),
+    h("div", { className: "row finish" }, h("button", { type: "button", className: "primary", onclick: attempt(() => send("accept", { said: answered(), ...rv.chapters !== undefined && rv.chapters !== chapterText(v) ? { chapters: rv.chapters } : {} })()) }, "Übernehmen und schreiben"),
+      later ? h("button", { type: "button", title: "Der Stand bleibt gespeichert, der nächste Auftrag beginnt", onclick: attempt(async () => { if (player) player.pause(); await post("aside", { said: answered() }); await poll(); }) }, "Später weitermachen") : null,
       h("button", { type: "button", disabled: !v.undo, onclick: attempt(async () => { p.view = await post("undo"); drawAttention(p, true); }) }, "Letzte Änderung zurücknehmen"),
       h("button", { type: "button", className: "quiet", onclick: attempt(async () => { if (confirm("Diesen Auftrag abbrechen?")) await send("cancel", { job: p.job })(); }) }, "Auftrag abbrechen")),
     own.children.length > 2 ? own : null);
@@ -1307,7 +1351,7 @@ function drawAttention(p, force) {
 }
 
 // ---------------------------------------------------------------- Dub Doctor
-const mark = p => p === null ? "" : p >= 78 ? "grün" : p >= 60 ? "gelb" : "rot";
+const mark = p => p === null ? "" : p >= (conf.marks?.[0] ?? 78) ? "grün" : p >= (conf.marks?.[1] ?? 60) ? "gelb" : "rot";
 let drPrev = null, drSource = null;
 async function doctor(path, other = null) {
   drPrev = other;
@@ -1445,7 +1489,11 @@ function cutsPick(id) {
     const v = e.target.value; e.target.selectedIndex = 0;
     if (!v) return;
     bar.hidden = false; s.disabled = true;
-    if (v === "gapsubs" || v === "surround") {
+    if (v === "newref") {
+      bar.hidden = true; s.disabled = false;
+      return browse("file", "Neue Referenz wählen (Bild und Originalton)", conf.last_dir, async p => { await post("with_ref", { id, ref: p }); await poll(); scrollTo({ top: 0 }); });
+    }
+    if (["gapsubs", "surround", "signs", "demo"].includes(v)) {
       try { said.textContent = (await side(v, { id }, bar, said)).text; } catch (x) { said.textContent = x.message; }
       bar.hidden = true; s.disabled = false; return;
     }
@@ -1466,7 +1514,7 @@ function cutsPick(id) {
     try { const r = await side("cuts", { id, texts: v === "texts" }, bar, said); said.textContent = `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich${v === "texts" ? `, ${r.texts} Stellen mit anderer Schrift` : ""}. Der Bericht ist geöffnet.`; } catch (x) { said.textContent = x.message; }
     bar.hidden = true; s.disabled = false;
   } }, ...[["", "Schnitte …"], ["cuts", "Fehlende und zusätzliche Szenen mit Bild"], ["texts", "Dazu abweichende Schrift im Bild (dauert einige Minuten)"],
-    ["gapsubs", "Untertitel für Szenen, die im Original laufen"], ["surround", "5.1-Ton: Raumklang vom Original, Stimmen aus der Synchronfassung"], ["long", "Lange Fassung: zusätzliche Szenen samt Bild einsetzen"], ["long-sure", "Lange Fassung, nur auf das Bild genau verortete Szenen"], ["long-scenes", "Nur die zusätzlichen Szenen als eigene Datei"],
+    ["gapsubs", "Untertitel für Szenen, die im Original laufen"], ["signs", "Übersetzte Schilder als Untertitel ablesen"], ["demo", "Vorher und nachher als kurzer Clip"], ["newref", "Mit anderer Referenz neu aufbauen …"], ["surround", "5.1-Ton: Raumklang vom Original, Stimmen aus der Synchronfassung"], ["long", "Lange Fassung: zusätzliche Szenen samt Bild einsetzen"], ["long-sure", "Lange Fassung, nur auf das Bild genau verortete Szenen"], ["long-scenes", "Nur die zusätzlichen Szenen als eigene Datei"],
     ["long-short", "Kurze Fassung: weglassen, was im Original läuft"], ["ads", "Werbung im Bild der Referenz suchen und herausschneiden"], ["long-mend", "Gestörtes Bild durch das der anderen Fassung ersetzen"]].map(([v, t]) => h("option", { value: v }, t)));
   return h("span", { className: "row" }, s, bar, said);
 }
@@ -1879,7 +1927,9 @@ $("co-go").addEventListener("click", async () => {
     let r;
     if (q.what === "catalog") r = await post("collection", q);
     else { $("co-busy").hidden = $("co-stop").hidden = false; r = await side("collection", q, $("co-bar"), $("co-text2")); }
-    $("co-result").replaceChildren(...r.lines.map(t => h("li", { className: t.startsWith("✗") || t.startsWith("Schlechter") ? "bad" : "" }, t)));
+    $("co-result").replaceChildren(...r.lines.map(t => typeof t === "object" ? h("li", {}, t.text, " ", h("button", { type: "button", className: "quiet", onclick: attempt(async e => {
+      const b = e.currentTarget, v = h("video", { controls: true, playsInline: true }); b.disabled = true;
+      try { v.src = URL.createObjectURL(await get("peek", { path: t.path, track: t.track, t: Math.max(0, t.t - 2) })); b.replaceWith(v); await v.play().catch(() => {}); } finally { b.disabled = false; } }) }, "Ansehen")) : h("li", { className: t.startsWith("✗") || t.startsWith("Schlechter") ? "bad" : "" }, t)));
   } catch (e) { $("co-error").textContent = e.message; }
   $("co-go").disabled = false; $("co-busy").hidden = $("co-stop").hidden = true;
 });
@@ -1903,6 +1953,7 @@ function watchJobs(s) {
 }
 // Rechenzeit
 const sendHours = attempt(async () => { await post("hours", { on: $("hours").checked, from: $("hours-from").value, to: $("hours-to").value }); await poll(); });
+for (const id of ["mark-good", "mark-weak"]) $(id).addEventListener("change", attempt(async () => { conf.marks = (await post("marks", { good: $("mark-good").value, weak: $("mark-weak").value })).marks; }));
 $("spot").addEventListener("change", attempt(() => post("spot", { on: $("spot").checked })));
 $("limit").addEventListener("change", attempt(() => post("limit", { hours: $("limit").value })));
 for (const id of ["hours", "hours-from", "hours-to"]) $(id).addEventListener("change", () => { if (id === "hours" || $("hours").checked) sendHours(); });
@@ -1925,9 +1976,22 @@ function drawSubs() {
   // Untertitel als Bilder (DVD, Blu-ray): Text daraus machen, dann lassen sie sich wie jede andere Datei prüfen
   $("su-files").append(...su.pics.map(t => h("li", {}, `${t.text}${t.lang ? `, ${conf.langs.find(l => l[0] === t.lang)?.[1] || t.lang}` : ""}${t.title ? `, ${t.title}` : ""} `, h("button", { type: "button", className: "quiet", disabled: su.busy, onclick: () => readSubs(t) }, "In Text umwandeln"))));
 }
+// Umgewandelte Untertitel neben ihrem Bild durchsehen, die unsichersten zuerst
+function fixBox() {
+  const list = h("ol", { className: "fix" }), said = h("span", { className: "soft", role: "status" }); let at = 0, total = 0;
+  const load = attempt(async () => {
+    const r = await get("ocr_list", { at }); total = r.total; at = r.at;
+    said.textContent = `${at + 1} bis ${at + r.rows.length} von ${total}`; back.disabled = !at; next.disabled = at + 20 >= total;
+    list.replaceChildren(...r.rows.map(x => { const img = h("img", { alt: `Bild des Untertitels bei ${clock(x.a)}` }), t = h("textarea", { rows: 2, value: x.text, "aria-label": `Text bei ${clock(x.a)}`, onchange: attempt(async () => { await post("ocr_fix", { i: x.i, text: t.value }); ok.textContent = "Gespeichert"; }) }), ok = h("small", { className: "soft" }, clock(x.a));
+      get("ocr_pic", { i: x.i }).then(b => { img.src = URL.createObjectURL(b); img.onload = () => URL.revokeObjectURL(img.src); }, () => { img.hidden = true; });
+      return h("li", {}, img, h("div", {}, t, ok)); }));
+  });
+  const back = h("button", { type: "button", onclick: () => { at = Math.max(0, at - 20); load(); } }, "Zurück"), next = h("button", { type: "button", onclick: () => { at += 20; load(); } }, "Weiter");
+  return h("details", { ontoggle: e => { if (e.currentTarget.open && !total) load(); } }, h("summary", {}, "Durchsehen und berichtigen, die unsichersten zuerst"), list, h("div", { className: "row" }, back, next, said));
+}
 async function readSubs(t) {
   $("su-error").textContent = ""; $("su-busy").hidden = $("su-stop").hidden = false; su.busy = true; drawSubs(); $("su-go").disabled = true;
-  try { const r = await side("read_subs", { film: su.film, track: t.rel }, $("su-bar"), $("su-text")); su.subs.push(r.path); $("su-result").replaceChildren(h("p", {}, r.text + " Gespeichert neben dem Film.")); }
+  try { const r = await side("read_subs", { film: su.film, track: t.rel }, $("su-bar"), $("su-text")); su.subs.push(r.path); $("su-result").replaceChildren(h("p", {}, r.text + " Gespeichert neben dem Film."), fixBox()); }
   catch (e) { $("su-error").textContent = e.message; }
   su.busy = false; $("su-busy").hidden = $("su-stop").hidden = true; drawSubs();
 }
@@ -2021,6 +2085,7 @@ $("quit").addEventListener("click", attempt(async () => {
   drawKeys();
   if (conf.problem) banner(conf.problem);
   setupRules();
+  [$("mark-good").value, $("mark-weak").value] = conf.marks;
   $("limit").value = conf.limit || 0; $("spot").checked = !!conf.spot;
   if (conf.spot_bad?.length) banner("Bei der letzten Stichprobe fiel auf: " + conf.spot_bad.join(" "));
   if (conf.hours) { $("hours").checked = true; [$("hours-from").value, $("hours-to").value] = conf.hours; }

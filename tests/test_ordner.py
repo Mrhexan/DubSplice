@@ -99,15 +99,16 @@ class Ziel(Fall):
                 ST.save_server(dict(kind=kind, url=url, token="geheim"))
             log = []
             ST.tell_servers("/pfad/zum/Film.mkv", "grün", "Alles gut.", 120, log.append)
-            self.assertEqual(len(seen), 4)
-            self.assertEqual([(m, p) for m, p, *_ in seen], [("POST", "/Library/Refresh")] * 2 + [("GET", "/library/sections/all/refresh"), ("POST", "/")])
+            self.assertEqual(len(seen), 5)
+            self.assertEqual([(m, p) for m, p, *_ in seen], [("POST", "/Library/Refresh")] * 2 + [("GET", "/library/sections/all/refresh"), ("POST", "/"), ("POST", "/")])
+            self.assertEqual(seen[4][3].decode(), "Film.mkv: Alles gut. (2 min)")             # Handy: reiner Text
             self.assertNotIn(b"/pfad", seen[3][3])
             self.assertEqual(json.loads(seen[3][3])["file"], "Film.mkv")
             if os.name != "nt":                 # Windows kennt diese Rechte nicht, dort schützt der Benutzerordner
                 self.assertEqual(oct(os.stat(self.path("medienserver.json")).st_mode)[-3:], "600")
             self.assertNotIn("geheim", json.dumps(WA.config()["servers"]))      # der Schlüssel geht nie an den Browser
             ST.save_server(dict(kind="plex", url=""))
-            self.assertEqual([x["kind"] for x in ST.servers()], ["jellyfin", "emby", "webhook"])
+            self.assertEqual([x["kind"] for x in ST.servers()], ["jellyfin", "emby", "webhook", "ntfy"])
         self.assertIn("abgelehnt", LI.notify(dict(kind="plex", url=url[:-1], token="falsch"), {}))
         self.assertIn("nicht erreichbar", LI.notify(dict(kind="plex", url="http://127.0.0.1:1", token="x"), {}, 2))
         for bad in (dict(kind="plex", url="file:///etc", token="x"), dict(kind="plex", url=url), dict(kind="ftp", url=url, token="x")):

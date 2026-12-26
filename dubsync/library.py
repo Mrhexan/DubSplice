@@ -206,7 +206,7 @@ def transient(text):
 
 
 # ---------------------------------------------------------------------------- Bescheid geben
-SERVERS = ("jellyfin", "emby", "plex", "webhook")
+SERVERS = ("jellyfin", "emby", "plex", "webhook", "ntfy")
 
 
 def check_server(d):
@@ -217,7 +217,7 @@ def check_server(d):
     u = urllib.parse.urlsplit(url)
     if u.scheme not in ("http", "https") or not u.hostname:
         raise ValueError("Die Adresse muss mit http:// oder https:// beginnen, zum Beispiel http://192.168.1.10:8096.")
-    if kind != "webhook" and not token:
+    if kind not in ("webhook", "ntfy") and not token:
         raise ValueError("Der Medienserver braucht einen Schlüssel (API-Key).")
     return dict(kind=kind, url=url, token=token)
 
@@ -230,6 +230,9 @@ def notify(server, facts, timeout=10):
         req = urllib.request.Request(url + "/Library/Refresh", b"", {**head, "X-Emby-Token": token}, method="POST")
     elif kind == "plex":
         req = urllib.request.Request(url + "/library/sections/all/refresh", None, {**head, "X-Plex-Token": token})
+    elif kind == "ntfy":                    # reiner Text, der als Meldung auf dem Handy erscheint
+        text = facts["summary"] if facts["event"] == "waiting" else f"{facts['file']}: {facts['summary']} ({facts['minutes']:.0f} min)"
+        req = urllib.request.Request(url, text.encode(), {**head, "Title": "DubSplice wartet auf dich" if facts["event"] == "waiting" else "Film fertig", **({"Authorization": "Bearer " + token} if token else {})}, method="POST")
     else:
         body = json.dumps(facts, ensure_ascii=False).encode()
         req = urllib.request.Request(url, body, {**head, "Content-Type": "application/json", **({"Authorization": "Bearer " + token} if token else {})}, method="POST")

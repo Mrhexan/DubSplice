@@ -2,6 +2,8 @@
 
 Eine Note für den ganzen Film verdeckt, wo es schlecht klingt. Hier bekommt jedes Fenster eigene Werte: wie deutlich die Stimmen über dem
 Hintergrund liegen, Höhen, Rauschen, Übersteuerung, Mono oder Stereo und ein grobes Klangbild."""
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
 
 from . import ff
@@ -29,46 +31,53 @@ def measure(path, rel=0, voice=None, hz=31.25, progress=None, pre=()):
     talk = (f >= 200) & (f < 4000)
     w = np.hanning(NFFT).astype(np.float32)
     total = max(1.0, a["duration"] or info["duration"] or 1.0)
+
+    def one(q):
+        k, x = q
+        # verdrehte Kanäle löschen sich beim Mischen aus: dann nur einen nehmen
+        m = x.mean(1) if ch == 2 and np.abs(x.sum(1)).mean() > 0.3 * np.abs(x).sum(1).mean() else x[:, 0]
+        S = np.abs(np.fft.rfft(m[:per * NFFT].reshape(per, NFFT) * w, axis=1)) ** 2 / (NFFT * NFFT * 0.1875)
+        e, t0 = S[:, talk].sum(1), k * WIN
+        r = dict(t=t0, level=float(_db((x * x).mean())), speech=np.nan, back=np.nan, clear=np.nan, treble=np.nan, hiss=np.nan, side=np.nan, bands=np.full(len(band), np.nan))
+        if voice is not None and len(voice):
+            i = np.clip(((t0 + (np.arange(per) + 0.5) * NFFT / SR) * hz).astype(int), 0, len(voice) - 1)
+            on, off = voice[i] > 0.7, voice[i] < 0.15
+            if on.sum() >= 1.5 * SR / NFFT:
+                r["speech"] = float(_db(e[on].mean()))
+                if off.sum() >= 1.0 * SR / NFFT:
+                    r["back"] = float(_db(e[off].mean()))
+                    r["clear"] = r["speech"] - r["back"]
+        if r["level"] > -60:
+            loud, soft = S[e >= np.percentile(e, 60)].mean(0), S[e <= np.percentile(e, 10)].mean(0)
+            r["bands"] = np.array([_db(loud[b].mean()) for b in band])
+            L, Q = _db(np.convolve(loud, np.ones(7) / 7, "same")), _db(np.convolve(soft, np.ones(7) / 7, "same"))
+            mid = L[(f > 300) & (f < 3000)].mean()
+            up = np.flatnonzero((L > mid - 60) & (L > Q + 6) & (f < 23000))
+            r["treble"] = float(f[up[-1]]) if len(up) else np.nan
+            r["hiss"] = float(Q[(f > 3000) & (f < 9000)].mean() - mid)
+            if ch == 2:
+                r["side"] = float(_db(((x[:, 0] - x[:, 1]) ** 2).mean()) - _db((x.sum(1) ** 2).mean()))
+        hot = (np.abs(x) >= 0.985).any(1)
+        r["clips"] = int((hot[2:] & hot[1:-1] & hot[:-2] & ~np.concatenate([[False], hot[:-3]])).sum())
+        return r
+
     out, rest, k = [], np.zeros((0, ch), np.float32), 0
+    ex = ThreadPoolExecutor(4)                      # die Fenster wissen nichts voneinander
     try:
         while True:
             if ff.CANCEL.is_set():
                 raise ff.Cancelled()
-            while len(rest) < n and not st.eof:
+            while len(rest) < 12 * n and not st.eof:
                 rest = np.concatenate([rest, st._pull(SR * 30)])
-            if len(rest) < n:
+            m = min(12, len(rest) // n)
+            if not m:
                 break
-            x, rest = rest[:n], rest[n:]
-            # verdrehte Kanäle löschen sich beim Mischen aus: dann nur einen nehmen
-            m = x.mean(1) if ch == 2 and np.abs(x.sum(1)).mean() > 0.3 * np.abs(x).sum(1).mean() else x[:, 0]
-            S = np.abs(np.fft.rfft(m[:per * NFFT].reshape(per, NFFT) * w, axis=1)) ** 2 / (NFFT * NFFT * 0.1875)
-            e, t0 = S[:, talk].sum(1), k * WIN
-            r = dict(t=t0, level=float(_db((x * x).mean())), speech=np.nan, back=np.nan, clear=np.nan, treble=np.nan, hiss=np.nan, side=np.nan, bands=np.full(len(band), np.nan))
-            if voice is not None and len(voice):
-                i = np.clip(((t0 + (np.arange(per) + 0.5) * NFFT / SR) * hz).astype(int), 0, len(voice) - 1)
-                on, off = voice[i] > 0.7, voice[i] < 0.15
-                if on.sum() >= 1.5 * SR / NFFT:
-                    r["speech"] = float(_db(e[on].mean()))
-                    if off.sum() >= 1.0 * SR / NFFT:
-                        r["back"] = float(_db(e[off].mean()))
-                        r["clear"] = r["speech"] - r["back"]
-            if r["level"] > -60:
-                loud, soft = S[e >= np.percentile(e, 60)].mean(0), S[e <= np.percentile(e, 10)].mean(0)
-                r["bands"] = np.array([_db(loud[b].mean()) for b in band])
-                L, Q = _db(np.convolve(loud, np.ones(7) / 7, "same")), _db(np.convolve(soft, np.ones(7) / 7, "same"))
-                mid = L[(f > 300) & (f < 3000)].mean()
-                up = np.flatnonzero((L > mid - 60) & (L > Q + 6) & (f < 23000))
-                r["treble"] = float(f[up[-1]]) if len(up) else np.nan
-                r["hiss"] = float(Q[(f > 3000) & (f < 9000)].mean() - mid)
-                if ch == 2:
-                    r["side"] = float(_db(((x[:, 0] - x[:, 1]) ** 2).mean()) - _db((x.sum(1) ** 2).mean()))
-            hot = (np.abs(x) >= 0.985).any(1)
-            r["clips"] = int((hot[2:] & hot[1:-1] & hot[:-2] & ~np.concatenate([[False], hot[:-3]])).sum())
-            out.append(r)
-            k += 1
-            if progress and k % 20 == 0:
+            out += ex.map(one, [(k + i, rest[i * n:(i + 1) * n]) for i in range(m)])
+            rest, k = rest[m * n:], k + m
+            if progress:
                 progress(min(1.0, k * WIN / total))
     finally:
+        ex.shutdown(wait=True, cancel_futures=True)
         st.close()
     keys = ("t", "level", "speech", "back", "clear", "treble", "hiss", "clips", "side")
     d = {q: np.array([x[q] for x in out], np.float64) for q in keys}
