@@ -56,8 +56,9 @@ class Laden(Fall):
     def test_meldung_passt_zum_knopf(self):
         """„Oben auf der Seite“ steht nur da, wenn es den Knopf dort gibt."""
         with mock.patch.object(ff, "FFMPEG", None), mock.patch.object(ff.sys, "frozen", True, create=True):
-            self.assertRaisesRegex(RuntimeError, "Oben auf der Seite", ff.check_tools)
-            with mock.patch.object(GF.platform, "machine", return_value="riscv64"):
+            with mock.patch.object(GF, "_here", return_value=("darwin", "arm64")):
+                self.assertRaisesRegex(RuntimeError, "Oben auf der Seite", ff.check_tools)
+            with mock.patch.object(GF, "_here", return_value=("linux", "x86_64")):
                 self.assertRaisesRegex(RuntimeError, "selbst in diesen Ordner", ff.check_tools)
 
     def test_fertiges_programm_mit_python(self):

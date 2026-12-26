@@ -137,6 +137,15 @@ def _spoken(job, ea, da, res, segs):
     return None if v[0] is None or v[1] is None else CT.joined(v[0], v[1], segs)
 
 
+ENDS = 90.0             # s am Anfang und Ende, in denen Verleih- und Studio-Logos laufen
+
+
+def _without_ends(tall):
+    """Höchster Pegel (dB) des Films ohne die ersten und letzten 90 s, bei kurzen Filmen ohne je ein Zwanzigstel"""
+    n = min(int(ENDS / DY.HOP), len(tall) // 20)
+    return float(20 * np.log10(max(float(tall[n:len(tall) - n].max()) if len(tall) > 2 * n else 0.0, 1e-9)))
+
+
 def _level_plan(job, ea, da, res, segs, SR, layout, C, P, alt=None, speech=True):
     """Lautstärke der neuen Spur planen, gemessen genau an den verwendeten Stücken. Rückgabe: dict(up=Änderung in dB, peak=höchster Pegel
     vorher, aim=Ziel in LUFS oder None, have=Lautheit vorher, lifted=angehobene Äußerungen, cut=stärkster Eingriff des Begrenzers in dB,
@@ -196,14 +205,17 @@ def _level_plan(job, ea, da, res, segs, SR, layout, C, P, alt=None, speech=True)
         v = _spoken(job, ea, da, res, segs)
         if v is not None and len(v):
             gain, lifted = DY.lift(np.sqrt(power), v, CT.HZ, job.dynamics)
+    loud_ends = 0.0
     if job.boost == "max":
-        up = float(min(BOOST_MAX, max(0.0, BOOST_PEAK - peak)))
+        inner = _without_ends(tall)
+        loud_ends = max(0.0, peak - inner) if inner > -80 else 0.0      # so viel lauter sind Studio-Logo oder Abspann: Sie bremsen den Film nicht, der Begrenzer fängt sie ab
+        up = float(min(BOOST_MAX, max(0.0, BOOST_PEAK - peak + loud_ends)))
     elif aim is not None:
         want = aim - have - DY.change(np.sqrt(power), gain)
         up = float(np.clip(want, -BOOST_MAX, max(0.0, min(BOOST_MAX, DY.headroom(tall, gain, BOOST_PEAK)))))
     else:
         up = float(job.boost or 0.0)
-    red = DY.limit(tall, gain + up, BOOST_PEAK) if job.boost != "max" or lifted else np.zeros(len(tall))
+    red = DY.limit(tall, gain + up, BOOST_PEAK) if job.boost != "max" or lifted or loud_ends else np.zeros(len(tall))
     if job.boost not in ("ref", "") and not job.boost.startswith("lufs") and not job.dynamics and up <= 0:
         red[:] = 0                                              # nur leiser gestellt: nichts zu begrenzen
     total = gain - red

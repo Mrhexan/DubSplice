@@ -45,6 +45,37 @@ class Begradigen(Fall):
             self.assertAlmostEqual(got - float(np.median(d)), want, delta=0.4)
         self.assertEqual(ff.probe(r["out"])["audio"][0]["lang"], "ger")
 
+    def test_langer_film_passt_unter_windows(self):
+        """Zwei Stunden mit ständig wanderndem Tempo: Der Befehl bleibt kurz genug, und das Bild liegt höchstens ein, zwei Bilder neben dem Ton."""
+        r = np.random.default_rng(3)
+        t = np.arange(0, 7200, 6.0)
+        for size, most in ((0.004, 0.025), (0.015, 0.08), (0.03, 0.2)):
+            w = 3.0 + np.concatenate([[0], np.cumsum(6.0 * (1.0 + 0.02 * np.sin(t[:-1] / 300) + r.normal(0, size, len(t) - 1)))])
+            f = W._formula(t, w, 0.25)
+            self.assertLessEqual(len(f), W.LONGEST)
+            x = np.arange(0, t[-1], 1.7)
+            first, rest = f.split(";")
+            self.assertEqual(first, "st(0,TS*TB-0.2500)")
+            got = eval(rest.replace("ld(0)", "x").replace("max(", "np.maximum("), {"np": np, "x": x})
+            k = np.append(np.arange(0, t[-1], 5.0), t[-1])
+            self.assertLess(np.abs(got + w[0] - np.interp(x, k, np.interp(k, t, w))).max(), most)
+
+    def test_viele_knicke_nimmt_ffmpeg_an(self):
+        """ffmpeg lehnt mehr als knapp hundert Summanden hintereinander ab, der begradigte Film kam dann nie zustande."""
+        t = np.arange(0, 7200, 6.0)
+        w = np.concatenate([[0], np.cumsum(6.0 * (1.0 + 0.03 * np.sin(np.arange(len(t) - 1) / 2)))])
+        f = W._formula(t, w, 0.0)
+        self.assertGreater(f.count("max("), 150)
+        ffmpeg("-f", "lavfi", "-i", "color=s=64x64:r=5:d=2", "-c:v", "libx264", self.path("k.mkv"))
+        ffmpeg("-i", self.path("k.mkv"), "-c", "copy", "-bsf:v", f"setts=ts='{f.replace(';', ';(', 1)})/TB'", self.path("l.mkv"))
+
+    def test_viele_kleine_schnitte(self):
+        """Gleichmäßig 4 % schneller, aber alle paar Sekunden fehlt etwas (Actionfilm, für das Fernsehen gekürzt): Das ist kein schwankendes Tempo."""
+        cut = np.concatenate([self.de[int(a * SR):int((a + 14 - c) * SR)] for a, c in zip(range(0, int(len(self.de) / SR) - 14, 14), [0, .7, 0, 1.2, .5, 0, 0, .9] * 9)])
+        fast = np.interp(np.arange(0, len(cut), 1.0427), np.arange(len(cut)), cut).astype(np.float32)
+        r = W.straighten(self.ref, 0, write(self.path("de.flac"), fast), 0)
+        self.assertIsNone(r["out"], (r["low"], r["high"]))
+
     def test_gleichmaessiges_tempo_bleibt(self):
         r = W.straighten(self.ref, 0, write(self.path("de.flac"), self.de), 0)
         self.assertIsNone(AL.check_pair(self.ref, 0, self.path("de.flac"), 0)["sway"])

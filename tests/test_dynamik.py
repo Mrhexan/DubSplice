@@ -113,6 +113,20 @@ class Auftrag(Fall):
         for x in (44, 104):
             self.assertGreater(float(np.corrcoef(y[T(x):T(x + 6)], de[T(x):T(x + 6)])[0, 1]), 0.95)
 
+    def test_lautes_logo_bremst_den_film_nicht(self):
+        """„So laut wie möglich“: Ein brüllend lautes Verleih-Logo am Anfang darf den Film nicht leise halten und selbst nicht übersteuern."""
+        en, de = (x[:100 * SR].copy() for x in film(4))
+        k = 0.35 / max(np.abs(en).max(), np.abs(de).max())
+        en, de = en * k, de * k
+        t = np.arange(3 * SR) / SR
+        for x in (en, de):
+            x[:3 * SR] = (0.97 * np.sin(2 * np.pi * 300 * t)).astype(np.float32)
+        r, _ = run(job(write(self.path("en.flac"), en), write(self.path("de.flac"), de), self.path("out"), boost="max"))
+        new = np.abs(ff.read_all_mono(r["output"], 0, SR))
+        db = lambda x: 20 * np.log10(x.max())
+        self.assertGreater(db(new[10 * SR:90 * SR]), -3.0)           # vorher um -9 dB
+        self.assertLess(db(new[:int(2.4 * SR)]), -1.0)
+
     def test_bessere_stelle_aus_zweiter_fassung(self):
         """Die erste Fassung ist eine Minute lang dumpf und übersteuert, die zweite dort sauber, aber 0,7 s versetzt."""
         en, de = film(5)

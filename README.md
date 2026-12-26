@@ -83,7 +83,8 @@ Der Browser ist die Oberfläche für alle, die Kommandozeile für Automatisierun
 | Ganze Filmordner zuordnen | ja | nur anzeigen |
 | Ordner überwachen | ja | nein |
 | Von einem KI-Programm befragen lassen | nein | `--mcp` |
-| Selbsttest, neue Version, Fehlerbericht | unter „Einstellungen“ | `--selftest`, `--update`, `--bug-report` |
+| Selbsttest, Fehlerbericht | unter „Einstellungen“ | `--selftest`, `--bug-report` |
+| Neue Version | suchen und mit einem Klick einspielen | `--update` sucht nur |
 
 Beispiele für die Kommandozeile:
 

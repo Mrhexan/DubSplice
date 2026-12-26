@@ -4,10 +4,11 @@ cd "$(dirname "$0")" || exit 1
 ./DubSplice_starten.command $([ -n "$CI" ] && echo --nur-pakete || echo --nur-einrichten) || exit 1
 VPY=.venv/bin/python
 "$VPY" -m pip install -q pyinstaller || exit 1
+mkdir -p build && printf '{"system": "mac", "arch": "%s", "commit": "%s", "time": %s}\n' "$(uname -m)" "$(git rev-parse HEAD)" "$(git log -1 --format=%ct)" > build/paket.json
 # shellcheck disable=SC2046
 "$VPY" -m PyInstaller --noconfirm --windowed --exclude-module tkinter --name DubSplice --osx-bundle-identifier de.momoh.dubsync \
     --icon "$PWD/dubsync/res/icon_256.png" --add-data "$PWD/dubsync/res:dubsync/res" --add-data "$PWD/dubsync/web:dubsync/web" \
-    --add-data "$PWD/LIESMICH.txt:." --add-data "$PWD/DRITTANBIETER.txt:." --add-data "$PWD/LICENSE:." \
+    --add-data "$PWD/build/paket.json:dubsync/res" --add-data "$PWD/LIESMICH.txt:." --add-data "$PWD/DRITTANBIETER.txt:." --add-data "$PWD/LICENSE:." \
     --distpath dist --workpath build --specpath build $("$VPY" tools/exe_pakete.py) DubSplice.pyw || exit 1
 echo
 echo "Fertig: $PWD/dist/DubSplice.app"

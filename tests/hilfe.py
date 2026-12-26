@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 import numpy as np
 
@@ -26,6 +27,17 @@ class Fall(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.dir, True)
         self.addCleanup(ff.CANCEL.clear)
         ff.CANCEL.clear()
+        real = subprocess.Popen.__init__
+
+        def start(me, args, *a, **k):
+            """Windows lehnt Befehle über 32.767 Zeichen ab, Mac und Linux nehmen viel mehr: Damit das hier schon auffällt"""
+            n = len(args if isinstance(args, str) else subprocess.list2cmdline([str(x) for x in args]))
+            if n > 30000:
+                raise AssertionError(f"Zu langer Befehl für Windows ({n} Zeichen): {str(args)[:200]}")
+            real(me, args, *a, **k)
+        p = unittest.mock.patch.object(subprocess.Popen, "__init__", start)
+        p.start()
+        self.addCleanup(p.stop)
 
     def path(self, *p):
         return os.path.join(self.dir, *p)

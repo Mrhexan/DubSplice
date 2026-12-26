@@ -171,6 +171,10 @@ class Netz(Fall):
         import ssl
 
         from dubsync import download as D
+        if os.name == "nt":                                 # dort prüft Windows selbst
+            self.assertIn("truststore", type(D._certs()).__module__)
+            self.assertEqual(D._certs().verify_mode, ssl.CERT_REQUIRED)
+            return
         for have, loads in ((0, 1), (120, 0)):
             c = mock.Mock(cert_store_stats=lambda: {"x509_ca": have})
             with mock.patch.object(ssl, "create_default_context", return_value=c), mock.patch.object(D.os.path, "exists", return_value=True):

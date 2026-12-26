@@ -906,6 +906,18 @@ class Queue:
             return dict(ok=r["ok"], problems=list(r["problems"]), repaired=os.path.basename(r["repaired"]) if r["repaired"] else "")
         self._side_start("Datei prüfen", run)
 
+    def update_start(self):
+        """Neue Version laden und daneben auspacken. Ausgetauscht wird erst beim Neustart."""
+        from . import update as UP
+        try:
+            u = UP.check()
+        except Exception as e:      # noqa: BLE001
+            ff.dbg(f"[Update] {e}")
+            raise Problem("Die Projektseite ist gerade nicht erreichbar.") from None
+        if not u["new"] or not u["packaged"]:
+            raise Problem("Hier gibt es nichts einzuspielen.")
+        self._side_start("Neue Version", lambda P: dict(ready=bool(UP.stage(u["build"], P))))
+
     def cuda_start(self):
         """NVIDIA-Bibliotheken laden, auf ausdrücklichen Wunsch"""
         if not GG.offer():
@@ -2227,13 +2239,40 @@ def _keys_save(q):
 
 
 def _update():
-    from . import version as V
+    from . import update as UP
     try:
-        u = V.check_update()
+        u = UP.check()
     except Exception as e:      # noqa: BLE001
         ff.dbg(f"[Update] {e}")
         raise Problem("Die Projektseite ist gerade nicht erreichbar.") from None
-    return dict(new=bool(u), **({k: u[k] for k in ("version", "url", "date", "changes")} if u else {}))
+    return {k: v for k, v in u.items() if k != "build"}
+
+
+def _news_seen():
+    p = _data_file("browser_einstellungen.json")
+    _write_json(p, dict(_read_json(p), news_seen=time.time()))
+
+
+def _news(saved):
+    """Was ist neu? Alles seit dem letzten Mal, beim allerersten Start nichts"""
+    from . import update as UP
+    xs, seen = UP.news(), saved.get("news_seen")
+    if seen is None and not ST.history():
+        _news_seen()
+        seen = time.time()
+    return dict(all=xs[:8], new=[x for x in xs if x["time"] > seen] if seen is not None else xs[:1])
+
+
+def _restart(srv):
+    """Neue Version einspielen: Das neue Programm wartet daneben, dieses beendet sich"""
+    from . import update as UP
+    if srv.queue.busy():
+        raise Problem("Es läuft noch ein Auftrag.")
+    try:
+        UP.hand_over()
+    except (RuntimeError, OSError) as e:
+        raise Problem(str(e)) from None
+    _quit(srv, {})
 
 
 def _ids(v):
@@ -2263,7 +2302,7 @@ def config():
     return dict(version=VERSION, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
                 hours=_hours(saved.get("hours")), marks=DO.limits(), limit=saved.get("limit") or 0, spot=bool(saved.get("spot")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
-                             audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), fresh=not ST.history())
+                             audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history())
 
 
 # ---------------------------------------------------------------------------- Server
@@ -2625,6 +2664,9 @@ def _markers(srv, q):
     return dict(name=os.path.basename(out), n=len(pts))
 
 
+UPDATE_NOTE = [None]            # Fehlertext, wenn das Einspielen einer neuen Version misslang
+
+
 def _quit(srv, q):
     if srv.queue.busy() and not q.get("force"):
         raise Problem("Es läuft noch ein Auftrag.")
@@ -2751,6 +2793,9 @@ ROUTES = {
     ("GET", "name_episodes"): lambda s, q: s.queue.name_episodes(q),
     ("GET", "name_pick"): lambda s, q: s.queue.name_pick(q),
     ("GET", "update"): lambda s, q: _update(),
+    ("POST", "update_load"): lambda s, q: s.queue.update_start(),
+    ("POST", "update_restart"): lambda s, q: _restart(s),
+    ("POST", "news_seen"): lambda s, q: _news_seen(),
     ("GET", "bugreport"): lambda s, q: (s.queue.bugreport(), "application/zip"),
     ("POST", "file"): lambda s, q: s.queue.file_start(q.get("path"), q.get("repair")),
     ("POST", "selftest"): lambda s, q: s.queue.selftest_start(),
@@ -2819,6 +2864,8 @@ def main(argv=()):
         if show:
             webbrowser.open(url)
         return
+    from . import update as UP
+    UPDATE_NOTE[0] = UP.after()
     srv = make_server()
     path = _data_file("browser.json")
     _write_json(path, dict(port=srv.server_port, key=srv.key))

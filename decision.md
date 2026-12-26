@@ -453,6 +453,13 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Gewinn nebenbei:** Eigene Fassungen für x64 und ARM64, und jeder kann nachlesen, was läuft.
 - **Grenze:** Ob der Defender damit ruhig bleibt, zeigt nur ein echter Rechner. Veröffentlicht wird erst danach.
 
+### 77. Neue Version per Knopf: Die Prüfsumme steht im Projekt, nicht beim Download
+26.12.2026
+- **Lage:** An einem Tag kamen drei Windows-Fassungen. Wer eine davon hatte, erfuhr von den Korrekturen nichts.
+- **Entscheidung:** `version.json` im Projekt nennt je System die neueste Fassung samt SHA-256. Geladen und ausgetauscht wird nur auf Knopfdruck, und nur, wenn die Prüfsumme stimmt.
+- **Ablauf:** Ein laufendes Programm kann sich nicht ersetzen. Das neue wartet daneben auf dessen Ende und nimmt dann seinen Platz ein. Misslingt etwas, kommt die bisherige Fassung zurück. ffmpeg, Modelle und Einstellungen bleiben.
+- **Grenze:** Fassungen vom 26.12.2026 und älter kennen den Knopf noch nicht und müssen einmal von Hand ersetzt werden.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

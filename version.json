@@ -3,6 +3,7 @@
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2026-12-25",
   "text": "Aus der erweiterten Fassung von DubSync wird DubSplice: Browser-Oberfläche, Mac-App, Dub Doctor mit Reparatur, Schnittbericht und vieles mehr.",
+  "builds": {},
   "changes": {
     "3.0 Beta": [
       "Neu: Eigener Name. DubSplice baut auf DubSync 2.1 Beta von xXMoMoHXx auf. Einstellungen, Verlauf, Profile und Projekte gelten weiter.",

@@ -776,7 +776,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                 res["lifted"] = lp["lifted"]
             if lp["cut"] >= 0.5:
                 log(f"{which}Einzelne Spitzen um bis zu {lp['cut']:.1f} dB begrenzt, damit nichts übersteuert.")
-            if lp["cut"] > DY.LIMIT_MAX + 2:
+            if lp["cut"] > DY.LIMIT_MAX + 2 and job.boost != "max":         # dort betrifft es nur laute Logos am Anfang und Ende
                 warns.append(f"{which}Die Anhebung um {up:.1f} dB übersteuert laute Stellen, sie wurden um bis zu {lp['cut']:.0f} dB begrenzt. Ohne "
                              f"Begrenzen gehen höchstens {max(0.0, BOOST_PEAK - peak):.1f} dB.")
 

@@ -311,13 +311,13 @@ def service(what, argv):
         print("\n".join(lines) + ("\nBestanden." if ok else "\nNicht bestanden."))
         return 0 if ok else 1
     if what == "--update":
-        from . import version as V
+        from . import update as UP
         try:
-            u = V.check_update()
+            u = UP.check()
         except Exception as e:      # noqa: BLE001
             print(f"Die Projektseite ist nicht erreichbar: {e}")
             return 1
-        print(f"Version {u['version']} ist da: {u['url']}" if u else f"Version {V.VERSION} ist die neueste.")
+        print("\n".join(["Es gibt eine neue Fassung: https://github.com/Mrhexan/DubSplice/releases", *(f"- {t}" for x in u["news"] for t in x["de"])]) if u["new"] else "Du hast die neueste Fassung.")
         return 0
     if not argv:
         print("Aufruf: --bug-report DATEI.zip [FILM.dubsync.json …]")
@@ -1019,7 +1019,11 @@ def check_pair(argv):
     ap.add_argument("a")
     ap.add_argument("b")
     a = ap.parse_args(argv)
-    r = cp(a.a, 0, a.b, 0)
+    try:
+        r = cp(dvd.resolve(a.a, print), 0, dvd.resolve(a.b, print), 0)
+    except (RuntimeError, OSError) as e:
+        print(str(e).splitlines()[0])
+        return 2
     print(r["text"])
     return {"same": 0, "different": 1, "unsure": 2}[r["verdict"]]
 

@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (148) | 123 | 0 | 25 | – |
+| Teil M, als Nächstes (151) | 126 | 0 | 25 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -535,7 +535,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | KI schlägt Änderungen vor, bestätigt wird im Browser | Implementiert | tips.py; mcp.py propose_change; web/app.js tipBox; Test: tests/test_mcp.py test_stelle_und_vorschlag | Originalton an Stellen oder sechs Ton-Einstellungen. Der Film entsteht neu neben dem bisherigen | hoch |
 | Der KI Einzelheiten zu einer Stelle geben: gesprochener Text, Standbilder, Messwerte | Implementiert | mcp.py place_details; Test: tests/test_mcp.py | Quelle, Lautstärke, Versatz, Mitschrift, auf Wunsch Standbilder beider Fassungen | hoch |
 | Muster über alle fertigen Filme nennen, mit passender Einstellung | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
-| Neue Version per Knopf einspielen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
+| Neue Version per Knopf einspielen | Implementiert | update.py; Browser: Einstellungen; tools/probe_update.py; Test: tests/test_neueversion.py | Feste Prüfsumme, bei Fehlern zurück zur bisherigen Fassung. Austausch auf dem Mac in 2 bis 4 Sekunden | hoch |
 | Installation mit einem Befehl über Homebrew und winget | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Rechtsklick auf eine Datei im Finder oder Explorer: Mit DubSplice prüfen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Kontrolle am Handy oder Tablet im eigenen WLAN | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
@@ -552,7 +552,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | DubSplice ohne Bildschirm auf Server oder NAS, als Docker-Paket | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Eigener Player für den fertigen Film: Sprache per Taste wechseln, Fehler beim Schauen markieren, mit Hinweisen zu den Tasten | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
 | Nur rechnen, wenn der Rechner am Strom hängt, mit Hinweis und „Trotzdem weiterrechnen“ | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
-| Was ist neu? Kurzer Kasten beim ersten Start nach einem Update, unter „Programm“ wieder aufrufbar | Nicht implementiert | – | Zusammen mit der neuen Version per Knopf. Neu aufgenommen am 26.12.2026 | mittel |
+| Was ist neu? Kurzer Kasten beim ersten Start nach einem Update, unter „Programm“ wieder aufrufbar | Implementiert | web/news.json; web/app.js; Test: tests/test_neueversion.py test_was_ist_neu | Nach einem Update einmal, danach unter Einstellungen | mittel |
 | Auswählen, wofür eine Nachricht kommt: fertig, Fehler, Entscheidung nötig | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
 | Ruhezeit für Nachrichten in der Nacht | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Punkt an „Einstellungen“, wenn eine neue Version da ist | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
@@ -561,6 +561,9 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Einstellungen je Thema auf Standard zurücksetzen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Geänderte Einstellungen kennzeichnen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | niedrig |
 | Leiern auch in reinen Dialogstellen glätten (VHS-Bänder), möglichst ohne Stimmen zu verfälschen | Nicht implementiert | flutter.py glättet bisher nur mit gemeinsamer Musik | Vorschlag eines Nutzers, vielleicht mit einem KI-Modell. Zuerst braucht es eine Hörprobe | hoch |
+| Laute Studio- und Verleih-Logos bei der Lautstärke nicht mitzählen | Implementiert | assemble.py _without_ends; Test: tests/test_dynamik.py | Idee eines Nutzers. Betrifft „So laut wie möglich“: Die ersten und letzten 90 s bestimmen nicht mehr, wie laut der Film wird, und werden selbst begrenzt | mittel |
+| Wiederholungen nach Werbeblöcken erkennen und überspringen, auch lange | Nicht implementiert | – | Vorschlag eines Nutzers. Als Testmaterial fehlt noch eine solche Aufnahme | hoch |
+| Tonhöhe bevorzugt in der Filmmitte vergleichen, Anfang und Ende sind oft vom Original geliehen | Nicht implementiert | – | Vorschlag eines Nutzers | mittel |
 
 ## Teil B: Bisheriger Katalog
 

@@ -1857,10 +1857,26 @@ $("pause").addEventListener("click", attempt(async e => { await post("pause", { 
 
 // ---------------------------------------------------------------- Programm
 const tellProgram = (...t) => $("program-text").replaceChildren(...t.map(x => x instanceof Node ? x : h("p", {}, x)));
+// Neuigkeiten liegen in beiden Sprachen vor und werden nicht übersetzt
+const newsList = xs => xs.flatMap(x => (ENGLISH && x.en.length ? x.en : x.de).map(t => h("li", {}, t)));
+async function installUpdate() {
+  const bar = h("progress", { max: 1, value: 0, ariaLabel: "Fortschritt" }), text = h("p", { role: "status" }, "Startet …"), stop = h("button", { type: "button", onclick: attempt(() => post("side_stop", {})) }, "Abbrechen");
+  tellProgram(text, bar, stop);
+  try { await side("update_load", {}, bar, text); } catch (e) { return tellProgram(e.message); }
+  tellProgram("Die neue Version ist geladen und geprüft.", h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: attempt(async () => {
+    await post("update_restart", {}); stopped = true;
+    document.querySelector("main").replaceChildren(h("p", { id: "banner", className: "calm" }, "DubSplice wird ausgetauscht und öffnet sich gleich in einem neuen Tab. Diesen kannst du schließen."));
+    document.querySelectorAll(".top nav, .look").forEach(n => { n.hidden = true; }); $("live").hidden = true;
+  }) }, "Neu starten"), h("span", { className: "soft" }, "Dauert etwa eine Minute. Einstellungen, Verlauf und Modelle bleiben.")));
+}
+$("news").addEventListener("click", () => tellProgram(h("h3", {}, "Was ist neu?"), h("ul", { className: "notes", "data-own": "" }, ...newsList(conf.news.all))));
+$("fresh-ok").addEventListener("click", attempt(async () => { $("fresh").hidden = true; await post("news_seen", {}); }));
 for (const [id, fn] of [["update", async () => {
   const u = await get("update");
-  if (!u.new) return tellProgram(`Version ${conf.version} ist die neueste.`);
-  tellProgram(h("p", {}, h("strong", {}, `Version ${u.version} ist da.`), " ", h("a", { href: /^https:\/\/github\.com\//.test(u.url) ? u.url : "https://github.com/Mrhexan/DubSplice", target: "_blank", rel: "noopener" }, "Zur Projektseite")), ...u.changes.flatMap(([v, x]) => [h("strong", {}, v), h("ul", { className: "notes" }, ...x.map(t => h("li", {}, t)))]));
+  if (!u.new) return tellProgram("Du hast die neueste Fassung.");
+  tellProgram(h("h3", {}, "Es gibt eine neue Fassung"), h("ul", { className: "notes", "data-own": "" }, ...newsList(u.news)),
+    u.packaged ? h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: installUpdate }, "Jetzt einspielen"), h("span", { className: "soft" }, `rund ${u.mb} MB, Prüfsumme wird verglichen`)) :
+      h("p", {}, "Du benutzt den Quelltext. Hol dir den neuen Stand mit „git pull“ oder als ZIP: ", h("a", { href: "https://github.com/Mrhexan/DubSplice", target: "_blank", rel: "noopener" }, "Zur Projektseite")));
 }], ["selftest", async () => {
   $("st-text").textContent = "Startet …"; $("st-busy").hidden = false;
   try { const r = await side("selftest", {}, $("st-bar"), $("st-text")); tellProgram(h("strong", {}, r.ok ? "Selbsttest bestanden, alles funktioniert." : "Selbsttest nicht bestanden. Speichere bitte einen Fehlerbericht."), ...r.lines); }
@@ -2208,6 +2224,8 @@ $("ui-theme").addEventListener("click", () => setTheme((document.documentElement
   for (const k of BOXES) $(k).checked = conf.settings[k];
   drawKeys();
   drawCuda();
+  if (conf.news.new.length) { $("fresh-list").replaceChildren(...newsList(conf.news.new)); $("fresh").hidden = false; }
+  if (conf.update_note) banner(conf.update_note);
   if (conf.get_ffmpeg) needFfmpeg(); else if (conf.problem) banner(conf.problem);
   drawGuide();
   setupRules();

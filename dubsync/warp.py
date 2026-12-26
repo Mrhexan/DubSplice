@@ -149,6 +149,14 @@ def chain(points, far=60.0):
     return [p for i, p in enumerate(points) if any(q is not p and abs(q[0] - p[0]) <= far and _joined(*sorted((p, q))) for q in points[max(0, i - 4):i + 5])]
 
 
+def _steady(points, wide=4, off=0.006):
+    """Läuft die Aufnahme gleichmäßig und ist nur anders geschnitten? Ein Schnitt verzieht eine einzelne Messung, schwankendes Tempo viele nebeneinander.
+    Rückgabe: (langsamstes, schnellstes) der beruhigten Messungen oder None"""
+    r = np.array([p[2] for p in points])
+    m = np.array([np.median(r[max(0, k - wide):k + wide + 1]) for k in range(len(r))])
+    return (float(np.percentile(m, 6)), float(np.percentile(m, 94))) if (np.abs(m - np.median(r)) > off).mean() < 0.06 else None
+
+
 def curve(points, dur):
     """Wohin gehört welche Zeit der Aufnahme? (Zeiten, neue Zeiten, Tempi über je 30 s)"""
     if len(points) < 6:
@@ -175,6 +183,42 @@ def _sum(t, v, x):
     return at[k] + v[k] * d + s * d * d / 2
 
 
+LONGEST = 16000         # Zeichen. Windows nimmt höchstens rund 32.000 je Befehl, darin stehen auch noch die Pfade
+
+
+def _nested(terms):
+    """Summe in Klammern halbiert: Hintereinander nimmt ffmpeg nur knapp hundert Summanden an, so beliebig viele."""
+    if len(terms) <= 8:
+        return "".join(terms)
+    m = len(terms) // 2
+    return f"+({_nested(terms[:m])})+({_nested(terms[m:])})"
+
+
+def _formula(t, w, off):
+    """Neue Bildzeit als Formel für ffmpeg: „ld(0)“ ist die Zeit seit Beginn des Tons, jeder Knick ein Summand. Lange, unruhige Aufnahmen hätten über tausend Knicke:
+    Weg bleibt, was das Bild um höchstens ein paar Millisekunden verschiebt."""
+    k = np.unique(np.concatenate([np.arange(0, t[-1], 5.0), [t[-1]]]))
+    v = np.interp(k, t, w)
+    most = 0.002                                                # s, um die das Bild höchstens neben dem Ton liegt
+    while True:
+        keep, todo = {0, len(k) - 1}, [(0, len(k) - 1)]
+        while todo:                                             # Douglas-Peucker: den am weitesten abliegenden Punkt behalten, dann beide Hälften
+            i, j = todo.pop()
+            if j - i < 2:
+                continue
+            e = np.abs(v[i + 1:j] - np.interp(k[i + 1:j], [k[i], k[j]], [v[i], v[j]]))
+            if e.max() > most:
+                m = i + 1 + int(e.argmax())
+                keep.add(m)
+                todo += [(i, m), (m, j)]
+        n = sorted(keep)
+        kk, s = k[n], np.diff(v[n]) / np.diff(k[n])
+        expr = f"st(0,TS*TB-{off:.4f});{s[0]:.8f}*ld(0)" + _nested([f"{b - a:+.8f}*max(0,ld(0)-{x:.2f})" for a, b, x in zip(s, s[1:], kk[1:])])
+        if len(expr) <= LONGEST:
+            return expr
+        most *= 1.6
+
+
 def straighten(ref, ref_track, dub, dub_track, out=None, say=lambda f, t="": None):
     """Aufnahme begradigen. Rückgabe: dict(out, low, high, share = Anteil mit sicherer Messung) – out ist None, wenn das Tempo gleichmäßig genug ist"""
     ie, ig = ff.probe(ref), ff.probe(dub)
@@ -191,7 +235,10 @@ def straighten(ref, ref_track, dub, dub_track, out=None, say=lambda f, t="": Non
     share = min(1.0, len(pts) * max(HOP / 2, min(12.0, dur / 400)) / dur)
     lo, hi = float(np.percentile(v, 6)), float(np.percentile(v, 94))
     line = [round(100 * float(x), 2) for x in v[::max(1, len(v) // 200)]]              # für die Kurve in der Oberfläche
-    if hi - lo < EVEN:
+    steady = _steady(pts)
+    if steady and hi - lo >= EVEN:                      # viele kleine Schnitte sehen in der Kurve wie Schwankungen aus
+        lo, hi = steady
+    if hi - lo < EVEN or steady:
         return dict(out=None, low=lo, high=hi, share=share, line=line, dur=dur)
     if out is None:
         base, n = os.path.splitext(dub)[0] + " (Tempo begradigt", 1
@@ -235,12 +282,8 @@ def straighten(ref, ref_track, dub, dub_track, out=None, say=lambda f, t="": Non
             raise RuntimeError("Der begradigte Ton ließ sich nicht schreiben.")
         cmd = [ff.FFMPEG, "-v", "error", "-nostdin", "-y"]
         if ig["video"]:
-            k = np.unique(np.concatenate([np.arange(0, t[-1], 5.0), [t[-1]]]))                   # alle 5 s ein Knick genügt dem Bild
-            s = np.diff(np.interp(k, t, w)) / np.diff(k)
-            # neue Zeit als Summe von Knicken, ab dem Beginn des Tons gerechnet
-            z = f"(TS*TB-{off:.4f})"
-            expr = f"{s[0]:.7f}*{z}" + "".join(f"+{b - a:.7f}*max(0,{z}-{x:.3f})" for a, b, x in zip(s, s[1:], k[1:]) if abs(b - a) > 1e-6)
-            cmd += ["-fflags", "+genpts", "-i", dub, "-i", snd, "-map", "0:V:0", "-map", "1:a", "-c", "copy", "-bsf:v", f"setts=ts='({expr}+{max(0.0, off):.4f})/TB'"]
+            expr = _formula(t, w, off)
+            cmd += ["-fflags", "+genpts", "-i", dub, "-i", snd, "-map", "0:V:0", "-map", "1:a", "-c", "copy", "-bsf:v", f"setts=ts='{expr.replace(';', ';(', 1)}+{max(0.0, off):.4f})/TB'"]
             if off > 0:
                 cmd[cmd.index("-i", cmd.index(dub)):cmd.index("-i", cmd.index(dub))] = ["-itsoffset", f"{off:.4f}"]
         else:

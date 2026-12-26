@@ -24,6 +24,7 @@
     <p>Damit liest und schreibt DubSplice Filme. Es ist frei und wird nur in den Ordner von DubSplice gelegt, an deinem System ändert sich nichts.</p>
     <div class="row"><button type="button" class="primary" id="ff-get">ffmpeg laden</button><span class="soft" id="ff-from"></span></div>
     <div id="ff-busy" role="status" hidden><p id="ff-text"></p><progress id="ff-bar" max="1" value="0" aria-label="Fortschritt"></progress></div><p id="ff-error" class="error" role="alert"></p></section>
+  <section id="fresh" class="note-card" aria-labelledby="fresh-title" hidden><h2 id="fresh-title">Was ist neu?</h2><ul id="fresh-list" class="notes" data-own></ul><div class="row"><button type="button" class="primary" id="fresh-ok">Verstanden</button></div></section>
   <section id="guide" class="note-card" aria-live="polite" hidden><h2 id="guide-title"></h2><p id="guide-text"></p><div class="row" id="guide-row"></div></section>
 
   <form id="new" class="adapt" autocomplete="off">
@@ -239,7 +240,7 @@
     <section class="topic" aria-labelledby="pg-app"><h2 id="pg-app">Version und Hilfe</h2>
       <div>
         <div class="set"><div><h3>DubSplice</h3><p class="soft" id="version"></p></div>
-          <div><button type="button" id="update">Nach neuer Version suchen</button></div></div>
+          <div><div class="row"><button type="button" id="update">Nach neuer Version suchen</button><button type="button" class="quiet" id="news">Was ist neu?</button></div></div></div>
         <div class="set"><div><h3>Selbsttest</h3><p class="soft">Rechnet einen künstlichen Film und prüft, ob alles richtig eingerichtet ist.</p></div>
           <div><button type="button" id="selftest">Selbsttest</button></div></div>
         <div class="set"><div><h3>Fehlerbericht</h3><p class="soft">Enthält das Protokoll und den Bericht des letzten Auftrags, aber keinen Benutzernamen, keine Ordner und keine Schlüssel. Filmnamen stehen darin.</p></div>

@@ -50,6 +50,8 @@ jobs:
           choco uninstall ffmpeg ffmpeg-full -y > /dev/null 2>&1 || true
           python -c "import zipfile; zipfile.ZipFile('$ZIP').extractall('probe mit Leerzeichen')"
           python tools/probe_app.py "probe mit Leerzeichen/DubSplice/DubSplice.bat"
+      - name: Neue Version einspielen
+        run: python tools/probe_update.py "probe mit Leerzeichen/DubSplice"
       - name: Mit dem Windows Defender durchsuchen (nur die Dateien, Verhalten beim Ausführen sieht er so nicht)
         if: matrix.art == 'x64'
         shell: pwsh

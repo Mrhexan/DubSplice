@@ -55,6 +55,8 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `POST get_cuda` | NVIDIA-Bibliotheken laden (Windows). `GET config` nennt mit `get_cuda`, ob eine Karte da ist und sie fehlen |
 | `POST sample`, `POST sample_drop` | Beispielfilm für den Einstieg erzeugen (Ergebnis `en`, `de` über `GET side`) und wieder löschen |
 | `POST tip` | Vorschlag eines KI-Programms (`id` aus `tips` in `GET history`) annehmen (`on`) oder ablehnen |
+| `GET update`, `POST update_load`, `POST update_restart` | Neue Version suchen, laden (Fortschritt über `GET side`), austauschen und neu starten. Nur im fertigen Programm |
+| `POST news_seen` | „Was ist neu?“ gelesen. Die Texte stehen in `GET config` unter `news` |
 | `GET proof`, `POST proof`, `POST proof_now` | Prüfsatz: Stand, Film aufnehmen oder herausnehmen (`id`, `on`), jetzt nachrechnen |
 | `GET doctor_english`, `GET packets` | Zum zuletzt geprüften Film: Bericht auf Englisch, Datenrate und Bilddauer |
 | `POST signs`, `POST demo`, `POST with_ref` | Zu einem fertigen Film (`id`): Schilder ablesen, Vorher-Nachher-Clip, mit anderer Referenz (`ref`) neu aufbauen |
