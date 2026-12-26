@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (130) | 122 | 0 | 8 | – |
+| Teil M, als Nächstes (137) | 122 | 0 | 15 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 8 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 15 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -543,6 +543,13 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Bedienung nur mit Tastatur und Vorleseprogramm durchprüfen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Schwierige Filme als fester Prüfsatz, nachts nachgerechnet, mit Meldung bei Verschlechterung | Implementiert | proofset.py, golden.py redo; --proof-set; Browser: Programm, Prüfsatz; Test: tests/test_begutachten.py Pruefsatz | Nur nach Änderungen am Zuordnen, nachts oder in der Rechenzeit. Meldung im Browser und aufs Handy | hoch |
 | Fehlerbericht aus einer einzelnen Stelle, ohne Filmnamen und ohne Ton | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
+| Zuordnung ohne Film weitergeben: nur die Zeiten, für andere mit denselben zwei Fassungen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
+| Suchliste: welche Tonquelle fehlt noch, mit Titel, Jahr und Laufzeit | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
+| Quellen nennen, die kein fertiger Film mehr braucht, und in den Papierkorb legen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
+| Audiokommentar einer anderen Ausgabe mit derselben Zuordnung übernehmen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
+| Hilfesuche in der Oberfläche: Wie mache ich …? | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
+| Untertitel für Hörgeschädigte aus der neuen Spur, mit Hinweisen wie [Musik] | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
+| DubSplice ohne Bildschirm auf Server oder NAS, als Docker-Paket | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 
 ## Teil B: Bisheriger Katalog
 

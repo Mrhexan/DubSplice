@@ -36,8 +36,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          v="v$(python3 -c "from dubsync.version import VERSION; print(VERSION.replace(' ', '-').lower())")-$(git log -1 --format=%cd --date=format:%Y%m%d)-$(uname -m)"
+          v="v$(python3 -c "from dubsync.version import VERSION; print(VERSION.replace(' ', '-').lower())")-$(git log -1 --format=%cd --date=format:%Y%m%d)-$(uname -m)-entwurf-$GITHUB_RUN_NUMBER"          # eigener Name: Eine veröffentlichte Fassung wird hier nie angefasst
           printf '%s\n' "App für Macs mit $([ "$(uname -m)" = arm64 ] && echo Apple || echo Intel)-Prozessor. Sie ist nicht von Apple beglaubigt: Beim ersten Start mit der rechten Maustaste anklicken und „Öffnen“ wählen, oder unter Systemeinstellungen, Datenschutz und Sicherheit freigeben." "" \
             "ffmpeg lädt DubSplice auf Knopfdruck, falls es fehlt. Sprachmodelle lädt es beim ersten Gebrauch." "" "Quelltext: Stand $(git rev-parse --short HEAD), GPL 3." > notiz.md
-          gh release delete "$v" --yes 2>/dev/null || true
           gh release create "$v" --draft --prerelease --target "$GITHUB_SHA" --title "DubSplice ${v#v}" --notes-file notiz.md DubSplice-macOS-$(uname -m).zip DubSplice-macOS-$(uname -m).zip.sha256

@@ -669,7 +669,7 @@ async function follow(bar, text) {
     if (s.text) text.textContent = s.text + " …";
     await new Promise(r => setTimeout(r, 400));
   }
-  if (s.error) throw new Error(s.error);
+  if (s.error) { if (/^ffmpeg fehlt noch|: ffmpeg fehlt noch/.test(s.error)) await showFfmpeg(); throw new Error(s.error); }
   return s.result;
 }
 async function takeDvd(path, title) {
@@ -2128,6 +2128,12 @@ $("quit").addEventListener("click", attempt(async () => {
 function needFfmpeg() {
   const f = conf.get_ffmpeg;
   $("need-ffmpeg").hidden = false; $("ff-from").textContent = `rund ${f.mb} MB von ${f.source}, Prüfsumme wird verglichen`;
+}
+// Eine Meldung verlangt ffmpeg: zum Knopf springen, statt ihn suchen zu lassen
+async function showFfmpeg() {
+  conf = await get("config");
+  if (!conf.get_ffmpeg) return;
+  needFfmpeg(); $("need-ffmpeg").scrollIntoView({ block: "center" }); $("ff-get").focus();
 }
 $("ff-get").addEventListener("click", async () => {
   $("ff-get").disabled = true; $("ff-busy").hidden = false; $("ff-error").textContent = "";

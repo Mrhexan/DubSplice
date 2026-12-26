@@ -45,6 +45,18 @@ class Laden(Fall):
             self.assertIsNone(GF.offer())
         self.assertEqual(sorted(os.listdir(self.path("ffmpeg", "bin"))), ["ffmpeg", "ffprobe"])
 
+    def test_windows_auf_arm(self):
+        """Windows auf ARM nennt ARM64, auch für ein übersetztes Programm. Der Knopf muss trotzdem erscheinen."""
+        with mock.patch.object(ff, "FFMPEG", None), mock.patch.object(GF.sys, "platform", "win32"), mock.patch.object(GF.platform, "machine", return_value="ARM64"):
+            self.assertIn("GyanD", GF.offer()["source"])
+
+    def test_meldung_passt_zum_knopf(self):
+        """„Oben auf der Seite“ steht nur da, wenn es den Knopf dort gibt."""
+        with mock.patch.object(ff, "FFMPEG", None), mock.patch.object(ff.sys, "frozen", True, create=True):
+            self.assertRaisesRegex(RuntimeError, "Oben auf der Seite", ff.check_tools)
+            with mock.patch.object(GF.platform, "machine", return_value="riscv64"):
+                self.assertRaisesRegex(RuntimeError, "selbst in diesen Ordner", ff.check_tools)
+
     def test_falsche_pruefsumme(self):
         with mock.patch.object(ff, "data_root", return_value=self.dir), mock.patch.object(GF, "SOURCES", self.source(right=False)):
             self.assertRaisesRegex(RuntimeError, "nicht die erwartete", GF.install)

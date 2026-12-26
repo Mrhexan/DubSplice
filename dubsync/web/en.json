@@ -1912,6 +1912,7 @@
 "fertig gegen {} Uhr": "done around {}",
 "ffmpeg erneuern (Mac: brew upgrade ffmpeg) oder ein anderes Zielformat wählen, zum Beispiel FLAC.": "Update ffmpeg (Mac: brew upgrade ffmpeg) or choose another target format, for example FLAC.",
 "ffmpeg fehlt noch. Oben auf der Seite lässt es sich mit einem Klick laden.": "ffmpeg is still missing. It can be downloaded with one click at the top of the page.",
+"ffmpeg fehlt, und für dieses System kennt DubSplice keine fertige Fassung. Lege ffmpeg und ffprobe selbst in diesen Ordner: {}": "ffmpeg is missing, and DubSplice knows no ready-made version for this system. Put ffmpeg and ffprobe into this folder yourself: {}",
 "ffmpeg findet darin Daten, die es nicht versteht. Oft ist ein Download abgebrochen.": "ffmpeg finds data in it that it does not understand. Often a download was interrupted.",
 "ffmpeg ist geladen, startet aber nicht. Installiere es bitte von Hand.": "ffmpeg is loaded but does not start. Please install it by hand.",
 "ffmpeg ist schon da.": "ffmpeg is already there.",

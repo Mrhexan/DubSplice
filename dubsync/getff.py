@@ -28,6 +28,8 @@ SOURCES = {
 
 def _here():
     m = platform.machine().lower()
+    if sys.platform == "win32" and m == "arm64":          # Windows nennt den echten Prozessor, auch wenn DubSplice selbst übersetzt läuft (etwa in einer virtuellen Maschine auf einem Apple-Mac). Dann läuft auch dieses ffmpeg
+        m = "amd64"
     return sys.platform, {"amd64": "x86_64", "aarch64": "arm64"}.get(m, m)
 
 
