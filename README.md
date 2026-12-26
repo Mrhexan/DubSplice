@@ -254,6 +254,8 @@ Fehler in dieser Fassung bitte [hier melden](https://github.com/Mrhexan/DubSplic
 .venv/bin/python tools/logo.py  # erzeugt alle Symbole und Bilder des Logos
 ```
 
+Was geprüft ist und was nicht, steht unter [Qualität](QUALITAET.md), was als Nächstes kommt, im [Fahrplan](ROADMAP.md). Willst du etwas beitragen, lies [Mithelfen](CONTRIBUTING.md).
+
 Wie hier gearbeitet wird, steht in [agent.md](agent.md), warum etwas so gebaut ist, in [decision.md](decision.md).
 
 Wer selbst Commits macht, schaltet am besten die Git-Hooks ein. Sie erneuern die Ideenliste und halten Filme, Protokolle und persönliche Angaben aus dem Repository heraus:
