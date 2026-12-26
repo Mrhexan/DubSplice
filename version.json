@@ -17,6 +17,13 @@
       "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.0-beta-20261226-windows-3/DubSplice-Windows-arm64.zip",
       "sha256": "47e4e9c9182a2bd8a159648fcf3f88eb9b1bd7d35b458d535cf9a53af1bfa3a0",
       "mb": 78
+    },
+    "mac-arm64": {
+      "time": 1798294781,
+      "commit": "129ae0c",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.0-beta-20261226/DubSplice-macOS-arm64.zip",
+      "sha256": "a5e04ffe4df578e763719c3404cb3d83e24e396b3be4fe3b2bd12cabc0cda046",
+      "mb": 79
     }
   },
   "changes": {
