@@ -10,6 +10,7 @@ Programme und Bibliotheken
    BtbN-Build https://github.com/BtbN/FFmpeg-Builds oder direkt von gyan.dev)
 - FFmpeg (Mac-Build von Martin Riedl) – GPL v3        https://ffmpeg.martin-riedl.de
   (nur geladen, wenn der Knopf „ffmpeg laden“ gedrückt wird)
+- Python 3.12 (Windows, liegt dem fertigen Programm bei) – PSF-Lizenz  https://www.python.org
 - truststore (Windows) – MIT                          https://github.com/sethmlarson/truststore
 - NVIDIA cuBLAS und cuDNN (Windows) – Lizenz von NVIDIA  https://pypi.org/project/nvidia-cublas-cu12
   (nur geladen, wenn der Knopf „NVIDIA-Unterstützung laden“ gedrückt wird, nicht mitgeliefert)

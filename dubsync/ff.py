@@ -173,8 +173,8 @@ if os.name == "nt":
 
 def check_tools():
     if not FFMPEG or not FFPROBE:
-        if getattr(sys, "frozen", False):
-            from . import getff
+        from . import branding, getff
+        if branding.packaged():
             if getff.offer():
                 raise RuntimeError("ffmpeg fehlt noch. Oben auf der Seite lässt es sich mit einem Klick laden.")
             raise RuntimeError(f"ffmpeg fehlt, und für dieses System kennt DubSplice keine fertige Fassung. Lege ffmpeg und ffprobe selbst in diesen Ordner: {getff.folder()}")

@@ -61,7 +61,7 @@ SO ARBEITET DUBSPLICE
 VORAUSSETZUNGEN
 ---------------
 - Windows 10 oder 11 (64 Bit) oder ein Mac. Unter Linux laufen die automatischen Tests.
-- Windows: Python muss nicht vorher da sein. Im fertigen Programm steckt es schon,
+- Windows: Python muss nicht vorher da sein. Dem fertigen Programm liegt es bei,
   sonst lädt DubSplice_starten.bat es in den DubSplice-Ordner.
 - Mac: Python 3.11 bis 3.13 und ffmpeg. Mit Homebrew (brew.sh) bietet die Startdatei an,
   beides einzurichten.
@@ -71,9 +71,10 @@ VORAUSSETZUNGEN
 
 INSTALLATION UNTER WINDOWS
 --------------------------
-Fertiges Programm: DubSplice.exe im entpackten Ordner starten. Python wird nicht
-gebraucht. Fehlt ffmpeg, lädt DubSplice es auf Knopfdruck, der Hinweis steht oben auf
-der Seite.
+Fertiges Programm: ZIP ganz entpacken und DubSplice.bat doppelklicken. DubSplice öffnet
+sich im Browser. Python liegt bei und muss nicht installiert werden. Fehlt ffmpeg, lädt
+DubSplice es auf Knopfdruck, der Hinweis steht oben auf der Seite. Eine Verknüpfung auf
+dem Desktop: Rechtsklick auf DubSplice.bat, "Senden an", "Desktop".
 
 Aus dem Quelltext:
 1. ZIP-Datei entpacken, zum Beispiel nach C:\Tools\ (nicht nach "C:\Programme").

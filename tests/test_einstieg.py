@@ -60,6 +60,16 @@ class Laden(Fall):
             with mock.patch.object(GF.platform, "machine", return_value="riscv64"):
                 self.assertRaisesRegex(RuntimeError, "selbst in diesen Ordner", ff.check_tools)
 
+    def test_fertiges_programm_mit_python(self):
+        """Unter Windows liegt Python bei und paket.json kennzeichnet das fertige Programm: Dann gilt der Knopf, nicht die Startdatei des Quelltexts."""
+        from dubsync import branding as B
+        with mock.patch.object(ff, "app_dir", return_value=self.dir), mock.patch.object(ff, "FFMPEG", None):
+            self.assertFalse(B.packaged())
+            self.assertRaisesRegex(RuntimeError, "starten", ff.check_tools)
+            open(self.path("paket.json"), "w").close()
+            self.assertTrue(B.packaged())
+            self.assertRaisesRegex(RuntimeError, "Oben auf der Seite|selbst in diesen Ordner", ff.check_tools)
+
     def test_falsche_pruefsumme(self):
         with mock.patch.object(ff, "data_root", return_value=self.dir), mock.patch.object(GF, "SOURCES", self.source(right=False)):
             self.assertRaisesRegex(RuntimeError, "nicht die erwartete", GF.install)

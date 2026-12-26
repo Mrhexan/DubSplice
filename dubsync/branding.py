@@ -58,7 +58,7 @@ def enable_crash_log():
                 pass
         _crash_file = open(path, "w", encoding="utf-8", buffering=1)
         _crash_file.write(f"DubSplice {VERSION} – gestartet {time.strftime('%Y-%m-%d %H:%M:%S')}\n"
-                          f"Python {sys.version.split()[0]}, {'EXE' if frozen() else 'Python-Fassung'}\n\n")
+                          f"Python {sys.version.split()[0]}, {'fertiges Programm' if packaged() else 'Quelltext'}\n\n")
         faulthandler.enable(file=_crash_file, all_threads=True)
     except Exception:          # noqa: BLE001 – Protokoll ist Hilfe, kein Muss
         return
@@ -102,3 +102,9 @@ def res(name):
 
 def frozen():
     return bool(getattr(sys, "frozen", False))
+
+
+def packaged():
+    """Fertiges Programm zum Herunterladen? Auf dem Mac die App, unter Windows der Ordner mit beigelegtem Python (tools/windows_paket.py)."""
+    from . import ff
+    return frozen() or os.path.isfile(os.path.join(ff.app_dir(), "paket.json"))

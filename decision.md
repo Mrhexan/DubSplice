@@ -446,6 +446,13 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Das fertige Programm für Windows baut und prüft GitHub. `DubSplice_starten.bat` richtet nur noch den Quelltext ein. Die Frage nach einer eigenen EXE, `DubSplice_Browser.bat` und `GPU_Unterstuetzung_installieren.bat` sind weg.
 - **Grund:** Selbst gebaute Fassungen hat niemand geprüft, und die GPU-Datei half nur mit dem Quelltext. Die NVIDIA-Bibliotheken lädt jetzt ein Knopf unter „Programm“, für beide Wege gleich.
 
+### 76. Windows: Python und Quelltext statt einer eigenen EXE
+26.12.2026
+- **Lage:** Der Windows Defender meldete `DubSplice.exe` zweimal als verdächtig („!ml“, die Einschätzung eines lernenden Modells). Die Datei war mit PyInstaller gebaut und nicht signiert. Andere Projekte berichten dasselbe.
+- **Entscheidung:** Das fertige Programm ist ein Ordner mit dem offiziellen Python zum Mitliefern, den Zusatzpaketen und dem lesbaren Quelltext. Gestartet wird über `DubSplice.bat`. Jede EXE darin trägt die Unterschrift der Python Software Foundation, der Bau prüft das.
+- **Gewinn nebenbei:** Eigene Fassungen für x64 und ARM64, und jeder kann nachlesen, was läuft.
+- **Grenze:** Ob der Defender damit ruhig bleibt, zeigt nur ein echter Rechner. Veröffentlicht wird erst danach.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

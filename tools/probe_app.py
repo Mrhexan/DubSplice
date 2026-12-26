@@ -1,6 +1,8 @@
 """Fertige App von außen prüfen: Seite abrufen, ffmpeg per Knopf laden, Selbsttest rechnen, beenden. Für die Bauten auf GitHub.
 
-    python tools/probe_app.py PROGRAMM"""
+    python tools/probe_app.py PROGRAMM [DATEI]
+
+Bei einer .bat wird für den Zugang der KI-Programme (MCP) das Python daneben gestartet, so wie es deren Eintrag tut."""
 import glob
 import json
 import os
@@ -12,13 +14,15 @@ import urllib.request as u
 
 data = tempfile.mkdtemp(prefix="dubsync_probe_")
 env = dict(os.environ, APPDATA=data)
-p = subprocess.Popen([sys.argv[1], "--browser", "--no-open"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+cmd = sys.argv[1:]
+by_bat = cmd[0].lower().endswith(".bat")            # die Startdatei kehrt sofort zurück, DubSplice läuft daneben weiter
+p = subprocess.Popen([*(["cmd", "/c"] if by_bat else []), *cmd, "--browser", "--no-open"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 found = []
 for _ in range(120):
     found = [f for d in (data, os.path.dirname(os.path.abspath(sys.argv[1]))) for f in glob.glob(os.path.join(d, "**", "browser.json"), recursive=True)]
     if found:
         break
-    if p.poll() is not None:
+    if p.poll() is not None and not by_bat:
         sys.exit(f"Das Programm endete sofort (Code {p.returncode}).")
     time.sleep(1)
 else:
@@ -60,7 +64,8 @@ finally:
     except OSError:
         pass
 # Zugang für KI-Programme: Unter Windows hat die App keine Konsole, Ein- und Ausgabe müssen trotzdem ankommen
-q = subprocess.Popen([sys.argv[1], "--mcp"], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+here = os.path.dirname(os.path.abspath(cmd[0]))
+q = subprocess.Popen([*([os.path.join(here, "python", "python.exe"), os.path.join(here, "DubSplice.pyw")] if by_bat else cmd), "--mcp"], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 try:
     out, _ = q.communicate(b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}\n', timeout=120)
 except subprocess.TimeoutExpired:

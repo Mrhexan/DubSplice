@@ -80,7 +80,7 @@ cli.py ───────────┘
 | Prüfsatz | `golden.py` (Projekte nachrechnen), `proofset.py` (Auswahl, nachts, Meldung bei Verschlechterung) |
 | Zugang für KI-Programme | `mcp.py` (MCP über Standard-Ein- und -Ausgabe, liest nur), `tips.py` (Vorschläge, die der Benutzer im Browser annimmt). Auf die Ausgabe darf nichts außer dem Protokoll. Ein neues Werkzeug braucht Schema, Test und die Zeile in API.md |
 | Oberfläche auf Englisch | `web/lang.js` übersetzt beim Anzeigen, `web/en.json` enthält die Sätze (`{}` = veränderlicher Teil). Ein neuer Text der Oberfläche oder eine neue Meldung aus Python (Fehler, Ursache, Empfehlung, Schritt) braucht dort eine Zeile, sonst schlägt `tests/test_einstieg.py` an. Was fehlt, zeigt `tools/texte.py --offen` |
-| Einrichten | `getff.py` (ffmpeg laden, feste Prüfsummen), `getgpu.py` (NVIDIA-Bibliotheken unter Windows), `selftest.py` (Selbsttest, Beispielfilm), `tools/probe_app.py` (prüft die gebaute App samt ffmpeg-Knopf) |
+| Einrichten | `getff.py` (ffmpeg laden, feste Prüfsummen), `getgpu.py` (NVIDIA-Bibliotheken unter Windows), `selftest.py` (Selbsttest, Beispielfilm), `tools/windows_paket.py` (Ordner für Windows zusammenstellen), `tools/probe_app.py` (prüft die gebaute App samt ffmpeg-Knopf) |
 | Ein- und Ausgabe | `ff.py` (ffmpeg), `dvd.py`, `output.py`, `techinfo.py`, `release.py`, `report.py`, `clip.py` (Testclip), `compare.py` |
 | Oberflächen | `launcher.py`, `webapp.py`, `web/`, `cli.py`, `mac.py` |
 | Weitere Fassungen | `versions.py` |
