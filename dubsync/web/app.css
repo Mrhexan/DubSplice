@@ -267,6 +267,8 @@ pre { background: var(--sheet); border-radius: 4px; padding: 1rem; margin: 0; ma
 .sentences > li { border-top: 1px solid var(--line); padding-top: .7rem; display: grid; gap: .45rem; }
 .sentences dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .2rem .9rem; } .sentences dt { color: var(--soft); } .sentences dd { margin: 0; }
 .sentences .early > .row:first-child span, .sentences .late > .row:first-child span, .sentences .missing > .row:first-child span { background: var(--sig); color: #0a0a0a; padding: 0 .4rem; }
+.lab[open] { display: grid; gap: .75rem; } .lab p { margin: 0; } .lab div { display: grid; gap: .75rem; } .lab .row { display: flex; } .lab audio { width: 100%; }
+.lab [aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink); font-weight: 600; }
 .tidy { list-style: none; margin: 1rem 0; padding: 0; }
 .tidy li { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: .3rem .75rem; align-items: center; padding: .7rem 0; border-top: 1px solid var(--line); }
 .tidy li > :not(input:first-child) { grid-column: 2; } .tidy p { margin: 0; overflow-wrap: anywhere; } .tidy input[type=text] { width: 100%; }

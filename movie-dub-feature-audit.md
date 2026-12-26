@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (186) | 150 | 0 | 36 | – |
+| Teil M, als Nächstes (186) | 151 | 0 | 35 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 36 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 35 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -594,7 +594,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Schnittgrenzen dort setzen, wo der Versatz am Ton wirklich wechselt | Implementiert | refine.py _edges_by_sound; Test: tests/test_sync.py | An einem oft umgeschnittenen Film 96 statt 81 % der klaren Stellen auf 40 ms genau | hoch |
 | Dumpfen Ton von selbst erkennen und das Aufhellen vorschlagen | Implementiert | assemble.py _tones, diagnose.py; Test: tests/test_klang.py | Vergleich mit dem Original an denselben Stellen. Geändert wird nichts von allein | mittel |
 | Echte Höhen vom Original leihen, wo niemand spricht | Implementiert | air.py; cli.py --air; Test: tests/test_klang.py | Nur ohne Sprache und nur, wo beide Spuren nachweislich dasselbe enthalten. Oberhalb von 6 kHz, von Haus aus aus | hoch |
-| Klangvarianten derselben Stelle gleich laut anhören und eine übernehmen | Nicht implementiert | – | Fünf Hörproben, ein Klick. Neu aufgenommen am 26.12.2026 | hoch |
+| Klangvarianten derselben Stelle gleich laut anhören und eine übernehmen | Implementiert | soundlab.py, web/app.js soundLab; cli.py --sound-lab, --sound-take; Test: tests/test_klang.py | Unter „Fertig“ bei jedem Film mit Projekt. Rund zehn Sekunden für sechs Proben, Umschalten mitten im Hören | hoch |
 | Aufhellen im Verlauf anpassen, je nach Stelle auf dem Band | Nicht implementiert | – | Heute gilt eine Einstellung für den ganzen Film. Neu aufgenommen am 26.12.2026 | mittel |
 | Scharfe Zischlaute nach dem Aufhellen dämpfen | Nicht implementiert | – | Aufhellen hebt auch S und Sch an. Neu aufgenommen am 26.12.2026 | mittel |
 | DVD-Ordner nach dem Auslesen für den Papierkorb anbieten, wenn die MKV vollständig ist | Nicht implementiert | – | Nur mit Ja des Nutzers. Neu aufgenommen am 26.12.2026 | hoch |

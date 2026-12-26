@@ -8,29 +8,29 @@ DubSplice findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt 
 
 > **DubSplice ist ein eigenständiges Programm für Mac und Windows.** Begonnen hat es im Dezember 2026 auf der Grundlage von [DubSync 2.1 Beta von xXMoMoHXx](https://github.com/xXMoMoHXx/DubSync), der Großteil des Codes ist seither neu. Einstellungen und Projekte aus DubSync gelten weiter. Fertige Fassungen für beide Systeme stehen unter [Releases](https://github.com/Mrhexan/DubSplice/releases). Entwickelt und im Alltag benutzt wird es auf dem Mac. Unter Windows wird jede fertige Fassung auf x64 und ARM64 automatisch geprüft, ganze Filme wurden dort aber noch kaum gerechnet. Unter Linux laufen die [automatischen Tests](https://github.com/Mrhexan/DubSplice/actions/workflows/tests.yml), eine fertige Fassung gibt es dafür nicht.
 
-**Inhalt:** [Was dazukommt](#was-gegenüber-dubsync-dazukommt) · [Installation](#installation) · [Der erste Film](#der-erste-film) · [Browser, Kommandozeile](#browser-oder-kommandozeile) · [Alle Funktionen](#alle-funktionen) · [Grenzen](#grenzen) · [Fehler melden](#fehler-melden) · [Entwicklung](#entwicklung) · [Lizenz](#lizenz)
+**Inhalt:** [Was es kann](#was-dubsplice-kann) · [Installation](#installation) · [Der erste Film](#der-erste-film) · [Browser, Kommandozeile](#browser-oder-kommandozeile) · [Alle Funktionen](#alle-funktionen) · [Grenzen](#grenzen) · [Fehler melden](#fehler-melden) · [Entwicklung](#entwicklung) · [Lizenz](#lizenz)
 
-## Was gegenüber DubSync dazukommt
+## Was DubSplice kann
 
-| Bereich | Neu gegenüber dem Original |
+| Bereich | Das Wichtigste |
 |---|---|
-| **Mac** | Läuft auf macOS, auf Wunsch als eigenständige `DubSplice.app` |
-| **Browser** | Bedienung als Seite im Browser. Gerechnet wird nur auf dem eigenen Rechner |
-| **Alte Aufnahmen** | Gleicht laufend fehlenden Ton aus (typisch für VHS-Digitalisierungen), verfolgt wandernden Ton, mindert Rauschen, Brummen und Knackser |
-| **Genauigkeit** | Umgeschnittene Szenen werden Einstellung für Einstellung zugeordnet. Widersprechen sich Bild und Ton, entscheidet der Ton. Wurde der Film für jede Sprache eigens gedreht, setzt DubSplice Satz für Satz nach der Bedeutung |
-| **Quellen** | DVD-Ordner (`VIDEO_TS`), DVD-Abbilder (ISO) und Blu-ray-Ordner (`BDMV`), mehrteilige Aufnahmen (CD1/CD2), beliebig viele weitere Fassungen für fehlende und auf Wunsch schlecht klingende Szenen, technischer Vergleich beider Dateien |
-| **Vor dem Start** | Bewertet Tonspuren mit Begründung (Höhen, Rauschen, Übersteuerung, fehlender Ton), die beste zuerst. Hört, welche Sprache wirklich gesprochen wird |
-| **Dub Doctor** | Prüft einen fertigen Film, egal womit er gemacht wurde: Noten für Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke, Klang im Verlauf, auf Wunsch jedes Bild, Problemstellen direkt abspielen. **Beheben** richtet die Synchronspur derselben Datei neu aus |
-| **Kontrolle** | Diagnose mit Ursache und Empfehlung statt einer Liste von Warnungen, Testclip von 30 Sekunden, Dialog-Kontrolle, Zeitleiste zum Hineinzoomen im Browser, Sätze von Hand zuordnen, Befunde mit Stand und Notiz |
-| **Ausgabe** | Ton ohne Neukodieren, wenn nichts zu schneiden ist. Eingesetzte Stücke klingen wie ihre Umgebung. Lautheit nach LUFS mit Limiter, leise Dialoge anheben, Spuren auswählen und benennen, Namen nach Release-Regeln mit NFO |
-| **Komfort** | Oberfläche auf Deutsch oder Englisch. Profile mit Vorlagen, Warteschlange und Verlauf bleiben nach dem Beenden erhalten. Pause, Reihenfolge ändern, MP4, Prüfsummen |
-| **Viele Filme** | Ordnet ganze Filmordner einander zu, auch bei verschiedenen Titeln. Überwacht Ordner, gibt Jellyfin, Emby und Plex Bescheid |
+| **Verschiedene Schnitte** | Findet fehlende, zusätzliche und umgestellte Szenen, notfalls Einstellung für Einstellung. Widersprechen sich Bild und Ton, entscheidet der Ton. Wurde der Film für jede Sprache eigens gedreht, setzt DubSplice Satz für Satz nach der Bedeutung |
+| **Alte Aufnahmen** | Gleicht laufend fehlenden Ton aus, mindert Rauschen, Brummen und Knackser und hellt dumpfe Kassetten auf. Mehrere Klangvarianten lassen sich gleich laut anhören, eine davon übernimmst du |
+| **Quellen** | Filmdateien, DVD-Ordner und -Abbilder, Blu-ray-Ordner, mehrteilige Aufnahmen und beliebig viele weitere Fassungen für fehlende Szenen |
+| **Kontrolle** | Testclip von 30 Sekunden, Zeitleiste zum Hineinzoomen, Sätze von Hand zuordnen. Die Diagnose nennt Ursache und Empfehlung statt einer Liste von Warnungen |
+| **Dub Doctor** | Benotet jeden fertigen Film, auch aus anderen Programmen: Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke. Problemstellen spielt er direkt ab, **Beheben** richtet die Synchronspur neu aus |
+| **Ausgabe** | MKV oder MP4, Bild unverändert, Ton ohne Neukodieren, wenn nichts zu schneiden ist. Spuren auswählen und benennen, Untertitel mitnehmen oder erstellen |
+| **Namen** | Erkennt Kürzel im Dateinamen, schlägt den Film nach und benennt sauber, auf Wunsch auch Originaldateien und ganze Ordner |
+| **Viele Filme** | Merkt sich Filme aus vielen Ordnern und Festplatten und schlägt vor, welche zwei zusammengehören. Rechnet auf Wunsch über Nacht, gibt Jellyfin, Emby und Plex Bescheid |
+| **Bedienung** | Seite im Browser auf Deutsch oder Englisch, dazu eine Kommandozeile. Gerechnet wird nur auf dem eigenen Rechner |
 
-**English:** DubSplice puts the dubbed audio track of one version onto another cut of the same film. The whole browser interface is available in English, use the button at the top right.
+**English:** DubSplice puts the dubbed audio track of one version onto another cut of the same film. The whole browser interface is available in English: choose **EN** at the top right.
 
 Eine kurze Vorstellung zum Ausprobieren steht auf der **[Website](https://mrhexan.github.io/DubSplice/)**. Was es schon gibt, was teilweise geht und was noch fehlt, zeigt die **[Ideenliste mit Suche und Filter](https://mrhexan.github.io/DubSplice/movie-dub-feature-audit.html)**.
 
 ## Installation
+
+Diese Seite beschreibt den neuesten Stand im Quelltext. Die fertigen Fassungen können ein paar Tage zurückliegen, der Knopf „Nach neuer Version suchen“ in den Einstellungen sagt, wenn es eine gibt.
 
 ### Mac
 
@@ -79,11 +79,11 @@ Der Browser ist die Oberfläche für alle, die Kommandozeile für Automatisierun
 | Warteschlange, Pause, Schritte zum Mitverfolgen | ja | Ausgabe in Prozent |
 | Unsichere Stellen vor dem Schreiben entscheiden, Zeitleiste, Sätze von Hand zuordnen | ja | nein |
 | Tonspuren bewerten, Dub Doctor | ja, mit Abspielen | ja |
-| Namen suchen (TMDB, Wikipedia, TVmaze) | ja | `--find-name` |
 | Ganze Filmordner zuordnen | ja | nur anzeigen |
 | Ordner überwachen | ja | nein |
 | Von einem KI-Programm befragen lassen | nein | `--mcp` |
-| Filmtitel nachschlagen, Originaldatei umbenennen | „Suchen“ neben dem Namen, Liste und Automatik unter „Einstellungen“ | `--find-name`, `--tidy-name`, `--tidy-folder`, `--untidy-name`, `--imdb-get` |
+| Filmtitel suchen, Dateien umbenennen | ja, einzeln und ordnerweise | `--find-name`, `--tidy-name`, `--tidy-folder`, `--untidy-name` |
+| Klangvarianten anhören und übernehmen | ja, bei jedem fertigen Film | `--sound-lab`, `--sound-take` |
 | Selbsttest, Fehlerbericht | unter „Einstellungen“ | `--selftest`, `--bug-report` |
 | Neue Version | suchen und mit einem Klick einspielen | `--update` sucht nur |
 
@@ -132,7 +132,8 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Lässt sich von ruckelndem Bild nicht täuschen: Der Ton wird dann über mehrere Minuten gemeinsam ausgewertet
 - Misst den Versatz auf Bruchteile einer Millisekunde und führt ihn über den ganzen Film nach
 - Setzt verlorenen Ton an seinen Platz: AVI-Dateien verraten die Stellen meist selbst (leere Ton-Blöcke), sonst wird der Verlauf am Ton gemessen
-- Prüft kurze Stücke, die anders liegen als ihre Nachbarn, am Ton nach
+- Prüft kurze Stücke, die anders liegen als ihre Nachbarn, am Ton nach, und setzt Schnittgrenzen dorthin, wo der Versatz am Ton wirklich wechselt
+- Nennt, wenn beide Quellen verschieden synchron sind, und welche vermutlich neben ihrem eigenen Bild liegt
 - Ordnet Sätze auf Wunsch nach ihrer Bedeutung zu: Beide Fassungen werden mitgeschrieben und ins Englische übersetzt, alles auf dem eigenen Rechner
 - Verschiebt auf Wunsch die ganze Spur um einen festen Wert
 
@@ -155,14 +156,8 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Schreibt FLAC, AC3, E-AC3, DTS, AAC, Opus, MP3 oder WAV in Stereo, 5.1 oder 7.1, oder eine fertige MKV
 - Übernimmt AC3, E-AC3 und DTS unverändert, wenn nichts geschnitten werden muss
 - Gleicht eingefügte Stellen in Lautstärke und Klangfarbe an ihre Umgebung an, bei stark rauschenden Aufnahmen auch im Rauschen. Der übrige Ton bleibt unberührt. Sehr kurze Einsätze werden durch ruhigen Ton der eigenen Aufnahme ersetzt, statt ständig die Sprache zu wechseln
-- Erkennt dumpfe Fassungen und hellt sie auf Wunsch auf, gemessen am Original. Fehlen die Höhen auf dem Band ganz, leiht es sie an Stellen ohne Sprache vom Original
 - Hebt auf Wunsch die ganze Spur an: so laut wie das Original, auf −23 LUFS oder so weit es ohne Übersteuern geht. Seltene Spitzen fängt ein Limiter ab
 - Hebt auf Wunsch leise Dialoge an, für den Abend auch mit zurückgenommenen lauten Stellen
-- Rekonstruiert auf Wunsch übersteuerte, abgeschnittene Spitzen
-- Nimmt auf Wunsch Stellen aus einer weiteren Fassung, an denen diese deutlich besser klingt. Mit Kontrolle fragt DubSplice vorher
-- Frischt alten Ton in zwei Stufen auf, mit Hörprobe vorher und nachher
-- Prüft an gemeinsamer Musik, ob die Tonhöhe stimmt: Manche PAL-Fassungen klingen zu hoch, andere sind schon berichtigt. Meldet auch leiernde Bänder
-- Gleicht auf Wunsch einen schiefen Tonkopf aus (links und rechts um Bruchteile einer Millisekunde versetzt)
 - Übernimmt bei AC3 die Lautstärke-Angabe des Originals, damit der Verstärker beide Spuren gleich behandelt
 - Schreibt auf Wunsch Untertitel aus der Synchronspur mit
 - Wählt, ordnet, benennt und kennzeichnet Tonspuren und Untertitel, sortiert Kanäle um (links und rechts, Kino-Reihenfolge)
@@ -171,15 +166,28 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Bildet Namen nach den „DL / Multi Audio Release Rules“ und schreibt NFO und Spurdaten
 
 </details>
+<details><summary><strong>Klang alter Aufnahmen</strong></summary>
+
+- Erkennt, wenn eine Fassung dumpfer klingt als das Original, und schlägt das Aufhellen vor (`--clearer`)
+- **Klang auswählen:** rechnet 20 Sekunden eines fertigen Films in mehreren Bearbeitungen, alle gleich laut. Beim Hören lässt sich umschalten, die gewählte wird übernommen, der Schnitt bleibt (`--sound-lab`, `--sound-take`)
+- **Höhen vom Original leihen:** Ist auf dem Band oben nur noch Rauschen, kommen die Höhen von Musik und Geräuschen an Stellen ohne Sprache vom Original (`--air`)
+- Rekonstruiert auf Wunsch übersteuerte, abgeschnittene Spitzen
+- Nimmt auf Wunsch Stellen aus einer weiteren Fassung, an denen diese deutlich besser klingt. Mit Kontrolle fragt DubSplice vorher
+- Frischt alten Ton in zwei Stufen auf, mit Hörprobe vorher und nachher
+- Prüft an gemeinsamer Musik, ob die Tonhöhe stimmt: Manche PAL-Fassungen klingen zu hoch, andere sind schon berichtigt. Meldet auch leiernde Bänder
+- Gleicht auf Wunsch einen schiefen Tonkopf aus (links und rechts um Bruchteile einer Millisekunde versetzt)
+- **Leiernden Ton glätten:** Schwankt ein altes Band, gleicht DubSplice das am Originalton aus, ohne reine Sprachstellen anzufassen (`--steady`)
+- **Schwankendes Tempo begradigen:** Läuft eine Aufnahme mal zu schnell und mal zu langsam, misst DubSplice das am gemeinsamen Ton und schreibt sie gleichmäßig neu, ohne das Bild neu zu kodieren (`--straighten`, im Browser „Schwankt das Tempo?“)
+
+</details>
 <details><summary><strong>Prüfen und bearbeiten</strong></summary>
 
 - Bewertet Tonspuren vor dem Anpassen, etwa 10 Sekunden je Spur, und warnt bei falsch eingestellter Sprache
 - Schnelltest „Ist das derselbe Film?“ in etwa 20 Sekunden, mit Passung in Prozent
-- Kontrollfenster mit Player und Timeline: Schnitte verschieben, Quelle wählen, rückgängig machen
 - Vergleicht am Schluss, wann im Original und in der neuen Spur gesprochen wird, und meldet Sätze, die in der neuen Spur fehlen
 - Liest die fertige Datei noch einmal ein und prüft Spuren, Länge, Synchronität und Zeitstempel
 - Fasst alles Auffällige zu einer Diagnose zusammen: was es ist, woran es liegt, was zu tun ist. Auch Fehlermeldungen von ffmpeg werden erklärt
-- Zeitleiste im Browser: beide Fassungen übereinander, hineinzoomen, anhören. Je Bereich Quelle und Lautstärke ändern oder eine andere Stelle suchen, jede Änderung lässt sich zurücknehmen. Ein Streifen zeigt, was nicht gemessen, sondern nur übernommen ist, ein Knopf springt von einer solchen Stelle zur nächsten
+- Zeitleiste im Browser: beide Fassungen übereinander, hineinzoomen, anhören. Je Bereich Quelle und Lautstärke ändern oder eine andere Stelle suchen, jede Änderung lässt sich zurücknehmen. Eigene Korrekturen nehmen auf Wunsch die ungemessenen Stücke daneben mit. Ein Streifen zeigt, was nicht gemessen, sondern nur übernommen ist, ein Knopf springt von einer solchen Stelle zur nächsten
 - Nimmt kurze Einfügungen des Originals auf einmal zurück oder lässt sie von vornherein weg
 - Betriebsart „Keine Schnitte“ für gleich geschnittene Fassungen: gleicht nur Tempo und Beginn an, etwa dreimal so schnell
 - Merkt sich zu jedem Befund Stand und Notiz (offen, erledigt, später, kein Fehler) und zeigt beim nächsten Prüfen, was neu und was behoben ist
@@ -202,11 +210,19 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Gibt Befunde als Marker für Audacity, DaVinci Resolve und als Tabelle aus
 - Schnittbericht mit Standbildern: Was fehlt in der deutschen Fassung, was hat sie zusätzlich? Auf Wunsch auch abweichende Schrift im Bild, etwa deutsche Tafeln (`--cut-report`)
 - Schreibt einen Bericht mit Hörproben und meldet beschädigte Quellen. Unlesbarer Ton wird durch Stille ersetzt, damit alles dahinter synchron bleibt
-- Erkennt Kürzel im Dateinamen wie `Di89Wo.avi`, schlägt den Film auf Wunsch nach und benennt den fertigen Film sauber. Auch die Originaldatei lässt sich per Klick umbenennen und wieder zurück, auf Wunsch mit Auflösung, Ton und Codec im Namen, als `Titel.Jahr.Angaben` oder `Titel (Jahr) Angaben`. Mit der Filmliste von IMDb geht das ohne Internet. Unter „Sammlung“ räumt es die Namen ganzer Ordner auf, und der Filmbestand bringt Fassungen auch über dieselbe IMDb-Nummer zusammen
 - Dub Doctor: prüft einen fertigen Film mit zwei Tonspuren in etwa einer Minute und findet Versatz, Aussetzer, fehlende Sätze, eingesetzten Originalton, fremde Sprachen, Lautstärkesprünge und Knackser
 - Benennt Bildstörungen: durchlaufendes Bild alter Videobänder, Standbild, langes Schwarzbild, Klötzchen, wechselndes Seitenverhältnis, hochgerechnete Auflösung
 - Bericht des Dub Doctors auf Englisch zum Kopieren (`--english`, im Browser die ganze Oberfläche), und die Datei von innen: Datenrate über den Film, Bilddauer, Verpackung (`--inside`)
 - Vergleicht zwei fertige Fassungen, auf Wunsch blind, zeigt, wo welche besser ist, und erkennt, ob es dieselben Sprachaufnahmen sind
+
+</details>
+<details><summary><strong>Dateinamen</strong></summary>
+
+- Erkennt Kürzel wie `Di89Wo.avi`, liest das Jahr daraus und nimmt den Titel der anderen Fassung
+- Schlägt den Film auf Wunsch nach: zuerst in der Filmliste von IMDb auf dem eigenen Rechner, sonst bei Wikidata, Wikipedia und TMDB. Übernommen wird ein Titel nur, wenn auch Jahr oder Laufzeit passen
+- Lädt die IMDb-Liste auf Wunsch selbst (rund 760 MB) und frischt sie monatlich auf. IMDb erlaubt sie nur für private, nicht kommerzielle Nutzung (`--imdb-get`)
+- Benennt Originaldateien per Klick um, einzeln oder einen ganzen Ordner auf einmal, und macht es auf Knopfdruck rückgängig (`--tidy-name`, `--tidy-folder`)
+- Hängt Auflösung, Tonformat und Codec an, gemessen an der Datei: `Titel.Jahr.GERMAN.576p.DD2.0.H.264.avi`
 
 </details>
 <details><summary><strong>Arbeiten mit vielen Filmen</strong></summary>
@@ -219,14 +235,12 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - **Kurze Fassung** ohne alles, was im Original läuft (`--short-cut`), und **gestörtes Bild** durch das der anderen Fassung ersetzen (`--mend-picture`)
 - **5.1 für die Synchronfassung:** Raumklang vom Original, Stimmen aus der deutschen Stereo-Spur, ohne KI (`--surround`). Die Stimmen lassen sich dabei anheben (`--voices 4`)
 - **Einzelne Stellen nachbessern:** Fehlen im fertigen Film Stimmen, lässt sich dort ohne neue Analyse der Originalton einsetzen, aus dem Dub Doctor heraus oder mit `--fill`
-- **Leiernden Ton glätten:** Schwankt ein altes Band, gleicht DubSplice das am Originalton aus, ohne reine Sprachstellen anzufassen (`--steady`)
 - **Bild-Untertitel in Text:** Untertitel von DVD und Blu-ray werden zu einer SRT-Datei, gelesen von der Texterkennung in macOS oder einem installierten tesseract, ohne Internet (`--read-subs`). Auf Wunsch kommen übernommene Bild-Untertitel gleich als Textspur in den Film (`--subs-to-text`)
-- **Schwankendes Tempo begradigen:** Läuft eine Aufnahme mal zu schnell und mal zu langsam, misst DubSplice das am gemeinsamen Ton und schreibt sie gleichmäßig neu, ohne das Bild neu zu kodieren (`--straighten`, im Browser „Schwankt das Tempo?“)
 - Satzliste in der Kontrolle: jeder Satz mit Zustand und Text, verschieben per Knopf
-- Hellt dumpfe Fassungen auf, gemessen am Original (`--clearer`), und setzt Kapitel an Szenenwechseln, wenn die Quelle keine hat
+- Setzt Kapitel an Szenenwechseln, wenn die Quelle keine hat
 - Untertitel für Szenen, die im Original laufen, auch nachträglich (`--gap-subs`)
 - Tonformat passend zum Gerät: Fernseher, Computer oder Handy (`--device`)
-- **Filmbestand:** merkt sich Filme aus beliebig vielen Ordnern und Festplatten und schlägt vor, welche zwei Dateien zusammen einen Film mit beiden Sprachen ergeben, auch bei völlig verschiedenen Namen (`--stock-read`, `--stock-pairs`, `--stock-list`). Vergleicht Fassungen desselben Films, warnt vor beschädigten Dateien und rechnet auf Wunsch alle sicheren Paare über Nacht (`--stock-versions`, `--stock-run`)
+- **Filmbestand:** bringt Fassungen am Ton und über dieselbe IMDb-Nummer zusammen. Er merkt sich Filme aus beliebig vielen Ordnern und Festplatten und schlägt vor, welche zwei Dateien zusammen einen Film mit beiden Sprachen ergeben, auch bei völlig verschiedenen Namen (`--stock-read`, `--stock-pairs`, `--stock-list`). Vergleicht Fassungen desselben Films, warnt vor beschädigten Dateien und rechnet auf Wunsch alle sicheren Paare über Nacht (`--stock-versions`, `--stock-run`)
 - **Filmbestand auswerten:** Filme ohne Ton in deiner Sprache, fehlende und schwache Folgen je Staffel, zweite Fassungen für Filme mit Lücken, wo sich Neurechnen lohnt (`--stock-advice`). Erledigtes lässt sich ausblenden (`--stock-hide`)
 - Prüft fertige Filme stichprobenartig auf stille Dateischäden, auf Wunsch jeden Tag (`--spot-check`), und warnt vor dem Start, wenn im Bestand eine längere oder besser klingende Fassung liegt
 - Sagt schon vor dem Rechnen, wie viel im Original bleiben wird und ob es sich lohnt (`--check-pair`)
@@ -264,21 +278,22 @@ Die ausführliche Anleitung steht in der [LIESMICH.txt](LIESMICH.txt), die Schni
 - Fehlende Sätze werden ab etwa einer Sekunde Länge gemeldet, einzelne kurze Wörter und Ausrufe nicht
 - Der Dub Doctor braucht den Originalton in derselben Datei. Eine Note ersetzt das Anhören nicht
 - Umgestellte Szenen unter etwa 10 Sekunden werden eventuell nicht erkannt
-- Bei ganz anderem Bildausschnitt (4:3 gegen 16:9) zählt nur der Ton
+- Bei ganz anderem Bildausschnitt (4:3 gegen 16:9) hilft das Bild weniger, dann zählt vor allem der Ton
+- Höhen, die auf einem Band fehlen, holt kein Filter zurück. In Dialogen bleibt so eine Aufnahme dumpfer als das Original
 - TrueHD, DTS-HD MA und Atmos werden gelesen, aber nicht in diesen Formaten neu geschrieben
 
 ## Fehler melden
 
-Fehler in dieser Fassung bitte [hier melden](https://github.com/Mrhexan/DubSplice/issues), nicht beim Original:
+Fehler bitte [hier melden](https://github.com/Mrhexan/DubSplice/issues):
 
 1. **Debug-Modus** einschalten und den Auftrag wiederholen
-2. Am fehlgeschlagenen Auftrag oder unter *Programm* den *Fehlerbericht speichern*. Benutzername, Ordner und Filmnamen entfernt DubSplice dabei selbst
+2. Am fehlgeschlagenen Auftrag oder unter *Einstellungen* den *Fehlerbericht speichern*. Benutzername, Ordner und Filmnamen entfernt DubSplice dabei selbst
 3. Die ZIP anhängen und dazuschreiben, um welche Formate und welche Stelle im Film es geht
 
 ## Entwicklung
 
 ```bash
-.venv/bin/python tests          # alle Tests, etwa 2 Minuten
+.venv/bin/python tests          # alle Tests, einige Minuten
 .venv/bin/python tests sync     # nur eine Gruppe
 .venv/bin/python tools/tempo.py # wie schnell ist dieser Rechner?
 .venv/bin/python tools/genauigkeit.py   # misst, wie genau zugeordnet wird
@@ -299,8 +314,8 @@ git config core.hooksPath tools/hooks
 
 [GNU General Public License v3](LICENSE). Du darfst DubSplice frei nutzen, weitergeben und verändern. Veränderte Fassungen müssen ebenfalls unter der GPL v3 und mit Quelltext weitergegeben werden.
 
-- Original: DubSync by MoMoH, von xXMoMoHXx, [github.com/xXMoMoHXx/DubSync](https://github.com/xXMoMoHXx/DubSync)
-- Diese Fassung: verändert und erweitert von MrHexan, seit Dezember 2026. Alle Änderungen stehen in der [Commit-Liste](https://github.com/Mrhexan/DubSplice/commits/macos)
+- Grundlage: DubSync by MoMoH, von xXMoMoHXx, [github.com/xXMoMoHXx/DubSync](https://github.com/xXMoMoHXx/DubSync)
+- DubSplice: weiterentwickelt von MrHexan, seit Dezember 2026. Alle Änderungen stehen in der [Commit-Liste](https://github.com/Mrhexan/DubSplice/commits/macos)
 - Fremdsoftware (ffmpeg, Whisper, whisper.cpp und weitere): siehe [DRITTANBIETER.txt](DRITTANBIETER.txt)
 
 Bitte nur mit Filmen, Serien und Tonspuren verwenden, die du rechtmäßig besitzt.

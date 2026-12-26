@@ -1744,6 +1744,36 @@ function tipBox(t, play) {
     t.reason ? h("p", { className: "soft" }, "Begründung der KI: ", h("span", { "data-own": "" }, t.reason)) : null,
     h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: end(true) }, "Annehmen und neu schreiben"), h("button", { type: "button", onclick: end(false) }, "Ablehnen"), h("span", { className: "soft" }, "Der neue Film entsteht daneben, der bisherige bleibt.")));
 }
+// ---- Klang auswählen: dieselbe Stelle in mehreren Bearbeitungen, gleich laut, Umschalten mitten im Hören
+function soundLab(x) {
+  const at = h("input", { type: "text", size: 9, value: clock(Math.min(x.dur / 3, 1200)), "aria-label": "Stelle für die Hörproben" }), text = h("p", { className: "soft", role: "status" }), bar = h("progress", { max: 1, value: 0, hidden: true, "aria-label": "Fortschritt" });
+  const out = h("div", {}), go = h("button", { type: "button" }, "Hörproben rechnen");
+  go.addEventListener("click", async () => {
+    const t = parseClock(at.value);
+    if (Number.isNaN(t) || t < 0 || t > x.dur) { text.textContent = `Gib eine Zeit im Film an, zum Beispiel 0:19:33. Er ist ${clock(x.dur)} lang.`; return; }
+    go.disabled = true; bar.hidden = false; out.replaceChildren(); text.textContent = "Startet …";
+    try {
+      const r = await side("lab", { id: x.id, t }, bar, text), sound = {};
+      text.textContent = "Alle Proben sind gleich laut. Du kannst mitten im Hören umschalten.";
+      const audio = h("audio", { controls: true, loop: true }), take = h("button", { type: "button", className: "primary" }, "Film mit diesem Klang neu schreiben");
+      let now = null;
+      const pick = async i => {
+        const b = sound[i.key] ||= URL.createObjectURL(await get("lab_wav", { key: i.key })), pos = audio.currentTime || 0;
+        now = i.key; audio.src = b;
+        audio.addEventListener("loadedmetadata", () => { audio.currentTime = Math.min(pos, audio.duration - .1); audio.play().catch(() => {}); }, { once: true });
+        for (const [k, el] of keys) el.setAttribute("aria-pressed", k === now);
+        take.disabled = now === "orig";
+      };
+      const keys = r.items.map(i => [i.key, h("button", { type: "button", "aria-pressed": "false", onclick: attempt(() => pick(i)) }, i.name)]);
+      take.disabled = true;
+      take.addEventListener("click", attempt(async () => { const j = await post("lab_take", { id: x.id, key: now }); text.textContent = `Eingereiht: ${j.name}. Der bisherige Film bleibt daneben stehen.`; await poll(); }));
+      out.replaceChildren(h("div", { className: "row" }, ...keys.map(k => k[1])), audio, h("div", { className: "row" }, take, h("span", { className: "soft" }, "Der Schnitt bleibt, geändert wird nur der Klang.")));
+    } catch (e) { text.textContent = e.message; }
+    go.disabled = false; bar.hidden = true;
+  });
+  return h("details", { className: "lab" }, h("summary", {}, "Klang auswählen"), h("p", { className: "soft" }, "Rechnet 20 Sekunden in mehreren Bearbeitungen, vom unbearbeiteten Ton bis kräftig entrauscht und aufgehellt. Am besten eine Stelle mit Dialog und Musik nehmen."),
+    h("div", { className: "row" }, h("label", { className: "row" }, "Stelle", at), go), text, bar, out);
+}
 let tipCount = null;
 function proofButton(id) {
   const has = () => proof.some(p => p.id === id), text = () => has() ? "Aus dem Prüfsatz nehmen" : "In den Prüfsatz";
@@ -1784,6 +1814,7 @@ async function drawPast() {
         x.there && !x.clip ? h("button", { type: "button", onclick: () => browse("dir", "Wohin verschieben?", x.folder, async p => { await post("history_move", { id: x.id, folder: p }); await drawPast(); }) }, "Verschieben") : null,
         x.has_project && !x.clip ? proofButton(x.id) : null, x.there && spots.length ? markerPick({ id: x.id }) : null, x.there && !x.clip ? handoff({ id: x.id }, x.has_project) : null, x.has_project && !x.clip ? cutsPick(x.id) : null,
         h("button", { type: "button", className: "quiet", onclick: attempt(async () => { await post("history_drop", { id: x.id }); await drawPast(); }) }, "Aus der Liste entfernen")));
+    if (x.there && x.has_project && !x.clip) li.append(soundLab(x));
     li.querySelectorAll(".cut .mark").forEach((r, i) => r.addEventListener("click", () => play(spots[i].a)));
     li.dataset.words = [x.name, x.adj, x.ref, x.memo, x.grade?.grade].join(" ").toLowerCase();
     if (x.there) {

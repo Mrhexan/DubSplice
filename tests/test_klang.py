@@ -109,6 +109,40 @@ class Klang(Fall):
         z[10 * SR:15 * SR] += 0.3 * np.sin(np.arange(5 * SR) / 20)[:, None]
         self.assertLess(db(RS.denoise(z, SR, "strong")[20 * SR:28 * SR]), -50)
 
+    def test_klang_auswaehlen(self):
+        """Proben einer Stelle: gleich laut, gleich lang, die helle ist heller. Die gewählte wird zum Auftrag mit demselben Schnitt."""
+        import json
+        import wave
+        from unittest import mock
+        from dubsync import refill as RF, soundlab as SL
+        en, de = film(5)
+        dumpf = tilt(de, -9) + np.random.default_rng(3).normal(0, 2e-3, len(de)).astype(np.float32)
+        a, b = write(self.path("en.flac"), en), write(self.path("de.flac"), dumpf)
+        with open(self.path("film.dubsync.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(job=dict(en_path=a, de_path=b, en_track=0, de_track=0, out_dir=self.dir, ref_lang="en", adj_lang="de"), ratio=[1, 1], E_dur=150.0, G_dur=150.0,
+                           segs=[dict(src="de", a=0.0, b=100.0, d=0.0, gain=0.0), dict(src="en", a=100.0, b=150.0, d=0.0, gain=0.0)]), f)
+        out = self.path("film.mkv")
+        with mock.patch.object(SL.AI, "plan", return_value=None):
+            got = {x["key"]: x["path"] for x in SL.make(out, 50, self.path("proben"))}
+        self.assertEqual(list(got), ["raw", "light", "bright", "strong", "orig"])                   # ohne geliehene Höhen keine Probe dafür
+        y = {}
+        for k, p in got.items():
+            with wave.open(p) as w:
+                y[k] = np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, 2) / 32768
+        self.assertEqual({len(x) for x in y.values()}, {int(SL.SECS * SR)})
+        loud = [SL.integrated_loudness(x.astype(np.float32), SR) for x in y.values()]
+        self.assertLess(max(loud) - min(loud), 0.6)
+        hell = lambda x: level(x[:, 0], 4000, 8000) - level(x[:, 0], 400, 1200)
+        self.assertGreater(hell(y["bright"]), hell(y["light"]) + 3)
+        with self.assertRaisesRegex(SL.LabError, "kaum Ton der Synchronfassung"):
+            SL.make(out, 120, self.path("proben"))
+        with self.assertRaises(SL.LabError):
+            SL.changes("gibtsnicht")
+        j = RF.job(out, [], SL.changes("strong"))
+        self.assertEqual((j.restore, j.clearer, j.air), ("strong", True, False))
+        with open(j.project_file, encoding="utf-8") as f:
+            self.assertEqual(len(json.load(f)["segs"]), 2)
+
     def test_kein_versatz_und_nahtlos(self):
         t = MA.Tone(MA.BANDS, np.where(MA.BANDS > 3000, -8.0, 0.0), np.full(len(MA.BANDS), -60.0), SR)
         x = np.zeros((6000, 2), np.float32)

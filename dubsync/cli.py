@@ -104,6 +104,8 @@ def main(argv=None):
         return dvd_list(argv[1:])
     if argv and argv[0] in ("--selftest", "--update", "--bug-report"):
         return service(argv[0], argv[1:])
+    if argv and argv[0] in ("--sound-lab", "--sound-take"):
+        return sound_lab(argv[0], argv[1:])
     if argv and argv[0] == "--find-name":
         return find_name(argv[1:])
     if argv and argv[0] in ("--tidy-name", "--tidy-folder", "--untidy-name"):
@@ -339,6 +341,24 @@ def service(what, argv):
         files += [stem + y for y in ("_Debug.log", "_Bericht.html", ".dubsync.json")]
     print("Gespeichert: " + BR.make_zip(argv[0], "", None, files + learn.recent(5) + B.crash_logs(), names))
     return 0
+
+
+def sound_lab(what, argv):
+    """dubsync --sound-lab FILM.mkv ZEIT ORDNER – Klangvarianten einer Stelle als WAV, gleich laut | --sound-take FILM.mkv raw|light|clean|bright|strong|air – Film so neu schreiben"""
+    from . import clip as CL, refill as RF, soundlab as SL
+    try:
+        if what == "--sound-lab" and len(argv) == 3:
+            for x in SL.make(argv[0], CL.parse(argv[1]) or 0, argv[2]):
+                print(f"{x['key']:7} {x['name']}: {x['path']}")
+            return 0
+        if what == "--sound-take" and len(argv) == 2:
+            print("Fertig: " + run_job(RF.job(argv[0], [], SL.changes(argv[1])), print, lambda d: None)["output"])
+            return 0
+    except (ValueError, RuntimeError) as e:
+        print(e)
+        return 1
+    print(sound_lab.__doc__)
+    return 2
 
 
 def tidy_name(what, argv):

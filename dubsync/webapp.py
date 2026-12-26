@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, flutter as FL, getff as GF, getgpu as GG, gapsubs as GS, handoff as HO, imdb as IM, namesearch as N, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, ocr as OC, output as O, packets as PK, parts as PA, proofset as PS, quality as QL, release as RL, refill as RF, repair as RP, restore as RS, shelf as SH, signs as SG, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, tips as TP, tidyname as TN, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, flutter as FL, getff as GF, getgpu as GG, gapsubs as GS, handoff as HO, imdb as IM, namesearch as N, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, ocr as OC, output as O, packets as PK, parts as PA, proofset as PS, quality as QL, release as RL, refill as RF, repair as RP, restore as RS, shelf as SH, signs as SG, soundlab as SL, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, tips as TP, tidyname as TN, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -1132,6 +1132,40 @@ class Queue:
             job = RF.job(r["path"], ps)
         except ValueError as e:
             raise Problem(str(e)) from None
+        return dict(id=self.add(None, job=job), name=job.out_name)
+
+    def lab_start(self, q):
+        """Klangvarianten einer Stelle eines fertigen Films rechnen"""
+        e, t = _past(q), float(q.get("t") or 0)
+
+        def run(P):
+            folder = tempfile.mkdtemp(prefix="dubsync_klang_")
+            old, self.lab = getattr(self, "lab", None), None
+            if old:
+                ff.remove_tree(old["folder"])
+            try:
+                got = SL.make(e["output"], t, folder, P)
+            except (SL.LabError, RuntimeError) as x:
+                ff.remove_tree(folder)
+                raise D.DvdError(str(x)) from None
+            self.lab = dict(id=e["id"], folder=folder, files={x["key"]: x["path"] for x in got})
+            return dict(items=[dict(key=x["key"], name=x["name"]) for x in got])
+        self._side_start("Klangproben", run)
+
+    def lab_wav(self, q):
+        p = (getattr(self, "lab", None) or dict(files={}))["files"].get(q.get("key"))
+        if not p or not os.path.isfile(p):
+            raise Problem("Diese Hörprobe gibt es nicht mehr. Rechne sie noch einmal.")
+        with open(p, "rb") as f:
+            return f.read()
+
+    def lab_take(self, q):
+        """Den Film mit der gewählten Variante neu schreiben, als eigene Datei daneben"""
+        e = _past(q)
+        try:
+            job = RF.job(e["output"], [], SL.changes(q.get("key")))
+        except ValueError as x:
+            raise Problem(str(x)) from None
         return dict(id=self.add(None, job=job), name=job.out_name)
 
     def tip(self, q):
@@ -2880,6 +2914,9 @@ ROUTES = {
     ("POST", "profile_import"): lambda s, q: _profile_import(q),
     ("POST", "resume"): lambda s, q: s.queue.resume(q.get("job")),
     ("GET", "history"): lambda s, q: _history(),
+    ("POST", "lab"): lambda s, q: s.queue.lab_start(q),
+    ("GET", "lab_wav"): lambda s, q: (s.queue.lab_wav(q), "audio/wav"),
+    ("POST", "lab_take"): lambda s, q: s.queue.lab_take(q),
     ("GET", "history_clip"): lambda s, q: (_history_clip(q), "video/mp4"),
     ("GET", "spectrum"): lambda s, q: (_spectrum(s, q), "image/png"),
     ("POST", "markers"): lambda s, q: _markers(s, q),
