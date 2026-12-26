@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (147) | 123 | 0 | 24 | – |
+| Teil M, als Nächstes (148) | 123 | 0 | 25 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 24 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 25 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -560,6 +560,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Umschalter für Hell, Dunkel oder wie das System | Implementiert | web/theme.js, web/app.js setTheme; Browser: Symbol oben rechts und unter Einstellungen | Merkt sich der Browser | mittel |
 | Einstellungen je Thema auf Standard zurücksetzen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Geänderte Einstellungen kennzeichnen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | niedrig |
+| Leiern auch in reinen Dialogstellen glätten (VHS-Bänder), möglichst ohne Stimmen zu verfälschen | Nicht implementiert | flutter.py glättet bisher nur mit gemeinsamer Musik | Vorschlag eines Nutzers, vielleicht mit einem KI-Modell. Zuerst braucht es eine Hörprobe | hoch |
 
 ## Teil B: Bisheriger Katalog
 
