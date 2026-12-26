@@ -1,4 +1,8 @@
 """Diagnose: Befunde zusammenfassen, Fehlermeldungen erklären, keine Fehlalarme bei der Lautstärke."""
+import json
+import os
+import tempfile
+import zipfile
 from unittest import TestCase, main
 
 import numpy as np
@@ -59,6 +63,8 @@ class Befunde(TestCase):
         for text, part in (("av_interleaved_write_frame(): No space left on device", "Speicherplatz"), ("x.mp4: moov atom not found", "unvollständig"),
                            ("Unknown encoder 'libopus'", "Baustein"), ("[Errno 1] Operation not permitted: '/x'", "gesperrt")):
             self.assertIn(part, DG.explain(cmd + text)["title"])
+        for text, part in (("[WinError 206] The filename or extension is too long", "zu lang"), ("[Errno 5] Input/output error", "Laufwerk"), ("<urlopen error [Errno 8] nodename nor servname provided>", "Netz")):
+            self.assertIn(part, DG.explain(text)["title"])
         self.assertIsNone(DG.explain(cmd + "etwas Unbekanntes"))
         self.assertIsNone(DG.explain(""))
 
@@ -104,6 +110,28 @@ class Lautstaerke(TestCase):
             segs = [de(0, 50, 50.0), de(50, 100, d)]
             self.assertEqual(CK.level_jumps(res, segs, []), n)
             self.assertEqual("level_jump" in segs[1], bool(n))
+
+
+class Bericht(TestCase):
+    def test_ohne_filmnamen(self):
+        """Der Fehlerbericht verrät nicht, um welchen Film es geht, bleibt aber lesbar: gleicher Film, gleiche Nummer."""
+        from dubsync import bugreport as BR
+        a, b = "/x/Downloads/Der Geheime Film 1988 GRP/Der.Geheime.Film.1988.1080p-GRP.mkv", "/x/JD/Secret Movie DVD.mkv"
+        names = BR.film_names([a, b, None], ["Der geheime Film (1988) DE-IT"])
+        self.assertNotIn("Downloads", names)
+        with tempfile.TemporaryDirectory() as d:
+            pj = os.path.join(d, "Der geheime Film (1988) DE-IT.dubsync.json")
+            with open(pj, "w", encoding="utf-8") as g:
+                json.dump(dict(job=dict(en_path=a, deepl_key="geheim")), g)
+            z = BR.make_zip(os.path.join(d, "x.zip"), f"Lese \"{a}\"\nLese {b}\nder geheime film fertig\nWieder \"{a}\"\nFremd: /y/Ganz Anderer.mp4\n0:12:04 ton_referenz.mka", dict(last="Secret Movie DVD"), [pj], names)
+            with zipfile.ZipFile(z) as g:
+                text = "\n".join([*g.namelist(), *(g.read(n).decode() for n in g.namelist())])
+                log = g.read("protokoll.txt").decode().split("\n")
+        for x in ("geheim", "secret", "ganz anderer", "grp"):
+            self.assertNotIn(x, text.lower())
+        self.assertRegex(log[0], r"Film \d+\.mkv")
+        self.assertEqual(log[0].split("Lese ")[1], log[3].split("Wieder ")[1])
+        self.assertIn("0:12:04 ton_referenz.mka", log[-1])
 
 
 if __name__ == "__main__":

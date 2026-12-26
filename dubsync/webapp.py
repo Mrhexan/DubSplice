@@ -954,11 +954,12 @@ class Queue:
             return dict(ok=ok, lines=lines)
         self._side_start("Selbsttest", run)
 
-    def bugreport(self):
-        """ZIP mit Protokoll, Technik und den Berichten des letzten Auftrags, ohne Benutzername, Ordner und Schlüssel"""
+    def bugreport(self, job=None):
+        """ZIP mit Protokoll, Technik und den Berichten eines Auftrags (sonst des letzten), ohne Benutzername, Ordner, Filmnamen und Schlüssel"""
         from . import learn
         with self.lock:
-            j = next((j for j in reversed(self.jobs) if j["status"] in ("fertig", "Fehler", "abgebrochen")), None)
+            j = next((j for j in reversed(self.jobs) if j["status"] in ("fertig", "Fehler", "abgebrochen") and job in (None, str(j["id"]))), None)
+            names = BR.film_names([p for x in self.jobs for p in (x["_job"].en_path, x["_job"].de_path, x["_job"].video_path)], [x["_job"].out_name for x in self.jobs])
             log = "\n".join(t for _, t in self.log)
         files = []
         if j:
@@ -967,7 +968,7 @@ class Queue:
             files = [stem + x for x in ("_Debug.log", "_Bericht.html", ".dubsync.json")]
         st = {k: v for k, v in _read_json(_data_file("browser_einstellungen.json")).items() if k not in ("keys", "last_dir", "release")}
         with tempfile.TemporaryDirectory() as tmp:
-            p = BR.make_zip(os.path.join(tmp, "bericht.zip"), log, st, files + learn.recent(5) + B.crash_logs())
+            p = BR.make_zip(os.path.join(tmp, "bericht.zip"), log, st, files + learn.recent(5) + B.crash_logs(), names)
             with open(p, "rb") as f:
                 return f.read()
 
@@ -2796,7 +2797,7 @@ ROUTES = {
     ("POST", "update_load"): lambda s, q: s.queue.update_start(),
     ("POST", "update_restart"): lambda s, q: _restart(s),
     ("POST", "news_seen"): lambda s, q: _news_seen(),
-    ("GET", "bugreport"): lambda s, q: (s.queue.bugreport(), "application/zip"),
+    ("GET", "bugreport"): lambda s, q: (s.queue.bugreport(q.get("job")), "application/zip"),
     ("POST", "file"): lambda s, q: s.queue.file_start(q.get("path"), q.get("repair")),
     ("POST", "selftest"): lambda s, q: s.queue.selftest_start(),
     ("POST", "key"): lambda s, q: _keys_save(q),

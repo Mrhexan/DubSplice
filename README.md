@@ -269,7 +269,7 @@ Die ausführliche Anleitung steht in der [LIESMICH.txt](LIESMICH.txt), die Schni
 Fehler in dieser Fassung bitte [hier melden](https://github.com/Mrhexan/DubSplice/issues), nicht beim Original:
 
 1. **Debug-Modus** einschalten und den Auftrag wiederholen
-2. Unter *Programm* den *Fehlerbericht speichern*. Benutzername und persönliche Ordner entfernt DubSplice dabei selbst, Dateinamen von Filmen können enthalten sein
+2. Am fehlgeschlagenen Auftrag oder unter *Programm* den *Fehlerbericht speichern*. Benutzername, Ordner und Filmnamen entfernt DubSplice dabei selbst
 3. Die ZIP anhängen und dazuschreiben, um welche Formate und welche Stelle im Film es geht
 
 ## Entwicklung

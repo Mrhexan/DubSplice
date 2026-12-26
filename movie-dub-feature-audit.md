@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (159) | 134 | 0 | 25 | – |
+| Teil M, als Nächstes (159) | 136 | 0 | 23 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 25 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 23 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -566,8 +566,8 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Tonhöhe bevorzugt in der Filmmitte vergleichen, Anfang und Ende sind oft vom Original geliehen | Implementiert | pitch.py compare; Test: tests/test_quellen.py | Erstes und letztes Zehntel zählen nur, wenn die Mitte zu wenig Musik hat. Vorschlag eines Nutzers | mittel |
 | Nachfragen, bevor ein Film geschrieben wird, der zu großen Teilen im Original bleibt | Implementiert | pipeline.py, ab 20 % Originalton; Browser: Rückfrage | Nennt Minuten und Anteil und unterscheidet einen anderen Schnitt von einer falschen Datei | hoch |
 | Unsichere Prognose als Spanne zeigen | Implementiert | align.py forecast_text; Test: tests/test_sync.py | Wenn weniger als 45 % des Films gemeinsame Geräusche haben | hoch |
-| Fehlerbericht mit einem Klick neben der Fehlermeldung, ohne Filmnamen | Nicht implementiert | – | Zusammen mit dem Bericht aus einer einzelnen Stelle. Neu aufgenommen am 26.12.2026 | hoch |
-| Technische Fehler verständlich melden und sagen, wie es weitergeht | Nicht implementiert | – | Anlass: „WinError 206“ bei einem Nutzer. Neu aufgenommen am 26.12.2026 | mittel |
+| Fehlerbericht mit einem Klick neben der Fehlermeldung, ohne Filmnamen | Implementiert | bugreport.py film_names, web/app.js saveReport; Test: tests/test_diagnose.py | Knopf am fehlgeschlagenen Auftrag. Filmnamen werden durch Film 1, Film 2 ersetzt. Das Verschicken bleibt beim Nutzer | hoch |
+| Technische Fehler verständlich melden und sagen, wie es weitergeht | Implementiert | diagnose.py ERRORS; Test: tests/test_diagnose.py | 16 Fehlerarten mit Ursache und Rat. Unbekannte Meldungen erscheinen weiter im Wortlaut | mittel |
 | Doppelt gedrehte Filme auch ohne englischen Originalton Satz für Satz zuordnen | Implementiert | takes.py doubled, lines, rebuild; Test: tests/test_takes.py | Braucht englische Untertitel in der Referenz. Lippengenau wird es nicht, es sind andere Aufnahmen | mittel |
 | Viele kurze Original-Einsätze gleichmäßig laut | Implementiert | cutlist.py _side, seg_gain, checks.py level_fix; Test: tests/test_takes.py | Bei vielen kurzen Stücken zählt die Umgebung bis 30 s, bei anderen Aufnahmen die Gesamtlautstärke statt Satz gegen Satz | hoch |
 | Untertitel auch für spät dazugekommene Original-Einsätze | Implementiert | listening.py _fetch_insert_audio; Test: tests/test_takes.py | Fehlender Originalton wird nachgelesen, vorher blieben solche Stellen ohne Untertitel | hoch |

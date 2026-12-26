@@ -323,11 +323,18 @@ def service(what, argv):
         print("Aufruf: --bug-report DATEI.zip [FILM.dubsync.json …]")
         return 2
     from . import branding as B, bugreport as BR, learn
-    files = []
+    files, names = [], set()
     for x in argv[1:]:
+        names |= BR.film_names([x[:-len(".dubsync.json")] if x.endswith(".dubsync.json") else x])
+        try:
+            with open(x, encoding="utf-8") as f:
+                j = json.load(f)["job"]
+            names |= BR.film_names([j.get("en_path"), j.get("de_path"), j.get("video_path")], [j.get("out_name") or ""])
+        except (OSError, ValueError, KeyError, TypeError):
+            pass                            # kein Projekt, dann gelten nur die Namen aus dem Aufruf
         stem = x[:-len(".dubsync.json")] if x.endswith(".dubsync.json") else os.path.splitext(x)[0]
         files += [stem + y for y in ("_Debug.log", "_Bericht.html", ".dubsync.json")]
-    print("Gespeichert: " + BR.make_zip(argv[0], "", None, files + learn.recent(5) + B.crash_logs()))
+    print("Gespeichert: " + BR.make_zip(argv[0], "", None, files + learn.recent(5) + B.crash_logs(), names))
     return 0
 
 

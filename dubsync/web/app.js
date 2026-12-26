@@ -29,6 +29,10 @@ async function call(method, path, data) {
   return (r.headers.get("Content-Type") || "").startsWith("application/json") ? r.json() : r.blob();
 }
 const get = (p, d) => call("GET", p, d), post = (p, d) => call("POST", p, d);
+async function saveReport(job) {
+  const a = h("a", { href: URL.createObjectURL(await get("bugreport", job === undefined ? undefined : { job })), download: `DubSplice_Fehlerbericht_${new Date().toISOString().slice(0, 10)}.zip` });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
 function banner(text, calm) { $("banner").textContent = text; $("banner").hidden = !text; $("banner").classList.toggle("calm", !!calm); }
 const attempt = fn => async (...a) => { try { await fn(...a); } catch (e) { banner(e.message); scrollTo({ top: 0 }); } };
 
@@ -805,6 +809,9 @@ function drawJob(j) {
     if (j.status === "gemerkt") row.append(act("Fortsetzen", "resume", { job: j.id }));
     else if (j.status !== "wartet") row.append(act("Noch einmal versuchen", "retry", { job: j.id }));
     if (j.status === "wartet" || j.status === "gemerkt") row.append(act("Früher", "shift", { job: j.id, by: -1 }), act("Später", "shift", { job: j.id, by: 1 }));
+    if (j.status === "Fehler") row.append(h("button", { type: "button", title: "Ohne deinen Namen, ohne Ordner und ohne Filmnamen", onclick: attempt(async () => {
+      await saveReport(j.id); banner("Fehlerbericht gespeichert, in der Regel im Ordner Downloads. Er enthält weder deinen Namen noch Ordner oder Filmnamen. Melden kannst du den Fehler auf der Projektseite unter „Issues“.", true);
+    }) }, "Fehlerbericht speichern"));
     row.append(act("Aus der Liste entfernen", "remove", { job: j.id }, "quiet"));
   }
   li.append(row);
@@ -1882,8 +1889,7 @@ for (const [id, fn] of [["update", async () => {
   try { const r = await side("selftest", {}, $("st-bar"), $("st-text")); tellProgram(h("strong", {}, r.ok ? "Selbsttest bestanden, alles funktioniert." : "Selbsttest nicht bestanden. Speichere bitte einen Fehlerbericht."), ...r.lines); }
   finally { $("st-busy").hidden = true; }
 }], ["bugreport", async () => {
-  const a = h("a", { href: URL.createObjectURL(await get("bugreport")), download: `DubSplice_Fehlerbericht_${new Date().toISOString().slice(0, 10)}.zip` });
-  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  await saveReport();
   tellProgram(h("p", {}, "Gespeichert, in der Regel im Ordner Downloads. Anhängen kannst du ihn unter ", h("a", { href: "https://github.com/Mrhexan/DubSplice/issues", target: "_blank", rel: "noopener" }, "Fehler melden"), "."));
 }]]) $(id).addEventListener("click", async e => {
   const b = e.currentTarget; b.disabled = true; tellProgram();
