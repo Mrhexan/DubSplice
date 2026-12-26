@@ -237,6 +237,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Rechnet fertige Filme nach: Kommt mit dieser Programmfassung noch dieselbe Schnittliste heraus? (`--golden`)
 - Zeigt, welche Tonquelle zu welchem Film passt (`--fit-matrix`)
 - **Lange Fassung:** setzt Szenen, die es nur in der anderen Fassung gibt, samt Bild und Ton in den fertigen Film ein, bildgenau und mit angeglichenem Ausschnitt und Farben. Der ganze Film wird dafür neu kodiert (`--long-cut`). Die Szenen gibt es auch als eigene Datei, ein Kapitel je Szene (`--scenes-only`)
+- **Bild nach dem Schnitt der Synchronfassung:** Wählen beide Fassungen verschiedene Szenen aus, bliebe sonst viel Originalton. Dann läuft der Synchronton unverändert durch, und das bessere Bild wird nach seinem Schnitt neu zusammengesetzt, auf das Bild genau. Was es nur in der Synchronfassung gibt, zeigt ihr eigenes Bild, in Ausschnitt und Farbe angeglichen. Vorher sagt DubSplice, wie viel davon das wäre (`--recut`, mit `--check` nur nachsehen)
 - **Kurze Fassung** ohne alles, was im Original läuft (`--short-cut`), und **gestörtes Bild** durch das der anderen Fassung ersetzen (`--mend-picture`)
 - **5.1 für die Synchronfassung:** Raumklang vom Original, Stimmen aus der deutschen Stereo-Spur, ohne KI (`--surround`). Die Stimmen lassen sich dabei anheben (`--voices 4`)
 - **Einzelne Stellen nachbessern:** Fehlen im fertigen Film Stimmen, lässt sich dort ohne neue Analyse der Originalton einsetzen, aus dem Dub Doctor heraus oder mit `--fill`
@@ -270,6 +271,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Warteschlange: Reihenfolge durch Ziehen, geschätzte Fertig-Uhrzeit, ein Profil für alle, Höchstdauer je Auftrag
 - Merkt sich unfertige Aufträge und den Verlauf
 - Speichert Analysen als Projekt, zum Beispiel für ein anderes Ausgabeformat
+- Jeder fertige Film zeigt oben eine Empfehlung mit dem nächsten Schritt. Darunter liegen vier Bereiche: Stellen, Verbessern, Neue Fassung und Verwalten
 - **Für Medienserver:** Auf Wunsch liegen NFO-Datei und Plakat für Kodi, Jellyfin, Emby und Plex neben dem Film (`--media-files`)
 - **Nie schlechter:** Rechnest du einen Film neu, vergleicht der Dub Doctor beide Fassungen, und die bessere bleibt (abschaltbar, `--always-new`)
 - **Frühere Schnittpläne:** Wird ein Film neu angepasst, bleibt der bisherige Schnittplan mit seiner Note erhalten. DubSplice zeigt die Unterschiede und schreibt den Film auf Wunsch wieder damit (`--plans`, `--plan-take`)

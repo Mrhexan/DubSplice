@@ -575,6 +575,25 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Geladen wird nichts ungefragt.** Große Dateien nennen vorher Größe und Herkunft, die Sammlung wird erst nach dem letzten Schritt gelesen.
 - **Befehlszeile:** `--setup` fragt dasselbe. Ohne `--out` und `--adj-lang` gilt danach, was eingerichtet ist, eine Angabe hat Vorrang.
 
+### 96. Wahlweise bestimmt die Synchronfassung den Schnitt
+26.12.2026
+- **Lage:** Manche Synchronfassungen zeigen eine andere Auswahl von Szenen. Nach dem Schnitt der Referenz blieb dann bis zu einem Fünftel im Originalton, auch bei richtiger Zuordnung.
+- **Entscheidung:** Für einen fertigen Film lässt sich das Bild nach dem Schnitt der Synchronfassung neu zusammensetzen. Ihr Ton wird nur kopiert. Das bleibt eine Wahl von Hand, der normale Weg ändert sich nicht.
+- **Versatz an der Bewegung:** In ruhigen Einstellungen sehen viele Bilder fast gleich aus. Standbilder allein lagen an einem Film bei rund 16 % der Zeit um einige Bilder daneben, mit dem Vergleich der Bewegung bei unter 2 %.
+- **Gleiche Kulisse, andere Handlung** gilt nicht als Treffer: Knappe Ähnlichkeit zählt nur, wenn sich dasselbe bewegt oder die Stelle nahtlos anschließt.
+
+### 97. Der Player kommt zur angeklickten Stelle
+26.12.2026
+- **Lage:** Bei vielen Befunden stand das Video weit oben, man musste nach jedem Klick zurückscrollen.
+- **Entscheidung:** Es öffnet sich unter der angeklickten Zeile. „Beide nebeneinander“ zeigt beide Fassungen in einem gemeinsamen Video, mit je einer Tonspur links und rechts. So bleibt das Bild beim Umschalten stehen, wo es ist.
+
+### 98. Fertige Filme: eine Empfehlung, vier Bereiche
+26.12.2026
+- **Lage:** Beim fertigen Film waren über dreißig Möglichkeiten in einem Menü mit weiteren Auswahllisten versteckt. Wer neu war, fand nichts und wusste nicht, was geändert wird.
+- **Entscheidung:** Oben steht ein Satz, was als Nächstes sinnvoll ist, mit genau einem Hauptknopf. Darunter: Stellen, Verbessern (derselbe Film, besser), Neue Fassung (anderer Umfang oder anderes Format) und Verwalten.
+- **Jede Möglichkeit ist eine Zeile** mit einem Satz und ihrem Knopf. Fortschritt, Rückfragen und Ergebnis erscheinen in derselben Zeile.
+- **Der bisherige Film bleibt immer liegen**, das steht am Anfang beider Bereiche.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

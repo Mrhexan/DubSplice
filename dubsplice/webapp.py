@@ -811,6 +811,25 @@ class Queue:
             return dict(name=os.path.basename(r["out"]), text=LC.told(r))
         self._side_start("Lange Fassung", run)
 
+    def recut_start(self, q):
+        """Bild nach dem Schnitt der Synchronfassung. check: nur nachsehen, wie viel aus der Referenz käme"""
+        from . import recut as RC
+        e = _past(q)
+        if not e["has_project"]:
+            raise Problem("Zu diesem Film gibt es keine Projektdatei mehr.")
+        try:
+            keep = RC.spans([x for x in str(q.get("keep") or "").replace(";", " ").split() if x])
+        except ValueError as x:
+            raise Problem(str(x)) from None
+
+        def run(P):
+            try:
+                r = RC.plan(e["project"], keep, P) if q.get("check") else RC.build(e["project"], None, keep, P)
+            except ValueError as x:
+                raise D.DvdError(str(x)) from None
+            return dict(text=RC.told(r), share=round(r["share"], 3), worth=r["share"] >= RC.LEAST, name=os.path.basename(r.get("out") or ""))
+        self._side_start("Neuer Bildschnitt", run)
+
     def surround_start(self, q):
         """5.1-Spur aus Original und Stereo-Synchronfassung, zu einem fertigen Film."""
         e = _past(q)
@@ -2659,7 +2678,7 @@ def _history():
         tips.setdefault(x["film"], []).append(dict(id=x["id"], what=TP.tell(x), reason=x["reason"], places=x["places"]))
     return dict(items=[dict({k: x[k] for k in ("id", "time", "secs", "light", "why", "ref", "adj", "dur", "segs", "there", "has_report", "has_project", "clip",
                                                "project")}, name=os.path.basename(x["output"]), path=x["output"], folder=os.path.dirname(x["output"]),
-                            grade=x.get("grade"), tips=tips.get(x["id"], []), hints=x.get("hints") or [], verdict=DG.summary(x["diag"]) if x.get("diag") else "",
+                            grade=x.get("grade"), tips=tips.get(x["id"], []), hints=x.get("hints") or [], verdict=DG.summary(x["diag"], bool(x.get("grade")) and x["grade"]["total"] < DO.limits()[1]) if x.get("diag") else "",
                             diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12), places=i["places"][:60],
                                        **{k: i[k] for k in ("id", "state", "note")}) for i in (IS.annotate(x["output"], x.get("diag") or []))],
                             memo=IS.memo(x["output"]) if x["there"] else "", program=x.get("program") or "", changed=[os.path.basename(p) for p in SH.changed(x)] if x["there"] else [],
@@ -2927,12 +2946,52 @@ def _other_clip(e, t, ear):
         raise Problem(str(x)) from None
 
 
+def _pair_clip(e, t):
+    """Fertiger Film links, andere Fassung rechts, zehn Sekunden um t und auf dasselbe Bild gelegt. Der Ton steckt in einer Datei: links die neue Spur,
+    rechts der Ton der anderen Fassung. So schaltet der Browser um, ohne dass das Bild springt. Fehlt die Stelle dort, zeigt sie, was ihr am nächsten liegt."""
+    if not e["has_project"]:
+        raise Problem("Zu diesem Film gibt es keine Projektdatei mehr.")
+    with open(e["project"], encoding="utf-8") as f:
+        d = json.load(f)
+    p, k, r = d["job"]["de_path"], int(d["job"]["de_track"]), d["ratio"][0] / d["ratio"][1]
+    if not os.path.isfile(p):
+        raise Problem("Die andere Fassung liegt nicht mehr dort.")
+    if d.get("lost"):
+        raise Problem("Nebeneinander geht mit dieser Aufnahme nicht: Ihr fehlen laufend Tonstücke, Bild und Ton passen dort selbst nicht zusammen.")
+    have = [s for s in d["segs"] if s["src"] == "de"]
+    if not have:
+        raise Problem("Diese Stelle gibt es in der anderen Fassung nicht.")
+    s = min(have, key=lambda s: max(s["a"] - t, t - s["b"], 0))
+    i, own = ff.probe(p), ff.probe(e["output"])
+    if not i["video"] or not own["video"]:
+        raise Problem("Dafür brauchen beide Fassungen ein Bild.")
+    dub, start = DO.tracks(own)[0], float(e.get("start") or 0)
+    late = i["audio"][k]["start_time"] - i["start_time"]
+    lead = max(0.0, min(3.0, t - start, t + s["d"] + late * r))
+    here, there = t - start - lead, (t - lead + s["d"]) / r + late
+    if there >= i["duration"]:
+        raise Problem("Diese Stelle gibt es in der anderen Fassung nicht.")
+    pic = "yadif=deint=interlaced,scale=640:480:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=640:480:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25"
+    pic = pic.replace("scale=640", "scale=iw*sar:ih,scale=640", 1)
+    said = ff.sound_at(p, max(0.0, there), 10 / r + 0.5)
+    p_ = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{here:.3f}", "-t", "10", "-i", e["output"], "-ss", f"{max(0.0, there):.3f}", "-t", f"{10 / r + 0.5:.3f}", "-i", p, *said, "-filter_complex",
+                         f"[0:V:0]setpts=PTS-STARTPTS,{pic}[l];[1:V:0]setpts=(PTS-STARTPTS)*{r:.6f},{pic}[r];[l][r]hstack=shortest=1,format=yuv420p[v];"
+                         f"[0:a:{dub}]aresample=48000,aformat=channel_layouts=mono[a];[2:a:{k}]aresample=48000,atempo={1 / r:.6f},aformat=channel_layouts=mono,apad=whole_dur=10[b];[a][b]join=inputs=2:channel_layout=stereo[s]",
+                         "-map", "[v]", "-map", "[s]", "-t", "10", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-b:a", "192k", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"],
+                        capture_output=True, check=False, timeout=90, **ff._POPEN_KW)
+    if not p_.stdout:
+        raise Problem("Diese Stelle lässt sich nicht abspielen.")
+    return p_.stdout
+
+
 def _history_clip(q):
     """Eine Stelle eines fertigen Films als kurzes Video, mit der neuen oder der Originalspur."""
     e = _past(q)
     t = float(q.get("t") or 0) - float(e.get("start") or 0)
     if not 0 <= t <= e["dur"] + 1:
         raise Problem("Diese Stelle gehört nicht mehr zur fertigen Datei.")
+    if q.get("which") == "pair":
+        return _pair_clip(e, float(q.get("t") or 0))
     if q.get("which") == "other":
         return _other_clip(e, float(q.get("t") or 0), _ear(q))
     try:
@@ -3109,6 +3168,7 @@ ROUTES = {
     ("POST", "straighten"): lambda s, q: s.queue.straighten_start(q),
     ("POST", "surround"): lambda s, q: s.queue.surround_start(q),
     ("POST", "gapsubs"): lambda s, q: s.queue.gapsubs_start(q),
+    ("POST", "recut"): lambda s, q: s.queue.recut_start(q),
     ("POST", "long"): lambda s, q: s.queue.long_start(q),
     ("POST", "cuts"): lambda s, q: s.queue.cuts_start(q),
     ("POST", "join"): lambda s, q: s.queue.join_start(q.get("path")),

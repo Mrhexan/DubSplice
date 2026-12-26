@@ -661,7 +661,11 @@ def clip(path, rel, t, length=10.0, shift=0.0, ch=None):
     flt = ([f"pan=mono|c0=c{ch}"] if ch is not None else []) + ([f"adelay={round(shift * 1000)}:all=1"] if shift > 0 else [f"atrim=start={-shift:.3f},asetpts=PTS-STARTPTS"] if shift < 0 else [])
     cmd = [ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-ss", f"{a:.3f}", "-t", f"{length:.2f}", "-i", path]
     cmd += ["-map", "0:V:0", "-vf", "yadif=deint=interlaced,scale=640:-2,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23"] if info["video"] else []
-    p = subprocess.run(cmd + ["-map", f"0:a:{int(rel)}", *(["-af", ",".join(flt)] if flt else []), "-ac", "2", "-ar", "48000", "-c:a", "aac", "-b:a", "160k", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"],
+    src = "0"
+    if str(path).lower().endswith((".avi", ".divx")):
+        k = cmd.index(path) + 1
+        cmd[k:k], src = ff.sound_at(path, a, length), "1"
+    p = subprocess.run(cmd + ["-map", f"{src}:a:{int(rel)}", *(["-af", ",".join(flt)] if flt else []), "-ac", "2", "-ar", "48000", "-c:a", "aac", "-b:a", "160k", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"],
                        capture_output=True, check=False, timeout=90, **ff._POPEN_KW)
     if not p.stdout:
         raise DoctorError("Diese Stelle lässt sich nicht abspielen.")

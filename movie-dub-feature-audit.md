@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (216) | 168 | 0 | 48 | – |
+| Teil M, als Nächstes (233) | 171 | 1 | 61 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 48 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 62 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -550,7 +550,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Hilfesuche in der Oberfläche: Wie mache ich …? | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
 | Untertitel für Hörgeschädigte aus der neuen Spur, mit Hinweisen wie [Musik] | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | DubSplice ohne Bildschirm auf Server oder NAS, als Docker-Paket | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
-| Eigener Player für den fertigen Film: Sprache per Taste wechseln, Fehler beim Schauen markieren, mit Hinweisen zu den Tasten | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
+| Eigener Player für den fertigen Film: Sprache per Taste wechseln, ohne dass das Bild springt, Fehler beim Schauen markieren und danach gesammelt nachbessern, mit Hinweisen zu den Tasten | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
 | Nur rechnen, wenn der Rechner am Strom hängt, mit Hinweis und „Trotzdem weiterrechnen“ | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Was ist neu? Kurzer Kasten beim ersten Start nach einem Update, unter „Programm“ wieder aufrufbar | Implementiert | web/news.json; web/app.js; Test: tests/test_neueversion.py test_was_ist_neu | Nach einem Update einmal, danach unter Einstellungen | mittel |
 | Auswählen, wofür eine Nachricht kommt: fertig, Fehler, Entscheidung nötig | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
@@ -623,7 +623,24 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Fertige Filme und Sammlung nach Genre oder Jahrzehnt ordnen | Nicht implementiert | – | Braucht die Kurzinfos von TMDB | Niedrig |
 | NFO-Datei und Plakat für Kodi, Jellyfin und Plex neben den Film legen | Implementiert | mediafiles.py; tests/test_namen.py | Was schon daneben liegt und nicht von DubSplice stammt, bleibt | Hoch |
 | Einrichtungs-Assistent beim ersten Start | Implementiert | firstsetup.py; app.js wizard; cli.py setup; tests/test_einrichten.py | Fünf Schritte: Darstellung, Programmteile, Sprache und Ordner, Filmdaten, Beispiel. Jederzeit unter Einstellungen wiederholbar, in der Befehlszeile mit `--setup` | Hoch |
-| Bild nach dem deutschen Schnitt neu zusammensetzen, wo dieselbe Aufnahme in besserer Qualität vorliegt | Nicht implementiert | – | Für Filme mit zwei gedrehten Fassungen | Mittel |
+| Bild nach dem Schnitt der Synchronfassung neu zusammensetzen, wo dieselbe Aufnahme in besserer Qualität vorliegt | Implementiert | recut.py; webapp.py recut_start; cli.py --recut; tests/test_bildschnitt.py | Für Filme mit verschiedener Szenenauswahl. Grundlage ist ein fertiger Film mit Projektdatei. Sagt vorher, wie viel Bild aus der Referenz käme | Hoch |
+| Vor dem Rechnen empfehlen, wessen Schnitt bleiben soll: der des Bildes oder der des Tons | Nicht implementiert | – | Wenn sonst viel Originalton übrig bliebe. Braucht das neu zusammengesetzte Bild | Hoch |
+| Senderlogo und schwarze Ränder einer TV-Aufnahme erkennen und durch das saubere Bild der anderen Fassung ersetzen | Teilweise | recut.py plan, _picture | Ränder fallen weg, und wo das Bild der Referenz kommt, auch das Logo. In übrig gebliebenen Szenen bleibt ein Logo stehen | Mittel |
+| Übrig gebliebenes Bild aus der TV-Aufnahme in Farbe, Kontrast und Ausschnitt angleichen | Implementiert | recut.py _colours; longcut.py colours | Gelernt an den Szenen ringsum, die es in beiden Fassungen gibt | Mittel |
+| Schnittvergleich als Bericht mit Bildern: Szene für Szene, was nur in der einen oder nur in der anderen Fassung vorkommt | Implementiert | cutreport.py; webapp.py cuts_start; cli.py --cut-report | Gab es schon: „Fehlende und zusätzliche Szenen mit Bild“ | Hoch |
+| Ganze Sammlung nach Filmen durchsuchen, bei denen sich ein neu zusammengesetztes Bild lohnt | Nicht implementiert | – | Kandidaten: gleiche Aufnahmen, aber viel Originalton wegen anderer Szenenauswahl. Setzt den Umbau voraus | Mittel |
+| Im Player mit den Pfeiltasten zum nächsten Schnitt oder zur nächsten unsicheren Stelle springen | Nicht implementiert | – | – | Hoch |
+| Versatz beim Hören korrigieren: Ton in kleinen Schritten verschieben und für diese Szene übernehmen | Nicht implementiert | – | Fehler werden dort behoben, wo man sie hört | Hoch |
+| Im Player eine Stelle in Schleife spielen, auch verlangsamt | Nicht implementiert | – | Um die Lippen genau zu prüfen. In der Kontrolle vor dem Schreiben gibt es die Schleife schon | Mittel |
+| Bildvergleich mit Schieber: altes und neues Bild derselben Szene übereinander | Nicht implementiert | – | – | Mittel |
+| Erkannten Dialog beider Sprachen beim Abspielen einblenden | Nicht implementiert | – | Falsch zugeordnete Sätze fallen sofort auf | Mittel |
+| Beim Umschalten zwischen Original und Synchronton die Lautstärke angleichen | Nicht implementiert | – | Sonst wirkt die lautere Spur immer besser | Mittel |
+| Netzbrummen und Knackser gezielt entfernen, statt die ganze Spur zu entrauschen | Nicht implementiert | – | Das Brummen erkennt DubSplice schon, entfernt wird es bisher nur mit „Alten Ton auffrischen“ | Mittel |
+| Lautstärkesprünge zwischen Szenen glätten | Nicht implementiert | – | Wie sie bei alten TV-Aufnahmen vorkommen. Gewollte Unterschiede müssen bleiben | Mittel |
+| Längere Aussetzer aus einer weiteren Fassung füllen | Nicht implementiert | – | Kurze Löcher bis 2 s füllt DubSplice schon | Hoch |
+| Bei mehreren Synchronfassungen für jede Szene die am besten klingende Spur wählen | Nicht implementiert | – | Aus der zweiten Fassung lassen sich besser klingende Stellen schon übernehmen (`de2_better`), es fehlt der Vergleich über alle Fassungen | Mittel |
+| Hörprobe vorher und nachher für jede einzelne Tonkorrektur | Nicht implementiert | – | Gibt es schon für „Alten Ton auffrischen“ | Mittel |
+| Restzeit und Fortschritt aufs Handy schicken | Nicht implementiert | – | Bisher kommt nur eine Meldung am Ende oder bei einer Frage | Mittel |
 | Nachmessen, wenn die Schnittliste steht: falsch gelegte Stellen umlegen, unnötigen Originalton zurückholen | Implementiert | remeasure.py; tests/test_nachmessen.py | Zwei unabhängige Messungen müssen übereinstimmen. An einem schwierigen Film stieg die Synchronität von 60 auf 96 Punkte, gut eine Minute Originalton entfiel | Hoch |
 | Beim Neuberechnen nie schlechter werden: bisherige und neue Fassung benoten, die bessere behalten | Implementiert | better.py; tests/test_besser.py | Beide werden mit demselben Stand des Dub Doctors benotet. Der verworfene Schnittplan bleibt abrufbar | Hoch |
 | Prüfsatz unterscheidet „anders“ von „schlechter“ | Implementiert | golden.py _fits; proofset.py; remeasure.py score | Weicht die Schnittliste ab, entscheiden die gemeinsamen Geräusche | Hoch |

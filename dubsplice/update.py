@@ -39,7 +39,7 @@ def _json(url):
 
 
 def news():
-    """Mitgelieferte Neuigkeiten, neueste zuerst: [dict(time, de, en)]"""
+    """Mitgelieferte Neuigkeiten, neueste zuerst: [dict(time, de, en, in)]. in: Rubrik je Zeile, frühere Versionen übergehen sie"""
     try:
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "news.json"), encoding="utf-8") as f:
             return _clean(json.load(f))
@@ -48,7 +48,7 @@ def news():
 
 
 def _clean(xs):
-    out = [dict(time=float(x["time"]), **{k: [str(t)[:300] for t in x.get(k) or []][:12] for k in ("de", "en")}) for x in xs if isinstance(x, dict) and isinstance(x.get("time"), (int, float))]
+    out = [dict(time=float(x["time"]), **{k: [str(t)[:300] for t in x.get(k) or []][:12] for k in ("de", "en", "in")}) for x in xs if isinstance(x, dict) and isinstance(x.get("time"), (int, float))]
     return sorted(out, key=lambda x: -x["time"])[:30]
 
 

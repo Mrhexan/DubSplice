@@ -1,5 +1,47 @@
 [
  {
+  "time": 1798324652,
+  "de": [
+   "Bild nach dem Schnitt der Synchronfassung: Wählen beide Fassungen andere Szenen aus, läuft der Synchronton ohne Lücke durch und das bessere Bild wird passend dazu geschnitten.",
+   "Nach dem Zuordnen misst DubSplice den ganzen Film ein zweites Mal und legt falsch liegende Stellen um.",
+   "Neu gerechnete Filme werden nie schlechter: Die bessere der beiden Fassungen bleibt.",
+   "Alte AVI-Dateien mit kaputtem Verzeichnis werden jetzt ganz gelesen.",
+   "Der Player öffnet sich direkt an der angeklickten Stelle.",
+   "„Beide nebeneinander“ zeigt den fertigen Film und die andere Fassung zugleich, der Ton lässt sich beim Abspielen umschalten.",
+   "Einrichtung in fünf Schritten, beim ersten Start und jederzeit unter „Einstellungen“.",
+   "Fester Ordner für fertige Filme.",
+   "NFO-Datei und Plakat für Kodi, Jellyfin, Emby und Plex neben dem Film.",
+   "Fertige Filme mit einer klaren Empfehlung und vier Bereichen: Stellen, Verbessern, Neue Fassung, Verwalten. Jede Möglichkeit sagt in einem Satz, was sie tut.",
+   "„Was ist neu?“ ist nach Rubriken geordnet."
+  ],
+  "en": [
+   "Picture following the cut of the dubbed version: if the two versions select different scenes, the dubbed audio runs without gaps and the better picture is cut to fit.",
+   "After matching, DubSplice measures the whole film a second time and corrects misplaced passages.",
+   "Recalculated films never get worse: the better of the two versions stays.",
+   "Old AVI files with a broken index are now read completely.",
+   "The player opens right at the passage you clicked.",
+   "“Both side by side” shows the finished film and the other version together, and you can switch the audio while it plays.",
+   "Setup in five steps, at first start and any time under “Settings”.",
+   "A fixed folder for finished films.",
+   "NFO file and poster for Kodi, Jellyfin, Emby and Plex next to the film.",
+   "Finished films with a clear recommendation and four sections: Passages, Improve, New version, Manage. Every option says in one sentence what it does.",
+   "“What's new?” is grouped by topic."
+  ],
+  "in": [
+   "cut",
+   "cut",
+   "cut",
+   "sound",
+   "player",
+   "player",
+   "settings",
+   "settings",
+   "collection",
+   "look",
+   "look"
+  ]
+ },
+ {
   "time": 1798310737,
   "de": [
    "Alles heißt jetzt DubSplice, auch Projektdateien und Einstellungsordner. Deine bisherigen Projekte und Einstellungen kommen von selbst mit.",
@@ -20,6 +62,16 @@
    "Find film titles for abbreviations in file names and give files clean names if you like.",
    "Earlier cut plans are kept and can be brought back.",
    "A warning when the two versions were shot differently or cut completely differently."
+  ],
+  "in": [
+   "program",
+   "collection",
+   "settings",
+   "collection",
+   "sound",
+   "collection",
+   "cut",
+   "cut"
   ]
  },
  {
@@ -37,6 +89,13 @@
    "Messages to your phone via ntfy, with a test message.",
    "Test set: difficult films are recalculated by themselves after changes to the program.",
    "AI programs can read reports and make suggestions that you accept or reject."
+  ],
+  "in": [
+   "program",
+   "look",
+   "settings",
+   "sound",
+   "program"
   ]
  }
 ]

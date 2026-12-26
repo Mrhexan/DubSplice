@@ -201,5 +201,13 @@ class QuelleSynchron(TestCase):
                 self.assertEqual(r["wrong"], want)
 
 
+class Satz(TestCase):
+    def test_schwache_note(self):
+        """Neben einer schwachen Note darf nicht „Gut“ stehen."""
+        from dubsplice import diagnose as DG
+        x = [dict(level=DG.LISTEN)] * 2
+        self.assertEqual((DG.summary(x), DG.summary(x, True)), ("Gut, mit 2 Punkten zum Nachhören.", "Noch nicht gut, mit 2 Punkten zum Nachhören."))
+
+
 if __name__ == "__main__":
     main()

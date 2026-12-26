@@ -1,5 +1,7 @@
 """Hilfsfunktionen rund um ffmpeg/ffprobe: Programme finden, Dateien untersuchen,
 Ton sequentiell als float32-PCM lesen."""
+import atexit
+import contextlib
 import functools
 import gc
 import json
@@ -8,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -481,6 +484,35 @@ def inp(path):
             except (RuntimeError, OSError, ValueError, KeyError):
                 pass
     return [*_INDEX[key], "-i", path]
+
+
+_COPIES, _COPY_LOCK = {}, threading.Lock()
+
+
+def _sound_copy(path):
+    """Alle Tonspuren einer AVI unverändert in einer eigenen kleinen Datei, für die Dauer des Programms. Höchstens drei, die älteste weicht."""
+    st = os.stat(path)
+    key = (path, st.st_size, int(st.st_mtime))
+    with _COPY_LOCK:
+        if key not in _COPIES or not os.path.exists(_COPIES[key]):
+            fd, to = tempfile.mkstemp(prefix="dubsplice_ton_", suffix=".mka")
+            os.close(fd)
+            atexit.register(lambda: os.path.exists(to) and os.remove(to))
+            run([FFMPEG, "-v", "error", "-nostdin", "-y", *inp(path), "-map", "0:a", "-c", "copy", "-f", "matroska", to])
+            _COPIES[key] = to
+            while len(_COPIES) > 3:
+                old = _COPIES.pop(next(iter(_COPIES)))
+                with contextlib.suppress(OSError):
+                    os.remove(old)
+        return _COPIES[key]
+
+
+def sound_at(path, t, length):
+    """Eingabe für ffmpeg: nur der Ton ab t, length Sekunden lang. In AVI-Dateien führt Vorspulen beim Ton oft an eine falsche Stelle, weil sie nur Pakete
+    zählen. Dort hilft eine Kopie der Tonspuren mit richtigen Zeiten: Beim ersten Mal dauert das einige Sekunden, danach nichts mehr."""
+    if str(path).lower().endswith((".avi", ".divx")):
+        path = _sound_copy(str(path))
+    return ["-ss", f"{t:.3f}", "-t", f"{length:.3f}", "-i", str(path)]
 
 
 def decode_cmd(path, a_rel, sr, layout=None, mono=False, pre_filters=(), copy_to=None):

@@ -63,6 +63,7 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `POST aside` | Offene Kontrolle beiseitelegen, der nächste Auftrag beginnt |
 | `GET peek` | Zehn Sekunden aus einer Datei (`path`, `track`, `t`) |
 | `GET setup`, `POST setup` | Einrichtung lesen und ändern: `lang` (gewünschte Sprache), `out` (fester Zielordner, leer löscht ihn), `auto`, `poster`, `imdb` (Filmdaten), `seen`. Nur Angegebenes ändert sich, geladen wird dabei nichts |
+| `POST recut` | Bild eines fertigen Films (`id`) nach dem Schnitt der Synchronfassung neu zusammensetzen. `check`: nur nachsehen, `keep`: Zeiten mit eigenem Bild wie `0:00-1:52`. Ergebnis über `GET side`: `text`, `share`, `worth`, `name` |
 | `POST marks` | Ab wann eine Note gut (`good`) und schwach (`weak`) ist |
 | `POST odd` | Hinweise vor dem Start: dieselben Angaben wie bei `POST add`, Ergebnis `notes` |
 | `GET needed` | Fertige Filme, die aus der Datei `path` entstanden |

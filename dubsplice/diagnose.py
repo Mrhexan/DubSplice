@@ -115,7 +115,7 @@ def findings(job, res, segs, warns, rn, an):
             "Dort wird in der neuen Spur zu anderen Zeiten gesprochen als im Original. " + (
                 "Auch die Geräusche sprechen für einen Versatz." if sure else
                 "Das kann ein Versatz sein oder nur eine freiere Übersetzung, die früher oder später einsetzt."),
-            "Stelle ansehen. Passen die Lippen nicht, den Satz über „Neu schreiben“ in der Kontrolle von Hand zuordnen.",
+            "Stelle ansehen. Passen die Lippen nicht, den Satz unter „Verbessern“, „Stellen von Hand korrigieren“ zuordnen.",
             [(x["a"], x["b"]) for x in dia], ["Dialog ("])
     sil = res.get("silent") or []
     if sil:
@@ -245,13 +245,13 @@ def findings(job, res, segs, warns, rn, an):
     return sorted(out, key=lambda x: -x["level"])
 
 
-def summary(items):
-    """Ein Satz für alles."""
+def summary(items, weak=False):
+    """Ein Satz für alles. weak: Der Dub Doctor gab eine schwache Note, dann heißt es nicht „gut“"""
     act, ear = sum(x["level"] == ACT for x in items), sum(x["level"] == LISTEN for x in items)
     if act:
         return "So noch nicht verwenden: " + ("Ein Punkt braucht" if act == 1 else f"{act} Punkte brauchen") + " dich."
     if ear:
-        return "Gut, mit " + ("einem Punkt" if ear == 1 else f"{ear} Punkten") + " zum Nachhören."
+        return ("Noch nicht gut, " if weak else "Gut, ") + "mit " + ("einem Punkt" if ear == 1 else f"{ear} Punkten") + " zum Nachhören."
     return "Alles in Ordnung, nichts zu tun."
 
 

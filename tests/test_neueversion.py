@@ -140,6 +140,7 @@ class NeueVersion(Fall):
             self.assertEqual(WA._news(dict(news_seen=50))["new"], xs)
             self.assertEqual((WA._news(dict(news_seen=150))["new"], WA._news(dict(news_seen=150))["all"]), ([], xs))
         for x in UP.news():
+            self.assertEqual(len(x["in"]), len(x["de"]))                                      # und unter einer Rubrik
             self.assertEqual(len(x["de"]), len(x["en"]))                                      # jede Neuigkeit in beiden Sprachen
 
 

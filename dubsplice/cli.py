@@ -77,6 +77,8 @@ def main(argv=None):
         return gap_subs(argv[1:])
     if argv and argv[0] in ("--short-cut", "--mend-picture", "--cut-ads"):
         return other_cut(argv[0], argv[1:])
+    if argv and argv[0] == "--recut":
+        return recut(argv[1:])
     if argv and argv[0] == "--long-cut":
         return long_cut(argv[1:])
     if argv and argv[0] == "--cut-report":
@@ -992,6 +994,32 @@ def other_cut(what, argv):
         print(str(e).splitlines()[0])
         return 1
     print(LC.told(r) + "\n" + r["out"])
+    return 0
+
+
+def recut(argv):
+    """dubsplice --recut PROJEKT.dubsplice.json [--check] [--keep VON-BIS …] [--out DATEI.mkv] – Bild nach dem Schnitt der Synchronfassung neu zusammensetzen:
+    Ihr Ton läuft unverändert durch, das Bild kommt aus der Referenz, wo sie dieselbe Aufnahme zeigt, sonst aus der Synchronfassung.
+    --check: nur sagen, wie viel aus der Referenz käme. --keep: hier das eigene Bild behalten, etwa im Vorspann (0:00-1:52, Zeiten der Synchronfassung)."""
+    from . import recut as RC
+    ap = argparse.ArgumentParser(prog="dubsplice --recut", description=recut.__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("project", metavar="PROJEKT")
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--keep", nargs="+", default=[], metavar="VON-BIS")
+    ap.add_argument("--out", metavar="DATEI")
+    a, last = ap.parse_args(argv), [""]
+
+    def say(f, t=""):
+        if t and t != last[0]:
+            last[0] = t
+            print(f"[{f * 100:3.0f}%] {t}", flush=True)
+    try:
+        keep = RC.spans(a.keep)
+        r = RC.plan(a.project, keep, say) if a.check else RC.build(a.project, a.out, keep, say)
+    except (RuntimeError, ValueError, KeyError, OSError) as e:
+        print(str(e).splitlines()[0])
+        return 1
+    print(RC.told(r) + ("" if a.check else "\n" + r["out"]))
     return 0
 
 
