@@ -65,6 +65,15 @@ def mark(path, kid, state=None, note=None, title=""):
     return m
 
 
+def memo(path, text=None):
+    """Eigene Notiz zu einem Film: lesen, oder mit text setzen (leer löscht sie)."""
+    e = _entry(film_key(path))
+    if text is not None:
+        e["memo"] = str(text).strip()[:2000]
+        _save(e)
+    return e.get("memo") or ""
+
+
 def left(items):
     """Wie viele Befunde (ohne bloße Hinweise) sind noch offen? items aus annotate()."""
     return sum(1 for x in items if x["state"] in ("open", "later") and x.get("level") not in (0, "Gut zu wissen"))

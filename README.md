@@ -157,6 +157,8 @@ Beispiele für die Kommandozeile:
 - Betriebsart „Keine Schnitte“ für gleich geschnittene Fassungen: gleicht nur Tempo und Beginn an, etwa dreimal so schnell
 - Merkt sich zu jedem Befund Stand und Notiz (offen, erledigt, später, kein Fehler) und zeigt beim nächsten Prüfen, was neu und was behoben ist
 - Erkennt Lieder, die in beiden Fassungen gleich gesungen werden: Dort wird nicht gefragt, und der Dub Doctor zieht nichts ab
+- „Genauer vergleichen“ in der Kontrolle: Original oder Synchronfassung allein, links und rechts getrennt, schneller oder in Schleife, beide Bilder nebeneinander, und was in beiden Fassungen gesagt wird
+- Kontrolle mit der Tastatur, Wichtiges zuerst, gleichartige Stellen auf einmal, jede eigene Änderung einzeln zurücknehmbar, Lesezeichen
 - Zeigt in der Kontrolle zu jeder Stelle deine Antwort, behält sie im Projekt und übernimmt sie für Vor- und Abspann in den nächsten Folgen
 - Stellt die Noten zweier Fassungen desselben Films nebeneinander (`--doctor FILM --against FILM2`)
 - Benotet jeden fertigen Film mit dem Dub Doctor. Eine schlechte Note steht auch bei den Befunden
@@ -194,6 +196,8 @@ Beispiele für die Kommandozeile:
 - Untertitel für Szenen, die im Original laufen, auch nachträglich (`--gap-subs`)
 - Tonformat passend zum Gerät: Fernseher, Computer oder Handy (`--device`)
 - **Filmbestand:** merkt sich Filme aus beliebig vielen Ordnern und Festplatten und schlägt vor, welche zwei Dateien zusammen einen Film mit beiden Sprachen ergeben, auch bei völlig verschiedenen Namen (`--stock-read`, `--stock-pairs`, `--stock-list`). Vergleicht Fassungen desselben Films, warnt vor beschädigten Dateien und rechnet auf Wunsch alle sicheren Paare über Nacht (`--stock-versions`, `--stock-run`)
+- **Filmbestand auswerten:** Filme ohne Ton in deiner Sprache, fehlende und schwache Folgen je Staffel, zweite Fassungen für Filme mit Lücken, wo sich Neurechnen lohnt (`--stock-advice`). Erledigtes lässt sich ausblenden (`--stock-hide`)
+- Prüft fertige Filme stichprobenartig auf stille Dateischäden, auf Wunsch jeden Tag (`--spot-check`), und warnt vor dem Start, wenn im Bestand eine längere oder besser klingende Fassung liegt
 - Sagt schon vor dem Rechnen, wie viel im Original bleiben wird und ob es sich lohnt (`--check-pair`)
 - Behält Ordner im Blick: beschädigte, veränderte, verschwundene und doppelte Dateien, und Namen, die nicht stimmen (`--archive`). Der Bestand lässt sich danach auch ohne Laufwerk durchsuchen (`--catalog`)
 - Findet denselben Film unter verschiedenen Namen (`--same-films`)
@@ -206,9 +210,12 @@ Beispiele für die Kommandozeile:
 - Erkennt Trailer vor dem Film und schneidet sie auf Wunsch ab
 - Legt auf Wunsch je Film einen Ordner „Titel (Jahr)“ an, schreibt Prüfsummen und lässt den Medienserver neu einlesen
 - Ordnet Staffeln automatisch zu (S01E02, 1x02, „Folge 2“), arbeitet sie nacheinander ab und übernimmt das Tempo früherer Folgen
+- Verlauf mit Suche, Sortierung nach Note und eigenen Notizen. Verschiebt fertige Filme samt Bericht und Projekt, findet verschobene wieder und weiß, welche Quelle noch gebraucht wird (`--history`, `--move-film`, `--find-moved`, `--needed-by`, `--note`)
+- Fragt vor dem Start nach, wenn etwas auffällt: schon einmal angepasst, Quelle verändert, unpassende Einstellung
+- Warteschlange: Reihenfolge durch Ziehen, geschätzte Fertig-Uhrzeit, ein Profil für alle, Höchstdauer je Auftrag
 - Merkt sich unfertige Aufträge und den Verlauf
 - Speichert Analysen als Projekt, zum Beispiel für ein anderes Ausgabeformat
-- Speichert Einstellungen als Profil, gemeinsam für Browser und Kommandozeile
+- Speichert Einstellungen als Profil, gemeinsam für Browser und Kommandozeile, und zeigt alle Profile nebeneinander (`--profiles`)
 
 </details>
 

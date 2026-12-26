@@ -375,3 +375,12 @@ dialog::backdrop { background: rgb(0 0 0 / .6); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 .versus { border-collapse: collapse; font-variant-numeric: tabular-nums; } .versus th, .versus td { padding: .35rem 1rem .35rem 0; text-align: left; border-bottom: 1px solid var(--line); font-weight: 400; vertical-align: top; overflow-wrap: anywhere; } .versus .best { font-weight: 700; }
+.hearing { border-top: 1px solid var(--line); padding-top: .6rem; } .hearing > * { margin-top: .6rem; } .hearing video { max-width: 100%; }
+.talk { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem 1rem; margin: 0; } .talk dt { color: var(--soft); } .talk dd { margin: 0; }
+.peek { position: absolute; bottom: calc(100% + .5rem); width: 11rem; transform: translateX(-50%); z-index: 5; background: var(--sheet); border: 1px solid var(--edge); padding: .35rem; pointer-events: none; } .peek figure { margin: 0; } .peek img { width: 100%; display: block; }
+.movable { cursor: grab; } .drop-here { box-shadow: 0 -3px 0 var(--sig); }
+#past textarea { width: 100%; font: inherit; padding: .5rem .6rem; border: 1px solid var(--edge); background: var(--sheet); color: var(--ink); }
+#past-tools label { flex-wrap: nowrap; }
+#matrix { width: min(76rem, calc(100vw - 2rem)); max-width: none; } #matrix-body { overflow: auto; max-height: 70vh; margin-top: 1rem; }
+.matrix { border-collapse: collapse; font-size: .9375rem; } .matrix th, .matrix td { text-align: left; padding: .4rem .9rem .4rem 0; border-bottom: 1px solid var(--line); vertical-align: top; min-width: 7rem; }
+.matrix thead th { position: sticky; top: 0; background: var(--sheet); z-index: 1; } .matrix thead small, .matrix thead button { display: block; font-weight: 400; } .matrix tbody th { font-weight: 400; min-width: 12rem; } .matrix .other { font-weight: 700; } .matrix .soft { color: var(--soft); }

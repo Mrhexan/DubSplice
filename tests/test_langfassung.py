@@ -106,7 +106,7 @@ class LangeFassung(Fall):
         self.assertIn("1 Stelle herausgenommen", LC.told(r))
         y, z = ff.read_all_mono(r["out"], 0, 8000), ff.read_all_mono(self.path("Film.mkv"), 0, 8000)
         at, src = 100, 100 + (b - a) / FPS
-        self.assertLess(abs(int(np.argmax(np.correlate(z[int((src - 0.1) * 8000):int((src + 2.1) * 8000)], y[at * 8000:(at + 2) * 8000], "valid"))) - 800), 40)
+        self.assertLess(abs(int(np.argmax(np.correlate(z[int((src - 0.1) * 8000):int((src + 2.1) * 8000)], y[at * 8000:(at + 2) * 8000], "valid"))) - 800), 80)            # 10 ms: je nach ffmpeg-Fassung weicht der Ton um bis zu 5,4 ms ab
 
     def test_werbung_im_bild(self):
         """Ein Block mit schnellen Schnitten, der der Synchronfassung fehlt, ist verdächtig. Eine ruhige fehlende Szene ist es nicht."""

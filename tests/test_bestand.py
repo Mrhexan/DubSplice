@@ -1,11 +1,12 @@
 """Filmbestand: einlesen, wiedererkennen, Paare vorschlagen."""
 import os
 import shutil
+import time
 from unittest import main, mock
 
 import numpy as np
 from hilfe import Fall, ffmpeg, film, SR, write
-from dubsync import stock as S, webapp as WA
+from dubsync import advice as AD, stock as S, webapp as WA
 
 
 class Bestand(Fall):
@@ -182,6 +183,107 @@ class Bestand(Fall):
     def test_browser_meldet_statt_abzustuerzen(self):
         with self.assertRaises(WA.Problem):
             WA._told(S.forget, "/gibt/es/nicht")
+
+
+class Auswerten(Fall):
+    """Ohne echte Filme: Der Bestand wird von Hand gefüllt."""
+
+    def setUp(self):
+        super().setUp()
+        p = mock.patch.dict(os.environ, APPDATA=self.path("daten"))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def put(self, name, langs, sign=None, dur=5400.0, title=None, year="1990", place="a"):
+        import json
+        os.makedirs(os.path.dirname(self.path(place, name)), exist_ok=True)
+        path = os.path.realpath(self.path(place, name))
+        with open(path, "wb") as f:
+            f.write((sign or name).encode() * 100)
+        r = dict(path=path, place=self.path(place), size=1, mtime=1, sign=sign or name, dur=dur, height=1080, codec="h264", rate=1.0, audio=[dict(lang=x, codec="ac3", channels=2) for x in langs], subs=[], langs=langs,
+                 heard=0, title=title or os.path.splitext(name)[0], year=year, note="", print=None)
+        with S._open() as c:
+            c.execute(f"insert or replace into films({','.join(S.KEYS)}) values({','.join('?' * len(S.KEYS))})", [json.dumps(r[k]) if k in ("audio", "subs", "langs") else r[k] for k in S.KEYS])
+        return path
+
+    def same(self, a, b, hit=20):
+        with S._open() as c:
+            c.execute("insert into same values(?, ?, 'Ton', ?, 60, 1.0)", (a, b, hit))
+
+    def past(self, **e):
+        from dubsync import store as ST
+        d = dict(id=str(len(ST._read("verlauf.json"))), time=time.time() - 1e8, report="", project="", ref="r", adj="d", ref_lang="en", adj_lang="de", dur=5400.0, light="grün", why="", secs=1, segs=[], diag=[], hints=[], grade=None, sources=[])
+        ST._write("verlauf.json", [dict(d, **e)] + ST._read("verlauf.json"))
+
+    def test_ohne_deutschen_ton(self):
+        self.put("Nur Englisch.mkv", ["en"])
+        self.put("Zwei.mkv", ["en"], title="Zwei")
+        self.put("Zwei de.mkv", ["de"], title="Zwei")
+        self.put("Drei.mkv", ["en"])
+        self.put("Anders benannt.mkv", ["de"])
+        self.same("Drei.mkv", "Anders benannt.mkv")
+        p = self.put("Weg.mkv", ["en"])
+        AD.hide(p, "no")
+        self.assertEqual([x["name"] for x in AD.missing("de")], ["Nur Englisch (1990)"])
+        self.assertIn("unerwünscht", S.search("weg")[0]["text"])
+        AD.hide(p, "show")
+        self.assertEqual(len(AD.missing("de")), 2)
+        self.assertRaises(ValueError, AD.hide, p, "x")
+        self.assertRaises(ValueError, AD.hide, "/gibt/es/nicht", "no")
+
+    def test_serien(self):
+        for n in (1, 2, 5):
+            p = self.put(f"Meine.Serie.S02E0{n}.mkv", ["de", "en"] if n != 2 else ["en"], dur=1500.0)
+        self.past(output=p, grade=dict(total=50, grade="schwach"))
+        for n in (1, 2):
+            self.put(f"{n:02d}x0{n}.mkv", ["de"], place=os.path.join("Andere Serie", f"Staffel {n}"))
+        s, = AD.series("de")
+        self.assertEqual((s["name"], s["season"], s["have"], s["gaps"], s["silent"], s["weak"]), ("Meine Serie", 2, 3, [3, 4], [2], [[5, 50]]))
+        self.assertEqual(AD.tell_series(s), "Meine Serie, Staffel 2: 3 Folgen; es fehlen 3–4; ohne Deutsch: 2; schwach: Folge 5 (50 Punkte).")
+
+    def test_zweite_fassung_und_neurechnen(self):
+        ref, dub, more = self.put("Ref.mkv", ["en"]), self.put("Dub.avi", ["de"]), self.put("Andere.avi", ["de"])
+        self.same("Ref.mkv", "Dub.avi")
+        self.same("Ref.mkv", "Andere.avi")
+        out = self.put("Fertig.mkv", ["de", "en"])
+        src = [dict(path=p, size=os.path.getsize(p)) for p in (ref, dub)]
+        self.past(output=out, sources=src, segs=[dict(src="de", a=0, b=100), dict(src="en", a=100, b=160), dict(src="de", a=160, b=5400)], grade=dict(total=60, grade="schwach"))
+        got, = AD.second()
+        self.assertEqual((got["name"], got["secs"], [x["path"] for x in got["paths"]]), ("Fertig.mkv", 60, [more]))
+        self.assertEqual([(x["name"], x["grade"]) for x in AD.again()], [("Fertig.mkv", 60)])
+        os.remove(dub)
+        self.assertEqual(AD.again(), [])
+
+    def test_bessere_quelle_vor_dem_start(self):
+        from hilfe import job
+        ref, dub = self.put("Ref.mkv", ["en"]), self.put("Dub.avi", ["de"])
+        long_, good = self.put("Lang.mkv", ["en"], dur=5700.0), self.put("Gut.avi", ["de"])
+        for a, b in (("Ref.mkv", "Dub.avi"), ("Lang.mkv", "Dub.avi"), ("Ref.mkv", "Gut.avi")):
+            self.same(a, b)
+        from dubsync import quality as QL
+        with mock.patch.object(AD.ff, "probe", return_value=dict(duration=5400.0)), mock.patch.object(QL, "measure", lambda p, k=0: p), mock.patch.object(QL, "judge", lambda p: dict(points=90 if p == good else 60)):
+            a, b = AD.better(job(ref, dub, self.dir))
+        self.assertIn("0:05:00 längere Fassung", a)
+        self.assertIn(long_, a)
+        self.assertIn("besser (90 statt 60 Punkte)", b)
+        self.assertEqual(AD._partners("/fremd.mkv"), [])
+
+    def test_stichprobe(self):
+        wav = write(self.path("t.flac"), film(5)[0][:60 * SR])
+        good, bad = self.path("gut.mkv"), self.path("kaputt.mkv")
+        for p in (good, bad):
+            ffmpeg("-f", "lavfi", "-i", "testsrc2=s=320x240:r=25:d=60", "-i", wav, "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "ac3", p)
+            self.past(output=p, dur=60.0)
+        self.assertEqual({x["bad"] for x in AD.spot_check(5)}, {""})
+        # Das Laufwerk vertauscht Bits, Größe und Zeit bleiben
+        s = os.stat(bad)
+        with open(bad, "r+b") as f:
+            f.seek(s.st_size // 3)
+            f.write(os.urandom(200000))
+        os.utime(bad, ns=(s.st_atime_ns, s.st_mtime_ns))
+        got = {os.path.basename(x["path"]): x["bad"] for x in AD.spot_check(5)}
+        self.assertEqual(got["gut.mkv"], "")
+        self.assertIn("Fehler des Laufwerks", got["kaputt.mkv"])
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ import time
 from . import branding as B, ff, library as LI, output as O
 from .jobs import Job
 from .season import episode_key
+from .version import VERSION
 
 MAX_HISTORY = 300
 
@@ -111,7 +112,13 @@ def add_history(job, r, secs):
     for p in (os.path.splitext(r["report"])[0].removesuffix("_Bericht") + ".dubsync.json",):
         if r["report"] and os.path.isfile(p):
             pj = p
-    e = dict(id=secrets.token_hex(6), time=time.time(), secs=round(secs), output=r["output"], report=r["report"], project=pj, light=col, why=why,
+    def stat(p):
+        try:
+            return dict(path=os.path.abspath(p), size=os.path.getsize(p), mtime=int(os.path.getmtime(p)))
+        except OSError:
+            return dict(path=os.path.abspath(p))
+    used = [p for p in (job.en_path, job.de_path, job.de2_path, *(x[0] for x in job.de_more or ())) if p]
+    e = dict(id=secrets.token_hex(6), program=VERSION, sources=[stat(p) for p in used], bytes=stat(r["output"]).get("size"), time=time.time(), secs=round(secs), output=r["output"], report=r["report"], project=pj, light=col, why=why,
              ref=os.path.basename(job.en_path), adj=os.path.basename(job.de_path), ref_lang=job.ref_lang, adj_lang=job.adj_lang,
              start=float((r["res"].get("trimmed") or (0.0,))[0]), dur=r["res"]["E_dur"], grade={k: r["grade"][k] for k in ("total", "grade")} if r.get("grade") else None, segs=_merged(r["segments"]), clip=bool(job.clip), diag=[dict(x, title=ff.anon(x["title"]), cause=ff.anon(x["cause"])) for x in r["res"].get("diagnose") or []], hints=[ff.anon(w) for w in r["warnings"][:40]])
     # Dieselbe Datei neu geschrieben: der alte Eintrag wäre falsch

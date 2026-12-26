@@ -47,7 +47,7 @@
         <button type="button" role="tab" id="tab-check" aria-controls="p-check" aria-selected="false" tabindex=-1><strong>Abgleich</strong><span id="sum-check"></span></button>
         <button type="button" role="tab" id="tab-speech" aria-controls="p-speech" aria-selected="false" tabindex=-1><strong>Sprache und Untertitel</strong><span id="sum-speech"></span></button>
       </div>
-      <div class="profile" id="profile-box"><label>Profil <select id="profile"></select></label>
+      <div class="profile" id="profile-box"><label>Profil <select id="profile"></select></label><button type="button" class="quiet" id="profile-table">Profile vergleichen</button>
         <div class="row"><button type="button" class="quiet" id="profile-save">Als Profil speichern</button>
         <button type="button" class="quiet" id="profile-drop" hidden>Profil löschen</button>
         <button type="button" class="quiet" id="profile-export">Sichern</button>
@@ -156,11 +156,15 @@
     <div id="attention" aria-live="polite"></div>
     <div id="open" class="stack" hidden>
       <div class="row"><h2>In Arbeit</h2><button type="button" id="resume" hidden>Alle fortsetzen</button><button type="button" id="pause" hidden aria-pressed="false">Pause</button></div>
+      <div class="row" id="all-profile" hidden><label class="row">Für alle wartenden Aufträge das Profil <select id="use-profile"></select></label></div>
       <ul id="jobs"></ul>
     </div>
     <div class="stack">
       <h2>Fertig</h2>
       <p id="past-empty" class="soft">Noch kein fertiger Film. Wähle unter „Neuer Film“ zwei Fassungen und starte.</p>
+      <div class="row" id="past-tools" hidden><label class="row">Suchen <input type="search" id="past-q" placeholder="Titel, Quelle oder Notiz"></label>
+        <label class="row">Ordnen <select id="past-by"><option value="time">Neueste zuerst</option><option value="low">Schwächste Note zuerst</option><option value="high">Beste Note zuerst</option><option value="name">Nach Titel</option></select></label>
+        <button type="button" class="quiet" id="past-find" hidden>Verschobene Filme wiederfinden</button><progress id="past-bar" class="short" max="1" value="0" hidden aria-label="Fortschritt"></progress><span id="past-text" class="soft" role="status"></span></div>
       <ul id="past"></ul>
     </div>
     <details id="logbox"><summary>Protokoll</summary><pre id="log" tabindex="0"></pre></details>
@@ -172,6 +176,7 @@
       <ul id="sk-places" class="places"></ul>
       <div class="grid"><label class="wide">Ordner oder Festplatte hinzufügen <span class="with-button"><input type="text" id="sk-folder" spellcheck="false"><button type="button" data-pick="sk-folder">Wählen</button></span></label></div>
       <div class="row"><button type="button" id="sk-read">Einlesen</button><button type="button" class="primary" id="sk-pairs">Paare vorschlagen</button><button type="button" id="sk-news">Auffrischen, nur Neues zeigen</button><button type="button" id="sk-versions">Fassungen vergleichen</button>
+        <select id="sk-advice" aria-label="Auswerten"><option value="">Auswerten …</option><option value="missing">Filme ohne Ton in dieser Sprache</option><option value="series">Serien: fehlende und schwache Folgen</option><option value="second">Zweite Fassung für Filme mit Lücken</option><option value="again">Wo lohnt sich Neurechnen?</option><option value="check">Fertige Filme auf Dateischäden prüfen</option></select>
         <label>Gesucht wird Ton in <select id="sk-lang"></select></label>
         <label title="Hilft bei stark gekürzten Fassungen ohne gemeinsamen Ton. Dauert ein bis zwei Minuten je Film."><input type="checkbox" id="sk-eye"> Auch am Bild suchen (langsam)</label><button type="button" id="sk-stop" hidden>Abbrechen</button></div>
       <p id="sk-error" class="error" role="alert"></p>
@@ -251,6 +256,8 @@
       <div class="checks"><label><input type="checkbox" id="gentle"> Nur die halben Kerne und niedrige Priorität verwenden. Dauert länger, der Rechner bleibt flüssig</label></div>
       <div class="row hours"><label><input type="checkbox" id="hours"> Neue Aufträge nur beginnen zwischen</label> <input type="number" id="hours-from" min="0" max="23" value="23" aria-label="von (Stunde)"> und <input type="number" id="hours-to" min="0" max="23" value="7" aria-label="bis (Stunde)"> Uhr</div>
       <p id="hours-text" class="soft" role="status"></p>
+      <div class="row"><label class="row">Einen Auftrag anhalten, wenn er länger rechnet als <input type="number" id="limit" min="0" max="48" step="0.5" value="0"> Stunden</label><span class="soft">0 heißt: keine Grenze</span></div>
+      <div class="checks"><label><input type="checkbox" id="spot"> Einmal am Tag drei fertige Filme auf Dateischäden prüfen, wenn sonst nichts läuft</label></div>
     </div>
 
     <div id="cachebox" class="card"><h2>Gespeicherte Messungen</h2>
@@ -316,6 +323,8 @@
   <div class="row end"><button type="button" id="files-close">Abbrechen</button>
     <button type="button" class="primary" id="use-dir">Diesen Ordner nehmen</button></div>
 </dialog>
+<dialog id="matrix" aria-labelledby="matrix-title"><div class="row"><h2 id="matrix-title">Profile im Vergleich</h2><button type="button" class="quiet" id="matrix-close">Schließen</button></div>
+  <label class="row"><input type="checkbox" id="matrix-diff" checked> Nur Einstellungen, in denen sie sich unterscheiden</label><div id="matrix-body" tabindex="0"></div></dialog>
 <dialog id="names" aria-labelledby="names-title">
   <h2 id="names-title">Name suchen</h2>
   <form id="names-form" class="row"><input id="names-q" type="text" aria-label="Titel" spellcheck="false"><input id="names-year" type="text" inputmode="numeric" maxlength="4" placeholder="Jahr" aria-label="Jahr">

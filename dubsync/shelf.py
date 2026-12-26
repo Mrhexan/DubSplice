@@ -1,0 +1,163 @@
+"""Verlauf pflegen: fertige Filme verschieben und wiederfinden, welche Quelle wird noch gebraucht, was fällt an einem neuen Auftrag auf."""
+import json
+import os
+import shutil
+import time
+
+from . import ff, issues as IS, store as ST
+
+ENDS = (".", "_")                   # so geht der Name bei Bericht, Projekt, Hörproben und Untertiteln weiter
+
+
+def _same(a, b):
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def sources(e):
+    """Quelldateien eines Eintrags: [dict(path, size, mtime)]. Ältere Einträge verraten sie nur in ihrer Projektdatei."""
+    if e.get("sources"):
+        return e["sources"]
+    try:
+        with open(e.get("project") or "", encoding="utf-8") as f:
+            return [x for x in json.load(f)["sources"].values() if x.get("path")]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
+def needed_by(path):
+    """Fertige Filme, die aus dieser Datei entstanden sind: [Eintrag]"""
+    return [e for e in ST.history() if any(_same(x["path"], path) for x in sources(e))]
+
+
+def changed(e):
+    """Quelldateien, die seit dem Rechnen ersetzt oder verändert wurden: [Pfad]"""
+    out = []
+    for x in sources(e):
+        try:
+            if x.get("size") and os.path.getsize(x["path"]) != x["size"]:
+                out.append(x["path"])
+        except OSError:
+            pass                    # fehlt: Das ist keine Änderung, vielleicht ist nur das Laufwerk nicht da
+    return out
+
+
+def earlier(*paths):
+    """Fertige Filme aus genau diesen Quellen: [Eintrag]"""
+    out = []
+    for e in ST.history():
+        s = [] if e["clip"] else sources(e)
+        if s and all(any(_same(x["path"], p) for x in s) for p in paths):
+            out.append(e)
+    return out
+
+
+def family(output):
+    """Der Film und alles, was zu ihm gehört: Bericht, Projekt, Hörproben, Untertitel. Andere Fassungen („Film - Lange Fassung“) bleiben."""
+    folder, stem = os.path.dirname(output), os.path.splitext(os.path.basename(output))[0]
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return []
+    return [os.path.join(folder, n) for n in sorted(names) if n == os.path.basename(output) or n.startswith(stem) and n[len(stem):].startswith(ENDS)]
+
+
+def _size(p):
+    return sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(p) for f in fs) if os.path.isdir(p) else os.path.getsize(p)
+
+
+def _repoint(hid, folder):
+    """Eintrag auf den neuen Ordner umschreiben"""
+    xs = ST._read("verlauf.json")
+    for x in xs:
+        if x.get("id") != hid:
+            continue
+        old = os.path.dirname(x["output"])
+        for k in ("report", "project", "output"):
+            if x.get(k) and _same(os.path.dirname(x[k]), old):
+                new = os.path.join(folder, os.path.basename(x[k]))
+                if k == "output" or os.path.exists(new):
+                    x[k] = new
+    ST._write("verlauf.json", xs)
+
+
+def move(hid, folder):
+    """Fertigen Film samt allem, was dazugehört, in einen anderen Ordner verschieben. Überschreibt nichts. Rückgabe: [neue Pfade]"""
+    e = next((x for x in ST.history() if x["id"] == hid), None)
+    if e is None or not e["there"]:
+        raise ValueError("Diese Datei gibt es nicht mehr.")
+    if not folder or not os.path.isdir(os.path.expanduser(str(folder))):
+        raise ValueError("Diesen Ordner gibt es nicht.")
+    folder = os.path.abspath(os.path.expanduser(str(folder)))
+    old, files = os.path.dirname(e["output"]), family(e["output"])
+    if _same(old, folder):
+        raise ValueError("Der Film liegt schon in diesem Ordner.")
+    new = [os.path.join(folder, os.path.basename(p)) for p in files]
+    there = [os.path.basename(p) for p in new if os.path.exists(p)]
+    if there:
+        raise ValueError("Im Zielordner gibt es schon: " + ", ".join(there[:3]))
+    if os.stat(folder).st_dev != os.stat(old).st_dev and shutil.disk_usage(folder).free < 1.02 * sum(map(_size, files)):
+        raise ValueError("Auf dem Ziel ist nicht genug Platz.")
+    done = []
+    try:
+        for p, q in zip(files, new):
+            shutil.move(p, q)
+            done.append((p, q))
+    except OSError as x:
+        for p, q in done:                               # lieber alles am alten Platz als halb und halb
+            shutil.move(q, p)
+        raise ValueError(f"Das Verschieben ging nicht: {x.strerror or x}") from None
+    _repoint(hid, folder)                               # Notizen hängen an Name und Größe, sie wandern von selbst mit
+    return new
+
+
+def relocate(folder, say=lambda f, t="": None):
+    """Filme aus dem Verlauf, die nicht mehr an ihrem Platz liegen, in einem Ordner suchen: gleicher Name, gleiche Größe oder Länge. Rückgabe: [(Name, neuer Ordner)]"""
+    lost = {os.path.normcase(os.path.basename(e["output"])): e for e in reversed(ST.history()) if not e["there"]}
+    out = []
+    if not lost:
+        return out
+    for n, (d, dirs, files) in enumerate(os.walk(folder)):
+        dirs[:] = [x for x in dirs if not x.startswith(".")]
+        if ff.CANCEL.is_set():
+            raise ff.Cancelled()
+        if n % 20 == 0:
+            say(0.0, d)
+        for f in files:
+            e = lost.get(os.path.normcase(f))
+            if not e:
+                continue
+            p = os.path.join(d, f)
+            try:
+                ok = os.path.getsize(p) == e["bytes"] if e.get("bytes") else abs(ff.probe(p)["duration"] - (e.get("dur") or 0)) < 3
+            except (OSError, RuntimeError, ValueError):
+                continue
+            if ok:
+                _repoint(e["id"], d)
+                out.append((f, d))
+                del lost[os.path.normcase(f)]
+    return out
+
+
+def odd(job):
+    """Was an einem neuen Auftrag auffällt, in ganzen Sätzen. Nichts davon ist verboten."""
+    out = []
+    en, de = ff.probe(job.en_path), ff.probe(job.de_path)
+    da = de["audio"][min(job.de_track, len(de["audio"]) - 1)]
+    for e in earlier(job.en_path, job.de_path)[:1]:
+        t = (e.get("grade") or {}).get("total")
+        out.append(f"Diese beiden Dateien hast du am {time.strftime('%d.%m.%Y', time.localtime(e['time']))} schon angepasst" + (f" ({t} Punkte)." if t is not None else "."))
+        if changed(e):
+            out.append("Seitdem wurde eine der beiden Dateien verändert.")
+    far = abs(en["duration"] - de["duration"])
+    if job.no_cuts and far > 90 and min(abs(en["duration"] / de["duration"] - r) for r in (25 / 23.976, 23.976 / 25)) > 0.01:
+        out.append(f"„Keine Schnitte“ ist gewählt, die Fassungen sind aber {ff.fmt_time(far, ms=False)} verschieden lang.")
+    if {"5.1": 6, "7.1": 8}.get(job.channels, 0) > da["channels"]:
+        have = "nur einen Kanal" if da["channels"] == 1 else f"nur {da['channels']} Kanäle"
+        out.append(f"Der Ton hat {have}, geschrieben würde {job.channels}. Echter Raumklang entsteht so nicht, nur eine größere Datei.")
+    if job.container == "mp4" and any(not s["text"] for s in en["subs"]):
+        out.append("MP4 nimmt die Bild-Untertitel der Referenz nicht auf. Mit MKV bleiben sie erhalten.")
+    if not job.dialog_check and not job.video_match:
+        out.append("Bildvergleich und Nachprüfen der Dialoge sind beide ausgeschaltet. Fehler fallen dann erst beim Ansehen auf.")
+    if job.ref_lang == job.adj_lang:
+        out.append("Beide Fassungen haben dieselbe Sprache. Stimmt das?")
+    return out

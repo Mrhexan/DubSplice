@@ -34,6 +34,10 @@ def main(argv=None):
         return repair(argv[1:])
     if argv and argv[0] == "--surround":
         return surround(argv[1:])
+    if argv and argv[0] == "--profiles":
+        return profiles()
+    if argv and argv[0] in ("--history", "--move-film", "--find-moved", "--needed-by", "--note"):
+        return shelf(argv[0], argv[1:])
     if argv and argv[0] == "--fill":
         return fill(argv[1:])
     if argv and argv[0] == "--read-subs":
@@ -52,7 +56,7 @@ def main(argv=None):
         return join(argv[1:])
     if argv and argv[0] == "--golden":
         return golden(argv[1:])
-    if argv and argv[0] in ("--stock-read", "--stock-list", "--stock-pairs", "--stock-forget", "--stock-versions", "--stock-news", "--stock-run", "--imdb-load"):
+    if argv and argv[0] in ("--stock-read", "--stock-list", "--stock-pairs", "--stock-forget", "--stock-versions", "--stock-news", "--stock-run", "--imdb-load", "--stock-advice", "--stock-hide", "--spot-check"):
         return stock(argv[0], argv[1:])
     if argv and argv[0] in ("--archive", "--fit-matrix", "--same-films", "--catalog", "--check-tools", "--backup", "--restore-backup"):
         return archive(argv[0], argv[1:])
@@ -451,6 +455,60 @@ def surround(argv):
     return 0
 
 
+def profiles():
+    """dubsync --profiles – alle Profile und Vorlagen nebeneinander, eine Zeile je Einstellung"""
+    from . import store as ST
+    ps = ST.offers()
+
+    def show(p, k):
+        v = p.get(k)
+        return "·" if k not in p else "Release-Regeln" if isinstance(v, dict) else "ja" if v is True else "nein" if v is False else str(v) or "–"
+    for i, n in enumerate(ps, 1):
+        print(f"{i}: {n}")
+    keys = [k for k in dict.fromkeys(k for p in ps.values() for k in p) if len({show(p, k) for p in ps.values()}) > 1]
+    rows = [["Einstellung", *(str(i) for i in range(1, len(ps) + 1))]] + [[k, *(show(p, k)[:18] for p in ps.values())] for k in keys]
+    wide = [max(len(r[c]) for r in rows) for c in range(len(rows[0]))]
+    print()
+    for r in rows:
+        print("  ".join(x.ljust(w) for x, w in zip(r, wide)).rstrip())
+    print("\n· heißt: lässt die Einstellung, wie sie ist")
+    return 0
+
+
+def shelf(what, argv):
+    """dubsync --history [SUCHWORTE] (fertige Filme mit Nummer, Datum und Note) |
+    --move-film NUMMER ORDNER (Film samt Bericht, Projekt und Hörproben verschieben) |
+    --find-moved ORDNER (verschobene Filme wiederfinden) |
+    --needed-by DATEI (welche fertigen Filme entstanden aus dieser Quelle?) |
+    --note NUMMER [TEXT] (Notiz lesen oder setzen, "" löscht sie)"""
+    import time
+    from . import issues as IS, shelf as SH, store as ST
+    line = lambda e: f"{e['id']}  {time.strftime('%d.%m.%Y', time.localtime(e['time']))}  {(e.get('grade') or {}).get('total', '–'):>3}  {'' if e['there'] else '(fehlt) '}{os.path.basename(e['output'])}"
+    try:
+        if what == "--history":
+            words = " ".join(argv).lower().split()
+            print("\n".join(line(e) for e in ST.history() if all(w in f"{e['output']} {e.get('ref')} {e.get('adj')} {IS.memo(e['output']) if e['there'] else ''}".lower() for w in words)) or "Nichts gefunden.")
+        elif what == "--move-film" and len(argv) == 2:
+            print("\n".join(SH.move(argv[0], argv[1])))
+        elif what == "--find-moved" and len(argv) == 1 and os.path.isdir(argv[0]):
+            print("\n".join(f"{n}: {d}" for n, d in SH.relocate(argv[0])) or "Dort liegt keiner der vermissten Filme.")
+        elif what == "--needed-by" and len(argv) == 1:
+            print("\n".join(line(e) for e in SH.needed_by(argv[0])) or "Kein fertiger Film im Verlauf entstand aus dieser Datei.")
+        elif what == "--note" and len(argv) in (1, 2):
+            e = next((x for x in ST.history() if x["id"] == argv[0] and x["there"]), None)
+            if e is None:
+                print("Diesen Film gibt es nicht mehr.")
+                return 1
+            print(IS.memo(e["output"], argv[1] if len(argv) == 2 else None) or "Keine Notiz.")
+        else:
+            print(shelf.__doc__)
+            return 2
+    except (ValueError, OSError) as e:
+        print(str(e).splitlines()[0])
+        return 1
+    return 0
+
+
 def fill(argv):
     """dubsync --fill FILM VON-BIS … – im fertigen Film an diesen Stellen (wie 0:06:48-0:07:06) den Originalton nehmen und ihn daneben neu schreiben, ohne neu zu analysieren.
     Braucht die Projektdatei, die DubSplice neben den Film legt, und beide Quellen."""
@@ -653,6 +711,8 @@ def stock(what, argv):
     --stock-pairs [de] [--eye] (passende Fassungen vorschlagen, --eye auch am Bild suchen) | --stock-forget ORDNER |
     --stock-versions (Fassungen desselben Films vergleichen) | --stock-news [de] (Ordner auffrischen, nur neue Paare nennen) |
     --stock-run ZIELORDNER [de] [ZAHL] (alle sicheren Vorschläge nacheinander rechnen, höchstens ZAHL, mit Übersicht am Schluss) |
+    --stock-advice missing|series|second|again [de] (Filme ohne diese Sprache, Lücken in Serien, zweite Fassung für Filme mit Lücken, wo sich Neurechnen lohnt) |
+    --stock-hide PFAD done|no|show (Film als erledigt oder unerwünscht ausblenden, wieder zeigen) | --spot-check [ZAHL] (fertige Filme stichprobenartig auf Dateischäden prüfen) |
     --imdb-load ORDNER (Titel aus title.basics.tsv.gz und title.akas.tsv.gz übernehmen, selbst zu laden von datasets.imdbws.com, nur für private Nutzung)"""
     from . import stock as ST
     last = []
@@ -676,6 +736,17 @@ def stock(what, argv):
         elif what == "--imdb-load" and len(argv) == 1:
             from . import imdb
             print(f"{imdb.load(argv[0], say)} Filme übernommen. Die Listen in diesem Ordner werden nicht mehr gebraucht.")
+        elif what == "--stock-advice" and len(argv) in (1, 2) and argv[0] in ("missing", "series", "second", "again"):
+            from . import advice
+            print("\n".join(x["text"] for x in advice.lines(argv[0], argv[1] if len(argv) == 2 else "de")))
+        elif what == "--stock-hide" and len(argv) == 2:
+            from . import advice
+            advice.hide(os.path.abspath(argv[0]), argv[1])
+        elif what == "--spot-check" and len(argv) <= 1 and all(x.isdigit() for x in argv):
+            from . import advice
+            got = advice.spot_check(int(argv[0]) if argv else 3, say)
+            print("\n".join(f"{x['path']}: {x['bad'] or 'in Ordnung'}" for x in got) or "Es gibt noch keine fertigen Filme zu prüfen.")
+            return 1 if any(x["bad"] for x in got) else 0
         elif what == "--stock-versions" and not argv:
             print("\n\n".join(map(ST.tell_versions, ST.versions(say))) or "Kein Film liegt in mehreren Fassungen vor.")
         elif what == "--stock-news" and len(argv) <= 1:

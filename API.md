@@ -42,6 +42,17 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `POST handoff` | Paket zum Weitergeben (`id`, `sources`). Ergebnis über `GET side` |
 | `POST hours` | Rechenzeit (`on`, `from`, `to` in vollen Stunden) |
 | `POST join` | Teile einer Aufnahme verbinden (`path`). Ergebnis über `GET side` |
+| `GET sound` | Hörprobe um `t`. `which`: `new`, `ref`, `adj` oder `both` (links Original, rechts neu). `cut`, `at`: so, als läge dieser Schnitt dort |
+| `GET lines` | Was um `t` gesagt wird: `subs` (Untertitel der Referenz), `ref`, `adj` (Mitschrift) |
+| `GET both` | Beide Bilder nebeneinander, sechs Sekunden (MP4) |
+| `POST drop_edit` | Eine eigene Änderung zurücknehmen (`id` aus `mine`) |
+| `POST stock` mit `what: advice` | Auswertung des Bestands: `kind` = `missing`, `series`, `second`, `again` oder `check`, Ergebnis `lines` über `GET side` |
+| `POST stock_hide`, `POST spot` | Film ausblenden (`path`, `state`: `done`, `no`, `show`), tägliche Stichprobe (`on`) |
+| `POST odd` | Hinweise vor dem Start: dieselben Angaben wie bei `POST add`, Ergebnis `notes` |
+| `GET needed` | Fertige Filme, die aus der Datei `path` entstanden |
+| `POST memo` | Notiz zu einem fertigen Film (`id`, `text`) |
+| `POST history_move`, `POST history_find` | Film samt Zubehör nach `folder` verschieben, verschobene Filme in `folder` wiederfinden (über `GET side`) |
+| `POST use_profile`, `POST limit` | Profil `name` für alle wartenden Aufträge, Höchstdauer in Stunden (`hours`, 0 = keine) |
 | `POST refill` | Im zuletzt geprüften Film an `places` `[[von, bis], …]` den Originalton nehmen und ihn neu schreiben, ohne neue Analyse |
 | `POST read_subs` | Bild-Untertitel in Text umwandeln (`film`, `track` ab 0). Ergebnis über `GET side`: `text`, `path` |
 | `POST straighten` | Aufnahme mit schwankendem Tempo begradigen (`en_path`, `en_track`, `de_path`, `de_track`). Ergebnis über `GET side`: `text`, `path` (leer, wenn das Tempo gleichmäßig ist) |

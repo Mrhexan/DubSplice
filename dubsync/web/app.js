@@ -229,16 +229,16 @@ function drawProfiles() {
   $("profile-drop").hidden = !cur || given; $("profile-save").hidden = !!cur && !given;
 }
 // "input" kommt vor "change" und zeichnet die Liste neu; die Wahl muss vorher angewendet sein
-$("profile").addEventListener("input", e => {
-  e.stopPropagation();
-  const v = conf.profiles[$("profile").value];
+$("profile").addEventListener("input", e => { e.stopPropagation(); useProfile($("profile").value); });
+function useProfile(name) {
+  const v = conf.profiles[name];
   if (!v) return;
   for (const [k, x] of Object.entries(v)) if (k !== "release" && $(k)) { if (typeof x === "boolean") $(k).checked = x; else $(k).value = x; if (k === "fmt") drawView(); }
   $("rules-on").checked = !!v.release;
   if (v.release) { $("r-group").value = v.release.group; $("r-template").value = v.release.template || conf.release.template; }
   resetTracks();
-  suggest();
-});
+  suggest(); drawProfiles();
+}
 $("profile-save").addEventListener("click", attempt(async () => {
   const name = prompt("Name des Profils, zum Beispiel „VHS auf DVD“:");
   if (!name?.trim()) return;
@@ -252,6 +252,30 @@ $("profile-drop").addEventListener("click", attempt(async () => {
   conf.profiles = (await post("profile_drop", { name })).profiles;
   drawProfiles();
 }));
+// Alle Profile nebeneinander: eine Zeile je Einstellung, was vom heutigen Stand der Seite abweicht, ist hervorgehoben
+function labelOf(k) {
+  const e = $(k), l = e?.closest(".f"); if (!l) return null;
+  const t = l.tagName !== "LABEL" && l.querySelector("label") || l;
+  return [...t.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(" ").replace(/\s+/g, " ").trim() || k;
+}
+function valueOf(k, v) {
+  if (typeof v === "boolean") return v ? "Ja" : "Nein";
+  const o = $(k)?.tagName === "SELECT" && [...$(k).options].find(x => x.value === String(v));
+  return o ? o.textContent.replace(/ \(.*\)$/, "") : v === "" || v === null || v === undefined ? "–" : String(v).replace(".", ",");
+}
+function drawMatrix() {
+  const now = profileNow(), names = Object.keys(conf.profiles), all = { "Jetzt eingestellt": now, ...conf.profiles }, only = $("matrix-diff").checked;
+  const keys = Object.keys(now).filter(k => k !== "release" && labelOf(k) && names.some(n => k in conf.profiles[n]));
+  const rows = keys.map(k => [k, Object.values(all).map(p => k in p ? valueOf(k, p[k]) : null)]).filter(([, vs]) => !only || new Set(vs.filter(v => v !== null)).size > 1);
+  $("matrix-body").replaceChildren(!names.length ? h("p", {}, "Es gibt noch keine Profile.") : h("table", { className: "matrix" },
+    h("thead", {}, h("tr", {}, h("th", {}, "Einstellung"), ...Object.keys(all).map((n, i) => h("th", { scope: "col" }, n.replace(/^Vorlage: /, ""), i && n.startsWith("Vorlage:") ? h("small", {}, "Vorlage") : null,
+      i ? h("button", { type: "button", className: "quiet", onclick: () => { useProfile(n); $("matrix").close(); } }, "Anwenden") : null)))),
+    h("tbody", {}, ...rows.map(([k, vs]) => h("tr", {}, h("th", { scope: "row" }, labelOf(k)), ...vs.map((v, i) => h("td", { className: v === null ? "soft" : i && v !== vs[0] ? "other" : "", title: v === null ? "Dieses Profil lässt die Einstellung, wie sie ist" : "" }, v === null ? "bleibt" : v)))))),
+    only ? h("p", { className: "soft" }, `${keys.length - rows.length} Einstellungen sind überall gleich.`) : "");
+}
+$("profile-table").addEventListener("click", () => { drawMatrix(); $("matrix").showModal(); });
+$("matrix-diff").addEventListener("change", drawMatrix);
+$("matrix-close").addEventListener("click", () => $("matrix").close());
 $("profile-export").addEventListener("click", attempt(async () => {
   const d = await get("profile_export");
   if (!Object.keys(d.profiles).length) return banner("Es gibt noch keine eigenen Profile.");
@@ -475,6 +499,8 @@ async function begin(clip) {
   if (clip !== null) d.clip = clip;
   $("start").disabled = $("clip").disabled = true;
   try {
+    const notes = clip === null && !project ? (await post("odd", d)).notes : [];
+    if (notes.length && !confirm(`Bevor es losgeht:\n\n${notes.map(t => "• " + t).join("\n")}\n\nTrotzdem starten?`)) return;
     await post("add", d);
     if (clip !== null) {                        // alles bleibt eingestellt: nach dem Hören geht es hier weiter
       await poll();
@@ -640,7 +666,7 @@ $("files-close").addEventListener("click", () => dvdBusy ? stopDvd() : $("files"
 
 // ---------------------------------------------------------------- Ergebnis-Spur
 const NS = "http://www.w3.org/2000/svg";
-function cutLane(segs, dur, refName, adjName, marks = [], wave = null) {
+function cutLane(segs, dur, refName, adjName, marks = [], wave = null, peek = false) {
   const sum = s => segs.filter(x => x.src === s).reduce((n, x) => n + x.b - x.a, 0);
   const parts = [["de", adjName], ["alt", `${adjName} aus der zweiten Fassung`], ["en", refName], ["sil", "Stille"]].filter(([s]) => sum(s) > 0);
   const c = h("canvas", { role: "img", "aria-label": "Zusammensetzung: " + parts.map(([s, n]) => `${n} ${clock(sum(s))}`).join(", ") });
@@ -670,6 +696,19 @@ function cutLane(segs, dur, refName, adjName, marks = [], wave = null) {
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint);
   if (wave) new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); wave().then(v => { levels = v; paint(); }); } }).observe(c);
   const box = h("div", { className: "cut" }, c);
+  if (peek) {
+    const see = h("div", { className: "peek", hidden: true });
+    let wait = 0, now = null;
+    box.addEventListener("pointermove", e => {
+      if (e.pointerType === "touch") return;
+      const r = box.getBoundingClientRect(), k = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), t = Math.round(k * dur / 5) * 5;
+      see.style.left = `${Math.max(8, Math.min(92, k * 100))}%`;
+      if (t === now) return;
+      now = t; clearTimeout(wait); wait = setTimeout(() => { if (now === t) { see.replaceChildren(shot("ref", Math.min(t, dur - 1), clock(t))); see.hidden = false; } }, 150);
+    });
+    box.addEventListener("pointerleave", () => { clearTimeout(wait); now = null; see.hidden = true; });
+    box.append(see);
+  }
   for (const m of marks) {
     const b = h("button", { type: "button", className: "mark", title: `${clock(m.a)}: ${m.title || ""}${m.said ? `\nDeine Antwort: ${m.said}` : ""}`, "aria-label": `${clock(m.a)}: ${m.title || "Stelle"}`, tabIndex: -1 });
     if (m.on) b.addEventListener("click", m.on);
@@ -698,6 +737,22 @@ const coarse = ([n, all]) => n ? h("p", { className: "light gelb" }, (n === all 
 const lasted = s => s < 1 ? "" : s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min`;
 const stepList = p => h("ol", { className: "steps" }, ...(p?.steps || []).map(([name, state, secs]) => h("li", { className: { fertig: "done", "läuft": "now", offen: "open", "entfällt": "skip" }[state] },
   h("span", {}, name, h("span", { className: "hush" }, `, ${state}`)), h("small", {}, state === "fertig" ? lasted(secs) : state === "läuft" ? `${Math.round((p.step_frac || 0) * 100)} %` : state === "entfällt" ? "entfällt" : ""))));
+const at = t => new Date(t * 1000).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+$("use-profile").addEventListener("change", attempt(async e => {
+  const name = e.target.value; e.target.value = "";
+  if (!name || !confirm(`Das Profil „${name}“ auf alle wartenden Aufträge anwenden? Dateien, Namen und Zielordner bleiben.`)) return;
+  const { n } = await post("use_profile", { name }); banner(`Das Profil „${name}“ gilt jetzt für ${n} Aufträge.`); await poll();
+}));
+// Wartende Aufträge lassen sich an eine andere Stelle ziehen
+let dragging = null;
+function movable(li, j) {
+  li.draggable = true; li.classList.add("movable");
+  li.addEventListener("dragstart", e => { dragging = j.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", j.name); });
+  li.addEventListener("dragend", () => { dragging = null; document.querySelectorAll(".drop-here").forEach(x => x.classList.remove("drop-here")); });
+  li.addEventListener("dragover", e => { if (dragging === null || dragging === j.id) return; e.preventDefault(); li.classList.add("drop-here"); });
+  li.addEventListener("dragleave", () => li.classList.remove("drop-here"));
+  li.addEventListener("drop", attempt(async e => { if (dragging === null) return; e.preventDefault(); e.stopPropagation(); const id = dragging; dragging = null; if (id !== j.id) { await post("shift", { job: id, before: j.id }); await poll(); } }));
+}
 const act = (label, path, data, cls = "") => h("button", { type: "button", className: cls, onclick: attempt(async () => { banner(""); await post(path, data); await poll(); }) }, label);
 function drawJob(j) {
   const li = h("li", {}, h("h3", {}, j.name), h("p", { className: "soft" }, `Ton aus ${j.adj}, passend zu ${j.ref}`));
@@ -705,13 +760,14 @@ function drawJob(j) {
   if (j.status === "läuft") {
     const p = j.progress;
     li.append(h("progress", { max: 1, value: p ? p.overall : 0, "aria-label": "Fortschritt" }),
-      h("p", {}, p ? `${Math.round(p.overall * 100)} %: ${p.step}` : "Startet …", " ", h("span", { className: "soft" }, p ? [p.detail, left(p.eta_total)].filter(Boolean).join(", ") : "")), stepList(p));
+      h("p", {}, p ? `${Math.round(p.overall * 100)} %: ${p.step}` : "Startet …", " ", h("span", { className: "soft" }, p ? [p.detail, left(p.eta_total), j.ends ? `fertig gegen ${at(j.ends)} Uhr` : ""].filter(Boolean).join(", ") : "")), stepList(p));
     row.append(h("button", { type: "button", onclick: attempt(async () => { if (confirm("Diesen Auftrag abbrechen?")) await post("cancel", { job: j.id }); }) }, "Auftrag abbrechen"));
   } else {
     if (j.status === "Fehler" && j.why) li.append(h("p", { className: "error" }, `Fehlgeschlagen: ${j.why.title}.`), h("p", {}, `${j.why.cause} ${j.why.advice}`),
       h("details", {}, h("summary", {}, "Genaue Meldung"), h("p", { className: "raw" }, j.error)));
     else if (j.status === "Fehler") li.append(h("p", { className: "error" }, "Fehlgeschlagen: " + j.error));
-    else li.append(h("p", {}, { wartet: "Wartet, bis die Aufträge davor fertig sind.", gemerkt: "Vom letzten Mal übrig." }[j.status] || "Abgebrochen."));
+    else li.append(h("p", {}, { wartet: "Wartet, bis die Aufträge davor fertig sind." + (j.ends ? ` Fertig gegen ${at(j.ends)} Uhr.` : ""), gemerkt: "Vom letzten Mal übrig." }[j.status] || (j.late ? "Angehalten, weil er länger rechnete als eingestellt." : "Abgebrochen.")));
+    if (["wartet", "gemerkt"].includes(j.status)) movable(li, j);
     if (j.status === "gemerkt") row.append(act("Fortsetzen", "resume", { job: j.id }));
     else if (j.status !== "wartet") row.append(act("Noch einmal versuchen", "retry", { job: j.id }));
     if (j.status === "wartet" || j.status === "gemerkt") row.append(act("Früher", "shift", { job: j.id, by: -1 }), act("Später", "shift", { job: j.id, by: 1 }));
@@ -730,10 +786,13 @@ async function play(blob) {
 }
 // Der Knopf wird beim Abspielen zu „Anhalten“, ein zweiter Klick stoppt
 let playing = null;
-async function listen(t, btn) {
+// Wie angehört wird: Quelle, Tempo, Schleife, danach weiter. Gilt, bis die Seite neu lädt
+const ear = { which: "new", rate: 1, loop: false, next: false };
+async function listen(t, btn, how = {}) {
   if (playing?.btn === btn) return player.pause();
   btn.disabled = true;
-  try { await play(await get("sound", { t })); } finally { btn.disabled = false; }
+  try { await play(await get("sound", { t, which: ear.which, ...how })); } finally { btn.disabled = false; }
+  player.playbackRate = ear.rate; player.loop = ear.loop;
   const my = { btn, label: btn.textContent, p: player };
   // Wie lange noch? Laufende Zeit und Balken neben dem Knopf
   const bar = h("progress", { max: 1, value: 0, "aria-label": "Fortschritt der Hörprobe" }), time = h("span", {}), mini = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -742,9 +801,9 @@ async function listen(t, btn) {
   btn.after(run); tick();
   const stop = () => { if (my.done) return; my.done = true; run.remove(); btn.textContent = my.label; btn.removeAttribute("aria-pressed"); if (playing === my) playing = null; };
   playing = my; btn.textContent = "Anhalten"; btn.setAttribute("aria-pressed", "true");
-  my.p.addEventListener("pause", stop); my.p.addEventListener("ended", stop);
+  my.p.addEventListener("pause", stop); my.p.addEventListener("ended", () => { stop(); if (ear.next && btn.closest(".ask")) document.querySelector(".ask-next")?.click(); });
 }
-const sound = (label, t) => h("button", { type: "button", onclick: attempt(e => listen(t, e.currentTarget)) }, label);
+const sound = (label, t, how) => h("button", { type: "button", onclick: attempt(e => listen(t, e.currentTarget, how)) }, label);
 const shotCache = new Map();
 function shot(side, t, name) {
   const img = h("img", { alt: `Bild der Fassung ${name} bei ${clock(t)}` }), cap = h("figcaption", {}, name), k = side + t;
@@ -779,7 +838,7 @@ function trimmer(p, c, wave, redraw) {
   show(c.t);
   const name = s => ({ de: p.view.adj_name, en: p.view.ref_name, sil: "Stille" }[s]);
   return h("div", { className: "trim" }, h("span", { className: "soft" }, `Oben ${name(c.left)} vor dem Schnitt, unten ${name(c.right)} danach`), svg, slider,
-    h("div", { className: "row" }, label, sound("Anhören", c.t),
+    h("div", { className: "row" }, label, sound(c.moved ? "Deine Lage anhören" : "Anhören", c.t), c.moved ? sound("Vorschlag anhören", c.org, { cut: c.i, at: c.org }) : null,
       h("button", { type: "button", onclick: () => go(Math.max(c.lo, c.t - .1)) }, "0,1 s früher"),
       h("button", { type: "button", onclick: () => go(Math.min(c.hi, c.t + .1)) }, "0,1 s später"),
       c.moved ? h("button", { type: "button", className: "quiet", onclick: () => go(null) }, "Zurück zum Vorschlag") : null));
@@ -899,7 +958,7 @@ function timeline(p) {
     h("p", { className: "soft" }, `Oben ${v.ref_name}, unten ${v.adj_name}. Kräftig ist, was zu hören sein wird. Klicken setzt die Stelle, Ziehen wählt einen Bereich.`), h("div", { className: "tl-wrap" }, svg, ticks, here),
     h("div", { className: "row" }, btn("−", () => zoom(2), "Verkleinern"), btn("+", () => zoom(.5), "Vergrößern"), btn("◀", () => view(tl.a - (tl.b - tl.a) * .7, tl.b - (tl.b - tl.a) * .7), "Früher"),
       btn("▶", () => view(tl.a + (tl.b - tl.a) * .7, tl.b + (tl.b - tl.a) * .7), "Später"), btn("Ganzer Film", () => view(0, v.dur)), h("label", { className: "row" }, "Gehe zu", goto), btn("Los", jump, "Zu dieser Zeit springen"), range),
-    h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(e => listen(tl.at, e.currentTarget)) }, "Stelle anhören"), h("label", { className: "row" }, "Bereich von", from), h("label", { className: "row" }, "bis", to), btn("Ganzes Stück", () => { const s = pieceAt(v, tl.at); if (s) { tl.sel = [s.a, s.b]; mark(); } }), other), about,
+    h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(e => listen(tl.at, e.currentTarget)) }, "Stelle anhören"), btn("Lesezeichen setzen", () => { if (!rv.marks.some(t => Math.abs(t - tl.at) < .5)) rv.marks.push(tl.at); rv.marks.sort((a, b) => a - b); keepRv(p); drawAttention(p, true); }), h("label", { className: "row" }, "Bereich von", from), h("label", { className: "row" }, "bis", to), btn("Ganzes Stück", () => { const s = pieceAt(v, tl.at); if (s) { tl.sel = [s.a, s.b]; mark(); } }), other), about,
     h("div", { className: "row" }, h("span", {}, "Im Bereich gilt:"), ...acts.slice(0, 3)), h("div", { className: "row" }, h("span", {}, "Lautstärke:"), ...acts.slice(3)), shots);
   box.addEventListener("toggle", () => { tl.open = box.open; if (box.open) { mark(); attempt(load)(); } });
   if (window.ResizeObserver) new ResizeObserver(() => scale(ticks, tl.a, tl.b)).observe(ticks);
@@ -1001,8 +1060,8 @@ function fillAnchor(p) {
       h("div", { className: "field" }, h("ul", { className: "picks" }, ...anc.items.map((x, i) => h("li", {}, h("label", {}, h("input", { type: "radio", name: "anc", checked: i === anc.sel, onchange: () => pickIt(i) }),
         h("span", {}, h("strong", {}, i === 0 && anc.nowSrc === "en" ? `${p.view.adj_name} mit dem Versatz daneben` : WHY[x.why]), h("span", { className: "soft" }, " " + far(x.d))))))),
         anc.items.length === 1 ? h("p", { className: "soft" }, "Keine Vorschläge gefunden. Verschiebe den Ton mit den Knöpfen.") : null,
-        h("div", { className: "row" }, ...[[-1, "1 s"], [-.1, "0,1 s"]].map(([x, t]) => h("button", { type: "button", onclick: () => nudge(-x) }, `Ton ${t} früher`)),
-          ...[[.1, "0,1 s"], [1, "1 s"]].map(([x, t]) => h("button", { type: "button", onclick: () => nudge(-x) }, `Ton ${t} später`)))),
+        h("div", { className: "row" }, ...[[-1, "1 s"], [-.1, "0,1 s"], [-.04, "1 Bild"]].map(([x, t]) => h("button", { type: "button", onclick: () => nudge(-x) }, `Ton ${t} früher`)),
+          ...[[.04, "1 Bild"], [.1, "0,1 s"], [1, "1 s"]].map(([x, t]) => h("button", { type: "button", onclick: () => nudge(-x) }, `Ton ${t} später`)))),
       h("div", { className: "field" }, video, note, h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: attempt(async () => {
         const { a, b } = anc, q = rv?.asked;
         p.view = await post("anchor_set", { a, b, d: cur.d }); anc = null;
@@ -1013,12 +1072,19 @@ function fillAnchor(p) {
 // Eine Frage nach der anderen: ansehen, anhören, antworten. Alles andere steht zugeklappt darunter
 let rv = null;
 function questions(p) {
-  const v = p.view, now = [...v.checks.map(c => ({ key: "c" + c.id, a: c.a, b: c.b, t: (c.a + c.b) / 2, title: c.title, text: c.detail, check: c })),
-    ...v.spots.map(s => ({ key: "s" + s.t, a: s.t, b: s.t, t: s.t, title: s.why.replace(/\.$/, "") }))];
+  const v = p.view, now = [...v.checks.map(c => ({ key: "c" + c.id, a: c.a, b: c.b, t: (c.a + c.b) / 2, title: c.title, text: c.detail, check: c, w: 60 + Math.min(40, c.b - c.a) })),
+    ...v.spots.map(s => ({ key: "s" + s.t, a: s.t, b: s.t, t: s.t, title: s.why.replace(/\.$/, ""), w: s.w || 0, sure: s.sure }))];
   // Eine beantwortete Stelle fällt nach der Änderung oft nicht mehr auf. Sie bleibt trotzdem in der Liste, sonst ließe sich die Antwort nicht mehr ansehen
   const known = new Set(now.map(q => q.key)), kept = rv ? [...rv.said].filter(([k, x]) => !known.has(k) && x.kind !== "check").map(([key, x]) => ({ key, a: x.t, b: x.t, t: x.t, title: x.title })) : [];
   return [...now, ...kept].sort((x, y) => x.t - y.t);
 }
+// Welche Stelle kommt als Nächstes? Nach der Zeit oder das Wichtigste zuerst, Zurückgestelltes am Schluss
+function upcoming(p, all, from) {
+  const open = all.map((q, i) => ({ q, i })).filter(x => !decision(p, x.q) && x.i !== from), fresh = open.filter(x => !rv.later.has(x.q.key)), pool = fresh.length ? fresh : open;
+  if (!pool.length) return -1;
+  return (rv.first ? pool.reduce((a, b) => b.q.w > a.q.w ? b : a) : pool.find(x => x.i > from) || pool[0]).i;
+}
+const keepRv = p => sessionStorage.setItem(saidStore(p), JSON.stringify({ said: [...rv.said], later: [...rv.later], marks: rv.marks, first: rv.first }));
 const srcAt = (v, t) => (v.segs.find(x => t < x.b) || v.segs[v.segs.length - 1]).src;
 const saidStore = p => `said:${p.id}:${p.name}`;
 // Was wurde hier entschieden? Gilt nur, solange die Änderung noch in der Spur steht (sie kann zurückgenommen sein)
@@ -1032,13 +1098,42 @@ function decision(p, q) {
 }
 function decide(p, q, kind, more = {}) {
   rv.said.set(q.key, { kind, t: q.t, title: q.title, ...more });
-  const all = questions(p), at = all.findIndex(x => x.key === q.key), open = (x, i) => i !== at && !decision(p, x), m = all.findIndex((x, i) => i > at && open(x, i)), n = m < 0 ? all.findIndex(open) : m;
-  sessionStorage.setItem(saidStore(p), JSON.stringify([...rv.said]));
+  rv.later.delete(q.key);
+  const all = questions(p), at = all.findIndex(x => x.key === q.key), n = upcoming(p, all, at);
+  keepRv(p);
   if (player) player.pause();
   rv.closed = n < 0; rv.at = Math.max(0, n < 0 ? at : n);
   drawAttention(p, true);
   if (rv.closed) document.querySelector(".finish")?.scrollIntoView({ block: "nearest" }); else document.querySelector(".ask")?.focus();
 }
+// Gleichartige offene Stellen auf einmal so lassen
+function alike(p, q, all) {
+  const same = all.filter(x => x.key !== q.key && x.title === q.title && !decision(p, x));
+  if (!same.length) return null;
+  return h("p", {}, h("button", { type: "button", className: "quiet", onclick: () => { for (const x of same) { rv.said.set(x.key, { kind: x.check ? "check" : "ok", t: x.t, title: x.title }); rv.later.delete(x.key); } decide(p, q, q.check ? "check" : "ok"); } },
+    same.length === 1 ? "Diese und die andere gleichartige Stelle so lassen" : `Diese und die ${same.length} anderen gleichartigen Stellen so lassen`));
+}
+// Alles Weitere zum Vergleichen, zugeklappt. Tasten gelten immer
+function hearing(p, q) {
+  const v = p.view, talk = h("dl", { className: "talk", role: "status" }), video = h("video", { controls: true, playsInline: true, hidden: true });
+  const which = h("select", { onchange: e => { ear.which = e.target.value; } }, ...[["new", "Wie es wird"], ["ref", `Nur ${v.ref_name}`], ["adj", `Nur ${v.adj_name}`], ["both", `Links ${v.ref_name}, rechts neu`]].map(([k, t]) => h("option", { value: k, selected: ear.which === k }, t)));
+  const rate = h("select", { onchange: e => { ear.rate = +e.target.value; if (player) player.playbackRate = ear.rate; } }, ...[[.75, "langsamer"], [1, "normal"], [1.25, "1,25-fach"], [1.5, "1,5-fach"], [2, "doppelt"]].map(([k, t]) => h("option", { value: k, selected: ear.rate === k }, t)));
+  const tick = (k, t) => h("label", { className: "row" }, h("input", { type: "checkbox", checked: ear[k], onchange: e => { ear[k] = e.target.checked; if (k === "loop" && player) player.loop = ear.loop; } }), t);
+  return h("details", { className: "hearing", open: ear.open, ontoggle: e => { ear.open = e.currentTarget.open; } }, h("summary", {}, "Genauer vergleichen"),
+    h("div", { className: "row" }, h("label", { className: "row" }, "Ton", which), h("label", { className: "row" }, "Tempo", rate), tick("loop", "In Schleife"), tick("next", "Danach zur nächsten Stelle")),
+    h("div", { className: "row" }, v.can_anchor ? h("button", { type: "button", onclick: attempt(async e => { const b = e.currentTarget; b.disabled = true; talk.replaceChildren(h("dt", {}, ""), h("dd", {}, "Wird mitgeschrieben …"));
+      try { const r = await get("lines", { t: q.t }); talk.replaceChildren(...[[r.subs ? "Untertitel" : "", r.subs], [v.ref_name, r.ref || "nichts verstanden"], [v.adj_name, r.adj || "nichts verstanden"]].filter(x => x[0]).flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])); }
+      finally { b.disabled = false; } }) }, "Was wird hier gesagt?") : null,
+      v.frames.ref && v.frames.adj ? h("button", { type: "button", onclick: attempt(async e => { const b = e.currentTarget; b.disabled = true; try { const x = await get("both", { t: q.t }); URL.revokeObjectURL(video.src); video.src = URL.createObjectURL(x); video.hidden = false; await video.play().catch(() => {}); } finally { b.disabled = false; } }) }, "Beide Bilder nebeneinander") : null),
+    talk, video, h("p", { className: "soft" }, "Tasten: Leertaste hört an, 1 bis 3 antwortet, Pfeil links und rechts wechselt die Stelle, S stellt sie zurück."));
+}
+document.addEventListener("keydown", e => {
+  const box = document.querySelector(".ask");
+  if (!box || !box.offsetParent || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("input, select, textarea, video, summary, dialog, .tour") || document.querySelector("dialog[open]")) return;
+  if (e.key === " " && e.target.closest?.("button")) return;
+  const hit = { " ": () => box.querySelector(".hear button"), ArrowLeft: () => box.querySelector(".ask-back"), ArrowRight: () => box.querySelector(".ask-next"), s: () => box.querySelector(".ask-later") }[e.key]?.() || (/^[1-9]$/.test(e.key) ? box.querySelectorAll(".answer")[e.key - 1] : null);
+  if (hit && !hit.disabled) { e.preventDefault(); hit.click(); }
+});
 // Alle Stellen, an denen etwas geändert wurde, am Stück anhören
 function playAll(qs) {
   const said = h("span", { className: "soft", role: "status" }), b = h("button", { type: "button" }, qs.length > 1 ? `Die ${qs.length} geänderten Stellen am Stück anhören` : "Die geänderte Stelle anhören"), label = b.textContent;
@@ -1084,18 +1179,32 @@ function ask(p) {
     v.can_anchor ? answer("Andere Stelle suchen", "DubSplice macht Vorschläge", () => { rv.own = true; rv.asked = q; return openAnchor(p, q.t); }, x ? x.kind === "anchor" : undefined) : null];
   const box = h("section", { className: "ask", tabIndex: -1, "aria-label": `Stelle ${at + 1} von ${all.length}` },
     h("div", { className: "row ask-top" }, h("span", {}, `Stelle ${at + 1} von ${all.length}, bei ${clock(q.t)}`), h("span", { className: "row" },
-      h("button", { type: "button", className: "quiet", disabled: !at, onclick: () => go(at - 1) }, "Zurück"), h("button", { type: "button", className: "quiet", disabled: at === all.length - 1, onclick: () => go(at + 1) }, "Weiter"))),
+      h("button", { type: "button", className: "quiet ask-back", disabled: !at, onclick: () => go(at - 1) }, "Zurück"), h("button", { type: "button", className: "quiet ask-next", disabled: at === all.length - 1, onclick: () => go(at + 1) }, "Weiter"),
+      has ? null : h("button", { type: "button", className: "quiet ask-later", title: "Kommt am Schluss noch einmal", onclick: () => { rv.later.add(q.key); keepRv(p); const n = upcoming(p, all, at); if (n < 0) banner("Das ist die letzte offene Stelle."); else go(n); } }, "Später"))),
     h("h3", {}, q.title), has ? h("p", { className: "yours" }, "Deine Antwort: ", h("strong", {}, has)) : null, q.text ? h("p", { className: "soft" }, q.text) : null,
+    q.sure ? h("p", { className: "soft" }, q.sure) : null,
     q.check?.like ? h("p", {}, `Schon eingestellt wie bei „${q.check.like}“.`) : null,
     v.frames.ref || v.frames.adj ? h("div", { className: "shots" }, v.frames.ref ? shot("ref", q.t, v.ref_name) : null, v.frames.adj ? shot("adj", q.t, v.adj_name) : null) : null,
-    h("div", { className: "row" }, ...(q.check && q.b - q.a > 6 ? [sound("Anfang anhören", q.a), sound("Ende anhören", q.b)] : [sound("Anhören", q.t)])),
-    h("div", { className: "answers" }, ...answers.filter(Boolean)));
+    h("div", { className: "row hear" }, ...(q.check && q.b - q.a > 6 ? [sound("Anfang anhören", q.a), sound("Ende anhören", q.b)] : [sound("Anhören", q.t)])),
+    h("div", { className: "answers" }, ...answers.filter(Boolean)), alike(p, q, all), hearing(p, q));
   return box;
+}
+// Eigene Änderungen, jede einzeln zurücknehmbar, und Lesezeichen
+function changesOf(p) {
+  const v = p.view, mine = v.mine || [], marks = rv.marks;
+  if (!mine.length && !marks.length) return null;
+  return h("details", { className: "mine", open: rv.mine, ontoggle: e => { rv.mine = e.currentTarget.open; } }, h("summary", {}, [mine.length ? `${mine.length} eigene Änderung${mine.length === 1 ? "" : "en"}` : "", marks.length ? `${marks.length} Lesezeichen` : ""].filter(Boolean).join(", ")),
+    h("ul", { className: "notes" }, ...mine.map(x => h("li", {}, x.text, " ", h("button", { type: "button", className: "quiet", onclick: attempt(async () => { p.view = await post("drop_edit", { id: x.id }); drawAttention(p, true); }) }, "Zurücknehmen"))),
+      ...marks.map((t, i) => h("li", {}, `Lesezeichen bei ${clock(t, true)} `, sound("Anhören", t), " ", h("button", { type: "button", className: "quiet", onclick: () => { rv.own = true; tl = { a: Math.max(0, t - 20), b: Math.min(v.dur, t + 20), sel: null, at: t, open: true }; drawAttention(p, true); document.querySelector(".tlbox")?.scrollIntoView(); } }, "Zeigen"), " ",
+        h("button", { type: "button", className: "quiet", onclick: () => { marks.splice(i, 1); keepRv(p); drawAttention(p, true); } }, "Entfernen")))));
 }
 function drawReview(p) {
   if (rv?.id !== p.id) {
-    rv = { id: p.id, at: 0, said: new Map(JSON.parse(sessionStorage.getItem(saidStore(p)) || "null") || (p.view.said || []).map(([k, x]) => [k, { ...x, kept: true }])), own: false };
-    const all = questions(p), n = all.findIndex(q => !decision(p, q));
+    rv = { id: p.id, at: 0, said: new Map(), later: new Set(), marks: [], first: false, own: false };
+    const old = JSON.parse(sessionStorage.getItem(saidStore(p)) || "null");
+    if (old && !Array.isArray(old)) Object.assign(rv, { said: new Map(old.said), later: new Set(old.later), marks: old.marks || [], first: !!old.first });
+    else rv.said = new Map(old || (p.view.said || []).map(([k, x]) => [k, { ...x, kept: true }]));
+    const all = questions(p), n = upcoming(p, all, -1);
     rv.closed = all.length > 0 && n < 0; rv.at = Math.max(0, n);
   }
   const v = p.view, all = questions(p), left = all.filter(q => !decision(p, q)).length;
@@ -1113,11 +1222,12 @@ function drawReview(p) {
   return h("div", { className: "panel" }, h("p", { className: "soft" }, p.name),
     h("h2", {}, !all.length ? "Alles eindeutig, bereit zum Schreiben" : left ? `Noch ${left === 1 ? "eine Stelle" : left + " Stellen"} zum Anhören` : "Alles angehört, bereit zum Schreiben"),
     left ? h("p", {}, "Überall ist schon ein Vorschlag gewählt. Du kannst die Stellen kurz anhören oder den Film gleich schreiben.") : null,
-    ...cutLane(v.segs, v.dur, v.ref_name, v.adj_name, marks), coarse(v.coarse),
+    ...cutLane(v.segs, v.dur, v.ref_name, v.adj_name, marks, null, v.frames.ref), coarse(v.coarse),
     v.songs?.length ? h("p", { className: "soft" }, `In beiden Fassungen gleich gesungen oder gesprochen, meist Lieder: ${v.songs.slice(0, 6).map(([a, b]) => `${clock(a)} bis ${clock(b)}`).join(", ")}${v.songs.length > 6 ? ` und ${v.songs.length - 6} weitere` : ""}. Dazu gibt es keine Fragen.`) : null,
     ...(v.picture || []).map(t => h("p", { className: "light gelb" }, t)),
     v.second && v.segs.some(s => s.src === "en") ? h("p", {}, `Stellen mit ${v.ref_name} werden beim Schreiben noch aus der zweiten Fassung gefüllt, soweit sie dort vorkommen.`) : null,
-    ask(p),
+    left > 2 && !rv.closed ? h("label", { className: "row" }, h("input", { type: "checkbox", checked: rv.first, onchange: e => { rv.first = e.target.checked; keepRv(p); rv.at = Math.max(0, upcoming(p, all, -1)); drawAttention(p, true); } }), "Wichtiges zuerst") : null,
+    ask(p), changesOf(p),
     h("div", { className: "row finish" }, h("button", { type: "button", className: "primary", onclick: attempt(() => send("accept", { said: [...rv.said].filter(([k]) => { const q = all.find(x => x.key === k); return q && decision(p, q); }) })()) }, "Übernehmen und schreiben"),
       h("button", { type: "button", disabled: !v.undo, onclick: attempt(async () => { p.view = await post("undo"); drawAttention(p, true); }) }, "Letzte Änderung zurücknehmen"),
       h("button", { type: "button", className: "quiet", onclick: attempt(async () => { if (confirm("Diesen Auftrag abbrechen?")) await send("cancel", { job: p.job })(); }) }, "Auftrag abbrechen")),
@@ -1496,8 +1606,24 @@ for (const m of MODES) $("mode-" + m).addEventListener("click", () => openMode(m
 $("live").addEventListener("click", () => openMode("jobs"));
 $("resume").addEventListener("click", attempt(async () => { await post("resume"); await poll(); }));
 
+$("past-q").addEventListener("input", () => filterPast());
+$("past-by").addEventListener("change", attempt(() => drawPast()));
+$("past-find").addEventListener("click", () => browse("dir", "Wo liegen die Filme jetzt?", conf.last_dir, async p => {
+  $("past-bar").hidden = false;
+  try { const { found } = await side("history_find", { folder: p }, $("past-bar"), $("past-text")); await drawPast(); $("past-text").textContent = found.length ? `${found.length} wiedergefunden: ${found.map(x => x.name).slice(0, 4).join(", ")}` : "Dort liegt keiner der vermissten Filme."; }
+  catch (e) { $("past-text").textContent = e.message; }
+  $("past-bar").hidden = true;
+}));
+function filterPast() {
+  const q = $("past-q").value.trim().toLowerCase(); let n = 0;
+  for (const li of $("past").children) { li.hidden = !!q && !q.split(/\s+/).every(w => li.dataset.words.includes(w)); n += !li.hidden; }
+  if (q) $("past-text").textContent = n ? `${n} gefunden` : "Nichts gefunden."; else if (/gefunden/.test($("past-text").textContent)) $("past-text").textContent = "";
+}
 async function drawPast() {
-  const { items } = await get("history");
+  const { items } = await get("history"), by = $("past-by").value, pts = x => x.grade?.total;
+  if (by === "name") items.sort((a, b) => a.name.localeCompare(b.name, "de"));
+  if (by === "low" || by === "high") items.sort((a, b) => (pts(a) === undefined) - (pts(b) === undefined) || (by === "low" ? pts(a) - pts(b) : pts(b) - pts(a)) || 0);
+  $("past-tools").hidden = items.length < 2; $("past-find").hidden = !items.some(x => !x.there);
   $("past-empty").hidden = items.length > 0;
   $("past").replaceChildren(...items.map(x => {
     const go = (label, what, ok) => h("button", { type: "button", disabled: !ok, onclick: attempt(() => post("history_open", { id: x.id, what })) }, label);
@@ -1509,7 +1635,8 @@ async function drawPast() {
     const state = h("span", { className: "soft", role: "status" }), count = () => { const t = openLeft(x.diag); state.textContent = t ? `(${t})` : ""; };
     count();
     const li = h("li", {}, h("div", { className: "past-head" }, x.grade ? h("p", { className: "score", title: "Note des Dub Doctors, höchstens 100" }, h("span", { className: "soft" }, x.grade.grade + " "), h("strong", {}, String(x.grade.total)), h("span", { className: "hush" }, " von 100")) : null,
-      h("h3", {}, x.name), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}`),
+      h("h3", {}, x.name), h("p", { className: "soft" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}${x.program ? `, DubSplice ${x.program}` : ""}`),
+      x.changed.length ? h("p", { className: "light gelb" }, `Seitdem verändert: ${x.changed.join(", ")}. Neu schreiben geht damit nicht, nur neu anpassen.`) : null,
       h("p", {}, h("span", { className: "light " + x.light }, { grün: "Gut", gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), `: ${x.why}`)),
       h("div", {}, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name, spots, x.there && !x.clip ? () => levelsOf(x.path, 0) : null), box),
       x.diag.length ? h("details", { open: x.diag.some(d => d.level === "Bitte handeln") }, h("summary", {}, "Ursachen und Empfehlungen ", state),
@@ -1521,11 +1648,18 @@ async function drawPast() {
       h("div", { className: "row" }, x.there && x.clip ? h("button", { type: "button", className: "primary", onclick: () => play(0) }, "Hier ansehen") : null, go(x.clip ? "Im eigenen Player" : "Abspielen", "file", x.there), go("Im Ordner zeigen", "folder", x.there),
         ...x.clip || !/\.mkv$/i.test(x.name) ? [] : [h("button", { type: "button", disabled: !x.there, onclick: () => { openMode("compare"); scrollTo({ top: 0 }); doctor(x.path); } }, "Doctor fragen")], ...x.clip ? [] : [go("Bericht öffnen", "report", x.has_report),
         h("button", { type: "button", disabled: !x.has_project, onclick: attempt(async () => { await openProject(x.project); openMode("adapt"); }) }, "Neu schreiben")],
+        x.there && !x.clip ? h("button", { type: "button", onclick: () => browse("dir", "Wohin verschieben?", x.folder, async p => { await post("history_move", { id: x.id, folder: p }); await drawPast(); }) }, "Verschieben") : null,
         x.there && spots.length ? markerPick({ id: x.id }) : null, x.there && !x.clip ? handoff({ id: x.id }, x.has_project) : null, x.has_project && !x.clip ? cutsPick(x.id) : null,
         h("button", { type: "button", className: "quiet", onclick: attempt(async () => { await post("history_drop", { id: x.id }); await drawPast(); }) }, "Aus der Liste entfernen")));
     li.querySelectorAll(".cut .mark").forEach((r, i) => r.addEventListener("click", () => play(spots[i].a)));
+    li.dataset.words = [x.name, x.adj, x.ref, x.memo, x.grade?.grade].join(" ").toLowerCase();
+    if (x.there) {
+      const t = h("textarea", { rows: 2, value: x.memo, placeholder: "Was willst du dir zu diesem Film merken?", "aria-label": "Notiz", onchange: attempt(async () => { await post("memo", { id: x.id, text: t.value }); }) });
+      li.append(h("details", { open: !!x.memo }, h("summary", {}, "Notiz"), t));
+    }
     return li;
   }));
+  filterPast();
 }
 const TABS = [...document.querySelectorAll("[role=tab]")];
 function openTab(t) {
@@ -1661,9 +1795,15 @@ async function drawPlaces() {
   for (const id of ["sk-pairs", "sk-news", "sk-versions"]) $(id).disabled = !places.length || !$("sk-busy").hidden;
   if (!$("sk-lang").options.length) $("sk-lang").replaceChildren(...conf.langs.map(([c, n]) => h("option", { value: c, selected: c === lang.de }, n)));
 }
-async function stock(what, done, running) {
+$("sk-advice").addEventListener("change", () => { const kind = $("sk-advice").value; $("sk-advice").value = ""; if (kind) stock("advice", stockLines, false, { kind }); });
+const stockLines = r => {
+  const hide = x => r.kind === "missing" && x.path ? h("span", { className: "row" }, ...[["done", "Erledigt"], ["no", "Will ich nicht"]].map(([s, t]) => h("button", { type: "button", className: "quiet", onclick: attempt(async e => { const li = e.currentTarget.closest("li"); await post("stock_hide", { path: x.path, state: s }); li.remove(); }) }, t))) : null;
+  $("sk-result").replaceChildren(r.kind === "missing" && r.lines.some(x => x.path) ? h("p", {}, `${r.lines.length} Filme. Ausgeblendetes findest du über die Suche unten wieder.`) : "",
+    h("ul", { className: "lines" }, ...r.lines.map(x => h("li", {}, x.text, x.path && r.kind === "missing" ? h("div", { className: "soft" }, x.path) : null, hide(x)))));
+};
+async function stock(what, done, running, extra = {}) {
   $("sk-error").textContent = ""; $("sk-text").textContent = "Startet …"; for (const id of ["sk-read", "sk-pairs", "sk-news", "sk-versions"]) $(id).disabled = true; $("sk-all").hidden = true; $("sk-busy").hidden = $("sk-stop").hidden = false;
-  try { done(await (running ? follow($("sk-bar"), $("sk-text")) : side("stock", { what, folder: $(what === "imdb" ? "sk-imdb" : "sk-folder").value, lang: $("sk-lang").value, eye: $("sk-eye").checked }, $("sk-bar"), $("sk-text")))); }
+  try { done(await (running ? follow($("sk-bar"), $("sk-text")) : side("stock", { what, folder: $(what === "imdb" ? "sk-imdb" : "sk-folder").value, lang: $("sk-lang").value, eye: $("sk-eye").checked, ...extra }, $("sk-bar"), $("sk-text")))); }
   catch (e) { $("sk-error").textContent = e.message; }
   $("sk-read").disabled = false; $("sk-busy").hidden = $("sk-stop").hidden = true;
   await drawPlaces().catch(() => {});
@@ -1763,6 +1903,8 @@ function watchJobs(s) {
 }
 // Rechenzeit
 const sendHours = attempt(async () => { await post("hours", { on: $("hours").checked, from: $("hours-from").value, to: $("hours-to").value }); await poll(); });
+$("spot").addEventListener("change", attempt(() => post("spot", { on: $("spot").checked })));
+$("limit").addEventListener("change", attempt(() => post("limit", { hours: $("limit").value })));
 for (const id of ["hours", "hours-from", "hours-to"]) $(id).addEventListener("change", () => { if (id === "hours" || $("hours").checked) sendHours(); });
 $("notify").checked = wantsNote();
 $("notify").addEventListener("change", async e => {
@@ -1834,6 +1976,7 @@ async function refresh() {
   // nur geänderte Aufträge neu zeichnen, damit Fokus und aufgeklappte Hinweise bleiben
   const ul = $("jobs"), old = new Map([...ul.children].map(e => [e.dataset.id, e]));
   for (const j of now) {
+    j.ends = s.ends[j.id];
     const id = String(j.id), sig = JSON.stringify(j), e = old.get(id);
     old.delete(id);
     if (e && sigs.get(id) === sig) continue;
@@ -1844,6 +1987,10 @@ async function refresh() {
     else if (e) e.replaceWith(n); else ul.append(n);
   }
   for (const [id, e] of old) { e.remove(); sigs.delete(id); }
+  now.forEach(j => { const e = [...ul.children].find(x => x.dataset.id === String(j.id)); if (e && ul.children[now.indexOf(j)] !== e && !dragging) ul.insertBefore(e, ul.children[now.indexOf(j)]); });
+  const waiting = now.filter(j => ["wartet", "gemerkt"].includes(j.status)), names = Object.keys(conf.profiles || {});
+  $("all-profile").hidden = waiting.length < 2 || !names.length;
+  if (!$("all-profile").hidden && $("use-profile").options.length !== names.length + 1) $("use-profile").replaceChildren(h("option", { value: "" }, "wählen …"), ...names.map(n => h("option", { value: n }, n)));
   $("start").textContent = s.busy ? "In die Warteschlange" : "Tonspur anpassen";
   drawAttention(s.pending);
 }
@@ -1874,6 +2021,8 @@ $("quit").addEventListener("click", attempt(async () => {
   drawKeys();
   if (conf.problem) banner(conf.problem);
   setupRules();
+  $("limit").value = conf.limit || 0; $("spot").checked = !!conf.spot;
+  if (conf.spot_bad?.length) banner("Bei der letzten Stichprobe fiel auf: " + conf.spot_bad.join(" "));
   if (conf.hours) { $("hours").checked = true; [$("hours-from").value, $("hours-to").value] = conf.hours; }
   drawServer();
   drawLanes();

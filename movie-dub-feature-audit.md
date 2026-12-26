@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 13 | 0 | 3 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (114) | 53 | 16 | 45 | – |
+| Teil M, als Nächstes (115) | 97 | 5 | 13 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 61 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
+Bis auf 18 Punkte in Teil M ist der Katalog abgearbeitet (25.12.2026). Was weitergeht:
 
 1. **Satzliste zum Nachbessern** (Teil M), vor allem für Filme aus anderen Aufnahmen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -458,75 +458,76 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Vorschau nur aus den geänderten Stellen, am Stück | Implementiert | web/app.js playAll | Nach der letzten Antwort in der Kontrolle | – |
 | Vor- und Abspannlied einmal je Staffel erkennen und für alle Folgen übernehmen | Implementiert | store.py season_choices; pipeline.py; Test: tests/test_nacharbeit.py | Übernimmt die eigene Antwort zu Filmanfang und -ende aus der letzten Folge | – |
 | Zwei Fassungen desselben fertigen Films im Dub Doctor nebeneinander | Implementiert | web/app.js drawDoctor; --doctor --against | Noten nebeneinander, beide Male voll geprüft | – |
-| „Lied“-Knopf: eine ganze Liedstelle auf einmal bestätigen | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| „Lied“-Knopf: eine ganze Liedstelle auf einmal bestätigen | Implementiert | control.py shared | Nicht nötig: Lieder werden erkannt, dort wird gar nicht mehr gefragt | – |
 | Gesprochenen Text im fertigen Film suchen und zur Stelle springen | Teilweise | transcript.py; cli.py --find-text | Suche über Ordner gibt es, der Sprung zur Stelle fehlt | mittel |
 | Vor dem Start warnen, wenn der Platz auf dem Ziel nicht reicht | Implementiert | pipeline.py; stock.py night | – | – |
 | Eingesetzten Originalsatz in der Lautstärke an die Umgebung angleichen | Implementiert | edits.py; webapp.py edit levels | Als Knopf in der Kontrolle | – |
 | Falsch erkannte Buchstaben umgewandelter Untertitel neben dem Bild korrigieren | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
 | Gemessenes Tempo beim Begradigen als Kurve zeigen | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Anzeigen, bei welchen fertigen Filmen sich Neurechnen lohnt | Teilweise | golden.py | --golden rechnet nach und vergleicht, eine Vorauswahl fehlt | mittel |
-| Stellen in der Kontrolle nach Wichtigkeit sortieren | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Tastenkürzel in der Kontrolle | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Warnen, wenn eine Quelle schlechter klingt als eine andere Fassung im Filmbestand | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Anzeigen, bei welchen fertigen Filmen sich Neurechnen lohnt | Implementiert | advice.py again; --stock-advice again; Test: tests/test_bestand.py Auswerten | Unter 80 Punkten und älter als die jetzige Zuordnung | – |
+| Stellen in der Kontrolle nach Wichtigkeit sortieren | Implementiert | web/app.js upcoming; webapp.py _review_view; Test: tests/test_nacharbeit.py Kontrolle | Schalter „Wichtiges zuerst“ | – |
+| Tastenkürzel in der Kontrolle | Implementiert | web/app.js hearing | Leertaste, 1 bis 3, Pfeile, S | – |
+| Warnen, wenn eine Quelle schlechter klingt als eine andere Fassung im Filmbestand | Implementiert | advice.py better; Test: tests/test_bestand.py Auswerten | Vor dem Start, wenn im Bestand eine deutlich bessere Fassung liegt (ab 8 Punkten) | – |
 | Zusammenfassung nach jedem Nachtlauf | Implementiert | stock.py night | Als HTML-Seite im Zielordner | – |
-| Eigene Notizen zu einem Film | Teilweise | issues.py | Notizen gibt es je Befund, nicht je Film | mittel |
-| In der Kontrolle zwischen Original und Synchronfassung umschalten | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Eigene Notizen zu einem Film | Implementiert | issues.py memo; --note; Test: tests/test_verlauf.py Regal | – | – |
+| In der Kontrolle zwischen Original und Synchronfassung umschalten | Implementiert | webapp.py sound; Test: tests/test_nacharbeit.py Kontrolle | – | – |
 | Fertige Datei gleich in den Filmordner einsortieren | Implementiert | pipeline.py film_folder | Ordner „Titel (Jahr)“ im Zielordner | – |
 | Serien: übrige Folgen mit denselben Einstellungen rechnen | Implementiert | library.py pair; webapp.py pairs_add | Ganze Ordner auf einmal | – |
 | Probelauf mit zwei Einstellungen zum Vergleichen | Nicht implementiert | clip.py kann einen Probelauf | Von einem Nutzer gewünscht | mittel |
-| Übersicht je Serie: fehlende und schwache Folgen | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Erinnern, wenn zu einem Film mit Lücken eine zweite Fassung auftaucht | Teilweise | stock.py news | Meldet neue Paare, nicht zweite Fassungen | mittel |
+| Übersicht je Serie: fehlende und schwache Folgen | Implementiert | advice.py series; --stock-advice series; Test: tests/test_bestand.py Auswerten | Folgen werden am Namen erkannt | – |
+| Erinnern, wenn zu einem Film mit Lücken eine zweite Fassung auftaucht | Implementiert | advice.py second; --stock-advice second; Test: tests/test_bestand.py Auswerten | Auf Abruf unter „Auswerten“ | – |
 | Lautstärke über alle Folgen einer Staffel angleichen | Teilweise | --boost lufs-23 | Feste Lautheit je Folge, Ausreißer nennt --doctor-folder | mittel |
-| Zu jeder Stelle sagen, wie sicher sich DubSplice ist | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Verschobene Filme im Verlauf wiederfinden | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Vorschaubild beim Überfahren der Zeitleiste | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Zu jeder Stelle sagen, wie sicher sich DubSplice ist | Implementiert | webapp.py _review_view; Test: tests/test_nacharbeit.py Kontrolle | In Worten, mit Grund | – |
+| Verschobene Filme im Verlauf wiederfinden | Implementiert | shelf.py relocate; --find-moved; Test: tests/test_verlauf.py Regal | Gleicher Name und gleiche Größe, bei älteren Einträgen gleiche Länge | – |
+| Vorschaubild beim Überfahren der Zeitleiste | Implementiert | web/app.js cutLane | Nur mit der Maus | – |
 | Zwei deutsche Tonquellen je Szene vergleichen, die bessere nehmen | Implementiert | versions.py; jobs.py de2_better | – | – |
-| Hinweisen, wenn eine Quelldatei seit dem letzten Rechnen verändert wurde | Teilweise | project.py load_project | Beim Laden eines Projekts | mittel |
-| Nach dem Schreiben die kritischsten Stellen am Stück anhören | Teilweise | web/app.js tour | Rundgang im Dub Doctor | mittel |
-| Warteschlange per Ziehen umsortieren | Teilweise | webapp.py shift | Mit Knöpfen, nicht durch Ziehen | mittel |
+| Hinweisen, wenn eine Quelldatei seit dem letzten Rechnen verändert wurde | Implementiert | shelf.py changed; Test: tests/test_verlauf.py Regal | Im Verlauf und vor dem Start | – |
+| Nach dem Schreiben die kritischsten Stellen am Stück anhören | Implementiert | web/app.js tour | Der Dub Doctor prüft jeden fertigen Film und spielt die offenen Stellen im Rundgang nacheinander | – |
+| Warteschlange per Ziehen umsortieren | Implementiert | webapp.py shift; web/app.js movable; Test: tests/test_verlauf.py Schlange | Die Knöpfe bleiben | – |
 | Kapitelnamen in der Kontrolle vergeben | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
 | Offene Kontrolle beiseitelegen, während der nächste Film rechnet | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Liste der eigenen Änderungen, jede einzeln zurücknehmbar | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Hörprobe mit Original links und Synchronfassung rechts | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Liste der eigenen Änderungen, jede einzeln zurücknehmbar | Implementiert | webapp.py _mine, drop_edit; Test: tests/test_nacharbeit.py Kontrolle | – | – |
+| Hörprobe mit Original links und Synchronfassung rechts | Implementiert | webapp.py _side_by_side; Test: tests/test_nacharbeit.py Kontrolle | – | – |
 | Übersetzte Schilder im Bild als Forced-Untertitel vorschlagen | Teilweise | texts.py; cutreport.py | Findet abweichende Schrift, macht daraus keine Untertitel | mittel |
 | Fertigen Film mit neuer Referenz und denselben Entscheidungen aufbauen | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Geschätzte Fertig-Uhrzeit für die Warteschlange | Nicht implementiert | store.py pace | Von einem Nutzer gewünscht | mittel |
-| Hörproben mit Untertiteln beider Sprachen | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Warnen, wenn die Referenz gekürzt ist und eine längere Fassung im Filmbestand liegt | Nicht implementiert | stock.py versions | Von einem Nutzer gewünscht | mittel |
+| Geschätzte Fertig-Uhrzeit für die Warteschlange | Implementiert | webapp.py _ends; store.py pace; Test: tests/test_verlauf.py Schlange | Aus den letzten Aufträgen, nicht solange etwas auf eine Antwort wartet | – |
+| Hörproben mit Untertiteln beider Sprachen | Implementiert | webapp.py lines; web/app.js hearing | Als Text unter den Knöpfen, nicht im Bild | – |
+| Warnen, wenn die Referenz gekürzt ist und eine längere Fassung im Filmbestand liegt | Implementiert | advice.py better; Test: tests/test_bestand.py Auswerten | Vor dem Start | – |
 | Einstellungen und Verlauf auf einen anderen Rechner übertragen | Implementiert | archive.py backup; cli.py --backup, --restore-backup | – | – |
-| Gleichartige Stellen mit einer Antwort erledigen | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Festhalten, mit welcher Programmfassung ein Film entstand | Teilweise | manifest.py tools | Nur im Manifest | mittel |
-| Lesezeichen in der Kontrolle | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Gleichartige Stellen mit einer Antwort erledigen | Implementiert | web/app.js alike | – | – |
+| Festhalten, mit welcher Programmfassung ein Film entstand | Implementiert | store.py add_history | Im Verlauf bei jedem neuen Film | – |
+| Lesezeichen in der Kontrolle | Implementiert | web/app.js changesOf | In der Zeitleiste setzen | – |
 | Dub Doctor für mehrere Filme, nach Note sortiert | Implementiert | doctor.py many; cli.py --doctor-folder; Browser: Sammlung | – | – |
-| Abspielgeschwindigkeit beim Anhören | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Abspielgeschwindigkeit beim Anhören | Implementiert | web/app.js hearing | 0,75- bis doppelt | – |
 | Meldung aufs Handy, wenn ein Film fertig ist oder wartet | Teilweise | library.py webhook | Nur an eine eigene Adresse, nur bei fertigen Filmen | mittel |
-| Ton um einen Schnitt in Schleife | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Verlauf nach Titel, Note oder Datum filtern | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Zeigen, welche fertigen Filme eine Quelldatei noch brauchen | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Stelle bildweise früher oder später schieben | Teilweise | web/app.js fillAnchor | In Zehntelsekunden | mittel |
-| Vor ungewöhnlichen Einstellungen warnen | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Ton um einen Schnitt in Schleife | Implementiert | web/app.js hearing | – | – |
+| Verlauf nach Titel, Note oder Datum filtern | Implementiert | web/app.js filterPast; --history | Suche auch in Quellen und Notizen | – |
+| Zeigen, welche fertigen Filme eine Quelldatei noch brauchen | Implementiert | shelf.py needed_by; --needed-by; Test: tests/test_verlauf.py Regal | Im Browser über die Suche im Verlauf nach dem Namen der Quelle | – |
+| Stelle bildweise früher oder später schieben | Implementiert | web/app.js fillAnchor | Beim Zuordnen von Hand | – |
+| Vor ungewöhnlichen Einstellungen warnen | Implementiert | shelf.py odd; Test: tests/test_verlauf.py Regal | Eine Rückfrage vor dem Start, nur wenn etwas auffällt | – |
 | Vorher-Nachher-Beispiel als kurzen Clip | Teilweise | handoff.py | Ausschnitte nur im Paket zum Weitergeben | mittel |
-| Stelle als unsicher markieren und am Schluss noch einmal sehen | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Stelle als unsicher markieren und am Schluss noch einmal sehen | Implementiert | web/app.js upcoming | „Später“, kommt am Schluss noch einmal | – |
 | Mehrere Sprachen in einem Durchgang anpassen | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
 | Zusammenfassung in einfachen Worten oben im Bericht | Implementiert | diagnose.py; report.py | – | – |
-| Wellenformen von Original und Synchronfassung übereinander | Teilweise | web/app.js trimmer | Beim Verschieben eines Schnitts | mittel |
-| Auftrag nach einer Höchstdauer anhalten | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Fertigen Film samt Bericht und Projekt verschieben | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Zwei mögliche Schnittpunkte gegeneinander hören | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Wellenformen von Original und Synchronfassung übereinander | Implementiert | web/app.js timeline | In der Zeitleiste, beliebig vergrößert | – |
+| Auftrag nach einer Höchstdauer anhalten | Implementiert | webapp.py _guard; Test: tests/test_verlauf.py Schlange | Unter „Programm“. Pausen und Rückfragen zählen nicht mit | – |
+| Fertigen Film samt Bericht und Projekt verschieben | Implementiert | shelf.py move; --move-film; Test: tests/test_verlauf.py Regal | Überschreibt nichts, bei einem Fehler bleibt alles am alten Platz | – |
+| Zwei mögliche Schnittpunkte gegeneinander hören | Implementiert | web/app.js trimmer; webapp.py sound | Vorschlag und eigene Lage | – |
 | Tonfehler einer Quelle vor dem Rechnen zeigen | Implementiert | quality.py; webapp.py rate | Tonspuren bewerten | – |
 | Zwischendateien mit Größe zum Aufräumen anbieten | Implementiert | cache.py; webapp.py cache_clear | – | – |
-| Beide Bilder nebeneinander laufen lassen | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| An frühere Aufträge mit denselben Dateien erinnern | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Beide Bilder nebeneinander laufen lassen | Implementiert | webapp.py both; Test: tests/test_nacharbeit.py Kontrolle | Sechs Sekunden mit dem neuen Ton | – |
+| An frühere Aufträge mit denselben Dateien erinnern | Implementiert | shelf.py earlier, odd; Test: tests/test_verlauf.py Regal | – | – |
 | Bericht auf Englisch | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Untertitel der Referenz zur Stelle einblenden | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Untertitel der Referenz zur Stelle einblenden | Implementiert | webapp.py lines | Zusammen mit der Mitschrift | – |
 | Zu leise oder zu laute Quelle schon bei der Auswahl kennzeichnen | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Ein Profil für mehrere wartende Aufträge | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Gesprochenen Text beider Fassungen je Stelle zeigen | Teilweise | web/app.js sentences | In der Satzliste, nicht an der Stelle | mittel |
-| Filmbestand: Filme ohne deutsche Tonspur auflisten | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Fertige Filme regelmäßig auf Dateischäden prüfen | Teilweise | archive.py inspect | Auf Knopfdruck, nicht von selbst | mittel |
-| Nach dem Anhören von selbst zur nächsten Stelle | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Ein Profil für mehrere wartende Aufträge | Implementiert | webapp.py use_profile; Test: tests/test_verlauf.py Schlange | – | – |
+| Gesprochenen Text beider Fassungen je Stelle zeigen | Implementiert | webapp.py lines | Mit Spracherkennung, auf Knopfdruck | – |
+| Filmbestand: Filme ohne deutsche Tonspur auflisten | Implementiert | advice.py missing; --stock-advice missing; Test: tests/test_bestand.py Auswerten | Für jede Sprache | – |
+| Fertige Filme regelmäßig auf Dateischäden prüfen | Implementiert | advice.py spot_check; --spot-check; Test: tests/test_bestand.py Auswerten | Einmal am Tag drei Filme, abgeschaltet, bis man es einschaltet | – |
+| Nach dem Anhören von selbst zur nächsten Stelle | Implementiert | web/app.js listen | Abschaltbar, antwortet nicht von selbst | – |
 | Eigene Schwellen für die Noten des Dub Doctors | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
-| Filme im Filmbestand als erledigt oder unerwünscht ausblenden | Nicht implementiert | – | Von einem Nutzer gewünscht | mittel |
+| Filme im Filmbestand als erledigt oder unerwünscht ausblenden | Implementiert | advice.py hide; --stock-hide; Test: tests/test_bestand.py Auswerten | – | – |
+| Profile nebeneinander zeigen: Was ist wo hinterlegt? | Implementiert | web/app.js drawMatrix; cli.py --profiles | Mit dem heutigen Stand der Seite als Vergleich, anwenden mit einem Klick | – |
 
 ## Teil B: Bisheriger Katalog
 

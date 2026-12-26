@@ -113,5 +113,66 @@ class Nachher(Fall):
         self.assertLess(same(30.5), 0.6)
 
 
+class Kontrolle(Fall):
+    def queue(self, **frames):
+        t = np.arange(100 * 8000) / 8000
+        E, G = (np.sin(2 * np.pi * f * t).astype(np.float32) * 0.5 for f in (300, 500))
+
+        class Hold:
+            sound, voices = (E, G), None
+
+            def __call__(self, segs):
+                pass
+        q = WA.Queue()
+        res = dict(E_dur=100.0, G_dur=100.0, plan=[], dialog=[dict(a=5.0, b=7.0, lag=1.0, sure=True)], silent=[(40.0, 48.0), (60.0, 61.0)])
+        q.review = dict(segs=[dict(src="de", a=0.0, b=50.0, d=0.0), dict(src="en", a=50.0, b=100.0)], res=res, control=Hold(), frames=dict(en_video="x", **frames), checks=[], rn="Englisch", an="Deutsch",
+                        job=job("a", "b", self.dir), rebuild=lambda *a: None, _dir=self.dir)
+        return q
+
+    @staticmethod
+    def tones(wav):
+        """Stärkste Frequenz je Kanal"""
+        import io
+        import wave
+        with wave.open(io.BytesIO(wav)) as f:
+            x, sr = np.frombuffer(f.readframes(f.getnframes()), "<i2").reshape(-1, f.getnchannels()), f.getframerate()
+        return [round(float(np.abs(np.fft.rfft(c.astype(float))).argmax()) * sr / len(c), -2) for c in x.T]
+
+    def test_quelle_beim_anhoeren(self):
+        """Wie es wird, eine Fassung allein oder Original links und neue Spur rechts"""
+        q = self.queue()
+        self.assertEqual([self.tones(q.sound(20, w)) for w in ("new", "ref", "adj", "both")], [[500.0], [300.0], [500.0], [300.0, 500.0]])
+        self.assertEqual(self.tones(q.sound(80)), [300.0])
+
+    def test_gewicht_und_sicherheit(self):
+        s = {x["t"]: x for x in WA.Queue._review_view(self.queue().review)["spots"]}
+        self.assertGreater(s[44.0]["w"], s[60.5]["w"])
+        self.assertIn("8 s lang", s[44.0]["sure"])
+        self.assertIn("Unsicher", s[60.5]["sure"])
+        self.assertIn("Ziemlich sicher", s[6.0]["sure"])
+
+    def test_aenderungen_einzeln_zuruecknehmen(self):
+        q = self.queue()
+        q.edit(dict(what="src", src="en", a=10, b=12))
+        v = q.edit(dict(what="gain", a=20, b=30, db=-3))
+        self.assertEqual([x["text"] for x in v["mine"]], ["0:00:10 bis 0:00:12: Englisch", "0:00:20 bis 0:00:30: 3 dB leiser"])
+        v = q.drop_edit("e0")                                       # die erste geht, die zweite bleibt
+        self.assertEqual([x["text"] for x in v["mine"]], ["0:00:20 bis 0:00:30: 3 dB leiser"])
+        self.assertEqual({s["src"] for s in v["pieces"] if s["b"] <= 50}, {"de"})
+        self.assertEqual(len(q.undo()["mine"]), 2)
+        self.assertRaises(WA.Problem, q.drop_edit, "e7")
+
+    def test_beide_bilder(self):
+        for n, c in (("a.mkv", "red"), ("b.mkv", "blue")):
+            ffmpeg("-f", "lavfi", "-i", f"color={c}:s=320x240:r=25:d=20", "-c:v", "libx264", "-preset", "ultrafast", self.path(n))
+        q = self.queue(de_video=self.path("b.mkv"))
+        q.review["frames"].update(en_video=self.path("a.mkv"))
+        with open(self.path("x.mp4"), "wb") as f:
+            f.write(q.both(10))
+        i = ff.probe(self.path("x.mp4"))
+        self.assertEqual((i["video"][0]["width"], i["video"][0]["height"], len(i["audio"])), (960, 360, 1))
+        self.assertAlmostEqual(i["duration"], 6, delta=0.2)
+
+
 if __name__ == "__main__":
     main()

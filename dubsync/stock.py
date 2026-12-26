@@ -320,7 +320,9 @@ def search(words=""):
     ws = words.lower().split()
     with _open() as c:
         fs = _films(c)
-    out = [dict(path=x["path"], text=line(x), here=os.path.exists(x["path"])) for x in fs]
+    from . import advice
+    off, state = advice.hidden(), dict(done="erledigt", no="unerwünscht")
+    out = [dict(path=x["path"], text=line(x) + (f" ({state[off[x['sign']]]})" if x["sign"] in off else ""), off=x["sign"] in off, here=os.path.exists(x["path"])) for x in fs]
     return [x for x in out if all(w in (x["text"] + " " + x["path"]).lower() for w in ws)]
 
 
@@ -477,8 +479,10 @@ def _unique(fs):
 def pairs(lang="de", say=lambda f, t: None, eye=False):
     """Welche Dateien ergeben zusammen einen Film mit der Sprache lang und dem Originalton?
     Rückgabe: [dict(name, ref, adj, ref_text, adj_text, fit, sure, how, tempo, done, here, more)], das Sicherste zuerst."""
+    from . import advice
+    off = advice.hidden()
     with _open() as c:
-        fs = _unique(_films(c, True))
+        fs = [x for x in _unique(_films(c, True)) if x["sign"] not in off]
         dub = [x for x in fs if lang in x["langs"]]
         rest = [x for x in fs if lang not in x["langs"] and x["langs"]]
         both = [x for x in dub if len(x["langs"]) > 1]

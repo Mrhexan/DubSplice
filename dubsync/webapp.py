@@ -5,6 +5,7 @@ Kopfteil „X-DubSync“. Er steht in der Startadresse hinter dem „#“ – di
 Webseiten können DubSplice deshalb nicht bedienen. Zusätzlich wird der Host geprüft (gegen DNS-Tricks)."""
 import dataclasses
 import hmac
+import io
 import json
 import os
 import re
@@ -25,7 +26,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, gapsubs as GS, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, ocr as OC, output as O, parts as PA, quality as QL, release as RL, refill as RF, repair as RP, restore as RS, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, ff, gapsubs as GS, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, ocr as OC, output as O, parts as PA, quality as QL, release as RL, refill as RF, repair as RP, restore as RS, shelf as SH, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .pipeline import Job, _bw_find, check_pair, default_name, guess_tv, render_at, run_job, safe_name
@@ -333,6 +334,7 @@ class Queue:
         self.sample = None          # zuletzt gerechnete Hörprobe „auffrischen“: (Schlüssel, {vorher, nachher})
         self.sample_lock = threading.Lock()
         self.hours = _hours(_read_json(_data_file("browser_einstellungen.json")).get("hours"))
+        self.limit = float(_read_json(_data_file("browser_einstellungen.json")).get("limit") or 0)
         self.alarm = None
         self.watch = ST.load_watch()
         self._watch_start()
@@ -361,9 +363,27 @@ class Queue:
     def state(self, since=0):
         with self.lock:
             p = self.pending
-            return dict(jobs=[self._view(j) for j in self.jobs], busy=self.busy(), paused=ff.CANCEL.paused, watch=self.watch_view(), hours=self.hours, resting=not self.in_hours(),
+            return dict(jobs=[self._view(j) for j in self.jobs], ends=self._ends(), busy=self.busy(), paused=ff.CANCEL.paused, watch=self.watch_view(), hours=self.hours, resting=not self.in_hours(),
                         pending={k: v for k, v in p.items() if not k.startswith("_")} if p else None,
                         log=[t for n, t in self.log if n > since], log_no=self.n_log)
+
+    def _ends(self):
+        """Geschätzte Fertig-Zeit der laufenden und wartenden Aufträge: {Nummer: Unixzeit}. Nur mit Erfahrung und solange nichts auf den Benutzer wartet."""
+        pace, t, out = ST.pace(), time.time(), {}
+        if not pace or self.pending or ff.CANCEL.paused or self.hours:
+            return out
+        for j in self.jobs:
+            if j["status"] == "läuft":
+                e = (j["progress"] or {}).get("eta_total")
+                if e is None:
+                    return {}
+                t += e
+            elif j["status"] == "wartet":
+                t += pace * j.get("_dur", 5400)
+            else:
+                continue
+            out[j["id"]] = round(t / 60) * 60
+        return out
 
     @staticmethod
     def _view(j):
@@ -391,6 +411,10 @@ class Queue:
             if self.side and self.side["running"]:
                 raise Problem(f"Es läuft noch etwas anderes ({self.side['what']}). Bitte warte, bis es fertig ist.")
             j = self._entry(job, "wartet")
+            try:
+                j["_dur"] = ff.probe(job.en_path)["duration"]
+            except (RuntimeError, OSError, ValueError):
+                pass
             target = os.path.normcase(os.path.join(job.out_dir, j["name"]))
             for o in self.jobs:
                 if o["status"] in ("wartet", "läuft", "gemerkt") and \
@@ -440,8 +464,83 @@ class Queue:
             self.jobs.remove(j)
         self._keep()
 
-    def shift(self, jid, by):
-        """Wartenden Auftrag in der Reihenfolge nach vorn (-1) oder hinten (+1) schieben."""
+    def use_profile(self, name):
+        """Ein Profil auf alle wartenden Aufträge anwenden. Dateien, Sprachen, Name und Zielordner bleiben."""
+        p = ST.offers().get(str(name or ""))
+        if p is None:
+            raise Problem("Dieses Profil gibt es nicht.")
+        n = 0
+        with self.lock:
+            for j in self.jobs:
+                if j["status"] in ("wartet", "gemerkt"):
+                    j["_job"] = dataclasses.replace(j["_job"], **{k: v for k, v in p.items() if hasattr(j["_job"], k) and k not in ("ref_lang", "adj_lang", "release")})
+                    n += 1
+        self._keep()
+        return dict(n=n)
+
+    def set_limit(self, q):
+        """Höchstdauer je Auftrag in Stunden, 0 schaltet sie ab. Wartezeit auf den Benutzer und Pausen zählen nicht."""
+        self.limit = _number(q.get("hours") or 0, 0, 48)
+        d = _read_json(_data_file("browser_einstellungen.json"))
+        _write_json(_data_file("browser_einstellungen.json"), dict(d, limit=self.limit))
+
+    def set_spot(self, q):
+        """Fertige Filme einmal am Tag stichprobenartig prüfen, wenn nichts anderes läuft"""
+        p = _data_file("browser_einstellungen.json")
+        _write_json(p, dict(_read_json(p), spot=bool(q.get("on"))))
+
+    def spot_due(self, now=None):
+        """Ist die tägliche Stichprobe fällig? Startet sie. Nur wenn DubSplice gerade nichts zu tun hat."""
+        p, now = _data_file("browser_einstellungen.json"), now or time.time()
+        d = _read_json(p)
+        if not d.get("spot") or now - float(d.get("spot_last") or 0) < 86400 or self.busy() or self.side and self.side["running"] or any(j["status"] == "wartet" for j in self.jobs):
+            return False
+        _write_json(p, dict(d, spot_last=now))
+
+        def run(P):
+            got = AD.spot_check(3, P)
+            bad = [f"{os.path.basename(x['path'])}: {x['bad']}" for x in got if x["bad"]]
+            _write_json(p, dict(_read_json(p), spot_bad=bad))
+            for t in bad:
+                self.say("Stichprobe: " + t)
+            return dict(kind="check", lines=[dict(text=f"{os.path.basename(x['path'])}: {x['bad'] or 'in Ordnung'}") for x in got])
+        self._side_start("Stichprobe", run)
+        return True
+
+    def spot_watch(self, every=600):
+        while not self.closing:
+            time.sleep(every)
+            try:
+                self.spot_due()
+            except Problem:
+                pass                        # gerade beschäftigt, beim nächsten Mal wieder
+
+    def _guard(self, j, stop, every=5.0):
+        """Notbremse: zählt nur, was wirklich gerechnet wird"""
+        used, last = 0.0, time.time()
+        while not stop.wait(every):
+            now = time.time()
+            if not self.pending and not ff.CANCEL.paused:
+                used += now - last
+            last = now
+            if self.limit and used > self.limit * 3600:
+                self.say("Angehalten: Der Auftrag rechnet länger als die eingestellte Höchstdauer.")
+                j["_late"] = True
+                ff.CANCEL.set()
+                return
+
+    def shift(self, jid, by, before=None):
+        """Wartenden Auftrag nach vorn (-1) oder hinten (+1) schieben, oder vor den Auftrag before setzen (-1: ans Ende)."""
+        if before is not None:
+            with self.lock:
+                j = self.get(jid)
+                if j["status"] not in ("wartet", "gemerkt"):
+                    raise Problem("Nur wartende Aufträge lassen sich verschieben.")
+                k = next((o for o in self.jobs if o["id"] == before and o["status"] in ("wartet", "gemerkt")), None)
+                if k is not j:
+                    self.jobs.remove(j)
+                    self.jobs.insert(self.jobs.index(k) if k else len(self.jobs), j)
+            return self._keep()
         with self.lock:
             w = [j for j in self.jobs if j["status"] in ("wartet", "gemerkt")]
             j = self.get(jid)
@@ -805,6 +904,13 @@ class Queue:
             with open(p, "rb") as f:
                 return f.read()
 
+    def history_find(self, q):
+        """Verschobene Filme aus dem Verlauf in einem Ordner wiederfinden."""
+        d = os.path.abspath(os.path.expanduser(str(q.get("folder") or "")))
+        if not q.get("folder") or not os.path.isdir(d):
+            raise Problem("Wähle den Ordner, in dem die Filme jetzt liegen.")
+        self._side_start("Filme wiederfinden", lambda P: dict(found=[dict(name=n, folder=f) for n, f in SH.relocate(d, P)]))
+
     def refill(self, q):
         """Im zuletzt geprüften Film an diesen Stellen den Originalton nehmen und ihn neu schreiben."""
         r = self._checked()
@@ -892,6 +998,11 @@ class Queue:
             return self._side_start("Filmbestand", titles)
         if what == "versions":
             return self._side_start("Filmbestand", lambda P: dict(versions=SO.versions(P)))
+        if what == "advice":
+            kind = str(q.get("kind") or "")
+            if kind not in ("missing", "series", "second", "again", "check") or lang not in TR.BY_CODE:
+                raise Problem("Diese Auswertung gibt es nicht.")
+            return self._side_start("Auswertung", lambda P: dict(kind=kind, lines=AD.lines(kind, lang, P)[:500]))
         if what not in ("pairs", "news") or lang not in TR.BY_CODE:
             raise Problem("Das gibt es nicht.")
         if what == "news":
@@ -1034,7 +1145,8 @@ class Queue:
         def progress(d):
             with self.lock:
                 j["progress"] = d
-        upd = {}
+        upd, stop = {}, threading.Event()
+        threading.Thread(target=self._guard, args=(j, stop), daemon=True).start()
         try:
             j["_job"]._season = ST.season_ratio(j["_job"])
             r = run_job(j["_job"], self.say, progress, ask=lambda q: self._wait(kind="ask", job=j["id"], text=q),
@@ -1057,7 +1169,7 @@ class Queue:
                 ST.tell_servers(r["output"], col, why, time.time() - j["_started"], self.say)
         except ff.Cancelled:
             self.say("Abgebrochen.")
-            upd = dict(status="abgebrochen")
+            upd = dict(status="abgebrochen", late=bool(j.pop("_late", False)))
         except Exception as e:      # noqa: BLE001 – jeder Fehler gehört zum Auftrag, die Warteschlange läuft weiter
             self.say(f"FEHLER: {e}\n{traceback.format_exc()}")
             why = DG.explain(str(e))
@@ -1069,6 +1181,7 @@ class Queue:
             else:
                 upd = dict(status="Fehler", why=why, error=ff.anon(str(e)).strip()[:1500])
         finally:
+            stop.set()
             with self.lock:
                 self.review = self.pending = None
                 j.update(upd, progress=None)
@@ -1092,14 +1205,16 @@ class Queue:
     def _review_view(d):
         segs, spots = d["segs"], []
         for x in d["res"].get("dialog") or []:
-            spots.append(dict(t=round((x["a"] + x["b"]) / 2, 1), why=CT.text(x, d["an"]) + "."))
+            spots.append(dict(t=round((x["a"] + x["b"]) / 2, 1), why=CT.text(x, d["an"]) + ".", w=40 + 10 * min(3, abs(x["lag"])) + 20 * bool(x["sure"] or x.get("meant")),
+                              sure="Ziemlich sicher: Geräusche oder Bedeutung bestätigen es." if x["sure"] or x.get("meant") else "Unsicher: Es spricht nur der Sprechrhythmus dafür."))
         for a, b in d["res"].get("silent") or []:
-            spots.append(dict(t=round((a + b) / 2, 1), why="Im Original wird hier gesprochen, in der neuen Spur nicht."))
+            spots.append(dict(t=round((a + b) / 2, 1), why="Im Original wird hier gesprochen, in der neuen Spur nicht.", w=20 + 5 * min(12, b - a),
+                              sure=f"Ziemlich sicher: Das Original spricht dort {b - a:.0f} s lang." if b - a >= 4 else "Unsicher: Es geht nur um einen kurzen Satz oder Ausruf."))
         for t in d["res"].get("chopped") or []:
-            spots.append(dict(t=round(t, 1), why="Am Schnitt wird gerade gesprochen, ein Wort kann abgeschnitten sein."))
+            spots.append(dict(t=round(t, 1), why="Am Schnitt wird gerade gesprochen, ein Wort kann abgeschnitten sein.", w=25, sure="Unsicher: Oft ist nichts zu hören."))
         for x in d["res"].get("why") or []:
             if x["open"]:
-                spots.append(dict(t=x["a"], why=x["why"] + "."))
+                spots.append(dict(t=x["a"], why=x["why"] + ".", w=35, sure=""))
         moved = {v: k for k, v in (d.get("_moves") or {}).items()}
         cuts = []
         for i in range(1, len(segs)):
@@ -1118,10 +1233,10 @@ class Queue:
             if R.get("video_bad") or L.get("video_bad"):
                 why.append("Das Bild passt nicht zur Referenz")
             if why:
-                spots.append(dict(t=R["a"], why=". ".join(why) + "."))
+                spots.append(dict(t=R["a"], why=". ".join(why) + ".", w=30 + 10 * len(why), sure="Gemessen, ob es stört, entscheidet das Ohr."))
         col, why = d.get("ampel") or ("gelb", "")
         hold = d.get("control")
-        return dict(songs=[[round(a, 1), round(b, 1)] for a, b in d["res"].get("songs") or []], said=d["res"].get("answers") or [], picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
+        return dict(mine=Queue._mine(d), songs=[[round(a, 1), round(b, 1)] for a, b in d["res"].get("songs") or []], said=d["res"].get("answers") or [], picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
                     anchors=[dict(a=a, b=b, d=x) for a, b, x in d.get("_anchors") or []],
                     can_anchor=bool(getattr(hold, "sound", None) and d["frames"].get("en_video")),
                     pieces=[dict(src="alt" if s.get("alt") else s["src"], a=round(s["a"], 2), b=round(s["b"], 2), d=round(s["d"], 3) if s["src"] == "de" else None, gain=round(s.get("gain", 0.0), 1), own=bool(s.get("manual")))
@@ -1498,24 +1613,114 @@ class Queue:
             raise Problem("Ungültige Zeitangabe.")
         return t
 
-    def sound(self, t):
+    def sound(self, t, which="new", cut=None, at=None):
+        """Hörprobe um t. which: new (wie es wird), ref, adj (eine Fassung allein) oder both (Original links, neue Spur rechts). cut, at: so, als läge dieser Schnitt bei at"""
         with self.review_lock:
             d = self._cur_review()
             t = self._time(d, t)
+            segs = [dict(s) for s in d["segs"]]
+            if cut is not None:
+                i = self._cut(d, cut)
+                lo, hi, org = self._span(d, i)
+                self._set_cut(segs, i, min(hi, max(lo, org if at in (None, "") else self._time(d, at))))
+            dur = d["res"]["E_dur"]
+            one = dict(ref=[dict(src="en", a=0.0, b=dur)], adj=[dict(src="de", a=0.0, b=dur, d=self._offset_at(d["segs"], t))])
+            out = []
+            for k, x in enumerate([one["ref"], segs] if which == "both" else [one.get(which, segs)]):
+                self._have_sound(d, t, segs=x)
+                p = os.path.join(d["_dir"], f"stelle{k}.wav")
+                render_at(d["res"], x, t, p)
+                out.append(p)
+            return _side_by_side(*out) if which == "both" else _bytes(out[0])
+
+    def lines(self, t):
+        """Was wird um t gesagt? Untertitel der Referenz, falls vorhanden, und eine Mitschrift beider Fassungen."""
+        with self.review_lock:
+            d, hold = self._anchor_data()
+            t = self._time(d, t)
+            job, x = d["job"], self._offset_at(d["segs"], t)
+            a, b = AN.sentence(hold.voices[0], t, d["res"]["E_dur"]) if hold.voices else (max(0.0, t - 2), min(d["res"]["E_dur"], t + 2))
+            b, sound, off = min(b, a + 20), hold.sound, d["frames"].get("en_off", 0.0)
+            if "_subs" not in d:
+                try:
+                    subs = [s for s in ff.probe(job.en_path)["subs"] if s["text"] and not s["forced"]]
+                    subs.sort(key=lambda s: TR.lang_from_tag(s["lang"]) != job.ref_lang)
+                    d["_subs"] = O.extract_sub_track(job.en_path, subs[0]["rel"], d["_dir"]) if subs else []
+                except (RuntimeError, OSError, ValueError):
+                    d["_subs"] = []
+            subs = " ".join(re.sub(r"<[^>]+>|\{[^}]+\}", "", c[2]).replace("\n", " ") for c in d["_subs"] if c[0] - off < b and c[1] - off > a)
+            memo = d.setdefault("_said", {})
+        got = {}
+        for key, y, o, lang in (("ref", sound[0], 0.0, job.ref_lang), ("adj", sound[1], x, job.adj_lang)):
+            k = (key, round(a + o, 1), round(b + o, 1))
+            if k not in memo:
+                try:
+                    memo[k] = AN.spoken(y, max(0.0, a + o), b + o, lang) if hold.voices else ""
+                except RuntimeError:
+                    memo[k] = ""
+            got[key] = memo[k]
+        return dict(a=round(a, 2), b=round(b, 2), subs=subs, **got)
+
+    def both(self, t):
+        """Beide Bilder nebeneinander, sechs Sekunden um t, mit der neuen Tonspur (MP4)"""
+        with self.review_lock:
+            d = self._cur_review()
+            t = self._time(d, t)
+            fi, t0 = d["frames"], max(0.0, t - 3)
+            if not fi.get("en_video") or not fi.get("de_video"):
+                raise Problem("Dafür brauchen beide Fassungen ein Bild.")
+            segs = [dict(s) for s in d["segs"]]
             self._have_sound(d, t)
-            p = os.path.join(d["_dir"], "stelle.wav")
-            render_at(d["res"], d["segs"], t, p)
-            with open(p, "rb") as f:
-                return f.read()
+            wav, out = os.path.join(d["_dir"], "beide.wav"), os.path.join(d["_dir"], "beide.mp4")
+            render_at(d["res"], segs, t, wav)
+            r = float(fi.get("ratio") or 1.0)
+            other = (t0 + self._offset_at(segs, t)) / r + fi.get("de_off", 0.0)
+            skip = ["-ss", f"{t0 - (t - 3):.3f}"] if t < 3 else []
+            half = "yadif=deint=interlaced,scale=480:360:force_original_aspect_ratio=decrease,pad=480:360:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25"
+            ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-ss", f"{t0 + fi.get('en_off', 0.0):.3f}", "-t", "6", "-i", fi["en_video"], "-ss", f"{max(0.0, other):.3f}", "-t", f"{6 / r + 0.5:.3f}", "-i", fi["de_video"], *skip, "-i", wav,
+                    "-filter_complex", f"[0:V:0]setpts=PTS-STARTPTS,{half}[l];[1:V:0]setpts=(PTS-STARTPTS)*{r:.6f},{half}[r];[l][r]hstack[v]", "-map", "[v]", "-map", "2:a", "-t", "6", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-ar", "44100", "-b:a", "96k", "-movflags", "+faststart", out])
+            return _bytes(out)
 
     @staticmethod
-    def _have_sound(d, t, span=3.0):
+    def _mine(d):
+        """Eigene Änderungen, jede einzeln zurücknehmbar: [dict(id, text)]"""
+        c, out = (lambda t: ff.fmt_time(t, ms=False)), []
+        name = dict(de=d["an"], en=d["rn"], sil="Stille")
+        for i, (kind, *x) in enumerate(d.get("_edits") or []):
+            out.append(dict(id=f"e{i}", text=dict(src=lambda: f"{c(x[0])} bis {c(x[1])}: {name[x[2]]}", gain=lambda: f"{c(x[0])} bis {c(x[1])}: {abs(x[2]):g} dB {'lauter' if x[2] > 0 else 'leiser'}".replace(".", ","),
+                                                  anchor=lambda: f"{c(x[0])} bis {c(x[1])}: andere Stelle zugeordnet", small=lambda: f"Einfügungen unter {x[0]:g} s zurückgenommen".replace(".", ","),
+                                                  straight=lambda: "Ganze Spur ohne Schnitte", levels=lambda: "Lautstärke angeglichen")[kind]()))
+        return out + [dict(id=f"m{k}", text=f"Schnitt bei {c(k)} um {abs(t - k):.2f} s {'später' if t > k else 'früher'}".replace(".", ",")) for k, t in (d.get("_moves") or {}).items()]
+
+    def drop_edit(self, key):
+        with self.review_lock:
+            d = self._cur_review()
+            if str(key) not in [x["id"] for x in self._mine(d)]:
+                raise Problem("Diese Änderung gibt es nicht mehr.")
+            self._remember(d)
+            if key[0] == "m":
+                d["_moves"] = {k: v for k, v in d["_moves"].items() if f"m{k}" != key}
+                return self._anchor_done(d)
+            old = list(d["_edits"])
+            gone = old.pop(int(key[1:]))
+            d["_edits"] = old
+            if gone[0] == "anchor":
+                d["_anchors"] = [k for k in d.get("_anchors") or [] if tuple(k) != tuple(gone[1:])]
+            try:
+                return self._anchor_done(d)
+            except ValueError as e:                     # eine spätere Änderung baut darauf auf
+                self.undo()
+                raise Problem(str(e)) from None
+
+    @staticmethod
+    def _have_sound(d, t, span=3.0, segs=None):
         """Geladen ist nur der Ton um die Schnitte. Für andere Stellen reicht der gröbere aus der Kontrolle."""
         snd = getattr(d.get("control"), "sound", None)
         if not snd:
             return
         SR = AN.TK.SR
-        for s in d["segs"]:
+        for s in segs or d["segs"]:
             a, b = max(s["a"], t - span, 0.0), min(s["b"], t + span)
             if b <= a or s["src"] == "sil":
                 continue
@@ -1848,7 +2053,7 @@ def config():
         problem = str(e)
     return dict(version=VERSION, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
-                hours=_hours(saved.get("hours")), pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
+                hours=_hours(saved.get("hours")), limit=saved.get("limit") or 0, spot=bool(saved.get("spot")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
                              audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem)
 
 
@@ -1953,7 +2158,30 @@ def _history():
                             grade=x.get("grade"), hints=x.get("hints") or [], verdict=DG.summary(x["diag"]) if x.get("diag") else "",
                             diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12), places=i["places"][:60],
                                        **{k: i[k] for k in ("id", "state", "note")}) for i in (IS.annotate(x["output"], x.get("diag") or []))],
+                            memo=IS.memo(x["output"]) if x["there"] else "", program=x.get("program") or "", changed=[os.path.basename(p) for p in SH.changed(x)] if x["there"] else [],
                             ref_name=TR.lang_name(x["ref_lang"]), adj_name=TR.lang_name(x["adj_lang"])) for x in ST.history()])
+
+
+def _shelf(fn):
+    try:
+        return fn()
+    except ValueError as e:
+        raise Problem(str(e)) from None
+
+
+def _odd(q):
+    """Hinweise vor dem Start, ohne etwas zu merken"""
+    job = make_job(q, keep=False)
+    notes = SH.odd(job)
+    try:
+        notes += AD.better(job)
+    except (RuntimeError, OSError, ValueError) as e:       # der Bestand ist eine Zugabe
+        ff.dbg(f"[Hinweise] {e}")
+    return dict(notes=notes)
+
+
+def _needed(path):
+    return dict(films=[dict(id=e["id"], name=os.path.basename(e["output"]), there=e["there"]) for e in SH.needed_by(inspect(path, sound=False)["path"])])
 
 
 def _gentle(q):
@@ -1990,6 +2218,29 @@ def _ear(q):
         raise Problem("Der Versatz darf höchstens 2000 ms betragen.")
     c = str(q.get("ch") or "")
     return dict(shift=s / 1000, ch=int(c) if c.isdigit() else None, length=min(40.0, max(2.0, float(q.get("n") or 10))))
+
+
+def _bytes(path):
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def _side_by_side(left, right):
+    """Zwei Mono-WAV als eine Stereo-Datei: links und rechts"""
+    import wave
+    x = []
+    for p in (left, right):
+        with wave.open(p) as f:
+            sr = f.getframerate()
+            x.append(AN.np.frombuffer(f.readframes(f.getnframes()), "<i2"))
+    n = min(len(y) for y in x)
+    out = io.BytesIO()
+    with wave.open(out, "wb") as f:
+        f.setnchannels(2)
+        f.setsampwidth(2)
+        f.setframerate(sr)
+        f.writeframes(AN.np.stack([y[:n] for y in x], 1).tobytes())
+    return out.getvalue()
 
 
 def _answers(said):
@@ -2103,7 +2354,10 @@ ROUTES = {
     ("GET", "still"): lambda s, q: (still(q.get("path"), q.get("t")), "image/jpeg"),
     ("POST", "name"): lambda s, q: suggest_name(q),
     ("POST", "pair"): lambda s, q: s.queue.pair_start(q),
-    ("GET", "sound"): lambda s, q: (s.queue.sound(q.get("t")), "audio/wav"),
+    ("GET", "sound"): lambda s, q: (s.queue.sound(q.get("t"), q.get("which") or "new", q.get("cut"), q.get("at")), "audio/wav"),
+    ("GET", "lines"): lambda s, q: s.queue.lines(q.get("t")),
+    ("GET", "both"): lambda s, q: (s.queue.both(q.get("t")), "video/mp4"),
+    ("POST", "drop_edit"): lambda s, q: s.queue.drop_edit(q.get("id")),
     ("GET", "frame"): lambda s, q: (s.queue.frame(q.get("t"), q.get("side")), "image/jpeg"),
     ("GET", "side"): lambda s, q: s.queue.side_state(),
     ("POST", "side_stop"): lambda s, q: s.queue.side_stop(),
@@ -2150,13 +2404,22 @@ ROUTES = {
     ("POST", "history_open"): lambda s, q: _history_open(q),
     ("POST", "history_drop"): lambda s, q: ST.drop_history(q.get("id")),
     ("GET", "project"): lambda s, q: project(q.get("path")),
-    ("POST", "shift"): lambda s, q: s.queue.shift(q["job"], int(q["by"])),
+    ("POST", "shift"): lambda s, q: s.queue.shift(q["job"], int(q.get("by") or 0), q.get("before")),
     ("POST", "pause"): lambda s, q: s.queue.pause(q.get("on")),
     ("POST", "pairs"): lambda s, q: s.queue.pairs_start(q.get("ref"), q.get("adj")),
     ("POST", "pairs_add"): lambda s, q: dict(zip(("added", "errors"), s.queue.pairs_add(q["pairs"], q.get("out"), q.get("settings")))),
     ("POST", "watch"): lambda s, q: s.queue.watch_set(q),
     ("POST", "server"): lambda s, q: _server(q),
     ("POST", "hours"): lambda s, q: s.queue.set_hours(q),
+    ("POST", "odd"): lambda s, q: _odd(q),
+    ("POST", "stock_hide"): lambda s, q: _shelf(lambda: AD.hide(str(q.get("path") or ""), str(q.get("state") or ""))) or {},
+    ("POST", "spot"): lambda s, q: s.queue.set_spot(q),
+    ("GET", "needed"): lambda s, q: _needed(q.get("path")),
+    ("POST", "memo"): lambda s, q: dict(memo=IS.memo(_past(q)["output"], str(q.get("text") or ""))),
+    ("POST", "history_move"): lambda s, q: dict(paths=_shelf(lambda: SH.move(q.get("id"), q.get("folder")))),
+    ("POST", "history_find"): lambda s, q: s.queue.history_find(q),
+    ("POST", "use_profile"): lambda s, q: s.queue.use_profile(q.get("name")),
+    ("POST", "limit"): lambda s, q: s.queue.set_limit(q),
     ("POST", "refill"): lambda s, q: s.queue.refill(q),
     ("POST", "read_subs"): lambda s, q: s.queue.read_subs_start(q),
     ("POST", "straighten"): lambda s, q: s.queue.straighten_start(q),
@@ -2253,6 +2516,7 @@ def main(argv=()):
         webbrowser.open(srv.url)
     if "--idle-end" in argv:
         threading.Thread(target=srv.end_when_forgotten, daemon=True).start()
+    threading.Thread(target=srv.queue.spot_watch, daemon=True).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
