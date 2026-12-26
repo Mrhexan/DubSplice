@@ -61,8 +61,8 @@ SO ARBEITET DUBSPLICE
 VORAUSSETZUNGEN
 ---------------
 - Windows 10 oder 11 (64 Bit) oder ein Mac. Unter Linux laufen die automatischen Tests.
-- Windows: Python muss nicht vorher da sein. DubSplice_starten.bat lädt es bei Bedarf und
-  legt es nur in den DubSplice-Ordner.
+- Windows: Python muss nicht vorher da sein. Im fertigen Programm steckt es schon,
+  sonst lädt DubSplice_starten.bat es in den DubSplice-Ordner.
 - Mac: Python 3.11 bis 3.13 und ffmpeg. Mit Homebrew (brew.sh) bietet die Startdatei an,
   beides einzurichten.
 - Internet beim ersten Start und beim ersten Gebrauch der Spracherkennung
@@ -71,17 +71,20 @@ VORAUSSETZUNGEN
 
 INSTALLATION UNTER WINDOWS
 --------------------------
+Fertiges Programm: DubSplice.exe im entpackten Ordner starten. Python wird nicht
+gebraucht. Fehlt ffmpeg, lädt DubSplice es auf Knopfdruck, der Hinweis steht oben auf
+der Seite.
+
+Aus dem Quelltext:
 1. ZIP-Datei entpacken, zum Beispiel nach C:\Tools\ (nicht nach "C:\Programme").
 2. DubSplice_starten.bat doppelklicken. Beim ersten Mal wird alles eingerichtet, danach
-   öffnet sich DubSplice im Browser. Gefragt wird höchstens zweimal:
-   - bei einer NVIDIA-Grafikkarte nach der GPU-Unterstützung (etwa 1 GB, macht die
-     Spracherkennung viel schneller)
-   - ob eine eigenständige DubSplice.exe gebaut werden soll, die ohne Python startet
-3. Meldet Windows "Der Computer wurde durch Windows geschützt": "Weitere Informationen",
-   dann "Trotzdem ausführen".
+   öffnet sich DubSplice im Browser.
 
-GPU_Unterstuetzung_installieren.bat rüstet die GPU-Unterstützung nach. Um eine Frage
-wieder zu stellen, im Ordner .venv die Datei gpu_gefragt.txt oder exe_gefragt.txt löschen.
+Meldet Windows "Der Computer wurde durch Windows geschützt": "Weitere Informationen",
+dann "Trotzdem ausführen".
+
+NVIDIA-Grafikkarte: Unter "Programm" erscheint der Knopf "NVIDIA-Unterstützung laden"
+(1,3 GB). Die Spracherkennung wird damit viel schneller.
 Neue Version: neben die alte entpacken und DubSplice_starten.bat ausführen. ffmpeg,
 Modelle und Einstellungen werden übernommen.
 
@@ -235,7 +238,7 @@ HÄUFIGE PROBLEME
   installieren und dabei "Add python.exe to PATH" anhaken.
 - Spracherkennung fehlt: Meist hilft Python 3.12. Danach die Datei
   .venv\sprache_fehlgeschlagen.txt löschen und neu starten.
-- NVIDIA-Karte wird nicht genutzt: GPU_Unterstuetzung_installieren.bat ausführen.
+- NVIDIA-Karte wird nicht genutzt: unter "Programm" die NVIDIA-Unterstützung laden.
 - ffmpeg-Download klappt nicht: ffmpeg.exe und ffprobe.exe von gyan.dev/ffmpeg/builds
   laden und in den Ordner ffmpeg\bin legen.
 - "Kein Zugriff" im Browser: DubSplice wurde neu gestartet. Öffne es über die Startdatei.

@@ -2129,6 +2129,18 @@ function needFfmpeg() {
   const f = conf.get_ffmpeg;
   $("need-ffmpeg").hidden = false; $("ff-from").textContent = `rund ${f.mb} MB von ${f.source}, Prüfsumme wird verglichen`;
 }
+// NVIDIA-Karte vorhanden, Bibliotheken fehlen
+function drawCuda() {
+  $("cudabox").hidden = !conf.get_cuda;
+  if (conf.get_cuda) $("cu-text").textContent = `rund ${conf.get_cuda.mb} MB von ${conf.get_cuda.source}, Prüfsumme wird verglichen`;
+}
+$("cu-get").addEventListener("click", async () => {
+  const run = on => { $("cu-get").disabled = on; $("cu-stop").hidden = $("cu-bar").hidden = !on; };
+  run(true);
+  try { await side("get_cuda", {}, $("cu-bar"), $("cu-text")); $("cu-text").textContent = "Fertig. Die Spracherkennung nutzt ab jetzt die Grafikkarte."; $("cu-get").hidden = true; } catch (e) { $("cu-text").textContent = e.message; }
+  run(false);
+});
+$("cu-stop").addEventListener("click", attempt(() => post("side_stop", {})));
 // Eine Meldung verlangt ffmpeg: zum Knopf springen, statt ihn suchen zu lassen
 async function showFfmpeg() {
   conf = await get("config");
@@ -2175,6 +2187,7 @@ $("ui-lang").addEventListener("click", () => { localStorage.setItem("ui", ENGLIS
   for (const k of [...SELECTS, ...NUMS]) $(k).value = conf.settings[k];
   for (const k of BOXES) $(k).checked = conf.settings[k];
   drawKeys();
+  drawCuda();
   if (conf.get_ffmpeg) needFfmpeg(); else if (conf.problem) banner(conf.problem);
   drawGuide();
   setupRules();

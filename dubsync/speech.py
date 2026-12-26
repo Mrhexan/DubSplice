@@ -93,13 +93,20 @@ def _cuda_dirs():
                 b = os.path.join(nv, sub, "bin")
                 if os.path.isdir(b):
                     dirs.append(b)
-    dirs.append(os.path.join(app, "cuda"))
+    dirs += [os.path.join(x, "cuda") for x in dict.fromkeys((app, ff.data_root()))]
     if os.environ.get("CUDA_PATH"):
         dirs.append(os.path.join(os.environ["CUDA_PATH"], "bin"))
     return [d for d in dirs if os.path.isdir(d)]
 
 
 _cuda_done = False
+
+
+def forget_models():
+    """Nach dem Laden der NVIDIA-Bibliotheken: Modelle und Ordner neu bestimmen, ohne Neustart"""
+    global _cuda_done
+    _cuda_done = False
+    _model_cache.clear()
 
 
 def setup_cuda_dlls():
@@ -167,8 +174,7 @@ def gpu_info():
         ff.dbg(f"[Hinweis] speech:157 ignoriert: {e}")
     if n:
         ok, miss = cuda_libs_ok()
-        parts.append("CUDA bereit" if ok else f"CUDA-Bibliotheken fehlen ({miss}) → "
-                                               "GPU_Unterstuetzung_installieren.bat")
+        parts.append("CUDA bereit" if ok else f"CUDA-Bibliotheken fehlen ({miss}). Unter „Programm“ lassen sie sich mit einem Klick laden")
     if any(("AMD" in x or "Radeon" in x or "Intel" in x and "Arc" in x) for x in names):
         parts.append("AMD/Intel: Vulkan wählen")
     return bool(names), " · ".join(parts) or "keine Grafikkarte erkannt"
@@ -328,8 +334,8 @@ def get_model(name, log, device="auto", progress=None):
                     raise last
             except Exception as e:
                 model = None
-                msg = (f"NVIDIA-Grafikkarte nicht nutzbar ({e}). Abhilfe: GPU_Unterstuetzung_installieren.bat "
-                       "ausführen. Es wird der Prozessor verwendet.")
+                msg = (f"NVIDIA-Grafikkarte nicht nutzbar ({e}). Unter „Programm“ lässt sich die NVIDIA-Unterstützung laden. "
+                       "Es wird der Prozessor verwendet.")
                 (log if device == "cuda" else ff.dbg)("Hinweis: " + msg)
         if model is None and M.MAC and device in ("auto", "mps"):
             try:                                    # auf Apple-Chips zwei- bis dreimal so schnell wie der Prozessor

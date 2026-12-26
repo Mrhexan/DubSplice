@@ -10,6 +10,8 @@ Programme und Bibliotheken
    BtbN-Build https://github.com/BtbN/FFmpeg-Builds oder direkt von gyan.dev)
 - FFmpeg (Mac-Build von Martin Riedl) – GPL v3        https://ffmpeg.martin-riedl.de
   (nur geladen, wenn der Knopf „ffmpeg laden“ gedrückt wird)
+- NVIDIA cuBLAS und cuDNN (Windows) – Lizenz von NVIDIA  https://pypi.org/project/nvidia-cublas-cu12
+  (nur geladen, wenn der Knopf „NVIDIA-Unterstützung laden“ gedrückt wird, nicht mitgeliefert)
 - Python                               – PSF-Lizenz     https://www.python.org
 - NumPy                                – BSD             https://numpy.org
 - Pillow (Spektrogramme)               – MIT-CMU         https://python-pillow.org

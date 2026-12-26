@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, flutter as FL, getff as GF, gapsubs as GS, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, ocr as OC, output as O, packets as PK, parts as PA, proofset as PS, quality as QL, release as RL, refill as RF, repair as RP, restore as RS, shelf as SH, signs as SG, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, flutter as FL, getff as GF, getgpu as GG, gapsubs as GS, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, ocr as OC, output as O, packets as PK, parts as PA, proofset as PS, quality as QL, release as RL, refill as RF, repair as RP, restore as RS, shelf as SH, signs as SG, spectrum as SX, speech as SP, store as ST, subcheck as SK, stock as SO, subsync as SS, surround as SU, techinfo as TI, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -905,6 +905,12 @@ class Queue:
             r = filecheck.check_file(p, self.say, P, ask_repair=lambda text: bool(repair))
             return dict(ok=r["ok"], problems=list(r["problems"]), repaired=os.path.basename(r["repaired"]) if r["repaired"] else "")
         self._side_start("Datei prüfen", run)
+
+    def cuda_start(self):
+        """NVIDIA-Bibliotheken laden, auf ausdrücklichen Wunsch"""
+        if not GG.offer():
+            raise Problem("Die NVIDIA-Unterstützung ist schon da, oder es gibt hier keine passende Grafikkarte.")
+        self._side_start("NVIDIA-Unterstützung", lambda P: dict(folder=GG.install(P)))
 
     def ffmpeg_start(self):
         """ffmpeg laden, auf ausdrücklichen Wunsch"""
@@ -2257,7 +2263,7 @@ def config():
     return dict(version=VERSION, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
                 hours=_hours(saved.get("hours")), marks=DO.limits(), limit=saved.get("limit") or 0, spot=bool(saved.get("spot")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
-                             audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), fresh=not ST.history())
+                             audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), fresh=not ST.history())
 
 
 # ---------------------------------------------------------------------------- Server
@@ -2694,6 +2700,7 @@ ROUTES = {
     ("POST", "watch"): lambda s, q: s.queue.watch_set(q),
     ("POST", "server"): lambda s, q: _server(q),
     ("POST", "hours"): lambda s, q: s.queue.set_hours(q),
+    ("POST", "get_cuda"): lambda s, q: s.queue.cuda_start(),
     ("POST", "get_ffmpeg"): lambda s, q: s.queue.ffmpeg_start(),
     ("POST", "sample"): lambda s, q: s.queue.sample_start(),
     ("POST", "sample_drop"): lambda s, q: _sample_drop(),

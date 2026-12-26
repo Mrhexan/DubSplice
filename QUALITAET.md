@@ -18,7 +18,9 @@ Diese Seite nennt gemessene Werte, keine Versprechen. Stand: Dezember 2026.
 | Schwankendes Tempo begradigen | experimentell | künstlich auf etwa eine Zehntelsekunde genau, noch keine echte Aufnahme |
 | Übersetzte Schilder ablesen, neue Referenz, mehrere Sprachen | experimentell | nur automatische Tests |
 | Unverständliche Stellen und Übersetzung | experimentell | hängt am Sprachmodell |
-| Oberfläche unter Windows und Linux | ungeprüft von Hand | nur automatische Tests |
+| Fertiges Programm unter Windows | experimentell | Start, ffmpeg-Knopf und Selbsttest auf x64 und ARM64 automatisch geprüft. Erste Nutzer haben es gestartet, ein ganzer Film ist noch nicht belegt |
+| NVIDIA-Unterstützung per Knopf | ungeprüft | Ablauf getestet, aber noch nie mit einer echten Karte |
+| Oberfläche unter Linux | ungeprüft von Hand | nur automatische Tests |
 
 ## Wie genau liegt der Ton?
 

@@ -440,6 +440,11 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Ein Nutzer konnte ffmpeg nicht laden: „unable to get issuer certificate“. Python kennt unter Windows nur, was schon im Zertifikatsspeicher liegt, Windows selbst holt fehlende Wurzeln bei Bedarf nach.
 - **Entscheidung:** Nur bei diesem Fehler übernimmt das mitgelieferte `curl.exe`, das mit Windows prüft. Die Prüfung abzuschalten kam nicht in Frage, auch wenn die Prüfsumme von ffmpeg feststeht: Über denselben Weg kommen Sprachmodelle.
 
+### 75. Selber bauen ist kein Weg mehr für Nutzer
+26.12.2026
+- **Entscheidung:** Das fertige Programm für Windows baut und prüft GitHub. `DubSplice_starten.bat` richtet nur noch den Quelltext ein. Die Frage nach einer eigenen EXE, `DubSplice_Browser.bat` und `GPU_Unterstuetzung_installieren.bat` sind weg.
+- **Grund:** Selbst gebaute Fassungen hat niemand geprüft, und die GPU-Datei half nur mit dem Quelltext. Die NVIDIA-Bibliotheken lädt jetzt ein Knopf unter „Programm“, für beide Wege gleich.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

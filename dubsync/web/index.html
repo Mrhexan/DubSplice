@@ -240,6 +240,11 @@
       <div id="program-text" class="lines" role="status"></div>
       <p class="soft">Der Fehlerbericht enthält das Protokoll und den Bericht des letzten Auftrags, aber keinen Benutzernamen, keine Ordner und keine Schlüssel. Filmnamen stehen darin.</p>
     </div>
+    <div id="cudabox" class="card" hidden><h2>NVIDIA-Grafikkarte nutzen</h2>
+      <p class="soft">Die Spracherkennung läuft damit um ein Vielfaches schneller. Geladen werden Bibliotheken von NVIDIA, es gilt deren Lizenz. Danach belegen sie rund 2 GB im Ordner von DubSplice.</p>
+      <div class="row"><button type="button" id="cu-get">NVIDIA-Unterstützung laden</button><button type="button" id="cu-stop" hidden>Abbrechen</button><span id="cu-text" role="status"></span></div>
+      <progress id="cu-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress>
+    </div>
     <div id="keybox" class="card"><h2>Schlüssel für Übersetzung und Namenssuche</h2>
       <p class="soft">Beide sind freiwillig und bleiben auf diesem Rechner. Mit einem DeepL-Schlüssel werden automatische Untertitel besser übersetzt.</p>
       <div class="grid"><label>DeepL<span class="with-button"><input type="password" id="key-deepl" autocomplete="off"><button type="button" id="save-deepl">Speichern</button></span></label>

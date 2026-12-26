@@ -52,6 +52,7 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `POST steady` | Leiernden Ton eines fertigen Films (`id`) glätten |
 | `GET english` | Wörter und Muster für die englische Oberfläche. Antworten der API selbst sind immer deutsch |
 | `POST get_ffmpeg` | ffmpeg laden, Fortschritt und Ergebnis über `GET side`. `GET config` nennt mit `get_ffmpeg`, ob es fehlt und wie groß es ist |
+| `POST get_cuda` | NVIDIA-Bibliotheken laden (Windows). `GET config` nennt mit `get_cuda`, ob eine Karte da ist und sie fehlen |
 | `POST sample`, `POST sample_drop` | Beispielfilm für den Einstieg erzeugen (Ergebnis `en`, `de` über `GET side`) und wieder löschen |
 | `POST tip` | Vorschlag eines KI-Programms (`id` aus `tips` in `GET history`) annehmen (`on`) oder ablehnen |
 | `GET proof`, `POST proof`, `POST proof_now` | Prüfsatz: Stand, Film aufnehmen oder herausnehmen (`id`, `on`), jetzt nachrechnen |

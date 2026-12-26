@@ -69,29 +69,34 @@ def unpack(archive, names, to):
             os.replace(p + ".neu", p)
 
 
-def install(say=lambda f, t="": None):
-    """Laden, prüfen, einrichten und einmal starten. Rückgabe: Pfad von ffmpeg. RuntimeError mit verständlichem Text, wenn etwas nicht stimmt"""
-    if _here() not in SOURCES:
-        raise RuntimeError("Für dieses System gibt es hier keine fertige Fassung. Installiere ffmpeg mit der Paketverwaltung.")
-    source, mb, files = SOURCES[_here()]
-    to, done, whole = folder(), 0, mb * 1e6
+def load(what, source, mb, files, to, say):
+    """Dateien laden, mit der festen Prüfsumme vergleichen und auspacken. RuntimeError mit verständlichem Text, wenn etwas nicht stimmt"""
+    done, whole = 0, mb * 1e6
     with tempfile.TemporaryDirectory(prefix="dubsync_") as td:
         for k, (url, want, names) in enumerate(files):
             p = os.path.join(td, f"{k}.zip")
             try:
-                DL.fetch(url, p, "ffmpeg", lambda d, t, speed, eta, base=done: say(min(0.95, (base + d) / whole), DL.status_text("ffmpeg", base + d, max(whole, base + d), speed, eta)))
+                DL.fetch(url, p, what, lambda d, t, speed, eta, base=done: say(min(0.95, (base + d) / whole), DL.status_text(what, base + d, max(whole, base + d), speed, eta)))
             except ff.Cancelled:
                 raise
             except (OSError, RuntimeError) as e:
-                raise RuntimeError(f"ffmpeg ließ sich nicht von {source} laden ({getattr(e, 'reason', None) or e}). Prüfe die Verbindung und versuche es noch einmal.") from None
+                raise RuntimeError(f"{what} ließ sich nicht von {source} laden ({getattr(e, 'reason', None) or e}). Prüfe die Verbindung und versuche es noch einmal.") from None
             done += os.path.getsize(p)
-            say(0.96, "Prüfsumme wird verglichen")
+            say(min(0.96, done / whole), "Prüfsumme wird verglichen")
             if _sum(p) != want:
                 raise RuntimeError("Die geladene Datei ist nicht die erwartete. Sie wurde verworfen und nicht gestartet.")
             try:
                 unpack(p, names, to)
             except (zipfile.BadZipFile, ValueError, OSError) as e:
-                raise RuntimeError(f"ffmpeg ließ sich nicht entpacken: {e}") from None
+                raise RuntimeError(f"{what} ließ sich nicht entpacken: {e}") from None
+            os.remove(p)
+
+
+def install(say=lambda f, t="": None):
+    """Laden, prüfen, einrichten und einmal starten. Rückgabe: Pfad von ffmpeg. RuntimeError mit verständlichem Text, wenn etwas nicht stimmt"""
+    if _here() not in SOURCES:
+        raise RuntimeError("Für dieses System gibt es hier keine fertige Fassung. Installiere ffmpeg mit der Paketverwaltung.")
+    load("ffmpeg", *SOURCES[_here()], folder(), say)
     ff.find_again()
     say(0.98, "ffmpeg wird einmal gestartet")
     try:

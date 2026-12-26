@@ -13,7 +13,7 @@ import zipfile
 from unittest import main, mock
 
 from hilfe import Fall
-from dubsync import download as DL, ff, getff as GF, selftest as SE, store as ST, webapp as WA
+from dubsync import download as DL, ff, getff as GF, getgpu as GG, selftest as SE, store as ST, webapp as WA
 
 
 class Laden(Fall):
@@ -71,6 +71,35 @@ class Laden(Fall):
         s = {GF._here(): ("probe", 1, [("http://127.0.0.1:1/a.zip", "0", ("ffmpeg",))])}
         with mock.patch.object(ff, "data_root", return_value=self.dir), mock.patch.object(GF, "SOURCES", s):
             self.assertRaisesRegex(RuntimeError, "nicht von probe laden", GF.install)
+
+    def test_nvidia_auf_knopfdruck(self):
+        """Der Knopf erscheint nur mit NVIDIA-Treiber und ohne Bibliotheken. Geladen wird mit fester Prüfsumme, danach ist er weg."""
+        with zipfile.ZipFile(self.path("netz", "a.whl"), "w") as z:
+            for n in GG.NEED:
+                z.writestr("nvidia/teil/bin/" + n, "dll")
+            z.writestr("nvidia/teil/bin/__init__.py", "")
+        with open(self.path("netz", "a.whl"), "rb") as f:
+            files = [(self.url + "a.whl", hashlib.sha256(f.read()).hexdigest(), GG.NEED)]
+        P = mock.patch.object
+        with P(ff, "data_root", return_value=self.dir), P(ff, "app_dir", return_value=self.dir), P(GG, "FILES", files), P(GG, "WINDOWS", True), P(GG.platform, "machine", return_value="AMD64"), P(GG.SP, "whisper_available", return_value=True), \
+                P(GG.SP, "cuda_libs_ok", return_value=(True, "")), P(GG, "_card", return_value=True) as card:
+            card.return_value = False
+            self.assertIsNone(GG.offer())
+            card.return_value = True
+            self.assertEqual(GG.offer()["folder"], self.path("cuda"))
+            with P(GG.platform, "machine", return_value="ARM64"):       # dort gibt es keine NVIDIA-Karten
+                self.assertIsNone(GG.offer())
+            with P(GG.shutil, "disk_usage", return_value=mock.Mock(free=1e9)):
+                self.assertRaisesRegex(RuntimeError, "3,5 GB", GG.install)
+            with P(GG, "SPACE", 0):
+                with P(GG, "FILES", [(files[0][0], "0" * 64, GG.NEED)]):
+                    self.assertRaisesRegex(RuntimeError, "nicht die erwartete", GG.install)
+                self.assertEqual(os.listdir(self.path("cuda")), [])
+                GG.install()
+            self.assertEqual(sorted(os.listdir(self.path("cuda"))), sorted(GG.NEED))
+            self.assertIsNone(GG.offer())
+        for url, want, names in GG.FILES:
+            self.assertTrue(url.startswith("https://files.pythonhosted.org/") and len(want) == 64 and names)
 
     def test_laden_ueber_curl(self):
         """Der Ersatzweg liefert dasselbe wie urllib: Inhalt, Länge, Umleitung, Fehler."""
