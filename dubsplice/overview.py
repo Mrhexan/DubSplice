@@ -7,7 +7,7 @@ from . import diagnose as DG, issues as IS, pagestyle as PS, store as ST, titles
 
 
 def rows():
-    """[dict(title, year, total, grade, open, original, dur, adj, time)], was wartet zuerst, dann die schwächsten"""
+    """[dict(title, year, total, grade, open, original, dur, adj, time)], was wartet zuerst, dann die mit den wenigsten Punkten"""
     out = []
     for x in ST.history():
         if x["clip"] or not x["there"]:
@@ -26,8 +26,8 @@ def write(out):
     if not xs:
         raise ValueError("Es gibt noch keine fertigen Filme.")
     marks, waits = [r["total"] for r in xs if r["total"] is not None], sum(bool(r["open"]) for r in xs)
-    groups = [("Sehr gut und gut", sum(m >= 78 for m in marks), ""), ("Brauchbar", sum(60 <= m < 78 for m in marks), "weak"), ("Schwach", sum(m < 60 for m in marks), "bad"), ("Ohne Note", len(xs) - len(marks), "none")]
-    body = "".join(f"<tr data-k='{'open' if r['open'] else ''}'><td><b data-own>{e(r['title'])}</b>{f' <span class=soft>{r["year"]}</span>' if r['year'] else ''}</td><td class='n'>{f'<b class=num>{r["total"]}</b> <small>{e(r["grade"])}</small>' if r['total'] is not None else '–'}</td>"
+    groups = [("Ab 78 Punkten", sum(m >= 78 for m in marks), ""), ("60 bis 77", sum(60 <= m < 78 for m in marks), "weak"), ("Unter 60", sum(m < 60 for m in marks), "bad"), ("Ohne Note", len(xs) - len(marks), "none")]
+    body = "".join(f"<tr data-k='{'open' if r['open'] else ''}'><td><b data-own>{e(r['title'])}</b>{f' <span class=soft>{r["year"]}</span>' if r['year'] else ''}</td><td class='n'>{f'<b class=num>{r["total"]}</b>' if r['total'] is not None else '–'}</td>"
                    + f"<td>{''.join(f'<span class=w>{e(t)}</span>' for t in r['open'][:4])}{f'<small>und {len(r["open"]) - 4} weitere</small>' if len(r['open']) > 4 else ''}</td><td class='n'>{r['original'] * 100:.0f} %</td><td>{e(TR.lang_name(r['adj']))}</td><td class='n'>{time.strftime('%d.%m.%Y', time.localtime(r['time']))}</td></tr>" for r in xs)
     n = len(xs)
     lead = ("Ein fertiger Film" if n == 1 else f"{n} fertige Filme") + (", nichts wartet auf dich." if not waits else ", bei einem wartet noch etwas auf dich." if waits == 1 else f", bei {waits} wartet noch etwas auf dich.")

@@ -6,6 +6,7 @@ import re
 
 from . import control as CT
 from . import diagnose as DG
+from . import doctor as DO
 from . import pagestyle as PS
 from .ff import fmt_time
 from .version import VERSION
@@ -167,7 +168,7 @@ def write(path, d):
     col, why = res.get("ampel") or ("–", "")
     word = {"grün": "In Ordnung", "gelb": "Bitte prüfen", "rot": "Unsicher"}.get(col, "")
     diag, grade = DG.merge(res.get("diagnose") or []), res.get("grade")
-    lead = DG.summary(diag, bool(grade) and grade["total"] < 60) if diag else why
+    lead = DG.summary(diag) if diag else why
     parts = ""
     if grade and grade.get("full"):
         parts = "<section id='note'><h2>Bewertung</h2><p class='soft'>Der Dub Doctor hat den fertigen Film unabhängig nachgemessen.</p>" + PS.bars(grade["full"].get("parts") or []) + "</section>"
@@ -261,7 +262,7 @@ def write(path, d):
     numbers = [(n, x["level"] == DG.ACT, x["places"]) for n, x in enumerate(todo, 1)]
     menu = "".join(f"<a href='#{k}'>{n}</a>" for k, n in (("tun", "Zu tun"), *([("note", "Bewertung")] if parts else []), ("dialoge", "Dialoge"), ("datei", "Datei"), *([("technik", "Einzelheiten")] if more else []), ("schnitt", "Schnittliste")))
     state = f"<span class='state {col.replace('ü', 'ue')}'>{word}</span>" if word else ""
-    doc = PS.page("Bericht: " + title, PS.head(title, f"{state}<span>{e(lead)}</span>", year, grade["total"] if grade else None, grade["grade"] if grade else "")
+    doc = PS.page("Bericht: " + title, PS.head(title, f"{state}<span>{e(lead)}</span>", year, grade["total"] if grade and DO.shown() else None, "von 100")
                   + f"<nav class='menu' aria-label='Inhalt'>{menu}</nav><section style='margin-top:0'>{_bar(d, numbers)}</section>{found}{_change(d.get('before'), grade, diag)}{parts}<section id='dialoge'><h2>Dialoge</h2><p class='soft'>Verglichen wird, wann im Original und in der neuen Spur gesprochen wird. Gemeldet wird ab etwa einer halben Sekunde Versatz, kleinere Unterschiede haben auch gute Synchronfassungen.</p>{talk}</section>{files}"
                   + (f"<section id='technik'><h2>Einzelheiten</h2>{more}</section>" if more else "") + cuts, JS)
     with open(path, "w", encoding="utf-8") as f:

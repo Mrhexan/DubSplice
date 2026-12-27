@@ -1732,7 +1732,7 @@ function noteBox(d, where) {
 }
 function stateBox(d, where, changed) {
   if (!d.id) return null;
-  const s = h("select", { "aria-label": `Stand von: ${d.title}`, onchange: attempt(async e => { d.state = e.target.value; await sendIssue(d, where, { state: d.state }); changed(); }) }, ...STATES.map(([v, t]) => h("option", { value: v }, t)));
+  const s = h("select", { "aria-label": `Stand von: ${d.title}`, onchange: attempt(async e => { d.state = e.target.value; changed(await sendIssue(d, where, { state: d.state })); }) }, ...STATES.map(([v, t]) => h("option", { value: v }, t)));
   s.value = d.state; return s;
 }
 function issueBox(d, where, changed) {
@@ -1876,25 +1876,31 @@ function fillBox(places, play) {
 function drawDoctor(r) {
   const state = h("p", { className: "soft", role: "status" }), count = () => { state.textContent = openLeft(r.items); };
   count();
+  // Was als „kein Fehler“ abgehakt ist, zählt nicht mehr: Note und Zahl der Stellen rechnen sofort mit
+  const total = h("span", {}), marks = h("ul", { className: "marks" }), score = x => {
+    total.replaceChildren(h("span", { className: "found" }, x.grade), hides("grade") ? "" : h("span", { className: "soft" }, ` ${x.total} von 100`));
+    marks.replaceChildren(...x.parts.map(p => { const e = h("li", {}, hides("grade") ? null : h("strong", { className: "num" }, p.points === null ? "–" : String(p.points)), h("span", {}, p.name), h("small", {}, p.text)); e.style.setProperty("--v", hides("grade") ? "0%" : `${p.points || 0}%`); return e; }));
+  };
+  score(r);
   const c = r.changes, news = c ? h("p", {}, `Seit der letzten Prüfung (${c.was} Punkte): ` + ([...c.new.map(t => `neu „${t}“`), ...c.gone.map(t => `nicht mehr da „${t}“`)].join(", ") || "nichts Neues") + ".") : "";
   const { box, play } = clipBox((t, which, ear) => get("doctor_clip", { t, which, ...ear }), [...r.tracks].sort((a, b) => (b[0] === r.dub) - (a[0] === r.dub)), (t, which) => get("spectrum", { t, which }));      // dieselbe Stelle in jeder Sprache der Datei
   $("dr-result").replaceChildren(
     h("div", { className: "dr-head" }, h("div", {}, h("h2", {}, r.name), h("p", { className: "soft" }, r.orig_name ? `${r.dub_name} verglichen mit ${r.orig_name}` : r.dub_name)),
-      h("p", { className: "dr-total" }, h("span", { className: "soft" }, r.grade + " "), h("strong", {}, String(r.total)), h("span", { className: "hush" }, " von 100"))),
-    h("ul", { className: "marks" }, ...r.parts.map(p => { const e = h("li", {}, h("strong", { className: "num" }, p.points === null ? "–" : String(p.points)), h("span", {}, p.name), h("small", {}, p.text)); e.style.setProperty("--v", `${p.points || 0}%`); return e; })),
+      h("p", { className: "dr-total" }, total)),
+    marks, h("p", { className: "soft" }, "Gemessen wird, wo die Spur vom Originalton abweicht. Ob das Absicht ist oder stört, entscheidest du: Mit „Kein Fehler“ zählt ein Befund nicht mehr mit."),
     news, state,
     drPrev ? h("table", { className: "versus" }, h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, drPrev.name), h("th", {}, r.name))), h("tbody", {}, h("tr", {}, h("th", {}, "Gesamt"), h("td", {}, String(drPrev.total)), h("td", {}, String(r.total))),
       ...r.parts.map((x, i) => { const o = drPrev.parts[i].points, n = x.points; return h("tr", {}, h("th", {}, x.name), h("td", { className: o > n ? "best" : "" }, o === null ? "–" : String(o)), h("td", { className: n > o ? "best" : "" }, n === null ? "–" : String(n))); }))) : "",
     r.can_repair ? h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: attempt(async () => { await post("repair"); await poll(); openMode("jobs"); }) }, "Beheben"),
       h("span", { className: "soft" }, "Richtet die Synchronspur neu am Originalton aus und füllt Aussetzer. Der Film bleibt, das Ergebnis liegt daneben.")) : "",
-    tour(r.items, t => get("doctor_clip", { t: Math.max(0, t), which: r.dub, n: 6 }), (d, x) => post("issue", { issue: d.id, title: d.title, ...x }), () => drawDoctor(r)) || "",
+    tour(r.items, t => get("doctor_clip", { t: Math.max(0, t), which: r.dub, n: 6 }), async (d, x) => { const m = await post("issue", { issue: d.id, title: d.title, ...x }); if (m.parts) Object.assign(r, { total: m.total, grade: m.grade, parts: m.parts }); return m; }, () => drawDoctor(r)) || "",
     drStrip(r, play),
     h("div", { className: "dr-body" }, box, r.items.length ? h("dl", { className: "diag" }, ...r.items.flatMap(d => [h("dt", {}, h("span", { className: "lv " + d.level.split(" ").pop() }, d.level), " ", d.title),
       h("dd", {}, d.places.length ? h("div", { className: "row places" }, ...d.places.slice(0, 14).map(([a]) => h("button", { type: "button", title: "Stelle abspielen", "data-t": a, onclick: e => play(a, matchMedia("(min-width: 64rem)").matches ? null : e.currentTarget) }, clock(a))),
         d.places.length > 14 ? h("span", { className: "soft" }, `und ${d.places.length - 14} weitere im Bericht`) : null) : null,
         r.can_fill && d.places.length && /fehlen Stimmen/.test(d.title) ? fillBox(d.places, play) : null,
         /mitsamt Stimmen/.test(d.title) ? h("div", { className: "row" }, h("button", { type: "button", onclick: () => browse("file", "Quelle der Synchronfassung wählen", conf.last_dir, p => { drSource = p; doctor(r.path); }) }, "Lief das schon in der Quelle so?")) : null,
-        d.cause ? h("p", {}, "Ursache: " + d.cause) : null, d.advice ? h("p", {}, "Was tun: " + d.advice) : null, issueBox(d, {}, count))])) : h("p", {}, "Nichts gefunden, der Film ist in Ordnung.")),
+        d.cause ? h("p", {}, "Ursache: " + d.cause) : null, d.advice ? h("p", {}, "Was tun: " + d.advice) : null, issueBox(d, {}, m => { count(); if (m?.parts) { Object.assign(r, { total: m.total, grade: m.grade, parts: m.parts }); score(r); } }))])) : h("p", {}, "Nichts gefunden.")),
     ...r.notes.map(t => h("p", { className: "soft" }, t)),
     h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(() => post("doctor_report", { english: ENGLISH })) }, "Bericht speichern und öffnen"),
       h("button", { type: "button", onclick: attempt(async e => { const b = e.currentTarget, t = (await get("doctor_english")).text; try { await navigator.clipboard.writeText(t); b.textContent = "Kopiert"; } catch { prompt("Englischer Bericht zum Kopieren:", t); } }) }, "Auf Englisch kopieren"),
@@ -1940,7 +1946,7 @@ $("rt-go").addEventListener("click", async () => {
     const r = await side("rate", { paths: rt.map(f => f.path) }, $("rt-bar"), $("rt-text"));
     $("rt-result").replaceChildren(...r.map(x => h("li", {},
       h("h3", {}, x.name + (x.tracks > 1 ? `, Tonspur ${x.rel + 1}` : "")),
-      h("p", {}, h("span", { className: "light " + { gut: "grün", brauchbar: "gelb" }[x.grade] || "rot" }, x.grade[0].toUpperCase() + x.grade.slice(1)), ` (${x.points} von 100)`,
+      h("p", {}, h("span", { className: "light " + (x.points >= 85 ? "grün" : x.points >= 65 ? "gelb" : "rot") }, `${x.points} von 100 Punkten`),
         x.heard ? `, gesprochen wird ${x.heard}` : ", keine Sprache erkannt", x.wrong ? h("strong", {}, `. In der Datei steht ${x.lang}`) : ""),
       h("ul", { className: "notes" }, ...(x.minus.length ? x.minus : [["Keine Mängel gefunden", ""]]).map(([a, b]) => h("li", {}, `${a}. ${b}`)), ...x.notes.map(t => h("li", {}, t))),
       h("button", { type: "button", onclick: attempt(async () => {
@@ -2303,7 +2309,7 @@ async function drawPast() {
         x.changed.length ? h("p", { className: "light gelb" }, `Seitdem verändert: ${x.changed.join(", ")}. Neu schreiben geht damit nicht, nur neu anpassen.`) : null,
         x.diag.length && !todo.length ? h("p", { className: "advice" }, h("strong", {}, "Fertig."), " Hier wartet nichts mehr auf dich.") : !(x.verdict || x.why) && x.light === "grün" ? null : h("p", { className: "advice " + x.light }, x.light === "grün" ? null : h("strong", {}, { gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), ` ${x.verdict || x.why}`), note, x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`),
         h("div", { className: "row deeds" }, first, film, x.there ? goOn : null, only, x.there && x.clip ? h("button", { type: "button", onclick: attempt(go("file")) }, "Im eigenen Player") : null)),
-      x.grade ? h("p", { className: "score", title: "Note des Dub Doctors, höchstens 100" }, h("strong", {}, String(x.grade.total)), h("span", { className: "soft" }, x.grade.grade), h("span", { className: "hush" }, " von 100")) : h("p", { className: "score-none" }, h("span", { className: "soft" }, "ohne Note")), h("span", { className: "arrow", "aria-hidden": "true" })),
+      hides("grade") ? null : x.grade ? h("p", { className: "score", title: "Note des Dub Doctors, höchstens 100" }, h("strong", {}, String(x.grade.total)), h("span", { className: "soft" }, " von 100")) : h("p", { className: "score-none" }, h("span", { className: "soft" }, "ohne Note")), h("span", { className: "arrow", "aria-hidden": "true" })),
       h("div", { className: "rest" }, walk, ...x.tips.map(t => tipBox(t, play)),
       h("div", {}, wait.length ? flagRow(wait, x.dur, play) : null, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name, [], whole ? () => levelsOf(x.path, 0) : null), pinBox, box, fixBox),
       h("div", { className: "tabs", role: "group", "aria-label": "Bereiche" }, ...tabs), area));
@@ -2530,7 +2536,7 @@ for (const [id, fn] of [["update", async () => {
 // Neue Filme, bei denen auch die beste Tonspur schwach ist
 function drawWeak(r) {
   $("sk-weak").hidden = !r.weak.length;
-  $("sk-weak").replaceChildren(h("h3", {}, "Neu und schwach im Ton"), h("ul", { className: "notes" }, ...r.weak.map(x => h("li", {}, h("strong", { "data-own": "" }, x.name), ` ${x.points} von 100. `, x.why, " ",
+  $("sk-weak").replaceChildren(h("h3", {}, "Neu, mit auffälligem Ton"), h("ul", { className: "notes" }, ...r.weak.map(x => h("li", {}, h("strong", { "data-own": "" }, x.name), ` ${x.points} von 100. `, x.why, " ",
     h("button", { type: "button", className: "quiet", onclick: () => { openMode("compare"); doctor(x.path); } }, "Dub Doctor"), " ", h("button", { type: "button", className: "quiet", onclick: attempt(async () => drawWeak(await post("newcomers", { drop: x.path }))) }, "Erledigt")))));
 }
 async function drawPlaces() {
@@ -2778,6 +2784,9 @@ $("proof-stop").addEventListener("click", attempt(() => post("side_stop", {})));
 // Rechenzeit
 const sendHours = attempt(async () => { await post("hours", { on: $("hours").checked, from: $("hours-from").value, to: $("hours-to").value }); await poll(); });
 for (const id of ["mark-good", "mark-weak"]) $(id).addEventListener("change", attempt(async () => { conf.marks = (await post("marks", { good: $("mark-good").value, weak: $("mark-weak").value })).marks; }));
+const tolShow = () => { [$("tol-early").value, $("tol-late").value] = conf.sync_limits; }, tolSave = attempt(async (a, b) => { try { conf.sync_limits = (await post("tolerance", { early: a, late: b })).sync_limits; } finally { tolShow(); } });
+for (const k of ["early", "late"]) $("tol-" + k).addEventListener("change", () => tolSave($("tol-early").value, $("tol-late").value));
+$("tol-usual").addEventListener("click", () => tolSave(45, 125));
 $("newcomers").addEventListener("change", attempt(() => post("newcomers", { on: $("newcomers").checked })));
 $("spot").addEventListener("change", attempt(() => post("spot", { on: $("spot").checked })));
 $("limit").addEventListener("change", attempt(() => post("limit", { hours: $("limit").value })));
@@ -2973,7 +2982,8 @@ const HELP = [
   ["Wie setze ich an einer Stelle den Originalton ein?", "Stelle abspielen, „Genauer prüfen“, „Ab hier Originalton“ und „Bis hier“. Danach „Zusammen einbauen“.", "jobs", "past", "original einsetzen satz fehlt lücke"],
   ["Viele Szenen laufen im Originalton. Was kann ich tun?", "Beim fertigen Film unter „Wenn du möchtest“ hilft „Synchronton ohne Lücke“, oder du nimmst eine zweite Synchronfassung dazu.", "jobs", "past", "original englisch lücke schnitt fehlende szenen"],
   ["Wie vergleiche ich beide Fassungen im Bild?", "Im Player „Beide nebeneinander“, auf Wunsch „Übereinander mit Schieber“. Den ganzen Film vergleicht der Schnittbericht unter „Datei“.", "jobs", "past", "schnittbericht nebeneinander schieber unterschied"],
-  ["Was bedeutet die Note?", "Der Dub Doctor prüft Lage, Vollständigkeit, Klang, Übergänge und Lautstärke. Ab 78 ist ein Film gut, unter 60 schwach.", "compare", "dr-go", "note punkte doctor bewertung schwach"],
+  ["Der Dub Doctor meldet zu viel oder zu wenig. Lässt sich das einstellen?", "Unter „Einstellungen“, „Qualität“ bei „Ab wann ein Versatz zählt“ die Millisekunden ändern. Einzelne Befunde hakst du mit „Kein Fehler“ ab.", "program", "tolbox", "toleranz millisekunden streng genau versatz schwelle"],
+  ["Was bedeutet die Note?", "Der Dub Doctor prüft Lage, Vollständigkeit, Klang, Übergänge und Lautstärke. Die Zahl sagt, wie nah die Spur am Originalton liegt, nicht wie gut dein Dub ist. Stört dich ein Befund nicht, hak ihn mit „Kein Fehler“ ab, dann zählt er nicht mehr.", "compare", "dr-go", "note punkte doctor bewertung schwach"],
   ["Welche von mehreren Tonspuren ist die beste?", "Unter „Prüfen“, „Tonspuren bewerten“ die Dateien hinzufügen.", "compare", "rt-add", "beste tonspur vergleichen bewerten"],
   ["Ein Film bleibt im Player hängen. Lässt er sich reparieren?", "Unter „Prüfen“, „Datei prüfen und reparieren“.", "compare", "fi-go", "hängt stockt reparieren mkv kaputt"],
   ["Untertitel laufen zu früh oder zu spät. Was hilft?", "Unter „Prüfen“, „Untertitel an einen Film anpassen“.", "compare", "su-add", "untertitel srt versatz"],
@@ -2984,7 +2994,7 @@ const HELP = [
   ["Wie bekomme ich eine Nachricht aufs Handy?", "Unter „Einstellungen“, „Meldungen“ ein eigenes Thema für die App ntfy eintragen. Daneben wählst du, wofür und wann.", "program", "phonebox", "handy telefon nachricht benachrichtigung ntfy"],
   ["Wie rechnet DubSplice nur nachts?", "Unter „Einstellungen“, „Rechnen“, „Nur zu bestimmten Zeiten“.", "program", "hours", "nacht zeit langsam rechner strom"],
   ["Wie finde ich den Titel, wenn der Dateiname nichts verrät?", "Beide Fassungen wählen, dann „Name suchen“ und „Aus dem Film lesen“. DubSplice liest Vor- und Abspann und sucht den Film über die Personen.", "adapt", "name-open", "titel unbekannt vorspann abspann lesen texterkennung namenlos"],
-  ["Kann DubSplice neue Filme meiner Sammlung von selbst prüfen?", "Unter „Einstellungen“, „Qualität“ einschalten. Gemeldet wird nur, was schwach klingt.", "program", "newcomers", "neue filme überwachen automatisch mediathek schwach"],
+  ["Kann DubSplice neue Filme meiner Sammlung von selbst prüfen?", "Unter „Einstellungen“, „Qualität“ einschalten. Gemeldet wird nur, was auffällt.", "program", "newcomers", "neue filme überwachen automatisch mediathek schwach"],
   ["Wie prüfe ich einen Film direkt aus dem Finder oder Explorer?", "Unter „Einstellungen“, „Allgemein“ den Rechtsklick einschalten. Danach steht im Menü jeder Filmdatei „Mit DubSplice prüfen“.", "program", "rightclick-box", "rechtsklick kontextmenü finder explorer schnellaktion"],
   ["Wie mache ich am Handy oder Tablet weiter?", "„Am Handy weitermachen“ drücken und den Code mit der Kamera ansehen. Beide Geräte brauchen dasselbe WLAN.", "jobs", "past-view", "handy tablet smartphone wlan qr code sofa unterwegs"],
   ["Wird meine Grafikkarte wirklich genutzt?", "Unter „Einstellungen“, „Rechnen“ auf „Grafikkarte testen“ drücken. Du siehst dann, wie schnell sie ist und ob sie richtig rechnet.", "program", "gpubox", "nvidia cuda gpu grafikkarte schnell langsam spracherkennung prüfen"],
@@ -3198,7 +3208,7 @@ $("ui-theme").addEventListener("click", () => setTheme((document.documentElement
   drawGuide();
   setupRules();
   drawOwnLinks(conf.links); drawFilmInfo();
-  [$("mark-good").value, $("mark-weak").value] = conf.marks;
+  [$("mark-good").value, $("mark-weak").value] = conf.marks; tolShow();
   $("titles-auto").checked = conf.titles.auto; $("titles-imdb").checked = conf.titles.imdb; $("titles-poster").checked = conf.titles.poster; titlesSay(conf.titles);
   $("limit").value = conf.limit || 0; $("spot").checked = !!conf.spot; $("newcomers").checked = !!conf.newcomers;
   get("proof").then(r => { const t = r.items.filter(x => x.bad); if (t.length) banner("Im Prüfsatz fiel auf: " + t.map(x => x.text).join("; ")); }).catch(() => {});

@@ -138,5 +138,32 @@ class Kleines(Fall):
         self.assertEqual(over, sorted(over))
 
 
+class Kuerzel(Fall):
+    def test_jedes_kuerzel_nur_einmal(self):
+        """Zwei Programmteile mit demselben Kürzel: Der zweite verdrängt den ersten still, und es fällt erst beim Benutzen auf"""
+        import ast
+        import glob
+        import importlib
+        import os
+        import re
+        import types
+        import dubsplice
+        for p in sorted(glob.glob(os.path.join(os.path.dirname(dubsplice.__file__), "*.py"))):
+            name = os.path.basename(p)[:-3]
+            with open(p, encoding="utf-8") as f:
+                text = f.read()
+            used = [a.asname for n in ast.parse(text).body if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names if a.asname]
+            self.assertEqual(sorted({x for x in used if used.count(x) > 1}), [], name)
+            if name.startswith("__"):
+                continue
+            m = importlib.import_module("dubsplice." + name)
+            own = set(re.findall(r"^\s+from \. import .*?\bas (\w+)|^\s+from \. import .*, \w+ as (\w+)", text, re.M))        # nur in einer Funktion geladen
+            local = {x for pair in own for x in pair if x}
+            for a, b in sorted(set(re.findall(r"\b([A-Z][A-Z0-9]{1,4})\.([a-zA-Z_]\w*)", text))):
+                o = getattr(m, a, None)
+                if isinstance(o, types.ModuleType) and o.__name__.startswith("dubsplice") and a not in local:
+                    self.assertTrue(hasattr(o, b), f"{name}: {a}.{b} gibt es nicht, {a} ist {o.__name__}")
+
+
 if __name__ == "__main__":
     main()

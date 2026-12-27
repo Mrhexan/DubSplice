@@ -1,5 +1,26 @@
 [
  {
+  "time": 1798372596,
+  "de": [
+   "Behoben: Der Dub Doctor auf der Seite „Prüfen“ brach am Schluss ab, ebenso die Hörprobe beim Auffrischen.",
+   "Dub Doctor nennt Stellen zum Nachhören statt Urteile wie „schwach“. Gewertet wird, was man beim Ansehen merkt, nicht jede Millisekunde.",
+   "„Kein Fehler“ hat das letzte Wort: Abgehakte Befunde zählen nicht mehr mit, die Note rechnet sofort neu.",
+   "Ab wann ein Versatz zählt, stellst du unter „Einstellungen“, „Qualität“ ein. Die Note lässt sich ausblenden."
+  ],
+  "en": [
+   "Fixed: the Dub Doctor on the “Check” page aborted at the end, as did the audio sample when refreshing sound.",
+   "The Dub Doctor names places to listen to instead of verdicts such as “poor”. What counts is what you notice when watching, not every millisecond.",
+   "“Not an error” has the last word: findings you mark no longer count, the grade updates immediately.",
+   "Set when an offset counts under “Settings”, “Quality”. The grade can be hidden."
+  ],
+  "in": [
+   "program",
+   "sound",
+   "sound",
+   "settings"
+  ]
+ },
+ {
   "time": 1798371153,
   "de": [
    "Grafikkarte testen: Rechnet sie wirklich, wie schnell und richtig? Unter „Einstellungen“, „Rechnen“. Das Ergebnis steht auch im Fehlerbericht.",

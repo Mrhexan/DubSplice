@@ -183,7 +183,7 @@ def tell_series(s, lang="de"):
     if s["silent"]:
         t.append(f"ohne {TR.lang_name(lang)}: {_span(s['silent'])}")
     if s["weak"]:
-        t.append("schwach: " + ", ".join(f"Folge {k} ({g} Punkte)" for k, g in s["weak"]))
+        t.append("wenig Punkte: " + ", ".join(f"Folge {k} ({g} Punkte)" for k, g in s["weak"]))
     return "; ".join(t) + ("." if len(t) > 1 else ", vollständig.")
 
 

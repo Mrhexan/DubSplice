@@ -28,7 +28,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RP, reportsend as RS, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -550,9 +550,9 @@ class Queue:
         def run(P):
             r = NC.look(P)
             for x in r["weak"]:
-                self.say(f"Neu in der Sammlung und schwach im Ton: {x['name']} ({x['points']} Punkte)")
+                self.say(f"Neu in der Sammlung, mit auffälligem Ton: {x['name']} ({x['points']} Punkte)")
             if r["weak"]:
-                ST.tell_phone(f"Neu in der Sammlung und schwach im Ton: {', '.join(x['name'] for x in r['weak'])}", self.say)
+                ST.tell_phone(f"Neu in der Sammlung, mit auffälligem Ton: {', '.join(x['name'] for x in r['weak'])}", self.say)
             return dict(text=f"{r['new']} neue Filme")
         self._side_start("Neue Filme", run)
         return True
@@ -1004,6 +1004,7 @@ class Queue:
             known = g["full"] if g and not picture and not src and os.path.normcase(g["path"]) == os.path.normcase(p) and g["stamp"] == _stamp(p) else None
             r = self.checked = known or DO.check(p, progress=P, log=self.say, picture=picture, source=src)
             r["changes"] = IS.changes(p, r["items"], r["total"])
+            r = dict(DO.without(r, _wrong(p, r["items"])), changes=r["changes"])
             return dict({k: r[k] for k in ("path", "changes", "name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes", "tracks", "dub")}, can_repair=bool(r["orig"] is not None and RP.fixable(r["items"])), can_fill=bool(r["orig"] is not None and RF.project_of(p)),
                         items=[dict(level=DG.NAMES[x["level"]], title=x["title"], cause=x["cause"], advice=x["advice"], places=x["places"], **{k: x[k] for k in ("id", "state", "note")}) for x in IS.annotate(p, r["items"])])
         self._side_start("Dub Doctor", run)
@@ -2713,8 +2714,8 @@ def _keys_save(q):
         raise Problem("Unbekannter Schlüssel.")
     if k == "report" and v:
         try:
-            RS.parse(v)
-        except RS.SendError as e:
+            SEND.parse(v)
+        except SEND.SendError as e:
             raise Problem(str(e)) from None
     _change(keys={x: y for x, y in {**_keys(), k: v}.items() if y})
     return dict(keys=sorted(_keys()))
@@ -2726,8 +2727,8 @@ def _report_send(s, q):
     if not data:
         raise Problem("Sieh dir den Bericht zuerst an.")
     try:
-        r = RS.send(_keys().get("report", ""), data, q.get("note"), q.get("who"), "Stelle" if q.get("spot") else "Bericht")
-    except RS.SendError as e:
+        r = SEND.send(_keys().get("report", ""), data, q.get("note"), q.get("who"), "Stelle" if q.get("spot") else "Bericht")
+    except SEND.SendError as e:
         raise Problem(str(e)) from None
     s.queue.to_send = None
     _change(report_who=str(q.get("who") or "")[:60])
@@ -2737,8 +2738,8 @@ def _report_send(s, q):
 def _wish(q):
     """Wunsch an den Empfänger des Zugangscodes schicken"""
     try:
-        r = RS.wish(_keys().get("report", ""), q.get("title"), q.get("text"), q.get("who"))
-    except RS.SendError as e:
+        r = SEND.wish(_keys().get("report", ""), q.get("title"), q.get("text"), q.get("who"))
+    except SEND.SendError as e:
         raise Problem(str(e)) from None
     _change(report_who=str(q.get("who") or "")[:60])
     return r
@@ -2754,10 +2755,10 @@ def _report_look(s, q):
     else:
         data = s.queue.bugreport(q.get("job"))
     try:
-        s.queue.to_send, left = RS.shrink(data)
-    except RS.SendError as e:
+        s.queue.to_send, left = SEND.shrink(data)
+    except SEND.SendError as e:
         raise Problem(str(e)) from None
-    return dict(files=RS.contents(s.queue.to_send), left=left, who=_read_json(_data_file("browser_einstellungen.json")).get("report_who") or "")
+    return dict(files=SEND.contents(s.queue.to_send), left=left, who=_read_json(_data_file("browser_einstellungen.json")).get("report_who") or "")
 
 
 def _film_facts(q):
@@ -2782,9 +2783,9 @@ def _key_test(kind):
         raise Problem("Es ist kein Schlüssel gespeichert.")
     if kind == "report":
         try:
-            RS.test(key)
+            SEND.test(key)
             return dict(ok=True, text="Der Empfänger ist zu erreichen.")
-        except RS.SendError as e:
+        except SEND.SendError as e:
             return dict(ok=False, text=str(e))
     name = {"deepl": "DeepL", "tmdb": "TMDB"}[kind]
     try:
@@ -2908,7 +2909,7 @@ def config():
     from . import gputest as GT, rightclick as RC
     return dict(version=VERSION, gpu_test=GT.possible(), rightclick=RC.state() if RC.possible() else None, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
-                hours=_hours(saved.get("hours")), marks=DO.limits(), links=_own_links(), film_info_off=[k for k in saved.get("film_info_off") or [] if k in FILM_INFO], limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), newcomers=bool(saved.get("newcomers")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
+                hours=_hours(saved.get("hours")), marks=DO.limits(), sync_limits=DO.tolerance(), links=_own_links(), film_info_off=[k for k in saved.get("film_info_off") or [] if k in FILM_INFO], limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), newcomers=bool(saved.get("newcomers")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
                              audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history(), home=_home(), tell=ST.tell_rules(), mains=bool(saved.get("mains")), update_auto=bool(saved.get("update_auto")), update_new=bool(saved.get("update_new")), tidy_template=saved.get("tidy_template") or "", report_who=saved.get("report_who") or "")
 
 
@@ -3028,7 +3029,7 @@ def _history_open(q):
     what = q.get("what")
     if what == "report":
         OR.refresh(e)
-        RP.pins(e["report"], IS.pins(e["output"]))
+        RE.pins(e["report"], IS.pins(e["output"]))
         return open_path(_in_english(e["report"]) if q.get("english") else e["report"])
     open_path(e["output"], reveal=what == "folder")
 
@@ -3059,7 +3060,7 @@ def _history():
         tips.setdefault(x["film"], []).append(dict(id=x["id"], what=TP.tell(x), reason=x["reason"], places=x["places"]))
     return dict(items=[dict({k: x[k] for k in ("id", "time", "secs", "light", "why", "ref", "adj", "dur", "segs", "there", "has_report", "has_project", "clip",
                                                "project")}, name=os.path.basename(x["output"]), label=TT.label(os.path.basename(x["output"])), before=os.path.basename(SH.before(x["output"]) or "") if x["there"] else "", bytes=x.get("bytes") or 0, path=x["output"], folder=os.path.dirname(x["output"]),
-                            grade=x.get("grade"), tips=tips.get(x["id"], []), hints=x.get("hints") or [], verdict=DG.summary(_findings(x), bool(x.get("grade")) and x["grade"]["total"] < DO.limits()[1]) if x.get("diag") else "",
+                            grade=x.get("grade"), tips=tips.get(x["id"], []), hints=x.get("hints") or [], verdict=DG.summary(_findings(x)) if x.get("diag") else "",
                             diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12), places=i["places"][:60],
                                        **{k: i[k] for k in ("id", "state", "note")}) for i in _findings(x)],
                             memo=IS.memo(x["output"]) if x["there"] else "", seen=IS.seen(x["output"]) if x["there"] else 0, pins=IS.pins(x["output"]) if x["there"] else [], card=_brief(x), program=x.get("program") or "", changed=[os.path.basename(p) for p in SH.changed(x)] if x["there"] else [],
@@ -3307,7 +3308,14 @@ def _own_links():
         return []
 
 
-FILM_INFO = ("facts", "data", "dubs", "cuts", "discs", "own")         # was bei einem Film stehen kann: Angaben und die Gruppen der Links
+def _tolerance(q):
+    """Ab wann der Dub Doctor einen Versatz meldet: [zu früh ab ms, zu spät ab ms]"""
+    a, b = (int(_number(q.get(k), 10, 500)) for k in ("early", "late"))
+    _change(sync_limits=[a, b])
+    return dict(sync_limits=[a, b])
+
+
+FILM_INFO = ("grade", "facts", "data", "dubs", "cuts", "discs", "own")         # was bei einem Film stehen kann: Angaben und die Gruppen der Links
 
 
 def _film_info(q):
@@ -3506,11 +3514,19 @@ def _spectrum(srv, q):
     return SX.png(path, rel, max(0.0, t - 3.0))
 
 
+def _wrong(path, items):
+    """Titel der Befunde, die als „kein Fehler“ abgehakt sind"""
+    return {x["title"] for x in IS.annotate(path, items) if x["state"] == "wrong"}
+
+
 def _issue(srv, q):
     """Stand oder Notiz eines Befunds merken."""
-    path = _past(q)["output"] if q.get("id") else srv.queue._checked()["path"]
+    r = None if q.get("id") else srv.queue._checked()
+    path = r["path"] if r else _past(q)["output"]
     try:
-        return IS.mark(path, q.get("issue"), q.get("state"), q.get("note"), str(q.get("title") or ""))
+        m = IS.mark(path, q.get("issue"), q.get("state"), q.get("note"), str(q.get("title") or ""))
+        now = DO.without(r, _wrong(path, r["items"])) if r else None
+        return dict(m, total=now["total"], grade=now["grade"], parts=now["parts"]) if now else m
     except ValueError as e:
         raise Problem(str(e)) from None
 
@@ -3674,6 +3690,7 @@ ROUTES = {
     ("POST", "with_ref"): lambda s, q: s.queue.with_ref(q),
     ("POST", "stand"): lambda s, q: s.queue.stand(q),
     ("POST", "aside"): lambda s, q: s.queue.aside(q.get("said")),
+    ("POST", "tolerance"): lambda s, q: _tolerance(q),
     ("POST", "film_info"): lambda s, q: _film_info(q),
     ("POST", "links"): lambda s, q: _links(q),
     ("POST", "marks"): lambda s, q: _marks(q),

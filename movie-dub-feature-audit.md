@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (259) | 250 | 4 | 5 | – |
+| Teil M, als Nächstes (264) | 252 | 4 | 8 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 9 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 12 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -662,6 +662,11 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Stellen als Abschnitte für LosslessCut | Implementiert | markers.py, --markers llc | Offene Stellen, Szenen im Originalton und Lesezeichen. Liegt die Datei neben dem Film, lädt LosslessCut sie von selbst | mittel |
 | Lautstärke-Kurve in der Zeitleiste: eingesetzte Originalstellen einzeln lauter oder leiser ziehen | Implementiert | web/app.js timeline drawLevels | Waagrechte Linie über jeder eingesetzten Stelle, mit der Maus zu ziehen. Mit der Tastatur geht es über Bereich und Knöpfe | – |
 | Studiopaket auch für die Programme der Dubber: Shotcut, Nuendo, Premiere CS5 und CS6, Magix Video deluxe, TMPGEnc | Teilweise | studio.py shotcut, dawproject; Test: tests/test_studio.py | Shotcut: mit dessen Rechenmaschine wiedergegeben, auf den Abtastwert genau. Nuendo und Cubase ab 14 über DAWproject, nach der Formatbeschreibung geschrieben, in Nuendo selbst nicht geöffnet. Premiere CS5 und CS6: Projekt.xml in Fassung 4 des Formats, dort nicht geöffnet. Magix Video deluxe und TMPGEnc haben keinen belegten Import für Schnittlisten, dort die gleich langen Dateien untereinander legen | hoch |
+| Dub Doctor nennt Stellen statt Urteile, und „Kein Fehler“ zählt nicht mehr mit | Implementiert | doctor.py felt, _placed, label, without; Test: tests/test_doctor.py | Rückmeldung eines Dubbers. Gewertet wird, was man merkt (ITU-R BT.1359), an fertigen Filmen verglichen | – |
+| Eigene Toleranz: ab wie vielen Millisekunden zählt ein Versatz? | Implementiert | doctor.py tolerance, --tolerance; Test: tests/test_doctor.py | Zu früh und zu spät getrennt, unter „Einstellungen“, „Qualität“ | – |
+| Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | hoch |
+| Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | hoch |
+| „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Nicht implementiert | – | Wunsch vom 27.12.2026 | hoch |
 | Grafikkarte testen: rechnet sie wirklich, und richtig? | Implementiert | gputest.py, --gpu-test; Test: tests/test_senden.py | Mit dem Apple-Chip ausgeführt. Mit einer NVIDIA-Karte noch nicht, dafür braucht es einen Tester. AMD und Intel über Vulkan prüft er nicht | – |
 | Einstellungen in Bereichen mit Übersicht und Suche | Implementiert | web/index.html .topic, web/app.js pickTopic | Wunsch vom 27.12.2026. Sieben Bereiche, je Bereich eine Seite | – |
 | Filmangaben und Links bei fertigen Filmen einzeln ausblenden | Implementiert | webapp.py FILM_INFO; web/app.js hides; Test: tests/test_namen.py | Wunsch vom 27.12.2026, unter „Einstellungen“, „Filmdaten“ | – |

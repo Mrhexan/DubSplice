@@ -258,7 +258,7 @@ class Auswerten(Fall):
             self.put(f"{n:02d}x0{n}.mkv", ["de"], place=os.path.join("Andere Serie", f"Staffel {n}"))
         s, = AD.series("de")
         self.assertEqual((s["name"], s["season"], s["have"], s["gaps"], s["silent"], s["weak"]), ("Meine Serie", 2, 3, [3, 4], [2], [[5, 50]]))
-        self.assertEqual(AD.tell_series(s), "Meine Serie, Staffel 2: 3 Folgen; es fehlen 3–4; ohne Deutsch: 2; schwach: Folge 5 (50 Punkte).")
+        self.assertEqual(AD.tell_series(s), "Meine Serie, Staffel 2: 3 Folgen; es fehlen 3–4; ohne Deutsch: 2; wenig Punkte: Folge 5 (50 Punkte).")
 
     def test_zweite_fassung_und_neurechnen(self):
         ref, dub, more = self.put("Ref.mkv", ["en"]), self.put("Dub.avi", ["de"]), self.put("Andere.avi", ["de"])

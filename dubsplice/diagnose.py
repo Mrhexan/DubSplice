@@ -270,14 +270,14 @@ def merge(items):
     return out
 
 
-def summary(items, weak=False):
-    """Ein Satz für alles. weak: Der Dub Doctor gab eine schwache Note, dann heißt es nicht „gut“"""
+def summary(items):
+    """Ein Satz für alles: was gefunden wurde, nicht wie gut der Film ist"""
     act, ear = sum(x["level"] == ACT for x in items), sum(x["level"] == LISTEN for x in items)
     if act:
-        return "So noch nicht verwenden: " + ("Ein Punkt braucht" if act == 1 else f"{act} Punkte brauchen") + " dich."
+        return ("Einen Punkt" if act == 1 else f"{act} Punkte") + " solltest du zuerst ansehen."
     if ear:
-        return ("Noch nicht gut, " if weak else "Gut, ") + "mit " + ("einem Punkt" if ear == 1 else f"{ear} Punkten") + " zum Nachhören."
-    return "Alles in Ordnung, nichts zu tun."
+        return ("Ein Punkt" if ear == 1 else f"{ear} Punkte") + " zum Nachhören."
+    return "Nichts Auffälliges gefunden."
 
 
 def light(items):

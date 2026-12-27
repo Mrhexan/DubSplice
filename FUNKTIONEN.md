@@ -90,6 +90,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 ## Dub Doctor und Berichte
 
 - **Benotet jeden fertigen Film**, auch aus anderen Programmen: Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke (`--doctor`)
+- Nennt Stellen zum Nachhören statt Urteile. Gewertet wird, was man beim Ansehen merkt, die Grenze lässt sich einstellen (`--tolerance`). Was du als „Kein Fehler“ abhakst, zählt nicht mehr mit
 - Findet Versatz, Aussetzer, fehlende Sätze, fremde Sprachen, Lautstärkesprünge und Knackser und sagt, woran es liegt und was zu tun ist
 - **Beheben** richtet die Synchronspur am Originalton neu aus (`--repair`)
 - Benennt Bildstörungen: durchlaufendes Bild, Standbild, Schwarzbild, Klötzchen, hochgerechnete Auflösung

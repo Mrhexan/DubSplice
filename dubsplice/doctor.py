@@ -141,6 +141,106 @@ def _agree(off):
     return [(x["t0"], x["t1"] + 8, float(np.median(x["o"])), len(x["o"])) for x in out if len(x["o"]) >= 4]
 
 
+# Ab wann merkt man, dass Ton und Lippen nicht zusammenpassen, und ab wann stört es (s)? Richtwerte aus ITU-R BT.1359. Zu später Ton fällt viel
+# weniger auf, das ist man von der Entfernung gewohnt
+EARLY, LATE = 45, 125                   # ms: ab hier merkt man es. Wer genauer oder großzügiger prüfen will, stellt eigene Werte ein
+HURTS = (2.0, 1.48)                     # beim Wievielfachen davon es stört (90 und 185 ms)
+BLUR = 0.06                             # s: so weit können Messungen einzelner Stellen streuen, darunter wird nichts gemeldet
+OWN = [None]                            # für einen Aufruf vorgegeben (Kommandozeile), sonst gilt die Einstellung
+
+
+def tolerance():
+    """(zu früh ab ms, zu spät ab ms)"""
+    if OWN[0]:
+        return OWN[0]
+    from . import branding as B
+    try:
+        with open(os.path.join(B.data_dir(), "browser_einstellungen.json"), encoding="utf-8") as f:
+            a, b = json.load(f)["sync_limits"]
+        return (int(a), int(b)) if 10 <= int(a) <= 500 and 10 <= int(b) <= 500 else (EARLY, LATE)
+    except (OSError, ValueError, KeyError, TypeError):
+        return EARLY, LATE
+
+
+def felt(o, least=0.0, limits=(EARLY, LATE)):
+    """Wie sehr fällt ein Versatz auf? 0: gar nicht, 0,5: ab hier stört es, 1: grob daneben. o > 0: Der Ton kommt zu spät"""
+    k = int(o > 0)
+    lo, hi, x = max(limits[k] / 1000, least), limits[k] / 1000 * HURTS[k], abs(o)
+    return 0.0 if x <= lo else 0.5 * (x - lo) / (hi - lo) if x < hi else min(1.0, 0.5 + 0.5 * (x - hi) / 0.3)
+
+
+def _placed(good):
+    """Lage der Spur beurteilen. good: [(von, bis, Versatz, Zahl der Messungen)]. Rückgabe: (Versatz der ganzen Spur, [Befund mit cost], Satz)
+    Gewertet wird, was man merkt. Kleinere Abweichungen stehen als Hinweis da: Wer von Hand nach Gehör schneidet, hat davon viele, und das ist kein Fehler."""
+    t_off = np.repeat([o for _, _, o, _ in good], [k for *_, k in good])
+    whole, n, out, lim = float(np.median(t_off)), len(t_off), [], tolerance()
+
+    def put(level, cost, title, cause, advice, places=()):
+        out.append(dict(level=level, cost=cost, title=title, cause=cause, advice=advice, places=places))
+    bad = felt(whole, limits=lim)
+    if bad or abs(whole) >= 0.045:
+        put(DG.ACT if bad >= 0.5 else DG.LISTEN if bad else DG.INFO, min(90, 10 + 80 * bad) if bad else 0, f"Die ganze Spur liegt {abs(whole) * 1000:.0f} ms zu {'spät' if whole > 0 else 'früh'}",
+            "Der Ton wurde mit einem falschen Startwert eingefügt." if bad else "So wenig merkt man meist nicht.",
+            f"In DubSplice „Ganze Spur verschieben“ auf {-whole * 1000:+.0f} ms stellen, oder im Player ausgleichen.")
+    base = whole if bad else 0.0                    # ein merklicher Gesamtversatz ist schon gemeldet, hier zählt, was davon abweicht
+    off = [(u, w, o - base, k, felt(o - base, BLUR, lim)) for u, w, o, k in good if abs(o - base) > BLUR]
+    count = lambda xs: len(DG._join([(u, w) for u, w, *_ in xs], 1.0))
+    heard, faint = [x for x in off if x[4] > 0], [x for x in off if not x[4] and abs(x[2] + base - whole) > BLUR]
+    if heard:
+        worst, share, much = max(abs(o) for _, _, o, *_ in heard), sum(x[3] for x in heard) / n, max(x[4] for x in heard)
+        short = max(w - u for u, w, *_ in heard) <= 30
+        put(DG.ACT if worst > 0.25 and share > 0.03 else DG.LISTEN, min(75, 6 + 140 * share + 25 * min(1.0, worst)) * (0.4 + 0.6 * min(1.0, 2 * much)),
+            DG._n(count(heard), "An einer Stelle", "An {} Stellen") + f" liegt der Ton {'daneben' if much >= 0.5 else 'leicht daneben'}, bis zu {worst * 1000:.0f} ms",
+            "Gemeinsame Geräusche beider Tonspuren kommen dort nicht gleichzeitig. " + ("Bei so kurzen Stellen wurde oft schon die Synchronfassung so gemischt." if short else
+                                                                                      "Meist fehlt in einer Fassung ein Stück, oder die Geschwindigkeit stimmt nicht."),
+            ("Ansehen und auf die Lippen achten. Passen sie nicht, die Tonspur mit DubSplice neu anpassen." if short else
+             "Die Tonspur mit DubSplice neu anpassen: Sie wird dann abschnittsweise ausgerichtet.") if much >= 0.5 else "Ansehen und auf die Lippen achten. Fällt dir nichts auf, ist nichts zu tun.",
+            [(u, w) for u, w, *_ in heard])
+    if faint:
+        put(DG.INFO, 0, DG._n(count(faint), "An einer Stelle", "An {} Stellen") + f" weicht der Ton leicht ab, bis zu {max(abs(o) for _, _, o, *_ in faint) * 1000:.0f} ms",
+            "So wenig merkt man beim Ansehen meist nicht, vor allem wenn der Ton etwas später kommt.", "", [(u, w) for u, w, *_ in faint])
+    calm = 100 * np.mean([felt(o, BLUR, lim) == 0 for o in t_off])
+    return whole, out, f"An {calm:.0f} % der gemessenen Stellen fällt kein Versatz auf. Auf 40 ms genau: {100 * np.mean(np.abs(t_off - whole) <= 0.04):.0f} %"
+
+
+def _score(raw, items):
+    """(Teilnoten, Gesamtnote) aus den ungerundeten Punkten"""
+    pts = {p: None if v is None else int(round(max(0.0, min(100.0, v)))) for p, v in raw.items()}
+    known = [(pts[p], w) for p, w in zip(PARTS, WEIGHT) if pts[p] is not None]
+    mean = sum(p * w for p, w in known) / sum(w for _, w in known)
+    total = int(round(min(mean, min(p for p, _ in known) + 30)))               # eine schlechte Teilnote lässt sich nicht wegmitteln
+    return pts, min(total, 70) if any(x["level"] == DG.ACT for x in items) else total
+
+
+def label(items):
+    """Was gefunden wurde, als Zahl und ohne Urteil: Ob es stört, hört nur ein Mensch"""
+    n = sum(max(1, len(x.get("places") or ())) for x in items if x["level"] != DG.INFO)
+    return DG._n(n, "eine Stelle zum Nachhören", "{} Stellen zum Nachhören") if n else "nichts zum Nachhören"
+
+
+def without(r, wrong):
+    """Ergebnis neu rechnen, ohne die Befunde mit diesen Titeln: Was jemand als „kein Fehler“ abhakt, zählt nicht mehr. Der Mensch hat das letzte Wort"""
+    if not r.get("raw"):
+        return r
+    rest = [x for x in r["items"] if x["title"] not in wrong]
+    raw = dict(r["raw"])
+    for x in r["items"]:
+        if x["title"] in wrong and raw.get(x["part"]) is not None:
+            raw[x["part"]] += x.get("cost") or 0
+    pts, total = _score(raw, rest)
+    return dict(r, total=total, grade=label(rest), parts=[dict(p, points=pts[p["name"]]) for p in r["parts"]])
+
+
+def shown():
+    """Will der Benutzer die Note sehen? Ohne sie bleiben die Befunde"""
+    from . import branding as B
+    try:
+        with open(os.path.join(B.data_dir(), "browser_einstellungen.json"), encoding="utf-8") as f:
+            return "grade" not in (json.load(f).get("film_info_off") or [])
+    except (OSError, ValueError, AttributeError, TypeError):
+        return True
+
+
 def _over_minutes(D, O, dur, known, win=90.0, hop=30.0):
     """Lage dort messen, wo kurze Stücke nichts hergeben: gemeinsame Geräusche über anderthalb Minuten zusammengezählt. known: schon sicher gemessene
     Bereiche. Rückgabe wie _agree. Unabhängig von der Zuordnung, denn gemessen wird nur an der fertigen Datei."""
@@ -284,7 +384,7 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
 
     def add(level, part, cost, title, cause, advice, places=()):
         pts[part] -= cost
-        items.append(dict(level=level, part=part, title=title, cause=cause, advice=advice, places=DG._join(places, 1.0)))
+        items.append(dict(level=level, part=part, cost=round(float(cost), 1), title=title, cause=cause, advice=advice, places=DG._join(places, 1.0)))
     n_ = DG._n
     TX = SK.tracks(info)
     with tempfile.TemporaryDirectory(prefix="dubsplice_") as td, ThreadPoolExecutor(5) as ex:
@@ -414,23 +514,9 @@ def _judge(side, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX,
             pts["Synchronität"] = None
             text["Synchronität"] = "Nicht messbar: zu wenig gemeinsame Geräusche"
         else:
-            t_off = np.repeat([o for _, _, o, _ in good], [k for *_, k in good])
-            whole = float(np.median(t_off))
-            if abs(whole) >= 0.045:
-                add(DG.ACT if abs(whole) >= 0.12 else DG.LISTEN, "Synchronität", min(90, abs(whole) * 300), f"Die ganze Spur liegt {abs(whole) * 1000:.0f} ms zu {'spät' if whole > 0 else 'früh'}",
-                    "Der Ton wurde mit einem falschen Startwert eingefügt.", f"In DubSplice „Ganze Spur verschieben“ auf {-whole * 1000:+.0f} ms stellen, oder im Player ausgleichen.")
-            off = [(u, w, o - whole, k) for u, w, o, k in good if abs(o - whole) > 0.06]
-            if off:
-                worst, share = max(abs(o) for _, _, o, _ in off), sum(k for *_, k in off) / n_ok
-                add(DG.ACT if worst > 0.25 and share > 0.03 else DG.LISTEN, "Synchronität", min(75, 6 + 140 * share + 25 * min(1.0, worst)),
-                    n_(len(DG._join([(u, w) for u, w, *_ in off], 1.0)), "An einer Stelle", "An {} Stellen") + f" liegt der Ton {'daneben' if worst > 0.13 else 'leicht daneben'}, bis zu {worst * 1000:.0f} ms",
-                    "Gemeinsame Geräusche beider Tonspuren kommen dort nicht gleichzeitig. " + (
-                        "Bei so kurzen Stellen wurde oft schon die Synchronfassung so gemischt." if max(w - u for u, w, *_ in off) <= 30 else
-                        "Meist fehlt in einer Fassung ein Stück, oder die Geschwindigkeit stimmt nicht."),
-                    ("Ansehen und auf die Lippen achten. Passen sie nicht, die Tonspur mit DubSplice neu anpassen." if max(w - u for u, w, *_ in off) <= 30 else
-                     "Die Tonspur mit DubSplice neu anpassen: Sie wird dann abschnittsweise ausgerichtet.") if worst > 0.13 else "So kleine Abweichungen fallen meist nicht auf. Wen es stört: die Stelle in DubSplice von Hand zuordnen.",
-                    [(u, w) for u, w, *_ in off])
-            text["Synchronität"] = f"{100 * np.mean(np.abs(t_off - whole) <= 0.04):.0f} % der sicheren Messungen auf 40 ms genau"
+            whole, found, text["Synchronität"] = _placed(good)
+            for x in found:
+                add(x["level"], "Synchronität", x["cost"], x["title"], x["cause"], x["advice"], x["places"])
         if info["audio"][dub]["channels"] == info["audio"][orig]["channels"] == 2 and _swapped(path, dub, orig, sec, whole):
             add(DG.LISTEN, "Klang", 12, "Links und rechts sind vertauscht", "Was im Original von links kommt, kommt in der neuen Spur von rechts.", "Über Kopfhörer prüfen. Die Kanäle lassen sich beim Umwandeln tauschen.")
         # --- Tonhöhe und Leiern, Lautstärke-Angabe für den Verstärker
@@ -483,7 +569,7 @@ def _judge(side, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX,
                 add(DG.LISTEN, "Vollständigkeit", min(30, 6 * len(tongue)), n_(len(tongue), "An einer Stelle", "An {} Stellen") + f" wird {' und '.join(sorted({TR.lang_name(c) for *_, c in tongue}))} gesprochen",
                     f"Die Spur soll {TR.lang_name(code(dub))} sein. Das kann zum Film gehören, etwa in einer fremdsprachigen Szene.", "Kurz anhören.", [(u, w) for u, w, _ in tongue])
             if late:
-                add(DG.LISTEN, "Synchronität", min(20, 4 * len(late)), n_(len(late), "An einer Stelle", "An {} Stellen") + " setzt der Dialog zu anderen Zeiten ein als im Original",
+                add(DG.LISTEN, "Synchronität", min(20, sum(4 if x.get("meant") else 1 for x in late)), n_(len(late), "An einer Stelle", "An {} Stellen") + " setzt der Dialog zu anderen Zeiten ein als im Original",
                     "Was gesagt wird, passt dort ebenfalls erst mit diesem Versatz." if any(x.get("meant") for x in late) else "Das kann ein Versatz sein oder nur eine freiere Übersetzung.",
                     "Ansehen und auf die Lippen achten.", [(x["a"], x["b"]) for x in late])
         else:
@@ -504,21 +590,15 @@ def _judge(side, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX,
         P(0.95, "Alle Sprachen der Datei werden verglichen")
         more = matrix(path, orig)
         notes += ["Alle Spuren verglichen mit dem Original:"] + matrix_lines(more)
+    raw = dict(pts)
     for p in PARTS:
         if pts[p] is not None:
-            pts[p] = int(round(max(0.0, min(100.0, pts[p]))))
             text.setdefault(p, "; ".join(x["title"] for x in items if x["part"] == p) or "Nichts Auffälliges")
-    known = [(pts[p], w) for p, w in zip(PARTS, WEIGHT) if pts[p] is not None]
-    mean = sum(p * w for p, w in known) / sum(w for _, w in known)
-    total = int(round(min(mean, min(p for p, _ in known) + 30)))               # eine schlechte Teilnote lässt sich nicht wegmitteln
-    if any(x["level"] == DG.ACT for x in items):
-        total = min(total, 70)
-    good, weak = limits()
-    grade = next(g for lim, g in ((max(90, good), "sehr gut"), (good, "gut"), (weak, "brauchbar"), (0, "schwach")) if total >= lim)
+    pts, total = _score(raw, items)
     P(1.0, "Fertig")
     items.sort(key=lambda x: -x["level"])
     r = dict(path=path, dub=dub, orig=orig, name=os.path.basename(path), dub_name=_name(info, dub), orig_name=_name(info, orig) if orig is not None else "", dur=sec, total=total, lufs=q["lufs"], matrix=more,
-             grade=grade, channels={a["rel"]: a["channels"] for a in info["audio"]}, tracks=[(a["rel"], _name(info, a["rel"])) for a in info["audio"]], parts=[dict(name=p, points=pts[p], text=text.get(p, "")) for p in PARTS], items=items, notes=notes,
+             grade=label(items), raw=raw, channels={a["rel"]: a["channels"] for a in info["audio"]}, tracks=[(a["rel"], _name(info, a["rel"])) for a in info["audio"]], parts=[dict(name=p, points=pts[p], text=text.get(p, "")) for p in PARTS], items=items, notes=notes,
              scenes=dict(step=SC.WIN, points=[None if not np.isfinite(x) else int(x) for x in SC.points(sD)],
                          level=[round(float(x), 1) for x in sD["level"]], level_orig=[round(float(x), 1) for x in sO["level"]] if sO is not None else []))
     for x in lines(r):
@@ -738,6 +818,6 @@ def write_report(r, out=None):
     notes = "".join(f"<p class='soft'>{e(n)}</p>" for n in r["notes"])
     out = out or os.path.splitext(r["path"])[0] + "_Doctor.html"
     with open(out, "w", encoding="utf-8") as f:
-        f.write(PS.page("Dub Doctor: " + title, PS.head(title, lead, year, r["total"], r["grade"]) + f"<section style='margin-top:1.5rem'><h2>Befunde</h2>{finds(r['items'])}</section><section><h2>Bewertung</h2>{PS.bars(r['parts'])}<div class='said'>{notes}</div></section>{_strip(r)}",
+        f.write(PS.page("Dub Doctor: " + title, PS.head(title, lead + f" <span class='soft'>{e(r['grade'][0].upper() + r['grade'][1:])}</span>", year, r["total"] if shown() else None, "von 100") + f"<section style='margin-top:1.5rem'><h2>Befunde</h2>{finds(r['items'])}</section><section><h2>Messwerte</h2>{PS.bars(r['parts'])}<div class='said'>{notes}</div></section>{_strip(r)}",
                         css=".run{display:block;width:100%;height:5rem}.run rect{fill:var(--track)}.run .low{fill:var(--sig)}.said{margin-top:1rem}"))
     return out

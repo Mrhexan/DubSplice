@@ -44,7 +44,7 @@ class Doctor(Fall):
         self.assertEqual([x["title"] for x in r["items"] if x["level"]], [])
         self.assertGreaterEqual(r["total"], 95)
         self.assertEqual((r["dub"], r["orig"], r["dub_name"], r["orig_name"]), (0, 1, "Deutsch", "Englisch"))
-        self.assertIn("sehr gut", DO.lines(r)[0])
+        self.assertIn("nichts zum Nachhören", DO.lines(r)[0])
         with open(DO.write_report(r), encoding="utf-8") as f:
             self.assertIn("Synchronität", f.read())
 
@@ -90,13 +90,94 @@ class Doctor(Fall):
         en, de = pair()
         r = self.check(self.movie("spaet", np.roll(de, int(0.4 * SR)), en))
         self.assertIn("400 ms zu spät", r["items"][0]["title"])
-        self.assertEqual(r["grade"], "schwach")
+        self.assertEqual(r["grade"], "eine Stelle zum Nachhören")
+        self.assertLess(r["total"], 60)
+        ok = DO.without(r, {r["items"][0]["title"]})                                # „kein Fehler“: Der Mensch hat das letzte Wort
+        self.assertGreater(ok["total"], 90)
+        self.assertEqual((ok["grade"], ok["parts"][0]["points"]), ("nichts zum Nachhören", 100))
+        self.assertEqual(DO.without(r, set())["total"], r["total"])
         one = self.check(write(self.path("allein.flac"), de))                       # ohne Originalton: nur, was sich messen lässt
         self.assertIsNone(one["parts"][0]["points"])
         self.assertIn("nur eine Tonspur", " ".join(one["notes"]))
         i = ff.probe(self.movie("andersrum", en, de, ("eng", "ger")))
         self.assertEqual(DO.tracks(i), (1, 0))                                      # Deutsch steht hinten
         self.assertTrue(DO.clip(self.path("spaet.mka"), 0, 20.0).startswith(b"\x00\x00\x00"))
+
+
+class ImBrowser(Fall):
+    def test_ganzer_weg(self):
+        """Prüfen, abhaken, neu zählen, so wie es die Seite macht. Die Rechnung allein reicht als Test nicht: Der Weg dorthin war schon einmal kaputt"""
+        import os
+        import time
+        from unittest import mock
+        from dubsplice import webapp as WA
+        en, de = pair()
+        for i, x in enumerate((np.roll(de, int(0.4 * SR)), en)):
+            write(self.path(f"{i}.flac"), x)
+        film = self.path("film.mka")
+        ffmpeg("-i", self.path("0.flac"), "-i", self.path("1.flac"), "-map", "0", "-map", "1", "-c", "copy", "-metadata:s:a:0", "language=ger", "-metadata:s:a:1", "language=eng", film)
+        with mock.patch.dict(os.environ, APPDATA=self.path("daten")):
+            q = WA.Queue()
+            q.doctor_start(film)
+            for _ in range(1200):
+                if not q.side["running"]:
+                    break
+                time.sleep(0.1)
+            self.assertIsNone(q.side["error"])
+            r = q.side["result"]
+            self.assertTrue(r["can_repair"])
+            x = next(x for x in r["items"] if "zu spät" in x["title"])
+            now = WA._issue(mock.Mock(queue=q), dict(issue=x["id"], title=x["title"], state="wrong"))
+            self.assertGreater(now["total"], r["total"] + 20)
+            self.assertEqual(now["grade"], "nichts zum Nachhören")
+
+
+class Merklich(Fall):
+    """Gewertet wird, was man merkt (ITU-R BT.1359): zu früh ab 45 ms, zu spät ab 125 ms"""
+
+    def place(self, off):
+        w, found, text = DO._placed([(i * 55.0, i * 55.0 + 50, float(o), 20) for i, o in enumerate(off)])
+        return 100 - sum(x["cost"] for x in found), found, text
+
+    def test_grenzen(self):
+        self.assertEqual([DO.felt(o) for o in (0.0, 0.12, -0.04)], [0.0] * 3)
+        self.assertAlmostEqual(DO.felt(0.185), 0.5)
+        self.assertAlmostEqual(DO.felt(-0.09), 0.5)
+        self.assertGreater(DO.felt(-0.15), DO.felt(0.15))                          # zu früh stört mehr als zu spät
+        self.assertEqual(DO.felt(2.0), 1.0)
+
+    def test_von_hand_geschnitten(self):
+        """Hundert Schnitte nach Gehör, bis 110 ms spät: Das merkt niemand, also kostet es nichts. Es steht nur als Hinweis da"""
+        r = np.random.default_rng(4)
+        points, found, text = self.place(r.uniform(0, 0.11, 100))
+        self.assertEqual(points, 100)
+        self.assertEqual([x["level"] for x in found if x["level"]], [])
+        self.assertIn("100 % der gemessenen Stellen", text)
+
+    def test_echte_fehler_bleiben(self):
+        r = np.random.default_rng(4)
+        points, found, _ = self.place(np.r_[r.uniform(0, 0.11, 95), [0.2] * 5])
+        self.assertTrue(70 <= points <= 90)
+        self.assertIn("An 5 Stellen liegt der Ton daneben, bis zu 200 ms", [x["title"] for x in found])
+        self.assertLessEqual(self.place([0.0] * 50 + [0.4] * 50)[0], 10)
+        self.assertLess(self.place([0.0] * 75 + [-0.15] * 25)[0], 65)
+
+    def test_eigene_toleranz(self):
+        """Wer strenger prüft, bekommt dieselben Abweichungen als Befund, wer großzügiger prüft, nicht"""
+        from unittest import mock
+        for own, points in (((60, 60), False), ((90, 200), True), (None, True)):
+            with mock.patch.object(DO, "OWN", [own]):
+                self.assertEqual(self.place([0.0] * 60 + [0.1] * 40)[0] == 100, points, own)
+
+    def test_note_ausblenden(self):
+        import json
+        import os
+        from unittest import mock
+        with mock.patch.dict(os.environ, APPDATA=self.path("daten")):
+            self.assertTrue(DO.shown())
+            from dubsplice import webapp as WA
+            WA._film_info(dict(off=["grade"]))
+            self.assertFalse(DO.shown())
 
 
 class UeberMinuten(Fall):

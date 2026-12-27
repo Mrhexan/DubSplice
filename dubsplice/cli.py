@@ -598,9 +598,17 @@ def doctor(argv):
     ap.add_argument("--report", action="store_true", help="Bericht (HTML) neben den Film legen")
     ap.add_argument("--markers", choices=("audacity", "edl", "csv", "llc"), help="Befunde als Marker-Datei neben den Film legen")
     ap.add_argument("--source", metavar="DATEI", help="Quelle der Synchronfassung: Was dort schon im Original läuft, etwa Lieder, kostet dann keine Punkte")
+    ap.add_argument("--tolerance", metavar="FRÜH,SPÄT", help="ab so vielen ms zählt ein Versatz, sonst gilt die Einstellung (üblich 45,125)")
     ap.add_argument("--against", metavar="FILM2", help="zweite Fassung desselben Films prüfen und die Noten nebeneinander zeigen")
     ap.add_argument("--picture", action="store_true", help="auch jedes Bild prüfen: Standbild, Schwarzbild, durchlaufendes Bild (dauert länger)")
     a = ap.parse_args(argv)
+    if a.tolerance:
+        try:
+            x = tuple(int(v) for v in a.tolerance.split(","))
+            assert len(x) == 2 and all(10 <= v <= 500 for v in x)
+        except (ValueError, AssertionError):
+            ap.error("--tolerance braucht zwei Zahlen zwischen 10 und 500, zum Beispiel 45,125")
+        DO.OWN[0] = x
     n = len(ff.probe(a.path)["audio"])
     if any(x is not None and not 0 <= x < n for x in (a.dub, a.orig)) or a.dub is not None and a.dub == a.orig:
         ap.exit(2, f"Diese Tonspur gibt es nicht (vorhanden: 0 bis {n - 1}, beide verschieden).\n")

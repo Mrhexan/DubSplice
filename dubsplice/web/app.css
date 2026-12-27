@@ -581,3 +581,4 @@ dialog.send { width: min(48rem, calc(100vw - 2rem)); } dialog.send > .row:first-
 /* Plakatwand: Die Note sitzt als Schild oben rechts auf dem Plakat, der Titel hat darunter die ganze Breite */
 #past.wall > .shut { position: relative; } #past.wall > .shut .film, #past.wall > .shut:has(> .poster[hidden]) .film { grid-template-columns: minmax(0, 1fr); }
 #past.wall > .shut .score { position: absolute; top: .5rem; right: .5rem; margin: 0; padding: .3rem .5rem .25rem; border-radius: 4px; background: rgb(16 17 18 / .86); color: #fff; } #past.wall > .shut .score strong { font-size: 1.125rem; line-height: 1; }
+.found { display: inline-block; } .found::first-letter { text-transform: uppercase; } .dr-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: .4rem 1.5rem; margin-bottom: 1rem; } .dr-total { margin: 0; } .dr-total .found { font-weight: 600; font-size: 1.25rem; margin-right: .5rem; }

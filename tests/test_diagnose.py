@@ -21,7 +21,7 @@ class Befunde(TestCase):
 
     def test_alles_gut(self):
         self.assertEqual(self.find({}, warns=["Restliche Tempoabweichung von +5.0 ppm (≈ 20 ms über den Film)."]), [])
-        self.assertIn("nichts zu tun", DG.lines([])[0])
+        self.assertIn("Nichts Auffälliges", DG.lines([])[0])
 
     def test_verschiedene_aufnahmen(self):
         """Zwei verschieden gedrehte Fassungen fallen auf, dieselbe Aufnahme in anderer Farbe nicht, auch ohne gemeinsamen Ton."""
@@ -54,7 +54,7 @@ class Befunde(TestCase):
         self.assertEqual([i["level"] for i in x], [2, 1, 1, 0])
         self.assertIn("Etwas ganz Neues", " ".join(i["title"] for i in x))
         self.assertIn("0,7 s", " ".join(i["title"] for i in x))
-        self.assertTrue(DG.summary(x).startswith("So noch nicht"))
+        self.assertTrue(DG.summary(x).startswith("Einen Punkt solltest du zuerst"))
         self.assertEqual([DG.light(i)[0] for i in (x, x[1:], x[3:], [])], ["rot", "gelb", "grün", "grün"])
         self.assertEqual(self.find(dict(loud=dict(new=-26.0, ref=-17.0)), boost="3"), [])
 
@@ -202,11 +202,11 @@ class QuelleSynchron(TestCase):
 
 
 class Satz(TestCase):
-    def test_schwache_note(self):
-        """Neben einer schwachen Note darf nicht „Gut“ stehen."""
+    def test_ohne_urteil(self):
+        """Gesagt wird, was gefunden wurde, nicht wie gut der Film ist"""
         from dubsplice import diagnose as DG
         x = [dict(level=DG.LISTEN)] * 2
-        self.assertEqual((DG.summary(x), DG.summary(x, True)), ("Gut, mit 2 Punkten zum Nachhören.", "Noch nicht gut, mit 2 Punkten zum Nachhören."))
+        self.assertEqual((DG.summary(x), DG.summary([])), ("2 Punkte zum Nachhören.", "Nichts Auffälliges gefunden."))
 
 
 class Zusammen(TestCase):

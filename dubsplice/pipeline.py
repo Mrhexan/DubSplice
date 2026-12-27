@@ -211,10 +211,10 @@ def _grade(job, final, dub, res, log, T):
             res["diagnose"].insert(0, {k: x[k] for k in ("level", "title", "cause", "advice", "places")})
     if res.get("alien") and r["total"] > MOST_ALIEN:         # die Note misst, was sich messen lässt, und das ist hier fast nichts
         log(f"Die Note ist auf {MOST_ALIEN} begrenzt: Die Fassungen zeigen verschiedene Aufnahmen.")
-        r = dict(r, total=MOST_ALIEN, grade="schwach")
+        r = dict(r, total=MOST_ALIEN)
     if r["total"] < 70:
         weak = sorted((p for p in r["parts"] if p["points"] is not None), key=lambda p: p["points"])[:2]
-        res["diagnose"].insert(0, dict(level=DG.ACT if r["total"] < 50 else DG.LISTEN, title=f"Der fertige Film bekommt nur {r['total']} von 100 Punkten", places=[],
+        res["diagnose"].insert(0, dict(level=DG.ACT if r["total"] < 50 else DG.LISTEN, title=f"Der fertige Film bekommt {r['total']} von 100 Punkten", places=[],
                                        cause=". ".join(f"{p['name']}: {p['text']}" for p in weak if p["text"]) + ".", advice="Unter „Prüfen“ den Dub Doctor fragen, er nennt die Stellen."))
     return dict(total=r["total"], grade=r["grade"], full=r)
 
