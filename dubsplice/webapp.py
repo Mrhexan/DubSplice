@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, shelf as SH, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, shelf as SH, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -863,6 +863,25 @@ class Queue:
                 raise D.DvdError(str(x)) from None
             return dict(text=RC.told(r), share=round(r["share"], 3), worth=r["share"] >= RC.LEAST, name=os.path.basename(r.get("out") or ""))
         self._side_start("Neuer Bildschnitt", run)
+
+    def times_start(self, q):
+        """Fremde Zuordnung (nur Zeiten) auf die beiden gewählten Dateien anwenden"""
+        en, de = inspect(q.get("en_path")), inspect(q.get("de_path"))
+        folder = os.path.abspath(os.path.expanduser(str(q.get("out_dir") or os.path.dirname(en["path"]))))
+        if not os.path.isdir(folder):
+            raise Problem("Den Zielordner gibt es nicht.")
+        ks = []
+        for x, k in ((en, "en_track"), (de, "de_track")):
+            ks.append(int(q.get(k) or 0))
+            if not 0 <= ks[-1] < len(x["audio"]):
+                raise Problem("Diese Tonspur gibt es nicht.")
+
+        def run(P):
+            try:
+                return SC.use(str(q.get("data") or ""), en["path"], ks[0], de["path"], ks[1], folder, str(q.get("out_name") or ""), P)
+            except SC.ShareError as x:
+                raise D.DvdError(str(x)) from None
+        self._side_start("Zuordnung übernehmen", run)
 
     def surround_start(self, q):
         """5.1-Spur aus Original und Stereo-Synchronfassung, zu einem fertigen Film."""
@@ -2824,7 +2843,7 @@ def _history():
     for x in TP.pending():
         tips.setdefault(x["film"], []).append(dict(id=x["id"], what=TP.tell(x), reason=x["reason"], places=x["places"]))
     return dict(items=[dict({k: x[k] for k in ("id", "time", "secs", "light", "why", "ref", "adj", "dur", "segs", "there", "has_report", "has_project", "clip",
-                                               "project")}, name=os.path.basename(x["output"]), label=TT.label(os.path.basename(x["output"])), bytes=x.get("bytes") or 0, path=x["output"], folder=os.path.dirname(x["output"]),
+                                               "project")}, name=os.path.basename(x["output"]), label=TT.label(os.path.basename(x["output"])), before=os.path.basename(SH.before(x["output"]) or "") if x["there"] else "", bytes=x.get("bytes") or 0, path=x["output"], folder=os.path.dirname(x["output"]),
                             grade=x.get("grade"), tips=tips.get(x["id"], []), hints=x.get("hints") or [], verdict=DG.summary(_findings(x), bool(x.get("grade")) and x["grade"]["total"] < DO.limits()[1]) if x.get("diag") else "",
                             diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12), places=i["places"][:60],
                                        **{k: i[k] for k in ("id", "state", "note")}) for i in _findings(x)],
@@ -3095,6 +3114,30 @@ def _past(q):
     return e
 
 
+def _times(q):
+    """Zuordnung eines fertigen Films ohne Namen, Ordner und Ton"""
+    e = _past(q)
+    if not e["has_project"]:
+        raise Problem("Zu diesem Film gibt es keine Projektdatei mehr.")
+    try:
+        return SC.pack(e["project"])
+    except SC.ShareError as x:
+        raise Problem(str(x)) from None
+
+
+def _take_over(s, q):
+    """Ergänzte Fassung an die Stelle der bisherigen setzen"""
+    e = _past(q)
+    old = SH.before(e["output"])
+    used = {os.path.normcase(os.path.abspath(p)) for p in s.queue._used() if p}
+    if any(p and os.path.normcase(os.path.abspath(p)) in used for p in (old, e["output"])):
+        raise Problem("Ein Auftrag benutzt diese Datei noch.")
+    try:
+        return dict(name=os.path.basename(SH.take_over(e["id"])))
+    except (ValueError, OSError) as x:
+        raise Problem(str(x)) from None
+
+
 def _other_clip(e, t, ear):
     """Dieselbe Stelle in der anderen Fassung, mit ihrem eigenen Bild und Ton"""
     if not e["has_project"]:
@@ -3347,6 +3390,9 @@ ROUTES = {
     ("POST", "surround"): lambda s, q: s.queue.surround_start(q),
     ("POST", "gapsubs"): lambda s, q: s.queue.gapsubs_start(q),
     ("POST", "recut"): lambda s, q: s.queue.recut_start(q),
+    ("GET", "history_times"): lambda s, q: _times(q),
+    ("POST", "times"): lambda s, q: s.queue.times_start(q),
+    ("POST", "history_take"): lambda s, q: _take_over(s, q),
     ("POST", "long"): lambda s, q: s.queue.long_start(q),
     ("POST", "cuts"): lambda s, q: s.queue.cuts_start(q),
     ("POST", "join"): lambda s, q: s.queue.join_start(q.get("path")),

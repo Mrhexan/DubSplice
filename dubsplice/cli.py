@@ -79,6 +79,8 @@ def main(argv=None):
         return gap_subs(argv[1:])
     if argv and argv[0] in ("--short-cut", "--mend-picture", "--cut-ads"):
         return other_cut(argv[0], argv[1:])
+    if argv and argv[0] in ("--share-times", "--use-times", "--take-over"):
+        return times(argv[0], argv[1:])
     if argv and argv[0] == "--recut":
         return recut(argv[1:])
     if argv and argv[0] == "--long-cut":
@@ -1158,6 +1160,51 @@ def proof_set(argv):
             got.append(PS.check(x))
     print("\n".join(PS.tell(x) for x in got) or "Im Prüfsatz ist noch kein Film.")
     return 1 if any(PS.bad(x) for x in got) else 0
+
+
+def times(what, argv):
+    """dubsplice --share-times PROJEKT_ODER_FILM ZIEL.json (Zuordnung weitergeben: nur die Zeiten, ohne Namen und Ton) |
+    --use-times ZUORDNUNG.json --en REFERENZ --de FASSUNG [--en-track N] [--de-track N] [--out ORDNER] [--plan-only] (fremde Zuordnung auf die eigenen Dateien anwenden) |
+    --take-over FILM (ergänzte Fassung ersetzt die bisherige, diese kommt in den Papierkorb)"""
+    from . import refill as RF, sharing as SC, shelf as SH, store as ST
+    try:
+        if what == "--share-times" and len(argv) == 2:
+            p = argv[0] if PF.is_project(argv[0]) else (RF.project_of(argv[0]) or (None,))[0]
+            if not p:
+                print("Zu diesem Film gibt es keine Projektdatei.")
+                return 1
+            print("Gespeichert: " + SC.write(p, argv[1]))
+            return 0
+        if what == "--take-over" and len(argv) == 1:
+            e = next((x for x in ST.history() if SH._same(x["output"], argv[0])), None)
+            if not e:
+                print("Dieser Film steht nicht im Verlauf.")
+                return 1
+            print("Ersetzt: " + SH.take_over(e["id"]))
+            return 0
+        if what == "--use-times" and argv:
+            ap = argparse.ArgumentParser(prog="dubsplice --use-times")
+            ap.add_argument("file")
+            ap.add_argument("--en", required=True, help="Referenz: Bild und Länge")
+            ap.add_argument("--de", required=True, help="Fassung mit dem gewünschten Ton")
+            ap.add_argument("--en-track", type=int, default=0)
+            ap.add_argument("--de-track", type=int, default=0)
+            ap.add_argument("--out", default="", help="Zielordner, sonst neben der Referenz")
+            ap.add_argument("--plan-only", action="store_true", help="nur die Projektdatei schreiben, noch nicht den Film")
+            a = ap.parse_args(argv)
+            with open(a.file, encoding="utf-8") as f:
+                r = SC.use(f.read(), a.en, a.en_track, a.de, a.de_track, a.out or os.path.dirname(os.path.abspath(a.en)))
+            print(r["text"] + "\nProjekt: " + r["project"])
+            if not a.plan_only:
+                with open(r["project"], encoding="utf-8") as f:
+                    j = json.load(f)["job"]
+                print("Fertig: " + run_job(ST.job_from(j, project_file=r["project"], review=False, out_name=PF.stem(os.path.basename(r["project"]))), print, lambda d: None)["output"])
+            return 0
+    except (ValueError, OSError, RuntimeError, IndexError) as e:
+        print(e)
+        return 1
+    print(times.__doc__)
+    return 2
 
 
 def golden(argv):

@@ -198,6 +198,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Merkt sich zu jedem Befund Stand und Notiz (offen, erledigt, später, kein Fehler) und zeigt beim nächsten Prüfen, was neu und was behoben ist
 - Erkennt Lieder, die in beiden Fassungen gleich gesungen werden: Dort wird nicht gefragt, und der Dub Doctor zieht nichts ab
 - „Genauer vergleichen“ in der Kontrolle: Original oder Synchronfassung allein, links und rechts getrennt, schneller oder in Schleife, beide Bilder nebeneinander, und was in beiden Fassungen gesagt wird
+- Zeitleiste fertiger Filme zum Anklicken: Beim Darüberfahren stehen Zeit und Ton da, ein Klick spielt ab dort weiter
 - Kontrolle mit der Tastatur, Wichtiges zuerst, gleichartige Stellen auf einmal, jede eigene Änderung einzeln zurücknehmbar, Lesezeichen
 - Zeigt in der Kontrolle zu jeder Stelle deine Antwort, behält sie im Projekt, merkt sich deine Gewohnheiten und übernimmt sie für Vor- und Abspann in den nächsten Folgen
 - Stellt die Noten zweier Fassungen desselben Films nebeneinander (`--doctor FILM --against FILM2`)
@@ -271,6 +272,8 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Warteschlange: Reihenfolge durch Ziehen, geschätzte Fertig-Uhrzeit, ein Profil für alle, Höchstdauer je Auftrag
 - Merkt sich unfertige Aufträge und den Verlauf
 - Speichert Analysen als Projekt, zum Beispiel für ein anderes Ausgabeformat
+- **Zuordnung weitergeben:** nur die Zeiten, ohne Namen und Ton. Wer dieselben zwei Fassungen hat, spart sich die Analyse (`--share-times`, `--use-times`)
+- Eine ergänzte Fassung ersetzt auf Knopfdruck die bisherige, diese kommt in den Papierkorb (`--take-over`)
 - **Aufräumen:** nennt Quellen, die kein fertiger Film mehr braucht, und vollständig ausgelesene DVD-Ordner, legt lose Filme in Ordner je Titel und speichert eine Suchliste fehlender Tonquellen (`--unneeded`, `--sort-folder`, `--wishlist`). Immer in den Papierkorb, nie endgültig
 - **Tonfehler einzeln beheben:** Netzbrummen, Knackser und schiefe Balance, jeweils nur wenn messbar (`--fix-hum`, `--fix-clicks`, `--fix-balance`)
 - **Filmkarte:** Regie, Darsteller, Genre, Freigabe und Inhalt von TMDB, Plakat zum Auswählen, Ordnen nach Genre oder Jahrzehnt. Im Filmbestand nennt DubSplice fehlende Teile von Filmreihen (`--stock-advice sagas`). Braucht deinen eigenen kostenlosen TMDB-Schlüssel

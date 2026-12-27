@@ -633,6 +633,13 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Bezeichnungen wie „Uncut“ übernimmt DubSplice nur aus dem alten Namen. Sonst unterscheidet die Laufzeit die Fassungen, und bei klarer Abweichung von der bekannten Länge steht ein Hinweis da.
 - **Sprache:** Widerspricht das Gesprochene der Angabe in Datei oder Name, ist die Datei nicht angekreuzt und der Grund steht dabei.
 
+### 105. Fremde Zuordnungen: nur Zahlen, und immer nachmessen
+27.12.2026
+- **Lage:** Wer dieselben zwei Fassungen hat wie jemand anderes, rechnet heute alles noch einmal.
+- **Entscheidung:** Weitergegeben werden nur Zeiten. Beim Laden zählen allein bekannte Felder mit Zahlen, alles andere fällt weg.
+- **Ob sie passt,** entscheidet der Ton und kein Name: Eine Messung an 24 Stellen muss übereinstimmen, dazu die Länge der Referenz.
+- **Vorspulen** liefert je Datei einen festen Fehler von bis zu 59 ms. Er wird am Anfang der Datei gemessen und herausgerechnet, sonst würde ein guter Film verschoben.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

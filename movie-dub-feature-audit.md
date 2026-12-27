@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (232) | 211 | 2 | 19 | – |
+| Teil M, als Nächstes (233) | 215 | 2 | 16 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 21 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 18 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -543,10 +543,10 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Bedienung nur mit Tastatur und Vorleseprogramm durchprüfen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Schwierige Filme als fester Prüfsatz, nachts nachgerechnet, mit Meldung bei Verschlechterung | Implementiert | proofset.py, golden.py redo; --proof-set; Browser: Einstellungen, Prüfsatz; Test: tests/test_begutachten.py Pruefsatz | Nur nach Änderungen am Zuordnen, nachts oder in der Rechenzeit. Meldung im Browser und aufs Handy | hoch |
 | Fehlerbericht aus einer einzelnen Stelle, ohne Filmnamen und ohne Ton | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
-| Zuordnung ohne Film weitergeben: nur die Zeiten, für andere mit denselben zwei Fassungen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
+| Zuordnung ohne Film weitergeben: nur die Zeiten, für andere mit denselben zwei Fassungen | Implementiert | sharing.py, --share-times, --use-times | Nur Zahlen. Vor dem Übernehmen wird an 24 Stellen nachgemessen, ein anderer Beginn wird ausgeglichen. An 14 eigenen Filmen auf 0 ms genau erkannt | – |
 | Suchliste: welche Tonquelle fehlt noch, mit Titel, Jahr und Laufzeit | Implementiert | advice.py wishlist; cli.py --wishlist; tests/test_aufraeumen.py | Als Tabelle, mit umgerechneter PAL-Laufzeit | mittel |
 | Quellen nennen, die kein fertiger Film mehr braucht, und in den Papierkorb legen | Implementiert | cleanup.py scan, drop, trash; cli.py --unneeded; tests/test_aufraeumen.py | Immer in den Papierkorb, nur Angekreuztes. Was bei einem fertigen Film liegt, bleibt | hoch |
-| Audiokommentar einer anderen Ausgabe mit derselben Zuordnung übernehmen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
+| Audiokommentar einer anderen Ausgabe mit derselben Zuordnung übernehmen | Implementiert | jobs.py extra_tracks, --extra-tracks | Die andere Ausgabe als Tonquelle wählen, ihre Hauptspur ordnet zu, der Kommentar läuft unter „Weitere Spuren“ mit | – |
 | Hilfesuche in der Oberfläche: Wie mache ich …? | Implementiert | web/app.js HELP, drawHelp, showSpot | Knopf „Hilfe“ oben rechts oder Taste ?. 27 Fragen, sucht auch auf Englisch und führt an die richtige Stelle | – |
 | Untertitel für Hörgeschädigte aus der neuen Spur, mit Hinweisen wie [Musik] | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | DubSplice ohne Bildschirm auf Server oder NAS, als Docker-Paket | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
@@ -577,7 +577,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | In der Zeitleiste zeigen, was am Ton gemessen, vom Bild abgeleitet oder von Nachbarn übernommen ist | Implementiert | webapp.py _trust, web/app.js timeline; Test: tests/test_nacharbeit.py | Streifen in der Mitte und Knopf „Nächste ungemessene Stelle“. Bei Projekten von früher fehlt die Angabe „von Nachbarn übernommen“ | hoch |
 | Von Hand gesetzte Stelle strahlt aus: Unsichere Nachbarstücke rücken mit | Implementiert | webapp.py _follow; Test: tests/test_nacharbeit.py | Häkchen in „Neu schreiben“ und in der Satzliste. Bis zur nächsten gemessenen Stelle, höchstens zwei Minuten weit | hoch |
 | Nach einem Update nur die geänderten Schritte neu rechnen | Nicht implementiert | – | Heute läuft der ganze Film neu. Neu aufgenommen am 26.12.2026 | hoch |
-| Nur die Tonspur im fertigen Film austauschen, statt die ganze Datei neu daneben zu schreiben | Nicht implementiert | – | Spart Platz und Zeit. Neu aufgenommen am 26.12.2026 | mittel |
+| Nur die Tonspur im fertigen Film austauschen, statt die ganze Datei neu daneben zu schreiben | Implementiert | shelf.py take_over, --take-over | Matroska lässt sich nicht an Ort und Stelle ändern. Deshalb entsteht die neue Datei daneben, und nach dem Anhören ersetzt sie auf Knopfdruck die bisherige, die in den Papierkorb kommt | – |
 | Was hat sich geändert? Zwei Durchläufe vergleichen, je Stelle alt und neu anhören | Implementiert | compare.py, Bereich Vergleichen, dubsplice --compare | War schon da: Stelle für Stelle mit Hörproben und Urteil | hoch |
 | Knopf „Klingt falsch“ mit Auswahl: zu früh, zu spät, zu laut, Satz fehlt | Implementiert | web/app.js clipBox; refill.py job | Als vorgemerkte Korrektur im Player: Ton verschieben oder Originalton nehmen | mittel |
 | Lange Stücke ohne sichere Messung, etwa der Abspann: viele schwache Messungen stimmen ab | Implementiert | refine.py _vote_long; Test: tests/test_sync.py | An einem Film um 346 ms berichtigt, an 320 absichtlich falschen Stellen kein Fehlalarm | mittel |
@@ -645,6 +645,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Prüfsatz unterscheidet „anders“ von „schlechter“ | Implementiert | golden.py _fits; proofset.py; remeasure.py score | Weicht die Schnittliste ab, entscheiden die gemeinsamen Geräusche | Hoch |
 | Alte AVI-Dateien mit kaputtem Verzeichnis ganz lesen | Implementiert | ff.py inp; tests/test_kleinteile.py | Beim Durchlesen hörte Ton und Bild nach 20 Minuten auf, obwohl die Datei vollständig war | Hoch |
 | Kino- und Video-Synchro an der Stimmlage unterscheiden und die Tonhöhe danach vorschlagen | Nicht implementiert | – | Heute entscheidet der Schalter „Dabei die Tonhöhe lassen, wie sie ist“. Die Musik allein verrät den Unterschied nicht | Mittel |
+| Zeitleiste fertiger Filme überall anklicken: Zeit beim Darüberfahren, Film läuft ab dort weiter | Implementiert | web/app.js seekable, clipBox flow | Auch über die Zeitmarken und mit den Pfeiltasten. Dicht an einer offenen Stelle rastet der Zeiger ein | hoch |
 
 ## Teil B: Bisheriger Katalog
 

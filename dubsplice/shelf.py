@@ -1,6 +1,7 @@
 """Verlauf pflegen: fertige Filme verschieben und wiederfinden, welche Quelle wird noch gebraucht, was fällt an einem neuen Auftrag auf."""
 import json
 import os
+import re
 import shutil
 import time
 
@@ -108,6 +109,56 @@ def move(hid, folder):
         raise ValueError(f"Das Verschieben ging nicht: {x.strerror or x}") from None
     _repoint(hid, folder)                               # Notizen hängen an Name und Größe, sie wandern von selbst mit
     return new
+
+
+AGAIN = re.compile(r" \(ergänzt\)(?: \d+)?$")
+
+
+def before(output):
+    """Der Film, aus dem diese ergänzte Fassung entstanden ist, sofern er noch daneben liegt. Sonst None"""
+    stem, ext = os.path.splitext(output)
+    old = AGAIN.sub("", stem)
+    while AGAIN.search(old):                    # aus einer schon ergänzten noch einmal ergänzt
+        old = AGAIN.sub("", old)
+    p = old + ext
+    return p if old != stem and os.path.isfile(p) else None
+
+
+def take_over(hid):
+    """Die ergänzte Fassung ersetzt die bisherige: Diese kommt samt Bericht und Projekt in den Papierkorb, die neue bekommt ihren Namen. -> neuer Pfad"""
+    from . import cleanup as CU
+    e = next((x for x in ST.history() if x["id"] == hid), None)
+    if e is None or not e["there"]:
+        raise ValueError("Diese Datei gibt es nicht mehr.")
+    new = e["output"]
+    old = before(new)
+    if not old:
+        raise ValueError("Zu diesem Film liegt keine frühere Fassung daneben.")
+    a, b = ff.probe(old), ff.probe(new)
+    if abs(a["duration"] - b["duration"]) > 3 or not b["audio"] or bool(a["video"]) != bool(b["video"]):
+        raise ValueError("Die beiden Fassungen sind verschieden lang. Ersetzt wird nur eine, die denselben Film vollständig enthält.")
+    olds, news = family(old), family(new)
+    was, now = os.path.splitext(os.path.basename(new))[0], os.path.splitext(os.path.basename(old))[0]
+    for p in olds:
+        CU.trash(p)
+    folder, done = os.path.dirname(new), []
+    try:
+        for p in news:
+            q = os.path.join(folder, now + os.path.basename(p)[len(was):])
+            os.rename(p, q)
+            done.append((p, q))
+    except OSError as x:
+        for p, q in done:
+            os.rename(q, p)
+        raise ValueError(f"Umbenennen ging nicht: {x.strerror or x}. Die frühere Fassung liegt im Papierkorb.") from None
+    names, xs = {os.path.normcase(p): q for p, q in done}, ST._read("verlauf.json")
+    xs = [x for x in xs if x.get("id") == hid or not _same(x.get("output") or "", old)]
+    for x in xs:
+        if x.get("id") == hid:
+            for k in ("output", "report", "project"):
+                x[k] = names.get(os.path.normcase(x.get(k) or ""), x.get(k))
+    ST._write("verlauf.json", xs)
+    return old
 
 
 def relocate(folder, say=lambda f, t="": None):
