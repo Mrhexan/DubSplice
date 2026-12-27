@@ -3,6 +3,7 @@
   color-scheme: light dark;
   --page: #f3f4f5; --sheet: #fff; --field: #fff; --line: #d9dcdf; --edge: #a9afb5; --ink: #0a0a0a; --soft: #5b6167; --pick: #e6e8ea;
   --track: #1b1d1f; --mid-track: #6d747b; --wave: #f3f4f5; --fill: #0a0a0a; --on: #fff; --sig: #ffc400; --on-sig: #0a0a0a; --bad: #b3261e;
+  --c-pic: #4da3ff; --c-level: #35c48a; --c-own: #c08bff; --c-at: #ff5c52;
   --din: "DIN Alternate", "Bahnschrift", "Avenir Next", "Segoe UI", sans-serif;
   --side: max(2rem, calc(50vw - 42rem)); --plate: 15.5rem;
 }
@@ -293,9 +294,10 @@ pre { background: var(--sheet); border-radius: 4px; padding: 1rem; margin: 0; ma
 .ticks span { position: absolute; top: 0; padding: .3rem 0 0 .35rem; border-left: 1px solid var(--ink); height: 1.4rem; line-height: 1.2; white-space: nowrap; }
 .ticks .end { transform: translateX(-100%); border-left: 0; border-right: 1px solid var(--ink); padding: .3rem .35rem 0 0; }
 .tl-now { position: absolute; top: .4rem; right: .5rem; padding: .1rem .45rem; background: var(--sheet); color: var(--ink); font-size: .8125rem; font-variant-numeric: tabular-nums; pointer-events: none; }
-.tl-sel { fill: var(--sig); opacity: .28; pointer-events: none; } .tl-own { fill: var(--sig); }
-.tl .tl-level { stroke: var(--sig); stroke-width: 2.5; pointer-events: none; } .tl .tl-grab { stroke: transparent; stroke-width: 18; cursor: ns-resize; } .tl .tl-grab:hover { stroke: var(--sig); stroke-opacity: .25; }
-.tl-near { fill: var(--sig); opacity: .85; } .tl-picture { fill: #b9bec3; }
+/* Gelb heißt überall: hier braucht es dich. Alles andere hat seine eigene Farbe und Form */
+.tl-sel { fill: #fff; opacity: .24; pointer-events: none; } .tl-own { fill: var(--c-own); } .tl .tl-at { stroke: var(--c-at); }
+.tl .tl-level { stroke: var(--c-level); stroke-width: 2.5; pointer-events: none; } .tl .tl-grab { stroke: transparent; stroke-width: 18; cursor: ns-resize; } .tl .tl-grab:hover { stroke: var(--c-level); stroke-opacity: .25; }
+.tl-near { fill: var(--sig); opacity: .85; } .tl-picture { fill: var(--c-pic); }
 .tl-check { fill: none; stroke: var(--sig); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
 .tlbox > :not(summary) { margin-top: .75rem; } .tlbox .row input { width: 7rem; }
 .quick input[type=number] { width: 5rem; }
@@ -601,3 +603,15 @@ dialog.send { width: min(48rem, calc(100vw - 2rem)); } dialog.send > .row:first-
 .fg .f.adjsubs { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; grid-column: 1 / -1; justify-items: stretch; } .adjsubs p { margin: 0; } #adj-list { list-style: none; margin: 0; padding: 0; } #adj-list:not(:empty) { border: 1px solid var(--line); border-radius: 8px; } #adj-list li { display: grid; grid-template-columns: minmax(8rem, 1fr) 10rem 8rem auto; gap: .5rem 1rem; align-items: center; padding: .55rem .9rem; } #adj-list li + li { border-top: 1px solid var(--line); } #adj-list li > span { overflow-wrap: anywhere; } #adj-list select { width: 100%; }
 @media (max-width: 44rem) { #adj-list li { grid-template-columns: 1fr 1fr; } #adj-list li > span { grid-column: 1 / -1; } }
 .hear { display: grid; gap: .35rem; margin-top: .5rem; } .hear p { margin: 0; font-size: .8125rem; } .hear .row { gap: .4rem .7rem; } .hear button:not(.quiet) { padding: .3rem .6rem; font-size: .8125rem; }
+/* Freier Editor: Zeitleiste, darunter anhören und ändern nebeneinander, dann die übrigen Werkzeuge in Reitern */
+section.own > .tlbox { border-top: 0; padding-top: 0; } section.own > .tlbox > summary { display: none; } section.own > .tabs { margin-top: 1.5rem; } .tool { display: grid; gap: 1.25rem; padding-top: 1.1rem; grid-template-columns: minmax(0, 1fr); } .tool > .spot:first-child { border-top: 0; padding-top: 0; }
+.tl-bar { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; align-items: center; } .tl-bar > p { margin: 0; flex: 1 1 auto; } .tl-name { position: absolute; left: .5rem; top: .4rem; padding: .1rem .45rem; background: var(--sheet); color: var(--ink); font-size: .8125rem; pointer-events: none; } .tl-name.low { top: 5.1rem; }
+.tl-key { list-style: none; display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; margin: 0; padding: 0; font-size: .8125rem; color: var(--soft); } .tl-key li { display: flex; align-items: center; gap: .45rem; } .tl-key i { display: block; position: relative; width: 1.7rem; height: 1.05rem; border-radius: 2px; background: var(--track); overflow: hidden; flex: none; } .tl-key i::before { content: ""; position: absolute; }
+.k-on::before, .k-off::before { inset: .15rem .2rem; background: repeating-linear-gradient(90deg, #f3f4f5 0 2px, transparent 2px 4px); } .k-off::before { opacity: .3; } .k-check::before { inset: .1rem .45rem; border: 2px solid var(--sig); } .k-near::before { inset: .32rem 0; background: var(--sig); } .k-pic::before { inset: .42rem 0; background: var(--c-pic); }
+.k-own::before { inset: auto 0 0 0; height: .3rem; background: var(--c-own); } .k-level::before { inset: .45rem 0 auto 0; border-top: 2px solid var(--c-level); }
+.desk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; } .bench { border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.15rem 1.15rem; display: grid; gap: .7rem; align-content: start; grid-template-columns: minmax(0, 1fr); } .bench h3, .bench p { margin: 0; } .bench .at { font-size: 1.0625rem; font-variant-numeric: tabular-nums; } .bench-empty { display: grid; gap: .8rem; } .bench-empty > p { color: var(--soft); }
+.bench-form { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: .75rem 1rem; align-items: center; } .bench-form > span { color: var(--soft); } .bench [hidden] { display: none; } .bench .seg { justify-self: start; }
+.openlist { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; } .openlist li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; gap: .4rem 1rem; align-items: center; padding: .55rem 1rem; } .openlist li + li { border-top: 1px solid var(--line); } .openlist .done { color: var(--soft); }
+@media (max-width: 52rem) { .desk { grid-template-columns: minmax(0, 1fr); } .bench-form { grid-template-columns: minmax(0, 1fr); gap: .35rem; } }
+@media (min-width: 60rem) { .tool .sentences li { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: .3rem 1rem; align-items: center; } .tool .sentences dl { grid-column: 1 / -1; order: 3; } }
+section.own { margin-top: 0; } .panel > .ways { margin-bottom: 0; }

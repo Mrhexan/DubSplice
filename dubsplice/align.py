@@ -7,7 +7,7 @@ from fractions import Fraction
 
 import numpy as np
 
-from . import analysis as A, ff, speech as SP, video as VID
+from . import analysis as A, ff, ownsync as OS, speech as SP, video as VID
 from .loudness import integrated_loudness
 from .jobs import _fps_ratio, AN, de_pre, en_pre, RN
 
@@ -164,6 +164,13 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
                     # Auch im richtigen Tempo nichts Gemeinsames zu hören? Dann spart sich die Nachsuche am Ton (sie dauert sonst sehr lange)
                     job._deaf = A.pair_verdict(*A.pair_score(CE, CG, maxshift)) == "different"
             vE, vG, CEu, CGu = build_video(r)
+            if not getattr(job, "_own_done", False):            # einmal je Auftrag: Das berichtigte Bild bleibt in job._vfp
+                job._own_done = True
+                fpG, job._own = OS.straighten(fpG, anchors(CE, CG, maxshift), vE, vG)
+                if job._own:
+                    job._vfp = (fpE, fpG)
+                    log(OS.told(job._own, AN(job)))
+                    vE, vG, CEu, CGu = build_video(r)
             log(f"Bildabgleich aktiv: {len(vE.cuts)} / {len(vG.cuts)} Kameraschnitte erkannt.")
         except ff.Cancelled:
             raise

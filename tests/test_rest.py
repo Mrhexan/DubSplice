@@ -82,7 +82,7 @@ class Englisch(Fall):
     def test_muster(self):
         for de, en in (("An 6 Stellen fehlen Stimmen", "Missing voices in 6 places"), ("An einer Stelle fehlen Stimmen", "Missing voices in 1 place"),
                        ("Die ganze Spur liegt 120 ms zu spät", "The whole track is 120 ms late"), ("An 2 Stellen liegt der Ton leicht daneben, bis zu 90 ms", "Audio slightly out of sync in 2 places, up to 90 ms"),
-                       ("Klang nur bis 8,5 kHz", "Treble ends at 8.5 kHz"), ("An 3 Stellen wird Englisch und Russisch gesprochen", "English and Russian is spoken in 3 places"),
+                       ("Klang nur bis 8,5 kHz", "Treble ends at 8.5 kHz"), ("Stimmen nur bis 4,9 kHz, Musik und Geräusche bis 17,3 kHz", "Voices only up to 4.9 kHz, music and effects up to 17.3 kHz"), ("An 3 Stellen wird Englisch und Russisch gesprochen", "English and Russian is spoken in 3 places"),
                        ("Untertitel 2 (Deutsch): 12 Untertitel überlappen sich", "Subtitles 2 (German): 12 subtitles overlap"), ("Eine Stelle ist übersteuert", "Clipping in 1 place"),
                        ("Ein deutlicher Knackser", "1 loud click"), ("Klötzchen im Bild in diesem Film", "Compression blocks in this film"), ("3 deutliche Knackser", "3 loud clicks"), ("3 Mal wechselt der Ton zwischen Mono und Stereo", "Switches between mono and stereo 3 times"),
                        ("Eine Stelle ist bis zu 12 dB lauter als der übrige Film", "1 place up to 12 dB louder than the rest of the film")):
@@ -110,7 +110,7 @@ class Englisch(Fall):
                     for c in ast.walk(x):
                         if isinstance(c, ast.Constant) and isinstance(c.value, str):
                             lost += [(name, c.value) for w in re.findall(r"[A-Za-zÄÖÜäöüß]{5,}", c.value) if not known(w)]
-        fine = {"ohne Sprache", "ratio", "title", "bitrate"}                 # Schlüssel, keine Texte
+        fine = {"ohne Sprache", "ratio", "title", "bitrate", "sides"}                 # Schlüssel, keine Texte
         self.assertEqual([x for x in lost if x[1] not in fine], [])
 
     def test_ganzer_bericht(self):

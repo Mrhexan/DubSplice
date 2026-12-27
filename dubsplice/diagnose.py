@@ -126,6 +126,9 @@ def findings(job, res, segs, warns, rn, an):
         add(LISTEN, _n(len(_join(sil)), "An einer Stelle", "An {} Stellen") + " fehlen Stimmen", "Im Original wird dort gesprochen, in der neuen Spur nicht. Entweder ist die Fassung dort stumm, oder "
             "die Szene wurde nicht synchronisiert.", f"Anhören. Fehlt wirklich etwas, dort {rn} einsetzen.", sil, ["Im Original wird hier gesprochen"])
 
+    if far := [x for x in res.get("own") or [] if abs(x[2]) >= 0.6]:
+        add(INFO, f"In der Fassung {an} laufen Bild und Ton auseinander, um bis zu {max(abs(x[2]) for x in far):.1f} s".replace(".", ","), "Gemessen am Ton, den beide Fassungen gemeinsam haben. Wer die Datei selbst abspielt, hört ab " + fmt_time(far[0][0], ms=False) + " den falschen Satz zum Bild.",
+            "Nichts zu tun: Zugeordnet ist nach dem Ton, das Bild dieser Fassung wurde dafür zurechtgerückt.")
     av = res.get("avsync")
     if av:
         late = an if av["apart"] > 0 else rn          # Diese Fassung hat den späteren Ton

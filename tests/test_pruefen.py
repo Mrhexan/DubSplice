@@ -1,12 +1,13 @@
 """Prüfwerkzeuge: Übergangsnote, Marker, Ordnerprüfung, 5.1-Ton, Brummen, Zwischenspeicher."""
 import json
 import os
+import subprocess
 import time
 from unittest import main, mock
 
 import numpy as np
 from hilfe import SR, Fall, write
-from dubsplice import branding as B, cache as CA, diagnose as DG, doctor as DO, markers as MK, quality as QL, transitions as TN
+from dubsplice import branding as B, cache as CA, diagnose as DG, doctor as DO, ff, markers as MK, quality as QL, transitions as TN
 
 
 class Uebergaenge(Fall):
@@ -96,6 +97,24 @@ class Klang(Fall):
         base = dict(lost=0, treble=18000, hiss=None, clips=0, corr=None, bitrate=0, codec="flac", channels=6, lra=10, lufs=-20)
         self.assertIn("vertauscht", QL.judge(dict(base, surround=swapped))["minus"][0][1])
         self.assertEqual(QL.judge(dict(base, surround=good))["minus"], [])
+        # Telefonstimme neben breiter Musik: Früher galt der Klang der Seiten
+        tinny = QL.judge(dict(base, surround=good, treble=4900.0, sides=17300.0))["minus"][0]
+        self.assertIn("Stimmen nur bis 4,9 kHz", tinny[1])
+        self.assertNotIn("Stimmen", QL.judge(dict(base, surround=good, treble=4900.0, sides=6000.0))["minus"][0][1])
+
+    def test_51_misst_die_mitte(self):
+        """Vorn rauschfreie, breite Musik, in der Mitte die Stimme nur bis 4 kHz: Gewertet wird die Stimme"""
+        n, rng = SR * 60, np.random.default_rng(3)
+        env = (np.sin(np.arange(n) / SR * 2 * np.pi * 0.9) > 0).astype(np.float32)
+        wide = rng.normal(0, 0.02, n) * env
+        f = np.fft.rfftfreq(n, 1 / SR); X = np.fft.rfft(rng.normal(0, 0.2, n) * env); X[f > 4000] = 0
+        talk = np.fft.irfft(X, n)
+        x = np.stack([wide, wide * 0.9, talk, wide * 0.1, wide * 0.3, wide * 0.3], 1).astype(np.float32)
+        p = self.path("51.wav")
+        subprocess.run([ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "6", "-i", "pipe:0", "-c:a", "pcm_s24le", p], input=x.tobytes(), check=True)
+        r = QL.measure(p)
+        self.assertLess(r["treble"], 6000)
+        self.assertGreater(r["sides"], 12000)
 
     def test_brummen(self):
         rng, n = np.random.default_rng(3), 36 * SR

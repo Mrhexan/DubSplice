@@ -1,5 +1,23 @@
 [
  {
+  "time": 1798380954,
+  "de": [
+   "Freier Editor neu geordnet: oben die Zeitleiste, darunter anhören und ändern nebeneinander, die übrigen Werkzeuge in Reitern.",
+   "Behoben: Laufen in einer Quelle Bild und Ton auseinander, landete an manchen Stellen der falsche Satz. DubSplice erkennt das jetzt und richtet sich nach dem Ton.",
+   "Dub Doctor misst 5.1 dort, wo gesprochen wird, und erkennt blecherne Stimmen neben breiter Musik."
+  ],
+  "en": [
+   "Free editor rearranged: timeline on top, listening and changing side by side below, the other tools in tabs.",
+   "Fixed: if picture and sound drift apart in a source, some passages got the wrong line. DubSplice now detects this and follows the sound.",
+   "The Dub Doctor measures 5.1 where people speak and recognises tinny voices next to wide music."
+  ],
+  "in": [
+   "look",
+   "cut",
+   "sound"
+  ]
+ },
+ {
   "time": 1798376362,
   "de": [
    "Zeigt eine Fassung das Bild gestreckt, sagt DubSplice es. Berichtigen geht ohne Neukodieren: „Verbessern“, „Bildformat berichtigen“."

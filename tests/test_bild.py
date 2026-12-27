@@ -3,7 +3,7 @@ from unittest import TestCase, main
 
 import numpy as np
 from hilfe import Fall, ffmpeg
-from dubsplice import diagnose as DG, ff, picture as PI, pipeline as PL, video as VID
+from dubsplice import diagnose as DG, ff, ownsync as OS, picture as PI, pipeline as PL, video as VID
 
 
 def scenes(n, seed=0):
@@ -19,6 +19,24 @@ def scenes(n, seed=0):
 class Bild(Fall):
     def fp(self, F):
         return dict(frames=F, times=np.arange(len(F)) / VID.VFPS)
+
+    def test_bild_und_ton_der_quelle_laufen_auseinander(self):
+        """Ab 300 s steht in der Datei 10 s mehr Bild, der Ton läuft durch. Das Bild muss danach wieder zum Ton passen, eine heile Datei bleibt unverändert"""
+        F = scenes(15000)                                               # 600 s
+        broken = np.concatenate([F[:7500], np.repeat(F[7500:7501], 250, 0), F[7500:]])
+        track = lambda x: VID.VideoTrack(self.fp(x), 0.0)
+        at = [(float(t), 0.0) for t in range(6, 590, 8)]                # am Ton gemessen: überall kein Versatz
+        fixed, parts = OS.straighten(self.fp(broken), at, track(F), track(broken))
+        self.assertEqual([round(p[2]) for p in parts], [0, 10])
+        self.assertAlmostEqual(parts[1][0], 300, delta=2)
+        self.assertGreater((fixed["frames"][7600:14900] == F[7600:14900]).all((1, 2)).mean(), 0.99)
+        self.assertIn("um bis zu 10,0 s", OS.told(parts, "Deutsch"))
+        same, none = OS.straighten(self.fp(F), at, track(F), track(F))
+        self.assertEqual(none, [])
+        self.assertIs(same["frames"], F)
+        # eine einzelne umgestellte Szene ist kein Auseinanderlaufen
+        moved = np.concatenate([F[:5000], F[5600:5900], F[5000:5600], F[5900:]])
+        self.assertEqual(OS.straighten(self.fp(moved), at, track(F), track(moved))[1], [])
 
     def test_sauberer_film(self):
         self.assertEqual(PI.faults(self.fp(scenes(6000))), [])

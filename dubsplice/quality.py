@@ -69,6 +69,15 @@ def _spectrum(pieces):
     return db(S[e >= np.percentile(e, 60)]), db(S[e <= np.percentile(e, 8)]), f
 
 
+def _treble(sp):
+    """Bis zu welcher Frequenz an lauten Stellen mehr da ist als Rauschen (Hz)"""
+    if not sp:
+        return 0.0
+    loud, quiet, f = sp
+    up = np.flatnonzero((loud > loud[(f > 300) & (f < 3000)].mean() - 60) & (loud > quiet + 6) & (f < 23500))
+    return float(f[up[-1]]) if len(up) else 0.0
+
+
 def measure(path, rel=0, progress=None):
     """Messwerte einer Tonspur."""
     P = progress or (lambda f: None)
@@ -90,13 +99,15 @@ def measure(path, rel=0, progress=None):
         return dict(r, silent=True)
     # Höhen: bis wohin reicht der Ton, bevor er im Nichts verschwindet?
     # Rauschen reicht immer bis oben. Klang ist nur, was an lauten Stellen mehr wird.
-    sp = _spectrum(pieces)
-    r["treble"], r["hiss"] = 0.0, None
+    # Bei 5.1 liegen die Stimmen in der Mitte. Die Seiten allein sagen nichts über sie: Manche Spur hat dort breite Musik und daneben eine Telefonstimme
+    r["surround"] = _surround(pieces) if a["channels"] == 6 else None
+    middle = bool(r["surround"] and r["surround"]["center"] > 0)
+    sp = _spectrum([x[:, 2:3] for x in pieces] if middle else pieces)
+    r["treble"], r["hiss"], r["sides"] = 0.0, None, _treble(_spectrum(pieces)) if middle else None
     if sp:
         loud, quiet, f = sp
         mid = loud[(f > 300) & (f < 3000)].mean()
-        up = np.flatnonzero((loud > mid - 60) & (loud > quiet + 6) & (f < 23500))
-        r["treble"] = float(f[up[-1]]) if len(up) else 0.0
+        r["treble"] = _treble(sp)
         r["hiss"] = float(quiet[(f > 3000) & (f < 9000)].mean() - mid)          # so weit liegt das Rauschen unter der Sprache
         # Bandrauschen ist nach oben hin gleich stark, leise Musik wird dünner
         r["slope"] = float(quiet[(f > 2500) & (f < 4000)].mean() - quiet[(f > 8000) & (f < 11000)].mean())
@@ -121,7 +132,6 @@ def measure(path, rel=0, progress=None):
         r["side"] = float(20 * np.log10(((L - R).std() + 1e-9) / ((L + R).std() + 1e-9)))
         r["skew"] = AZ.skew(pieces, SR)
         r["lean"] = float(20 * np.log10((sl + 1e-9) / (sr + 1e-9)))
-    r["surround"] = _surround(pieces) if a["channels"] == 6 else None
     r["hum"] = _hum(pieces)
     # fehlender Ton
     h = LS.avi_holes(path, info, a)
@@ -221,7 +231,9 @@ def judge(r):
     if r["lost"] > 0.3:
         minus.append((min(30, 10 + round(r["lost"] / 2)), f"Es fehlen {num(r['lost'], 's')} Ton", "DubSplice gleicht es aus, aber Wörter können abgeschnitten sein."))
     t = r["treble"]
-    if t < 6000:
+    if r.get("sides") and t < 7000 and r["sides"] > 1.8 * t:
+        minus.append((25, f"Stimmen nur bis {num(t / 1000, 'kHz')}, Musik und Geräusche bis {num(r['sides'] / 1000, 'kHz')}", "Das klingt blechern. Gibt es dieselbe Sprache auch in Stereo, höre dort hinein."))
+    elif t < 6000:
         minus.append((25, f"Klang nur bis {num(t / 1000, 'kHz')}", "Klingt dumpf, wie durch ein Telefon oder eine alte Tonspur."))
     elif t < 10000:
         minus.append((12, f"Klang nur bis {num(t / 1000, 'kHz')}", "Etwas dumpf, typisch für alte Lichtton- oder Bandquellen."))

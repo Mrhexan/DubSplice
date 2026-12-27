@@ -510,6 +510,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             res["voices"] = tuple(v_) if all(x_ is not None for x_ in v_) else None
         if not (lossy or drifting or taken or straight):
             try:
+                res["own"] = [(float(a_), float(b_), round(float(x_), 2)) for a_, b_, x_ in getattr(job, "_own", None) or []]
                 res["avsync"] = AV.check(res, sound)
                 ff.dbg(f"[Quellen synchron?] {res['avsync']}")
             except (ValueError, IndexError, FloatingPointError) as e:

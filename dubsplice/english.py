@@ -40,6 +40,7 @@ RULES = [
     # Klang der ganzen Spur
     (r"Die Spur ist \(fast\) stumm", "The track is (almost) silent"),
     (r"Es fehlen ([\d.,]+ s) Ton", "{0} of audio are missing"),
+    (r"Stimmen nur bis ([\d.,]+ kHz), Musik und Geräusche bis ([\d.,]+ kHz)", "Voices only up to {0}, music and effects up to {1}"),
     (r"Klang (?:nur )?bis ([\d.,]+ kHz)", "Treble ends at {0}"),
     (r"Deutliches Rauschen", "Clearly audible hiss"), (r"Leichtes Rauschen", "Slight hiss"),
     (r"Stark übersteuert", "Heavily clipped"), (r"Laute Stellen sind abgeschnitten", "Loud passages are clipped"),
