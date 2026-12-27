@@ -39,7 +39,7 @@ Die fertigen Fassungen sind Vorabversionen und nicht signiert, deshalb fragt das
 
 ### Windows
 
-**[Für Windows 10 und 11 herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.2-20261227-windows-1)**: `x64` für normale PCs, `arm64` für Windows auf ARM.
+**[Für Windows 10 und 11 herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.3-20261227-windows-1)**: `x64` für normale PCs, `arm64` für Windows auf ARM.
 
 1. ZIP ganz entpacken und `DubSplice.bat` starten. Python liegt bei.
 2. Fragt Windows nach dem unbekannten Herausgeber: „Weitere Informationen“, dann „Trotzdem ausführen“.
