@@ -90,7 +90,7 @@ def fingerprints(path, info, progress=None, hw=True):
           ["-skip_loop_filter", "all", *ff.inp(path), "-map", f"0:V:{v['rel']}", "-an", "-sn", "-dn", "-vf", ",".join(flt),
            "-f", "rawvideo", "pipe:1"]
     ff.dbg(f"[Bild] {ff.cmd_str(cmd)}")
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **ff._POPEN_KW)
+    p = ff.popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **ff._POPEN_KW)
     err = []
     import threading
     threading.Thread(target=lambda: err.extend(l.decode("utf-8", "replace") for l in p.stderr), daemon=True).start()

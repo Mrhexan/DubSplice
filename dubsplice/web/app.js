@@ -1014,11 +1014,30 @@ function timeline(p) {
   svg.addEventListener("pointermove", e => { here.textContent = clock(T(e), true); });
   svg.addEventListener("pointerleave", () => { here.textContent = `Stelle ${clock(tl.at, true)}`; });
   const from = h("input", { type: "text", size: 9, "aria-label": "Bereich von" }), to = h("input", { type: "text", size: 9, "aria-label": "Bereich bis" });
+  // Lautstärke der eingesetzten Stücke als Linie zum Ziehen. Die Mitte ist, was für diesen Film üblich ist
+  const inset = v.pieces.filter(s => s.src === "en").reduce((l, s) => { const n = l.at(-1); if (n && s.a - n.b < .02 && n.gain === s.gain) n.b = s.b; else l.push({ a: s.a, b: s.b, gain: s.gain }); return l; }, []);
+  const usual = (g => g.length ? g[g.length >> 1] : 0)(inset.map(s => s.gain).sort((a, b) => a - b));
+  const level = t => 10 ** (((inset.find(s => s.a <= t && t < s.b) || { gain: usual }).gain - usual) / 20), Y = db => 38 - Math.max(-15, Math.min(15, db)) * 2.2;
+  const dB = x => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(1).replace(".", ",")} dB`;
+  const drawLevels = () => { for (const s of inset) if (s.b > tl.a && s.a < tl.b && s.b - s.a >= .2) {
+    const x1 = X(Math.max(s.a, tl.a)), x2 = Math.max(x1 + 2, X(Math.min(s.b, tl.b))), seen = el("line", { x1, x2, y1: Y(s.gain - usual), y2: Y(s.gain - usual), class: "tl-level" }), grab = el("line", { x1, x2, y1: Y(s.gain - usual), y2: Y(s.gain - usual), class: "tl-grab" });
+    let from = null, by = 0;
+    const put = () => { for (const q of [seen, grab]) for (const k of ["y1", "y2"]) q.setAttribute(k, Y(s.gain - usual + by)); here.textContent = `Ab ${clock(s.a, true)}: ${dB(by)}`; };
+    grab.addEventListener("pointerdown", e => { e.stopPropagation(); from = e.clientY; by = 0; grab.setPointerCapture(e.pointerId); put(); });
+    grab.addEventListener("pointermove", e => { e.stopPropagation(); if (from === null) { here.textContent = `Ab ${clock(s.a, true)}: hoch oder runter ziehen`; return; }
+      by = Math.max(-15, Math.min(15, Math.round((from - e.clientY) / svg.getBoundingClientRect().height * 150 / 2.2 * 2) / 2)); put(); });
+    const end = keep => attempt(async e => { e.stopPropagation(); if (from === null) return; from = null; const db = by; by = 0;
+      if (!keep || !db) { put(); mark(); return; }
+      tl.at = s.a; p.view = await post("edit", { a: s.a, b: s.b, what: "gain", db }); drawAttention(p, true); });
+    grab.addEventListener("pointerup", end(true)); grab.addEventListener("pointercancel", end(false));
+    over.append(seen, grab);
+  } };
   const mark = () => {
     over.replaceChildren();
     for (const s of v.pieces) if (["near", "picture"].includes(s.trust) && s.b > tl.a && s.a < tl.b) over.append(el("rect", { x: X(s.a), width: Math.max(1, X(s.b) - X(s.a)), y: 72, height: s.trust === "near" ? 7 : 3, class: "tl-" + s.trust }));
     for (const c of v.checks) if (c.b > tl.a && c.a < tl.b) over.append(el("rect", { x: X(c.a), width: Math.max(3, X(c.b) - X(c.a)), y: 1, height: 148, class: "tl-check" }));
     for (const k of v.anchors) if (k.b > tl.a && k.a < tl.b) over.append(el("rect", { x: X(k.a), width: Math.max(3, X(k.b) - X(k.a)), y: 146, height: 4, class: "tl-own" }));
+    drawLevels();
     if (tl.sel) over.append(el("rect", { x: X(tl.sel[0]), width: Math.max(1, X(tl.sel[1]) - X(tl.sel[0])), y: 0, height: 150, class: "tl-sel" }));
     over.append(el("line", { x1: X(tl.at), x2: X(tl.at), y1: 0, y2: 150 }));
     range.textContent = `Gezeigt: ${clock(tl.a, true)} bis ${clock(tl.b, true)}`;
@@ -1036,7 +1055,8 @@ function timeline(p) {
     const used = v.segs.filter(s => s.b > tl.a && s.a < tl.b), src = t => (used.find(s => s.a <= t && t < s.b) || {}).src;
     for (const [k, y, mid] of [["ref", "en", 38], ["adj", "de", 112]]) r[k].forEach((x, i) => {
       const s = src(tl.a + (i + .5) / 500 * (tl.b - tl.a));
-      waves.append(el("rect", { x: i * 2, width: 1.7, y: mid - Math.max(.6, x * 33), height: Math.max(1.2, x * 66), class: `w-${y}` + (s === y || y === "de" && s === "alt" ? "" : " off") }));
+      const up = s === y && k === "ref" ? Math.min(36, x * 33 * level(tl.a + (i + .5) / 500 * (tl.b - tl.a))) : x * 33;
+      waves.append(el("rect", { x: i * 2, width: 1.7, y: mid - Math.max(.6, up), height: Math.max(1.2, up * 2), class: `w-${y}` + (s === y || y === "de" && s === "alt" ? "" : " off") }));
     });
     mark();
   };
@@ -1083,7 +1103,7 @@ function timeline(p) {
   const film = h("video", { controls: true, playsInline: true, hidden: true, className: "pairplay" }), told = h("p", { className: "soft", role: "status" });
   const see = v.frames.ref && v.frames.adj ? watcher(v, film, told)("Stelle ansehen", () => tl.at) : null;
   const box = h("details", { className: "spot tlbox", open: tl.open || false }, h("summary", {}, "Zeitleiste: hineinzoomen, anhören, Bereiche ändern"),
-    h("p", { className: "soft" }, `Oben ${v.ref_name}, unten ${v.adj_name}. Kräftig ist, was zu hören sein wird. Klicken setzt die Stelle, Ziehen wählt einen Bereich. Breiter Streifen in der Mitte: Die Lage ist nicht gemessen, sondern von Nachbarstellen übernommen. Schmaler Streifen: nur nach dem Bild gelegt.`), h("div", { className: "tl-wrap" }, svg, ticks, here),
+    h("p", { className: "soft" }, `Oben ${v.ref_name}, unten ${v.adj_name}. Kräftig ist, was zu hören sein wird. Klicken setzt die Stelle, Ziehen wählt einen Bereich. Breiter Streifen in der Mitte: Die Lage ist nicht gemessen, sondern von Nachbarstellen übernommen. Schmaler Streifen: nur nach dem Bild gelegt.` + (inset.length ? " Die waagrechte Linie oben ist die Lautstärke der eingesetzten Stelle: hochziehen macht sie lauter, herunterziehen leiser." : "")), h("div", { className: "tl-wrap" }, svg, ticks, here),
     h("div", { className: "row" }, btn("−", () => zoom(2), "Verkleinern"), btn("+", () => zoom(.5), "Vergrößern"), btn("◀", () => view(tl.a - (tl.b - tl.a) * .7, tl.b - (tl.b - tl.a) * .7), "Früher"),
       btn("▶", () => view(tl.a + (tl.b - tl.a) * .7, tl.b + (tl.b - tl.a) * .7), "Später"), btn("Ganzer Film", () => view(0, v.dur)), h("label", { className: "row" }, "Gehe zu", goto), btn("Los", jump, "Zu dieser Zeit springen"), range),
     guess.length ? h("div", { className: "row" }, btn("Nächste ungemessene Stelle", nextGuess), h("span", { className: "soft" }, `${guess.length} Stelle(n), zusammen ${Math.round(guess.reduce((n, s) => n + s.b - s.a, 0) / 60)} min`)) : null,
@@ -1215,7 +1235,21 @@ function upcoming(p, all, from) {
   if (!pool.length) return -1;
   return (rv.first ? pool.reduce((a, b) => b.q.w > a.q.w ? b : a) : pool.find(x => x.i > from) || pool[0]).i;
 }
-const keepRv = p => sessionStorage.setItem(saidStore(p), JSON.stringify({ said: [...rv.said], later: [...rv.later], marks: rv.marks, first: rv.first }));
+// Der Stand liegt auch beim Programm, damit ein zweites Gerät ihn übernimmt. Bis er dort ist, wird nichts Fremdes übernommen
+let sending = 0;
+function keepRv(p) {
+  sessionStorage.setItem(saidStore(p), JSON.stringify({ said: [...rv.said], later: [...rv.later], marks: rv.marks, first: rv.first }));
+  sending++; post("stand", { id: p.id, said: [...rv.said], later: [...rv.later], marks: rv.marks }).then(r => { p.view.no = r.no; }).catch(() => {}).finally(() => { sending--; });
+}
+const takeStand = t => { if (t) Object.assign(rv, { said: new Map(t.said), later: new Set(t.later), marks: [...t.marks] }); };
+let lastReview = null;
+// Etwas wurde auf dem anderen Gerät entschieden: übernehmen, aber niemanden beim Hören oder Schreiben unterbrechen
+function followReview(p) {
+  const old = lastReview, v = [...document.querySelectorAll("#attention video, #attention audio")].some(x => !x.paused) || (player && !player.paused), writes = $("attention").contains(document.activeElement) && document.activeElement.matches("input[type=text], textarea, select");
+  if (!old || old.id !== p.id || sending || !(p.view.no > old.view.no) || v || writes || anc) return;
+  const at = rv.at; old.view = p.view; takeStand(p.view.stand); const all = questions(old), n = all[at] && !decision(old, all[at]) ? at : upcoming(old, all, at);
+  rv.closed = all.length > 0 && n < 0; rv.at = Math.max(0, n); drawAttention(old, true);
+}
 const srcAt = (v, t) => (v.segs.find(x => t < x.b) || v.segs[v.segs.length - 1]).src;
 const saidStore = p => `said:${p.id}:${p.name}`;
 // Was wurde hier entschieden? Gilt nur, solange die Änderung noch in der Spur steht (sie kann zurückgenommen sein)
@@ -1349,11 +1383,13 @@ function changesOf(p) {
         h("button", { type: "button", className: "quiet", onclick: () => { marks.splice(i, 1); keepRv(p); drawAttention(p, true); } }, "Entfernen")))));
 }
 function drawReview(p) {
+  lastReview = p;
   if (rv?.id !== p.id) {
     rv = { id: p.id, at: 0, said: new Map(), later: new Set(), marks: [], first: false, own: false };
     const old = JSON.parse(sessionStorage.getItem(saidStore(p)) || "null");
     if (old && !Array.isArray(old)) Object.assign(rv, { said: new Map(old.said), later: new Set(old.later), marks: old.marks || [], first: !!old.first });
     else rv.said = new Map(old || (p.view.said || []).map(([k, x]) => [k, { ...x, kept: true }]));
+    takeStand(p.view.stand);
     const all = questions(p), n = upcoming(p, all, -1);
     rv.closed = all.length > 0 && n < 0; rv.at = Math.max(0, n);
   }
@@ -1363,10 +1399,10 @@ function drawReview(p) {
   const marks = all.map((q, i) => ({ a: q.a, b: Math.max(q.b, q.a), title: q.title, said: decision(p, q), now: !rv.closed && i === Math.min(rv.at, all.length - 1), done: !!decision(p, q), on: () => { if (free) { const half = Math.min(30, v.dur / 2); Object.assign(tl, { at: q.t, a: Math.max(0, q.t - half), b: Math.min(v.dur, q.t + half), sel: null, open: true }); rv.at = i; return drawAttention(p, true); } rv.closed = false; rv.at = i; drawAttention(p, true); document.querySelector(".ask")?.scrollIntoView({ block: "nearest" }); } }));
   const answered = () => [...rv.said].filter(([k]) => { const q = all.find(x => x.key === k); return q && decision(p, q); }), later = [...document.querySelectorAll("#jobs li")].some(e => /^(Wartet|Waiting)/.test(e.querySelector("p:nth-of-type(2)")?.textContent || ""));
   // Zwei Wege: geführt von Stelle zu Stelle, oder frei auf der Zeitleiste. Der gewählte Weg gilt auch beim nächsten Film
-  const free = localStorage.getItem("review") === "free" && !!v.can_lane && !rv.asked;
+  const free = !conf.phone && localStorage.getItem("review") === "free" && !!v.can_lane && !rv.asked;
   const pickWay = k => () => { localStorage.setItem("review", k); rv.asked = null; if (player) player.pause(); drawAttention(p, true); };
-  const ways = v.can_lane ? h("div", { className: "ways" }, h("span", { className: "seg", role: "group", "aria-label": "Arbeitsweise" }, ...[["guided", "Schritt für Schritt"], ["free", "Freier Editor"]].map(([k, t]) => h("button", { type: "button", "aria-pressed": String(free === (k === "free")), onclick: pickWay(k) }, t))),
-    h("span", { className: "soft" }, free ? "Alles auf einer Zeitleiste: hineinzoomen, Bereiche ziehen, verschieben, Originalton wählen." : "DubSplice zeigt dir nacheinander die Stellen, die unsicher sind.")) : null;
+  const ways = v.can_lane && !conf.phone ? h("div", { className: "ways" }, h("span", { className: "seg", role: "group", "aria-label": "Arbeitsweise" }, ...[["guided", "Schritt für Schritt"], ["free", "Freier Editor"]].map(([k, t]) => h("button", { type: "button", "aria-pressed": String(free === (k === "free")), onclick: pickWay(k) }, t))),
+    h("span", { className: "soft" }, free ? "Alles auf einer Zeitleiste: hineinzoomen, Bereiche ziehen, verschieben, Originalton wählen." : "DubSplice zeigt dir nacheinander die Stellen, die unsicher sind."), h("button", { type: "button", className: "quiet", onclick: phone }, "Am Handy weitermachen")) : null;
   if (free) tl && (tl.open = true);
   const own = free ? h("section", { className: "own", "aria-label": "Freier Editor" }) : h("details", { className: "own", open: rv.own }, h("summary", {}, "Selbst bearbeiten"),
     h("p", { className: "soft" }, "Zeitleiste, einzelne Sätze, Schnitte und Lautstärke. Für die meisten Filme brauchst du das nicht."));
@@ -1995,7 +2031,7 @@ async function pickPoster(x, pic) {
   try {
     const { posters } = await get("film_posters", { id: x.id }); say(posters.length ? "Daten und Bilder von TMDB. Ein Klick nimmt das Plakat." : "TMDB hat zu diesem Film kein Plakat.");
     box.replaceChildren(...posters.map(p => {
-      const img = h("img", { alt: "", loading: "lazy" }), b = h("button", { type: "button", "aria-label": `Plakat ${p.lang || "ohne Schrift"}`, onclick: async () => { try { await post("film_poster", { id: x.id, path: p.path }); const n = await get("picture", { id: x.id }); URL.revokeObjectURL(pic.src); pic.src = URL.createObjectURL(n); $("posters").close(); } catch (e) { say(e.message); } } }, img, h("small", {}, p.lang ? p.lang.toUpperCase() : "ohne Schrift"));
+      const img = h("img", { alt: "", loading: "lazy" }), b = h("button", { type: "button", "aria-label": `Plakat ${p.lang || "ohne Schrift"}`, onclick: async () => { try { await post("film_poster", { id: x.id, path: p.path }); pictures.delete(x.id); const n = await get("picture", { id: x.id }); URL.revokeObjectURL(pic.src); pic.src = URL.createObjectURL(n); $("posters").close(); } catch (e) { say(e.message); } } }, img, h("small", {}, p.lang ? p.lang.toUpperCase() : "ohne Schrift"));
       new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); get("film_poster", { id: x.id, path: p.path }).then(n => { img.src = URL.createObjectURL(n); }, () => b.remove()); } }, { root: box, rootMargin: "300px" }).observe(b);
       return b; }));
   } catch (e) { say(e.message); }
@@ -2084,10 +2120,21 @@ function proofButton(id) {
   const b = h("button", { type: "button", title: "Nach Änderungen am Programm nachrechnen und melden, wenn das Ergebnis schlechter wird", onclick: attempt(async () => { drawProof(await post("proof", { id, on: !has() })); b.textContent = text(); }) }, text());
   return b;
 }
+// Einmal geholte Bilder bleiben, damit beim Neuzeichnen nichts flackert
+const pictures = new Map(), pictureOf = id => { if (!pictures.has(id)) { const p = get("picture", { id }).then(b => URL.createObjectURL(b)); pictures.set(id, p); p.catch(() => pictures.delete(id)); } return pictures.get(id); };
+function pastView(kind) {
+  const wall = kind === "wall"; $("past").classList.toggle("wall", wall);
+  $("past-list").setAttribute("aria-pressed", !wall); $("past-wall").setAttribute("aria-pressed", wall);
+}
+for (const k of ["list", "wall"]) $("past-" + k).addEventListener("click", () => { localStorage.setItem("past", k); pastView(k); if (k === "wall") for (const li of $("past").querySelectorAll("li:not(.shut) .arrow")) li.click(); });
+pastView(localStorage.getItem("past"));
 const pastTab = new Map(), pastOpen = new Set(); let pastSeen = false;
 async function drawPast() {
-  drawProof(await get("proof"));
-  const { items } = await get("history"), by = $("past-by").value, pts = x => x.grade?.total;
+  // Beim ersten Mal steht schon da, wo gleich die Filme stehen
+  if (!pastSeen && !$("past").children.length) { $("past-empty").hidden = true; $("past").replaceChildren(...Array.from({ length: 4 }, () => h("li", { className: "ghost", "aria-hidden": "true", "data-words": "" }, h("i", {}), h("i", {})))); }
+  let items;
+  try { drawProof(await get("proof")); ({ items } = await get("history")); } catch (e) { for (const g of $("past").querySelectorAll(".ghost")) g.remove(); throw e; }
+  const by = $("past-by").value, pts = x => x.grade?.total;
   if (by === "name") items.sort((a, b) => a.name.localeCompare(b.name, "de"));
   const waits = x => x.diag.filter(d => d.level !== "Gut zu wissen" && ["open", "later"].includes(d.state)).length;
   if (by === "todo") items.sort((a, b) => !waits(a) - !waits(b));
@@ -2098,7 +2145,7 @@ async function drawPast() {
   const lost = by === "genre" ? items.filter(x => !x.card && x.there) : [];
   $("past-look").hidden = !lost.length; $("past-look").onclick = attempt(async e => { const b = e.currentTarget; b.disabled = true; for (const [i, x] of lost.entries()) { $("past-text").textContent = `${i + 1} von ${lost.length}`; await get("film_card", { id: x.id }).catch(() => {}); } $("past-text").textContent = ""; b.disabled = false; await drawPast(); });
   if (by === "low" || by === "high") items.sort((a, b) => (pts(a) === undefined) - (pts(b) === undefined) || (by === "low" ? pts(a) - pts(b) : pts(b) - pts(a)) || 0);
-  $("past-tools").hidden = items.length < 2; $("past-find").hidden = !items.some(x => !x.there);
+  $("past-tools").hidden = $("past-view").hidden = items.length < 2; $("past-find").hidden = !items.some(x => !x.there);
   $("past-empty").hidden = items.length > 0;
   const open = items.filter(x => x.there && waits(x)).length; $("past-sum").textContent = !items.length ? "" : `${items.length === 1 ? "1 Film" : items.length + " Filme"}${open ? `, bei ${open} wartet noch etwas auf dich` : ", nichts offen"}`;
   $("past").replaceChildren(...items.map(x => {
@@ -2210,15 +2257,16 @@ async function drawPast() {
     li.querySelector(".cut").append(needle);
     if (x.there) seekable(li.querySelector(".cut"), li.querySelector(".cut + .ticks"), x.dur, x.segs, [x.adj_name, x.ref_name], spots, (t, on) => play(t, null, null, on && !x.clip), whole && x.name.match(/\.(mkv|mp4)$/i) ? t => get("history_still", { id: x.id, t }) : null, () => x.pins.map(p => ({ a: p.t, b: p.t, title: p.note || "Lesezeichen" })));
     drawPins(); drawGoOn();
-    if (!pastSeen && x === items[0]) pastOpen.add(x.id);
+    if (!pastSeen && x === items[0] && localStorage.getItem("past") !== "wall") pastOpen.add(x.id);
     wide(pastOpen.has(x.id));
     const last = parts.findIndex(p => p[0].split(" (")[0] === (pastTab.get(x.id) || (todo.some(d => d.level === "Bitte handeln") ? "Zu tun" : "")));
     if (last >= 0) open(last, true);
-    if (whole) new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); get("picture", { id: x.id }).then(b => { pic.src = URL.createObjectURL(b); }).catch(() => {}).then(() => filmLinks(links, { id: x.id })); } }, { rootMargin: "300px" }).observe(li);
+    if (whole) new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); pictureOf(x.id).then(u => { pic.src = u; }).catch(() => {}).then(() => filmLinks(links, { id: x.id })); } }, { rootMargin: "300px" }).observe(li);
     drawFixes();
     if (wait.length) li.querySelector(".key").append(h("span", { className: "you" }, "Offene Stellen"));
     if (x.there) li.querySelector(".key").append(h("span", { className: "howto" }, "Klick in die Leiste spielt ab dort"));
     if (by === "genre" || by === "decade") li.dataset.shelf = shelf(x);
+    li.dataset.title = twin ? x.name.replace(/\.(mkv|mp4)$/i, "") : name;
     li.dataset.words = [...x.card?.genres || [], x.name, x.adj, x.ref, x.memo, x.grade?.grade].join(" ").toLowerCase();
     return li;
   }));
@@ -2283,7 +2331,7 @@ $("pick-video").addEventListener("click", () => browse("file", "Datei mit dem Bi
 $("pick-srt").addEventListener("click", () => browse("text", "Untertitel-Datei wählen", pick.de?.dir || conf.last_dir, p => { $("adj_srt").value = p; }));
 const titlesSay = s => { $("titles-text").textContent = s.ready ? `Stand ${new Date(s.time * 1000).toLocaleDateString()}, ${s.mb} MB auf diesem Rechner.` : ""; };
 $("titles-auto").addEventListener("change", attempt(() => post("titles", { what: "auto", on: $("titles-auto").checked }).then(() => { autoName.key = null; })));
-$("titles-poster").addEventListener("change", attempt(async () => { await post("titles", { what: "poster", on: $("titles-poster").checked }); await drawPast(); }));
+$("titles-poster").addEventListener("change", attempt(async () => { await post("titles", { what: "poster", on: $("titles-poster").checked }); pictures.clear(); await drawPast(); }));
 $("titles-imdb").addEventListener("change", attempt(async () => {
   const s = await post("titles", { what: "imdb", on: $("titles-imdb").checked }).catch(e => { $("titles-imdb").checked = false; throw e; });
   titlesSay(s);
@@ -2787,6 +2835,7 @@ async function refresh() {
   }
   if (tour1) drawGuide(s);
   $("start").textContent = s.busy ? "In die Warteschlange" : "Tonspur anpassen";
+  if (s.pending?.kind === "review" && s.pending.id === shown) followReview(s.pending);
   drawAttention(s.pending);
 }
 async function loop() {
@@ -2862,6 +2911,9 @@ const HELP = [
   ["Welche Quellen kann ich löschen?", "Unter „Sammlung“, „Aufräumen“, „Was wird noch gebraucht?“.", "collection", "cl-folder", "platz speicher löschen papierkorb quellen"],
   ["Wie bekomme ich eine Nachricht aufs Handy?", "Unter „Einstellungen“, „Bescheid geben“ ein eigenes Thema für die App ntfy eintragen. Daneben wählst du, wofür und wann.", "program", "phonebox", "handy telefon nachricht benachrichtigung ntfy"],
   ["Wie rechnet DubSplice nur nachts?", "Unter „Einstellungen“, „Rechenzeit“, „Nur zu bestimmten Zeiten“.", "program", "hours", "nacht zeit langsam rechner strom"],
+  ["Wie mache ich am Handy oder Tablet weiter?", "„Am Handy weitermachen“ drücken und den Code mit der Kamera ansehen. Beide Geräte brauchen dasselbe WLAN.", "jobs", "past-view", "handy tablet smartphone wlan qr code sofa unterwegs"],
+  ["Wie sehe ich meine fertigen Filme als Plakate?", "Bei „Fertig“ von „Liste“ auf „Plakate“ umschalten. Ein Klick auf ein Plakat öffnet den Film.", "jobs", "past-view", "plakatwand ansicht raster cover kacheln"],
+  ["Eine eingesetzte Originalstelle ist zu laut oder zu leise. Was tun?", "In der Kontrolle den „Freien Editor“ wählen und in der Zeitleiste die waagrechte Linie über der Stelle hoch oder herunter ziehen.", "jobs", "attention", "lautstärke pegel leiser lauter linie ziehen"],
   ["Wie bekomme ich Filmplakate und Inhaltsangaben?", "Unter „Einstellungen“, „Zugänge“ einen kostenlosen TMDB-Schlüssel eintragen und unter „Filmtitel“ einschalten.", "program", "key-tmdb", "plakat cover poster tmdb schlüssel"],
   ["Wie lege ich einen festen Zielordner fest?", "Unter „Einstellungen“, „Ordner“.", "program", "home-out", "zielordner speicherort ausgabe"],
   ["Wie bekomme ich die neueste Version?", "Unter „Einstellungen“, „Nach neuer Version suchen“.", "program", "update", "update aktualisieren version"],
@@ -3004,6 +3056,21 @@ function applySetup() {
   if (conf.home.there) for (const id of ["fo-out", "sk-out"]) if (!$(id).value) $(id).value = conf.home.out;
 }
 $("wz-open").addEventListener("click", attempt(() => wizard()));
+// ---- Kontrolle am Handy: eigener Zugang, erst mit dem Öffnen dieses Fensters eingeschaltet
+function drawPhone(r) {
+  const n = r.code.length, svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path");
+  $("phone-off").hidden = !r.on; $("phone-url").textContent = r.url; $("phone-code").replaceChildren();
+  if (!n) return;
+  svg.setAttribute("viewBox", `-4 -4 ${n + 8} ${n + 8}`); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "QR-Code mit der Adresse");
+  path.setAttribute("d", r.code.map((row, y) => row.map((b, x) => b ? `M${x} ${y}h1v1h-1z` : "").join("")).join("")); svg.append(path); $("phone-code").append(svg);
+}
+const phone = attempt(async () => {
+  $("phone-text").textContent = ""; drawPhone({ on: false, url: "", code: [] }); $("phone").showModal();
+  try { let r = await get("phone"); if (!r.on) r = await post("phone", { on: true }); drawPhone(r); } catch (e) { $("phone-text").textContent = e.message; }
+});
+for (const b of document.querySelectorAll("[data-phone]")) b.addEventListener("click", phone);
+$("phone-close").addEventListener("click", () => $("phone").close());
+$("phone-off").addEventListener("click", async () => { try { drawPhone(await post("phone", { on: false })); $("phone-text").textContent = "Ausgeschaltet. Der bisherige Code gilt nicht mehr."; } catch (e) { $("phone-text").textContent = e.message; } });
 $("wz-theme").addEventListener("change", () => setTheme($("wz-theme").value));
 $("wz-back").addEventListener("click", wzTry(() => wzShow(wzAt - 1)));
 $("wz-next").addEventListener("click", wzTry(async () => { if (wzAt === wzPages.length - 1) return wzDone(!wzNow.problem); await wzSave(); await wzShow(wzAt + 1); $("wz-title").focus(); }));
@@ -3029,6 +3096,7 @@ $("ui-theme").addEventListener("click", () => setTheme((document.documentElement
   try { conf = await get("config"); }
   catch (e) { $("new").hidden = true; return banner(e.message); }
   $("version").textContent = "Version " + conf.version;
+  if (conf.phone) { document.body.dataset.phone = ""; openMode("jobs"); }
   $("fmt").replaceChildren(...conf.formats.map(f => h("option", { value: f }, f)));
   lang.en = conf.settings.ref_lang; lang.de = conf.settings.adj_lang;
   for (const [id, list] of [["whisper_model", conf.models], ["whisper_device", conf.devices]]) $(id).replaceChildren(...list.map(([n, v]) => h("option", { value: v }, n)));

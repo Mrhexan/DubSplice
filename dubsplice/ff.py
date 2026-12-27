@@ -13,6 +13,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 
 import numpy as np
 
@@ -220,16 +221,54 @@ def kill(p):
         p.kill()
 
 
+_CHILDREN = []                  # gestartete Programme, die noch laufen könnten
+
+
+def popen(cmd, **kw):
+    """Wie subprocess.Popen, aber gemerkt: Bricht etwas mittendrin ab, wartet ffmpeg sonst ewig auf einen Leser und hält seine Dateien fest."""
+    p = subprocess.Popen(cmd, **kw)
+    _CHILDREN[:] = [x for x in _CHILDREN if x.poll() is None] + [p]
+    return p
+
+
+def children(path):
+    """Programme, die noch mit etwas aus dem Ordner path arbeiten"""
+    return [p for p in list(_CHILDREN) if p.poll() is None and any(path in str(a) for a in p.args)]
+
+
+def _let_go():
+    """Offene Dateien aus der gerade laufenden Fehlerkette freigeben. Sie hängen dort in den verlassenen Funktionen, bis der Fehler ganz behandelt ist"""
+    e, seen = sys.exc_info()[1], set()
+    while e is not None and id(e) not in seen:
+        seen.add(id(e))
+        traceback.clear_frames(e.__traceback__)
+        e = e.__cause__ or e.__context__
+    gc.collect()
+
+
 def remove_tree(path):
     """Zwischenordner löschen. Windows gibt eine Datei manchmal erst kurz nach dem Ende eines Programms frei (auch der Virenscanner schaut hinein)."""
+    _let_go()
+    for p in children(path):
+        dbg(f"[Aufräumen] läuft noch und wird beendet: {cmd_str(p.args)[:200]}")
+        kill(p)
+        p.wait()
     for wait in (0, 0.2, 0.5, 1, 2, 4):
         time.sleep(wait)
-        if wait:
-            gc.collect()                        # eine Datei, die nach einem Abbruch noch in einer Fehlerkette hängt, gilt unter Windows als offen
         shutil.rmtree(path, ignore_errors=True)
         if not os.path.isdir(path) or sys.platform != "win32":
             return
     dbg(f"[Aufräumen] nicht gelöscht: {path} ({', '.join(f for _, _, fs in os.walk(path) for f in fs)})")
+
+
+@contextlib.contextmanager
+def workdir(prefix, folder):
+    """Zwischenordner in folder, der am Ende auch unter Windows sicher verschwindet"""
+    td = tempfile.mkdtemp(prefix=prefix, dir=folder)
+    try:
+        yield td
+    finally:
+        remove_tree(td)
 
 
 def run(cmd, check=True):
@@ -251,7 +290,7 @@ def run_progress(cmd, duration, progress):
     full = cmd[:1] + ["-progress", "pipe:1", "-nostats"] + cmd[1:]
     dbg(f"[ffmpeg] {cmd_str(full)}")
     t0 = _t.time()
-    p = subprocess.Popen(full, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **_POPEN_KW)
+    p = popen(full, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **_POPEN_KW)
     err = []
     threading.Thread(target=lambda: err.extend(l.decode("utf-8", "replace") for l in p.stderr),
                      daemon=True).start()
@@ -566,8 +605,8 @@ class PCMStream:
         self.C = channels
         self.ring = ring_samples
         dbg(f"[Strom] {channels} Kanäle, Puffer {ring_samples} Samples: {cmd_str(cmd)}")
-        self.p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                  bufsize=1 << 20, **_POPEN_KW)
+        self.p = popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                       bufsize=1 << 20, **_POPEN_KW)
         self.buf = np.zeros((0, channels), np.float32)
         self.buf_start = 0
         self.pos = 0

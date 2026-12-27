@@ -360,6 +360,17 @@ def forecast_text(f, other="der anzupassenden Fassung"):
             (f", {ff.fmt_time(f['extra'], ms=False)} gibt es nur in {other}" if f["extra"] >= 20 else "") + f". {word}")
 
 
+SOUND_WEAK = ("Der Ton der beiden Fassungen hat wenig gemeinsam, wahrscheinlich wurde er neu gemischt. Dann entscheidet vor allem das Bild: "
+              "Es dauert länger, und Sätze können etwas danebenliegen. Hör dir das Ergebnis in der Kontrolle an.")
+SOUND_ALONE = ("Der Ton der beiden Fassungen hat wenig gemeinsam, und einer Datei fehlt das Bild. Damit bleibt kaum etwas zum Vergleichen: "
+               "Nimm wenn möglich eine Fassung mit Bild.")
+
+
+def sound_weak(hit, n):
+    """Zu wenig gemeinsamer Ton, um sich darauf zu verlassen. Mit 18 % bestätigten Stellen gelang ein ganzer Film auf 40 ms genau"""
+    return n >= 8 and hit / n < 0.12
+
+
 def check_pair(en_path, en_track, de_path, de_track, progress=None, maxshift_min=15.0):
     """Schnelltest vor dem Auftrag, etwa 20 s: Sind das zwei Fassungen desselben Films?
     Rückgabe: dict(verdict="same"|"different"|"unsure", hit, n, text, tempo)."""
@@ -402,6 +413,9 @@ def check_pair(en_path, en_track, de_path, de_track, progress=None, maxshift_min
     fit = dict(ton=int(round(sound)), länge=int(round(length)), gesamt=int(round((0.75 * sound + 0.25 * length) if v != "different" else 0.3 * sound)))
     if v != "different":
         text += f" Passung {fit['gesamt']} % (Ton {fit['ton']} %, Länge {fit['länge']} %)."
+    weak = v != "different" and sound_weak(hit, n)
+    if weak:
+        text += " " + (SOUND_WEAK if a["video"] and b["video"] else SOUND_ALONE)
     look = None
     if v == "same":
         P(0.92, "Prognose wird berechnet")
@@ -434,7 +448,7 @@ def check_pair(en_path, en_track, de_path, de_track, progress=None, maxshift_min
     if sway:
         text += " Achtung: Das Tempo der Aufnahme schwankt (" + " bis ".join(f"{100 * x:.1f}" for x in sway).replace(".", ",") + " % der Referenz). Lass sie zuerst mit „Schwankt das Tempo?“ begradigen."
     P(1.0, "Fertig")
-    return dict(verdict=v, hit=hit, n=n, text=text, tempo=round(r, 6), fit=fit, forecast=look, sway=sway, track=track)
+    return dict(verdict=v, hit=hit, n=n, text=text, tempo=round(r, 6), fit=fit, forecast=look, sway=sway, track=track, weak=weak)
 
 
 def _run_curves(R, FEf, FGf, vE, vG, cand):

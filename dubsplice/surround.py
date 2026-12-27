@@ -149,7 +149,7 @@ def build(film, lang="de", out=None, say=lambda f, t="": None, voices=0.0):
             orig[int(a * 100):int(b * 100)] = 1
         orig = np.convolve(orig, np.ones(3) / 3, "same")
         new = os.path.join(tmp, "neu.mka")
-        enc = subprocess.Popen([ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "6", "-channel_layout", "5.1", "-i", "pipe:0", "-c:a", "ac3", "-b:a", "640k", new], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        enc = ff.popen([ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "6", "-channel_layout", "5.1", "-i", "pipe:0", "-c:a", "ac3", "-b:a", "640k", new], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                **ff._POPEN_KW)
         for a in range(0, total, 20 * SR):
             if ff.CANCEL.is_set():

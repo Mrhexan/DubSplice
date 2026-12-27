@@ -57,7 +57,7 @@ def lanes(de, end):
 
 
 def _writer(path, ch):
-    return subprocess.Popen([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", str(SR), "-ac", str(ch), "-i", "pipe:0", "-c:a", "pcm_s24le", "-rf64", "auto", path], stdin=subprocess.PIPE, stderr=subprocess.PIPE, **ff._POPEN_KW)
+    return ff.popen([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-f", "f32le", "-ar", str(SR), "-ac", str(ch), "-i", "pipe:0", "-c:a", "pcm_s24le", "-rf64", "auto", path], stdin=subprocess.PIPE, stderr=subprocess.PIPE, **ff._POPEN_KW)
 
 
 def _decode(cmd_in, rel, ch, out, total, say, pre=()):

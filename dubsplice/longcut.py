@@ -349,9 +349,9 @@ def _video(p, line, xs, look, box, cols, out, say):
         # Nach der Zeit verteilen, ab dem ersten Bild gerechnet: Rundungen der DVD schaden dann nicht, und fehlende Bilder verschieben nichts
         pace = f"setpts=(PTS-STARTPTS)*{slow:.8f},fps=fps={fps}:start_time=0:round=near"
         vf = f"{flt}trim=start={max(0.0, lead - half / slow):.4f}:end={t1 - t0 + lead - half / slow:.4f},{pace},{crop}scale={w}:{h}:flags=lanczos,{'unsharp=5:5:0.5:3:3:0,' if s['kind'] != 'ref' and calm else ''}format=yuv420p"
-        return subprocess.Popen([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{t0 - lead:.4f}", "-t", f"{t1 - t0 + lead + 1:.3f}", "-i", path, "-map", "0:V:0", "-an", "-sn", "-vf", vf, "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1"],
+        return ff.popen([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{t0 - lead:.4f}", "-t", f"{t1 - t0 + lead + 1:.3f}", "-i", path, "-map", "0:V:0", "-an", "-sn", "-vf", vf, "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1"],
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=size, **ff._POPEN_KW)
-    enc = subprocess.Popen([ff.FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{w}x{h}", "-r", str(fps), "-i", "pipe:0", "-vf", f"setsar={sar}", "-c:v", "libx264", "-preset", "medium",
+    enc = ff.popen([ff.FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{w}x{h}", "-r", str(fps), "-i", "pipe:0", "-vf", f"setsar={sar}", "-c:v", "libx264", "-preset", "medium",
                             "-crf", str(CRF), "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE, stderr=subprocess.PIPE, **ff._POPEN_KW)
     ahead, done, off = [], 0, 0
     try:
@@ -538,7 +538,7 @@ def _render(p, line, xs, look, box, cols, out, say, names=None, extras=True):
             if k == 0:
                 gain = _levels(p, xs, own, adjs[ch]) if ch in adjs else []
             f = os.path.join(tmp, f"ton{k}.mka")
-            enc = subprocess.Popen([ff.FFMPEG, "-v", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", str(ch), "-i", "pipe:0", *(["-c:a", "ac3", "-b:a", "448k" if ch > 2 else "224k"] if ch <= 6 else ["-c:a", "flac"]), f],
+            enc = ff.popen([ff.FFMPEG, "-v", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", str(ch), "-i", "pipe:0", *(["-c:a", "ac3", "-b:a", "448k" if ch > 2 else "224k"] if ch <= 6 else ["-c:a", "flac"]), f],
                                    stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
             _sound(line, xs, p["data"]["segs"], own, adjs.get(ch), gain, k == 0 and ch in adjs, fps, enc.stdin)
             enc.stdin.close()

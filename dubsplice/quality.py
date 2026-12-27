@@ -25,7 +25,7 @@ def _piece(path, rel, ch, t):
 
 def _whole(path, rel):
     """Lautheit, Dynamik (LRA) und Spitzenpegel der ganzen Spur."""
-    p = subprocess.Popen([ff.FFMPEG, "-hide_banner", "-nostats", "-nostdin", *ff.inp(path), "-map", f"0:a:{rel}", "-vn", "-sn", "-dn", "-af",
+    p = ff.popen([ff.FFMPEG, "-hide_banner", "-nostats", "-nostdin", *ff.inp(path), "-map", f"0:a:{rel}", "-vn", "-sn", "-dn", "-af",
                           "ebur128=framelog=verbose:peak=true", "-f", "null", "-"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **ff._POPEN_KW)
     try:
         while True:

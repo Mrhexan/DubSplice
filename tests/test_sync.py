@@ -66,8 +66,20 @@ class Sync(Fall):
     def test_gleicher_film(self):
         en, de = film(5)
         p = [write(self.path(n), x) for n, x in (("a.flac", en), ("b.flac", de), ("c.flac", film(6)[1]))]
-        self.assertEqual(check_pair(p[0], 0, p[1], 0)["verdict"], "same")
+        r = check_pair(p[0], 0, p[1], 0)
+        self.assertEqual((r["verdict"], r["weak"]), ("same", False))
         self.assertEqual(check_pair(p[0], 0, p[2], 0)["verdict"], "different")
+
+    def test_hinweis_bei_schwachem_ton(self):
+        """Der Hinweis kommt vor dem Start und nur, wenn der Ton wirklich kaum trägt"""
+        from unittest import mock
+        from dubsplice import align as AL
+        self.assertEqual([AL.sound_weak(*x) for x in ((6, 60), (12, 60), (1, 5))], [True, False, False])
+        p = [write(self.path(n), x) for n, x in zip(("a.flac", "b.flac"), film(5))]
+        with mock.patch.object(AL.A, "pair_score", return_value=(5, 60)):
+            r = check_pair(p[0], 0, p[1], 0)
+        self.assertTrue(r["weak"])
+        self.assertIn(AL.SOUND_ALONE, r["text"])
 
     def test_falsches_paar_fragt_vor_der_analyse(self):
         a, b = write(self.path("a.flac"), film(5)[0]), write(self.path("b.flac"), film(6)[1])

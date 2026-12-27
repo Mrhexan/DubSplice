@@ -4,7 +4,6 @@ Statt die Tonhöhe zu verfolgen, wird dieser Versatz zwanzigmal je Sekunde an ge
 nur gesprochen wird, gibt es nichts zu messen: Dort bleibt der Ton, wie er ist. Der Film muss schon angepasst sein und den Originalton enthalten."""
 import os
 import subprocess
-import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -141,12 +140,12 @@ def steady(film, lang="de", out=None, say=lambda f, t="": None):
     out = out or os.path.splitext(film)[0] + " - ruhig.mkv"
     ch = dub["channels"] if dub["channels"] in (1, 2, 6) else 2
     layout, rate = {1: "mono", 2: "stereo", 6: "5.1"}[ch], 48000
-    with tempfile.TemporaryDirectory(prefix="_ruhe_", dir=os.path.dirname(os.path.abspath(out))) as td:
+    with ff.workdir("_ruhe_", os.path.dirname(os.path.abspath(out))) as td:
         new = os.path.join(td, "neu.mka")
         keep = dub["codec"] if dub["codec"] in ("ac3", "eac3", "flac", "aac") else "flac"
         bits = ["-b:a", str(dub["bit_rate"] or {1: 192000, 2: 256000, 6: 640000}[ch])] if keep != "flac" else []
         src = ff.PCMStream(ff.decode_cmd(film, dub["rel"], rate, layout=layout), ch, rate)
-        enc = subprocess.Popen([ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", str(ch), "-channel_layout", layout, "-i", "pipe:0", "-c:a", keep, *bits, new], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
+        enc = ff.popen([ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", str(ch), "-channel_layout", layout, "-i", "pipe:0", "-c:a", keep, *bits, new], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
         buf, base, pos, side = np.zeros((0, ch), np.float32), 0, 0, 4096
         try:
             while True:

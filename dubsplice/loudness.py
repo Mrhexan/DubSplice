@@ -86,7 +86,7 @@ def _result(text):
 def track_loudness(path, a_rel, pre=()):
     """LUFS einer Tonspur (rund 4 s für einen Film)."""
     path, a_rel = ff.cached_audio(path, a_rel)
-    p = subprocess.Popen([ff.FFMPEG, "-hide_banner", "-nostats", "-nostdin", *ff.inp(path), "-map", f"0:a:{a_rel}", "-vn", "-sn", "-dn", "-af",
+    p = ff.popen([ff.FFMPEG, "-hide_banner", "-nostats", "-nostdin", *ff.inp(path), "-map", f"0:a:{a_rel}", "-vn", "-sn", "-dn", "-af",
                           ",".join([*pre, "ebur128=framelog=verbose"]), "-f", "null", "-"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **ff._POPEN_KW)
     try:
         while True:
@@ -105,7 +105,7 @@ class Meter:
     """Lautheit eines Stroms, der gerade berechnet wird: put(Blöcke), dann finish() -> LUFS."""
 
     def __init__(self, sr, channels, layout):
-        self.p = subprocess.Popen([ff.FFMPEG, "-hide_banner", "-nostats", "-f", "f32le", "-ar", str(sr), "-ac", str(channels), "-i", "pipe:0", "-af",
+        self.p = ff.popen([ff.FFMPEG, "-hide_banner", "-nostats", "-f", "f32le", "-ar", str(sr), "-ac", str(channels), "-i", "pipe:0", "-af",
                                    f"aformat=channel_layouts={layout},ebur128=framelog=verbose", "-f", "null", "-"],
                                   stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **ff._POPEN_KW)
 

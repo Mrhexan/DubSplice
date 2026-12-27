@@ -293,7 +293,8 @@ pre { background: var(--sheet); border-radius: 4px; padding: 1rem; margin: 0; ma
 .ticks span { position: absolute; top: 0; padding: .3rem 0 0 .35rem; border-left: 1px solid var(--ink); height: 1.4rem; line-height: 1.2; white-space: nowrap; }
 .ticks .end { transform: translateX(-100%); border-left: 0; border-right: 1px solid var(--ink); padding: .3rem .35rem 0 0; }
 .tl-now { position: absolute; top: .4rem; right: .5rem; padding: .1rem .45rem; background: var(--sheet); color: var(--ink); font-size: .8125rem; font-variant-numeric: tabular-nums; pointer-events: none; }
-.tl-sel { fill: var(--sig); opacity: .28; } .tl-own { fill: var(--sig); }
+.tl-sel { fill: var(--sig); opacity: .28; pointer-events: none; } .tl-own { fill: var(--sig); }
+.tl .tl-level { stroke: var(--sig); stroke-width: 2.5; pointer-events: none; } .tl .tl-grab { stroke: transparent; stroke-width: 18; cursor: ns-resize; } .tl .tl-grab:hover { stroke: var(--sig); stroke-opacity: .25; }
 .tl-near { fill: var(--sig); opacity: .85; } .tl-picture { fill: #b9bec3; }
 .tl-check { fill: none; stroke: var(--sig); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
 .tlbox > :not(summary) { margin-top: .75rem; } .tlbox .row input { width: 7rem; }
@@ -393,7 +394,10 @@ dialog::backdrop { background: rgb(0 0 0 / .6); }
 #program-text:empty, #fi-result:empty { display: none; }
 #entries li > p { padding: .45rem .6rem; }
 
-@media (min-width: 64.01rem) and (max-width: 78rem) { #live-name { display: none; } }
+@media (min-width: 64.01rem) and (max-width: 78rem) {
+  .top:has(#live:not([hidden])) { flex-wrap: wrap; gap: 0 .7rem; } #live { order: 4; width: 100%; padding: 0 0 .6rem; }
+  #live-name { flex: none; max-width: 40%; } #live progress { flex: 1; } #live:not([hidden]) + .aside { border: 0; padding: 0; margin-left: auto; }
+}
 @media (max-width: 64rem) {
   :root { --side: 1.25rem; }
   .top { flex-wrap: wrap; gap: 0 .7rem; padding-top: .6rem; }
@@ -542,3 +546,16 @@ kbd { font: inherit; font-size: .75rem; opacity: .7; border: 1px solid currentCo
 dialog.send { width: min(48rem, calc(100vw - 2rem)); } dialog.send > .row:first-child { justify-content: space-between; } dialog.send textarea, dialog.send input[type=text] { width: 100%; } dialog.send > * { margin-top: .8rem; flex: none; } #report-files { max-height: 40vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 3px; padding: .3rem .8rem; } #report-files summary { cursor: pointer; padding: .35rem 0; } #report-files pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8125rem; max-height: 22rem; overflow-y: auto; }
 #help > .row { justify-content: space-between; } .top .aside + .aside { margin-left: 0; }
 #help-list { overflow-y: auto; } #help-list li { border-top: 1px solid var(--line); } #help-list summary { cursor: pointer; padding: .65rem 0; font-weight: 600; } #help-list p { max-width: 42rem; margin-bottom: .6rem; } #help-list button { margin-bottom: .9rem; }
+/* Plakatansicht: zugeklappte Filme als Wand, ein geöffneter bekommt die ganze Breite */
+#past.wall { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 1.5rem 1rem; align-items: start; grid-auto-flow: dense; } .wall > li:not(.shut), .wall > .shelf { grid-column: 1 / -1; min-width: 0; }
+#past.wall > .shut { display: block; padding: 0; background: none; } .wall > .shut > .poster { display: block; width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; margin: 0 0 .6rem; border-radius: 4px; }
+.wall > .shut:has(> .poster[hidden])::before { content: attr(data-title); box-sizing: border-box; padding: 1rem; display: grid; align-content: center; text-align: center; overflow: hidden; color: #c9cdd1; font: 600 1.125rem/1.25 var(--din); overflow-wrap: anywhere; aspect-ratio: 2 / 3; margin-bottom: .6rem; border-radius: 4px; background: var(--track); }
+#past.wall > .shut .film, #past.wall > .shut:has(> .poster[hidden]) .film { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem; align-items: start; } .wall > .shut h3 { font-size: 1rem; line-height: 1.3; } .wall > .shut .brief { font-size: 0; } .wall > .shut .brief > * { font-size: .8125rem; margin: .3rem 0 0; }
+#past.wall > .shut .score, #past.wall > .shut .score-none { min-width: 0; } .wall > .shut .score .soft, .wall > .shut .score .hush, .wall > .shut .score-none, .wall > .shut .arrow { display: none; } .wall > .shut .score strong { font-size: 1.125rem; }
+/* Platzhalter in der endgültigen Form, solange geladen wird */
+#past > .ghost { display: grid; grid-template-columns: 2.7rem minmax(0, 1fr); gap: 1.25rem; align-items: center; padding-block: .7rem; } .ghost i { display: block; height: 1.1rem; width: 40%; border-radius: 3px; background: var(--pick); } .ghost i:first-child { height: 3.9rem; width: 2.7rem; }
+#past.wall > .ghost { display: block; padding: 0; background: none; } .wall > .ghost i { margin-top: .6rem; width: 70%; } .wall > .ghost i:first-child { width: 100%; height: auto; aspect-ratio: 2 / 3; margin: 0; background: var(--track); }
+/* Am Handy: nur die Kontrolle. Was dort gesperrt ist, steht auch nicht da */
+.phone { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1.5rem; align-items: start; overflow-y: auto; } #phone-code { background: #fff; border-radius: 4px; aspect-ratio: 1; } #phone-code svg { display: block; width: 100%; } .phone > div + div { display: grid; gap: .8rem; } .phone p { margin: 0; } .phone ol { margin: 0; padding-left: 1.4rem; list-style: decimal; } .phone li { padding: .15rem 0; } #phone-url { overflow-wrap: anywhere; }
+[data-phone] #mode-adapt, [data-phone] #mode-compare, [data-phone] #mode-collection, [data-phone] #mode-program, [data-phone] .top .aside, [data-phone] #guide, body[data-phone] [data-phone], [data-phone] #past-adopt, [data-phone] #past-page, [data-phone] #past-look, [data-phone] #past-find, [data-phone] #past .tabs button:nth-child(n+2) { display: none !important; }
+@media (max-width: 40rem) { .phone { grid-template-columns: minmax(0, 1fr); } #phone-code { width: min(15rem, 100%); justify-self: center; } }

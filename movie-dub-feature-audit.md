@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (255) | 235 | 2 | 18 | – |
+| Teil M, als Nächstes (255) | 240 | 2 | 13 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 20 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 15 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -538,7 +538,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Neue Version per Knopf einspielen | Implementiert | update.py; Browser: Einstellungen; tools/probe_update.py; Test: tests/test_neueversion.py | Feste Prüfsumme, bei Fehlern zurück zur bisherigen Fassung. Austausch auf dem Mac in 2 bis 4 Sekunden | hoch |
 | Installation mit einem Befehl über Homebrew und winget | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Rechtsklick auf eine Datei im Finder oder Explorer: Mit DubSplice prüfen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
-| Kontrolle am Handy oder Tablet im eigenen WLAN | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
+| Kontrolle am Handy oder Tablet im eigenen WLAN | Implementiert | phone.py; webapp.py Phone, ON_PHONE; Test: tests/test_handy.py | QR-Code, eigener Schlüssel, nur im eigenen Netz und nur die Kontrolle. Schaltet sich nach vier Stunden ohne Anfrage ab. In Handygröße im Browser geprüft, nicht mit einem echten Handy | – |
 | HTML-Bericht auf Englisch | Implementiert | wording.py, --english-report | Bericht und Schnittbericht öffnen auf Englisch, wenn die Oberfläche englisch ist. Dieselben Texte wie im Browser | – |
 | Bedienung nur mit Tastatur und Vorleseprogramm durchprüfen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Schwierige Filme als fester Prüfsatz, nachts nachgerechnet, mit Meldung bei Verschlechterung | Implementiert | proofset.py, golden.py redo; --proof-set; Browser: Einstellungen, Prüfsatz; Test: tests/test_begutachten.py Pruefsatz | Nur nach Änderungen am Zuordnen, nachts oder in der Rechenzeit. Meldung im Browser und aufs Handy | hoch |
@@ -654,14 +654,14 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Eigene Lesezeichen mit Notiz in der Zeitleiste, auch im Bericht | Implementiert | issues.py pins, report.py pins | Knopf im Player, Marke in der Zeitleiste, Abschnitt im Bericht | – |
 | Übersicht aller fertigen Filme als Bericht: Note und offene Punkte auf einer Seite | Implementiert | overview.py, --overview | Offenes zuerst, ohne Ordner und Pfade | – |
 | Dub Doctor, Vergleich, Mitschrift und Bestandsübersicht im Aussehen des neuen Berichts | Implementiert | pagestyle.py page | Blindvergleich im Bericht „Zwei Fassungen im Vergleich“ steht jetzt offen da, die Mitschrift hat eine Suche | – |
-| Plakatansicht der fertigen Filme als Alternative zur Liste | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | mittel |
-| Ruhigere Ladezustände: Platzhalter in der endgültigen Form statt springender Inhalte | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | mittel |
+| Plakatansicht der fertigen Filme als Alternative zur Liste | Implementiert | web/app.js pastView, web/app.css .wall | Umschalter „Liste / Plakate“ bei den fertigen Filmen, mit Note und offenen Punkten. Ohne Plakat steht der Titel auf der Kachel | – |
+| Ruhigere Ladezustände: Platzhalter in der endgültigen Form statt springender Inhalte | Implementiert | web/app.css .ghost; web/app.js pictureOf | Platzhalter in der Form der Filme beim ersten Laden, geholte Bilder bleiben beim Neuzeichnen stehen | – |
 | Vom Befund im Bericht direkt zur passenden Zeile der Schnittliste | Implementiert | report.py find, row | Stellen ohne Hörprobe sind Verweise auf die Schnittliste | – |
 | Gleichartige Befunde in „Zu tun“ auf einmal als erledigt abhaken | Implementiert | diagnose.py merge | Gleiche Befunde mit verschiedenen Zeiten stehen als einer da, mit allen Zeiten zum Anklicken und einem gemeinsamen Stand | – |
 | Paket fürs Tonstudio: Bild, Spuren und jedes Stück einzeln als Projekt für Schnittprogramme | Implementiert | studio.py, --studio | Resolve, Premiere Pro, Reaper, dazu WAV-Dateien und Marker für alles andere. Auf den Abtastwert genau | hoch |
 | Stellen als Abschnitte für LosslessCut | Implementiert | markers.py, --markers llc | Offene Stellen, Szenen im Originalton und Lesezeichen. Liegt die Datei neben dem Film, lädt LosslessCut sie von selbst | mittel |
-| Lautstärke-Kurve in der Zeitleiste: eingesetzte Originalstellen einzeln lauter oder leiser ziehen | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | hoch |
-| Hinweis vor dem Start, wenn der Ton nicht zusammenpasst und nur das Bild zählt | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | mittel |
+| Lautstärke-Kurve in der Zeitleiste: eingesetzte Originalstellen einzeln lauter oder leiser ziehen | Implementiert | web/app.js timeline drawLevels | Waagrechte Linie über jeder eingesetzten Stelle, mit der Maus zu ziehen. Mit der Tastatur geht es über Bereich und Knöpfe | – |
+| Hinweis vor dem Start, wenn der Ton nicht zusammenpasst und nur das Bild zählt | Implementiert | align.py sound_weak, check_pair; Test: tests/test_sync.py | Im Schnelltest „Ist das derselbe Film?“ und mit --check-pair, unter 12 % übereinstimmender Stellen. An 17 fertigen Filmen gemessen: 18 bis 53 %, dort bleibt der Hinweis weg | – |
 | Liste der gespiegelten Szenen im Bericht | Implementiert | diagnose.py, pipeline.py _turned | Unter „Gut zu wissen“ beim fertigen Film und im Bericht, mit anklickbaren Zeiten | – |
 | Spiegelverkehrte Szenen beim Bildvergleich erkennen | Implementiert | video.py mirrored, unmirror | Am Beispielfilm fünf Einstellungen gefunden, an acht anderen Filmen kein Fehlalarm | – |
 | Standbild statt Video beim Durchsehen der Schnitte beheben | Implementiert | web/app.js ask, watch | „Ansehen“ spielt beide Bilder nebeneinander mit dem neuen Ton. Vorher spielte „Anhören“ nur den Ton zu zwei festen Bildern | – |

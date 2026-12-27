@@ -16,7 +16,7 @@ def read(path, say=lambda f: None):
     info = json.loads(ff.run([ff.FFPROBE, "-v", "error", "-print_format", "json", "-show_format", "-show_streams", path]).stdout)
     ss = info["streams"]
     dur = float(info["format"].get("duration") or 0)
-    p = subprocess.Popen([ff.FFPROBE, "-v", "error", "-show_entries", "packet=stream_index,pts_time,size", "-of", "csv=p=0", path], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, **ff._POPEN_KW)
+    p = ff.popen([ff.FFPROBE, "-v", "error", "-show_entries", "packet=stream_index,pts_time,size", "-of", "csv=p=0", path], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, **ff._POPEN_KW)
     size = {s["index"]: 0 for s in ss}
     video = next((s["index"] for s in ss if s["codec_type"] == "video" and not (s.get("disposition") or {}).get("attached_pic")), None)
     ts, bs = [], []

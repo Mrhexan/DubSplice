@@ -321,7 +321,7 @@ def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0,
     de = ff.SeekStream(ff.decode_cmd(job.de_path, da["rel"], SR, layout=layout, pre_filters=de_flt),
                        C, BLK + SR * 2 + _back(segs, SR), "Anzupassen")
     al = _alt_stream(alt, SR, layout, C, BLK + SR * 2)
-    w = subprocess.Popen(wcmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, **ff._POPEN_KW)
+    w = ff.popen(wcmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, **ff._POPEN_KW)
     werr = []
     threading.Thread(target=lambda: werr.extend(l.decode("utf-8", "replace") for l in w.stderr),
                      daemon=True).start()

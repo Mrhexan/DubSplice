@@ -1,5 +1,29 @@
 [
  {
+  "time": 1798364992,
+  "de": [
+   "Am Handy weitermachen: Code mit der Kamera ansehen, dann Stellen im eigenen WLAN anhören und entscheiden. Nur die Kontrolle ist dort offen, sonst nichts.",
+   "Lautstärke eingesetzter Originalstellen in der Zeitleiste einfach hoch oder herunter ziehen.",
+   "Fertige Filme als Plakatwand: Umschalter „Liste / Plakate“.",
+   "„Ist das derselbe Film?“ warnt, wenn der Ton der beiden Fassungen wenig gemeinsam hat und vor allem das Bild entscheiden muss.",
+   "Behoben: Nach einem Neustart war der Fehlerbericht leer. Unter Windows konnte nach einem Abbruch ein Zwischenordner liegen bleiben."
+  ],
+  "en": [
+   "Continue on your phone: point the camera at the code, then listen to passages and decide on your own Wi-Fi. Only the review is open there, nothing else.",
+   "Drag the volume of inserted original passages up or down right in the timeline.",
+   "Finished films as a poster wall: switch between “List” and “Posters”.",
+   "“Is this the same film?” warns you when the audio of the two versions has little in common and the picture has to decide.",
+   "Fixed: after a restart the bug report was empty. On Windows a temporary folder could be left behind after cancelling."
+  ],
+  "in": [
+   "player",
+   "sound",
+   "look",
+   "cut",
+   "settings"
+  ]
+ },
+ {
   "time": 1798324652,
   "de": [
    "Bild nach dem Schnitt der Synchronfassung: Wählen beide Fassungen andere Szenen aus, läuft der Synchronton ohne Lücke durch und das bessere Bild wird passend dazu geschnitten.",

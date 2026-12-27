@@ -439,9 +439,9 @@ def avi_holes(path, info, stream):
 def patch(path, stream, holes, out, progress=None):
     """Tonspur mit Stille an den Stellen der leeren Blöcke schreiben (FLAC, 24 Bit): so lang und so gelegen wie das Bild der Datei."""
     sr, ch = stream["sample_rate"], stream["channels"]
-    rd = subprocess.Popen([ff.FFMPEG, "-v", "error", "-nostdin", *ff.inp(path), "-map", f"0:a:{stream['rel']}", "-vn", "-sn", "-dn",
+    rd = ff.popen([ff.FFMPEG, "-v", "error", "-nostdin", *ff.inp(path), "-map", f"0:a:{stream['rel']}", "-vn", "-sn", "-dn",
                            "-f", "s32le", "pipe:1"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
-    wr = subprocess.Popen([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-f", "s32le", "-ar", str(sr), "-ac", str(ch), "-i", "pipe:0",
+    wr = ff.popen([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-f", "s32le", "-ar", str(sr), "-ac", str(ch), "-i", "pipe:0",
                            "-c:a", "flac", "-sample_fmt", "s32", "-compression_level", "0", out], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
     size = 4 * ch
 

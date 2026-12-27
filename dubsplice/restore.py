@@ -85,7 +85,7 @@ def declip(path, rel, info, out, pre=(), progress=None):
     p, r = ff.cached_audio(path, rel)
     src = ff.PCMStream([ff.FFMPEG, "-v", "error", "-nostdin", *ff.inp(p), "-map", f"0:a:{r}", "-vn", "-sn", "-dn", *(["-af", ",".join(pre)] if pre else []),
                         "-ar", str(sr), "-ac", str(ch), "-f", "f32le", "pipe:1"], ch, sr)
-    w = subprocess.Popen([ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", str(ch), "-i", "pipe:0", "-c:a", "pcm_f32le", out],
+    w = ff.popen([ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", str(ch), "-i", "pipe:0", "-c:a", "pcm_f32le", out],
                          stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
     B, S = 10 * sr, sr                          # Stücke von 10 s mit einer Sekunde Umgebung
     fix = [ff.FFMPEG, "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", str(ch), "-i", "pipe:0", "-af", "aformat=sample_fmts=fltp," + CLIPS, "-f", "f32le", "pipe:1"]
@@ -137,7 +137,7 @@ def clean(path, rel, info, out, level, pre=(), progress=None):
     sr, ch = info["sample_rate"], info["channels"]
     total = max(1.0, info.get("duration") or 0.0)
     src = ff.PCMStream(_decode(path, rel, sr, ch, pre), ch, sr)
-    w = subprocess.Popen([ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", str(ch), "-i", "pipe:0", "-c:a",
+    w = ff.popen([ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", str(ch), "-i", "pipe:0", "-c:a",
                           "flac", "-sample_fmt", "s32", "-compression_level", "3", out],
                          stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
     B, S = int(BLOCK * sr), int(SIDE * sr)

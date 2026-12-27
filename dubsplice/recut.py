@@ -8,7 +8,6 @@ zeigen aber dieselben Bilder). Verglichen wird, was wo heller ist als anderes, u
 import os
 import re
 import subprocess
-import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 
@@ -32,7 +31,7 @@ _LAST = {}                      # letzter Plan, damit nach der Rückfrage nicht 
 # ---------------------------------------------------------------------------- Bilder lesen und vergleichen
 def _read(path, flt, fps, to, dur, say):
     """Ganzen Film klein und grau in die Datei to schreiben, gleichmäßig fps Bilder je Sekunde. Rückgabe: uint8[n, H, W] (von der Platte)"""
-    p = subprocess.Popen([ff.FFMPEG, "-v", "error", "-nostdin", *ff.inp(path), "-map", "0:V:0", "-an", "-sn", "-dn", "-vf", f"{flt}fps={fps}:start_time=0,scale={W}:{H}:flags=area,format=gray", "-f", "rawvideo", "pipe:1"],
+    p = ff.popen([ff.FFMPEG, "-v", "error", "-nostdin", *ff.inp(path), "-map", "0:V:0", "-an", "-sn", "-dn", "-vf", f"{flt}fps={fps}:start_time=0,scale={W}:{H}:flags=area,format=gray", "-f", "rawvideo", "pipe:1"],
                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
     n = 0
     with open(to, "wb") as f:
@@ -313,7 +312,7 @@ def plan(project, keep=(), say=lambda f, t="": None):
     box, like = LC.framing(got) if len(got) >= 8 else ((0.0, 0.0, 1.0, 1.0), 0.0)
     if like < 0.5:
         raise ValueError("Die Bilder beider Fassungen lassen sich nicht aufeinander legen.")
-    with tempfile.TemporaryDirectory(prefix="_schnitt_", dir=os.path.dirname(os.path.abspath(project)), ignore_cleanup_errors=True) as td:
+    with ff.workdir("_schnitt_", os.path.dirname(os.path.abspath(project))) as td:
         part = [0.0, 0.0]
 
         def both(k):
@@ -367,9 +366,9 @@ def plan(project, keep=(), say=lambda f, t="": None):
                 P.append(z)
                 if i % 20 == 0:
                     say(0.9 + 0.05 * i / len(joined), "Bewegungen werden verglichen")
-        del m
+        del m, e, g
         n, shown = len(G), _shown(G)
-        del E, G
+        del E, G                                            # offene Dateien ließen sich unter Windows nicht löschen
     _LAST.clear()
     _LAST[key] = dict(p=p, look=look, fps=fps, box=box, shown=shown, n=n, dur=n / float(fps), raw=P)
     say(0.95, "Plan steht")
@@ -429,9 +428,9 @@ def _picture(x, out, say):
             more = whole
         lead, half = min(t0, 0.5), 0.4 / float(rate)
         vf = f"{flt}trim=start={max(0.0, lead - half):.4f},setpts=PTS-{max(0.0, lead):.6f}/TB,fps=fps={rate}:start_time=0:round=near,{more}scale={w}:{h}:flags=lanczos,format=yuv420p"
-        return subprocess.Popen([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{t0 - lead:.4f}", "-t", f"{n / float(rate) + lead + 1:.3f}", "-i", path, "-map", "0:V:0", "-an", "-sn", "-vf", vf, "-frames:v", str(n),
+        return ff.popen([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{t0 - lead:.4f}", "-t", f"{n / float(rate) + lead + 1:.3f}", "-i", path, "-map", "0:V:0", "-an", "-sn", "-vf", vf, "-frames:v", str(n),
                                  "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=size, **ff._POPEN_KW)
-    enc = subprocess.Popen([ff.FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{w}x{h}", "-r", str(fps), "-i", "pipe:0", "-vf", f"setsar={sar}", "-c:v", "libx264", "-preset", "medium",
+    enc = ff.popen([ff.FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{w}x{h}", "-r", str(fps), "-i", "pipe:0", "-vf", f"setsar={sar}", "-c:v", "libx264", "-preset", "medium",
                             "-crf", str(LC.CRF), "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE, stderr=subprocess.PIPE, **ff._POPEN_KW)
     ahead, done = [], 0
     try:
@@ -475,7 +474,7 @@ def build(project, out=None, keep=(), say=lambda f, t="": None):
     out = out or PF.stem(project) + " - Schnitt der Synchronfassung.mkv"
     a = p["ig"]["audio"][p["job"]["de_track"]]
     lang = p["job"].get("adj_lang") or "de"
-    with tempfile.TemporaryDirectory(prefix="_schnitt_", dir=os.path.dirname(os.path.abspath(out)), ignore_cleanup_errors=True) as td:
+    with ff.workdir("_schnitt_", os.path.dirname(os.path.abspath(out))) as td:
         vid, new = os.path.join(td, "bild.mkv"), os.path.join(td, "neu.mkv")
         _picture(x, vid, lambda f: say(0.4 + 0.55 * f, "Bild wird geschnitten und kodiert"))
         say(0.96, "Datei wird geschrieben")

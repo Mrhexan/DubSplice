@@ -207,7 +207,7 @@ class WhisperCpp:
             cmd = [self.exe, "-m", self.model, "-f", wav, "-l", lang, "-ml", "1", "-sow", "-oj", "-of", outp,
                    "-t", str(self.threads), "-pp"]
             ff.dbg(f"[whisper.cpp] {ff.cmd_str(cmd)}")
-            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **ff._POPEN_KW)
+            p = ff.popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **ff._POPEN_KW)
             log = []
             for line in p.stdout:
                 if ff.CANCEL.is_set():

@@ -51,7 +51,7 @@ def scan(path, progress=None):
     cmd = [ff.FFPROBE, "-v", "error", "-show_entries", "packet=stream_index,pts_time,dts_time,duration_time,pos",
            "-of", "compact=p=0", path]
     ff.dbg(f"[Kontrolle] {ff.cmd_str(cmd)}")
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=1 << 20,
+    p = ff.popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=1 << 20,
                          **ff._POPEN_KW)
     lastv, vend, vfirst, cnt = None, None, None, 0
     try:

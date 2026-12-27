@@ -47,7 +47,7 @@ class Auftrag(Fall):
                     run(self.job(project_file=self.plan), step)
                 ff.CANCEL.clear()
                 self.alt_heil()
-                self.assertEqual(os.listdir(self.out), ["x.mkv"])
+                self.assertEqual([os.path.relpath(os.path.join(d, n), self.out) for d, ds, fs in os.walk(self.out) for n in ds + fs], ["x.mkv"])
 
     def test_schreibfehler(self):
         with mock.patch.object(O, "mux_mkv", side_effect=RuntimeError("Platte voll")), self.assertRaises(RuntimeError):

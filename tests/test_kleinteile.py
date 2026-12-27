@@ -14,6 +14,40 @@ from dubsplice import analysis as A, pipeline as PL
 from dubsplice import anchor as AN, control as CT, dvd, restore as RS, webapp as WA
 
 
+class Zwischenordner(Fall):
+    def test_haengendes_programm_haelt_nichts_fest(self):
+        """Nach einem Abbruch wartet ffmpeg auf einen Leser, den es nicht mehr gibt. Unter Windows bliebe damit der Zwischenordner liegen"""
+        from dubsplice import ff
+        d = self.path("ordner")
+        os.makedirs(d)
+        with ff.workdir("_probe_", d) as td:
+            x = os.path.join(td, "x.wav")
+            ff.run([ff.FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=60", x])
+            s = ff.PCMStream([ff.FFMPEG, "-v", "error", "-i", x, "-f", "f32le", "pipe:1"], 1, 1000)
+            s.read(0, 1000)
+            self.assertEqual(ff.children(td), [s.p])
+        self.assertIsNotNone(s.p.poll())
+        self.assertEqual(os.listdir(d), [])
+
+    def test_abbruch_gibt_offene_dateien_frei(self):
+        """Die Datei steckt in der Fehlerkette, während aufgeräumt wird. Der Mac löscht sie trotzdem, Windows nicht"""
+        import weakref
+        from dubsplice import ff
+        held = []
+
+        def work(td):
+            f = open(os.path.join(td, "x"), "wb")       # noqa: SIM115 – bleibt mit Absicht offen
+            held.append(weakref.ref(f))
+            try:
+                raise OSError("Platte")
+            except OSError as e:
+                raise ff.Cancelled() from e
+        with self.assertRaises(ff.Cancelled), ff.workdir("_probe_", self.dir) as td:
+            work(td)
+        self.assertIsNone(held[0]())
+        self.assertFalse(os.path.exists(td))
+
+
 class Start(Fall):
     def run_with(self, *args, app=False):
         from dubsplice import branding as B, launcher as LA

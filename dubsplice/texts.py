@@ -41,7 +41,7 @@ def maps(path, info, progress=lambda f: None, hw=True, start=0.0, secs=None):
     v = info["video"][0]
     cmd = [ff.FFMPEG, "-v", "error", "-nostdin", *(["-hwaccel", "auto"] if hw else []), *(["-ss", f"{start:.3f}"] if start else []), *(["-t", f"{secs:.3f}"] if secs else []), "-i", path,
            "-map", f"0:V:{v['rel']}", "-an", "-sn", "-vf", f"fps=1:start_time=0,yadif=deint=interlaced,scale={W}:{H}:flags=area,format=gray", "-f", "rawvideo", "pipe:1"]
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=W * H, **ff._POPEN_KW)
+    p = ff.popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=W * H, **ff._POPEN_KW)
     out = []
     try:
         while len(b := p.stdout.read(W * H)) == W * H:

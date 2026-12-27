@@ -1564,6 +1564,19 @@ class Queue:
             raise Problem(str(x)) from None
         return dict(id=self.add(None, job=job), name=job.out_name)
 
+    def stand(self, q):
+        """Antworten, Zurückgestelltes und Lesezeichen einer Kontrolle teilen: Am Handy und am Rechner gilt derselbe Stand"""
+        with self.review_lock, self.lock:
+            d = self._cur_review()
+            if not self.pending or self.pending["kind"] != "review" or self.pending["id"] != q.get("id"):
+                raise Problem("Die Kontrolle ist schon abgeschlossen.")
+            if not all(isinstance(q.get(k), list) and len(q[k]) <= 5000 for k in ("said", "later", "marks")):
+                raise Problem("Ungültige Anfrage.")
+            d["_stand"] = {k: q[k] for k in ("said", "later", "marks")}
+            d["_no"] = d.get("_no", 0) + 1
+            self.pending["view"] = dict(self.pending["view"], no=d["_no"], stand=d["_stand"])
+            return dict(no=d["_no"])
+
     def aside(self, said=None):
         """Offene Kontrolle beiseitelegen: Der Stand kommt ins Projekt, der nächste Auftrag beginnt. Fortsetzen öffnet sie wieder."""
         with self.review_lock, self.lock:
@@ -1820,7 +1833,8 @@ class Queue:
             if h:
                 x["habit"] = {"ok": f"Solche Stellen hast du bisher {h[1]} von {h[2]} Mal so gelassen.", "en": f"Bei solchen Stellen hast du bisher {h[1]} von {h[2]} Mal {d['rn']} genommen."}.get(h[0], "")
                 x["w"] = x.get("w", 0) * (0.5 if h[0] == "ok" else 1.5)
-        return dict(mine=Queue._mine(d), chapters=d.get("chapters") or [], songs=[[round(a, 1), round(b, 1)] for a, b in d["res"].get("songs") or []], said=d["res"].get("answers") or [], picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
+        d["_no"] = d.get("_no", 0) + 1            # daran erkennt ein zweites Gerät, dass sich etwas geändert hat
+        return dict(no=d["_no"], stand=d.get("_stand"), mine=Queue._mine(d), chapters=d.get("chapters") or [], songs=[[round(a, 1), round(b, 1)] for a, b in d["res"].get("songs") or []], said=d["res"].get("answers") or [], picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
                     anchors=[dict(a=a, b=b, d=x) for a, b, x in d.get("_anchors") or []],
                     can_anchor=bool(getattr(hold, "sound", None) and d["frames"].get("en_video")),
                     pieces=[dict(trust=_trust(d["res"].get("plan") or [], s), src="alt" if s.get("alt") else s["src"], a=round(s["a"], 2), b=round(s["b"], 2), d=round(s["d"], 3) if s["src"] == "de" else None, gain=round(s.get("gain", 0.0), 1), own=bool(s.get("manual")))
@@ -2814,6 +2828,13 @@ def config():
                              audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history(), home=_home(), tell=ST.tell_rules(), mains=bool(saved.get("mains")), update_auto=bool(saved.get("update_auto")), update_new=bool(saved.get("update_new")), tidy_template=saved.get("tidy_template") or "", report_who=saved.get("report_who") or "")
 
 
+def _phone_config():
+    """Fürs Handy ohne Ordner, Zugänge und Profile"""
+    c = config()
+    return dict(c, phone=True, last_dir="", keys=[], servers=[], profiles={}, links=[], news=dict(c["news"], new=[]), update_note=None, update_new=False, fresh=False,
+                get_ffmpeg=None, get_cuda=None, home=dict(c["home"], out="", there=False), report_who="", spot_bad=[])
+
+
 # ---------------------------------------------------------------------------- Server
 class Handler(BaseHTTPRequestHandler):
     server_version, sys_version = "DubSplice", ""
@@ -2844,7 +2865,7 @@ class Handler(BaseHTTPRequestHandler):
     def _handle(self, method):
         srv = self.server
         u = urlsplit(self.path)
-        if self.headers.get("Host", "") not in (f"127.0.0.1:{srv.server_port}", f"localhost:{srv.server_port}"):
+        if self.headers.get("Host", "") not in [f"{x}:{srv.server_port}" for x in srv.names]:
             return self._send(403, dict(error="Unbekannte Adresse."))
         if method == "GET" and u.path in STATIC:
             name, ctype = STATIC[u.path]
@@ -2858,12 +2879,14 @@ class Handler(BaseHTTPRequestHandler):
         srv.asked = time.monotonic()
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         fn = ROUTES.get((method, u.path[5:]))
+        if fn is not None and srv.only is not None and u.path[5:] not in srv.only:
+            return self._send(403, dict(error="Das geht nur am Rechner."))
         if fn is None:
             return self._send(404, dict(error="Nicht gefunden."))
         try:
             if method == "POST":
                 n = int(self.headers.get("Content-Length") or 0)
-                if not 0 <= n <= 1 << 16:
+                if not 0 <= n <= 1 << 18:
                     return self._send(413, dict(error="Anfrage zu groß."))
                 q = json.loads(self.rfile.read(n) or b"{}")
                 if not isinstance(q, dict):
@@ -2878,6 +2901,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(500, dict(error=f"Unerwarteter Fehler: {ff.anon(str(e))[:300]}"))
         if isinstance(r, tuple):
             return self._send(200, r[0], r[1])
+        if srv.only is not None:
+            r = _no_folders(r)
         return self._send(200, r if r is not None else dict(ok=True))
 
     def _guard(self, method):
@@ -3418,7 +3443,9 @@ def _quit(srv, q):
 
 
 ROUTES = {
-    ("GET", "config"): lambda s, q: config(),
+    ("GET", "config"): lambda s, q: config() if s.only is None else _phone_config(),
+    ("GET", "phone"): lambda s, q: _phone(s),
+    ("POST", "phone"): lambda s, q: _phone(s, q),
     ("GET", "state"): lambda s, q: s.queue.state(int(q.get("since", 0))),
     ("GET", "browse"): lambda s, q: browse(q.get("path")),
     ("GET", "search"): lambda s, q: search(q.get("path"), q.get("q"), q.get("kind") or "file"),
@@ -3536,6 +3563,7 @@ ROUTES = {
     ("POST", "signs"): lambda s, q: s.queue.signs_start(q),
     ("POST", "demo"): lambda s, q: s.queue.demo_start(q),
     ("POST", "with_ref"): lambda s, q: s.queue.with_ref(q),
+    ("POST", "stand"): lambda s, q: s.queue.stand(q),
     ("POST", "aside"): lambda s, q: s.queue.aside(q.get("said")),
     ("POST", "links"): lambda s, q: _links(q),
     ("POST", "marks"): lambda s, q: _marks(q),
@@ -3595,8 +3623,11 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = os.name != "nt"       # unter Windows hieße das: Port mit anderen teilen
 
+    names, only = ("127.0.0.1", "localhost"), None
+
     def __init__(self, port):
         super().__init__(("127.0.0.1", port), Handler)
+        self.phone = None                       # Zugang fürs Handy, solange er eingeschaltet ist
         self.key = secrets.token_urlsafe(24)
         self.queue = Queue()
         self.asked = time.monotonic()           # letzte Anfrage der Seite
@@ -3618,6 +3649,76 @@ class Server(ThreadingHTTPServer):
     @property
     def url(self):
         return f"http://127.0.0.1:{self.server_port}/#{self.key}"
+
+
+# Was am Handy geht: den Stand sehen, ansehen, anhören, entscheiden. Dateien, Einstellungen, Zugänge und neue Aufträge gehören nicht dazu
+ON_PHONE = frozenset("""config state english frame sound lines both side wave lane sentences spectrum anchor_at anchor_find anchor_clip anchor_set anchor_drop
+    edit undo drop_edit move choose stand accept answer marks resume pause shift cancel remove issue seen pins memo proof history history_clip history_still history_lines picture film_card""".split())
+PHONE_IDLE = 4 * 3600.0         # s: so lange ohne Anfrage, dann schaltet sich der Zugang ab
+
+
+def _no_folders(x):
+    """Ganze Pfade auf den Dateinamen kürzen, überall in einer Antwort"""
+    if isinstance(x, dict):
+        return {k: _no_folders(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_no_folders(v) for v in x]
+    return re.split(r"[\\/]", x)[-1] if isinstance(x, str) and re.match(r"/[^/ ]+/|[A-Za-z]:[\\/]|\\\\", x) else x
+
+
+class Phone(ThreadingHTTPServer):
+    """Zweiter, kleinerer Zugang im eigenen WLAN: eigener Schlüssel, nur die Kontrolle, bis man ihn ausschaltet"""
+    daemon_threads = True
+    allow_reuse_address = Server.allow_reuse_address
+    only = ON_PHONE
+
+    def __init__(self, main, ip, port):
+        super().__init__((ip, port), Handler)
+        self.main, self.names, self.key, self._asked = main, (ip,), secrets.token_urlsafe(18), time.monotonic()
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+
+    queue = property(lambda self: self.main.queue)
+    url = property(lambda self: f"http://{self.names[0]}:{self.server_port}/#{self.key}")
+
+    @property
+    def asked(self):
+        return self._asked
+
+    @asked.setter
+    def asked(self, t):
+        self._asked = self.main.asked = t
+
+    def service_actions(self):
+        if time.monotonic() - self._asked > PHONE_IDLE and self.main.phone is self:
+            self.main.phone = None
+            threading.Thread(target=self.end, daemon=True).start()
+
+    def end(self):
+        self.shutdown()
+        self.server_close()
+
+
+def _phone(srv, q=None):
+    """Zugang fürs Handy ein- oder ausschalten (on), ohne q nur der Stand"""
+    from . import phone as PH
+    if q is not None:
+        old, srv.phone = srv.phone, None
+        if old:
+            old.end()
+        if q.get("on"):
+            ip = PH.address()
+            if not ip:
+                raise Problem("Dieser Rechner ist gerade in keinem eigenen Netz. Verbinde ihn mit dem WLAN, in dem auch das Handy ist.")
+            for p in [*range(srv.server_port + 20, srv.server_port + 30), 0]:
+                try:
+                    srv.phone = Phone(srv, ip, p)
+                    break
+                except OSError:
+                    continue
+            else:
+                raise Problem("Der Zugang ließ sich nicht öffnen.")
+    x = srv.phone
+    return dict(on=bool(x), url=x.url if x else "", code=PH.code(x.url) if x else [])
 
 
 def make_server(port=PORT):
@@ -3668,6 +3769,11 @@ def main(argv=()):
     path = _data_file("browser.json")
     _write_json(path, dict(port=srv.server_port, key=srv.key))
     print(f"DubSplice läuft im Browser:\n  {srv.url}\n\nZum Beenden dieses Fenster schließen oder Strg+C drücken.", flush=True)
+    if "--phone" in argv:
+        try:
+            print(f"\nFürs Handy im selben WLAN:\n  {_phone(srv, dict(on=True))['url']}", flush=True)
+        except Problem as e:
+            print(e, flush=True)
     if show:
         webbrowser.open(srv.url)
     if "--idle-end" in argv:

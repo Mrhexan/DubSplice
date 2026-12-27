@@ -251,7 +251,7 @@ def straighten(ref, ref_track, dub, dub_track, out=None, say=lambda f, t="": Non
     with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
         snd = os.path.join(td, "ton.flac")
         src = ff.PCMStream(ff.decode_cmd(dub, dub_track, SR, layout=layout), ch, SR)
-        enc = subprocess.Popen([ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", str(ch), "-i", "pipe:0", "-c:a", "flac", "-sample_fmt", "s16", snd], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
+        enc = ff.popen([ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", str(ch), "-i", "pipe:0", "-c:a", "flac", "-sample_fmt", "s16", snd], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
         grid = np.arange(0, dur + 1, 0.05)
         new = np.interp(grid, t, w) + np.maximum(0, grid - t[-1])
         total, pos, buf, base = int(new[-1] * SR), 0, np.zeros((0, ch), np.float32), 0

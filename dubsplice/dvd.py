@@ -384,7 +384,7 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None):
     log(f"DVD: {what} {ff.fmt_time(t['duration'], ms=False)}, {sum(c[3] for c in t['cells'])} Kapitel, "
         f"{len(t['audio'])} Tonspur(en), {len(t['subs'])} Untertitel – wird verlustfrei ausgelesen …")
     # Welche der angegebenen Tonspuren gibt es wirklich?
-    head = subprocess.Popen([ff.FFPROBE, "-v", "error", "-f", "mpeg", "-probesize", "80M", "-analyzeduration", "80M",
+    head = ff.popen([ff.FFPROBE, "-v", "error", "-f", "mpeg", "-probesize", "80M", "-analyzeduration", "80M",
                              "-show_entries", "stream=id,codec_type", "-of", "csv=p=0", "pipe:0"], stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
     def first_mb(n=100):
@@ -443,7 +443,7 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None):
                 cmd += [f"-metadata:s:a:{i}", "title=Kommentar"]
         cmd += ["-metadata", "SOURCE_MEDIUM=DVD", "-f", "matroska", tmp]
         ff.dbg(f"[DVD] {ff.cmd_str(cmd)}")
-        p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **ff._POPEN_KW)
+        p = ff.popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **ff._POPEN_KW)
         err = []
         te = threading.Thread(target=lambda: err.append(p.stderr.read().decode("utf-8", "replace")), daemon=True)
         te.start()
