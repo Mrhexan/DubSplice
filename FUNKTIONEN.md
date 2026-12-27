@@ -48,7 +48,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Klang auswählen:** 20 Sekunden in mehreren Bearbeitungen, alle gleich laut, Umschalten beim Hören (`--sound-lab`, `--sound-take`)
 - **Alten Ton auffrischen** in zwei Stufen, dumpfe Kassetten aufhellen (`--clearer`), übersteuerte Spitzen wiederherstellen
 - **Höhen vom Original leihen**, wo auf dem Band oben nur noch Rauschen ist und niemand spricht (`--air`)
-- **Tonspur auffrischen, ganz ohne Anpassen:** Brummen, Pfeifton, Knackser, übersteuerte Spitzen und Rauschen in einem beliebigen Film oder einer Tondatei (`--refresh-sound`)
+- **Tonspur auffrischen, ganz ohne Anpassen:** Brummen, Pfeifton, Knackser, übersteuerte Spitzen und Rauschen in einem beliebigen Film oder einer Tondatei, auch nur in einem Abschnitt und mit eigenen Störtönen (`--refresh-sound`). Vorher eine Hörprobe, auch von dem, was entfernt wurde
 - **Einzelne Fehler beheben:** Netzbrummen, dauernde Pfeiftöne, Knackser und schiefe Balance, jeweils nur wenn messbar (`--fix-hum`, `--fix-clicks`, `--fix-balance`)
 - **Leiernden Ton glätten** am Originalton, ohne reine Sprachstellen anzufassen (`--steady`)
 - Prüft an gemeinsamer Musik, ob die Tonhöhe stimmt

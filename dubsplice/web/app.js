@@ -2202,17 +2202,22 @@ let fresh = null;
 $("rf-stop").addEventListener("click", attempt(() => post("side_stop")));
 $("rf-file").addEventListener("click", () => browse("file", "Film oder Tondatei wählen", conf.last_dir, async p => {
   fresh = await get("inspect", { path: p }); $("rf-error").textContent = ""; $("rf-result").replaceChildren();
-  $("rf-name").textContent = fresh.path.split(/[\\/]/).pop(); $("rf-tracks").hidden = fresh.audio.length < 2; $("rf-go").disabled = !fresh.audio.length;
+  $("rf-name").textContent = fresh.path.split(/[\\/]/).pop(); $("rf-tracks").hidden = fresh.audio.length < 2; $("rf-go").disabled = !fresh.audio.length; $("rf-trial").hidden = !fresh.audio.length; $("rf-ears").hidden = true; $("rf-found").textContent = "";
+  $("rf-at").max = Math.max(1, Math.floor(fresh.duration - 12)); $("rf-at").value = Math.floor(fresh.duration / 3); $("rf-clock").textContent = clock(+$("rf-at").value);
   $("rf-track").replaceChildren(...fresh.audio.map((a, i) => h("option", { value: a.rel }, a.text || `Spur ${i + 1}`)));
 }));
-$("rf-go").addEventListener("click", async () => {
-  $("rf-error").textContent = ""; $("rf-result").replaceChildren(); $("rf-text").textContent = "Startet …"; $("rf-go").disabled = true; $("rf-busy").hidden = $("rf-stop").hidden = false;
-  try {
-    const r = await side("refresh", { path: fresh.path, track: +$("rf-track").value || 0, noise: $("rf-noise").value, ...Object.fromEntries(["hum", "whistle", "clicks", "clip"].map(k => [k, $("rf-" + k).checked])) }, $("rf-bar"), $("rf-text"));
-    $("rf-result").replaceChildren(freshEars(r, fresh.path));
-  } catch (e) { $("rf-error").textContent = e.message; }
-  $("rf-go").disabled = false; $("rf-busy").hidden = $("rf-stop").hidden = true;
-});
+const freshAsk = () => ({ path: fresh.path, track: +$("rf-track").value || 0, noise: $("rf-noise").value, tones: $("rf-tones").value, spans: $("rf-spans").value, ...Object.fromEntries(["hum", "whistle", "clicks", "clip"].map(k => [k, $("rf-" + k).checked])) });
+async function freshRun(ask, then) {
+  $("rf-error").textContent = ""; $("rf-result").replaceChildren(); $("rf-text").textContent = "Startet …"; $("rf-go").disabled = $("rf-try").disabled = true; $("rf-busy").hidden = $("rf-stop").hidden = false;
+  try { then(await side("refresh", ask, $("rf-bar"), $("rf-text"))); } catch (e) { $("rf-error").textContent = e.message; }
+  $("rf-go").disabled = $("rf-try").disabled = false; $("rf-busy").hidden = $("rf-stop").hidden = true;
+}
+$("rf-go").addEventListener("click", () => freshRun(freshAsk(), r => $("rf-result").replaceChildren(freshEars(r, fresh.path))));
+$("rf-at").addEventListener("input", () => { $("rf-clock").textContent = clock(+$("rf-at").value); });
+$("rf-try").addEventListener("click", () => { $("rf-ears").hidden = true; $("rf-found").textContent = ""; freshRun({ ...freshAsk(), trial: true, t: +$("rf-at").value }, r => {
+  const s = r.told.join(", "); $("rf-found").textContent = `${s[0].toUpperCase()}${s.slice(1)}. ` + `„Was wurde entfernt?“ ist um ${r.louder} dB verstärkt. Hörst du darin Stimmen oder Musik, nimm eine schwächere Einstellung.`; $("rf-ears").hidden = false;
+}); });
+$("rf-ears").addEventListener("click", attempt(async e => { const w = e.target.closest("button")?.dataset.ear; if (w) await play(await get("fresh_wav", { which: w })); }));
 $("fi-go").addEventListener("click", () => browse("file", "Datei wählen", conf.last_dir, path => { checkFile(path); }));
 async function checkFile(path) {
   $("fi-error").textContent = ""; $("fi-result").replaceChildren(); $("fi-text").textContent = "Startet …";

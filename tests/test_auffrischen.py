@@ -52,6 +52,44 @@ class Auffrischen(Fall):
         self.assertEqual(SX.whistles([o], SR), [])
         self.assertEqual(sorted(os.listdir(self.path("."))), ["Film - Ton aufgefrischt.mkv", "Film.mkv", "laut.flac", "rein.flac"])
 
+    def test_hoerprobe(self):
+        """Vorher, nachher und das Entfernte, ohne dass eine Datei neben dem Film entsteht. Ein Störton von Hand geht auch."""
+        p = write(self.path("laut.flac"), self.ton(0.02))
+        os.mkdir(self.path("probe"))
+        r = RE.sample(p, 0, set(), "", 30.0, self.path("probe"), tones=[9000.0], length=5.0)
+        self.assertEqual(r["told"], ["Störton bei 9000 Hz entfernt"])
+        x, y, z = (SX._mono(self.path("probe", n + ".wav"), 0, SR)[:, 0] for n in ("vorher", "nachher", "entfernt"))
+        self.assertEqual(len(x), len(y))
+        F = np.abs(np.fft.rfft(z * np.hanning(len(z))))
+        self.assertAlmostEqual(F.argmax() * SR / len(z), 9000, delta=2)              # entfernt wurde der Ton und sonst fast nichts
+        self.assertGreater(F.max() ** 2, 0.2 * (F ** 2).sum())
+        self.assertEqual(sorted(os.listdir(self.path("."))), ["laut.flac", "probe"])
+        with self.assertRaisesRegex(ValueError, "Störton muss"):
+            RE.sample(p, 0, set(), "", 30.0, self.path("probe"), tones=[5.0])
+
+    def test_nur_ein_abschnitt(self):
+        """Außerhalb des Abschnitts bleibt jeder Abtastwert, darin verschwindet der Ton"""
+        p = write(self.path("laut.flac"), self.ton(0.02))
+        r = RE.build(p, 0, set(), tones=[9000.0], spans=[(30.0, 40.0)])
+        self.assertIn("0:00:30–0:00:40: Störton bei 9000 Hz entfernt", RE.text(r))
+        x, y = (SX._mono(q, 0, SR)[:, 0] for q in (p, r["out"]))
+        self.assertEqual(len(x), len(y))
+        self.assertLess(np.abs(x[:30 * SR] - y[:30 * SR]).max(), 1e-4)
+        self.assertLess(np.abs(x[40 * SR:] - y[40 * SR:]).max(), 1e-4)
+        ton = lambda z: np.abs(np.fft.rfft(z[32 * SR:38 * SR] * np.hanning(6 * SR)))[9000 * 6]
+        self.assertLess(ton(y), 0.05 * ton(x))
+        with self.assertRaisesRegex(ValueError, "Abschnitt muss"):
+            RE.build(p, 0, set(), tones=[9000.0], spans=[(500.0, 510.0)])
+
+    def test_angaben(self):
+        self.assertEqual((RE.tones("440, 9000"), RE.tones("49,8 Hz"), RE.tones("")), ([440.0, 9000.0], [49.8], []))
+        self.assertEqual(RE.spans("0:10:00-0:12:30, 1:02:03 bis 1:02:09"), [(600.0, 750.0), (3723.0, 3729.0)])
+        for bad in ("0:10:00", "0:12:00-0:10:00", "a-b", "0:01:00-0:02:00, 0:01:30-0:03:00"):
+            with self.assertRaises(ValueError):
+                RE.spans(bad)
+        with self.assertRaises(ValueError):
+            RE.tones("laut")
+
     def test_nichts_zu_tun(self):
         p = write(self.path("rein.flac"), self.ton())
         with self.assertRaisesRegex(ValueError, "nichts zu tun"):

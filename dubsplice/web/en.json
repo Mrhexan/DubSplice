@@ -4136,5 +4136,20 @@
 "Er steht den ganzen Film über, an lauten wie an leisen Stellen.": "It is there throughout the film, in loud and quiet places alike.",
 ", seither verlangsamt von 25 auf 23,976 Bilder": ", slowed down since from 25 to 23.976 frames",
 ", seither beschleunigt von 23,976 auf 25 Bilder": ", sped up since from 23.976 to 25 frames",
-"Das ist der Zeilenton alter Fernsehtechnik: Die Aufnahme lief über {}{}.": "This is the line tone of old TV equipment: the recording went through {}{}."
+"Das ist der Zeilenton alter Fernsehtechnik: Die Aufnahme lief über {}{}.": "This is the line tone of old TV equipment: the recording went through {}{}.",
+"Mehr: eigener Störton, nur ein Abschnitt": "More: your own tone, only one section",
+"Eigene Störtöne in Hz": "Your own tones to remove, in Hz",
+"Nur diese Abschnitte, leer für den ganzen Film": "Only these sections, empty for the whole film",
+"Vorher hineinhören": "Listen first",
+"Was wurde entfernt?": "What was removed?",
+"Hörprobe rechnen": "Make a sample",
+"„Was wurde entfernt?“ ist um {} dB verstärkt. Hörst du darin Stimmen oder Musik, nimm eine schwächere Einstellung.": "“What was removed?” is amplified by {} dB. If you hear voices or music in it, choose a weaker setting.",
+"Störton bei {} Hz entfernt": "tone at {} Hz removed",
+"Die Abschnitte dürfen sich nicht überschneiden.": "The sections must not overlap.",
+"Ein Störton muss zwischen 20 und 20000 Hz liegen.": "A tone must be between 20 and 20000 Hz.",
+"Ein Abschnitt muss mindestens 0,3 Sekunden lang sein und im Film liegen.": "A section must be at least 0.3 seconds long and lie within the film.",
+"Die Tonspur konnte nicht geschrieben werden.": "The audio track could not be written.",
+"Störtöne bitte als Zahlen in Hz angeben, zum Beispiel 9000.": "Please enter tones as numbers in Hz, for example 9000.",
+"Abschnitte bitte so angeben: 0:10:00-0:12:30, mehrere mit Komma.": "Please enter sections like this: 0:10:00-0:12:30, several separated by commas.",
+"Die Hörprobe liegt außerhalb der gewählten Abschnitte.": "The sample lies outside the chosen sections."
 }

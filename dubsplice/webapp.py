@@ -3,6 +3,7 @@
 Schutz: Der Server ist nur unter 127.0.0.1 erreichbar. Jede Anfrage an /api braucht einen zufälligen Schlüssel im
 Kopfteil „X-DubSplice“. Er steht in der Startadresse hinter dem „#“ – diesen Teil schickt der Browser nie mit. Andere
 Webseiten können DubSplice deshalb nicht bedienen. Zusätzlich wird der Host geprüft (gegen DNS-Tricks)."""
+import atexit
 import dataclasses
 import functools
 import hmac
@@ -11,6 +12,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import string
 import subprocess
 import sys
@@ -960,15 +962,43 @@ class Queue:
         """Eine Tonspur auffrischen, ohne Anpassen. Ergebnis mit Hörprobe: neue Spur gegen bisherige"""
         f = inspect(q.get("path"))
         want = {k for k in RSH.KINDS if q.get(k)}
-        level = q.get("noise") if q.get("noise") in ("light", "strong") else ""
+        level, rel = q.get("noise") if q.get("noise") in ("light", "strong") else "", int(_number(q.get("track") or 0, 0, 99))
+        try:
+            tones, spans = RSH.tones(q.get("tones")), RSH.spans(q.get("spans"))
+        except ValueError as x:
+            raise Problem(str(x)) from None
+
+        def trial(P):
+            """Hörprobe: Gemessen wird nur einmal, solange sich an den Angaben nichts ändert"""
+            key = (f["path"], rel, tuple(sorted(want - {"clip"})), tuple(tones), tuple(spans))
+            old = getattr(self, "fresh", None) or {}
+            if not old.get("dir") or not os.path.isdir(old["dir"]):
+                old["dir"] = tempfile.mkdtemp(prefix="dubsplice_")
+                atexit.register(shutil.rmtree, old["dir"], True)
+            try:
+                r = RSH.sample(f["path"], rel, want, level, float(q.get("t") or 0), old["dir"], tones, spans=spans, say=P, known=old.get("known") if old.get("key") == key and not spans else None)
+            except ValueError as x:
+                raise D.DvdError(str(x)) from None
+            self.fresh = dict(dir=old["dir"], key=key, known=r["known"])
+            return dict(told=r["told"], louder=r["louder"])
+        if q.get("trial"):
+            return self._side_start("Hörprobe", trial)
 
         def run(P):
             try:
-                r = RSH.build(f["path"], int(_number(q.get("track") or 0, 0, 99)), want, level, say=P)
+                r = RSH.build(f["path"], rel, want, level, say=P, tones=tones, spans=spans)
                 return dict(text=RSH.text(r), out=r["out"], was=r["was"], dur=f["duration"])
             except ValueError as x:
                 raise D.DvdError(str(x)) from None
         self._side_start("Tonspur auffrischen", run)
+
+    def fresh_wav(self, q):
+        d, n = (getattr(self, "fresh", None) or {}).get("dir"), q.get("which")
+        p = os.path.join(d, n + ".wav") if d and n in ("vorher", "nachher", "entfernt") else ""
+        if not p or not os.path.isfile(p):
+            raise Problem("Diese Hörprobe gibt es nicht mehr. Rechne sie noch einmal.")
+        with open(p, "rb") as f:
+            return f.read()
 
     def film_subs_start(self, q):
         """Untertitel für Stellen im Original, zu irgendeinem fertigen Film mit beiden Tonspuren"""
@@ -3927,6 +3957,7 @@ ROUTES = {
     ("POST", "gapsubs"): lambda s, q: s.queue.gapsubs_start(q),
     ("POST", "film_subs"): lambda s, q: s.queue.film_subs_start(q),
     ("POST", "refresh"): lambda s, q: s.queue.refresh_start(q),
+    ("GET", "fresh_wav"): lambda s, q: (s.queue.fresh_wav(q), "audio/wav"),
     ("POST", "recut"): lambda s, q: s.queue.recut_start(q),
     ("GET", "history_times"): lambda s, q: _times(q),
     ("GET", "gapsubs_look"): lambda s, q: _gap_look({k: q.get(k) for k in ("id", "path")}),

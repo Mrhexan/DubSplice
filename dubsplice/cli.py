@@ -720,14 +720,18 @@ def repair(argv):
 
 
 def refresh(argv):
-    """dubsplice --refresh-sound FILM_ODER_TONDATEI [--track N] [--only hum,whistle,clicks,clip] [--noise light|strong] – eine Tonspur verbessern, ganz ohne Anpassen: Netzbrummen,
-    Pfeiftöne, Knackser, übersteuerte Spitzen, auf Wunsch auch Rauschen. Schreibt eine Kopie daneben, die bisherige Spur bleibt darin. N zählt ab 1."""
+    """dubsplice --refresh-sound FILM_ODER_TONDATEI [--track N] [--only hum,whistle,clicks,clip] [--noise light|strong] [--tones 9000,440] [--spans 0:10:00-0:12:30,…] [--sample ZEIT ORDNER] –
+    eine Tonspur verbessern, ganz ohne Anpassen: Netzbrummen, Pfeiftöne, Knackser, übersteuerte Spitzen, auf Wunsch auch Rauschen und eigene Störtöne, im ganzen Film oder nur in
+    Abschnitten. Schreibt eine Kopie daneben, die bisherige Spur bleibt darin. N zählt ab 1. --sample schreibt nur eine Hörprobe: vorher.wav, nachher.wav und entfernt.wav."""
     from . import refresh as RE
     ap = argparse.ArgumentParser(add_help=False)
     ap.add_argument("film")
     ap.add_argument("--track", type=int, default=1)
     ap.add_argument("--only", default=",".join(RE.KINDS))
     ap.add_argument("--noise", default="", choices=["", "light", "strong"])
+    ap.add_argument("--tones", default="")
+    ap.add_argument("--spans", default="")
+    ap.add_argument("--sample", nargs=2, default=None)
     try:
         a = ap.parse_args(argv)
     except SystemExit:
@@ -742,7 +746,13 @@ def refresh(argv):
             last[0] = t
             print(f"[{f * 100:3.0f}%] {t}", flush=True)
     try:
-        r = RE.build(a.film, a.track - 1, set(a.only.split(",")), a.noise, say=say)
+        tones, spans = RE.tones(a.tones), RE.spans(a.spans)
+        if a.sample:
+            from . import clip as CL
+            os.makedirs(a.sample[1], exist_ok=True)
+            print(", ".join(RE.sample(a.film, a.track - 1, set(a.only.split(",")), a.noise, CL.parse(a.sample[0]) or 0.0, a.sample[1], tones, spans=spans, say=say)["told"]) + "\n" + a.sample[1])
+            return 0
+        r = RE.build(a.film, a.track - 1, set(a.only.split(",")), a.noise, say=say, tones=tones, spans=spans)
     except (RuntimeError, ValueError, OSError) as e:
         print(str(e).splitlines()[0])
         return 1
