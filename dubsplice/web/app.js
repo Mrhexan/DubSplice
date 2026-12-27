@@ -451,7 +451,7 @@ async function choose(w, path) {
 // ---------------------------------------------------------------- Technischer Vergleich
 let techNo = 0;
 async function drawTech() {
-  const no = ++techNo, both = pick.en && pick.de;
+  const no = ++techNo, both = pick.en && pick.de; $("picture-pair").hidden = true; $("which-picture").hidden = !(both && pick.en.video && pick.de.video);
   $("tech").hidden = true; $("tech-swap").replaceChildren();
   if (!both) return;
   const t = await get("tech", source()).catch(() => null);
@@ -536,6 +536,25 @@ $("pair").addEventListener("click", async () => {
   }
   catch (e) { $("pair-text").textContent = e.message; }
   $("pair").disabled = false; $("pair-bar").hidden = true;
+});
+// Dasselbe Bild aus beiden Dateien nebeneinander. Wer das andere besser findet, tauscht mit einem Klick, samt den Sprachen
+$("which-picture").addEventListener("click", async () => {
+  const b = $("which-picture"), box = $("picture-pair"), en = pick.en, de = pick.de; b.disabled = true; $("pair-bar").hidden = false; $("pair-text").textContent = ""; box.hidden = true;
+  try {
+    const r = await side("picture_pair", source(), $("pair-bar"), $("pair-text")); $("pair-text").textContent = "";
+    if (pick.en !== en || pick.de !== de) return;
+    let at = 0; const shots = h("div", { className: "picpair-shots" }), n = h("span", { className: "soft" });
+    const show = () => { const [t, u] = r.pairs[at]; n.textContent = `Bild ${at + 1} von ${r.pairs.length}`;
+      shots.replaceChildren(...[[en, t, "Jetzt gewählt"], [de, u, "Andere Fassung"]].map(([f, x, who]) => { const img = h("img", { alt: `${who}: ${f.name} bei ${clock(x)}` }); get("frame_at", { path: f.path, t: x.toFixed(3) }).then(y => { img.src = URL.createObjectURL(y); }, () => {}); return h("figure", {}, img, h("figcaption", {}, h("strong", {}, who), " ", h("span", { "data-own": "" }, f.name))); })); };
+    box.replaceChildren(h("h3", {}, "Welches Bild ist besser?"), h("ul", { className: "notes" }, ...r.notes.map(t => h("li", {}, t))), r.pairs.length ? shots : null,
+      r.pairs.length ? h("div", { className: "row" }, h("button", { type: "button", onclick: () => { at = (at + 1) % r.pairs.length; show(); } }, "Anderes Bild"), n) : null,
+      h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: attempt(async () => { const l = { ...lang }; box.hidden = true; await swap(); lang.en = l.de; lang.de = l.en; drawLanes(); later();
+        for (const t of tracks) if (t.kind !== "sub") t.default = t.kind === "audio" && t.rel === track.en;          // gehört wird weiter die Sprache, um die es ging
+        tracksTouched = true; drawTracks(); }) }, "Bild der anderen Fassung nehmen"), h("button", { type: "button", onclick: () => { box.hidden = true; } }, "So lassen")),
+      h("p", { className: "soft" }, "Nimmst du das andere Bild, wird der Ton der jetzigen Datei darauf angepasst. Am Ende sind beide Sprachen drin."));
+    if (r.pairs.length) show(); box.hidden = false;
+  } catch (e) { $("pair-text").textContent = e.message; }
+  b.disabled = false; $("pair-bar").hidden = true;
 });
 $("out_name").addEventListener("input", e => { nameTouched = e.target.value !== ""; later(); });
 $("out_dir").addEventListener("input", e => { dirTouched = e.target.value !== ""; });

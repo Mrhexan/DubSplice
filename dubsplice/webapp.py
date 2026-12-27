@@ -28,7 +28,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -997,6 +997,15 @@ class Queue:
         if not (0 <= te < len(en["audio"]) and 0 <= td < len(de["audio"])):
             raise Problem("Diese Tonspur gibt es nicht.")
         self._side_start("Schnelltest", lambda P: check_pair(en["path"], te, de["path"], td, P))
+
+    def picture_pair_start(self, q):
+        """Dieselben Bilder beider Fassungen suchen und vergleichen"""
+        en, de = inspect(q.get("en_path"), sound=False), inspect(q.get("de_path"), sound=False)
+
+        def run(P):
+            r = SHP.compare(ff.probe(en["path"]), ff.probe(de["path"]), progress=P)
+            return dict(pairs=r["pairs"][:6], notes=r["notes"])
+        self._side_start("Bildvergleich", run)
 
     def straighten_start(self, q):
         """Aufnahme mit schwankendem Tempo begradigen. Ergebnis: path der neuen Datei oder None, wenn das Tempo gleichmäßig ist."""
@@ -3661,6 +3670,8 @@ ROUTES = {
     ("GET", "still"): lambda s, q: (still(q.get("path"), q.get("t")), "image/jpeg"),
     ("POST", "name"): lambda s, q: suggest_name(q),
     ("POST", "pair"): lambda s, q: s.queue.pair_start(q),
+    ("POST", "picture_pair"): lambda s, q: s.queue.picture_pair_start(q),
+    ("GET", "frame_at"): lambda s, q: (SHP.picture(inspect(q.get("path"), sound=False)["path"], float(q.get("t") or 0), 900), "image/jpeg"),
     ("GET", "sound"): lambda s, q: (s.queue.sound(q.get("t"), q.get("which") or "new", q.get("cut"), q.get("at")), "audio/wav"),
     ("GET", "lines"): lambda s, q: s.queue.lines(q.get("t")),
     ("GET", "both"): lambda s, q: (s.queue.both(q.get("t")), "video/mp4"),

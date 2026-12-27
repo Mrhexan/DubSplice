@@ -3,7 +3,7 @@ from unittest import TestCase, main
 
 import numpy as np
 from hilfe import Fall, ffmpeg
-from dubsplice import diagnose as DG, ff, ownsync as OS, picture as PI, pipeline as PL, video as VID
+from dubsplice import diagnose as DG, ff, ownsync as OS, picture as PI, sharper as SHP, pipeline as PL, video as VID
 
 
 def scenes(n, seed=0):
@@ -37,6 +37,21 @@ class Bild(Fall):
         # eine einzelne umgestellte Szene ist kein Auseinanderlaufen
         moved = np.concatenate([F[:5000], F[5600:5900], F[5000:5600], F[5900:]])
         self.assertEqual(OS.straighten(self.fp(moved), at, track(F), track(moved))[1], [])
+
+    def test_dasselbe_bild_nebeneinander(self):
+        """Dieselben Bilder werden trotz Versatz gefunden, die weichgezeichnete Fassung als solche beschrieben, ohne Sieger"""
+        F = scenes(2500)                                                # 100 s
+        raw = np.repeat(np.repeat(F, 8, 1), 6, 2).tobytes()
+        w, h = VID.W * 6, VID.H * 8
+        ffmpeg("-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{w}x{h}", "-r", "25", "-i", "pipe:0", "-vf", "scale=640:480", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "16", "-pix_fmt", "yuv420p", self.path("a.mkv"), data=raw)
+        ffmpeg("-ss", "4", "-i", self.path("a.mkv"), "-vf", "gblur=sigma=5", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "16", self.path("b.mkv"))
+        r = SHP.compare(ff.probe(self.path("a.mkv")), ff.probe(self.path("b.mkv")), names=("A", "B"))
+        self.assertGreaterEqual(len(r["pairs"]), 3)
+        for t, u in r["pairs"]:
+            self.assertAlmostEqual(t - u, 4, delta=0.13)
+        self.assertLess(r["sharp"], 0.85)
+        self.assertIn("Kräftigere Kanten hat A", r["notes"][0])
+        self.assertTrue(SHP.picture(self.path("a.mkv"), 5)[:2] == b"\xff\xd8")
 
     def test_sauberer_film(self):
         self.assertEqual(PI.faults(self.fp(scenes(6000))), [])

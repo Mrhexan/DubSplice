@@ -24,6 +24,8 @@ def main(argv=None):
         return info(argv[1:])
     if argv and argv[0] == "--check-pair":
         return check_pair(argv[1:])
+    if argv and argv[0] == "--compare-picture":
+        return compare_picture(argv[1:])
     if argv and argv[0] == "--list-tracks":
         return list_tracks(argv[1:])
     if argv and argv[0] == "--doctor":
@@ -1579,6 +1581,22 @@ def rate(argv):
     a = ap.parse_args(argv)
     print("\n".join(QL.lines(QL.rate([(p, k) for p in a.path for k in range(len(ff.probe(p)["audio"]))]))))
     return 0
+
+
+def compare_picture(argv):
+    """dubsplice --compare-picture A B [ORDNER] – dieselben Bilder beider Fassungen vergleichen, auf Wunsch als Bilderpaare in einen Ordner legen"""
+    from . import sharper as SHP
+    if not 2 <= len(argv) <= 3 or not all(os.path.isfile(x) for x in argv[:2]) or len(argv) == 3 and not os.path.isdir(argv[2]):
+        print(compare_picture.__doc__)
+        return 2
+    r = SHP.compare(*(ff.probe(x) for x in argv[:2]), names=("A", "B"))
+    print("\n".join(r["notes"]))
+    for k, (t, u) in enumerate(r["pairs"], 1):
+        print(f"Bild {k}: A {ff.fmt_time(t)}, B {ff.fmt_time(u)}")
+        for side, p, x in (("A", argv[0], t), ("B", argv[1], u)) if len(argv) == 3 else ():
+            with open(os.path.join(argv[2], f"Bild{k}_{side}.jpg"), "wb") as f:
+                f.write(SHP.picture(p, x, 960))
+    return 0 if r["pairs"] else 1
 
 
 def check_pair(argv):

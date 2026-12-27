@@ -34,6 +34,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Legt Übergänge in Sprechpausen und meldet Schnitte, an denen ein Wort zerteilt bleibt
 - Gleicht eingefügte Stellen in Lautstärke, Klangfarbe und Rauschen an ihre Umgebung an
 - Erkennt Quellen, in denen Bild und Ton um Sekunden auseinanderlaufen, und richtet sich dort nach dem Ton
+- **Welches Bild ist besser?** Zeigt dieselben Bilder beider Fassungen nebeneinander, nennt gemessene Unterschiede und tauscht die Rollen mit einem Klick (`--compare-picture`)
 - Liest Aufnahmen vom Receiver (`.ts`, `.rec`, `.trp`), solange sie nicht verschlüsselt gespeichert sind
 - Behandelt Empfangsfehler in TV-Aufnahmen: übernehmen, ersetzen oder glätten
 - Nimmt sehr kurze Einsätze des Originals zurück oder lässt sie weg
