@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (256) | 246 | 4 | 6 | – |
+| Teil M, als Nächstes (256) | 247 | 4 | 5 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 10 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 9 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -637,7 +637,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Beim Umschalten zwischen Original und Synchronton die Lautstärke angleichen | Implementiert | doctor.py clip | Wahlweise, denn sonst überhört man echte Lautstärkefehler | Mittel |
 | Netzbrummen und Knackser gezielt entfernen, statt die ganze Spur zu entrauschen | Implementiert | soundfix.py; cli.py --fix-hum, --fix-clicks; tests/test_klang.py | An 19 Filmen gemessen: 7 brummen bei genau 50 Hz, kein Fehlalarm bei den anderen | Mittel |
 | Längere Aussetzer aus einer weiteren Fassung füllen | Implementiert | versions.py splice; checks.py silent; Test: tests/test_dynamik.py | Ab 0,2 s, kurze und lange. Voraussetzung ist eine weitere Fassung, die dort Ton hat | – |
-| Bei mehreren Synchronfassungen für jede Szene die am besten klingende Spur wählen | Nicht implementiert | – | Aus der zweiten Fassung lassen sich besser klingende Stellen schon übernehmen (`de2_better`), es fehlt der Vergleich über alle Fassungen | Mittel |
+| Bei mehreren Synchronfassungen für jede Szene die am besten klingende Spur wählen | Implementiert | versions.py _take_better; Test: tests/test_dynamik.py | Mit „Auch besser klingende Stellen nehmen“: Jede weitere Fassung wird mit der gerade gewählten verglichen und ersetzt sie nur, wenn sie klar besser klingt. An künstlichen Spuren geprüft, einen Film mit drei Synchronfassungen gab es zum Testen nicht | – |
 | Hörprobe vorher und nachher für jede einzelne Tonkorrektur | Implementiert | soundlab.py | Brummen, Knackser und Balance einzeln unter „Klang auswählen“ | Mittel |
 | Restzeit und Fortschritt aufs Handy schicken | Implementiert | store.py tell_progress; webapp.py _guard | Alle 25 %, nur wenn gewünscht und der Auftrag länger als fünf Minuten rechnet | Mittel |
 | Nachmessen, wenn die Schnittliste steht: falsch gelegte Stellen umlegen, unnötigen Originalton zurückholen | Implementiert | remeasure.py; tests/test_nachmessen.py | Zwei unabhängige Messungen müssen übereinstimmen. An einem schwierigen Film stieg die Synchronität von 60 auf 96 Punkte, gut eine Minute Originalton entfiel | Hoch |

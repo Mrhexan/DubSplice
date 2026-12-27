@@ -52,10 +52,17 @@ def _take_better(job, da, res, segs, second, have, gain, log, ask=None):
         a = SC.points(one)
     n = len(b)
     gap, low = np.full(n, np.nan), np.full(n, np.nan)
+    seen = res.setdefault("_heard", {})                      # so gut klingen die Fassungen davor, auf der Zeitachse der Referenz
+    seen[second["n"]] = b
     for s in segs:
-        if s["src"] != "de" or s.get("room") or s.get("edited_src"):
+        old = seen.get(s.get("alt")) if s.get("better") else None
+        if (s["src"] != "de" or s.get("room") or s.get("edited_src")) and old is None:
             continue
         for i in range(max(0, int(np.ceil(s["a"] / SC.WIN - 0.5))), min(n, int(np.ceil(s["b"] / SC.WIN - 0.5)))):
+            if old is not None:                             # hier läuft schon eine bessere Fassung: Diese muss sie noch einmal klar übertreffen
+                if i < len(old):
+                    gap[i], low[i] = b[i] - old[i] + BETTER_LEAD - BETTER_AGAIN, min(old[i], BETTER_BELOW)
+                continue
             j = int(round(i + s["d"] / SC.WIN))
             if 0 <= j < len(a):
                 gap[i], low[i] = b[i] - a[j], a[j]
@@ -79,10 +86,10 @@ def _take_better(job, da, res, segs, second, have, gain, log, ask=None):
         new = []
         for s in out:
             u, v = max(x, s["a"]), min(y, s["b"])
-            if s["src"] != "de" or s.get("room") or v - u < 5:
+            if (s["src"] != "de" and not s.get("better")) or s.get("room") or v - u < 5:
                 new.append(s)
                 continue
-            u, v = (CT.pause_near(pG, t + s["d"], 4.0) - s["d"] if s["a"] + 1 < t < s["b"] - 1 else t for t in (u, v))
+            u, v = (u, v) if s.get("better") else (CT.pause_near(pG, t + s["d"], 4.0) - s["d"] if s["a"] + 1 < t < s["b"] - 1 else t for t in (u, v))
             plain = {k: z for k, z in s.items() if k not in ("check", "bridge", "level_jump", "moved_in", "moved_out")}
             if u > s["a"]:
                 new.append(dict(s, b=u))
@@ -104,6 +111,7 @@ def _take_better(job, da, res, segs, second, have, gain, log, ask=None):
 
 
 HOLE_MIN = 0.2                           # s: kürzere Aussetzer fallen nicht auf, ein Wechsel der Aufnahme schon eher
+BETTER_AGAIN = 10                        # Punkte: so viel besser muss eine dritte Fassung klingen als eine schon gewählte zweite
 BETTER_LEAD, BETTER_BELOW = 25, 75       # Punkte (scenes.points): so viel besser muss die zweite klingen, so schlecht die erste
 
 

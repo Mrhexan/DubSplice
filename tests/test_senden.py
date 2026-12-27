@@ -100,5 +100,24 @@ class Senden(Fall):
             self.assertNotIn(KEY, str(c.exception))
 
 
+class Abbruch(Fall):
+    def test_protokoll_nennt_schritt_und_dauer(self):
+        """„Abgebrochen.“ allein sagt nichts: Wann war es, und wobei?"""
+        from unittest import mock
+        from dubsplice import ff, webapp as WA
+        q = WA.Queue()
+        j = dict(id=1, name="x", status="läuft", _job=mock.Mock(out_name="x"), progress=None)
+
+        def run(job, log, progress, **k):
+            progress(dict(step="Beide Tonspuren vergleichen", overall=0.42))
+            raise ff.Cancelled()
+        with mock.patch.object(WA, "run_job", side_effect=run), mock.patch.object(WA.ST, "season_ratio", return_value=None), mock.patch.object(q, "_guard"), mock.patch.object(q, "_remember_log"):
+            q._run(j)
+        log = "\n".join(t for _, t in q.log)
+        self.assertRegex(log, r"=== x ===\n\d\d\.\d\d\.\d{4} \d\d:\d\d:\d\d")
+        self.assertIn("Abgebrochen nach 0 s, bei „Beide Tonspuren vergleichen“ (42 %).", log)
+        self.assertEqual(j["status"], "abgebrochen")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -21,9 +21,9 @@ jobs:
         run: docker run --rm dubsplice --selftest
       - name: Oberfläche als gewöhnlicher Benutzer, nur unter dem eigenen Namen
         run: |
-          docker run -d --name d --user 1000:1000 -e DUBSPLICE_NAME=nas.local -p 9000:8765 dubsplice
-          sleep 8; docker logs d
-          key=$(docker logs d | grep -o 'nas.local:8765/#.*' | cut -d'#' -f2)
+          docker run -d --name probe --user 1000:1000 -e DUBSPLICE_NAME=nas.local -p 9000:8765 dubsplice
+          sleep 8; docker logs probe
+          key=$(docker logs probe | grep -o 'nas.local:8765/#.*' | cut -d'#' -f2)
           code() { curl -s -o /dev/null -w '%{http_code}' -H "X-DubSplice: $2" -H "Host: $1" http://127.0.0.1:9000/api/config; }
           test "$(code nas.local:9000 "$key")" = 200
           test "$(code nas.local:9000 falsch)" = 403

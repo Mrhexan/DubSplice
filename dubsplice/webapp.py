@@ -360,6 +360,10 @@ def open_path(path, reveal=False):
 
 
 # ---------------------------------------------------------------------------- Aufträge
+def _took(s):
+    return f"{s:.0f} s" if s < 90 else f"{s / 60:.0f} min"
+
+
 class Queue:
     def __init__(self):
         self.lock = threading.RLock()
@@ -1262,6 +1266,10 @@ class Queue:
             j = next((j for j in reversed(self.jobs) if j["status"] in ("fertig", "Fehler", "abgebrochen") and job in (None, str(j["id"]))), None)
             names = BR.film_names([p for x in self.jobs for p in (x["_job"].en_path, x["_job"].de_path, x["_job"].video_path)], [x["_job"].out_name for x in self.jobs])
             log = "\n".join(t for _, t in self.log)
+            now = [f"Läuft noch{self._where(x)}." for x in self.jobs if x["status"] == "läuft"]
+            if self.pending:
+                now.append("Die Kontrolle ist offen." if self.pending.get("kind") == "review" else f"Offene Frage: {self.pending.get('text')}")
+            log = "\n".join([log, *now])
         files = []
         if j:
             files = self._traces(j["_job"])
@@ -1759,8 +1767,15 @@ class Queue:
             self.jobs.insert(self.jobs.index(j) + 1, n)
         self.say(f"Als Nächstes kommt {TR.lang_name(lang)} dazu.")
 
+    @staticmethod
+    def _where(j):
+        """An welchem Schritt ein Auftrag gerade steht, für das Protokoll"""
+        p = j.get("progress") or {}
+        return f", bei „{p['step']}“ ({p.get('overall', 0) * 100:.0f} %)" if p.get("step") else ", noch vor dem ersten Schritt"
+
     def _run(self, j):
-        self.say(f"\n=== {j['name']} ===")
+        self.say(f"\n=== {j['name']} ===\n{time.strftime('%d.%m.%Y %H:%M:%S')}")
+        begun = time.monotonic()
 
         def progress(d):
             with self.lock:
@@ -1793,7 +1808,7 @@ class Queue:
             j["_job"] = dataclasses.replace(j["_job"], project_file=a.path)
             upd = dict(status="gemerkt", aside=True)
         except ff.Cancelled:
-            self.say("Abgebrochen.")
+            self.say(f"Abgebrochen nach {_took(time.monotonic() - begun)}{self._where(j)}.")
             upd = dict(status="abgebrochen", late=bool(j.pop("_late", False)))
         except Exception as e:      # noqa: BLE001 – jeder Fehler gehört zum Auftrag, die Warteschlange läuft weiter
             self.say(f"FEHLER: {e}\n{traceback.format_exc()}")

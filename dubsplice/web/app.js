@@ -401,7 +401,9 @@ async function choose(w, path) {
   project = null; mkvIds = [];
   if (w === "de") extraDe.clear();
   if (w === "en") resetTracks();
-  track[w] = (f.audio.find(a => a.lang === lang[w]) || f.audio[0]).rel;
+  const own = f.audio.find(a => a.lang === lang[w]) || f.audio[0];
+  track[w] = own.rel;
+  if (w === "en" && own.lang && conf.langs.some(l => l[0] === own.lang)) lang.en = own.lang;        // ein chinesischer Film ist nicht Englisch, nur weil das eingestellt ist
   if (w === "de") {
     document.querySelector(`input[name=tv][value="${f.tv ? 1 : 0}"]`).checked = true;
     $("tv-hint").textContent = f.tv === null ? "DubSplice kann das am Dateinamen nicht erkennen." : `Vorschlag wegen: ${f.tv_why}`;
@@ -2030,7 +2032,12 @@ $("past-adopt").addEventListener("click", () => browse("dir", "Ordner mit fertig
 }));
 // Links zur Seite des Films bei TMDB und IMDb, soweit bekannt, und zur Suche bei OFDb und Schnittberichte. where: { id } aus dem Verlauf oder { path } aus dem Bestand
 function filmLinks(box, where) {
-  get("film_pages", where).then(r => box.replaceChildren(...[["TMDB", r.tmdb], ["IMDb", r.imdb], ["OFDb", r.ofdb], ["Synchronkartei", r.dubs], ["Schnittberichte", r.cuts], ["Blu-ray.com", r.discs], ["DVDCompare", r.runs], ["Videotapes", r.tapes], ...r.own || []].filter(x => x[1]).map(([n, u]) => h("a", { href: u, target: "_blank", rel: "noopener" }, n)))).catch(() => {});
+  get("film_pages", where).then(r => {
+    // Nach dem geordnet, was man dort sucht
+    const groups = [["Filmdaten", [["TMDB", r.tmdb], ["IMDb", r.imdb], ["OFDb", r.ofdb]]], ["Synchronisation", [["Synchronkartei", r.dubs]]], ["Schnittfassungen", [["Schnittberichte", r.cuts], ["DVDCompare", r.runs]]],
+      ["Ausgaben", [["Blu-ray.com", r.discs], ["Videotapes", r.tapes]]], ["Eigene Links", r.own || []]].map(([t, xs]) => [t, xs.filter(x => x[1])]).filter(g => g[1].length);
+    box.replaceChildren(...groups.map(([t, xs]) => h("span", { className: "linkset", role: "group", "aria-label": t }, h("span", { className: "what" }, t), h("span", { className: "them" }, ...xs.map(([n, u]) => h("a", { href: u, target: "_blank", rel: "noopener", "data-own": "" }, n))))));
+  }).catch(() => {});
   return box;
 }
 // Eigene Links: je Zeile Name und Adresse mit Platzhaltern, gespeichert wird beim Verlassen des Felds
@@ -2066,7 +2073,7 @@ function filmPicture(box, path) {
   const pic = h("img", { className: "poster", alt: "", hidden: true });
   pic.addEventListener("load", () => { pic.hidden = false; box.classList.add("pic"); });
   new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); get("film_picture", { path }).then(b => { pic.src = URL.createObjectURL(b); }).catch(() => {}).then(() => filmLinks(links, { path })); } }, { rootMargin: "300px" }).observe(box);
-  box.querySelector("h3").append(links);
+  box.querySelector("h3").after(links);
   box.prepend(pic);
   return box;
 }
@@ -2248,7 +2255,9 @@ async function drawPast() {
     // Zugeklappt ist ein Film eine Zeile: Bild, Titel, Stand, Note
     const twin = items.some(y => y !== x && y.label.join() === x.label.join()), [name, year] = x.label;
     const bar = h("button", { type: "button", className: "toggle", "data-own": "", "aria-expanded": "false" }, twin ? x.name.replace(/\.(mkv|mp4)$/i, "") : name, !twin && year ? h("span", { className: "year" }, ` ${year}`) : null);
-    const about = h("div", { className: "about", hidden: true }); let told = false;
+    // Links steht der Film, rechts die Datei, die daraus entstanden ist
+    const about = h("div", { hidden: true }); let told = false;
+    const made = h("div", { className: "about" }, h("dl", {}, ...[["Datei", x.name, 1], ["Bild aus", x.ref, 1], ["Ton aus", x.adj, 1], ["Laufzeit", clock(x.dur)], ["Erstellt", day]].filter(r => r[1]).flatMap(([k, v, own]) => [h("dt", {}, k), h("dd", own ? { "data-own": "" } : {}, v)])));
     const tellAbout = async () => {
       if (told || !x.there) return; told = true;
       const { card: c } = await get("film_card", { id: x.id }).catch(() => ({})); if (!c) return;
@@ -2262,7 +2271,7 @@ async function drawPast() {
     const first = walk?.firstChild, film = h("button", { type: "button", disabled: !x.there, onclick: x.clip ? () => play(0) : attempt(go("file")) }, x.clip ? "Hier ansehen" : "Film abspielen");
     (first || film).classList.add("primary");
     const li = h("li", {}, pic, h("div", { className: "film" }, h("div", { className: "film-text" }, h("h3", {}, bar), h("p", { className: "soft brief" }, `${clock(x.dur)}, ${[...new Set([x.adj_name, x.ref_name])].join(" und ")}`, badge),
-        h("p", { className: "soft full" }, x.name), h("p", { className: "soft full" }, `${day}, ${clock(x.dur)}, Ton aus ${x.adj}`), h("p", { className: "full" }, links), about,
+        h("div", { className: "facts" }, h("div", { className: "about" }, about), made, links),
         x.changed.length ? h("p", { className: "light gelb" }, `Seitdem verändert: ${x.changed.join(", ")}. Neu schreiben geht damit nicht, nur neu anpassen.`) : null,
         x.diag.length && !todo.length ? h("p", { className: "advice" }, h("strong", {}, "Fertig."), " Hier wartet nichts mehr auf dich.") : !(x.verdict || x.why) && x.light === "grün" ? null : h("p", { className: "advice " + x.light }, x.light === "grün" ? null : h("strong", {}, { gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), ` ${x.verdict || x.why}`), note, x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`),
         h("div", { className: "row deeds" }, first, film, x.there ? goOn : null, only, x.there && x.clip ? h("button", { type: "button", onclick: attempt(go("file")) }, "Im eigenen Player") : null)),
@@ -2892,7 +2901,7 @@ $("quit").addEventListener("click", attempt(async () => {
 // Bericht senden: erst zeigen, was darin steht, dann schicken. what: leer für den letzten Auftrag, { id, t } für eine Stelle
 let reportWhat = null;
 async function openReport(what = null, note = "") {
-  reportWhat = what; $("report-files").replaceChildren(); $("report-note").value = note; $("report-text").textContent = "Wird zusammengestellt …"; $("report-go").disabled = true; $("report-go").textContent = "Jetzt senden";
+  reportWhat = what; $("report-files").replaceChildren(); $("report-note").value = note; $("report-text").textContent = "Wird zusammengestellt …"; $("report-go").disabled = true; $("report-go").textContent = "Jetzt senden"; delete $("report-go").dataset.sure;
   if (!$("report").open) $("report").showModal();
   try {
     const r = await get("report_look", what || undefined); $("report-who").value ||= r.who;
@@ -2903,6 +2912,7 @@ async function openReport(what = null, note = "") {
 $("report-open").addEventListener("click", () => openReport());
 $("report-close").addEventListener("click", () => $("report").close());
 $("report-go").addEventListener("click", async () => {
+  if (!$("report-note").value.trim() && !$("report-go").dataset.sure) { $("report-go").dataset.sure = "1"; $("report-text").textContent = "Schreib bitte kurz dazu, was nicht geklappt hat. Ohne Text: noch einmal klicken."; return $("report-note").focus(); }
   $("report-go").disabled = true; $("report-text").textContent = "Wird gesendet …";
   try { const r = await post("report_send", { note: $("report-note").value, who: $("report-who").value, spot: !!reportWhat }); $("report-text").textContent = `Angekommen, danke. Nummer ${r.number}.`; $("report-go").textContent = "Gesendet"; }
   catch (e) { $("report-text").textContent = e.message; $("report-go").disabled = false; }

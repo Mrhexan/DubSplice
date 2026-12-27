@@ -127,6 +127,23 @@ class Auftrag(Fall):
             self.assertGreater(float(np.corrcoef(y[T(x):T(z)], de[T(x):T(z)])[0, 1]), 0.95, (x, [q for q in r["segments"] if q["a"] < 90 and q["b"] > 29]))
         self.assertTrue(any("Aussetzer der ersten Fassung" in q for q in log))
 
+    def test_je_szene_die_beste_von_dreien(self):
+        """Die erste ist zwei Minuten lang schlecht, die zweite dort mäßig, die dritte sauber: Es kommt die dritte, nicht die erstbeste"""
+        en, de = film(5)
+        T = lambda s: int(s * SR)
+        k, bad, fair = np.ones(24, np.float32) / 24, de.copy(), de.copy()
+        bad[T(50):T(120)] = np.clip(np.convolve(de[T(50):T(120)], k, "same") * 12, -1, 1) * 0.99
+        f = np.fft.rfft(de[T(50):T(120)])
+        f[int(6500 * 70):] = 0                                                                    # nur etwas dumpf, über 6,5 kHz ist nichts
+        fair[T(50):T(120)] = np.fft.irfft(f, T(70))
+        p = [write(self.path(n), x) for n, x in (("en.flac", en), ("de.flac", bad), ("de2.flac", fair), ("de3.flac", de))]
+        r, log = run(job(p[0], p[1], self.path("o"), out_name="drei", save_project=False, previews=False, de2_better=True, de2_path=p[2], de_more=((p[3], 0),)))
+        got = [(s["alt"], round(s["a"]), round(s["b"])) for s in r["segments"] if s.get("better")]
+        self.assertTrue(got and {g[0] for g in got} == {2}, (got, [x for x in log if "Bessere" in x]))
+        y = ff.read_all_mono(r["output"], 0, SR)
+        part = lambda x: x[T(75):T(105)] - x[T(75):T(105)].mean()
+        self.assertGreater(float(np.corrcoef(part(y), part(de[:len(y)]))[0, 1]), 0.95)
+
     def test_lautes_logo_bremst_den_film_nicht(self):
         """„So laut wie möglich“: Ein brüllend lautes Verleih-Logo am Anfang darf den Film nicht leise halten und selbst nicht übersteuern."""
         en, de = (x[:100 * SR].copy() for x in film(4))
