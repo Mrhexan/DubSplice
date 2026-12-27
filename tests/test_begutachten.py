@@ -232,6 +232,9 @@ class Pruefsatz(Daten):
         q.hours = None
         day = lambda h: time.mktime((2026, 12, 26, h, 30, 0, 0, 0, -1))
         self.assertFalse(q.proof_due(day(14)))                           # tagsüber nicht
+        WA._change(proof_auto=False)
+        self.assertFalse(q.proof_due(day(3)))                            # ausgeschaltet
+        WA._change(proof_auto=True)
         self.assertTrue(q.proof_due(day(3)))
         q.side_worker.join(120)
         self.assertIsNone(q.side["error"])

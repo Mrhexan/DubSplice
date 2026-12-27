@@ -3595,6 +3595,7 @@ const tolShow = () => { [$("tol-early").value, $("tol-late").value] = conf.sync_
 for (const k of ["early", "late"]) $("tol-" + k).addEventListener("change", () => tolSave($("tol-early").value, $("tol-late").value));
 $("tol-usual").addEventListener("click", () => tolSave(45, 125));
 $("newcomers").addEventListener("change", attempt(() => post("newcomers", { on: $("newcomers").checked })));
+$("proof-auto").addEventListener("change", attempt(() => post("proof_auto", { on: $("proof-auto").checked })));
 $("spot").addEventListener("change", attempt(() => post("spot", { on: $("spot").checked })));
 $("limit").addEventListener("change", attempt(() => post("limit", { hours: $("limit").value })));
 $("rightclick").addEventListener("change", attempt(async () => { const b = $("rightclick"); try { b.checked = conf.rightclick = (await post("rightclick", { on: b.checked })).on; } catch (e) { b.checked = !b.checked; throw e; } }));
@@ -4084,7 +4085,7 @@ $("ui-theme").addEventListener("click", () => setTheme((document.documentElement
   drawOwnLinks(conf.links); drawFilmInfo();
   [$("mark-good").value, $("mark-weak").value] = conf.marks; tolShow();
   $("titles-auto").checked = conf.titles.auto; $("titles-imdb").checked = conf.titles.imdb; $("titles-poster").checked = conf.titles.poster; titlesSay(conf.titles);
-  $("limit").value = conf.limit || 0; $("spot").checked = !!conf.spot; $("newcomers").checked = !!conf.newcomers;
+  $("limit").value = conf.limit || 0; $("spot").checked = !!conf.spot; $("proof-auto").checked = conf.proof_auto; $("newcomers").checked = !!conf.newcomers;
   get("proof").then(r => { const t = r.items.filter(x => x.bad); if (t.length) banner("Im Prüfsatz fiel auf: " + t.map(x => x.text).join("; ")); }).catch(() => {});
   if (conf.spot_bad?.length) banner("Bei der letzten Stichprobe fiel auf: " + conf.spot_bad.join(" "));
   $("mains").checked = conf.mains; $("update-auto").checked = conf.update_auto; newDot();

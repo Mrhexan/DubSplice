@@ -1,5 +1,17 @@
 [
  {
+  "time": 1798413594,
+  "de": [
+   "Rechnet DubSplice nachts von selbst etwas nach, macht es sofort Platz, wenn du etwas startest. Vorher hieß es: „Bitte warte, bis es fertig ist.“"
+  ],
+  "en": [
+   "If DubSplice is recalculating something by itself at night, it now makes room as soon as you start something. Before, it said: “Please wait until it is finished.”"
+  ],
+  "in": [
+   "program"
+  ]
+ },
+ {
   "time": 1798408012,
   "de": [
    "„Original ohne Stimme“ gibt es jetzt auch in „Schritt für Schritt“ an jeder Stelle, bei kurzen Stücken als Vorschlag.",

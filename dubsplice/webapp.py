@@ -386,6 +386,7 @@ class Queue:
         self.pending = None         # wartet auf den Benutzer: dict(id, kind, …)
         self.review = None          # Daten der laufenden Kontrolle
         self.review_lock = threading.Lock()
+        self.touched = 0.0          # zuletzt etwas im Browser angeklickt: So lange beginnt nichts von selbst
         self.side = None            # laufende oder letzte Nebenaufgabe: dict(what, running, progress, text, result, error)
         self.side_worker = None
         self.sample = None          # zuletzt gerechnete Hörprobe „auffrischen“: (Schlüssel, {vorher, nachher})
@@ -467,6 +468,7 @@ class Queue:
     # ---- Bedienung
     def add(self, d, job=None):
         job = job or make_job(d)
+        self._make_room()
         with self.lock:
             if self.side and self.side["running"]:
                 raise Problem(f"Es läuft noch etwas anderes ({self.side['what']}). Bitte warte, bis es fertig ist.")
@@ -584,7 +586,7 @@ class Queue:
         from . import newcomers as NC
         if not _read_json(_data_file("browser_einstellungen.json")).get("newcomers") or self.busy() or self.side and self.side["running"] or any(j["status"] == "wartet" for j in self.jobs):
             return False
-        if self.hours and not self.in_hours(now) or not NC.due(now):
+        if self.hours and not self.in_hours(now) or not self._alone() or not NC.due(now):
             return False
 
         def run(P):
@@ -594,14 +596,14 @@ class Queue:
             if r["weak"]:
                 ST.tell_phone(f"Neu in der Sammlung, mit auffälligem Ton: {', '.join(x['name'] for x in r['weak'])}", self.say)
             return dict(text=f"{r['new']} neue Filme")
-        self._side_start("Neue Filme", run)
+        self._side_start("Neue Filme", run, auto=True)
         return True
 
     def spot_due(self, now=None):
         """Ist die tägliche Stichprobe fällig? Startet sie. Nur wenn DubSplice gerade nichts zu tun hat."""
         p, now = _data_file("browser_einstellungen.json"), now or time.time()
         d = _read_json(p)
-        if not d.get("spot") or now - float(d.get("spot_last") or 0) < 86400 or self.busy() or self.side and self.side["running"] or any(j["status"] == "wartet" for j in self.jobs):
+        if not d.get("spot") or not self._alone() or now - float(d.get("spot_last") or 0) < 86400 or self.busy() or self.side and self.side["running"] or any(j["status"] == "wartet" for j in self.jobs):
             return False
         _change(spot_last=now)
 
@@ -612,10 +614,10 @@ class Queue:
             for t in bad:
                 self.say("Stichprobe: " + t)
             return dict(kind="check", lines=[dict(text=f"{os.path.basename(x['path'])}: {x['bad'] or 'in Ordnung'}") for x in got])
-        self._side_start("Stichprobe", run)
+        self._side_start("Stichprobe", run, auto=True)
         return True
 
-    def proof_run(self, xs):
+    def proof_run(self, xs, auto=False):
         """Filme des Prüfsatzes nachrechnen und Verschlechterungen melden"""
         def run(P):
             got = []
@@ -625,7 +627,7 @@ class Queue:
                     self.say("Prüfsatz: " + PS.tell(got[-1]))
                     ST.tell_phone("Prüfsatz: " + PS.tell(got[-1]), self.say)
             return dict(kind="proof", lines=[dict(text=PS.tell(x)) for x in got])
-        self._side_start("Prüfsatz", run)
+        self._side_start("Prüfsatz", run, auto)
 
     def proof_due(self, now=None):
         """Nachts, wenn nichts anderes läuft: einen Film des Prüfsatzes nachrechnen. Gilt eine eigene Rechenzeit, dann in dieser."""
@@ -633,10 +635,10 @@ class Queue:
             return False
         if not (self.in_hours(now) if self.hours else time.localtime(now).tm_hour < 6):
             return False
-        x = PS.due(now)
+        x = PS.due(now) if self._alone() and _read_json(_data_file("browser_einstellungen.json")).get("proof_auto", True) is not False else None
         if x is None:
             return False
-        self.proof_run([x])
+        self.proof_run([x], auto=True)
         return True
 
     def spot_watch(self, every=600):
@@ -838,15 +840,33 @@ class Queue:
             p["_event"].set()
 
     # ---- Nebenaufgaben (nie gleichzeitig mit einem Auftrag: beide teilen sich den Abbruch-Schalter)
-    def _side_start(self, what, fn):
-        """fn(Fortschritt) im Hintergrund; der Browser fragt side_state ab."""
+    def _make_room(self):
+        """Läuft gerade etwas, das DubSplice von selbst begonnen hat (Prüfsatz, Stichprobe, neue Filme), macht es Platz. Es kommt später wieder dran"""
+        with self.lock:
+            st, t = self.side, self.side_worker
+            if not st or not st["running"] or not st.get("auto"):
+                return
+            ff.CANCEL.set()
+        self.touched = time.time()
+        if t is not threading.current_thread():
+            t.join(30)
+        self.say(f"{st['what']} unterbrochen, weil du etwas anderes gestartet hast. Das wird später nachgeholt.")
+
+    def _alone(self, now=None):
+        """Sitzt niemand davor? Erst eine halbe Stunde nach dem letzten Klick beginnt etwas von selbst"""
+        return time.time() - self.touched > 1800
+
+    def _side_start(self, what, fn, auto=False):
+        """fn(Fortschritt) im Hintergrund; der Browser fragt side_state ab. auto: von selbst begonnen, weicht allem, was jemand anklickt"""
+        if not auto:
+            self._make_room()
         with self.lock:
             if self.busy():
                 raise Problem("Es läuft noch ein Auftrag. Das geht erst danach.")
             if self.side and self.side["running"]:
                 raise Problem(f"Es läuft schon etwas anderes ({self.side['what']}).")
             ff.CANCEL.clear()
-            self.side = st = dict(what=what, running=True, progress=0.0, text="", result=None, error=None)
+            self.side = st = dict(what=what, auto=auto, running=True, progress=0.0, text="", result=None, error=None)
             self.side_worker = threading.Thread(target=self._side, args=(fn, st), daemon=True)
             self.side_worker.start()
 
@@ -3233,7 +3253,7 @@ def config():
     from . import gputest as GT, rightclick as RC
     return dict(version=VERSION, gpu_test=GT.possible(), rightclick=RC.state() if RC.possible() else None, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], calm=SM.have(), flags=O.FLAG_NAMES, profiles=_profiles(),
-                hours=_hours(saved.get("hours")), marks=DO.limits(), sync_limits=DO.tolerance(), links=_own_links(), film_info_off=[k for k in saved.get("film_info_off") or [] if k in FILM_INFO], limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), newcomers=bool(saved.get("newcomers")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
+                hours=_hours(saved.get("hours")), proof_auto=saved.get("proof_auto", True) is not False, marks=DO.limits(), sync_limits=DO.tolerance(), links=_own_links(), film_info_off=[k for k in saved.get("film_info_off") or [] if k in FILM_INFO], limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), newcomers=bool(saved.get("newcomers")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
                              audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history(), home=_home(), tell=ST.tell_rules(), mains=bool(saved.get("mains")), update_auto=bool(saved.get("update_auto")), update_new=bool(saved.get("update_new")), tidy_template=saved.get("tidy_template") or "", report_who=saved.get("report_who") or "")
 
 
@@ -3340,6 +3360,8 @@ class Handler(BaseHTTPRequestHandler):
         self._guard("GET")
 
     def do_POST(self):
+        if getattr(self.server, "queue", None):
+            self.server.queue.touched = time.time()
         self._guard("POST")
 
 
@@ -4064,6 +4086,7 @@ ROUTES = {
     ("POST", "stock_hide"): lambda s, q: _shelf(lambda: AD.hide(str(q.get("path") or ""), str(q.get("state") or ""))) or {},
     ("POST", "spot"): lambda s, q: s.queue.set_spot(q),
     ("POST", "tip"): lambda s, q: s.queue.tip(q),
+    ("POST", "proof_auto"): lambda s, q: _change(proof_auto=bool(q.get("on"))),
     ("GET", "proof"): lambda s, q: _proof(),
     ("POST", "proof"): lambda s, q: _shelf(lambda: (PS.add if q.get("on") else PS.drop)(str(q.get("id") or ""))) or _proof(),
     ("POST", "proof_now"): lambda s, q: s.queue.proof_run(PS.members()) if PS.members() else _none_yet(),
@@ -4185,6 +4208,7 @@ class Server(ThreadingHTTPServer):
         self.phone = None                       # Zugang fürs Handy, solange er eingeschaltet ist
         self.key = secrets.token_urlsafe(24)
         self.queue = Queue()
+        self.queue.touched = time.time()          # gerade geöffnet: Da sitzt jemand davor
         self.asked = time.monotonic()           # letzte Anfrage der Seite
 
     def forgotten(self, after):

@@ -200,6 +200,32 @@ class Kontrolle(Fall):
         got = AN.suggest(None, None, None, None, 28.0, 32.0, 0.0, 34.0, near=[5.0, -3.0])
         self.assertEqual([(x["d"], x["why"]) for x in got], [(0.0, "now"), (-3.0, "near")])          # bei +5 s gibt es keinen Ton mehr
 
+    def test_von_selbst_begonnenes_macht_platz(self):
+        """Der nächtliche Prüfsatz weicht, sobald jemand etwas startet. Was jemand selbst begonnen hat, wird nicht abgebrochen"""
+        import threading
+        import time
+        q, ended = WA.Queue(), []
+
+        def slow(P):
+            for _ in range(600):
+                if ff.CANCEL.is_set():
+                    ended.append(1)
+                    raise ff.Cancelled()
+                time.sleep(0.02)
+        self.assertTrue(q._alone())
+        q._side_start("Prüfsatz", slow, auto=True)
+        done = threading.Event()
+        q._side_start("Dub Doctor", lambda P: done.set() or dict(ok=1))
+        self.assertTrue(done.wait(5))
+        q.side_worker.join(5)
+        self.assertEqual((ended, q.side["what"], q.side["result"], q._alone()), ([1], "Dub Doctor", dict(ok=1), False))
+        q._side_start("Spuren ordnen", slow)
+        with self.assertRaisesRegex(WA.Problem, "Spuren ordnen"):
+            q._side_start("Dub Doctor", lambda P: None)
+        self.assertEqual(ended, [1])
+        q.side_stop()
+        q.side_worker.join(5)
+
     def test_verdeckter_tempofehler(self):
         """Der Versatz steigt gleichmäßig und springt zurück: Das ist ein falsches Tempo, keine Folge von hundert Schnitten"""
         from dubsplice import align as AL

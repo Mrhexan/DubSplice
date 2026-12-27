@@ -4938,5 +4938,7 @@
 "Stimmen {} dB, Musik und Geräusche {} dB.": "Voices {} dB, music and noises {} dB.",
 "neu gemischt": "remixed",
 "Musik und Geräusche": "Music and noises",
-"Stimmen": "Voices"
+"Stimmen": "Voices",
+"Schwierige Filme, die DubSplice nach jeder Änderung am Programm nachrechnet, zwischen 0 und 6 Uhr oder in deiner Rechenzeit. Startest du etwas, macht das Platz. Wird einer schlechter, erfährst du es hier. An den Filmen ändert sich nichts. Aufnehmen lässt sich ein Film unter „Fertig“.": "Difficult films that DubSplice recalculates after every change to the program, between midnight and 6 am or during your computing hours. If you start something, this makes room. If one gets worse, you will see it here. The films themselves do not change. You can add a film under “Finished”.",
+"Nachts von selbst": "By itself at night"
 }
