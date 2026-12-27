@@ -1,5 +1,20 @@
 [
  {
+  "time": 1798371153,
+  "de": [
+   "Grafikkarte testen: Rechnet sie wirklich, wie schnell und richtig? Unter „Einstellungen“, „Rechnen“. Das Ergebnis steht auch im Fehlerbericht.",
+   "Plakatwand: Die Note steht als Schild auf dem Plakat."
+  ],
+  "en": [
+   "Test graphics card: does it really compute, how fast and correctly? Under “Settings”, “Processing”. The result is also in the bug report.",
+   "Poster wall: the grade now sits as a badge on the poster."
+  ],
+  "in": [
+   "settings",
+   "look"
+  ]
+ },
+ {
   "time": 1798369280,
   "de": [
    "Verrät der Dateiname nichts: „Name suchen“, „Aus dem Film lesen“. DubSplice liest Vor- und Abspann und findet den Film über Regie und Darsteller.",

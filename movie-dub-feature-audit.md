@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (258) | 249 | 4 | 5 | – |
+| Teil M, als Nächstes (259) | 250 | 4 | 5 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -662,6 +662,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Stellen als Abschnitte für LosslessCut | Implementiert | markers.py, --markers llc | Offene Stellen, Szenen im Originalton und Lesezeichen. Liegt die Datei neben dem Film, lädt LosslessCut sie von selbst | mittel |
 | Lautstärke-Kurve in der Zeitleiste: eingesetzte Originalstellen einzeln lauter oder leiser ziehen | Implementiert | web/app.js timeline drawLevels | Waagrechte Linie über jeder eingesetzten Stelle, mit der Maus zu ziehen. Mit der Tastatur geht es über Bereich und Knöpfe | – |
 | Studiopaket auch für die Programme der Dubber: Shotcut, Nuendo, Premiere CS5 und CS6, Magix Video deluxe, TMPGEnc | Teilweise | studio.py shotcut, dawproject; Test: tests/test_studio.py | Shotcut: mit dessen Rechenmaschine wiedergegeben, auf den Abtastwert genau. Nuendo und Cubase ab 14 über DAWproject, nach der Formatbeschreibung geschrieben, in Nuendo selbst nicht geöffnet. Premiere CS5 und CS6: Projekt.xml in Fassung 4 des Formats, dort nicht geöffnet. Magix Video deluxe und TMPGEnc haben keinen belegten Import für Schnittlisten, dort die gleich langen Dateien untereinander legen | hoch |
+| Grafikkarte testen: rechnet sie wirklich, und richtig? | Implementiert | gputest.py, --gpu-test; Test: tests/test_senden.py | Mit dem Apple-Chip ausgeführt. Mit einer NVIDIA-Karte noch nicht, dafür braucht es einen Tester. AMD und Intel über Vulkan prüft er nicht | – |
 | Einstellungen in Bereichen mit Übersicht und Suche | Implementiert | web/index.html .topic, web/app.js pickTopic | Wunsch vom 27.12.2026. Sieben Bereiche, je Bereich eine Seite | – |
 | Filmangaben und Links bei fertigen Filmen einzeln ausblenden | Implementiert | webapp.py FILM_INFO; web/app.js hides; Test: tests/test_namen.py | Wunsch vom 27.12.2026, unter „Einstellungen“, „Filmdaten“ | – |
 | Hinweis vor dem Start, wenn der Ton nicht zusammenpasst und nur das Bild zählt | Implementiert | align.py sound_weak, check_pair; Test: tests/test_sync.py | Im Schnelltest „Ist das derselbe Film?“ und mit --check-pair, unter 12 % übereinstimmender Stellen. An 17 fertigen Filmen gemessen: 18 bis 53 %, dort bleibt der Hinweis weg | – |

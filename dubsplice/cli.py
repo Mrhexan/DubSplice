@@ -103,6 +103,14 @@ def main(argv=None):
             return 2
         print(f"{src or 'Unbekannt'}: {why}")
         return 0 if src else 1
+    if argv and argv[0] == "--gpu-test":
+        from . import gputest as GT
+        if not GT.possible():
+            print("Hier gibt es keine Grafikkarte, die sich so prüfen lässt.")
+            return 2
+        r = GT.run(argv[1] if len(argv) > 1 else "small")
+        print(r["text"])
+        return 0 if r["ok"] else 1
     if argv and argv[0] == "--read-title":
         return read_title(argv[1:])
     if argv and argv[0] == "--context-menu":

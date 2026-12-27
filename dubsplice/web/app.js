@@ -2023,7 +2023,7 @@ function openMode(m) {
 }
 for (const m of MODES) $("mode-" + m).addEventListener("click", () => openMode(m));
 // Wo eine Nebenarbeit angezeigt wird: Ein Klick oben führt dorthin, auch nach dem Neuladen der Seite
-const SIDE_AT = { "Neue Filme": ["collection", "stock"], "Titel lesen": ["adapt", "name-open"], "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "cudabox"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "stock"], "Sammlung": ["collection"], "Filme zuordnen": ["collection"],
+const SIDE_AT = { "Grafikkarte testen": ["program", "gpubox"], "Neue Filme": ["collection", "stock"], "Titel lesen": ["adapt", "name-open"], "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "cudabox"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "stock"], "Sammlung": ["collection"], "Filme zuordnen": ["collection"],
   "Namen vorschlagen": ["collection"], "Vergleich": ["compare", "vs-go"], "Dub Doctor": ["compare", "dr-go"], "Bewertung": ["compare", "rt-go"], "Datei prüfen": ["compare", "fi-go"], "Untertitel": ["compare", "su-go"] };
 let sideNow = null;
 $("live").addEventListener("click", () => {
@@ -2987,6 +2987,7 @@ const HELP = [
   ["Kann DubSplice neue Filme meiner Sammlung von selbst prüfen?", "Unter „Einstellungen“, „Qualität“ einschalten. Gemeldet wird nur, was schwach klingt.", "program", "newcomers", "neue filme überwachen automatisch mediathek schwach"],
   ["Wie prüfe ich einen Film direkt aus dem Finder oder Explorer?", "Unter „Einstellungen“, „Allgemein“ den Rechtsklick einschalten. Danach steht im Menü jeder Filmdatei „Mit DubSplice prüfen“.", "program", "rightclick-box", "rechtsklick kontextmenü finder explorer schnellaktion"],
   ["Wie mache ich am Handy oder Tablet weiter?", "„Am Handy weitermachen“ drücken und den Code mit der Kamera ansehen. Beide Geräte brauchen dasselbe WLAN.", "jobs", "past-view", "handy tablet smartphone wlan qr code sofa unterwegs"],
+  ["Wird meine Grafikkarte wirklich genutzt?", "Unter „Einstellungen“, „Rechnen“ auf „Grafikkarte testen“ drücken. Du siehst dann, wie schnell sie ist und ob sie richtig rechnet.", "program", "gpubox", "nvidia cuda gpu grafikkarte schnell langsam spracherkennung prüfen"],
   ["Wie blende ich Links oder Angaben bei den Filmen aus?", "Unter „Einstellungen“ bei „Was bei einem Film steht“ einzeln ausschalten.", "program", "film-info", "ausblenden verstecken tmdb imdb links angaben inhalt darsteller"],
   ["Kann ich bei jedem Film eigene Seiten verlinken?", "Unter „Einstellungen“ bei „Eigene Links“ Name und Adresse eintragen, mit {titel}, {jahr} oder {imdb} als Platzhalter. Der Link steht dann bei jedem Film.", "program", "links-add", "eigene links seite webseite suche verknüpfen datenbank imdb"],
   ["Wie sehe ich meine fertigen Filme als Plakate?", "Bei „Fertig“ von „Liste“ auf „Plakate“ umschalten. Ein Klick auf ein Plakat öffnet den Film.", "jobs", "past-view", "plakatwand ansicht raster cover kacheln"],
@@ -3022,13 +3023,19 @@ function needFfmpeg() {
 }
 // NVIDIA-Karte vorhanden, Bibliotheken fehlen
 function drawCuda() {
-  $("cudabox").hidden = !conf.get_cuda;
+  $("cudabox").hidden = !conf.get_cuda; $("gpubox").hidden = !conf.gpu_test;
   if (conf.get_cuda) $("cu-text").textContent = `rund ${conf.get_cuda.mb} MB von ${conf.get_cuda.source}, Prüfsumme wird verglichen`;
 }
+$("gpu-go").addEventListener("click", async () => {
+  const said = $("gpu-text"); $("gpu-go").disabled = true; $("gpu-bar").hidden = false; said.className = "soft";
+  try { const r = await side("gpu_test", {}, $("gpu-bar"), said); said.textContent = r.text; said.className = r.ok ? "" : "error"; }
+  catch (e) { said.textContent = e.message; said.className = "error"; }
+  $("gpu-go").disabled = false; $("gpu-bar").hidden = true;
+});
 $("cu-get").addEventListener("click", async () => {
   const run = on => { $("cu-get").disabled = on; $("cu-stop").hidden = $("cu-bar").hidden = !on; };
   run(true);
-  try { await side("get_cuda", {}, $("cu-bar"), $("cu-text")); $("cu-text").textContent = "Fertig. Die Spracherkennung nutzt ab jetzt die Grafikkarte."; $("cu-get").hidden = true; } catch (e) { $("cu-text").textContent = e.message; }
+  try { await side("get_cuda", {}, $("cu-bar"), $("cu-text")); $("cu-text").textContent = "Fertig. Ob die Karte wirklich rechnet, zeigt „Grafikkarte testen“."; $("cu-get").hidden = true; } catch (e) { $("cu-text").textContent = e.message; }
   run(false);
 });
 $("cu-stop").addEventListener("click", attempt(() => post("side_stop", {})));

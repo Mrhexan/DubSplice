@@ -35,6 +35,8 @@ def system_info():
     try:
         from . import speech
         lines.append("Grafik: " + speech.gpu_info()[1])
+        from . import gputest
+        lines.append("Grafiktest: " + (gputest.last() or "noch nicht gemacht"))
     except Exception as e:
         lines.append(f"Grafik: ? ({e})")
     return "\n".join(lines)

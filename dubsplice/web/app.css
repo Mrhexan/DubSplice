@@ -578,3 +578,6 @@ dialog.send { width: min(48rem, calc(100vw - 2rem)); } dialog.send > .row:first-
 .set > div:last-child:has(> button:only-child) { justify-items: end; }
 .set .field { display: grid; gap: .3rem; font-size: .875rem; color: var(--soft); } .set .field input, .set .field select { font-size: 1rem; color: var(--ink); } .set .row { gap: .5rem .6rem; } .set .row .quiet { margin-left: .4rem; }
 .set input::placeholder { color: var(--soft); opacity: .8; }
+/* Plakatwand: Die Note sitzt als Schild oben rechts auf dem Plakat, der Titel hat darunter die ganze Breite */
+#past.wall > .shut { position: relative; } #past.wall > .shut .film, #past.wall > .shut:has(> .poster[hidden]) .film { grid-template-columns: minmax(0, 1fr); }
+#past.wall > .shut .score { position: absolute; top: .5rem; right: .5rem; margin: 0; padding: .3rem .5rem .25rem; border-radius: 4px; background: rgb(16 17 18 / .86); color: #fff; } #past.wall > .shut .score strong { font-size: 1.125rem; line-height: 1; }

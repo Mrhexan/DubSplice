@@ -119,5 +119,37 @@ class Abbruch(Fall):
         self.assertEqual(j["status"], "abgebrochen")
 
 
+class Grafiktest(Fall):
+    """Ohne Grafikkarte prüfbar: Was wird bei richtigem, falschem und fehlendem Ergebnis gesagt?"""
+
+    def go(self, card, libs=(True, "")):
+        import numpy as np
+        from dubsplice import gputest as GT
+        right = np.sin(np.arange(1000.0))
+
+        def run(path, device, kinds, x):
+            if device == "cpu":
+                return 12.0, right, "int8"
+            if isinstance(card, Exception):
+                raise card
+            return card[0], right if card[1] else np.cos(np.arange(1000.0) * 3), "float16"
+        P = mock.patch.object
+        with mock.patch.dict(os.environ, APPDATA=self.path("daten")), P(GT.M, "MAC", False), P(GT, "_run", run), P(GT.SP, "setup_cuda_dlls"), P(GT.SP, "cuda_libs_ok", return_value=libs), \
+                P(GT.SP, "list_gpus", return_value=["AMD Radeon", "NVIDIA GeForce GTX 1660 Ti"]), P(GT.SP, "_fw_path", return_value="x"):
+            r = GT.run("small")
+            self.assertIn(r["text"], GT.last())             # steht so auch im Fehlerbericht
+        return r["ok"], r["text"]
+
+    def test_urteile(self):
+        ok, t = self.go((0.8, True))
+        self.assertTrue(ok)
+        self.assertIn("NVIDIA GeForce GTX 1660 Ti rechnet richtig und ist 15-mal so schnell", t)
+        self.assertIn("nicht schneller", self.go((11.0, True))[1])
+        self.assertEqual(self.go((0.8, False))[0], False)
+        self.assertIn("aber falsch", self.go((0.8, False))[1])
+        self.assertIn("rechnet nicht: out of memory", self.go(RuntimeError("out of memory"))[1])
+        self.assertIn("NVIDIA-Unterstützung fehlt noch (cublas64_12.dll)", self.go((0.8, True), (False, "cublas64_12.dll"))[1])
+
+
 if __name__ == "__main__":
     unittest.main()

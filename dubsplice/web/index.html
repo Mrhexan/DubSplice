@@ -354,6 +354,8 @@
           <div><label class="row"><input type="number" id="limit" min="0" max="48" step="0.5" value="0" aria-label="Höchstdauer in Stunden"> Stunden</label></div></div>
         <div class="set" id="cudabox" hidden><div><h3>NVIDIA-Grafikkarte nutzen</h3><p class="soft">Die Spracherkennung läuft damit um ein Vielfaches schneller. Geladen werden Bibliotheken von NVIDIA, es gilt deren Lizenz. Danach belegen sie rund 2 GB im Ordner von DubSplice.</p></div>
           <div><div class="row"><button type="button" id="cu-get">NVIDIA-Unterstützung laden</button><button type="button" id="cu-stop" hidden>Abbrechen</button></div><span id="cu-text" class="soft" role="status"></span><progress id="cu-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress></div></div>
+        <div class="set" id="gpubox" hidden><div><h3>Grafikkarte testen</h3><p class="soft">Lässt Grafikkarte und Prozessor dasselbe rechnen und vergleicht Zeit und Ergebnis. Dauert meist unter einer Minute, beim ersten Mal lädt DubSplice dafür das eingestellte Sprachmodell (ab 480 MB).</p></div>
+          <div><button type="button" id="gpu-go">Grafikkarte testen</button><p id="gpu-text" class="soft" role="status"></p><progress id="gpu-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress></div></div>
         <div class="set" id="cachebox"><div><h3>Gespeicherte Messungen</h3><p class="soft">DubSplice hebt Messwerte bereits gelesener Filme auf, damit ein zweiter Lauf schneller geht. Kein Ton, kein Bild, keine Namen. Das Älteste wird von selbst gelöscht.</p></div>
           <div><div class="row"><span id="cache-size"></span><button type="button" id="cache-clear">Messungen löschen</button></div></div></div>
       </div>

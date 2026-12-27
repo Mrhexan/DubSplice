@@ -3565,5 +3565,21 @@
 "Unter „Einstellungen“, „Allgemein“.": "Under “Settings”, “General”.",
 "Schlüssel": "Key",
 "Zugangscode": "Access code",
-"Noch nicht hinterlegt": "Not stored yet"
+"Noch nicht hinterlegt": "Not stored yet",
+"Grafikkarte testen": "Test graphics card",
+"Lässt Grafikkarte und Prozessor dasselbe rechnen und vergleicht Zeit und Ergebnis. Dauert meist unter einer Minute, beim ersten Mal lädt DubSplice dafür das eingestellte Sprachmodell (ab 480 MB).": "Makes the graphics card and the processor compute the same thing and compares time and result. Usually takes less than a minute; the first time, DubSplice downloads the selected speech model for it (from 480 MB).",
+"Wird meine Grafikkarte wirklich genutzt?": "Is my graphics card really being used?",
+"Unter „Einstellungen“, „Rechnen“ auf „Grafikkarte testen“ drücken. Du siehst dann, wie schnell sie ist und ob sie richtig rechnet.": "Under “Settings”, “Processing”, press “Test graphics card”. You then see how fast it is and whether it computes correctly.",
+"nvidia cuda gpu grafikkarte schnell langsam spracherkennung prüfen": "nvidia cuda gpu graphics card fast slow speech recognition check",
+"Fertig. Ob die Karte wirklich rechnet, zeigt „Grafikkarte testen“.": "Done. “Test graphics card” shows whether the card really computes.",
+"{}-mal so schnell wie der Prozessor": "{} times as fast as the processor",
+"nicht schneller als der Prozessor": "no faster than the processor",
+"{} rechnet richtig und ist {}: {} statt {} für {} Minuten Ton (Modell {}, {}).": "{} computes correctly and is {}: {} instead of {} for {} minutes of audio (model {}, {}).",
+"{} rechnet, aber falsch: Das Ergebnis weicht vom Prozessor ab. Stelle die Spracherkennung auf „Prozessor (CPU)“ und erneuere den Treiber.": "{} computes, but incorrectly: the result differs from the processor. Set speech recognition to “Processor (CPU)” and update the driver.",
+"{}: Die NVIDIA-Unterstützung fehlt noch ({}). Lade sie hier und teste dann noch einmal.": "{}: NVIDIA support is still missing ({}). Download it here and then test again.",
+"{} rechnet nicht: {}. Meist hilft ein neuer Treiber. Solange nimmt DubSplice den Prozessor.": "{} does not compute: {}. A new driver usually helps. Until then DubSplice uses the processor.",
+"Hier gibt es keine Grafikkarte, die sich so prüfen lässt.": "There is no graphics card here that can be tested this way.",
+"Modell wird bereitgelegt": "Preparing the model",
+"Grafikkarte rechnet": "Graphics card is computing",
+"Prozessor rechnet zum Vergleich": "Processor is computing for comparison"
 }
