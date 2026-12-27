@@ -38,6 +38,8 @@ def main(argv=None):
         return repair(argv[1:])
     if argv and argv[0] == "--surround":
         return surround(argv[1:])
+    if argv and argv[0] == "--refresh-sound":
+        return refresh(argv[1:])
     if argv and argv[0] in ("--steady", "--inside"):
         return finished(argv[0], argv[1:])
     if argv and argv[0] in ("--sign-subs", "--new-ref"):
@@ -177,7 +179,7 @@ def main(argv=None):
     ap.add_argument("--restore", default="", choices=["", "light", "strong"], help="Rauschen, Brummen und Knackser mindern")
     ap.add_argument("--air", action="store_true", help="fehlende Höhen an Stellen ohne Sprache vom Original leihen")
     ap.add_argument("--clearer", action="store_true", help="dumpfe Fassung aufhellen, gemessen am Klang des Originals")
-    ap.add_argument("--fix-hum", action="store_true", help="Netzbrummen gezielt entfernen, sofern messbar")
+    ap.add_argument("--fix-hum", action="store_true", help="Netzbrummen und dauernde Pfeiftöne gezielt entfernen, sofern messbar")
     ap.add_argument("--fix-clicks", action="store_true", help="Knackser entfernen, ohne zu entrauschen")
     ap.add_argument("--fix-balance", action="store_true", help="schiefe Balance zwischen links und rechts gerade rücken")
     ap.add_argument("--declip", action="store_true", help="übersteuerte Spitzen der anzupassenden Fassung rekonstruieren")
@@ -714,6 +716,37 @@ def repair(argv):
     except RuntimeError as e:
         print(str(e).splitlines()[0])
         return 1
+    return 0
+
+
+def refresh(argv):
+    """dubsplice --refresh-sound FILM_ODER_TONDATEI [--track N] [--only hum,whistle,clicks,clip] [--noise light|strong] – eine Tonspur verbessern, ganz ohne Anpassen: Netzbrummen,
+    Pfeiftöne, Knackser, übersteuerte Spitzen, auf Wunsch auch Rauschen. Schreibt eine Kopie daneben, die bisherige Spur bleibt darin. N zählt ab 1."""
+    from . import refresh as RE
+    ap = argparse.ArgumentParser(add_help=False)
+    ap.add_argument("film")
+    ap.add_argument("--track", type=int, default=1)
+    ap.add_argument("--only", default=",".join(RE.KINDS))
+    ap.add_argument("--noise", default="", choices=["", "light", "strong"])
+    try:
+        a = ap.parse_args(argv)
+    except SystemExit:
+        a = None
+    if a is None or not os.path.isfile(a.film) or set(a.only.split(",")) - set(RE.KINDS):
+        print(refresh.__doc__)
+        return 2
+    last = [""]
+
+    def say(f, t=""):
+        if t and t != last[0]:
+            last[0] = t
+            print(f"[{f * 100:3.0f}%] {t}", flush=True)
+    try:
+        r = RE.build(a.film, a.track - 1, set(a.only.split(",")), a.noise, say=say)
+    except (RuntimeError, ValueError, OSError) as e:
+        print(str(e).splitlines()[0])
+        return 1
+    print(RE.text(r) + "\n" + r["out"])
     return 0
 
 

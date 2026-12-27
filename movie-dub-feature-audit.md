@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (310) | 291 | 5 | 14 | – |
+| Teil M, als Nächstes (335) | 295 | 5 | 35 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 19 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 40 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -708,8 +708,33 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Serienfolgen, die sich nur in Intro und Outro unterscheiden, ohne Rückfragen durchlaufen lassen | Nicht implementiert | – | Rückmeldung aus dem Forum vom 27.12.2026. Dafür fehlt noch ein echtes Beispiel | hoch |
 | Verschiedene Bildformate (4:3 und 16:9) von Anfang an nur am gemeinsamen Ausschnitt vergleichen | Teilweise | refine.py _learn_framing | Rückmeldung aus dem Forum vom 27.12.2026. Heute lernt DubSplice den Ausschnitt erst aus schon zugeordneten Bildern | hoch |
 | Zeitleiste: Bilder und Ton beider Fassungen untereinander, Rechtsklick auf ein Stück wählt Synchronton, Original oder Stille | Implementiert | web/app.js timeline reel, offer | Wunsch eines Dubbers vom 27.12.2026, wie im Editor von DubSync | – |
-| Tonspur eines beliebigen Films auffrischen, ganz ohne Dubben: Rauschen, Brummen, Pfeifen, Knackser | Nicht implementiert | restore.py | Wunsch eines Nutzers vom 27.12.2026. Heute geht das nur beim Anpassen | hoch |
-| Dauernden Pfeifton erkennen und schmal herausfiltern | Nicht implementiert | restore.py | Heute mindert ihn nur das Entrauschen. Wunsch eines Nutzers vom 27.12.2026 | mittel |
+| Tonspur eines beliebigen Films auffrischen, ganz ohne Dubben: Rauschen, Brummen, Pfeifen, Knackser | Implementiert | refresh.py, --refresh-sound; Test: tests/test_auffrischen.py | Unter „Prüfen“. Schreibt eine Kopie, die bisherige Spur bleibt darin | – |
+| Dauernden Pfeifton erkennen und schmal herausfiltern | Implementiert | soundfix.py whistles; Test: tests/test_auffrischen.py | In 14 eigenen Filmen das Pfeifen der Zeilenablenkung gefunden (15,6 und 15,7 kHz). Läuft auch beim Anpassen mit „Brummen und Pfeifton entfernen“ | – |
+| Dub Doctor nennt auch einen dauernden Pfeifton, mit einem Knopf, der ihn gleich behebt | Implementiert | doctor.py; web/app.js whistleRow; Test: tests/test_auffrischen.py | Als Hinweis ohne Punktabzug, denn viele hören ihn nicht | – |
+| Auffrischen: Hörprobe vor dem Schreiben | Nicht implementiert | refresh.py | Damit nicht erst der ganze Film rechnen muss. Neu aufgenommen am 27.12.2026 | hoch |
+| Auffrischen: nur einen Abschnitt bearbeiten | Nicht implementiert | refresh.py | Wenn es bloß in einer Szene brummt oder knackt. Neu aufgenommen am 27.12.2026 | mittel |
+| Pfeifton als Hinweis auf die Herkunft: 15.625 Hz spricht für PAL, 15.734 Hz für NTSC | Implementiert | soundfix.py origin; Test: tests/test_auffrischen.py | Erkennt auch, ob das Tempo seither geändert wurde | – |
+| Ganze Sammlung auf Pfeifen und Brummen durchsuchen und nennen, wo sich Auffrischen lohnt | Nicht implementiert | refresh.py | Neu aufgenommen am 27.12.2026 | mittel |
+| Auffrischen: eigene Störtöne von Hand angeben | Nicht implementiert | soundfix.py | Falls die Automatik einen Ton nicht findet. Neu aufgenommen am 27.12.2026 | mittel |
+| Auffrischen: „Was wurde entfernt?“ anhören | Nicht implementiert | refresh.py | Zeigt, ob nur die Störung weg ist und nicht auch Musik oder Stimmen. Neu aufgenommen am 27.12.2026 | mittel |
+| Kurze Tonausfälle in einer beliebigen Spur flicken, ohne Anpassen | Nicht implementiert | losses.py conceal | Beim Anpassen gibt es das schon. Neu aufgenommen am 27.12.2026 | hoch |
+| Lautstärke angleichen, wenn ein Film mittendrin leiser oder lauter wird | Nicht implementiert | refresh.py | Neu aufgenommen am 27.12.2026 | mittel |
+| Auffrischen: Einstellungen je Film oder Serie merken | Nicht implementiert | refresh.py | Neu aufgenommen am 27.12.2026 | niedrig |
+| Defekten Kanal aus dem sauberen ersetzen | Nicht implementiert | soundfix.py balance | Wenn links oder rechts knistert oder ausfällt. Neu aufgenommen am 27.12.2026 | mittel |
+| Scharfe S-Laute zähmen, auch ohne Anpassen | Nicht implementiert | match.py Bright | Neu aufgenommen am 27.12.2026 | mittel |
+| Auffrischen: Vorher und Nachher als Bild des Tons | Nicht implementiert | spectrum.py | Brummen und Pfeifen stehen darin als Linien. Neu aufgenommen am 27.12.2026 | mittel |
+| Bandgeschwindigkeit am Pfeifton ablesen und berichtigen | Nicht implementiert | soundfix.py whistles | Nur, wo die Fernsehnorm der Quelle feststeht. Neu aufgenommen am 27.12.2026 | mittel |
+| Hintergrundpegel in Dialogpausen angleichen, damit das Rauschen an Schnitten nicht springt | Nicht implementiert | refresh.py | Neu aufgenommen am 27.12.2026 | mittel |
+| Tonbericht zum Weitergeben: was beim Auffrischen gefunden und behoben wurde | Nicht implementiert | refresh.py | Neu aufgenommen am 27.12.2026 | niedrig |
+| Echo und Doppelton entfernen, wenn eine Spur leicht versetzt doppelt läuft | Nicht implementiert | echoes.py | Der Dub Doctor findet solche Stellen schon. Neu aufgenommen am 27.12.2026 | mittel |
+| Störgeräusch-Vorlage: eine Stelle nur mit der Störung markieren, das Geräusch im ganzen Film mindern | Nicht implementiert | restore.py | Neu aufgenommen am 27.12.2026 | hoch |
+| Nachtmodus: zusätzliche Tonspur mit leiseren Knallern und verständlichen Stimmen | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | mittel |
+| Stimmen vom Rest trennen, Musik und Dialog einzeln regeln | Nicht implementiert | – | Braucht wohl ein KI-Modell auf dem eigenen Rechner, geladen nur mit Zustimmung. Neu aufgenommen am 27.12.2026 | mittel |
+| Gleichlauf einer einzelnen Tonspur prüfen, ohne zweite Fassung | Nicht implementiert | flutter.py | Heute braucht es die gemeinsame Musik beider Fassungen. Neu aufgenommen am 27.12.2026 | mittel |
+| Mehrere Filme über Nacht auffrischen, mit Übersicht am Morgen | Nicht implementiert | refresh.py | Neu aufgenommen am 27.12.2026 | mittel |
+| Tonhöhe einer einzelnen Spur prüfen (PAL-Beschleunigung) und auf Wunsch berichtigen | Nicht implementiert | – | Ohne Vergleich nur mit Vorsicht zu beurteilen. Neu aufgenommen am 27.12.2026 | mittel |
+| Knackser einzeln durchgehen: anhören, behalten oder entfernen | Nicht implementiert | soundfix.py | Damit kein gewollter Knall verschwindet. Neu aufgenommen am 27.12.2026 | mittel |
+| Auffrischen rückgängig machen | Nicht implementiert | refresh.py | Die bisherige Spur liegt in der Kopie schon dahinter. Neu aufgenommen am 27.12.2026 | niedrig |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

@@ -2149,6 +2149,7 @@ function drawDoctor(r) {
       ...r.parts.map((x, i) => { const o = drPrev.parts[i].points, n = x.points; return h("tr", {}, h("th", {}, x.name), h("td", { className: o > n ? "best" : "" }, o === null ? "–" : String(o)), h("td", { className: n > o ? "best" : "" }, n === null ? "–" : String(n))); }))) : "",
     r.can_repair ? h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: attempt(async () => { await post("repair"); await poll(); openMode("jobs"); }) }, "Beheben"),
       h("span", { className: "soft" }, "Richtet die Synchronspur neu am Originalton aus und füllt Aussetzer. Der Film bleibt, das Ergebnis liegt daneben.")) : "",
+    r.whistle ? whistleRow(r) : "",
     tour(r.items, t => get("doctor_clip", { t: Math.max(0, t), which: r.dub, n: 6 }), async (d, x) => { const m = await post("issue", { issue: d.id, title: d.title, ...x }); if (m.parts) Object.assign(r, { total: m.total, grade: m.grade, parts: m.parts }); return m; }, () => drawDoctor(r)) || "",
     drStrip(r, play),
     h("div", { className: "dr-body" }, box, r.items.length ? h("dl", { className: "diag" }, ...r.items.flatMap(d => [h("dt", {}, h("span", { className: "lv " + d.level.split(" ").pop() }, d.level), " ", d.title),
@@ -2180,6 +2181,38 @@ async function filmSubs(path) {
 $("fs-go").addEventListener("click", () => browse("file", "Fertigen Film wählen", conf.last_dir, filmSubs));
 $("fs-stop").addEventListener("click", attempt(() => post("side_stop")));
 $("fi-stop").addEventListener("click", attempt(() => post("side_stop")));
+
+// ---------------------------------------------------------------- Tonspur auffrischen, ohne Anpassen
+// Dieselbe Stelle vor und nach dem Auffrischen anhören. r: Ergebnis von refresh, path: die Quelle
+function freshEars(r, path) {
+  const at = h("input", { type: "range", min: 0, max: Math.max(1, r.dur - 12), value: r.dur / 3, step: 1, "aria-label": "Stelle im Film" }), ear = (label, p, track) => h("button", { type: "button", onclick: attempt(async () => { await play(await get("track_clip", { path: p, track, t: at.value })); }) }, label);
+  return h("div", {}, h("p", {}, r.text), h("label", { className: "wide" }, "Stelle zum Anhören ", at), h("div", { className: "row" }, r.was === null ? ear("Vorher", path, 0) : ear("Vorher", r.out, r.was), ear("Nachher", r.out, 0)));
+}
+// Knopf im Dub Doctor: nur den Pfeifton herausfiltern
+function whistleRow(r) {
+  const bar = h("progress", { max: 1, value: 0, hidden: true, "aria-label": "Fortschritt" }), said = h("div", { className: "soft", role: "status" }, "Schreibt eine Kopie ohne den Ton, Bild und alles andere bleiben."), b = h("button", { type: "button" }, "Pfeifton entfernen");
+  b.addEventListener("click", async () => {
+    b.disabled = true; bar.hidden = false; said.className = "soft";
+    try { said.replaceChildren(freshEars(await side("refresh", { path: r.path, track: r.dub, whistle: true }, bar, said), r.path)); } catch (e) { said.className = "error"; said.textContent = e.message; b.disabled = false; }
+    bar.hidden = true;
+  });
+  return h("div", { className: "row" }, b, bar, said);
+}
+let fresh = null;
+$("rf-stop").addEventListener("click", attempt(() => post("side_stop")));
+$("rf-file").addEventListener("click", () => browse("file", "Film oder Tondatei wählen", conf.last_dir, async p => {
+  fresh = await get("inspect", { path: p }); $("rf-error").textContent = ""; $("rf-result").replaceChildren();
+  $("rf-name").textContent = fresh.path.split(/[\\/]/).pop(); $("rf-tracks").hidden = fresh.audio.length < 2; $("rf-go").disabled = !fresh.audio.length;
+  $("rf-track").replaceChildren(...fresh.audio.map((a, i) => h("option", { value: a.rel }, a.text || `Spur ${i + 1}`)));
+}));
+$("rf-go").addEventListener("click", async () => {
+  $("rf-error").textContent = ""; $("rf-result").replaceChildren(); $("rf-text").textContent = "Startet …"; $("rf-go").disabled = true; $("rf-busy").hidden = $("rf-stop").hidden = false;
+  try {
+    const r = await side("refresh", { path: fresh.path, track: +$("rf-track").value || 0, noise: $("rf-noise").value, ...Object.fromEntries(["hum", "whistle", "clicks", "clip"].map(k => [k, $("rf-" + k).checked])) }, $("rf-bar"), $("rf-text"));
+    $("rf-result").replaceChildren(freshEars(r, fresh.path));
+  } catch (e) { $("rf-error").textContent = e.message; }
+  $("rf-go").disabled = false; $("rf-busy").hidden = $("rf-stop").hidden = true;
+});
 $("fi-go").addEventListener("click", () => browse("file", "Datei wählen", conf.last_dir, path => { checkFile(path); }));
 async function checkFile(path) {
   $("fi-error").textContent = ""; $("fi-result").replaceChildren(); $("fi-text").textContent = "Startet …";
@@ -3357,6 +3390,7 @@ const HELP = [
     ["Untertitel laufen zu früh oder zu spät. Was hilft?", "Unter „Prüfen“, „Untertitel anpassen“.", "compare", "su-add", "untertitel srt versatz"],
     ["Ein Film bleibt im Player hängen. Lässt er sich reparieren?", "Unter „Prüfen“, „Datei reparieren“.", "compare", "fi-go", "hängt stockt reparieren mkv kaputt"],
     ["Wie bekomme ich Untertitel für Szenen, die im Original laufen?", "Beim fertigen Film unter „Verbessern“, „Untertitel für Szenen im Original“. Vor dem Start geht es unter „Sprache und Untertitel“.", "jobs", "past", "untertitel forced übersetzen automatisch lücken englisch"],
+    ["Im Film brummt, pfeift oder knackt es. Kann ich nur den Ton verbessern?", "Ja, unter „Prüfen“, „Tonspur auffrischen“. Ein zweiter Film ist dafür nicht nötig, das Original bleibt unverändert.", "compare", "rf-file", "brummen pfeifen pfeifton knacken knackser rauschen störgeräusch ton verbessern entfernen"],
     ["Wie bekomme ich Untertitel für die Originalstellen in meinem eigenen Dub?", "Unter „Prüfen“, „Untertitel für Originalstellen“ den fertigen Film wählen. Dub und Originalton müssen in derselben Datei liegen.", "compare", "fs-go", "forced untertitel eigener dub manuell automatisch"],
     ["Wie nehme ich meine eigenen Untertitel mit?", "Unter „Neuer Film“, „Sprache und Untertitel“ auf „Datei hinzufügen“. Es dürfen mehrere sein, jede mit Sprache und Art. Sie werden mit dem Ton angepasst.", "adapt", "adj-add", "srt ass sup idx sub extern mehrere forced sdh"],
     ["Wie bringe ich mehrere Sprachen in einen Film?", "Unter „Neuer Film“, „Sprache und Untertitel“ bei „Danach noch eine Sprache in denselben Film“ die nächste Tonquelle wählen.", "adapt", "then-add", "mehrsprachig sprachen französisch dual multi audio"],

@@ -97,6 +97,7 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `POST surround` | 5.1-Spur zu einem fertigen Film (`id`). Ergebnis über `GET side` |
 | `GET sentences?at=&odd=&text=` | Satzliste der offenen Kontrolle |
 | `POST gapsubs` | Untertitel für Stellen im Original (`id`). Ergebnis über `GET side`, `look` enthält jede Zeile mit Zeit, Text und Original |
+| `POST refresh` | Eine Tonspur ohne Anpassen verbessern (`path`, `track`, `hum`, `whistle`, `clicks`, `clip`, `noise` leer, `light` oder `strong`). Ergebnis über `GET side` |
 | `GET gapsubs_look`, `POST gapsubs_save` | Diese Untertitel durchsehen (`id` oder `path`) und verbessert speichern (dazu `out` und `cues` mit `a`, `b`, `text`) |
 | `POST long` | Lange Fassung zu einem fertigen Film (`id`, `sure`: nur bildgenau verortete Szenen, `what`: short oder mend für kurze Fassung und Bild ausbessern). Ergebnis über `GET side` |
 | `POST cuts` | Schnittbericht zu einem fertigen Film (`id`, `texts`) |

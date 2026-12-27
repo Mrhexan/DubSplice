@@ -53,6 +53,7 @@ RULES = [
     (r"Der mittlere Kanal ist fast leer", "The center channel is almost empty"),
     (r"Beim Mischen auf Stereo geht Ton verloren", "Audio is lost when downmixing to stereo"),
     (r"Netzbrummen bei (\d+) Hz", "Mains hum at {0} Hz"),
+    (r"Dauernder Pfeifton bei ([\d,]+) kHz", "Constant whistling tone at {0} kHz"),
     (r"Stark komprimiert \((\d+) kbit/s\)", "Low bit rate ({0} kbit/s)"),
     (r"Kaum Unterschied zwischen laut und leise", "Hardly any dynamic range"),
     # Bild

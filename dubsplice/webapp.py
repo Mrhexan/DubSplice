@@ -28,7 +28,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -956,6 +956,20 @@ class Queue:
                 raise D.DvdError(str(x)) from None
         self._side_start("Untertitel", run)
 
+    def refresh_start(self, q):
+        """Eine Tonspur auffrischen, ohne Anpassen. Ergebnis mit Hörprobe: neue Spur gegen bisherige"""
+        f = inspect(q.get("path"))
+        want = {k for k in RSH.KINDS if q.get(k)}
+        level = q.get("noise") if q.get("noise") in ("light", "strong") else ""
+
+        def run(P):
+            try:
+                r = RSH.build(f["path"], int(_number(q.get("track") or 0, 0, 99)), want, level, say=P)
+                return dict(text=RSH.text(r), out=r["out"], was=r["was"], dur=f["duration"])
+            except ValueError as x:
+                raise D.DvdError(str(x)) from None
+        self._side_start("Tonspur auffrischen", run)
+
     def film_subs_start(self, q):
         """Untertitel für Stellen im Original, zu irgendeinem fertigen Film mit beiden Tonspuren"""
         p = inspect(q.get("path"))["path"]
@@ -1046,7 +1060,7 @@ class Queue:
             r["changes"] = IS.changes(p, r["items"], r["total"])
             r = dict(DO.without(r, _wrong(p, r["items"])), changes=r["changes"])
             plan = RF.project_of(p)              # gibt es den Schnittplan noch? Dann führt jeder Befund in den Editor
-            return dict({k: r[k] for k in ("path", "changes", "name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes", "tracks", "dub", "own")}, project=plan[0] if plan else None, start=float(plan[1]) if plan else 0.0, can_repair=bool(r["orig"] is not None and RP.fixable(r["items"])), can_fill=bool(r["orig"] is not None and RF.project_of(p)),
+            return dict({k: r[k] for k in ("path", "changes", "name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes", "tracks", "dub", "own")}, project=plan[0] if plan else None, start=float(plan[1]) if plan else 0.0, whistle=any(x["title"].startswith("Dauernder Pfeifton") for x in r["items"]), can_repair=bool(r["orig"] is not None and RP.fixable(r["items"])), can_fill=bool(r["orig"] is not None and RF.project_of(p)),
                         items=[dict(level=DG.NAMES[x["level"]], title=x["title"], cause=x["cause"], advice=x["advice"], places=x["places"], **{k: x[k] for k in ("id", "state", "note")}) for x in IS.annotate(p, r["items"])])
         self._side_start("Dub Doctor", run)
 
@@ -3912,6 +3926,7 @@ ROUTES = {
     ("POST", "surround"): lambda s, q: s.queue.surround_start(q),
     ("POST", "gapsubs"): lambda s, q: s.queue.gapsubs_start(q),
     ("POST", "film_subs"): lambda s, q: s.queue.film_subs_start(q),
+    ("POST", "refresh"): lambda s, q: s.queue.refresh_start(q),
     ("POST", "recut"): lambda s, q: s.queue.recut_start(q),
     ("GET", "history_times"): lambda s, q: _times(q),
     ("GET", "gapsubs_look"): lambda s, q: _gap_look({k: q.get(k) for k in ("id", "path")}),

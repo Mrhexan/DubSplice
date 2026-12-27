@@ -110,7 +110,7 @@ def recuts(least=0.08):
 
 
 HABITS = (("deutlich dumpfer", "Dumpfen Ton aufhellen"), ("Lautstärke", "Eingefügte Stellen in der Lautstärke angleichen"), ("Aussetzer", "Zweite Fassung dazunehmen"), ("übersteuert", "Übersteuerung mindern"),
-          ("Rausch", "Alten Ton auffrischen: Vorsichtig"), ("rumm", "Netzbrummen entfernen"), ("mitten in einem Satz", "Übergänge in Sprechpausen legen"), ("Tempo", "Schwankt das Tempo?"))
+          ("Rausch", "Alten Ton auffrischen: Vorsichtig"), ("rumm", "Brummen und Pfeifton entfernen"), ("mitten in einem Satz", "Übergänge in Sprechpausen legen"), ("Tempo", "Schwankt das Tempo?"))
 
 
 def patterns(least=3):

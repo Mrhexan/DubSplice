@@ -1,5 +1,23 @@
 [
  {
+  "time": 1798393167,
+  "de": [
+   "Tonspur auffrischen: Brummen, Pfeifton, Knackser und Rauschen lassen sich jetzt in jedem Film mindern, ganz ohne Anpassen. Unter „Prüfen“, mit Vorher und Nachher.",
+   "Dauernde Pfeiftöne erkennt DubSplice jetzt von selbst und filtert sie schmal heraus.",
+   "Dub Doctor: nennt dauernde Pfeiftöne samt Herkunft, etwa PAL oder NTSC, und entfernt sie auf Knopfdruck."
+  ],
+  "en": [
+   "Refresh an audio track: hum, whistling, clicks and hiss can now be reduced in any film, without fitting a dub. Under “Check”, with before and after.",
+   "DubSplice now recognises constant whistling tones by itself and filters them out narrowly.",
+   "Dub Doctor: names constant whistling tones and where they come from, such as PAL or NTSC, and removes them at the push of a button."
+  ],
+  "in": [
+   "sound",
+   "sound",
+   "sound"
+  ]
+ },
+ {
   "time": 1798392788,
   "de": [
    "Aufräumen: Ein Balken zeigt, wofür der Platz draufgeht: fertige Filme, Quellen, Überholtes und was sich jederzeit neu erzeugen lässt."

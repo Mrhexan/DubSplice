@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from . import analysis as A, control as CT, diagnose as DG, dubs as DU, echoes as EC, ff, losses as LS, output as OP, picture as PIC, pitch as PT, projectfile as PF, quality as QL, scenes as SC, subcheck as SK, trackrules as TRR, translate as TR, video as VID, pagestyle as PS
+from . import analysis as A, control as CT, diagnose as DG, dubs as DU, echoes as EC, ff, losses as LS, output as OP, picture as PIC, pitch as PT, projectfile as PF, quality as QL, scenes as SC, subcheck as SK, trackrules as TRR, translate as TR, video as VID, pagestyle as PS, soundfix as SX
 from .ff import fmt_time
 
 SR, FINE = 8000, 24000
@@ -499,6 +499,7 @@ def _judge(side, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX,
     talk_ = side.submit(DU.language_map, D, pD) if pO is not None and pD is not None and code_ else None
     both_ = side.submit(CT.same_voices, D, O, pO) if pO is not None and pD is not None else None
     twice_ = side.submit(EC.find, D, O, pD) if pD is not None else None
+    tones_ = side.submit(lambda: SX.whistles(SX._pieces(path, dub, info["duration"] or 0.0), 48000))
 
     P(0.36, "Klang wird Stelle für Stelle gemessen")
     with ThreadPoolExecutor(2) as ex:
@@ -531,6 +532,12 @@ def _judge(side, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX,
         if tint:
             add(DG.LISTEN, "Übergänge", min(20, 6 * len(tint)), n_(len(tint), "Einmal ändert", "{} Mal ändert") + " sich der Klang der neuen Spur dauerhaft", "Ab dort klingt sie heller oder dumpfer als vorher, das Original aber nicht. So klingt es, wenn "
                 "eine andere Aufnahme beginnt.", "Anhören. DubSplice gleicht den Klang eingesetzter Stücke an.", [(t, t) for t, _ in tint])
+
+    # --- Pfeifton: ein schmaler Ton über den ganzen Film. Viele hören ihn nicht, deshalb kostet er keine Punkte
+    tones = tones_.result()
+    if tones:
+        add(DG.INFO, "Klang", 0, f"Dauernder Pfeifton bei {tones[0][0] / 1000:.1f} kHz".replace(".", ","), SX.origin(tones[0][0]) or "Er steht den ganzen Film über, an lauten wie an leisen Stellen.",
+            "„Pfeifton entfernen“ schreibt eine Kopie ohne ihn. So hohe Töne hören vor allem jüngere Leute.")
 
     # --- Knackser: nur, wenn es viel mehr sind als im Original
     near = np.array([t for t, _ in cO])

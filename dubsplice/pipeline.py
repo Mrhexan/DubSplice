@@ -783,7 +783,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         for ti, (dx, *_) in enumerate(tracks):
             pre_ = () if dx["rel"] in clean_ else tuple([TS_FIX] if job._de_ts else ff.gap_filter(job.de_path, dx["rel"]))
             T.update(0.0, "Fehler der Tonspur werden gemessen")
-            flt, told = SX.plan(job.de_path, dx["rel"], dx, fixes, pre_)
+            flt, told = SX.plan(job.de_path, dx["rel"], dx, fixes | ({"whistle"} if "hum" in fixes else set()), pre_)
             if flt:
                 o_ = os.path.join(tmp, f"berichtigt_{ti}.flac")
                 SX.apply(job.de_path, dx["rel"], dx, flt, o_, pre_, lambda f: T.update(0.0, f"Fehler der Tonspur werden berichtigt ({f * 100:.0f} %)"))

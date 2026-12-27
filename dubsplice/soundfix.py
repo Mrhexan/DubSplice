@@ -3,6 +3,7 @@
 Jede wird erst gemessen und nur angewendet, wenn sich der Fehler deutlich zeigt. Alles andere bleibt unberührt: Wer nur ein Brummen hat, muss dafür nicht
 die ganze Spur entrauschen. Keine der Korrekturen verschiebt den Ton."""
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
@@ -68,6 +69,61 @@ def hum(x, sr=LOW):
     return best
 
 
+WHISTLE = 800, 19000     # Hz: darunter ist es Brummen, darüber hört es niemand
+FAINT = -84.0            # dB: leiser hört ihn niemand
+PIECES, LONG = 24, 15.0  # so viele Ausschnitte, quer über den Film, von so vielen Sekunden
+
+
+def whistles(pieces, sr):
+    """Dauernde Pfeiftöne: [(Frequenz, dB über der Umgebung, Schwankung in Hz)]. Musik und Stimmen halten keinen Ton über den ganzen Film: Er muss in neun von
+    zehn Sekunden als schmale Spitze stehen, laut wie leise."""
+    rows = [x[:len(x) // sr * sr].reshape(-1, sr) for x in pieces if len(x) >= sr]
+    if not rows or sum(map(len, rows)) < 60:
+        return []
+    F = np.concatenate([np.abs(np.fft.rfft(r * np.hanning(sr), axis=1)).astype(np.float32) ** 2 for r in rows])
+    F = F[F.sum(1) > 1e-7 * sr]                 # digitale Stille zählt nicht
+    if len(F) < 60:
+        return []
+    q, hi = 10 * np.log10(F + 1e-12), min(WHISTLE[1], sr // 2 - 200)
+    out = []
+    m = np.median(q, axis=0)
+    for i in range(WHISTLE[0], hi):
+        if m[i] < m[i - 6:i + 7].max() or m[i] - np.median(np.concatenate([m[i - 60:i - 12], m[i + 13:i + 61]])) < 12:
+            continue
+        w = int(max(4, 0.002 * i))              # Bänder laufen nicht genau, der Ton wandert mit
+        near = q[:, i - w:i + w + 1]
+        around = np.median(np.concatenate([q[:, i - 60:i - w - 6], q[:, i + w + 7:i + 61]], 1), 1)
+        stands = near.max(1) - around
+        s = float(near.argmax(1).std())         # wandert die Spitze stark, sind es Reste der Tonkomprimierung und kein Ton
+        if (stands > 9).mean() >= 0.9 and s <= 8 and m[i] - 20 * np.log10(sr / 4) > FAINT:
+            out.append((float(i), float(np.median(stands)), s))
+    return sorted(out, key=lambda x: -x[1])[:4]
+
+
+LINE = ((15625.0, "PAL"), (15734.3, "NTSC"))          # Hz: so schnell zeichnet ein Röhrenfernseher seine Zeilen, das pfeift und gerät ins Mikrofon oder aufs Band
+FILM = 25 * 1001 / 24000
+
+
+def origin(f):
+    """Woher ein Pfeifton stammt, als Satz. Lief der Ton seither schneller oder langsamer, verrät er auch das. None, wenn er zu keiner Fernsehnorm passt"""
+    for hz, norm in LINE:
+        for k, how in ((1.0, ""), (1 / FILM, ", seither verlangsamt von 25 auf 23,976 Bilder"), (FILM, ", seither beschleunigt von 23,976 auf 25 Bilder")):
+            if abs(f - hz * k) <= 30 and all(abs(f - hz * k) <= abs(f - h * k) for h, _ in LINE):
+                return f"Das ist der Zeilenton alter Fernsehtechnik: Die Aufnahme lief über {norm}{how}."
+    return None
+
+
+def _pieces(path, rel, dur, pre=(), sr=48000):
+    p, r = ff.cached_audio(path, rel)
+
+    def one(t):
+        x = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{t:.2f}", "-t", f"{LONG:.1f}", "-i", p, "-map", f"0:a:{r}", "-vn", "-sn", "-dn", *(["-af", ",".join(pre)] if pre else []), "-ac", "1", "-ar", str(sr), "-f", "f32le", "pipe:1"],
+                           capture_output=True, check=False, **ff._POPEN_KW).stdout
+        return np.frombuffer(x[:len(x) // 4 * 4], np.float32)
+    with ThreadPoolExecutor(4) as ex:
+        return list(ex.map(one, [dur * (k + 0.5) / PIECES for k in range(PIECES)] if dur > PIECES * LONG else np.arange(0, max(1, dur - 1), LONG)))
+
+
 def balance(x, sr=8000):
     """Um wie viel dB ist links lauter als rechts? Gemessen, wo beide Seiten dasselbe spielen (Dialog in der Mitte). None, wenn es keine klare Schieflage gibt"""
     n = sr
@@ -99,6 +155,13 @@ def plan(path, rel, info, want, pre=()):
             told.append(f"Netzbrummen bei {got[0][0]:.1f} Hz und {len(got) - 1} Vielfachen entfernt".replace(".", ","))
         else:
             told.append("kein Netzbrummen gefunden")
+    if "whistle" in want:
+        got = whistles(_pieces(path, rel, info.get("duration") or 0.0), 48000)
+        if got:
+            out += [f"bandreject=f={f:.1f}:width_type=h:w={max(12.0, 0.003 * f, 5 * s):.1f}" for f, _, s in got]
+            told.append("Pfeifton bei " + " und ".join(f"{f / 1000:.2f} kHz".replace(".", ",") for f, *_ in got) + " entfernt")
+        else:
+            told.append("kein dauernder Pfeifton gefunden")
     if "balance" in want:
         d = balance(_mono(path, rel, 8000, pre, 2)) if info["channels"] == 2 else None
         if d is not None:
