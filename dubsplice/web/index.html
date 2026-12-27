@@ -465,6 +465,12 @@
       <div id="su-busy" role="status" hidden><p id="su-text"></p><progress id="su-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="su-stop" hidden>Abbrechen</button></div>
       <div id="su-result"></div>
     </section>
+    <section class="place" id="p-forced" data-group="Dateien" aria-labelledby="h-p-forced"><header><h2 id="h-p-forced">Untertitel für Originalstellen</h2><p class="soft">Läuft in deinem Dub stellenweise noch der Originalton? DubSplice findet diese Stellen, schreibt mit, was dort gesagt wird, und übersetzt es.</p></header>
+      <div class="set"><div><h3>Film</h3><p class="soft">Dub und Originalton liegen in derselben Datei. Womit der Dub gemacht wurde, ist egal.</p></div><div><button type="button" class="primary" id="fs-go">Film wählen und erstellen</button></div></div>
+      <p id="fs-error" class="error" role="alert"></p>
+      <div id="fs-busy" role="status" hidden><p id="fs-text"></p><progress id="fs-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="fs-stop" hidden>Abbrechen</button></div>
+      <p id="fs-result" role="status"></p>
+    </section>
     <section class="place" id="pr-file" data-group="Dateien" aria-labelledby="h-pr-file"><header><h2 id="h-pr-file">Datei reparieren</h2><p class="soft">Bleibt ein Film im Player hängen? DubSplice prüft Verzahnung, Zeitstempel und Coverbilder einer MKV.</p></header>
       <div class="set"><div><h3>Datei</h3><p class="soft">Sie wird nur gelesen.</p></div><div><button type="button" class="primary" id="fi-go">Datei wählen und prüfen</button></div></div>
       <div class="set"><div><h3>Bei Fehlern gleich reparieren</h3><p class="soft">Eine reparierte Kopie liegt daneben, Bild und Ton werden nur kopiert.</p></div><div><label class="switch only"><input type="checkbox" id="fi-repair" checked aria-label="Bei Fehlern gleich reparieren"></label></div></div>

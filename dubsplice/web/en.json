@@ -4012,5 +4012,19 @@
 "Bei der gewählten: {}.": "The chosen one: {}.",
 "Tonspur {} derselben Datei klingt besser: {} statt {} von 100.{}": "Audio track {} of the same file sounds better: {} instead of {} out of 100.{}",
 "Quelle von: {}. Die ausgelesene Datei ist nicht mehr da.": "Source of: {}. The extracted file is no longer there.",
-"Zu diesem Film gibt es schon einen fertigen im Ordner „{}“. Vermutlich ist das seine Quelle.": "There is already a finished film in the folder “{}”. This is probably its source."
+"Zu diesem Film gibt es schon einen fertigen im Ordner „{}“. Vermutlich ist das seine Quelle.": "There is already a finished film in the folder “{}”. This is probably its source.",
+"Untertitel für Originalstellen": "Subtitles for original passages",
+"Läuft in deinem Dub stellenweise noch der Originalton? DubSplice findet diese Stellen, schreibt mit, was dort gesagt wird, und übersetzt es.": "Does your dub still contain original audio in places? DubSplice finds these passages, transcribes what is said there and translates it.",
+"Dub und Originalton liegen in derselben Datei. Womit der Dub gemacht wurde, ist egal.": "Dub and original audio are in the same file. It does not matter how the dub was made.",
+"Film wählen und erstellen": "Choose a film and create",
+"Untertitel dafür erstellen": "Create subtitles for these",
+"Wie bekomme ich Untertitel für die Originalstellen in meinem eigenen Dub?": "How do I get subtitles for the original passages in my own dub?",
+"Unter „Prüfen“, „Untertitel für Originalstellen“ den fertigen Film wählen. Dub und Originalton müssen in derselben Datei liegen.": "Under “Check”, “Subtitles for original passages”, choose the finished film. Dub and original audio must be in the same file.",
+"forced untertitel eigener dub manuell automatisch": "forced subtitles own dub manual automatic",
+"Dafür braucht die Datei neben der Synchronspur auch den Originalton.": "For this the file needs the original audio next to the dub.",
+"Beide Tonspuren haben dieselbe Sprache eingetragen. Bitte die Sprachen der Spuren berichtigen.": "Both audio tracks have the same language set. Please correct the languages of the tracks.",
+"Stellen im Original werden gesucht": "Looking for passages in the original",
+"Dafür braucht DubSplice die Spracherkennung. Sie lässt sich unter „Einstellungen“ laden.": "DubSplice needs speech recognition for this. You can load it under “Settings”.",
+"Keine Stelle gefunden, an der in der Synchronspur der Originalton mit Stimmen läuft. Untertitel braucht dieser Film nicht.": "No passage found where the dub contains original audio with voices. This film needs no subtitles.",
+"{} Schnitt(e) in eine Sprechpause verlegt, damit kein Wort doppelt oder halb zu hören ist.": "{} cut(s) moved into a pause so that no word is heard twice or cut in half."
 }

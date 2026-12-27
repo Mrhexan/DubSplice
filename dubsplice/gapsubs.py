@@ -41,8 +41,44 @@ def build(project, lang=None, deepl_key="", say=lambda f, t="": None, log=lambda
     if not where:
         raise ValueError("Der Film läuft überall in der neuen Sprache, Untertitel braucht er nicht.")
     info = ff.probe(film)
+    return _make(film, info, where, lang, ref, next((a for a in info["audio"][1:] if TR.lang_from_tag(a["lang"]) == ref), None), deepl_key, say, log)
+
+
+def from_film(film, lang=None, deepl_key="", say=lambda f, t="": None, log=lambda m: None):
+    """Dasselbe für jeden fertigen Film mit Synchronspur und Originalton in einer Datei, auch wenn er von Hand oder mit einem anderen Programm entstand:
+    Wo in der Synchronspur der Originalton mitsamt Stimmen läuft, wird gemessen."""
+    from . import control as CT, doctor as DO
+    info = ff.probe(film)
+    try:
+        dub, orig = DO.tracks(info)
+    except DO.DoctorError as e:
+        raise ValueError(str(e)) from None
+    if orig is None:
+        raise ValueError("Dafür braucht die Datei neben der Synchronspur auch den Originalton.")
+    a, b = info["audio"][dub], info["audio"][orig]
+    lang, ref = lang or TR.lang_from_tag(a["lang"]) or "de", TR.lang_from_tag(b["lang"]) or "en"
+    if lang == ref:
+        raise ValueError("Beide Tonspuren haben dieselbe Sprache eingetragen. Bitte die Sprachen der Spuren berichtigen.")
+    say(0.02, "Beide Tonspuren werden gelesen")
+    D, O = (ff.read_all_mono(film, k, CT.TK.SR) for k in (dub, orig))
+    say(0.2, "Stellen im Original werden gesucht")
+    voice = CT.voice(O)
+    if voice is None:
+        raise ValueError("Dafür braucht DubSplice die Spracherkennung. Sie lässt sich unter „Einstellungen“ laden.")
+    where = []
+    for u, w in CT.same_voices(D, O, voice):
+        if where and u - where[-1][1] < 0.3:
+            where[-1][1] = max(w, where[-1][1])
+        elif w - u >= LEAST:
+            where.append([u, w])
+    if not where:
+        raise ValueError("Keine Stelle gefunden, an der in der Synchronspur der Originalton mit Stimmen läuft. Untertitel braucht dieser Film nicht.")
+    return _make(film, info, where, lang, ref, b, deepl_key, lambda f, t="": say(0.3 + 0.7 * f, t), log)
+
+
+def _make(film, info, where, lang, ref, orig, deepl_key, say, log):
+    """Untertitel für die Stellen where schreiben"""
     code = lambda x: TR.lang_from_tag(x["lang"])
-    orig = next((a for a in info["audio"][1:] if code(a) == ref), None)
     lead = (info["audio"][0]["start_time"] if info["audio"] else 0.0) - info["start_time"]          # Beginn des Tons in der Datei
     cues, source, frm = None, "", ref
     with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
@@ -67,7 +103,7 @@ def build(project, lang=None, deepl_key="", say=lambda f, t="": None, log=lambda
         say(0.82, "Untertitel werden übersetzt")
         done, service = TR.translate([t.replace("\n", " ") for *_, t in cues], lang, deepl_key, log, lambda t: say(0.85, t), source=frm)
         cues = [(a, b, _wrap(t)) for (a, b, _), t in zip(cues, done)]
-    out = f"{film[:-4]}.{lang}.forced.srt"
+    out = f"{os.path.splitext(film)[0]}.{lang}.forced.srt"
     O.write_srt([(a + lead, b + lead, t) for a, b, t in cues], out)
     say(1.0, "Fertig")
     return dict(out=out, lines=len(cues), spans=len(where), secs=sum(b - a for a, b in where), source=source, service=service)

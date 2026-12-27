@@ -272,22 +272,43 @@ def _hard(L, R):
             and not any(s.get(k) for s in (L, R) for k in ("room", "keep_short", "glitch", "alt", "err")))
 
 
-def whole_words(segs, pG, most):
-    """Kleine Sprünge (bis most Sekunden) mitten im Wort in die nächste Sprechpause legen. Bis dahin liegt der Ton höchstens um den
-    Sprung daneben, das fällt weniger auf als ein zerteiltes Wort. Rückgabe: Zahl der verlegten Schnitte."""
-    n = 0
+def _spoken_between(P, u, v):
+    """Sekunden Sprache zwischen zwei Zeiten der anzupassenden Fassung. P: aufsummierte Sprache je Messwert"""
+    i, j = (min(max(int(round(x * HZ)), 0), len(P) - 1) for x in (min(u, v), max(u, v)))
+    return (P[j] - P[i]) / HZ
+
+
+JUMP = 1.5              # s: bis zu diesem Sprung wird der Schnitt verlegt. Größere sind Szenen, die ein eigenes Bild haben
+
+
+def jump_cost(L, R, t, P, at):
+    """Was hört man vom Schnitt bei t? Springt der Ton zurück, läuft das Stück dazwischen zweimal, springt er vor, fehlt es: Beides stört nur, wenn dort
+    gesprochen wird. at: wo der Schnitt nach dem Plan liegt. Bis dahin ist der Ton um den Sprung versetzt, auch das zählt, wenn jemand spricht"""
+    q = L["d"] - R["d"]
+    d = R["d"] if t < at else L["d"]
+    edge = 0.06                                       # am Schnitt selbst soll niemand mitten im Laut sein
+    return (_spoken_between(P, t + R["d"], t + L["d"]) + 0.5 * min(1.0, abs(q)) * _spoken_between(P, t + d, at + d)
+            + 0.5 * (_spoken_between(P, t + L["d"] - edge, t + L["d"] + edge) + _spoken_between(P, t + R["d"] - edge, t + R["d"] + edge)) + 0.01 * abs(t - at))
+
+
+def whole_words(segs, pG, most=JUMP):
+    """Schnitte mit einem Sprung bis most Sekunden dorthin legen, wo im übersprungenen oder wiederholten Stück niemand spricht. Sonst hört man ein Wort
+    doppelt oder halb. Rückgabe: Zahl der verlegten Schnitte."""
+    n, P = 0, np.concatenate([[0.0], np.cumsum(np.asarray(pG) > .5)])
     for L, R in zip(segs, segs[1:]):
         t = L["b"]
-        if not _hard(L, R) or abs(R["d"] - L["d"]) > most or L.get("check") or R.get("check") \
-                or not (_through(pG, t + L["d"]) or _through(pG, t + R["d"])):
+        if not _hard(L, R) or abs(R["d"] - L["d"]) > most or L.get("check") or R.get("check"):
             continue
-        quiet = lambda x: all(0 <= int(round((x + s["d"]) * HZ)) - 2 and (pG[int(round((x + s["d"]) * HZ)) - 2:int(round((x + s["d"]) * HZ)) + 3] < .35).all()
-                              for s in (L, R))
-        steps = np.arange(1, int(SHIFT * HZ) + 1) / HZ
-        to = next((x for k in steps for x in (t + k, t - k) if L["a"] + 0.5 < x < R["b"] - 0.5 and quiet(x)), None)
-        if to is None:
+        now = jump_cost(L, R, t, P, t)
+        if now < 0.09:
             continue
-        ff.dbg(f"[Wort] Schnitt bei {fmt_time(t)} um {to - t:+.2f} s in eine Sprechpause verlegt (Sprung {R['d'] - L['d']:+.3f} s)")
+        ts = [t + k / HZ for k in range(-int(SHIFT * HZ), int(SHIFT * HZ) + 1) if L["a"] + 0.5 < t + k / HZ < R["b"] - 0.5]
+        if not ts:
+            continue
+        cost, to = min((jump_cost(L, R, x, P, t), abs(x - t), x) for x in ts)[::2]
+        if cost > now - 0.08:
+            continue
+        ff.dbg(f"[Wort] Schnitt bei {fmt_time(t)} um {to - t:+.2f} s verlegt, damit nichts doppelt oder halb zu hören ist (Sprung {R['d'] - L['d']:+.3f} s, {now:.2f} auf {cost:.2f})")
         L["b"] = R["a"] = float(to)
         n += 1
     return n

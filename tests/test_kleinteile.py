@@ -324,6 +324,19 @@ class Saetze(Fall):
         en = [dict(src="de", a=0.0, b=11.5, d=0.0), dict(src="en", a=11.5, b=30.0)]
         self.assertEqual(CT.chopped(en, p), [11.5])
 
+    def test_kein_wort_doppelt(self):
+        """An beiden Schnittkanten ist es still, dazwischen liegt aber ein ganzes kurzes Wort: Es liefe zweimal oder gar nicht"""
+        p = self.voice(self.sound([(5, 9), (11.0, 11.3), (13, 20)]))
+        said = lambda s: float((p[int((s[0]["b"] + min(s[0]["d"], s[1]["d"])) * CT.HZ):int((s[0]["b"] + max(s[0]["d"], s[1]["d"])) * CT.HZ)] > .5).sum() / CT.HZ)
+        for d0, d1, t in ((0.0, -0.5, 11.4), (0.0, 0.5, 10.9)):            # zurück: doppelt, vor: verschluckt
+            s = [dict(src="de", a=0.0, b=t, d=d0), dict(src="de", a=t, b=60.0, d=d1)]
+            self.assertEqual(CT.chopped(s, p), [])                          # die alte Prüfung sieht nichts
+            self.assertGreater(said(s), 0.2)
+            self.assertEqual(CT.whole_words(s, p), 1)
+            self.assertEqual(said(s), 0.0)
+            self.assertLess(abs(s[0]["b"] - t), 1.0)
+            self.assertEqual(CT.whole_words(s, p), 0)                       # ein zweites Mal ändert nichts
+
 
 class Luecken(Fall):
     """Eine Szene von 20 s fehlt; ihr Ton kommt in der anderen Fassung noch einmal vor."""

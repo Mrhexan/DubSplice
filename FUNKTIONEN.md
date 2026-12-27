@@ -32,7 +32,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Sucht fehlende Stellen erst gezielt nach, dann in weiteren Fassungen, und nimmt erst zuletzt den Originalton. Stille nur, wo die Referenz selbst still ist
 - Füllt Aussetzer der Aufnahme, möglichst aus einer anderen Fassung
 - **Mehrere Synchronfassungen:** Auf Wunsch kommt für jede Szene die am besten klingende
-- Legt Übergänge in Sprechpausen und meldet Schnitte, an denen ein Wort zerteilt bleibt
+- Legt Übergänge in Sprechpausen, sodass kein Wort doppelt oder halb zu hören ist, und meldet Schnitte, an denen ein Wort zerteilt bleibt
 - Gleicht eingefügte Stellen in Lautstärke, Klangfarbe und Rauschen an ihre Umgebung an
 - Erkennt Quellen, in denen Bild und Ton um Sekunden auseinanderlaufen, und richtet sich dort nach dem Ton
 - **Erkennt den Film** an Dateiname, Ordner oder Titel in der Datei, auch mit Zusätzen und ohne IMDb-Nummer, und zeigt Cover, Laufzeit und Links
@@ -124,6 +124,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 ## Untertitel
 
 - Für Stellen, die im Original laufen, auch nachträglich, auf Wunsch übersetzt, offline oder mit DeepL (`--gap-subs`)
+- Für jeden fertigen Dub, auch von Hand gemacht: findet die Stellen mit Originalton und schreibt dafür übersetzte Untertitel (`--gap-subs FILM`)
 - Aus der Synchronspur mitschreiben
 - Untertitel und Kapitel der anzupassenden Fassung auf die neue Länge übertragen
 - **Beliebig viele eigene Untertitel** zugleich mit anpassen: komplett, Forced oder SDH, in mehreren Sprachen, als SRT, ASS, VTT, SUP oder IDX mit SUB (`--adj-subs-file`, mehrfach)

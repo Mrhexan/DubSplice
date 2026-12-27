@@ -204,6 +204,16 @@ class LangeFassung(Fall):
         with open(r["out"], encoding="utf-8") as f:
             self.assertIn("Übersetzt 9", f.read())
         self.assertIn("3 Untertitel für 1 Stelle", GS.told(r))
+        # Dasselbe ohne Projektdatei, für einen von Hand gemachten Dub: Die Stellen werden gemessen
+        from dubsplice import control as CT
+        fertig = p.replace(".dubsplice.json", ".mkv")
+        os.remove(r["out"])
+        with mock.patch.object(CT, "voice", return_value=np.ones(10)), mock.patch.object(GS.TR, "translate", side_effect=lambda x, *a, **k: ([y.replace("Line", "Übersetzt") for y in x], "Probe")):
+            with mock.patch.object(CT, "same_voices", return_value=[tuple(x) for x in GS.spans(segs)]):
+                q = GS.from_film(fertig)
+            self.assertEqual((q["out"], q["lines"], q["spans"]), (r["out"], r["lines"], r["spans"]))
+            with mock.patch.object(CT, "same_voices", return_value=[]), self.assertRaisesRegex(ValueError, "Keine Stelle"):
+                GS.from_film(fertig)
         project(segs[:1])
         with self.assertRaisesRegex(ValueError, "Untertitel braucht er nicht"):
             GS.build(p)

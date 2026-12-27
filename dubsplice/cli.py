@@ -1038,7 +1038,8 @@ def straighten(argv):
 
 
 def gap_subs(argv):
-    """dubsplice --gap-subs PROJEKT.dubsplice.json [de] – Untertitel für die Stellen, die im fertigen Film im Original laufen, als eigene Datei daneben.
+    """dubsplice --gap-subs PROJEKT.dubsplice.json | FILM.mkv [de] – Untertitel für die Stellen, die im fertigen Film im Original laufen, als eigene Datei daneben.
+    Ein Film genügt, wenn Synchronspur und Originalton darin liegen, auch wenn er nicht mit DubSplice entstand.
     Mit der Umgebungsvariable DEEPL_KEY übersetzt DeepL, sonst der eigene Rechner."""
     from . import gapsubs as GS
     if len(argv) not in (1, 2) or not os.path.isfile(argv[0]):
@@ -1051,7 +1052,7 @@ def gap_subs(argv):
             last[0] = t
             print(f"[{f * 100:3.0f}%] {t}", flush=True)
     try:
-        r = GS.build(argv[0], argv[1] if len(argv) > 1 else None, os.environ.get("DEEPL_KEY", ""), say, print)
+        r = (GS.build if argv[0].endswith(".json") else GS.from_film)(argv[0], argv[1] if len(argv) > 1 else None, os.environ.get("DEEPL_KEY", ""), say, print)
     except (RuntimeError, ValueError, KeyError, OSError, LookupError) as e:
         print(str(e).splitlines()[0])
         return 1

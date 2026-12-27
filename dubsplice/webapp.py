@@ -955,6 +955,17 @@ class Queue:
                 raise D.DvdError(str(x)) from None
         self._side_start("Untertitel", run)
 
+    def film_subs_start(self, q):
+        """Untertitel für Stellen im Original, zu irgendeinem fertigen Film mit beiden Tonspuren"""
+        p = inspect(q.get("path"))["path"]
+
+        def run(P):
+            try:
+                return dict(text=GS.told(GS.from_film(p, None, _keys().get("deepl", ""), P, self.say)))
+            except (ValueError, LookupError) as x:
+                raise D.DvdError(str(x)) from None
+        self._side_start("Untertitel", run)
+
     def join_start(self, path):
         """Alle Teile einer mehrteiligen Aufnahme (CD1, CD2 …) verbinden. Ergebnis: Pfad der neuen Datei."""
         ps = PA.siblings(os.path.abspath(str(path or "")))
@@ -3809,6 +3820,7 @@ ROUTES = {
     ("POST", "straighten"): lambda s, q: s.queue.straighten_start(q),
     ("POST", "surround"): lambda s, q: s.queue.surround_start(q),
     ("POST", "gapsubs"): lambda s, q: s.queue.gapsubs_start(q),
+    ("POST", "film_subs"): lambda s, q: s.queue.film_subs_start(q),
     ("POST", "recut"): lambda s, q: s.queue.recut_start(q),
     ("GET", "history_times"): lambda s, q: _times(q),
     ("GET", "history_spot"): lambda s, q: _spot(q),

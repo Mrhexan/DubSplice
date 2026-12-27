@@ -851,9 +851,9 @@ def build_segments(job, res, SR, log):
         LS.room_tone(segs, lost)
         res["errors"] = sorted([e for e in res.get("errors", []) if not e.get("hole")] + errs, key=lambda e: e["at"])
     if res.get("voices") and not lost.get("traced") and not res.get("takes"):     # sonst sitzt der Sprung genau dort, wo die Aufnahme springt
-        n = CT.whole_words(segs, res["voices"][1], SOFT_MAX)
+        n = CT.whole_words(segs, res["voices"][1])
         if n:
-            log(f"{n} Schnitt(e) in eine Sprechpause verlegt, damit kein Wort zerteilt wird.")
+            log(f"{n} Schnitt(e) in eine Sprechpause verlegt, damit kein Wort doppelt oder halb zu hören ist.")
     if not lost.get("traced") and not res.get("takes") and (not res.get("lost") or res["lost"].get("short")):
         segs = _last_look(res, segs, log)
     if not lost.get("traced"):

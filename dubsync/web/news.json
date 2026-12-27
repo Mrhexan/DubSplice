@@ -1,5 +1,23 @@
 [
  {
+  "time": 1798387174,
+  "de": [
+   "Weniger doppelte Wörter: Springt der Ton am Schnitt ein Stück zurück oder vor, liegt der Schnitt jetzt dort, wo in diesem Stück niemand spricht.",
+   "Untertitel für Originalstellen: geht jetzt mit jedem fertigen Film, auch mit einem Dub von Hand. Unter „Prüfen“ den Film wählen, die Stellen findet DubSplice selbst.",
+   "Aufräumen: Quellen fertiger Filme werden nicht mehr als überflüssig gemeldet."
+  ],
+  "en": [
+   "Fewer doubled words: when the audio jumps back or ahead at a cut, the cut is now placed where nobody speaks in that piece.",
+   "Subtitles for original passages: now works with any finished film, even a hand-made dub. Choose the film under “Check”, DubSplice finds the passages itself.",
+   "Tidy up: sources of finished films are no longer reported as unnecessary."
+  ],
+  "in": [
+   "cut",
+   "sound",
+   "collection"
+  ]
+ },
+ {
   "time": 1798385219,
   "de": [
    "Eigener Dub: Mit einem Haken prüft der Dub Doctor deinen Dub wie jeden anderen, zeigt aber nur die Stellen und vergibt keine Note.",

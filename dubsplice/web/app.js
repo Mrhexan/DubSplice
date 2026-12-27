@@ -2059,7 +2059,7 @@ function drawDoctor(r) {
         d.places.length > 14 ? h("span", { className: "soft" }, `und ${d.places.length - 14} weitere im Bericht`) : null) : null,
         r.project && d.places.length ? h("div", { className: "row" }, fixButton(r.project, d.places, r.start)) : null,
         r.can_fill && d.places.length && /fehlen Stimmen/.test(d.title) ? fillBox(d.places, play) : null,
-        /mitsamt Stimmen/.test(d.title) ? h("div", { className: "row" }, h("button", { type: "button", onclick: () => browse("file", "Quelle der Synchronfassung wählen", conf.last_dir, p => { drSource = p; doctor(r.path); }) }, "Lief das schon in der Quelle so?")) : null,
+        /mitsamt Stimmen/.test(d.title) ? h("div", { className: "row" }, h("button", { type: "button", onclick: () => browse("file", "Quelle der Synchronfassung wählen", conf.last_dir, p => { drSource = p; doctor(r.path); }) }, "Lief das schon in der Quelle so?"), h("button", { type: "button", onclick: () => filmSubs(r.path) }, "Untertitel dafür erstellen")) : null,
         d.cause ? h("p", {}, "Ursache: " + d.cause) : null, d.advice ? h("p", {}, "Was tun: " + d.advice) : null, issueBox(d, {}, m => { count(); if (m?.parts) { Object.assign(r, { total: m.total, grade: m.grade, parts: m.parts }); score(r); } }))])) : h("p", {}, "Nichts gefunden.")),
     ...r.notes.map(t => h("p", { className: "soft" }, t)),
     h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(() => post("doctor_report", { english: ENGLISH })) }, "Bericht speichern und öffnen"),
@@ -2073,6 +2073,14 @@ $("dr-own").checked = localStorage.getItem("dr-own") === "1"; $("dr-own").addEve
 $("dr-stop").addEventListener("click", attempt(() => post("side_stop")));
 
 // ---------------------------------------------------------------- Datei prüfen und reparieren
+async function filmSubs(path) {
+  pickPlace($("p-forced")); $("fs-error").textContent = $("fs-result").textContent = ""; $("fs-text").textContent = "Startet …";
+  $("fs-go").disabled = true; $("fs-busy").hidden = $("fs-stop").hidden = false;
+  try { $("fs-result").textContent = (await side("film_subs", { path }, $("fs-bar"), $("fs-text"))).text; } catch (e) { $("fs-error").textContent = e.message; }
+  $("fs-go").disabled = false; $("fs-busy").hidden = $("fs-stop").hidden = true;
+}
+$("fs-go").addEventListener("click", () => browse("file", "Fertigen Film wählen", conf.last_dir, filmSubs));
+$("fs-stop").addEventListener("click", attempt(() => post("side_stop")));
 $("fi-stop").addEventListener("click", attempt(() => post("side_stop")));
 $("fi-go").addEventListener("click", () => browse("file", "Datei wählen", conf.last_dir, path => { checkFile(path); }));
 async function checkFile(path) {
@@ -3239,6 +3247,7 @@ const HELP = [
     ["Untertitel laufen zu früh oder zu spät. Was hilft?", "Unter „Prüfen“, „Untertitel anpassen“.", "compare", "su-add", "untertitel srt versatz"],
     ["Ein Film bleibt im Player hängen. Lässt er sich reparieren?", "Unter „Prüfen“, „Datei reparieren“.", "compare", "fi-go", "hängt stockt reparieren mkv kaputt"],
     ["Wie bekomme ich Untertitel für Szenen, die im Original laufen?", "Beim fertigen Film unter „Verbessern“, „Untertitel für Szenen im Original“. Vor dem Start geht es unter „Sprache und Untertitel“.", "jobs", "past", "untertitel forced übersetzen automatisch lücken englisch"],
+    ["Wie bekomme ich Untertitel für die Originalstellen in meinem eigenen Dub?", "Unter „Prüfen“, „Untertitel für Originalstellen“ den fertigen Film wählen. Dub und Originalton müssen in derselben Datei liegen.", "compare", "fs-go", "forced untertitel eigener dub manuell automatisch"],
     ["Wie nehme ich meine eigenen Untertitel mit?", "Unter „Neuer Film“, „Sprache und Untertitel“ auf „Datei hinzufügen“. Es dürfen mehrere sein, jede mit Sprache und Art. Sie werden mit dem Ton angepasst.", "adapt", "adj-add", "srt ass sup idx sub extern mehrere forced sdh"],
     ["Wie bringe ich mehrere Sprachen in einen Film?", "Unter „Neuer Film“, „Sprache und Untertitel“ bei „Danach noch eine Sprache in denselben Film“ die nächste Tonquelle wählen.", "adapt", "then-add", "mehrsprachig sprachen französisch dual multi audio"],
     ["Wie ändere ich Reihenfolge und Namen der Tonspuren?", "Unter „Neuer Film“, „Spuren“. Dort wählst du auch, welche Spuren mitkommen und welche von selbst läuft.", "adapt", "tab-tracks", "spuren standard default sortieren benennen reihenfolge"]]],
