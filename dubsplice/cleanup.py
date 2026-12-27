@@ -39,10 +39,15 @@ def _walk(folder, say):
     return films, dvds
 
 
+def _target(folder):
+    """Wohin dieser DVD-Ordner ausgelesen würde. Leer, wenn er unvollständig ist"""
+    return D.target(folder) if D.video_ts(folder) else ""
+
+
 def _ripped(folder):
     """Ist dieser DVD-Ordner vollständig ausgelesen? Die MKV daneben muss sich öffnen lassen und so lang sein wie der Hauptfilm. Rückgabe: Pfad der MKV oder None"""
-    mkv = TN.now(D.target(folder))
-    if not os.path.isfile(mkv):
+    mkv = TN.now(_target(folder))
+    if not mkv or not os.path.isfile(mkv):
         return None
     try:
         main, i = max(t["duration"] for t in D.titles(D.video_ts(folder))), ff.probe(mkv)
@@ -50,6 +55,18 @@ def _ripped(folder):
     except (OSError, RuntimeError, ValueError, KeyError, D.DvdError) as e:
         ff.dbg(f"[Aufräumen] {type(e).__name__}: {e}")
         return None
+
+
+def _finished_beside(folder, shelves):
+    """Liegt neben den anderen fertigen Filmen ein Ordner mit demselben Namen und einem Film darin? Dann stammt er wohl von diesen Quellen, auch wenn er nicht in der Liste steht"""
+    for s in shelves:
+        d = os.path.join(s, os.path.basename(folder))
+        try:
+            if _norm(d) != _norm(folder) and any(os.path.splitext(n)[1].lower() in TN.PICTURES for n in os.listdir(d)):
+                return d
+        except OSError:
+            pass
+    return None
 
 
 def scan(folder, busy=(), say=lambda f, t="": None):
@@ -60,6 +77,7 @@ def scan(folder, busy=(), say=lambda f, t="": None):
     films, dvds = _walk(folder, say)
     done = {_norm(e["output"]) for e in ST.history()}
     homes = {os.path.dirname(p) for p in done} - {_norm(folder)}        # Ordner fertiger Filme: Dort liegen auch lange Fassungen, 5.1-Kopien und eigene Schnitte
+    shelves = {os.path.dirname(h) for h in homes} - {_norm(folder)}
     used, waits = {}, {_norm(p) for p in busy if p}
     for e in ST.history():
         for x in SH.sources(e):
@@ -72,12 +90,17 @@ def scan(folder, busy=(), say=lambda f, t="": None):
             continue
         x = dict(path=p, name=os.path.relpath(p, folder), size=SH._size(p))
         mkv = _ripped(p) if p in dvds else None
+        rip = _norm(_target(p)) if p in dvds and not mkv and _target(p) else None          # ausgelesene MKV schon gelöscht: Dann ist der DVD-Ordner selbst die Quelle
         if k in waits:
             out.append(dict(x, kind="used", why="Ein Auftrag wartet darauf."))
         elif k in used:
             out.append(dict(x, kind="used", why="Quelle von: " + ", ".join(dict.fromkeys(used[k]))))
+        elif rip in used:
+            out.append(dict(x, kind="used", why="Quelle von: " + ", ".join(dict.fromkeys(used[rip])) + ". Die ausgelesene Datei ist nicht mehr da."))
         elif os.path.dirname(k) in homes or any(n.endswith(PF.END) and os.path.splitext(os.path.basename(p))[0].startswith(PF.stem(n)) for n in os.listdir(os.path.dirname(p))):
             out.append(dict(x, kind="used", why="Liegt bei einem fertigen Film, zum Beispiel als weitere Fassung."))
+        elif not mkv and (home := _finished_beside(os.path.dirname(p), shelves)):
+            out.append(dict(x, kind="used", why=f"Zu diesem Film gibt es schon einen fertigen im Ordner „{os.path.basename(home)}“. Vermutlich ist das seine Quelle."))
         elif mkv:
             out.append(dict(x, kind="dvd", why=f"Vollständig ausgelesen in {os.path.basename(mkv)}"))
         else:

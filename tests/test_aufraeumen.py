@@ -53,6 +53,21 @@ class Aufraeumen(Fall):
             with mock.patch.object(D, "video_ts", lambda p: os.path.join(p, "VIDEO_TS")), mock.patch.object(D, "target", return_value=mkv), mock.patch.object(D, "titles", return_value=[dict(duration=5400.0), dict(duration=60.0)]), mock.patch.object(CU.ff, "probe", return_value=dict(video=[1], audio=[1], duration=secs)):
                 self.assertEqual({x["path"]: x["kind"] for x in CU.scan(self.path("F"))}, {d: kind, mkv: "free"})
 
+    def test_quellen_nicht_faelschlich_frei(self):
+        """Steht ein fertiger Film nicht in der Liste, verrät ihn der gleichnamige Ordner. Ist die ausgelesene MKV gelöscht, ist der DVD-Ordner die Quelle."""
+        out = self.datei("Fertig", "Film (1990)", "Film (1990).mkv")
+        self.datei("Fertig", "Alt (1980)", "Alt (1980).mkv")                                    # nicht in der Liste
+        alt, neu = self.datei("Quellen", "Alt (1980)", "alt.avi"), self.datei("Quellen", "Neu (2001)", "neu.avi")
+        d = os.path.dirname(os.path.dirname(self.datei("Quellen", "Film (1990)", "Die DVD", "VIDEO_TS", "VTS_01_1.VOB")))
+        kaputt = os.path.dirname(os.path.dirname(self.datei("Quellen", "Leer", "VIDEO_TS", "VTS_01_1.VOB")))         # ohne Verzeichnis: darf die Suche nicht abbrechen
+        with mock.patch.object(D, "video_ts", lambda p: None if p == kaputt else os.path.join(p, "VIDEO_TS")):
+            self.fertig(out, D.target(d))
+            got = {x["path"]: (x["kind"], x["why"]) for x in CU.scan(self.path("F", "Quellen"))}
+        self.assertEqual(got.pop(kaputt)[0], "free")
+        self.assertEqual({p: k for p, (k, _) in got.items()}, {alt: "used", neu: "free", d: "used"})
+        self.assertIn("nicht mehr da", got[d][1])
+        self.assertIn("Alt (1980)", got[alt][1])
+
     def test_ordner_je_titel(self):
         """Lose Filme wandern samt Untertiteln in ihren Ordner, der Verlauf und Projekte finden sie, und es lässt sich zurücknehmen."""
         src, sub, out = self.datei("Alter.Film.1985.German.avi"), self.datei("Alter.Film.1985.German.srt"), self.datei("Neuer Film (1999).mkv")

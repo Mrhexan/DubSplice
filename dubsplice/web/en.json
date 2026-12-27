@@ -4010,5 +4010,7 @@
 " Bei der gewählten: {}.": " The chosen one: {}.",
 "Tonspur {} nehmen": "Use audio track {}",
 "Bei der gewählten: {}.": "The chosen one: {}.",
-"Tonspur {} derselben Datei klingt besser: {} statt {} von 100.{}": "Audio track {} of the same file sounds better: {} instead of {} out of 100.{}"
+"Tonspur {} derselben Datei klingt besser: {} statt {} von 100.{}": "Audio track {} of the same file sounds better: {} instead of {} out of 100.{}",
+"Quelle von: {}. Die ausgelesene Datei ist nicht mehr da.": "Source of: {}. The extracted file is no longer there.",
+"Zu diesem Film gibt es schon einen fertigen im Ordner „{}“. Vermutlich ist das seine Quelle.": "There is already a finished film in the folder “{}”. This is probably its source."
 }
