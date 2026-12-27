@@ -1840,18 +1840,18 @@ class Queue:
                 raise Problem("Die Kontrolle ist schon abgeschlossen.")
             if not all(isinstance(q.get(k), list) and len(q[k]) <= 5000 for k in ("said", "later", "marks")):
                 raise Problem("Ungültige Anfrage.")
-            d["_stand"] = {k: q[k] for k in ("said", "later", "marks")}
+            d["_stand"] = dict({k: q[k] for k in ("said", "later", "marks")}, notes=_notes(q.get("notes")))
             d["_no"] = d.get("_no", 0) + 1
             self.pending["view"] = dict(self.pending["view"], no=d["_no"], stand=d["_stand"])
             return dict(no=d["_no"])
 
-    def aside(self, said=None):
+    def aside(self, said=None, notes=None):
         """Offene Kontrolle beiseitelegen: Der Stand kommt ins Projekt, der nächste Auftrag beginnt. Fortsetzen öffnet sie wieder."""
         with self.review_lock, self.lock:
             d = self._cur_review()
             if not any(j["status"] == "wartet" for j in self.jobs):
                 raise Problem("Es wartet kein anderer Auftrag. Du kannst die Seite einfach offen lassen.")
-            d["res"]["answers"] = _answers(said)
+            d["res"]["answers"], d["res"]["notes"] = _answers(said), _notes(notes)
             self.pending["_answer"] = "aside"
             self.pending["_event"].set()
 
@@ -2117,11 +2117,11 @@ class Queue:
                 x["habit"] = {"ok": f"Solche Stellen hast du bisher {h[1]} von {h[2]} Mal so gelassen.", "en": f"Bei solchen Stellen hast du bisher {h[1]} von {h[2]} Mal {d['rn']} genommen."}.get(h[0], "")
                 x["w"] = x.get("w", 0) * (0.5 if h[0] == "ok" else 1.5)
         d["_no"] = d.get("_no", 0) + 1            # daran erkennt ein zweites Gerät, dass sich etwas geändert hat
-        return dict(no=d["_no"], stand=d.get("_stand"), mine=Queue._mine(d), chapters=d.get("chapters") or [], songs=[[round(a, 1), round(b, 1)] for a, b in d["res"].get("songs") or []], said=d["res"].get("answers") or [], picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
+        return dict(no=d["_no"], stand=d.get("_stand"), mine=Queue._mine(d), chapters=d.get("chapters") or [], songs=[[round(a, 1), round(b, 1)] for a, b in d["res"].get("songs") or []], said=d["res"].get("answers") or [], notes=d["res"].get("notes") or [], picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
                     anchors=[dict(a=a, b=b, d=x) for a, b, x in d.get("_anchors") or []],
                     can_anchor=bool(getattr(hold, "sound", None) and d["frames"].get("en_video")),
                     pieces=[dict(trust=_trust(d["res"].get("plan") or [], s), src="alt" if s.get("alt") else s["src"], a=round(s["a"], 2), b=round(s["b"], 2), d=round(s["d"], 3) if s["src"] == "de" else None, gain=round(s.get("gain", 0.0), 1), own=bool(s.get("manual")), calm=bool(s.get("calm")))
-                            for s in segs], undo=len(d.get("_undo") or []), small=[round(s["b"] - s["a"], 2) for i, s in enumerate(segs) if ED.is_small(segs, i, 30.0, d["res"].get("G_dur"))],
+                            for s in segs], undo=len(d.get("_undo") or []), again=len(d.get("_again") or []), small=[round(s["b"] - s["a"], 2) for i, s in enumerate(segs) if ED.is_small(segs, i, 30.0, d["res"].get("G_dur"))],
                     dur=d["res"]["E_dur"], segs=_seg_view(segs), spots=sorted(spots, key=lambda s: s["t"]), light=col, why=why, cuts=cuts,
                     second=bool(d.get("second")), calm=SM.have(),
                     ref_name=d["rn"], adj_name=d["an"], coarse=_coarse(d["res"]), editable=d.get("rebuild") is not None,
@@ -2205,18 +2205,27 @@ class Queue:
     def _remember(d):
         """Stand vor einer Änderung merken. Ohne eigene Änderungen gilt der Vorschlag."""
         d.setdefault("_plain", [dict(s) for s in d["segs"]])
-        now = dict(choices=[c["choice"] for c in d.get("checks") or []], _plain=d["_plain"], _moves=dict(d.get("_moves") or {}), _anchors=list(d.get("_anchors") or []), _edits=list(d.get("_edits") or []))
+        now = Queue._stage(d)
+        d["_again"] = []                        # nach einer neuen Änderung gibt es nichts mehr zu wiederholen
         u = d.setdefault("_undo", [])
         if not u or u[-1] != now:
             u.append(now)
             del u[:-100]
 
-    def undo(self):
+    @staticmethod
+    def _stage(d):
+        """Alles, woraus die Schnittliste entsteht"""
+        return dict(choices=[c["choice"] for c in d.get("checks") or []], _plain=d["_plain"], _moves=dict(d.get("_moves") or {}), _anchors=list(d.get("_anchors") or []), _edits=list(d.get("_edits") or []))
+
+    def undo(self, again=False):
+        """Letzte Änderung zurücknehmen, again: die zuletzt zurückgenommene wieder anbringen"""
         with self.review_lock:
             d = self._cur_review()
-            if not d.get("_undo"):
-                raise Problem("Es gibt nichts zurückzunehmen.")
-            s = d["_undo"].pop()
+            take, put = ("_again", "_undo") if again else ("_undo", "_again")
+            if not d.get(take):
+                raise Problem("Es gibt nichts zu wiederholen." if again else "Es gibt nichts zurückzunehmen.")
+            s = d[take].pop()
+            d.setdefault(put, []).append(self._stage(d))
             for c, x in zip(d.get("checks") or [], s["choices"]):
                 c["choice"] = x
             d.update({k: s[k] for k in ("_plain", "_moves", "_anchors", "_edits")})
@@ -2450,6 +2459,16 @@ class Queue:
             raise Problem("Diesen Schnitt gibt es nicht.")
         return i
 
+    def pauses(self, i):
+        """Wo um den Schnitt i herum niemand spricht, weder am Ende des einen noch am Anfang des anderen Stücks: [[von, bis]]"""
+        with self.review_lock:
+            d = self._cur_review()
+            v, i = getattr(d.get("control"), "voices", None), self._cut(d, i)
+            if not v:
+                return dict(spans=[])
+            lo, hi, _ = self._span(d, i)
+            return dict(spans=CT.calm_spots(d["segs"][i - 1], d["segs"][i], v[0], v[1], lo, hi))
+
     def move(self, i, t):
         """Schnitt i auf die Zeit t legen; t = None: zurück auf den Vorschlag."""
         with self.review_lock:
@@ -2492,10 +2511,10 @@ class Queue:
                 out.append([round(v / top, 3) for v in pk])
             return dict(a=round(a, 3), b=round(b, 3), left=out[0], right=out[1])
 
-    def accept(self, said=None, chapters=None):
+    def accept(self, said=None, chapters=None, notes=None):
         with self.review_lock, self.lock:
             d = self._cur_review()
-            d["res"]["answers"] = _answers(said)            # kommen ins Projekt
+            d["res"]["answers"], d["res"]["notes"] = _answers(said), _notes(notes)            # kommen ins Projekt
             ST.learn_answers(d["res"]["answers"], d.get("checks"))
             if chapters is not None:
                 d["res"]["own_chapters"] = _chapters(chapters, d["res"]["E_dur"])
@@ -3632,6 +3651,12 @@ def _chapters(text, dur):
     return sorted(out)
 
 
+def _notes(notes):
+    """Notizen aus der Kontrolle prüfen: [dict(t, text)]"""
+    return [dict(t=round(float(n["t"]), 1), text=n["text"].strip()[:500]) for n in (notes if isinstance(notes, list) else [])[:300]
+            if isinstance(n, dict) and isinstance(n.get("t"), (int, float)) and isinstance(n.get("text"), str) and n["text"].strip()]
+
+
 def _answers(said):
     """Antworten aus der Kontrolle prüfen: [[Schlüssel, dict(kind, t, title, …)]]"""
     out = []
@@ -4028,7 +4053,8 @@ ROUTES = {
     ("GET", "anchor_clip"): lambda s, q: (s.queue.anchor_clip(q), "video/mp4"),
     ("POST", "anchor_set"): lambda s, q: s.queue.anchor_set(q),
     ("POST", "edit"): lambda s, q: s.queue.edit(q),
-    ("POST", "undo"): lambda s, q: s.queue.undo(),
+    ("POST", "undo"): lambda s, q: s.queue.undo(bool(q.get("again"))),
+    ("GET", "pauses"): lambda s, q: s.queue.pauses(q["cut"]),
     ("GET", "lane"): lambda s, q: s.queue.lane(q),
     ("POST", "issue"): lambda s, q: _issue(s, q),
     ("POST", "handoff"): lambda s, q: s.queue.handoff_start(q),
@@ -4120,7 +4146,7 @@ ROUTES = {
     ("POST", "demo"): lambda s, q: s.queue.demo_start(q),
     ("POST", "with_ref"): lambda s, q: s.queue.with_ref(q),
     ("POST", "stand"): lambda s, q: s.queue.stand(q),
-    ("POST", "aside"): lambda s, q: s.queue.aside(q.get("said")),
+    ("POST", "aside"): lambda s, q: s.queue.aside(q.get("said"), q.get("notes")),
     ("POST", "tolerance"): lambda s, q: _tolerance(q),
     ("POST", "film_info"): lambda s, q: _film_info(q),
     ("POST", "links"): lambda s, q: _links(q),
@@ -4164,7 +4190,7 @@ ROUTES = {
     ("POST", "retry"): lambda s, q: s.queue.retry(q["job"]),
     ("POST", "answer"): lambda s, q: s.queue.answer(q["id"], q["value"]),
     ("POST", "choose"): lambda s, q: s.queue.choose(q["check"], q["key"]),
-    ("POST", "accept"): lambda s, q: s.queue.accept(q.get("said"), q.get("chapters")),
+    ("POST", "accept"): lambda s, q: s.queue.accept(q.get("said"), q.get("chapters"), q.get("notes")),
     ("POST", "open"): _open,
     ("GET", "name_auto"): lambda s, q: s.queue.name_auto(q),
     ("GET", "rename_plan"): lambda s, q: s.queue.rename_plan(q),

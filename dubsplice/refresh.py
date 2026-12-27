@@ -141,7 +141,7 @@ def sample(film, rel, want, level, t, folder, tones=(), length=12.0, spans=(), s
     a, dur = info["audio"][rel], info["duration"] or 0.0
     t = max(0.0, min(t, dur - length))
     lead = min(t, 40.0)                         # das Entrauschen lernt aus der Umgebung
-    with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+    with ff.workdir("dubsplice_", None) as td:
         say(0.05, "Brummen und Pfeiftöne werden gemessen")
         if known is None:
             hit = next(((u, w) for u, w in spans if u <= t + length and w >= t), None)
@@ -183,7 +183,7 @@ def build(film, rel=0, want=KINDS, level="", out=None, say=lambda f, t="": None,
     out = out or base + " - Ton aufgefrischt" + (".mkv" if picture else ".flac")
     if os.path.abspath(out) == os.path.abspath(film):
         raise ValueError("Die Quelle wird nie überschrieben.")
-    with tempfile.TemporaryDirectory(prefix="_auffrischen_", dir=os.path.dirname(os.path.abspath(out))) as td:
+    with ff.workdir("_auffrischen_", os.path.dirname(os.path.abspath(out))) as td:
         pre, k = tuple(ff.gap_filter(film, a["rel"])), 0
         if spans:
             src, told, done = _patch(film, a["rel"], a, pre, sorted(spans), want, level, tones, td, say)

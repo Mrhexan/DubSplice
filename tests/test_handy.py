@@ -63,8 +63,8 @@ class Handy(Fall):
         q = self.srv.queue
         q.review, q.pending = dict(_no=4), dict(id=7, kind="review", job=1, view=dict(no=4, stand=None))
         said = [["a:1", dict(kind="ok", t=1.0, title="x")]]
-        self.assertEqual(self.ask("stand", data=dict(id=7, said=said, later=[], marks=[2.5])), (200, dict(no=5)))
-        self.assertEqual((q.pending["view"]["no"], q.pending["view"]["stand"]), (5, dict(said=said, later=[], marks=[2.5])))
+        self.assertEqual(self.ask("stand", data=dict(id=7, said=said, later=[], marks=[2.5], notes=[dict(t=3.0, text="Satz fehlt")])), (200, dict(no=5)))
+        self.assertEqual((q.pending["view"]["no"], q.pending["view"]["stand"]), (5, dict(said=said, later=[], marks=[2.5], notes=[dict(t=3.0, text="Satz fehlt")])))
         self.assertEqual(self.ask("stand", data=dict(id=6, said=said, later=[], marks=[]))[0], 400)       # eine andere Kontrolle
         self.assertEqual(self.ask("stand", data=dict(id=7, said="x", later=[], marks=[]))[0], 400)
         q.review = q.pending = None

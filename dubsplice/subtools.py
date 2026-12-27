@@ -3,7 +3,6 @@ import os
 import re
 import struct
 import sys
-import tempfile
 
 from . import ff, filetools as FT, output as O, translate as TR
 
@@ -65,7 +64,7 @@ def clean_text(t, lang=None, sdh=True, ads=True, typos=True):
 
 
 def clean(path, q, say):
-    with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+    with ff.workdir("dubsplice_", None) as td:
         cues, lang, stem = _read(path, q, td, say)
     o = {k: q.get(k, True) for k in ("sdh", "ads", "typos")}
     out, changed, gone, show = [], 0, 0, []
@@ -116,7 +115,7 @@ def two(path, q, say):
     other = str(q.get("file") or "")
     if not other and path.lower().endswith(TEXT):
         raise FT.ToolError("Wähle zuerst die zweite Untertitel-Datei.")
-    with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+    with ff.workdir("dubsplice_", None) as td:
         A, la, stem = _read(path, q, td, say)
         B, lb, _ = _read(other or path, dict(track=q.get("second")), td, say)
     out = merge(A, B)
@@ -132,7 +131,7 @@ def forced(path, q, say):
     info = ff.probe(path)
     a = FT._track(info, q.get("sound"))
     want = TR.lang_from_tag(a["lang"])
-    with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+    with ff.workdir("dubsplice_", None) as td:
         cues, lang, stem = _read(path, q, td, say)
     want = want or lang or "de"
     say(0.2, "Die Tonspur wird gelesen")
@@ -197,7 +196,7 @@ def heard(path, q, say):
 # ---------------------------------------------------------------------------- Umwandeln
 def convert(path, q, say):
     form = q.get("format") or "srt"
-    with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+    with ff.workdir("dubsplice_", None) as td:
         cues, lang, stem = _read(path, q, td, say)
         p = FT.fresh(f"{stem}.{form}")
         if form == "srt":
@@ -270,7 +269,7 @@ def fonts(path, q, say):
     """Fehlen einer MKV mit ASS-Untertiteln Schriften? Auf Wunsch einbetten, was auf diesem Rechner liegt"""
     info = ff.probe(path)
     need, have = set(), set()
-    with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+    with ff.workdir("dubsplice_", None) as td:
         for s in info["subs"]:
             if s["codec"] in ("ass", "ssa"):
                 p = os.path.join(td, f"{s['rel']}.ass")

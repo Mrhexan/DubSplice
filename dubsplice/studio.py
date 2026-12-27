@@ -7,7 +7,6 @@ import json
 import os
 import shutil
 import subprocess
-import tempfile
 import zipfile
 from fractions import Fraction
 from xml.sax.saxutils import escape as x_
@@ -297,36 +296,40 @@ def build(project, film="", out=None, diag=(), pins=(), start=0.0, say=lambda f,
     made = False
     os.makedirs(folder)
     try:
-        with tempfile.TemporaryDirectory(prefix="dubsplice_studio_") as tmp:
-            for side, key, x in ((en, j["en_track"], "en"), (de, j["de_track"], "de")):
-                for s_, k_, secs in pj.get("filled") or []:
-                    if s_ == x and k_ == key:
-                        ff.GAPS[ff._cache_key(side, key)] = secs
-            fill = lambda p, k: ff.gap_filter(p, k)
-            o = int(round(off * SR))
-            raw = os.path.join(tmp, "ton.f32")
-            E = _decode(ff.inp(en), j["en_track"], ce, raw, end, lambda f: say(0.12 * f, "Originalton"), fill(en, j["en_track"]))
-            _place(os.path.join(folder, names["ref"]), ce, n, [(o, E, 0, len(E))], lambda f: say(0.12 + 0.08 * f, "Originalton"))
-            del E
-            src, rel = de, j["de_track"]
-            if pj.get("patched") and (h := LS.avi_holes(de, gi, ga)):
-                src, rel = os.path.join(tmp, "ganz.flac"), 0
-                LS.patch(de, ga, h, src, lambda f: say(0.2 + 0.05 * f, "Synchronfassung"))
-            pre = [*fill(de, j["de_track"]), *de_pre(Job(en_path=en, en_track=0, de_path=de, de_track=j["de_track"], out_dir="", keep_pitch=bool(j.get("keep_pitch")), channel_map=j.get("channel_map") or ""), r, ga)]
-            G = _decode(ff.inp(src), rel, cg, raw, end, lambda f: say(0.25 + 0.15 * f, "Synchronfassung"), pre)
-            S = lambda t: int(round(t * SR))
-            for q, (k, lane) in enumerate(zip("ab", AB)):
-                _place(os.path.join(folder, names[k]), cg, n, [(S(c["lo"]) + o, G, S(c["a"] + c["d"]) - (S(c["a"]) - S(c["lo"])), S(c["hi"]) - S(c["lo"])) for c in lane], lambda f, q=q: say(0.4 + 0.1 * (q + f), "Synchronfassung"))
-            del G
-            if mix:
-                fi, k, cm = mix
-                M = _decode(ff.inp(film), k, cm, raw, end, lambda f: say(0.6 + 0.08 * f, "Fertige Mischung"))
-                fv = fi["video"][0] if fi["video"] else None
-                at = S(start) + S(fi["audio"][k]["start_time"] - (fv.get("start_time") if fv and fv.get("start_time") is not None else fi["start_time"]))
-                _place(os.path.join(folder, names["mix"]), cm, n, [(at, M, 0, len(M))], lambda f: say(0.68 + 0.07 * f, "Fertige Mischung"))
-                del M
-            if v:
-                _picture(pic, v, os.path.join(folder, names["pic"]), end, lambda f: say(0.75 + 0.24 * f, "Bild"))
+        with ff.workdir("dubsplice_studio_", None) as tmp:
+            E = G = M = None
+            try:
+                for side, key, x in ((en, j["en_track"], "en"), (de, j["de_track"], "de")):
+                    for s_, k_, secs in pj.get("filled") or []:
+                        if s_ == x and k_ == key:
+                            ff.GAPS[ff._cache_key(side, key)] = secs
+                fill = lambda p, k: ff.gap_filter(p, k)
+                o = int(round(off * SR))
+                raw = os.path.join(tmp, "ton.f32")
+                E = _decode(ff.inp(en), j["en_track"], ce, raw, end, lambda f: say(0.12 * f, "Originalton"), fill(en, j["en_track"]))
+                _place(os.path.join(folder, names["ref"]), ce, n, [(o, E, 0, len(E))], lambda f: say(0.12 + 0.08 * f, "Originalton"))
+                E = None
+                src, rel = de, j["de_track"]
+                if pj.get("patched") and (h := LS.avi_holes(de, gi, ga)):
+                    src, rel = os.path.join(tmp, "ganz.flac"), 0
+                    LS.patch(de, ga, h, src, lambda f: say(0.2 + 0.05 * f, "Synchronfassung"))
+                pre = [*fill(de, j["de_track"]), *de_pre(Job(en_path=en, en_track=0, de_path=de, de_track=j["de_track"], out_dir="", keep_pitch=bool(j.get("keep_pitch")), channel_map=j.get("channel_map") or ""), r, ga)]
+                G = _decode(ff.inp(src), rel, cg, raw, end, lambda f: say(0.25 + 0.15 * f, "Synchronfassung"), pre)
+                S = lambda t: int(round(t * SR))
+                for q, (k, lane) in enumerate(zip("ab", AB)):
+                    _place(os.path.join(folder, names[k]), cg, n, [(S(c["lo"]) + o, G, S(c["a"] + c["d"]) - (S(c["a"]) - S(c["lo"])), S(c["hi"]) - S(c["lo"])) for c in lane], lambda f, q=q: say(0.4 + 0.1 * (q + f), "Synchronfassung"))
+                G = None
+                if mix:
+                    fi, k, cm = mix
+                    M = _decode(ff.inp(film), k, cm, raw, end, lambda f: say(0.6 + 0.08 * f, "Fertige Mischung"))
+                    fv = fi["video"][0] if fi["video"] else None
+                    at = S(start) + S(fi["audio"][k]["start_time"] - (fv.get("start_time") if fv and fv.get("start_time") is not None else fi["start_time"]))
+                    _place(os.path.join(folder, names["mix"]), cm, n, [(at, M, 0, len(M))], lambda f: say(0.68 + 0.07 * f, "Fertige Mischung"))
+                    M = None
+                if v:
+                    _picture(pic, v, os.path.join(folder, names["pic"]), end, lambda f: say(0.75 + 0.24 * f, "Bild"))
+            finally:
+                E = G = M = None                            # sonst bliebe nach einem Abbruch die Tondatei offen, und Windows löscht sie dann nicht
         tr = []
         if v:
             tr.append(dict(name="Bild", file=names["pic"], ch=0, on=True, video=True, clips=[(0.0, end, 0.0, "Bild")]))

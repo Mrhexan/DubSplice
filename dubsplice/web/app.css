@@ -678,3 +678,5 @@ section.own { margin-top: 0; } .panel > .ways { margin-bottom: 0; }
 .tl-piece { pointer-events: none; } .p-de, .p-alt { fill: #6d8fb5; } .p-en { fill: var(--c-level); } .p-sil { fill: #5b6166; } .tl .tl-edge { stroke: #fff; stroke-opacity: .55; stroke-width: 1.5; pointer-events: none; } .tl .tl-hold { stroke: transparent; stroke-width: 14; cursor: ew-resize; } .tl .tl-hold:hover { stroke: #fff; stroke-opacity: .3; }
 @media (max-width: 60rem) { .stage { grid-template-columns: minmax(0, 1fr); } }
 #tl-favs[hidden], .again[hidden] { display: none; } .again { margin: 0; }
+.tl .tl-edge.snapped { stroke: var(--sig); stroke-opacity: 1; stroke-width: 2.5; }
+.asbefore { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; align-items: center; justify-content: space-between; border-left: 4px solid var(--sig); padding: .2rem 0 .2rem .9rem; } .asbefore .row { margin: 0; } .notebox textarea { width: 100%; max-width: 40rem; font: inherit; padding: .4rem .6rem; } .notebox [hidden] { display: none; }

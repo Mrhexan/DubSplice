@@ -200,6 +200,41 @@ class Kontrolle(Fall):
         got = AN.suggest(None, None, None, None, 28.0, 32.0, 0.0, 34.0, near=[5.0, -3.0])
         self.assertEqual([(x["d"], x["why"]) for x in got], [(0.0, "now"), (-3.0, "near")])          # bei +5 s gibt es keinen Ton mehr
 
+    def test_notizen(self):
+        """Sie werden geprüft, kommen ins Projekt und ohne Dateinamen in die Fassung zum Einschicken"""
+        import json
+        from dubsplice import sharing as SHA
+        got = WA._notes([dict(t=12.34, text="  Satz doppelt  "), dict(t="x", text="nein"), dict(t=5, text=" "), 7, dict(t=9, text="y" * 900)])
+        self.assertEqual([(n["t"], len(n["text"])) for n in got], [(12.3, 12), (9.0, 500)])
+        self.assertEqual(WA._notes(None), [])
+        p = self.path("Geheimer Film.dubsplice.json")
+        job_ = dict(en_path=self.path("Geheimer Film.mkv"), de_path=self.path("Andere Quelle.avi"), out_dir=self.dir, out_name="Geheimer Film")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(dict(version=1, program="DubSplice", job=job_, segs=[], plan=[], ratio=[1, 1], E_dur=10.0, G_dur=10.0, notes=[dict(t=4311.9, text="Hier wiederholt sich in Geheimer Film ein Satz")]), f)
+        n, = SHA.clean(p)["notes"]
+        self.assertEqual(n["t"], 4311.9)
+        self.assertIn("wiederholt sich", n["text"])
+        self.assertNotIn("Geheimer", n["text"])
+
+    def test_wiederholen_und_einrasten(self):
+        """Zurückgenommenes lässt sich wieder anbringen, bis etwas Neues geändert wird. Einrasten nur dort, wo in keinem der beiden Stücke gesprochen wird"""
+        from dubsplice import control as CT
+        q = self.queue()
+        at = lambda: next(s["src"] for s in q.review["segs"] if s["a"] <= 20.5 < s["b"])
+        q.edit(dict(what="src", a=20, b=21, src="en"))
+        self.assertEqual((at(), q.undo()["again"], at()), ("en", 1, "de"))
+        v = q.undo(True)
+        self.assertEqual((at(), v["again"], v["undo"]), ("en", 0, 1))
+        q.undo()
+        q.edit(dict(what="src", a=30, b=31, src="sil"))
+        with self.assertRaises(WA.Problem):
+            q.undo(True)
+        pE, pG = np.zeros(int(60 * CT.HZ)), np.zeros(int(60 * CT.HZ))
+        pG[int(10 * CT.HZ):int(12 * CT.HZ)] = 1                                                   # im linken Stück bei 10 bis 12 s, im rechten 2 s später
+        got = CT.calm_spots(dict(src="de", d=0.0), dict(src="de", d=-2.0), pE, pG, 8.0, 16.0)
+        self.assertEqual([(round(a, 1), round(b, 1)) for a, b in got], [(8.0, 10.0), (14.0, 16.0)])
+        self.assertEqual(len(CT.calm_spots(dict(src="en", d=0.0), dict(src="sil"), pE, pG, 8.0, 16.0)), 1)
+
     def test_von_selbst_begonnenes_macht_platz(self):
         """Der nächtliche Prüfsatz weicht, sobald jemand etwas startet. Was jemand selbst begonnen hat, wird nicht abgebrochen"""
         import threading

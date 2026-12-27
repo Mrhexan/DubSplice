@@ -4,7 +4,6 @@ Jeder Schritt bekommt die Datei des vorigen. Übrig bleibt nur das letzte Ergebn
 verschwinden wieder. Die Quelle bleibt unverändert."""
 import os
 import shutil
-import tempfile
 import time
 
 from . import ff, filetools as FT, store as ST, tracksort as TSO
@@ -74,7 +73,7 @@ def run(flow, path, say=lambda f, t="": None):
     if not os.path.isfile(path):
         raise FT.ToolError("Diese Datei gibt es nicht mehr.")
     lines, now, n = [], path, len(flow["steps"])
-    with tempfile.TemporaryDirectory(prefix="_ablauf_", dir=os.path.dirname(path)) as td:
+    with ff.workdir("_ablauf_", os.path.dirname(path)) as td:
         for k, s in enumerate(flow["steps"]):
             t = _tool(s["tool"])
             if not t:

@@ -293,6 +293,7 @@ def clean(project):
             return text(x) if isinstance(x, str) else x
         out = {k: tidy(v, k) for k, v in d.items() if k not in ("job", "sources", "created", "filled") and not (isinstance(v, str) and k not in WORDS)}
         out["job"] = {k: v for k, v in job.items() if v is None or isinstance(v, (bool, int, float)) or k in CHOICES and re.fullmatch(r"[\w.,:+-]{0,24}", str(v))}
+        out["notes"] = [dict(t=float(n["t"]), text=text(str(n["text"]))) for n in d.get("notes") or [] if _plain(n["t"])]            # selbst geschrieben und zum Lesen gedacht
         out["filled"] = [[n, r, x] for n, r, x in d.get("filled") or [] if n in ("en", "de") and _plain(r) and _plain(x)]
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         raise ShareError("Diese Projektdatei lässt sich nicht lesen.") from None

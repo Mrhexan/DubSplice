@@ -6,7 +6,6 @@ import json
 import os
 import re
 import subprocess
-import tempfile
 import threading
 import time
 from html import escape
@@ -168,7 +167,7 @@ def chapters(path, q, say):
     rows.sort()
     if len({t for t, _ in rows}) < len(rows):
         raise ToolError("Zwei Kapitel beginnen zur selben Zeit.")
-    with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+    with ff.workdir("dubsplice_", None) as td:
         meta = _chapter_file(td, rows, info["duration"])
         out = _make(["-i", path, "-i", meta, "-map", "0:V?", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?", "-c", "copy", *_subs(info), "-map_metadata", "0", "-map_chapters", "1", "-default_mode", "infer_no_subs"], beside(path, "Kapitel", _box(path)), info["duration"], say, "Film wird geschrieben", 0.9 * info["duration"])
     return dict(text=f"{len(rows)} Kapitel geschrieben." if rows else "Alle Kapitel entfernt.", out=out)
@@ -199,7 +198,7 @@ def on_time(form, channels, rate):
         from . import analysis as A
         _late[key] = 0.0
         try:
-            with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+            with ff.workdir("dubsplice_", None) as td:
                 x = np.zeros(2 * rate, np.float32)
                 x[rate // 2:3 * rate // 2] = np.random.default_rng(0).standard_normal(rate) * 0.2 * np.hanning(rate)
                 p = os.path.join(td, "probe.mka")
@@ -227,7 +226,7 @@ def convert(path, q, say):
     if q.get("alone") or not info["video"]:
         out = _make(["-i", path, "-map", f"0:a:{a['rel']}", "-vn", *enc], beside(path, form, "." + ext), info["duration"], say, "Ton wird umgewandelt")
         return dict(text=f"Tonspur als {form} gespeichert.", out=out)
-    with tempfile.TemporaryDirectory(prefix="_ton_", dir=os.path.dirname(os.path.abspath(path))) as td:
+    with ff.workdir("_ton_", os.path.dirname(os.path.abspath(path))) as td:
         new = _make(["-i", path, "-map", f"0:a:{a['rel']}", "-vn", *enc], os.path.join(td, "neu.mka"), info["duration"], lambda f, t="": say(0.6 * f, t), "Ton wird umgewandelt")
         n = ff.probe(new)["audio"][0]
         lang = TR.lang_from_tag(a["lang"])
@@ -253,7 +252,7 @@ def fit(path, q, say):
             raise ToolError(f"Die Tondatei ist {ff.fmt_time(have, ms=False)} lang, der Film {ff.fmt_time(info['duration'], ms=False)}. Das ist mehr als ein anderes Tempo, hier fehlen Szenen. Dafür ist „Neuer Film“ da.")
     lang = str(q.get("lang") or "") or TR.lang_from_tag(a["lang"])
     flt = [] if abs(k - 1) < 1e-6 else [f"atempo={1 / k:.8f}"] if q.get("pitch") else [f"asetrate={round(a['sample_rate'] / k)}", f"aresample={a['sample_rate']}"]
-    with tempfile.TemporaryDirectory(prefix="_ton_", dir=os.path.dirname(os.path.abspath(path))) as td:
+    with ff.workdir("_ton_", os.path.dirname(os.path.abspath(path))) as td:
         new = snd
         if flt:
             new = _make(["-i", snd, "-map", "0:a:0", "-vn", "-af", ",".join(flt + (on_time("AC3", a["channels"], a["sample_rate"]) if a["channels"] <= 6 else [])), *(["-c:a", "ac3", "-b:a", "448k" if a["channels"] > 2 else "256k"] if a["channels"] <= 6 else ["-c:a", "flac"])], os.path.join(td, "neu.mka"), have * k, lambda f, t="": say(0.6 * f, t), "Tempo wird angeglichen")
@@ -283,7 +282,7 @@ def louder(path, q, say):
         if abs(g) < 1 or q.get("look"):
             continue
         a = info["audio"][0]
-        with tempfile.TemporaryDirectory(prefix="_ton_", dir=os.path.dirname(os.path.abspath(p))) as td:
+        with ff.workdir("_ton_", os.path.dirname(os.path.abspath(p))) as td:
             from . import refresh as RSH
             new = _make(["-i", p, "-map", "0:a:0", "-vn", "-af", ",".join([*ff.gap_filter(p, 0), f"volume={g:.2f}dB"]), *RSH._codec(a)], os.path.join(td, "neu.mka"), info["duration"], lambda f, t="", n=n: say(0.4 + 0.6 * (n + 0.6 * f) / len(got), t), "Lautstärke wird angeglichen")
             lang = TR.lang_from_tag(a["lang"])
@@ -336,7 +335,7 @@ def _cut(path, info, a, b, out, say):
     """Ohne Neukodieren von a bis b. a muss auf einem Schlüsselbild liegen. ffmpeg sucht bei Filmen mit B-Bildern 0,13 s früher, als man angibt, und landete sonst eines davor"""
     late = 0.14 if a > 0 and info["video"] else 0.0
     chs = [(max(0.0, c["start"] - a), c["title"]) for c in info["chapters"] if c["end"] > a + 0.5 and c["start"] < b - 0.5]          # ffmpeg ließe Kapitel hinter dem neuen Ende stehen
-    with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+    with ff.workdir("dubsplice_", None) as td:
         meta = ["-i", _chapter_file(td, chs, b - a)] if chs else []
         cmd = [*(["-ss", f"{a + late:.3f}"] if a > 0 else []), "-i", path, *meta, "-t", f"{b - a - late:.3f}", "-map", "0:V?", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?", "-c", "copy", *_subs(info), "-map_metadata", "0", "-map_chapters", "1" if chs else "-1", "-default_mode", "infer_no_subs", "-avoid_negative_ts", "make_zero"]
         return _make(cmd, out, b - a, say, "Film wird geschnitten", 0.8 * (b - a))
@@ -513,7 +512,7 @@ def sheet(path, q, say):
     for k in range(n):
         say(k / n, "Standbilder werden geholt")
         at = info["duration"] * (k + 0.5) / n
-        with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+        with ff.workdir("dubsplice_", None) as td:
             p = os.path.join(td, "b.jpg")
             ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-ss", f"{at:.2f}", "-i", path, "-map", "0:V:0", "-frames:v", "1", "-vf", "yadif=deint=interlaced,scale=480:-2", "-q:v", "4", p], check=False)
             if os.path.isfile(p):
@@ -572,7 +571,7 @@ def hdr(path, q, say):
         return dict(text=text, out=None)
     if curve not in ("smpte2084", "arib-std-b67"):
         raise ToolError("Dieses Dolby Vision hat kein HDR10 darunter und lässt sich hier nicht umrechnen.")
-    with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+    with ff.workdir("dubsplice_", None) as td:
         lut = os.path.join(td, "l.cube")
         _cube(lut, curve == "arib-std-b67")
         esc = lut.replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
@@ -771,7 +770,7 @@ def cover(path, q, say):
         raise ToolError("Das Jahr bitte vierstellig angeben.")
     if imdb and not re.fullmatch(r"tt\d{5,10}", imdb):
         raise ToolError("Eine IMDb-Kennung sieht so aus: tt0083658.")
-    with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+    with ff.workdir("dubsplice_", None) as td:
         if web and not pic:
             from . import filmcard as FC
             say(0.01, "Plakat wird geholt")

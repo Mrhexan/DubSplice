@@ -1,9 +1,7 @@
 """Werkzeuge für eine einzelne Tonspur, nach demselben Muster wie filetools.py: Aussetzer, Pegelsprünge, defekter Kanal, S-Laute, Nachtmodus, Echo, eigenes Störgeräusch.
 
 Die Spur liegt beim Rechnen in einer Datei, nicht im Speicher. Keines der Werkzeuge verschiebt den Ton. Nichts wird geschrieben, wenn nichts zu tun ist."""
-import gc
 import os
-import tempfile
 
 import numpy as np
 
@@ -26,19 +24,14 @@ def _edit(path, q, say, name, work, title="aufgefrischt", keep=True):
     from . import refresh as RSH
     info = ff.probe(path)
     a = FT._track(info, q.get("track"))
-    with tempfile.TemporaryDirectory(prefix="_ton_", dir=os.path.dirname(os.path.abspath(path))) as td:
+    with ff.workdir("_ton_", os.path.dirname(os.path.abspath(path))) as td:
         say(0.02, "Tonspur wird gelesen")
         x = _raw(path, a["rel"], a, os.path.join(td, "x.raw"), tuple(ff.gap_filter(path, a["rel"])))
-        fail = None
         try:
             text, lines, done = work(x, a["sample_rate"], lambda f, t="": say(0.1 + 0.6 * f, t))
-        except BaseException as e:                      # die Fehlerspur hält den Ton offen: Windows könnte die Zwischendatei dann nicht löschen
-            fail = e.with_traceback(None)
-            fail.__context__ = None
-        if fail is not None:
-            del x
-            gc.collect()
-            raise fail
+        except BaseException:
+            x = None                                    # sonst bliebe die Datei offen, und Windows löscht sie dann nicht
+            raise
         if not done or q.get("look"):
             del x
             return dict(text=text, out=None, lines=lines)
@@ -332,7 +325,7 @@ def night(path, q, say):
         raise FT.ToolError("Die Datei hat kein Bild.")
     mix = {6: "pan=stereo|FL=0.9*FC+0.45*FL+0.3*BL|FR=0.9*FC+0.45*FR+0.3*BR,", 8: "pan=stereo|FL=0.9*FC+0.45*FL+0.3*SL|FR=0.9*FC+0.45*FR+0.3*SR,"}.get(a["channels"], "")
     flt = ",".join([*ff.gap_filter(path, a["rel"]), mix + "highpass=f=80,acompressor=threshold=-32dB:ratio=4:attack=8:release=350:makeup=4:knee=8,equalizer=f=2600:t=q:w=1:g=2.5,loudnorm=I=-20:LRA=6:TP=-2"])
-    with tempfile.TemporaryDirectory(prefix="_ton_", dir=os.path.dirname(os.path.abspath(path))) as td:
+    with ff.workdir("_ton_", os.path.dirname(os.path.abspath(path))) as td:
         new = FT._make(["-i", path, "-map", f"0:a:{a['rel']}", "-vn", "-af", flt, "-ar", "48000", "-c:a", "ac3", "-b:a", "224k", *(["-ac", "2"] if a["channels"] > 2 else [])], os.path.join(td, "neu.mka"), info["duration"], lambda f, t="": say(0.7 * f, t), "Nachtmodus wird gerechnet")
         lang = TR.lang_from_tag(a["lang"])
         keep = [x["rel"] for x in info["audio"]]
@@ -576,7 +569,7 @@ def clicks(path, q, say):
         lines = [f"{ff.fmt_time(t)}" + ("" if (t, s) in out else ", behalten") for t, s in sorted(got)[:120]]
         if not got or q.get("look") or not out:
             return (f"{len(got)} Knackser gefunden." if got else "Keine einzelnen Knackser gefunden."), lines, False
-        with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+        with ff.workdir("dubsplice_", None) as td:
             y = _raw(path, a["rel"], a, os.path.join(td, "y.raw"), tuple(ff.gap_filter(path, a["rel"])), (CLICKS,))
             n = int(0.012 * sr)
             for t, _ in out:                    # nur rund um den Knackser das Gereinigte nehmen, weich eingeblendet

@@ -266,6 +266,21 @@ def pause_near(p, t, reach):
     return t
 
 
+def calm_spots(L, R, pE, pG, lo, hi, least=0.1):
+    """Zeiten zwischen lo und hi, zu denen ein Schnitt zwischen L und R kein Wort trifft: [[von, bis]]. Gemeint ist, was man hört: jedes Stück aus seiner Quelle"""
+    t = np.arange(max(0.0, lo), hi, 1 / HZ)
+    ok = np.ones(len(t), bool)
+    for s in (L, R):
+        if s["src"] == "sil" or s.get("alt"):
+            continue
+        p, x = (pG, t + s["d"]) if s["src"] == "de" else (pE, t)
+        i = np.round(x * HZ).astype(int)
+        inside = (i >= 0) & (i < len(p))
+        ok &= ~inside | (np.asarray(p)[np.clip(i, 0, len(p) - 1)] < 0.35)
+    e = np.flatnonzero(np.diff(np.concatenate([[0], ok.astype(np.int8), [0]])))
+    return [[round(float(t[a]), 3), round(float(t[b - 1]), 3)] for a, b in zip(e[::2], e[1::2]) if (b - a) / HZ >= least]
+
+
 def _hard(L, R):
     """Schnitt, der ein Wort zerteilen kann: beide Stücke nach Plan aneinandergesetzt, der Ton springt hörbar."""
     return (L["src"] == "de" and R["src"] == "de" and abs(R["a"] - L["b"]) < 1e-3 and abs(R["d"] - L["d"]) >= SOFT

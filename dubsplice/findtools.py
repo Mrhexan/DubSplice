@@ -73,10 +73,9 @@ def slower(cues, most, least=1.0, gap=0.08):
 
 
 def pace(path, q, say):
-    import tempfile
     from .subtools import _read
     most = FT._num(q.get("most") or 20, "Zeichen je Sekunde", 8, 40)
-    with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+    with ff.workdir("dubsplice_", None) as td:
         cues, _lang, stem = _read(path, q, td, say)
     cues = sorted(cues)
     new, told = slower(cues, most)

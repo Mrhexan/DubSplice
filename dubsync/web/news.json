@@ -1,5 +1,26 @@
 [
  {
+  "time": 1798414408,
+  "de": [
+   "Freier Editor: ein Stück in Schleife hören (L), Schnittkanten rasten in Sprechpausen ein, und Zurückgenommenes lässt sich wiederholen.",
+   "Kontrolle: Was du an einer Stelle entschieden hast, gilt auf Wunsch gleich für alle gleichartigen.",
+   "Notizen an Stellen. Sie gehen mit, wenn du ein Projekt einschickst.",
+   "Behoben: Nach einem Abbruch blieben unter Windows bei manchen Werkzeugen große Zwischendateien liegen. Bei „Nur einen Teil ändern“ startete die Leertaste zwei Videos zugleich."
+  ],
+  "en": [
+   "Free editor: listen to a piece in a loop (L), cut edges snap to speech pauses, and what you took back can be redone.",
+   "Review: what you decided at one place can apply to all places of the same kind.",
+   "Notes on places. They are included when you send in a project.",
+   "Fixed: after an abort, some tools left large temporary files behind on Windows. With “Change only a part”, the space bar started two videos at once."
+  ],
+  "in": [
+   "cut",
+   "cut",
+   "cut",
+   "program"
+  ]
+ },
+ {
   "time": 1798413594,
   "de": [
    "Rechnet DubSplice nachts von selbst etwas nach, macht es sofort Platz, wenn du etwas startest. Vorher hieß es: „Bitte warte, bis es fertig ist.“"

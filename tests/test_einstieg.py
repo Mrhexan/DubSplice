@@ -239,6 +239,14 @@ class Namen(unittest.TestCase):
         self.assertGreater(len(goals), 70)
         self.assertEqual(sorted({t for _m, t in goals if t not in ids}), [])
 
+    def test_funktionen_nicht_doppelt_belegt(self):
+        """Zwei Funktionen mit demselben Namen: Die spätere gilt überall, ohne dass JavaScript etwas sagt"""
+        import re
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dubsplice", "web", "app.js"), encoding="utf-8") as f:
+            names = re.findall(r"^(?:async )?function\*? ?(\w+)", f.read(), re.M)
+        self.assertGreater(len(names), 200)
+        self.assertEqual(sorted({n for n in names if names.count(n) > 1}), [])
+
     def test_klassen_nicht_doppelt_belegt(self):
         """Zwei Bauteile mit derselben Klasse: Das jüngere verstellt das ältere, wie der dunkle Balken auf der Startseite. Grundregeln einer Klasse stehen deshalb nur an einer Stelle"""
         import collections
