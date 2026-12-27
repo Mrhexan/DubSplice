@@ -4,6 +4,8 @@ Umbenannt wird nur, was der Nutzer bestätigt, nie von selbst. Jede Umbenennung 
 die noch den alten Namen kennen, finden die Datei weiter."""
 import json
 import os
+import re
+import threading
 import time
 
 from . import branding as B, ff, namesearch as N
@@ -11,7 +13,10 @@ from .jobs import safe_name
 
 FILMS = {".mkv", ".mp4", ".m4v", ".avi", ".mov", ".ts", ".m2ts", ".mpg", ".mpeg", ".vob", ".wmv", ".webm", ".mka", ".ac3", ".eac3", ".dts", ".flac", ".wav", ".mp3", ".m4a", ".aac"}
 PICTURES = {".mkv", ".mp4", ".m4v", ".avi", ".mov", ".ts", ".m2ts", ".mpg", ".mpeg", ".wmv", ".webm"}
+SOUND = {"ac3": "AC3", "eac3": "E-AC3", "aac": "AAC", "mp3": "MP3", "flac": "FLAC", "opus": "OPUS", "dts": "DTS"}         # andere stehen nicht im Namen
 KEEP = 5000             # so viele Umbenennungen bleiben im Protokoll
+NO_CUT = {"REPACK", "PROPER", "iNTERNAL", "READNFO", "FS", "WS", "COMPLETE"}           # keine Schnittfassungen
+FIELDS = ("title", "original", "year", "edition", "language", "resolution", "source", "audio", "codec", "minutes")        # Felder der eigenen Vorlage
 
 
 class NameError_(ValueError):
@@ -42,20 +47,80 @@ def can(path):
     return os.path.isfile(path) and os.path.splitext(path)[1].lower() in FILMS and os.path.basename(os.path.dirname(path)).upper() != "VIDEO_TS" and os.access(os.path.dirname(os.path.abspath(path)), os.W_OK)
 
 
-def proposal(path, title, year=None, lang="", tech=True, track=0, dots=True):
+def check_template(t):
+    """Eigene Vorlage prüfen. Leer: die übliche Form."""
+    t = str(t or "").strip()
+    if not t:
+        return ""
+    if [f for f in re.findall(r"{(\w+)}", t) if f not in FIELDS] or not {"title", "original"} & set(re.findall(r"{(\w+)}", t)) or re.search(r'[<>:"/\\|?*{}]', re.sub(r"{\w+}", "", t)):
+        raise NameError_("Die Vorlage braucht {title} oder {original} und darf sonst nur diese Felder enthalten: " + ", ".join("{%s}" % f for f in FIELDS))
+    return t
+
+
+def _fill(t, parts):
+    """Vorlage ausfüllen. Leere Felder nehmen ihre Klammern und Trennzeichen mit."""
+    s = re.sub(r"{(\w+)}", lambda m: str(parts.get(m[1]) or "\0"), t)
+    s = re.sub(r"[(\[]\s*\0(?:[ ._-]*\0)*\s*[)\]]", "\0", s)
+    s = re.sub(r"[ ._-]*\0", "", s)
+    s = re.sub(r"([(\[])[ ._-]+", r"\1", s)
+    return re.sub(r" {2,}", " ", re.sub(r"\.{2,}", ".", s)).strip(" .-_")
+
+
+def proposal(path, title, year=None, lang="", tech=True, track=0, dots=True, template="", original="", minutes=0):
     """Neuer Dateiname mit Endung. Die Sprache gehört dazu, sonst hießen beide Fassungen gleich. tech: Auflösung, Ton und Codec aus der Datei
-    selbst, dazu die Quelle (WEB-DL, BluRay …), falls der alte Name sie nennt. dots: Titel.Jahr.Angaben statt Titel (Jahr) Angaben. track: Tonspur, deren Format gilt."""
+    selbst, dazu die Quelle (WEB-DL, BluRay …), falls der alte Name sie nennt. dots: Titel.Jahr.Angaben statt Titel (Jahr) Angaben. track: Tonspur, deren Format gilt.
+    template: eigener Aufbau, geht vor. minutes: Laufzeit in den Namen, wenn sich zwei Fassungen sonst gleichen."""
     from . import titles as TT
-    marks = [N.LANG_TAGS[lang]] if lang in N.LANG_TAGS else []
-    if tech:
+    old = N.parse_release(os.path.basename(path))
+    year = year or old["year"]
+    groups = N.all_tags()
+    marks = [t for t in old["tags"] if t in groups["Edition"] and t not in NO_CUT] + ([N.LANG_TAGS[lang]] if lang in N.LANG_TAGS else [])
+    ext = os.path.splitext(path)[1].lower()
+    if tech or template:
         info = ff.probe(path)
         if info["audio"]:
-            fmt, ch = TT.track_format("", info["audio"][min(track, len(info["audio"]) - 1)])
+            x = info["audio"][min(track, len(info["audio"]) - 1)]
+            fmt, ch = SOUND.get(x["codec"]) or ("WAV" if x["codec"].startswith("pcm") else ""), x["channels"]
         else:
             fmt, ch = "", 0
-        marks = TT.tags(path if info["video"] else "", N.parse_release(os.path.basename(path)), fmt, ch, lang)
+        marks = TT.tags(path if info["video"] else "", old, fmt, ch, lang)
+    if template:
+        def of(*names, only=None):
+            return " ".join(t for t in marks if t not in NO_CUT and any(t in groups.get(n, ()) for n in names) and (only is None or only(t)))
+        res = lambda t: t in N.RES_TAGS or t in N.HDR_TAGS
+        sep = " " if " " in template else "."
+        parts = dict(title=N.clean_part(title, sep, sep == "."), original=N.clean_part(original or title, sep, sep == "."), year=year, edition=of("Edition"), language=of("Sprache"), resolution=of("Video", only=res),
+                     codec=of("Video", only=lambda t: not res(t)), audio=of("Ton"), source=of("Quelle", "Streaming"), minutes=f"{round(info['duration'] / 60)}min")
+        out = _fill(template, {k: str(v).replace(" ", sep) if v and k not in ("title", "original") else v for k, v in parts.items()})
+        return out + (f"{sep}{minutes}min" if minutes and "{minutes}" not in template else "") + ext
     how = dict(sep=".", year_brackets=False) if dots else dict(sep=" ", umlauts=False)
-    return N.build_name(title, year, "", "", marks, movie=True, **how) + os.path.splitext(path)[1].lower()
+    return N.build_name(title, year, "", "", marks, movie=True, **how) + (f"{how['sep']}{minutes}min" if minutes else "") + ext
+
+
+def length_note(secs, mins):
+    """Weicht die Laufzeit deutlich von der bekannten ab? 25 Bilder je Sekunde laufen 4 % kürzer, das zählt nicht."""
+    if not secs or not mins:
+        return ""
+    have = secs / 60
+    if have < 0.93 * mins / 1.0427 and mins / 1.0427 - have >= 3:
+        return f"{round(mins / 1.0427 - have)} Minuten kürzer als bekannt ({mins} Minuten), vielleicht eine gekürzte Fassung"
+    if have > 1.05 * mins and have - mins >= 4:
+        return f"{round(have - mins)} Minuten länger als bekannt ({mins} Minuten), vielleicht eine längere Fassung"
+    return ""
+
+
+def heard(path, listen=None):
+    """Welche Sprache spricht die erste Tonspur, und passt das zu Kennzeichnung und Dateiname? -> (Kürzel, Hinweis, widerspricht es?)"""
+    from . import quality as QL, translate as TR
+    said, tags = _lang(path), N.parse_release(os.path.basename(path))["tags"]
+    named = next((k for k, v in N.LANG_TAGS.items() if v in tags), "") if not {"DL", "ML", "MULTi"} & set(tags) else ""
+    got = (listen or QL.language)(path)
+    if not got or got[1] < 0.8:
+        return said, "", False
+    for want, who in ((said, "Die Datei nennt"), (named, "Der Name nennt")):
+        if want and QL.other_language(got, want):
+            return got[0], f"{who} {TR.lang_name(want)}, gesprochen wird {TR.lang_name(got[0])}", True
+    return (said, "", False) if said else (got[0], f"Sprache am Ton erkannt: {TR.lang_name(got[0])}", False)
 
 
 def _family(path):
@@ -145,9 +210,11 @@ def undo(path, busy=()):
     return os.path.join(x["folder"], x["files"][0][0])
 
 
-def scan(folder, key="", say=lambda f, t: None, tech=True, dots=True, online=True, most=2000):
+def scan(folder, key="", say=lambda f, t: None, tech=True, dots=True, online=True, most=2000, template="", listen=False):
     """Vorschläge für alle Filmdateien eines Ordners samt Unterordnern, umbenannt wird hier nichts.
-    -> [dict(path, old, new, film, source, why)]; new ist leer, wenn kein Film eindeutig passt. Was schon so heißt, fehlt."""
+    -> [dict(path, old, new, film, source, why, note)]; new ist leer, wenn kein Film eindeutig passt. Was schon so heißt, fehlt.
+    listen: in jede Datei kurz hineinhören, ob die genannte Sprache stimmt."""
+    template = check_template(template)
     from concurrent.futures import ThreadPoolExecutor
     from . import titles as TT
     files = []
@@ -156,19 +223,25 @@ def scan(folder, key="", say=lambda f, t: None, tech=True, dots=True, online=Tru
         files += [os.path.join(d, n) for n in sorted(names) if not n.startswith(".") and can(os.path.join(d, n)) and os.path.splitext(n)[1].lower() in PICTURES]
         if len(files) > most:
             raise NameError_(f"In diesem Ordner liegen mehr als {most} Filme. Wähle einen Unterordner.")
-    done = [0]
+    done, how, one_at_a_time = [0], {}, threading.Lock()
 
     def one(p):
         if ff.CANCEL.is_set():
             return None
-        x = dict(path=p, old=os.path.basename(p), new="", film=None, source="", why="")
+        x = dict(path=p, old=os.path.basename(p), new="", film=None, source="", why="", note="")
         try:
             secs = ff.probe(p)["duration"]
             c = TT.best(p, "", secs, key, online)
             if c is None:
                 x["why"] = "Serienfolge, dafür gibt es die Suche beim Anpassen" if N.parse_release(x["old"])["code"] else "kein eindeutiger Film gefunden"
             else:
-                x.update(new=proposal(p, c.title, c.year, _lang(p), tech, 0, dots), source=c.source, film=dict(id=c.ids["IMDB"], title=c.title, year=c.year) if c.ids.get("IMDB") else None)
+                lang, note, wrong = _lang(p), "", False
+                if listen:
+                    with one_at_a_time:                     # die Spracherkennung läuft nur einmal zugleich
+                        lang, note, wrong = heard(p)
+                how[p] = lambda minutes=0: proposal(p, c.title, c.year, lang, tech, 0, dots, template, c.extra.get("orig") or "", minutes)
+                x.update(new=how[p](), source=c.source, film=dict(id=c.ids["IMDB"], title=c.title, year=c.year) if c.ids.get("IMDB") else None, secs=secs,
+                         why=note if wrong else "", note=". ".join(t for t in ("" if wrong else note, length_note(secs, c.extra.get("mins"))) if t))
         except (OSError, RuntimeError, ValueError, KeyError) as e:
             ff.dbg(f"[Name] {x['old']}: {e}")
             x["why"] = "nicht lesbar oder keine Antwort aus dem Netz"
@@ -179,10 +252,18 @@ def scan(folder, key="", say=lambda f, t: None, tech=True, dots=True, online=Tru
         out = list(ex.map(one, files))
     if ff.CANCEL.is_set():
         raise ff.Cancelled()
-    taken = {}
-    for x in out:                               # zwei Dateien mit demselben neuen Namen: beide zeigen, aber nicht vorschlagen
-        if x["new"]:
-            taken.setdefault((os.path.dirname(x["path"]), x["new"].lower()), []).append(x)
+    def same():
+        taken = {}
+        for x in out:
+            if x["new"]:
+                taken.setdefault((os.path.dirname(x["path"]), x["new"].lower()), []).append(x)
+        return taken
+    for xs in same().values():                  # verschieden lange Fassungen desselben Films: die Laufzeit unterscheidet sie
+        if len(xs) > 1 and len({round(x["secs"] / 60) for x in xs}) == len(xs):
+            for x in xs:
+                x["new"] = how[x["path"]](round(x["secs"] / 60))
+                x["note"] = ". ".join(t for t in (x["note"], "Mehrere Fassungen, deshalb steht die Laufzeit im Namen") if t)
+    taken = same()                              # zwei Dateien mit demselben neuen Namen: beide zeigen, aber nicht vorschlagen
     for xs in taken.values():
         if len(xs) > 1:
             for x in xs:

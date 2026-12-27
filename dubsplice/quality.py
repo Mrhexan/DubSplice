@@ -256,7 +256,7 @@ def judge(r):
         if s["back"] < -45:
             notes.append("Die hinteren Kanäle sind leer.")
     if r.get("hum") and r["hum"][1] >= 12:
-        minus.append((4 if r["hum"][1] < 18 else 12, f"Netzbrummen bei {r['hum'][0]} Hz", "„Alten Ton auffrischen“ mindert es."))
+        minus.append((4 if r["hum"][1] < 18 else 12, f"Netzbrummen bei {r['hum'][0]} Hz", "„Netzbrummen entfernen“ hilft dagegen."))
     if r["bitrate"] and r["codec"] in LOSSY and r["bitrate"] / max(1, r["channels"]) < 48000 and r["codec"] not in ("opus", "aac"):
         minus.append((8, f"Stark komprimiert ({r['bitrate'] // 1000} kbit/s)", "Kann blechern klingen."))
     if r["lra"] is not None and r["lra"] < 4.5:

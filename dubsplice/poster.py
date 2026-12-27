@@ -81,7 +81,7 @@ def _original(kind, x, key):
 
 
 MOST_LINKS = 8
-SITES = (("TMDB", "tmdb"), ("IMDb", "imdb"), ("OFDb", "ofdb"), ("Synchronkartei", "dubs"), ("Schnittberichte", "cuts"), ("Videotapes", "tapes"))
+SITES = (("TMDB", "tmdb"), ("IMDb", "imdb"), ("OFDb", "ofdb"), ("Synchronkartei", "dubs"), ("Schnittberichte", "cuts"), ("Blu-ray.com", "discs"), ("DVDCompare", "runs"), ("Videotapes", "tapes"))
 
 
 def check_links(rows):
@@ -134,6 +134,9 @@ def pages(entry, key="", online=False, ask=False, own=()):
         out["ofdb"] = "https://www.ofdb.de/suchergebnis/?" + urllib.parse.quote_plus(i or title)
     if title:
         out["dubs"] = "https://www.synchronkartei.de/suche?" + urllib.parse.urlencode(dict(q=title))
+        # Welche Veröffentlichung hat welchen Ton und welche Laufzeit? Beide Seiten nennen Laufzeiten und Tonspuren jeder Ausgabe
+        out["discs"] = "https://www.blu-ray.com/movies/search.php?" + urllib.parse.urlencode(dict(keyword=title, submit="Search", action="search"))
+        out["runs"] = "https://www.dvdcompare.net/comparisons/search.php?" + urllib.parse.urlencode(dict(param=title, searchtype="text"))
         out["cuts"] = "https://www.schnittberichte.com/svds.php?" + urllib.parse.urlencode(dict(Page="Suche", String=title))
     mine = [[n, u] for n, x in own if (u := _fill(x, titel=title, jahr=c.year if c else p["year"], imdb=i))]
     return dict(out, own=mine) if mine else out

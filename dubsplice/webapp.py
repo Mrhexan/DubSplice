@@ -1007,7 +1007,7 @@ class Queue:
         for key in ("de", "en"):
             p = str(q.get(key + "_path") or "")
             if TN.can(p):
-                out.append(dict(key=key, path=p, old=os.path.basename(p), new=TN.proposal(p, c.title, c.year, q.get(key + "_lang") or "", q.get("tech") != "false", int(q.get(key + "_track") or 0), q.get("dots") != "false")))
+                out.append(dict(key=key, path=p, old=os.path.basename(p), new=TN.proposal(p, c.title, c.year, q.get(key + "_lang") or "", q.get("tech") != "false", int(q.get(key + "_track") or 0), q.get("dots") != "false", _read_json(_data_file("browser_einstellungen.json")).get("tidy_template") or "", c.extra.get("orig") or "")))
         return dict(files=[x for x in out if x["old"] != x["new"]])
 
     def tidy_start(self, q):
@@ -1017,10 +1017,17 @@ class Queue:
             raise Problem("Wähle zuerst einen Ordner.")
         if not q.get("online") and not IM.ready():
             raise Problem("Ohne Internet braucht DubSplice die Filmliste von IMDb. Sie lässt sich unter „Einstellungen“ laden.")
+        try:
+            form = TN.check_template(q.get("template"))
+        except TN.NameError_ as e:
+            raise Problem(str(e)) from None
+        if q.get("listen") and not SP.whisper_available():
+            raise Problem("Zum Hineinhören braucht DubSplice die Spracherkennung. Sie lässt sich unter „Einstellungen“ laden.")
+        _change(tidy_template=form)
 
         def run(P):
             try:
-                self.tidy = {x["path"]: x for x in TN.scan(folder, _keys().get("tmdb", ""), P, bool(q.get("tech", True)), bool(q.get("dots", True)), bool(q.get("online")))}
+                self.tidy = {x["path"]: x for x in TN.scan(folder, _keys().get("tmdb", ""), P, bool(q.get("tech", True)), bool(q.get("dots", True)), bool(q.get("online")), template=form, listen=bool(q.get("listen")))}
             except TN.NameError_ as e:
                 raise D.DvdError(str(e)) from None
             return dict(files=list(self.tidy.values()))
@@ -2695,7 +2702,7 @@ def config():
     return dict(version=VERSION, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
                 hours=_hours(saved.get("hours")), marks=DO.limits(), links=_own_links(), limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
-                             audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history(), home=_home(), tell=ST.tell_rules(), mains=bool(saved.get("mains")), update_auto=bool(saved.get("update_auto")), update_new=bool(saved.get("update_new")))
+                             audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history(), home=_home(), tell=ST.tell_rules(), mains=bool(saved.get("mains")), update_auto=bool(saved.get("update_auto")), update_new=bool(saved.get("update_new")), tidy_template=saved.get("tidy_template") or "")
 
 
 # ---------------------------------------------------------------------------- Server

@@ -556,6 +556,15 @@ class Browser(Fall):
             with self.assertRaises(WA.Problem):
                 WA.still(path, t)
 
+    def test_kapitel_pruefen(self):
+        from dubsplice import filecheck as FC
+        c = lambda *ts: dict(duration=600.0, chapters=[dict(start=float(t), end=float(t) + 1, title="") for t in ts])
+        self.assertEqual(FC.chapter_problems(c(0, 100, 300)), [])
+        self.assertEqual(FC.chapter_problems(dict(duration=600.0, chapters=[])), [])
+        t = " | ".join(FC.chapter_problems(c(120, 120.2, 300, 200, 700)))
+        for x in ("1 Kapitel beginnen erst nach dem Filmende", "1 Kapitel stehen doppelt", "nicht in der Reihenfolge", "Vor 0:02:00"):
+            self.assertIn(x, t)
+
     def test_titel_aus_dateinamen(self):
         """Die Liste zeigt Titel und Jahr statt Punkten und Technik."""
         for n, want in (("Ein.Alter.Film.1972.XviD-GRP.DE-angepasst.mkv", ("Ein Alter Film", 1972)), ("Film - Zweiter Teil (1980) FR-EN.mkv", ("Film - Zweiter Teil", 1980)), ("2001 Odyssee (1968).mkv", ("2001 Odyssee", 1968)), ("Ohne Jahr.mkv", ("Ohne Jahr", None))):

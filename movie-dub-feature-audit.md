@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (232) | 203 | 1 | 28 | – |
+| Teil M, als Nächstes (232) | 211 | 2 | 19 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 29 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 21 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -547,7 +547,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Suchliste: welche Tonquelle fehlt noch, mit Titel, Jahr und Laufzeit | Implementiert | advice.py wishlist; cli.py --wishlist; tests/test_aufraeumen.py | Als Tabelle, mit umgerechneter PAL-Laufzeit | mittel |
 | Quellen nennen, die kein fertiger Film mehr braucht, und in den Papierkorb legen | Implementiert | cleanup.py scan, drop, trash; cli.py --unneeded; tests/test_aufraeumen.py | Immer in den Papierkorb, nur Angekreuztes. Was bei einem fertigen Film liegt, bleibt | hoch |
 | Audiokommentar einer anderen Ausgabe mit derselben Zuordnung übernehmen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
-| Hilfesuche in der Oberfläche: Wie mache ich …? | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
+| Hilfesuche in der Oberfläche: Wie mache ich …? | Implementiert | web/app.js HELP, drawHelp, showSpot | Knopf „Hilfe“ oben rechts oder Taste ?. 27 Fragen, sucht auch auf Englisch und führt an die richtige Stelle | – |
 | Untertitel für Hörgeschädigte aus der neuen Spur, mit Hinweisen wie [Musik] | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | DubSplice ohne Bildschirm auf Server oder NAS, als Docker-Paket | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Eigener Player für den fertigen Film: Sprache per Taste wechseln, ohne dass das Bild springt, Fehler beim Schauen markieren und danach gesammelt nachbessern, mit Hinweisen zu den Tasten | Implementiert | web/app.js clipBox, flagRow; refill.py job; tests/test_nacharbeit.py | Tasten für Stelle, Pause, Original und Schleife. Beim Umschalten bleibt die Stelle. Korrekturen werden vorgemerkt und zusammen eingebaut | hoch |
@@ -588,9 +588,9 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Dateinamen eines ganzen Ordners aufräumen: Vorschläge ankreuzen, alles auf einmal zurücknehmen | Implementiert | tidyname.py scan, rename_all, undo_all; Test: tests/test_namen.py | Unklare Treffer und doppelte neue Namen sind nicht angekreuzt. Serienfolgen bleiben, wie sie sind | hoch |
 | Titel aus Vor- und Abspann lesen, wenn der Dateiname nichts verrät | Nicht implementiert | – | Regisseur und Darsteller machen den Treffer sicherer. Neu aufgenommen am 26.12.2026 | hoch |
 | Quelle am Bild erkennen (VHS, DVD, TV) und für den Namen vorschlagen | Nicht implementiert | – | Vorschlagen, nicht einfach eintragen. Neu aufgenommen am 26.12.2026 | mittel |
-| Schnittfassung in den Namen: Uncut, Extended oder gekürzt, aus Laufzeit und Vergleich | Nicht implementiert | – | Gleiche IMDb-Nummer heißt nicht gleicher Schnitt. Neu aufgenommen am 26.12.2026 | mittel |
-| Eigene Namensvorlage auch für Originaldateien | Nicht implementiert | – | Für fertige Filme gibt es Vorlagen schon. Neu aufgenommen am 26.12.2026 | mittel |
-| Vor dem Umbenennen warnen, wenn Name und Inhalt nicht passen, etwa bei der Sprache | Nicht implementiert | – | Mit kurzer Hörprobe, sie könnte auch eine fehlende Sprachangabe ergänzen. Neu aufgenommen am 26.12.2026 | mittel |
+| Schnittfassung in den Namen: Uncut, Extended oder gekürzt, aus Laufzeit und Vergleich | Implementiert | tidyname.py length_note, scan | Uncut, Extended und Ähnliches bleiben aus dem alten Namen erhalten. Weicht die Laufzeit klar ab, steht ein Hinweis da. Geraten wird nicht: Verschieden lange Fassungen desselben Films bekommen die Laufzeit in den Namen | – |
+| Eigene Namensvorlage auch für Originaldateien | Implementiert | tidyname.py check_template, _fill, --template | Zehn Felder zum Anklicken mit Beispiel. Leere Felder fallen samt Klammern weg | – |
+| Vor dem Umbenennen warnen, wenn Name und Inhalt nicht passen, etwa bei der Sprache | Implementiert | tidyname.py heard, --listen | Auf Wunsch. An 46 Dateien geprüft: 11 fehlende Sprachangaben richtig ergänzt, kein Fehlalarm. Bei Widerspruch ist die Datei nicht angekreuzt | – |
 | Schnittgrenzen dort setzen, wo der Versatz am Ton wirklich wechselt | Implementiert | refine.py _edges_by_sound; Test: tests/test_sync.py | An einem oft umgeschnittenen Film 96 statt 81 % der klaren Stellen auf 40 ms genau | hoch |
 | Dumpfen Ton von selbst erkennen und das Aufhellen vorschlagen | Implementiert | assemble.py _tones, diagnose.py; Test: tests/test_klang.py | Vergleich mit dem Original an denselben Stellen. Geändert wird nichts von allein | mittel |
 | Echte Höhen vom Original leihen, wo niemand spricht | Implementiert | air.py; cli.py --air; Test: tests/test_klang.py | Nur ohne Sprache und nur, wo beide Spuren nachweislich dasselbe enthalten. Oberhalb von 6 kHz, von Haus aus aus | hoch |
@@ -602,21 +602,21 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Mehrere Schnittpläne je Film behalten, vergleichen und zurückholen | Implementiert | plans.py, web/app.js planBox; cli.py --plans, --plan-take; Test: tests/test_merken.py | Bis zu zwölf Stände je Film im Datenordner, mit Note und Unterschieden. Zurückholen schreibt den Film daneben neu | hoch |
 | Neue Filme der Mediathek von selbst prüfen und schwache Tonspuren melden | Nicht implementiert | – | Nur melden, Aufträge starten nicht ungefragt. Neu aufgenommen am 26.12.2026 | mittel |
 | Balance zwischen links und rechts angleichen | Implementiert | soundfix.py balance; cli.py --fix-balance; tests/test_klang.py | Gemessen am Dialog in der Mitte, nur bei klarer Schieflage | mittel |
-| Kapitel prüfen: fehlende, doppelte oder hinter dem Filmende | Nicht implementiert | – | Zusammen mit der Dateiprüfung. Neu aufgenommen am 26.12.2026 | niedrig |
+| Kapitel prüfen: fehlende, doppelte oder hinter dem Filmende | Implementiert | filecheck.py chapter_problems | Teil von „Datei prüfen und reparieren“: hinter dem Filmende, doppelt, durcheinander, erstes Kapitel zu spät | – |
 | Aufgeräumte Filmkarte unter „Fertig“: Bild, Note, ein Satz, ansehen, alles andere im Menü | Implementiert | web/app.js drawPast; poster.py; Test: tests/test_namen.py | Cover aus der Datei oder Standbild. Plakate von TMDB nur, wenn eingeschaltet und mit eigenem Schlüssel | hoch |
 | Originalsprache von TMDB: Referenzsprache gleich richtig einstellen und warnen, wenn die Referenz selbst synchronisiert ist | Implementiert | filmfacts.py notes, web/app.js drawFacts; cli.py --film-facts; Test: tests/test_namen.py | Auch ohne Schlüssel über Wikidata, dort fehlt die Sprache aber oft. Ein Knopf stellt die richtige Tonspur ein | hoch |
 | Offizielle Laufzeit zeigen: Ist eine Fassung gekürzt oder länger? | Implementiert | filmfacts.py length; Test: tests/test_namen.py | Bei 25 Bildern pro Sekunde zählt auch das PAL-Tempo. Gemeldet wird ab 4 % und 3 Minuten Unterschied | hoch |
 | Filmkarte mit Inhaltsangabe, Regie, Darstellern und Altersfreigabe | Implementiert | filmcard.py info; tests/test_namen.py | Einmal geladen, danach vom Rechner | mittel |
 | Filmreihen erkennen und fehlende Teile im Filmbestand nennen | Implementiert | filmcard.py series; advice.py lines; cli.py --stock-advice sagas; tests/test_namen.py | Teile, die noch nicht erschienen sind, zählen nicht | mittel |
 | Schlüssel für TMDB und DeepL beim Speichern prüfen | Implementiert | webapp.py _key_test; Test: tests/test_namen.py | Auch per Knopf, unterscheidet abgelehnt und nicht erreichbar | mittel |
-| Hat das Original mehrere Tonspuren, die zum Vergleichen geeignetste vorschlagen | Nicht implementiert | – | Bei einem Film aus Hongkong passten die Geräusche der einen Spur an 123 von 133 Stücken, die der anderen an 94. Bisher wählt man die Spur selbst | Hoch |
+| Hat das Original mehrere Tonspuren, die zum Vergleichen geeignetste vorschlagen | Implementiert | align.py check_pair | Beim Schnelltest „Ist das derselbe Film?“, wenn die gewählte Spur an weniger als 80 % der Stellen passt. Ein Knopf wählt die bessere | – |
 | Einstellungen eines Films nach Thema gliedern, mit Zwischentiteln | Implementiert | web/index.html .fg | Abgleich, Ton, Sprache und Untertitel, Spuren, Datei. Abhängiges erscheint erst, wenn es gebraucht wird | – |
 | Fassungen desselben Films als Tabelle vergleichen | Implementiert | web/app.js versionCard, drawVersus | Länge, Bild, Ton, Größe, das Beste hervorgehoben. Zwei fertige Fassungen als Zeitleiste A gegen B | – |
 | Laufende Nebenarbeiten nach dem Neuladen wieder anzeigen | Implementiert | web/app.js sideResume, SIDE_AT | Fortschritt in der Kopfzeile, Klick führt zur Stelle | – |
 | Vor dem Rechnen warnen, wenn beide Fassungen anders gedreht oder geschnitten sind | Implementiert | checks.py other_takes; tests/test_diagnose.py | Geprüft wird nach dem Zuordnen, vor dem Schreiben. An 21 Filmen: zwei Warnungen, beide richtig | Hoch |
-| Bekannte Fassungen eines Films mit Laufzeit zeigen und die eigene Datei zuordnen | Nicht implementiert | – | Eine freie Quelle dafür muss erst gefunden werden | Mittel |
+| Bekannte Fassungen eines Films mit Laufzeit zeigen und die eigene Datei zuordnen | Teilweise | poster.py pages | DVDCompare nennt die Laufzeiten je Ausgabe und ist verlinkt. Eine freie Quelle zum Auslesen gibt es nicht | Mittel |
 | Link zur Deutschen Synchronkartei | Implementiert | poster.py pages | Suche nach dem Titel | Mittel |
-| Links zu Blu-ray- und DVD-Datenbanken | Nicht implementiert | – | Welche Veröffentlichung hat deutschen Ton oder ein besseres Bild? | Mittel |
+| Links zu Blu-ray- und DVD-Datenbanken | Implementiert | poster.py pages, SITES | Blu-ray.com und DVDCompare bei jeder Filmkarte | – |
 | Eigene Links mit Platzhalter für Titel, Jahr und IMDb-Nummer | Implementiert | poster.py check_links; webapp.py _links | Bis zu acht, in den Einstellungen | Hoch |
 | Kurzinfos von TMDB auf der Filmkarte | Implementiert | filmcard.py; web/app.js drawPast | Regie, Darsteller, Genre, Freigabe, Filmreihe und Inhalt beim Aufklappen | Mittel |
 | Plakat selbst wählen | Implementiert | filmcard.py posters, choose; web/app.js pickPoster | Klick aufs Plakat eines aufgeklappten Films | Mittel |
@@ -624,7 +624,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | NFO-Datei und Plakat für Kodi, Jellyfin und Plex neben den Film legen | Implementiert | mediafiles.py; tests/test_namen.py | Was schon daneben liegt und nicht von DubSplice stammt, bleibt | Hoch |
 | Einrichtungs-Assistent beim ersten Start | Implementiert | firstsetup.py; app.js wizard; cli.py setup; tests/test_einrichten.py | Fünf Schritte: Darstellung, Programmteile, Sprache und Ordner, Filmdaten, Beispiel. Jederzeit unter Einstellungen wiederholbar, in der Befehlszeile mit `--setup` | Hoch |
 | Bild nach dem Schnitt der Synchronfassung neu zusammensetzen, wo dieselbe Aufnahme in besserer Qualität vorliegt | Implementiert | recut.py; webapp.py recut_start; cli.py --recut; tests/test_bildschnitt.py | Für Filme mit verschiedener Szenenauswahl. Grundlage ist ein fertiger Film mit Projektdatei. Sagt vorher, wie viel Bild aus der Referenz käme | Hoch |
-| Vor dem Rechnen empfehlen, wessen Schnitt bleiben soll: der des Bildes oder der des Tons | Nicht implementiert | – | Wenn sonst viel Originalton übrig bliebe. Braucht das neu zusammengesetzte Bild | Hoch |
+| Vor dem Rechnen empfehlen, wessen Schnitt bleiben soll: der des Bildes oder der des Tons | Implementiert | align.py check_pair | Hinweis im Schnelltest, wenn mindestens 8 Minuten im Original blieben und die Synchronfassung selbst 5 Minuten eigene Szenen hat | – |
 | Senderlogo und schwarze Ränder einer TV-Aufnahme erkennen und durch das saubere Bild der anderen Fassung ersetzen | Teilweise | recut.py plan, _picture | Ränder fallen weg, und wo das Bild der Referenz kommt, auch das Logo. In übrig gebliebenen Szenen bleibt ein Logo stehen | Mittel |
 | Übrig gebliebenes Bild aus der TV-Aufnahme in Farbe, Kontrast und Ausschnitt angleichen | Implementiert | recut.py _colours; longcut.py colours | Gelernt an den Szenen ringsum, die es in beiden Fassungen gibt | Mittel |
 | Schnittvergleich als Bericht mit Bildern: Szene für Szene, was nur in der einen oder nur in der anderen Fassung vorkommt | Implementiert | cutreport.py; webapp.py cuts_start; cli.py --cut-report; tests/test_quellen.py | Beide Fassungen als Leisten übereinander, jede Szene mit Bildern davor und danach, Filter und Reihenfolge nach Länge | Hoch |

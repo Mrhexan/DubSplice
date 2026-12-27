@@ -154,7 +154,7 @@ class Englisch(Fall):
     def test_jeder_text_hat_eine_uebersetzung(self):
         """Neue Texte der Oberfläche brauchen eine Zeile in dubsplice/web/en.json. Was fehlt, zeigt: python tools/texte.py --offen"""
         import texte
-        same = {"use strict", "X-DubSplice", "Content-Type", "light gelb", "strip blank", "Enter", "Escape", "spot tlbox", "spot quick", "grün", "Audacity", "Mbit/s", "IMDb", "Files", "Notification", "English", "Deutsch", "DubSplice-Profile.json", "DaVinci Resolve (EDL)", "DubSplice_Fehlerbericht_{}.zip"}
+        same = {"use strict", "X-DubSplice", "Content-Type", "light gelb", "strip blank", "Enter", "Escape", "spot tlbox", "spot quick", "grün", "Audacity", "Mbit/s", "IMDb", "Blu-ray.com", "DVDCompare", "Files", "Notification", "English", "Deutsch", "DubSplice-Profile.json", "DaVinci Resolve (EDL)", "DubSplice_Fehlerbericht_{}.zip"}
         have = texte.known()
         self.assertEqual([t for t in texte.collect() if t not in have and t not in same], [])
 

@@ -627,6 +627,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** DubSplice sagt, welche Quellen kein fertiger Film mehr braucht. Vorausgewählt ist nichts, gelöscht wird nie endgültig, und vor jeder Datei wird noch einmal nachgesehen.
 - **Im Zweifel gebraucht:** Alles, was im Ordner eines fertigen Films liegt, bleibt, denn dort liegen auch lange Fassungen und eigene Schnitte.
 
+### 104. Dateinamen nennen nur, was feststeht
+27.12.2026
+- **Lage:** Zwei verschieden lange Fassungen eines Films bekamen denselben Vorschlag. Ob eine Datei „Uncut“ ist, lässt sich an der Laufzeit nicht sicher sagen.
+- **Entscheidung:** Bezeichnungen wie „Uncut“ übernimmt DubSplice nur aus dem alten Namen. Sonst unterscheidet die Laufzeit die Fassungen, und bei klarer Abweichung von der bekannten Länge steht ein Hinweis da.
+- **Sprache:** Widerspricht das Gesprochene der Angabe in Datei oder Name, ist die Datei nicht angekreuzt und der Grund steht dabei.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

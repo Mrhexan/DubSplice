@@ -469,7 +469,10 @@ function setupRules() {
 }
 $("pair").addEventListener("click", async () => {
   $("pair").disabled = true; $("pair-bar").hidden = false; $("pair-text").textContent = "";
-  try { $("pair-text").textContent = (await side("pair", source(), $("pair-bar"), $("pair-text"))).text; }
+  try {
+    const r = await side("pair", source(), $("pair-bar"), $("pair-text")); $("pair-text").textContent = r.text + " ";
+    if (r.track) $("pair-text").append(h("button", { type: "button", onclick: e => { track.en = r.track.rel; if (r.track.lang) lang.en = r.track.lang; e.currentTarget.remove(); drawLanes(); summary(); $("pair-text").textContent = `${r.track.name} ist jetzt gewählt.`; } }, `${r.track.name} nehmen`));
+  }
   catch (e) { $("pair-text").textContent = e.message; }
   $("pair").disabled = false; $("pair-bar").hidden = true;
 });
@@ -1891,7 +1894,7 @@ $("past-adopt").addEventListener("click", () => browse("dir", "Ordner mit fertig
 }));
 // Links zur Seite des Films bei TMDB und IMDb, soweit bekannt, und zur Suche bei OFDb und Schnittberichte. where: { id } aus dem Verlauf oder { path } aus dem Bestand
 function filmLinks(box, where) {
-  get("film_pages", where).then(r => box.replaceChildren(...[["TMDB", r.tmdb], ["IMDb", r.imdb], ["OFDb", r.ofdb], ["Synchronkartei", r.dubs], ["Schnittberichte", r.cuts], ["Videotapes", r.tapes], ...r.own || []].filter(x => x[1]).map(([n, u]) => h("a", { href: u, target: "_blank", rel: "noopener" }, n)))).catch(() => {});
+  get("film_pages", where).then(r => box.replaceChildren(...[["TMDB", r.tmdb], ["IMDb", r.imdb], ["OFDb", r.ofdb], ["Synchronkartei", r.dubs], ["Schnittberichte", r.cuts], ["Blu-ray.com", r.discs], ["DVDCompare", r.runs], ["Videotapes", r.tapes], ...r.own || []].filter(x => x[1]).map(([n, u]) => h("a", { href: u, target: "_blank", rel: "noopener" }, n)))).catch(() => {});
   return box;
 }
 // Eigene Links: je Zeile Name und Adresse mit Platzhaltern, gespeichert wird beim Verlassen des Felds
@@ -2345,11 +2348,20 @@ const stockRead = r => {
 };
 // ---- Dateinamen eines Ordners aufräumen: Vorschläge ansehen, ankreuzen, umbenennen, alles zurücknehmen
 $("ti-stop").addEventListener("click", attempt(() => post("side_stop")));
+// Eigener Aufbau: Felder zum Anklicken, darunter ein Beispiel
+const TIDY_FIELDS = { title: ["Titel", "Der Titel"], original: ["Originaltitel", "The Title"], year: ["Jahr", "1989"], edition: ["Schnittfassung", "Uncut"], language: ["Sprache", "GERMAN"], resolution: ["Auflösung", "1080p"], source: ["Quelle", "BluRay"], audio: ["Ton", "DD5.1"], codec: ["Codec", "H.264"], minutes: ["Laufzeit", "96min"] };
+function tidyForm() {
+  const t = $("ti-form").value.trim();
+  $("ti-tech").disabled = $("ti-dots").disabled = !!t;
+  $("ti-form-out").replaceChildren(...t ? ["Beispiel: ", h("span", { "data-own": "" }, t.replace(/{(\w+)}/g, (m, k) => TIDY_FIELDS[k]?.[1] ?? m) + ".mkv")] : ["Leer: die übliche Form. Felder ohne Angabe fallen samt Klammern weg."]);
+}
+$("ti-fields").append(...Object.entries(TIDY_FIELDS).map(([k, [n]]) => h("button", { type: "button", className: "quiet", onclick: () => { const e = $("ti-form"); e.setRangeText(`{${k}}`, e.selectionStart, e.selectionEnd, "end"); e.focus(); tidyForm(); } }, n)));
+$("ti-form").addEventListener("input", tidyForm);
 $("ti-go").addEventListener("click", async () => {
   const box = $("ti-result"), busy = on => { $("ti-busy").hidden = $("ti-stop").hidden = !on; $("ti-go").disabled = on; };
   $("ti-error").textContent = ""; $("ti-text").textContent = "Startet …"; box.replaceChildren(); busy(true);
   try {
-    const r = await side("tidy", { folder: $("ti-folder").value, tech: $("ti-tech").checked, dots: $("ti-dots").checked, online: $("ti-net").checked }, $("ti-bar"), $("ti-text"));
+    const r = await side("tidy", { folder: $("ti-folder").value, tech: $("ti-tech").checked, dots: $("ti-dots").checked, online: $("ti-net").checked, listen: $("ti-listen").checked, template: $("ti-form").value.trim() }, $("ti-bar"), $("ti-text"));
     tidyList(r.files);
   } catch (e) { $("ti-error").textContent = e.message; }
   busy(false);
@@ -2376,7 +2388,7 @@ function tidyList(files) {
   count();
   box.replaceChildren(good.length ? h("div", { className: "row" }, go, h("button", { type: "button", className: "quiet", onclick: () => all(true) }, "Alle ankreuzen"), h("button", { type: "button", className: "quiet", onclick: () => all(false) }, "Keine"))
     : h("p", {}, files.length ? "Zu keiner Datei fand sich ein eindeutiger Film." : "Hier gibt es nichts aufzuräumen."), said,
-  h("ul", { className: "tidy" }, ...rows.map(r => h("li", {}, r.on, h("p", { "data-own": "" }, r.x.old), r.name, r.x.why || r.x.source ? h("p", { className: "soft" }, r.x.why || r.x.source) : null))),
+  h("ul", { className: "tidy" }, ...rows.map(r => h("li", {}, r.on, h("p", { "data-own": "" }, r.x.old), r.name, r.x.why || r.x.source ? h("p", { className: "soft" }, r.x.why || r.x.source) : null, r.x.note ? h("p", { className: "soft" }, r.x.note) : null))),
   rest.length ? h("details", {}, h("summary", {}, `Ohne Vorschlag: ${rest.length}`), h("ul", { className: "lines" }, ...rest.map(x => h("li", {}, h("span", { "data-own": "" }, x.old), h("div", { className: "soft" }, x.why))))) : "");
 }
 const stockPairs = r => {
@@ -2700,6 +2712,54 @@ $("quit").addEventListener("click", attempt(async () => {
   document.querySelector("main").replaceChildren(h("p", { id: "banner" }, "DubSplice ist beendet. Du kannst diese Seite schließen."));
   document.querySelectorAll(".top nav").forEach(n => { n.hidden = true; }); $("live").hidden = document.querySelector(".look").hidden = true;
 }));
+// Hilfesuche: Frage, Antwort, Bereich und Stelle, dazu Worte, nach denen man auch suchen könnte
+const HELP = [
+  ["Wie bringe ich deutschen Ton auf ein besseres Bild?", "Unter „Neuer Film“ oben den Film mit dem guten Bild wählen, darunter die Fassung mit dem gewünschten Ton. Dann „Tonspur anpassen“.", "adapt", "lane-en", "anfang start synchron tonspur anpassen beginnen"],
+  ["Wie teste ich erst ein kurzes Stück?", "Beide Filme wählen, unten eine Stelle wie 12:30 eintragen und „30 Sekunden testen“ drücken.", "adapt", "clip-at", "probe testclip vorschau ausschnitt"],
+  ["Passen die beiden Fassungen überhaupt zusammen?", "Beide wählen, dann „Ist das derselbe Film?“. Nach etwa 20 Sekunden steht da auch, wie viel im Original bleiben wird.", "adapt", "pair", "derselbe film vergleich prognose lohnt"],
+  ["Wie füge ich eine zweite Synchronfassung hinzu?", "Unter „Neuer Film“ auf „Weitere Fassung hinzufügen“. Sie füllt, was in der ersten fehlt.", "adapt", "lane-de2", "lücken füllen zweite fassung"],
+  ["Was mache ich, wenn das Tempo schwankt oder leiert?", "Vor dem Start „Schwankt das Tempo?“ drücken. Beim fertigen Film hilft „Leiernden Ton glätten“ unter „Wenn du möchtest“.", "adapt", "straighten", "leiern band kassette vhs geschwindigkeit"],
+  ["Der Ton rauscht, brummt oder knackst. Was hilft?", "Unter „Neuer Film“, „Ton“, „Klang verbessern“ die passende Korrektur einschalten. Beim fertigen Film vergleicht „Klang auswählen“ mehrere Bearbeitungen.", "adapt", "tab-sound", "rauschen brummen knacken dumpf klang höhen entrauschen"],
+  ["Dialoge sind zu leise. Was hilft?", "Unter „Ton“ die Einstellung „Leise Dialoge“ auf „Anheben“ stellen.", "adapt", "dynamics", "leise lauter lautstärke stimmen"],
+  ["Wie ändere ich das Tonformat, zum Beispiel AC3 oder FLAC?", "Unter „Neuer Film“, „Ton“, „Format“.", "adapt", "fmt", "ac3 eac3 flac aac bitrate codec"],
+  ["Wie speichere ich meine Einstellungen für später?", "Links unter den Einstellungen „Als Profil speichern“.", "adapt", "profile-save", "profil vorlage merken"],
+  ["An einer Stelle passt der Ton nicht. Wie berichtige ich das?", "Unter „Aufträge“ den Film aufklappen und die Stelle abspielen. Unter „Genauer prüfen“ den Ton verschieben und vormerken, danach „Zusammen einbauen“.", "jobs", "past", "versatz lippen synchron verschieben daneben falsch"],
+  ["Wie setze ich an einer Stelle den Originalton ein?", "Stelle abspielen, „Genauer prüfen“, „Ab hier Originalton“ und „Bis hier“. Danach „Zusammen einbauen“.", "jobs", "past", "original einsetzen satz fehlt lücke"],
+  ["Viele Szenen laufen im Originalton. Was kann ich tun?", "Beim fertigen Film unter „Wenn du möchtest“ hilft „Synchronton ohne Lücke“, oder du nimmst eine zweite Synchronfassung dazu.", "jobs", "past", "original englisch lücke schnitt fehlende szenen"],
+  ["Wie vergleiche ich beide Fassungen im Bild?", "Im Player „Beide nebeneinander“, auf Wunsch „Übereinander mit Schieber“. Den ganzen Film vergleicht der Schnittbericht unter „Datei“.", "jobs", "past", "schnittbericht nebeneinander schieber unterschied"],
+  ["Was bedeutet die Note?", "Der Dub Doctor prüft Lage, Vollständigkeit, Klang, Übergänge und Lautstärke. Ab 78 ist ein Film gut, unter 60 schwach.", "compare", "dr-go", "note punkte doctor bewertung schwach"],
+  ["Welche von mehreren Tonspuren ist die beste?", "Unter „Prüfen“, „Tonspuren bewerten“ die Dateien hinzufügen.", "compare", "rt-add", "beste tonspur vergleichen bewerten"],
+  ["Ein Film bleibt im Player hängen. Lässt er sich reparieren?", "Unter „Prüfen“, „Datei prüfen und reparieren“.", "compare", "fi-go", "hängt stockt reparieren mkv kaputt"],
+  ["Untertitel laufen zu früh oder zu spät. Was hilft?", "Unter „Prüfen“, „Untertitel an einen Film anpassen“.", "compare", "su-add", "untertitel srt versatz"],
+  ["Wie passe ich ganze Ordner auf einmal an?", "Unter „Sammlung“, „Ganze Ordner anpassen“. Für die Nacht lässt sich die Rechenzeit eingrenzen.", "collection", "folders", "stapel mehrere viele ordner nacht automatisch"],
+  ["Welche Fassungen in meiner Sammlung passen zusammen?", "Unter „Sammlung“ den Ordner einlesen, dann nach passenden Paaren suchen.", "collection", "stock", "bestand paare finden festplatte"],
+  ["Wie benenne ich Dateien sauber?", "Unter „Sammlung“, „Dateinamen aufräumen“. Ein Knopf nimmt alles zurück.", "collection", "ti-folder", "umbenennen name kürzel titel"],
+  ["Welche Quellen kann ich löschen?", "Unter „Sammlung“, „Aufräumen“, „Was wird noch gebraucht?“.", "collection", "cl-folder", "platz speicher löschen papierkorb quellen"],
+  ["Wie bekomme ich eine Nachricht aufs Handy?", "Unter „Einstellungen“, „Bescheid geben“ ein eigenes Thema für die App ntfy eintragen. Daneben wählst du, wofür und wann.", "program", "phonebox", "handy telefon nachricht benachrichtigung ntfy"],
+  ["Wie rechnet DubSplice nur nachts?", "Unter „Einstellungen“, „Rechenzeit“, „Nur zu bestimmten Zeiten“.", "program", "hours", "nacht zeit langsam rechner strom"],
+  ["Wie bekomme ich Filmplakate und Inhaltsangaben?", "Unter „Einstellungen“, „Zugänge“ einen kostenlosen TMDB-Schlüssel eintragen und unter „Filmtitel“ einschalten.", "program", "key-tmdb", "plakat cover poster tmdb schlüssel"],
+  ["Wie lege ich einen festen Zielordner fest?", "Unter „Einstellungen“, „Ordner“.", "program", "home-out", "zielordner speicherort ausgabe"],
+  ["Wie bekomme ich die neueste Version?", "Unter „Einstellungen“, „Nach neuer Version suchen“.", "program", "update", "update aktualisieren version"],
+  ["Etwas funktioniert nicht. Wie melde ich das?", "Unter „Einstellungen“ zuerst den Selbsttest starten, dann „Fehlerbericht speichern“. Er enthält keine Filmnamen.", "program", "bugreport", "fehler problem melden bericht kaputt"]];
+function showSpot(e, m) {                                     // Stelle zeigen. Ist sie noch verborgen, sagen, wann sie erscheint
+  const up = !!e?.getClientRects().length && !(e.id === "past" && !e.children.length);
+  banner(up ? "" : m === "adapt" ? "Diese Einstellung erscheint, sobald beide Filme gewählt sind." : m === "jobs" ? "Hier erscheinen deine fertigen Filme." : "", true);
+  if (!up) return scrollTo({ top: 0 });
+  e.closest("details:not([open])")?.setAttribute("open", "");
+  e.scrollIntoView({ block: e.offsetHeight > innerHeight * .8 ? "start" : "center" }); e.classList.add("here"); setTimeout(() => e.classList.remove("here"), 2500);
+  (e.matches("button, input, select, summary") ? e : e.querySelector("button, input, select, summary"))?.focus({ preventScroll: true });
+}
+function drawHelp() {
+  const ws = $("help-q").value.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !/^(wie|was|ich|der|die|das|ein|eine|kann|mache|how|the|can|what)$/.test(w));
+  const hits = HELP.map(([q, a, m, t, w]) => { const s = [tr(q), tr(a), w + " " + tr(w)].map(x => x.toLowerCase()); return { q, a, m, t, n: ws.reduce((n, x) => n + (s[0].includes(x) ? 3 : s[2].includes(x) ? 2 : s[1].includes(x) ? 1 : 0), 0) }; }).filter(x => !ws.length || x.n).sort((a, b) => b.n - a.n);
+  $("help-list").replaceChildren(...hits.length ? hits.slice(0, ws.length ? 8 : 40).map(x => h("li", {}, h("details", { open: !!ws.length && x === hits[0] }, h("summary", {}, x.q), h("p", {}, x.a), h("button", { type: "button", onclick: () => { $("help").close(); openMode(x.m); const e = $(x.t); if (x.m === "adapt" && e?.closest(".fs")) openTab($(e.closest(".fs").getAttribute("aria-labelledby"))); showSpot(e, x.m); } }, "Zeig mir die Stelle")))) : [h("li", {}, "Dazu gibt es noch keine Antwort. Versuche ein anderes Wort, zum Beispiel „leise“ oder „Ordner“.")]);
+}
+const openHelp = () => { $("help-q").value = ""; drawHelp(); $("help").showModal(); $("help-q").focus(); };
+$("help-q").addEventListener("input", drawHelp);
+$("ask-help").addEventListener("click", openHelp);
+$("help-close").addEventListener("click", () => $("help").close());
+$("help").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+document.addEventListener("keydown", e => { if (e.key === "?" && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && !document.querySelector("dialog[open]")) { e.preventDefault(); openHelp(); } });
 // ---------------------------------------------------------------- ffmpeg fehlt: auf Knopfdruck laden
 function needFfmpeg() {
   const f = conf.get_ffmpeg;
@@ -2815,7 +2875,7 @@ async function wzStart(sample) {
 }
 function applySetup() {
   if (!pick.en && !pick.de) { lang.en = conf.settings.ref_lang; lang.de = conf.settings.adj_lang; drawLanes(); }
-  $("titles-auto").checked = conf.titles.auto; $("titles-imdb").checked = conf.titles.imdb; $("titles-poster").checked = conf.titles.poster; $("home-out").value = conf.home.out; drawKeys();
+  $("titles-auto").checked = conf.titles.auto; $("titles-imdb").checked = conf.titles.imdb; $("titles-poster").checked = conf.titles.poster; $("home-out").value = conf.home.out; $("ti-form").value = conf.tidy_template; tidyForm(); drawKeys();
   if (conf.home.there) for (const id of ["fo-out", "sk-out"]) if (!$(id).value) $(id).value = conf.home.out;
 }
 $("wz-open").addEventListener("click", attempt(() => wizard()));

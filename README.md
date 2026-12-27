@@ -63,7 +63,7 @@ Unter Windows bestehen beide die automatischen Prüfungen, sind dort aber noch n
 
 ## Der erste Film
 
-Beim ersten Start führt DubSplice in fünf kurzen Schritten durch die Einrichtung: Darstellung, fehlende Programmteile, Sprache und Ordner, Filmdaten, Beispiel. Geladen wird nur, was du auswählst. Später findest du sie unter „Einstellungen“, in der Kommandozeile mit `--setup`. Ein künstlicher Beispielfilm von einer Minute führt in etwa zwei Minuten durch alle Schritte und lässt sich danach wieder löschen.
+Beim ersten Start führt DubSplice in fünf kurzen Schritten durch die Einrichtung: Darstellung, fehlende Programmteile, Sprache und Ordner, Filmdaten, Beispiel. Geladen wird nur, was du auswählst. Später findest du sie unter „Einstellungen“. Die Hilfe oben rechts (Taste `?`) beantwortet „Wie mache ich …?“ und führt an die richtige Stelle, in der Kommandozeile mit `--setup`. Ein künstlicher Beispielfilm von einer Minute führt in etwa zwei Minuten durch alle Schritte und lässt sich danach wieder löschen.
 
 1. **Referenz wählen:** der Film mit dem guten Bild. Er bestimmt Bild und Länge.
 2. **Anzupassende Fassung wählen:** die Datei mit dem gewünschten Ton, zum Beispiel Deutsch.
@@ -188,7 +188,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 <details><summary><strong>Prüfen und bearbeiten</strong></summary>
 
 - Bewertet Tonspuren vor dem Anpassen, etwa 10 Sekunden je Spur, und warnt bei falsch eingestellter Sprache
-- Schnelltest „Ist das derselbe Film?“ in etwa 20 Sekunden, mit Passung in Prozent
+- Schnelltest „Ist das derselbe Film?“ in etwa 20 Sekunden, mit Passung in Prozent. Hat das Original mehrere Tonspuren, nennt er die, die sich zum Vergleichen besser eignet
 - Vergleicht am Schluss, wann im Original und in der neuen Spur gesprochen wird, und meldet Sätze, die in der neuen Spur fehlen
 - Liest die fertige Datei noch einmal ein und prüft Spuren, Länge, Synchronität und Zeitstempel
 - Fasst alles Auffällige zu einer Diagnose zusammen: was es ist, woran es liegt, was zu tun ist. Auch Fehlermeldungen von ffmpeg werden erklärt
@@ -226,7 +226,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Erkennt Kürzel wie `Di89Wo.avi`, liest das Jahr daraus und nimmt den Titel der anderen Fassung
 - Schlägt den Film auf Wunsch nach: zuerst in der Filmliste von IMDb auf dem eigenen Rechner, sonst bei Wikidata, Wikipedia und TMDB. Übernommen wird ein Titel nur, wenn auch Jahr oder Laufzeit passen
 - Lädt die IMDb-Liste auf Wunsch selbst (rund 760 MB) und frischt sie monatlich auf. IMDb erlaubt sie nur für private, nicht kommerzielle Nutzung (`--imdb-get`)
-- Benennt Originaldateien per Klick um, einzeln oder einen ganzen Ordner auf einmal, und macht es auf Knopfdruck rückgängig (`--tidy-name`, `--tidy-folder`)
+- Benennt Originaldateien per Klick um, einzeln oder einen ganzen Ordner auf einmal, und macht es auf Knopfdruck rückgängig (`--tidy-name`, `--tidy-folder`). Mit eigener Vorlage (`--template`), auf Wunsch hört es hinein, ob die genannte Sprache stimmt (`--listen`), und weist auf auffällig kurze oder lange Fassungen hin
 - Hängt Auflösung, Tonformat und Codec an, gemessen an der Datei: `Titel.Jahr.GERMAN.576p.DD2.0.H.264.avi`
 
 </details>
@@ -264,7 +264,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Erkennt Trailer vor dem Film und schneidet sie auf Wunsch ab
 - Legt auf Wunsch je Film einen Ordner „Titel (Jahr)“ an, schreibt Prüfsummen und lässt den Medienserver neu einlesen
 - Ordnet Staffeln automatisch zu (S01E02, 1x02, „Folge 2“), arbeitet sie nacheinander ab und übernimmt das Tempo früherer Folgen
-- **Filmkarte:** Bild, Note, ein Satz und ansehen, alles andere liegt in einem Menü. Das Bild ist das Cover aus der Datei oder ein Standbild, auf Wunsch das Originalplakat von TMDB (mit eigenem, kostenlosem Schlüssel), dazu Links zu TMDB, IMDb, OFDb, Synchronkartei, Schnittberichte und Videotapes sowie eigenen Seiten. Aufgeklappt steht es groß neben den Einzelheiten
+- **Filmkarte:** Bild, Note, ein Satz und ansehen, alles andere liegt in einem Menü. Das Bild ist das Cover aus der Datei oder ein Standbild, auf Wunsch das Originalplakat von TMDB (mit eigenem, kostenlosem Schlüssel), dazu Links zu TMDB, IMDb, OFDb, Synchronkartei, Schnittberichte, Blu-ray.com, DVDCompare und Videotapes sowie eigenen Seiten. Aufgeklappt steht es groß neben den Einzelheiten
 - **Fassungen im Vergleich:** Liegt ein Film mehrfach in der Sammlung, zeigt eine Tabelle Länge, Bild, Ton und Größe jeder Datei und hebt das Beste hervor
 - Verlauf mit Suche, Sortierung nach Note und eigenen Notizen. Verschiebt fertige Filme samt Bericht und Projekt, findet verschobene wieder und weiß, welche Quelle noch gebraucht wird (`--history`, `--move-film`, `--find-moved`, `--needed-by`, `--note`)
 - Fragt vor dem Start nach, wenn etwas auffällt: schon einmal angepasst, Quelle verändert, unpassende Einstellung

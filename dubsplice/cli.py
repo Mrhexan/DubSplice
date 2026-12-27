@@ -455,7 +455,7 @@ def sound_lab(what, argv):
 
 def tidy_name(what, argv):
     """dubsplice --tidy-name DATEI … [--partner DATEI] [--lang de] [--plain] [--spaces] [--do] – Originaldateien sauber benennen, ohne --do nur zeigen | --untidy-name DATEI (zurücknehmen) |
-    --tidy-folder ORDNER [--plain] [--spaces] [--offline] [--do] (alle Filme eines Ordners samt Unterordnern)"""
+    --tidy-folder ORDNER [--plain] [--spaces] [--template VORLAGE] [--listen] [--offline] [--do] (alle Filme eines Ordners samt Unterordnern)"""
     from . import tidyname as TN, titles as TT
     try:
         if what == "--untidy-name" and len(argv) == 1:
@@ -466,13 +466,15 @@ def tidy_name(what, argv):
             ap.add_argument("folder")
             ap.add_argument("--plain", action="store_true", help="ohne Auflösung, Ton und Codec")
             ap.add_argument("--spaces", action="store_true", help="„Titel (Jahr) Angaben“ statt „Titel.Jahr.Angaben“")
+            ap.add_argument("--template", default="", help="eigener Aufbau, z. B. \"{title} ({year}) {edition} [{resolution} {audio}]\"")
+            ap.add_argument("--listen", action="store_true", help="in jede Datei hineinhören, ob die genannte Sprache stimmt")
             ap.add_argument("--offline", action="store_true", help="nur die Filmliste auf diesem Rechner fragen")
             ap.add_argument("--tmdb-key", default=os.environ.get("TMDB_KEY", ""))
             ap.add_argument("--do", action="store_true", help="alle eindeutigen wirklich umbenennen")
             a = ap.parse_args(argv)
-            xs = TN.scan(a.folder, a.tmdb_key, tech=not a.plain, dots=not a.spaces, online=not a.offline)
+            xs = TN.scan(a.folder, a.tmdb_key, tech=not a.plain, dots=not a.spaces, online=not a.offline, template=a.template, listen=a.listen)
             for x in xs:
-                print(f"{x['old']}\n   " + (f"→ {x['new']}  ({x['why'] or x['source']})" if x["new"] else x["why"]))
+                print(f"{x['old']}\n   " + (f"→ {x['new']}  ({x['why'] or x['source']})" + (f"\n     {x['note']}" if x["note"] else "") if x["new"] else x["why"]))
             if a.do:
                 r = TN.rename_all([(x["path"], x["new"], x["film"]) for x in xs if x["new"] and not x["why"]])
                 print(f"{len(r['done'])} Datei(en) umbenannt.", *(f"{n}: {why}" for n, why in r["failed"]), sep="\n")
@@ -484,6 +486,7 @@ def tidy_name(what, argv):
         ap.add_argument("--tmdb-key", default=os.environ.get("TMDB_KEY", ""))
         ap.add_argument("--plain", action="store_true", help="ohne Auflösung, Ton und Codec")
         ap.add_argument("--spaces", action="store_true", help="„Titel (Jahr) Angaben“ statt „Titel.Jahr.Angaben“")
+        ap.add_argument("--template", default="", help="eigener Aufbau, z. B. \"{title} ({year}) {edition} [{resolution} {audio}]\"")
         ap.add_argument("--do", action="store_true", help="wirklich umbenennen")
         a, bad = ap.parse_args(argv), 0
         for f in a.files:
@@ -492,7 +495,7 @@ def tidy_name(what, argv):
                 print(f"{f}\n   " + ("kein eindeutiger Film gefunden" if TN.can(f) else "keine einzelne Filmdatei"))
                 bad += 1
                 continue
-            new = TN.proposal(f, c.title, c.year, a.lang, not a.plain, dots=not a.spaces)
+            new = TN.proposal(f, c.title, c.year, a.lang, not a.plain, dots=not a.spaces, template=TN.check_template(a.template), original=c.extra.get("orig") or "")
             print(f"{f}\n   → {new}  ({c.source})")
             if a.do:
                 TN.rename(f, new, film=dict(id=c.ids["IMDB"], title=c.title, year=c.year) if c.ids.get("IMDB") else None)

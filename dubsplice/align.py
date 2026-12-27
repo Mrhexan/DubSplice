@@ -1,5 +1,6 @@
 """Zuordnen, erster Teil: beide Fassungen einlesen, grob übereinanderlegen, auf die Millisekunde fein abgleichen."""
 import os
+import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
@@ -404,13 +405,33 @@ def check_pair(en_path, en_track, de_path, de_track, progress=None, maxshift_min
         G = CG if r == 1 else A._resample_feat(CG, r)
         look = forecast(anchors(CE, G, int(max(maxshift_min * 60, abs(CE.shape[1] - G.shape[1]) / A.FPS + 120) * A.FPS)), CE.shape[1] / A.FPS, G.shape[1] / A.FPS)
         text += " " + forecast_text(look)
+    # Hat das Original mehrere Tonspuren, passt eine andere vielleicht viel besser: Bei manchen Filmen wurde jede Sprache mit eigenen Geräuschen gemischt
+    track = None
+    more = [x for x in a["audio"] if x["rel"] != en_track and x["channels"] and not re.search(r"komment|comment|descri|beschreib", x["title"] or "", re.I) and "comment" not in x["flags"]][:3]
+    if more and v != "different" and hit / max(1, n) < 0.8:
+        P(0.93, "Weitere Tonspuren der Referenz werden verglichen")
+        G = CG if r == 1 else A._resample_feat(CG, r)
+        with ThreadPoolExecutor(2) as ex:
+            feats = list(ex.map(lambda x: A.coarse_feat(A.features(ff.read_all_mono(en_path, x["rel"], A.AN_SR, expected_dur=x["duration"]))), more))
+        got = []
+        for x, C in zip(more, feats):
+            h2, n2 = A.pair_score(C, G, int(max(maxshift_min * 60, abs(C.shape[1] - G.shape[1]) / A.FPS + 120) * A.FPS))
+            got.append((h2 / max(1, n2), h2, n2, x))
+        s2, h2, n2, x = max(got, key=lambda z: z[0])
+        if s2 >= 1.25 * hit / max(1, n) and h2 >= hit + 4:
+            from .translate import lang_from_tag, lang_name
+            code = lang_from_tag(x["lang"])
+            track = dict(rel=x["rel"], lang=code or "", name=f"Spur {x['rel'] + 1}" + (f" ({lang_name(code)})" if code else ""), hit=h2, n=n2)
+            text += f" Zum Vergleichen passt eine andere Tonspur der Referenz besser: {track['name']} stimmt an {h2} von {n2} Stellen überein, die gewählte an {hit}."
+    if look and look["orig"] >= 480 and look["extra"] >= 300 and look["seen"] >= VAGUE:
+        text += " Beide Fassungen wählen verschiedene Szenen aus. Bleibt danach viel im Original, hilft beim fertigen Film „Synchronton ohne Lücke“: Dann richtet sich das Bild nach dem Schnitt der Synchronfassung."
     P(0.95, "Schwankt das Tempo?")
     from . import warp
     sway = warp.glance(CE, CG)
     if sway:
         text += " Achtung: Das Tempo der Aufnahme schwankt (" + " bis ".join(f"{100 * x:.1f}" for x in sway).replace(".", ",") + " % der Referenz). Lass sie zuerst mit „Schwankt das Tempo?“ begradigen."
     P(1.0, "Fertig")
-    return dict(verdict=v, hit=hit, n=n, text=text, tempo=round(r, 6), fit=fit, forecast=look, sway=sway)
+    return dict(verdict=v, hit=hit, n=n, text=text, tempo=round(r, 6), fit=fit, forecast=look, sway=sway, track=track)
 
 
 def _run_curves(R, FEf, FGf, vE, vG, cand):

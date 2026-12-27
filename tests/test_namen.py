@@ -128,6 +128,40 @@ class Namen(Fall):
         self.assertEqual(q.tidy_do(dict(undo=r["batch"])), dict(done=2, failed=[]))
         self.assertTrue(os.path.exists(a["path"]) and os.path.exists(b["path"]))
 
+    def test_eigene_vorlage(self):
+        """Leere Felder verschwinden samt Klammern, unbekannte Felder und Schrägstriche werden abgelehnt"""
+        p = self.path("alt.Uncut.BluRay.mkv")
+        ffmpeg("-f", "lavfi", "-i", "color=s=1920x1080:r=25:d=1", "-f", "lavfi", "-i", "sine=d=1", "-ac", "2", "-c:v", "libx264", "-c:a", "ac3", p)
+        f = lambda t, **k: TN.proposal(p, "Der Tote am See", 1989, "de", template=TN.check_template(t), original="Lake: Dead", **k)
+        self.assertEqual(f("{title} ({year}) {edition} [{resolution} {audio}]"), "Der Tote am See (1989) Uncut [1080p DD2.0].mkv")
+        self.assertEqual(f("{original} [{year}] {source}"), "Lake Dead [1989] BluRay.mkv")
+        self.assertEqual(f("{title}.{year}.{language}", minutes=96), "Der.Tote.am.See.1989.GERMAN.96min.mkv")
+        self.assertEqual(TN._fill("{title} ({year}) {edition} [{resolution} {audio}]", dict(title="A")), "A")
+        self.assertEqual(TN._fill("{title} ({year}) {edition} [{resolution} {audio}]", dict(title="A", audio="DTS")), "A [DTS]")
+        q = self.path("alt.1989.mpg")
+        ffmpeg("-f", "lavfi", "-i", "color=s=720x576:r=25:d=1", "-f", "lavfi", "-i", "sine=d=1", "-ac", "2", "-ar", "48000", "-c:v", "mpeg2video", "-c:a", "mp2", q)
+        self.assertEqual(TN.proposal(q, "Alt", None, "de", template="{title} ({year}) {audio}"), "Alt (1989).mpg")          # MP2 hat kein Kennzeichen, das Jahr kommt aus dem alten Namen
+        for bad in ("{year}", "{title}/{year}", "{title} {quatsch}", "{title} {"):
+            with self.assertRaises(TN.NameError_):
+                TN.check_template(bad)
+
+    def test_laenge_und_sprache(self):
+        """PAL-Tempo ist keine Kürzung, und gesprochene Sprache geht vor falscher Kennzeichnung"""
+        self.assertEqual(TN.length_note(96 / 1.0427 * 60, 96), "")
+        self.assertIn("kürzer", TN.length_note(84 * 60, 96))
+        self.assertIn("länger", TN.length_note(110 * 60, 96))
+        self.assertEqual(TN.length_note(0, 96), "")
+        a, b = self.path("Film.1989.GERMAN.mkv"), self.path("Film.1989.mkv")
+        for p, tag in ((a, []), (b, ["-metadata:s:a:0", "language=ger"])):
+            ffmpeg("-f", "lavfi", "-i", "sine=d=1", "-c:a", "flac", *tag, p)
+        self.assertEqual(TN.heard(b, lambda p: ("de", 0.95)), ("de", "", False))
+        for p in (a, b):
+            code, note, wrong = TN.heard(p, lambda p: ("fr", 0.95))
+            self.assertEqual((code, wrong), ("fr", True))
+            self.assertIn("gesprochen wird Französisch", note)
+        self.assertEqual(TN.heard(a, lambda p: ("de", 0.95))[0], "de")
+        self.assertFalse(TN.heard(a, lambda p: ("fr", 0.5))[2])               # zu unsicher
+
     def test_bild_zum_film(self):
         """Cover aus der Datei, auf Wunsch das Plakat von TMDB, sonst ein Standbild. Ohne Einschalten oder Schlüssel geht nichts ins Netz."""
         import json
@@ -187,7 +221,8 @@ class Namen(Fall):
         film = self.path("Das Tal (1990).mkv")
         with open(film, "wb") as f:
             f.write(b"x")
-        e, more = dict(output=film, project="", dur=5400), dict(ofdb="https://www.ofdb.de/suchergebnis/?Das+Tal", dubs="https://www.synchronkartei.de/suche?q=Das+Tal", cuts="https://www.schnittberichte.com/svds.php?Page=Suche&String=Das+Tal")
+        e, more = dict(output=film, project="", dur=5400), dict(ofdb="https://www.ofdb.de/suchergebnis/?Das+Tal", dubs="https://www.synchronkartei.de/suche?q=Das+Tal", cuts="https://www.schnittberichte.com/svds.php?Page=Suche&String=Das+Tal",
+                                                                       discs="https://www.blu-ray.com/movies/search.php?keyword=Das+Tal&submit=Search&action=search", runs="https://www.dvdcompare.net/comparisons/search.php?param=Das+Tal&searchtype=text")
         with mock.patch.object(N, "_tmdb", side_effect=AssertionError("ungefragt")):
             self.assertEqual(PO.pages(e, "k"), dict(**more))
         with mock.patch.object(TT, "best", return_value=None), mock.patch.object(PO, "_by_title", return_value=dict(id=7)):

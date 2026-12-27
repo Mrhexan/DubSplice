@@ -237,6 +237,25 @@ def shifted(sc1, sc2):
     return out
 
 
+def chapter_problems(info):
+    """Auffälligkeiten der Kapitel als Sätze: hinter dem Filmende, doppelt, leer oder durcheinander"""
+    cs, dur, T, out = info.get("chapters") or [], info["duration"], lambda t: ff.fmt_time(t, ms=False), []
+    if not cs:
+        return out
+    late = [c for c in cs if c["start"] > dur + 1]
+    if late:
+        out.append(f"{len(late)} Kapitel beginnen erst nach dem Filmende (ab {T(late[0]['start'])}, der Film ist {T(dur)} lang)")
+    starts = [c["start"] for c in cs if c not in late]
+    twice = sum(b - a < 0.5 for a, b in zip(sorted(starts), sorted(starts)[1:]))
+    if twice:
+        out.append(f"{twice} Kapitel stehen doppelt an derselben Stelle")
+    if starts != sorted(starts):
+        out.append("Die Kapitel stehen nicht in der Reihenfolge des Films")
+    if starts and min(starts) > 60:
+        out.append(f"Vor {T(min(starts))} gibt es kein Kapitel, manche Player springen dann nicht an den Anfang")
+    return out
+
+
 def check_file(path, log, progress=None, ask_repair=None):
     """„Datei prüfen und reparieren“ – für beliebige MKV-Dateien, ohne Projekt.
     ask_repair(text) -> bool. Die Original-Datei bleibt unverändert; repariert wird in eine neue Datei.
@@ -260,6 +279,10 @@ def check_file(path, log, progress=None, ask_repair=None):
         if len(info_["audio"]) > 1 and nd != 1:
             ln.append(f"Hinweis: {nd} Tonspuren als Standard markiert – der Player nimmt dann einfach die "
                       "erste; ändern lässt sich das z. B. mit MKVToolNix.")
+        pr += [t + ". Kapitel ändert zum Beispiel MKVToolNix" for t in chapter_problems(info_)]
+        n_ch = len(info_.get("chapters") or [])
+        if n_ch and not chapter_problems(info_):
+            ln.append(f"{n_ch} Kapitel, alle an ihrem Platz.")
         bad, tl = ts_problems(sc_, sorted(titles.items()))
         for r, (t, p_) in bad.items():
             pr.append(f"Zeitstempel von „{t}“: " + "; ".join(p_) + " – wird nicht automatisch geändert, "
