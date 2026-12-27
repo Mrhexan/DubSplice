@@ -372,6 +372,30 @@ class Saetze(Fall):
                 self.assertLess(max(abs(s["d"] + 1.0) for s in segs), 0.07)       # nie mehr als die halbe Lücke neben dem Bild
                 self.assertLess(sum(max(0.0, min(s["b"] + s["d"], 2.13) - max(s["a"] + s["d"], 2.0)) for s in segs), 0.015)       # vom Loch selbst bleibt fast nichts
 
+    def test_luecke_nach_sprechrhythmus(self):
+        """Zwischen denselben Nachbarn liegt ungenutzter Ton, gleich lang und mit Sprache zur gleichen Zeit: Er füllt die Lücke. Alles andere bleibt Original"""
+        def talk(xs, n=100):
+            p = np.zeros(int(n * CT.HZ), np.float32)
+            for a, b in xs:
+                p[int(a * CT.HZ):int(b * CT.HZ)] = 1
+            return p
+        segs = lambda free, **k: [dict(src="de", a=0.0, b=40.0, d=2.0), dict(dict(src="en", a=40.0, b=48.0), **k), dict(src="de", a=48.0, b=90.0, d=2.0 + free - 8)]
+        en = talk([(41, 43), (44.5, 47)])
+        de = talk([(43, 45), (46.5, 49)])
+        got = CT.settle(segs(8.0), en, de)
+        self.assertEqual([(s["src"], s["a"], s["b"]) for s in got], [("de", 0.0, 40.0), ("de", 40.0, 48.0), ("de", 48.0, 90.0)])
+        self.assertAlmostEqual(got[1]["d"], 2.0, delta=0.05)
+        self.assertGreater(got[1]["guess"], 0.9)
+        short = CT.settle(segs(7.4), en, talk([(42.6, 44.6), (46.1, 48.6)]))                 # etwas kürzer: Der Rest bleibt Original
+        self.assertEqual([s["src"] for s in short if s["b"] - s["a"] > 0.02].count("de"), 3)
+        self.assertLess(sum(s["b"] - s["a"] for s in short if s["src"] == "en"), 0.7)
+        same = lambda x, e, g: self.assertEqual([s["src"] for s in CT.settle(x, e, g)], ["de", "en", "de"])
+        same(segs(8.0), en, talk([(45.2, 46.3)]))                                            # andere Szene: Es wird zu anderer Zeit gesprochen
+        same(segs(8.0), talk([]), de)                                                        # im Original spricht niemand
+        same(segs(3.0), en, de)                                                              # viel zu wenig Ton
+        same(segs(0.0), en, de)
+        same(segs(8.0, check=3), en, de)                                                     # von dir entschieden
+
     def test_kein_wort_doppelt(self):
         """An beiden Schnittkanten ist es still, dazwischen liegt aber ein ganzes kurzes Wort: Es liefe zweimal oder gar nicht"""
         p = self.voice(self.sound([(5, 9), (11.0, 11.3), (13, 20)]))

@@ -487,6 +487,10 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             base = _prefer_de(job, res, base, log)
         if job.dialog_check and not lossy and not taken and not straight and not getattr(job, "_deaf", False):
             base = CT.refill(res, base, sound, log, CK.Ctx(res).video_sim)
+            v_ = res.get("voices") or (CT.voice(sound[0]), CT.voice(sound[1]))
+            if v_[0] is not None and v_[1] is not None:
+                res["voices"] = v_
+                base = CT.settle(base, *v_, log)
         checks = [] if taken or straight else CK.find_checks(job, res, base, log, AN(job), RN(job))
         for c in checks:                    # Vor- und Abspann sind in einer Staffel gleich
             key, ref = ST.season_choices(job).get(c["kind"], (None, "")) if c["kind"] in ("head", "tail") else (None, "")

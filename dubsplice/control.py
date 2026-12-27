@@ -436,6 +436,62 @@ def refill(res, segs, sound, log, picture=None):
     return out
 
 
+# So nahe muss die Länge liegen, so gut muss sich decken, wann gesprochen wird. Gemessen an 700 Stücken: Bei 0,45 passt das richtige zu 80 %, ein beliebiges
+# fremdes gleicher Länge zu 13 bis 29 %, bei 0,65 noch zu 1 bis 10 %. Fast gleiche Länge zwischen denselben Nachbarn ist schon für sich ein starkes Zeichen
+FIT_LEN, FIT_NEAR, FIT_TALK, FIT_LOOSE = (0.7, 1.35), (0.88, 1.15), 0.45, 0.65
+
+
+def fits(pE, pG, a, b, u, w):
+    """Passt der ungenutzte Ton u..w der anzupassenden Fassung in die Lücke a..b der Referenz, wenn weder Geräusche noch Bild etwas verraten? Beide Stücke
+    liegen zwischen denselben Nachbarn. Sind sie auch gleich lang und wird zur gleichen Zeit gesprochen, ist es dieselbe Szene.
+    Rückgabe: (von, bis, Versatz, Deckung) oder None"""
+    have, need = w - u, b - a
+    if need < 1.0 or not FIT_LEN[0] * need <= have <= FIT_LEN[1] * need:
+        return None
+    e = pE[int(a * HZ):int(b * HZ)] > .5
+    if e.sum() / HZ < 0.6:                                 # im Original spricht niemand: Dann gibt es keinen Anhalt, und Originalton stört nicht
+        return None
+    n, best = min(have, need), None
+    for k in np.arange(0, abs(have - need) + 1e-6, 0.04):
+        x, g = (a, u + k) if have >= need else (a + k, u)
+        s = np.zeros(len(e), bool)
+        part = pG[int(g * HZ):int((g + n) * HZ)] > .5
+        i = int(round((x - a) * HZ))
+        part = part[:max(0, len(e) - i)]
+        s[i:i + len(part)] = part
+        q = float((s & e).sum() / max(1, (s | e).sum()))
+        if best is None or q > best[3] + 1e-9:
+            best = (float(x), float(x + n), float(g - x), q)
+    return best if best and best[3] >= (FIT_TALK if FIT_NEAR[0] * need <= have <= FIT_NEAR[1] * need else FIT_LOOSE) else None
+
+
+def settle(segs, pE, pG, log=lambda m: None):
+    """Lücken mit dem ungenutzten Ton der anzupassenden Fassung füllen, der genau dazwischen liegt (siehe fits)"""
+    out, n, sec, i = [dict(s) for s in segs], 0, 0.0, 1
+    while i < len(out) - 1:
+        L, s, R = out[i - 1:i + 2]
+        if s["src"] != "en" or s.get("glitch") or s.get("check") or s.get("edited_src") or any(x["src"] != "de" or x.get("alt") or x.get("room") for x in (L, R)):
+            i += 1
+            continue
+        hit = fits(pE, pG, s["a"], s["b"], L["b"] + L["d"], R["a"] + R["d"])
+        if hit is None:
+            i += 1
+            continue
+        x, y, d, q = hit
+        plain = {k: v for k, v in s.items() if k not in ("bridge", "check", "moved_in", "moved_out", "gain", "run", "err")}
+        new = [dict(s, b=x)] if x - s["a"] > 0.02 else []
+        new.append(dict(plain, src="de", a=x if new else s["a"], b=y if s["b"] - y > 0.02 else s["b"], d=d, found=True, guess=round(q, 2)))
+        if s["b"] - y > 0.02:
+            new.append(dict(s, a=y))
+        out[i:i + 1] = new
+        n, sec = n + 1, sec + y - x
+        ff.dbg(f"[Lücken] {fmt_time(x)}–{fmt_time(y)}: gleich lang und gleicher Sprechrhythmus ({q:.2f}), Versatz {d:+.3f} s")
+        i += len(new)
+    if n:
+        log(f"Lücken geschlossen: {n} Stelle(n), zusammen {sec:.1f} s, nach Länge und Sprechrhythmus mit dem Ton der anzupassenden Fassung.")
+    return out
+
+
 def reasons(res, segs, sound, pE, pG, an):
     """Warum steht hier Referenz-Ton? [dict(a, b, why, open, talk)] – open: bitte nachhören, es könnte passendes Material geben."""
     out = []

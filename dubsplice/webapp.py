@@ -1927,6 +1927,10 @@ class Queue:
         for x in d["res"].get("why") or []:
             if x["open"]:
                 spots.append(dict(t=x["a"], why=x["why"] + ".", w=35, sure=""))
+        for s in segs:
+            if s.get("guess") and s["src"] == "de":
+                spots.append(dict(t=round((s["a"] + s["b"]) / 2, 1), why=f"Hier läuft {d['an']} nur nach Länge und Sprechrhythmus.", w=30, minor=s["guess"] >= 0.7,
+                                  sure="Geräusche und Bild sagen hier nichts. Sieh auf die Lippen."))
         moved = {v: k for k, v in (d.get("_moves") or {}).items()}
         cuts = []
         for i in range(1, len(segs)):
