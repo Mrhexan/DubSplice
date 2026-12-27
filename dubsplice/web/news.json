@@ -3,15 +3,18 @@
   "time": 1798389789,
   "de": [
    "Freier Editor: „Ab hier abspielen“ läuft ab jeder Stelle ohne Pausen durch, die Zeitleiste läuft mit. Die Leertaste startet und hält an.",
-   "Kontrolle: Beide Bilder bleiben auch dann synchron, wenn mitten im Ausschnitt ein Schnitt liegt."
+   "Kontrolle: Beide Bilder bleiben auch dann synchron, wenn mitten im Ausschnitt ein Schnitt liegt.",
+   "Mehr Synchronton: Liegt zwischen zwei Stücken ungenutzter Ton, der gleich lang ist und zur gleichen Zeit spricht, füllt DubSplice die Lücke von selbst."
   ],
   "en": [
    "Free editor: “Play from here” runs from any place without pauses, and the timeline follows. The space bar starts and stops.",
-   "Review: both pictures now stay in sync even when there is a cut in the middle of the excerpt."
+   "Review: both pictures now stay in sync even when there is a cut in the middle of the excerpt.",
+   "More dubbed audio: if there is unused audio between two pieces that is equally long and speaks at the same time, DubSplice fills the gap by itself."
   ],
   "in": [
    "cut",
-   "player"
+   "player",
+   "cut"
   ]
  },
  {

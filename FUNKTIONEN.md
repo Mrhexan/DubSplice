@@ -30,6 +30,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 ## Lücken und Übergänge
 
 - Sucht fehlende Stellen erst gezielt nach, dann in weiteren Fassungen, und nimmt erst zuletzt den Originalton. Stille nur, wo die Referenz selbst still ist
+- Schließt Lücken von selbst mit ungenutztem Synchronton, wenn Länge und Sprechrhythmus passen, auch wo Bild und Geräusche nichts verraten
 - Füllt Aussetzer der Aufnahme, möglichst aus einer anderen Fassung. Sehr kurze schließt es, ohne dass ein Echo zu hören ist
 - **Mehrere Synchronfassungen:** Auf Wunsch kommt für jede Szene die am besten klingende
 - Legt Übergänge in Sprechpausen, sodass kein Wort doppelt oder halb zu hören ist, und meldet Schnitte, an denen ein Wort zerteilt bleibt
