@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (339) | 301 | 5 | 33 | – |
+| Teil M, als Nächstes (344) | 301 | 5 | 38 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 38 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 43 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -739,6 +739,11 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Eingesetzte Stellen nicht lauter als ähnlich laute Szenen der Fassung (geebneter Fernsehton) | Implementiert | checks.py loud_guard, _alike; Test: tests/test_begutachten.py | An allen fertigen Filmen durchgerechnet: 47 von 317 Stellen waren zu laut, bis zu 19 dB über der Umgebung, danach höchstens 4 dB | – |
 | Eigene Rubrik „Werkzeuge“: Tonspur auffrischen, Untertitel anpassen, Untertitel für Originalstellen, Datei reparieren | Implementiert | web/index.html, web/app.js openMode | „Prüfen“ behält Dub Doctor, Vergleich und Bewertung. Wunsch vom 27.12.2026 | – |
 | Werkzeug: Tonspuren und Untertitel vieler MKV-Dateien auf einmal entfernen, benennen und Sprachen setzen, mit Vorschau | Nicht implementiert | trackrules.py | Ganze Ordner samt Unterordnern, Forced, Atmos und DTS:X erkennen. Schreibt neue Dateien. Wunsch vom 27.12.2026 | hoch |
+| Werkzeug: Filme teilen oder Teile zusammenfügen, ohne Neukodieren | Nicht implementiert | parts.py join | Das Verbinden von Teilen gibt es bei „Neuer Film“ schon. Wunsch vom 27.12.2026 | mittel |
+| Werkzeug: Untertitel umwandeln, Bild in Text und ASS in SRT | Nicht implementiert | ocr.py | Bild in Text gibt es unter „Untertitel anpassen“ schon. Wunsch vom 27.12.2026 | mittel |
+| Werkzeug: Ton umwandeln, etwa DTS oder FLAC in AC3 für Fernseher | Nicht implementiert | output.py | Wunsch vom 27.12.2026 | mittel |
+| Werkzeug: Kapitel setzen, umbenennen oder an Szenenwechseln vorschlagen | Nicht implementiert | output.py | Wunsch vom 27.12.2026 | mittel |
+| Werkzeug: Ton, der durchgehend zu früh oder zu spät kommt, verschieben, ohne zweite Fassung | Nicht implementiert | output.py | Beim Anpassen geht das mit `--shift`. Wunsch vom 27.12.2026 | mittel |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

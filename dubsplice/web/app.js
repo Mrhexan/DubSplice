@@ -2369,8 +2369,8 @@ function openMode(m) {
 }
 for (const m of MODES) $("mode-" + m).addEventListener("click", () => openMode(m));
 // Wo eine Nebenarbeit angezeigt wird: Ein Klick oben führt dorthin, auch nach dem Neuladen der Seite
-const SIDE_AT = { "Grafikkarte testen": ["program", "gpubox"], "Neue Filme": ["collection", "sk-places"], "Titel lesen": ["adapt", "name-open"], "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "cudabox"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "sk-advice"], "Sammlung": ["collection"], "Filme zuordnen": ["collection"],
-  "Namen vorschlagen": ["collection"], "Vergleich": ["compare", "vs-go"], "Dub Doctor": ["compare", "dr-go"], "Bewertung": ["compare", "rt-go"], "Datei prüfen": ["tools", "fi-go"], "Untertitel": ["tools", "su-go"], "Tonspur auffrischen": ["tools", "rf-go"], "Hörprobe": ["tools", "rf-go"] };
+const SIDE_AT = { "Grafikkarte testen": ["program", "gpubox"], "Neue Filme": ["collection", "sk-places"], "Titel lesen": ["adapt", "name-open"], "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "cudabox"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "sk-advice"], "Sammlung": ["compare", "co-go"], "Filme zuordnen": ["collection"],
+  "Namen vorschlagen": ["tools", "ti-go"], "Vergleich": ["compare", "vs-go"], "Dub Doctor": ["compare", "dr-go"], "Bewertung": ["compare", "rt-go"], "Datei prüfen": ["tools", "fi-go"], "Untertitel": ["tools", "su-go"], "Tonspur auffrischen": ["tools", "rf-go"], "Hörprobe": ["tools", "rf-go"] };
 let sideNow = null;
 $("live").addEventListener("click", () => {
   const [mode, id] = sideNow ? SIDE_AT[sideNow] || [] : ["jobs"];
@@ -2938,7 +2938,7 @@ function tidyForm() {
   for (const b of document.querySelectorAll("#ti-parts input, #ti-dots")) b.disabled = !!t;
   // So sähe ein Name damit aus
   const on = tidyParts(), dot = $("ti-dots").checked, marks = ["edition", "language", "resolution", "source", "audio", "codec"].filter(k => on.includes(k)).map(k => TIDY_FIELDS[k][1]);
-  $("ti-sample").hidden = !!t; $("ti-sample").replaceChildren("Beispiel: ", h("strong", { "data-own": "" }, [TIDY_FIELDS.title[1].replace(" ", dot ? "." : " "), dot ? "1989" : "(1989)", ...marks].join(dot ? "." : " ") + (on.includes("group") ? "-GRP" : "") + ".mkv"));
+  $("ti-own").hidden = !t; $("ti-sample").hidden = !!t; $("ti-sample").replaceChildren("Beispiel: ", h("strong", { "data-own": "" }, [TIDY_FIELDS.title[1].replace(" ", dot ? "." : " "), dot ? "1989" : "(1989)", ...marks].join(dot ? "." : " ") + (on.includes("group") ? "-GRP" : "") + ".mkv"));
   $("ti-form-out").replaceChildren(...t ? ["Beispiel: ", h("span", { "data-own": "" }, t.replace(/{(\w+)}/g, (m, k) => TIDY_FIELDS[k]?.[1] ?? m) + ".mkv")] : ["Leer: die übliche Form. Felder ohne Angabe fallen samt Klammern weg."]);
 }
 $("ti-fields").append(...Object.entries(TIDY_FIELDS).map(([k, [n]]) => h("button", { type: "button", className: "quiet", onclick: () => { const e = $("ti-form"); e.setRangeText(`{${k}}`, e.selectionStart, e.selectionEnd, "end"); e.focus(); tidyForm(); } }, n)));
@@ -3402,13 +3402,13 @@ const HELP = [
     ["Wie ändere ich Reihenfolge und Namen der Tonspuren?", "Unter „Neuer Film“, „Spuren“. Dort wählst du auch, welche Spuren mitkommen und welche von selbst läuft.", "adapt", "tab-tracks", "spuren standard default sortieren benennen reihenfolge"]]],
   ["Sammlung und Plakate", [
     ["Welche Fassungen in meiner Sammlung passen zusammen?", "Unter „Sammlung“, „Ordner und Suche“ den Ordner einlesen, dann unter „Passende Fassungen“ Paare vorschlagen lassen.", "collection", "sk-pairs", "bestand paare finden festplatte"],
-    ["Wie benenne ich Dateien sauber?", "Unter „Sammlung“, „Dateinamen“. Ein Knopf nimmt alles zurück.", "collection", "ti-folder", "umbenennen name kürzel titel"],
+    ["Wie benenne ich Dateien sauber?", "Unter „Werkzeuge“, „Dateinamen“. Ein Knopf nimmt alles zurück.", "tools", "ti-folder", "umbenennen name kürzel titel"],
     ["Welche Quellen kann ich löschen?", "Unter „Sammlung“, „Aufräumen“, „Was wird noch gebraucht?“.", "collection", "cl-folder", "platz speicher löschen papierkorb quellen"],
     ["Wie sehe ich meine fertigen Filme als Plakate?", "Bei „Fertig“ von „Liste“ auf „Plakate“ umschalten. Ein Klick auf ein Plakat öffnet den Film.", "jobs", "past-view", "plakatwand ansicht raster cover kacheln"],
     ["Wie bekomme ich Filmplakate und Inhaltsangaben?", "Unter „Einstellungen“, „Filmdaten“ einen kostenlosen TMDB-Schlüssel eintragen und die Plakate einschalten.", "program", "key-tmdb", "plakat cover poster tmdb schlüssel"],
     ["Kann ich bei jedem Film eigene Seiten verlinken?", "Unter „Einstellungen“ bei „Eigene Links“ Name und Adresse eintragen, mit {titel}, {jahr} oder {imdb} als Platzhalter. Der Link steht dann bei jedem Film.", "program", "links-add", "eigene links seite webseite suche verknüpfen datenbank imdb"],
     ["Wie blende ich Links oder Angaben bei den Filmen aus?", "Unter „Einstellungen“ bei „Was bei einem Film steht“ einzeln ausschalten.", "program", "film-info", "ausblenden verstecken tmdb imdb links angaben inhalt darsteller"],
-    ["Wie finde ich beschädigte Dateien in meiner Sammlung?", "Unter „Sammlung“, „Ordner prüfen“ den Ordner wählen und starten. Filme werden nur gelesen.", "collection", "co-pick", "defekt kaputt prüfsumme beschädigt verschwunden"]]],
+    ["Wie finde ich beschädigte Dateien in meiner Sammlung?", "Unter „Prüfen“, „Ordner prüfen“ den Ordner wählen und starten. Filme werden nur gelesen.", "compare", "co-pick", "defekt kaputt prüfsumme beschädigt verschwunden"]]],
   ["Weitergeben", [
     ["Wie arbeite ich im Schnittprogramm weiter?", "Beim fertigen Film unter „Export“, „Paket fürs Tonstudio“. Es enthält Bild, Originalton und jedes Stück der Synchronfassung einzeln, mit Projekten für mehrere Programme.", "jobs", "past", "resolve premiere cubase nuendo reaper shotcut export studio schnittprogramm"],
     ["Jemand hat dieselben zwei Fassungen. Wie spart er sich die Analyse?", "Beim fertigen Film unter „Export“ die „Zuordnung“ speichern und weitergeben. Sie enthält nur Zeiten, keinen Ton und keine Namen. Geladen wird sie unter „Neuer Film“, „Zuordnung laden“.", "jobs", "past", "zuordnung zeiten teilen weitergeben laden"],
@@ -3574,7 +3574,7 @@ async function wzStart(sample) {
 }
 function applySetup() {
   if (!pick.en && !pick.de) { lang.en = conf.settings.ref_lang; lang.de = conf.settings.adj_lang; drawLanes(); }
-  $("titles-auto").checked = conf.titles.auto; $("titles-imdb").checked = conf.titles.imdb; $("titles-poster").checked = conf.titles.poster; $("home-out").value = conf.home.out; $("ti-form").value = conf.tidy_template; tidyForm(); drawKeys();
+  $("titles-auto").checked = conf.titles.auto; $("titles-imdb").checked = conf.titles.imdb; $("titles-poster").checked = conf.titles.poster; $("home-out").value = conf.home.out; $("ti-form").value = conf.tidy_template; tidyForm(); if (conf.tidy_template) $("ti-form").closest("details").open = true; drawKeys();
   if (conf.home.there) for (const id of ["fo-out", "sk-out"]) if (!$(id).value) $(id).value = conf.home.out;
 }
 $("wz-open").addEventListener("click", attempt(() => wizard()));

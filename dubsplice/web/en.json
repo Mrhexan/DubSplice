@@ -3972,8 +3972,8 @@
 "Bestand": "Library",
 "Ordner bearbeiten": "Work on folders",
 "Unter „Sammlung“, „Ordner und Suche“ den Ordner einlesen, dann unter „Passende Fassungen“ Paare vorschlagen lassen.": "Under “Collection”, “Folders and search”, read the folder, then let “Matching versions” suggest pairs.",
-"Unter „Sammlung“, „Dateinamen“. Ein Knopf nimmt alles zurück.": "Under “Collection”, “File names”. One button undoes everything.",
-"Unter „Sammlung“, „Ordner prüfen“ den Ordner wählen und starten. Filme werden nur gelesen.": "Under “Collection”, “Check folders”, choose the folder and start. Films are only read.",
+"Unter „Werkzeuge“, „Dateinamen“. Ein Knopf nimmt alles zurück.": "Under “Tools”, “File names”. One button undoes everything.",
+"Unter „Prüfen“, „Ordner prüfen“ den Ordner wählen und starten. Filme werden nur gelesen.": "Under “Check”, “Check folders”, choose the folder and start. Films are only read.",
 "Filme ohne Ton in deiner Sprache": "Films without audio in your language",
 "Prüft einen fertigen Film mit zwei Tonspuren, auch wenn er nicht mit DubSplice gemacht ist. Dauert etwa eine halbe Minute.": "Checks a finished film with two audio tracks, even if it was not made with DubSplice. Takes about half a minute.",
 "Synchronfassung und Originalton liegen in derselben Datei.": "Dub and original audio are in the same file.",
@@ -4151,5 +4151,7 @@
 "Die Tonspur konnte nicht geschrieben werden.": "The audio track could not be written.",
 "Störtöne bitte als Zahlen in Hz angeben, zum Beispiel 9000.": "Please enter tones as numbers in Hz, for example 9000.",
 "Abschnitte bitte so angeben: 0:10:00-0:12:30, mehrere mit Komma.": "Please enter sections like this: 0:10:00-0:12:30, several separated by commas.",
-"Die Hörprobe liegt außerhalb der gewählten Abschnitte.": "The sample lies outside the chosen sections."
+"Die Hörprobe liegt außerhalb der gewählten Abschnitte.": "The sample lies outside the chosen sections.",
+"Ganze Ordner": "Whole folders",
+"Dein eigener Aufbau des Namens gilt, deshalb zählen die Häkchen oben nicht. Leere die Vorlage, um sie wieder zu verwenden.": "Your own name pattern applies, so the boxes above do not count. Clear the template to use them again."
 }
