@@ -2780,19 +2780,25 @@ const stockRead = r => {
 // ---- Dateinamen eines Ordners aufräumen: Vorschläge ansehen, ankreuzen, umbenennen, alles zurücknehmen
 $("ti-stop").addEventListener("click", attempt(() => post("side_stop")));
 // Eigener Aufbau: Felder zum Anklicken, darunter ein Beispiel
-const TIDY_FIELDS = { title: ["Titel", "Der Titel"], original: ["Originaltitel", "The Title"], year: ["Jahr", "1989"], edition: ["Schnittfassung", "Uncut"], language: ["Sprache", "GERMAN"], resolution: ["Auflösung", "1080p"], source: ["Quelle", "BluRay"], audio: ["Ton", "DD5.1"], codec: ["Codec", "H.264"], minutes: ["Laufzeit", "96min"] };
+const TIDY_FIELDS = { title: ["Titel", "Der Titel"], original: ["Originaltitel", "The Title"], year: ["Jahr", "1989"], edition: ["Schnittfassung", "Uncut"], language: ["Sprache", "GERMAN"], resolution: ["Auflösung", "1080p"], source: ["Quelle", "BluRay"], audio: ["Ton", "DD5.1"], codec: ["Codec", "H.264"], minutes: ["Laufzeit", "96min"], group: ["Gruppenname", "GRP"] };
+const tidyParts = () => [...document.querySelectorAll("input[name=ti-part]:checked")].map(b => b.value);
 function tidyForm() {
   const t = $("ti-form").value.trim();
-  $("ti-tech").disabled = $("ti-dots").disabled = !!t;
+  for (const b of document.querySelectorAll("#ti-parts input, #ti-dots")) b.disabled = !!t;
+  // So sähe ein Name damit aus
+  const on = tidyParts(), dot = $("ti-dots").checked, marks = ["edition", "language", "resolution", "source", "audio", "codec"].filter(k => on.includes(k)).map(k => TIDY_FIELDS[k][1]);
+  $("ti-sample").hidden = !!t; $("ti-sample").replaceChildren("Beispiel: ", h("strong", { "data-own": "" }, [TIDY_FIELDS.title[1].replace(" ", dot ? "." : " "), dot ? "1989" : "(1989)", ...marks].join(dot ? "." : " ") + (on.includes("group") ? "-GRP" : "") + ".mkv"));
   $("ti-form-out").replaceChildren(...t ? ["Beispiel: ", h("span", { "data-own": "" }, t.replace(/{(\w+)}/g, (m, k) => TIDY_FIELDS[k]?.[1] ?? m) + ".mkv")] : ["Leer: die übliche Form. Felder ohne Angabe fallen samt Klammern weg."]);
 }
 $("ti-fields").append(...Object.entries(TIDY_FIELDS).map(([k, [n]]) => h("button", { type: "button", className: "quiet", onclick: () => { const e = $("ti-form"); e.setRangeText(`{${k}}`, e.selectionStart, e.selectionEnd, "end"); e.focus(); tidyForm(); } }, n)));
 $("ti-form").addEventListener("input", tidyForm);
+try { const old = JSON.parse(localStorage.getItem("tidy")); if (old) { for (const b of document.querySelectorAll("input[name=ti-part]")) b.checked = old.parts.includes(b.value); $("ti-dots").checked = old.dots; } } catch { /* nichts gemerkt */ }
+for (const b of document.querySelectorAll("#ti-parts input, #ti-dots")) b.addEventListener("change", () => { localStorage.setItem("tidy", JSON.stringify({ parts: tidyParts(), dots: $("ti-dots").checked })); tidyForm(); });
 $("ti-go").addEventListener("click", async () => {
   const box = $("ti-result"), busy = on => { $("ti-busy").hidden = $("ti-stop").hidden = !on; $("ti-go").disabled = on; };
   $("ti-error").textContent = ""; $("ti-text").textContent = "Startet …"; box.replaceChildren(); busy(true);
   try {
-    const r = await side("tidy", { folder: $("ti-folder").value, tech: $("ti-tech").checked, dots: $("ti-dots").checked, online: $("ti-net").checked, listen: $("ti-listen").checked, template: $("ti-form").value.trim() }, $("ti-bar"), $("ti-text"));
+    const r = await side("tidy", { folder: $("ti-folder").value, parts: tidyParts(), dots: $("ti-dots").checked, online: $("ti-net").checked, listen: $("ti-listen").checked, template: $("ti-form").value.trim() }, $("ti-bar"), $("ti-text"));
     tidyList(r.files);
   } catch (e) { $("ti-error").textContent = e.message; }
   busy(false);

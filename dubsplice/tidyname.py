@@ -16,7 +16,8 @@ PICTURES = {".mkv", ".mp4", ".m4v", ".avi", ".mov", ".ts", ".m2ts", ".trp", ".tp
 SOUND = {"ac3": "AC3", "eac3": "E-AC3", "aac": "AAC", "mp3": "MP3", "flac": "FLAC", "opus": "OPUS", "dts": "DTS"}         # andere stehen nicht im Namen
 KEEP = 5000             # so viele Umbenennungen bleiben im Protokoll
 NO_CUT = {"REPACK", "PROPER", "iNTERNAL", "READNFO", "FS", "WS", "COMPLETE"}           # keine Schnittfassungen
-FIELDS = ("title", "original", "year", "edition", "language", "resolution", "source", "audio", "codec", "minutes")        # Felder der eigenen Vorlage
+FIELDS = ("title", "original", "year", "edition", "language", "resolution", "source", "audio", "codec", "minutes", "group")        # Felder der eigenen Vorlage
+PARTS = ("edition", "language", "resolution", "source", "audio", "codec", "group")               # was sich einzeln an- und abwählen lässt
 
 
 class NameError_(ValueError):
@@ -66,16 +67,37 @@ def _fill(t, parts):
     return re.sub(r" {2,}", " ", re.sub(r"\.{2,}", ".", s)).strip(" .-_")
 
 
-def proposal(path, title, year=None, lang="", tech=True, track=0, dots=True, template="", original="", minutes=0):
+def check_parts(x):
+    """Auswahl der Angaben im Namen. None: die übliche Form, also alles außer dem Gruppennamen"""
+    if x is None:
+        return None
+    x = [t.strip() for t in x.split(",") if t.strip()] if isinstance(x, str) else list(x)
+    if set(x) - set(PARTS):
+        raise NameError_("Diese Angaben gibt es: " + ", ".join(PARTS))
+    return frozenset(x)
+
+
+def _kind(tag, groups):
+    """Zu welcher Angabe gehört dieses Kennzeichen?"""
+    if tag in groups.get("Video", ()):
+        return "resolution" if tag in N.RES_TAGS or tag in N.HDR_TAGS else "codec"
+    return next((k for k, names in (("edition", ("Edition",)), ("language", ("Sprache",)), ("audio", ("Ton",)), ("source", ("Quelle", "Streaming"))) if any(tag in groups.get(n, ()) for n in names)), "")
+
+
+def proposal(path, title, year=None, lang="", tech=True, track=0, dots=True, template="", original="", minutes=0, parts=None):
     """Neuer Dateiname mit Endung. Die Sprache gehört dazu, sonst hießen beide Fassungen gleich. tech: Auflösung, Ton und Codec aus der Datei
     selbst, dazu die Quelle (WEB-DL, BluRay …), falls der alte Name sie nennt. dots: Titel.Jahr.Angaben statt Titel (Jahr) Angaben. track: Tonspur, deren Format gilt.
+    parts: nur diese Angaben (siehe PARTS), None: die übliche Form. „group“ behält den Gruppennamen vom Ende des alten Namens.
     template: eigener Aufbau, geht vor. minutes: Laufzeit in den Namen, wenn sich zwei Fassungen sonst gleichen."""
     from . import titles as TT
     old = N.parse_release(os.path.basename(path))
+    old["group"] = old["group"] or N.parse_release(re.sub(r"\s*\[[^\]]*\]$", "", os.path.splitext(os.path.basename(path))[0]))["group"]          # „…-GRP[seite]“
     year = year or old["year"]
     groups = N.all_tags()
     marks = [t for t in old["tags"] if t in groups["Edition"] and t not in NO_CUT] + ([N.LANG_TAGS[lang]] if lang in N.LANG_TAGS else [])
     ext = os.path.splitext(path)[1].lower()
+    if parts is not None:
+        tech = bool(parts & {"resolution", "source", "audio", "codec"})
     if tech or template:
         info = ff.probe(path)
         if info["audio"]:
@@ -89,12 +111,14 @@ def proposal(path, title, year=None, lang="", tech=True, track=0, dots=True, tem
             return " ".join(t for t in marks if t not in NO_CUT and any(t in groups.get(n, ()) for n in names) and (only is None or only(t)))
         res = lambda t: t in N.RES_TAGS or t in N.HDR_TAGS
         sep = " " if " " in template else "."
-        parts = dict(title=N.clean_part(title, sep, sep == "."), original=N.clean_part(original or title, sep, sep == "."), year=year, edition=of("Edition"), language=of("Sprache"), resolution=of("Video", only=res),
-                     codec=of("Video", only=lambda t: not res(t)), audio=of("Ton"), source=of("Quelle", "Streaming"), minutes=f"{round(info['duration'] / 60)}min")
-        out = _fill(template, {k: str(v).replace(" ", sep) if v and k not in ("title", "original") else v for k, v in parts.items()})
+        fields = dict(title=N.clean_part(title, sep, sep == "."), original=N.clean_part(original or title, sep, sep == "."), year=year, edition=of("Edition"), language=of("Sprache"), resolution=of("Video", only=res),
+                     codec=of("Video", only=lambda t: not res(t)), audio=of("Ton"), source=of("Quelle", "Streaming"), minutes=f"{round(info['duration'] / 60)}min", group=old["group"])
+        out = _fill(template, {k: str(v).replace(" ", sep) if v and k not in ("title", "original") else v for k, v in fields.items()})
         return out + (f"{sep}{minutes}min" if minutes and "{minutes}" not in template else "") + ext
+    if parts is not None:
+        marks = [t for t in marks if (_kind(t, groups) or "edition") in parts]
     how = dict(sep=".", year_brackets=False) if dots else dict(sep=" ", umlauts=False)
-    return N.build_name(title, year, "", "", marks, movie=True, **how) + (f"{how['sep']}{minutes}min" if minutes else "") + ext
+    return N.build_name(title, year, "", "", marks, movie=True, **how) + (f"{how['sep']}{minutes}min" if minutes else "") + (f"-{old['group']}" if parts and "group" in parts and old["group"] else "") + ext
 
 
 def length_note(secs, mins):
@@ -210,11 +234,11 @@ def undo(path, busy=()):
     return os.path.join(x["folder"], x["files"][0][0])
 
 
-def scan(folder, key="", say=lambda f, t: None, tech=True, dots=True, online=True, most=2000, template="", listen=False):
+def scan(folder, key="", say=lambda f, t: None, tech=True, dots=True, online=True, most=2000, template="", listen=False, parts=None):
     """Vorschläge für alle Filmdateien eines Ordners samt Unterordnern, umbenannt wird hier nichts.
     -> [dict(path, old, new, film, source, why, note)]; new ist leer, wenn kein Film eindeutig passt. Was schon so heißt, fehlt.
     listen: in jede Datei kurz hineinhören, ob die genannte Sprache stimmt."""
-    template = check_template(template)
+    template, parts = check_template(template), check_parts(parts)
     from concurrent.futures import ThreadPoolExecutor
     from . import titles as TT
     files = []
@@ -239,7 +263,7 @@ def scan(folder, key="", say=lambda f, t: None, tech=True, dots=True, online=Tru
                 if listen:
                     with one_at_a_time:                     # die Spracherkennung läuft nur einmal zugleich
                         lang, note, wrong = heard(p)
-                how[p] = lambda minutes=0: proposal(p, c.title, c.year, lang, tech, 0, dots, template, c.extra.get("orig") or "", minutes)
+                how[p] = lambda minutes=0: proposal(p, c.title, c.year, lang, tech, 0, dots, template, c.extra.get("orig") or "", minutes, parts)
                 x.update(new=how[p](), source=c.source, film=dict(id=c.ids["IMDB"], title=c.title, year=c.year) if c.ids.get("IMDB") else None, secs=secs,
                          why=note if wrong else "", note=". ".join(t for t in ("" if wrong else note, length_note(secs, c.extra.get("mins"))) if t))
         except (OSError, RuntimeError, ValueError, KeyError) as e:

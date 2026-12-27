@@ -134,7 +134,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 
 - Erkennt Kürzel wie `Di89Wo.avi` und schlägt den Film nach: in der Filmliste von IMDb auf dem eigenen Rechner (`--imdb-get`, nur für private Nutzung), sonst bei Wikidata, Wikipedia und TMDB
 - **Aus dem Film lesen:** Verrät der Name nichts, liest DubSplice Vor- und Abspann und sucht den Film, in dem mehrere der Namen zusammen vorkommen (`--read-title`). Braucht einen eigenen, kostenlosen TMDB-Schlüssel und unter Windows tesseract
-- Benennt Originaldateien einzeln oder ordnerweise um, mit eigener Vorlage, und macht es rückgängig (`--tidy-name`, `--tidy-folder`, `--template`, `--untidy-name`)
+- Benennt Originaldateien einzeln oder ordnerweise um, mit einzeln wählbaren Angaben samt Gruppennamen oder eigener Vorlage, und macht es rückgängig (`--tidy-name`, `--tidy-folder`, `--parts`, `--template`, `--untidy-name`)
 - Hört auf Wunsch hinein, ob die genannte Sprache stimmt (`--listen`)
 - Bildet Namen nach den „DL / Multi Audio Release Rules“
 

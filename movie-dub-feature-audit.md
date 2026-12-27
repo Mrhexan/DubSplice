@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (288) | 275 | 4 | 9 | – |
+| Teil M, als Nächstes (289) | 276 | 4 | 9 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -688,6 +688,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Spurauswahl im Dub Doctor bei vielen Tonspuren im Rahmen, gleiche Sprachen unterscheidbar | Implementiert | web/app.js clipBox, doctor.py _names | Meldung eines Benutzers vom 27.12.2026 mit sieben Spuren | – |
 | Eigenen Dub im Dub Doctor prüfen, ohne ihn zu benoten | Implementiert | web/index.html dr-own, doctor.py lines, cli.py --own | Wunsch eines Benutzers vom 27.12.2026. Der Dub und der Originalton müssen in derselben Datei liegen | – |
 | Sammlung und Prüfen nach Bereichen gegliedert, gleicher Aufbau wie die Einstellungen | Implementiert | web/index.html .place, web/app.js pickPlace, ADVICE | Wunsch vom 27.12.2026. Acht Auswertungen stehen einzeln da statt in einer Auswahlliste. Zwei Knöpfe ohne Funktion wieder angeschlossen, ein Test wacht darüber | – |
+| Dateinamen: jede Angabe einzeln an- und abwählen, Gruppenname auf Wunsch behalten, mit Beispiel | Implementiert | tidyname.py PARTS, web/app.js tidyForm, cli.py --parts | Wunsch vom 27.12.2026. Auch als {group} in der eigenen Vorlage | – |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

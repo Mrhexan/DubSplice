@@ -142,6 +142,25 @@ class Namen(Fall):
         self.assertEqual((back["title"], back["year"]), ("Timber Valley War", 1989))
         self.assertTrue(TN.rename(p, new).endswith(new))
 
+    def test_angaben_einzeln_waehlen(self):
+        """Jede Angabe lässt sich abwählen, der Gruppenname vom Ende des alten Namens auf Wunsch behalten"""
+        p = self.path("Timber.Valley.1989.Uncut.German.720p.BluRay.x264-GRP.mkv")
+        ffmpeg("-f", "lavfi", "-i", "color=s=720x576:r=25:d=1", "-f", "lavfi", "-i", "sine=d=1", "-ac", "2", "-c:v", "libx264", "-c:a", "ac3", p)
+        name = lambda x, **k: TN.proposal(p, "Timber Valley War", 1989, "de", parts=TN.check_parts(x), **k)
+        self.assertNotIn("GRP", TN.proposal(p, "Timber Valley War", 1989, "de"))
+        full = name(TN.PARTS)
+        self.assertTrue(full.endswith("-GRP.mkv"), full)
+        self.assertEqual(N.parse_release(full)["group"], "GRP")
+        self.assertEqual(name([]), "Timber.Valley.War.1989.mkv")
+        self.assertEqual(name("group"), "Timber.Valley.War.1989-GRP.mkv")
+        self.assertEqual(name("language, resolution"), "Timber.Valley.War.1989.GERMAN.576p.mkv")
+        self.assertTrue(name("group", minutes=98).endswith("98min-GRP.mkv"))
+        self.assertEqual(name(None, template="{title} [{group}]"), "Timber Valley War [GRP].mkv")
+        with self.assertRaises(TN.NameError_):
+            TN.check_parts("farbe")
+        os.rename(p, p := p.replace("-GRP", "-GRP[seite]"))
+        self.assertEqual(name("group"), "Timber.Valley.War.1989-GRP.mkv")
+
     def test_ganzer_ordner(self):
         """Eindeutiges wird vorgeschlagen, gleiche neue Namen und Unbekanntes nicht. Ein Knopf nimmt alles zurück."""
         self.lists()

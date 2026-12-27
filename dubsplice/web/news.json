@@ -7,7 +7,8 @@
    "Hilfe: „Wie mache ich …?“ ist nach Themen geordnet.",
    "Hilfe: 23 neue Fragen, zum Beispiel zu eigenen Untertiteln, 5.1 und dem Weitergeben.",
    "Sammlung und Prüfen neu geordnet: links die Bereiche, rechts nur, was du gerade brauchst.",
-   "Sammlung: „Auffrischen, nur Neues zeigen“ und das Einlesen der IMDb-Listen funktionieren wieder."
+   "Sammlung: „Auffrischen, nur Neues zeigen“ und das Einlesen der IMDb-Listen funktionieren wieder.",
+   "Dateinamen: Wähle einzeln, was im Namen steht, zum Beispiel Auflösung, Codec oder den Gruppennamen. Ein Beispiel zeigt das Ergebnis sofort."
   ],
   "en": [
    "Your own dub: tick a box and the Dub Doctor checks it like any other, but only shows the places and gives no grade.",
@@ -15,7 +16,8 @@
    "Help: “How do I …?” is sorted by topic.",
    "Help: 23 new questions, for example about your own subtitles, 5.1 and passing things on.",
    "Collection and Check rearranged: areas on the left, only what you need on the right.",
-   "Collection: “Refresh, show only what is new” and reading the IMDb lists work again."
+   "Collection: “Refresh, show only what is new” and reading the IMDb lists work again.",
+   "File names: choose individually what the name contains, for example resolution, codec or the group name. An example shows the result at once."
   ],
   "in": [
    "sound",
@@ -23,6 +25,7 @@
    "look",
    "look",
    "look",
+   "collection",
    "collection"
   ]
  },

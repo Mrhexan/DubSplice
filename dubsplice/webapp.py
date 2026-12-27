@@ -1107,7 +1107,7 @@ class Queue:
         if not q.get("online") and not IM.ready():
             raise Problem("Ohne Internet braucht DubSplice die Filmliste von IMDb. Sie lässt sich unter „Einstellungen“ laden.")
         try:
-            form = TN.check_template(q.get("template"))
+            form, parts = TN.check_template(q.get("template")), TN.check_parts(q.get("parts"))
         except TN.NameError_ as e:
             raise Problem(str(e)) from None
         if q.get("listen") and not SP.whisper_available():
@@ -1116,7 +1116,7 @@ class Queue:
 
         def run(P):
             try:
-                self.tidy = {x["path"]: x for x in TN.scan(folder, _keys().get("tmdb", ""), P, bool(q.get("tech", True)), bool(q.get("dots", True)), bool(q.get("online")), template=form, listen=bool(q.get("listen")))}
+                self.tidy = {x["path"]: x for x in TN.scan(folder, _keys().get("tmdb", ""), P, bool(q.get("tech", True)), bool(q.get("dots", True)), bool(q.get("online")), template=form, listen=bool(q.get("listen")), parts=parts)}
             except TN.NameError_ as e:
                 raise D.DvdError(str(e)) from None
             return dict(files=list(self.tidy.values()))
