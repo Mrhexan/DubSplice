@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (255) | 245 | 3 | 7 | – |
+| Teil M, als Nächstes (256) | 246 | 4 | 6 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -549,7 +549,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Audiokommentar einer anderen Ausgabe mit derselben Zuordnung übernehmen | Implementiert | jobs.py extra_tracks, --extra-tracks | Die andere Ausgabe als Tonquelle wählen, ihre Hauptspur ordnet zu, der Kommentar läuft unter „Weitere Spuren“ mit | – |
 | Hilfesuche in der Oberfläche: Wie mache ich …? | Implementiert | web/app.js HELP, drawHelp, showSpot | Knopf „Hilfe“ oben rechts oder Taste ?. 27 Fragen, sucht auch auf Englisch und führt an die richtige Stelle | – |
 | Untertitel für Hörgeschädigte aus der neuen Spur, mit Hinweisen wie [Musik] | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
-| DubSplice ohne Bildschirm auf Server oder NAS, als Docker-Paket | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
+| DubSplice ohne Bildschirm auf Server oder NAS, als Docker-Paket | Implementiert | Dockerfile, docker-compose.yml, .github/workflows/docker.yml; webapp.py net_server (--listen, --name); Test: tests/test_handy.py | Docker baut das Abbild selbst, ein fertiges ist nicht veröffentlicht | – |
 | Eigener Player für den fertigen Film: Sprache per Taste wechseln, ohne dass das Bild springt, Fehler beim Schauen markieren und danach gesammelt nachbessern, mit Hinweisen zu den Tasten | Implementiert | web/app.js clipBox, flagRow; refill.py job; tests/test_nacharbeit.py | Tasten für Stelle, Pause, Original und Schleife. Beim Umschalten bleibt die Stelle. Korrekturen werden vorgemerkt und zusammen eingebaut | hoch |
 | Nur rechnen, wenn der Rechner am Strom hängt, mit Hinweis und „Trotzdem weiterrechnen“ | Implementiert | power.py; webapp.py power_check; tests/test_letzte.py | Hält an und macht von selbst weiter | mittel |
 | Was ist neu? Kurzer Kasten beim ersten Start nach einem Update, unter „Programm“ wieder aufrufbar | Implementiert | web/news.json; web/app.js; Test: tests/test_neueversion.py test_was_ist_neu | Nach einem Update einmal, danach unter Einstellungen | mittel |
@@ -661,6 +661,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Paket fürs Tonstudio: Bild, Spuren und jedes Stück einzeln als Projekt für Schnittprogramme | Implementiert | studio.py, --studio | Resolve, Premiere Pro, Reaper, dazu WAV-Dateien und Marker für alles andere. Auf den Abtastwert genau | hoch |
 | Stellen als Abschnitte für LosslessCut | Implementiert | markers.py, --markers llc | Offene Stellen, Szenen im Originalton und Lesezeichen. Liegt die Datei neben dem Film, lädt LosslessCut sie von selbst | mittel |
 | Lautstärke-Kurve in der Zeitleiste: eingesetzte Originalstellen einzeln lauter oder leiser ziehen | Implementiert | web/app.js timeline drawLevels | Waagrechte Linie über jeder eingesetzten Stelle, mit der Maus zu ziehen. Mit der Tastatur geht es über Bereich und Knöpfe | – |
+| Studiopaket auch für die Programme der Dubber: Shotcut, Nuendo, Premiere CS5 und CS6, Magix Video deluxe, TMPGEnc | Teilweise | studio.py shotcut, dawproject; Test: tests/test_studio.py | Shotcut: mit dessen Rechenmaschine wiedergegeben, auf den Abtastwert genau. Nuendo und Cubase ab 14 über DAWproject, nach der Formatbeschreibung geschrieben, in Nuendo selbst nicht geöffnet. Premiere CS5 und CS6: Projekt.xml in Fassung 4 des Formats, dort nicht geöffnet. Magix Video deluxe und TMPGEnc haben keinen belegten Import für Schnittlisten, dort die gleich langen Dateien untereinander legen | hoch |
 | Hinweis vor dem Start, wenn der Ton nicht zusammenpasst und nur das Bild zählt | Implementiert | align.py sound_weak, check_pair; Test: tests/test_sync.py | Im Schnelltest „Ist das derselbe Film?“ und mit --check-pair, unter 12 % übereinstimmender Stellen. An 17 fertigen Filmen gemessen: 18 bis 53 %, dort bleibt der Hinweis weg | – |
 | Liste der gespiegelten Szenen im Bericht | Implementiert | diagnose.py, pipeline.py _turned | Unter „Gut zu wissen“ beim fertigen Film und im Bericht, mit anklickbaren Zeiten | – |
 | Spiegelverkehrte Szenen beim Bildvergleich erkennen | Implementiert | video.py mirrored, unmirror | Am Beispielfilm fünf Einstellungen gefunden, an acht anderen Filmen kein Fehlalarm | – |

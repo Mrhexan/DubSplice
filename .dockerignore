@@ -1,0 +1,7 @@
+*
+!dubsplice
+!requirements*.txt
+!LICENSE
+!DRITTANBIETER.txt
+!DubSplice.pyw
+**/__pycache__

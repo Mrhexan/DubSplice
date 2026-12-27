@@ -59,6 +59,17 @@ Eine ältere Fassung mit `DubSplice.exe` bitte löschen: Der Windows Defender me
 
 **Oder aus dem Quelltext:** `DubSplice_starten.bat` richtet Python, Spracherkennung und ffmpeg selbst ein und öffnet DubSplice im Browser.
 
+### Server und NAS
+
+Ohne Bildschirm, mit Docker. In `docker-compose.yml` den Namen deines Servers und den Filmordner eintragen, dann:
+
+```bash
+docker compose up -d
+docker compose logs
+```
+
+Im Protokoll steht die Adresse mit dem Schlüssel. Die Verbindung ist nicht verschlüsselt, also nur im eigenen Netz verwenden. Einzelne Aufträge gehen auch ohne Oberfläche: `docker run --rm -v /filme:/filme dubsplice /filme/referenz.mkv /filme/deutsch.avi`. Ein fertiges Abbild gibt es noch nicht, Docker baut es beim ersten Mal selbst.
+
 Unter Windows bestehen beide die automatischen Prüfungen, sind dort aber noch nicht im Alltag erprobt.
 
 ## Der erste Film
@@ -284,7 +295,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Warteschlange: Reihenfolge durch Ziehen, geschätzte Fertig-Uhrzeit, ein Profil für alle, Höchstdauer je Auftrag
 - Merkt sich unfertige Aufträge und den Verlauf
 - Speichert Analysen als Projekt, zum Beispiel für ein anderes Ausgabeformat
-- **Paket fürs Tonstudio:** Bild, Originalton und jedes Stück der Synchronfassung einzeln und verschiebbar, mit fertigem Projekt für DaVinci Resolve, Premiere Pro und Reaper, dazu eine Schnittliste für Samplitude. Für alle anderen, etwa Magix Video deluxe, sind die Dateien gleich lang und beginnen am selben Punkt (`--studio`)
+- **Paket fürs Tonstudio:** Bild, Originalton und jedes Stück der Synchronfassung einzeln und verschiebbar, mit fertigem Projekt für DaVinci Resolve, Premiere Pro, Shotcut, Nuendo und Cubase (ab 14) und Reaper, dazu eine Schnittliste für Samplitude. Für alle anderen, etwa Magix Video deluxe, sind die Dateien gleich lang und beginnen am selben Punkt (`--studio`)
 - **Zuordnung weitergeben:** nur die Zeiten, ohne Namen und Ton. Wer dieselben zwei Fassungen hat, spart sich die Analyse (`--share-times`, `--use-times`)
 - Eine ergänzte Fassung ersetzt auf Knopfdruck die bisherige, diese kommt in den Papierkorb (`--take-over`)
 - **Aufräumen:** nennt Quellen, die kein fertiger Film mehr braucht, und vollständig ausgelesene DVD-Ordner, legt lose Filme in Ordner je Titel und speichert eine Suchliste fehlender Tonquellen (`--unneeded`, `--sort-folder`, `--wishlist`). Immer in den Papierkorb, nie endgültig

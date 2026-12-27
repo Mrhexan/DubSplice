@@ -3511,5 +3511,11 @@
 "Neue Filme": "New films",
 "Kann DubSplice neue Filme meiner Sammlung von selbst prüfen?": "Can DubSplice check new films in my collection by itself?",
 "Unter „Einstellungen“, „Qualität überwachen“ einschalten. Gemeldet wird nur, was schwach klingt.": "Turn it on under “Settings”, “Monitor quality”. Only weak audio is reported.",
-"neue filme überwachen automatisch mediathek schwach": "new films watch automatic library weak"
+"neue filme überwachen automatisch mediathek schwach": "new films watch automatic library weak",
+"Unter welchem Namen oder welcher Adresse öffnest du DubSplice? Zum Beispiel: --name nas.local": "Under which name or address do you open DubSplice? For example: --name nas.local",
+"Projekt.xml: für DaVinci Resolve und Premiere Pro (auch CS5 und CS6), dort importieren. Fragt das Programm nach den Dateien, diesen Ordner wählen.": "Projekt.xml: for DaVinci Resolve and Premiere Pro (including CS5 and CS6), import it there. If the program asks for the files, choose this folder.",
+"Projekt.mlt: für Shotcut, einfach öffnen.": "Projekt.mlt: for Shotcut, just open it.",
+"Projekt.dawproject: für Nuendo und Cubase ab Version 14, Studio One und Bitwig. Importieren unter Datei, Importieren, DAWproject, die WAV-Dateien müssen im selben Ordner bleiben. Das Bild dort über Datei, Importieren, Videodatei an den Anfang legen.": "Projekt.dawproject: for Nuendo and Cubase from version 14, Studio One and Bitwig. Import it via File, Import, DAWproject; the WAV files must stay in the same folder. Then place the picture at the start via File, Import, Video File.",
+"Magix Video deluxe, TMPGEnc, Pro Tools und andere: alle WAV-Dateien und das Bild an den Anfang der Zeitleiste legen, sie sind gleich lang. Die Marker stehen in Marker.csv.": "Magix Video deluxe, TMPGEnc, Pro Tools and others: place all WAV files and the picture at the start of the timeline, they are equally long. The markers are in Marker.csv.",
+"Bild, Originalton und jedes Stück der Synchronfassung einzeln, mit fertigem Projekt für DaVinci Resolve, Premiere Pro, Nuendo, Cubase, Shotcut, Reaper und Samplitude. In anderen Programmen legst du die gleich langen Dateien untereinander. Braucht einige Gigabyte.": "Picture, original audio and every piece of the dub separately, with a ready project for DaVinci Resolve, Premiere Pro, Nuendo, Cubase, Shotcut, Reaper and Samplitude. In other programs you stack the equally long files. Needs several gigabytes."
 }

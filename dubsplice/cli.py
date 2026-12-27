@@ -1165,7 +1165,7 @@ def send_report(argv):
 
 
 def studio(argv):
-    """dubsplice --studio FILM_ODER_PROJEKT [ZIELORDNER] – Paket fürs Tonstudio: Bild, Originalton und Synchronfassung als gleich lange Dateien, dazu ein Projekt für Resolve, Premiere und Reaper"""
+    """dubsplice --studio FILM_ODER_PROJEKT [ZIELORDNER] – Paket fürs Tonstudio: Bild, Originalton und Synchronfassung als gleich lange Dateien, dazu ein Projekt für Resolve, Premiere, Shotcut, Nuendo, Cubase, Reaper und Samplitude"""
     from . import issues as IS, refill as RF, studio as SD, store as ST
     if not 1 <= len(argv) <= 2 or not os.path.isfile(argv[0]) or len(argv) == 2 and not os.path.isdir(argv[1]):
         print(studio.__doc__)

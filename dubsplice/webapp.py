@@ -2922,7 +2922,8 @@ class Handler(BaseHTTPRequestHandler):
     def _handle(self, method):
         srv = self.server
         u = urlsplit(self.path)
-        if self.headers.get("Host", "") not in [f"{x}:{srv.server_port}" for x in srv.names]:
+        host = self.headers.get("Host", "").lower()
+        if host not in [f"{x}:{srv.server_port}" for x in srv.names] and re.sub(r":\d+$", "", host) not in srv.known_as:
             return self._send(403, dict(error="Unbekannte Adresse."))
         if method == "GET" and u.path in STATIC:
             name, ctype = STATIC[u.path]
@@ -3697,9 +3698,10 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = os.name != "nt"       # unter Windows hieße das: Port mit anderen teilen
 
     names, only = ("127.0.0.1", "localhost"), None
+    known_as = ()                               # unter diesen Namen ist ein Server im Netz erreichbar, der Port davor kann ein anderer sein
 
-    def __init__(self, port):
-        super().__init__(("127.0.0.1", port), Handler)
+    def __init__(self, port, bind="127.0.0.1"):
+        super().__init__((bind, port), Handler)
         self.phone = None                       # Zugang fürs Handy, solange er eingeschaltet ist
         self.key = secrets.token_urlsafe(24)
         self.queue = Queue()
@@ -3743,7 +3745,7 @@ class Phone(ThreadingHTTPServer):
     """Zweiter, kleinerer Zugang im eigenen WLAN: eigener Schlüssel, nur die Kontrolle, bis man ihn ausschaltet"""
     daemon_threads = True
     allow_reuse_address = Server.allow_reuse_address
-    only = ON_PHONE
+    only, known_as = ON_PHONE, ()
 
     def __init__(self, main, ip, port):
         super().__init__((ip, port), Handler)
@@ -3792,6 +3794,20 @@ def _phone(srv, q=None):
                 raise Problem("Der Zugang ließ sich nicht öffnen.")
     x = srv.phone
     return dict(on=bool(x), url=x.url if x else "", code=PH.code(x.url) if x else [])
+
+
+def net_server(argv):
+    """Für einen Rechner ohne Bildschirm: --listen ADRESSE und --name NAME (oder DUBSPLICE_NAME). Nur unter diesem Namen antwortet er, das hält fremde
+    Webseiten draußen. Ohne --listen: None"""
+    if "--listen" not in argv[:-1]:
+        return None
+    names = [argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--name"] or os.environ.get("DUBSPLICE_NAME", "").split(",")
+    names = [re.sub(r":\d+$", "", n.strip().lower()) for n in names if n.strip()]
+    if not names:
+        raise Problem("Unter welchem Namen oder welcher Adresse öffnest du DubSplice? Zum Beispiel: --name nas.local")
+    srv = Server(PORT, argv[argv.index("--listen") + 1])
+    srv.known_as = tuple(names) + ("127.0.0.1", "localhost")
+    return srv
 
 
 def make_server(port=PORT):
@@ -3871,11 +3887,16 @@ def main(argv=()):
     from . import rightclick as RC, update as UP
     RC.refresh()
     UPDATE_NOTE[0] = UP.after()
-    srv = make_server()
+    try:
+        srv = net_server(argv) or make_server()
+    except (Problem, OSError) as e:
+        return print(e)
     srv.key = _access()
     path = _data_file("browser.json")
     _write_json(path, dict(port=srv.server_port, key=srv.key))
     print(f"DubSplice läuft im Browser:\n  {srv.url}\n\nZum Beenden dieses Fenster schließen oder Strg+C drücken.", flush=True)
+    if srv.known_as:
+        print(f"Im Netz:\n  http://{srv.known_as[0]}:{PORT}/#{srv.key}\nWer diese Adresse kennt, kann alles bedienen. Die Verbindung ist nicht verschlüsselt: nur im eigenen Netz verwenden.", flush=True)
     if "--phone" in argv:
         try:
             print(f"\nFürs Handy im selben WLAN:\n  {_phone(srv, dict(on=True))['url']}", flush=True)

@@ -1,0 +1,32 @@
+name: Docker
+
+# Baut das Paket für Server und NAS und probiert es aus. Veröffentlicht wird nichts.
+on:
+  workflow_dispatch:
+  push:
+    branches: [macos]
+    paths: ["Dockerfile", ".dockerignore", ".github/workflows/docker.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t dubsplice .
+      - name: Selbsttest im Paket
+        run: docker run --rm dubsplice --selftest
+      - name: Oberfläche als gewöhnlicher Benutzer, nur unter dem eigenen Namen
+        run: |
+          docker run -d --name d --user 1000:1000 -e DUBSPLICE_NAME=nas.local -p 9000:8765 dubsplice
+          sleep 8; docker logs d
+          key=$(docker logs d | grep -o 'nas.local:8765/#.*' | cut -d'#' -f2)
+          code() { curl -s -o /dev/null -w '%{http_code}' -H "X-DubSplice: $2" -H "Host: $1" http://127.0.0.1:9000/api/config; }
+          test "$(code nas.local:9000 "$key")" = 200
+          test "$(code nas.local:9000 falsch)" = 403
+          test "$(code boese.example "$key")" = 403
+      - name: Ohne Namen kein offener Server
+        run: docker run --rm dubsplice | grep -- --name

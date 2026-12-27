@@ -3,6 +3,7 @@ import json
 import os
 import re
 import unittest
+import zipfile
 import xml.etree.ElementTree as ET
 
 import numpy as np
@@ -39,7 +40,7 @@ class Studio(Fall):
             json.dump(dict(job=dict(en_path=en, de_path=de, en_track=0, de_track=0, ref_lang="en", adj_lang="de"), ratio=[1, 1], E_dur=12.0, G_dur=12.1, segs=segs), f)
         got = SD.build(pj, "", self.path(""), [dict(level=1, title="Hier <hören>", cause="", advice="", places=[[6.0, 7.0]])], [dict(t=7.5, note="Tür")])
         files = sorted(os.listdir(got["folder"]))
-        self.assertEqual(files, ["Bild.mp4", "Liesmich.txt", "Marker.csv", "Original Englisch.wav", "Projekt.edl", "Projekt.rpp", "Projekt.xml", "Readme.txt", "Synchron Deutsch A.wav", "Synchron Deutsch B.wav"])
+        self.assertEqual(files, ["Bild.mp4", "Liesmich.txt", "Marker.csv", "Original Englisch.wav", "Projekt.dawproject", "Projekt.edl", "Projekt.mlt", "Projekt.rpp", "Projekt.xml", "Readme.txt", "Synchron Deutsch A.wav", "Synchron Deutsch B.wav"])
         wav = {k: ff.read_all_mono(os.path.join(got["folder"], f"Synchron Deutsch {k}.wav"), 0, 48000) for k in "AB"}
         self.assertEqual({len(w) for w in wav.values()}, {576000})
         for k, a, b, shift in (("A", 0, 3.0, 0), ("B", 5.0, 8.0, 0), ("A", 8.1, 11.8, 4800)):
@@ -64,6 +65,29 @@ class Studio(Fall):
         self.assertEqual(len(rows), 5)                          # drei Stücke, ein Original-Einsatz, das ganze Original
         self.assertTrue(all(r[2] == r[4] and r[3] == r[5] for r in rows))
         self.assertIn(["240000", "384000"], [r[2:4] for r in rows])
+        # Shotcut: jeder Clip steht in der Datei dort, wo er auf der Zeitleiste steht
+        mlt = ET.parse(os.path.join(got["folder"], "Projekt.mlt")).getroot()
+        self.assertEqual({c.find("property[@name='resource']").text for c in mlt.findall("chain")}, {n for n in files if n.endswith((".wav", ".mp4"))})
+        for pl in mlt.findall("playlist"):
+            at = 0
+            for x in pl:
+                if x.tag == "blank":
+                    at += int(x.get("length"))
+                elif x.tag == "entry":
+                    self.assertEqual(int(x.get("in")), at)
+                    at = int(x.get("out")) + 1
+        self.assertEqual([t.get("hide") for t in mlt.findall("tractor/track")][-1], "both")       # das ganze Original ist stumm
+        # Nuendo und Cubase: dieselben Clips in Sekunden, die Dateien liegen daneben
+        with zipfile.ZipFile(os.path.join(got["folder"], "Projekt.dawproject")) as z:
+            self.assertEqual(sorted(z.namelist()), ["metadata.xml", "project.xml"])
+            daw = ET.fromstring(z.read("project.xml"))
+        clips = daw.findall(".//Clip")
+        self.assertEqual(len(clips), 5)
+        self.assertTrue(all(c.get("time") == c.get("playStart") for c in clips))
+        self.assertTrue(all(os.path.isfile(os.path.join(got["folder"], f.get("path"))) and f.get("external") == "true" for f in daw.findall(".//File")))
+        ids = {e.get("id") for e in daw.iter()}
+        self.assertLessEqual({e.get("track") for e in daw.iter("Lanes") if e.get("track")} | {e.get("parameter") for e in daw.iter("Target")} | {e.get("destination") for e in daw.iter("Channel") if e.get("destination")}, ids)
+        self.assertAlmostEqual(float(daw.find(".//RealPoint").get("value")), 1.9953, places=3)
         rpp = texts["Projekt.rpp"]
         self.assertEqual(len(re.findall(r"^\s*<", rpp, re.M)), len(re.findall(r"^\s*>$", rpp, re.M)))
 

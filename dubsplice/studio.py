@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import zipfile
 from fractions import Fraction
 from xml.sax.saxutils import escape as x_
 
@@ -143,7 +144,7 @@ def xmeml(title, fps, end, tracks, marks, size):
     # Jeder Kanal einer Datei ist hier eine eigene Spur, so verlangt es das Format
     audio = "".join(f"<track>{''.join(clip(t, *c, ch=k + 1) for c in t['clips'])}<enabled>{'TRUE' if t['on'] else 'FALSE'}</enabled></track>" for t in tracks if not t.get("video") for k in range(t["ch"]))
     mk = "".join(f"<marker><name>{x_(name)}</name><comment></comment><in>{F(a)}</in><out>-1</out></marker>" for a, name in marks)
-    return (f'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n<xmeml version="5"><sequence id="sequence-1"><name>{x_(title)}</name><duration>{total}</duration>{rate}<timecode>{rate}<string>00:00:00:00</string><frame>0</frame><displayformat>NDF</displayformat></timecode>'
+    return (f'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n<xmeml version="4"><sequence id="sequence-1"><name>{x_(title)}</name><duration>{total}</duration>{rate}<timecode>{rate}<string>00:00:00:00</string><frame>0</frame><displayformat>NDF</displayformat></timecode>'
             f"<media><video><format><samplecharacteristics>{rate}<width>{size[0]}</width><height>{size[1]}</height></samplecharacteristics></format>{video}</video><audio><format><samplecharacteristics><depth>24</depth><samplerate>{SR}</samplerate></samplecharacteristics></format>{audio}</audio></media>{mk}</sequence></xmeml>\n")
 
 
@@ -179,8 +180,66 @@ def samplitude(title, tracks):
     return "\r\n".join(out) + "\r\n"
 
 
-HELP = ("Projekt.xml: für DaVinci Resolve und Premiere Pro, dort importieren. Fragt das Programm nach den Dateien, diesen Ordner wählen.", "Projekt.rpp: für Reaper, einfach öffnen.", "Projekt.edl: Schnittliste für Samplitude und Sequoia, dort in ein leeres Projekt importieren. Das Bild danach von Hand an den Anfang legen.",
-        "Magix Video deluxe, Pro Tools und andere: alle WAV-Dateien und das Bild an den Anfang der Zeitleiste legen, sie sind gleich lang. Die Marker stehen in Marker.csv.", "",
+def shotcut(title, fps, end, tracks, marks, size):
+    """Projekt für Shotcut (MLT). Zeiten in Bildern, der Ton bleibt dabei genau: Datei und Zeitleiste haben denselben Nullpunkt"""
+    F, total = lambda t: int(round(t * float(fps))), max(1, int(round(end * float(fps))))
+    tc = lambda t: (lambda ms: f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d}.{ms % 1000:03d}")(int(round(t * 1000)))
+    prop = lambda k, v: f'<property name="{k}">{x_(str(v))}</property>'
+    w, h = size
+    shape = Fraction(w, h)
+    top, lists, rows, mix = [], [], ['<track producer="background"/>'], []
+    for n, t in enumerate(tracks, 1):
+        at, items = 0, []
+        for k, (a, b, db, name) in enumerate(t["clips"]):
+            i, o, me = max(at, F(a)), min(total, max(F(a) + 1, F(b))), f"c{n}_{k}"
+            if o <= i:
+                continue
+            gain = f"<filter>{prop('level', f'{db:.2f}')}{prop('mlt_service', 'volume')}{prop('shotcut:filter', 'audioGain')}</filter>" if abs(db) > 0.05 and not t.get("video") else ""
+            only = prop("audio_index", -1) if t.get("video") else prop("video_index", -1)
+            top.append(f'<chain id="{me}" out="{total - 1}">{prop("length", total)}{prop("eof", "pause")}{prop("resource", t["file"])}{prop("mlt_service", "avformat-novalidate")}{only}{prop("shotcut:caption", name)}{gain}</chain>')
+            items.append((f'<blank length="{i - at}"/>' if i > at else "") + f'<entry producer="{me}" in="{i}" out="{o - 1}"/>')
+            at = o
+        lists.append(f'<playlist id="playlist{n}">{prop("shotcut:video" if t.get("video") else "shotcut:audio", 1)}{prop("shotcut:name", t["name"])}{"".join(items)}</playlist>')
+        rows.append(f'<track producer="playlist{n}"' + ("/>" if t.get("video") else f' hide="{"video" if t["on"] else "both"}"/>'))
+        mix.append(f'<transition>{prop("a_track", 0)}{prop("b_track", n)}{prop("mlt_service", "mix")}{prop("always_active", 1)}{prop("sum", 1)}</transition>')
+        if t.get("video"):
+            mix.append(f'<transition>{prop("a_track", 0)}{prop("b_track", n)}{prop("mlt_service", "qtblend")}{prop("compositing", 0)}{prop("threads", 0)}{prop("disable", 1)}</transition>')
+    mk = "".join(f'<properties name="{n}">{prop("text", name)}{prop("start", tc(a))}{prop("end", tc(a))}{prop("color", "#f6be1b")}</properties>' for n, (a, name) in enumerate(marks))
+    ch = 6 if any(t.get("ch", 0) > 2 for t in tracks) else 2
+    return (f'<?xml version="1.0" encoding="utf-8" standalone="no"?>\n<mlt LC_NUMERIC="C" version="7.0.0" title="{x_(title, {chr(34): "&quot;"})}" producer="main_bin">'
+            f'<profile description="" width="{w}" height="{h}" progressive="1" sample_aspect_num="1" sample_aspect_den="1" display_aspect_num="{shape.numerator}" display_aspect_den="{shape.denominator}" frame_rate_num="{fps.numerator}" frame_rate_den="{fps.denominator}" colorspace="709"/>'
+            f'<playlist id="main_bin">{prop("xml_retain", 1)}</playlist><producer id="black" in="0" out="{total - 1}">{prop("length", total)}{prop("eof", "pause")}{prop("resource", 0)}{prop("aspect_ratio", 1)}{prop("mlt_service", "color")}{prop("mlt_image_format", "rgba")}{prop("set.test_audio", 0)}</producer>'
+            f'<playlist id="background"><entry producer="black" in="0" out="{total - 1}"/></playlist>{"".join(top)}{"".join(lists)}<tractor id="tractor0" in="0" out="{total - 1}">{prop("shotcut", 1)}{prop("shotcut:projectAudioChannels", ch)}{prop("shotcut:projectFolder", 0)}'
+            + (f'<properties name="shotcut:markers">{mk}</properties>' if mk else "") + f'{"".join(rows)}{"".join(mix)}</tractor></mlt>\n')
+
+
+def dawproject(title, tracks, marks):
+    """Offenes Austauschformat für Nuendo und Cubase (ab 14), Studio One und Bitwig: (project.xml, metadata.xml). Die Tondateien liegen daneben, nicht darin"""
+    from .version import VERSION
+    q, tracks = lambda t: x_(str(t), {chr(34): "&quot;"}), [t for t in tracks if not t.get("video")]
+    end = max(b for t in tracks for _, b, _, _ in t["clips"])
+    build = [f'<Track contentType="audio" loaded="true" id="t{n}" name="{q(t["name"])}"><Channel audioChannels="{t["ch"]}" destination="summe" role="regular" solo="false" id="k{n}"><Mute value="{"false" if t["on"] else "true"}" id="m{n}" name="Mute"/>'
+             f'<Pan max="1" min="0" unit="normalized" value="0.5" id="p{n}" name="Pan"/><Volume max="2" min="0" unit="linear" value="1" id="v{n}" name="Volume"/></Channel></Track>' for n, t in enumerate(tracks, 1)]
+    build.append(f'<Track contentType="audio" loaded="true" id="t0" name="Summe"><Channel audioChannels="{max(t["ch"] for t in tracks)}" role="master" solo="false" id="summe"><Volume max="2" min="0" unit="linear" value="1" id="v0" name="Volume"/></Channel></Track>')
+    lanes_ = []
+    for n, t in enumerate(tracks, 1):
+        one = len(t["clips"]) == 1
+        cs = "".join(f'<Clip time="{a:.6f}" duration="{b - a:.6f}" contentTimeUnit="seconds" playStart="{a:.6f}" fadeTimeUnit="seconds" fadeInTime="{0 if one else 0.01}" fadeOutTime="{0 if one else 0.01}" name="{q(name)}">'
+                     f'<Audio channels="{t["ch"]}" duration="{t["secs"]:.6f}" sampleRate="{SR}"><File path="{q(t["file"])}" external="true"/></Audio></Clip>' for a, b, _, name in t["clips"])
+        loud = ""
+        if any(abs(c[2]) > 0.05 for c in t["clips"]):       # einzelne Clips kennen hier keinen Pegel, deshalb als Automation der Spur
+            loud = f'<Points unit="linear"><Target parameter="v{n}"/>' + "".join(f'<RealPoint time="{a:.6f}" value="{min(2.0, 10 ** (db / 20)):.4f}" interpolation="hold"/>' for a, _, db, _ in t["clips"]) + "</Points>"
+        lanes_.append(f'<Lanes track="t{n}"><Clips>{cs}</Clips>{loud}</Lanes>')
+    mk = f'<Markers timeUnit="seconds">{"".join(f"""<Marker time="{a:.6f}" name="{q(name)}"/>""" for a, name in marks)}</Markers>' if marks else ""
+    head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+    return (head + f'<Project version="1.0"><Application name="DubSplice" version="{VERSION}"/><Transport><Tempo max="666" min="20" unit="bpm" value="120" id="tempo" name="Tempo"/><TimeSignature denominator="4" numerator="4" id="takt"/></Transport>'
+            f'<Structure>{"".join(build)}</Structure><Arrangement id="zeit"><Lanes timeUnit="seconds" id="spuren">{"".join(lanes_)}</Lanes>{mk}</Arrangement><Scenes/></Project>\n',
+            head + f"<MetaData><Title>{x_(title)}</Title><Comment>DubSplice, {end:.0f} s</Comment></MetaData>\n")
+
+
+HELP = ("Projekt.xml: für DaVinci Resolve und Premiere Pro (auch CS5 und CS6), dort importieren. Fragt das Programm nach den Dateien, diesen Ordner wählen.", "Projekt.mlt: für Shotcut, einfach öffnen.", "Projekt.dawproject: für Nuendo und Cubase ab Version 14, Studio One und Bitwig. Importieren unter Datei, Importieren, DAWproject, die WAV-Dateien müssen im selben Ordner bleiben. Das Bild dort über Datei, Importieren, Videodatei an den Anfang legen.",
+        "Projekt.rpp: für Reaper, einfach öffnen.", "Projekt.edl: Schnittliste für Samplitude und Sequoia, dort in ein leeres Projekt importieren. Das Bild danach von Hand an den Anfang legen.",
+        "Magix Video deluxe, TMPGEnc, Pro Tools und andere: alle WAV-Dateien und das Bild an den Anfang der Zeitleiste legen, sie sind gleich lang. Die Marker stehen in Marker.csv.", "",
         "Die Stücke der Synchronfassung liegen abwechselnd auf A und B, mit bis zu 2 Sekunden Überstand an jedem Ende.", "Ihr Ton ist unbearbeitet, nur das Tempo ist angeglichen.", "Die fertige Mischung ist im Projekt stumm geschaltet.", "Alle WAV-Dateien: 48 kHz, 24 Bit.")
 
 
@@ -276,6 +335,10 @@ def build(project, film="", out=None, diag=(), pins=(), start=0.0, say=lambda f,
         put("Projekt.xml", xmeml(name, fps, end, tr, marks, size))
         put("Projekt.edl", samplitude(name, tr))
         put("Projekt.rpp", reaper(tr, marks, fps))
+        put("Projekt.mlt", shotcut(name, fps, end, tr, marks, size))
+        with zipfile.ZipFile(os.path.join(folder, "Projekt.dawproject"), "w", zipfile.ZIP_DEFLATED) as z:
+            for f, t in zip(("project.xml", "metadata.xml"), dawproject(name, [dict(t, secs=end) for t in tr], marks)):
+                z.writestr(f, t)
         tc = lambda t: (lambda k: f"{k // (3600 * round(fps)):02d}:{k // (60 * round(fps)) % 60:02d}:{k // round(fps) % 60:02d}:{k % round(fps):02d}")(int(round(t * float(fps))))
         put("Marker.csv", "\ufeffZeit;Timecode;Text\r\n" + "".join(f'{ff.fmt_time(a)};{tc(a)};"{t.replace(chr(34), chr(39))}"\r\n' for a, t in marks))
         what = dict(pic="Das Bild ohne Ton", ref="Der ganze Originalton", a="Stücke der Synchronfassung, jedes zweite", b="Stücke der Synchronfassung, die übrigen", mix="So klingt der fertige Film")

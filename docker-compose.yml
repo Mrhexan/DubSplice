@@ -1,0 +1,12 @@
+# docker compose up -d, danach zeigt „docker compose logs“ die Adresse mit dem Schlüssel
+services:
+  dubsplice:
+    build: .
+    ports: ["8765:8765"]
+    environment:
+      DUBSPLICE_NAME: nas.local        # so heißt dein Server im Browser, auch eine IP-Adresse geht
+    volumes:
+      - ./daten:/daten                 # Einstellungen, Verlauf, Sprachmodelle
+      - /pfad/zu/deinen/filmen:/filme
+    # user: "1000:1000"                # damit neue Dateien dir gehören
+    restart: unless-stopped

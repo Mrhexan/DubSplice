@@ -84,6 +84,27 @@ class Handy(Fall):
             PH.code("x" * 200)
 
 
+class ImNetz(Fall):
+    def test_nur_unter_dem_eigenen_namen(self):
+        """Ein Server ohne Bildschirm antwortet nur unter seinem Namen, und ohne Namen startet er gar nicht erst"""
+        self.assertIsNone(WA.net_server(["--browser"]))
+        with mock.patch.dict(os.environ, DUBSPLICE_NAME=""), self.assertRaisesRegex(WA.Problem, "--name"):
+            WA.net_server(["--listen", "127.0.0.1"])
+        with mock.patch.object(WA, "PORT", 18801):
+            srv = WA.net_server(["--listen", "127.0.0.1", "--name", "NAS.local"])
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(lambda: (srv.shutdown(), srv.server_close()))
+
+        def ask(host, key=srv.key):
+            rq = urllib.request.Request(f"http://127.0.0.1:{srv.server_port}/api/state", headers={"X-DubSplice": key, "Host": host})
+            try:
+                return urllib.request.build_opener(urllib.request.ProxyHandler({})).open(rq, timeout=10).status
+            except urllib.error.HTTPError as e:
+                return e.code
+        self.assertEqual([ask(h) for h in ("nas.local:9000", "nas.local", "127.0.0.1:18801")], [200, 200, 200])
+        self.assertEqual([ask("boese.test"), ask("nas.local.boese.test:9000"), ask("nas.local", "falsch")], [403, 403, 403])
+
+
 class Rechtsklick(Fall):
     def test_eintrag_im_finder(self):
         """Anlegen, wiederfinden, nach einem Umzug anpassen, entfernen. Der echte Ordner des Benutzers bleibt unberührt"""
