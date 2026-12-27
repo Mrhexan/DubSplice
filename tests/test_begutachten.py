@@ -335,12 +335,24 @@ class Bereiche(Fall):
         self.assertEqual(CK.loud_guard(res, segs), 1)
         self.assertAlmostEqual(segs[1]["gain"], 15.0, delta=0.1)
         self.assertEqual(segs[3]["gain"], 15.0)
-        for g in ((15.0, 15.0), (5.0, 2.0), (20.0, 18.0)):
+        for g in ((15.0, 15.0), (5.0, 2.0), (17.5, 17.5)):
             segs = make(*g)
             self.assertEqual(CK.loud_guard(res, segs), 0, g)
         segs = make(33.7, 15.0)
         segs[1]["gain_manual"] = True                                        # selbst eingestellt gilt
         self.assertEqual(CK.loud_guard(res, segs), 0)
+
+    def test_geebneter_fernsehton(self):
+        """Hebt die Fassung nur leise Szenen an, gilt das für eine laute Originalstelle nicht. Eine leise wird dort so angehoben wie die anderen leisen"""
+        from dubsplice import checks as CK
+        hz = CK.ENV_HZ
+        eE = np.full(600 * hz, -45.0)
+        eE[:100 * hz] = eE[300 * hz:320 * hz] = -25.0
+        eG = np.full(600 * hz, -23.0)                                         # leise Szenen +22 dB, laute nur +2
+        segs = [dict(src="de", a=0.0, b=300.0, d=0.0), dict(src="en", a=300.0, b=320.0, gain=20.0), dict(src="de", a=320.0, b=450.0, d=0.0), dict(src="en", a=450.0, b=470.0, gain=22.0), dict(src="de", a=470.0, b=600.0, d=0.0)]
+        self.assertEqual(CK.loud_guard(dict(envE=eE, envG=eG), segs), 1)
+        self.assertAlmostEqual(segs[1]["gain"], 2.0, delta=0.2)
+        self.assertEqual(segs[3]["gain"], 22.0)
 
     def test_schnittliste(self):
         from dubsplice import edits as ED

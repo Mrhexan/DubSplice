@@ -2329,7 +2329,7 @@ function pickTopic(t) {
   for (const x of topicList) { x.hidden = x !== t; topicButton.get(x).toggleAttribute("aria-current", x === t); }
   for (const x of document.querySelectorAll(".set.nomatch")) x.classList.remove("nomatch");
 }
-// Sammlung und Prüfen: ebenso, die Bereiche stehen in Gruppen. Je Seite bleibt der zuletzt gewählte offen
+// Sammlung, Prüfen und Werkzeuge: ebenso, die Bereiche stehen in Gruppen. Je Seite bleibt der zuletzt gewählte offen
 const placeButton = new Map(), placesOf = nav => [...$(nav).closest("section").querySelectorAll(".place")];
 function pickPlace(t) {
   const nav = t.closest("section:has(.topics)").querySelector("nav").id;
@@ -2337,7 +2337,7 @@ function pickPlace(t) {
   for (const x of placesOf(nav)) { x.hidden = x !== t; placeButton.get(x).toggleAttribute("aria-current", x === t); }
   const bar = $(nav), b = placeButton.get(t); if (bar.scrollWidth > bar.clientWidth) bar.scrollLeft = b.offsetLeft - bar.offsetLeft - 16;      // schmal: die Bereiche stehen in einer Zeile zum Schieben
 }
-for (const nav of ["co-nav", "vs-nav"]) {
+for (const nav of ["co-nav", "vs-nav", "tl-nav"]) {
   const all = placesOf(nav);
   for (const g of new Set(all.map(t => t.dataset.group)))
     $(nav).append(h("div", { role: "group", "aria-label": g }, h("p", {}, g), ...all.filter(t => t.dataset.group === g).map(t => { const b = h("button", { type: "button", onclick: () => { pickPlace(t); if (scrollY > 200) scrollTo({ top: 0 }); } }, t.querySelector("h2").textContent); placeButton.set(t, b); return b; })));
@@ -2357,7 +2357,7 @@ $("set-find").addEventListener("input", () => {
   $("set-none").hidden = !!n;
 });
 pickTopic(topicNow);
-const MODES = ["adapt", "jobs", "compare", "collection", "program"];
+const MODES = ["adapt", "jobs", "compare", "tools", "collection", "program"];
 function openMode(m) {
   document.body.dataset.mode = m;
   for (const x of MODES) $("mode-" + x).toggleAttribute("aria-current", false);
@@ -2370,7 +2370,7 @@ function openMode(m) {
 for (const m of MODES) $("mode-" + m).addEventListener("click", () => openMode(m));
 // Wo eine Nebenarbeit angezeigt wird: Ein Klick oben führt dorthin, auch nach dem Neuladen der Seite
 const SIDE_AT = { "Grafikkarte testen": ["program", "gpubox"], "Neue Filme": ["collection", "sk-places"], "Titel lesen": ["adapt", "name-open"], "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "cudabox"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "sk-advice"], "Sammlung": ["collection"], "Filme zuordnen": ["collection"],
-  "Namen vorschlagen": ["collection"], "Vergleich": ["compare", "vs-go"], "Dub Doctor": ["compare", "dr-go"], "Bewertung": ["compare", "rt-go"], "Datei prüfen": ["compare", "fi-go"], "Untertitel": ["compare", "su-go"] };
+  "Namen vorschlagen": ["collection"], "Vergleich": ["compare", "vs-go"], "Dub Doctor": ["compare", "dr-go"], "Bewertung": ["compare", "rt-go"], "Datei prüfen": ["tools", "fi-go"], "Untertitel": ["tools", "su-go"], "Tonspur auffrischen": ["tools", "rf-go"], "Hörprobe": ["tools", "rf-go"] };
 let sideNow = null;
 $("live").addEventListener("click", () => {
   const [mode, id] = sideNow ? SIDE_AT[sideNow] || [] : ["jobs"];
@@ -3392,11 +3392,11 @@ const HELP = [
     ["Kann DubSplice neue Filme meiner Sammlung von selbst prüfen?", "Unter „Einstellungen“, „Qualität“ einschalten. Gemeldet wird nur, was auffällt.", "program", "newcomers", "neue filme überwachen automatisch mediathek schwach"],
     ["Wie sehe ich, welche Szenen in einer Fassung fehlen?", "Beim fertigen Film unter „Berichte“, „Schnittbericht“. Er zeigt Szene für Szene mit Bild, was fehlt und was zusätzlich ist.", "jobs", "past", "schnittbericht zensur fehlende szenen unterschiede uncut"]]],
   ["Untertitel und Spuren", [
-    ["Untertitel laufen zu früh oder zu spät. Was hilft?", "Unter „Prüfen“, „Untertitel anpassen“.", "compare", "su-add", "untertitel srt versatz"],
-    ["Ein Film bleibt im Player hängen. Lässt er sich reparieren?", "Unter „Prüfen“, „Datei reparieren“.", "compare", "fi-go", "hängt stockt reparieren mkv kaputt"],
+    ["Untertitel laufen zu früh oder zu spät. Was hilft?", "Unter „Werkzeuge“, „Untertitel anpassen“.", "tools", "su-add", "untertitel srt versatz"],
+    ["Ein Film bleibt im Player hängen. Lässt er sich reparieren?", "Unter „Werkzeuge“, „Datei reparieren“.", "tools", "fi-go", "hängt stockt reparieren mkv kaputt"],
     ["Wie bekomme ich Untertitel für Szenen, die im Original laufen?", "Beim fertigen Film unter „Verbessern“, „Untertitel für Szenen im Original“. Vor dem Start geht es unter „Sprache und Untertitel“.", "jobs", "past", "untertitel forced übersetzen automatisch lücken englisch"],
-    ["Im Film brummt, pfeift oder knackt es. Kann ich nur den Ton verbessern?", "Ja, unter „Prüfen“, „Tonspur auffrischen“. Ein zweiter Film ist dafür nicht nötig, das Original bleibt unverändert.", "compare", "rf-file", "brummen pfeifen pfeifton knacken knackser rauschen störgeräusch ton verbessern entfernen"],
-    ["Wie bekomme ich Untertitel für die Originalstellen in meinem eigenen Dub?", "Unter „Prüfen“, „Untertitel für Originalstellen“ den fertigen Film wählen. Dub und Originalton müssen in derselben Datei liegen.", "compare", "fs-go", "forced untertitel eigener dub manuell automatisch"],
+    ["Im Film brummt, pfeift oder knackt es. Kann ich nur den Ton verbessern?", "Ja, unter „Werkzeuge“, „Tonspur auffrischen“. Ein zweiter Film ist dafür nicht nötig, das Original bleibt unverändert.", "tools", "rf-file", "brummen pfeifen pfeifton knacken knackser rauschen störgeräusch ton verbessern entfernen"],
+    ["Wie bekomme ich Untertitel für die Originalstellen in meinem eigenen Dub?", "Unter „Werkzeuge“, „Untertitel für Originalstellen“ den fertigen Film wählen. Dub und Originalton müssen in derselben Datei liegen.", "tools", "fs-go", "forced untertitel eigener dub manuell automatisch"],
     ["Wie nehme ich meine eigenen Untertitel mit?", "Unter „Neuer Film“, „Sprache und Untertitel“ auf „Datei hinzufügen“. Es dürfen mehrere sein, jede mit Sprache und Art. Sie werden mit dem Ton angepasst.", "adapt", "adj-add", "srt ass sup idx sub extern mehrere forced sdh"],
     ["Wie bringe ich mehrere Sprachen in einen Film?", "Unter „Neuer Film“, „Sprache und Untertitel“ bei „Danach noch eine Sprache in denselben Film“ die nächste Tonquelle wählen.", "adapt", "then-add", "mehrsprachig sprachen französisch dual multi audio"],
     ["Wie ändere ich Reihenfolge und Namen der Tonspuren?", "Unter „Neuer Film“, „Spuren“. Dort wählst du auch, welche Spuren mitkommen und welche von selbst läuft.", "adapt", "tab-tracks", "spuren standard default sortieren benennen reihenfolge"]]],

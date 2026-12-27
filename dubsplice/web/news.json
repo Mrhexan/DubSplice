@@ -1,5 +1,20 @@
 [
  {
+  "time": 1798394733,
+  "de": [
+   "Neue Rubrik „Werkzeuge“: Tonspur auffrischen, Untertitel anpassen, Untertitel für Originalstellen und Datei reparieren. „Prüfen“ prüft und vergleicht jetzt nur noch.",
+   "Behoben: Bei geebnetem Fernsehton waren laute Originalstellen teils viel zu laut eingesetzt. Sie passen sich jetzt an ähnlich laute Szenen an."
+  ],
+  "en": [
+   "New section “Tools”: refresh an audio track, fit subtitles, subtitles for original-language parts and repair a file. “Check” now only checks and compares.",
+   "Fixed: with levelled TV audio, loud original parts were sometimes inserted far too loud. They now follow scenes of similar loudness."
+  ],
+  "in": [
+   "look",
+   "sound"
+  ]
+ },
+ {
   "time": 1798394201,
   "de": [
    "Auffrischen: vor dem Schreiben eine Hörprobe, mit Vorher, Nachher und dem, was entfernt wurde.",

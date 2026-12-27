@@ -629,14 +629,44 @@ TOO_LOUD = 6.0          # dB: so viel lauter als die Umgebung und als der Unters
 NEAR = 60.0             # s: so weit davor und danach zählt als Umgebung
 
 
+WIDE_NEAR = 600.0       # s: aus so weitem Umkreis zählen ähnlich laute Szenen
+ALIKE = 3.0             # dB: so nah muss ihre Lautstärke im Original liegen
+
+
+def _alike(res, segs):
+    """Funktion (Beginn, Ende, Pegel im Original) -> so viele dB hebt die Fassung ähnlich laute Szenen in der Nähe an, oder None. Fernsehton ist oft geebnet:
+    Leise Szenen sind darin 20 dB lauter als im Original, laute gar nicht. Wer den Unterschied der leisen Umgebung auf eine laute Stelle überträgt, macht sie viel zu laut."""
+    eE, eG = res["envE"], res["envG"]
+    n = int(ENV_HZ)
+    T, L, X = [], [], []
+    for s in segs:
+        if s["src"] != "de":
+            continue
+        for t in range(int(np.ceil(s["a"])), int(s["b"])):
+            i, j = int(t * ENV_HZ), int(round((t + s["d"]) * ENV_HZ))
+            if j < 0 or i + n > len(eE) or j + n > len(eG):
+                continue
+            x, y = (float(10 * np.log10(np.mean(10 ** (v / 10)) + 1e-12)) for v in (eE[i:i + n], eG[j:j + n]))
+            if x > -60 and y > -60:
+                T.append(t), L.append(x), X.append(y + s.get("gain", 0.0) - x)
+    T, L, X = map(np.array, (T, L, X))
+
+    def find(a, b, here):
+        if not len(T):
+            return None
+        ok = (T > a - WIDE_NEAR) & (T < b + WIDE_NEAR) & (np.abs(L - here) < ALIKE)
+        return float(np.median(X[ok])) if ok.sum() >= 20 else None
+    return find
+
+
 def loud_guard(res, segs, log=None):
     """Letzte Kontrolle: Ein eingefügtes Stück, das deutlich lauter wäre als der Film ringsum, obwohl die Fassungen sich dort gar nicht so stark unterscheiden,
-    wird leiser gestellt. Lauter macht das nie etwas, und laute Szenen bleiben laut, wenn sie es im Original auch sind. -> Zahl der geänderten"""
+    wird leiser gestellt, ebenso eines, das stärker angehoben wäre als ähnlich laute Szenen in der Nähe. Lauter macht das nie etwas, und laute Szenen bleiben laut, wenn sie es im Original auch sind. -> Zahl der geänderten"""
     eE, eG = res.get("envE"), res.get("envG")
     if eE is None or eG is None:
         return 0
     power = lambda v: float(10 * np.log10(np.mean(10 ** (np.concatenate(v) / 10)) + 1e-12))
-    n = 0
+    n, alike = 0, None if res.get("takes") else _alike(res, segs)
     for i, s in enumerate(segs):
         if s["src"] != "en" or s.get("alt") or s.get("gain_manual") or s["b"] - s["a"] < 2:
             continue
@@ -654,11 +684,15 @@ def loud_guard(res, segs, log=None):
         if here is None or sum(map(len, g)) < 15 * ENV_HZ:
             continue
         around, usual, old = power(g), power(g) - power(e), s.get("gain", 0.0)
-        if here + old - around > TOO_LOUD and old - usual > TOO_LOUD:
-            s["gain"] = usual
-            s["gain_fix"] = round(usual - old, 1)
+        new = usual if here + old - around > TOO_LOUD and old - usual > TOO_LOUD else old
+        like = alike(s["a"], s["b"], here) if alike else None
+        if like is not None and here + new - around > 2 and new - like > 3:
+            new = min(new, max(like, around - here - 3))            # leiser als knapp unter der Umgebung nur, wenn die Szene es auch im Original ist
+        if old - new > 0.5:
+            s["gain"] = new
+            s["gain_fix"] = round(new - old, 1)
             n += 1
-            ff.dbg(f"[Lautheit] {ff.fmt_time(s['a'])}: eingefügtes Stück wäre {here + old - around:.0f} dB lauter als die Umgebung, {usual - old:+.1f} dB")
+            ff.dbg(f"[Lautheit] {ff.fmt_time(s['a'])}: eingefügtes Stück wäre {here + old - around:.0f} dB lauter als die Umgebung, {new - old:+.1f} dB")
     if n and log:
         log(f"{n} Originalstelle(n) wären deutlich lauter gewesen als der Film ringsum und wurden leiser gestellt.")
     return n

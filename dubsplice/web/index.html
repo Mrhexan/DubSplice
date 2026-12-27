@@ -12,7 +12,7 @@
 <header class="top">
   <img src="/icon.svg" alt="" width="30" height="30">
   <h1>DubSplice</h1>
-  <nav class="main" aria-label="Ansicht"><button type="button" id="mode-adapt" aria-current="page">Neuer Film</button><button type="button" id="mode-jobs">Aufträge<span id="jobs-state"></span></button><button type="button" id="mode-compare">Prüfen</button><button type="button" id="mode-collection">Sammlung</button></nav>
+  <nav class="main" aria-label="Ansicht"><button type="button" id="mode-adapt" aria-current="page">Neuer Film</button><button type="button" id="mode-jobs">Aufträge<span id="jobs-state"></span></button><button type="button" id="mode-compare">Prüfen</button><button type="button" id="mode-tools">Werkzeuge</button><button type="button" id="mode-collection">Sammlung</button></nav>
   <button type="button" id="live" hidden><span id="live-name"></span><progress id="live-bar" max="1" value="0" aria-label="Fortschritt"></progress><span id="live-text" class="num"></span></button>
   <nav class="aside" aria-label="Hilfe"><button type="button" id="ask-help" title="Wie mache ich …? (Taste ?)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.600 2.200c-.8.400-1.100.9-1.100 1.800M12 16.500v.01"/></svg><span>Hilfe</span></button></nav>
   <nav class="aside" aria-label="Einstellungen"><button type="button" id="mode-program"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg><span>Einstellungen</span></button></nav>
@@ -457,22 +457,13 @@
       <div id="rt-busy" role="status" hidden><p id="rt-text"></p><progress id="rt-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="rt-stop" hidden>Abbrechen</button></div>
       <ol id="rt-result"></ol>
     </section>
-    <section class="place" id="p-subs" data-group="Dateien" aria-labelledby="h-p-subs"><header><h2 id="h-p-subs">Untertitel anpassen</h2><p class="soft">Eine Untertitel-Datei läuft zu früh, zu spät oder zu schnell? DubSplice richtet sie am Sprechrhythmus des Films aus und prüft sie. Das Ergebnis liegt daneben, das Original bleibt.</p></header>
-      <div class="slots"><button type="button" class="slot" id="su-film">Film wählen</button><button type="button" class="slot" id="su-add">Untertitel hinzufügen</button></div>
-      <ul id="su-files" class="notes" hidden></ul>
-      <div class="row"><button type="button" class="primary" id="su-go" disabled>Ausrichten und prüfen</button></div>
-      <p id="su-error" class="error" role="alert"></p>
-      <div id="su-busy" role="status" hidden><p id="su-text"></p><progress id="su-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="su-stop" hidden>Abbrechen</button></div>
-      <div id="su-result"></div>
-    </section>
-    <section class="place" id="p-forced" data-group="Dateien" aria-labelledby="h-p-forced"><header><h2 id="h-p-forced">Untertitel für Originalstellen</h2><p class="soft">Läuft in deinem Dub stellenweise noch der Originalton? DubSplice findet diese Stellen, schreibt mit, was dort gesagt wird, und übersetzt es.</p></header>
-      <div class="set"><div><h3>Film</h3><p class="soft">Dub und Originalton liegen in derselben Datei. Womit der Dub gemacht wurde, ist egal.</p></div><div><button type="button" class="primary" id="fs-go">Film wählen und erstellen</button></div></div>
-      <p id="fs-error" class="error" role="alert"></p>
-      <div id="fs-busy" role="status" hidden><p id="fs-text"></p><progress id="fs-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="fs-stop" hidden>Abbrechen</button></div>
-      <p id="fs-result" role="status"></p>
-      <div id="fs-list"></div>
-    </section>
-    <section class="place" id="p-fresh" data-group="Dateien" aria-labelledby="h-p-fresh"><header><h2 id="h-p-fresh">Tonspur auffrischen</h2><p class="soft">Brummt, pfeift oder knackt es im Film? DubSplice behebt das auch ohne Anpassen. Du bekommst eine Kopie, in der die verbesserte Spur vorn steht und die bisherige dahinter. Das Bild wird nur kopiert.</p></header>
+    </div>
+  </section>
+
+  <section class="tools">
+    <aside class="topics"><nav id="tl-nav" aria-label="Werkzeuge"></nav></aside>
+    <div class="topicbody">
+    <section class="place" id="p-fresh" data-group="Ton" aria-labelledby="h-p-fresh"><header><h2 id="h-p-fresh">Tonspur auffrischen</h2><p class="soft">Brummt, pfeift oder knackt es im Film? DubSplice behebt das auch ohne Anpassen. Du bekommst eine Kopie, in der die verbesserte Spur vorn steht und die bisherige dahinter. Das Bild wird nur kopiert.</p></header>
       <div class="set"><div><h3>Film oder Tondatei</h3><p class="soft" id="rf-name">Noch nichts gewählt.</p></div><div><button type="button" id="rf-file">Datei wählen</button></div></div>
       <div class="set" id="rf-tracks" hidden><div><h3>Tonspur</h3></div><div><select id="rf-track" aria-label="Tonspur"></select></div></div>
       <div class="set"><div><h3>Netzbrummen</h3><p class="soft">Der tiefe Dauerton alter Bänder und schlechter Kabel. Nur, wenn es messbar ist.</p></div><div><label class="switch only"><input type="checkbox" id="rf-hum" checked aria-label="Netzbrummen"></label></div></div>
@@ -491,7 +482,22 @@
       <div id="rf-busy" role="status" hidden><p id="rf-text"></p><progress id="rf-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="rf-stop" hidden>Abbrechen</button></div>
       <div id="rf-result" role="status"></div>
     </section>
-    <section class="place" id="pr-file" data-group="Dateien" aria-labelledby="h-pr-file"><header><h2 id="h-pr-file">Datei reparieren</h2><p class="soft">Bleibt ein Film im Player hängen? DubSplice prüft Verzahnung, Zeitstempel und Coverbilder einer MKV.</p></header>
+    <section class="place" id="p-subs" data-group="Untertitel" aria-labelledby="h-p-subs"><header><h2 id="h-p-subs">Untertitel anpassen</h2><p class="soft">Eine Untertitel-Datei läuft zu früh, zu spät oder zu schnell? DubSplice richtet sie am Sprechrhythmus des Films aus und prüft sie. Das Ergebnis liegt daneben, das Original bleibt.</p></header>
+      <div class="slots"><button type="button" class="slot" id="su-film">Film wählen</button><button type="button" class="slot" id="su-add">Untertitel hinzufügen</button></div>
+      <ul id="su-files" class="notes" hidden></ul>
+      <div class="row"><button type="button" class="primary" id="su-go" disabled>Ausrichten und prüfen</button></div>
+      <p id="su-error" class="error" role="alert"></p>
+      <div id="su-busy" role="status" hidden><p id="su-text"></p><progress id="su-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="su-stop" hidden>Abbrechen</button></div>
+      <div id="su-result"></div>
+    </section>
+    <section class="place" id="p-forced" data-group="Untertitel" aria-labelledby="h-p-forced"><header><h2 id="h-p-forced">Untertitel für Originalstellen</h2><p class="soft">Läuft in deinem Dub stellenweise noch der Originalton? DubSplice findet diese Stellen, schreibt mit, was dort gesagt wird, und übersetzt es.</p></header>
+      <div class="set"><div><h3>Film</h3><p class="soft">Dub und Originalton liegen in derselben Datei. Womit der Dub gemacht wurde, ist egal.</p></div><div><button type="button" class="primary" id="fs-go">Film wählen und erstellen</button></div></div>
+      <p id="fs-error" class="error" role="alert"></p>
+      <div id="fs-busy" role="status" hidden><p id="fs-text"></p><progress id="fs-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="fs-stop" hidden>Abbrechen</button></div>
+      <p id="fs-result" role="status"></p>
+      <div id="fs-list"></div>
+    </section>
+    <section class="place" id="pr-file" data-group="Datei" aria-labelledby="h-pr-file"><header><h2 id="h-pr-file">Datei reparieren</h2><p class="soft">Bleibt ein Film im Player hängen? DubSplice prüft Verzahnung, Zeitstempel und Coverbilder einer MKV.</p></header>
       <div class="set"><div><h3>Datei</h3><p class="soft">Sie wird nur gelesen.</p></div><div><button type="button" class="primary" id="fi-go">Datei wählen und prüfen</button></div></div>
       <div class="set"><div><h3>Bei Fehlern gleich reparieren</h3><p class="soft">Eine reparierte Kopie liegt daneben, Bild und Ton werden nur kopiert.</p></div><div><label class="switch only"><input type="checkbox" id="fi-repair" checked aria-label="Bei Fehlern gleich reparieren"></label></div></div>
       <p id="fi-error" class="error" role="alert"></p>
