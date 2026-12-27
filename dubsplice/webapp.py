@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, shelf as SH, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, shelf as SH, wording as WO, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -824,7 +824,7 @@ class Queue:
 
         def run(P):
             r = CR.build(e["project"], progress=P, find_texts=bool(q.get("texts")))
-            open_path(r["report"])
+            open_path(_in_english(r["report"]) if q.get("english") else r["report"])
             return dict(name=os.path.basename(r["report"]), missing=len(r["missing"]), extra=len(r["extra"]), texts=len(r["texts"]))
         self._side_start("Schnittbericht", run)
 
@@ -2824,7 +2824,18 @@ def _history_open(q):
     if e is None:
         raise Problem("Diesen Eintrag gibt es nicht mehr.")
     what = q.get("what")
-    open_path(e["report"] if what == "report" else e["output"], reveal=what == "folder")
+    if what == "report":
+        return open_path(_in_english(e["report"]) if q.get("english") else e["report"])
+    open_path(e["output"], reveal=what == "folder")
+
+
+def _in_english(path):
+    """Bericht auf Englisch, daneben gespeichert. Geht das nicht, bleibt es beim deutschen."""
+    try:
+        return WO.report(path)
+    except (OSError, UnicodeError) as x:
+        ff.dbg(f"[Bericht] nicht übersetzt: {x}")
+        return path
 
 
 def _brief(e):

@@ -111,5 +111,20 @@ class Ersetzen(Fall):
         self.assertTrue(os.path.exists(self.path("Film (ergänzt) 2.mkv")) and os.path.exists(self.path("Film - Lange Fassung.mkv")))
 
 
+class Englisch(Fall):
+    def test_bericht(self):
+        """Texte und sichtbare Attribute auf Englisch, Skripte, Stil und Eigenes unverändert"""
+        from dubsplice import wording as WO
+        p = self.path("Film_Bericht.html")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write('<!DOCTYPE html><html lang="de"><head><style>.a>b{color:red}</style></head><body><p title="Hörprobe">Pegelsprung +4 dB am Anfang – bitte anhören</p><p>Französisch ab 0:10, Versatz -1,5 ms</p><br><b data-own>Bild &amp; Ton</b><script>if (1 < 2 && "Bild") x()</script></body></html>')
+        q = WO.report(p)
+        self.assertEqual(os.path.basename(q), "Film_Report.html")
+        with open(q, encoding="utf-8") as f:
+            s = f.read()
+        for x in ('<!DOCTYPE html><html lang="en">', ".a>b{color:red}", 'title="Audio sample"', "Level jump of +4 dB at the start – please listen", "French from 0:10, offset -1.5 ms", "<b data-own>Bild &amp; Ton</b>", 'if (1 < 2 && "Bild") x()'):
+            self.assertIn(x, s)
+
+
 if __name__ == "__main__":
     unittest.main()

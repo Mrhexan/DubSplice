@@ -640,6 +640,13 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Ob sie passt,** entscheidet der Ton und kein Name: Eine Messung an 24 Stellen muss übereinstimmen, dazu die Länge der Referenz.
 - **Vorspulen** liefert je Datei einen festen Fehler von bis zu 59 ms. Er wird am Anfang der Datei gemessen und herausgerechnet, sonst würde ein guter Film verschoben.
 
+### 106. Bericht: erst das Ergebnis, die Technik auf Wunsch
+27.12.2026
+- **Lage:** Der Bericht begann mit Dateipfaden und Kennzahlen. Was zu tun ist, stand verstreut in neun Tabellen.
+- **Entscheidung:** Oben stehen Urteil, Note und der Film als Leiste mit nummerierten Befunden. Danach folgt, was zu tun ist, mit Hörprobe direkt am Befund. Alles Technische ist zugeklappt.
+- **Sicherheit je Stück:** Klingt eine Synchronfassung anders gemischt, ist der Tonvergleich schwach. Stimmen das Bild und viele Messpunkte überein, gilt das Stück trotzdem als sicher. Sonst stünde bei guten Filmen fast überall „niedrig“.
+- **Englisch** entsteht aus dem deutschen Bericht mit denselben Übersetzungen wie im Browser, als eigene Datei daneben.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

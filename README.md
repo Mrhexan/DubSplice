@@ -215,7 +215,8 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Prüfsatz: rechnet ausgewählte schwierige Filme nach jeder Änderung am Programm nachts nach und meldet, wenn einer schlechter wird (`--proof-set`)
 - Gibt Befunde als Marker für Audacity, DaVinci Resolve und als Tabelle aus
 - Schnittbericht mit Standbildern: Was fehlt in der deutschen Fassung, was hat sie zusätzlich? Auf Wunsch auch abweichende Schrift im Bild, etwa deutsche Tafeln (`--cut-report`)
-- Schreibt einen Bericht mit Hörproben und meldet beschädigte Quellen. Unlesbarer Ton wird durch Stille ersetzt, damit alles dahinter synchron bleibt
+- Schreibt einen Bericht: Ergebnis und Note zuerst, dann was zu tun ist, mit Hörprobe direkt am Befund. Technik ist zugeklappt. Auch auf Englisch (`--english-report`)
+- Meldet beschädigte Quellen. Unlesbarer Ton wird durch Stille ersetzt, damit alles dahinter synchron bleibt
 - Dub Doctor: prüft einen fertigen Film mit zwei Tonspuren in etwa einer Minute und findet Versatz, Aussetzer, fehlende Sätze, eingesetzten Originalton, fremde Sprachen, Lautstärkesprünge und Knackser
 - Benennt Bildstörungen: durchlaufendes Bild alter Videobänder, Standbild, langes Schwarzbild, Klötzchen, wechselndes Seitenverhältnis, hochgerechnete Auflösung
 - Bericht des Dub Doctors auf Englisch zum Kopieren (`--english`, im Browser die ganze Oberfläche), und die Datei von innen: Datenrate über den Film, Bilddauer, Verpackung (`--inside`)

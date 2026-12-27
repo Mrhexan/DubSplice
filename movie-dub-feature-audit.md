@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (233) | 215 | 2 | 16 | – |
+| Teil M, als Nächstes (234) | 217 | 2 | 15 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 18 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 17 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -539,7 +539,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Installation mit einem Befehl über Homebrew und winget | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Rechtsklick auf eine Datei im Finder oder Explorer: Mit DubSplice prüfen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Kontrolle am Handy oder Tablet im eigenen WLAN | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | hoch |
-| HTML-Bericht auf Englisch | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
+| HTML-Bericht auf Englisch | Implementiert | wording.py, --english-report | Bericht und Schnittbericht öffnen auf Englisch, wenn die Oberfläche englisch ist. Dieselben Texte wie im Browser | – |
 | Bedienung nur mit Tastatur und Vorleseprogramm durchprüfen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Schwierige Filme als fester Prüfsatz, nachts nachgerechnet, mit Meldung bei Verschlechterung | Implementiert | proofset.py, golden.py redo; --proof-set; Browser: Einstellungen, Prüfsatz; Test: tests/test_begutachten.py Pruefsatz | Nur nach Änderungen am Zuordnen, nachts oder in der Rechenzeit. Meldung im Browser und aufs Handy | hoch |
 | Fehlerbericht aus einer einzelnen Stelle, ohne Filmnamen und ohne Ton | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
@@ -646,6 +646,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Alte AVI-Dateien mit kaputtem Verzeichnis ganz lesen | Implementiert | ff.py inp; tests/test_kleinteile.py | Beim Durchlesen hörte Ton und Bild nach 20 Minuten auf, obwohl die Datei vollständig war | Hoch |
 | Kino- und Video-Synchro an der Stimmlage unterscheiden und die Tonhöhe danach vorschlagen | Nicht implementiert | – | Heute entscheidet der Schalter „Dabei die Tonhöhe lassen, wie sie ist“. Die Musik allein verrät den Unterschied nicht | Mittel |
 | Zeitleiste fertiger Filme überall anklicken: Zeit beim Darüberfahren, Film läuft ab dort weiter | Implementiert | web/app.js seekable, clipBox flow | Auch über die Zeitmarken und mit den Pfeiltasten. Dicht an einer offenen Stelle rastet der Zeiger ein | hoch |
+| Bericht neu gestaltet: Ergebnis und Note zuerst, dann was zu tun ist, Technik zugeklappt | Implementiert | report.py, pagestyle.py | Gleiches Aussehen wie der Schnittbericht, hell und dunkel, druckbar. Hörproben direkt am Befund | hoch |
 
 ## Teil B: Bisheriger Katalog
 

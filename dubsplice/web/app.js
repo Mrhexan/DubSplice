@@ -2090,7 +2090,7 @@ async function drawPast() {
     };
     const needle = h("i", { className: "needle", hidden: true, "aria-hidden": "true" });
     const whole = x.there && !x.clip, plan = whole && x.has_project;
-    const go = (what, end = "") => async () => { await post("history_open", { id: x.id, what }); return end; };
+    const go = (what, end = "") => async () => { await post("history_open", { id: x.id, what, english: ENGLISH }); return end; };
     // Zu tun: eine Zeile je Befund, das Wichtigste zuerst. Vorn die Aussage, dann die Zeiten, rechts der Stand. Ursache, Rat und Notiz klappen darunter auf
     const isOpen = d => d.level !== "Gut zu wissen" && (!d.id || ["open", "later"].includes(d.state)), rank = d => d.level === "Bitte handeln" ? 0 : d.places?.length ? 1 : 2;
     const spot = d => {
@@ -2118,7 +2118,7 @@ async function drawPast() {
         memo ? h("section", { className: "group" }, h("h4", {}, ico("note"), "Notiz"), memo) : null,
         x.before ? group("sound", "Zwei Fassungen", deed("Bisherige Fassung ersetzen", "Diese Fassung bekommt den Namen der bisherigen. Die bisherige kommt samt Bericht in den Papierkorb. Höre vorher hinein.", [["Ersetzen", async () => { if (!confirm(`„${x.before}“ in den Papierkorb legen und durch diese Fassung ersetzen?`)) return ""; const r = await post("history_take", { id: x.id }); banner(`Ersetzt: ${r.name}`, true); await drawPast(); return ""; }]])) : null,
         group("check", "Berichte und Prüfung", x.has_report ? deed("Bericht", "Alle Befunde, Hörproben und technischen Angaben.", [["Öffnen", go("report")]]) : null,
-          plan ? deed("Schnittbericht", "Beide Fassungen im Vergleich: Szene für Szene mit Bild, was fehlt und was zusätzlich ist.", [["Erstellen", work("cuts", { id: x.id, texts: false }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich. Der Bericht ist geöffnet.`)], ["Auch andere Schrift im Bild", work("cuts", { id: x.id, texts: true }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich, ${r.texts} Stellen mit anderer Schrift. Der Bericht ist geöffnet.`)]]) : null,
+          plan ? deed("Schnittbericht", "Beide Fassungen im Vergleich: Szene für Szene mit Bild, was fehlt und was zusätzlich ist.", [["Erstellen", work("cuts", { id: x.id, texts: false, english: ENGLISH }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich. Der Bericht ist geöffnet.`)], ["Auch andere Schrift im Bild", work("cuts", { id: x.id, texts: true, english: ENGLISH }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich, ${r.texts} Stellen mit anderer Schrift. Der Bericht ist geöffnet.`)]]) : null,
           whole && /\.mkv$/i.test(x.name) ? deed("Neu benoten", "Der Dub Doctor prüft den Film noch einmal, etwa eine halbe Minute lang.", [["Doctor fragen", async () => { openMode("compare"); scrollTo({ top: 0 }); doctor(x.path); }]]) : null,
           plan ? deed("Prüfsatz", "DubSplice rechnet diesen Film nach jeder Änderung am Programm nach.", [[proofButton(x.id)]]) : null),
         group("share", "Weitergeben", whole ? deed("Paket", "Befunde und kurze Ausschnitte als ZIP, ohne den ganzen Film.", [[handoff({ id: x.id }, x.has_project)]]) : null,

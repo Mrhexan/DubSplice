@@ -85,6 +85,8 @@ def main(argv=None):
         return recut(argv[1:])
     if argv and argv[0] == "--long-cut":
         return long_cut(argv[1:])
+    if argv and argv[0] == "--english-report":
+        return english_report(argv[1:])
     if argv and argv[0] == "--cut-report":
         return cut_report(argv[1:])
     if argv and argv[0] == "--adopt":
@@ -1095,6 +1097,17 @@ def long_cut(argv):
         print(str(e).splitlines()[0])
         return 1
     print(LC.told(r) + "\n" + r["out"])
+    return 0
+
+
+def english_report(argv):
+    """dubsplice --english-report BERICHT.html … – Bericht oder Schnittbericht zusätzlich auf Englisch speichern"""
+    from . import wording as WO
+    if not argv or not all(os.path.isfile(p) and p.lower().endswith(".html") for p in argv):
+        print(english_report.__doc__)
+        return 2
+    for p in argv:
+        print("Gespeichert: " + WO.report(p))
     return 0
 
 

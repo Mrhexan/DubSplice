@@ -6,7 +6,7 @@ import os
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
-from . import ff, projectfile as PF, texts as TX, titles as TT, translate as TR
+from . import ff, pagestyle as PS, projectfile as PF, texts as TX, titles as TT, translate as TR
 
 LEAST = 1.5             # s: kürzere Unterschiede sind meist nur ungenaue Schnittstellen
 
@@ -84,23 +84,16 @@ def _map(data, items, names):
             f"<div class='ticks' aria-hidden='true'>{ticks}</div><p class='key'><span class='k-same'>In beiden</span><span class='k-fehlt'>Fehlt in {names[2]}</span><span class='k-mehr'>Nur in {names[2]}</span></p></figure>")
 
 
-CSS = """
-:root{color-scheme:light dark;--page:#f3f4f5;--sheet:#fff;--line:#d9dcdf;--ink:#0a0a0a;--soft:#5b6167;--track:#1b1d1f;--sig:#ffc400;--mid:#9aa1a8;--band:#e3e5e8}
-@media(prefers-color-scheme:dark){:root{--page:#161718;--sheet:#1f2123;--line:#34383b;--ink:#f2f3f4;--soft:#a4aab0;--track:#d5d8db;--mid:#6b7278;--band:#2b2e31}}
-*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 "Avenir Next","Segoe UI Variable Text","Segoe UI","Noto Sans",sans-serif}
-main{max-width:76rem;margin:0 auto;padding:2.5rem 1.5rem 5rem}h1,h2,h3,.num{font-family:"DIN Alternate",Bahnschrift,"Avenir Next","Segoe UI",sans-serif;font-weight:700;margin:0}
-h1{font-size:2.1rem;line-height:1.15;text-wrap:balance}h1 span{color:var(--soft);font-weight:400}p{margin:0}.soft,small{color:var(--soft)}
-.lead{font-size:1.2rem;line-height:1.45;max-width:46rem;margin:.8rem 0 0}.files{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.25rem 1.25rem;margin:1.5rem 0 0;padding-top:1rem;border-top:1px solid var(--line)}.files dt{font-weight:600}.files dd{margin:0;overflow-wrap:anywhere}.files dd:nth-of-type(even){font-variant-numeric:tabular-nums;text-align:right}
+CSS = PS.BASE + """
 .map{background:var(--sheet);border-radius:4px;padding:1.25rem 1.5rem;margin:1.75rem 0}.map figcaption{font-size:.875rem;color:var(--soft);margin:.15rem 0}.map svg{display:block;width:100%;height:9rem}
 .same{fill:var(--track)}.band{fill:var(--band)}rect.fehlt{fill:var(--sig)}rect.mehr{fill:var(--mid)}.map a:hover rect,.map a:focus rect{stroke:var(--ink);stroke-width:3;vector-effect:non-scaling-stroke}
-.ticks{position:relative;height:1.4rem;font-size:.8125rem;color:var(--soft);font-variant-numeric:tabular-nums}.ticks span{position:absolute;padding-left:.3rem;border-left:1px solid var(--line);white-space:nowrap}
-.key{display:flex;flex-wrap:wrap;gap:.3rem 1.5rem;font-size:.875rem;color:var(--soft);margin-top:.6rem}.key span::before{content:"";display:inline-block;width:1rem;height:.7rem;margin-right:.45rem;background:var(--c)}.k-same{--c:var(--track)}.k-fehlt{--c:var(--sig)}.k-mehr{--c:var(--mid)}
+.k-same{--c:var(--track)}.k-fehlt{--c:var(--sig)}.k-mehr{--c:var(--mid)}
 nav{position:sticky;top:0;z-index:2;background:var(--page);padding:.7rem 0;display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}nav label{display:flex;gap:.45rem;align-items:center;margin-left:1rem}nav select{font:inherit;color:inherit;background:var(--sheet);border:1px solid var(--line);border-radius:4px;padding:.3rem .5rem}nav input{width:1.1rem;height:1.1rem;accent-color:var(--ink)}#none{padding:1rem 0}nav button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:4px;padding:.35rem .9rem;cursor:pointer}nav button[aria-pressed=true]{background:var(--ink);color:var(--page);border-color:var(--ink)}
 .scenes{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}.scene{background:var(--sheet);border-radius:4px;padding:1.1rem 1.5rem;scroll-margin-top:4.5rem;display:grid;grid-template-columns:11rem minmax(0,1fr);gap:.4rem 1.75rem}.scene:target{box-shadow:inset 0 0 0 2px var(--ink)}
 .scene h2{font-size:1.3rem;font-variant-numeric:tabular-nums}.scene .no{color:var(--soft);font-size:.875rem}.tag{display:inline-block;font-size:.8125rem;padding:.05rem .5rem;border-radius:3px;margin:.35rem 0}.tag.fehlt{background:var(--sig);color:#0a0a0a}.tag.mehr{background:var(--mid);color:#0a0a0a}.tag.tausch{background:var(--ink);color:var(--page)}.tag.schrift{border:1px solid var(--mid)}
 .strip+.strip{margin-top:.9rem}.strip>p{font-size:.875rem;color:var(--soft);margin-bottom:.35rem}.shots{display:flex;gap:.35rem;align-items:stretch}.shots figure{margin:0;flex:0 1 15rem;min-width:0}.shots img{display:block;width:100%;height:auto;border-radius:2px;cursor:zoom-in}
 .shots .around{flex:0 1 9rem;align-self:center;opacity:.6}.shots figcaption{font-size:.75rem;color:var(--soft);margin-top:.2rem;font-variant-numeric:tabular-nums}.shots .around+.in,.shots .in+.around{margin-left:.55rem}
-dialog{border:0;padding:0;background:none;max-width:94vw}dialog img{display:block;width:min(94vw,72rem);height:auto}dialog::backdrop{background:rgb(0 0 0/.85)}:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+dialog{border:0;padding:0;background:none;max-width:94vw}dialog img{display:block;width:min(94vw,72rem);height:auto}dialog::backdrop{background:rgb(0 0 0/.85)}
 @media(max-width:48rem){.ticks span:nth-child(even){display:none}main{padding:1.5rem 1rem 3rem}.scene{grid-template-columns:minmax(0,1fr);padding:1rem}.map{padding:1rem}.files{grid-template-columns:minmax(0,1fr) auto}.files dt{grid-column:1/-1;margin-top:.4rem}.shots{flex-wrap:wrap}.shots .around{display:none}.shots figure{flex:1 1 30%}}
 @media print{nav{display:none}body{background:#fff}.scene,.map{break-inside:avoid;border:1px solid #ccc}main{max-width:none;padding:0}}
 """
@@ -192,7 +185,7 @@ def build(project, out=None, progress=lambda f, t="": None, find_texts=False):
         more = "" if not extra else f"Eine Stelle von {b} gibt es nur dort." if len(extra) == 1 else f"{len(extra)} Stellen gibt es nur dort, zusammen {b}: zusätzliche Szenen, anderer Vorspann oder Werbung."
         lead = f"{miss} {more}"
     kinds = [("", "Alle", len(items) + len(found)), *((k, {"fehlt": "Fehlt", "mehr": "Zusätzlich", "tausch": "Verschieden"}[k], sum(x["kind"] == k for x in items)) for k in ("fehlt", "mehr", "tausch")), ("schrift", "Andere Schrift", len(found))]
-    nav = "".join(f"<button type='button' data-k='{k}' aria-pressed='{'false' if k else 'true'}'>{name} ({n})</button>" for k, name, n in kinds if n or not k)
+    nav = "".join(f"<button type='button' data-k='{k}' aria-pressed='{'false' if k else 'true'}'><span>{name}</span> ({n})</button>" for k, name, n in kinds if n or not k)
     if len(items) > 3:
         nav += (f"<label><input type='checkbox' id='small'{' checked' if len(items) > 40 else ''}> Nur ab 5 Sekunden</label><label>Ordnen <select id='by'><option value='time'>Wie im Film</option><option value='long'>Längste zuerst</option></select></label>")
     title, year = TT.label(os.path.basename(PF.stem(project)) + ".mkv")
