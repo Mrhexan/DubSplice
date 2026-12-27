@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (289) | 276 | 4 | 9 | – |
+| Teil M, als Nächstes (289) | 277 | 4 | 8 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 13 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 12 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -677,7 +677,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Neuer Film: Infos und Prüfungen gruppiert, jede Prüfung mit Zweck, Knopf und Ergebnis in ihrer Zeile | Implementiert | web/index.html .insight, web/app.js check | Wunsch vom 27.12.2026 | – |
 | Sauberer Titel und Jahr aus Dateiname, Ordner und Titel in der Datei, auch ohne IMDb-Nummer | Implementiert | titles.py tries, tidy, clean; Test: tests/test_namen.py | Vorschlag vom 27.12.2026. An 312 Filmen nur mit den Listen auf dem Rechner verglichen: 171 statt 134 erkannt, keiner verloren | – |
 | Dub Doctor findet Ton, der um viele Sekunden falsch liegt, und nennt, wie viel er messen konnte | Implementiert | doctor.py _far, _far_words, tests/test_doctor.py WeitDaneben | Sucht bis 30 s in beide Richtungen, wo nichts gemessen wurde. 123 von 145 absichtlich verschobenen Stücken in 26 Filmen gefunden, eine kurze Stelle gemeldet, die eine zweite Messung bestätigt. Nicht jedes falsche Stück wird gefunden, deshalb steht der messbare Anteil dabei | – |
-| Bessere Tonspur derselben Datei von selbst vorschlagen | Nicht implementiert | – | Eine DVD hatte neben blechernem 5.1 eine gute Stereospur | hoch |
+| Bessere Tonspur derselben Datei von selbst vorschlagen | Implementiert | quality.py better_track, web/app.js drawTech, tests/test_bewerten.py | Beim Auswählen der Tonquelle, nur bei mehreren Spuren derselben Sprache und ab 10 Punkten Unterschied. Übernommen wird erst auf Klick. Auf der Kommandozeile vergleicht --rate | – |
 | Untertitel einer DVD finden, die in ihrem Verzeichnis fehlen | Nicht implementiert | – | Im Datenstrom nachsehen statt nur in der IFO | hoch |
 | Fertige Filme nach einer Verbesserung nachprüfen und lohnende neue Läufe nennen | Nicht implementiert | – | Nur vorschlagen, nie von selbst ersetzen | mittel |
 | Alle Lücken in einem Durchgang schließen: anhören, übernehmen, weiter | Implementiert | web/app.js startGaps, nextGap, spotList | Im freien Editor, Reiter Lücken. Maus oder Tastatur. Lücken über einer Minute in Teilen | – |

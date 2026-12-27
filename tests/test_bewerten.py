@@ -32,6 +32,30 @@ class Bewerten(Fall):
         self.assertTrue(best[0]["path"].endswith("gut.flac"))
         self.assertIn("Beste Wahl: gut.flac", QL.lines(best)[-1])
 
+    def test_bessere_spur_derselben_datei(self):
+        """Neben einer dumpfen Spur liegt eine gute derselben Sprache: vorschlagen. Kommentar, andere Sprache und kleine Unterschiede nicht."""
+        from unittest import mock
+        from hilfe import ffmpeg
+        from dubsplice import control as CT, dubs as DU
+        x = film(3)[1][:90 * SR]
+        x = x / np.abs(x).max() * 0.7
+        F, f = np.fft.rfft(x), np.fft.rfftfreq(len(x), 1 / SR)
+        low = np.fft.irfft(np.where(f < 4000, F, 0), len(x)).astype(np.float32)
+        a, b = write(self.path("d.flac"), low), write(self.path("g.flac"), x)
+        def mka(name, langs, *more):
+            ffmpeg("-i", a, "-i", b, "-map", "0:a", "-map", "1:a", "-c", "copy", "-metadata:s:a:0", "language=" + langs[0], "-metadata:s:a:1", "language=" + langs[1], *more, self.path(name))
+            return self.path(name)
+        both, kind = mka("zwei.mka", ("ger", "ger")), lambda what: mock.patch.object(DU, "kind", return_value=what)
+        with mock.patch.object(CT, "voice", lambda y: np.ones(10, np.float32)), kind("same"):
+            r = QL.better_track(both, 0)
+            self.assertEqual(r["rel"], 1)
+            self.assertIn("kHz", r["why"])
+            self.assertIsNone(QL.better_track(both, 1))
+            self.assertIsNone(QL.better_track(mka("fremd.mka", ("ger", "eng")), 0))
+            self.assertIsNone(QL.better_track(mka("komm.mka", ("ger", "ger"), "-disposition:a:1", "comment"), 0))
+            with kind("commentary"):
+                self.assertIsNone(QL.better_track(both, 0))
+
     def test_falsche_sprache(self):
         self.assertEqual(QL.other_language(("en", 0.97), "de"), "Englisch")
         for heard, want in ((("de", 1.0), "de"), (("en", 0.6), "de"), (("no", 0.95), "da"), (None, "de")):

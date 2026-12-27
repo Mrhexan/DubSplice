@@ -128,6 +128,19 @@ class Namen(Fall):
         os.makedirs(self.path("VIDEO_TS"))
         self.assertFalse(TN.can(self.file("VIDEO_TS/VTS_01_1.VOB")))
 
+    def test_projekt_findet_verschobene_quelle(self):
+        """„Projekt öffnen“ und „Stelle korrigieren“ gehen auch, wenn eine Quelle umbenannt und danach in einen Ordner gelegt wurde"""
+        import json
+        en, de, to = self.file("a.mkv"), self.file("b.mkv"), self.path("Quellen")
+        os.makedirs(to)
+        with open(self.path("x.dubsplice.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(job=dict(en_path=en, de_path=de), segs=[1]), f)
+        now = TN.move(TN.rename(de, "Der Film.mkv"), to)
+        self.assertEqual(WA.project(self.path("x.dubsplice.json"))["de_path"], now)
+        os.remove(now)
+        with self.assertRaisesRegex(WA.Problem, "liegt nicht mehr"):
+            WA.project(self.path("x.dubsplice.json"))
+
     def test_technische_angaben(self):
         """Gemessen an der Datei, die Quelle aus dem alten Namen. Der neue Name lässt sich wieder richtig lesen."""
         p = self.path("Di89Wo.1989.WEB-DL.1080p.mkv")                    # 1080p im Namen stimmt nicht

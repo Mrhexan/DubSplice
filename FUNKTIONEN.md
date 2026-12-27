@@ -11,6 +11,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Laufzeit und Originalsprache:** Ist eine Fassung gekürzt, hat die Referenz den Originalton? (`--film-facts`)
 - **Quelle am Bild vermuten:** VHS, DVD oder Fernsehen, im Zweifel ohne Vermutung (`--guess-source`)
 - **Testclip** von 30 Sekunden mit Bild und neuem Ton
+- Sagt es, wenn eine andere Tonspur derselben Datei deutlich besser klingt, zum Beispiel Stereo statt eines blechernen 5.1
 - Fragt nach, wenn etwas auffällt: schon einmal angepasst, Quelle verändert, unpassende Einstellung, bessere Fassung im Bestand
 
 ## Zuordnen

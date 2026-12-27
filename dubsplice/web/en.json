@@ -4005,5 +4005,10 @@
 "Quelle, zum Beispiel BluRay": "Source, for example BluRay",
 "Gruppenname am Ende behalten": "Keep the group name at the end",
 "Schreibweise": "Spelling",
-"Gruppenname": "Group name"
+"Gruppenname": "Group name",
+"Tonspur {} derselben Datei klingt besser: {} statt {} von 100.": "Audio track {} of the same file sounds better: {} instead of {} out of 100.",
+" Bei der gewählten: {}.": " The chosen one: {}.",
+"Tonspur {} nehmen": "Use audio track {}",
+"Bei der gewählten: {}.": "The chosen one: {}.",
+"Tonspur {} derselben Datei klingt besser: {} statt {} von 100.{}": "Audio track {} of the same file sounds better: {} instead of {} out of 100.{}"
 }

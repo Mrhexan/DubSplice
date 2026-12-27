@@ -8,7 +8,8 @@
    "Hilfe: 23 neue Fragen, zum Beispiel zu eigenen Untertiteln, 5.1 und dem Weitergeben.",
    "Sammlung und Prüfen neu geordnet: links die Bereiche, rechts nur, was du gerade brauchst.",
    "Sammlung: „Auffrischen, nur Neues zeigen“ und das Einlesen der IMDb-Listen funktionieren wieder.",
-   "Dateinamen: Wähle einzeln, was im Namen steht, zum Beispiel Auflösung, Codec oder den Gruppennamen. Ein Beispiel zeigt das Ergebnis sofort."
+   "Dateinamen: Wähle einzeln, was im Namen steht, zum Beispiel Auflösung, Codec oder den Gruppennamen. Ein Beispiel zeigt das Ergebnis sofort.",
+   "Bessere Tonspur: Liegt in derselben Datei eine deutlich bessere Spur derselben Sprache, schlägt DubSplice sie vor."
   ],
   "en": [
    "Your own dub: tick a box and the Dub Doctor checks it like any other, but only shows the places and gives no grade.",
@@ -17,7 +18,8 @@
    "Help: 23 new questions, for example about your own subtitles, 5.1 and passing things on.",
    "Collection and Check rearranged: areas on the left, only what you need on the right.",
    "Collection: “Refresh, show only what is new” and reading the IMDb lists work again.",
-   "File names: choose individually what the name contains, for example resolution, codec or the group name. An example shows the result at once."
+   "File names: choose individually what the name contains, for example resolution, codec or the group name. An example shows the result at once.",
+   "Better track: if the same file holds a clearly better track in the same language, DubSplice suggests it."
   ],
   "in": [
    "sound",
@@ -26,7 +28,8 @@
    "look",
    "look",
    "collection",
-   "collection"
+   "collection",
+   "sound"
   ]
  },
  {

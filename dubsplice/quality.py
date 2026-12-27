@@ -322,6 +322,31 @@ def rate(items, progress=None, lang=True, log=lambda m: None):
     return sorted(out, key=lambda r: (r.get("kind") in ("commentary", "described"), -r["points"]))
 
 
+CLEAR = 10          # Punkte: so viel besser muss eine andere Spur sein, bevor sie vorgeschlagen wird
+
+
+def better_track(path, rel):
+    """Klingt eine andere Spur derselben Datei in derselben Sprache deutlich besser? dict(rel, points, now, why) oder None. Manche DVD hat neben einem
+    blechernen 5.1 eine gute Stereospur. Kommentare und Hörfassungen kommen nicht in Frage."""
+    au = ff.probe(path)["audio"]
+    code = lambda a: TR.lang_from_tag(a["lang"])
+    if not 0 <= rel < len(au) or not code(au[rel]):
+        return None
+    rest = [a["rel"] for a in au if a["rel"] != rel and code(a) == code(au[rel]) and not {"comment", "visual_impaired", "hearing_impaired"} & set(a.get("flags", ()))]
+    if not rest:
+        return None
+    got = {k: judge(measure(path, k)) for k in [rel, *rest[:4]]}
+    best = max(rest[:4], key=lambda k: got[k]["points"])
+    if got[best]["points"] < got[rel]["points"] + CLEAR:
+        return None
+    from . import control as CT, dubs as DU
+    x, y = (ff.read_all_mono(path, k, DU.SR) for k in (rel, best))
+    vs = [CT.voice(z) for z in (x, y)]
+    if None not in [v if v is None else 1 for v in vs] and DU.kind(x, y, *vs) != "same":          # andere Synchronfassung oder ein Kommentar: Das soll ein Mensch entscheiden
+        return None
+    return dict(rel=best, points=got[best]["points"], now=got[rel]["points"], why=next((m[1] for m in got[rel]["minus"]), ""))
+
+
 def lines(rated):
     """Ergebnis als Text (Protokoll, Kommandozeile)."""
     import os

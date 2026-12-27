@@ -474,6 +474,12 @@ async function drawTech() {
   $("glance").replaceChildren(h("thead", {}, h("tr", {}, h("td", {}), h("th", { scope: "col" }, "Bild und Länge"), h("th", { scope: "col" }, "Dieser Ton"))), h("tbody", {}, ...[line("Länge", "Länge"), line("Bild", "Auflösung", "Bitrate des Bildes"), line("Ton", "Verwendete Tonspur")].filter(Boolean)));
   $("tech-table").replaceChildren(h("thead", {}, h("tr", {}, h("th", {}), h("th", {}, "Referenz"), h("th", {}, "Anzupassende Fassung"))),
     h("tbody", {}, ...t.rows.map(r => h("tr", { className: r.same ? "same" : "" }, h("td", {}, r.label), h("td", {}, r.a), h("td", {}, r.b)))));
+  // Mehrere Spuren derselben Sprache: Klingt eine andere deutlich besser? Das zu messen dauert, der Rest steht schon da
+  const me = pick.de.audio[track.de], file = pick.de.path;
+  if (!me?.lang || pick.de.audio.filter(a => a.lang === me.lang).length < 2) return;
+  const b = await get("better_track", { path: file, track: track.de }).catch(() => null);
+  if (!b?.points || no !== techNo) return;
+  $("tech-swap").append(h("li", { className: "row" }, `Tonspur ${b.rel + 1} derselben Datei klingt besser: ${b.points} statt ${b.now} von 100.${b.why ? ` Bei der gewählten: ${b.why}.` : ""}`, h("button", { type: "button", onclick: () => { track.de = b.rel; project = null; drawLanes(); drawTech(); } }, `Tonspur ${b.rel + 1} nehmen`)));
 }
 // Was über den Film bekannt ist: gekürzt? Originalton dabei? Ein Knopf stellt die richtige Spur ein
 let factsNo = 0;

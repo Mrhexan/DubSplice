@@ -343,6 +343,7 @@ def project(path):
     if not isinstance(j, dict) or not d.get("segs"):
         raise Problem("Das ist kein DubSplice-Projekt.")
     for k, who in (("en_path", "Referenz"), ("de_path", "anzupassende Fassung")):
+        j[k] = TN.now(j.get(k))                   # inzwischen umbenannt oder verschoben?
         if not os.path.isfile(j.get(k) or ""):
             raise Problem(f"Die {who} dieses Projekts liegt nicht mehr am alten Ort: {j.get(k)}")
     return dict(path=path, name=os.path.basename(path), created=d.get("created", ""), out_dir=os.path.dirname(path),
@@ -2516,6 +2517,17 @@ def _origin(path, mtime):
     return OG.guess(path)
 
 
+@functools.lru_cache(maxsize=64)
+def _better_track(path, rel, mtime):
+    return QL.better_track(path, rel)
+
+
+def better_track(q):
+    """Gibt es in der anzupassenden Datei eine deutlich bessere Spur derselben Sprache?"""
+    p = inspect(q.get("path"))["path"]
+    return _better_track(p, int(q.get("track") or 0), os.path.getmtime(p)) or {}
+
+
 def origin(q):
     """Vermutete Quelle beider Dateien nach dem Bild: {en, de: dict(source, why)}"""
     out = {}
@@ -3668,6 +3680,7 @@ ROUTES = {
     ("GET", "subs_look"): lambda s, q: adj_look(q.get("path")),
     ("GET", "tech"): lambda s, q: tech(q),
     ("GET", "origin"): lambda s, q: origin(q),
+    ("GET", "better_track"): lambda s, q: better_track(q),
     ("GET", "levels"): lambda s, q: levels(q.get("path"), q.get("track")),
     ("GET", "still"): lambda s, q: (still(q.get("path"), q.get("t")), "image/jpeg"),
     ("POST", "name"): lambda s, q: suggest_name(q),
