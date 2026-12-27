@@ -814,7 +814,7 @@ async function list(path) {
   $("files-error").textContent = "";
   here = r.path; $("path").value = r.path; $("find").value = "";
   $("places").replaceChildren(...r.places.map(p => h("button", { type: "button", onclick: () => list(p.path) }, p.label)));
-  const files = browseKind === "file" ? r.files : browseKind === "project" ? r.projects : browseKind === "text" ? r.texts : browseKind === "subs" ? r.subs : [];
+  const files = browseKind === "file" ? r.files : browseKind === "project" ? r.projects : browseKind === "text" ? r.texts : browseKind === "subs" ? r.subs : browseKind === "any" ? [...r.files, ...r.subs] : browseKind === "image" ? r.images : [];
   $("entries").replaceChildren(
     ...(r.dvd && browseKind === "file" ? [...r.dvd].sort((a, b) => b.main - a.main).map(t =>
       row("dvd", t.main ? "DVD: Hauptfilm nehmen" : `DVD: Titel ${t.no} nehmen`, clock(t.duration), () => takeDvd(r.path, t.no),
@@ -2182,6 +2182,60 @@ $("fs-go").addEventListener("click", () => browse("file", "Fertigen Film wählen
 $("fs-stop").addEventListener("click", attempt(() => post("side_stop")));
 $("fi-stop").addEventListener("click", attempt(() => post("side_stop")));
 
+// ---------------------------------------------------------------- Kleine Werkzeuge: Jedes beschreibt sich im Programm selbst, hier entsteht daraus die Seite
+const TOOL_GROUPS = ["Film", "Ton", "Untertitel", "Spuren", "Bild", "Prüfen", "Datei"], base = p => p.split(/[\\/]/).pop();
+function toolPlace(t) {
+  const id = "ft-" + t.id, vals = {}; let info = null, path = "";
+  const said = h("p", { className: "soft" }, t.folder ? "Noch kein Ordner gewählt." : "Noch nichts gewählt."), error = h("p", { className: "error", role: "alert" }), result = h("div", { role: "status" }), bar = h("progress", { max: 1, value: 0, "aria-label": "Fortschritt" }), text = h("p", {});
+  const stop = h("button", { type: "button", onclick: attempt(() => post("side_stop")) }, "Abbrechen"), busy = h("div", { hidden: true }, text, bar, stop), go = h("button", { type: "button", className: "primary", id: id + "-go", disabled: true }, t.go), tracks = [];
+  const set = (name, ctl, soft) => h("div", { className: "set" }, h("div", {}, h("h3", {}, name), soft || null), h("div", {}, ctl));
+  const run = async (ask, then) => { error.textContent = ""; text.textContent = "Startet …"; busy.hidden = false; go.disabled = true; try { then(await side("filetool", { tool: t.id, path, ...ask }, bar, text)); } catch (e) { error.textContent = e.message; } busy.hidden = true; go.disabled = !path; };
+  const field = f => {
+    const label = { "aria-label": f.name };
+    if (f.kind === "flag") { const b = h("input", { type: "checkbox", checked: !!f.value, ...label }); vals[f.key] = () => b.checked; return set(f.name, h("label", { className: "switch only" }, b)); }
+    if (f.kind === "choice" || f.kind === "lang" || f.kind === "track") {
+      const s = h("select", label, ...f.kind === "choice" ? f.options.map(([v, n]) => h("option", { value: v }, n)) : f.kind === "lang" ? [h("option", { value: "" }, "Von selbst erkennen"), ...conf.langs.map(l => h("option", { value: l[0] }, l[1]))] : []), box = set(f.name, s);
+      if (f.kind === "track") { box.hidden = true; tracks.push(() => { s.replaceChildren(...info.audio.map((a, i) => h("option", { value: i + 1 }, a.text || `Spur ${i + 1}`))); box.hidden = info.audio.length < 2; }); }
+      vals[f.key] = () => s.value; return box;
+    }
+    if (f.kind === "file") {
+      const name = h("p", { className: "soft" }, ""); let p = "";
+      const kind = t.id === "cover" ? "image" : t.id === "add" ? "any" : "file", drop = h("button", { type: "button", className: "quiet", hidden: true, onclick: () => { p = ""; name.textContent = ""; drop.hidden = true; } }, "Entfernen");
+      vals[f.key] = () => p; return set(f.name, h("div", { className: "row" }, h("button", { type: "button", onclick: () => browse(kind, f.name, path || conf.last_dir, async x => { p = x; name.replaceChildren(h("span", { "data-own": "" }, base(x))); drop.hidden = false; }) }, "Wählen"), drop), name);
+    }
+    if (f.kind === "lines") {
+      const a = h("textarea", { rows: 10, spellcheck: false, className: "wide", ...label }); vals[f.key] = () => a.value;
+      return h("div", { className: "toollines" }, h("div", { className: "row" }, ...f.fill.map(([k, n]) => h("button", { type: "button", className: "quiet", onclick: () => { if (!path) error.textContent = "Wähle zuerst die Datei."; else run({ fill: k }, r => { a.value = r.value; }); } }, n))), a);
+    }
+    const i = h("input", { type: f.kind === "number" ? "number" : "text", value: f.value ?? "", placeholder: f.hint || "", spellcheck: false, step: "any", ...label }); vals[f.key] = () => i.value; return set(f.name, i);
+  };
+  const pick = h("button", { type: "button", onclick: () => browse(t.folder ? "dir" : "file", t.folder ? "Ordner wählen" : "Datei wählen", path || conf.last_dir, async p => { if (!t.folder && tracks.length) { info = await get("inspect", { path: p }); for (const f of tracks) f(); } path = p; said.replaceChildren(h("span", { "data-own": "" }, base(p))); go.disabled = false; result.replaceChildren(); error.textContent = ""; }) }, t.folder ? "Ordner wählen" : "Datei wählen");
+  go.addEventListener("click", () => { result.replaceChildren(); run(Object.fromEntries(Object.entries(vals).map(([k, f]) => [k, f()])), r => {
+    const outs = r.outs || (r.out ? [r.out] : []);
+    result.replaceChildren(h("p", {}, h("strong", {}, r.text)), r.lines?.length ? h("ul", { className: "notes" }, ...r.lines.map(l => h("li", {}, l))) : "", r.table ? h("table", { className: "versus" }, h("thead", {}, h("tr", {}, ...r.table.head.map(x => h("th", { "data-own": "" }, x)))), h("tbody", {}, ...r.table.rows.map(([n, a, b, same]) => h("tr", {}, h("th", {}, n), h("td", {}, a), h("td", { className: same ? "" : "best" }, b))))) : "",
+      outs.length ? h("p", { className: "soft" }, "Gespeichert daneben: ", h("span", { "data-own": "" }, outs.map(base).join(", "))) : ""); drawRecent();
+  }); });
+  return h("section", { className: "place", id, "data-group": t.group, "aria-labelledby": "h-" + id }, h("header", {}, h("h2", { id: "h-" + id }, t.name), h("p", { className: "soft" }, t.text)), set(t.folder ? "Ordner" : "Datei", pick, said), ...t.fields.map(field), h("div", { className: "row" }, go), error, busy, result);
+}
+async function drawTools() {
+  const { tools } = await get("filetools"), box = $("p-fresh").parentElement;
+  for (const t of tools) if (!$("ft-" + t.id)) { box.append(toolPlace(t)); SIDE_AT[t.name] = ["tools", `ft-${t.id}-go`]; }
+  const rank = e => TOOL_GROUPS.indexOf(e.dataset.group); box.append(...[...box.children].sort((a, b) => rank(a) - rank(b)));
+  buildNav("tl-nav"); drawRecent();
+}
+async function drawRecent() {
+  const { items } = await get("toolog");
+  $("tl-recent").replaceChildren(...items.length ? items.map(e => h("li", { className: "row" }, h("span", {}, h("strong", {}, e.name), " ", h("span", { className: "soft" }, new Date(e.time * 1000).toLocaleString(ENGLISH ? "en-GB" : "de-CH", { dateStyle: "short", timeStyle: "short" })), h("small", {}, ...e.outs.map(o => h("span", { "data-own": "" }, o.name)))),
+    e.outs.some(o => o.there) ? h("button", { type: "button", className: "quiet", onclick: attempt(async () => { if (!confirm("Das Geschriebene in den Papierkorb legen? Die Quelle bleibt.")) return; await post("toolundo", { id: e.id }); await drawRecent(); }) }, "In den Papierkorb") : h("small", {}, "Nicht mehr da oder seither geändert"))) : [h("li", {}, "Noch nichts geschrieben.")]);
+}
+// Suche: findet auch, was man nicht so nennt wie das Werkzeug
+const TOOL_WORDS = { "p-fresh": "brummt pfeift knackt rauscht störgeräusch", "p-subs": "untertitel zu früh zu spät versatz srt", "p-forced": "forced übersetzen", "p-sort": "sprache entfernen löschen mkv stapel benennen atmos standard", tidy: "umbenennen name kürzel", "pr-file": "hängt stockt kaputt repariert", "p-recent": "rückgängig zurücknehmen papierkorb undo", "ft-chapters": "kapitelmarken", "ft-trim": "werbung trailer kürzen schneiden", "ft-split": "zerlegen cd1 cd2", "ft-join": "zusammenfügen cd1 cd2", "ft-snippet": "ausschnitt mp4 forum", "ft-sheet": "screenshots standbilder thumbnails", "ft-shift": "asynchron versatz zu früh zu spät delay lippen", "ft-convert": "dts truehd flac ac3 eac3 aac stumm fernseher", "ft-fit": "pal tempo zu lang zu kurz", "ft-louder": "lautstärke leise laut serie folgen normalisieren", "ft-extract": "demux speichern exportieren", "ft-add": "einfügen mux", "ft-cover": "poster bild kodi plex", "ft-aspect": "gestreckt gestaucht 16:9 4:3", "ft-crop": "schwarzer rand letterbox zuschneiden", "ft-fields": "interlaced deinterlace kammstreifen ruckelt pulldown", "ft-compare": "unterschied welche besser", "ft-device": "fernseher handy abspielen stumm geht nicht", "ft-sums": "sha256 kopie festplatte heil", "ft-rescue": "kratzer beschädigt lesefehler dvd retten" };
+$("tl-find").addEventListener("input", () => {
+  const words = $("tl-find").value.toLowerCase().split(/\s+/).filter(Boolean); let first = null;
+  for (const t of placesOf("tl-nav")) { const all = (t.querySelector("h2").textContent + " " + t.querySelector("header p").textContent + " " + (TOOL_WORDS[t.id] || "") + " " + tr(TOOL_WORDS[t.id] || "")).toLowerCase(), hit = words.every(w => all.includes(w)); placeButton.get(t).hidden = !hit; if (hit) first ||= t; }
+  for (const g of $("tl-nav").children) g.hidden = ![...g.querySelectorAll("button")].some(b => !b.hidden);
+  if (words.length && first) pickPlace(first);
+});
 // ---------------------------------------------------------------- Spuren vieler Dateien ordnen
 const TS_BOXES = ["names", "comments", "doubles", "clean"], TS_PICKS = ["first", "unknown", "video"];
 function tracksForm() {
@@ -2379,12 +2433,14 @@ function pickPlace(t) {
   for (const x of placesOf(nav)) { x.hidden = x !== t; placeButton.get(x).toggleAttribute("aria-current", x === t); }
   const bar = $(nav), b = placeButton.get(t); if (bar.scrollWidth > bar.clientWidth) bar.scrollLeft = b.offsetLeft - bar.offsetLeft - 16;      // schmal: die Bereiche stehen in einer Zeile zum Schieben
 }
-for (const nav of ["co-nav", "vs-nav", "tl-nav"]) {
+function buildNav(nav) {
+  $(nav).replaceChildren();
   const all = placesOf(nav);
   for (const g of new Set(all.map(t => t.dataset.group)))
     $(nav).append(h("div", { role: "group", "aria-label": g }, h("p", {}, g), ...all.filter(t => t.dataset.group === g).map(t => { const b = h("button", { type: "button", onclick: () => { pickPlace(t); if (scrollY > 200) scrollTo({ top: 0 }); } }, t.querySelector("h2").textContent); placeButton.set(t, b); return b; })));
   pickPlace(all.find(t => t.id === localStorage.getItem("place " + nav)) || all[0]);
 }
+for (const nav of ["co-nav", "vs-nav", "tl-nav"]) buildNav(nav);
 for (const b of document.querySelectorAll(".to-stock")) b.addEventListener("click", () => { pickPlace($("stock")); $("sk-folder").focus(); });
 const reveal = e => { const t = e?.closest(".topic"), c = e?.closest(".place"); if (t) pickTopic(t); if (c) pickPlace(c); };
 for (const t of topicList) { const b = h("button", { type: "button", onclick: () => { pickTopic(t); if (scrollY > 200) scrollTo({ top: 0 }); } }, t.querySelector("h2").textContent); topicButton.set(t, b); $("set-nav").append(b); }
@@ -3617,7 +3673,7 @@ async function wzStart(sample) {
 }
 function applySetup() {
   if (!pick.en && !pick.de) { lang.en = conf.settings.ref_lang; lang.de = conf.settings.adj_lang; drawLanes(); }
-  $("titles-auto").checked = conf.titles.auto; $("titles-imdb").checked = conf.titles.imdb; $("titles-poster").checked = conf.titles.poster; $("home-out").value = conf.home.out; $("ti-form").value = conf.tidy_template; tracksForm(); tidyForm(); if (conf.tidy_template) $("ti-form").closest("details").open = true; drawKeys();
+  $("titles-auto").checked = conf.titles.auto; $("titles-imdb").checked = conf.titles.imdb; $("titles-poster").checked = conf.titles.poster; $("home-out").value = conf.home.out; $("ti-form").value = conf.tidy_template; tracksForm(); drawTools().catch(e => { $("tl-recent").textContent = e.message; }); tidyForm(); if (conf.tidy_template) $("ti-form").closest("details").open = true; drawKeys();
   if (conf.home.there) for (const id of ["fo-out", "sk-out"]) if (!$(id).value) $(id).value = conf.home.out;
 }
 $("wz-open").addEventListener("click", attempt(() => wizard()));

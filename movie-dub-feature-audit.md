@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (371) | 304 | 5 | 62 | – |
+| Teil M, als Nächstes (371) | 324 | 5 | 42 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 67 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 47 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -739,38 +739,38 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Eingesetzte Stellen nicht lauter als ähnlich laute Szenen der Fassung (geebneter Fernsehton) | Implementiert | checks.py loud_guard, _alike; Test: tests/test_begutachten.py | An allen fertigen Filmen durchgerechnet: 47 von 317 Stellen waren zu laut, bis zu 19 dB über der Umgebung, danach höchstens 4 dB | – |
 | Eigene Rubrik „Werkzeuge“: Tonspur auffrischen, Untertitel anpassen, Untertitel für Originalstellen, Datei reparieren | Implementiert | web/index.html, web/app.js openMode | „Prüfen“ behält Dub Doctor, Vergleich und Bewertung. Wunsch vom 27.12.2026 | – |
 | Werkzeug: Tonspuren und Untertitel vieler MKV-Dateien auf einmal entfernen, benennen und Sprachen setzen, mit Vorschau | Implementiert | tracksort.py, --sort-tracks; Test: tests/test_spurenordnen.py | Schreibt neue Dateien, auf Wunsch ersetzt die neue das Original (dieses kommt in den Papierkorb) | – |
-| Werkzeug: Filme teilen oder Teile zusammenfügen, ohne Neukodieren | Nicht implementiert | parts.py join | Das Verbinden von Teilen gibt es bei „Neuer Film“ schon. Wunsch vom 27.12.2026 | mittel |
+| Werkzeug: Filme teilen oder Teile zusammenfügen, ohne Neukodieren | Implementiert | filetools.py split, join, --tool; Test: tests/test_werkzeuge.py | – | – |
 | Werkzeug: Untertitel umwandeln, Bild in Text und ASS in SRT | Nicht implementiert | ocr.py | Bild in Text gibt es unter „Untertitel anpassen“ schon. Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Ton umwandeln, etwa DTS oder FLAC in AC3 für Fernseher | Nicht implementiert | output.py | Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Kapitel setzen, umbenennen oder an Szenenwechseln vorschlagen | Nicht implementiert | output.py | Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Ton, der durchgehend zu früh oder zu spät kommt, verschieben, ohne zweite Fassung | Nicht implementiert | output.py | Beim Anpassen geht das mit `--shift`. Wunsch vom 27.12.2026 | mittel |
+| Werkzeug: Ton umwandeln, etwa DTS oder FLAC in AC3 für Fernseher | Implementiert | filetools.py convert, --tool; Test: tests/test_werkzeuge.py | – | – |
+| Werkzeug: Kapitel setzen, umbenennen oder an Szenenwechseln vorschlagen | Implementiert | filetools.py chapters, --tool; Test: tests/test_werkzeuge.py | Vorschläge an Schwarzblenden und Szenenwechseln in der Nähe jeder zehnten Minute | – |
+| Werkzeug: Ton, der durchgehend zu früh oder zu spät kommt, verschieben, ohne zweite Fassung | Implementiert | filetools.py shift, --tool; Test: tests/test_werkzeuge.py | Auf die Millisekunde, ohne neu zu kodieren | – |
 | Werkzeug: Forced-Untertitel aus einer vollen Spur herauslösen | Nicht implementiert | gapsubs.py | Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Plakat und Titel in die Datei schreiben | Nicht implementiert | poster.py | Coverbilder machen in manchen Playern den Ton stumm, das zuerst prüfen. Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Lautstärke mehrerer Dateien angleichen, etwa der Folgen einer Serie | Nicht implementiert | – | Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Spuren herausziehen oder in eine vorhandene Datei einsetzen | Nicht implementiert | output.py | Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Anfang und Ende abschneiden, ohne Neukodieren | Nicht implementiert | longcut.py | Genau nur an Schlüsselbildern. Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Bildübersicht: eine Seite mit Standbildern und technischen Angaben | Nicht implementiert | techinfo.py | Wunsch vom 27.12.2026 | mittel |
+| Werkzeug: Plakat und Titel in die Datei schreiben | Implementiert | filetools.py cover, --tool; Test: tests/test_werkzeuge.py | Das Plakat kommt als Anhang hinein, nicht als Bildspur, die in manchen Playern den Ton stumm machte | – |
+| Werkzeug: Lautstärke mehrerer Dateien angleichen, etwa der Folgen einer Serie | Implementiert | filetools.py louder, --tool; Test: tests/test_werkzeuge.py | Lauter nur, solange nichts übersteuert | – |
+| Werkzeug: Spuren herausziehen oder in eine vorhandene Datei einsetzen | Implementiert | filetools.py extract, add, --tool; Test: tests/test_werkzeuge.py | – | – |
+| Werkzeug: Anfang und Ende abschneiden, ohne Neukodieren | Implementiert | filetools.py trim, --tool; Test: tests/test_werkzeuge.py | Der Anfang liegt auf dem Schlüsselbild davor | – |
+| Werkzeug: Bildübersicht: eine Seite mit Standbildern und technischen Angaben | Implementiert | filetools.py sheet, --tool; Test: tests/test_werkzeuge.py | – | – |
 | Werkzeug: Abläufe speichern: mehrere Werkzeuge hintereinander mit einem Klick | Nicht implementiert | – | Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Szene als Clip speichern | Nicht implementiert | clip.py | Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Bildformat für jede Datei berichtigen, ohne Neukodieren | Nicht implementiert | aspect.py | Bei fertigen Filmen gibt es das schon. Wunsch vom 27.12.2026 | mittel |
+| Werkzeug: Szene als Clip speichern | Implementiert | filetools.py snippet, --tool; Test: tests/test_werkzeuge.py | – | – |
+| Werkzeug: Bildformat für jede Datei berichtigen, ohne Neukodieren | Implementiert | filetools.py aspect, --tool; Test: tests/test_werkzeuge.py | – | – |
 | Werkzeug: Untertitel säubern: Hinweise für Hörgeschädigte, Werbezeilen, Lesefehler | Nicht implementiert | subcheck.py | Wunsch vom 27.12.2026 | mittel |
 | Werkzeug: Zweisprachige Untertitel, zwei Sprachen übereinander | Nicht implementiert | – | Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: „Läuft das auf meinem Fernseher?“: Datei mit dem Gerät abgleichen | Nicht implementiert | trackrules.py | Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Zwei Dateien vergleichen: Bild, Ton, Spuren und Laufzeit nebeneinander | Nicht implementiert | techinfo.py | Wunsch vom 27.12.2026 | mittel |
+| Werkzeug: „Läuft das auf meinem Fernseher?“: Datei mit dem Gerät abgleichen | Implementiert | filetools.py device, --tool; Test: tests/test_werkzeuge.py | Aus Erfahrungswerten, nicht am Gerät gemessen | – |
+| Werkzeug: Zwei Dateien vergleichen: Bild, Ton, Spuren und Laufzeit nebeneinander | Implementiert | filetools.py compare, --tool; Test: tests/test_werkzeuge.py | – | – |
 | Werkzeug: Metadaten säubern: Werbetexte, fremde Titel und Programmnamen entfernen | Implementiert | tracksort.py, --sort-tracks; Test: tests/test_spurenordnen.py | Im Werkzeug „Spuren ordnen“. Ein Titel, der schlicht der Filmtitel ist, bleibt | – |
 | Werkzeug: Ordner überwachen und neue Dateien durch einen gespeicherten Ablauf schicken | Nicht implementiert | – | Braucht zuerst die Abläufe. Wunsch vom 27.12.2026 | mittel |
 | Werkzeug: HDR10 und Dolby Vision erkennen, auf Wunsch eine SDR-Fassung schreiben | Nicht implementiert | techinfo.py | Das Bild wird dabei neu kodiert. Wunsch vom 27.12.2026 | mittel |
 | Werkzeug: Doppelte Spuren in einer Datei finden | Implementiert | tracksort.py, --sort-tracks; Test: tests/test_spurenordnen.py | Im Werkzeug „Spuren ordnen“, für Tonspuren mit denselben Daten | – |
 | Werkzeug: Serienfolgen am Ton oder Vorspann zuordnen | Nicht implementiert | library.py | Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Schwarze Balken erkennen und dem Player zum Ausblenden angeben | Nicht implementiert | picture.py | Nicht jeder Player beachtet das. Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Halbbilder und falsche Bildrate erkennen und auf Wunsch beheben | Nicht implementiert | picture.py | Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Prüfsummen für ganze Ordner | Nicht implementiert | archive.py | Wunsch vom 27.12.2026 | mittel |
+| Werkzeug: Schwarze Balken erkennen und dem Player zum Ausblenden angeben | Implementiert | filetools.py crop, --tool; Test: tests/test_werkzeuge.py | Schneidet sie im Bildstrom weg, ohne neu zu kodieren. Bei H.264 und H.265 | – |
+| Werkzeug: Halbbilder und falsche Bildrate erkennen und auf Wunsch beheben | Implementiert | filetools.py fields, --tool; Test: tests/test_werkzeuge.py | – | – |
+| Werkzeug: Prüfsummen für ganze Ordner | Implementiert | filetools.py sums, --tool; Test: tests/test_werkzeuge.py | – | – |
 | Werkzeug: Fehlende Schriften von ASS-Untertiteln melden und einbetten | Nicht implementiert | – | Wunsch vom 27.12.2026 | mittel |
 | Werkzeug: Audiokommentare und Hörfassungen am Ton erkennen und kennzeichnen | Nicht implementiert | trackrules.py | Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Änderungen der letzten Tage auflisten und einzeln zurücknehmen | Nicht implementiert | – | Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Einzelne Tondatei im Tempo an den Film anpassen | Nicht implementiert | – | Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Notfall-Kopie aus beschädigten Dateien und Scheiben, mit Liste der Lücken | Nicht implementiert | – | Kopierschutz wird nicht umgangen. Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Werkzeug-Suche nach Stichwort | Nicht implementiert | web/app.js | Sobald es mehr Werkzeuge gibt. Wunsch vom 27.12.2026 | mittel |
+| Werkzeug: Änderungen der letzten Tage auflisten und einzeln zurücknehmen | Implementiert | filetools.py recent, undo, --tool; Test: tests/test_werkzeuge.py | Unter „Zuletzt geschrieben“ | – |
+| Werkzeug: Einzelne Tondatei im Tempo an den Film anpassen | Implementiert | filetools.py fit, --tool; Test: tests/test_werkzeuge.py | – | – |
+| Werkzeug: Notfall-Kopie aus beschädigten Dateien und Scheiben, mit Liste der Lücken | Implementiert | filetools.py rescue, --tool; Test: tests/test_werkzeuge.py | Ein Kopierschutz wird nicht umgangen | – |
+| Werkzeug: Werkzeug-Suche nach Stichwort | Implementiert | web/app.js; Test: tests/test_werkzeuge.py | Findet auch Beschreibungen wie „brummt“ oder „zu spät“ | – |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

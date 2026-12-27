@@ -97,6 +97,8 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `POST surround` | 5.1-Spur zu einem fertigen Film (`id`). Ergebnis über `GET side` |
 | `GET sentences?at=&odd=&text=` | Satzliste der offenen Kontrolle |
 | `POST gapsubs` | Untertitel für Stellen im Original (`id`). Ergebnis über `GET side`, `look` enthält jede Zeile mit Zeit, Text und Original |
+| `GET filetools`, `POST filetool` | Kleine Werkzeuge: Beschreibung aller mit ihren Feldern, und eines ausführen (`tool`, `path`, dazu die Felder). Ergebnis über `GET side` |
+| `GET toolog`, `POST toolundo` | Was die Werkzeuge geschrieben haben, und einen Eintrag (`id`) in den Papierkorb legen |
 | `POST tracks` | Spuren vieler Dateien ordnen. `what=plan` mit `folder`, `audio`, `subs`, `subs_mode`, `first`, `unknown`, `video`, `names`, `comments`, `doubles`, `clean` zeigt den Plan, `what=do` mit `paths` und `replace` führt ihn aus. Ergebnis über `GET side` |
 | `POST refresh` | Eine Tonspur ohne Anpassen verbessern (`path`, `track`, `hum`, `whistle`, `clicks`, `clip`, `noise` leer, `light` oder `strong`, `tones` in Hz, `spans` wie `0:10:00-0:12:30`). Mit `trial` und `t` nur eine Hörprobe. Ergebnis über `GET side` |
 | `GET fresh_wav` | Hörprobe dazu: `which` ist `vorher`, `nachher` oder `entfernt` |

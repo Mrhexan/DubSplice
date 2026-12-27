@@ -450,7 +450,7 @@
   </section>
 
   <section class="tools">
-    <aside class="topics"><nav id="tl-nav" aria-label="Werkzeuge"></nav></aside>
+    <aside class="topics"><label class="toolfind"><span class="soft">Was möchtest du tun?</span><input type="search" id="tl-find" placeholder="brummt, zu spät, teilen …"></label><nav id="tl-nav" aria-label="Werkzeuge"></nav></aside>
     <div class="topicbody">
     <section class="place" id="p-fresh" data-group="Ton" aria-labelledby="h-p-fresh"><header><h2 id="h-p-fresh">Tonspur auffrischen</h2><p class="soft">Brummt, pfeift oder knackt es im Film? DubSplice behebt das auch ohne Anpassen. Du bekommst eine Kopie, in der die verbesserte Spur vorn steht und die bisherige dahinter. Das Bild wird nur kopiert.</p></header>
       <div class="set"><div><h3>Film oder Tondatei</h3><p class="soft" id="rf-name">Noch nichts gewählt.</p></div><div><button type="button" id="rf-file">Datei wählen</button></div></div>
@@ -486,7 +486,7 @@
       <p id="fs-result" role="status"></p>
       <div id="fs-list"></div>
     </section>
-    <section class="place" id="p-sort" data-group="Datei" aria-labelledby="h-p-sort"><header><h2 id="h-p-sort">Spuren ordnen</h2><p class="soft">Für viele Filme auf einmal: Sprachen weglassen, Spuren einheitlich benennen und deine Sprache nach vorn stellen. Zuerst siehst du für jede Datei, was sich ändert. Bild und Ton werden nur kopiert.</p></header>
+    <section class="place" id="p-sort" data-group="Spuren" aria-labelledby="h-p-sort"><header><h2 id="h-p-sort">Spuren ordnen</h2><p class="soft">Für viele Filme auf einmal: Sprachen weglassen, Spuren einheitlich benennen und deine Sprache nach vorn stellen. Zuerst siehst du für jede Datei, was sich ändert. Bild und Ton werden nur kopiert.</p></header>
       <label class="wide">Ordner samt Unterordnern <span class="with-button"><input type="text" id="ts-folder" spellcheck="false"><button type="button" data-pick="ts-folder">Wählen</button></span></label>
       <div class="set"><div><h3>Deine Sprache</h3><p class="soft">Kommt nach vorn und läuft beim Öffnen. Passende Forced-Untertitel gehen von selbst an.</p></div><div><select id="ts-first" aria-label="Deine Sprache"><option value="">Reihenfolge lassen</option></select></div></div>
       <div class="set"><div><h3>Tonspuren behalten</h3><p class="soft">Nichts angekreuzt heißt alle. Passt keine Spur, bleiben alle: Ohne Ton bleibt nie eine Datei.</p></div><div><div class="row chips" id="ts-audio"></div></div></div>
@@ -522,6 +522,9 @@
       <p id="fi-error" class="error" role="alert"></p>
       <div id="fi-busy" role="status" hidden><p id="fi-text"></p><progress id="fi-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="fi-stop" hidden>Abbrechen</button></div>
       <div id="fi-result" class="lines" role="status"></div>
+    </section>
+    <section class="place" id="p-recent" data-group="Datei" aria-labelledby="h-p-recent"><header><h2 id="h-p-recent">Zuletzt geschrieben</h2><p class="soft">Alles, was die Werkzeuge neu geschrieben haben. Deine Quellen sind unverändert. Was du nicht brauchst, kommt mit einem Klick in den Papierkorb.</p></header>
+      <ul id="tl-recent" class="lines"></ul>
     </section>
     </div>
   </section>

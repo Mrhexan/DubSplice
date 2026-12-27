@@ -234,6 +234,9 @@ def run(plans, replace=False, say=lambda f, t="": None):
         except (ValueError, RuntimeError, OSError) as e:
             bad.append(f"{p['name']}: {str(e).splitlines()[0][:200]}")
     say(1.0, "Fertig")
+    from . import filetools as FT
+    for p in done if not replace else ():
+        FT.remember("Spuren ordnen", p, [p])
     return dict(done=done, bad=bad)
 
 

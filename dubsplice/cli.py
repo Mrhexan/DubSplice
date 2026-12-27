@@ -38,6 +38,8 @@ def main(argv=None):
         return repair(argv[1:])
     if argv and argv[0] == "--surround":
         return surround(argv[1:])
+    if argv and argv[0] in ("--tool", "--tools"):
+        return file_tool(argv[1:])
     if argv and argv[0] == "--sort-tracks":
         return sort_tracks(argv[1:])
     if argv and argv[0] == "--refresh-sound":
@@ -718,6 +720,35 @@ def repair(argv):
     except RuntimeError as e:
         print(str(e).splitlines()[0])
         return 1
+    return 0
+
+
+def file_tool(argv):
+    """dubsplice --tools (Liste aller kleinen Werkzeuge mit ihren Angaben) | --tool NAME DATEI_ODER_ORDNER [angabe=wert …], zum Beispiel --tool convert film.mkv track=1 format=AC3"""
+    from . import filetools as FT
+    if not argv:
+        for t in FT.spec():
+            print(f"{t['id']}: {t['name']}. {t['text']}")
+            for f in t["fields"]:
+                print(f"    {f['key']}= {f['name']}" + (f" ({', '.join(str(o[0]) for o in f['options'])})" if f.get("options") else " (1 = ja)" if f["kind"] == "flag" else "") + (f", zum Beispiel {f['hint']}" if f.get("hint") else ""))
+        return 0
+    if len(argv) < 2 or any("=" not in x for x in argv[2:]):
+        print(file_tool.__doc__)
+        return 2
+    q, last = dict(x.split("=", 1) for x in argv[2:]), [""]
+    flags = {f["key"] for t in FT.spec() if t["id"] == argv[0] for f in t["fields"] if f["kind"] == "flag"}
+    q = {k: v.lower() in ("1", "ja", "yes", "true") if k in flags else v.replace("\\n", "\n") for k, v in q.items()}
+
+    def say(f, t=""):
+        if t and t != last[0]:
+            last[0] = t
+            print(f"[{f * 100:3.0f}%] {t}", flush=True)
+    try:
+        r = FT.run(argv[0], argv[1], q, say)
+    except (ValueError, RuntimeError, OSError, KeyError) as e:
+        print(str(e).splitlines()[0])
+        return 1
+    print("\n".join([r["text"], *r.get("lines", []), *(["  ".join(str(c) for c in x[:3]) for x in r["table"]["rows"]] if r.get("table") else []), *filter(None, r.get("outs") or [r.get("out")])]))
     return 0
 
 

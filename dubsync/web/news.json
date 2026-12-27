@@ -1,5 +1,23 @@
 [
  {
+  "time": 1798396693,
+  "de": [
+   "20 neue Werkzeuge, zum Beispiel: Kapitel bearbeiten, Film teilen, Ton verschieben oder in AC3 umwandeln, schwarze Balken entfernen, Prüfsummen für Ordner.",
+   "Werkzeuge lassen sich suchen, auch nach dem Problem: „brummt“, „zu spät“, „stumm“.",
+   "„Zuletzt geschrieben“ zeigt, was die Werkzeuge erzeugt haben, und nimmt es auf Wunsch zurück."
+  ],
+  "en": [
+   "20 new tools, for example: edit chapters, split a film, shift audio or convert it to AC3, remove black bars, checksums for folders.",
+   "You can search the tools, also by problem: “hum”, “too late”, “silent”.",
+   "“Recently written” shows what the tools created and takes it back if you like."
+  ],
+  "in": [
+   "program",
+   "program",
+   "program"
+  ]
+ },
+ {
   "time": 1798395714,
   "de": [
    "Neues Werkzeug „Spuren ordnen“: In ganzen Ordnern Sprachen weglassen, Spuren einheitlich benennen und deine Sprache nach vorn stellen. Vorher siehst du für jede Datei, was sich ändert."

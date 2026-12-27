@@ -30,7 +30,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filetools as FT, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -192,10 +192,10 @@ def browse(path):
         t = _dvd_titles(path)
         if t is None:
             raise Problem("In diesem Abbild ist keine lesbare DVD.")
-        return dict(path=path, up=os.path.dirname(path), places=places(), dvd=t, dirs=[], files=[], projects=[], texts=[], subs=[])
+        return dict(path=path, up=os.path.dirname(path), places=places(), dvd=t, dirs=[], files=[], projects=[], texts=[], subs=[], images=[])
     if os.path.isfile(path):
         path = os.path.dirname(path)
-    dirs, files, projects, texts, subs = [], [], [], [], []
+    dirs, files, projects, texts, subs, images = [], [], [], [], [], []
     try:
         with os.scandir(path) as it:
             for e in it:
@@ -209,6 +209,8 @@ def browse(path):
                     elif e.name.lower().endswith(".srt"):
                         texts.append(dict(name=e.name, size=e.stat().st_size))
                         subs.append(texts[-1])
+                    elif e.name.lower().endswith((".jpg", ".jpeg", ".png")):
+                        images.append(dict(name=e.name, size=e.stat().st_size))
                     elif e.name.lower().endswith(AS.ENDS):
                         subs.append(dict(name=e.name, size=e.stat().st_size))
                     elif is_project(e.name):
@@ -225,7 +227,7 @@ def browse(path):
     return dict(path=path, up=up if up != path else None, places=places(), dvd=_dvd_titles(path),
                 dirs=[dict(name=n, path=os.path.join(path, n)) for n in sorted(dirs, key=str.lower)],
                 **{k: [dict(f, path=os.path.join(path, f["name"])) for f in sorted(x, key=lambda f: f["name"].lower())]
-                   for k, x in (("files", files), ("projects", projects), ("texts", texts), ("subs", subs))})
+                   for k, x in (("files", files), ("projects", projects), ("texts", texts), ("subs", subs), ("images", images))})
 
 
 PACKAGES = (".app", ".photoslibrary", ".musiclibrary", ".tvlibrary", ".fcpbundle", ".bundle", ".framework")
@@ -267,7 +269,7 @@ def search(path, text, kind="file", limit=200, secs=6.0):
                     # Verknüpfungen nicht folgen (Kreise), Programme und Mediatheken sind keine Ordner für den Benutzer
                     if not e.is_symlink() and e.path != skip and not e.name.lower().endswith(PACKAGES):
                         todo.append(e.path)
-                elif hit and (is_project(e.name) if kind == "project" else e.name.lower().endswith(AS.ENDS) if kind == "subs" else kind == "file" and os.path.splitext(e.name)[1].lower() in MEDIA):
+                elif hit and (is_project(e.name) if kind == "project" else e.name.lower().endswith(AS.ENDS) if kind == "subs" else e.name.lower().endswith((".jpg", ".jpeg", ".png")) if kind == "image" else kind in ("file", "any") and os.path.splitext(e.name)[1].lower() in MEDIA):
                     files.append(dict(item, size=e.stat().st_size))
             except OSError:
                 continue
@@ -1156,6 +1158,26 @@ class Queue:
             if TN.can(p):
                 out.append(dict(key=key, path=p, old=os.path.basename(p), new=TN.proposal(p, c.title, c.year, q.get(key + "_lang") or "", q.get("tech") != "false", int(q.get(key + "_track") or 0), q.get("dots") != "false", _read_json(_data_file("browser_einstellungen.json")).get("tidy_template") or "", c.extra.get("orig") or "")))
         return dict(files=[x for x in out if x["old"] != x["new"]])
+
+    def filetool_start(self, q):
+        """Ein kleines Werkzeug aus filetools.py. fill: nur den Vorschlag für ein Textfeld holen"""
+        tool, path = str(q.get("tool") or ""), str(q.get("path") or "")
+        out = {os.path.normcase(p) for p in self._busy_files() if p}
+        if tool == "join" and os.path.normcase(path) in out:
+            raise Problem("Auf eine dieser Dateien wartet noch ein Auftrag.")
+
+        def run(P):
+            try:
+                if q.get("fill"):
+                    P(0.1, "Kapitel werden gesucht")
+                    return dict(value=FT.chapters_read(inspect(path, sound=False)["path"], str(q["fill"])))
+                r = FT.run(tool, path, {k: v for k, v in q.items() if k not in ("tool", "path")}, P)
+                if r.get("open"):
+                    open_path(r["out"])
+                return r
+            except (ValueError, KeyError) as x:
+                raise D.DvdError(str(x) if isinstance(x, ValueError) else "Bitte alle Felder ausfüllen.") from None
+        self._side_start(FT.TOOLS[tool]["name"] if tool in FT.TOOLS else "Werkzeug", run)
 
     def tracks_start(self, q):
         """Spuren vieler Dateien ordnen. what: plan (nur ansehen) oder do (die angekreuzten aus dem letzten Plan schreiben)"""
@@ -3277,6 +3299,13 @@ def _open(srv, q):
     open_path(j["_output"], reveal=what == "folder")
 
 
+def _toolundo(q):
+    try:
+        return dict(n=FT.undo(str(q.get("id"))))
+    except ValueError as e:
+        raise Problem(str(e)) from None
+
+
 def _proof():
     return dict(items=[dict(id=x["id"], text=PS.tell(x), bad=PS.bad(x), time=x.get("time")) for x in PS.members()])
 
@@ -3984,6 +4013,10 @@ ROUTES = {
     ("POST", "film_subs"): lambda s, q: s.queue.film_subs_start(q),
     ("POST", "refresh"): lambda s, q: s.queue.refresh_start(q),
     ("POST", "tracks"): lambda s, q: s.queue.tracks_start(q),
+    ("GET", "filetools"): lambda s, q: dict(tools=FT.spec()),
+    ("POST", "filetool"): lambda s, q: s.queue.filetool_start(q),
+    ("GET", "toolog"): lambda s, q: dict(items=FT.recent()),
+    ("POST", "toolundo"): lambda s, q: _toolundo(q),
     ("GET", "fresh_wav"): lambda s, q: (s.queue.fresh_wav(q), "audio/wav"),
     ("POST", "recut"): lambda s, q: s.queue.recut_start(q),
     ("GET", "history_times"): lambda s, q: _times(q),
