@@ -130,6 +130,7 @@
 <section class="fg" aria-labelledby="g-sound-3"><h3 id="g-sound-3">Eingefügte Stellen</h3>
 <label class="f">Eingefügte Stellen in der Lautstärke angleichen<input type="checkbox" id="loudness"></label>
 <label class="f x">Eingefügte Stellen zusätzlich lauter oder leiser (dB)<input type="number" id="extra_gain_db" min="-12" max="12" step="0.5"></label>
+<label class="f x" title="Musik und Geräusche des Originals bleiben, nur die Stimme verschwindet">Eingefügte Stellen ohne Stimme, bis zu so vielen Sekunden (leer: aus)<input type="number" id="calm_inserts" min="0" max="600" step="1"></label>
 <label class="f">Eingefügte Stellen in Klangfarbe und Rauschen angleichen<input type="checkbox" id="match_sound"></label>
 <label class="f x">Aus der zweiten Fassung auch Stellen nehmen, die dort besser klingen<input type="checkbox" id="de2_better"></label>
 </section>
@@ -170,7 +171,7 @@
 </section>
 <section class="fg" aria-labelledby="g-tracks-2"><h3 id="g-tracks-2">Auswahl und Reihenfolge</h3>
 <div id="tracks-box" hidden><ul id="tracks"></ul></div>
-<button type="button" class="quiet" id="tracks-reset" hidden>Zurück zur Vorgabe</button>
+<button type="button" class="quiet" id="tracks-reset" hidden>Zurück zur Vorgabe</button> <button type="button" class="quiet" id="tracks-keep" hidden>Für künftige Filme merken</button> <button type="button" class="quiet" id="tracks-forget" hidden>Gemerkte Reihenfolge vergessen</button>
 <p id="tracks-none" class="soft"></p>
 </section>
 </div>
@@ -455,6 +456,7 @@
     <section id="tl-shelf" class="shelf" aria-live="polite"></section>
     <section class="place" id="p-fresh" aria-labelledby="h-p-fresh"><header><h2 id="h-p-fresh">Tonspur auffrischen</h2><p class="soft">Brummt, pfeift oder knackt es im Film? DubSplice behebt das auch ohne Anpassen. Du bekommst eine Kopie, in der die verbesserte Spur vorn steht und die bisherige dahinter. Das Bild wird nur kopiert.</p></header>
       <div class="set"><div><h3>Film oder Tondatei</h3><p class="soft" id="rf-name">Noch nichts gewählt.</p></div><div><button type="button" id="rf-file">Datei wählen</button></div></div>
+      <div class="row again" id="rf-again" hidden></div>
       <div class="toolfilm" id="rf-film" hidden></div>
       <div class="set" id="rf-tracks" hidden><div><h3>Tonspur</h3></div><div><select id="rf-track" aria-label="Tonspur"></select></div></div>
       <div class="set"><div><h3>Netzbrummen</h3><p class="soft">Der tiefe Dauerton alter Bänder und schlechter Kabel. Nur, wenn es messbar ist.</p></div><div><label class="switch only"><input type="checkbox" id="rf-hum" checked aria-label="Netzbrummen"></label></div></div>

@@ -224,6 +224,21 @@ class Namen(unittest.TestCase):
         listed = [x for ids in re.findall(r'\["[^"]*", \[(.*?)\]\]', block) for x in re.findall(r'"([\w-]+)"', ids)]
         self.assertEqual(sorted(listed), sorted(["ft-" + k for k in filetools.TOOLS] + [x for x in fixed if x != "p-recent"]))
 
+    def test_hilfe_fuehrt_zu_vorhandenen_stellen(self):
+        """„Zeig mir die Stelle“ braucht ein Ziel: Ein umbenanntes Feld oder Werkzeug ließe den Knopf ins Leere laufen"""
+        import re
+        import dubsplice.webapp  # noqa: F401  lädt alle Werkzeuge
+        from dubsplice import filetools
+        web = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dubsplice", "web")
+        with open(os.path.join(web, "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        with open(os.path.join(web, "index.html"), encoding="utf-8") as f:
+            ids = set(re.findall(r'id="([\w-]+)"', f.read())) | set(re.findall(r'\bid: "([\w-]+)"', js)) | {"ft-" + k for k in filetools.TOOLS} | {"lane-en", "lane-de", "lane-de2"}
+        block = js[js.index("const HELP = ["):js.index("function showSpot(")]
+        goals = re.findall(r'", "(adapt|jobs|compare|tools|collection|program)", "([\w-]+)", "', block)
+        self.assertGreater(len(goals), 70)
+        self.assertEqual(sorted({t for _m, t in goals if t not in ids}), [])
+
     def test_klassen_nicht_doppelt_belegt(self):
         """Zwei Bauteile mit derselben Klasse: Das jüngere verstellt das ältere, wie der dunkle Balken auf der Startseite. Grundregeln einer Klasse stehen deshalb nur an einer Stelle"""
         import collections

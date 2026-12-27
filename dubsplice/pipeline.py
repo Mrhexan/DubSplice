@@ -16,7 +16,7 @@ from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, check_pair, ENV_HZ
 from .assemble import _air, _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
 from .cutlist import (_auto_subs, _better_tempo, _by_meaning, _control, _control_words, _foreign_ends, _loose, _NoTracker, _prefer_de, _soft_cuts,
-    _speech_masks, build_segments)
+    _speech_masks, build_segments, no_double)
 from .jobs import (_fps_ratio, _use_copy, AN, channel_filter, de_pre, default_name, en_pre, guess_tv, Job, orig_names, RN, safe_name, track_title, Tracker, TS_FIX,
     tv_mode)
 from .listening import _bw_find, _fetch_boundary_audio, _fetch_insert_audio, render_at, set_error_action
@@ -529,6 +529,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                 segs = _to_samples(segs, SR)
             except (ValueError, IndexError, FloatingPointError) as e:       # eine Zugabe: Dann gilt die bisherige Schnittliste
                 ff.dbg(f"[Nachmessung] nicht möglich: {e}")
+        segs = no_double(job, res, segs, SR, log)
         if job.carry:
             segs, n_ = RF.carry(job.carry, segs, res["G_dur"])
             segs = _to_samples(segs, SR)
@@ -623,7 +624,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
 
         def rebuild():
             sg, dy = build_segments(job, res, SR, lambda m: None)
-            sg = _no_small(job, res, sg, SR, lambda m: None)
+            sg = no_double(job, res, _no_small(job, res, sg, SR, lambda m: None), SR, lambda m: None)
             state["dyn"] = dy
             return _to_samples(shifted(sg, job.shift_ms), SR)
         col, why = CK.traffic_light(res, segs, res.get("checks", []), _control_words(res))

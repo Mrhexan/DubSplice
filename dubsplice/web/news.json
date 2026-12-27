@@ -1,5 +1,29 @@
 [
  {
+  "time": 1798403817,
+  "de": [
+   "Original ohne Stimme: Eingesetzte Stücke behalten Musik und Geräusche, die fremde Stimme verschwindet. Im freien Editor je Stück, unter „Ganze Spur“ für alle kurzen auf einmal.",
+   "Die Hilfe erklärt jetzt auch den freien Editor und die Werkzeuge.",
+   "Neue Werkzeuge: Szene nach einem Standbild finden, stille Stellen finden, Lesetempo von Untertiteln, kleine Fassung fürs Handy.",
+   "Werkzeuge: Favoriten stehen oben im Menü, und dieselbe Datei liegt im nächsten Werkzeug schon bereit.",
+   "Reihenfolge und Auswahl der Spuren lassen sich für künftige Filme merken."
+  ],
+  "en": [
+   "Original without voice: inserted pieces keep music and noises, the foreign voice disappears. Per piece in the free editor, or for all short ones at once under “Whole track”.",
+   "The help now also explains the free editor and the tools.",
+   "New tools: find a scene by a still, find silent places, reading speed of subtitles, small version for the phone.",
+   "Tools: favourites are at the top of the menu, and the same file is ready in the next tool.",
+   "Order and selection of the tracks can be remembered for future films."
+  ],
+  "in": [
+   "sound",
+   "program",
+   "program",
+   "look",
+   "program"
+  ]
+ },
+ {
   "time": 1798402950,
   "de": [
    "Der freie Editor zeigt Bild, gewähltes Stück und Zeitleiste auf einem Schirm. Schnitte ziehst du an ihrer Kante, mit Umschalt verschiebst du den Ton, und beim Ändern läuft das Bild weiter.",
@@ -7,7 +31,7 @@
   ],
   "en": [
    "The free editor shows picture, selected piece and timeline on one screen. Drag cuts by their edge, hold Shift to shift the audio, and the picture keeps playing while you edit.",
-   "“Look for another place” offers more suggestions and searches further away on request."
+   "“Find another passage” offers more suggestions and searches further away on request."
   ],
   "in": [
    "cut",

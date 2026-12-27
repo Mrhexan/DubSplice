@@ -356,6 +356,9 @@ def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0,
                 fout = np.cos(np.pi / 2 * kk).astype(np.float32)[:, None]
             stream = al.of(s) if s.get("alt") else {"de": de, "en": en}.get(s["src"])
             tone = (tones or {}).get(f"alt{int(s['alt'])}" if s.get("alt") else s["src"])
+            if s.get("calm") and s["src"] == "en" and not s.get("alt"):
+                from .stems import Calm
+                stream = Calm(en, s["src0"] - pre, n_total, SR, tone.half if tone is not None else 0)
             g = np.float32(10 ** ((s["gain"] + boost) / 20))
             ff.dbg(f"[Zusammenbau] Stück {i + 1}/{len(segs)}: {s['src'].upper()} {ff.fmt_time(s['a'])}–"
                    f"{ff.fmt_time(s['b'])}, Quelle ab Sample {s['src0'] - pre}, {n_total} Samples, "

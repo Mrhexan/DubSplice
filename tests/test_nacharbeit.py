@@ -200,6 +200,37 @@ class Kontrolle(Fall):
         got = AN.suggest(None, None, None, None, 28.0, 32.0, 0.0, 34.0, near=[5.0, -3.0])
         self.assertEqual([(x["d"], x["why"]) for x in got], [(0.0, "now"), (-3.0, "near")])          # bei +5 s gibt es keinen Ton mehr
 
+    def test_original_ohne_stimme(self):
+        """Ohne Modell geprüft: Die Maske bestimmt, was verschwindet. Lage, Länge und Nähte müssen stimmen, und wo nichts gesprochen wird, bleibt der Ton gleich"""
+        from unittest import mock
+        from dubsplice import edits as ED, project as PJ, stems as SM
+        t = np.arange(20 * SM.SR) / SM.SR
+        x = np.stack([np.sin(2 * np.pi * 300 * t) * 0.3, np.sin(2 * np.pi * 5000 * t) * 0.2], 1).astype(np.float32)
+        with mock.patch.object(SM, "_mask", lambda X: np.zeros(X.shape)):
+            self.assertLess(float(np.abs(SM.calm(x) - x).max()), 1e-4)
+            self.assertEqual(SM.calm(x[:44100 * 3], 44100).shape, (44100 * 3, 2))
+        low = lambda X: np.broadcast_to((np.arange(X.shape[0]) < 60)[:, None], X.shape).astype(float)               # unter 1400 Hz ist hier „Stimme“
+        with mock.patch.object(SM, "_mask", low):
+            y = SM.calm(x)
+            self.assertEqual(y.shape, x.shape)
+            self.assertLess(float(np.abs(y[4800:-4800, 0]).max()), 0.01)
+            self.assertLess(float(np.abs(y[4800:-4800, 1] - x[4800:-4800, 1]).max()), 0.01)
+
+            class Stream:
+                def read(self, a, n):
+                    i = np.arange(a, a + n)
+                    return np.where(((i >= 0) & (i < len(x)))[:, None], x[np.clip(i, 0, len(x) - 1)], 0)
+            c = SM.Calm(Stream(), 100000, 200000, SM.SR, 50)
+            self.assertLess(float(np.abs(c.read(100000 + 7, 5000)[:, 1] - x[100007:105007, 1]).max()), 0.01)
+        S = [dict(src="de", a=0.0, b=10.0, d=0.0), dict(src="en", a=10.0, b=12.0, gain=2.0), dict(src="de", a=12.0, b=20.0, d=0.0), dict(src="en", a=20.0, b=40.0)]
+        r = ED.set_range(S, 10.0, 12.0, "calm")
+        self.assertEqual((r[1]["src"], r[1]["calm"], r[1]["gain"]), ("en", True, 2.0))
+        self.assertNotIn("calm", ED.set_range(r, 10.0, 12.0, "en")[1])
+        self.assertNotIn("calm", ED.set_range(r, 10.0, 12.0, "de", 50.0)[1])
+        self.assertTrue(ED.set_range(S, 2.0, 4.0, "calm")[1]["calm"])
+        self.assertEqual([bool(s.get("calm")) for s in ED.calm_small(S, 3.0)[0]], [False, True, False, False])
+        self.assertIn("calm", PJ.SEG_KEYS)
+
     def test_doppelter_satz_wird_vermieden(self):
         """Der Ton springt zurück und das Original schweigt: Dort läuft das Original, alles dahinter bleibt, wo es war. Sprechen beide, ändert sich nichts"""
         from dubsplice import control as CT

@@ -28,6 +28,9 @@ Programme und Bibliotheken
 
 Modelle
 - OpenAI Whisper (über Systran / ggerganov / mobiuslabs auf Hugging Face) – MIT
+- Bandit v2 (multilingual), trennt Stimmen von Musik und Geräuschen – CC BY-SA 4.0
+  von Karn N. Watcharasupat, Chih-Wei Wu und Iroro Orife, https://doi.org/10.5281/zenodo.12701995
+  als ONNX-Datei von https://github.com/marcomorosi06/FFmpegGUI (nur geladen, wenn „ohne Stimme“ gewählt wird)
 - Argos-Translate-Übersetzungsmodelle (OPUS-MT-Daten) – https://github.com/argosopentech/argos-translate
 
 Dienste (optional)

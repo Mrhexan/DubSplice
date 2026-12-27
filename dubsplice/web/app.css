@@ -667,7 +667,7 @@ section.own { margin-top: 0; } .panel > .ways { margin-bottom: 0; }
 .shelfpart > h3 { margin: 0; padding: .55rem 0; font-family: inherit; font-size: .875rem; font-weight: 400; line-height: 1.5rem; color: var(--soft); }
 .toollist { list-style: none; margin: 0 -.75rem; padding: 0; } .toollist button { display: grid; gap: .1rem; width: 100%; margin: 0; padding: .55rem .75rem; border: 0; border-radius: 4px; background: none; text-align: left; } .toollist strong { font-size: 1rem; font-weight: 600; line-height: 1.5rem; } .toollist span { max-width: 40rem; color: var(--soft); font-size: .9375rem; line-height: 1.45; text-wrap: pretty; } .toollist button:hover { background: color-mix(in srgb, var(--pick) 60%, transparent); } .toollist button:hover strong { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
 .tl-last { border-top: 1px solid var(--line); padding-top: .8rem; }
-#tl-back { margin: 0 0 .7rem; } #tl-back button::before { content: "‹"; margin-right: .45rem; }
+#tl-back:not([hidden]) { display: flex; justify-content: space-between; gap: 1rem; margin: 0 0 .7rem; } #tl-back button:first-child::before { content: "‹"; margin-right: .45rem; }
 @media (max-width: 60rem) { .shelf { padding: 1.25rem; } .shelfpart.named { grid-template-columns: minmax(0, 1fr); } .tl-last { border-top: 0; padding-top: 0; } }
 /* Freier Editor */
 .studio { display: grid; gap: .8rem; grid-template-columns: minmax(0, 1fr); } .studio > * { margin: 0 !important; } .studio .bench-form { grid-template-columns: 6.2rem minmax(0, 1fr); gap: .55rem .8rem; } .studio .bench-form button { padding: .35rem .6rem; min-height: 0; }
@@ -677,3 +677,4 @@ section.own { margin-top: 0; } .panel > .ways { margin-bottom: 0; }
 .transport { display: flex; flex-wrap: wrap; gap: .5rem .7rem; align-items: center; } .transport .row { margin: 0 0 0 auto; } .transport h3 { font-variant-numeric: tabular-nums; }
 .tl-piece { pointer-events: none; } .p-de, .p-alt { fill: #6d8fb5; } .p-en { fill: var(--c-level); } .p-sil { fill: #5b6166; } .tl .tl-edge { stroke: #fff; stroke-opacity: .55; stroke-width: 1.5; pointer-events: none; } .tl .tl-hold { stroke: transparent; stroke-width: 14; cursor: ew-resize; } .tl .tl-hold:hover { stroke: #fff; stroke-opacity: .3; }
 @media (max-width: 60rem) { .stage { grid-template-columns: minmax(0, 1fr); } }
+#tl-favs[hidden], .again[hidden] { display: none; } .again { margin: 0; }

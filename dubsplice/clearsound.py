@@ -8,7 +8,7 @@ import wave
 
 import numpy as np
 
-from . import ff
+from . import ff, stems as SM
 
 SR, LOW, BLOCK, SLACK, KEEP = 48000, 8000, 8.0, 0.3, 24
 
@@ -17,7 +17,7 @@ class Clear:
     def __init__(self, job, ratio, sound):
         self.files = dict(en=(job.en_path, job.en_track, 1.0), de=(job.de_path, job.de_track, float(ratio)))
         self.low = dict(en=sound[0], de=sound[1])
-        self.blocks, self.off = {}, {}
+        self.blocks, self.off, self.quiet = {}, {}, {}
 
     def _rough(self, which, a, n):
         """Dasselbe Stück aus dem groben Ton"""
@@ -93,6 +93,21 @@ class Clear:
         return out
 
 
+    def calm(self, a, n):
+        """Wie take, aus der Referenz und ohne Stimme. Gerechnet wird in festen Blöcken, damit dieselbe Stelle immer gleich klingt"""
+        out, edge = np.zeros((n, 2), np.float32), int(SM.EDGE * SR)
+        for k in range(int(max(0.0, a) // BLOCK), int(max(0.0, a + n / SR) // BLOCK) + 1):
+            if k not in self.quiet:
+                while len(self.quiet) >= KEEP:
+                    self.quiet.pop(next(iter(self.quiet)))
+                self.quiet[k] = SM.calm(self.take("en", k * BLOCK - SM.EDGE, int(BLOCK * SR) + 2 * edge))[edge:-edge]
+            at = int(round((k * BLOCK - a) * SR))
+            i, j = max(0, at), min(n, at + int(BLOCK * SR))
+            if j > i:
+                out[i:j] = self.quiet[k][i - at:j - at]
+        return out
+
+
 def mix(clear, segs, a0, a1):
     """Neue Tonspur zwischen a0 und a1 nach der Schnittliste, mit denselben Überblendungen wie im fertigen Film: Stereo, 48 kHz"""
     n = int((a1 - a0) * SR)
@@ -110,7 +125,7 @@ def mix(clear, segs, a0, a1):
             w *= np.sin(np.pi / 2 * np.clip((x - (s["a"] - xin / 2)) / xin, 0, 1))
         if xout:
             w *= np.cos(np.pi / 2 * np.clip((x - (s["b"] - xout / 2)) / xout, 0, 1))
-        y = clear.take("en" if s["src"] == "en" else "de", x[0] + (s.get("d", 0.0) if s["src"] == "de" else 0.0), i1 - i0)
+        y = clear.calm(x[0], i1 - i0) if s["src"] == "en" and s.get("calm") else clear.take("en" if s["src"] == "en" else "de", x[0] + (s.get("d", 0.0) if s["src"] == "de" else 0.0), i1 - i0)
         out[i0:i1] += y * (w * 10 ** (s.get("gain", 0.0) / 20))[:, None]
     return out
 

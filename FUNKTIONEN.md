@@ -49,6 +49,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Alten Ton auffrischen** in zwei Stufen, dumpfe Kassetten aufhellen (`--clearer`), übersteuerte Spitzen wiederherstellen
 - **Höhen vom Original leihen**, wo auf dem Band oben nur noch Rauschen ist und niemand spricht (`--air`)
 - **Kleine Werkzeuge für jede Datei:** Kapitel bearbeiten, Anfang und Ende abschneiden, teilen, verbinden, Clip, Bildübersicht, Ton verschieben, umwandeln und einpassen, Folgen gleich laut machen, Spuren herausziehen und einsetzen, Plakat und Titel, Bildformat, schwarze Balken, Halbbilder, Dateien vergleichen, Gerätecheck, Prüfsummen, Notfall-Kopie (`--tools`, `--tool`). Mit Suche und einer Liste zum Zurücknehmen
+- **Finden:** eine Szene nach einem Standbild, stille Stellen, zu schnelle Untertitel; dazu eine kleine Fassung fürs Handy
 - **Ton-Werkzeuge:** Aussetzer flicken, dauerhafte Pegelwechsel ausgleichen, defekten Kanal ersetzen, Knackser einzeln, S-Laute zähmen, ein Störgeräusch an einer Stelle lernen und überall mindern, Echo herausrechnen, Nachtmodus als eigene Spur, Tempo, Gleichlauf und Tonhöhe messen, ganze Ordner auf Brummen und Pfeifen hören
 - **Mehrere Filme auf einmal:** fertige Filme früherer Versionen nachprüfen und bei Bedarf ohne neue Analyse neu schreiben, Kürzel im Dateinamen über Jahr, Laufzeit und Vorspann auflösen
 - **Bild in eigenem Fenster,** etwa auf dem zweiten Bildschirm
@@ -71,6 +72,8 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Beide Bilder laufen nebeneinander mit dem neuen Ton, in Stereo und voller Güte
 - Fragt nur nach, wo es sich lohnt. Kurze und unsichere Stellen zeigt es auf Wunsch
 - **Schritt für Schritt** durch die unsicheren Stellen, auf Wunsch nur einen Teil davon ändern
+- **Freier Editor:** Bild, gewähltes Stück und Zeitleiste auf einem Schirm, Schnitte ziehen, Ton verschieben, alles mit Tasten
+- **Original ohne Stimme:** eingesetzte Stücke behalten Musik und Geräusche (`--calm-inserts`)
 - **Zeitleiste:** Bilder und Ton beider Fassungen untereinander, hineinzoomen, mit der rechten Maustaste je Stück Synchronton, Original oder Stille wählen, je Bereich Quelle und Lautstärke ändern. Die Lautstärke eingesetzter Stellen lässt sich als Linie ziehen
 - **Ab hier abspielen:** läuft im freien Editor ab jeder Stelle ohne Pausen durch, die Zeitleiste läuft mit. Die Leertaste startet und hält an
 - **Satzliste:** jeder Satz mit Zustand und Text, verschieben per Knopf. Sätze lassen sich auch von Hand zuordnen

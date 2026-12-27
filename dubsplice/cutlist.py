@@ -854,10 +854,6 @@ def build_segments(job, res, SR, log):
         n = CT.whole_words(segs, res["voices"][1])
         if n:
             log(f"{n} Schnitt(e) in eine Sprechpause verlegt, damit kein Wort doppelt oder halb zu hören ist.")
-        again = CT.no_repeat(segs, *res["voices"])
-        if again:
-            log(f"Doppelte Sätze vermieden: {len(again)} Stelle(n), an denen der Ton zurückspringt, laufen für {sum(b - a for a, b in again):.1f} s mit {RN(job)} – "
-                + ", ".join(ff.fmt_time(a, ms=False) for a, _ in again[:8]) + ". Dort spricht im Original niemand.")
     if not lost.get("traced") and not res.get("takes") and (not res.get("lost") or res["lost"].get("short")):
         segs = _last_look(res, segs, log)
     if not lost.get("traced"):
@@ -875,7 +871,27 @@ def build_segments(job, res, SR, log):
             from .project import _to_samples
             _to_samples(segs, SR)            # geschrieben wird nach Samples: ohne das bliebe der Schnitt in der Datei, wo er war
     CK.level_jumps(res, segs, dyn)
+    if getattr(job, "calm_inserts", 0):
+        from .edits import calm_small
+        segs, n = calm_small(segs, job.calm_inserts)
+        log(f"Original ohne Stimme: {n} eingesetzte Stelle(n) unter {job.calm_inserts:g} s behalten nur Musik und Geräusche.")
     return segs, dyn
+
+
+def no_double(job, res, segs, SR, log):
+    """Doppelte Sätze an Rücksprüngen vermeiden (control.no_repeat). Das kommt ganz am Schluss: Nachmessen und Verlegen lassen manche Sprünge erst entstehen"""
+    if not res.get("voices") or (res.get("lost") or {}).get("traced") or res.get("takes"):
+        return segs
+    again = CT.no_repeat(segs, *res["voices"])
+    if not again:
+        return segs
+    for i, s in enumerate(segs):
+        if s.get("norepeat") and "gain" not in s:
+            s["gain"] = (seg_gain(res, segs, i) if job.loudness else 0.0) + job.extra_gain_db
+    log(f"Doppelte Sätze vermieden: {len(again)} Stelle(n), an denen der Ton zurückspringt, laufen für {sum(b - a for a, b in again):.1f} s mit {RN(job)} – "
+        + ", ".join(ff.fmt_time(a, ms=False) for a, _ in again[:8]) + ". Dort spricht im Original niemand.")
+    from .project import _to_samples
+    return _to_samples(segs, SR)
 
 
 def _control(job, ea, da, res, sound, T, log):

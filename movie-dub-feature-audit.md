@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (379) | 367 | 10 | 2 | – |
+| Teil M, als Nächstes (386) | 374 | 11 | 1 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -285,7 +285,7 @@ Neu aufgenommen am 25.12.2026 aus einer Produkt-Roadmap. **Schon vorhanden** sin
 ## Teil G: Serien, Sammlung und Prüfwerkzeuge
 
 Neu aufgenommen am 25.12.2026, ausgewählt aus gut hundert Vorschlägen. **Schon vorhanden** sind daraus unter anderem: umgestellte und gekürzte Szenen, Zuordnung auf das Bild genau, Tempo und Bildrate, doppelt verwendete Stellen, zwei Fassungen mit Zeitleiste vergleichen, Herkunft jedes Stücks im Bericht, Kanalfehler, Rangliste der Tonspuren, Profile für die Ausgabe.
-**Bewusst nicht** aufgenommen: Alter und Gefühle einer Stimme, einzelne Laute, Stimmen trennen, Hall entfernen, Lippen. Das braucht große Modelle und bliebe unzuverlässig.
+**Bewusst nicht** aufgenommen: Alter und Gefühle einer Stimme, einzelne Laute, Hall entfernen, Lippen. Das braucht große Modelle und bliebe unzuverlässig.
 
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
@@ -729,7 +729,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Echo und Doppelton entfernen, wenn eine Spur leicht versetzt doppelt läuft | Implementiert | soundtools.py echo; Test: tests/test_tonwerkzeuge.py | Nur gleichbleibender Abstand. Gegen Raumhall hilft es nicht | – |
 | Störgeräusch-Vorlage: eine Stelle nur mit der Störung markieren, das Geräusch im ganzen Film mindern | Implementiert | soundtools.py template; Test: tests/test_tonwerkzeuge.py | – | – |
 | Nachtmodus: zusätzliche Tonspur mit leiseren Knallern und verständlichen Stimmen | Implementiert | soundtools.py night; Test: tests/test_tonwerkzeuge.py | – | – |
-| Stimmen vom Rest trennen, Musik und Dialog einzeln regeln | Nicht implementiert | – | Braucht wohl ein KI-Modell auf dem eigenen Rechner, geladen nur mit Zustimmung. Neu aufgenommen am 27.12.2026 | mittel |
+| Stimmen vom Rest trennen, Musik und Dialog einzeln regeln | Teilweise | stems.py, edits.py calm_small, test_nacharbeit | Das Original läuft auf Wunsch ohne Stimme. In 16 Ausschnitten aus acht Filmen war danach keine Sprache mehr messbar, ohne Sprache blieb der Ton gleich. Es fehlt: Dialog und Musik einzeln regeln | mittel |
 | Gleichlauf einer einzelnen Tonspur prüfen, ohne zweite Fassung | Implementiert | soundtools.py speed; Test: tests/test_tonwerkzeuge.py | Am Zeilenton alter Fernsehtechnik, soweit er zu hören ist | – |
 | Mehrere Filme über Nacht auffrischen, mit Übersicht am Morgen | Implementiert | flows.py run_many; Test: tests/test_werkzeuge2.py | Als Ablauf für einen ganzen Ordner, am Ende steht für jeden Film, was gefunden wurde | – |
 | Tonhöhe einer einzelnen Spur prüfen (PAL-Beschleunigung) und auf Wunsch berichtigen | Implementiert | soundtools.py tuning; Test: tests/test_tonwerkzeuge.py | Schätzt an der Stimmung der Musik, ein Hinweis und kein Beweis | – |
@@ -776,9 +776,16 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Schritt für Schritt: nur einen Teil einer Stelle ändern, Abschnitt für Abschnitt | Implementiert | web/app.js ask | Wunsch eines Testers vom 27.12.2026: Original bis Sekunde 5, danach der Synchronton | – |
 | Rubrik Werkzeuge nach Zweck geordnet: Ton, Video, Spuren, Dateien, mit Suche über alles | Implementiert | web/app.js SHELVES, test_einstieg | Rückmeldung vom 27.12.2026: 49 Werkzeuge in einer Leiste waren unübersichtlich | – |
 | Kontrolle: an jeder Stelle Deutsch, Original oder eine andere Stelle wählen | Implementiert | web/app.js ask, fillAnchor | Wunsch eines Testers vom 27.12.2026 | – |
-| Doppelte Sätze an Rücksprüngen: von selbst vermieden, wenn das Original dort schweigt, sonst in der Kontrolle gemeldet mit Lösung per Knopf | Implementiert | control.py no_repeat, twice, test_nacharbeit | In 4 Filmen mit 64 Rücksprüngen wurde an 11 Stellen doppelt gesprochen, an 6 davon schweigt das Original. In 28 eigenen Projekten kommt es in fünf Filmen mit mehr als 1 s vor, meist bei anders gedrehten Szenen. | – |
+| Doppelte Sätze an Rücksprüngen: von selbst vermieden, wenn das Original dort schweigt, sonst in der Kontrolle gemeldet mit Lösung per Knopf | Implementiert | control.py no_repeat, twice, test_nacharbeit | Vier Filme vollständig alt gegen neu gerechnet: fünf doppelte Sätze weniger in zwei Filmen, sonst kein Stück verändert, Zahl der fehlenden und versetzten Sätze gleich. In 28 eigenen Projekten kommt es in fünf Filmen mit mehr als 1 s vor, meist bei anders gedrehten Szenen. | – |
 | Freier Editor als Arbeitsplatz: Bild, gewähltes Stück und Zeitleiste auf einem Schirm, Schnittkanten ziehen, Ton mit Umschalt verschieben, Tasten | Implementiert | web/app.js timeline, besideRoom | Rückmeldung eines Testers vom 27.12.2026, Aufbau nach dem Kontrollfenster von DubSync 2.0 | – |
 | Andere Stelle suchen: Versatz der Stücke daneben als Vorschlag, auf Wunsch bis zwei Minuten entfernt | Implementiert | anchor.py beside, suggest | Rückmeldung eines Testers vom 27.12.2026 | – |
+| Hilfe um „Freier Editor“ und „Werkzeuge“ erweitert, jedes Ziel geprüft | Implementiert | web/app.js HELP, test_einstieg | 16 neue Antworten | – |
+| Werkzeuge: Favoriten oben im Menü, dieselbe Datei oder das letzte Ergebnis im nächsten Werkzeug | Implementiert | web/app.js drawFavs, offerFiles | Im Browser geprüft | – |
+| Stille Stellen einer Tonspur finden | Implementiert | findtools.py silent, test_finden | – | – |
+| Lesetempo von Untertiteln prüfen und Zeilen länger zeigen | Implementiert | findtools.py pace, test_finden | Nur, soweit vor der nächsten Zeile Platz ist | – |
+| Szene nach einem Standbild oder Bildschirmfoto finden | Implementiert | findtools.py scene, test_finden | An fünf Filmen mit verändertem Ausschnitt und Kontrast auf die Sekunde richtig, 6 bis 36 s je Film | – |
+| Kleine Fassung eines Films fürs Handy | Implementiert | findtools.py phone, test_finden | – | – |
+| Reihenfolge, Auswahl und Standard der Spuren für künftige Filme merken | Implementiert | web/app.js applyOrder | Erkannt an Art, Sprache und Kennzeichen | – |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

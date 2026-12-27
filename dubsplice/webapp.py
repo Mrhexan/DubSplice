@@ -30,7 +30,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -56,7 +56,7 @@ CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": 
            "ref_lang": tuple(TR.BY_CODE), "adj_lang": tuple(TR.BY_CODE)}
 SWITCHES = ("no_cuts", "grade", "keep_better", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "fix_hum", "fix_clicks", "fix_balance", "clearer", "air", "de2_better", "film_folder", "checksum", "manifest", "media_files", "trim", "gentle", "dub_subs", "subs_text", "azimuth",
             "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "debug")
-NUMBERS = {"xfade_ms": (0, 200), "maxshift_min": (2, 120), "speech_ext_s": (0, 15), "extra_gain_db": (-12, 12), "min_insert_s": (0, 30)}       # erlaubter Bereich
+NUMBERS = {"xfade_ms": (0, 200), "maxshift_min": (2, 120), "speech_ext_s": (0, 15), "extra_gain_db": (-12, 12), "calm_inserts": (0, 600), "min_insert_s": (0, 30)}       # erlaubter Bereich
 KEEP = tuple(CHOICES) + tuple(NUMBERS) + tuple(s for s in SWITCHES if s not in ("tv_recording", "no_cuts"))
 MAX_LOG = 5000
 MOVE = 4.0              # s: so weit lässt sich ein Schnitt im Browser verschieben (mehr Ton ist nicht geladen)
@@ -2100,10 +2100,10 @@ class Queue:
         return dict(no=d["_no"], stand=d.get("_stand"), mine=Queue._mine(d), chapters=d.get("chapters") or [], songs=[[round(a, 1), round(b, 1)] for a, b in d["res"].get("songs") or []], said=d["res"].get("answers") or [], picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
                     anchors=[dict(a=a, b=b, d=x) for a, b, x in d.get("_anchors") or []],
                     can_anchor=bool(getattr(hold, "sound", None) and d["frames"].get("en_video")),
-                    pieces=[dict(trust=_trust(d["res"].get("plan") or [], s), src="alt" if s.get("alt") else s["src"], a=round(s["a"], 2), b=round(s["b"], 2), d=round(s["d"], 3) if s["src"] == "de" else None, gain=round(s.get("gain", 0.0), 1), own=bool(s.get("manual")))
+                    pieces=[dict(trust=_trust(d["res"].get("plan") or [], s), src="alt" if s.get("alt") else s["src"], a=round(s["a"], 2), b=round(s["b"], 2), d=round(s["d"], 3) if s["src"] == "de" else None, gain=round(s.get("gain", 0.0), 1), own=bool(s.get("manual")), calm=bool(s.get("calm")))
                             for s in segs], undo=len(d.get("_undo") or []), small=[round(s["b"] - s["a"], 2) for i, s in enumerate(segs) if ED.is_small(segs, i, 30.0, d["res"].get("G_dur"))],
                     dur=d["res"]["E_dur"], segs=_seg_view(segs), spots=sorted(spots, key=lambda s: s["t"]), light=col, why=why, cuts=cuts,
-                    second=bool(d.get("second")),
+                    second=bool(d.get("second")), calm=SM.have(),
                     ref_name=d["rn"], adj_name=d["an"], coarse=_coarse(d["res"]), editable=d.get("rebuild") is not None,
                     frames=dict(ref=bool(d["frames"].get("en_video")), adj=bool(d["frames"].get("de_video"))),
                     checks=[dict(id=c["id"], title=c["title"], detail=c["detail"], a=c["a"], b=c["b"], choice=c["choice"],
@@ -2211,6 +2211,8 @@ class Queue:
                 segs = ED.set_range(segs, *x, G_dur=G)
             elif kind == "anchor":
                 segs = AN.apply(segs, *x)
+            elif kind == "calm":
+                segs = ED.calm_small(segs, x[0])[0]
             elif kind == "small":
                 segs = ED.small_refs_to_de(segs, x[0], G)[0]
             elif kind == "straight":
@@ -2245,10 +2247,16 @@ class Queue:
                 a, b = round(self._time(d, q.get("a")), 3), round(self._time(d, q.get("b")), 3)
                 if b - a < 0.2:
                     raise Problem("Der Bereich ist zu kurz, nötig sind 0,2 Sekunden.")
-            if what == "src" and q.get("src") in ("de", "en", "sil"):
+            if what == "src" and q.get("src") in ("de", "en", "sil", "calm"):
+                if q["src"] == "calm" and not SM.have():
+                    raise Problem("Für das Original ohne Stimme fehlt noch das Modell.")
                 new = ("src", a, b, q["src"])
             elif what == "gain":
                 new = ("gain", a, b, _number(q.get("db"), -24, 24))
+            elif what == "calm":
+                if not SM.have():
+                    raise Problem("Für das Original ohne Stimme fehlt noch das Modell.")
+                new = ("calm", _number(q.get("limit"), 0.1, 60))
             elif what == "small":
                 new = ("small", _number(q.get("limit"), 0.1, 30))
             elif what == "straight":
@@ -2615,11 +2623,11 @@ class Queue:
     def _mine(d):
         """Eigene Änderungen, jede einzeln zurücknehmbar: [dict(id, text)]"""
         c, out = (lambda t: ff.fmt_time(t, ms=False)), []
-        name = dict(de=d["an"], en=d["rn"], sil="Stille")
+        name = dict(de=d["an"], en=d["rn"], sil="Stille", calm=f"{d['rn']} ohne Stimme")
         for i, (kind, *x) in enumerate(d.get("_edits") or []):
             out.append(dict(id=f"e{i}", text=dict(src=lambda: f"{c(x[0])} bis {c(x[1])}: {name[x[2]]}", gain=lambda: f"{c(x[0])} bis {c(x[1])}: {abs(x[2]):g} dB {'lauter' if x[2] > 0 else 'leiser'}".replace(".", ","),
                                                   anchor=lambda: f"{c(x[0])} bis {c(x[1])}: andere Stelle zugeordnet", small=lambda: f"Einfügungen unter {x[0]:g} s zurückgenommen".replace(".", ","),
-                                                  straight=lambda: "Ganze Spur ohne Schnitte", levels=lambda: "Lautstärke angeglichen")[kind]()))
+                                                  calm=lambda: f"Einfügungen unter {x[0]:g} s ohne Stimme".replace(".", ","), straight=lambda: "Ganze Spur ohne Schnitte", levels=lambda: "Lautstärke angeglichen")[kind]()))
         return out + [dict(id=f"m{k}", text=f"Schnitt bei {c(k)} um {abs(t - k):.2f} s {'später' if t > k else 'früher'}".replace(".", ",")) for k, t in (d.get("_moves") or {}).items()]
 
     def drop_edit(self, key):
@@ -3224,7 +3232,7 @@ def config():
         problem = str(e)
     from . import gputest as GT, rightclick as RC
     return dict(version=VERSION, gpu_test=GT.possible(), rightclick=RC.state() if RC.possible() else None, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
-                langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
+                langs=[[l[1], l[0]] for l in TR.LANGS], calm=SM.have(), flags=O.FLAG_NAMES, profiles=_profiles(),
                 hours=_hours(saved.get("hours")), marks=DO.limits(), sync_limits=DO.tolerance(), links=_own_links(), film_info_off=[k for k in saved.get("film_info_off") or [] if k in FILM_INFO], limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), newcomers=bool(saved.get("newcomers")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
                              audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history(), home=_home(), tell=ST.tell_rules(), mains=bool(saved.get("mains")), update_auto=bool(saved.get("update_auto")), update_new=bool(saved.get("update_new")), tidy_template=saved.get("tidy_template") or "", report_who=saved.get("report_who") or "")
 
@@ -4014,6 +4022,7 @@ ROUTES = {
     ("POST", "collection"): lambda s, q: s.queue.collection_start(q),
     ("POST", "subs"): lambda s, q: s.queue.subs_start(q.get("film"), q.get("paths")),
     ("POST", "anchor_drop"): lambda s, q: s.queue.anchor_drop(q.get("a")),
+    ("POST", "calm_load"): lambda s, q: dict(ok=bool(SM.load())),
     ("POST", "move"): lambda s, q: s.queue.move(q["cut"], q.get("t")),
     ("POST", "add"): lambda s, q: dict(id=s.queue.add(q)),
     ("POST", "remove"): lambda s, q: s.queue.remove(q["job"]),

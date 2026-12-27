@@ -105,12 +105,18 @@ def _inside(segs, a, b):
 
 
 def set_range(segs, a, b, src, G_dur=None):
-    """In a..b eine andere Quelle: de (die Fassung läuft wie nebenan weiter), en (Referenz) oder sil (Stille)"""
+    """In a..b eine andere Quelle: de (die Fassung läuft wie nebenan weiter), en (Referenz), calm (Referenz ohne Stimme) oder sil (Stille)"""
+    quiet, src = src == "calm", "en" if src == "calm" else src
     out = _cut_at(_cut_at(segs, a), b)
     for i in _inside(out, a, b):
         s = out[i]
-        if s["src"] == src:
+        if s["src"] == src and not (quiet and s.get("alt")):
+            if src == "en" and quiet != bool(s.pop("calm", None)):
+                s["manual"] = True
+            if quiet:
+                s["calm"] = True
             continue
+        s.pop("calm", None)
         if src == "de":
             _make_de(s, out, i)
             if not has_sound(s, s["d"], G_dur):
@@ -120,7 +126,18 @@ def set_range(segs, a, b, src, G_dur=None):
         s.update(src=src, edited_src=True, manual=True, xf=max(s.get("xf", 0.02), 0.03), gain=0.0)
         for k in ("check", "alt", "gain_manual", "moved_in", "level_jump"):
             s.pop(k, None)
+        if quiet:
+            s["calm"] = True
     return out
+
+
+def calm_small(segs, limit):
+    """Eingesetzte Stücke der Referenz unter limit Sekunden ohne Stimme: Musik und Geräusche bleiben. -> (Schnittliste, Anzahl)"""
+    out, n = [dict(s) for s in segs], 0
+    for s in out:
+        if s["src"] == "en" and not s.get("alt") and not s.get("calm") and s["b"] - s["a"] < limit:
+            s["calm"], n = True, n + 1
+    return out, n
 
 
 def add_gain(segs, a, b, db):

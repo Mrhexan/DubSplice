@@ -22,6 +22,7 @@ class Job:
     loudness: bool = True
     match_sound: bool = True     # eingefügte Stücke in Klangfarbe und Rauschen an die Umgebung angleichen
     extra_gain_db: float = 0.0
+    calm_inserts: float = 0.0        # s: eingesetzte Stücke der Referenz bis zu dieser Länge ohne Stimme (0: aus)
     shift_ms: float = 0.0        # Ton der anzupassenden Fassung insgesamt verschieben (+ = später), höchstens ±2 s
     release: dict = None         # Angaben für NFO und Spurdaten nach release.py, None = nicht schreiben
     boost: str = ""              # Lautstärke der neuen Spur: "" = nein | "max" (bis kurz vor Übersteuern) | Zahl in dB |

@@ -12,7 +12,7 @@ from .edits import tidy
 
 PROJECT_VERSION = 1
 SEG_KEYS = ("src", "a", "b", "d", "key", "gain", "xf", "glitch", "bridge", "reorder", "keep_short", "err", "soft_in",
-            "run", "pid", "bid", "moved_in", "moved_out", "vmatch", "video_bad", "check", "level_jump", "manual", "edited_src", "anchor", "room")
+            "run", "pid", "bid", "moved_in", "moved_out", "vmatch", "video_bad", "check", "level_jump", "manual", "edited_src", "anchor", "room", "calm")
 
 
 def _fileinfo(path):

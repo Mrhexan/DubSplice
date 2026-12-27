@@ -262,6 +262,7 @@ def main(argv=None):
     ap.add_argument("--default-audio", type=int, default=0, metavar="N", help="Standardspur im Player: 0 = neue Spur, N = N-te Originalspur")
     ap.add_argument("--sample-rate", type=int, default=0, choices=[0, 44100, 48000, 96000], help="Abtastrate, 0 = automatisch")
     ap.add_argument("--insert-gain", type=float, default=0.0, metavar="DB", help="eingefügte Stellen zusätzlich lauter oder leiser")
+    ap.add_argument("--calm-inserts", type=float, default=0.0, metavar="S", help="eingefügte Stellen unter S Sekunden ohne Stimme: Musik und Geräusche des Originals bleiben (lädt einmalig ein Modell, 151 MB)")
     ap.add_argument("--no-loudness", action="store_true", help="eingefügte Stellen nicht in der Lautstärke angleichen")
     ap.add_argument("--no-tempo", action="store_true", help="Tempo nicht angleichen")
     ap.add_argument("--keep-pitch", action="store_true", help="beim Angleichen des Tempos die Tonhöhe lassen, wie sie ist")
@@ -316,7 +317,7 @@ def main(argv=None):
               video_match=not a.no_video, video_hw=not a.no_video_hw, tv_recording=not a.not_tv,
               sensitivity="tolerant" if a.tolerant else "normal",
               extra_tracks=tuple(int(x) for x in a.extra_tracks.split(",") if x.strip()),
-              aspect=a.aspect, video_path=a.video, mkv_title=a.title_tag, mkv_ids=_ids(a.id, ap), track_title=a.track_title, default_audio=a.default_audio, sample_rate=a.sample_rate, extra_gain_db=a.insert_gain,
+              aspect=a.aspect, video_path=a.video, mkv_title=a.title_tag, mkv_ids=_ids(a.id, ap), track_title=a.track_title, default_audio=a.default_audio, sample_rate=a.sample_rate, calm_inserts=a.calm_inserts, extra_gain_db=a.insert_gain,
               loudness=not a.no_loudness, tempo_auto=not a.no_tempo, keep_pitch=a.keep_pitch, keep_orig=not a.only_new, chapters=not a.no_chapters, previews=not a.no_previews,
               grade=not a.no_grade, keep_better=not a.always_new, no_cuts=a.no_cuts, min_insert_s=a.min_insert, xfade_ms=a.crossfade, maxshift_min=a.max_shift, whisper_device=a.whisper_device)
     if a.profile:
@@ -328,6 +329,14 @@ def main(argv=None):
         for k, v in ps[a.profile].items():
             if k != "release" and getattr(job, k) == getattr(first, k) or k == "fmt" and a.format == ap.get_default("format"):
                 setattr(job, k, v)
+    if a.calm_inserts:
+        from . import stems as SM
+        if not SM.have():
+            print("Das Modell zum Trennen der Stimmen wird geladen (151 MB) …", flush=True)
+        try:
+            SM.load()
+        except (OSError, RuntimeError) as e:
+            ap.exit(1, f"{ff.anon(str(e))}\n")
     if a.adj_subs_file or a.adj_subs_track:
         from . import adjsubs as AS, output as O
         try:

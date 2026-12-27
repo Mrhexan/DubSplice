@@ -19,7 +19,7 @@ from .jobs import Job, de_pre
 from .version import VERSION
 
 KIND = "DubSplice-Zuordnung"
-SEG = {"a", "b", "d", "xf", "gain", "run", "pid", "bid", "glitch", "bridge", "reorder", "keep_short", "soft_in", "edited_src", "manual"}      # nur Zahlen und Schalter, nie Text
+SEG = {"a", "b", "d", "xf", "gain", "run", "pid", "bid", "glitch", "bridge", "reorder", "keep_short", "soft_in", "edited_src", "manual", "calm"}      # nur Zahlen und Schalter, nie Text
 PLAN = {"start", "end", "d", "d_fine", "ncc", "n_anchor", "by_picture", "by_sound", "d_spread_ms", "cut_in", "cut_out", "reorder", "pid", "cut_video_ms"}
 SPOTS = 24              # an so vielen Stellen wird nachgemessen
 LEAST, ENOUGH = 0.35, 0.6           # so viele aller Stellen müssen einig sein, und so viele von denen mit klarem Ergebnis

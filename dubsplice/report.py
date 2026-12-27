@@ -245,7 +245,7 @@ def write(path, d):
     rows, count = "", {"": len(segs), "en": 0, "low": 0}
     for i, s in enumerate(segs):
         k = "sil" if s["src"] == "sil" else "alt" if s.get("alt") else s["src"]
-        name = {"de": d["an"] + (" (umgestellt)" if s.get("reorder") else ""), "sil": "Stille", "alt": f"{d['an']} (zweite Fassung)", "en": d["rn"]}[k]
+        name = {"de": d["an"] + (" (umgestellt)" if s.get("reorder") else ""), "sil": "Stille", "alt": f"{d['an']} (zweite Fassung)", "en": d["rn"] + (" ohne Stimme" if s.get("calm") else "")}[k]
         conf, cls = _conf(s, plan)
         said = d["said"][i] if d.get("said") else _details(s, d, plan, chk)
         low = cls == "low" or any(x[1] for x in said)
