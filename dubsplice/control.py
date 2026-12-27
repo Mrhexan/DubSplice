@@ -314,8 +314,30 @@ def whole_words(segs, pG, most=JUMP):
     return n
 
 
+BACK = 6.0              # s: bis zu diesem Rücksprung läuft das Original weiter, statt dass sich der Ton wiederholt
+
+
+def no_repeat(segs, pE, pG, least=0.4):
+    """Springt der Ton an einem Schnitt zurück, hört man das Stück davor noch einmal. Wird darin gesprochen und schweigt das Original dort, läuft für genau
+    diese Dauer das Original: Kein Satz kommt doppelt, und es fehlt auch keiner. Rückgabe: [(von, bis)]"""
+    out, P, Q = [], *(np.concatenate([[0.0], np.cumsum(np.asarray(p) > .5)]) for p in (pG, pE))
+    for i in range(len(segs) - 1, 0, -1):
+        L, R = segs[i - 1], segs[i]
+        t, q = R["a"], L["d"] - R["d"] if L["src"] == R["src"] == "de" else 0.0
+        if not 0.5 <= q <= BACK or not _hard(L, R) or any(s.get("check") or s.get("anchor") or s.get("edited_src") for s in (L, R)) or _spoken_between(P, t + R["d"], t + L["d"]) < least:
+            continue
+        spans = [(_spoken_between(Q, a, b), k, a, b) for k, (a, b) in enumerate(((t, t + q), (t - q, t))) if (b < R["b"] - 0.5 if not k else a > L["a"] + 0.5)]
+        if not spans or min(spans)[0] >= 0.15:                  # auch das Original spricht: Das entscheidet ein Mensch
+            continue
+        _said, k, a, b = min(spans)
+        L["b"], R["a"] = a, b
+        segs.insert(i, dict(src="en", a=a, b=b, key=None, xf=0.03, keep_short=True, norepeat=True))
+        out.insert(0, (a, b))
+    return out
+
+
 def twice(segs, pG, least=1.0, near=60.0):
-    """Sätze, die kurz nacheinander zweimal laufen: [(Zeit zuerst, Zeit noch einmal, Sprechdauer)]. Mitten in der Spur springt die anzupassende Fassung dafür zurück"""
+    """Sätze, die kurz nacheinander zweimal laufen: [(Zeit zuerst, Zeit noch einmal, Sprechdauer, Ende)]. Mitten in der Spur springt die anzupassende Fassung dafür zurück"""
     de, out = [s for s in segs if s["src"] == "de" and not (s.get("alt") or s.get("room"))], []
     for i, y in enumerate(de):
         for x in de[:i]:
@@ -324,7 +346,7 @@ def twice(segs, pG, least=1.0, near=60.0):
             lo, hi = max(x["a"] + x["d"], y["a"] + y["d"]), min(x["b"] + x["d"], y["b"] + y["d"])
             said = float((pG[max(0, int(lo * HZ)):max(0, int(hi * HZ))] > 0.5).sum()) / HZ if hi - lo >= least else 0.0
             if said >= least:
-                out.append((lo - x["d"], lo - y["d"], said))
+                out.append((lo - x["d"], lo - y["d"], said, hi - y["d"]))
     out.sort(key=lambda r: r[1])
     keep = []
     for r in out:                               # derselbe Satz, von zerteilten Stücken mehrfach gefunden

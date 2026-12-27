@@ -1,17 +1,32 @@
 [
  {
+  "time": 1798402950,
+  "de": [
+   "Der freie Editor zeigt Bild, gewähltes Stück und Zeitleiste auf einem Schirm. Schnitte ziehst du an ihrer Kante, mit Umschalt verschiebst du den Ton, und beim Ändern läuft das Bild weiter.",
+   "„Andere Stelle suchen“ macht mehr Vorschläge und sucht auf Wunsch weiter weg."
+  ],
+  "en": [
+   "The free editor shows picture, selected piece and timeline on one screen. Drag cuts by their edge, hold Shift to shift the audio, and the picture keeps playing while you edit.",
+   "“Look for another place” offers more suggestions and searches further away on request."
+  ],
+  "in": [
+   "cut",
+   "cut"
+  ]
+ },
+ {
   "time": 1798401500,
   "de": [
    "Schritt für Schritt: „Nur einen Teil ändern“ teilt eine Stelle auf der Zeitleiste ein, zum Beispiel erst Original, dann Synchronton.",
    "Behoben: dunkler Balken hinter dem Text der Auswahlfelder auf der Startseite, und gestapelte Knöpfe in der Kontrolle.",
    "Die Rubrik „Werkzeuge“ ist nach Zweck geordnet: Ton, Video, Spuren und Dateien. Die Suche findet alles.",
-   "In der Kontrolle kannst du überall zwischen Synchronton, Original und einer anderen Stelle wählen. Läuft ein Satz zweimal, wird er gemeldet."
+   "In der Kontrolle kannst du überall zwischen Synchronton, Original und einer anderen Stelle wählen. Läuft ein Satz zweimal, vermeidet DubSplice das oder bietet eine Lösung an."
   ],
   "en": [
    "Step by step: “Change only a part” divides a place on the timeline, for example first the original, then the dub.",
    "Fixed: dark bar behind the text of the pickers on the start page, and stacked buttons in the review.",
    "The “Tools” section is sorted by purpose: audio, video, tracks and files. The search finds everything.",
-   "In the review you can choose between dub, original and another place everywhere. If a sentence plays twice, it is reported."
+   "In the review you can choose between dub, original and another place everywhere. If a sentence plays twice, DubSplice avoids it or offers a solution."
   ],
   "in": [
    "cut",

@@ -191,6 +191,34 @@ class Kontrolle(Fall):
         self.assertEqual(WA._follow(plan, segs, 25.0, 30.0, 1.2, 1.4), [(10.0, 20.0, 1.3), (20.0, 25.0, 1.4), (30.0, 40.0, 1.4), (41.0, 50.0, 1.5)])
         self.assertEqual(WA._follow(plan, segs, 25.0, 30.0, 1.2, 9.0), [])              # eine andere Stelle, keine Korrektur
 
+    def test_vorschlaege_aus_der_nachbarschaft(self):
+        """Der Versatz der Stücke daneben steht zur Wahl, ohne Doppelte und ohne ferne Szenen"""
+        from dubsplice import anchor as AN
+        S = lambda a, b, d: dict(src="de", a=float(a), b=float(b), d=float(d))
+        segs = [S(0, 20, 5), S(20, 40, 0), S(40, 60, 0.02), S(60, 80, -3), S(300, 400, 9)]
+        self.assertEqual(AN.beside(segs, 30.0, 0.0), [5.0, -3.0])
+        got = AN.suggest(None, None, None, None, 28.0, 32.0, 0.0, 34.0, near=[5.0, -3.0])
+        self.assertEqual([(x["d"], x["why"]) for x in got], [(0.0, "now"), (-3.0, "near")])          # bei +5 s gibt es keinen Ton mehr
+
+    def test_doppelter_satz_wird_vermieden(self):
+        """Der Ton springt zurück und das Original schweigt: Dort läuft das Original, alles dahinter bleibt, wo es war. Sprechen beide, ändert sich nichts"""
+        from dubsplice import control as CT
+        S = lambda a, b, d, **k: dict(src="de", a=float(a), b=float(b), d=float(d), **k)
+        talk, calm = np.zeros(int(100 * CT.HZ)), np.zeros(int(100 * CT.HZ))
+        talk[int(18 * CT.HZ):int(20 * CT.HZ)] = 1
+        segs = [S(0, 20, 0), S(20, 50, -1.5)]
+        self.assertEqual(CT.no_repeat(segs, calm, talk), [(20.0, 21.5)])
+        self.assertEqual([(s["src"], s["a"], s["b"]) for s in segs], [("de", 0, 20), ("en", 20, 21.5), ("de", 21.5, 50)])
+        self.assertEqual(CT.twice(segs, talk), [])
+        loud = np.ones_like(calm)
+        for other in ((loud, talk, {}), (calm, calm, {}), (calm, talk, dict(check=1))):
+            segs = [S(0, 20, 0), S(20, 50, -1.5, **other[2])]
+            self.assertEqual((CT.no_repeat(segs, *other[:2]), len(segs)), ([], 2))
+        late = calm.copy()
+        late[int(20 * CT.HZ):int(22 * CT.HZ)] = 1                                         # erst danach spricht das Original: Der Wechsel liegt davor
+        segs = [S(0, 20, 0), S(20, 50, -1.5)]
+        self.assertEqual(CT.no_repeat(segs, late, talk), [(18.5, 20.0)])
+
     def test_satz_laeuft_zweimal(self):
         """Springt die Fassung zurück und wird dort gesprochen, steht es in der Kontrolle, sonst nicht"""
         from dubsplice import control as CT
@@ -198,7 +226,7 @@ class Kontrolle(Fall):
         segs, talk = [S(0, 20, 0), S(20, 50, -3), dict(src="en", a=50.0, b=100.0)], np.zeros(int(100 * CT.HZ))
         self.assertEqual(CT.twice(segs, talk), [])                                        # nur Musik oder Geräusch
         talk[int(17 * CT.HZ):int(20 * CT.HZ)] = 1
-        (first, again, said), = CT.twice(segs, talk)
+        (first, again, said, _end), = CT.twice(segs, talk)
         self.assertEqual((first, again), (17.0, 20.0))
         self.assertAlmostEqual(said, 3.0, delta=0.1)
         self.assertEqual(CT.twice([S(0, 20, 0), S(20, 50, 3)], talk), [])                 # nach vorn gesprungen: nichts doppelt

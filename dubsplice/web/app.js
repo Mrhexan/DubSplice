@@ -1142,8 +1142,10 @@ function scale(box, a, b) {
   }
   box.replaceChildren(...out);
 }
-function timeline(p) {
-  const v = p.view, W = 1000, el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+// studio: der freie Editor. Oben Bild und gewähltes Stück, darunter die Zeitleiste. Er bleibt bei jeder Änderung stehen, nur sein Inhalt wird neu
+let studioKeys = null;
+function timeline(p, studio) {
+  let v = p.view; const W = 1000, el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
   tl ||= { a: 0, b: v.dur, sel: null, at: 0 };
   let no = 0, wait = 0;
   const svg = el("svg", { viewBox: `0 0 ${W} 150`, preserveAspectRatio: "none", class: "tl", "aria-hidden": "true" });
@@ -1155,8 +1157,10 @@ function timeline(p) {
   svg.addEventListener("pointerleave", () => { here.textContent = `Stelle ${clock(tl.at, true)}`; });
   const from = h("input", { type: "text", size: 9, "aria-label": "Bereich von" }), to = h("input", { type: "text", size: 9, "aria-label": "Bereich bis" });
   // Lautstärke der eingesetzten Stücke als Linie zum Ziehen. Die Mitte ist, was für diesen Film üblich ist
-  const inset = v.pieces.filter(s => s.src === "en").reduce((l, s) => { const n = l.at(-1); if (n && s.a - n.b < .02 && n.gain === s.gain) n.b = s.b; else l.push({ a: s.a, b: s.b, gain: s.gain }); return l; }, []);
-  const usual = (g => g.length ? g[g.length >> 1] : 0)(inset.map(s => s.gain).sort((a, b) => a - b));
+  let inset, usual;
+  const levels = () => { inset = v.pieces.filter(s => s.src === "en").reduce((l, s) => { const n = l.at(-1); if (n && s.a - n.b < .02 && n.gain === s.gain) n.b = s.b; else l.push({ a: s.a, b: s.b, gain: s.gain }); return l; }, []);
+    usual = (g => g.length ? g[g.length >> 1] : 0)(inset.map(s => s.gain).sort((a, b) => a - b)); };
+  levels();
   const level = t => 10 ** (((inset.find(s => s.a <= t && t < s.b) || { gain: usual }).gain - usual) / 20), Y = db => 38 - Math.max(-15, Math.min(15, db)) * 2.2;
   const dB = x => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(1).replace(".", ",")} dB`;
   const drawLevels = () => { for (const s of inset) if (s.b > tl.a && s.a < tl.b && s.b - s.a >= .2) {
@@ -1172,11 +1176,32 @@ function timeline(p) {
     grab.addEventListener("pointerup", end(true)); grab.addEventListener("pointercancel", end(false));
     over.append(seen, grab);
   } };
+  // Stücke mit ihren Grenzen. Eine Grenze lässt sich ziehen, der Nachbar passt sich an
+  const drawPieces = () => {
+    for (const s of v.pieces) if (s.b > tl.a && s.a < tl.b) over.append(el("rect", { x: X(s.a) + .6, width: Math.max(.8, X(s.b) - X(s.a) - 1.2), y: 140, height: 10, class: `tl-piece p-${s.src}` }));
+    if (tl.b - tl.a > 240) return;
+    for (const c of v.cuts) if (c.t > tl.a && c.t < tl.b) {
+      const seen = el("line", { x1: X(c.t), x2: X(c.t), y1: 0, y2: 150, class: "tl-edge" }), grab = el("line", { x1: X(c.t), x2: X(c.t), y1: 0, y2: 150, class: "tl-hold" }); let at = null;
+      if (c.fixed) { over.append(seen); continue; }
+      const put = t => { for (const q of [seen, grab]) for (const k of ["x1", "x2"]) q.setAttribute(k, X(t)); here.textContent = `Schnitt ${clock(t, true)}`; };
+      grab.addEventListener("pointerdown", e => { if (e.button) return; e.stopPropagation(); at = c.t; grab.setPointerCapture(e.pointerId); put(at); });
+      grab.addEventListener("pointermove", e => { e.stopPropagation(); if (at === null) { here.textContent = `Schnitt ${clock(c.t, true)}, zum Ziehen`; return; } at = Math.max(c.lo, Math.min(c.hi, T(e))); put(at); });
+      const end = keep => attempt(async e => { e.stopPropagation(); if (at === null) return; const t = at; at = null;
+        if (!keep || Math.abs(t - c.t) < .01) { tl.at = c.t; mark(); return look(); }
+        tl.at = t; tl.sel = null; p.view = await post("move", { cut: c.i, t }); drawAttention(p, true); });
+      grab.addEventListener("pointerup", end(true)); grab.addEventListener("pointercancel", end(false));
+      over.append(seen, grab);
+    }
+  };
+  // Ton im gewählten Stück verschieben, ohne die Schnitte zu ändern
+  const slipOf = () => { if (!tl.sel || !v.can_anchor) return null; const s = pieceAt(v, (tl.sel[0] + tl.sel[1]) / 2), a = Math.max(s.a, tl.sel[0]), b = Math.min(s.b, tl.sel[1]); return s.src === "de" && b - a >= .3 && b - a <= 60 ? { a, b, d: s.d } : null; };
+  const slip = by => attempt(async () => { const x = slipOf(); if (!x) return; p.view = await post("anchor_set", { a: x.a, b: x.b, d: x.d - by, around: false }); drawAttention(p, true); })();
   const mark = () => {
     over.replaceChildren();
     for (const s of v.pieces) if (["near", "picture"].includes(s.trust) && s.b > tl.a && s.a < tl.b) over.append(el("rect", { x: X(s.a), width: Math.max(1, X(s.b) - X(s.a)), y: 72, height: s.trust === "near" ? 7 : 4, class: "tl-" + s.trust }));
     for (const c of v.checks) if (c.b > tl.a && c.a < tl.b) over.append(el("rect", { x: X(c.a), width: Math.max(3, X(c.b) - X(c.a)), y: 1, height: 148, class: "tl-check" }));
     for (const k of v.anchors) if (k.b > tl.a && k.a < tl.b) over.append(el("rect", { x: X(k.a), width: Math.max(3, X(k.b) - X(k.a)), y: 145, height: 5, class: "tl-own" }));
+    if (studio) drawPieces();
     drawLevels();
     if (tl.sel) over.append(el("rect", { x: X(tl.sel[0]), width: Math.max(1, X(tl.sel[1]) - X(tl.sel[0])), y: 0, height: 150, class: "tl-sel" }));
     over.append(el("line", { x1: X(tl.at), x2: X(tl.at), y1: 0, y2: 150, class: "tl-at" }));
@@ -1190,6 +1215,7 @@ function timeline(p) {
     if (empty) { empty.hidden = !!tl.sel; chosen.hidden = !tl.sel; }
     const now = tl.sel && pieceAt(v, (tl.sel[0] + tl.sel[1]) / 2).src;
     ["en", "de", "sil"].forEach((k, i) => acts[i].setAttribute("aria-pressed", String(now === k)));
+    if (studio) { const can = !!slipOf(); for (const b of slips) b.disabled = !can; const q = openAt(); asked.hidden = !q; if (q) { asked.firstChild.textContent = q.title; } }
   };
   const load = async () => {
     const my = ++no, r = await get("lane", { a: tl.a, b: tl.b });
@@ -1242,10 +1268,16 @@ function timeline(p) {
     setTimeout(() => { addEventListener("pointerdown", function off(x) { if (!menu?.contains(x.target)) { shut(); removeEventListener("pointerdown", off, true); } }, true); addEventListener("scroll", shut, { once: true, capture: true }); });
   };
   for (const e of [svg, strips.ref, strips.adj]) e.addEventListener("contextmenu", offer);
-  svg.addEventListener("pointerdown", e => { if (e.button) return; down = T(e); svg.setPointerCapture(e.pointerId); });
-  svg.addEventListener("pointermove", e => { if (down === null) return; const t = T(e); if (Math.abs(X(t) - X(down)) > 6) { tl.sel = [Math.min(t, down), Math.max(t, down)]; mark(); } });
-  svg.addEventListener("pointerup", e => { if (down === null) return; const t = T(e), click = Math.abs(X(t) - X(down)) <= 6; tl.at = click ? t : tl.sel[0]; if (click) tl.sel = null; down = null; mark(); look(); });
-  svg.addEventListener("pointercancel", () => { down = null; });
+  let pull = null;
+  svg.addEventListener("pointerdown", e => { if (e.button) return; down = T(e); svg.setPointerCapture(e.pointerId);
+    if (studio && e.shiftKey) { if (!tl.sel || down < tl.sel[0] || down > tl.sel[1]) { const s = pieceAt(v, down); tl.sel = [s.a, s.b]; } tl.at = down; mark(); pull = slipOf() ? 0 : null; if (pull === null) here.textContent = `Nur Stücke mit ${v.adj_name} bis 60 s lassen sich verschieben`; } });
+  svg.addEventListener("pointermove", e => { if (down === null) return; const t = T(e);
+    if (e.shiftKey && studio || pull !== null) { if (pull !== null) { pull = t - down; const n = Math.abs(pull).toFixed(2).replace(".", ","); here.textContent = pull < 0 ? `Ton ${n} s früher` : `Ton ${n} s später`; } return; } if (Math.abs(X(t) - X(down)) > 6) { tl.sel = [Math.min(t, down), Math.max(t, down)]; mark(); } });
+  svg.addEventListener("pointerup", e => { if (down === null) return; const t = T(e), click = Math.abs(X(t) - X(down)) <= 6;
+    if (pull !== null) { const by = pull; pull = down = null; return Math.abs(by) < .005 ? mark() : slip(by); }
+    if (e.shiftKey && studio) { down = null; return; }
+    tl.at = click ? t : tl.sel[0]; if (click) { const s = studio && pieceAt(v, t); tl.sel = s ? [s.a, s.b] : null; } down = null; mark(); look(); });
+  svg.addEventListener("pointercancel", () => { down = pull = null; });
   svg.addEventListener("wheel", e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoom(e.deltaY > 0 ? 1.25 : .8, T(e)); }, { passive: false });
   // Direkt zu einer Zeit springen: Ist gerade der ganze Film zu sehen, wird dabei auf eine Minute vergrößert
   const goto = h("input", { type: "text", size: 9, placeholder: "0:19:33", "aria-label": "Gehe zu Zeit" });
@@ -1272,7 +1304,8 @@ function timeline(p) {
     change("−3 dB", { what: "gain", db: -3 }, "3 dB leiser"), change("+3 dB", { what: "gain", db: 3 }, "3 dB lauter")];
   const about = h("p", { role: "status" }), place = h("span", {});
   let empty = null, chosen = null;
-  const guess = v.pieces.filter(s => s.trust === "near").reduce((l, s) => { const n = l.at(-1); if (n && s.a - n.b < 1) n.b = s.b; else l.push({ a: s.a, b: s.b }); return l; }, []).filter(s => s.b - s.a >= 1);
+  let guess; const guesses = () => { guess = v.pieces.filter(s => s.trust === "near").reduce((l, s) => { const n = l.at(-1); if (n && s.a - n.b < 1) n.b = s.b; else l.push({ a: s.a, b: s.b }); return l; }, []).filter(s => s.b - s.a >= 1); };
+  guesses();
   const nextGuess = () => { const s = guess.find(s => s.a > tl.at + .01) || guess[0]; tl.sel = null; tl.at = s.a + .01; view(s.a - 10, Math.min(Math.max(s.b, s.a + 20), s.a + 90) + 10); look(); };
   const other = btn(`Andere Stelle von ${v.adj_name} suchen`, attempt(() => { if (tl.sel[1] - tl.sel[0] > 60) throw new Error("Für die Suche reicht ein Satz: Wähle höchstens eine Minute."); return openAnchor(p, tl.sel[0], tl.sel[1]); }));
   other.hidden = !v.can_anchor;
@@ -1299,6 +1332,32 @@ function timeline(p) {
     v.can_anchor ? h("span", {}, "Satz falsch?") : null, h("div", { className: "row" }, other, drop));
   const hear = h("button", { type: "button", onclick: attempt(e => listen(tl.at, e.currentTarget)) }, "Nur Ton");
   const key = (cls, text) => h("li", {}, h("i", { className: cls }), text);
+  // Von Stelle zu Stelle: was offen ist, dazu die Lesezeichen
+  const stops = () => [...questions(p).map(q => q.t), ...rv.marks].sort((a, b) => a - b), openAt = () => questions(p).find(q => tl.at >= q.a - 1 && tl.at <= q.b + 1 && !decision(p, q));
+  const step = by => { const all = stops(), t = by > 0 ? all.find(t => t > tl.at + .3) : all.reverse().find(t => t < tl.at - .3); if (t === undefined) { told.textContent = by > 0 ? "Danach kommt keine Stelle mehr." : "Davor gibt es keine Stelle."; return; }
+    const s = pieceAt(v, t), n = Math.min(60, Math.max(20, tl.b - tl.a)); told.textContent = ""; tl.at = t; tl.sel = [s.a, s.b]; view(t - n / 2, t + n / 2); mark(); look(); };
+  const slips = [[-.5, "−0,5 s"], [-.1, "−0,1 s"], [-.04, "−1 Bild"], [.04, "+1 Bild"], [.1, "+0,1 s"], [.5, "+0,5 s"]].map(([by, t]) => btn(t, () => slip(by), by < 0 ? "Ton früher" : "Ton später"));
+  const asked = h("div", { className: "studio-open" }, h("strong", {}, ""), h("button", { type: "button", onclick: () => { const q = openAt(); if (q) decide(p, q, "ok"); step(1); } }, "Passt so, weiter"));
+  if (studio) {
+    if (tl.b - tl.a > 300 && !tl.seen) { const q = questions(p).find(q => !decision(p, q)), t = q ? q.t : 0; tl.at = t; tl.a = Math.max(0, Math.min(v.dur - 60, t - 30)); tl.b = Math.min(v.dur, tl.a + 60); const s = pieceAt(v, t); tl.sel = [s.a, s.b]; }
+    tl.seen = true;
+    const undo = btn("Rückgängig", attempt(async () => { p.view = await post("undo"); drawAttention(p, true); })), undoAt = () => { undo.disabled = !v.undo; };
+    chosen.append(h("span", {}, "Versatz"), h("div", { className: "seg", role: "group", "aria-label": "Ton verschieben" }, ...slips)); drop.hidden = true;
+    const room = h("section", { className: "studio", "aria-label": "Freier Editor" },
+      h("div", { className: "stage" }, h("div", { className: "player" }, h("div", { className: "screen" }, flow, film, shots, told),
+        h("div", { className: "transport" }, go, btn("Vorige Stelle", () => step(-1)), btn("Nächste Stelle", () => step(1)), see, hear)),
+        h("section", { className: "inspect" }, h("div", { className: "transport" }, h("h3", {}, place), h("div", { className: "row" }, bookmark, undo)), about, asked, empty, chosen)),
+      h("div", { className: "tl-bar" }, h("div", { className: "seg", role: "group", "aria-label": "Ausschnitt" }, btn("◀", () => view(tl.a - (tl.b - tl.a) * .7, tl.b - (tl.b - tl.a) * .7), "Früher"), btn("−", () => zoom(2), "Verkleinern"), btn("Ganzer Film", () => view(0, v.dur)),
+        btn("+", () => zoom(.5), "Vergrößern"), btn("▶", () => view(tl.a + (tl.b - tl.a) * .7, tl.b + (tl.b - tl.a) * .7), "Später")), range, h("div", { className: "row" }, h("label", { className: "row" }, "Gehe zu", goto), btn("Los", jump, "Zu dieser Zeit springen"))),
+      v.frames.ref ? strips.ref : null, h("div", { className: "tl-wrap" }, svg, ticks, here, h("span", { className: "tl-name" }, v.ref_name), h("span", { className: "tl-name low" }, v.adj_name)), v.frames.adj ? strips.adj : null,
+      h("p", { className: "soft" }, "Klick wählt ein Stück, Ziehen einen Bereich. Schnitte lassen sich an ihrer Kante ziehen, mit Umschalt verschiebst du den Ton. Leertaste spielt ab, 1 bis 3 wählt den Ton, N und V springen zur nächsten und vorigen Stelle."));
+    room.classList.add("tlbox");
+    room.renew = now => { p = now; v = p.view; levels(); guesses(); undoAt(); mark(); clearTimeout(wait); attempt(load)(); if (!flow.hidden && !flow.paused) st.start(tl.at); else { st.stop(); look(); } };
+    studioKeys = { room, 1: () => acts[0], 2: () => acts[1], 3: () => acts[2], n: () => step(1), v: () => step(-1), z: () => undo, "+": () => zoom(.5), "-": () => zoom(2), ArrowLeft: () => { tl.at = Math.max(0, tl.at - (tl.b - tl.a) / 20); mark(); look(); }, ArrowRight: () => { tl.at = Math.min(v.dur, tl.at + (tl.b - tl.a) / 20); mark(); look(); } };
+    if (window.ResizeObserver) new ResizeObserver(() => tl && scale(ticks, tl.a, tl.b)).observe(ticks);
+    undoAt(); mark(); setTimeout(() => { attempt(load)(); look(); });
+    return room;
+  }
   const box = h("details", { className: "spot tlbox", open: tl.open || false }, h("summary", {}, "Zeitleiste: hineinzoomen, anhören, Bereiche ändern"),
     h("div", { className: "tl-bar" }, h("div", { className: "seg", role: "group", "aria-label": "Ausschnitt" }, btn("◀", () => view(tl.a - (tl.b - tl.a) * .7, tl.b - (tl.b - tl.a) * .7), "Früher"), btn("−", () => zoom(2), "Verkleinern"), btn("Ganzer Film", () => view(0, v.dur)),
       btn("+", () => zoom(.5), "Vergrößern"), btn("▶", () => view(tl.a + (tl.b - tl.a) * .7, tl.b + (tl.b - tl.a) * .7), "Später")), range, h("div", { className: "row" }, h("label", { className: "row" }, "Gehe zu", goto), btn("Los", jump, "Zu dieser Zeit springen"))),
@@ -1349,7 +1408,7 @@ let around = false;
 const takeAlong = () => h("label", { className: "row", title: "Ungemessene Stücke daneben rücken um dieselbe Zeit mit, bis zur nächsten gemessenen Stelle" }, h("input", { type: "checkbox", checked: around, onchange: e => { around = e.target.checked; } }), "Ungemessene Stücke daneben mitnehmen");
 let anc = null, ancNo = 0, ancUrl = null;
 const parseClock = s => s.trim().replace(",", ".").split(":").reduce((n, x) => n * 60 + Number(x), 0);
-const WHY = { now: "Wie jetzt", speech: "Gleicher Sprechrhythmus", picture: "Gleiches Bild", meaning: "Gleiche Bedeutung", own: "Eigene Einstellung" };
+const WHY = { now: "Wie jetzt", speech: "Gleicher Sprechrhythmus", picture: "Gleiches Bild", meaning: "Gleiche Bedeutung", near: "Wie ein Stück in der Nähe", own: "Eigene Einstellung" };
 async function openAnchor(p, t, end) {
   anc = { ...end ? { a: t, b: end } : await get("anchor_at", { t }), items: null, sel: 0 };
   if (rv) { rv.own = true; rv.tool = rv.run ? "spots" : "lines"; }
@@ -1357,12 +1416,12 @@ async function openAnchor(p, t, end) {
   $("anchor")?.scrollIntoView({ block: "start" });
   await findAnchor(p);
 }
-async function findAnchor(p) {
+async function findAnchor(p, far) {
   const no = ++ancNo;
   anc.items = null; fillAnchor(p);
-  const r = await get("anchor_find", { a: anc.a, b: anc.b });
+  const r = await get("anchor_find", { a: anc.a, b: anc.b, ...far ? { far: 1 } : {} });
   if (no !== ancNo || !anc) return;
-  anc.items = r.items; anc.sel = 0; anc.nowSrc = r.now_src;
+  anc.items = r.items; anc.sel = 0; anc.far = !!far; anc.nowSrc = r.now_src;
   fillAnchor(p);
 }
 function anchorBox(p) {
@@ -1425,6 +1484,7 @@ function fillAnchor(p) {
       h("div", { className: "field" }, h("ul", { className: "picks" }, ...anc.items.map((x, i) => h("li", {}, h("label", {}, h("input", { type: "radio", name: "anc", checked: i === anc.sel, onchange: () => pickIt(i) }),
         h("span", {}, h("strong", {}, i === 0 && anc.nowSrc === "en" ? `${p.view.adj_name} mit dem Versatz daneben` : WHY[x.why]), h("span", { className: "soft" }, " " + far(x.d))))))),
         anc.items.length === 1 ? h("p", { className: "soft" }, "Keine Vorschläge gefunden. Verschiebe den Ton mit den Knöpfen.") : null,
+        anc.far ? null : h("button", { type: "button", className: "quiet", title: "Bis zwei Minuten davor und danach", onclick: attempt(() => findAnchor(p, true)) }, "Weiter weg suchen"),
         h("div", { className: "row" }, ...[[-1, "1 s"], [-.1, "0,1 s"], [-.04, "1 Bild"]].map(([x, t]) => h("button", { type: "button", onclick: () => nudge(-x) }, `Ton ${t} früher`)),
           ...[[.04, "1 Bild"], [.1, "0,1 s"], [1, "1 s"]].map(([x, t]) => h("button", { type: "button", onclick: () => nudge(-x) }, `Ton ${t} später`)))),
       h("div", { className: "field" }, video, h("div", { className: "row" }, h("span", { className: "seg", role: "group", "aria-label": "Anhören" }, ...heard), note), h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: take }, "Diese Stelle nehmen"),
@@ -1460,7 +1520,7 @@ document.addEventListener("keydown", e => {
 let rv = null;
 function questions(p) {
   const v = p.view, now = [...v.checks.map(c => ({ key: "c" + c.id, a: c.a, b: c.b, t: (c.a + c.b) / 2, title: c.title, text: c.detail, check: c, w: 60 + Math.min(40, c.b - c.a) })),
-    ...v.spots.map(s => ({ key: "s" + s.t, a: s.t, b: s.t, t: s.t, title: s.why.replace(/\.$/, ""), w: s.w || 0, sure: s.sure, habit: s.habit, minor: !!s.minor }))];
+    ...v.spots.map(s => ({ key: "s" + s.t, a: s.t, b: s.t, t: s.t, title: s.why.replace(/\.$/, ""), w: s.w || 0, sure: s.sure, habit: s.habit, minor: !!s.minor, fix: s.fix }))];
   // Eine beantwortete Stelle fällt nach der Änderung oft nicht mehr auf. Sie bleibt trotzdem in der Liste, sonst ließe sich die Antwort nicht mehr ansehen
   const known = new Set(now.map(q => q.key)), kept = rv ? [...rv.said].filter(([k, x]) => !known.has(k) && x.kind !== "check").map(([key, x]) => ({ key, a: x.t, b: x.t, t: x.t, title: x.title })) : [];
   // Kurze und unsichere Stellen: Meist fehlt der Satz schon in der Synchronfassung, daran lässt sich nichts ändern. Gefragt wird nur auf Wunsch
@@ -1536,7 +1596,7 @@ document.addEventListener("keydown", e => {
   const box = document.querySelector(".ask");
   if (!box || !box.offsetParent || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("input, select, textarea, video, summary, dialog, .tour") || document.querySelector("dialog[open]")) return;
   if (e.key === " " && e.target.closest?.("button")) return;
-  const hit = { " ": () => box.querySelector(".hear button"), ArrowLeft: () => box.querySelector(".ask-back"), ArrowRight: () => box.querySelector(".ask-next"), s: () => box.querySelector(".ask-later") }[e.key]?.() || (/^[1-9]$/.test(e.key) ? box.querySelectorAll(".answer")[e.key - 1] : null);
+  const hit = { " ": () => box.querySelector(".asklisten button"), ArrowLeft: () => box.querySelector(".ask-back"), ArrowRight: () => box.querySelector(".ask-next"), s: () => box.querySelector(".ask-later") }[e.key]?.() || (/^[1-9]$/.test(e.key) ? box.querySelectorAll(".answer")[e.key - 1] : null);
   if (hit && !hit.disabled) { e.preventDefault(); hit.click(); }
 });
 // Freier Editor: Die Leertaste startet und hält an, wie in jedem Schnittprogramm
@@ -1544,6 +1604,12 @@ document.addEventListener("keydown", e => {
   const b = document.querySelector(".flow-go");
   if (e.key !== " " || !b || !b.offsetParent || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("input, select, textarea, button, video, summary, dialog, .tour") || document.querySelector("dialog[open]")) return;
   e.preventDefault(); b.click();
+});
+document.addEventListener("keydown", e => {
+  const k = studioKeys, back = (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === "z";
+  if (!k?.room.isConnected || !k.room.offsetParent || e.altKey || (e.metaKey || e.ctrlKey) && !back || e.key === "z" && !back || e.target.closest?.("input, select, textarea, video, dialog, .tour") || anc || document.querySelector("dialog[open]")) return;
+  const f = k[e.key]; if (!f || e.key === "room") return;
+  e.preventDefault(); const b = f(); if (b?.click && !b.disabled) b.click();
 });
 // Alle Stellen, an denen etwas geändert wurde, am Stück anhören
 function playAll(qs) {
@@ -1589,6 +1655,9 @@ function ask(p) {
     taken ? (["de", "en", "sil"].includes(x.was) ? answer(x.was === "sil" ? "Zurück zur Stille" : `Zurück zu ${named[x.was]}`, "Wie von DubSplice vorgeschlagen", async () => {
       p.view = await post("edit", { a: x.a, b: x.b, what: "src", src: x.was }); decide(p, q, "ok");
     }) : null) : answer("Passt so", "Nichts ändern", async () => decide(p, q, "ok"), x ? x.kind === "ok" : undefined),
+    q.fix && v.editable && !taken ? answer("Wiederholung weglassen", q.fix.still ? "Im Original spricht dort niemand" : `Dort läuft ${v.ref_name}`, async () => {
+      p.view = await post("edit", { a: q.fix.a, b: q.fix.b, what: "src", src: "en" }); decide(p, q, "en", { a: q.fix.a, b: q.fix.b, was: "de" });
+    }) : null,
     ...v.editable ? ["en", "de"].filter(k => taken ? x.kind === k : k !== at0).map(take) : [], elsewhere];
   // Mitten in der Stelle wechselt die Sprache: auf der Zeitleiste Abschnitt für Abschnitt wählen
   const part = rv.part === q.key;
@@ -1633,7 +1702,8 @@ function changesOf(p) {
       ...marks.map((t, i) => h("li", {}, `Lesezeichen bei ${clock(t, true)} `, sound("Anhören", t), " ", h("button", { type: "button", className: "quiet", onclick: () => { rv.own = true; tl = { a: Math.max(0, t - 20), b: Math.min(v.dur, t + 20), sel: null, at: t, open: true }; drawAttention(p, true); document.querySelector(".tlbox")?.scrollIntoView(); } }, "Zeigen"), " ",
         h("button", { type: "button", className: "quiet", onclick: () => { marks.splice(i, 1); keepRv(p); drawAttention(p, true); } }, "Entfernen")))));
 }
-function drawReview(p) {
+const freeWay = v => !conf.phone && localStorage.getItem("review") === "free" && !!v.can_lane && !rv.asked;
+function drawReview(p, kept) {
   lastReview = p;
   if (rv?.id !== p.id) {
     rv = { id: p.id, at: 0, said: new Map(), later: new Set(), marks: [], first: false, own: false };
@@ -1657,15 +1727,15 @@ function drawReview(p) {
   const marks = all.map((q, i) => ({ a: q.a, b: Math.max(q.b, q.a), title: q.title, said: decision(p, q), now: !rv.closed && i === Math.min(rv.at, all.length - 1), done: !!decision(p, q), on: () => { if (free) { const half = Math.min(30, v.dur / 2); Object.assign(tl, { at: q.t, a: Math.max(0, q.t - half), b: Math.min(v.dur, q.t + half), sel: null, open: true }); rv.at = i; return drawAttention(p, true); } rv.closed = false; rv.at = i; drawAttention(p, true); document.querySelector(".ask")?.scrollIntoView({ block: "nearest" }); } }));
   const answered = () => [...rv.said].filter(([k]) => { const q = all.find(x => x.key === k); return q && decision(p, q); }), later = [...document.querySelectorAll("#jobs li")].some(e => /^(Wartet|Waiting)/.test(e.querySelector("p:nth-of-type(2)")?.textContent || ""));
   // Zwei Wege: geführt von Stelle zu Stelle, oder frei auf der Zeitleiste. Der gewählte Weg gilt auch beim nächsten Film
-  const free = !conf.phone && localStorage.getItem("review") === "free" && !!v.can_lane && !rv.asked;
+  const free = freeWay(v);
   const pickWay = k => () => { localStorage.setItem("review", k); rv.asked = rv.run = null; if (player) player.pause(); drawAttention(p, true); };
   const ways = v.can_lane && !conf.phone ? h("div", { className: "ways" }, h("span", { className: "seg", role: "group", "aria-label": "Arbeitsweise" }, ...[["guided", "Schritt für Schritt"], ["free", "Freier Editor"]].map(([k, t]) => h("button", { type: "button", "aria-pressed": String(free === (k === "free")), onclick: pickWay(k) }, t))),
-    h("span", { className: "soft" }, free ? "Alles auf einer Zeitleiste: hineinzoomen, Bereiche ziehen, verschieben, Originalton wählen." : "DubSplice zeigt dir nacheinander die Stellen, die unsicher sind."), h("button", { type: "button", className: "quiet", onclick: phone }, "Am Handy weitermachen")) : null;
+    h("span", { className: "soft" }, free ? "Wie im Schnittprogramm: Stück anklicken, hören, ändern." : "DubSplice zeigt dir nacheinander die Stellen, die unsicher sind."), h("button", { type: "button", className: "quiet", onclick: phone }, "Am Handy weitermachen")) : null;
   if (free) tl && (tl.open = true);
   const own = free ? h("section", { className: "own", "aria-label": "Freier Editor" }) : h("details", { className: "own", open: rv.own }, h("summary", {}, "Selbst bearbeiten"),
     h("p", { className: "soft" }, "Zeitleiste, einzelne Sätze, Schnitte und Lautstärke. Für die meisten Filme brauchst du das nicht."));
   if (!free) own.addEventListener("toggle", () => { rv.own = own.open; });
-  if (v.can_lane && (free || !rv.part)) { const lane = timeline(p); if (free) lane.open = true; own.append(lane); }          // eine Zeitleiste genügt
+  if (v.can_lane && (free || !rv.part)) { own.append(kept || timeline(p, free)); }          // eine Zeitleiste genügt
   const tools = [["spots", rv.found ? "Zu korrigieren" : "Lücken", "flag", free && rv.spots.length > 0, () => [spotList(p)], rv.spots.filter(x => !closed(v, x)).length],
     ["open", "Offene Stellen", "tasks", all.length > 0, () => [openList(p, all, marks)], left],
     ["lines", "Sätze", "words", v.can_anchor || v.anchors.length > 0, () => { if (free && sl) sl.open = true; else if (free) sl = { open: true, at: 0, odd: false, text: false, data: null }; return [v.can_anchor || v.anchors.length ? anchorBox(p) : null, v.can_anchor ? sentences(p) : null]; }],
@@ -1680,7 +1750,7 @@ function drawReview(p) {
   }
   return h("div", { className: "panel" }, h("p", { className: "soft" }, p.name),
     h("h2", {}, !all.length ? "Alles eindeutig, bereit zum Schreiben" : left ? `Noch ${left === 1 ? "eine Stelle" : left + " Stellen"} zum Anhören` : "Alles angehört, bereit zum Schreiben"),
-    left ? h("p", {}, "Überall ist schon ein Vorschlag gewählt. Du kannst die Stellen kurz anhören oder den Film gleich schreiben.") : null,
+    left && !free ? h("p", {}, "Überall ist schon ein Vorschlag gewählt. Du kannst die Stellen kurz anhören oder den Film gleich schreiben.") : null, free ? ways : null, free ? own : null,
     ...cutLane(v.segs, v.dur, v.ref_name, v.adj_name, marks, null, v.frames.ref), coarse(v.coarse),
     v.songs?.length ? h("p", { className: "soft" }, `In beiden Fassungen gleich gesungen oder gesprochen, meist Lieder: ${v.songs.slice(0, 6).map(([a, b]) => `${clock(a)} bis ${clock(b)}`).join(", ")}${v.songs.length > 6 ? ` und ${v.songs.length - 6} weitere` : ""}. Dazu gibt es keine Fragen.`) : null,
     ...(v.picture || []).map(t => h("p", { className: "light gelb" }, t)),
@@ -1688,7 +1758,7 @@ function drawReview(p) {
     minorOf(v) ? h("p", { className: "soft minor" }, rv.minor ? `Darunter ${minorOf(v)} kurze oder unsichere Stellen. ` : `${minorOf(v) === 1 ? "Eine kurze oder unsichere Stelle ist" : minorOf(v) + " kurze oder unsichere Stellen sind"} nicht dabei. Meist sagt dort schon die Synchronfassung nichts. `,
       h("button", { type: "button", className: "quiet", onclick: () => { rv.minor = !rv.minor; rv.closed = false; rv.at = 0; const all = questions(p); rv.at = Math.max(0, all.findIndex(q => !decision(p, q))); drawAttention(p, true); } }, rv.minor ? "Ausblenden" : "Auch zeigen")) : null,
     left > 2 && !rv.closed && !free ? h("label", { className: "row" }, h("input", { type: "checkbox", checked: rv.first, onchange: e => { rv.first = e.target.checked; keepRv(p); rv.at = Math.max(0, upcoming(p, all, -1)); drawAttention(p, true); } }), "Wichtiges zuerst") : null,
-    ways, free ? own : ask(p), changesOf(p), chaptersOf(p),
+    free ? null : ways, free ? null : ask(p), changesOf(p), chaptersOf(p),
     h("div", { className: "row finish" }, h("button", { type: "button", className: "primary", onclick: attempt(() => send("accept", { said: answered(), ...rv.chapters !== undefined && rv.chapters !== chapterText(v) ? { chapters: rv.chapters } : {} })()) }, "Übernehmen und schreiben"),
       later ? h("button", { type: "button", title: "Der Stand bleibt gespeichert, der nächste Auftrag beginnt", onclick: attempt(async () => { if (player) player.pause(); await post("aside", { said: answered() }); await poll(); }) }, "Später weitermachen") : null,
       h("button", { type: "button", disabled: !v.undo, onclick: attempt(async () => { p.view = await post("undo"); drawAttention(p, true); }) }, "Letzte Änderung zurücknehmen"),
@@ -1765,6 +1835,12 @@ function quick(p) {
       v.segs.some(s => s.src === "en") ? h("button", { type: "button", onclick: go("edit", { what: "levels" }) }, `Lautstärke der ${v.ref_name}-Stücke angleichen`) : null));
 }
 let shown = null;
+// Freier Editor: alles um ihn herum neu zeichnen, ihn selbst nicht anfassen. Sonst hielte bei jeder Änderung das Bild an
+function besideRoom(p, room) {
+  const stub = h("i", {}), next = drawReview(p, stub), own = room.parentElement, other = stub.parentElement;
+  const swap = (keep, from, at) => { for (const n of [...keep.parentElement.childNodes]) if (n !== keep) n.remove(); const all = [...from.childNodes], i = all.indexOf(at); keep.before(...all.slice(0, i)); keep.after(...all.slice(i + 1)); };
+  swap(room, other, stub); swap(own, next, other);
+}
 function drawAttention(p, force) {
   if (!force && (p?.id || null) === shown) return;      // nicht neu zeichnen, während jemand auswählt
   if ((p?.id || null) !== shown) { for (const s of shotCache.values()) s.then(URL.revokeObjectURL, () => {}); shotCache.clear(); }
@@ -1773,7 +1849,9 @@ function drawAttention(p, force) {
   document.title = p ? "Bitte prüfen: DubSplice" : "DubSplice";
   const box = $("attention");
   if (!p) return box.replaceChildren();
-  if (p.kind === "review") { box.replaceChildren(drawReview(p)); if (anc) fillAnchor(p); }
+  const room = box.querySelector(".studio");
+  if (p.kind === "review" && force && room && rv?.id === p.id && freeWay(p.view)) { room.renew(p); besideRoom(p, room); if (anc) fillAnchor(p); }
+  else if (p.kind === "review") { box.replaceChildren(drawReview(p)); if (anc) fillAnchor(p); }
   else {
     const yes = v => attempt(async () => { await post("answer", { id: p.id, value: v }); await poll(); });
     box.replaceChildren(h("div", { className: "panel" }, h("h2", {}, "DubSplice braucht eine Entscheidung"),

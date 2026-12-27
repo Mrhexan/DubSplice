@@ -854,6 +854,10 @@ def build_segments(job, res, SR, log):
         n = CT.whole_words(segs, res["voices"][1])
         if n:
             log(f"{n} Schnitt(e) in eine Sprechpause verlegt, damit kein Wort doppelt oder halb zu hören ist.")
+        again = CT.no_repeat(segs, *res["voices"])
+        if again:
+            log(f"Doppelte Sätze vermieden: {len(again)} Stelle(n), an denen der Ton zurückspringt, laufen für {sum(b - a for a, b in again):.1f} s mit {RN(job)} – "
+                + ", ".join(ff.fmt_time(a, ms=False) for a, _ in again[:8]) + ". Dort spricht im Original niemand.")
     if not lost.get("traced") and not res.get("takes") and (not res.get("lost") or res["lost"].get("short")):
         segs = _last_look(res, segs, log)
     if not lost.get("traced"):

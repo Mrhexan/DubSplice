@@ -2060,8 +2060,9 @@ class Queue:
         for t in d["res"].get("chopped") or []:
             spots.append(dict(t=round(t, 1), why="Am Schnitt wird gerade gesprochen, ein Wort kann abgeschnitten sein.", w=25, minor=True, sure="Unsicher: Oft ist nichts zu hören."))
         heard = getattr(d.get("control"), "voices", None)
-        for first, again, said in CT.twice(segs, heard[1]) if heard else []:
-            spots.append(dict(t=round(again + min(1.0, said / 2), 1), why="Hier läuft derselbe Satz ein zweites Mal.", w=45 + 5 * min(6, said), sure=f"Schon zu hören bei {ff.fmt_time(first, ms=False)}. Nimm hier das Original oder such eine andere Stelle."))
+        for first, again, said, end in CT.twice(segs, heard[1]) if heard else []:
+            still = not (heard[0][int(again * CT.HZ):int(end * CT.HZ)] > 0.5).any()
+            spots.append(dict(fix=dict(a=round(again, 3), b=round(end, 3), still=still), t=round(again + min(1.0, said / 2), 1), why="Hier läuft derselbe Satz ein zweites Mal.", w=45 + 5 * min(6, said), sure=f"Schon zu hören bei {ff.fmt_time(first, ms=False)}. Nimm hier das Original oder such eine andere Stelle."))
         for x in d["res"].get("why") or []:
             if x["open"]:
                 spots.append(dict(t=x["a"], why=x["why"] + ".", w=35, sure=""))
@@ -2326,7 +2327,8 @@ class Queue:
         with self.review_lock:
             d, hold, a, b = self._anchor_data(q)
             now = self._offset_at(d["segs"], (a + b) / 2)
-            r = AN.suggest(*d["_src"], hold.voices, hold.sound, a, b, now, d["res"]["G_dur"], (d["job"].ref_lang, d["job"].adj_lang) if d.get("job") else None)
+            r = AN.suggest(*d["_src"], hold.voices, hold.sound, a, b, now, d["res"]["G_dur"], (d["job"].ref_lang, d["job"].adj_lang) if d.get("job") else None,
+                           AN.beside(d["segs"], (a + b) / 2, now), AN.FAR if q.get("far") else AN.REACH)
             src = next((s["src"] for s in d["segs"] if s["a"] <= (a + b) / 2 < s["b"]), "de")
             return dict(items=r, now_src=src)
 

@@ -14,6 +14,7 @@ import numpy as np
 from . import control as CT, ff, meaning as MN, track as TK, video as V
 
 REACH = 15.0            # s: so weit um den jetzigen Versatz wird gesucht
+FAR = 120.0             # s: „Weiter weg suchen“
 LONGEST = 60.0          # s: längste Stelle, die sich auf einmal zuordnen lässt
 MATCH = 0.80            # ab dieser Bildähnlichkeit ist es wahrscheinlich dieselbe Einstellung
 
@@ -116,7 +117,7 @@ def sentence(pE, t, dur):
     return max(0.0, float(on[i]) - 0.2), min(dur, float(on[j]) + 1 / HZ + 0.25)
 
 
-def rhythm(pE, pG, a, b, d, n=4):
+def rhythm(pE, pG, a, b, d, n=4, reach=REACH):
     """Versätze um d, bei denen in der anderen Fassung im selben Rhythmus gesprochen wird: [(Versatz, Güte)]"""
     HZ, side = CT.HZ, 0.6
     i = max(0, int((a - side) * HZ))
@@ -125,7 +126,7 @@ def rhythm(pE, pG, a, b, d, n=4):
         return []
     e = (w - w.mean()) / (np.linalg.norm(w - w.mean()) + 1e-6)
     out = []
-    for k in range(int((d - REACH) * HZ), int((d + REACH) * HZ) + 1):
+    for k in range(int((d - reach) * HZ), int((d + reach) * HZ) + 1):
         g = pG[max(0, i + k):max(0, i + k + len(w))]
         if i + k >= 0 and len(g) == len(w):
             g = g - g.mean()
@@ -139,7 +140,18 @@ def rhythm(pE, pG, a, b, d, n=4):
     return best
 
 
-def suggest(en, de, voices, sound, a, b, d, G_dur, langs=None):
+def beside(segs, t, d, reach=90.0, n=3):
+    """Versätze der Stücke um t, die nächsten zuerst: Oft gehört ein Satz noch zur Szene davor oder schon zu der danach"""
+    out = []
+    for s in sorted((s for s in segs if s["src"] == "de" and not (s.get("alt") or s.get("room"))), key=lambda s: max(s["a"] - t, t - s["b"], 0)):
+        if max(s["a"] - t, t - s["b"], 0) > reach or len(out) == n:
+            break
+        if all(abs(s["d"] - x) > 0.25 for x in [d, *out]):
+            out.append(s["d"])
+    return out
+
+
+def suggest(en, de, voices, sound, a, b, d, G_dur, langs=None, near=(), reach=REACH):
     """Vorschläge für a..b: [dict(d, why, score)]. en, de: Source oder None; d: jetziger Versatz. langs: (Sprache der Referenz, der anderen
     Fassung), dann wird auch verglichen, was gesagt wird."""
     out = [dict(d=d, why="now", score=None)]
@@ -148,18 +160,18 @@ def suggest(en, de, voices, sound, a, b, d, G_dur, langs=None):
         if a + x >= 0 and b + x <= G_dur and all(abs(x - o["d"]) > 0.08 for o in out):
             out.append(dict(d=round(x, 3), why=why, score=round(score, 2)))
     if voices is not None:
-        for o, c in rhythm(*voices, a, b, d):
+        for o, c in rhythm(*voices, a, b, d, 6 if reach > REACH else 4, reach):
             add(o, "speech", c)
     if en is not None and de is not None:
-        vE, vG = en.window(a - 1, b + 1), de.window(a + d - REACH - 1, b + d + REACH + 1)
+        vE, vG = en.window(a - 1, b + 1), de.window(a + d - reach - 1, b + d + reach + 1)
         if vE is not None and vG is not None:
-            for o, look, _ in candidates(vE, vG, a, b, d - REACH, d + REACH, 2):
+            for o, look, _ in candidates(vE, vG, a, b, d - reach, d + reach, 4):
                 if look >= MATCH:
                     o, _sure = refine(sound, a, b, o)
                     add(o, "picture", look)
     if langs and sound is not None:
         try:
-            for o, points, n in MN.find(*sound, TK.SR, a, b, d, *langs, reach=REACH, voices=voices, hz=CT.HZ)[:2]:
+            for o, points, n in MN.find(*sound, TK.SR, a, b, d, *langs, reach=min(reach, 40.0), voices=voices, hz=CT.HZ)[:2]:
                 if n >= 2:
                     same = next((x for x in out if x["why"] != "now" and abs(x["d"] - o) < 0.25), None)
                     if same:                                    # zwei unabhängige Hinweise auf dieselbe Stelle
@@ -170,6 +182,8 @@ def suggest(en, de, voices, sound, a, b, d, G_dur, langs=None):
             raise
         except Exception as e:      # noqa: BLE001 – die anderen Vorschläge gelten auch ohne
             ff.dbg(f"[Bedeutung] {e}")
+    for o in near:
+        add(o, "near", 0.0)
     return out
 
 
