@@ -85,11 +85,12 @@ def pace(path, q, say):
     fast = sorted(told, key=lambda x: -x[1])[:15]
     lines = [f"{ff.fmt_time(a, ms=False)}: {x:.0f} Zeichen je Sekunde" + (f", danach {y:.0f}" if q.get("fix") else "") + " – " + " / ".join(t.splitlines())[:70] for a, x, y, t in sorted(fast)]
     left = sum(y > most * 1.02 for _, _, y, _ in told)
+    longer = sum(x - y > 0.5 for _, x, y, _ in told)
     if not q.get("fix"):
         return dict(text=f"{len(told)} von {len(cues)} Zeilen wechseln zu schnell. Bei {len(told) - left} davon ist genug Platz, sie länger zu zeigen.", out=None, lines=lines)
     p = FT.fresh(stem + ".lesbar.srt")
     O.write_srt(new, p)
-    return dict(text=f"{len(told)} Zeilen stehen jetzt länger. {left} bleiben zu schnell, weil gleich die nächste kommt.", out=p, lines=lines)
+    return dict(text=f"{longer} Zeilen stehen jetzt länger. {left} bleiben zu schnell, weil gleich die nächste kommt.", out=p, lines=lines)
 
 
 # ---------------------------------------------------------------------------- Handy

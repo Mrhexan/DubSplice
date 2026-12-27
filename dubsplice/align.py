@@ -201,7 +201,7 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
             vE = vG = None
             CEu, CGu = CE, CG
             chunks = A.coarse_offsets(CE, CG, maxshift, T.part(0.5, 0.75), job.allow_reorder)
-    if job.tempo_auto:
+    if job.tempo_auto and not getattr(job, "_tempo_fixed", False):          # sonst hebt der Mittelwert über die Rücksprünge die Korrektur wieder auf
         drift, npairs = A.estimate_drift(chunks)
         ff.dbg(f"[Tempo] Drift aus Versatzkurve: {drift * 1e6:+.1f} ppm ({npairs} Paare)")
         # Die Kurve hat ein Raster von 10 ms: Bei kurzen Clips täuscht das eine Drift vor. Kleineres misst der Feinabgleich genauer
@@ -818,12 +818,37 @@ def _fine(job, ea, da, res, SR, layout, C, log, T, want_speech=False, want_subs=
                 den += t2 - t1
     if den > 300:
         slope = num / den
+    hidden = _hidden_tempo(pts)
+    if hidden:
+        ff.dbg(f"[Fein] Gleichmäßiger Anstieg zwischen Rücksprüngen: {hidden * 1e6:+.0f} ppm statt {slope * 1e6:+.0f} ppm")
+        slope = hidden
     res["slope"] = slope
     ff.dbg(f"[Fein] Restdrift {slope * 1e6:+.2f} ppm")
     for k_, v_ in store["en"].items():
         if k_[0] == "ld":
             ff.dbg(f"[Lautheit] {k_[1]} {k_[2]}: Englisch {v_} LUFS, Deutsch {store['de'].get(k_)} LUFS")
     res["loud"] = {k: (store["en"].get(k), store["de"].get(k)) for k in store["en"] if k[0] == "ld"}
+    return slope
+
+
+def _hidden_tempo(pts, least=150e-6):
+    """Tempofehler, den Rücksprünge verdecken: Der Versatz steigt überall gleich schnell an und springt alle paar Minuten zurück, im Mittel stimmt das Tempo.
+    Ohne Korrektur braucht es dafür über hundert winzige Schnitte. pts: [(Bereich, Zeit, Versatz)] -> Abweichung oder None. Verlangt wird eine einzige
+    Steigung, die viele Messpaare teilen und der keine andere nahekommt: Schnitte und Versatzsprünge streuen über alle Werte"""
+    P = []
+    for k in {x[0] for x in pts}:
+        q = sorted((x[1], x[2]) for x in pts if x[0] == k)
+        P += [((d2 - d1) / (t2 - t1), t2 - t1) for i, (t1, d1) in enumerate(q) for t2, d2 in q[i + 1:i + 4] if 20 <= t2 - t1 <= 150]
+    if len(P) < 30:
+        return None
+    s, dt = np.array(P).T
+    n = np.array([(np.abs(s - x) < 40e-6 + 2e-3 / dt).sum() for x in s])
+    top = s[int(n.argmax())]
+    on = np.abs(s - top) < 40e-6 + 2e-3 / dt
+    other = n[np.abs(s - top) > 300e-6]
+    slope = float(np.average(s[on], weights=dt[on]))
+    if abs(slope) < least or on.mean() < 0.3 or len(other) and other.max() > on.sum() / 4:
+        return None
     return slope
 
 

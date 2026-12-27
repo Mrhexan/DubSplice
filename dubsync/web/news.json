@@ -1,5 +1,17 @@
 [
  {
+  "time": 1798407297,
+  "de": [
+   "Viel weniger Schnitte bei Fassungen, deren Ton gleichmäßig wegläuft und immer wieder zurückspringt: DubSplice erkennt jetzt das falsche Tempo dahinter."
+  ],
+  "en": [
+   "Far fewer cuts for versions whose audio drifts away evenly and jumps back again and again: DubSplice now recognises the wrong speed behind it."
+  ],
+  "in": [
+   "cut"
+  ]
+ },
+ {
   "time": 1798403817,
   "de": [
    "Original ohne Stimme: Eingesetzte Stücke behalten Musik und Geräusche, die fremde Stimme verschwindet. Im freien Editor je Stück, unter „Ganze Spur“ für alle kurzen auf einmal.",

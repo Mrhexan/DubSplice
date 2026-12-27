@@ -200,6 +200,18 @@ class Kontrolle(Fall):
         got = AN.suggest(None, None, None, None, 28.0, 32.0, 0.0, 34.0, near=[5.0, -3.0])
         self.assertEqual([(x["d"], x["why"]) for x in got], [(0.0, "now"), (-3.0, "near")])          # bei +5 s gibt es keinen Ton mehr
 
+    def test_verdeckter_tempofehler(self):
+        """Der Versatz steigt gleichmäßig und springt zurück: Das ist ein falsches Tempo, keine Folge von hundert Schnitten"""
+        from dubsplice import align as AL
+        rng = np.random.default_rng(3)
+        t = np.sort(rng.uniform(0, 4800, 160))
+        saw = [(0, x, 0.64e-3 * (x % 230) + rng.normal(0, 0.8e-3)) for x in t]
+        self.assertAlmostEqual(AL._hidden_tempo(saw) * 1e6, 640, delta=25)
+        self.assertIsNone(AL._hidden_tempo([(0, x, rng.normal(0, 0.8e-3)) for x in t]))                       # Tempo stimmt
+        self.assertIsNone(AL._hidden_tempo([(0, x, np.floor(x / 37) * 7 % 5 * 0.02) for x in t]))              # nur Sprünge
+        self.assertIsNone(AL._hidden_tempo([(0, x, rng.uniform(-0.05, 0.05)) for x in t]))                     # Zufall
+        self.assertIsNone(AL._hidden_tempo(saw[:12]))
+
     def test_original_ohne_stimme(self):
         """Ohne Modell geprüft: Die Maske bestimmt, was verschwindet. Lage, Länge und Nähte müssen stimmen, und wo nichts gesprochen wird, bleibt der Ton gleich"""
         from unittest import mock

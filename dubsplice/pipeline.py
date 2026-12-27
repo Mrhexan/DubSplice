@@ -425,6 +425,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         if newr is not None:
             log(f"Leichte Tempoabweichung erkannt ({slope * 1e6:+.1f} ppm) – Analyse wird mit Faktor "
                 f"{float(newr):.7f} wiederholt.")
+            job._tempo_fixed = abs(slope) >= 150e-6
             res = _analyze(job, ea, da, log, T, forced_ratio=newr)
             res["tempo_name"] = f"individuell ({float(newr):.6f})"
             ff.prepare(job.de_path, da["rel"], de_pre(job, res["ratio"], da), SR, os.path.join(tmp, "tempo2.flac"))
