@@ -1,32 +1,39 @@
 {
-  "version": "3.3",
+  "version": "3.4",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2026-12-27",
-  "text": "Weniger doppelte Wörter an Schnitten, Zeitleiste mit Bildern beider Fassungen, weniger Fragen in der Kontrolle.",
+  "text": "Neuer freier Editor, Original ohne Stimme, über 50 Werkzeuge, weniger doppelte Sätze und unnötige Schnitte.",
   "builds": {
     "windows-amd64": {
-      "time": 1798391431,
-      "commit": "1ebb456",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.3-20261227-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "861ed84a5fe90f8f7c1fef02b57c3087b73024962765129edaf361d04366e237",
+      "time": 1798409771,
+      "commit": "c8c8e48",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.4-20261227-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "5e1f7866b6f59694a23506fcb96a856caa1dabf58e6a5987a4c11202135b1fe3",
       "mb": 115
     },
     "windows-arm64": {
-      "time": 1798391431,
-      "commit": "1ebb456",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.3-20261227-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "0a025dc45cbb47a19dbde0f6ce8e4b2cbb5b77c08d0e8b2ef130bde4885d55f9",
-      "mb": 77
+      "time": 1798409771,
+      "commit": "c8c8e48",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.4-20261227-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "78beff2ee8bbf25db2f792e0f664094befedf63906da4a83219d1b1afff11b12",
+      "mb": 78
     },
     "mac-arm64": {
-      "time": 1798391431,
-      "commit": "1ebb456",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.3-20261227-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "49130a46e483971acf658b933b13c8d9c7718ec7caf19e1afb52151f8e520553",
+      "time": 1798409771,
+      "commit": "c8c8e48",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.4-20261227-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "7ebc8bad47c2c4d0aa261782af342b1ec835b5026e3dee88363e5b9c4b86a439",
       "mb": 79
     }
   },
   "changes": {
+    "3.4": [
+      "Neu: freier Editor wie ein Schnittprogramm, mit Bild, gewähltem Stück und Zeitleiste auf einem Schirm. Eine Stelle lässt sich auch nur zum Teil ändern.",
+      "Neu: Original ohne Stimme. Eingesetzte Stücke behalten Musik und Geräusche.",
+      "Neu: über 50 Werkzeuge für einzelne Dateien, mit Suche, Favoriten und Abläufen.",
+      "Verbessert: weniger doppelte Sätze, viel weniger Schnitte bei Ton, der gleichmäßig wegläuft, mehr Vorschläge bei „Andere Stelle suchen“.",
+      "Behoben: dunkler Balken auf der Startseite und gestapelte Knöpfe in der Kontrolle."
+    ],
     "3.3": [
       "Verbessert: weniger doppelte und verschluckte Wörter an Schnitten, kein Echo an kurzen Aussetzern, mehr Synchronton in Lücken.",
       "Behoben: Liefen in einer Quelle Bild und Ton auseinander, landete an manchen Stellen der falsche Satz.",
