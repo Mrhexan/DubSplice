@@ -644,3 +644,7 @@ section.own { margin-top: 0; } .panel > .ways { margin-bottom: 0; }
 @media (min-width: 88rem) { .jobs:has(section.own) { margin-left: 1.5rem; margin-right: 1.5rem; } }
 .ask-top .quiet { min-width: 5.5rem; text-align: center; } .minor { margin: 0; }
 .flow { width: 100%; max-height: 60vh; background: #000; border-radius: 4px; }
+/* Zeitleiste: Bilder über und unter dem Ton, Menü mit der rechten Maustaste */
+.strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 3.6rem; background: #000; overflow: hidden; } .strip span { display: block; overflow: hidden; border-left: 1px solid #000; background: #1c1f22; } .strip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tl-menu { position: fixed; z-index: 50; min-width: 16rem; background: var(--sheet); color: var(--ink); border: 1px solid var(--edge); border-radius: 6px; padding: .4rem; box-shadow: 0 .5rem 1.6rem rgb(0 0 0 / .28); display: grid; } .tl-menu p { margin: 0; padding: .3rem .6rem .5rem; } .tl-menu hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: .3rem 0; }
+.tl-menu button { display: flex; align-items: center; gap: .6rem; border: 0; background: none; text-align: left; padding: .45rem .6rem; border-radius: 4px; min-height: 0; } .tl-menu button:not(:disabled):hover, .tl-menu button:focus-visible { background: var(--pick); } .tl-menu small { margin-left: auto; color: var(--soft); }

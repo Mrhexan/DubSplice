@@ -1,5 +1,20 @@
 [
  {
+  "time": 1798391018,
+  "de": [
+   "Zeitleiste: Bilder und Ton beider Fassungen liegen jetzt untereinander im selben Zeitmaß.",
+   "Rechte Maustaste auf ein Stück der Zeitleiste: Synchronton nehmen, Original nehmen, Stille, ab hier abspielen oder andere Stelle suchen."
+  ],
+  "en": [
+   "Timeline: pictures and audio of both versions are now stacked at the same time scale.",
+   "Right-click a piece on the timeline: use the dub, use the original, silence, play from here or look for another place."
+  ],
+  "in": [
+   "cut",
+   "cut"
+  ]
+ },
+ {
   "time": 1798390531,
   "de": [
    "Aufräumen: findet überholte Fassungen. Gibt es aus denselben Quellen einen besseren oder neueren Film, schlägt DubSplice die alten samt Projekt und Bericht für den Papierkorb vor."

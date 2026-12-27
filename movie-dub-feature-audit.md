@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (307) | 287 | 5 | 15 | – |
+| Teil M, als Nächstes (308) | 288 | 5 | 15 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -707,6 +707,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Im freien Editor an jeder Stelle fortlaufend abspielen, ohne Nachladen, beide Bilder genau gleich | Implementiert | clearsound.py play, webapp.py play, _beside, web/app.js streamer | Rückmeldung aus dem Forum vom 27.12.2026. Beide Bilder nebeneinander gibt es weiter als Ausschnitt von sechs Sekunden, sie springen jetzt an Schnitten mit. Mit einer zweiten Synchronfassung geht das Durchlaufen noch nicht | – |
 | Serienfolgen, die sich nur in Intro und Outro unterscheiden, ohne Rückfragen durchlaufen lassen | Nicht implementiert | – | Rückmeldung aus dem Forum vom 27.12.2026. Dafür fehlt noch ein echtes Beispiel | hoch |
 | Verschiedene Bildformate (4:3 und 16:9) von Anfang an nur am gemeinsamen Ausschnitt vergleichen | Teilweise | refine.py _learn_framing | Rückmeldung aus dem Forum vom 27.12.2026. Heute lernt DubSplice den Ausschnitt erst aus schon zugeordneten Bildern | hoch |
+| Zeitleiste: Bilder und Ton beider Fassungen untereinander, Rechtsklick auf ein Stück wählt Synchronton, Original oder Stille | Implementiert | web/app.js timeline reel, offer | Wunsch eines Dubbers vom 27.12.2026, wie im Editor von DubSync | – |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

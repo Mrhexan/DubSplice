@@ -4066,5 +4066,12 @@
 " mit der Note {} statt {}": " with grade {} instead of {}",
 "Aus denselben Quellen gibt es „{}“": "From the same sources there is “{}”",
 "Aus denselben Quellen gibt es „{}“ mit der Note {} statt {}": "From the same sources there is “{}” with grade {} instead of {}",
-"Aus denselben Quellen gibt es „{}“, neuer": "From the same sources there is “{}”, which is newer"
+"Aus denselben Quellen gibt es „{}“, neuer": "From the same sources there is “{}”, which is newer",
+"läuft hier": "playing here",
+"Dieses Stück": "This piece",
+"Nur Ton anhören": "Listen to audio only",
+"Zieh auf der Zeitleiste einen Bereich auf, oder klick mit der rechten Maustaste auf ein Stück.": "Drag out a range on the timeline, or right-click a piece.",
+"Wie nehme ich für ein Stück Deutsch statt Englisch?": "How do I use German instead of English for a piece?",
+"In der Kontrolle den „Freien Editor“ wählen und mit der rechten Maustaste auf das Stück klicken.": "In the review choose “Free editor” and right-click the piece.",
+"rechtsklick maustaste synchronton übernehmen original stille editor zeitleiste": "right click mouse button dub use original silence editor timeline"
 }
