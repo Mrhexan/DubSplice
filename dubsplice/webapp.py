@@ -2896,7 +2896,7 @@ def config():
     from . import rightclick as RC
     return dict(version=VERSION, rightclick=RC.state() if RC.possible() else None, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
-                hours=_hours(saved.get("hours")), marks=DO.limits(), links=_own_links(), limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), newcomers=bool(saved.get("newcomers")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
+                hours=_hours(saved.get("hours")), marks=DO.limits(), links=_own_links(), film_info_off=[k for k in saved.get("film_info_off") or [] if k in FILM_INFO], limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), newcomers=bool(saved.get("newcomers")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
                              audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history(), home=_home(), tell=ST.tell_rules(), mains=bool(saved.get("mains")), update_auto=bool(saved.get("update_auto")), update_new=bool(saved.get("update_new")), tidy_template=saved.get("tidy_template") or "", report_who=saved.get("report_who") or "")
 
 
@@ -3295,6 +3295,16 @@ def _own_links():
         return []
 
 
+FILM_INFO = ("facts", "data", "dubs", "cuts", "discs", "own")         # was bei einem Film stehen kann: Angaben und die Gruppen der Links
+
+
+def _film_info(q):
+    """Merken, was der Benutzer bei den Filmen nicht sehen will"""
+    off = [k for k in FILM_INFO if k in (q.get("off") if isinstance(q.get("off"), list) else [])]
+    _change(film_info_off=off)
+    return dict(off=off)
+
+
 def _links(q):
     """Eigene Links zu Filmseiten speichern"""
     try:
@@ -3651,6 +3661,7 @@ ROUTES = {
     ("POST", "with_ref"): lambda s, q: s.queue.with_ref(q),
     ("POST", "stand"): lambda s, q: s.queue.stand(q),
     ("POST", "aside"): lambda s, q: s.queue.aside(q.get("said")),
+    ("POST", "film_info"): lambda s, q: _film_info(q),
     ("POST", "links"): lambda s, q: _links(q),
     ("POST", "marks"): lambda s, q: _marks(q),
     ("POST", "refill"): lambda s, q: s.queue.refill(q),

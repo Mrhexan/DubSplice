@@ -312,111 +312,104 @@
   </section>
 
   <section class="program">
-    <section class="topic" aria-labelledby="pg-app"><h2 id="pg-app">Version und Hilfe</h2>
-      <div>
-        <div class="set"><div><h3>DubSplice</h3><p class="soft" id="version"></p></div>
-          <div><div class="row"><button type="button" id="update">Nach neuer Version suchen</button><button type="button" class="quiet" id="news">Was ist neu?</button></div><label class="switch"><input type="checkbox" id="update-auto"> Einmal in der Woche von selbst nachsehen</label></div></div>
-        <div class="set"><div><h3>Einrichtung</h3><p class="soft">Fünf kurze Schritte: Darstellung, Programmteile, Sprache und Ordner, Filmdaten, Beispiel. Was schon eingestellt ist, bleibt, bis du es änderst.</p></div>
-          <div><button type="button" id="wz-open">Einrichtung öffnen</button></div></div>
-        <div class="set"><div><h3>Selbsttest</h3><p class="soft">Rechnet einen künstlichen Film und prüft, ob alles richtig eingerichtet ist.</p></div>
-          <div><button type="button" id="selftest">Selbsttest</button></div></div>
-        <div class="set"><div><h3>Fehlerbericht</h3><p class="soft">Enthält das Protokoll und den Bericht des letzten Auftrags, aber keinen Benutzernamen, keine Ordner, keine Filmnamen und keine Schlüssel.</p></div>
-          <div class="row"><button type="button" id="bugreport">Fehlerbericht speichern</button><button type="button" id="report-open" hidden>Bericht senden</button></div></div>
-        <div class="set" id="wish-row" hidden><div><h3>Wünsche</h3><p class="soft">Fehlt dir etwas, oder ginge etwas einfacher? Dein Wunsch geht direkt an den Entwickler, ohne technische Angaben.</p></div>
-          <div><button type="button" id="wish-open">Wunsch einreichen</button></div></div>
-        <div id="st-busy" role="status" hidden><p id="st-text"></p><progress id="st-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
-        <div id="program-text" class="lines" role="status"></div>
-      </div>
-    </section>
-    <section class="topic" aria-labelledby="pg-look"><h2 id="pg-look">Darstellung</h2>
-      <div>
-        <div class="set"><div><h3>Hell oder dunkel</h3><p class="soft">Gilt nur in diesem Browser.</p></div>
-          <div><select id="theme" aria-label="Darstellung"><option value="">Wie das System</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></div></div>
-      </div>
-    </section>
-    <section class="topic" aria-labelledby="pg-home"><h2 id="pg-home">Ordner</h2>
+    <aside class="topics"><input type="search" id="set-find" placeholder="Einstellung suchen" aria-label="Einstellung suchen"><nav id="set-nav" aria-label="Bereiche"></nav></aside>
+    <div class="topicbody"><p id="set-none" class="soft" hidden>Dazu gibt es keine Einstellung.</p>
+    <section class="topic" id="set-general" aria-labelledby="pg-general"><header><h2 id="pg-general">Allgemein</h2><p class="soft">Ordner, Aussehen und Einrichtung</p></header>
       <div>
         <div class="set"><div><h3>Ordner für fertige Filme</h3><p class="soft">Steht bei jedem neuen Film schon als Ziel da. Leer: neben dem Film mit dem guten Bild.</p></div>
           <div><span class="with-button"><input type="text" id="home-out" spellcheck="false" aria-label="Ordner für fertige Filme"><button type="button" data-pick="home-out">Wählen</button></span></div></div>
+        <div class="set"><div><h3>Hell oder dunkel</h3><p class="soft">Gilt nur in diesem Browser.</p></div>
+          <div><select id="theme" aria-label="Darstellung"><option value="">Wie das System</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></div></div>
         <div class="set" id="rightclick-box" hidden><div><h3>Rechtsklick auf einen Film</h3><p class="soft">Im Finder und im Windows-Explorer erscheint „Mit DubSplice prüfen“. Der Dub Doctor hört sich den Film dann an. Unter Windows 11 steht es unter „Weitere Optionen anzeigen“.</p></div>
-          <div><label class="switch"><input type="checkbox" id="rightclick"> Einschalten</label></div></div>
+          <div><label class="switch only"><input type="checkbox" id="rightclick" aria-label="Rechtsklick auf einen Film"></label></div></div>
+        <div class="set"><div><h3>Einrichtung</h3><p class="soft">Fünf kurze Schritte: Darstellung, Programmteile, Sprache und Ordner, Filmdaten, Beispiel. Was schon eingestellt ist, bleibt, bis du es änderst.</p></div>
+          <div><button type="button" id="wz-open">Einrichtung öffnen</button></div></div>
       </div>
     </section>
-    <section class="topic" aria-labelledby="pg-calc"><h2 id="pg-calc">Rechenzeit</h2>
+    <section class="topic" id="set-films" aria-labelledby="pg-films"><header><h2 id="pg-films">Filmdaten</h2><p class="soft">Titel, Plakate und Links</p></header>
+      <div>
+        <div class="set" id="namebox"><div><h3>Filmdaten nachschlagen</h3><p class="soft">Findet den Film auch zu Kürzeln wie „Di89Wo.avi“ und schlägt einen sauberen Namen vor. Sagt vor dem Start, ob eine Fassung gekürzt ist und ob die Referenz den Originalton hat. Gefragt wird zuerst die Liste auf diesem Rechner, sonst Wikidata, Wikipedia und TMDB. Übertragen wird nur der Titel.</p></div>
+          <div><label class="switch only"><input type="checkbox" id="titles-auto" aria-label="Filmdaten nachschlagen"></label></div></div>
+        <div class="set"><div><h3>Filmplakate</h3><p class="soft">Zeigt unter „Fertig“ das Plakat von TMDB statt eines Standbilds. Dafür braucht es den kostenlosen TMDB-Schlüssel gleich darunter. Übertragen wird die IMDb-Nummer, das Bild bleibt danach auf diesem Rechner.</p></div>
+          <div><label class="switch only"><input type="checkbox" id="titles-poster" aria-label="Filmplakate"></label></div></div>
+        <div class="set"><div><h3>TMDB-Schlüssel</h3><p class="soft">Freiwillig. Macht die Namenssuche genauer und holt Filmplakate. So bekommst du ihn: kostenloses Konto bei TMDB anlegen, dann dort unter „Einstellungen“, „API“ einen Schlüssel für private Nutzung anfordern. Der Schlüssel bleibt auf diesem Rechner.</p><p><a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">Schlüsselseite von TMDB öffnen</a></p></div>
+          <div><label class="field">Schlüssel<input type="password" id="key-tmdb" autocomplete="off"></label><div class="row"><button type="button" id="save-tmdb" disabled>Speichern</button><button type="button" id="test-tmdb" hidden>Testen</button><button type="button" class="quiet" id="drop-tmdb" hidden>Eintrag löschen</button></div><p id="said-tmdb" class="soft" role="status"></p></div></div>
+        <div class="set"><div><h3>Filmliste von IMDb</h3><p class="soft">Lädt rund 760 MB, liest sie ein und frischt sie einmal im Monat auf. Danach findet DubSplice Titel ohne Internet, auch zu Kürzeln. IMDb erlaubt die Liste nur für private, nicht kommerzielle Nutzung.</p></div>
+          <div><label class="switch"><input type="checkbox" id="titles-imdb"> Laden und aktuell halten</label><p id="titles-text" class="soft" role="status"></p><progress id="titles-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress></div></div>
+        <div class="set"><div><h3>Was bei einem Film steht</h3><p class="soft">Gilt für alle fertigen Filme und die Auswahl unter „Neuer Film“.</p></div>
+          <div id="film-info"><label class="switch"><input type="checkbox" value="facts"> Genre, Regie, Darsteller und Inhalt</label><label class="switch"><input type="checkbox" value="data"> TMDB, IMDb und OFDb</label><label class="switch"><input type="checkbox" value="dubs"> Synchronkartei</label><label class="switch"><input type="checkbox" value="cuts"> Schnittberichte und DVDCompare</label><label class="switch"><input type="checkbox" value="discs"> Blu-ray.com und Videotapes</label><label class="switch"><input type="checkbox" value="own"> Eigene Links</label></div></div>
+        <div class="set"><div><h3>Eigene Links</h3><p class="soft">Stehen bei jedem erkannten Film neben TMDB, IMDb, OFDb, Synchronkartei, Schnittberichte und Videotapes. Setze in die Adresse einen Platzhalter: {titel}, {jahr} oder {imdb}.</p></div>
+          <div><ul id="links-own"></ul><button type="button" id="links-add">Link hinzufügen</button><p id="links-text" class="soft" role="status"></p></div></div>
+      </div>
+    </section>
+    <section class="topic" id="set-calc" aria-labelledby="pg-calc"><header><h2 id="pg-calc">Rechnen</h2><p class="soft">Wann und wie stark der Rechner arbeitet</p></header>
       <div>
         <div class="set" id="gentlebox"><div><h3>Andere Programme vorlassen</h3><p class="soft">Nur die halben Kerne und niedrige Priorität. Dauert länger, der Rechner bleibt flüssig.</p></div>
-          <div><label class="switch"><input type="checkbox" id="gentle"> Einschalten</label></div></div>
+          <div><label class="switch only"><input type="checkbox" id="gentle" aria-label="Andere Programme vorlassen"></label></div></div>
         <div class="set"><div><h3>Nur zu bestimmten Zeiten</h3><p class="soft">Neue Aufträge beginnen nur in dieser Zeit. Ein laufender rechnet zu Ende.</p></div>
           <div><div class="row hours"><label><input type="checkbox" id="hours"> Zwischen</label> <input type="number" id="hours-from" min="0" max="23" value="23" aria-label="von (Stunde)"> und <input type="number" id="hours-to" min="0" max="23" value="7" aria-label="bis (Stunde)"> Uhr</div><p id="hours-text" class="soft" role="status"></p></div></div>
         <div class="set"><div><h3>Nur am Strom rechnen</h3><p class="soft">Läuft der Rechner auf Akku, hält DubSplice an und macht von selbst weiter, sobald er wieder am Strom hängt.</p></div>
-          <div><label class="switch"><input type="checkbox" id="mains"> Einschalten</label></div></div>
+          <div><label class="switch only"><input type="checkbox" id="mains" aria-label="Nur am Strom rechnen"></label></div></div>
         <div class="set"><div><h3>Höchstdauer je Auftrag</h3><p class="soft">Rechnet einer länger, hält DubSplice ihn an. 0 heißt: keine Grenze.</p></div>
           <div><label class="row"><input type="number" id="limit" min="0" max="48" step="0.5" value="0" aria-label="Höchstdauer in Stunden"> Stunden</label></div></div>
         <div class="set" id="cudabox" hidden><div><h3>NVIDIA-Grafikkarte nutzen</h3><p class="soft">Die Spracherkennung läuft damit um ein Vielfaches schneller. Geladen werden Bibliotheken von NVIDIA, es gilt deren Lizenz. Danach belegen sie rund 2 GB im Ordner von DubSplice.</p></div>
           <div><div class="row"><button type="button" id="cu-get">NVIDIA-Unterstützung laden</button><button type="button" id="cu-stop" hidden>Abbrechen</button></div><span id="cu-text" class="soft" role="status"></span><progress id="cu-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress></div></div>
+        <div class="set" id="cachebox"><div><h3>Gespeicherte Messungen</h3><p class="soft">DubSplice hebt Messwerte bereits gelesener Filme auf, damit ein zweiter Lauf schneller geht. Kein Ton, kein Bild, keine Namen. Das Älteste wird von selbst gelöscht.</p></div>
+          <div><div class="row"><span id="cache-size"></span><button type="button" id="cache-clear">Messungen löschen</button></div></div></div>
       </div>
     </section>
-    <section class="topic" aria-labelledby="pg-tell"><h2 id="pg-tell">Bescheid geben</h2>
+    <section class="topic" id="set-tell" aria-labelledby="pg-tell"><header><h2 id="pg-tell">Meldungen</h2><p class="soft">Was du erfährst, und wo</p></header>
       <div>
         <div class="set" id="notifybox"><div><h3>Im Browser</h3><p class="soft">Meldet, wenn ein Film fertig ist, ein Fehler auftritt oder eine Entscheidung wartet.</p></div>
-          <div><label class="switch"><input type="checkbox" id="notify"> Einschalten</label><p id="notify-text" class="soft" role="status"></p></div></div>
+          <div><label class="switch only"><input type="checkbox" id="notify" aria-label="Im Browser"></label><p id="notify-text" class="soft" role="status"></p></div></div>
         <div class="set" id="phonebox"><div><h3>Handy (ntfy)</h3><p class="soft">Schickt eine Meldung, wenn ein Film fertig ist oder eine Entscheidung wartet. Installiere dafür die App ntfy und wähle ein eigenes Thema. Wer das Thema kennt, kann mitlesen, auch Filmnamen: Nimm einen Namen, den niemand errät.</p></div>
           <div><label class="field">Adresse des Themas<input type="text" id="nt-url" spellcheck="false" placeholder="https://ntfy.sh/dein-thema"></label><label class="field">Zugangsschlüssel (nur bei geschützten Themen)<input type="password" id="nt-token" autocomplete="off"></label><div class="row"><button type="button" id="nt-save">Testmeldung senden und speichern</button><button type="button" class="quiet" id="nt-drop" hidden>Eintrag löschen</button></div><span id="nt-text" role="status"></span></div></div>
         <div class="set" id="tellbox"><div><h3>Wofür und wann</h3><p class="soft">Gilt für Handy und eigene Adresse. Was in der Ruhezeit anfällt, kommt danach gesammelt.</p></div>
           <div class="ticklist"><label class="switch"><input type="checkbox" id="tell-done"> Ein Film ist fertig</label><label class="switch"><input type="checkbox" id="tell-error"> Ein Auftrag ist fehlgeschlagen</label><label class="switch"><input type="checkbox" id="tell-waiting"> Eine Entscheidung wartet</label>
             <label class="switch"><input type="checkbox" id="tell-progress"> Zwischenstand bei langen Aufträgen</label><div class="row hours"><label><input type="checkbox" id="tell-quiet"> Ruhe zwischen</label> <input type="number" id="tell-from" min="0" max="23" value="22" aria-label="Ruhe von (Stunde)"> und <input type="number" id="tell-to" min="0" max="23" value="7" aria-label="Ruhe bis (Stunde)"> Uhr</div><p id="tell-text" class="error" role="alert"></p></div></div>
-        <div class="set" id="hookbox"><div><h3>Eigene Adresse (Webhook)</h3><p class="soft">Für eigene Automatisierungen. Die Adresse bekommt Dateiname, Ampel und Dauer als JSON.</p></div>
-          <div><label class="field">Adresse<input type="text" id="wh-url" spellcheck="false" placeholder="http://192.168.1.10:8123/api/webhook/film"></label><label class="field">Zugangsschlüssel (falls nötig)<input type="password" id="wh-token" autocomplete="off"></label><div class="row"><button type="button" id="wh-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="wh-drop" hidden>Eintrag löschen</button></div><span id="wh-text" role="status"></span></div></div>
       </div>
     </section>
-    <section class="topic" aria-labelledby="pg-media"><h2 id="pg-media">Medienserver</h2>
+    <section class="topic" id="set-check" aria-labelledby="pg-check"><header><h2 id="pg-check">Qualität</h2><p class="soft">Fertige und neue Filme überwachen</p></header>
       <div>
-        <div class="set" id="serverbox"><div><h3>Mediathek neu einlesen</h3><p class="soft">Nach jedem fertigen Film liest der Server seine Mediathek neu ein, der Film erscheint dort von selbst. Der Schlüssel bleibt auf diesem Rechner.</p></div>
-          <div><label class="field">Server <select id="sv-kind"><option value="jellyfin">Jellyfin</option><option value="emby">Emby</option><option value="plex">Plex</option></select></label><label class="field">Adresse<input type="text" id="sv-url" spellcheck="false" placeholder="http://192.168.1.10:8096"></label><label class="field">Schlüssel (API-Key)<input type="password" id="sv-token" autocomplete="off"></label><div class="row"><button type="button" id="sv-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="sv-drop" hidden>Eintrag löschen</button></div><span id="sv-text" role="status"></span></div></div>
-      </div>
-    </section>
-    <section class="topic" aria-labelledby="pg-check"><h2 id="pg-check">Qualität überwachen</h2>
-      <div>
+        <div class="set"><div><h3>Neue Filme der Sammlung anhören</h3><p class="soft">Alle sechs Stunden in den Ordnern der Sammlung nachsehen, wenn sonst nichts läuft. Ist bei einem neuen Film auch die beste Tonspur schwach, steht er danach unter „Sammlung“. An den Filmen ändert sich nichts.</p></div>
+          <div><label class="switch only"><input type="checkbox" id="newcomers" aria-label="Neue Filme der Sammlung anhören"></label></div></div>
+        <div class="set"><div><h3>Dateischäden früh bemerken</h3><p class="soft">Einmal am Tag drei fertige Filme prüfen, wenn sonst nichts läuft.</p></div>
+          <div><label class="switch only"><input type="checkbox" id="spot" aria-label="Dateischäden früh bemerken"></label></div></div>
         <div class="set" id="proofbox"><div><h3>Prüfsatz</h3><p class="soft">Schwierige Filme, die DubSplice nach jeder Änderung am Programm nachrechnet, nachts oder in deiner Rechenzeit. Wird einer schlechter, erfährst du es hier. An den Filmen ändert sich nichts. Aufnehmen lässt sich ein Film unter „Fertig“.</p></div>
           <div><ul id="proof-list" class="notes"></ul><div class="row"><button type="button" id="proof-go">Jetzt nachrechnen</button><button type="button" id="proof-stop" hidden>Abbrechen</button><span id="proof-text" role="status"></span></div><progress id="proof-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress></div></div>
-        <div class="set"><div><h3>Dateischäden früh bemerken</h3><p class="soft">Einmal am Tag drei fertige Filme prüfen, wenn sonst nichts läuft.</p></div>
-          <div><label class="switch"><input type="checkbox" id="spot"> Einschalten</label></div></div>
-        <div class="set"><div><h3>Neue Filme der Sammlung anhören</h3><p class="soft">Alle sechs Stunden in den Ordnern der Sammlung nachsehen, wenn sonst nichts läuft. Ist bei einem neuen Film auch die beste Tonspur schwach, steht er danach unter „Sammlung“. An den Filmen ändert sich nichts.</p></div>
-          <div><label class="switch"><input type="checkbox" id="newcomers"> Einschalten</label></div></div>
         <div class="set" id="markbox"><div><h3>Noten des Dub Doctors</h3><p class="soft">Üblich sind 78 und 60. Die Punkte selbst ändern sich nicht.</p></div>
           <div><div class="row"><label class="row">Gut ab <input type="number" id="mark-good" min="2" max="99"></label><label class="row">Schwach unter <input type="number" id="mark-weak" min="1" max="98"></label></div></div></div>
       </div>
     </section>
-    <section class="topic" aria-labelledby="pg-names"><h2 id="pg-names">Filmtitel</h2>
+    <section class="topic" id="set-links" aria-labelledby="pg-links"><header><h2 id="pg-links">Verbindungen</h2><p class="soft">Medienserver, Übersetzung und eigene Automatisierung</p></header>
       <div>
-        <div class="set" id="namebox"><div><h3>Filmdaten nachschlagen</h3><p class="soft">Findet den Film auch zu Kürzeln wie „Di89Wo.avi“ und schlägt einen sauberen Namen vor. Sagt vor dem Start, ob eine Fassung gekürzt ist und ob die Referenz den Originalton hat. Gefragt wird zuerst die Liste auf diesem Rechner, sonst Wikidata, Wikipedia und TMDB. Übertragen wird nur der Titel.</p></div>
-          <div><label class="switch"><input type="checkbox" id="titles-auto"> Einschalten</label></div></div>
-        <div class="set"><div><h3>Filmplakate</h3><p class="soft">Zeigt unter „Fertig“ das Plakat von TMDB statt eines Standbilds. Dafür braucht es den kostenlosen TMDB-Schlüssel weiter unten. Übertragen wird die IMDb-Nummer, das Bild bleibt danach auf diesem Rechner.</p></div>
-          <div><label class="switch"><input type="checkbox" id="titles-poster"> Einschalten</label></div></div>
-        <div class="set"><div><h3>Filmliste von IMDb</h3><p class="soft">Lädt rund 760 MB, liest sie ein und frischt sie einmal im Monat auf. Danach findet DubSplice Titel ohne Internet, auch zu Kürzeln. IMDb erlaubt die Liste nur für private, nicht kommerzielle Nutzung.</p></div>
-          <div><label class="switch"><input type="checkbox" id="titles-imdb"> Laden und aktuell halten</label><p id="titles-text" class="soft" role="status"></p><progress id="titles-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress></div></div>
-        <div class="set"><div><h3>Eigene Links</h3><p class="soft">Stehen bei jedem erkannten Film neben TMDB, IMDb, OFDb, Synchronkartei, Schnittberichte und Videotapes. Setze in die Adresse einen Platzhalter: {titel}, {jahr} oder {imdb}.</p></div>
-          <div><ul id="links-own"></ul><button type="button" id="links-add">Link hinzufügen</button><p id="links-text" class="soft" role="status"></p></div></div>
-      </div>
-    </section>
-    <section class="topic" aria-labelledby="pg-keys"><h2 id="pg-keys">Zugänge</h2>
-      <div>
+        <div class="set" id="serverbox"><div><h3>Medienserver</h3><p class="soft">Nach jedem fertigen Film liest der Server seine Mediathek neu ein, der Film erscheint dort von selbst. Der Schlüssel bleibt auf diesem Rechner.</p></div>
+          <div><label class="field">Server <select id="sv-kind"><option value="jellyfin">Jellyfin</option><option value="emby">Emby</option><option value="plex">Plex</option></select></label><label class="field">Adresse<input type="text" id="sv-url" spellcheck="false" placeholder="http://192.168.1.10:8096"></label><label class="field">Schlüssel (API-Key)<input type="password" id="sv-token" autocomplete="off"></label><div class="row"><button type="button" id="sv-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="sv-drop" hidden>Eintrag löschen</button></div><span id="sv-text" role="status"></span></div></div>
         <div class="set" id="keybox"><div><h3>DeepL</h3><p class="soft">Freiwillig. Übersetzt automatische Untertitel besser. Der Schlüssel bleibt auf diesem Rechner.</p></div>
-          <div><span class="with-button"><input type="password" id="key-deepl" autocomplete="off" aria-label="Schlüssel für DeepL"><button type="button" id="save-deepl">Speichern</button><button type="button" id="test-deepl" hidden>Testen</button></span><p id="said-deepl" class="soft" role="status"></p></div></div>
-        <div class="set"><div><h3>TMDB</h3><p class="soft">Freiwillig. Macht die Namenssuche genauer und holt Filmplakate. So bekommst du ihn: kostenloses Konto bei TMDB anlegen, dann dort unter „Einstellungen“, „API“ einen Schlüssel für private Nutzung anfordern. Der Schlüssel bleibt auf diesem Rechner.</p><p><a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">Schlüsselseite von TMDB öffnen</a></p></div>
-          <div><span class="with-button"><input type="password" id="key-tmdb" autocomplete="off" aria-label="Schlüssel für TMDB"><button type="button" id="save-tmdb">Speichern</button><button type="button" id="test-tmdb" hidden>Testen</button></span><p id="said-tmdb" class="soft" role="status"></p></div></div>
-        <div class="set"><div><h3>Berichte senden</h3><p class="soft">Für Testende. Mit dem Zugangscode, den du vom Entwickler bekommen hast, schickst du Fehlerberichte direkt aus dem Programm. Vorher siehst du immer, was verschickt wird.</p></div>
-          <div><span class="with-button"><input type="password" id="key-report" autocomplete="off" aria-label="Zugangscode für Berichte"><button type="button" id="save-report">Speichern</button><button type="button" id="test-report" hidden>Testen</button></span><p id="said-report" class="soft" role="status"></p></div></div>
+          <div><label class="field">Schlüssel<input type="password" id="key-deepl" autocomplete="off"></label><div class="row"><button type="button" id="save-deepl" disabled>Speichern</button><button type="button" id="test-deepl" hidden>Testen</button><button type="button" class="quiet" id="drop-deepl" hidden>Eintrag löschen</button></div><p id="said-deepl" class="soft" role="status"></p></div></div>
+        <div class="set" id="hookbox"><div><h3>Eigene Adresse (Webhook)</h3><p class="soft">Für eigene Automatisierungen. Die Adresse bekommt Dateiname, Ampel und Dauer als JSON.</p></div>
+          <div><label class="field">Adresse<input type="text" id="wh-url" spellcheck="false" placeholder="http://192.168.1.10:8123/api/webhook/film"></label><label class="field">Zugangsschlüssel (falls nötig)<input type="password" id="wh-token" autocomplete="off"></label><div class="row"><button type="button" id="wh-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="wh-drop" hidden>Eintrag löschen</button></div><span id="wh-text" role="status"></span></div></div>
       </div>
     </section>
-    <section class="topic" aria-labelledby="pg-disk"><h2 id="pg-disk">Speicher und Beenden</h2>
+    <section class="topic" id="set-app" aria-labelledby="pg-app"><header><h2 id="pg-app">Programm und Hilfe</h2><p class="soft">Version, Berichte und Beenden</p></header>
       <div>
-        <div class="set" id="cachebox"><div><h3>Gespeicherte Messungen</h3><p class="soft">DubSplice hebt Messwerte bereits gelesener Filme auf, damit ein zweiter Lauf schneller geht. Kein Ton, kein Bild, keine Namen. Das Älteste wird von selbst gelöscht.</p></div>
-          <div><div class="row"><span id="cache-size"></span><button type="button" id="cache-clear">Messungen löschen</button></div></div></div>
+        <div class="set"><div><h3>DubSplice</h3><p class="soft" id="version"></p></div>
+          <div><div class="row"><button type="button" id="update">Nach neuer Version suchen</button><button type="button" class="quiet" id="news">Was ist neu?</button></div><label class="switch"><input type="checkbox" id="update-auto"> Einmal in der Woche von selbst nachsehen</label></div></div>
+        <div class="set"><div><h3>Selbsttest</h3><p class="soft">Rechnet einen künstlichen Film und prüft, ob alles richtig eingerichtet ist.</p></div>
+          <div><button type="button" id="selftest">Selbsttest</button></div></div>
+        <div class="set"><div><h3>Fehlerbericht</h3><p class="soft">Enthält das Protokoll und den Bericht des letzten Auftrags, aber keinen Benutzernamen, keine Ordner, keine Filmnamen und keine Schlüssel.</p></div>
+          <div class="row"><button type="button" id="bugreport">Fehlerbericht speichern</button><button type="button" id="report-open" hidden>Bericht senden</button></div></div>
+        <div class="set"><div><h3>Zugangscode für Testende</h3><p class="soft">Für Testende. Mit dem Zugangscode, den du vom Entwickler bekommen hast, schickst du Fehlerberichte direkt aus dem Programm. Vorher siehst du immer, was verschickt wird.</p></div>
+          <div><label class="field">Zugangscode<input type="password" id="key-report" autocomplete="off"></label><div class="row"><button type="button" id="save-report" disabled>Speichern</button><button type="button" id="test-report" hidden>Testen</button><button type="button" class="quiet" id="drop-report" hidden>Eintrag löschen</button></div><p id="said-report" class="soft" role="status"></p></div></div>
+        <div class="set" id="wish-row" hidden><div><h3>Wünsche</h3><p class="soft">Fehlt dir etwas, oder ginge etwas einfacher? Dein Wunsch geht direkt an den Entwickler, ohne technische Angaben.</p></div>
+          <div><button type="button" id="wish-open">Wunsch einreichen</button></div></div>
         <div class="set"><div><h3>DubSplice beenden</h3><p class="soft">Ein laufender Auftrag wird abgebrochen, vorher fragt DubSplice nach.</p></div>
           <div><button id="quit" type="button">DubSplice beenden</button></div></div>
+        <div id="st-busy" role="status" hidden><p id="st-text"></p><progress id="st-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
+        <div id="program-text" class="lines" role="status"></div>
       </div>
     </section>
+    </div>
   </section>
 
   <section class="versus">

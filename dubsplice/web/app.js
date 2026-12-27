@@ -633,7 +633,7 @@ $("names-read").addEventListener("click", async () => {
   const b = $("names-read"); b.disabled = true; $("names-bar").hidden = false; $("names-hits").replaceChildren(); $("names-pick").hidden = true;
   try {
     const r = await side("name_read", { en_path: pick.en.path, de_path: pick.de?.path }, $("names-bar"), $("names-text")), names = r.people.slice(0, 5).join(", ");
-    $("names-text").textContent = r.hits.length ? "Gefunden über die Namen im Film." : !names ? "Im Film war kein Name zu lesen." : r.key ? `Zu keinem Film passt genug davon. Gelesen: ${names}` : `Gelesen: ${names}. Mit einem TMDB-Schlüssel (Einstellungen, Zugänge) sucht DubSplice den Film dazu.`;
+    $("names-text").textContent = r.hits.length ? "Gefunden über die Namen im Film." : !names ? "Im Film war kein Name zu lesen." : r.key ? `Zu keinem Film passt genug davon. Gelesen: ${names}` : `Gelesen: ${names}. Mit einem TMDB-Schlüssel (Einstellungen, Filmdaten) sucht DubSplice den Film dazu.`;
     $("names-hits").replaceChildren(...r.hits.map((c, i) => row("", c.label, c.why, () => pickTitle(i, c))));
   } catch (e) { $("names-text").textContent = e.message; }
   b.disabled = false; $("names-bar").hidden = true;
@@ -1990,6 +1990,27 @@ async function versusRun(work) {
 addEventListener("resize", () => drawRuler(Math.max(pick.en?.duration || 0, pick.de?.duration || 0)));
 
 // ---------------------------------------------------------------- Ansichten und Reiter
+// Einstellungen: links die Bereiche, rechts der gewählte. Die Suche zeigt Treffer aus allen
+const topicList = [...document.querySelectorAll(".topic")], topicButton = new Map();
+let topicNow = topicList.find(t => t.id === localStorage.getItem("topic")) || topicList[0];
+function pickTopic(t) {
+  topicNow = t; localStorage.setItem("topic", t.id); $("set-find").value = ""; $("set-none").hidden = true;
+  for (const x of topicList) { x.hidden = x !== t; topicButton.get(x).toggleAttribute("aria-current", x === t); }
+  for (const x of document.querySelectorAll(".set.nomatch")) x.classList.remove("nomatch");
+}
+const reveal = e => { const t = e?.closest(".topic"); if (t) pickTopic(t); };
+for (const t of topicList) { const b = h("button", { type: "button", onclick: () => { pickTopic(t); if (scrollY > 200) scrollTo({ top: 0 }); } }, t.querySelector("h2").textContent); topicButton.set(t, b); $("set-nav").append(b); }
+$("set-find").addEventListener("input", () => {
+  const words = $("set-find").value.toLowerCase().split(/\s+/).filter(Boolean); let n = 0;
+  if (!words.length) return pickTopic(topicNow);
+  for (const t of topicList) {
+    let some = 0; const name = t.querySelector("h2").textContent.toLowerCase();
+    for (const s of t.querySelectorAll(".set")) { const hit = !s.hidden && words.every(w => (name + " " + s.textContent.toLowerCase()).includes(w)); s.classList.toggle("nomatch", !hit); some += hit; }
+    t.hidden = !some; n += some; topicButton.get(t).toggleAttribute("aria-current", false);
+  }
+  $("set-none").hidden = !!n;
+});
+pickTopic(topicNow);
 const MODES = ["adapt", "jobs", "compare", "collection", "program"];
 function openMode(m) {
   document.body.dataset.mode = m;
@@ -2002,20 +2023,20 @@ function openMode(m) {
 }
 for (const m of MODES) $("mode-" + m).addEventListener("click", () => openMode(m));
 // Wo eine Nebenarbeit angezeigt wird: Ein Klick oben führt dorthin, auch nach dem Neuladen der Seite
-const SIDE_AT = { "Neue Filme": ["collection", "stock"], "Titel lesen": ["adapt", "name-open"], "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "update"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "stock"], "Sammlung": ["collection"], "Filme zuordnen": ["collection"],
+const SIDE_AT = { "Neue Filme": ["collection", "stock"], "Titel lesen": ["adapt", "name-open"], "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "cudabox"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "stock"], "Sammlung": ["collection"], "Filme zuordnen": ["collection"],
   "Namen vorschlagen": ["collection"], "Vergleich": ["compare", "vs-go"], "Dub Doctor": ["compare", "dr-go"], "Bewertung": ["compare", "rt-go"], "Datei prüfen": ["compare", "fi-go"], "Untertitel": ["compare", "su-go"] };
 let sideNow = null;
 $("live").addEventListener("click", () => {
   const [mode, id] = sideNow ? SIDE_AT[sideNow] || [] : ["jobs"];
   if (!mode) return;
   openMode(mode);
-  if (id) $(id).scrollIntoView({ block: "center" });
+  if (id) { reveal($(id)); $(id).scrollIntoView({ block: "center" }); }
 });
 // Läuft noch etwas vom letzten Besuch? Dann Fortschritt und Ergebnis wieder dort zeigen, wo es begonnen wurde
 async function sideResume() {
   const s = await get("side").catch(() => ({}));
   if (!s.running) return;
-  if (s.what === "Filmtitel") { openMode("program"); $("titles-imdb").scrollIntoView({ block: "center" }); await titlesFollow(); }
+  if (s.what === "Filmtitel") { openMode("program"); reveal($("titles-imdb")); $("titles-imdb").scrollIntoView({ block: "center" }); await titlesFollow(); }
   else if (s.what === "Filmbestand") openMode("collection");
   else if (s.what === "Vergleich") { openMode("compare"); $("vs-go").closest(".card").scrollIntoView(); await versusRun(() => follow($("vs-bar"), $("vs-text"))); }
   else if (s.what === "Dub Doctor") { openMode("compare"); await doctor(null); }
@@ -2031,11 +2052,18 @@ $("past-adopt").addEventListener("click", () => browse("dir", "Ordner mit fertig
   await drawPast();
 }));
 // Links zur Seite des Films bei TMDB und IMDb, soweit bekannt, und zur Suche bei OFDb und Schnittberichte. where: { id } aus dem Verlauf oder { path } aus dem Bestand
+// Was der Benutzer bei den Filmen ausgeblendet hat
+const LINKS = ["data", "dubs", "cuts", "discs", "own"], hides = k => (conf.film_info_off || []).includes(k);
+function drawFilmInfo() { for (const b of document.querySelectorAll("#film-info input")) b.checked = !hides(b.value); }
+$("film-info").addEventListener("change", attempt(async () => {
+  try { conf.film_info_off = (await post("film_info", { off: [...document.querySelectorAll("#film-info input:not(:checked)")].map(b => b.value) })).off; } finally { drawFilmInfo(); }
+}));
 function filmLinks(box, where) {
+  if (LINKS.every(hides)) return box;
   get("film_pages", where).then(r => {
     // Nach dem geordnet, was man dort sucht
-    const groups = [["Filmdaten", [["TMDB", r.tmdb], ["IMDb", r.imdb], ["OFDb", r.ofdb]]], ["Synchronisation", [["Synchronkartei", r.dubs]]], ["Schnittfassungen", [["Schnittberichte", r.cuts], ["DVDCompare", r.runs]]],
-      ["Ausgaben", [["Blu-ray.com", r.discs], ["Videotapes", r.tapes]]], ["Eigene Links", r.own || []]].map(([t, xs]) => [t, xs.filter(x => x[1])]).filter(g => g[1].length);
+    const groups = [["Filmdaten", !hides("data") && [["TMDB", r.tmdb], ["IMDb", r.imdb], ["OFDb", r.ofdb]]], ["Synchronisation", !hides("dubs") && [["Synchronkartei", r.dubs]]], ["Schnittfassungen", !hides("cuts") && [["Schnittberichte", r.cuts], ["DVDCompare", r.runs]]],
+      ["Ausgaben", !hides("discs") && [["Blu-ray.com", r.discs], ["Videotapes", r.tapes]]], ["Eigene Links", !hides("own") && r.own]].map(([t, xs]) => [t, (xs || []).filter(x => x[1])]).filter(g => g[1].length);
     box.replaceChildren(...groups.map(([t, xs]) => h("span", { className: "linkset", role: "group", "aria-label": t }, h("span", { className: "what" }, t), h("span", { className: "them" }, ...xs.map(([n, u]) => h("a", { href: u, target: "_blank", rel: "noopener", "data-own": "" }, n))))));
   }).catch(() => {});
   return box;
@@ -2259,7 +2287,7 @@ async function drawPast() {
     const about = h("div", { hidden: true }); let told = false;
     const made = h("div", { className: "about" }, h("dl", {}, ...[["Datei", x.name, 1], ["Bild aus", x.ref, 1], ["Ton aus", x.adj, 1], ["Laufzeit", clock(x.dur)], ["Erstellt", day]].filter(r => r[1]).flatMap(([k, v, own]) => [h("dt", {}, k), h("dd", own ? { "data-own": "" } : {}, v)])));
     const tellAbout = async () => {
-      if (told || !x.there) return; told = true;
+      if (told || !x.there || hides("facts")) return; told = true;
       const { card: c } = await get("film_card", { id: x.id }).catch(() => ({})); if (!c) return;
       const rows = [["Titel", c.title && c.title !== name ? c.title : ""], ["Genre", c.genres.join(", ")], ["Regie", c.director.join(", ")], ["Mit", c.cast.join(", ")], ["Freigabe", c.age ? `FSK ${c.age}` : ""], ["Filmreihe", c.series?.[1] || ""]].filter(k => k[1]);
       about.replaceChildren(h("dl", {}, ...rows.flatMap(([k, v]) => [h("dt", {}, k), h("dd", { "data-own": "" }, v)])), c.plot ? (e => pressable(e, "", () => { e.setAttribute("aria-expanded", e.classList.toggle("all")); }))(h("p", { className: "plot", "data-own": "", "aria-expanded": "false" }, c.plot)) : ""); about.hidden = false;
@@ -2435,12 +2463,16 @@ for (const k of ["deepl", "tmdb", "report"]) {
     $("test-" + k).disabled = false;
   };
   $("test-" + k).addEventListener("click", test);
-  $("save-" + k).addEventListener("click", attempt(async () => {
-    conf.keys = (await post("key", { kind: k, value: $("key-" + k).value })).keys; drawKeys(); said.className = "soft";
+  const field = $("key-" + k), keep = value => attempt(async () => {
+    conf.keys = (await post("key", { kind: k, value: value() })).keys; drawKeys(); said.className = "soft";
     if (conf.keys.includes(k)) await test(); else said.textContent = "Gelöscht.";
-  }));
+  })();
+  field.addEventListener("input", () => { $("save-" + k).disabled = !field.value.trim(); });
+  field.addEventListener("keydown", e => { if (e.key === "Enter" && field.value.trim()) { e.preventDefault(); keep(() => field.value); } });
+  $("save-" + k).addEventListener("click", () => keep(() => field.value));
+  $("drop-" + k).addEventListener("click", () => keep(() => ""));
 }
-function drawKeys() { $("report-open").hidden = $("wish-row").hidden = !conf.keys.includes("report"); for (const k of ["deepl", "tmdb", "report"]) { $("key-" + k).value = ""; $("key-" + k).placeholder = conf.keys.includes(k) ? "gespeichert, leer speichern löscht" : "nicht hinterlegt"; $("test-" + k).hidden = !conf.keys.includes(k); } }
+function drawKeys() { $("report-open").hidden = $("wish-row").hidden = !conf.keys.includes("report"); for (const k of ["deepl", "tmdb", "report"]) { $("key-" + k).value = ""; $("key-" + k).placeholder = conf.keys.includes(k) ? "Gespeichert" : "Noch nicht hinterlegt"; $("save-" + k).disabled = true; $("test-" + k).hidden = $("drop-" + k).hidden = !conf.keys.includes(k); } }
 $("cache-clear").addEventListener("click", attempt(async () => { await post("cache_clear"); cacheSize(); }));
 $("pause").addEventListener("click", attempt(async e => { await post("pause", { on: e.currentTarget.getAttribute("aria-pressed") !== "true" }); await poll(); }));
 
@@ -2949,19 +2981,22 @@ const HELP = [
   ["Welche Fassungen in meiner Sammlung passen zusammen?", "Unter „Sammlung“ den Ordner einlesen, dann nach passenden Paaren suchen.", "collection", "stock", "bestand paare finden festplatte"],
   ["Wie benenne ich Dateien sauber?", "Unter „Sammlung“, „Dateinamen aufräumen“. Ein Knopf nimmt alles zurück.", "collection", "ti-folder", "umbenennen name kürzel titel"],
   ["Welche Quellen kann ich löschen?", "Unter „Sammlung“, „Aufräumen“, „Was wird noch gebraucht?“.", "collection", "cl-folder", "platz speicher löschen papierkorb quellen"],
-  ["Wie bekomme ich eine Nachricht aufs Handy?", "Unter „Einstellungen“, „Bescheid geben“ ein eigenes Thema für die App ntfy eintragen. Daneben wählst du, wofür und wann.", "program", "phonebox", "handy telefon nachricht benachrichtigung ntfy"],
-  ["Wie rechnet DubSplice nur nachts?", "Unter „Einstellungen“, „Rechenzeit“, „Nur zu bestimmten Zeiten“.", "program", "hours", "nacht zeit langsam rechner strom"],
+  ["Wie bekomme ich eine Nachricht aufs Handy?", "Unter „Einstellungen“, „Meldungen“ ein eigenes Thema für die App ntfy eintragen. Daneben wählst du, wofür und wann.", "program", "phonebox", "handy telefon nachricht benachrichtigung ntfy"],
+  ["Wie rechnet DubSplice nur nachts?", "Unter „Einstellungen“, „Rechnen“, „Nur zu bestimmten Zeiten“.", "program", "hours", "nacht zeit langsam rechner strom"],
   ["Wie finde ich den Titel, wenn der Dateiname nichts verrät?", "Beide Fassungen wählen, dann „Name suchen“ und „Aus dem Film lesen“. DubSplice liest Vor- und Abspann und sucht den Film über die Personen.", "adapt", "name-open", "titel unbekannt vorspann abspann lesen texterkennung namenlos"],
-  ["Kann DubSplice neue Filme meiner Sammlung von selbst prüfen?", "Unter „Einstellungen“, „Qualität überwachen“ einschalten. Gemeldet wird nur, was schwach klingt.", "program", "newcomers", "neue filme überwachen automatisch mediathek schwach"],
-  ["Wie prüfe ich einen Film direkt aus dem Finder oder Explorer?", "Unter „Einstellungen“, „Ordner“ den Rechtsklick einschalten. Danach steht im Menü jeder Filmdatei „Mit DubSplice prüfen“.", "program", "rightclick-box", "rechtsklick kontextmenü finder explorer schnellaktion"],
+  ["Kann DubSplice neue Filme meiner Sammlung von selbst prüfen?", "Unter „Einstellungen“, „Qualität“ einschalten. Gemeldet wird nur, was schwach klingt.", "program", "newcomers", "neue filme überwachen automatisch mediathek schwach"],
+  ["Wie prüfe ich einen Film direkt aus dem Finder oder Explorer?", "Unter „Einstellungen“, „Allgemein“ den Rechtsklick einschalten. Danach steht im Menü jeder Filmdatei „Mit DubSplice prüfen“.", "program", "rightclick-box", "rechtsklick kontextmenü finder explorer schnellaktion"],
   ["Wie mache ich am Handy oder Tablet weiter?", "„Am Handy weitermachen“ drücken und den Code mit der Kamera ansehen. Beide Geräte brauchen dasselbe WLAN.", "jobs", "past-view", "handy tablet smartphone wlan qr code sofa unterwegs"],
+  ["Wie blende ich Links oder Angaben bei den Filmen aus?", "Unter „Einstellungen“ bei „Was bei einem Film steht“ einzeln ausschalten.", "program", "film-info", "ausblenden verstecken tmdb imdb links angaben inhalt darsteller"],
+  ["Kann ich bei jedem Film eigene Seiten verlinken?", "Unter „Einstellungen“ bei „Eigene Links“ Name und Adresse eintragen, mit {titel}, {jahr} oder {imdb} als Platzhalter. Der Link steht dann bei jedem Film.", "program", "links-add", "eigene links seite webseite suche verknüpfen datenbank imdb"],
   ["Wie sehe ich meine fertigen Filme als Plakate?", "Bei „Fertig“ von „Liste“ auf „Plakate“ umschalten. Ein Klick auf ein Plakat öffnet den Film.", "jobs", "past-view", "plakatwand ansicht raster cover kacheln"],
   ["Eine eingesetzte Originalstelle ist zu laut oder zu leise. Was tun?", "In der Kontrolle den „Freien Editor“ wählen und in der Zeitleiste die waagrechte Linie über der Stelle hoch oder herunter ziehen.", "jobs", "attention", "lautstärke pegel leiser lauter linie ziehen"],
-  ["Wie bekomme ich Filmplakate und Inhaltsangaben?", "Unter „Einstellungen“, „Zugänge“ einen kostenlosen TMDB-Schlüssel eintragen und unter „Filmtitel“ einschalten.", "program", "key-tmdb", "plakat cover poster tmdb schlüssel"],
-  ["Wie lege ich einen festen Zielordner fest?", "Unter „Einstellungen“, „Ordner“.", "program", "home-out", "zielordner speicherort ausgabe"],
+  ["Wie bekomme ich Filmplakate und Inhaltsangaben?", "Unter „Einstellungen“, „Filmdaten“ einen kostenlosen TMDB-Schlüssel eintragen und die Plakate einschalten.", "program", "key-tmdb", "plakat cover poster tmdb schlüssel"],
+  ["Wie lege ich einen festen Zielordner fest?", "Unter „Einstellungen“, „Allgemein“.", "program", "home-out", "zielordner speicherort ausgabe"],
   ["Wie bekomme ich die neueste Version?", "Unter „Einstellungen“, „Nach neuer Version suchen“.", "program", "update", "update aktualisieren version"],
   ["Etwas funktioniert nicht. Wie melde ich das?", "Unter „Einstellungen“ zuerst den Selbsttest starten, dann „Fehlerbericht speichern“. Er enthält keine Filmnamen.", "program", "bugreport", "fehler problem melden bericht kaputt"]];
 function showSpot(e, m) {                                     // Stelle zeigen. Ist sie noch verborgen, sagen, wann sie erscheint
+  reveal(e);
   const up = !!e?.getClientRects().length && !(e.id === "past" && !e.children.length);
   banner(up ? "" : m === "adapt" ? "Diese Einstellung erscheint, sobald beide Filme gewählt sind." : m === "jobs" ? "Hier erscheinen deine fertigen Filme." : "", true);
   if (!up) return scrollTo({ top: 0 });
@@ -3155,7 +3190,7 @@ $("ui-theme").addEventListener("click", () => setTheme((document.documentElement
   if (conf.get_ffmpeg) needFfmpeg(); else if (conf.problem) banner(conf.problem);
   drawGuide();
   setupRules();
-  drawOwnLinks(conf.links);
+  drawOwnLinks(conf.links); drawFilmInfo();
   [$("mark-good").value, $("mark-weak").value] = conf.marks;
   $("titles-auto").checked = conf.titles.auto; $("titles-imdb").checked = conf.titles.imdb; $("titles-poster").checked = conf.titles.poster; titlesSay(conf.titles);
   $("limit").value = conf.limit || 0; $("spot").checked = !!conf.spot; $("newcomers").checked = !!conf.newcomers;

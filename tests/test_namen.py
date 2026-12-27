@@ -458,5 +458,15 @@ class Vorspann(Fall):
         self.assertEqual(self.find({3: ("Vierer", ["Worth Keeter", "Robert Estes", "Richard Grieco", "Courtney B. Vance"])}, {}), ["Vierer"])
 
 
+class Sichtbar(Fall):
+    def test_ausgeblendetes_merken(self):
+        """Nur Bekanntes wird gemerkt, und die Einstellung überlebt den Neustart"""
+        with mock.patch.dict(os.environ, APPDATA=self.path("daten")):
+            self.assertEqual(WA.config()["film_info_off"], [])
+            self.assertEqual(WA._film_info(dict(off=["own", "data", "quatsch"])), dict(off=["data", "own"]))
+            self.assertEqual(WA.config()["film_info_off"], ["data", "own"])
+            self.assertEqual(WA._film_info(dict(off="x")), dict(off=[]))
+
+
 if __name__ == "__main__":
     main()

@@ -1,6 +1,6 @@
 [
  {
-  "time": 1798368329,
+  "time": 1798369280,
   "de": [
    "Verrät der Dateiname nichts: „Name suchen“, „Aus dem Film lesen“. DubSplice liest Vor- und Abspann und findet den Film über Regie und Darsteller.",
    "Quelle am Bild erkennen: VHS, DVD oder Fernsehen, bei den Namensregeln. Im Zweifel ohne Vermutung.",
@@ -11,7 +11,9 @@
    "Server und NAS: DubSplice läuft ohne Bildschirm mit Docker, die Anleitung steht in der README.",
    "Links zum Film nach Zweck geordnet: Filmdaten, Synchronisation, Schnittfassungen, Ausgaben und eigene.",
    "Gibt es mehrere Synchronfassungen, kommt für jede Szene die am besten klingende, nicht die erstbeste.",
-   "Berichte nennen Uhrzeit, Schritt und Dauer, wenn ein Auftrag abgebrochen wurde. Die Sprache der Referenz stellt sich nach ihrer Tonspur ein."
+   "Berichte nennen Uhrzeit, Schritt und Dauer, wenn ein Auftrag abgebrochen wurde. Die Sprache der Referenz stellt sich nach ihrer Tonspur ein.",
+   "Filmangaben und Links bei fertigen Filmen einzeln ausblenden: „Einstellungen“, „Was bei einem Film steht“.",
+   "Einstellungen neu geordnet: sieben Bereiche, eine Suche und richtige Schalter."
   ],
   "en": [
    "If the file name says nothing: “Search name”, “Read from the film”. DubSplice reads the credits and finds the film through its director and cast.",
@@ -23,7 +25,9 @@
    "Server and NAS: DubSplice runs without a screen using Docker, see the README.",
    "Film links sorted by purpose: film data, dubbing, cuts, releases and your own.",
    "With several dubbed versions, each scene uses the best-sounding one, not the first that is good enough.",
-   "Reports now state time, step and duration when a job was cancelled. The language of the reference follows its audio track."
+   "Reports now state time, step and duration when a job was cancelled. The language of the reference follows its audio track.",
+   "Hide film details and links of finished films one by one: “Settings”, “What is shown for a film”.",
+   "Settings reorganised: seven sections, a search and proper switches."
   ],
   "in": [
    "collection",
@@ -35,7 +39,9 @@
    "program",
    "look",
    "sound",
-   "program"
+   "program",
+   "look",
+   "settings"
   ]
  },
  {
