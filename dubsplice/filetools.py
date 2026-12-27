@@ -795,10 +795,7 @@ TOOLS = dict(
 )
 
 
-from . import moretools as _MRT, soundtools as _SDT, subtools as _SBT  # noqa: E402 – sie brauchen die Hilfen von oben
-TOOLS.update(_MRT.TOOLS)
-TOOLS.update(_SBT.TOOLS)
-TOOLS.update(_SDT.TOOLS)
+from . import moretools, soundtools, subtools  # noqa: E402, F401 – sie brauchen die Hilfen von oben und tragen sich am Ende selbst in TOOLS ein
 
 
 def spec():

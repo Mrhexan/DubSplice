@@ -597,3 +597,4 @@ TOOLS = dict(
     room=dict(name="Raumton auffüllen", group="Ton", text="Geht das Hintergrundrauschen zwischen den Sätzen ständig an und aus? DubSplice füllt die toten Stellen mit dem leisen Raumton der Aufnahme.", run=room, go="Auffüllen", fields=[TR_, LOOK]),
     scan=dict(name="Ordner auf Störungen hören", group="Mehrere auf einmal", text="Hört in jeden Film eines Ordners hinein und nennt, wo es brummt oder pfeift. Geschrieben wird nichts.", run=scan, go="Anhören", folder=True, fields=[]),
 )
+FT.TOOLS.update(TOOLS)

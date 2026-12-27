@@ -316,3 +316,4 @@ TOOLS = dict(
     subconvert=dict(name="Untertitel umwandeln", group="Untertitel", text="Macht aus Bild-Untertiteln einer DVD oder Blu-ray Text, oder aus ASS eine SRT-Datei.", run=convert, go="Umwandeln", subs=True, fields=[SUB, F("format", "Neues Format", "choice", options=[("srt", "SRT"), ("ass", "ASS"), ("vtt", "VTT")])]),
     fonts=dict(name="Schriften prüfen", group="Untertitel", text="Gestaltete Untertitel (ASS) brauchen ihre Schriften in der Datei. DubSplice nennt, was fehlt, und bettet ein, was auf deinem Rechner liegt.", run=fonts, go="Prüfen", fields=[F("embed", "Fehlende gleich einbetten", "flag")]),
 )
+FT.TOOLS.update(TOOLS)

@@ -89,9 +89,14 @@ def _again(project, data, name, progress):
     with open(new, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)
     try:
-        return run_job(ST.job_from(data["job"], project_file=new, review=False, out_name=name, out_dir=os.path.dirname(project)), lambda t: None, progress)["output"]
+        out = run_job(ST.job_from(data["job"], project_file=new, review=False, out_name=name, out_dir=os.path.dirname(project)), lambda t: None, progress)["output"]
+        own = os.path.join(os.path.dirname(project), name + PF.END)
+        if not os.path.exists(own):             # auch der neue Film soll sich später wieder ändern lassen
+            os.replace(new, own)
+        return out
     finally:
-        os.remove(new)
+        if os.path.exists(new):
+            os.remove(new)
 
 
 # ---------------------------------------------------------------------------- Kürzel auflösen
@@ -202,3 +207,4 @@ TOOLS = dict(
     cryptic=dict(name="Unklare Namen auflösen", group="Mehrere auf einmal", text="Heißt eine Datei nur „Di89Wo“ oder „aufnahme3“? DubSplice liest den Titel im Vorspann und vergleicht die Laufzeit. Alles bleibt auf deinem Rechner.", run=cryptic, go="Vorspann lesen", folder=True,
                  fields=[F("do", "Gleich umbenennen und in Ordner je Film legen", "flag")]),
 )
+FT.TOOLS.update(TOOLS)

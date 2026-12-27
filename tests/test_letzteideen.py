@@ -140,7 +140,7 @@ class Filme(Fall):
             FT.run("review", self.path("F"), dict(fix=True))
         self.assertEqual((seen["name"], seen["segs"][1]["gain_manual"]), ("Film neu", True))
         self.assertLess(seen["segs"][1]["gain"], 6)
-        self.assertEqual(sorted(os.listdir(self.path("F"))), ["Film.dubsplice.json", "Film.mkv"])
+        self.assertEqual(sorted(os.listdir(self.path("F"))), ["Film neu.dubsplice.json", "Film.dubsplice.json", "Film.mkv"])
         segs[1]["gain_manual"] = True                                                # selbst eingestellt: bleibt
         self.assertEqual(MT.loud(self.path("F", "Film.mkv"), segs), [])
 
