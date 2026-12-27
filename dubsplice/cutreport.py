@@ -11,12 +11,17 @@ from . import ff, pagestyle as PS, projectfile as PF, texts as TX, titles as TT,
 LEAST = 1.5             # s: kürzere Unterschiede sind meist nur ungenaue Schnittstellen
 
 
-def _still(path, t, w=400):
+def still(path, t, w=400):
+    """Ein Bild als JPEG"""
     if not path or t < 0:
-        return ""
+        return b""
     p = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{t:.2f}", "-i", path, "-map", "0:V:0", "-frames:v", "1", "-vf", f"yadif=deint=interlaced,scale={w}:-2", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "5", "pipe:1"],
                        capture_output=True, check=False, timeout=90, **ff._POPEN_KW)
-    return base64.b64encode(p.stdout).decode() if p.stdout else ""
+    return p.stdout
+
+
+def _still(path, t):
+    return base64.b64encode(still(path, t)).decode()
 
 
 def pieces(data):

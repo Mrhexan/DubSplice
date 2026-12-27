@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, shelf as SH, wording as WO, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, shelf as SH, wording as WO, oldreport as OR, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -2825,6 +2825,7 @@ def _history_open(q):
         raise Problem("Diesen Eintrag gibt es nicht mehr.")
     what = q.get("what")
     if what == "report":
+        OR.refresh(e)
         return open_path(_in_english(e["report"]) if q.get("english") else e["report"])
     open_path(e["output"], reveal=what == "folder")
 
@@ -3136,6 +3137,31 @@ def _times(q):
         raise Problem(str(x)) from None
 
 
+STILL = threading.Semaphore(2)          # wer schnell über die Leiste fährt, soll nicht zwanzig ffmpeg starten
+
+
+def _film_still(q):
+    """Kleines Bild eines fertigen Films an der Stelle t, für die Zeitleiste"""
+    e = _past(q)
+    t = _number(q.get("t") or 0, 0, e["dur"] + 1)
+    with STILL:
+        b = CR.still(e["output"], t, 240)
+    if not b:
+        raise Problem("Zu dieser Stelle gibt es kein Bild.")
+    return b
+
+
+def _spot(q):
+    """Eine Stelle eines fertigen Films als Zahlen für einen Fehlerbericht"""
+    e = _past(q)
+    if not e["has_project"]:
+        raise Problem("Zu diesem Film gibt es keine Projektdatei mehr.")
+    try:
+        return SC.spot(e["project"], _number(q.get("t") or 0, 0, e["dur"] + 1) + float(e.get("start") or 0), q.get("note") or "")
+    except (SC.ShareError, RuntimeError) as x:
+        raise Problem(str(x)) from None
+
+
 def _take_over(s, q):
     """Ergänzte Fassung an die Stelle der bisherigen setzen"""
     e = _past(q)
@@ -3336,6 +3362,7 @@ ROUTES = {
     ("GET", "history"): lambda s, q: _history(),
     ("GET", "film_facts"): lambda s, q: _film_facts(q),
     ("POST", "key_test"): lambda s, q: _key_test(q.get("kind")),
+    ("GET", "history_still"): lambda s, q: (_film_still(q), "image/jpeg"),
     ("GET", "picture"): lambda s, q: (_picture(q), "image/jpeg"),
     ("GET", "plans"): lambda s, q: _plans(q),
     ("POST", "plan_take"): lambda s, q: s.queue.plan_take(q),
@@ -3402,6 +3429,7 @@ ROUTES = {
     ("POST", "gapsubs"): lambda s, q: s.queue.gapsubs_start(q),
     ("POST", "recut"): lambda s, q: s.queue.recut_start(q),
     ("GET", "history_times"): lambda s, q: _times(q),
+    ("GET", "history_spot"): lambda s, q: _spot(q),
     ("POST", "times"): lambda s, q: s.queue.times_start(q),
     ("POST", "history_take"): lambda s, q: _take_over(s, q),
     ("POST", "long"): lambda s, q: s.queue.long_start(q),

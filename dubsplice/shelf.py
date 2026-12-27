@@ -52,6 +52,12 @@ def earlier(*paths):
     return out
 
 
+def last_time(*paths):
+    """Note und Befunde der jüngsten fertigen Fassung aus diesen Quellen, für den Vergleich im Bericht. None ohne Vorgänger"""
+    e = max(earlier(*paths), key=lambda x: x["time"], default=None)
+    return dict(total=(e.get("grade") or {}).get("total"), titles=[x["title"] for x in e.get("diag") or [] if x.get("level")], time=time.strftime("%d.%m.%Y, %H:%M", time.localtime(e["time"]))) if e else None
+
+
 def family(output):
     """Der Film und alles, was zu ihm gehört: Bericht, Projekt, Hörproben, Untertitel. Andere Fassungen („Film - Lange Fassung“) bleiben."""
     folder, stem = os.path.dirname(output), os.path.splitext(os.path.basename(output))[0]

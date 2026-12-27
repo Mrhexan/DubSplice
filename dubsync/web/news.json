@@ -12,7 +12,7 @@
    "Filmkarte mit Regie, Darstellern, Genre und Inhalt, Plakat zum Auswählen, Ordnen nach Genre oder Jahrzehnt. Aufräumen: Was wird noch gebraucht, was kann in den Papierkorb? Dateinamen nach eigener Vorlage, auf Wunsch mit geprüfter Sprache.",
    "Fertige Filme als kompakte Liste. Aufgeklappt steht getrennt da, was zu tun ist, was freiwillig ist und was die Datei betrifft.",
    "Hilfesuche „Wie mache ich …?“ oben rechts oder mit der Taste ?, führt an die richtige Stelle. „Was ist neu?“ ist nach Rubriken geordnet.",
-   "Fehler beim Anhören vormerken: Ton einer Szene verschieben oder Originalton wählen, danach alles zusammen einbauen. Ein Klick in die Zeitleiste spielt den Film ab dort weiter.",
+   "Fehler beim Anhören vormerken: Ton einer Szene verschieben oder Originalton wählen, danach alles zusammen einbauen. Die Zeitleiste zeigt beim Darüberfahren ein Bild, ein Klick spielt ab dort weiter.",
    "Nachrichten aufs Handy: wählen, wofür sie kommen, mit Ruhezeit und Zwischenstand."
   ],
   "en": [
@@ -26,7 +26,7 @@
    "Film card with director, cast, genre and plot, choice of posters, sorting by genre or decade. Tidying up: what is still needed, what can go to the trash? File names from your own template, with the language checked if you like.",
    "Finished films as a compact list. Expanded, it separates what needs doing, what is optional and what concerns the file.",
    "Help search “How do I …?” at the top right or with the ? key, which takes you to the right place. “What's new?” is grouped by topic.",
-   "Note errors while listening: shift the audio of a scene or choose original audio, then apply everything together. A click on the timeline plays the film from there.",
+   "Note errors while listening: shift the audio of a scene or choose original audio, then apply everything together. The timeline shows a picture on hover, a click plays from there.",
    "Messages to your phone: choose what they are for, with quiet hours and progress."
   ],
   "in": [

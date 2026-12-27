@@ -3277,5 +3277,18 @@
 "kleiner Schnittunterschied ({} ms) – Fehlendes aus {}": "small cut difference ({} ms) – missing part from {}",
 "Empfangsfehler übernommen: {} ms fehlen in der Aufnahme": "Reception error kept: {} ms are missing in the recording",
 "Empfangsfehler ({}, {} ms): {}": "Reception error ({}, {} ms): {}",
-"{} (zweite Fassung)": "{} (second version)"
+"{} (zweite Fassung)": "{} (second version)",
+"Stelle melden": "Report this passage",
+"Speichert Zahlen zu dieser Stelle, ohne Namen und Ton": "Saves figures about this passage, without names or audio",
+"Was stimmt an dieser Stelle nicht? Der Text kommt mit in die Datei.": "What is wrong at this passage? The text is included in the file.",
+"Gespeichert. Die Datei enthält nur Zahlen und deinen Text, du kannst sie an eine Fehlermeldung hängen.": "Saved. The file contains only figures and your text, you can attach it to a bug report.",
+"Seit dem letzten Mal": "Since last time",
+"Verglichen mit der Fassung vom {}, aus denselben Quellen.": "Compared with the version of {}, from the same sources.",
+"Behoben": "Fixed",
+"Neu dazugekommen": "Newly found",
+"Punkte": "points",
+"Zu dieser Stelle gibt es kein Bild.": "There is no picture for this passage.",
+"Stelle im Originalton": "Passage in the original audio",
+"{} Stellen im Originalton": "{} passages in the original audio",
+"Spielt nacheinander, was nicht synchronisiert ist, von langen Szenen den Anfang": "Plays what is not dubbed one after another, the beginning of long scenes"
 }

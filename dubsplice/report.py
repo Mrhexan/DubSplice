@@ -1,4 +1,5 @@
 """HTML-Bericht mit Schnittliste, Hinweisen und Hörproben."""
+import difflib
 import html
 import os
 import re
@@ -53,10 +54,10 @@ ul.ok{list-style:none;margin:0;padding:0}.ok li{padding:.25rem 0 .25rem 1.7rem;t
 .wide{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.9375rem}th{text-align:left;font-weight:600;color:var(--soft);font-size:.875rem}th,td{padding:.5rem 1rem .5rem 0;border-bottom:1px solid var(--line);vertical-align:top}td.n{font-variant-numeric:tabular-nums;white-space:nowrap}tr:last-child td{border-bottom:0}td small{display:block}
 .tag{display:inline-block;padding:0 .5rem;border-radius:3px;font-size:.8125rem;white-space:nowrap;background:var(--track);color:var(--sheet)}.tag.en{background:var(--sig);color:#0a0a0a}.tag.sil{background:var(--line);color:var(--ink)}.tag.alt{background:var(--mid);color:#0a0a0a}.low{font-weight:600}.low::before{content:"";display:inline-block;width:.55rem;height:.55rem;margin-right:.4rem;background:var(--sig)}
 details{margin-top:1rem}section>details{border-top:1px solid var(--line);margin:0;padding:.75rem 0}section>details:first-of-type{border-top:0}details>summary{cursor:pointer;font-weight:600}details[open]>summary{margin-bottom:.7rem}details ul:not(.finds):not(.ok){margin:0;padding-left:1.2rem}details p{max-width:52rem}
-.key b{font-weight:inherit}th::first-letter{text-transform:uppercase}.pick{display:flex;flex-wrap:wrap;gap:.4rem;margin:.8rem 0}.pick button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:4px;padding:.3rem .9rem;cursor:pointer}.pick button[aria-pressed=true]{background:var(--ink);color:var(--page);border-color:var(--ink)}
+.jump{display:flex;align-items:baseline;gap:.9rem;margin-bottom:1rem;font-family:"DIN Alternate",Bahnschrift,"Avenir Next",sans-serif}.jump span:first-child{font-size:1.6rem;color:var(--soft);text-decoration:line-through}.jump b{font-size:2.4rem;line-height:1}.key b{font-weight:inherit}th::first-letter{text-transform:uppercase}.pick{display:flex;flex-wrap:wrap;gap:.4rem;margin:.8rem 0}.pick button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:4px;padding:.3rem .9rem;cursor:pointer}.pick button[aria-pressed=true]{background:var(--ink);color:var(--page);border-color:var(--ink)}
 #deck{position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);z-index:3;display:flex;gap:1rem;align-items:center;background:var(--sheet);border:1px solid var(--ink);border-radius:4px;padding:.5rem .8rem;box-shadow:0 6px 24px rgb(0 0 0/.18)}#deck audio{height:2.2rem;width:min(24rem,60vw)}
 footer{margin-top:1.5rem;color:var(--soft);font-size:.875rem}:root{--bad:#c62828}
-@media(max-width:40rem){main{padding:1.5rem 1rem 5rem}.top{grid-template-columns:minmax(0,1fr)}.mark{text-align:left}section{padding:1.1rem}.ticks span:nth-child(even){display:none}}
+@media(max-width:40rem){main{padding:1.5rem 1rem 5rem}.top{grid-template-columns:minmax(0,1fr)}.mark{text-align:left}section{padding:1.1rem}.pins{display:none}.ticks span:nth-child(even){display:none}}
 @media print{.menu,.pick,#deck,.play{display:none!important}body{background:#fff}main{max-width:none;padding:0}section{padding:1rem 0;break-inside:auto}.finds li,tr{break-inside:avoid}}
 """
 JS = """
@@ -130,11 +131,31 @@ def _bar(d, finds):
             last = x
             pins += f"<a class='{'act' if act else ''}' href='#b{n}' style='left:{min(99, max(1, x)):.2f}%' title='{fmt_time(a, ms=False)}'>{n}</a>"
     step = next((s for s in (60, 300, 600, 900, 1200, 1800, 3600) if full / s <= 12), 7200)
-    ticks = "".join(f"<span style='left:{t / full * 100:.2f}%'>{fmt_time(t, ms=False)}</span>" for t in range(0, int(full), step))
+    ticks = "".join(f"<span style='left:{t / full * 100:.2f}%'>{fmt_time(t, ms=False)}</span>" for t in range(0, int(full), step) if t < 0.95 * full)
     names = dict(de=d["an"], orig=d["rn"], alt=f"{d['an']} (zweite Fassung)", sil="Stille")
     sums = {k: sum(b - a for a, b, q in runs if q == k) for k in names}
     key = "".join(f"<span class='k-{k}'><b>{html.escape(names[k])}</b> {fmt_time(v, ms=False)} ({v / full * 100:.0f} %)</span>" for k, v in sums.items() if v > 0.05)
     return (f"<div class='bar'>{f'<div class=pins>{pins}</div>' if pins else ''}<svg viewBox='0 0 1000 40' preserveAspectRatio='none' role='img' aria-label='Welche Tonspur wo läuft'>{svg}</svg><div class='ticks' aria-hidden='true'>{ticks}</div><p class='key'>{key}</p></div>")
+
+
+def _alike(a, b):
+    """Derselbe Befund, auch wenn sich Zahlen geändert haben?"""
+    key = lambda t: re.sub(r"Stellen", "Stelle", re.sub(r"\b(einer|eine|ein)\b|\d[\d.,:]*", "#", t))
+    return difflib.SequenceMatcher(None, key(a), key(b)).ratio() > 0.8
+
+
+def _change(before, grade, diag):
+    """Abschnitt „Seit dem letzten Mal“. before: dict(total, titles, time) der bisherigen Fassung aus denselben Quellen"""
+    if not before:
+        return ""
+    old, new, e = before["titles"], [x["title"] for x in diag if x["level"] != DG.INFO], html.escape
+    gone, more = [t for t in old if not any(_alike(t, n) for n in new)], [t for t in new if not any(_alike(t, o) for o in old)]
+    was, now = before.get("total"), (grade or {}).get("total")
+    if not gone and not more and (was is None or now is None or was == now):
+        return ""
+    marks = f"<p class='jump'><span>{was}</span><b>{now}</b><span class='soft'>Punkte</span></p>" if was is not None and now is not None else ""
+    part = lambda title, xs, k: f"<div><h3>{title}</h3><ul class='ok'>{''.join(f'<li class={k}>{e(t)}</li>' for t in xs)}</ul></div>" if xs else ""
+    return (f"<section id='vorher'><h2>Seit dem letzten Mal</h2><p class='soft'><span>Verglichen mit der Fassung vom {e(before['time'])}, aus denselben Quellen.</span></p>{marks}<div class='two'>{part('Behoben', gone, 'yes')}{part('Neu dazugekommen', more, 'no')}</div></section>")
 
 
 def write(path, d):
@@ -154,7 +175,7 @@ def write(path, d):
     diag, grade = res.get("diagnose") or [], res.get("grade")
     lead = DG.summary(diag, bool(grade) and grade["total"] < 60) if diag else why
     parts = ""
-    if grade:
+    if grade and grade.get("full"):
         parts = "<section id='note'><h2>Bewertung</h2><p class='soft'>Der Dub Doctor hat den fertigen Film unabhängig nachgemessen.</p><ul class='parts'>" + "".join(
             f"<li><b><span>{e(p['name'])}</span><span class='num'>{p['points']}</span></b><i class='{'bad' if p['points'] < 40 else 'weak' if p['points'] < 70 else ''}'><span style='width:{p['points']}%'></span></i>{f'<small>{e(p["text"])}</small>' if p['text'] else ''}</li>"
             for p in (grade.get("full") or {}).get("parts") or [] if p["points"] is not None) + "</ul></section>"
@@ -183,6 +204,7 @@ def write(path, d):
     # --- Dialoge
     talk = "".join(f"<tr><td class='n'>{T(x['a'])}–{T(x['b'])}</td><td>{e(CT.text(x, d['an']))}</td><td>{play(rel(x['wav']), x['a']) if x.get('wav') else ''}</td></tr>" for x in res.get("dialog") or [])
     talk += "".join(f"<tr><td class='n'>{T(a)}–{T(b)}</td><td>Im Original wird gesprochen, in der neuen Spur nicht</td><td></td></tr>" for a, b in res.get("silent") or [])
+    talk += "".join(f"<tr><td class='n'>{a}–{b}</td><td>{e(t)}</td><td>{play(rel(w), sum(float(x) * 60 ** k for k, x in enumerate(reversed(a.split(':'))))) if w else ''}</td></tr>" for a, b, t, w in d.get("talk") or [])
     talk = table(("Zeit", "Befund", "Hörprobe"), talk) if talk else "<p>Alle Dialoge passen zum Original.</p>" if "dialog" in res else "<p>Nicht durchgeführt.</p>"
 
     # --- Dateien
@@ -230,7 +252,7 @@ def write(path, d):
         k = "sil" if s["src"] == "sil" else "alt" if s.get("alt") else s["src"]
         name = {"de": d["an"] + (" (umgestellt)" if s.get("reorder") else ""), "sil": "Stille", "alt": f"{d['an']} (zweite Fassung)", "en": d["rn"]}[k]
         conf, cls = _conf(s, plan)
-        said = _details(s, d, plan, chk)
+        said = d["said"][i] if d.get("said") else _details(s, d, plan, chk)
         low = cls == "low" or any(x[1] for x in said)
         count["en"] += k == "en"
         count["low"] += low
@@ -247,7 +269,7 @@ def write(path, d):
     doc = (f"<!DOCTYPE html><html lang='de'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Bericht: {e(title)}</title><style>{CSS}</style></head><body><main>"
            f"<header class='top'><div><h1 data-own>{e(title)}{f' <span>{year}</span>' if year else ''}</h1><p class='lead'>{f'<span class="state {col.replace("ü", "ue")}">{word}</span>' if word else ''}<span>{e(lead)}</span></p></div>"
            + (f"<p class='mark' title='Note des Dub Doctors, höchstens 100'><strong>{grade['total']}</strong><span>{e(grade['grade'])}</span></p>" if grade else "") + f"</header><nav class='menu' aria-label='Inhalt'>{menu}</nav>"
-           f"<section style='margin-top:0'>{_bar(d, numbers)}</section>{found}{parts}<section id='dialoge'><h2>Dialoge</h2><p class='soft'>Verglichen wird, wann im Original und in der neuen Spur gesprochen wird. Gemeldet wird ab etwa einer halben Sekunde Versatz, kleinere Unterschiede haben auch gute Synchronfassungen.</p>{talk}</section>{files}"
+           f"<section style='margin-top:0'>{_bar(d, numbers)}</section>{found}{_change(d.get('before'), grade, diag)}{parts}<section id='dialoge'><h2>Dialoge</h2><p class='soft'>Verglichen wird, wann im Original und in der neuen Spur gesprochen wird. Gemeldet wird ab etwa einer halben Sekunde Versatz, kleinere Unterschiede haben auch gute Synchronfassungen.</p>{talk}</section>{files}"
            + (f"<section id='technik'><h2>Einzelheiten</h2>{more}</section>" if more else "") + cuts + f"<footer>DubSplice {VERSION}</footer></main><div id='deck' role='group' aria-label='Hörprobe' data-gone='Hörprobe fehlt' hidden><strong class='num'></strong><audio controls></audio></div><script>{JS}</script></body></html>")
     with open(path, "w", encoding="utf-8") as f:
         f.write(anon(doc))

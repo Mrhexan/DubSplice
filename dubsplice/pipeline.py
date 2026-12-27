@@ -11,7 +11,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, soundfix as SX, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from . import avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, check_pair, ENV_HZ
 from .assemble import _air, _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -1043,7 +1043,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     jd = asdict(job)
     jd["deepl_key"] = "***" if job.deepl_key else ""
     if not kept:
-        report.write(rep, dict(job=jd, rn=RN(job), an=AN(job), ea=ff.describe_audio(ea), da=ff.describe_audio(da),
+        report.write(rep, dict(before=None if job.clip else SH.last_time(job.en_path, job.de_path), job=jd, rn=RN(job), an=AN(job), ea=ff.describe_audio(ea), da=ff.describe_audio(da),
                                fmt=fmt, layout=layout, sr=SR, bitrate=bitrate, res=res, segs=segs, warns=warns,
                                previews=prev_files, out=final, n_out=n_out, n_forced=n_forced,
                                secs=time.time() - t_start, report_dir=job.out_dir))

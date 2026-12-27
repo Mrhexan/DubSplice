@@ -645,6 +645,7 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Der Bericht begann mit Dateipfaden und Kennzahlen. Was zu tun ist, stand verstreut in neun Tabellen.
 - **Entscheidung:** Oben stehen Urteil, Note und der Film als Leiste mit nummerierten Befunden. Danach folgt, was zu tun ist, mit Hörprobe direkt am Befund. Alles Technische ist zugeklappt.
 - **Sicherheit je Stück:** Klingt eine Synchronfassung anders gemischt, ist der Tonvergleich schwach. Stimmen das Bild und viele Messpunkte überein, gilt das Stück trotzdem als sicher. Sonst stünde bei guten Filmen fast überall „niedrig“.
+- **Ältere Berichte** zeichnet DubSplice beim Öffnen neu, aus dem alten Bericht, dem Projekt und dem Verlauf. Passt etwas nicht zusammen, bleibt der alte.
 - **Englisch** entsteht aus dem deutschen Bericht mit denselben Übersetzungen wie im Browser, als eigene Datei daneben.
 
 ## Bewusst nicht gebaut

@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (234) | 217 | 2 | 15 | – |
+| Teil M, als Nächstes (245) | 221 | 2 | 22 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 17 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 24 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -542,7 +542,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | HTML-Bericht auf Englisch | Implementiert | wording.py, --english-report | Bericht und Schnittbericht öffnen auf Englisch, wenn die Oberfläche englisch ist. Dieselben Texte wie im Browser | – |
 | Bedienung nur mit Tastatur und Vorleseprogramm durchprüfen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | Schwierige Filme als fester Prüfsatz, nachts nachgerechnet, mit Meldung bei Verschlechterung | Implementiert | proofset.py, golden.py redo; --proof-set; Browser: Einstellungen, Prüfsatz; Test: tests/test_begutachten.py Pruefsatz | Nur nach Änderungen am Zuordnen, nachts oder in der Rechenzeit. Meldung im Browser und aufs Handy | hoch |
-| Fehlerbericht aus einer einzelnen Stelle, ohne Filmnamen und ohne Ton | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
+| Fehlerbericht aus einer einzelnen Stelle, ohne Filmnamen und ohne Ton | Implementiert | sharing.py spot, --report-spot | Im Player unter „Genauer prüfen“. Schnittliste ringsum und nachgemessener Versatz, nur Zahlen | – |
 | Zuordnung ohne Film weitergeben: nur die Zeiten, für andere mit denselben zwei Fassungen | Implementiert | sharing.py, --share-times, --use-times | Nur Zahlen. Vor dem Übernehmen wird an 24 Stellen nachgemessen, ein anderer Beginn wird ausgeglichen. An 14 eigenen Filmen auf 0 ms genau erkannt | – |
 | Suchliste: welche Tonquelle fehlt noch, mit Titel, Jahr und Laufzeit | Implementiert | advice.py wishlist; cli.py --wishlist; tests/test_aufraeumen.py | Als Tabelle, mit umgerechneter PAL-Laufzeit | mittel |
 | Quellen nennen, die kein fertiger Film mehr braucht, und in den Papierkorb legen | Implementiert | cleanup.py scan, drop, trash; cli.py --unneeded; tests/test_aufraeumen.py | Immer in den Papierkorb, nur Angekreuztes. Was bei einem fertigen Film liegt, bleibt | hoch |
@@ -647,6 +647,17 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Kino- und Video-Synchro an der Stimmlage unterscheiden und die Tonhöhe danach vorschlagen | Nicht implementiert | – | Heute entscheidet der Schalter „Dabei die Tonhöhe lassen, wie sie ist“. Die Musik allein verrät den Unterschied nicht | Mittel |
 | Zeitleiste fertiger Filme überall anklicken: Zeit beim Darüberfahren, Film läuft ab dort weiter | Implementiert | web/app.js seekable, clipBox flow | Auch über die Zeitmarken und mit den Pfeiltasten. Dicht an einer offenen Stelle rastet der Zeiger ein | hoch |
 | Bericht neu gestaltet: Ergebnis und Note zuerst, dann was zu tun ist, Technik zugeklappt | Implementiert | report.py, pagestyle.py | Gleiches Aussehen wie der Schnittbericht, hell und dunkel, druckbar. Hörproben direkt am Befund | hoch |
+| Vorschaubild beim Darüberfahren über die Zeitleiste fertiger Filme | Implementiert | web/app.js seekable, GET history_still | Auf zehn Sekunden gerundet und gemerkt, geladen erst, wenn der Zeiger kurz ruht | – |
+| Nur die Stellen im Originalton nacheinander abspielen | Implementiert | web/app.js clipBox, only | Knopf neben „Film abspielen“. Von langen Szenen laufen die ersten 35 Sekunden | – |
+| Vorher und nachher im Bericht, wenn ein Film neu gerechnet wurde: Note, behobene und neue Befunde | Implementiert | report.py _change, shelf.py last_time | Verglichen wird mit der jüngsten Fassung aus denselben Quellen | – |
+| Weiterschauen: Der Player macht bei einem fertigen Film dort weiter, wo man aufgehört hat | Nicht implementiert | – | Bleibt auf dem eigenen Rechner. Neu aufgenommen am 27.12.2026 | mittel |
+| Eigene Lesezeichen mit Notiz in der Zeitleiste, auch im Bericht | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | mittel |
+| Übersicht aller fertigen Filme als Bericht: Note und offene Punkte auf einer Seite | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | mittel |
+| Dub Doctor, Vergleich, Mitschrift und Bestandsübersicht im Aussehen des neuen Berichts | Nicht implementiert | – | Grundlage ist pagestyle.py. Neu aufgenommen am 27.12.2026 | hoch |
+| Plakatansicht der fertigen Filme als Alternative zur Liste | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | mittel |
+| Ruhigere Ladezustände: Platzhalter in der endgültigen Form statt springender Inhalte | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | mittel |
+| Vom Befund im Bericht direkt zur passenden Zeile der Schnittliste | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | niedrig |
+| Gleichartige Befunde in „Zu tun“ auf einmal als erledigt abhaken | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | hoch |
 
 ## Teil B: Bisheriger Katalog
 

@@ -1,11 +1,13 @@
 """Der Bericht: Ergebnis zuerst, Befunde mit Hörprobe, Einzelheiten zugeklappt, auch auf Englisch."""
+import json
+import os
 import re
 import unittest
 from fractions import Fraction
 from html.parser import HTMLParser
 
 from hilfe import Fall
-from dubsplice import report as RP, wording as WO
+from dubsplice import oldreport as OR, report as RP, wording as WO
 
 SR = 48000
 
@@ -65,6 +67,50 @@ class Bericht(Fall):
         self.balanced(t)
         for x in ("To do", "Cut list", "Speech in the original, none in the new track"):
             self.assertIn(x, t)
+
+    def test_alter_bericht(self):
+        """Ein Bericht im alten Aussehen wird aus sich, Projekt und Verlauf neu gezeichnet. Passt das Projekt nicht dazu, bleibt er, wie er ist."""
+        row = lambda n, a, b, text, wav="": f"<tr class='de'><td>{n}</td><td>Deutsch</td><td>{a}</td><td>{b}</td><td>1 s</td><td>{text}</td><td></td><td class='ok'>hoch</td><td>{wav}</td></tr>"
+        old = ("<!DOCTYPE html><html><head><title>DubSync 2.9 – Bericht</title></head><body><dl><dt>Ergebnis</dt><dd>x</dd><dt>Referenz (Englisch)</dt><dd>/a/en.mkv<br>AC3 5.1</dd><dt>Angepasst (Deutsch)</dt><dd>/a/de.avi<br>MP3 Stereo</dd>"
+               "<dt>Zielformat</dt><dd>AC3 (Dolby Digital), stereo, 48000 Hz, 192k</dd><dt>Länge</dt><dd>-</dd><dt>Lautheit</dt><dd>neue Spur -24,1 LUFS · Englisch -23,0 LUFS</dd><dt>Eingefügt (Englisch)</dt><dd>1 Stück, zusammen 2 s</dd><dt>Dauer der Verarbeitung</dt><dd>2.5 min</dd></dl>"
+               "<h2>Kontrolle der fertigen Datei</h2><ul><li class='ok'>✓ Alles da &amp; gut</li></ul><h2>Dialog-Kontrolle</h2><table><tr><th>von</th></tr><tr><td>0:00:05</td><td>0:00:07</td><td>Dialog zu spät</td><td></td></tr></table>"
+               "<h2>Nicht verwendete Teile der angepassten Fassung</h2><p>Keine</p><h2>Schnittliste</h2><table><tr><th>#</th></tr>" + row(1, "0:00:00.000", "0:00:10.000", "erstes") + row(2, "0:00:10.000", "0:00:20.000", "zweites<br><b>bitte anhören</b>", '<audio src="h/2.wav"></audio>') + "</table></body></html>")
+        os.makedirs(self.path("h"))
+        p, pj = self.path("Alt_Bericht.html"), self.path("Alt.dubsplice.json")
+        for f, t in ((p, old), (self.path("h/2.wav"), "x")):
+            with open(f, "w", encoding="utf-8") as g:
+                g.write(t)
+
+        def project(*ab):
+            with open(pj, "w", encoding="utf-8") as f:
+                json.dump(dict(job=dict(en_path="/a/en.mkv", de_path="/a/de.avi", ref_lang="en", adj_lang="de"), ratio=[1, 1], plan=[], E_dur=20.0, G_dur=20.0, segs=[dict(src="de", a=a, b=b, d=0.0) for a, b in ab]), f)
+        e = dict(report=p, project=pj, output="/a/Alt (1980).mkv", diag=[dict(level=2, title="Zu tun", cause="", advice="", places=[[11.0, 12.0]])], grade=dict(total=55, grade="schwach"), light="rot", why="x")
+        project((0.0, 9.0), (9.0, 20.0))
+        self.assertFalse(OR.refresh(e))
+        with open(p, encoding="utf-8") as f:
+            self.assertEqual(f.read(), old)
+        project((0.0, 10.0), (10.0, 20.0))
+        self.assertTrue(OR.refresh(e))
+        with open(p, encoding="utf-8") as f:
+            s = f.read()
+        self.balanced(s)
+        for x in ("<strong>55</strong>", "Alles da &amp; gut", "Dialog zu spät", "zweites", "data-src='h/2.wav'", "-24,1 LUFS", "AC3 5.1", "Alt <span>1980</span>"):
+            self.assertIn(x, s)
+        self.assertFalse(OR.refresh(e))                       # schon neu
+
+    def test_vorher_nachher(self):
+        """Derselbe Befund mit anderen Zahlen gilt nicht als neu. Hat sich nichts geändert, fehlt der Abschnitt"""
+        d = self.data()
+        t = d["res"]["diagnose"][0]["title"] = "An 3 Stellen fehlen Stimmen"
+        d["before"] = dict(total=54, titles=["An einer Stelle fehlen Stimmen", "Die Spur rauscht deutlich"], time="26.12.2026, 21:19")
+        _, s = self.page(d)
+        self.balanced(s)
+        box = s[s.index("id='vorher'"):s.index("id='note'")]
+        for x in ("<span>54</span><b>71</b>", "Behoben", "Die Spur rauscht deutlich"):
+            self.assertIn(x, box)
+        self.assertNotIn("Neu dazugekommen", box)
+        d["before"] = dict(total=71, titles=[t], time="x")
+        self.assertNotIn("id='vorher'", self.page(d)[1])
 
     def test_wenig_daten(self):
         """Ohne Note, Befunde, Prüfpunkte und Kontrolle bleibt die Seite vollständig"""

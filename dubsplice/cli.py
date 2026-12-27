@@ -79,7 +79,7 @@ def main(argv=None):
         return gap_subs(argv[1:])
     if argv and argv[0] in ("--short-cut", "--mend-picture", "--cut-ads"):
         return other_cut(argv[0], argv[1:])
-    if argv and argv[0] in ("--share-times", "--use-times", "--take-over"):
+    if argv and argv[0] in ("--share-times", "--use-times", "--take-over", "--report-spot"):
         return times(argv[0], argv[1:])
     if argv and argv[0] == "--recut":
         return recut(argv[1:])
@@ -1178,7 +1178,8 @@ def proof_set(argv):
 def times(what, argv):
     """dubsplice --share-times PROJEKT_ODER_FILM ZIEL.json (Zuordnung weitergeben: nur die Zeiten, ohne Namen und Ton) |
     --use-times ZUORDNUNG.json --en REFERENZ --de FASSUNG [--en-track N] [--de-track N] [--out ORDNER] [--plan-only] (fremde Zuordnung auf die eigenen Dateien anwenden) |
-    --take-over FILM (ergänzte Fassung ersetzt die bisherige, diese kommt in den Papierkorb)"""
+    --take-over FILM (ergänzte Fassung ersetzt die bisherige, diese kommt in den Papierkorb) |
+    --report-spot PROJEKT_ODER_FILM 1:02:03 ZIEL.json ["Was stimmt dort nicht?"] (eine Stelle für einen Fehlerbericht speichern: nur Zahlen, ohne Namen und Ton)"""
     from . import refill as RF, sharing as SC, shelf as SH, store as ST
     try:
         if what == "--share-times" and len(argv) == 2:
@@ -1187,6 +1188,16 @@ def times(what, argv):
                 print("Zu diesem Film gibt es keine Projektdatei.")
                 return 1
             print("Gespeichert: " + SC.write(p, argv[1]))
+            return 0
+        if what == "--report-spot" and len(argv) in (3, 4):
+            from . import clip as CL
+            got = (argv[0], 0.0) if PF.is_project(argv[0]) else RF.project_of(argv[0])
+            if not got:
+                print("Zu diesem Film gibt es keine Projektdatei.")
+                return 1
+            with open(argv[2], "w", encoding="utf-8") as f:
+                json.dump(SC.spot(got[0], (CL.parse(argv[1]) or 0) + got[1], argv[3] if len(argv) == 4 else ""), f, ensure_ascii=False, indent=1)
+            print("Gespeichert: " + argv[2])
             return 0
         if what == "--take-over" and len(argv) == 1:
             e = next((x for x in ST.history() if SH._same(x["output"], argv[0])), None)

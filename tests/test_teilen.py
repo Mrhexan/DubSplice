@@ -58,6 +58,19 @@ class Teilen(Fall):
         self.assertEqual(odd["ref_lang"], "")
         self.assertFalse({"note", "xf"} & set(odd["segs"][0]))
 
+    def test_stelle_melden(self):
+        """Eine Stelle als Zahlen: gemessen wird der richtige Versatz, Namen und Ordner fehlen"""
+        x, en, de, p = self.made()
+        r = SC.spot(p, 150.0, "Lippen passen nicht")
+        s = json.dumps(r)
+        self.assertNotIn("Geheim", s)
+        self.assertNotIn(os.path.dirname(p), s)
+        self.assertEqual((r["note"], len(r["segs"])), ("Lippen passen nicht", 3))
+        self.assertGreaterEqual(len(r["measured"]), 5)
+        self.assertTrue(all(abs(m["best"][0][0]) <= 0.02 for m in r["measured"]))
+        os.remove(de)
+        self.assertEqual((SC.spot(p, 150.0)["sources"], SC.spot(p, 150.0)["measured"]), (False, []))
+
     def test_eigene_dateien(self):
         """Passt bei denselben Fassungen, gleicht einen späteren Beginn aus und lehnt einen anderen Film ab"""
         x, en, de, p = self.made()

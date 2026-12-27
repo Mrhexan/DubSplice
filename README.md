@@ -198,7 +198,8 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Merkt sich zu jedem Befund Stand und Notiz (offen, erledigt, später, kein Fehler) und zeigt beim nächsten Prüfen, was neu und was behoben ist
 - Erkennt Lieder, die in beiden Fassungen gleich gesungen werden: Dort wird nicht gefragt, und der Dub Doctor zieht nichts ab
 - „Genauer vergleichen“ in der Kontrolle: Original oder Synchronfassung allein, links und rechts getrennt, schneller oder in Schleife, beide Bilder nebeneinander, und was in beiden Fassungen gesagt wird
-- Zeitleiste fertiger Filme zum Anklicken: Beim Darüberfahren stehen Zeit und Ton da, ein Klick spielt ab dort weiter
+- Zeitleiste fertiger Filme zum Anklicken: Beim Darüberfahren erscheinen Bild, Zeit und Ton, ein Klick spielt ab dort weiter. Ein Knopf spielt nur die Stellen im Originalton nacheinander
+- Eine Stelle melden, nur mit Zahlen und eigenem Text, ohne Namen und Ton (`--report-spot`)
 - Kontrolle mit der Tastatur, Wichtiges zuerst, gleichartige Stellen auf einmal, jede eigene Änderung einzeln zurücknehmbar, Lesezeichen
 - Zeigt in der Kontrolle zu jeder Stelle deine Antwort, behält sie im Projekt, merkt sich deine Gewohnheiten und übernimmt sie für Vor- und Abspann in den nächsten Folgen
 - Stellt die Noten zweier Fassungen desselben Films nebeneinander (`--doctor FILM --against FILM2`)
@@ -215,7 +216,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Prüfsatz: rechnet ausgewählte schwierige Filme nach jeder Änderung am Programm nachts nach und meldet, wenn einer schlechter wird (`--proof-set`)
 - Gibt Befunde als Marker für Audacity, DaVinci Resolve und als Tabelle aus
 - Schnittbericht mit Standbildern: Was fehlt in der deutschen Fassung, was hat sie zusätzlich? Auf Wunsch auch abweichende Schrift im Bild, etwa deutsche Tafeln (`--cut-report`)
-- Schreibt einen Bericht: Ergebnis und Note zuerst, dann was zu tun ist, mit Hörprobe direkt am Befund. Technik ist zugeklappt. Auch auf Englisch (`--english-report`)
+- Schreibt einen Bericht: Ergebnis und Note zuerst, dann was zu tun ist, mit Hörprobe direkt am Befund. Technik ist zugeklappt. Neu gerechnete Filme zeigen, was behoben und was neu ist. Auch auf Englisch (`--english-report`)
 - Meldet beschädigte Quellen. Unlesbarer Ton wird durch Stille ersetzt, damit alles dahinter synchron bleibt
 - Dub Doctor: prüft einen fertigen Film mit zwei Tonspuren in etwa einer Minute und findet Versatz, Aussetzer, fehlende Sätze, eingesetzten Originalton, fremde Sprachen, Lautstärkesprünge und Knackser
 - Benennt Bildstörungen: durchlaufendes Bild alter Videobänder, Standbild, langes Schwarzbild, Klötzchen, wechselndes Seitenverhältnis, hochgerechnete Auflösung

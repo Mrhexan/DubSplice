@@ -219,3 +219,48 @@ def use(text, en_path, en_track, de_path, de_track, folder, name="", say=lambda 
                        filled=[[n, en_track if n == "en" else de_track, x] for n, x in d["filled"].items()], patched=d["patched"], lost=dict(steps=d["lost"][0], total=d["lost"][1]) if d["lost"] else None), f, ensure_ascii=False, indent=1, default=float)
     say(1.0, "Fertig")
     return dict(project=p, spots=n, share=round(share, 3), moved=round(move, 3), text=text)
+
+
+AROUND = 90.0           # s: so viel vor und nach der Stelle gehört zur Meldung
+
+
+def spot(project, t, note=""):
+    """Eine einzelne Stelle als Zahlen für einen Fehlerbericht: Schnittliste ringsum und nachgemessener Versatz. Kein Name, kein Ordner, kein Ton.
+    t: Zeit in der Referenz. note schreibt der Nutzer selbst, sie bleibt, wie sie ist."""
+    d = pack(project)
+    with open(project, encoding="utf-8") as f:
+        j = json.load(f)["job"]
+    from . import tidyname as TN
+    near = [s for s in d["segs"] if s["b"] > t - AROUND and s["a"] < t + AROUND]
+    out = dict(kind="DubSplice_Stelle", version=1, program=VERSION, note=str(note)[:1000], at=round(t, 2), ratio=d["ratio"], ref_dur=d["ref_dur"], adj_dur=d["adj_dur"], ref_lang=d["ref_lang"], adj_lang=d["adj_lang"], patched=d["patched"], filled=d["filled"], lost=d["lost"],
+               segs=near, plan=[p for p in d["plan"] if p["end"] > t - AROUND and p["start"] < t + AROUND], measured=[])
+    en, de = TN.now(j["en_path"]), TN.now(j["de_path"])
+    if not (os.path.isfile(en) and os.path.isfile(de)):
+        return dict(out, sources=False)
+    ei, gi = ff.probe(en), ff.probe(de)
+    kind = lambda i, k: dict(codec=i["audio"][k]["codec"], channels=i["audio"][k]["channels"], rate=i["audio"][k]["sample_rate"], container=os.path.splitext(i["path"])[1].lower() if i.get("path") else "", fps=i["video"][0].get("fps") if i["video"] else None)
+    out.update(sources=True, ref=kind(ei, j["en_track"]), adj=kind(gi, j["de_track"]))
+    side = lambda p, k, i: (p, k, i["audio"][k]["start_time"] - i["start_time"])
+    if d["patched"]:                            # die Lücken der AVI verschieben die Zeiten, eine Messung an der rohen Datei führte in die Irre
+        return out
+    a, b = side(en, j["en_track"], ei), side(de, j["de_track"], gi)
+    pre, r = de_pre(Job(en_path=en, en_track=0, de_path=de, de_track=j["de_track"], out_dir=""), Fraction(*d["ratio"]), gi["audio"][j["de_track"]]), d["ratio"][0] / d["ratio"][1]
+    a, b = [(p, k, o - _bias(p, k, o)) for p, k, o in (a, b)]
+    guess = min((s for s in d["segs"] if s["src"] == "de"), key=lambda s: max(s["a"] - t, t - s["b"], 0.0), default=None)
+    for x in np.arange(t - 24.0, t + 25.0, 8.0) if guess else ():
+        if not RM.HALF <= x <= d["ref_dur"] - RM.HALF:
+            continue
+        o = next((s["d"] for s in near if s["src"] == "de" and s["a"] <= x < s["b"]), guess["d"])
+        lo = x + o - RM.HALF - WIDE
+        fa, fb = RM.flux(_piece(*a, x - RM.HALF, 2 * RM.HALF)), RM.flux(_piece(*b, lo / r, (2 * RM.HALF + 2 * WIDE) / r, pre))
+        if len(fa) < 100 or len(fb) < len(fa) + 100:
+            continue
+        N = 1 << int(np.ceil(np.log2(len(fa) + len(fb))))
+        c = np.fft.irfft((np.fft.rfft(fb, N, axis=0) * np.conj(np.fft.rfft(fa, N, axis=0))).sum(1), N)[:len(fb) - len(fa)]
+        z, best = (c - np.median(c)) / (np.median(np.abs(c - np.median(c))) * 1.48 + 1e-9), []
+        for _ in range(3):                      # die drei besten Lagen mit ihrer Deutlichkeit
+            k = int(z.argmax())
+            best.append([round(k / RM.HZ - WIDE, 2), round(float(z[k]), 1)])
+            z[max(0, k - 25):k + 25] = -99
+        out["measured"].append(dict(at=round(float(x), 2), used=round(o, 4), best=best))
+    return out
