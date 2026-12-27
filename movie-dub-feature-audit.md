@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (255) | 240 | 2 | 13 | – |
+| Teil M, als Nächstes (255) | 243 | 3 | 9 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 15 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 12 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -537,10 +537,10 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Muster über alle fertigen Filme nennen, mit passender Einstellung | Implementiert | advice.py patterns; cli.py --stock-advice patterns; tests/test_aufraeumen.py | Ab drei Filmen und einem Viertel aller | mittel |
 | Neue Version per Knopf einspielen | Implementiert | update.py; Browser: Einstellungen; tools/probe_update.py; Test: tests/test_neueversion.py | Feste Prüfsumme, bei Fehlern zurück zur bisherigen Fassung. Austausch auf dem Mac in 2 bis 4 Sekunden | hoch |
 | Installation mit einem Befehl über Homebrew und winget | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
-| Rechtsklick auf eine Datei im Finder oder Explorer: Mit DubSplice prüfen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
+| Rechtsklick auf eine Datei im Finder oder Explorer: Mit DubSplice prüfen | Implementiert | rightclick.py, --context-menu, --check; Test: tests/test_handy.py | Finder: im Automator ausgeführt. Explorer: Eintrag wird auf dem Windows-Rechner von GitHub angelegt und entfernt, nicht von Hand angeklickt | – |
 | Kontrolle am Handy oder Tablet im eigenen WLAN | Implementiert | phone.py; webapp.py Phone, ON_PHONE; Test: tests/test_handy.py | QR-Code, eigener Schlüssel, nur im eigenen Netz und nur die Kontrolle. Schaltet sich nach vier Stunden ohne Anfrage ab. In Handygröße im Browser geprüft, nicht mit einem echten Handy | – |
 | HTML-Bericht auf Englisch | Implementiert | wording.py, --english-report | Bericht und Schnittbericht öffnen auf Englisch, wenn die Oberfläche englisch ist. Dieselben Texte wie im Browser | – |
-| Bedienung nur mit Tastatur und Vorleseprogramm durchprüfen | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
+| Bedienung nur mit Tastatur und Vorleseprogramm durchprüfen | Teilweise | web/app.js pressable | Im Browser alle Seiten durchgemessen: jedes Bedienelement hat einen Namen, Überschriften ohne Sprünge, Kontrast mindestens 4,5 zu 1, hell und dunkel. Nur mit der Maus ging noch die Plakatwahl und die Inhaltsangabe, behoben. Mit einem echten Vorleseprogramm nicht ausprobiert | mittel |
 | Schwierige Filme als fester Prüfsatz, nachts nachgerechnet, mit Meldung bei Verschlechterung | Implementiert | proofset.py, golden.py redo; --proof-set; Browser: Einstellungen, Prüfsatz; Test: tests/test_begutachten.py Pruefsatz | Nur nach Änderungen am Zuordnen, nachts oder in der Rechenzeit. Meldung im Browser und aufs Handy | hoch |
 | Fehlerbericht aus einer einzelnen Stelle, ohne Filmnamen und ohne Ton | Implementiert | sharing.py spot, --report-spot | Im Player unter „Genauer prüfen“. Schnittliste ringsum und nachgemessener Versatz, nur Zahlen | – |
 | Zuordnung ohne Film weitergeben: nur die Zeiten, für andere mit denselben zwei Fassungen | Implementiert | sharing.py, --share-times, --use-times | Nur Zahlen. Vor dem Übernehmen wird an 24 Stellen nachgemessen, ein anderer Beginn wird ausgeglichen. An 14 eigenen Filmen auf 0 ms genau erkannt | – |
@@ -586,7 +586,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | IMDb-Filmliste selbst laden und monatlich auffrischen | Implementiert | imdb.py update, begins, by_code; Test: tests/test_namen.py | Rund 760 MB, erst nach dem Einschalten, weil IMDb die Liste nur für private Nutzung erlaubt | hoch |
 | Fassungen über die IMDb-Nummer zusammenbringen | Implementiert | stock.py pairs, tidyname.py film_of; Test: tests/test_bestand.py | Gleiche Nummer und andere Sprache ergibt einen Vorschlag, auch bei sehr verschiedener Länge. Bestätigt ihn der Ton nicht, gilt er als unsicher | hoch |
 | Dateinamen eines ganzen Ordners aufräumen: Vorschläge ankreuzen, alles auf einmal zurücknehmen | Implementiert | tidyname.py scan, rename_all, undo_all; Test: tests/test_namen.py | Unklare Treffer und doppelte neue Namen sind nicht angekreuzt. Serienfolgen bleiben, wie sie sind | hoch |
-| Titel aus Vor- und Abspann lesen, wenn der Dateiname nichts verrät | Nicht implementiert | – | Regisseur und Darsteller machen den Treffer sicherer. Neu aufgenommen am 26.12.2026 | hoch |
+| Titel aus Vor- und Abspann lesen, wenn der Dateiname nichts verrät | Implementiert | credits.py, --read-title; webapp.py name_read; Test: tests/test_namen.py | „Name suchen“, „Aus dem Film lesen“. Gesucht wird der Film, in dem mehrere gelesene Namen zusammen vorkommen, dazu Titel und Laufzeit. Braucht eine Texterkennung (macOS eingebaut, sonst tesseract) und einen TMDB-Schlüssel | – |
 | Quelle am Bild erkennen (VHS, DVD, TV) und für den Namen vorschlagen | Nicht implementiert | – | Vorschlagen, nicht einfach eintragen. Neu aufgenommen am 26.12.2026 | mittel |
 | Schnittfassung in den Namen: Uncut, Extended oder gekürzt, aus Laufzeit und Vergleich | Implementiert | tidyname.py length_note, scan | Uncut, Extended und Ähnliches bleiben aus dem alten Namen erhalten. Weicht die Laufzeit klar ab, steht ein Hinweis da. Geraten wird nicht: Verschieden lange Fassungen desselben Films bekommen die Laufzeit in den Namen | – |
 | Eigene Namensvorlage auch für Originaldateien | Implementiert | tidyname.py check_template, _fill, --template | Zehn Felder zum Anklicken mit Beispiel. Leere Felder fallen samt Klammern weg | – |
@@ -636,7 +636,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Erkannten Dialog beider Sprachen beim Abspielen einblenden | Implementiert | webapp.py history_lines | Als Text unter dem Bild, auf Knopfdruck | Mittel |
 | Beim Umschalten zwischen Original und Synchronton die Lautstärke angleichen | Implementiert | doctor.py clip | Wahlweise, denn sonst überhört man echte Lautstärkefehler | Mittel |
 | Netzbrummen und Knackser gezielt entfernen, statt die ganze Spur zu entrauschen | Implementiert | soundfix.py; cli.py --fix-hum, --fix-clicks; tests/test_klang.py | An 19 Filmen gemessen: 7 brummen bei genau 50 Hz, kein Fehlalarm bei den anderen | Mittel |
-| Längere Aussetzer aus einer weiteren Fassung füllen | Nicht implementiert | – | Kurze Löcher bis 2 s füllt DubSplice schon | Hoch |
+| Längere Aussetzer aus einer weiteren Fassung füllen | Implementiert | versions.py splice; checks.py silent; Test: tests/test_dynamik.py | Ab 0,2 s, kurze und lange. Voraussetzung ist eine weitere Fassung, die dort Ton hat | – |
 | Bei mehreren Synchronfassungen für jede Szene die am besten klingende Spur wählen | Nicht implementiert | – | Aus der zweiten Fassung lassen sich besser klingende Stellen schon übernehmen (`de2_better`), es fehlt der Vergleich über alle Fassungen | Mittel |
 | Hörprobe vorher und nachher für jede einzelne Tonkorrektur | Implementiert | soundlab.py | Brummen, Knackser und Balance einzeln unter „Klang auswählen“ | Mittel |
 | Restzeit und Fortschritt aufs Handy schicken | Implementiert | store.py tell_progress; webapp.py _guard | Alle 25 %, nur wenn gewünscht und der Auftrag länger als fünf Minuten rechnet | Mittel |

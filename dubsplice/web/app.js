@@ -29,6 +29,8 @@ async function call(method, path, data) {
   if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error || "Unerwarteter Fehler."), { status: r.status });
   return (r.headers.get("Content-Type") || "").startsWith("application/json") ? r.json() : r.blob();
 }
+// Was mit der Maus geht, geht auch mit der Tastatur
+const pressable = (e, label, fn) => { e.tabIndex = 0; e.setAttribute("role", "button"); if (label) e.setAttribute("aria-label", label); e.addEventListener("click", fn); e.addEventListener("keydown", k => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); fn(k); } }); return e; };
 const get = (p, d) => call("GET", p, d), post = (p, d) => call("POST", p, d);
 async function saveReport(job) {
   const a = h("a", { href: URL.createObjectURL(await get("bugreport", job === undefined ? undefined : { job })), download: `DubSplice_Fehlerbericht_${new Date().toISOString().slice(0, 10)}.zip` });
@@ -615,6 +617,16 @@ async function findName(q) {
     $("names-hits").replaceChildren(...r.hits.map((c, i) => row("", c.label, c.source, () => pickTitle(i, c))));
   } catch (e) { $("names-text").textContent = e.message; }
 }
+// Der Dateiname verrät nichts? Im Vorspann steht es
+$("names-read").addEventListener("click", async () => {
+  const b = $("names-read"); b.disabled = true; $("names-bar").hidden = false; $("names-hits").replaceChildren(); $("names-pick").hidden = true;
+  try {
+    const r = await side("name_read", { en_path: pick.en.path, de_path: pick.de?.path }, $("names-bar"), $("names-text")), names = r.people.slice(0, 5).join(", ");
+    $("names-text").textContent = r.hits.length ? "Gefunden über die Namen im Film." : !names ? "Im Film war kein Name zu lesen." : r.key ? `Zu keinem Film passt genug davon. Gelesen: ${names}` : `Gelesen: ${names}. Mit einem TMDB-Schlüssel (Einstellungen, Zugänge) sucht DubSplice den Film dazu.`;
+    $("names-hits").replaceChildren(...r.hits.map((c, i) => row("", c.label, c.why, () => pickTitle(i, c))));
+  } catch (e) { $("names-text").textContent = e.message; }
+  b.disabled = false; $("names-bar").hidden = true;
+});
 async function pickTitle(i, c) {
   const box = $("names-pick"), out = h("div", {}), ask = { i, en_path: pick.en.path, de_path: pick.de.path, de_track: track.de, fmt: $("fmt").value, channels: $("channels").value, adj_lang: lang.de, keep_orig: $("keep_orig").checked };
   const show = async ep => {
@@ -1979,7 +1991,7 @@ function openMode(m) {
 }
 for (const m of MODES) $("mode-" + m).addEventListener("click", () => openMode(m));
 // Wo eine Nebenarbeit angezeigt wird: Ein Klick oben führt dorthin, auch nach dem Neuladen der Seite
-const SIDE_AT = { "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "update"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "stock"], "Sammlung": ["collection"], "Filme zuordnen": ["collection"],
+const SIDE_AT = { "Titel lesen": ["adapt", "name-open"], "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "update"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "stock"], "Sammlung": ["collection"], "Filme zuordnen": ["collection"],
   "Namen vorschlagen": ["collection"], "Vergleich": ["compare", "vs-go"], "Dub Doctor": ["compare", "dr-go"], "Bewertung": ["compare", "rt-go"], "Datei prüfen": ["compare", "fi-go"], "Untertitel": ["compare", "su-go"] };
 let sideNow = null;
 $("live").addEventListener("click", () => {
@@ -2232,7 +2244,7 @@ async function drawPast() {
       if (told || !x.there) return; told = true;
       const { card: c } = await get("film_card", { id: x.id }).catch(() => ({})); if (!c) return;
       const rows = [["Titel", c.title && c.title !== name ? c.title : ""], ["Genre", c.genres.join(", ")], ["Regie", c.director.join(", ")], ["Mit", c.cast.join(", ")], ["Freigabe", c.age ? `FSK ${c.age}` : ""], ["Filmreihe", c.series?.[1] || ""]].filter(k => k[1]);
-      about.replaceChildren(h("dl", {}, ...rows.flatMap(([k, v]) => [h("dt", {}, k), h("dd", { "data-own": "" }, v)])), c.plot ? h("p", { className: "plot", "data-own": "", onclick: e => e.currentTarget.classList.toggle("all") }, c.plot) : ""); about.hidden = false;
+      about.replaceChildren(h("dl", {}, ...rows.flatMap(([k, v]) => [h("dt", {}, k), h("dd", { "data-own": "" }, v)])), c.plot ? (e => pressable(e, "", () => { e.setAttribute("aria-expanded", e.classList.toggle("all")); }))(h("p", { className: "plot", "data-own": "", "aria-expanded": "false" }, c.plot)) : ""); about.hidden = false;
     };
     // Nur das, was im Original läuft, eine Stelle nach der anderen
     const kept = whole ? x.segs.filter(s => s.src === "en" && s.b - s.a >= 1) : [], hops = kept.map(s => h("button", { type: "button", "data-t": Math.min(x.dur, s.a + 1.5), "data-n": Math.ceil(s.b - s.a) + 3 }));
@@ -2249,9 +2261,9 @@ async function drawPast() {
       h("div", { className: "rest" }, walk, ...x.tips.map(t => tipBox(t, play)),
       h("div", {}, wait.length ? flagRow(wait, x.dur, play) : null, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name, [], whole ? () => levelsOf(x.path, 0) : null), pinBox, box, fixBox),
       h("div", { className: "tabs", role: "group", "aria-label": "Bereiche" }, ...tabs), area));
-    const wide = on => { li.classList.toggle("shut", !on); bar.setAttribute("aria-expanded", on); if (on) { pastOpen.add(x.id); tellAbout(); } else { pastOpen.delete(x.id); home(); } };
+    const wide = on => { li.classList.toggle("shut", !on); pic.tabIndex = on ? 0 : -1; bar.setAttribute("aria-expanded", on); if (on) { pastOpen.add(x.id); tellAbout(); } else { pastOpen.delete(x.id); home(); } };
     li.querySelector(".film").addEventListener("click", e => { if (li.classList.contains("shut") || e.target.closest(".toggle, .arrow")) wide(li.classList.contains("shut")); });
-    pic.addEventListener("click", () => li.classList.contains("shut") ? wide(true) : pickPoster(x, pic));
+    pressable(pic, "Anderes Plakat wählen", () => li.classList.contains("shut") ? wide(true) : pickPoster(x, pic));
     pic.title = "Anderes Plakat wählen";
     walk?.lastChild.addEventListener("at", e => { needle.hidden = e.detail === null; needle.style.left = `${(e.detail || 0) / x.dur * 100}%`; });
     li.querySelector(".cut").append(needle);
@@ -2711,6 +2723,7 @@ const sendHours = attempt(async () => { await post("hours", { on: $("hours").che
 for (const id of ["mark-good", "mark-weak"]) $(id).addEventListener("change", attempt(async () => { conf.marks = (await post("marks", { good: $("mark-good").value, weak: $("mark-weak").value })).marks; }));
 $("spot").addEventListener("change", attempt(() => post("spot", { on: $("spot").checked })));
 $("limit").addEventListener("change", attempt(() => post("limit", { hours: $("limit").value })));
+$("rightclick").addEventListener("change", attempt(async () => { const b = $("rightclick"); try { b.checked = conf.rightclick = (await post("rightclick", { on: b.checked })).on; } catch (e) { b.checked = !b.checked; throw e; } }));
 $("mains").addEventListener("change", attempt(() => post("mains", { on: $("mains").checked })));
 const TELLS = ["done", "error", "waiting", "progress"];
 for (const id of [...TELLS, "quiet", "from", "to"]) $("tell-" + id).addEventListener("change", async () => {
@@ -2911,6 +2924,8 @@ const HELP = [
   ["Welche Quellen kann ich löschen?", "Unter „Sammlung“, „Aufräumen“, „Was wird noch gebraucht?“.", "collection", "cl-folder", "platz speicher löschen papierkorb quellen"],
   ["Wie bekomme ich eine Nachricht aufs Handy?", "Unter „Einstellungen“, „Bescheid geben“ ein eigenes Thema für die App ntfy eintragen. Daneben wählst du, wofür und wann.", "program", "phonebox", "handy telefon nachricht benachrichtigung ntfy"],
   ["Wie rechnet DubSplice nur nachts?", "Unter „Einstellungen“, „Rechenzeit“, „Nur zu bestimmten Zeiten“.", "program", "hours", "nacht zeit langsam rechner strom"],
+  ["Wie finde ich den Titel, wenn der Dateiname nichts verrät?", "Beide Fassungen wählen, dann „Name suchen“ und „Aus dem Film lesen“. DubSplice liest Vor- und Abspann und sucht den Film über die Personen.", "adapt", "name-open", "titel unbekannt vorspann abspann lesen texterkennung namenlos"],
+  ["Wie prüfe ich einen Film direkt aus dem Finder oder Explorer?", "Unter „Einstellungen“, „Ordner“ den Rechtsklick einschalten. Danach steht im Menü jeder Filmdatei „Mit DubSplice prüfen“.", "program", "rightclick-box", "rechtsklick kontextmenü finder explorer schnellaktion"],
   ["Wie mache ich am Handy oder Tablet weiter?", "„Am Handy weitermachen“ drücken und den Code mit der Kamera ansehen. Beide Geräte brauchen dasselbe WLAN.", "jobs", "past-view", "handy tablet smartphone wlan qr code sofa unterwegs"],
   ["Wie sehe ich meine fertigen Filme als Plakate?", "Bei „Fertig“ von „Liste“ auf „Plakate“ umschalten. Ein Klick auf ein Plakat öffnet den Film.", "jobs", "past-view", "plakatwand ansicht raster cover kacheln"],
   ["Eine eingesetzte Originalstelle ist zu laut oder zu leise. Was tun?", "In der Kontrolle den „Freien Editor“ wählen und in der Zeitleiste die waagrechte Linie über der Stelle hoch oder herunter ziehen.", "jobs", "attention", "lautstärke pegel leiser lauter linie ziehen"],
@@ -3096,6 +3111,8 @@ $("ui-theme").addEventListener("click", () => setTheme((document.documentElement
   try { conf = await get("config"); }
   catch (e) { $("new").hidden = true; return banner(e.message); }
   $("version").textContent = "Version " + conf.version;
+  $("rightclick-box").hidden = conf.rightclick === null || conf.rightclick === undefined; $("rightclick").checked = !!conf.rightclick;
+  if (conf.want) { openMode("compare"); $("dr-go").scrollIntoView({ block: "center" }); doctor(conf.want); }
   if (conf.phone) { document.body.dataset.phone = ""; openMode("jobs"); }
   $("fmt").replaceChildren(...conf.formats.map(f => h("option", { value: f }, f)));
   lang.en = conf.settings.ref_lang; lang.de = conf.settings.adj_lang;

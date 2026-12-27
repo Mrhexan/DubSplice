@@ -200,6 +200,8 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - „Genauer vergleichen“ in der Kontrolle: Original oder Synchronfassung allein, links und rechts getrennt, schneller oder in Schleife, beide Bilder nebeneinander, und was in beiden Fassungen gesagt wird
 - Am Handy oder Tablet weitermachen: Ein QR-Code öffnet die Kontrolle im eigenen WLAN. Der Zugang ist aus, bis du ihn einschaltest, hat jedes Mal einen neuen Schlüssel und erlaubt weder Ordner noch Einstellungen. Ohne Oberfläche: `--phone` beim Start
 - Lautstärke eingesetzter Originalstellen als Linie in der Zeitleiste ziehen. Fertige Filme als Liste oder Plakatwand
+- Titel aus Vor- und Abspann lesen, wenn der Dateiname nichts verrät: Gesucht wird der Film, in dem mehrere der gelesenen Namen zusammen vorkommen
+- Rechtsklick auf einen Film im Finder oder Explorer: „Mit DubSplice prüfen“, einzuschalten unter „Einstellungen“, „Ordner“ oder mit `--context-menu on`
 - Zwei Wege in der Kontrolle: Schritt für Schritt durch die unsicheren Stellen oder frei auf der Zeitleiste. Beide Bilder laufen nebeneinander mit dem neuen Ton
 - Erkennt spiegelverkehrte Einstellungen einer Fernsehfassung
 - Zeitleiste fertiger Filme zum Anklicken: Beim Darüberfahren erscheinen Bild, Zeit und Ton, ein Klick spielt ab dort weiter. Ein Knopf spielt nur die Stellen im Originalton nacheinander

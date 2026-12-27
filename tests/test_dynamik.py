@@ -113,6 +113,20 @@ class Auftrag(Fall):
         for x in (44, 104):
             self.assertGreater(float(np.corrcoef(y[T(x):T(x + 6)], de[T(x):T(x + 6)])[0, 1]), 0.95)
 
+    def test_aussetzer_aus_der_zweiten_fassung(self):
+        """Ein kurzes und ein langes Loch im Ton der ersten Fassung: Die zweite hat beides sauber, also kommt es von dort"""
+        en, de = film(5)
+        T, bad = lambda s: int(s * SR), de.copy()
+        for x, y in ((30, 30.8), (80, 86)):
+            bad[T(x):T(y)] = 0
+        two = np.concatenate([np.zeros(T(0.7), np.float32), de])
+        a, b, c = (write(self.path(n), x) for n, x in (("en.flac", en), ("de.flac", bad), ("de2.flac", two)))
+        r, log = run(job(a, b, self.path("o"), out_name="loch", save_project=False, previews=False, de2_path=c))
+        y = ff.read_all_mono(r["output"], 0, SR)
+        for x, z in ((30.1, 30.7), (81, 85)):
+            self.assertGreater(float(np.corrcoef(y[T(x):T(z)], de[T(x):T(z)])[0, 1]), 0.95, (x, [q for q in r["segments"] if q["a"] < 90 and q["b"] > 29]))
+        self.assertTrue(any("Aussetzer der ersten Fassung" in q for q in log))
+
     def test_lautes_logo_bremst_den_film_nicht(self):
         """„So laut wie möglich“: Ein brüllend lautes Verleih-Logo am Anfang darf den Film nicht leise halten und selbst nicht übersteuern."""
         en, de = (x[:100 * SR].copy() for x in film(4))

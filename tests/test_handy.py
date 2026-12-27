@@ -1,5 +1,6 @@
 """Kontrolle am Handy: Der Zugang ist aus, bis man ihn einschaltet, und dann eng begrenzt."""
 import json
+import os
 import threading
 import urllib.error
 import urllib.request
@@ -81,6 +82,58 @@ class Handy(Fall):
         self.assertEqual([r[:7] for r in m[:2]], [[1] * 7, [1, 0, 0, 0, 0, 0, 1]])
         with self.assertRaises(ValueError):
             PH.code("x" * 200)
+
+
+class Rechtsklick(Fall):
+    def test_eintrag_im_finder(self):
+        """Anlegen, wiederfinden, nach einem Umzug anpassen, entfernen. Der echte Ordner des Benutzers bleibt unberührt"""
+        from dubsplice import rightclick as RC
+        if not RC.M.MAC:
+            return
+        f, prog = self.path("Mit DubSplice prüfen.workflow"), self.path("Programm mit Leerzeichen")
+        with open(prog, "w", encoding="utf-8"):
+            pass
+        with mock.patch.object(RC, "folder", return_value=f), mock.patch.object(RC, "command", return_value=[prog, "--check"]):
+            self.assertFalse(RC.state())
+            RC.set_to(True)
+            self.assertTrue(RC.state())
+            self.assertEqual(RC._entry()[:3], [prog, "--check", "$1"])
+            with mock.patch.object(RC, "command", return_value=["/neu/DubSplice", "--check"]):
+                RC.refresh()                                            # das alte gibt es noch: nichts ändern
+                self.assertEqual(RC._entry()[0], prog)
+                os.remove(prog)
+                RC.refresh()
+                self.assertEqual(RC._entry()[0], "/neu/DubSplice")
+            RC.set_to(False)
+            self.assertFalse(os.path.exists(f))
+
+    def test_eintrag_im_explorer(self):
+        import sys
+        from dubsplice import rightclick as RC
+        if sys.platform != "win32":
+            return
+        was = RC.state()
+        self.addCleanup(RC.set_to, was)
+        RC.set_to(True)
+        self.assertTrue(RC.state())
+        self.assertTrue(all(os.path.exists(x) for x in RC._entry() if x != "%1"), RC._entry())
+        RC.set_to(False)
+        self.assertFalse(RC.state())
+
+    def test_datei_wird_uebergeben(self):
+        """Läuft DubSplice schon, bekommt die nächste Seite die Datei, und zwar einmal"""
+        f = self.path("Film.mkv")
+        with open(f, "wb") as x:
+            x.write(b"x")
+        srv = WA.make_server(18799)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(lambda: (srv.shutdown(), srv.server_close()))
+        with mock.patch.object(WA, "_running", return_value=srv.url), mock.patch.object(WA.webbrowser, "open") as show:
+            WA.main(["--browser", "--check", f])
+        show.assert_called_once_with(srv.url)
+        rq = urllib.request.Request(f"http://127.0.0.1:{srv.server_port}/api/config", headers={"X-DubSplice": srv.key})
+        ask = lambda: json.loads(urllib.request.build_opener(urllib.request.ProxyHandler({})).open(rq, timeout=20).read())["want"]
+        self.assertEqual((ask(), ask()), (os.path.abspath(f), None))
 
 
 if __name__ == "__main__":

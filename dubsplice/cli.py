@@ -91,6 +91,10 @@ def main(argv=None):
         return send_report(argv[1:])
     if argv and argv[0] == "--studio":
         return studio(argv[1:])
+    if argv and argv[0] == "--read-title":
+        return read_title(argv[1:])
+    if argv and argv[0] == "--context-menu":
+        return context_menu(argv[1:])
     if argv and argv[0] == "--overview":
         return overview(argv[1:])
     if argv and argv[0] == "--english-report":
@@ -1166,6 +1170,39 @@ def studio(argv):
         print(x)
         return 1
     print(f"{r['text']}\n{r['folder']}")
+    return 0
+
+
+def read_title(argv):
+    """dubsplice --read-title FILM – Titel aus Vor- und Abspann lesen. Nachgeschlagen wird bei TMDB, wenn TMDB_KEY gesetzt ist"""
+    from . import credits as CR
+    if len(argv) != 1 or argv[0].startswith("-"):
+        print(read_title.__doc__)
+        return 2
+    try:
+        r = CR.identify(argv[0], os.environ.get("TMDB_KEY", ""), lambda f, t="": None)
+    except (ValueError, RuntimeError, OSError) as e:
+        print(str(e).splitlines()[0])
+        return 2
+    for c, n in r["hits"]:
+        print(f"{c.label()}, {c.url}, gefunden über {', '.join(x.title() for x in n[:5])}")
+    if not r["hits"]:
+        print("Kein Film gefunden. Gelesen: " + (", ".join(r["people"]) or "keine Namen"))
+    return 0 if r["hits"] else 1
+
+
+def context_menu(argv):
+    """dubsplice --context-menu on|off – „Mit DubSplice prüfen“ im Rechtsklick-Menü von Finder oder Explorer"""
+    from . import rightclick as RC
+    if argv not in (["on"], ["off"]):
+        print(context_menu.__doc__)
+        return 2
+    try:
+        RC.set_to(argv == ["on"])
+    except OSError as e:
+        print(e)
+        return 1
+    print("Eingetragen." if RC.state() else "Entfernt.")
     return 0
 
 

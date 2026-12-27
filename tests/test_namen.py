@@ -422,5 +422,41 @@ class Filmkarte(Fall):
             self.assertRaises(ValueError, FC.thumb, "/../x.jpg")
 
 
+class Vorspann(Fall):
+    SHOWN = [(5.0, ["NOBEL FILMS", "presents"]), (20.0, ["TRAPPER", "COUNTY", "WAR"]), (40.0, ["Starring", "ROBERT ESTES"]), (45.0, ["Michael Killan RICHARD GRIECO"]),
+             (50.0, ["COURTNEY", "B. VANCE"]), (170.0, ["Dirested by,", "WORTH KEETER"]), (300.0, ["Come on, keep it."]), (5000.0, ["Driver", "John Miller"])]
+
+    def test_namen_aus_der_schrift(self):
+        """Regie zuerst, trotz Lesefehler. Firmen, Berufe und Untertitel sind keine Personen, der Name unter der Rolle zählt"""
+        from dubsplice import credits as CR
+        n = CR.people(self.SHOWN)
+        self.assertEqual(n[0], "WORTH KEETER")
+        self.assertLessEqual({"ROBERT ESTES", "RICHARD GRIECO", "COURTNEY B. VANCE"}, set(n))
+        self.assertLess(n.index("ROBERT ESTES"), n.index("John Miller"))
+        self.assertFalse([x for x in n if "NOBEL" in x or "Killan" in x or "Come" in x])
+
+    def find(self, films, mins):
+        """films: {Nummer: (Titel, Namen)}"""
+        from dubsplice import credits as CR, namesearch as NS
+        who = sorted({x for _, ns in films.values() for x in ns})
+
+        def tmdb(key, path, **q):
+            if path == "/search/person":
+                return dict(results=[dict(id=i, name=x) for i, x in enumerate(who) if x.lower() == q["query"].lower()])
+            if path.startswith("/person/"):
+                x = who[int(path.split("/")[2])]
+                return dict(cast=[dict(id=k, title=t, original_title=t, release_date="1989-01-01") for k, (t, ns) in films.items() if x in ns], crew=[])
+            return dict(runtime=mins.get(int(path.split("/")[2]), 0))
+        with mock.patch.object(NS, "_tmdb", tmdb):
+            return [c.title for c, _ in CR.find(CR.people(self.SHOWN), self.SHOWN, "k", 95 * 60)]
+
+    def test_lieber_keiner_als_ein_falscher(self):
+        war, other = ("Trapper County War", ["Worth Keeter", "Robert Estes"]), ("Ganz anderer Film", ["Worth Keeter", "Robert Estes"])
+        self.assertEqual(self.find({1: war, 2: ("Noch einer", ["Worth Keeter"])}, {1: 98}), ["Trapper County War"])
+        self.assertEqual(self.find({2: other}, {2: 140}), [])                      # zwei Namen allein beweisen nichts
+        self.assertEqual(self.find({1: war, 2: other}, {1: 98, 2: 95})[0], "Trapper County War")
+        self.assertEqual(self.find({3: ("Vierer", ["Worth Keeter", "Robert Estes", "Richard Grieco", "Courtney B. Vance"])}, {}), ["Vierer"])
+
+
 if __name__ == "__main__":
     main()

@@ -1109,6 +1109,27 @@ class Queue:
         self.titles = dict(hits=hits, parsed=p)
         return dict(q=text, year=year, kind=kind or "", notes=notes, hits=[dict(label=c.label(), source=c.source, kind=c.kind) for c in hits[:24]])
 
+    def name_read(self, q):
+        """Titel aus Vor- und Abspann lesen, erst im Film mit dem guten Bild, dann in der anderen Fassung"""
+        from . import credits as CR, ocr
+        if not ocr.engine():
+            raise Problem("Auf diesem Rechner gibt es keine Texterkennung. Installiere tesseract mit der passenden Sprache, dann klappt es.")
+        paths, key = [p for p in (str(q.get("en_path") or ""), str(q.get("de_path") or "")) if p], _keys().get("tmdb", "")
+
+        def go(P):
+            seen = []
+            for k, p in enumerate(paths):
+                r = CR.identify(inspect(p)["path"], key, lambda f, t="": P((k + f) / len(paths), t)) if inspect(p)["video"] else None
+                if r:
+                    seen = seen or r["people"]
+                if seen and not key:            # nachschlagen geht ohnehin nicht
+                    break
+                if r and r["hits"]:
+                    self.titles = dict(hits=[c for c, _ in r["hits"]], parsed=TT.guess(*paths))
+                    return dict(hits=[dict(label=c.label(), source=c.source, kind=c.kind, why=", ".join(x.title() for x in n[:4])) for c, n in r["hits"]], people=seen)
+            return dict(hits=[], people=seen, key=bool(key))
+        self._side_start("Titel lesen", go)
+
     def _title(self, q):
         t = getattr(self, "titles", None)
         try:
@@ -2822,7 +2843,8 @@ def config():
         problem = None
     except RuntimeError as e:
         problem = str(e)
-    return dict(version=VERSION, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
+    from . import rightclick as RC
+    return dict(version=VERSION, rightclick=RC.state() if RC.possible() else None, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
                 hours=_hours(saved.get("hours")), marks=DO.limits(), links=_own_links(), limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
                              audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history(), home=_home(), tell=ST.tell_rules(), mains=bool(saved.get("mains")), update_auto=bool(saved.get("update_auto")), update_new=bool(saved.get("update_new")), tidy_template=saved.get("tidy_template") or "", report_who=saved.get("report_who") or "")
@@ -3443,7 +3465,9 @@ def _quit(srv, q):
 
 
 ROUTES = {
-    ("GET", "config"): lambda s, q: config() if s.only is None else _phone_config(),
+    ("GET", "config"): lambda s, q: dict(config(), want=_take_want()) if s.only is None else _phone_config(),
+    ("POST", "want"): lambda s, q: _want(q.get("path")),
+    ("POST", "rightclick"): lambda s, q: _rightclick(q),
     ("GET", "phone"): lambda s, q: _phone(s),
     ("POST", "phone"): lambda s, q: _phone(s, q),
     ("GET", "state"): lambda s, q: s.queue.state(int(q.get("since", 0))),
@@ -3596,6 +3620,7 @@ ROUTES = {
     ("POST", "tidy_do"): lambda s, q: s.queue.tidy_do(q),
     ("POST", "rename"): lambda s, q: s.queue.rename(q),
     ("POST", "titles"): lambda s, q: s.queue.set_titles(q),
+    ("POST", "name_read"): lambda s, q: s.queue.name_read(q),
     ("GET", "name_find"): lambda s, q: s.queue.name_find(q),
     ("GET", "name_episodes"): lambda s, q: s.queue.name_episodes(q),
     ("GET", "name_pick"): lambda s, q: s.queue.name_pick(q),
@@ -3753,16 +3778,50 @@ def _running():
         return None
 
 
+WANT = [None]                   # Film aus dem Rechtsklick-Menü, den die nächste geöffnete Seite prüft
+
+
+def _want(path):
+    if not (isinstance(path, str) and os.path.isfile(path)):
+        raise Problem("Diese Datei gibt es nicht.")
+    WANT[0] = os.path.abspath(path)
+
+
+def _take_want():
+    WANT[0], p = None, WANT[0]
+    return p
+
+
+def _rightclick(q):
+    from . import rightclick as RC
+    try:
+        RC.set_to(bool(q.get("on")))
+    except OSError as e:
+        raise Problem(f"Der Eintrag ließ sich nicht ändern: {e}") from e
+    return dict(on=RC.state())
+
+
 def main(argv=()):
     show = "--no-open" not in argv
     B.enable_crash_log()
     url = _running()
+    film = argv[argv.index("--check") + 1] if "--check" in argv[:-1] else None
+    if film and url:                            # läuft schon: dorthin weitergeben
+        base, key = url.split("/#")
+        rq = urllib.request.Request(base + "/api/want", data=json.dumps(dict(path=os.path.abspath(film))).encode(), headers={"X-DubSplice": key})
+        try:
+            urllib.request.build_opener(urllib.request.ProxyHandler({})).open(rq, timeout=5).close()
+        except OSError as e:
+            print(f"Die Datei ließ sich nicht übergeben: {e}")
+    elif film and os.path.isfile(film):
+        _want(film)
     if url:
         print("DubSplice läuft schon und wird im Browser geöffnet.")
         if show:
             webbrowser.open(url)
         return
-    from . import update as UP
+    from . import rightclick as RC, update as UP
+    RC.refresh()
     UPDATE_NOTE[0] = UP.after()
     srv = make_server()
     srv.key = _access()

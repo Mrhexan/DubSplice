@@ -231,7 +231,7 @@
         <button type="button" class="quiet" id="past-look" hidden title="Schlägt die übrigen Filme bei TMDB nach">Fehlende Angaben holen</button><button type="button" class="quiet" id="past-find" hidden>Verschobene Filme wiederfinden</button><button type="button" class="quiet" id="past-page" title="Note, offene Punkte und Anteil Originalton aller Filme auf einer Seite">Übersicht als Bericht</button><progress id="past-bar" class="short" max="1" value="0" hidden aria-label="Fortschritt"></progress><span id="past-text" class="soft" role="status"></span></div>
       <ul id="past"></ul>
     </div>
-    <details id="logbox"><summary>Protokoll</summary><pre id="log" tabindex="0"></pre></details>
+    <details id="logbox"><summary>Protokoll</summary><pre id="log" role="log" aria-label="Protokoll" aria-live="off" tabindex="0"></pre></details>
   </section>
 
   <section class="collection">
@@ -337,6 +337,8 @@
       <div>
         <div class="set"><div><h3>Ordner für fertige Filme</h3><p class="soft">Steht bei jedem neuen Film schon als Ziel da. Leer: neben dem Film mit dem guten Bild.</p></div>
           <div><span class="with-button"><input type="text" id="home-out" spellcheck="false" aria-label="Ordner für fertige Filme"><button type="button" data-pick="home-out">Wählen</button></span></div></div>
+        <div class="set" id="rightclick-box" hidden><div><h3>Rechtsklick auf einen Film</h3><p class="soft">Im Finder und im Windows-Explorer erscheint „Mit DubSplice prüfen“. Der Dub Doctor hört sich den Film dann an. Unter Windows 11 steht es unter „Weitere Optionen anzeigen“.</p></div>
+          <div><label class="switch"><input type="checkbox" id="rightclick"> Einschalten</label></div></div>
       </div>
     </section>
     <section class="topic" aria-labelledby="pg-calc"><h2 id="pg-calc">Rechenzeit</h2>
@@ -517,6 +519,7 @@
   <h2 id="names-title">Name suchen</h2>
   <form id="names-form" class="row"><input id="names-q" type="text" aria-label="Titel" spellcheck="false"><input id="names-year" type="text" inputmode="numeric" maxlength="4" placeholder="Jahr" aria-label="Jahr">
     <select id="names-kind" aria-label="Art"><option value="movie">Film</option><option value="tv">Serie</option><option value="">Beides</option></select><button>Suchen</button></form>
+  <div class="row"><button type="button" class="quiet" id="names-read" title="Liest Vor- und Abspann, etwa 20 Sekunden">Aus dem Film lesen</button><progress id="names-bar" class="short" max="1" value="0" hidden aria-label="Fortschritt"></progress></div>
   <p id="names-text" class="soft" role="status"></p>
   <ul id="names-hits"></ul>
   <div id="names-pick" hidden></div>

@@ -103,6 +103,7 @@ def _take_better(job, da, res, segs, second, have, gain, log, ask=None):
     return out
 
 
+HOLE_MIN = 0.2                           # s: kürzere Aussetzer fallen nicht auf, ein Wechsel der Aufnahme schon eher
 BETTER_LEAD, BETTER_BELOW = 25, 75       # Punkte (scenes.points): so viel besser muss die zweite klingen, so schlecht die erste
 
 
@@ -127,8 +128,16 @@ def splice(job, da, res, segs, second, SR, log, T, ask=None):
             diff.append(x[loud] - y[loud])
     diff = np.concatenate(diff) if diff else np.zeros(0)
     gain = float(np.clip(np.median(diff), -20, 20)) if len(diff) > 5 * P.ENV_HZ else 0.0
-    out, n, sec = [], 0, 0.0
+    out, n, sec, holes = [], 0, 0.0, 0
     for s in segs:
+        # Ein Aussetzer der ersten Fassung: ganz aus dieser Fassung nehmen, statt ihn mit Referenz oder ruhigem Ton zu überbrücken
+        if s.get("err") and (s["src"] == "en" or s.get("room")) and not s.get("alt") and not s.get("edited_src") and s["b"] - s["a"] >= HOLE_MIN and any(a <= s["a"] and s["b"] <= b for a, b in have):
+            i = np.arange(int(s["a"] * P.ENV_HZ), int(np.ceil(s["b"] * P.ENV_HZ)))
+            if i[-1] < len(e2) and e2[i].max() > -50:
+                out.append(dict({k: v for k, v in s.items() if k not in ("d", "room", "glitch", "check", "bridge", "level_jump", "reorder")}, src="en", key=None, alt=second["n"], gain=gain, xf=0.02,
+                                err=dict(s["err"], action=f"aus der {second['n'] + 1}. Fassung gefüllt")))
+                holes, n, sec = holes + 1, n + 1, sec + s["b"] - s["a"]
+                continue
         if s["src"] != "en" or s.get("alt") or s.get("glitch") or s.get("edited_src"):
             out.append(dict(s))
             continue
@@ -155,6 +164,8 @@ def splice(job, da, res, segs, second, SR, log, T, ask=None):
     for s in out:
         if s.get("alt"):
             s["src0"] = s["n0"] - int(round(job.shift_ms / 1000 * SR))
+    if holes:
+        log(f"{second['name']}: Darunter {holes} Aussetzer der ersten Fassung.")
     log(f"{second['name']}: {n} Stelle(n), zusammen {sec:.1f} s, statt Referenz-Ton eingesetzt (Pegel {gain:+.1f} dB)." if n else
         f"{second['name']}: Die fehlenden Stellen gibt es auch dort nicht.")
     return out

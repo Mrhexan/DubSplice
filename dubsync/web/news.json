@@ -1,5 +1,23 @@
 [
  {
+  "time": 1798365659,
+  "de": [
+   "Verrät der Dateiname nichts: „Name suchen“, „Aus dem Film lesen“. DubSplice liest Vor- und Abspann und findet den Film über Regie und Darsteller.",
+   "Rechtsklick auf einen Film im Finder oder Explorer: „Mit DubSplice prüfen“. Einschalten unter „Einstellungen“, „Ordner“.",
+   "Hat die erste Fassung ein Loch im Ton und eine weitere Fassung nicht, kommt die Stelle ganz von dort, auch bei Bruchteilen einer Sekunde."
+  ],
+  "en": [
+   "If the file name says nothing: “Search name”, “Read from the film”. DubSplice reads the credits and finds the film through its director and cast.",
+   "Right-click a film in Finder or Explorer: “Check with DubSplice”. Turn it on under “Settings”, “Folders”.",
+   "If the first version has a hole in its audio and another version does not, the passage now comes from there, even if it lasts only a fraction of a second."
+  ],
+  "in": [
+   "collection",
+   "program",
+   "sound"
+  ]
+ },
+ {
   "time": 1798364992,
   "de": [
    "Am Handy weitermachen: Code mit der Kamera ansehen, dann Stellen im eigenen WLAN anhören und entscheiden. Nur die Kontrolle ist dort offen, sonst nichts.",
