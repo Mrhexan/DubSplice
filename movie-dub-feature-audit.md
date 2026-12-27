@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (307) | 283 | 5 | 19 | – |
+| Teil M, als Nächstes (307) | 284 | 5 | 18 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 24 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 23 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -692,7 +692,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Kein Wort doppelt oder verschluckt: Sprünge bis 1,5 s dorthin legen, wo im wiederholten oder übersprungenen Stück niemand spricht | Implementiert | control.py jump_cost, whole_words, tests/test_kleinteile.py | Rückmeldung eines Dubbers vom 27.12.2026. Vorher nur bis 0,2 s und nur an den Schnittkanten geprüft | – |
 | Untertitel für Originalstellen in jedem fertigen Dub, auch von Hand gemacht | Implementiert | gapsubs.py from_film, web/index.html p-forced, cli.py --gap-subs FILM | Wunsch desselben Dubbers. Dub und Originalton müssen in einer Datei liegen | – |
 | Möglichst alles aus der Synchronfassung: übrige Lücken von selbst mit unbenutztem Synchronton füllen, wo Satz und Länge passen | Nicht implementiert | control.py _find, checks.py unused_de | Rückmeldung desselben Dubbers. Vorerst mit dem Durchgang durch alle Lücken von Hand | hoch |
-| Dub Doctor findet doppelte Wörter und Hall an Schnitten, in jedem fertigen Film | Nicht implementiert | doctor.py | Rückmeldung eines Dubbers: Er hört sie, der Dub Doctor meldet sie nicht. Neu aufgenommen am 27.12.2026 | hoch |
+| Dub Doctor findet doppelte Wörter und Hall an Schnitten, in jedem fertigen Film | Implementiert | echoes.py, doctor.py, tests/test_doctor.py Doppelt | An fertigen Filmen geprüft: Gemeldet wird nur, was sich auf die Schwingung genau wiederholt und im Original nicht. Kostet einige Sekunden je Film | – |
 | Der eigene Dub als Lehrer: zeigen, wo DubSplice regelmäßig anders schneidet als ein Dub von Hand | Nicht implementiert | compare.py | Handgemachte Dubs sind der beste Maßstab. Neu aufgenommen am 27.12.2026 | hoch |
 | Überholte Fassungen desselben Films finden und zum Löschen vorschlagen, mit Größe und was bleibt | Nicht implementiert | cleanup.py | Nur vorschlagen, immer in den Papierkorb. Neu aufgenommen am 27.12.2026 | hoch |
 | Kryptisch benannte Dateien von selbst einordnen: Titel aus dem Vorspann lesen, Ordner je Film anlegen | Nicht implementiert | titles.py, cleanup.py sort_plan | Ganz auf dem eigenen Rechner. Heute braucht das Lesen aus dem Film einen TMDB-Schlüssel. Neu aufgenommen am 27.12.2026 | hoch |

@@ -18,6 +18,7 @@ RULES = [
     (rf"{N} stellen? (?:ist|sind) übersteuert", "Clipping in {n} place(s)"),
     (r"Knistern: etwa (\d+) Knackser je Stunde", "Crackle: about {0} clicks per hour"),
     (rf"{N} deutlicher? Knackser", "{n} loud click(s)"),
+    (rf"{AT} läuft ein kurzes Stück Sprache doppelt", "A short piece of speech plays twice in {n} place(s)"),
     (rf"{N} Aussetzer, zusammen (.+)", "{n} dropout(s), {1} in total"),
     (rf"{AT} sind die Stimmen schlecht zu verstehen", "Dialogue hard to understand in {n} place(s)"),
     (rf"{N}(?: mal)? wechselt der Ton zwischen Mono und Stereo", "Switches between mono and stereo {n} time(s)"),

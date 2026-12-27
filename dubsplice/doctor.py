@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from . import analysis as A, control as CT, diagnose as DG, dubs as DU, ff, losses as LS, output as OP, picture as PIC, pitch as PT, projectfile as PF, quality as QL, scenes as SC, subcheck as SK, trackrules as TRR, translate as TR, video as VID, pagestyle as PS
+from . import analysis as A, control as CT, diagnose as DG, dubs as DU, echoes as EC, ff, losses as LS, output as OP, picture as PIC, pitch as PT, projectfile as PF, quality as QL, scenes as SC, subcheck as SK, trackrules as TRR, translate as TR, video as VID, pagestyle as PS
 from .ff import fmt_time
 
 SR, FINE = 8000, 24000
@@ -498,6 +498,7 @@ def _judge(side, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX,
     code_ = TR.lang_from_tag(info["audio"][dub]["lang"])
     talk_ = side.submit(DU.language_map, D, pD) if pO is not None and pD is not None and code_ else None
     both_ = side.submit(CT.same_voices, D, O, pO) if pO is not None and pD is not None else None
+    twice_ = side.submit(EC.find, D, O, pD) if pD is not None else None
 
     P(0.36, "Klang wird Stelle für Stelle gemessen")
     with ThreadPoolExecutor(2) as ex:
@@ -542,6 +543,12 @@ def _judge(side, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX,
     if 0 < len(hard) <= 12:
         add(DG.LISTEN, "Übergänge", min(30, 5 * len(hard)), n_(len(hard), "Ein deutlicher Knackser", "{} deutliche Knackser"), "Oft sitzt so etwas an einer Schnittstelle ohne Überblendung.",
             "Anhören. Mit DubSplice neu geschnitten, wird jeder Übergang überblendet.", hard)
+
+    # --- Doppelte Silben: an einem Schnitt springt der Ton zurück
+    twice = twice_.result() if twice_ else []
+    if twice:
+        add(DG.LISTEN, "Übergänge", min(30, 3 * len(twice)), n_(len(twice), "An einer Stelle", "An {} Stellen") + " läuft ein kurzes Stück Sprache doppelt",
+            "Das klingt wie ein Echo oder eine doppelte Silbe. Meist springt der Ton dort an einem Schnitt ein Stück zurück, manchmal steckt es schon in der Aufnahme.", "Anhören. Mit DubSplice neu angepasst, liegen die Schnitte in Sprechpausen.", [(t, t + q) for t, q in twice])
 
     # --- Aussetzer
     m = min(len(lD), len(lO)) if O is not None else len(lD)

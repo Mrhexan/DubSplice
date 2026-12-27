@@ -4035,5 +4035,10 @@
 "kurze oder unsichere Stellen sind": "short or uncertain places are",
 "{} kurze oder unsichere Stellen sind nicht dabei. Meist sagt dort schon die Synchronfassung nichts.": "{} short or uncertain places are not included. Usually the dub itself says nothing there.",
 "Eine kurze oder unsichere Stelle ist nicht dabei. Meist sagt dort schon die Synchronfassung nichts.": "One short or uncertain place is not included. Usually the dub itself says nothing there.",
-"überbrückt (der Ton ringsum unmerklich gedehnt)": "bridged (the surrounding audio stretched imperceptibly)"
+"überbrückt (der Ton ringsum unmerklich gedehnt)": "bridged (the surrounding audio stretched imperceptibly)",
+"An einer Stelle läuft ein kurzes Stück Sprache doppelt": "In one place a short piece of speech plays twice",
+"An {} Stellen läuft ein kurzes Stück Sprache doppelt": "In {} places a short piece of speech plays twice",
+"{} läuft ein kurzes Stück Sprache doppelt": "{} a short piece of speech plays twice",
+"Das klingt wie ein Echo oder eine doppelte Silbe. Meist springt der Ton dort an einem Schnitt ein Stück zurück, manchmal steckt es schon in der Aufnahme.": "It sounds like an echo or a doubled syllable. Usually the audio jumps back a little at a cut there, sometimes it is already in the recording.",
+"Anhören. Mit DubSplice neu angepasst, liegen die Schnitte in Sprechpausen.": "Listen. When adapted again with DubSplice, the cuts are placed in pauses."
 }

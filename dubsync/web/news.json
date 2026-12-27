@@ -5,19 +5,22 @@
    "Kein Echo mehr an kurzen Aussetzern: Der Ton ringsum wird unmerklich gedehnt, statt Bruchstücke zu wiederholen.",
    "Kontrolle: deutlich weniger Fragen. Kurze und unsichere Stellen zeigt DubSplice nur noch auf Wunsch.",
    "Kontrolle: Die Hörproben klingen jetzt wie der Film, in Stereo und voller Güte.",
-   "Freier Editor: nutzt die ganze Fensterbreite. Zurück, Weiter und Später bleiben immer am selben Platz."
+   "Freier Editor: nutzt die ganze Fensterbreite. Zurück, Weiter und Später bleiben immer am selben Platz.",
+   "Dub Doctor: findet Stellen, an denen ein kurzes Stück Sprache doppelt läuft oder wie ein Echo klingt."
   ],
   "en": [
    "No more echo at short dropouts: the surrounding audio is stretched imperceptibly instead of repeating fragments.",
    "Review: far fewer questions. Short and uncertain places are only shown on request.",
    "Review: previews now sound like the film, in stereo and full quality.",
-   "Free editor: uses the full window width. Back, Next and Later always stay in the same place."
+   "Free editor: uses the full window width. Back, Next and Later always stay in the same place.",
+   "Dub Doctor: finds places where a short piece of speech plays twice or sounds like an echo."
   ],
   "in": [
    "sound",
    "cut",
    "sound",
-   "look"
+   "look",
+   "sound"
   ]
  },
  {

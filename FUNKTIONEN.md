@@ -97,6 +97,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 ## Dub Doctor und Berichte
 
 - **Eigener Dub:** Ein Haken genügt, dann zeigt der Dub Doctor nur die Stellen und vergibt keine Note (`--doctor FILM --own`)
+- **Doppelte Silben:** Findet Stellen, an denen ein kurzes Stück Sprache zweimal läuft, in jedem fertigen Film
 - **Weit verschobener Ton:** Findet Stücke, die bis zu 30 Sekunden falsch liegen, und nennt, wie viel vom Film überhaupt messbar war
 - **Benotet jeden fertigen Film**, auch aus anderen Programmen: Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke (`--doctor`)
 - Nennt Stellen zum Nachhören statt Urteile. Gewertet wird, was man beim Ansehen merkt, die Grenze lässt sich einstellen (`--tolerance`). Was du als „Kein Fehler“ abhakst, zählt nicht mehr mit

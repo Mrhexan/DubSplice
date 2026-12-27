@@ -211,6 +211,26 @@ class EigenerDub(Fall):
                     self.assertTrue("Aussetzer" in text or "dropout" in text, text)
 
 
+class Doppelt(Fall):
+    def test_kurzes_stueck_zweimal(self):
+        """Eine Silbe läuft an einem Schnitt zweimal: finden. Musik, die sich auch im Original wiederholt, und Stille nicht"""
+        from dubsplice import echoes as EC
+        r, SR = np.random.default_rng(4), EC.SR
+        voice = lambda n: (np.convolve(r.standard_normal(n), [1, -0.7, 0.3], "same") * np.repeat(np.exp(r.normal(-1, 0.8, n // 800 + 1)), 800)[:n]).astype(np.float32) * 0.1
+        D, O, talk = voice(60 * SR), voice(60 * SR), np.ones(int(60 * HZ), np.float32)
+        self.assertEqual(EC.find(D, O, talk), [])
+        for t, q in ((10.0, 0.25), (30.0, 0.134)):
+            D[int(t * SR):int((t + q) * SR)] = D[int((t - q) * SR):int(t * SR)]
+        got = EC.find(D, O, talk)
+        self.assertEqual([round(q, 2) for _, q in got], [0.25, 0.13])
+        self.assertTrue(all(abs(t + q - x) < 0.12 for (t, q), x in zip(got, (10.0, 30.0))), got)
+        beat = np.tile(voice(int(0.4 * SR)), 10)
+        for x in (D, O):
+            x[45 * SR:45 * SR + len(beat)] = beat                               # Schleife in beiden Fassungen
+        self.assertEqual(len(EC.find(D, O, talk)), 2)
+        self.assertEqual(EC.find(D, O, np.zeros_like(talk)), [])
+
+
 class Spurnamen(Fall):
     def test_mehrere_spuren_derselben_sprache(self):
         spur = lambda *x: dict(audio=[dict(rel=i, lang=l, title=t) for i, (l, t) in enumerate(x)])
