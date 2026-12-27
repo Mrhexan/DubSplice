@@ -411,7 +411,6 @@
       <p id="dr-error" class="error" role="alert"></p>
       <div id="dr-busy" role="status" hidden><p id="dr-text"></p><progress id="dr-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="dr-stop" hidden>Abbrechen</button></div>
       <div id="dr-result"></div>
-      <dl class="asks"><div><dt>Synchronität</dt><dd>Liegt der Ton zur richtigen Zeit?</dd></div><div><dt>Vollständigkeit</dt><dd>Fehlen Sätze, gibt es Aussetzer?</dd></div><div><dt>Klang</dt><dd>Dumpf, verrauscht, übersteuert?</dd></div><div><dt>Übergänge</dt><dd>Sind Schnitte zu hören?</dd></div><div><dt>Lautstärke</dt><dd>Springt sie von Szene zu Szene?</dd></div></dl>
     </section>
     <section class="place" id="p-versus" data-group="Fertige Filme" aria-labelledby="h-p-versus"><header><h2 id="h-p-versus">Fassungen vergleichen</h2><p class="soft">Zeigt, wo sich zwei Tonspuren zum selben Film unterscheiden, und spielt dir beide nacheinander vor.</p></header>
       <div class="slots"><button type="button" class="slot" id="vs-a">Fassung A wählen</button><button type="button" class="slot" id="vs-b">Fassung B wählen</button></div>
@@ -452,7 +451,9 @@
   <section class="tools">
     <aside class="topics"><label class="toolfind"><span class="soft">Was möchtest du tun?</span><input type="search" id="tl-find" placeholder="brummt, zu spät, teilen …"></label><nav id="tl-nav" aria-label="Werkzeuge"></nav></aside>
     <div class="topicbody">
-    <section class="place" id="p-fresh" data-group="Ton" aria-labelledby="h-p-fresh"><header><h2 id="h-p-fresh">Tonspur auffrischen</h2><p class="soft">Brummt, pfeift oder knackt es im Film? DubSplice behebt das auch ohne Anpassen. Du bekommst eine Kopie, in der die verbesserte Spur vorn steht und die bisherige dahinter. Das Bild wird nur kopiert.</p></header>
+    <p id="tl-back" hidden></p>
+    <section id="tl-shelf" class="shelf" aria-live="polite"></section>
+    <section class="place" id="p-fresh" aria-labelledby="h-p-fresh"><header><h2 id="h-p-fresh">Tonspur auffrischen</h2><p class="soft">Brummt, pfeift oder knackt es im Film? DubSplice behebt das auch ohne Anpassen. Du bekommst eine Kopie, in der die verbesserte Spur vorn steht und die bisherige dahinter. Das Bild wird nur kopiert.</p></header>
       <div class="set"><div><h3>Film oder Tondatei</h3><p class="soft" id="rf-name">Noch nichts gewählt.</p></div><div><button type="button" id="rf-file">Datei wählen</button></div></div>
       <div class="toolfilm" id="rf-film" hidden></div>
       <div class="set" id="rf-tracks" hidden><div><h3>Tonspur</h3></div><div><select id="rf-track" aria-label="Tonspur"></select></div></div>
@@ -473,7 +474,7 @@
       <div id="rf-busy" role="status" hidden><p id="rf-text"></p><progress id="rf-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="rf-stop" hidden>Abbrechen</button></div>
       <div id="rf-result" role="status"></div>
     </section>
-    <section class="place" id="p-subs" data-group="Untertitel" aria-labelledby="h-p-subs"><header><h2 id="h-p-subs">Untertitel anpassen</h2><p class="soft">Eine Untertitel-Datei läuft zu früh, zu spät oder zu schnell? DubSplice richtet sie am Sprechrhythmus des Films aus und prüft sie. Das Ergebnis liegt daneben, das Original bleibt.</p></header>
+    <section class="place" id="p-subs" aria-labelledby="h-p-subs"><header><h2 id="h-p-subs">Untertitel anpassen</h2><p class="soft">Eine Untertitel-Datei läuft zu früh, zu spät oder zu schnell? DubSplice richtet sie am Sprechrhythmus des Films aus und prüft sie. Das Ergebnis liegt daneben, das Original bleibt.</p></header>
       <div class="slots"><button type="button" class="slot" id="su-film">Film wählen</button><button type="button" class="slot" id="su-add">Untertitel hinzufügen</button></div>
       <ul id="su-files" class="notes" hidden></ul>
       <div class="row"><button type="button" class="primary" id="su-go" disabled>Ausrichten und prüfen</button></div>
@@ -481,14 +482,14 @@
       <div id="su-busy" role="status" hidden><p id="su-text"></p><progress id="su-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="su-stop" hidden>Abbrechen</button></div>
       <div id="su-result"></div>
     </section>
-    <section class="place" id="p-forced" data-group="Untertitel" aria-labelledby="h-p-forced"><header><h2 id="h-p-forced">Untertitel für Originalstellen</h2><p class="soft">Läuft in deinem Dub stellenweise noch der Originalton? DubSplice findet diese Stellen, schreibt mit, was dort gesagt wird, und übersetzt es.</p></header>
+    <section class="place" id="p-forced" aria-labelledby="h-p-forced"><header><h2 id="h-p-forced">Untertitel für Originalstellen</h2><p class="soft">Läuft in deinem Dub stellenweise noch der Originalton? DubSplice findet diese Stellen, schreibt mit, was dort gesagt wird, und übersetzt es.</p></header>
       <div class="set"><div><h3>Film</h3><p class="soft">Dub und Originalton liegen in derselben Datei. Womit der Dub gemacht wurde, ist egal.</p></div><div><button type="button" class="primary" id="fs-go">Film wählen und erstellen</button></div></div>
       <p id="fs-error" class="error" role="alert"></p>
       <div id="fs-busy" role="status" hidden><p id="fs-text"></p><progress id="fs-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="fs-stop" hidden>Abbrechen</button></div>
       <p id="fs-result" role="status"></p>
       <div id="fs-list"></div>
     </section>
-    <section class="place" id="p-sort" data-group="Mehrere auf einmal" aria-labelledby="h-p-sort"><header><h2 id="h-p-sort">Spuren ordnen</h2><p class="soft">Für viele Filme auf einmal: Sprachen weglassen, Spuren einheitlich benennen und deine Sprache nach vorn stellen. Zuerst siehst du für jede Datei, was sich ändert. Bild und Ton werden nur kopiert.</p></header>
+    <section class="place" id="p-sort" aria-labelledby="h-p-sort"><header><h2 id="h-p-sort">Spuren ordnen</h2><p class="soft">Für viele Filme auf einmal: Sprachen weglassen, Spuren einheitlich benennen und deine Sprache nach vorn stellen. Zuerst siehst du für jede Datei, was sich ändert. Bild und Ton werden nur kopiert.</p></header>
       <label class="wide">Ordner samt Unterordnern <span class="with-button"><input type="text" id="ts-folder" spellcheck="false"><button type="button" data-pick="ts-folder">Wählen</button></span></label>
       <div class="set"><div><h3>Deine Sprache</h3><p class="soft">Kommt nach vorn und läuft beim Öffnen. Passende Forced-Untertitel gehen von selbst an.</p></div><div><select id="ts-first" aria-label="Deine Sprache"><option value="">Reihenfolge lassen</option></select></div></div>
       <div class="set"><div><h3>Tonspuren behalten</h3><p class="soft">Nichts angekreuzt heißt alle. Passt keine Spur, bleiben alle: Ohne Ton bleibt nie eine Datei.</p></div><div><div class="row chips" id="ts-audio"></div></div></div>
@@ -506,7 +507,7 @@
       <div id="ts-busy" role="status" hidden><p id="ts-text"></p><progress id="ts-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="ts-stop" hidden>Abbrechen</button></div>
       <div id="ts-result"></div>
     </section>
-    <section class="place" id="tidy" data-group="Datei" aria-labelledby="h-tidy"><header><h2 id="h-tidy">Dateinamen</h2><p class="soft">Sucht zu jeder Filmdatei den Film und schlägt einen sauberen Namen vor. Umbenannt wird nur, was du ankreuzt, und ein Knopf nimmt alles zurück. DVD-Ordner und Serienfolgen bleiben, wie sie sind.</p></header>
+    <section class="place" id="tidy" aria-labelledby="h-tidy"><header><h2 id="h-tidy">Dateinamen</h2><p class="soft">Sucht zu jeder Filmdatei den Film und schlägt einen sauberen Namen vor. Umbenannt wird nur, was du ankreuzt, und ein Knopf nimmt alles zurück. DVD-Ordner und Serienfolgen bleiben, wie sie sind.</p></header>
       <label class="wide">Ordner samt Unterordnern <span class="with-button"><input type="text" id="ti-folder" spellcheck="false"><button type="button" data-pick="ti-folder">Wählen</button></span></label>
       <div class="twocol"><fieldset id="ti-parts"><legend>Was im Namen steht</legend><label class="switch"><input type="checkbox" name="ti-part" value="edition" checked> Schnittfassung</label><label class="switch"><input type="checkbox" name="ti-part" value="language" checked> Sprache</label><label class="switch"><input type="checkbox" name="ti-part" value="resolution" checked> Auflösung</label><label class="switch"><input type="checkbox" name="ti-part" value="source" checked> Quelle, zum Beispiel BluRay</label><label class="switch"><input type="checkbox" name="ti-part" value="audio" checked> Tonformat</label><label class="switch"><input type="checkbox" name="ti-part" value="codec" checked> Codec</label><label class="switch"><input type="checkbox" name="ti-part" value="group"> Gruppenname am Ende behalten</label></fieldset>
         <fieldset><legend>So wird gesucht</legend><label class="switch" title="Übertragen werden nur die Titel aus den Dateinamen."><input type="checkbox" id="ti-net" checked> Auch im Internet suchen (Wikidata, Wikipedia)</label><label class="switch" title="Dauert je Datei einige Sekunden."><input type="checkbox" id="ti-listen"> Hineinhören, ob die Sprache stimmt</label><h3>Schreibweise</h3><label class="switch"><input type="checkbox" id="ti-dots" checked> Punkte statt Leerzeichen</label></fieldset></div>
@@ -518,14 +519,14 @@
         <div id="ti-busy" role="status" hidden><p id="ti-text"></p><progress id="ti-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="ti-stop" hidden>Abbrechen</button></div>
       <div id="ti-result"></div>
     </section>
-    <section class="place" id="pr-file" data-group="Datei" aria-labelledby="h-pr-file"><header><h2 id="h-pr-file">Datei reparieren</h2><p class="soft">Bleibt ein Film im Player hängen? DubSplice prüft Verzahnung, Zeitstempel und Coverbilder einer MKV.</p></header>
+    <section class="place" id="pr-file" aria-labelledby="h-pr-file"><header><h2 id="h-pr-file">Datei reparieren</h2><p class="soft">Bleibt ein Film im Player hängen? DubSplice prüft Verzahnung, Zeitstempel und Coverbilder einer MKV.</p></header>
       <div class="set"><div><h3>Datei</h3><p class="soft">Sie wird nur gelesen.</p></div><div><button type="button" class="primary" id="fi-go">Datei wählen und prüfen</button></div></div>
       <div class="set"><div><h3>Bei Fehlern gleich reparieren</h3><p class="soft">Eine reparierte Kopie liegt daneben, Bild und Ton werden nur kopiert.</p></div><div><label class="switch only"><input type="checkbox" id="fi-repair" checked aria-label="Bei Fehlern gleich reparieren"></label></div></div>
       <p id="fi-error" class="error" role="alert"></p>
       <div id="fi-busy" role="status" hidden><p id="fi-text"></p><progress id="fi-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="fi-stop" hidden>Abbrechen</button></div>
       <div id="fi-result" class="lines" role="status"></div>
     </section>
-    <section class="place" id="p-flows" data-group="Mehrere auf einmal" aria-labelledby="h-p-flows"><header><h2 id="h-p-flows">Abläufe</h2><p class="soft">Mehrere Werkzeuge hintereinander mit einem Klick, für eine Datei oder einen ganzen Ordner. Übrig bleibt nur das Ergebnis neben der Quelle.</p></header>
+    <section class="place" id="p-flows" aria-labelledby="h-p-flows"><header><h2 id="h-p-flows">Abläufe</h2><p class="soft">Mehrere Werkzeuge hintereinander mit einem Klick, für eine Datei oder einen ganzen Ordner. Übrig bleibt nur das Ergebnis neben der Quelle.</p></header>
       <div id="fl-list"></div>
       <div class="row"><button type="button" class="primary" id="fl-new">Neuer Ablauf</button></div>
       <div id="fl-edit" hidden></div>
@@ -533,7 +534,7 @@
       <div id="fl-busy" role="status" hidden><p id="fl-text"></p><progress id="fl-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="fl-stop">Abbrechen</button></div>
       <div id="fl-result" role="status"></div>
     </section>
-    <section class="place" id="p-recent" data-group="Datei" aria-labelledby="h-p-recent"><header><h2 id="h-p-recent">Zuletzt geschrieben</h2><p class="soft">Alles, was die Werkzeuge neu geschrieben haben. Deine Quellen sind unverändert. Was du nicht brauchst, kommt mit einem Klick in den Papierkorb.</p></header>
+    <section class="place" id="p-recent" aria-labelledby="h-p-recent"><header><h2 id="h-p-recent">Zuletzt geschrieben</h2><p class="soft">Alles, was die Werkzeuge neu geschrieben haben. Deine Quellen sind unverändert. Was du nicht brauchst, kommt mit einem Klick in den Papierkorb.</p></header>
       <ul id="tl-recent" class="lines"></ul>
     </section>
     </div>

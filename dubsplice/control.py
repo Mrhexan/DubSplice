@@ -314,6 +314,27 @@ def whole_words(segs, pG, most=JUMP):
     return n
 
 
+def twice(segs, pG, least=1.0, near=60.0):
+    """Sätze, die kurz nacheinander zweimal laufen: [(Zeit zuerst, Zeit noch einmal, Sprechdauer)]. Mitten in der Spur springt die anzupassende Fassung dafür zurück"""
+    de, out = [s for s in segs if s["src"] == "de" and not (s.get("alt") or s.get("room"))], []
+    for i, y in enumerate(de):
+        for x in de[:i]:
+            if y["a"] - x["b"] > near:
+                continue
+            lo, hi = max(x["a"] + x["d"], y["a"] + y["d"]), min(x["b"] + x["d"], y["b"] + y["d"])
+            said = float((pG[max(0, int(lo * HZ)):max(0, int(hi * HZ))] > 0.5).sum()) / HZ if hi - lo >= least else 0.0
+            if said >= least:
+                out.append((lo - x["d"], lo - y["d"], said))
+    out.sort(key=lambda r: r[1])
+    keep = []
+    for r in out:                               # derselbe Satz, von zerteilten Stücken mehrfach gefunden
+        if keep and r[1] - keep[-1][1] < 2.0:
+            keep[-1] = max(keep[-1], r, key=lambda q: q[2])
+        else:
+            keep.append(r)
+    return keep
+
+
 def chopped(segs, pG):
     """Schnitte, an denen ein Wort zerteilt bleibt: [Zeit]."""
     out = []

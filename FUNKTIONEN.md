@@ -70,6 +70,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Zwei Wege:** Schritt für Schritt durch die unsicheren Stellen oder frei auf der Zeitleiste
 - Beide Bilder laufen nebeneinander mit dem neuen Ton, in Stereo und voller Güte
 - Fragt nur nach, wo es sich lohnt. Kurze und unsichere Stellen zeigt es auf Wunsch
+- **Schritt für Schritt** durch die unsicheren Stellen, auf Wunsch nur einen Teil davon ändern
 - **Zeitleiste:** Bilder und Ton beider Fassungen untereinander, hineinzoomen, mit der rechten Maustaste je Stück Synchronton, Original oder Stille wählen, je Bereich Quelle und Lautstärke ändern. Die Lautstärke eingesetzter Stellen lässt sich als Linie ziehen
 - **Ab hier abspielen:** läuft im freien Editor ab jeder Stelle ohne Pausen durch, die Zeitleiste läuft mit. Die Leertaste startet und hält an
 - **Satzliste:** jeder Satz mit Zustand und Text, verschieben per Knopf. Sätze lassen sich auch von Hand zuordnen

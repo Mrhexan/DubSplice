@@ -191,6 +191,23 @@ class Kontrolle(Fall):
         self.assertEqual(WA._follow(plan, segs, 25.0, 30.0, 1.2, 1.4), [(10.0, 20.0, 1.3), (20.0, 25.0, 1.4), (30.0, 40.0, 1.4), (41.0, 50.0, 1.5)])
         self.assertEqual(WA._follow(plan, segs, 25.0, 30.0, 1.2, 9.0), [])              # eine andere Stelle, keine Korrektur
 
+    def test_satz_laeuft_zweimal(self):
+        """Springt die Fassung zurück und wird dort gesprochen, steht es in der Kontrolle, sonst nicht"""
+        from dubsplice import control as CT
+        S = lambda a, b, d: dict(src="de", a=float(a), b=float(b), d=float(d))
+        segs, talk = [S(0, 20, 0), S(20, 50, -3), dict(src="en", a=50.0, b=100.0)], np.zeros(int(100 * CT.HZ))
+        self.assertEqual(CT.twice(segs, talk), [])                                        # nur Musik oder Geräusch
+        talk[int(17 * CT.HZ):int(20 * CT.HZ)] = 1
+        (first, again, said), = CT.twice(segs, talk)
+        self.assertEqual((first, again), (17.0, 20.0))
+        self.assertAlmostEqual(said, 3.0, delta=0.1)
+        self.assertEqual(CT.twice([S(0, 20, 0), S(20, 50, 3)], talk), [])                 # nach vorn gesprungen: nichts doppelt
+        self.assertEqual(CT.twice([S(0, 20, 0), S(200, 250, -190)], talk), [])            # Rückblende Minuten später
+        q = self.queue()
+        q.review["control"].voices, q.review["segs"] = (talk, talk), segs
+        x, = [x for x in WA.Queue._review_view(q.review)["spots"] if "zweites Mal" in x["why"]]
+        self.assertEqual(x["t"], 21.0)
+
     def test_gewicht_und_sicherheit(self):
         s = {x["t"]: x for x in WA.Queue._review_view(self.queue().review)["spots"]}
         self.assertGreater(s[44.0]["w"], s[60.5]["w"])

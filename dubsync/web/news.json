@@ -1,5 +1,26 @@
 [
  {
+  "time": 1798401500,
+  "de": [
+   "Schritt für Schritt: „Nur einen Teil ändern“ teilt eine Stelle auf der Zeitleiste ein, zum Beispiel erst Original, dann Synchronton.",
+   "Behoben: dunkler Balken hinter dem Text der Auswahlfelder auf der Startseite, und gestapelte Knöpfe in der Kontrolle.",
+   "Die Rubrik „Werkzeuge“ ist nach Zweck geordnet: Ton, Video, Spuren und Dateien. Die Suche findet alles.",
+   "In der Kontrolle kannst du überall zwischen Synchronton, Original und einer anderen Stelle wählen. Läuft ein Satz zweimal, wird er gemeldet."
+  ],
+  "en": [
+   "Step by step: “Change only a part” divides a place on the timeline, for example first the original, then the dub.",
+   "Fixed: dark bar behind the text of the pickers on the start page, and stacked buttons in the review.",
+   "The “Tools” section is sorted by purpose: audio, video, tracks and files. The search finds everything.",
+   "In the review you can choose between dub, original and another place everywhere. If a sentence plays twice, it is reported."
+  ],
+  "in": [
+   "cut",
+   "look",
+   "program",
+   "cut"
+  ]
+ },
+ {
   "time": 1798400391,
   "de": [
    "Fertige Filme nachprüfen: DubSplice nennt, wo sich nach einer Verbesserung ein neuer Lauf lohnt, und schreibt auf Wunsch ohne neue Analyse neu.",

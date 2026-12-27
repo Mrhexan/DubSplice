@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (373) | 361 | 10 | 2 | – |
+| Teil M, als Nächstes (377) | 365 | 10 | 2 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -773,6 +773,10 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Werkzeug: Werkzeug-Suche nach Stichwort | Implementiert | web/app.js; Test: tests/test_werkzeuge.py | Findet auch Beschreibungen wie „brummt“ oder „zu spät“ | – |
 | Zeitleiste mit Bildern beim Abschneiden, Teilen und für Clips: Anfang und Ende ziehen, sehen, wo der Schnitt landet | Implementiert | web/app.js scrubber; filetools.py landing, peaks; Test: tests/test_werkzeuge.py | Mit Tonkurve unter den Bildern. Wunsch vom 27.12.2026 | – |
 | Werkzeuge zeigen Plakat, Titel und Links zu IMDb und TMDB, sobald eine Datei gewählt ist | Implementiert | web/app.js filmBanner | Nur, wenn das Nachschlagen in den Einstellungen erlaubt ist. Wunsch vom 27.12.2026 | – |
+| Schritt für Schritt: nur einen Teil einer Stelle ändern, Abschnitt für Abschnitt | Implementiert | web/app.js ask | Wunsch eines Testers vom 27.12.2026: Original bis Sekunde 5, danach der Synchronton | – |
+| Rubrik Werkzeuge nach Zweck geordnet: Ton, Video, Spuren, Dateien, mit Suche über alles | Implementiert | web/app.js SHELVES, test_einstieg | Rückmeldung vom 27.12.2026: 49 Werkzeuge in einer Leiste waren unübersichtlich | – |
+| Kontrolle: an jeder Stelle Deutsch, Original oder eine andere Stelle wählen | Implementiert | web/app.js ask, fillAnchor | Wunsch eines Testers vom 27.12.2026 | – |
+| Kontrolle meldet Sätze, die kurz nacheinander zweimal laufen | Implementiert | control.py twice, test_nacharbeit | In 28 eigenen Projekten kommt es in fünf Filmen mit mehr als 1 s vor, meist bei anders gedrehten Szenen. Entfernt wird nichts von selbst | – |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

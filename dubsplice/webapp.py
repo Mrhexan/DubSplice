@@ -2059,6 +2059,9 @@ class Queue:
                               sure=f"Ziemlich sicher: Das Original spricht dort {b - a:.0f} s lang." if b - a >= 4 else "Unsicher: Es geht nur um einen kurzen Satz oder Ausruf."))
         for t in d["res"].get("chopped") or []:
             spots.append(dict(t=round(t, 1), why="Am Schnitt wird gerade gesprochen, ein Wort kann abgeschnitten sein.", w=25, minor=True, sure="Unsicher: Oft ist nichts zu hören."))
+        heard = getattr(d.get("control"), "voices", None)
+        for first, again, said in CT.twice(segs, heard[1]) if heard else []:
+            spots.append(dict(t=round(again + min(1.0, said / 2), 1), why="Hier läuft derselbe Satz ein zweites Mal.", w=45 + 5 * min(6, said), sure=f"Schon zu hören bei {ff.fmt_time(first, ms=False)}. Nimm hier das Original oder such eine andere Stelle."))
         for x in d["res"].get("why") or []:
             if x["open"]:
                 spots.append(dict(t=x["a"], why=x["why"] + ".", w=35, sure=""))
@@ -3601,7 +3604,7 @@ def _answers(said):
     """Antworten aus der Kontrolle prüfen: [[Schlüssel, dict(kind, t, title, …)]]"""
     out = []
     for x in said if isinstance(said, list) else []:
-        if isinstance(x, list) and len(x) == 2 and isinstance(x[0], str) and isinstance(x[1], dict) and x[1].get("kind") in ("ok", "en", "anchor", "check"):
+        if isinstance(x, list) and len(x) == 2 and isinstance(x[0], str) and isinstance(x[1], dict) and x[1].get("kind") in ("ok", "en", "de", "anchor", "check", "part"):
             out.append([x[0][:80], {k: v for k, v in x[1].items() if k in ("kind", "t", "title", "a", "b", "was") and (isinstance(v, (int, float)) or isinstance(v, str) and len(v) < 300)}])
     return out[:500]
 

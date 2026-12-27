@@ -1205,7 +1205,7 @@ function timeline(p) {
     mark(); reel(my);
   };
   // Bilder beider Fassungen über und unter ihrem Ton, im selben Zeitmaß
-  const strips = { ref: h("div", { className: "strip", "aria-hidden": "true" }), adj: h("div", { className: "strip", "aria-hidden": "true" }) };
+  const strips = { ref: h("div", { className: "tl-pics", "aria-hidden": "true" }), adj: h("div", { className: "tl-pics", "aria-hidden": "true" }) };
   const reel = async my => {
     const n = Math.max(5, Math.min(18, Math.floor((svg.getBoundingClientRect().width || 900) / 104))), at = [...Array(n)].map((_, i) => tl.a + (i + .5) / n * (tl.b - tl.a));
     for (const side of ["ref", "adj"]) if (v.frames[side]) strips[side].replaceChildren(...at.map(() => h("span", {})));
@@ -1409,14 +1409,18 @@ function fillAnchor(p) {
     fillAnchor(p); };
   const far = d => { const x = d - base; return Math.abs(x) < .005 ? "" : `${Math.abs(x).toFixed(2).replace(".", ",")} s ${x > 0 ? "weiter hinten" : "weiter vorn"} in der anderen Fassung`; };
   const note = h("p", { className: "soft", role: "status" });
-  const take = attempt(async () => {
+  const settle = async (kind, ask, more = {}) => {
     const { a, b } = anc, q = rv?.asked;
-    p.view = await post("anchor_set", { a, b, d: cur.d, around }); anc = null; ancNo++; if (rv?.found || run) rv.tool = "spots";
+    p.view = await ask(a, b); anc = null; ancNo++; if (rv?.found || run) rv.tool = "spots";
     if (run) return nextGap(p, 1);
-    if (q && q.t >= a - 2 && q.t <= b + 2) { rv.asked = null; decide(p, q, "anchor", { a, b }); } else drawAttention(p, true); });
+    if (q && q.b >= a - 2 && q.a <= b + 2) { rv.asked = null; decide(p, q, kind, { a, b, ...more }); } else drawAttention(p, true); };
+  const take = attempt(() => settle("anchor", (a, b) => post("anchor_set", { a, b, d: cur.d, around })));
+  // Statt einer anderen Stelle einfach die andere Sprache für diesen Satz
+  const instead = p.view.editable && anc.items ? h("div", { className: "row" }, h("span", { className: "soft" }, "Oder ohne Suche:"), ...[["en", p.view.ref_name], ["de", p.view.adj_name]].filter(([k]) => k !== anc.nowSrc).map(([k, name]) =>
+    h("button", { type: "button", onclick: attempt(() => settle(k, (a, b) => post("edit", { a, b, what: "src", src: k }), { was: anc.nowSrc })) }, `Hier ${name} nehmen`))) : null;
   anc.keys = !cur ? { escape: () => endGaps(p), w: () => nextGap(p, 1, true) } : { v: () => show("old"), n: () => show("new"), b: () => show("both"), enter: take, w: () => nextGap(p, 1, true), z: () => nextGap(p, -1), escape: () => endGaps(p), ...Object.fromEntries(anc.items.slice(0, 9).map((x, i) => [i + 1, () => pickIt(i)])) };
   box.replaceChildren(run ? h("div", { className: "row" }, h("strong", {}, `Lücke ${rv.run.at + 1} von ${rv.spots.length}`), h("span", { className: "soft" }, "Tasten: 1 bis 9 wählt einen Vorschlag, Eingabe übernimmt ihn, W geht weiter"), !cur ? h("button", { type: "button", className: "quiet", onclick: () => endGaps(p) }, "Beenden (Esc)") : "") : "",
-    h("div", { className: "row" }, edge("a", "Von"), edge("b", "bis")),
+    h("div", { className: "row" }, edge("a", "Von"), edge("b", "bis")), instead || "",
     !anc.items ? h("p", { className: "soft", role: "status" }, "Passende Stellen werden gesucht …") : h("div", { className: "anchor-grid" },
       h("div", { className: "field" }, h("ul", { className: "picks" }, ...anc.items.map((x, i) => h("li", {}, h("label", {}, h("input", { type: "radio", name: "anc", checked: i === anc.sel, onchange: () => pickIt(i) }),
         h("span", {}, h("strong", {}, i === 0 && anc.nowSrc === "en" ? `${p.view.adj_name} mit dem Versatz daneben` : WHY[x.why]), h("span", { className: "soft" }, " " + far(x.d))))))),
@@ -1490,13 +1494,15 @@ const saidStore = p => `said:${p.id}:${p.name}`;
 function decision(p, q) {
   const x = rv.said.get(q.key), v = p.view;
   if (!x) return null;
-  if (q.check) return q.check.opts.find(o => o.key === q.check.choice)?.label || null;
-  if (x.kind === "en") return srcAt(v, x.t) === "en" ? `${v.ref_name} genommen` : null;
+  if (x.kind === "part") return "Selbst eingeteilt";
+  if (x.kind === "en" || x.kind === "de") return srcAt(v, x.a === undefined ? x.t : (x.a + x.b) / 2) === x.kind ? `${x.kind === "en" ? v.ref_name : v.adj_name} genommen` : null;
   if (x.kind === "anchor") return x.kept || v.anchors.some(k => k.a < x.b && k.b > x.a) ? "Andere Stelle gewählt" : null;
+  if (q.check) return q.check.opts.find(o => o.key === q.check.choice)?.label || null;
   return "Passt so";
 }
 function decide(p, q, kind, more = {}) {
   rv.said.set(q.key, { kind, t: q.t, title: q.title, ...more });
+  rv.part = null;
   rv.later.delete(q.key); rv.asked = null;          // wer aus dem freien Editor kam, landet wieder dort
   const all = questions(p), at = all.findIndex(x => x.key === q.key), n = upcoming(p, all, at);
   keepRv(p);
@@ -1562,27 +1568,31 @@ function playAll(qs) {
 function ask(p) {
   const v = p.view, all = questions(p);
   if (!all.length) return null;
-  const go = i => { rv.closed = false; rv.at = Math.max(0, Math.min(all.length - 1, i)); if (player) player.pause(); drawAttention(p, true); document.querySelector(".ask")?.focus(); };
+  const go = i => { rv.closed = false; rv.part = null; rv.at = Math.max(0, Math.min(all.length - 1, i)); if (player) player.pause(); drawAttention(p, true); document.querySelector(".ask")?.focus(); };
   if (rv.closed) return h("section", { className: "said" }, h("h3", {}, "Deine Entscheidungen"), h("ol", {}, ...all.map((q, i) => h("li", {}, h("span", { className: "num" }, clock(q.t)), h("span", {}, q.title), h("strong", {}, decision(p, q) || "Offen"),
     h("button", { type: "button", className: "quiet", "aria-label": `Stelle ${i + 1} ändern`, onclick: () => go(i) }, "Ändern")))),
-    ((c = all.filter(q => { const x = rv.said.get(q.key); return q.check ? q.check.choice !== q.check.default : x && (x.kind === "en" || x.kind === "anchor") && decision(p, q); })) => c.length ? playAll(c) : null)());
+    ((c = all.filter(q => { const x = rv.said.get(q.key); return q.check ? q.check.choice !== q.check.default : x && ["en", "de", "anchor"].includes(x.kind) && decision(p, q); })) => c.length ? playAll(c) : null)());
   const at = Math.min(rv.at, all.length - 1), q = all[at], has = decision(p, q), x = has ? rv.said.get(q.key) : null;
   const answer = (label, note, fn, on) => h("button", { type: "button", className: "answer", "aria-pressed": on === undefined ? null : String(on), onclick: attempt(fn) }, h("strong", {}, label), note ? h("span", {}, note) : null);
-  const taken = x?.kind === "en";
-  const answers = q.check ? q.check.opts.map(o => answer(o.label, o.key === q.check.default ? "Vorschlag von DubSplice" : "", async () => {
+  const taken = x?.kind === "en" || x?.kind === "de", at0 = srcAt(v, q.t), named = { en: v.ref_name, de: v.adj_name };
+  // Beide Sprachen stehen zur Wahl, sobald die andere gerade läuft
+  const take = src => answer(`Hier ${named[src]} nehmen`, "Nur für diesen Satz", async () => {
+    if (x?.kind === src) return decide(p, q, src, x);
+    const s = v.can_anchor ? await get("anchor_at", { t: q.t }) : { a: Math.max(0, q.t - 1.5), b: Math.min(v.dur, q.t + 1.5) };
+    p.view = await post("edit", { a: s.a, b: s.b, what: "src", src }); decide(p, q, src, { a: s.a, b: s.b, was: at0 });
+  }, x ? x.kind === src : undefined);
+  const elsewhere = v.can_anchor ? answer("Andere Stelle suchen", "DubSplice macht Vorschläge", () => { rv.own = true; rv.asked = q; return openAnchor(p, q.t); }, x ? x.kind === "anchor" : undefined) : null;
+  const answers = q.check ? [...q.check.opts.map(o => answer(o.label, o.key === q.check.default ? "Vorschlag von DubSplice" : "", async () => {
     if (o.key !== q.check.choice) p.view = await post("choose", { check: q.check.id, key: o.key });
     decide(p, q, "check");
-  }, o.key === q.check.choice)) : [
-    taken ? (["de", "sil"].includes(x.was) ? answer(x.was === "de" ? `Zurück zu ${v.adj_name}` : "Zurück zur Stille", "Wie von DubSplice vorgeschlagen", async () => {
+  }, o.key === q.check.choice)), elsewhere] : [
+    taken ? (["de", "en", "sil"].includes(x.was) ? answer(x.was === "sil" ? "Zurück zur Stille" : `Zurück zu ${named[x.was]}`, "Wie von DubSplice vorgeschlagen", async () => {
       p.view = await post("edit", { a: x.a, b: x.b, what: "src", src: x.was }); decide(p, q, "ok");
     }) : null) : answer("Passt so", "Nichts ändern", async () => decide(p, q, "ok"), x ? x.kind === "ok" : undefined),
-    v.editable ? answer(`Hier ${v.ref_name} nehmen`, "Nur für diesen Satz", async () => {
-      if (taken) return decide(p, q, "en", x);
-      const s = v.can_anchor ? await get("anchor_at", { t: q.t }) : { a: Math.max(0, q.t - 1.5), b: Math.min(v.dur, q.t + 1.5) }, was = srcAt(v, q.t);
-      p.view = await post("edit", { a: s.a, b: s.b, what: "src", src: "en" }); decide(p, q, "en", { a: s.a, b: s.b, was });
-    }, x ? taken : undefined) : null,
-    v.can_anchor ? answer("Andere Stelle suchen", "DubSplice macht Vorschläge", () => { rv.own = true; rv.asked = q; return openAnchor(p, q.t); }, x ? x.kind === "anchor" : undefined) : null];
-  // Beide Bilder laufen nebeneinander mit dem neuen Ton. Solange nichts läuft, stehen dort die Standbilder
+    ...v.editable ? ["en", "de"].filter(k => taken ? x.kind === k : k !== at0).map(take) : [], elsewhere];
+  // Mitten in der Stelle wechselt die Sprache: auf der Zeitleiste Abschnitt für Abschnitt wählen
+  const part = rv.part === q.key;
+  if (v.can_lane && v.editable) answers.push(answer("Nur einen Teil ändern", "Auf der Zeitleiste einteilen", () => { rv.part = q.key; const a = Math.max(0, q.a - 6), b = Math.min(v.dur, q.b + 6); tl = { a, b: Math.max(b, a + 8), sel: null, at: q.a, open: true }; drawAttention(p, true); document.querySelector(".askpart")?.scrollIntoView({ block: "center" }); }, part || x?.kind === "part" || undefined));
   const stills = v.frames.ref || v.frames.adj ? h("div", { className: "shots" }, v.frames.ref ? shot("ref", q.t, v.ref_name) : null, v.frames.adj ? shot("adj", q.t, v.adj_name) : null) : null;
   const film = h("video", { controls: true, playsInline: true, hidden: true, className: "pairplay" }), told = h("p", { className: "soft", role: "status" });
   const watch = watcher(v, film, told, stills);
@@ -1595,8 +1605,9 @@ function ask(p) {
     q.sure ? h("p", { className: "soft" }, q.sure) : null, q.habit ? h("p", { className: "soft" }, q.habit) : null,
     q.check?.like ? h("p", {}, `Schon eingestellt wie ${q.check.like}.`) : null,
     stills, film,
-    h("div", { className: "row hear" }, ...(moving ? wide ? [watch("Anfang ansehen", q.a), watch("Ende ansehen", q.b)] : [watch("Ansehen", q.t)] : []), ...(wide ? [sound(moving ? "Anfang nur hören" : "Anfang anhören", q.a), sound(moving ? "Ende nur hören" : "Ende anhören", q.b)] : [sound(moving ? "Nur hören" : "Anhören", q.t)])), told,
-    h("div", { className: "answers" }, ...answers.filter(Boolean)), alike(p, q, all), hearing(p, q));
+    h("div", { className: "row asklisten" }, ...(moving ? wide ? [watch("Anfang ansehen", q.a), watch("Ende ansehen", q.b)] : [watch("Ansehen", q.t)] : []), ...(wide ? [sound(moving ? "Anfang nur hören" : "Anfang anhören", q.a), sound(moving ? "Ende nur hören" : "Ende anhören", q.b)] : [sound(moving ? "Nur hören" : "Anhören", q.t)])), told,
+    h("div", { className: "answers" }, ...answers.filter(Boolean)),
+    part ? (() => { const lane = timeline(p); lane.open = true; return h("div", { className: "askpart" }, h("p", {}, "Zieh über einen Abschnitt und wähl darunter, was dort laufen soll. Danach den nächsten, so oft du willst. Die rechte Maustaste geht auch."), lane, h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: () => decide(p, q, "part") }, "Fertig, nächste Stelle"))); })() : null, alike(p, q, all), hearing(p, q));
   return box;
 }
 // Knopf, der beide Bilder nebeneinander mit dem neuen Ton spielt. stills: Standbilder, die solange weichen
@@ -1654,7 +1665,7 @@ function drawReview(p) {
   const own = free ? h("section", { className: "own", "aria-label": "Freier Editor" }) : h("details", { className: "own", open: rv.own }, h("summary", {}, "Selbst bearbeiten"),
     h("p", { className: "soft" }, "Zeitleiste, einzelne Sätze, Schnitte und Lautstärke. Für die meisten Filme brauchst du das nicht."));
   if (!free) own.addEventListener("toggle", () => { rv.own = own.open; });
-  if (v.can_lane) { const lane = timeline(p); if (free) lane.open = true; own.append(lane); }
+  if (v.can_lane && (free || !rv.part)) { const lane = timeline(p); if (free) lane.open = true; own.append(lane); }          // eine Zeitleiste genügt
   const tools = [["spots", rv.found ? "Zu korrigieren" : "Lücken", "flag", free && rv.spots.length > 0, () => [spotList(p)], rv.spots.filter(x => !closed(v, x)).length],
     ["open", "Offene Stellen", "tasks", all.length > 0, () => [openList(p, all, marks)], left],
     ["lines", "Sätze", "words", v.can_anchor || v.anchors.length > 0, () => { if (free && sl) sl.open = true; else if (free) sl = { open: true, at: 0, odd: false, text: false, data: null }; return [v.can_anchor || v.anchors.length ? anchorBox(p) : null, v.can_anchor ? sentences(p) : null]; }],
@@ -2200,7 +2211,7 @@ $("fs-stop").addEventListener("click", attempt(() => post("side_stop")));
 $("fi-stop").addEventListener("click", attempt(() => post("side_stop")));
 
 // ---------------------------------------------------------------- Kleine Werkzeuge: Jedes beschreibt sich im Programm selbst, hier entsteht daraus die Seite
-const TOOL_GROUPS = ["Mehrere auf einmal", "Film", "Ton", "Untertitel", "Spuren", "Bild", "Prüfen", "Datei"], base = p => p.split(/[\\/]/).pop();
+const base = p => p.split(/[\\/]/).pop();
 // Welcher Film ist das? Plakat, Titel und Links zur gewählten Datei. Nachgeschlagen wird nur, was unter „Einstellungen“ erlaubt ist
 async function filmBanner(box, path) {
   box.hidden = true; box.replaceChildren(); box.dataset.path = path;
@@ -2236,7 +2247,7 @@ function toolField(f, t, vals, tracks, now, start, ask) {
 const secsOf = t => { const m = String(t).trim().replace(",", ".").match(/^(?:(\d+):)?(?:(\d+):)?(\d+(?:\.\d+)?)$/); return m ? (m[2] !== undefined ? +m[1] * 3600 + +m[2] * 60 : m[1] !== undefined ? +m[1] * 60 : 0) + +m[3] : null; };
 const timeText = t => { const x = Math.max(0, Math.round(t * 10) / 10), s = x % 60; return `${Math.floor(x / 3600)}:${String(Math.floor(x / 60) % 60).padStart(2, "0")}:${s % 1 ? s.toFixed(1).padStart(4, "0") : String(Math.round(s)).padStart(2, "0")}`; };
 function scrubber(what, vals) {
-  const N = 14, M = 12, big = h("img", { alt: "" }), at = h("strong", { className: "num" }), lands = h("p", { className: "soft", role: "status" }), strip = h("div", { className: "scrub-pics" }), over = h("div", { className: "scrub-over" }), waveAll = h("canvas", { className: "scrub-wave", "aria-hidden": "true" }), waveFine = h("canvas", { className: "scrub-wave", "aria-hidden": "true" }), track = h("div", { className: "scrub" }, strip, waveAll, over), fine = h("div", { className: "scrub-pics" }), needle = h("i", { className: "scrub-needle" }), loupe = h("div", { className: "scrub", "data-fine": "" }, fine, waveFine, needle), video = h("video", { controls: true, hidden: true, playsInline: true }), acts = h("div", { className: "row" });
+  const N = 14, M = 12, big = h("img", { alt: "" }), at = h("strong", { className: "num" }), lands = h("p", { className: "soft", role: "status" }), strip = h("div", { className: "scrub-pics" }), over = h("div", { className: "scrub-over" }), waveAll = h("canvas", { className: "scrub-wave", "aria-hidden": "true" }), waveFine = h("canvas", { className: "scrub-wave", "aria-hidden": "true" }), track = h("div", { className: "cutscrub" }, strip, waveAll, over), fine = h("div", { className: "scrub-pics" }), needle = h("i", { className: "scrub-needle" }), loupe = h("div", { className: "cutscrub", "data-fine": "" }, fine, waveFine, needle), video = h("video", { controls: true, hidden: true, playsInline: true }), acts = h("div", { className: "row" });
   let path = "", dur = 0, marks = [], now = 0, gen = 0, wide = 0, lastSrc = "";
   const pic = (img, t, big_) => get(big_ ? "frame_at" : "still", { path, t: Math.min(t, Math.max(0, dur - 0.5)).toFixed(2) }).then(b => { const u = URL.createObjectURL(b); img.onload = () => URL.revokeObjectURL(u); img.src = u; }, () => {});
   // Tonkurve: am Ton sieht man oft am besten, wo Werbung aufhört
@@ -2303,13 +2314,12 @@ function toolPlace(t) {
     result.replaceChildren(h("p", {}, h("strong", {}, r.text)), r.lines?.length ? h("ul", { className: "notes" }, ...r.lines.map(l => h("li", {}, l))) : "", r.table ? h("table", { className: "versus" }, h("thead", {}, h("tr", {}, ...r.table.head.map(x => h("th", { "data-own": "" }, x)))), h("tbody", {}, ...r.table.rows.map(([n, a, b, same]) => h("tr", {}, h("th", {}, n), h("td", {}, a), h("td", { className: same ? "" : "best" }, b))))) : "",
       outs.length ? h("p", { className: "soft" }, "Gespeichert daneben: ", h("span", { "data-own": "" }, outs.map(base).join(", "))) : ""); drawRecent();
   }); });
-  return h("section", { className: "place", id, "data-group": t.group, "aria-labelledby": "h-" + id }, h("header", {}, h("h2", { id: "h-" + id }, t.name), h("p", { className: "soft" }, t.text)), toolSet(t.folder ? "Ordner" : t.subs ? "Untertitel-Datei oder Film" : "Datei", pick, said), film, line?.el || "", t.id === "cover" ? coverFinder(vals, () => path) : "", ...fields, h("div", { className: "row" }, go), error, busy, result);
+  return h("section", { className: "place", id, "aria-labelledby": "h-" + id }, h("header", {}, h("h2", { id: "h-" + id }, t.name), h("p", { className: "soft" }, t.text)), toolSet(t.folder ? "Ordner" : t.subs ? "Untertitel-Datei oder Film" : "Datei", pick, said), film, line?.el || "", t.id === "cover" ? coverFinder(vals, () => path) : "", ...fields, h("div", { className: "row" }, go), error, busy, result);
 }
 async function drawTools() {
   const { tools } = await get("filetools"), box = $("p-fresh").parentElement;
   for (const t of tools) if (!$("ft-" + t.id)) { box.append(toolPlace(t)); SIDE_AT[t.name] = ["tools", `ft-${t.id}-go`]; }
-  const rank = e => TOOL_GROUPS.indexOf(e.dataset.group); box.append(...[...box.children].sort((a, b) => rank(a) - rank(b)));
-  buildNav("tl-nav"); drawRecent(); drawFlows();
+  buildShelves(); drawRecent(); drawFlows();
 }
 async function drawRecent() {
   const { items } = await get("toolog");
@@ -2364,12 +2374,14 @@ function flowEdit(f) {
 $("fl-new").addEventListener("click", () => flowEdit());
 // Suche: findet auch, was man nicht so nennt wie das Werkzeug
 const TOOL_WORDS = { "p-fresh": "brummt pfeift knackt rauscht störgeräusch", "p-subs": "untertitel zu früh zu spät versatz srt", "p-forced": "forced übersetzen", "p-sort": "sprache entfernen löschen mkv stapel benennen atmos standard", tidy: "umbenennen name kürzel", "pr-file": "hängt stockt kaputt repariert", "p-recent": "rückgängig zurücknehmen papierkorb undo", "ft-chapters": "kapitelmarken", "ft-trim": "werbung trailer kürzen schneiden", "ft-split": "zerlegen cd1 cd2", "ft-join": "zusammenfügen cd1 cd2", "ft-snippet": "ausschnitt mp4 forum", "ft-sheet": "screenshots standbilder thumbnails", "ft-shift": "asynchron versatz zu früh zu spät delay lippen", "ft-convert": "dts truehd flac ac3 eac3 aac stumm fernseher", "ft-fit": "pal tempo zu lang zu kurz", "ft-louder": "lautstärke leise laut serie folgen normalisieren", "ft-extract": "demux speichern exportieren", "ft-add": "einfügen mux", "ft-cover": "poster bild kodi plex", "ft-aspect": "gestreckt gestaucht 16:9 4:3", "ft-crop": "schwarzer rand letterbox zuschneiden", "ft-fields": "interlaced deinterlace kammstreifen ruckelt pulldown", "ft-compare": "unterschied welche besser", "ft-device": "fernseher handy abspielen stumm geht nicht", "ft-sums": "sha256 kopie festplatte heil", "p-flows": "stapel automatisch nacheinander ordner überwachen kette", "ft-hdr": "dolby vision zu dunkel blass farben sdr", "ft-comments": "audiokommentar hörfilm", "ft-subclean": "hörgeschädigte sdh werbung ocr fehler", "ft-subtwo": "sprachen lernen dual", "ft-subforced": "erzwungen fremdsprache", "ft-subconvert": "ocr pgs vobsub bild text ass srt", "ft-fonts": "schriftart ass anime", "ft-patch": "loch dropout tonausfall lücke", "ft-even": "mittendrin leiser lauter", "ft-channel": "links rechts mono knistert", "ft-clicks": "knacken knistern", "ft-deess": "zischt scharf höhen", "ft-template": "lüfter summen geräusch probe", "ft-echo": "hall doppelt", "ft-night": "leise abends nachbarn explosionen dialog verständlich", "ft-speed": "leiert pal ntsc tonhöhe gleichlauf", "ft-scan": "sammlung brummen pfeifen durchsuchen", "ft-review": "neu rechnen verbesserung version aktualisieren", "ft-cryptic": "kürzel vorspann titel erkennen ordnen", "ft-steady": "leiert vhs band wow", "ft-room": "stille rauschen pumpt löcher atmo", "ft-subheard": "sdh mitschrift transkript gehörlose", "ft-rescue": "kratzer beschädigt lesefehler dvd retten" };
+const toolText = t => (t.querySelector("h2").textContent + " " + t.querySelector("header p").textContent + " " + (TOOL_WORDS[t.id] || "") + " " + tr(TOOL_WORDS[t.id] || "")).toLowerCase();
+const toolLine = t => h("li", {}, h("button", { type: "button", onclick: () => { pickPlace(t); if (scrollY > 200) scrollTo({ top: 0 }); } }, h("strong", {}, t.querySelector("h2").textContent), h("span", {}, t.querySelector("header p").textContent)));
 $("tl-find").addEventListener("input", () => {
-  const words = $("tl-find").value.toLowerCase().split(/\s+/).filter(Boolean); let first = null;
-  for (const t of placesOf("tl-nav")) { const all = (t.querySelector("h2").textContent + " " + t.querySelector("header p").textContent + " " + (TOOL_WORDS[t.id] || "") + " " + tr(TOOL_WORDS[t.id] || "")).toLowerCase(), hit = words.every(w => all.includes(w)); placeButton.get(t).hidden = !hit; if (hit) first ||= t; }
-  for (const g of $("tl-nav").children) g.hidden = ![...g.querySelectorAll("button")].some(b => !b.hidden);
-  if (words.length && first) pickPlace(first);
+  const words = $("tl-find").value.toLowerCase().split(/\s+/).filter(Boolean); if (!words.length) return showShelf(shelfNow);
+  const hits = placesOf("tl-nav").filter(t => words.every(w => toolText(t).includes(w)));
+  shelfPage(hits.length ? "Passende Werkzeuge" : "Nichts gefunden", [["", hits]]); if (!hits.length) $("tl-shelf").append(h("p", { className: "soft" }, "Beschreib es anders, zum Beispiel „leise“, „ruckelt“ oder „zu lang“."));
 });
+$("tl-find").addEventListener("keydown", e => { if (e.key === "Enter") $("tl-shelf").querySelector("li button")?.click(); });
 // ---------------------------------------------------------------- Spuren vieler Dateien ordnen
 const TS_BOXES = ["names", "comments", "doubles", "clean"], TS_PICKS = ["first", "unknown", "video"];
 function tracksForm() {
@@ -2564,10 +2576,46 @@ function pickTopic(t) {
   for (const x of topicList) { x.hidden = x !== t; topicButton.get(x).toggleAttribute("aria-current", x === t); }
   for (const x of document.querySelectorAll(".set.nomatch")) x.classList.remove("nomatch");
 }
-// Sammlung, Prüfen und Werkzeuge: ebenso, die Bereiche stehen in Gruppen. Je Seite bleibt der zuletzt gewählte offen
+// Werkzeuge: links die Regale nach Zweck, rechts deren Inhalt mit einem Satz dazu, erst dann das Werkzeug. Häufiges steht vorn
+const SHELVES = [
+  { over: "Ton", nav: "Anpassen", name: "Ton anpassen", parts: [["Zeit und Länge", ["ft-shift", "ft-fit"]], ["Lautstärke", ["ft-louder", "ft-even", "ft-night"]], ["Format", ["ft-convert"]]] },
+  { over: "Ton", nav: "Reparieren", name: "Ton reparieren", parts: [["Das Wichtigste auf einmal", ["p-fresh"]], ["Störgeräusche", ["ft-clicks", "ft-template", "ft-deess", "ft-echo"]], ["Löcher und Ausfälle", ["ft-patch", "ft-channel", "ft-room"]], ["Bandlauf und Tempo", ["ft-steady", "ft-speed"]]] },
+  { over: "Video", nav: "Schneiden", name: "Schneiden und teilen", parts: [["Kürzen", ["ft-trim", "ft-snippet"]], ["Teilen und verbinden", ["ft-split", "ft-join"]], ["Kapitel", ["ft-chapters"]]] },
+  { over: "Video", nav: "Bild", name: "Bild", parts: [["Seitenverhältnis", ["ft-aspect", "ft-crop"]], ["Bildtechnik", ["ft-fields", "ft-hdr"]], ["Überblick", ["ft-sheet"]]] },
+  { over: "Spuren", nav: "Untertitel", name: "Untertitel", parts: [["Vorhandene verbessern", ["p-subs", "ft-subclean", "ft-subconvert", "ft-fonts"]], ["Neue erstellen", ["p-forced", "ft-subforced", "ft-subtwo", "ft-subheard"]]] },
+  { over: "Spuren", nav: "Spuren und Titel", name: "Spuren und Titel", parts: [["Ton und Untertitel", ["ft-add", "ft-extract", "ft-comments"]], ["Angaben zum Film", ["ft-cover"]]] },
+  { over: "Dateien", nav: "Prüfen und retten", name: "Prüfen und retten", parts: [["Prüfen", ["ft-compare", "ft-device", "ft-sums"]], ["Retten", ["pr-file", "ft-rescue"]]] },
+  { over: "Dateien", nav: "Ganze Ordner", name: "Ganze Ordner", parts: [["Benennen und ordnen", ["tidy", "ft-cryptic", "p-sort"]], ["Durchsehen", ["ft-scan", "ft-review"]], ["Von selbst", ["p-flows"]]] },
+];
+let shelfNow = SHELVES.find(s => s.name === localStorage.getItem("shelf")) || SHELVES[0];
+const shelfOf = t => SHELVES.find(s => s.parts.some(x => x[1].includes(t.id))) || (t.id === "p-recent" ? null : SHELVES.at(-1));
+const shelfMark = name => { for (const b of $("tl-nav").querySelectorAll("button")) { const on = b.dataset.shelf === name; b.toggleAttribute("aria-current", on); const bar = $("tl-nav"); if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = b.offsetLeft - bar.offsetLeft - 16; } };
+function shelfPage(title, parts) {
+  for (const x of placesOf("tl-nav")) x.hidden = true;
+  $("tl-back").hidden = true; $("tl-shelf").hidden = false;
+  $("tl-shelf").replaceChildren(h("h2", {}, title), ...parts.filter(x => x[1].length).map(([name, tools]) => h("div", { className: `shelfpart${name ? " named" : ""}` }, name ? h("h3", {}, name) : "", h("ul", { className: "toollist" }, ...tools.map(toolLine)))));
+}
+function showShelf(s) {
+  shelfNow = s; localStorage.setItem("shelf", s.name); localStorage.removeItem("place tl-nav"); $("tl-find").value = "";
+  const known = s.parts.flatMap(x => x[1]), rest = placesOf("tl-nav").filter(t => shelfOf(t) === s && !known.includes(t.id));
+  shelfPage(s.name, [...s.parts.map(([n, ids]) => [n, ids.map($).filter(Boolean)]), ["", rest]]); shelfMark(s.name);
+}
+function showTool(t) {
+  const s = shelfOf(t); localStorage.setItem("place tl-nav", t.id); $("tl-shelf").hidden = true;
+  for (const x of placesOf("tl-nav")) x.hidden = x !== t;
+  $("tl-back").hidden = !s; if (s) { shelfNow = s; $("tl-back").replaceChildren(h("button", { type: "button", className: "quiet", onclick: () => showShelf(s) }, s.name)); }
+  shelfMark(s ? s.name : t.id);
+}
+function buildShelves() {
+  const go = (label, key, f) => h("button", { type: "button", "data-shelf": key, onclick: () => { f(); if (scrollY > 200) scrollTo({ top: 0 }); } }, label);
+  $("tl-nav").replaceChildren(...[...new Set(SHELVES.map(s => s.over))].map(o => h("div", { role: "group", "aria-label": o }, h("p", {}, o), ...SHELVES.filter(s => s.over === o).map(s => go(s.nav, s.name, () => showShelf(s))))), h("div", { className: "tl-last" }, go("Zuletzt geschrieben", "p-recent", () => showTool($("p-recent")))));
+  const last = $(localStorage.getItem("place tl-nav") || ""); if (last?.closest(".tools")) showTool(last); else showShelf(shelfNow);
+}
+// Sammlung und Prüfen: ebenso, die Bereiche stehen in Gruppen. Je Seite bleibt der zuletzt gewählte offen
 const placeButton = new Map(), placesOf = nav => [...$(nav).closest("section").querySelectorAll(".place")];
 function pickPlace(t) {
   const nav = t.closest("section:has(.topics)").querySelector("nav").id;
+  if (nav === "tl-nav") return showTool(t);
   localStorage.setItem("place " + nav, t.id);
   for (const x of placesOf(nav)) { x.hidden = x !== t; placeButton.get(x).toggleAttribute("aria-current", x === t); }
   const bar = $(nav), b = placeButton.get(t); if (bar.scrollWidth > bar.clientWidth) bar.scrollLeft = b.offsetLeft - bar.offsetLeft - 16;      // schmal: die Bereiche stehen in einer Zeile zum Schieben
@@ -2579,7 +2627,8 @@ function buildNav(nav) {
     $(nav).append(h("div", { role: "group", "aria-label": g }, h("p", {}, g), ...all.filter(t => t.dataset.group === g).map(t => { const b = h("button", { type: "button", onclick: () => { pickPlace(t); if (scrollY > 200) scrollTo({ top: 0 }); } }, t.querySelector("h2").textContent); placeButton.set(t, b); return b; })));
   pickPlace(all.find(t => t.id === localStorage.getItem("place " + nav)) || all[0]);
 }
-for (const nav of ["co-nav", "vs-nav", "tl-nav"]) buildNav(nav);
+for (const nav of ["co-nav", "vs-nav"]) buildNav(nav);
+buildShelves();
 for (const b of document.querySelectorAll(".to-stock")) b.addEventListener("click", () => { pickPlace($("stock")); $("sk-folder").focus(); });
 const reveal = e => { const t = e?.closest(".topic"), c = e?.closest(".place"); if (t) pickTopic(t); if (c) pickPlace(c); };
 for (const t of topicList) { const b = h("button", { type: "button", onclick: () => { pickTopic(t); if (scrollY > 200) scrollTo({ top: 0 }); } }, t.querySelector("h2").textContent); topicButton.set(t, b); $("set-nav").append(b); }
@@ -2702,7 +2751,7 @@ function filterPast() {
 // Vorschlag eines KI-Programms: Was geschieht, sagt DubSplice, die Begründung stammt von der KI
 function tipBox(t, play) {
   const end = on => attempt(async () => { await post("tip", { id: t.id, on }); await poll(); await drawPast(); if (on) scrollTo({ top: 0 }); });
-  return h("div", { className: "tip" }, h("h4", {}, "Vorschlag der KI"), h("ul", { className: "notes" }, ...t.what.map((w, i) => h("li", {}, w + " ", t.places[i] ? h("button", { type: "button", className: "quiet", onclick: () => play(t.places[i][0]) }, "Anhören") : null))),
+  return h("div", { className: "aitip" }, h("h4", {}, "Vorschlag der KI"), h("ul", { className: "notes" }, ...t.what.map((w, i) => h("li", {}, w + " ", t.places[i] ? h("button", { type: "button", className: "quiet", onclick: () => play(t.places[i][0]) }, "Anhören") : null))),
     t.reason ? h("p", { className: "soft" }, "Begründung der KI: ", h("span", { "data-own": "" }, t.reason)) : null,
     h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: end(true) }, "Annehmen und neu schreiben"), h("button", { type: "button", onclick: end(false) }, "Ablehnen"), h("span", { className: "soft" }, "Der neue Film entsteht daneben, der bisherige bleibt.")));
 }

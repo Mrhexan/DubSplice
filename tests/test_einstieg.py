@@ -210,6 +210,34 @@ class Englisch(Fall):
 
 
 class Namen(unittest.TestCase):
+    def test_jedes_werkzeug_steht_in_einem_regal(self):
+        """Die Rubrik Werkzeuge zeigt Regale. Was dort in keinem oder in zweien steht, sucht man vergeblich oder sieht es doppelt"""
+        import re
+        import dubsplice.webapp  # noqa: F401  lädt alle Werkzeuge
+        from dubsplice import filetools
+        web = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dubsplice", "web")
+        with open(os.path.join(web, "app.js"), encoding="utf-8") as f:
+            block = re.search(r"const SHELVES = \[(.*?)\n\];", f.read(), re.S)[1]
+        with open(os.path.join(web, "index.html"), encoding="utf-8") as f:
+            page = f.read()
+        fixed = re.findall(r'<section class="place" id="([\w-]+)"', page[page.index('<section class="tools">'):])
+        listed = [x for ids in re.findall(r'\["[^"]*", \[(.*?)\]\]', block) for x in re.findall(r'"([\w-]+)"', ids)]
+        self.assertEqual(sorted(listed), sorted(["ft-" + k for k in filetools.TOOLS] + [x for x in fixed if x != "p-recent"]))
+
+    def test_klassen_nicht_doppelt_belegt(self):
+        """Zwei Bauteile mit derselben Klasse: Das jüngere verstellt das ältere, wie der dunkle Balken auf der Startseite. Grundregeln einer Klasse stehen deshalb nur an einer Stelle"""
+        import collections
+        import re
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dubsplice", "web", "app.css"), encoding="utf-8") as f:
+            s = re.sub(r"/\*.*?\*/", "", f.read(), flags=re.S)
+        s = re.sub(r"@[^{};]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", s)
+        seen = collections.defaultdict(list)
+        for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", s):
+            if "," not in sel and re.fullmatch(r"\s*\.[\w-]+\s*", sel):
+                for prop, value in re.findall(r"(?:^|;)\s*([\w-]+)\s*:\s*([^;]+)", body):
+                    seen[sel.strip(), prop].append(value.strip())
+        self.assertEqual({f"{a} {b}": v for (a, b), v in seen.items() if len(set(v)) > 1}, {})
+
     def test_kennungen_sind_eindeutig(self):
         """Zwei Elemente mit derselben id: Dann greift ein Knopf ins falsche"""
         import collections
