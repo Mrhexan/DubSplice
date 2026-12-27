@@ -181,6 +181,43 @@ def _argos(texts, target, log, progress=None, source="en"):
 
 
 # ---------------------------------------------------------------------------
+def names_in(texts, source):
+    """Eigennamen: Wörter, die mitten im Satz groß stehen, und das mindestens zweimal. Im Deutschen geht das nicht, dort steht jedes Hauptwort groß"""
+    import re
+    if source == "de":
+        return set()
+    seen, small = {}, set()
+    for t in texts:
+        plain = re.sub(r"<[^>]+>|\{[^}]*\}", "", t)
+        for m in re.finditer(r"[^\W\d_][\w'’-]*", plain):
+            w = re.sub(r"['’]s?$", "", m[0])
+            if w[:1].islower():
+                small.add(w.lower())
+            elif len(w) > 2 and not w.isupper() and re.search(r"[\w,;][ \n]+$", plain[:m.start()]):
+                seen[w] = seen.get(w, 0) + 1
+    return {w for w, n in seen.items() if n >= 2 and w.lower() not in small and w not in ("Mr", "Mrs", "Miss", "Sir", "Lord", "Lady", "Doctor", "God", "English", "American", "French", "German", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "January", "February", "March", "April", "June", "July", "August", "September", "October", "November", "December", "Christmas")}
+
+
+def keep_names(texts, out, source):
+    """Figuren und Orte heißen im ganzen Film gleich: Hat die Übersetzung einen Namen verbogen („Willow“ → „Willo“), steht danach wieder der richtige da"""
+    import re
+    from difflib import SequenceMatcher
+    names = names_in(texts, source)
+    if not names:
+        return out
+    res = []
+    for a, b in zip(texts, out):
+        for n in names:
+            if not re.search(rf"\b{re.escape(n)}\b", a) or n.lower() in b.lower():
+                continue
+            words = [w for w in re.findall(r"[^\W\d_][\w'’-]*", b) if w[:1].isupper() and w not in names and not re.search(rf"\b{re.escape(w)}\b", a)]
+            best = max(words, key=lambda w: SequenceMatcher(None, w.lower(), n.lower()).ratio(), default=None)
+            if best and SequenceMatcher(None, best.lower(), n.lower()).ratio() >= 0.7:
+                b = re.sub(rf"\b{re.escape(best)}\b", n, b, count=1)
+        res.append(b)
+    return res
+
+
 def translate(texts, target, deepl_key, log, progress=None, source="en"):
     """Übersetzt Texte von source nach target. Rückgabe (Liste, verwendeter Dienst)."""
     if target == source or not texts:
@@ -188,9 +225,9 @@ def translate(texts, target, deepl_key, log, progress=None, source="en"):
     ff.dbg(f"[Übersetzung] {len(texts)} Zeilen nach {target}, Dienst: {'DeepL' if deepl_key else 'Argos offline'}")
     if deepl_key and deepl_key.strip():
         try:
-            return _deepl(texts, target, deepl_key, source), "DeepL"
+            return keep_names(texts, _deepl(texts, target, deepl_key, source), source), "DeepL"
         except ff.Cancelled:
             raise
         except Exception as e:
             log(f"DeepL nicht möglich ({e}) – nehme Offline-Übersetzung.")
-    return _argos(texts, target, log, progress, source), "offline (Argos)"
+    return keep_names(texts, _argos(texts, target, log, progress, source), source), "offline (Argos)"

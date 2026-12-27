@@ -299,7 +299,9 @@ def _subs(vobs, t, folder):
                     n = blk[o + 22]
                     sid = blk[o + 23 + n]
                     if sid not in want:
-                        continue
+                        if not 0x20 <= sid <= 0x3F:
+                            continue
+                        want[sid], marks[sid] = dict(id=sid, lang=None, extra=0, unlisted=True), []         # steht nicht im Verzeichnis, läuft aber mit
                     if blk[o + 21] & 0x80:
                         ms = round((_pts(blk[o + 23:o + 28]) / 90000 + shift - begin) * 1000)
                         if ms >= 0 and (not marks[sid] or ms > marks[sid][-1][0]):
@@ -307,7 +309,7 @@ def _subs(vobs, t, folder):
                     f.write(blk[o:o + SECTOR])
                     pos += SECTOR
             start += dur
-    found = [want[k] for k in want if marks[k]]
+    found = [want[k] for k in want if marks[k] and (not want[k].get("unlisted") or len(marks[k]) >= 3)]         # einzelne Bilder sind Reste, keine Untertitel
     with open(base + ".idx", "w", encoding="ascii") as f:
         f.write(f"# VobSub index file, v7 (do not modify this line!)\nsize: 720x{t['height']}\n"
                 f"palette: {', '.join(t['palette'])}\n")
@@ -422,7 +424,10 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None):
                 b = marks[i + 1] if i + 1 < len(marks) else pos
                 f.write(f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={int(a * 1000)}\nEND={int(b * 1000)}\ntitle=Kapitel {i + 1}\n")
         # Untertitel erscheinen oft erst nach vielen Minuten – ihre Spuren stehen deshalb in einer eigenen kleinen Datei
-        sub_file, found = _subs(vobs, t, td) if subs else (None, [])
+        sub_file, found = _subs(vobs, t, td)
+        extra = [s for s in found if s.get("unlisted")]
+        if extra:
+            log(f"{len(extra)} Untertitelspur(en) stehen nicht im Verzeichnis der DVD, laufen aber im Film mit. Sie werden übernommen, ihre Sprache ist nicht angegeben.")
         cmd = [ff.FFMPEG, "-v", "error", "-y", "-fflags", "+genpts", "-f", "mpeg", "-probesize", "80M", "-analyzeduration",
                "80M", "-i", "pipe:0", "-i", meta] + (["-i", sub_file] if found else []) + ["-map", "0:v:0"]
         for a in audio:

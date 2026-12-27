@@ -30,7 +30,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -1075,7 +1075,9 @@ class Queue:
             r = CP.compare(a, b, self.say, P, own=own)
             self.report = r["report"]
             self.versus = dict(a=(a, r["tracks"][0], 0.0), b=(b, r["tracks"][1], r["offset"]), dur=r["dur"])
-            return dict(summary=r["summary"], better=r["better"], names=r["names"], n=len(r["rows"]), dur=r["dur"], own=own,
+            if own and r["rows"]:
+                MT.learn(r["names"], r["rows"], r["dur"])
+            return dict(summary=r["summary"], better=r["better"], names=r["names"], n=len(r["rows"]), dur=r["dur"], own=own, habits=MT.habits() if own else [],
                         rows=[dict(a=x["a"], b=x["b"], why=x["why"], better=x["better"]) for x in r["rows"][:200]])
         self._side_start("Vergleich", run)
 

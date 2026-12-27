@@ -50,6 +50,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Höhen vom Original leihen**, wo auf dem Band oben nur noch Rauschen ist und niemand spricht (`--air`)
 - **Kleine Werkzeuge für jede Datei:** Kapitel bearbeiten, Anfang und Ende abschneiden, teilen, verbinden, Clip, Bildübersicht, Ton verschieben, umwandeln und einpassen, Folgen gleich laut machen, Spuren herausziehen und einsetzen, Plakat und Titel, Bildformat, schwarze Balken, Halbbilder, Dateien vergleichen, Gerätecheck, Prüfsummen, Notfall-Kopie (`--tools`, `--tool`). Mit Suche und einer Liste zum Zurücknehmen
 - **Ton-Werkzeuge:** Aussetzer flicken, dauerhafte Pegelwechsel ausgleichen, defekten Kanal ersetzen, Knackser einzeln, S-Laute zähmen, ein Störgeräusch an einer Stelle lernen und überall mindern, Echo herausrechnen, Nachtmodus als eigene Spur, Tempo, Gleichlauf und Tonhöhe messen, ganze Ordner auf Brummen und Pfeifen hören
+- **Mehrere Filme auf einmal:** fertige Filme früherer Versionen nachprüfen und bei Bedarf ohne neue Analyse neu schreiben, Kürzel im Dateinamen über Jahr, Laufzeit und Vorspann auflösen
 - **Bild in eigenem Fenster,** etwa auf dem zweiten Bildschirm
 - **Untertitel-Werkzeuge:** säubern (Hörgeschädigte, Werbung, Lesefehler), zweisprachig zusammenlegen, Forced herauslösen, umwandeln, Schriften prüfen und einbetten
 - **HDR und Kommentare:** HDR10, HLG und Dolby Vision erkennen und als SDR schreiben, Audiokommentare und Hörfassungen am Ton erkennen und kennzeichnen

@@ -12,7 +12,7 @@ from . import ff, filetools as FT, store as ST, tracksort as TSO
 FILE, WATCH = "ablaeufe.json", "ablauf_ordner.json"
 MOST = 12
 # Diese Werkzeuge schreiben keinen Film, an dem es weitergehen könnte
-END_ONLY = {"split", "extract", "sheet", "compare", "device", "sums", "rescue", "louder", "join", "snippet", "comments", "subclean", "subtwo", "subforced", "subconvert", "speed", "scan", "clicks", "template"}
+END_ONLY = {"split", "extract", "sheet", "compare", "device", "sums", "rescue", "louder", "join", "snippet", "comments", "subclean", "subtwo", "subforced", "subconvert", "subheard", "speed", "scan", "clicks", "template"}
 
 
 def _refresh(path, q, say):

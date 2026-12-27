@@ -41,6 +41,8 @@ Die fertigen Fassungen sind Vorabversionen und nicht signiert, deshalb fragt das
 
 **[Für Windows 10 und 11 herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.3-20261227-windows-1)**: `x64` für normale PCs, `arm64` für Windows auf ARM.
 
+Oder mit [Scoop](https://scoop.sh): `scoop bucket add dubsplice https://github.com/Mrhexan/DubSplice`, dann `scoop install dubsplice`.
+
 1. ZIP ganz entpacken und `DubSplice.bat` starten. Python liegt bei.
 2. Fragt Windows nach dem unbekannten Herausgeber: „Weitere Informationen“, dann „Trotzdem ausführen“.
 3. ffmpeg lädt DubSplice auf Knopfdruck.
@@ -56,6 +58,8 @@ Meldet sich dein Virenschutz, lass die Meldung bitte nicht zu und [schreib uns](
 ### Mac
 
 **[Für Apple-Prozessoren herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.3-20261227-mac-1)** (Version 3.3, ab macOS 14).
+
+Oder mit [Homebrew](https://brew.sh): `brew tap mrhexan/dubsplice https://github.com/Mrhexan/DubSplice`, dann `brew install --cask dubsplice`.
 
 1. ZIP entpacken und DubSplice in „Programme“ ziehen.
 2. Beim ersten Mal mit der rechten Maustaste anklicken und „Öffnen“ wählen. Blockiert macOS trotzdem: *Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“*.

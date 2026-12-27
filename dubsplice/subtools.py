@@ -150,6 +150,50 @@ def forced(path, q, say):
     return dict(text=f"{len(out)} von {len(cues)} Zeilen sind nötig.", out=p, lines=[f"{ff.fmt_time(u, ms=False)} bis {ff.fmt_time(w, ms=False)}" for u, w in where[:20]])
 
 
+def music(x, sr, voice, hz):
+    """Stellen mit Musik, in denen niemand spricht: [(von, bis)]. Musik hat Töne, die stehen bleiben, Geräusche haben das nicht"""
+    import numpy as np
+    n, hop = 4096, sr // 2
+    if len(x) < 10 * hop:
+        return []
+    idx = np.arange(0, len(x) - n, hop)
+    L = []
+    for i in idx:
+        s = np.log(np.abs(np.fft.rfft(x[i:i + n] * np.hanning(n)))[40:1200] + 1e-4)
+        L.append(s - np.convolve(np.pad(s, 15, mode="edge"), np.ones(31) / 31, "valid"))
+    L = np.array(L)
+    Z = L / (np.linalg.norm(L, axis=1, keepdims=True) + 1e-6)
+    alike = np.concatenate([[0], (Z[1:] * Z[:-1]).sum(1)])
+    lev = np.array([20 * np.log10(np.sqrt((x[i:i + hop] ** 2).mean()) + 1e-6) for i in idx])
+    talk = np.array([(voice[int(i / sr * hz):int((i + hop) / sr * hz)] > 0.5).mean() if len(voice[int(i / sr * hz):int((i + hop) / sr * hz)]) else 0 for i in idx])
+    on = (np.convolve(np.pad(alike, 2, mode="edge"), np.ones(5) / 5, "valid") > 0.3) & (lev > -45) & (np.convolve(np.pad(talk, 1, mode="edge"), np.ones(3) / 3, "valid") < 0.2)
+    e = np.flatnonzero(np.diff(np.concatenate([[0], on.astype(int), [0]])))
+    return [(a * 0.5, b * 0.5) for a, b in zip(e[::2], e[1::2]) if b - a >= 8]
+
+
+def heard(path, q, say):
+    """Untertitel für Hörgeschädigte: Mitschrift einer Tonspur, dazu Hinweise auf Musik"""
+    from . import control as CT, transcript as TS
+    info = ff.probe(path)
+    a = FT._track(info, q.get("sound"))
+    lang = str(q.get("lang") or "") or TR.lang_from_tag(a["lang"])
+    if not lang:
+        raise FT.ToolError("Welche Sprache wird gesprochen? Wähle sie aus.")
+    cues = TS.write(path, a["rel"], lang, "small", lambda t: None, lambda f: say(0.05 + 0.75 * f, "Der Ton wird mitgeschrieben"))
+    say(0.82, "Musik wird gesucht")
+    x = ff.read_all_mono(path, a["rel"], 8000)
+    v = CT.voice(x)
+    word = {"de": "Musik", "en": "music", "fr": "musique", "es": "música", "it": "musica", "nl": "muziek"}.get(lang, "music")
+    spots = [(u, w) for u, w in (music(x, 8000, v, CT.HZ) if v is not None else []) if not any(c[0] < u + 3 and c[1] > u for c in cues)]
+    late = a["start_time"] - info["start_time"]
+    out = sorted([(c[0] + late, c[1] + late, c[2]) for c in cues] + [(u + late, min(w, u + 3.5) + late, f"[{word}]") for u, w in spots])
+    if not out:
+        raise FT.ToolError("In dieser Tonspur wird nicht gesprochen.")
+    p = FT.fresh(f"{os.path.splitext(path)[0]}.{lang}.sdh.srt")
+    O.write_srt(out, p)
+    return dict(text=f"{len(cues)} Zeilen mitgeschrieben, {len(spots)} Mal Musik vermerkt. Einzelne Wörter können falsch verstanden sein.", out=p)
+
+
 # ---------------------------------------------------------------------------- Umwandeln
 def convert(path, q, say):
     form = q.get("format") or "srt"
@@ -268,6 +312,7 @@ TOOLS = dict(
     subtwo=dict(name="Zweisprachige Untertitel", group="Untertitel", text="Zeigt zwei Sprachen übereinander, zum Beispiel zum Sprachenlernen. Beide Untertitel müssen zur selben Fassung gehören.", run=two, go="Zusammenlegen", subs=True,
                 fields=[F("track", "Nummer der oberen Spur", "number", value=1), F("file", "Zweite Untertitel-Datei, leer für eine Spur aus dem Film", "subs"), F("second", "Nummer der unteren Spur", "number", value=2)]),
     subforced=dict(name="Forced herauslösen", group="Untertitel", text="Behält aus vollen Untertiteln nur die Zeilen, bei denen im Film eine andere Sprache gesprochen wird.", run=forced, go="Herauslösen", fields=[SUB, F("sound", "Tonspur, die du hörst", "track")]),
+    subheard=dict(name="Für Hörgeschädigte", group="Untertitel", text="Schreibt mit, was in einer Tonspur gesagt wird, und vermerkt Musik. Alles rechnet auf deinem Rechner, das dauert je Film einige Minuten.", run=heard, go="Mitschreiben", fields=[F("sound", "Tonspur, die du hörst", "track"), F("lang", "Sprache", "lang")]),
     subconvert=dict(name="Untertitel umwandeln", group="Untertitel", text="Macht aus Bild-Untertiteln einer DVD oder Blu-ray Text, oder aus ASS eine SRT-Datei.", run=convert, go="Umwandeln", subs=True, fields=[SUB, F("format", "Neues Format", "choice", options=[("srt", "SRT"), ("ass", "ASS"), ("vtt", "VTT")])]),
     fonts=dict(name="Schriften prüfen", group="Untertitel", text="Gestaltete Untertitel (ASS) brauchen ihre Schriften in der Datei. DubSplice nennt, was fehlt, und bettet ein, was auf deinem Rechner liegt.", run=fonts, go="Prüfen", fields=[F("embed", "Fehlende gleich einbetten", "flag")]),
 )

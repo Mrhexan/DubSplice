@@ -336,13 +336,26 @@ def night(path, q, say):
 # ---------------------------------------------------------------------------- Messen
 def _line(path, rel, dur):
     """Zeilenton genau messen: (Hz, Norm, Verhältnis zum Sollwert, Schwankung in Prozent) oder None"""
-    got = SX.whistles(SX._pieces(path, rel, dur), 48000)
+    P = SX._pieces(path, rel, dur)
+    got = SX.whistles(P, 48000)
+    if not any(abs(f / (hz * k) - 1) < 0.012 for f, *_ in got for hz, _ in SX.LINE for k in (1.0, 1 / SX.FILM, SX.FILM)):
+        # Leiert das Band, wandert der Ton zu weit für die gewöhnliche Suche: hier Viertelsekunde für Viertelsekunde rund um die bekannten Werte
+        F = [np.abs(np.fft.rfft(x[i:i + 12000] * np.hanning(12000))) for x in P for i in range(0, len(x) - 12000, 12000)]
+        best = []
+        for hz, _ in SX.LINE if len(F) >= 40 else ():
+            for k in (1.0, 1 / SX.FILM, SX.FILM):
+                lo, hi = int(hz * k * 0.99 / 4), int(hz * k * 1.01 / 4)
+                pk = [(lo + int(s[lo:hi].argmax()), s[lo:hi].max() / (np.median(s[lo - 60:hi + 60]) + 1e-12)) for s in F]
+                if np.mean([v > 8 for _, v in pk]) > 0.8:
+                    at = float(np.median([p for p, _ in pk])) * 4
+                    best.append((abs(at / (hz * k) - 1), at))
+        got = [(min(best)[1], 0, 0)] if best else []
     for f, _, _ in got:
         for hz, norm in SX.LINE:
             for k in (1.0, 1 / SX.FILM, SX.FILM):
                 if abs(f / (hz * k) - 1) < 0.012:
                     fine = []
-                    for x in SX._pieces(path, rel, dur):
+                    for x in P:
                         for i in range(0, len(x) - 24000, 12000):
                             y = x[i:i + 24000] * np.hanning(24000)
                             S = np.abs(np.fft.rfft(y, 1 << 18))
@@ -389,7 +402,7 @@ def speed(path, q, say):
     if r:
         f, norm, k, wow, _ = r
         lines += [f"Zeilenton bei {f:.1f} Hz, die Aufnahme lief über {norm}.".replace(".", ",", 1), f"Tempo: {(k - 1) * 100:+.2f} % neben dem Sollwert.".replace(".", ",", 1) if abs(k - 1) > 0.0004 else "Tempo: genau richtig.",
-                  f"Gleichlauf: schwankt um {wow:.2f} %, ".replace(".", ",", 1) + ("das Leiern ist hörbar." if wow > 0.3 else "das hört man nicht.")]
+                  f"Gleichlauf: schwankt um {wow:.2f} %.".replace(".", ",", 1), "Der Ton entsteht oft erst beim Überspielen. Dann sagt er nur etwas über das Überspielen, nicht über das Band davor."]
     say(0.6, "Stimmung der Musik wird gemessen")
     t = tuning([x[::3] for x in SX._pieces(path, a["rel"], info["duration"])], 16000)
     if t and t[1] > 0.25:
@@ -404,6 +417,105 @@ def speed(path, q, say):
         raise FT.ToolError("In einem Film würde der Ton danach nicht mehr zum Bild passen. Zieh die Tonspur zuerst heraus und berichtige die einzelne Datei.")
     out = FT._make(["-i", path, "-map", f"0:a:{a['rel']}", "-af", f"asetrate={round(a['sample_rate'] / r[2])},aresample={a['sample_rate']}", "-c:a", "flac"], FT.beside(path, "Tempo berichtigt", ".flac"), info["duration"], say, "Datei wird geschrieben")
     return dict(text="Tempo berichtigt.", out=out, lines=lines)
+
+
+def wobble(mono, sr, f0):
+    """Tempo Augenblick für Augenblick am Zeilenton: 50 Werte je Sekunde um 1,0. Wo der Ton zu schwach ist, bleibt es bei 1"""
+    hz = 400                                    # so oft wird die Drehung gemessen: bis 1,2 % Schwankung bleibt sie eindeutig
+    n = sr // hz
+    m = len(mono) // n // 8 * 8
+    z = np.zeros(m, np.complex128)
+    for i in range(0, m, 40000):
+        k = np.arange(i * n, min(m, i + 40000) * n)
+        z[i:i + len(k) // n] = (mono[k] * np.exp(-2j * np.pi * f0 * k / sr)).reshape(-1, n).mean(1)
+    w = np.hanning(63)
+    w /= w.sum()
+    turn = np.concatenate([[0], z[1:] * np.conj(z[:-1])])
+    step = np.convolve(turn, w, "same")         # gemittelte Drehung von Wert zu Wert: unempfindlich gegen Rauschen
+    sure = np.abs(step) / (np.convolve(np.abs(turn), w, "same") + 1e-15)
+    r = np.where((sure > 0.4) & (np.abs(np.angle(step)) < 2.9), np.angle(step) / (2 * np.pi) * hz / f0, 0.0)
+    r = r.reshape(-1, 8).mean(1)
+    # Gegenprobe: zwei Messungen aus verschiedenen Augenblicken. Zeigen sie nicht dasselbe, ist es Rauschen, und danach zu glätten machte das Leiern erst
+    half = [np.angle(np.convolve(turn[a::4], np.hanning(17), "same")) for a in (1, 3)]
+    half = [h - np.convolve(np.pad(h, 500, mode="reflect"), np.ones(1001) / 1001, "valid") for h in half]
+    n_ = min(map(len, half))
+    same = float(np.corrcoef(half[0][:n_], half[1][:n_])[0, 1]) if n_ > 200 and min(h.std() for h in half) > 1e-9 else 0.0
+    k = 500                                     # das langsame Mittel über zehn Sekunden bleibt: So wandert der Ton nie vom Bild weg
+    c = np.cumsum(np.concatenate([[0.0], np.pad(r, k // 2, mode="reflect")]))
+    return 1 + r - (c[k:] - c[:-k])[:len(r)] / k, same
+
+
+def steady(path, q, say):
+    """Leiern glätten, auch in Dialogen: Der Zeilenton alter Fernsehtechnik schwankt mit und zeigt, wie das Band lief"""
+    info = ff.probe(path)
+    a = FT._track(info, q.get("track"))
+    if a["sample_rate"] < 44100:
+        raise FT.ToolError("Diese Tonspur hat zu wenig Höhen, der Zeilenton ist darin nicht zu hören.")
+    say(0.02, "Zeilenton wird gesucht")
+    got = _line(path, a["rel"], info["duration"])
+    if not got:
+        return dict(text="In dieser Spur ist kein Zeilenton zu hören. Mit gemeinsamer Musik geht es beim Anpassen über „Leiernden Ton glätten“.", out=None)
+
+    def work(x, sr, say_):
+        say_(0.1, "Gleichlauf wird gemessen")
+        r, same = wobble(np.asarray(x).mean(1), sr, got[0])
+        size = 100 * float(np.percentile(np.abs(r - 1), 90))
+        said = f"{size:.2f} %".replace(".", ",")
+        if size >= 0.06 and same < 0.8:
+            return "Der Zeilenton ist zu schwach oder kam erst nach dem Band dazu, daran lässt sich das Leiern nicht sicher messen.", [f"Übereinstimmung zweier Messungen: {100 * max(0, same):.0f} %"], False
+        if size < 0.06:
+            return f"Das Band lief gleichmäßig, die Schwankung liegt bei {said}.", [], False
+        pos = np.concatenate([[0.0], np.cumsum(1 / r)]) / 50 * sr          # diese Stelle der Quelle gehört an jede Fünfzigstelsekunde
+        pos -= np.linspace(0, pos[-1] - len(r) / 50 * sr, len(pos))
+        src = np.array(x)
+        for i in range(0, len(x), sr * BLOCK):
+            t = np.arange(i, min(len(x), i + sr * BLOCK))
+            p = np.clip(np.interp(t / sr * 50, np.arange(len(pos)), pos), 1, len(x) - 3)
+            k = p.astype(int)
+            f = (p - k)[:, None].astype(np.float32)
+            y0, y1, y2, y3 = src[k - 1], src[k], src[k + 1], src[k + 2]
+            x[i:i + len(t)] = y1 + 0.5 * f * (y2 - y0 + f * (2 * y0 - 5 * y1 + 4 * y2 - y3 + f * (3 * (y1 - y2) + y3 - y0)))
+            say_(0.3 + 0.7 * i / len(x), "Leiern wird geglättet")
+        return f"Leiern geglättet, das Tempo schwankte um {said}.", [], True
+    return _edit(path, q, say, "ohne Leiern", work)
+
+
+def room(path, q, say):
+    """Tote Stille zwischen Sätzen mit dem leisen Raumton der Aufnahme füllen, damit das Rauschen nicht ständig ein- und ausgeht"""
+    def work(x, sr, say_):
+        say_(0.1, "Raumton wird gesucht")
+        n = sr // 20
+        m = len(x) // n
+        lev = np.concatenate([np.sqrt((np.asarray(x[i * n:min(m, i + 2000) * n]).reshape(-1, n * x.shape[1]) ** 2).mean(1)) for i in range(0, m, 2000)])
+        db = 20 * np.log10(lev + 1e-7)
+        live = db[db > -85]
+        if len(live) < 200:
+            return "Diese Spur ist fast überall still.", [], False
+        floor = float(np.percentile(live, 5))
+        holes = [(u, w) for u, w in _runs(db < min(floor - 8, -75)) if 3 <= w - u <= 1200]         # 0,15 s bis eine Minute
+        if floor < -78 or not holes:
+            return "Der Hintergrund bleibt gleichmäßig, hier gibt es keine Löcher.", [], False
+        k = 4096
+        quiet = [i for i in np.flatnonzero(np.abs(db - floor) < 3) if i * n + k < len(x)][:400]
+        if len(quiet) < 10:
+            return "In dieser Spur gibt es keine ruhige Stelle, von der sich der Raumton lernen ließe.", [], False
+        w = np.hanning(k + 1)[:-1]
+        P = np.sqrt(np.mean([np.abs(np.fft.rfft(np.asarray(x[i * n:i * n + k]).mean(1) * w)) ** 2 for i in quiet], axis=0))
+        rng, f = np.random.default_rng(1), n // 2
+        for u, v in holes:
+            a, b = u * n, v * n
+            size = b - a + 2 * k
+            z = np.zeros(size + k)
+            for i in range(0, size, k // 2):
+                z[i:i + k] += np.fft.irfft(P * np.exp(2j * np.pi * rng.random(len(P))), k) * np.sin(np.pi * (np.arange(k) + 0.5) / k)
+            z = z[k:k + b - a]
+            z *= 10 ** (floor / 20) / (np.sqrt((z ** 2).mean()) + 1e-12)
+            e = min(f, len(z) // 2)
+            z[:e] *= np.linspace(0, 1, e)
+            z[len(z) - e:] *= np.linspace(1, 0, e)
+            x[a:b] += z[:, None].astype(np.float32)
+        return f"{len(holes)} Löcher im Hintergrund mit Raumton gefüllt, zusammen {sum(v - u for u, v in holes) / 20:.0f} s.", [f"{_t(u / 20)}, {(v - u) / 20:.1f} s".replace(".", ",") for u, v in holes[:40]], True
+    return _edit(path, q, say, "mit Raumton", work)
 
 
 def scan(path, q, say):
@@ -481,5 +593,7 @@ TOOLS = dict(
     echo=dict(name="Echo entfernen", group="Ton", text="Läuft dieselbe Spur leicht versetzt doppelt, klingt das wie ein Echo. DubSplice misst den Abstand und rechnet es heraus. Gegen Hall in einem Raum hilft das nicht.", run=echo, go="Entfernen", fields=[TR_, LOOK]),
     night=dict(name="Nachtmodus", group="Ton", text="Eine zusätzliche Tonspur mit leiseren Knallern und gut verständlichen Stimmen. Die bisherigen Spuren bleiben.", run=night, go="Hinzufügen", fields=[TR_]),
     speed=dict(name="Tempo und Tonhöhe prüfen", group="Ton", text="Liest am Zeilenton alter Fernsehtechnik und an der Musik ab, ob eine Spur zu schnell läuft, leiert oder falsch gestimmt ist.", run=speed, go="Messen", fields=[TR_, F("fix", "Tempo einer einzelnen Tondatei berichtigen", "flag")]),
+    steady=dict(name="Leiern glätten", group="Ton", text="Leiert ein altes Band auch in Dialogen? Ist der Zeilenton alter Fernsehtechnik zu hören, zeigt er genau, wie das Band lief, und DubSplice gleicht es aus. Der Ton bleibt beim Bild.", run=steady, go="Glätten", fields=[TR_, LOOK]),
+    room=dict(name="Raumton auffüllen", group="Ton", text="Geht das Hintergrundrauschen zwischen den Sätzen ständig an und aus? DubSplice füllt die toten Stellen mit dem leisen Raumton der Aufnahme.", run=room, go="Auffüllen", fields=[TR_, LOOK]),
     scan=dict(name="Ordner auf Störungen hören", group="Mehrere auf einmal", text="Hört in jeden Film eines Ordners hinein und nennt, wo es brummt oder pfeift. Geschrieben wird nichts.", run=scan, go="Anhören", folder=True, fields=[]),
 )

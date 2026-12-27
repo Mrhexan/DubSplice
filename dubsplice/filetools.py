@@ -795,7 +795,8 @@ TOOLS = dict(
 )
 
 
-from . import soundtools as _SDT, subtools as _SBT  # noqa: E402 – beide brauchen die Hilfen von oben
+from . import moretools as _MRT, soundtools as _SDT, subtools as _SBT  # noqa: E402 – sie brauchen die Hilfen von oben
+TOOLS.update(_MRT.TOOLS)
 TOOLS.update(_SBT.TOOLS)
 TOOLS.update(_SDT.TOOLS)
 
@@ -810,6 +811,7 @@ def run(tool, path, q, say=lambda f, t="": None):
     if tool not in TOOLS:
         raise ToolError("Dieses Werkzeug gibt es nicht.")
     path = os.path.abspath(os.path.expanduser(str(path or "")))
+    q = {k: v for k, v in dict(q).items() if v is not None}
     t = TOOLS[tool]
     if not (os.path.isdir(path) if t.get("folder") else os.path.isfile(path)) and not (t.get("folder") and os.path.isfile(path)):
         raise ToolError("Diesen Ordner gibt es nicht." if t.get("folder") else "Diese Datei gibt es nicht mehr.")

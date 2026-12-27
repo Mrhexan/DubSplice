@@ -166,7 +166,7 @@ class Ton(Fall):
         g = FT.run("speed", self.path("a.flac"), {})
         self.assertIn("PAL", g["lines"][0])
         self.assertIn("+0,50 %", g["lines"][1])
-        self.assertIn("das hört man nicht", g["lines"][2])
+        self.assertIn("Gleichlauf: schwankt um 0,0", g["lines"][2])
         g = FT.run("speed", self.path("a.flac"), dict(fix=True))
         self.assertAlmostEqual(TO._line(g["out"], 0, 90)[0], 15625, delta=2)
         s = FT.run("scan", self.path("."), {})

@@ -1,5 +1,29 @@
 [
  {
+  "time": 1798400391,
+  "de": [
+   "Fertige Filme nachprüfen: DubSplice nennt, wo sich nach einer Verbesserung ein neuer Lauf lohnt, und schreibt auf Wunsch ohne neue Analyse neu.",
+   "Unklare Namen auflösen: aus Kürzel, Jahr, Laufzeit und dem Titel im Vorspann, ganz auf deinem Rechner.",
+   "DVDs: Untertitel, die im Verzeichnis der DVD fehlen, kommen jetzt mit.",
+   "Untertitel für Hörgeschädigte aus jeder Tonspur, Raumton auffüllen, und Namen bleiben in Übersetzungen gleich.",
+   "Installieren mit einem Befehl: Homebrew auf dem Mac, Scoop unter Windows."
+  ],
+  "en": [
+   "Recheck finished films: DubSplice names where a new run is worthwhile after an improvement and rewrites without a new analysis if you like.",
+   "Resolve unclear names: from abbreviation, year, running time and the title in the opening credits, entirely on your computer.",
+   "DVDs: subtitles missing from the DVD directory are now included.",
+   "Subtitles for the hearing impaired from any audio track, fill in room tone, and names stay the same in translations.",
+   "Install with one command: Homebrew on the Mac, Scoop on Windows."
+  ],
+  "in": [
+   "collection",
+   "collection",
+   "program",
+   "program",
+   "program"
+  ]
+ },
+ {
   "time": 1798398249,
   "de": [
    "Zehn neue Ton-Werkzeuge: Aussetzer flicken, Pegelwechsel ausgleichen, defekten Kanal ersetzen, Echo entfernen, S-Laute zähmen, Nachtmodus und mehr.",
