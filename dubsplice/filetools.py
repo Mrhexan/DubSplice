@@ -185,13 +185,42 @@ def shift(path, q, say):
     return dict(text=f"Der Ton kommt jetzt {abs(ms):.0f} ms {'später' if ms > 0 else 'früher'}.", out=out)
 
 
+_late = {}
+
+
+def on_time(form, channels, rate):
+    """Filter, der die Verzögerung des Encoders ausgleicht. Bis ffmpeg 8 beginnt AC3 sonst 5 ms zu spät, neuere gleichen das selbst aus. Gemessen wird einmal"""
+    codec = {"AC3": "ac3", "E-AC3": "eac3"}.get(form)
+    if not codec:
+        return []
+    key = form, channels, rate
+    if key not in _late:
+        import numpy as np
+        from . import analysis as A
+        _late[key] = 0.0
+        try:
+            with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+                x = np.zeros(2 * rate, np.float32)
+                x[rate // 2:3 * rate // 2] = np.random.default_rng(0).standard_normal(rate) * 0.2 * np.hanning(rate)
+                p = os.path.join(td, "probe.mka")
+                subprocess.run([ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", "1", "-i", "pipe:0", "-c:a", codec, "-ac", str(channels), p], input=x.tobytes(), check=True, capture_output=True, **ff._POPEN_KW)
+                y, m = ff.read_all_mono(p, 0, rate), rate // 5
+                a, b = rate // 2 + rate // 10, 3 * rate // 2 - rate // 10
+                lag, sure = A.gcc_lag(x[a:b], y[a - m:b + m], rate)
+                if sure > 6:
+                    _late[key] = (lag - m) / rate
+        except (subprocess.SubprocessError, RuntimeError, OSError, ValueError) as e:
+            ff.dbg(f"[Encoder] {e}")
+    return [f"atrim=start={_late[key]:.6f}", "asetpts=PTS-STARTPTS"] if _late[key] > 0.0005 else []
+
+
 def convert(path, q, say):
     info = ff.probe(path)
     a, form = _track(info, q.get("track")), q.get("format") or "AC3"
     codec, ext = AUDIO[form]
     many = min(a["channels"], 2 if form == "MP3" or q.get("stereo") else 6 if form in ("AC3", "E-AC3") else 8)
     rate = [] if form in ("FLAC", "WAV") else ["-b:a", f"{int(q.get('kbit') or 0) or {1: 128, 2: 256}.get(many, 640)}k"]
-    pre = ff.gap_filter(path, a["rel"])
+    pre = [*ff.gap_filter(path, a["rel"]), *on_time(form, many, a["sample_rate"] if a["sample_rate"] in (32000, 44100, 48000) else 48000)]
     enc = [*(["-af", ",".join(pre)] if pre else []), "-c:a", codec, *rate, "-ac", str(many)]
     if form in ("AC3", "MP3") and a["sample_rate"] not in (32000, 44100, 48000):
         enc += ["-ar", "48000"]
@@ -227,7 +256,7 @@ def fit(path, q, say):
     with tempfile.TemporaryDirectory(prefix="_ton_", dir=os.path.dirname(os.path.abspath(path))) as td:
         new = snd
         if flt:
-            new = _make(["-i", snd, "-map", "0:a:0", "-vn", "-af", ",".join(flt), *(["-c:a", "ac3", "-b:a", "448k" if a["channels"] > 2 else "256k"] if a["channels"] <= 6 else ["-c:a", "flac"])], os.path.join(td, "neu.mka"), have * k, lambda f, t="": say(0.6 * f, t), "Tempo wird angeglichen")
+            new = _make(["-i", snd, "-map", "0:a:0", "-vn", "-af", ",".join(flt + (on_time("AC3", a["channels"], a["sample_rate"]) if a["channels"] <= 6 else [])), *(["-c:a", "ac3", "-b:a", "448k" if a["channels"] > 2 else "256k"] if a["channels"] <= 6 else ["-c:a", "flac"])], os.path.join(td, "neu.mka"), have * k, lambda f, t="": say(0.6 * f, t), "Tempo wird angeglichen")
         out = _with_track(path, info, new, beside(path, "mit Ton", _box(path)), lang, TR.lang_name(lang) if lang else "", lambda f, t="": say(0.6 + 0.4 * f, t), None, _num(q.get("ms") or 0, "Verschiebung", -600000, 600000) / 1000)
     return dict(text=(f"Tempo um {abs(k - 1) * 100:.2f} % {'verlangsamt' if k > 1 else 'beschleunigt'}, " if flt else "Das Tempo passt schon, ").replace(".", ",") + "die Tonspur steht vorn im Film.", out=out)
 

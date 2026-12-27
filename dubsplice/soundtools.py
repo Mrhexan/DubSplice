@@ -1,6 +1,7 @@
 """Werkzeuge für eine einzelne Tonspur, nach demselben Muster wie filetools.py: Aussetzer, Pegelsprünge, defekter Kanal, S-Laute, Nachtmodus, Echo, eigenes Störgeräusch.
 
 Die Spur liegt beim Rechnen in einer Datei, nicht im Speicher. Keines der Werkzeuge verschiebt den Ton. Nichts wird geschrieben, wenn nichts zu tun ist."""
+import gc
 import os
 import tempfile
 
@@ -28,7 +29,16 @@ def _edit(path, q, say, name, work, title="aufgefrischt", keep=True):
     with tempfile.TemporaryDirectory(prefix="_ton_", dir=os.path.dirname(os.path.abspath(path))) as td:
         say(0.02, "Tonspur wird gelesen")
         x = _raw(path, a["rel"], a, os.path.join(td, "x.raw"), tuple(ff.gap_filter(path, a["rel"])))
-        text, lines, done = work(x, a["sample_rate"], lambda f, t="": say(0.1 + 0.6 * f, t))
+        fail = None
+        try:
+            text, lines, done = work(x, a["sample_rate"], lambda f, t="": say(0.1 + 0.6 * f, t))
+        except BaseException as e:                      # die Fehlerspur hält den Ton offen: Windows könnte die Zwischendatei dann nicht löschen
+            fail = e.with_traceback(None)
+            fail.__context__ = None
+        if fail is not None:
+            del x
+            gc.collect()
+            raise fail
         if not done or q.get("look"):
             del x
             return dict(text=text, out=None, lines=lines)
@@ -579,6 +589,62 @@ def clicks(path, q, say):
     return _edit(path, q, say, "ohne Knackser", work)
 
 
+# ---------------------------------------------------------------------------- Stimmen und Musik einzeln regeln
+def _soft(y):
+    """Spitzen rund statt abgeschnitten"""
+    p = np.abs(y)
+    return np.where(p > 0.9, np.sign(y) * (0.9 + 0.1 * np.tanh((p - 0.9) / 0.1)), y).astype(np.float32)
+
+
+def remix(x, sr, voice, rest, spans=(), say=lambda f, t="": None, chunk=60.0, edge=1.0):
+    """Stimmen um voice, alles andere um rest dB ändern, an Ort und Stelle. voice None: Stimmen weg. Gerechnet wird in Stücken mit etwas Umgebung, an den
+    Nähten gehen sie weich ineinander über"""
+    from . import stems as SM
+    gv, gr = 0.0 if voice is None else 10 ** (voice / 20), 10 ** (rest / 20)
+    size, e = int(chunk * sr), int(edge * sr)
+    todo = [(max(0, int(a * sr)), min(len(x), int(b * sr))) for a, b in spans] or [(0, len(x))]
+    total, done = sum(b - a for a, b in todo), 0
+    ramp = np.linspace(0, 1, e // 2, dtype=np.float32)[:, None]
+    for a, b in todo:
+        before, tail = np.array(x[max(0, a - e):a]), None
+        for i in range(a, b, size):
+            j = min(b, i + size)
+            y = np.concatenate([before, np.array(x[i:min(len(x), j + e)])])
+            before_next = np.array(x[max(i, j - e):j])
+            quiet = SM.calm(y, sr, lambda f, d=done, n=j - i: say((d + f * n) / total, "Stimmen werden getrennt"))
+            new = _soft((y - quiet) * gv + quiet * gr)[len(before):]
+            if tail is not None:
+                k = min(len(ramp), len(tail), j - i)
+                new[:k] = tail[:k] * (1 - ramp[:k]) + new[:k] * ramp[:k]
+            elif spans:
+                k = min(len(ramp), j - i)                           # am Rand des Abschnitts weich hinein
+                new[:k] = y[len(before):len(before) + k] * (1 - ramp[:k]) + new[:k] * ramp[:k]
+            if spans and j == b:
+                k = min(len(ramp), j - i)
+                old = y[len(before) + j - i - k:len(before) + j - i]
+                new[j - i - k:j - i] = new[j - i - k:j - i] * (1 - ramp[:k]) + old * ramp[:k]
+            tail = new[j - i:j - i + e // 2].copy()
+            x[i:j] = new[:j - i]
+            before, done = before_next, done + j - i
+
+
+def voices(path, q, say):
+    """Stimmen und alles andere getrennt lauter oder leiser"""
+    from . import refresh as RSH, stems as SM
+    v, r = FT._num(q.get("voice") if str(q.get("voice") or "").strip() else 0, "Stimmen", -60, 12), FT._num(q.get("rest") if str(q.get("rest") or "").strip() else 0, "Musik und Geräusche", -60, 12)
+    if not v and not r:
+        raise FT.ToolError("Gib an, um wie viel Dezibel Stimmen oder Musik lauter oder leiser werden sollen.")
+    if not SM.have():
+        SM.load(lambda d, t, *_: say(0.1 * d / max(1, t or SM.SIZE), "Modell zum Trennen wird geladen"))
+    spans = RSH.spans(q.get("spans"))
+    say_ = lambda f, t="": say(0.1 + 0.9 * f, t)
+
+    def work(x, sr, say):
+        remix(x, sr, None if v <= -60 else v, r, spans, say)
+        return f"Stimmen {v:+g} dB, Musik und Geräusche {r:+g} dB.", [], True
+    return _edit(path, q, say_, "neu gemischt", work, "neu gemischt")
+
+
 F, TR_ = FT.F, FT.TRACK
 LOOK = F("look", "Nur nachsehen, nichts schreiben", "flag")
 SOFT = [("light", "Vorsichtig"), ("strong", "Kräftig")]
@@ -591,6 +657,8 @@ TOOLS = dict(
     template=dict(name="Störgeräusch lernen", group="Ton", text="Gib eine Stelle an, an der nur das Störgeräusch zu hören ist, zum Beispiel ein Lüfter. DubSplice mindert genau dieses Geräusch im ganzen Film.", run=template, go="Mindern", scrub="span",
                   fields=[TR_, F("start", "Beginn der Stelle", hint="0:12:30"), F("end", "Ende der Stelle", hint="0:12:33"), F("level", "Stärke", "choice", options=SOFT)]),
     echo=dict(name="Echo entfernen", group="Ton", text="Läuft dieselbe Spur leicht versetzt doppelt, klingt das wie ein Echo. DubSplice misst den Abstand und rechnet es heraus. Gegen Hall in einem Raum hilft das nicht.", run=echo, go="Entfernen", fields=[TR_, LOOK]),
+    voices=dict(name="Stimmen und Musik mischen", group="Ton", text="Dialoge lauter, Musik leiser oder umgekehrt, getrennt geregelt. Lädt beim ersten Mal ein Modell (151 MB) und rechnet auf deinem Rechner, für einen ganzen Film etwa so lange, wie er dauert.", run=voices, go="Mischen",
+                fields=[TR_, F("voice", "Stimmen, in Dezibel", "number", value=4), F("rest", "Musik und Geräusche, in Dezibel", "number", value=0), F("spans", "Nur diese Abschnitte, leer für den ganzen Film", hint="0:10:00-0:12:30")]),
     night=dict(name="Nachtmodus", group="Ton", text="Eine zusätzliche Tonspur mit leiseren Knallern und gut verständlichen Stimmen. Die bisherigen Spuren bleiben.", run=night, go="Hinzufügen", fields=[TR_]),
     speed=dict(name="Tempo und Tonhöhe prüfen", group="Ton", text="Liest am Zeilenton alter Fernsehtechnik und an der Musik ab, ob eine Spur zu schnell läuft, leiert oder falsch gestimmt ist.", run=speed, go="Messen", fields=[TR_, F("fix", "Tempo einer einzelnen Tondatei berichtigen", "flag")]),
     steady=dict(name="Leiern glätten", group="Ton", text="Leiert ein altes Band auch in Dialogen? Ist der Zeilenton alter Fernsehtechnik zu hören, zeigt er genau, wie das Band lief, und DubSplice gleicht es aus. Der Ton bleibt beim Bild.", run=steady, go="Glätten", fields=[TR_, LOOK]),

@@ -3614,7 +3614,7 @@ def _answers(said):
     """Antworten aus der Kontrolle prüfen: [[Schlüssel, dict(kind, t, title, …)]]"""
     out = []
     for x in said if isinstance(said, list) else []:
-        if isinstance(x, list) and len(x) == 2 and isinstance(x[0], str) and isinstance(x[1], dict) and x[1].get("kind") in ("ok", "en", "de", "anchor", "check", "part"):
+        if isinstance(x, list) and len(x) == 2 and isinstance(x[0], str) and isinstance(x[1], dict) and x[1].get("kind") in ("ok", "en", "de", "calm", "anchor", "check", "part"):
             out.append([x[0][:80], {k: v for k, v in x[1].items() if k in ("kind", "t", "title", "a", "b", "was") and (isinstance(v, (int, float)) or isinstance(v, str) and len(v) < 300)}])
     return out[:500]
 

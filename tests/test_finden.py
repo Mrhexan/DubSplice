@@ -31,6 +31,29 @@ class Finden(Fall):
         self.assertIn("2 Zeilen stehen jetzt länger. 1 ", r["text"])
         self.assertIsNone(FI.pace(p, {}, lambda *a: None)["out"])
 
+    def test_stimmen_und_musik_mischen(self):
+        """Mit einer Trennung zum Nachrechnen: Tiefes gilt als Stimme. Pegel, Nähte und Ränder der Abschnitte müssen stimmen"""
+        from unittest import mock
+        from dubsplice import soundtools as SO, stems as SM
+        sr = 8000
+        t = np.arange(150 * sr) / sr
+        low, high = np.sin(2 * np.pi * 200 * t) * 0.1, np.sin(2 * np.pi * 3000 * t) * 0.1
+        x = np.stack([low + high] * 2, 1).astype(np.float32)
+        top = np.stack([high] * 2, 1).astype(np.float32)
+        orig = x.copy()
+        starts = iter([0, 59 * sr, 119 * sr])
+        with mock.patch.object(SM, "calm", lambda y, _sr, p=None: top[(s := next(starts)):s + len(y)]):
+            SO.remix(x, sr, 6.0, -6.0)
+        want = np.stack([low * 10 ** 0.3 + high * 10 ** -0.3] * 2, 1)
+        self.assertLess(float(np.abs(x - want).max()), 1e-3)
+        x = orig.copy()
+        with mock.patch.object(SM, "calm", lambda y, _sr, p=None: top[9 * sr:9 * sr + len(y)]):
+            SO.remix(x, sr, None, 0.0, [(10.0, 20.0)])
+        self.assertTrue(np.array_equal(x[:10 * sr], orig[:10 * sr]) and np.array_equal(x[20 * sr:], orig[20 * sr:]))
+        self.assertLess(float(np.abs(x[11 * sr:19 * sr] - top[11 * sr:19 * sr]).max()), 1e-3)
+        self.assertLess(float(np.abs(np.diff(x[:, 0])).max()), float(np.abs(np.diff(orig[:, 0])).max()) * 1.05)
+        self.assertLess(float(np.abs(SO._soft(np.linspace(-3, 3, 100))).max()), 1.0001)
+
     def test_szene_und_handy(self):
         film, pic = self.path("film.mkv"), self.path("bild.png")
         ff.run([ff.FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "mandelbrot=s=640x360:r=25:start_scale=2:end_scale=0.0005:end_pts=600", "-f", "lavfi", "-i", "sine=300", "-t", "24", "-c:v", "libx264", "-preset", "ultrafast", "-g", "50", "-c:a", "aac", film])

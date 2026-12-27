@@ -1499,7 +1499,7 @@ function fillAnchor(p) {
   const take = attempt(() => settle("anchor", (a, b) => post("anchor_set", { a, b, d: cur.d, around })));
   // Statt einer anderen Stelle einfach die andere Sprache für diesen Satz
   const instead = p.view.editable && anc.items ? h("div", { className: "row" }, h("span", { className: "soft" }, "Oder ohne Suche:"), ...[["en", p.view.ref_name], ["de", p.view.adj_name]].filter(([k]) => k !== anc.nowSrc).map(([k, name]) =>
-    h("button", { type: "button", onclick: attempt(() => settle(k, (a, b) => post("edit", { a, b, what: "src", src: k }), { was: anc.nowSrc })) }, `Hier ${name} nehmen`))) : null;
+    h("button", { type: "button", onclick: attempt(() => settle(k, (a, b) => post("edit", { a, b, what: "src", src: k }), { was: anc.nowSrc })) }, `Hier ${name} nehmen`)), h("button", { type: "button", onclick: attempt(async () => { if (await calmReady(p.view, null)) await settle("calm", (a, b) => post("edit", { a, b, what: "src", src: "calm" }), { was: anc.nowSrc }); }) }, `${p.view.ref_name} ohne Stimme`)) : null;
   anc.keys = !cur ? { escape: () => endGaps(p), w: () => nextGap(p, 1, true) } : { v: () => show("old"), n: () => show("new"), b: () => show("both"), enter: take, w: () => nextGap(p, 1, true), z: () => nextGap(p, -1), escape: () => endGaps(p), ...Object.fromEntries(anc.items.slice(0, 9).map((x, i) => [i + 1, () => pickIt(i)])) };
   box.replaceChildren(run ? h("div", { className: "row" }, h("strong", {}, `Lücke ${rv.run.at + 1} von ${rv.spots.length}`), h("span", { className: "soft" }, "Tasten: 1 bis 9 wählt einen Vorschlag, Eingabe übernimmt ihn, W geht weiter"), !cur ? h("button", { type: "button", className: "quiet", onclick: () => endGaps(p) }, "Beenden (Esc)") : "") : "",
     h("div", { className: "row" }, edge("a", "Von"), edge("b", "bis")), instead || "",
@@ -1578,6 +1578,7 @@ function decision(p, q) {
   const x = rv.said.get(q.key), v = p.view;
   if (!x) return null;
   if (x.kind === "part") return "Selbst eingeteilt";
+  if (x.kind === "calm") return pieceAt(v, (x.a + x.b) / 2)?.calm ? `${v.ref_name} ohne Stimme` : null;
   if (x.kind === "en" || x.kind === "de") return srcAt(v, x.a === undefined ? x.t : (x.a + x.b) / 2) === x.kind ? `${x.kind === "en" ? v.ref_name : v.adj_name} genommen` : null;
   if (x.kind === "anchor") return x.kept || v.anchors.some(k => k.a < x.b && k.b > x.a) ? "Andere Stelle gewählt" : null;
   if (q.check) return q.check.opts.find(o => o.key === q.check.choice)?.label || null;
@@ -1660,28 +1661,37 @@ function ask(p) {
   const go = i => { rv.closed = false; rv.part = null; rv.at = Math.max(0, Math.min(all.length - 1, i)); if (player) player.pause(); drawAttention(p, true); document.querySelector(".ask")?.focus(); };
   if (rv.closed) return h("section", { className: "said" }, h("h3", {}, "Deine Entscheidungen"), h("ol", {}, ...all.map((q, i) => h("li", {}, h("span", { className: "num" }, clock(q.t)), h("span", {}, q.title), h("strong", {}, decision(p, q) || "Offen"),
     h("button", { type: "button", className: "quiet", "aria-label": `Stelle ${i + 1} ändern`, onclick: () => go(i) }, "Ändern")))),
-    ((c = all.filter(q => { const x = rv.said.get(q.key); return q.check ? q.check.choice !== q.check.default : x && ["en", "de", "anchor"].includes(x.kind) && decision(p, q); })) => c.length ? playAll(c) : null)());
+    ((c = all.filter(q => { const x = rv.said.get(q.key); return q.check ? q.check.choice !== q.check.default : x && ["en", "de", "calm", "anchor"].includes(x.kind) && decision(p, q); })) => c.length ? playAll(c) : null)());
   const at = Math.min(rv.at, all.length - 1), q = all[at], has = decision(p, q), x = has ? rv.said.get(q.key) : null;
   const answer = (label, note, fn, on) => h("button", { type: "button", className: "answer", "aria-pressed": on === undefined ? null : String(on), onclick: attempt(fn) }, h("strong", {}, label), note ? h("span", {}, note) : null);
-  const taken = x?.kind === "en" || x?.kind === "de", at0 = srcAt(v, q.t), named = { en: v.ref_name, de: v.adj_name };
+  const taken = ["en", "de", "calm"].includes(x?.kind), at0 = srcAt(v, q.t), named = { en: v.ref_name, de: v.adj_name };
   // Beide Sprachen stehen zur Wahl, sobald die andere gerade läuft
   const take = src => answer(`Hier ${named[src]} nehmen`, "Nur für diesen Satz", async () => {
     if (x?.kind === src) return decide(p, q, src, x);
     const s = v.can_anchor ? await get("anchor_at", { t: q.t }) : { a: Math.max(0, q.t - 1.5), b: Math.min(v.dur, q.t + 1.5) };
     p.view = await post("edit", { a: s.a, b: s.b, what: "src", src }); decide(p, q, src, { a: s.a, b: s.b, was: at0 });
   }, x ? x.kind === src : undefined);
+  // Original ohne Stimme: Läuft es dort schon, gilt es für das ganze Stück, sonst für den Satz. Bei kurzen Stücken fällt die fehlende Stimme kaum auf
+  const here = pieceAt(v, q.t), short = at0 === "en" && here && here.b - here.a <= 5;
+  const quiet = v.editable ? answer(`${v.ref_name} ohne Stimme`, short ? "Vorschlag: Musik und Geräusche bleiben" : "Musik und Geräusche bleiben", async () => {
+    if (x?.kind === "calm") return decide(p, q, "calm", x);
+    if (!await calmReady(v, null)) return;
+    const s = at0 === "en" && here && here.b - here.a >= .3 ? { a: here.a, b: here.b } : v.can_anchor ? await get("anchor_at", { t: q.t }) : { a: Math.max(0, q.t - 1.5), b: Math.min(v.dur, q.t + 1.5) };
+    p.view = await post("edit", { a: s.a, b: s.b, what: "src", src: "calm" }); decide(p, q, "calm", { a: s.a, b: s.b, was: at0 });
+  }, x ? x.kind === "calm" : undefined) : null;
   const elsewhere = v.can_anchor ? answer("Andere Stelle suchen", "DubSplice macht Vorschläge", () => { rv.own = true; rv.asked = q; return openAnchor(p, q.t); }, x ? x.kind === "anchor" : undefined) : null;
-  const answers = q.check ? [...q.check.opts.map(o => answer(o.label, o.key === q.check.default ? "Vorschlag von DubSplice" : "", async () => {
+  const back = taken ? ["de", "en", "sil"].includes(x.was) ? answer(x.was === "sil" ? "Zurück zur Stille" : `Zurück zu ${named[x.was]}`, "Wie von DubSplice vorgeschlagen", async () => {
+      p.view = await post("edit", { a: x.a, b: x.b, what: "src", src: x.was }); decide(p, q, "ok");
+    }) : null : null;
+  const answers = q.check ? [back, ...q.check.opts.map(o => answer(o.label, o.key === q.check.default ? "Vorschlag von DubSplice" : "", async () => {
     if (o.key !== q.check.choice) p.view = await post("choose", { check: q.check.id, key: o.key });
     decide(p, q, "check");
-  }, o.key === q.check.choice)), elsewhere] : [
-    taken ? (["de", "en", "sil"].includes(x.was) ? answer(x.was === "sil" ? "Zurück zur Stille" : `Zurück zu ${named[x.was]}`, "Wie von DubSplice vorgeschlagen", async () => {
-      p.view = await post("edit", { a: x.a, b: x.b, what: "src", src: x.was }); decide(p, q, "ok");
-    }) : null) : answer("Passt so", "Nichts ändern", async () => decide(p, q, "ok"), x ? x.kind === "ok" : undefined),
+  }, o.key === q.check.choice && !taken)), quiet, elsewhere] : [
+    taken ? back : answer("Passt so", "Nichts ändern", async () => decide(p, q, "ok"), x ? x.kind === "ok" : undefined),
     q.fix && v.editable && !taken ? answer("Wiederholung weglassen", q.fix.still ? "Im Original spricht dort niemand" : `Dort läuft ${v.ref_name}`, async () => {
       p.view = await post("edit", { a: q.fix.a, b: q.fix.b, what: "src", src: "en" }); decide(p, q, "en", { a: q.fix.a, b: q.fix.b, was: "de" });
     }) : null,
-    ...v.editable ? ["en", "de"].filter(k => taken ? x.kind === k : k !== at0).map(take) : [], elsewhere];
+    ...v.editable ? ["en", "de"].filter(k => taken ? x.kind === k : k !== at0).map(take) : [], quiet, elsewhere];
   // Mitten in der Stelle wechselt die Sprache: auf der Zeitleiste Abschnitt für Abschnitt wählen
   const part = rv.part === q.key;
   if (v.can_lane && v.editable) answers.push(answer("Nur einen Teil ändern", "Auf der Zeitleiste einteilen", () => { rv.part = q.key; const a = Math.max(0, q.a - 6), b = Math.min(v.dur, q.b + 6); tl = { a, b: Math.max(b, a + 8), sel: null, at: q.a, open: true }; drawAttention(p, true); document.querySelector(".askpart")?.scrollIntoView({ block: "center" }); }, part || x?.kind === "part" || undefined));
@@ -2492,7 +2502,7 @@ function flowEdit(f) {
 }
 $("fl-new").addEventListener("click", () => flowEdit());
 // Suche: findet auch, was man nicht so nennt wie das Werkzeug
-const TOOL_WORDS = { "ft-silent": "stumm aussetzer lücke leise kein ton", "ft-pace": "lesen zu schnell zu kurz verschwinden zeichen", "ft-phone": "handy klein verkleinern unterwegs whatsapp", "ft-scene": "standbild screenshot foto stelle suchen", "p-fresh": "brummt pfeift knackt rauscht störgeräusch", "p-subs": "untertitel zu früh zu spät versatz srt", "p-forced": "forced übersetzen", "p-sort": "sprache entfernen löschen mkv stapel benennen atmos standard", tidy: "umbenennen name kürzel", "pr-file": "hängt stockt kaputt repariert", "p-recent": "rückgängig zurücknehmen papierkorb undo", "ft-chapters": "kapitelmarken", "ft-trim": "werbung trailer kürzen schneiden", "ft-split": "zerlegen cd1 cd2", "ft-join": "zusammenfügen cd1 cd2", "ft-snippet": "ausschnitt mp4 forum", "ft-sheet": "screenshots standbilder thumbnails", "ft-shift": "asynchron versatz zu früh zu spät delay lippen", "ft-convert": "dts truehd flac ac3 eac3 aac stumm fernseher", "ft-fit": "pal tempo zu lang zu kurz", "ft-louder": "lautstärke leise laut serie folgen normalisieren", "ft-extract": "demux speichern exportieren", "ft-add": "einfügen mux", "ft-cover": "poster bild kodi plex", "ft-aspect": "gestreckt gestaucht 16:9 4:3", "ft-crop": "schwarzer rand letterbox zuschneiden", "ft-fields": "interlaced deinterlace kammstreifen ruckelt pulldown", "ft-compare": "unterschied welche besser", "ft-device": "fernseher handy abspielen stumm geht nicht", "ft-sums": "sha256 kopie festplatte heil", "p-flows": "stapel automatisch nacheinander ordner überwachen kette", "ft-hdr": "dolby vision zu dunkel blass farben sdr", "ft-comments": "audiokommentar hörfilm", "ft-subclean": "hörgeschädigte sdh werbung ocr fehler", "ft-subtwo": "sprachen lernen dual", "ft-subforced": "erzwungen fremdsprache", "ft-subconvert": "ocr pgs vobsub bild text ass srt", "ft-fonts": "schriftart ass anime", "ft-patch": "loch dropout tonausfall lücke", "ft-even": "mittendrin leiser lauter", "ft-channel": "links rechts mono knistert", "ft-clicks": "knacken knistern", "ft-deess": "zischt scharf höhen", "ft-template": "lüfter summen geräusch probe", "ft-echo": "hall doppelt", "ft-night": "leise abends nachbarn explosionen dialog verständlich", "ft-speed": "leiert pal ntsc tonhöhe gleichlauf", "ft-scan": "sammlung brummen pfeifen durchsuchen", "ft-review": "neu rechnen verbesserung version aktualisieren", "ft-cryptic": "kürzel vorspann titel erkennen ordnen", "ft-steady": "leiert vhs band wow", "ft-room": "stille rauschen pumpt löcher atmo", "ft-subheard": "sdh mitschrift transkript gehörlose", "ft-rescue": "kratzer beschädigt lesefehler dvd retten" };
+const TOOL_WORDS = { "ft-voices": "dialoge lauter leise stimmen anheben verstehen musik trennen karaoke", "ft-silent": "stumm aussetzer lücke leise kein ton", "ft-pace": "lesen zu schnell zu kurz verschwinden zeichen", "ft-phone": "handy klein verkleinern unterwegs whatsapp", "ft-scene": "standbild screenshot foto stelle suchen", "p-fresh": "brummt pfeift knackt rauscht störgeräusch", "p-subs": "untertitel zu früh zu spät versatz srt", "p-forced": "forced übersetzen", "p-sort": "sprache entfernen löschen mkv stapel benennen atmos standard", tidy: "umbenennen name kürzel", "pr-file": "hängt stockt kaputt repariert", "p-recent": "rückgängig zurücknehmen papierkorb undo", "ft-chapters": "kapitelmarken", "ft-trim": "werbung trailer kürzen schneiden", "ft-split": "zerlegen cd1 cd2", "ft-join": "zusammenfügen cd1 cd2", "ft-snippet": "ausschnitt mp4 forum", "ft-sheet": "screenshots standbilder thumbnails", "ft-shift": "asynchron versatz zu früh zu spät delay lippen", "ft-convert": "dts truehd flac ac3 eac3 aac stumm fernseher", "ft-fit": "pal tempo zu lang zu kurz", "ft-louder": "lautstärke leise laut serie folgen normalisieren", "ft-extract": "demux speichern exportieren", "ft-add": "einfügen mux", "ft-cover": "poster bild kodi plex", "ft-aspect": "gestreckt gestaucht 16:9 4:3", "ft-crop": "schwarzer rand letterbox zuschneiden", "ft-fields": "interlaced deinterlace kammstreifen ruckelt pulldown", "ft-compare": "unterschied welche besser", "ft-device": "fernseher handy abspielen stumm geht nicht", "ft-sums": "sha256 kopie festplatte heil", "p-flows": "stapel automatisch nacheinander ordner überwachen kette", "ft-hdr": "dolby vision zu dunkel blass farben sdr", "ft-comments": "audiokommentar hörfilm", "ft-subclean": "hörgeschädigte sdh werbung ocr fehler", "ft-subtwo": "sprachen lernen dual", "ft-subforced": "erzwungen fremdsprache", "ft-subconvert": "ocr pgs vobsub bild text ass srt", "ft-fonts": "schriftart ass anime", "ft-patch": "loch dropout tonausfall lücke", "ft-even": "mittendrin leiser lauter", "ft-channel": "links rechts mono knistert", "ft-clicks": "knacken knistern", "ft-deess": "zischt scharf höhen", "ft-template": "lüfter summen geräusch probe", "ft-echo": "hall doppelt", "ft-night": "leise abends nachbarn explosionen dialog verständlich", "ft-speed": "leiert pal ntsc tonhöhe gleichlauf", "ft-scan": "sammlung brummen pfeifen durchsuchen", "ft-review": "neu rechnen verbesserung version aktualisieren", "ft-cryptic": "kürzel vorspann titel erkennen ordnen", "ft-steady": "leiert vhs band wow", "ft-room": "stille rauschen pumpt löcher atmo", "ft-subheard": "sdh mitschrift transkript gehörlose", "ft-rescue": "kratzer beschädigt lesefehler dvd retten" };
 const toolText = t => (t.querySelector("h2").textContent + " " + t.querySelector("header p").textContent + " " + (TOOL_WORDS[t.id] || "") + " " + tr(TOOL_WORDS[t.id] || "")).toLowerCase();
 const toolLine = t => h("li", {}, h("button", { type: "button", onclick: () => { pickPlace(t); if (scrollY > 200) scrollTo({ top: 0 }); } }, h("strong", {}, t.querySelector("h2").textContent), h("span", {}, t.querySelector("header p").textContent)));
 $("tl-find").addEventListener("input", () => {
@@ -2699,7 +2709,7 @@ function pickTopic(t) {
 }
 // Werkzeuge: links die Regale nach Zweck, rechts deren Inhalt mit einem Satz dazu, erst dann das Werkzeug. Häufiges steht vorn
 const SHELVES = [
-  { over: "Ton", nav: "Anpassen", name: "Ton anpassen", parts: [["Zeit und Länge", ["ft-shift", "ft-fit"]], ["Lautstärke", ["ft-louder", "ft-even", "ft-night"]], ["Format", ["ft-convert"]]] },
+  { over: "Ton", nav: "Anpassen", name: "Ton anpassen", parts: [["Zeit und Länge", ["ft-shift", "ft-fit"]], ["Lautstärke", ["ft-voices", "ft-louder", "ft-even", "ft-night"]], ["Format", ["ft-convert"]]] },
   { over: "Ton", nav: "Reparieren", name: "Ton reparieren", parts: [["Das Wichtigste auf einmal", ["p-fresh"]], ["Störgeräusche", ["ft-clicks", "ft-template", "ft-deess", "ft-echo"]], ["Löcher und Ausfälle", ["ft-patch", "ft-channel", "ft-room"]], ["Bandlauf und Tempo", ["ft-steady", "ft-speed"]]] },
   { over: "Video", nav: "Schneiden", name: "Schneiden und teilen", parts: [["Kürzen", ["ft-trim", "ft-snippet", "ft-phone"]], ["Teilen und verbinden", ["ft-split", "ft-join"]], ["Kapitel", ["ft-chapters"]]] },
   { over: "Video", nav: "Bild", name: "Bild", parts: [["Seitenverhältnis", ["ft-aspect", "ft-crop"]], ["Bildtechnik", ["ft-fields", "ft-hdr"]], ["Überblick", ["ft-sheet"]]] },
@@ -3794,7 +3804,7 @@ const HELP = [
     ["In einer Stelle wechselt die Sprache mittendrin. Kann ich sie aufteilen?", "Ja. In „Schritt für Schritt“ auf „Nur einen Teil ändern“ drücken, über einen Abschnitt ziehen und wählen, was dort laufen soll. Danach den nächsten Abschnitt.", "jobs", "attention", "teilen aufteilen sekunden abschnitt mischen original deutsch"],
     ["Ein Satz kommt doppelt. Was hilft?", "Die Kontrolle meldet solche Stellen. „Wiederholung weglassen“ lässt dort für die Dauer des Satzes das Original laufen. Schweigt das Original an der Stelle, macht DubSplice das von selbst.", "jobs", "attention", "doppelt wiederholt zweimal wort satz echo"],
     ["DubSplice findet für einen Satz keine passende Stelle. Was nun?", "Bei „Andere Stelle suchen“ auf „Weiter weg suchen“ drücken, dann reicht die Suche zwei Minuten in beide Richtungen. Findet auch das nichts, verschiebst du den Ton mit den Knöpfen und vergleichst vorher und nachher.", "jobs", "attention", "vorschläge suchen finden zuordnen andere stelle leer"],
-    ["Im eingesetzten Original spricht jemand eine andere Sprache. Geht es ohne Stimme?", "Ja. Im freien Editor das Stück wählen und bei „Hier läuft“ die Fassung ohne Stimme nehmen. Musik und Geräusche bleiben. Unter „Ganze Spur“ geht das für alle kurzen Stücke auf einmal. Beim ersten Mal lädt DubSplice dafür ein Modell.", "jobs", "attention", "stimme entfernen trennen musik geräusche gemurmel rufe ki modell"]]],
+    ["Im eingesetzten Original spricht jemand eine andere Sprache. Geht es ohne Stimme?", "Ja. In der Kontrolle steht bei jeder Stelle „ohne Stimme“ zur Wahl, im freien Editor bei „Hier läuft“. Musik und Geräusche bleiben. Für alle kurzen Stücke auf einmal geht es unter „Ganze Spur“ oder vor dem Start unter „Ton“. Beim ersten Mal lädt DubSplice dafür ein Modell. Für Gespräche und Lieder eignet es sich nicht.", "jobs", "attention", "stimme entfernen trennen musik geräusche gemurmel rufe ki modell"]]],
   ["Klang und Tempo", [
     ["Der Ton rauscht, brummt oder knackst. Was hilft?", "Unter „Neuer Film“, „Ton“, „Klang verbessern“ die passende Korrektur einschalten. Beim fertigen Film vergleicht „Klang auswählen“ mehrere Bearbeitungen.", "adapt", "tab-sound", "rauschen brummen knacken dumpf klang höhen entrauschen"],
     ["Dialoge sind zu leise. Was hilft?", "Unter „Ton“ die Einstellung „Leise Dialoge“ auf „Anheben“ stellen.", "adapt", "dynamics", "leise lauter lautstärke stimmen"],

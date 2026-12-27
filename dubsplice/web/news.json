@@ -1,5 +1,20 @@
 [
  {
+  "time": 1798408012,
+  "de": [
+   "„Original ohne Stimme“ gibt es jetzt auch in „Schritt für Schritt“ an jeder Stelle, bei kurzen Stücken als Vorschlag.",
+   "Neues Werkzeug „Stimmen und Musik mischen“: Dialoge lauter, Musik leiser oder umgekehrt."
+  ],
+  "en": [
+   "“Original without voice” is now also available in “Step by step” at every place, as a suggestion for short pieces.",
+   "New tool “Mix voices and music”: dialogue louder, music quieter or the other way round."
+  ],
+  "in": [
+   "sound",
+   "sound"
+  ]
+ },
+ {
   "time": 1798407297,
   "de": [
    "Viel weniger Schnitte bei Fassungen, deren Ton gleichmäßig wegläuft und immer wieder zurückspringt: DubSplice erkennt jetzt das falsche Tempo dahinter."

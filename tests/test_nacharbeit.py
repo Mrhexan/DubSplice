@@ -242,6 +242,7 @@ class Kontrolle(Fall):
         self.assertTrue(ED.set_range(S, 2.0, 4.0, "calm")[1]["calm"])
         self.assertEqual([bool(s.get("calm")) for s in ED.calm_small(S, 3.0)[0]], [False, True, False, False])
         self.assertIn("calm", PJ.SEG_KEYS)
+        self.assertEqual(WA._answers([["s1", dict(kind="calm", t=1.0, a=1.0, b=2.0, was="en")]])[0][1]["kind"], "calm")
 
     def test_doppelter_satz_wird_vermieden(self):
         """Der Ton springt zurück und das Original schweigt: Dort läuft das Original, alles dahinter bleibt, wo es war. Sprechen beide, ändert sich nichts"""

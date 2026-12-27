@@ -122,6 +122,34 @@ class Ton(Fall):
         TO._stft(y, SR, lambda S, f: np.ones_like(S), lambda *a: None, "")
         self.assertLess(np.abs(y - x).max(), 1e-4)
 
+    def test_nach_einem_fehler_ist_alles_frei(self):
+        """Bricht ein Werkzeug ab, darf nichts den Ton offen halten: Windows löscht offene Dateien nicht, und statt der Meldung käme ein Zugriffsfehler"""
+        import shutil
+        import weakref
+        from unittest import mock
+        from dubsplice import soundtools as SO
+        write(self.path("a.flac"), np.zeros((SR * 4, 2), np.float32))
+        seen, gone = [], []
+
+        def raw(*a, real=SO._raw, **k):
+            x = real(*a, **k)
+            seen.append(weakref.ref(x))
+            return x
+
+        def rmtree(*a, real=shutil.rmtree, **k):
+            gone.append([r() is None for r in seen])
+            return real(*a, **k)
+
+        def work(x, sr, say):
+            part = x[:100]
+            raise kind(f"{len(part)} Werte")
+        for kind in (FT.ToolError, ff.Cancelled):
+            seen.clear(), gone.clear()
+            with mock.patch.object(SO, "_raw", raw), mock.patch.object(shutil, "rmtree", rmtree), self.assertRaises(kind):
+                SO._edit(self.path("a.flac"), {}, lambda *a: None, "x", work)
+            self.assertIn([True], gone)
+            self.assertNotIn([False], gone)
+
     def test_geraeusch_lernen(self):
         r = np.random.default_rng(5)
         x = speech(40)

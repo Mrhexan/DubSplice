@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (387) | 375 | 11 | 1 | – |
+| Teil M, als Nächstes (388) | 377 | 10 | 1 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 12 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 11 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -729,7 +729,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Echo und Doppelton entfernen, wenn eine Spur leicht versetzt doppelt läuft | Implementiert | soundtools.py echo; Test: tests/test_tonwerkzeuge.py | Nur gleichbleibender Abstand. Gegen Raumhall hilft es nicht | – |
 | Störgeräusch-Vorlage: eine Stelle nur mit der Störung markieren, das Geräusch im ganzen Film mindern | Implementiert | soundtools.py template; Test: tests/test_tonwerkzeuge.py | – | – |
 | Nachtmodus: zusätzliche Tonspur mit leiseren Knallern und verständlichen Stimmen | Implementiert | soundtools.py night; Test: tests/test_tonwerkzeuge.py | – | – |
-| Stimmen vom Rest trennen, Musik und Dialog einzeln regeln | Teilweise | stems.py, edits.py calm_small, test_nacharbeit | Das Original läuft auf Wunsch ohne Stimme. In 16 Ausschnitten aus acht Filmen war danach keine Sprache mehr messbar, ohne Sprache blieb der Ton gleich. Es fehlt: Dialog und Musik einzeln regeln | mittel |
+| Stimmen vom Rest trennen, Musik und Dialog einzeln regeln | Implementiert | stems.py, soundtools.py remix, edits.py calm_small; Tests: test_finden, test_nacharbeit | Das Original läuft auf Wunsch ohne Stimme. Werkzeug „Stimmen und Musik mischen“: +6 dB für die Stimmen ergaben gemessen +5,9 dB. Rechnet etwa doppelt so schnell, wie der Film läuft | mittel |
 | Gleichlauf einer einzelnen Tonspur prüfen, ohne zweite Fassung | Implementiert | soundtools.py speed; Test: tests/test_tonwerkzeuge.py | Am Zeilenton alter Fernsehtechnik, soweit er zu hören ist | – |
 | Mehrere Filme über Nacht auffrischen, mit Übersicht am Morgen | Implementiert | flows.py run_many; Test: tests/test_werkzeuge2.py | Als Ablauf für einen ganzen Ordner, am Ende steht für jeden Film, was gefunden wurde | – |
 | Tonhöhe einer einzelnen Spur prüfen (PAL-Beschleunigung) und auf Wunsch berichtigen | Implementiert | soundtools.py tuning; Test: tests/test_tonwerkzeuge.py | Schätzt an der Stimmung der Musik, ein Hinweis und kein Beweis | – |
@@ -787,6 +787,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Kleine Fassung eines Films fürs Handy | Implementiert | findtools.py phone, test_finden | – | – |
 | Reihenfolge, Auswahl und Standard der Spuren für künftige Filme merken | Implementiert | web/app.js applyOrder | Erkannt an Art, Sprache und Kennzeichen | – |
 | Tempofehler erkennen, den regelmäßige Rücksprünge verdecken | Implementiert | align.py _hidden_tempo, test_nacharbeit | Projektdatei eines Testers vom 27.12.2026: 0,064 % daneben, dafür über hundert winzige Schnitte. Rechnerisch bleibt ein Drittel. In 30 weiteren Projekten schlägt die Regel nicht an | – |
+| Original ohne Stimme als Antwort in „Schritt für Schritt“ und bei „Andere Stelle suchen“, bei kurzen Stücken als Vorschlag | Implementiert | web/app.js ask, fillAnchor | Bis 5 s gilt es als Vorschlag, eingesetzt wird es nie von selbst | – |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

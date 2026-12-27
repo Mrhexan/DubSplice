@@ -86,6 +86,18 @@ class Werkzeuge(Fall):
         self.assertEqual(len(ff.probe(self.go("convert", track=2, format="AAC", keep=False)["out"])["audio"]), 2)
         self.assertTrue(self.go("convert", format="MP3", alone=True)["out"].endswith("Film - MP3.mp3"))
 
+    def test_verzoegerung_des_encoders(self):
+        """Was die Messung ergibt, wird vorn abgeschnitten. Neue ffmpeg gleichen selbst aus, dann ist nichts zu tun"""
+        FT._late.clear()
+        self.assertEqual(FT.on_time("FLAC", 2, 48000), [])
+        FT._late["AC3", 2, SR] = 256 / SR
+        self.assertIn("atrim=start=", FT.on_time("AC3", 2, SR)[0])
+        r = self.go("convert", track=2, format="AC3")
+        moved = self.lag(r["out"], 0, self.path("b.flac"))
+        FT._late.clear()
+        real = FT.on_time("AC3", 2, SR)
+        self.assertAlmostEqual(abs(moved), 0 if real else 256 / SR * 1000, delta=0.5)
+
     def test_einpassen(self):
         """Eine PAL-schnelle Tonspur wird verlangsamt und liegt danach richtig"""
         ffmpeg("-i", self.path("a.flac"), "-af", f"asetrate={round(SR * FT.PAL)},aresample={SR}", self.path("schnell.flac"))

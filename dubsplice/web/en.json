@@ -4922,5 +4922,21 @@
 "fürs Handy": "for the phone",
 "Musik und Geräusche des Originals bleiben, nur die Stimme verschwindet": "Music and noises of the original stay, only the voice disappears",
 "Eingefügte Stellen ohne Stimme, bis zu so vielen Sekunden (leer: aus)": "Inserted places without voice, up to this many seconds (empty: off)",
-"Eine stille Stelle.": "One silent place."
+"Eine stille Stelle.": "One silent place.",
+"Vorschlag: Musik und Geräusche bleiben": "Suggestion: music and noises stay",
+"Musik und Geräusche bleiben": "Music and noises stay",
+"Ja. In der Kontrolle steht bei jeder Stelle „ohne Stimme“ zur Wahl, im freien Editor bei „Hier läuft“. Musik und Geräusche bleiben. Für alle kurzen Stücke auf einmal geht es unter „Ganze Spur“ oder vor dem Start unter „Ton“. Beim ersten Mal lädt DubSplice dafür ein Modell. Für Gespräche und Lieder eignet es sich nicht.": "Yes. In the review “without voice” is offered at every place, in the free editor at “Playing here”. Music and noises stay. For all short pieces at once use “Whole track”, or “Audio” before the start. The first time DubSplice loads a model for it. It is not suitable for conversations and songs.",
+"Stimmen und Musik mischen": "Mix voices and music",
+"Dialoge lauter, Musik leiser oder umgekehrt, getrennt geregelt. Lädt beim ersten Mal ein Modell (151 MB) und rechnet auf deinem Rechner, für einen ganzen Film etwa so lange, wie er dauert.": "Dialogue louder, music quieter or the other way round, controlled separately. Loads a model (151 MB) the first time and runs on your computer, for a whole film about as long as it lasts.",
+"Mischen": "Mix",
+"Stimmen, in Dezibel": "Voices, in decibels",
+"Musik und Geräusche, in Dezibel": "Music and noises, in decibels",
+"dialoge lauter leise stimmen anheben verstehen musik trennen karaoke": "dialogue louder quiet voices raise understand music separate karaoke",
+"Stimmen werden getrennt": "Separating voices",
+"Modell zum Trennen wird geladen": "Loading separation model",
+"Gib an, um wie viel Dezibel Stimmen oder Musik lauter oder leiser werden sollen.": "Enter by how many decibels voices or music should become louder or quieter.",
+"Stimmen {} dB, Musik und Geräusche {} dB.": "Voices {} dB, music and noises {} dB.",
+"neu gemischt": "remixed",
+"Musik und Geräusche": "Music and noises",
+"Stimmen": "Voices"
 }
