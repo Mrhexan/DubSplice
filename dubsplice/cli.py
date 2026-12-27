@@ -568,7 +568,7 @@ def doctor(argv):
     ap.add_argument("--orig", type=int, help="Nummer der Originalspur, ab 0")
     ap.add_argument("--english", action="store_true", help="Bericht auf Englisch, zum Beispiel für ein Forum")
     ap.add_argument("--report", action="store_true", help="Bericht (HTML) neben den Film legen")
-    ap.add_argument("--markers", choices=("audacity", "edl", "csv"), help="Befunde als Marker-Datei neben den Film legen")
+    ap.add_argument("--markers", choices=("audacity", "edl", "csv", "llc"), help="Befunde als Marker-Datei neben den Film legen")
     ap.add_argument("--source", metavar="DATEI", help="Quelle der Synchronfassung: Was dort schon im Original läuft, etwa Lieder, kostet dann keine Punkte")
     ap.add_argument("--against", metavar="FILM2", help="zweite Fassung desselben Films prüfen und die Noten nebeneinander zeigen")
     ap.add_argument("--picture", action="store_true", help="auch jedes Bild prüfen: Standbild, Schwarzbild, durchlaufendes Bild (dauert länger)")

@@ -655,6 +655,17 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Format:** Das XML von Final Cut Pro 7 öffnen Resolve und Premiere, Reaper bekommt sein eigenes. Für Pro Tools liegen gleich lange WAV-Dateien und eine Markerliste bei.
 - **Keine Pfade** in den Projekten, damit sich das Paket ohne Benutzernamen weitergeben lässt. Das Programm fragt dafür einmal nach dem Ordner.
 
+### 108. Spiegelverkehrte Einstellungen nur für den Vergleich umdrehen
+27.12.2026
+- **Lage:** Manche Fernsehfassung zeigt einzelne Einstellungen seitenverkehrt. Der Bildvergleich hielt sie für andere Szenen.
+- **Entscheidung:** Jede Einstellung, die normal nicht passt, wird auch gespiegelt gesucht. Umgedreht wird sie nur, wenn das klar besser passt und die Stelle dort liegt, wo auch ihre Nachbarn liegen.
+- **Gemessen:** Am Beispielfilm fünf echte Einstellungen, an acht anderen Filmen keine einzige falsche. Der fertige Film behält das Bild der Referenz, dort ist nichts gespiegelt.
+
+### 109. Kontrolle: Schritt für Schritt oder frei
+27.12.2026
+- **Lage:** Der Editor lag zugeklappt am Ende der Kontrolle. Ein geübter Nutzer hielt ihn für abgeschafft. „Anhören“ spielte nur den Ton zu zwei Standbildern, das sah nach einem Fehler aus.
+- **Entscheidung:** Oben steht ein Umschalter, der sich den gewählten Weg merkt. „Ansehen“ spielt beide Bilder nebeneinander mit dem neuen Ton.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

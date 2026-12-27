@@ -1,8 +1,9 @@
-"""Befunde als Marker für andere Programme: Audacity (Textmarken), Schnittprogramme (EDL für DaVinci Resolve, CSV für Premiere und Tabellen)."""
+"""Befunde als Marker für andere Programme: Audacity (Textmarken), Schnittprogramme (EDL für DaVinci Resolve, CSV für Premiere und Tabellen) und LosslessCut (Abschnitte)."""
 import csv
+import json
 import os
 
-KINDS = {"audacity": ".marken.txt", "edl": ".marker.edl", "csv": ".marker.csv"}
+KINDS = {"audacity": ".marken.txt", "edl": ".marker.edl", "csv": ".marker.csv", "llc": "-proj.llc"}
 COLOR = {2: "ResolveColorRed", 1: "ResolveColorYellow", 0: "ResolveColorBlue"}
 
 
@@ -44,6 +45,11 @@ def save(path, pts, kind, fps=25.0):
             w.writerow(("Beginn", "Ende", "Beginn (s)", "Dauer (s)", "Befund", "Wichtigkeit"))
             for a, b, t, lev in pts:
                 w.writerow((_tc(a, fps), _tc(b, fps), f"{a:.3f}".replace(".", ","), f"{b - a:.3f}".replace(".", ","), t, ("Info", "Anhören", "Handeln")[lev]))
+        return out
+    if kind == "llc":                           # unter diesem Namen neben dem Film lädt LosslessCut es von selbst
+        segs = [dict(start=round(a, 3), end=round(max(b, a + 0.2), 3), name=t) for a, b, t, _ in pts]
+        with open(out, "w", encoding="utf-8") as f:
+            json.dump(dict(version=1, mediaFileName=os.path.basename(path), cutSegments=segs), f, ensure_ascii=False, indent=1)
         return out
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(text(pts, kind, fps))

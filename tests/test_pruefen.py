@@ -1,4 +1,5 @@
 """Prüfwerkzeuge: Übergangsnote, Marker, Ordnerprüfung, 5.1-Ton, Brummen, Zwischenspeicher."""
+import json
 import os
 import time
 from unittest import main, mock
@@ -50,6 +51,10 @@ class Marker(Fall):
         self.assertIn("00:59:00:12", e)
         with open(MK.save(self.path("film.mkv"), pts, "csv"), encoding="utf-8-sig") as f:
             self.assertIn("Ton | daneben;Anhören", f.read())
+        with open(MK.save(self.path("film.mkv"), pts, "llc"), encoding="utf-8") as f:
+            d = json.load(f)
+        self.assertEqual((os.path.basename(f.name), d["mediaFileName"], d["cutSegments"][0]), ("film-proj.llc", "film.mkv", dict(start=5.0, end=10.0, name="Ton | daneben")))
+        self.assertTrue(all(s["end"] > s["start"] for s in d["cutSegments"]))
 
 
 class Ordner(Fall):

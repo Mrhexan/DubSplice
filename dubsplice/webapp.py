@@ -3320,7 +3320,10 @@ def _markers(srv, q):
         raise Problem("Unbekanntes Format.")
     if q.get("id"):
         e = _past(q)
-        path, pts = e["output"], MK.points(e.get("diag") or [], float(e.get("start") or 0))
+        path, start = e["output"], float(e.get("start") or 0)
+        pts = MK.points(e.get("diag") or [], start)
+        if q["kind"] == "llc":                  # dort sind es Abschnitte: dazu die Szenen im Originalton und die eigenen Lesezeichen
+            pts = sorted([*pts, *((s["a"] - start, s["b"] - start, "Originalton", 0) for s in e.get("segs") or [] if s["src"] == "en" and s["b"] - s["a"] >= 1 and s["a"] >= start), *((x["t"], x["t"] + 1.0, "Lesezeichen" + (f": {x['note']}" if x["note"] else ""), 0) for x in IS.pins(path))])
     else:
         r = srv.queue._checked()
         path, pts = r["path"], MK.points(r["items"])

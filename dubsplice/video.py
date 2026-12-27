@@ -8,6 +8,7 @@
   beim Verkleinern zusammengemittelt.
 """
 import collections
+from concurrent.futures import ThreadPoolExecutor
 import re
 import subprocess
 import time
@@ -163,6 +164,72 @@ def shot_cuts(vec, times):
     idx = np.flatnonzero(is_cut)
     # Zeit des Schnitts = Beginn des ersten neuen Bildes
     return times[idx + 1]
+
+
+MIRROR = (0.90, 0.12)   # so gut muss eine Einstellung gespiegelt passen, und so viel besser als ungespiegelt
+DRIFT = 120.0           # s: so weit darf ihr Platz von dem der Nachbarn abweichen
+
+
+def mirrored(fE, fG, longest=4.0):
+    """Einstellungen der anzupassenden Datei, die dort spiegelverkehrt sind: [(von, bis)] als Bildnummern.
+
+    Jede Einstellung wird mit bis zu zehn Bildern im ganzen anderen Film gesucht, normal und gespiegelt. Gespiegelt gilt sie nur, wenn das deutlich
+    besser passt und die Stelle dort liegt, wo auch ihre Nachbarn liegen. Ohne gespiegelte Einstellungen ändert sich nichts."""
+    E, G = fE["frames"], fG["frames"]
+    if len(E) < 50 or len(G) < 50:
+        return []
+    vE, vG, vM = block_vectors(E), block_vectors(G), block_vectors(G[:, :, ::-1])
+    edges = [0, *np.searchsorted(fG["times"], shot_cuts(vG, fG["times"])).tolist(), len(G)]
+    shots = [(a, b) for a, b in zip(edges, edges[1:]) if b - a >= 0.6 * VFPS]
+    vE = vE[::2]                                # jedes zweite Bild genügt zum Suchen
+    n = len(vE)
+
+    def one(ab):
+        a, b = ab
+        # sehr gleichförmige Bilder (schwarz, Himmel) sagen nichts aus
+        if G[a:b].std((1, 2)).mean() < 8:
+            return None
+        k = np.unique(np.linspace(0, (min(b - 2, a + int(longest * VFPS)) - a - 1) // 2, 10).astype(int)) * 2 + a + 1
+        out = []
+        for v in (vG, vM):
+            sc = np.zeros(n, np.float32)
+            for i in k:
+                c = vE @ v[i]
+                j = (i - k[0]) // 2
+                sc[:n - j] += c[j:] if j else c
+                sc[n - j:] -= 9
+            m = int(sc.argmax())
+            out.append((float(sc[m]) / len(k), m * 2))
+            if v is vG and out[0][0] >= MIRROR[0]:              # passt schon so, wie es ist
+                return [*out, (0.0, 0)], 0.0
+        return out, float((vG[k] * vM[k]).sum(1).mean())
+    with ThreadPoolExecutor(4) as ex:
+        got = list(ex.map(one, shots))
+    where = lambda m, ab: fE["times"][m] - fG["times"][ab[0]]
+    sure = [(ab[0], where(g[0][0][1], ab)) for g, ab in zip(got, shots) if g and g[0][0][0] >= 0.93]
+    out = []
+    for g, ab in zip(got, shots):
+        if not g:
+            continue
+        (plain, _), (turned, m) = g[0]
+        if turned < MIRROR[0] or turned - plain < MIRROR[1] or g[1] > 0.93:
+            continue
+        near = [d for i, d in sorted(sure, key=lambda x: abs(x[0] - ab[0]))[:12]]
+        if near and abs(where(m, ab) - float(np.median(near))) <= DRIFT:
+            out.append(ab)
+    return out
+
+
+def unmirror(fE, fG):
+    """Spiegelverkehrte Einstellungen für den Vergleich umdrehen. -> (Bilder der anzupassenden Datei, [(von, bis)] in Sekunden)"""
+    spans = mirrored(fE, fG)
+    if not spans:
+        return fG, []
+    F = fG["frames"].copy()
+    for a, b in spans:
+        F[a:b] = F[a:b, :, ::-1]
+    T = fG["times"]
+    return dict(fG, frames=F), [(float(T[a]), float(T[b - 1]) + 1 / VFPS) for a, b in spans]
 
 
 class VideoTrack:

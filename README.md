@@ -198,6 +198,8 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Merkt sich zu jedem Befund Stand und Notiz (offen, erledigt, später, kein Fehler) und zeigt beim nächsten Prüfen, was neu und was behoben ist
 - Erkennt Lieder, die in beiden Fassungen gleich gesungen werden: Dort wird nicht gefragt, und der Dub Doctor zieht nichts ab
 - „Genauer vergleichen“ in der Kontrolle: Original oder Synchronfassung allein, links und rechts getrennt, schneller oder in Schleife, beide Bilder nebeneinander, und was in beiden Fassungen gesagt wird
+- Zwei Wege in der Kontrolle: Schritt für Schritt durch die unsicheren Stellen oder frei auf der Zeitleiste. Beide Bilder laufen nebeneinander mit dem neuen Ton
+- Erkennt spiegelverkehrte Einstellungen einer Fernsehfassung
 - Zeitleiste fertiger Filme zum Anklicken: Beim Darüberfahren erscheinen Bild, Zeit und Ton, ein Klick spielt ab dort weiter. Ein Knopf spielt nur die Stellen im Originalton nacheinander
 - Weiterschauen, wo man aufgehört hat, und eigene Lesezeichen mit Notiz, auch im Bericht
 - Übersicht aller fertigen Filme auf einer Seite: Note, offene Punkte, Anteil Originalton (`--overview`)
@@ -216,7 +218,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Schreibt Original und Synchronfassung nebeneinander mit und prüft, ob die Untertitel zum Gesprochenen passen (`--transcript`)
 - Findet einen Satz oder ein Tonstück in der ganzen Sammlung (`--find-text`, `--find-sound`) und erkennt dieselbe Synchronfassung wieder (`--same-dub`)
 - Prüfsatz: rechnet ausgewählte schwierige Filme nach jeder Änderung am Programm nachts nach und meldet, wenn einer schlechter wird (`--proof-set`)
-- Gibt Befunde als Marker für Audacity, DaVinci Resolve und als Tabelle aus
+- Gibt Befunde als Marker für Audacity, DaVinci Resolve, LosslessCut und als Tabelle aus
 - Schnittbericht mit Standbildern: Was fehlt in der deutschen Fassung, was hat sie zusätzlich? Auf Wunsch auch abweichende Schrift im Bild, etwa deutsche Tafeln (`--cut-report`)
 - Schreibt einen Bericht: Ergebnis und Note zuerst, dann was zu tun ist, mit Hörprobe direkt am Befund. Technik ist zugeklappt. Neu gerechnete Filme zeigen, was behoben und was neu ist. Auch auf Englisch (`--english-report`)
 - Meldet beschädigte Quellen. Unlesbarer Ton wird durch Stille ersetzt, damit alles dahinter synchron bleibt
@@ -276,7 +278,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Warteschlange: Reihenfolge durch Ziehen, geschätzte Fertig-Uhrzeit, ein Profil für alle, Höchstdauer je Auftrag
 - Merkt sich unfertige Aufträge und den Verlauf
 - Speichert Analysen als Projekt, zum Beispiel für ein anderes Ausgabeformat
-- **Paket fürs Tonstudio:** Bild, Originalton und jedes Stück der Synchronfassung einzeln und verschiebbar, mit fertigem Projekt für DaVinci Resolve, Premiere Pro und Reaper (`--studio`)
+- **Paket fürs Tonstudio:** Bild, Originalton und jedes Stück der Synchronfassung einzeln und verschiebbar, mit fertigem Projekt für DaVinci Resolve, Premiere Pro und Reaper, dazu eine Schnittliste für Samplitude. Für alle anderen, etwa Magix Video deluxe, sind die Dateien gleich lang und beginnen am selben Punkt (`--studio`)
 - **Zuordnung weitergeben:** nur die Zeiten, ohne Namen und Ton. Wer dieselben zwei Fassungen hat, spart sich die Analyse (`--share-times`, `--use-times`)
 - Eine ergänzte Fassung ersetzt auf Knopfdruck die bisherige, diese kommt in den Papierkorb (`--take-over`)
 - **Aufräumen:** nennt Quellen, die kein fertiger Film mehr braucht, und vollständig ausgelesene DVD-Ordner, legt lose Filme in Ordner je Titel und speichert eine Suchliste fehlender Tonquellen (`--unneeded`, `--sort-folder`, `--wishlist`). Immer in den Papierkorb, nie endgültig

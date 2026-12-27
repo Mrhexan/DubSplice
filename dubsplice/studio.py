@@ -162,8 +162,25 @@ def reaper(tracks, marks, fps):
     return "\n".join([*out, ">"]) + "\n"
 
 
-HELP = ("Projekt.xml: für DaVinci Resolve und Premiere Pro, dort importieren. Fragt das Programm nach den Dateien, diesen Ordner wählen.", "Projekt.rpp: für Reaper, einfach öffnen.",
-        "Pro Tools und andere: alle WAV-Dateien und das Bild an den Anfang der Zeitleiste legen, sie sind gleich lang. Die Marker stehen in Marker.csv.", "",
+def samplitude(title, tracks):
+    """Schnittliste von Samplitude. Zeiten in Abtastwerten, Datei und Zeitleiste sind bei uns gleich."""
+    q, S = lambda t: str(t).replace('"', "'"), lambda t: int(round(t * SR))
+    tracks = [t for t in tracks if not t.get("video")]
+    files = list(dict.fromkeys(t["file"] for t in tracks))
+    out = ["Samplitude EDL File Format Version 1.5", f'Title: "{q(title)}"', f"Sample Rate: {SR}", "Output Channels: 2", "", f"Source Table Entries: {len(files)}", *(f'   {i} "{q(f)}"' for i, f in enumerate(files, 1)), ""]
+    for n, t in enumerate(tracks, 1):
+        out += [f'Track {n}: "{q(t["name"])}" Solo: 0 Mute: {0 if t["on"] else 1}',
+                "#Source Track Play-In     Play-Out    Record-In   Record-Out  Vol(dB)  MT LK FadeIn       %     CurveType                          FadeOut      %     CurveType                          Name",
+                "#------ ----- ------------ ------------ ------------ ------------ -------- -- -- ------------ ----- ---------------------------------- ------------ ----- ---------------------------------- -----"]
+        for a, b, db, name in t["clips"]:
+            i, o, fade = S(a), S(b), 0 if len(t["clips"]) == 1 else min(480, S(b - a) // 2)
+            out.append(f'{files.index(t["file"]) + 1:7d} {n:5d} {i:12d} {o:12d} {i:12d} {o:12d} {db:8.2f}  0  0 {fade:12d}     0 {chr(34)}*default{chr(34):<27} {fade:12d}     0 {chr(34)}*default{chr(34):<27} "{q(name)}"')
+        out.append("")
+    return "\r\n".join(out) + "\r\n"
+
+
+HELP = ("Projekt.xml: für DaVinci Resolve und Premiere Pro, dort importieren. Fragt das Programm nach den Dateien, diesen Ordner wählen.", "Projekt.rpp: für Reaper, einfach öffnen.", "Projekt.edl: Schnittliste für Samplitude und Sequoia, dort in ein leeres Projekt importieren. Das Bild danach von Hand an den Anfang legen.",
+        "Magix Video deluxe, Pro Tools und andere: alle WAV-Dateien und das Bild an den Anfang der Zeitleiste legen, sie sind gleich lang. Die Marker stehen in Marker.csv.", "",
         "Die Stücke der Synchronfassung liegen abwechselnd auf A und B, mit bis zu 2 Sekunden Überstand an jedem Ende.", "Ihr Ton ist unbearbeitet, nur das Tempo ist angeglichen.", "Die fertige Mischung ist im Projekt stumm geschaltet.", "Alle WAV-Dateien: 48 kHz, 24 Bit.")
 
 
@@ -257,6 +274,7 @@ def build(project, film="", out=None, diag=(), pins=(), start=0.0, say=lambda f,
             with open(os.path.join(folder, f), "w", encoding="utf-8", newline="") as g:
                 g.write(t)
         put("Projekt.xml", xmeml(name, fps, end, tr, marks, size))
+        put("Projekt.edl", samplitude(name, tr))
         put("Projekt.rpp", reaper(tr, marks, fps))
         tc = lambda t: (lambda k: f"{k // (3600 * round(fps)):02d}:{k // (60 * round(fps)) % 60:02d}:{k // round(fps) % 60:02d}:{k % round(fps):02d}")(int(round(t * float(fps))))
         put("Marker.csv", "\ufeffZeit;Timecode;Text\r\n" + "".join(f'{ff.fmt_time(a)};{tc(a)};"{t.replace(chr(34), chr(39))}"\r\n' for a, t in marks))

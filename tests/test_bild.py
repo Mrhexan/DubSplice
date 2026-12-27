@@ -136,5 +136,33 @@ class Bild(Fall):
         self.assertEqual([round(q, 1) for *_, q in two["shapes"]], [2.4, 1.8], two)
 
 
+class Spiegel(Fall):
+    def film(self, shots):
+        """Einstellungen als bewegte Zufallsmuster, je 30 bis 60 Bilder"""
+        out = []
+        for n in shots:
+            r = np.random.default_rng(n)
+            a, b, k = r.uniform(20, 230, (9, 16)), r.uniform(-1.5, 1.5, (9, 16)), int(r.integers(30, 60))
+            out.append(np.clip(a + b * np.arange(k)[:, None, None], 0, 255).astype(np.uint8))
+        return out
+
+    def test_spiegelverkehrte_einstellungen(self):
+        """Genau die gespiegelten werden gefunden und umgedreht, auch wenn Szenen fehlen. Ohne gespiegelte bleibt alles, wie es ist"""
+        fp = lambda xs: dict(frames=np.concatenate(xs), times=np.arange(sum(map(len, xs))) / VID.VFPS)
+        ref, adj = self.film(range(40)), self.film([n for n in range(40) if n not in (7, 8, 20)])
+        E, G = fp(ref), fp(adj)
+        self.assertIs(VID.unmirror(E, G)[0], G)
+        turned = [x[:, :, ::-1] if i in (3, 4, 25) else x for i, x in enumerate(adj)]
+        F, spans = VID.unmirror(E, fp(turned))
+        self.assertTrue((F["frames"] == G["frames"]).all())
+        start = np.cumsum([0, *map(len, adj)]) / VID.VFPS
+        self.assertEqual([round(a, 2) for a, _ in spans], [round(start[i], 2) for i in (3, 4, 25)])
+
+    def test_fremdes_bild_bleibt(self):
+        """Zwei verschiedene Filme: Zufällige Ähnlichkeit dreht nichts um"""
+        fp = lambda xs: dict(frames=np.concatenate(xs), times=np.arange(sum(map(len, xs))) / VID.VFPS)
+        self.assertEqual(VID.unmirror(fp(self.film(range(30))), fp(self.film(range(100, 130))))[1], [])
+
+
 if __name__ == "__main__":
     main()

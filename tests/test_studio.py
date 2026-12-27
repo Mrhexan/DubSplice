@@ -39,7 +39,7 @@ class Studio(Fall):
             json.dump(dict(job=dict(en_path=en, de_path=de, en_track=0, de_track=0, ref_lang="en", adj_lang="de"), ratio=[1, 1], E_dur=12.0, G_dur=12.1, segs=segs), f)
         got = SD.build(pj, "", self.path(""), [dict(level=1, title="Hier <hören>", cause="", advice="", places=[[6.0, 7.0]])], [dict(t=7.5, note="Tür")])
         files = sorted(os.listdir(got["folder"]))
-        self.assertEqual(files, ["Bild.mp4", "Liesmich.txt", "Marker.csv", "Original Englisch.wav", "Projekt.rpp", "Projekt.xml", "Readme.txt", "Synchron Deutsch A.wav", "Synchron Deutsch B.wav"])
+        self.assertEqual(files, ["Bild.mp4", "Liesmich.txt", "Marker.csv", "Original Englisch.wav", "Projekt.edl", "Projekt.rpp", "Projekt.xml", "Readme.txt", "Synchron Deutsch A.wav", "Synchron Deutsch B.wav"])
         wav = {k: ff.read_all_mono(os.path.join(got["folder"], f"Synchron Deutsch {k}.wav"), 0, 48000) for k in "AB"}
         self.assertEqual({len(w) for w in wav.values()}, {576000})
         for k, a, b, shift in (("A", 0, 3.0, 0), ("B", 5.0, 8.0, 0), ("A", 8.1, 11.8, 4800)):
@@ -59,6 +59,11 @@ class Studio(Fall):
         self.assertEqual(len(root.findall(".//sequence/marker")), 3)
         self.assertIn("Hier <hören>", [m.find("name").text for m in root.findall(".//sequence/marker")])
         self.assertAlmostEqual(float(root.find(".//parameter/value").text), 1.9953, places=3)
+        with open(os.path.join(got["folder"], "Projekt.edl"), encoding="utf-8") as f:
+            rows = [r.split() for r in f.read().splitlines() if re.match(r"\s+\d+\s+\d+\s+\d+\s", r)]
+        self.assertEqual(len(rows), 5)                          # drei Stücke, ein Original-Einsatz, das ganze Original
+        self.assertTrue(all(r[2] == r[4] and r[3] == r[5] for r in rows))
+        self.assertIn(["240000", "384000"], [r[2:4] for r in rows])
         rpp = texts["Projekt.rpp"]
         self.assertEqual(len(re.findall(r"^\s*<", rpp, re.M)), len(re.findall(r"^\s*>$", rpp, re.M)))
 

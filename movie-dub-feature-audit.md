@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (250) | 228 | 2 | 20 | – |
+| Teil M, als Nächstes (251) | 232 | 2 | 17 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 22 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 19 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -659,9 +659,10 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Vom Befund im Bericht direkt zur passenden Zeile der Schnittliste | Implementiert | report.py find, row | Stellen ohne Hörprobe sind Verweise auf die Schnittliste | – |
 | Gleichartige Befunde in „Zu tun“ auf einmal als erledigt abhaken | Implementiert | diagnose.py merge | Gleiche Befunde mit verschiedenen Zeiten stehen als einer da, mit allen Zeiten zum Anklicken und einem gemeinsamen Stand | – |
 | Paket fürs Tonstudio: Bild, Spuren und jedes Stück einzeln als Projekt für Schnittprogramme | Implementiert | studio.py, --studio | Resolve, Premiere Pro, Reaper, dazu WAV-Dateien und Marker für alles andere. Auf den Abtastwert genau | hoch |
-| Spiegelverkehrte Szenen beim Bildvergleich erkennen | Nicht implementiert | – | Vorschlag eines Nutzers vom 27.12.2026, mit Beispielfilm | hoch |
-| Standbild statt Video beim Durchsehen der Schnitte beheben | Nicht implementiert | – | Von einem Nutzer unter Windows gemeldet, 27.12.2026 | hoch |
-| Freier Editor gut sichtbar: alles auf einer Zeitleiste nach und nach abarbeiten und verschieben | Nicht implementiert | – | Es gibt ihn in der Kontrolle, er wird aber nicht gefunden. Vorschlag eines Nutzers vom 27.12.2026 | hoch |
+| Stellen als Abschnitte für LosslessCut | Implementiert | markers.py, --markers llc | Offene Stellen, Szenen im Originalton und Lesezeichen. Liegt die Datei neben dem Film, lädt LosslessCut sie von selbst | mittel |
+| Spiegelverkehrte Szenen beim Bildvergleich erkennen | Implementiert | video.py mirrored, unmirror | Am Beispielfilm fünf Einstellungen gefunden, an acht anderen Filmen kein Fehlalarm | – |
+| Standbild statt Video beim Durchsehen der Schnitte beheben | Implementiert | web/app.js ask, watch | „Ansehen“ spielt beide Bilder nebeneinander mit dem neuen Ton. Vorher spielte „Anhören“ nur den Ton zu zwei festen Bildern | – |
+| Freier Editor gut sichtbar: alles auf einer Zeitleiste nach und nach abarbeiten und verschieben | Implementiert | web/app.js drawReview | Umschalter „Schritt für Schritt“ oder „Freier Editor“, gilt auch beim nächsten Film | – |
 | Fehlerberichte direkt aus dem Programm schicken | Nicht implementiert | – | Braucht einen Empfänger und jedes Mal die Zustimmung. Vorschlag eines Nutzers vom 27.12.2026 | mittel |
 
 ## Teil B: Bisheriger Katalog

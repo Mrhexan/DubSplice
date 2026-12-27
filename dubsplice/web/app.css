@@ -538,5 +538,6 @@ kbd { font: inherit; font-size: .75rem; opacity: .7; border: 1px solid currentCo
 .tip strong { white-space: nowrap; } .tip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cursor.spot .tip { background: var(--sig); color: var(--on-sig); }
 .key .howto { margin-left: auto; color: var(--soft); } .key .howto::before { display: none !important; } @media (max-width: 40rem) { .key .howto { margin-left: 0; } }
 .here { outline: 3px solid var(--sig); outline-offset: 4px; border-radius: 4px; }
+.ways { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin: 1.2rem 0 .8rem; } .pairplay { width: 100%; max-width: 60rem; background: #000; display: block; border-radius: 3px; } .pairplay[hidden] { display: none; } .watch { font-weight: 600; }
 #help > .row { justify-content: space-between; } .top .aside + .aside { margin-left: 0; }
 #help-list { overflow-y: auto; } #help-list li { border-top: 1px solid var(--line); } #help-list summary { cursor: pointer; padding: .65rem 0; font-weight: 600; } #help-list p { max-width: 42rem; margin-bottom: .6rem; } #help-list button { margin-bottom: .9rem; }

@@ -135,6 +135,9 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
                     if isinstance(got[i], BaseException):
                         raise got[i]
                 fpE, fpG = got[0], got[1]
+                fpG, job._turned = VID.unmirror(fpE, fpG)
+                if job._turned:
+                    log(f"{len(job._turned)} Einstellungen sind in der anzupassenden Fassung spiegelverkehrt, zusammen {sum(b - a for a, b in job._turned):.0f} s. Für den Bildvergleich werden sie umgedreht.")
                 job._vfp = (fpE, fpG)
             fpE, fpG = job._vfp
 

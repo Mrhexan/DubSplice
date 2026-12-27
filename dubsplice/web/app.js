@@ -1080,12 +1080,14 @@ function timeline(p) {
   const nextGuess = () => { const s = guess.find(s => s.a > tl.at + .01) || guess[0]; tl.sel = null; tl.at = s.a + .01; view(s.a - 10, Math.min(Math.max(s.b, s.a + 20), s.a + 90) + 10); look(); };
   const other = btn(`Andere Stelle von ${v.adj_name} suchen`, attempt(() => { if (tl.sel[1] - tl.sel[0] > 60) throw new Error("Für die Suche reicht ein Satz: Wähle höchstens eine Minute."); return openAnchor(p, tl.sel[0], tl.sel[1]); }));
   other.hidden = !v.can_anchor;
+  const film = h("video", { controls: true, playsInline: true, hidden: true, className: "pairplay" }), told = h("p", { className: "soft", role: "status" });
+  const see = v.frames.ref && v.frames.adj ? watcher(v, film, told)("Stelle ansehen", () => tl.at) : null;
   const box = h("details", { className: "spot tlbox", open: tl.open || false }, h("summary", {}, "Zeitleiste: hineinzoomen, anhören, Bereiche ändern"),
     h("p", { className: "soft" }, `Oben ${v.ref_name}, unten ${v.adj_name}. Kräftig ist, was zu hören sein wird. Klicken setzt die Stelle, Ziehen wählt einen Bereich. Breiter Streifen in der Mitte: Die Lage ist nicht gemessen, sondern von Nachbarstellen übernommen. Schmaler Streifen: nur nach dem Bild gelegt.`), h("div", { className: "tl-wrap" }, svg, ticks, here),
     h("div", { className: "row" }, btn("−", () => zoom(2), "Verkleinern"), btn("+", () => zoom(.5), "Vergrößern"), btn("◀", () => view(tl.a - (tl.b - tl.a) * .7, tl.b - (tl.b - tl.a) * .7), "Früher"),
       btn("▶", () => view(tl.a + (tl.b - tl.a) * .7, tl.b + (tl.b - tl.a) * .7), "Später"), btn("Ganzer Film", () => view(0, v.dur)), h("label", { className: "row" }, "Gehe zu", goto), btn("Los", jump, "Zu dieser Zeit springen"), range),
     guess.length ? h("div", { className: "row" }, btn("Nächste ungemessene Stelle", nextGuess), h("span", { className: "soft" }, `${guess.length} Stelle(n), zusammen ${Math.round(guess.reduce((n, s) => n + s.b - s.a, 0) / 60)} min`)) : null,
-    h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(e => listen(tl.at, e.currentTarget)) }, "Stelle anhören"), btn("Lesezeichen setzen", () => { if (!rv.marks.some(t => Math.abs(t - tl.at) < .5)) rv.marks.push(tl.at); rv.marks.sort((a, b) => a - b); keepRv(p); drawAttention(p, true); }), h("label", { className: "row" }, "Bereich von", from), h("label", { className: "row" }, "bis", to), btn("Ganzes Stück", () => { const s = pieceAt(v, tl.at); if (s) { tl.sel = [s.a, s.b]; mark(); } }), other), about,
+    film, told, h("div", { className: "row" }, see, h("button", { type: "button", onclick: attempt(e => listen(tl.at, e.currentTarget)) }, "Stelle anhören"), btn("Lesezeichen setzen", () => { if (!rv.marks.some(t => Math.abs(t - tl.at) < .5)) rv.marks.push(tl.at); rv.marks.sort((a, b) => a - b); keepRv(p); drawAttention(p, true); }), h("label", { className: "row" }, "Bereich von", from), h("label", { className: "row" }, "bis", to), btn("Ganzes Stück", () => { const s = pieceAt(v, tl.at); if (s) { tl.sel = [s.a, s.b]; mark(); } }), other), about,
     h("div", { className: "row" }, h("span", {}, "Im Bereich gilt:"), ...acts.slice(0, 3)), h("div", { className: "row" }, h("span", {}, "Lautstärke:"), ...acts.slice(3)), shots);
   box.addEventListener("toggle", () => { tl.open = box.open; if (box.open) { mark(); attempt(load)(); } });
   if (window.ResizeObserver) new ResizeObserver(() => tl && scale(ticks, tl.a, tl.b)).observe(ticks);
@@ -1244,7 +1246,7 @@ function alike(p, q, all) {
 }
 // Alles Weitere zum Vergleichen, zugeklappt. Tasten gelten immer
 function hearing(p, q) {
-  const v = p.view, talk = h("dl", { className: "talk", role: "status" }), video = h("video", { controls: true, playsInline: true, hidden: true });
+  const v = p.view, talk = h("dl", { className: "talk", role: "status" });
   const which = h("select", { onchange: e => { ear.which = e.target.value; } }, ...[["new", "Wie es wird"], ["ref", `Nur ${v.ref_name}`], ["adj", `Nur ${v.adj_name}`], ["both", `Links ${v.ref_name}, rechts neu`]].map(([k, t]) => h("option", { value: k, selected: ear.which === k }, t)));
   const rate = h("select", { onchange: e => { ear.rate = +e.target.value; if (player) player.playbackRate = ear.rate; } }, ...[[.75, "langsamer"], [1, "normal"], [1.25, "1,25-fach"], [1.5, "1,5-fach"], [2, "doppelt"]].map(([k, t]) => h("option", { value: k, selected: ear.rate === k }, t)));
   const tick = (k, t) => h("label", { className: "row" }, h("input", { type: "checkbox", checked: ear[k], onchange: e => { ear[k] = e.target.checked; if (k === "loop" && player) player.loop = ear.loop; } }), t);
@@ -1253,8 +1255,8 @@ function hearing(p, q) {
     h("div", { className: "row" }, v.can_anchor ? h("button", { type: "button", onclick: attempt(async e => { const b = e.currentTarget; b.disabled = true; talk.replaceChildren(h("dt", {}, ""), h("dd", {}, "Wird mitgeschrieben …"));
       try { const r = await get("lines", { t: q.t }); talk.replaceChildren(...[[r.subs ? "Untertitel" : "", r.subs], [v.ref_name, r.ref || "nichts verstanden"], [v.adj_name, r.adj || "nichts verstanden"]].filter(x => x[0]).flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])); }
       finally { b.disabled = false; } }) }, "Was wird hier gesagt?") : null,
-      v.frames.ref && v.frames.adj ? h("button", { type: "button", onclick: attempt(async e => { const b = e.currentTarget; b.disabled = true; try { const x = await get("both", { t: q.t }); URL.revokeObjectURL(video.src); video.src = URL.createObjectURL(x); video.hidden = false; await video.play().catch(() => {}); } finally { b.disabled = false; } }) }, "Beide Bilder nebeneinander") : null),
-    talk, video, h("p", { className: "soft" }, "Tasten: Leertaste hört an, 1 bis 3 antwortet, Pfeil links und rechts wechselt die Stelle, S stellt sie zurück."));
+      null),
+    talk, h("p", { className: "soft" }, "Tasten: Leertaste spielt ab, 1 bis 3 antwortet, Pfeil links und rechts wechselt die Stelle, S stellt sie zurück."));
 }
 document.addEventListener("keydown", e => {
   const box = document.querySelector(".ask");
@@ -1306,6 +1308,11 @@ function ask(p) {
       p.view = await post("edit", { a: s.a, b: s.b, what: "src", src: "en" }); decide(p, q, "en", { a: s.a, b: s.b, was });
     }, x ? taken : undefined) : null,
     v.can_anchor ? answer("Andere Stelle suchen", "DubSplice macht Vorschläge", () => { rv.own = true; rv.asked = q; return openAnchor(p, q.t); }, x ? x.kind === "anchor" : undefined) : null];
+  // Beide Bilder laufen nebeneinander mit dem neuen Ton. Solange nichts läuft, stehen dort die Standbilder
+  const stills = v.frames.ref || v.frames.adj ? h("div", { className: "shots" }, v.frames.ref ? shot("ref", q.t, v.ref_name) : null, v.frames.adj ? shot("adj", q.t, v.adj_name) : null) : null;
+  const film = h("video", { controls: true, playsInline: true, hidden: true, className: "pairplay" }), told = h("p", { className: "soft", role: "status" });
+  const watch = watcher(v, film, told, stills);
+  const moving = v.frames.ref && v.frames.adj, wide = q.check && q.b - q.a > 6;
   const box = h("section", { className: "ask", tabIndex: -1, "aria-label": `Stelle ${at + 1} von ${all.length}` },
     h("div", { className: "row ask-top" }, h("span", {}, `Stelle ${at + 1} von ${all.length}, bei ${clock(q.t)}`), h("span", { className: "row" },
       h("button", { type: "button", className: "quiet ask-back", disabled: !at, onclick: () => go(at - 1) }, "Zurück"), h("button", { type: "button", className: "quiet ask-next", disabled: at === all.length - 1, onclick: () => go(at + 1) }, "Weiter"),
@@ -1313,11 +1320,17 @@ function ask(p) {
     h("h3", {}, q.title), has ? h("p", { className: "yours" }, "Deine Antwort: ", h("strong", {}, has)) : null, q.text ? h("p", { className: "soft" }, q.text) : null,
     q.sure ? h("p", { className: "soft" }, q.sure) : null, q.habit ? h("p", { className: "soft" }, q.habit) : null,
     q.check?.like ? h("p", {}, `Schon eingestellt wie ${q.check.like}.`) : null,
-    v.frames.ref || v.frames.adj ? h("div", { className: "shots" }, v.frames.ref ? shot("ref", q.t, v.ref_name) : null, v.frames.adj ? shot("adj", q.t, v.adj_name) : null) : null,
-    h("div", { className: "row hear" }, ...(q.check && q.b - q.a > 6 ? [sound("Anfang anhören", q.a), sound("Ende anhören", q.b)] : [sound("Anhören", q.t)])),
+    stills, film,
+    h("div", { className: "row hear" }, ...(moving ? wide ? [watch("Anfang ansehen", q.a), watch("Ende ansehen", q.b)] : [watch("Ansehen", q.t)] : []), ...(wide ? [sound(moving ? "Anfang nur hören" : "Anfang anhören", q.a), sound(moving ? "Ende nur hören" : "Ende anhören", q.b)] : [sound(moving ? "Nur hören" : "Anhören", q.t)])), told,
     h("div", { className: "answers" }, ...answers.filter(Boolean)), alike(p, q, all), hearing(p, q));
   return box;
 }
+// Knopf, der beide Bilder nebeneinander mit dem neuen Ton spielt. stills: Standbilder, die solange weichen
+const watcher = (v, film, told, stills) => (label, at) => h("button", { type: "button", className: "watch", onclick: async e => {
+  const b = e.currentTarget; if (player) player.pause(); b.disabled = true; told.textContent = "wird geladen …";
+  try { const x = await get("both", { t: typeof at === "function" ? at() : at }); if (!b.isConnected) return; URL.revokeObjectURL(film.src); film.src = URL.createObjectURL(x); film.hidden = false; if (stills) stills.hidden = true; told.textContent = `Links ${v.ref_name}, rechts ${v.adj_name}, dazu der neue Ton.`; await film.play().catch(() => { told.textContent = "Der Browser hat das Abspielen angehalten. Drück im Bild auf Abspielen."; }); }
+  catch (x) { told.textContent = `${x.message} Der Ton allein lässt sich anhören.`; }
+  b.disabled = false; } }, label);
 // Kapitel: eine Zeile je Kapitel, Zeit und Name
 const chapterText = v => (v.chapters || []).map(([t, n]) => `${clock(t)} ${n || ""}`.trim()).join("\n");
 function chaptersOf(p) {
@@ -1347,12 +1360,18 @@ function drawReview(p) {
   const v = p.view, all = questions(p), left = all.filter(q => !decision(p, q)).length;
   if (left && rv.closed) { rv.closed = false; rv.at = all.findIndex(q => !decision(p, q)); }        // eine Antwort wurde zurückgenommen
   const send = (path, data) => attempt(async () => { banner(""); if (player) player.pause(); await post(path, data); await poll(); });
-  const marks = all.map((q, i) => ({ a: q.a, b: Math.max(q.b, q.a), title: q.title, said: decision(p, q), now: !rv.closed && i === Math.min(rv.at, all.length - 1), done: !!decision(p, q), on: () => { rv.closed = false; rv.at = i; drawAttention(p, true); document.querySelector(".ask")?.scrollIntoView({ block: "nearest" }); } }));
+  const marks = all.map((q, i) => ({ a: q.a, b: Math.max(q.b, q.a), title: q.title, said: decision(p, q), now: !rv.closed && i === Math.min(rv.at, all.length - 1), done: !!decision(p, q), on: () => { if (free) { const half = Math.min(30, v.dur / 2); Object.assign(tl, { at: q.t, a: Math.max(0, q.t - half), b: Math.min(v.dur, q.t + half), sel: null, open: true }); rv.at = i; return drawAttention(p, true); } rv.closed = false; rv.at = i; drawAttention(p, true); document.querySelector(".ask")?.scrollIntoView({ block: "nearest" }); } }));
   const answered = () => [...rv.said].filter(([k]) => { const q = all.find(x => x.key === k); return q && decision(p, q); }), later = [...document.querySelectorAll("#jobs li")].some(e => /^(Wartet|Waiting)/.test(e.querySelector("p:nth-of-type(2)")?.textContent || ""));
-  const own = h("details", { className: "own", open: rv.own }, h("summary", {}, "Selbst bearbeiten"),
+  // Zwei Wege: geführt von Stelle zu Stelle, oder frei auf der Zeitleiste. Der gewählte Weg gilt auch beim nächsten Film
+  const free = localStorage.getItem("review") === "free" && !!v.can_lane && !rv.asked;
+  const pickWay = k => () => { localStorage.setItem("review", k); rv.asked = null; if (player) player.pause(); drawAttention(p, true); };
+  const ways = v.can_lane ? h("div", { className: "ways" }, h("span", { className: "seg", role: "group", "aria-label": "Arbeitsweise" }, ...[["guided", "Schritt für Schritt"], ["free", "Freier Editor"]].map(([k, t]) => h("button", { type: "button", "aria-pressed": String(free === (k === "free")), onclick: pickWay(k) }, t))),
+    h("span", { className: "soft" }, free ? "Alles auf einer Zeitleiste: hineinzoomen, Bereiche ziehen, verschieben, Originalton wählen." : "DubSplice zeigt dir nacheinander die Stellen, die unsicher sind.")) : null;
+  if (free) tl && (tl.open = true);
+  const own = free ? h("section", { className: "own", "aria-label": "Freier Editor" }) : h("details", { className: "own", open: rv.own }, h("summary", {}, "Selbst bearbeiten"),
     h("p", { className: "soft" }, "Zeitleiste, einzelne Sätze, Schnitte und Lautstärke. Für die meisten Filme brauchst du das nicht."));
-  own.addEventListener("toggle", () => { rv.own = own.open; });
-  if (v.can_lane) own.append(timeline(p));
+  if (!free) own.addEventListener("toggle", () => { rv.own = own.open; });
+  if (v.can_lane) { const lane = timeline(p); if (free) lane.open = true; own.append(lane); }
   if (v.can_anchor) own.append(sentences(p));
   if (v.can_anchor || v.anchors.length) own.append(anchorBox(p));
   if (v.cuts.length) own.append(cutTour(p), drawCuts(p));
@@ -1364,13 +1383,13 @@ function drawReview(p) {
     v.songs?.length ? h("p", { className: "soft" }, `In beiden Fassungen gleich gesungen oder gesprochen, meist Lieder: ${v.songs.slice(0, 6).map(([a, b]) => `${clock(a)} bis ${clock(b)}`).join(", ")}${v.songs.length > 6 ? ` und ${v.songs.length - 6} weitere` : ""}. Dazu gibt es keine Fragen.`) : null,
     ...(v.picture || []).map(t => h("p", { className: "light gelb" }, t)),
     v.second && v.segs.some(s => s.src === "en") ? h("p", {}, `Stellen mit ${v.ref_name} werden beim Schreiben noch aus der zweiten Fassung gefüllt, soweit sie dort vorkommen.`) : null,
-    left > 2 && !rv.closed ? h("label", { className: "row" }, h("input", { type: "checkbox", checked: rv.first, onchange: e => { rv.first = e.target.checked; keepRv(p); rv.at = Math.max(0, upcoming(p, all, -1)); drawAttention(p, true); } }), "Wichtiges zuerst") : null,
-    ask(p), changesOf(p), chaptersOf(p),
+    left > 2 && !rv.closed && !free ? h("label", { className: "row" }, h("input", { type: "checkbox", checked: rv.first, onchange: e => { rv.first = e.target.checked; keepRv(p); rv.at = Math.max(0, upcoming(p, all, -1)); drawAttention(p, true); } }), "Wichtiges zuerst") : null,
+    ways, free ? own : ask(p), changesOf(p), chaptersOf(p),
     h("div", { className: "row finish" }, h("button", { type: "button", className: "primary", onclick: attempt(() => send("accept", { said: answered(), ...rv.chapters !== undefined && rv.chapters !== chapterText(v) ? { chapters: rv.chapters } : {} })()) }, "Übernehmen und schreiben"),
       later ? h("button", { type: "button", title: "Der Stand bleibt gespeichert, der nächste Auftrag beginnt", onclick: attempt(async () => { if (player) player.pause(); await post("aside", { said: answered() }); await poll(); }) }, "Später weitermachen") : null,
       h("button", { type: "button", disabled: !v.undo, onclick: attempt(async () => { p.view = await post("undo"); drawAttention(p, true); }) }, "Letzte Änderung zurücknehmen"),
       h("button", { type: "button", className: "quiet", onclick: attempt(async () => { if (confirm("Diesen Auftrag abbrechen?")) await send("cancel", { job: p.job })(); }) }, "Auftrag abbrechen")),
-    own.children.length > 2 ? own : null);
+    !free && own.children.length > 2 ? own : null);
 }
 // Alle Übergänge nacheinander anhören, bevor geschrieben wird
 function cutTour(p) {
@@ -1620,7 +1639,7 @@ function markerPick(what) {
     if (!kind) return;
     const r = await post("markers", { ...what, kind });
     said.textContent = `${r.n} Marker gespeichert, neben dem Film: ${r.name}`;
-  }) }, ...[["", "Marker speichern für …"], ["audacity", "Audacity"], ["edl", "DaVinci Resolve (EDL)"], ["csv", "Premiere, Tabelle (CSV)"]].map(([v, t]) => h("option", { value: v }, t)));
+  }) }, ...[["", "Marker speichern für …"], ["audacity", "Audacity"], ["edl", "DaVinci Resolve (EDL)"], ["csv", "Premiere, Tabelle (CSV)"], ["llc", "LosslessCut"]].map(([v, t]) => h("option", { value: v }, t)));
   return h("span", { className: "row" }, s, said);
 }
 // Klangnote über den Film: ein Balken je zehn Sekunden, ein Klick spielt die Stelle
@@ -2144,7 +2163,7 @@ async function drawPast() {
           plan ? deed("Prüfsatz", "DubSplice rechnet diesen Film nach jeder Änderung am Programm nach.", [[proofButton(x.id)]]) : null),
         group("share", "Weitergeben", whole ? deed("Paket", "Befunde und kurze Ausschnitte als ZIP, ohne den ganzen Film.", [[handoff({ id: x.id }, x.has_project)]]) : null,
           whole && spots.length ? deed("Marker", "Die Stellen als Marken für ein Schnittprogramm.", [[markerPick({ id: x.id })]]) : null,
-          plan ? deed("Paket fürs Tonstudio", "Bild, Originalton und jedes Stück der Synchronfassung einzeln, mit fertigem Projekt für DaVinci Resolve, Premiere Pro und Reaper. Braucht einige Gigabyte.", [["Erstellen", work("studio", { id: x.id })], ["Anderer Ordner", async (bar, said) => new Promise((ok, no) => browse("dir", "Wohin mit dem Paket?", x.folder, async p => { work("studio", { id: x.id, folder: p })(bar, said).then(t => { said.textContent = t; }, e => { said.textContent = e.message; }); ok(); }))]]) : null,
+          plan ? deed("Paket fürs Tonstudio", "Bild, Originalton und jedes Stück der Synchronfassung einzeln, mit fertigem Projekt für DaVinci Resolve, Premiere Pro, Reaper und Samplitude. In anderen Programmen legst du die gleich langen Dateien untereinander. Braucht einige Gigabyte.", [["Erstellen", work("studio", { id: x.id })], ["Anderer Ordner", async (bar, said) => new Promise((ok, no) => browse("dir", "Wohin mit dem Paket?", x.folder, async p => { work("studio", { id: x.id, folder: p })(bar, said).then(t => { said.textContent = t; }, e => { said.textContent = e.message; }); ok(); }))]]) : null,
           plan ? deed("Zuordnung", "Nur die Zeiten, für andere mit denselben zwei Fassungen. Ohne Namen, Ordner und Ton.", [["Speichern", async () => { saveJson(await get("history_times", { id: x.id }), "DubSplice-Zuordnung.json"); return "Gespeichert. Wer beide Fassungen hat, wählt sie unter „Neuer Film“ und lädt dort diese Datei."; }]]) : null,
           plan ? deed("Vorher und nachher", "Kurzer Clip: dieselbe Stelle erst in der Quelle, dann im fertigen Film.", [["Erstellen", work("demo", { id: x.id })]]) : null),
         h("div", { className: "row leave" }, h("button", { type: "button", className: "quiet", onclick: attempt(async () => { await post("history_drop", { id: x.id }); await drawPast(); }) }, "Aus der Liste entfernen"), h("span", { className: "soft" }, "Die Datei selbst bleibt.")))]].filter(p => p[1]);
