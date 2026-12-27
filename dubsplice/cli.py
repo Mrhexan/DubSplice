@@ -85,6 +85,8 @@ def main(argv=None):
         return recut(argv[1:])
     if argv and argv[0] == "--long-cut":
         return long_cut(argv[1:])
+    if argv and argv[0] == "--studio":
+        return studio(argv[1:])
     if argv and argv[0] == "--overview":
         return overview(argv[1:])
     if argv and argv[0] == "--english-report":
@@ -1099,6 +1101,27 @@ def long_cut(argv):
         print(str(e).splitlines()[0])
         return 1
     print(LC.told(r) + "\n" + r["out"])
+    return 0
+
+
+def studio(argv):
+    """dubsplice --studio FILM_ODER_PROJEKT [ZIELORDNER] – Paket fürs Tonstudio: Bild, Originalton und Synchronfassung als gleich lange Dateien, dazu ein Projekt für Resolve, Premiere und Reaper"""
+    from . import issues as IS, refill as RF, studio as SD, store as ST
+    if not 1 <= len(argv) <= 2 or not os.path.isfile(argv[0]) or len(argv) == 2 and not os.path.isdir(argv[1]):
+        print(studio.__doc__)
+        return 2
+    film = "" if PF.is_project(argv[0]) else argv[0]
+    got = (argv[0], 0.0) if not film else RF.project_of(film)
+    if not got:
+        print("Zu diesem Film gibt es keine Projektdatei.")
+        return 1
+    e = next((x for x in ST.history() if film and os.path.abspath(x["output"]) == os.path.abspath(film)), {})
+    try:
+        r = SD.build(got[0], film, argv[1] if len(argv) == 2 else None, e.get("diag") or [], IS.pins(film) if film else [], got[1])
+    except (ValueError, RuntimeError, OSError) as x:
+        print(x)
+        return 1
+    print(f"{r['text']}\n{r['folder']}")
     return 0
 
 

@@ -5,6 +5,7 @@ fehlen Stimmen“ derselbe Befund, wenn es beim nächsten Mal zwei sind. Beim er
 import hashlib
 import os
 import re
+import threading
 import time
 
 from . import store as ST
@@ -12,6 +13,7 @@ from . import store as ST
 FILE = "begutachtung.json"
 STATES = {"open": "Offen", "done": "Erledigt", "later": "Später", "wrong": "Kein Fehler"}
 MOST = 500
+LOCK = threading.Lock()
 
 
 def film_key(path):
@@ -72,6 +74,28 @@ def memo(path, text=None):
         e["memo"] = str(text).strip()[:2000]
         _save(e)
     return e.get("memo") or ""
+
+
+def seen(path, t=None):
+    """Bis wohin wurde dieser Film geschaut (s)? Mit t setzen, 0 vergisst es."""
+    with LOCK:
+        e = _entry(film_key(path))
+        if t is not None:
+            e["seen"] = round(float(t), 1) if t > 0 else 0
+            _save(e)
+        return e.get("seen") or 0
+
+
+def pins(path, new=None):
+    """Eigene Lesezeichen eines Films: [dict(t, note)], nach Zeit. Mit new werden sie ersetzt."""
+    with LOCK:
+        e = _entry(film_key(path))
+        if new is not None:
+            if len(new) > 200:
+                raise ValueError("Mehr als 200 Lesezeichen je Film gehen nicht.")
+            e["pins"] = sorted((dict(t=round(float(x["t"]), 2), note=" ".join(str(x.get("note") or "").split())[:200]) for x in new if float(x["t"]) >= 0), key=lambda x: x["t"])
+            _save(e)
+        return e.get("pins") or []
 
 
 def left(items):

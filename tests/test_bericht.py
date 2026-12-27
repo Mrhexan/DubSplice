@@ -8,7 +8,7 @@ from html.parser import HTMLParser
 from unittest import mock
 
 from hilfe import Fall
-from dubsplice import oldreport as OR, overview as OV, report as RP, wording as WO
+from dubsplice import issues as IS, oldreport as OR, overview as OV, report as RP, wording as WO
 
 SR = 48000
 
@@ -113,6 +113,26 @@ class Bericht(Fall):
         self.assertNotIn("Neu dazugekommen", box)
         d["before"] = dict(total=71, titles=[t], time="x")
         self.assertNotIn("id='vorher'", self.page(d)[1])
+
+    def test_lesezeichen(self):
+        """Lesezeichen kommen in den fertigen Bericht, werden ersetzt statt verdoppelt und verschwinden wieder ganz"""
+        p, s = self.page(self.data())
+        read = lambda: open(p, encoding="utf-8").read()
+        RP.pins(p, [dict(t=75.0, note="Tür <klemmt>")])
+        RP.pins(p, [dict(t=75.0, note="Tür <klemmt>"), dict(t=90.0, note="")])
+        t = read()
+        self.balanced(t)
+        self.assertEqual((t.count("id='pins'"), t.count("Tür &lt;klemmt&gt;"), t.count("0:01:30")), (1, 1, 1))
+        RP.pins(p, [])
+        self.assertEqual(read(), s)
+        f = self.path("Film.mkv")
+        with open(f, "w") as g:
+            g.write("x")
+        with mock.patch.object(IS.ST, "_read", lambda n: box), mock.patch.object(IS.ST, "_write", lambda n, x: box.__setitem__(slice(None), x)):
+            box = []
+            self.assertEqual(IS.pins(f, [dict(t=9, note=" b  c "), dict(t=3)]), [dict(t=3.0, note=""), dict(t=9.0, note="b c")])
+            self.assertEqual((IS.seen(f, 61.26), IS.seen(f), len(IS.pins(f))), (61.3, 61.3, 2))
+            self.assertEqual((IS.seen(f, 0), IS.memo(f)), (0, ""))
 
     def test_uebersicht(self):
         """Offenes zuerst, dann die schwächste Note. Ordner stehen nicht auf der Seite, Testclips und fehlende Dateien auch nicht"""

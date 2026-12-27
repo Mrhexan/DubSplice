@@ -113,6 +113,26 @@ def _bar(d, finds):
     return (f"<div class='bar'>{f'<div class=pins>{pins}</div>' if pins else ''}<svg viewBox='0 0 1000 40' preserveAspectRatio='none' role='img' aria-label='Welche Tonspur wo läuft'>{svg}</svg><div class='ticks' aria-hidden='true'>{ticks}</div><p class='key'>{key}</p></div>")
 
 
+PINS = re.compile(r"<section id='pins'>.*?</section>", re.S)
+
+
+def pins(path, marks):
+    """Eigene Lesezeichen in einen fertigen Bericht schreiben. marks: [dict(t, note)], leer nimmt sie wieder heraus. Ohne Änderung bleibt die Datei unberührt."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            old = f.read()
+        rows = "".join(f"<tr><td class='n'>{fmt_time(x['t'], ms=False)}</td><td data-own>{html.escape(x['note'])}</td></tr>" for x in marks)
+        box = f"<section id='pins'><h2>Lesezeichen</h2>{PS.table(('Zeit', 'Notiz'), rows)}</section>" if marks else ""
+        bare = PINS.sub("", old)
+        new = bare.replace("<section id='dialoge'>", box + "<section id='dialoge'>", 1)
+        if new != old:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(new)
+    except OSError as x:
+        from .ff import dbg
+        dbg(f"[Bericht] Lesezeichen nicht eingetragen: {x}")
+
+
 def _alike(a, b):
     """Derselbe Befund, auch wenn sich Zahlen geändert haben?"""
     key = lambda t: re.sub(r"Stellen", "Stelle", re.sub(r"\b(einer|eine|ein)\b|\d[\d.,:]*", "#", t))

@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (245) | 225 | 2 | 18 | – |
+| Teil M, als Nächstes (250) | 228 | 2 | 20 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 20 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 22 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -650,14 +650,19 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Vorschaubild beim Darüberfahren über die Zeitleiste fertiger Filme | Implementiert | web/app.js seekable, GET history_still | Auf zehn Sekunden gerundet und gemerkt, geladen erst, wenn der Zeiger kurz ruht | – |
 | Nur die Stellen im Originalton nacheinander abspielen | Implementiert | web/app.js clipBox, only | Knopf neben „Film abspielen“. Von langen Szenen laufen die ersten 35 Sekunden | – |
 | Vorher und nachher im Bericht, wenn ein Film neu gerechnet wurde: Note, behobene und neue Befunde | Implementiert | report.py _change, shelf.py last_time | Verglichen wird mit der jüngsten Fassung aus denselben Quellen | – |
-| Weiterschauen: Der Player macht bei einem fertigen Film dort weiter, wo man aufgehört hat | Nicht implementiert | – | Bleibt auf dem eigenen Rechner. Neu aufgenommen am 27.12.2026 | mittel |
-| Eigene Lesezeichen mit Notiz in der Zeitleiste, auch im Bericht | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | mittel |
+| Weiterschauen: Der Player macht bei einem fertigen Film dort weiter, wo man aufgehört hat | Implementiert | issues.py seen, web/app.js clipBox | Gemerkt wird nur auf dem eigenen Rechner, beim Abspielen aus der Zeitleiste. Kurz vor dem Ende vergisst DubSplice die Stelle | – |
+| Eigene Lesezeichen mit Notiz in der Zeitleiste, auch im Bericht | Implementiert | issues.py pins, report.py pins | Knopf im Player, Marke in der Zeitleiste, Abschnitt im Bericht | – |
 | Übersicht aller fertigen Filme als Bericht: Note und offene Punkte auf einer Seite | Implementiert | overview.py, --overview | Offenes zuerst, ohne Ordner und Pfade | – |
 | Dub Doctor, Vergleich, Mitschrift und Bestandsübersicht im Aussehen des neuen Berichts | Implementiert | pagestyle.py page | Blindvergleich im Bericht „Zwei Fassungen im Vergleich“ steht jetzt offen da, die Mitschrift hat eine Suche | – |
 | Plakatansicht der fertigen Filme als Alternative zur Liste | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | mittel |
 | Ruhigere Ladezustände: Platzhalter in der endgültigen Form statt springender Inhalte | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | mittel |
 | Vom Befund im Bericht direkt zur passenden Zeile der Schnittliste | Implementiert | report.py find, row | Stellen ohne Hörprobe sind Verweise auf die Schnittliste | – |
 | Gleichartige Befunde in „Zu tun“ auf einmal als erledigt abhaken | Implementiert | diagnose.py merge | Gleiche Befunde mit verschiedenen Zeiten stehen als einer da, mit allen Zeiten zum Anklicken und einem gemeinsamen Stand | – |
+| Paket fürs Tonstudio: Bild, Spuren und jedes Stück einzeln als Projekt für Schnittprogramme | Implementiert | studio.py, --studio | Resolve, Premiere Pro, Reaper, dazu WAV-Dateien und Marker für alles andere. Auf den Abtastwert genau | hoch |
+| Spiegelverkehrte Szenen beim Bildvergleich erkennen | Nicht implementiert | – | Vorschlag eines Nutzers vom 27.12.2026, mit Beispielfilm | hoch |
+| Standbild statt Video beim Durchsehen der Schnitte beheben | Nicht implementiert | – | Von einem Nutzer unter Windows gemeldet, 27.12.2026 | hoch |
+| Freier Editor gut sichtbar: alles auf einer Zeitleiste nach und nach abarbeiten und verschieben | Nicht implementiert | – | Es gibt ihn in der Kontrolle, er wird aber nicht gefunden. Vorschlag eines Nutzers vom 27.12.2026 | hoch |
+| Fehlerberichte direkt aus dem Programm schicken | Nicht implementiert | – | Braucht einen Empfänger und jedes Mal die Zustimmung. Vorschlag eines Nutzers vom 27.12.2026 | mittel |
 
 ## Teil B: Bisheriger Katalog
 

@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, shelf as SH, wording as WO, oldreport as OR, overview as OV, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RP, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -882,6 +882,24 @@ class Queue:
             except SC.ShareError as x:
                 raise D.DvdError(str(x)) from None
         self._side_start("Zuordnung übernehmen", run)
+
+    def studio_start(self, q):
+        """Paket fürs Tonstudio: Bild, Spuren und ein Projekt für Schnittprogramme"""
+        e = _past(q)
+        if not e["has_project"]:
+            raise Problem("Zu diesem Film gibt es keine Projektdatei mehr.")
+        out = os.path.abspath(os.path.expanduser(str(q["folder"]))) if q.get("folder") else None
+        if out and not os.path.isdir(out):
+            raise Problem("Den Zielordner gibt es nicht.")
+
+        def run(P):
+            try:
+                r = SD.build(e["project"], e["output"], out, e.get("diag") or [], IS.pins(e["output"]), float(e.get("start") or 0), P)
+            except SD.StudioError as x:
+                raise D.DvdError(str(x)) from None
+            open_path(os.path.join(r["folder"], "Liesmich.txt"), reveal=True)
+            return dict(text=r["text"])
+        self._side_start("Paket fürs Tonstudio", run)
 
     def surround_start(self, q):
         """5.1-Spur aus Original und Stereo-Synchronfassung, zu einem fertigen Film."""
@@ -2829,6 +2847,7 @@ def _history_open(q):
     what = q.get("what")
     if what == "report":
         OR.refresh(e)
+        RP.pins(e["report"], IS.pins(e["output"]))
         return open_path(_in_english(e["report"]) if q.get("english") else e["report"])
     open_path(e["output"], reveal=what == "folder")
 
@@ -2862,7 +2881,7 @@ def _history():
                             grade=x.get("grade"), tips=tips.get(x["id"], []), hints=x.get("hints") or [], verdict=DG.summary(_findings(x), bool(x.get("grade")) and x["grade"]["total"] < DO.limits()[1]) if x.get("diag") else "",
                             diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12), places=i["places"][:60],
                                        **{k: i[k] for k in ("id", "state", "note")}) for i in _findings(x)],
-                            memo=IS.memo(x["output"]) if x["there"] else "", card=_brief(x), program=x.get("program") or "", changed=[os.path.basename(p) for p in SH.changed(x)] if x["there"] else [],
+                            memo=IS.memo(x["output"]) if x["there"] else "", seen=IS.seen(x["output"]) if x["there"] else 0, pins=IS.pins(x["output"]) if x["there"] else [], card=_brief(x), program=x.get("program") or "", changed=[os.path.basename(p) for p in SH.changed(x)] if x["there"] else [],
                             ref_name=TR.lang_name(x["ref_lang"]), adj_name=TR.lang_name(x["adj_lang"])) for x in ST.history()])
 
 
@@ -3154,6 +3173,15 @@ def _film_still(q):
     return b
 
 
+def _pins(q):
+    """Lesezeichen eines Films setzen"""
+    e = _past(q)
+    try:
+        return dict(pins=IS.pins(e["output"], [dict(t=_number(x.get("t"), 0, e["dur"] + 1), note=x.get("note")) for x in q.get("pins") or []]))
+    except (ValueError, TypeError, AttributeError) as x:
+        raise Problem(str(x)) from None
+
+
 def _overview(q):
     """Alle fertigen Filme als eine Seite schreiben und öffnen"""
     try:
@@ -3408,6 +3436,8 @@ ROUTES = {
     ("POST", "proof_now"): lambda s, q: s.queue.proof_run(PS.members()) if PS.members() else _none_yet(),
     ("GET", "english"): lambda s, q: _english(),
     ("GET", "needed"): lambda s, q: _needed(q.get("path")),
+    ("POST", "seen"): lambda s, q: dict(seen=IS.seen(_past(q)["output"], _number(q.get("t") or 0, 0, 86400))),
+    ("POST", "pins"): lambda s, q: _pins(q),
     ("POST", "memo"): lambda s, q: dict(memo=IS.memo(_past(q)["output"], str(q.get("text") or ""))),
     ("POST", "history_move"): lambda s, q: dict(paths=_shelf(lambda: SH.move(q.get("id"), q.get("folder")))),
     ("POST", "history_adopt"): lambda s, q: _adopt(q),
@@ -3444,6 +3474,7 @@ ROUTES = {
     ("GET", "history_times"): lambda s, q: _times(q),
     ("GET", "history_spot"): lambda s, q: _spot(q),
     ("POST", "overview"): lambda s, q: _overview(q),
+    ("POST", "studio"): lambda s, q: s.queue.studio_start(q),
     ("POST", "times"): lambda s, q: s.queue.times_start(q),
     ("POST", "history_take"): lambda s, q: _take_over(s, q),
     ("POST", "long"): lambda s, q: s.queue.long_start(q),

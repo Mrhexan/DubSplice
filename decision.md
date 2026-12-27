@@ -648,6 +648,13 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Ältere Berichte** zeichnet DubSplice beim Öffnen neu, aus dem alten Bericht, dem Projekt und dem Verlauf. Passt etwas nicht zusammen, bleibt der alte.
 - **Englisch** entsteht aus dem deutschen Bericht mit denselben Übersetzungen wie im Browser, als eigene Datei daneben.
 
+### 107. Paket fürs Tonstudio: Stücke liegen schon an ihrem Platz
+27.12.2026
+- **Lage:** Schnittprogramme rechnen in ganzen Bildern. Verweist ein Clip mit eigenem Versatz in die Quelle, liegt er bis zu 20 ms daneben.
+- **Entscheidung:** Die Stücke stehen abwechselnd in zwei durchgehenden Dateien, auf den Abtastwert genau und mit bis zu 2 s Überstand. Im Projekt haben Clip und Datei dieselbe Zeit, gerundet wird nur der Schnitt.
+- **Format:** Das XML von Final Cut Pro 7 öffnen Resolve und Premiere, Reaper bekommt sein eigenes. Für Pro Tools liegen gleich lange WAV-Dateien und eine Markerliste bei.
+- **Keine Pfade** in den Projekten, damit sich das Paket ohne Benutzernamen weitergeben lässt. Das Programm fragt dafür einmal nach dem Ordner.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

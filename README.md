@@ -199,6 +199,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Erkennt Lieder, die in beiden Fassungen gleich gesungen werden: Dort wird nicht gefragt, und der Dub Doctor zieht nichts ab
 - „Genauer vergleichen“ in der Kontrolle: Original oder Synchronfassung allein, links und rechts getrennt, schneller oder in Schleife, beide Bilder nebeneinander, und was in beiden Fassungen gesagt wird
 - Zeitleiste fertiger Filme zum Anklicken: Beim Darüberfahren erscheinen Bild, Zeit und Ton, ein Klick spielt ab dort weiter. Ein Knopf spielt nur die Stellen im Originalton nacheinander
+- Weiterschauen, wo man aufgehört hat, und eigene Lesezeichen mit Notiz, auch im Bericht
 - Übersicht aller fertigen Filme auf einer Seite: Note, offene Punkte, Anteil Originalton (`--overview`)
 - Eine Stelle melden, nur mit Zahlen und eigenem Text, ohne Namen und Ton (`--report-spot`)
 - Kontrolle mit der Tastatur, Wichtiges zuerst, gleichartige Stellen auf einmal, jede eigene Änderung einzeln zurücknehmbar, Lesezeichen
@@ -275,6 +276,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Warteschlange: Reihenfolge durch Ziehen, geschätzte Fertig-Uhrzeit, ein Profil für alle, Höchstdauer je Auftrag
 - Merkt sich unfertige Aufträge und den Verlauf
 - Speichert Analysen als Projekt, zum Beispiel für ein anderes Ausgabeformat
+- **Paket fürs Tonstudio:** Bild, Originalton und jedes Stück der Synchronfassung einzeln und verschiebbar, mit fertigem Projekt für DaVinci Resolve, Premiere Pro und Reaper (`--studio`)
 - **Zuordnung weitergeben:** nur die Zeiten, ohne Namen und Ton. Wer dieselben zwei Fassungen hat, spart sich die Analyse (`--share-times`, `--use-times`)
 - Eine ergänzte Fassung ersetzt auf Knopfdruck die bisherige, diese kommt in den Papierkorb (`--take-over`)
 - **Aufräumen:** nennt Quellen, die kein fertiger Film mehr braucht, und vollständig ausgelesene DVD-Ordner, legt lose Filme in Ordner je Titel und speichert eine Suchliste fehlender Tonquellen (`--unneeded`, `--sort-folder`, `--wishlist`). Immer in den Papierkorb, nie endgültig
