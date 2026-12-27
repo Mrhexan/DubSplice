@@ -129,6 +129,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 
 - Für Stellen, die im Original laufen, auch nachträglich, auf Wunsch übersetzt, offline oder mit DeepL (`--gap-subs`)
 - Für jeden fertigen Dub, auch von Hand gemacht: findet die Stellen mit Originalton und schreibt dafür übersetzte Untertitel (`--gap-subs FILM`)
+- Durchsehen und verbessern: Bild, Originalsatz und Übersetzung nebeneinander, das Original zum Anhören. In der Kommandozeile öffnest du die SRT-Datei in jedem Texteditor
 - Aus der Synchronspur mitschreiben
 - Untertitel und Kapitel der anzupassenden Fassung auf die neue Länge übertragen
 - **Beliebig viele eigene Untertitel** zugleich mit anpassen: komplett, Forced oder SDH, in mehreren Sprachen, als SRT, ASS, VTT, SUP oder IDX mit SUB (`--adj-subs-file`, mehrfach)
@@ -152,7 +153,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Welche Tonquelle passt zu welchem Film? (`--fit-matrix`) Welche Folge fällt aus der Reihe? (`--doctor-folder`)
 - Satz oder Tonstück in der ganzen Sammlung finden (`--find-text`, `--find-sound`), dieselbe Synchronfassung oder denselben Film wiedererkennen (`--same-dub`, `--same-films`)
 - Beschädigte, veränderte und doppelte Dateien melden (`--archive`, `--spot-check`), auch ohne Laufwerk durchsuchen (`--catalog`)
-- **Aufräumen:** nicht mehr gebrauchte Quellen und überholte Fassungen nennen, Filme in Ordner legen, Suchliste fehlender Tonquellen (`--unneeded`, `--needed-by`, `--sort-folder`, `--wishlist`). Immer in den Papierkorb, nie endgültig
+- **Aufräumen:** zeigen, wofür der Platz draufgeht, nicht mehr gebrauchte Quellen und überholte Fassungen nennen, Filme in Ordner legen, Suchliste fehlender Tonquellen (`--unneeded`, `--needed-by`, `--sort-folder`, `--wishlist`). Immer in den Papierkorb, nie endgültig
 
 ## Aufträge und Automatik
 
@@ -172,6 +173,7 @@ Beim fertigen Film unter „Export“.
 - **Prüfliste im Schnittprogramm:** Öffnest du das Projekt aus dem Paket, stehen die offenen Stellen nummeriert auf der Zeitleiste, mit Hinweis. Abgehaktes fehlt
 - **Marker** für Audacity, DaVinci Resolve und LosslessCut oder als Tabelle
 - **Zuordnung weitergeben:** nur die Zeiten, ohne Namen und Ton. Wer dieselben zwei Fassungen hat, spart sich die Analyse (`--share-times`, `--use-times`)
+- **Projekt zum Einschicken:** ganzer Schnittplan mit Prüfpunkten und Antworten, ohne Ordner, Dateinamen, Titel und Sätze aus dem Film (`--share-project`)
 - Befunde mit kurzen Ausschnitten als ZIP, ohne Benutzername und Ordner
 - Eine Stelle melden, nur mit Zahlen und eigenem Text (`--report-spot`)
 - Testende mit Zugangscode schicken Berichte und Wünsche aus dem Programm und sehen vorher, was verschickt wird (`--send-report`, `--wish`)

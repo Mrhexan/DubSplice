@@ -1,5 +1,41 @@
 [
  {
+  "time": 1798392788,
+  "de": [
+   "Aufräumen: Ein Balken zeigt, wofür der Platz draufgeht: fertige Filme, Quellen, Überholtes und was sich jederzeit neu erzeugen lässt."
+  ],
+  "en": [
+   "Tidy up: a bar shows what takes up the space: finished films, sources, outdated versions and what can be recreated at any time."
+  ],
+  "in": [
+   "collection"
+  ]
+ },
+ {
+  "time": 1798391767,
+  "de": [
+   "Untertitel für Originalstellen: Jede Zeile lässt sich jetzt durchsehen und verbessern, mit Bild und Originalton daneben."
+  ],
+  "en": [
+   "Subtitles for original-language parts: you can now check and improve every line, with the picture and the original audio next to it."
+  ],
+  "in": [
+   "program"
+  ]
+ },
+ {
+  "time": 1798391639,
+  "de": [
+   "Projekt zum Einschicken: Stimmt an einem Film etwas nicht, speicherst du unter „Export“ den ganzen Schnittplan ohne Ordner, Dateinamen und Titel."
+  ],
+  "en": [
+   "Project to send in: if something is wrong with a film, save the whole cut plan under “Export”, without folders, file names or titles."
+  ],
+  "in": [
+   "program"
+  ]
+ },
+ {
   "time": 1798391018,
   "de": [
    "Zeitleiste: Bilder und Ton beider Fassungen liegen jetzt untereinander im selben Zeitmaß.",

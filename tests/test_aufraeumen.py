@@ -45,6 +45,23 @@ class Aufraeumen(Fall):
         self.assertEqual((n, size, len(bad), self.binned), (1, 100, 4, [free]))
         self.assertRaises(CU.CleanError, CU.scan, self.path("gibt es nicht"))
 
+    def test_wofuer_der_platz_draufgeht(self):
+        """Jede Datei zählt genau einmal, was sich neu erzeugen lässt, steht für sich"""
+        a, _ = self.datei("Quellen", "a.mkv"), self.datei("Quellen", "frei.mkv")
+        out = self.datei("Fertig", "Film (1990)", "Film (1990).mkv")
+        for n in ("Bild.mkv", "Ton.wav"):
+            self.datei("Fertig", "Film (1990)", "Film (1990) - Tonstudio 2", n)
+        self.datei("Fertig", "Film (1990)", "Film (1990)_Hoerproben", "1.mp3")
+        self.datei("notiz.txt")
+        os.symlink(a, self.path("F", "Quellen", "verweis.mkv"))
+        self.fertig(out, a)
+        s = CU.space(self.path("F"), CU.scan(self.path("F")))
+        got = {x["kind"]: (x["n"], x["size"]) for x in s["parts"]}
+        pj = os.path.getsize(os.path.splitext(out)[0] + ".dubsplice.json")
+        self.assertEqual(got, dict(done=(1, 100), used=(1, 100), free=(1, 100), remake=(3, 300), rest=(2, 100 + pj)))
+        self.assertEqual(s["total"], 700 + pj)
+        self.assertGreater(s["free"], 0)
+
     def test_dvd_ausgelesen(self):
         """Ein DVD-Ordner gilt nur als ausgelesen, wenn die MKV daneben so lang ist wie der Hauptfilm."""
         d = os.path.dirname(os.path.dirname(self.datei("Die DVD", "VIDEO_TS", "VTS_01_1.VOB")))

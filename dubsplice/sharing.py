@@ -4,6 +4,7 @@ Passt sie zu den eigenen Dateien? Das sagt nicht der Dateiname, sondern der Ton:
 Fassung nur früher oder später, wird das ausgeglichen."""
 import json
 import os
+import re
 import subprocess
 import tempfile
 import time
@@ -49,9 +50,9 @@ def pack(project):
         raise ShareError("Aus dieser Projektdatei lassen sich keine Zeiten lesen.") from None
 
 
-def write(project, out):
+def write(project, out, whole=False):
     with open(out, "w", encoding="utf-8") as f:
-        json.dump(pack(project), f, ensure_ascii=False, separators=(",", ":"))
+        json.dump(clean(project) if whole else pack(project), f, ensure_ascii=False, separators=(",", ":"))
     return out
 
 
@@ -264,3 +265,46 @@ def spot(project, t, note=""):
             z[max(0, k - 25):k + 25] = -99
         out["measured"].append(dict(at=round(float(x), 2), used=round(o, 4), best=best))
     return out
+
+
+# Angaben eines Projekts, die das Programm selbst schreibt. Text in jedem anderen Feld fällt weg.
+WORDS = {"program", "tempo_name", "type", "action", "kind", "kind_in", "src", "key", "title", "detail", "label", "choice", "default", "sev", "like", "warns", "different", "ampel", "answers"}
+CHOICES = {"fmt", "bitrate", "channels", "boost", "sensitivity", "err_mode", "container", "channel_map", "ref_lang", "adj_lang", "subs_mode", "adj_subs_mode", "whisper_model", "whisper_device", "restore", "dynamics"}
+
+
+def clean(project):
+    """Das ganze Projekt zum Einschicken: Schnittplan, Prüfpunkte und Antworten, aber keine Ordner, Dateinamen, Titel oder Sätze aus dem Film"""
+    from . import bugreport as BR, tidyname as TN
+    try:
+        with open(project, encoding="utf-8") as f:
+            d = json.load(f)
+        job, out = d["job"], {}
+        paths = [job.get(k) for k in ("en_path", "de_path", "de2_path", "video_path", "subs_file", "adj_subs_file")] + [project, os.path.join(job.get("out_dir") or "", (job.get("out_name") or "") + ".mkv")]
+        hide = BR._hider(BR.film_names(paths, [job.get(k) for k in ("mkv_title", "track_title", "out_name") if job.get(k)]))
+
+        def text(x):
+            return re.sub("„[^“]*“", "„…“", hide(ff.anon(x)))[:400]
+
+        def tidy(x, name):
+            if isinstance(x, dict):
+                return {k: tidy(v, k) for k, v in x.items() if re.fullmatch(r"[A-Za-z_]\w{0,23}", k) and not (isinstance(v, str) and k not in WORDS)}
+            if isinstance(x, list):
+                return [tidy(v, name) for v in x if not isinstance(v, str) or name in WORDS]
+            return text(x) if isinstance(x, str) else x
+        out = {k: tidy(v, k) for k, v in d.items() if k not in ("job", "sources", "created", "filled") and not (isinstance(v, str) and k not in WORDS)}
+        out["job"] = {k: v for k, v in job.items() if v is None or isinstance(v, (bool, int, float)) or k in CHOICES and re.fullmatch(r"[\w.,:+-]{0,24}", str(v))}
+        out["filled"] = [[n, r, x] for n, r, x in d.get("filled") or [] if n in ("en", "de") and _plain(r) and _plain(x)]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        raise ShareError("Diese Projektdatei lässt sich nicht lesen.") from None
+    out.update(kind=CLEAN, saved_by=VERSION, files={})
+    for n in ("en", "de"):
+        p = TN.now(job[n + "_path"])
+        try:                                    # womit gerechnet wurde, ohne zu sagen, was es ist
+            i = ff.probe(p) if os.path.isfile(p) else None
+            out["files"][n] = i and dict(container=os.path.splitext(p)[1].lower(), dur=i.get("duration"), video=[{k: v.get(k) for k in ("codec", "width", "height", "fps")} for v in i["video"][:1]], audio=[{k: a.get(k) for k in ("codec", "channels", "sample_rate")} for a in i["audio"]])
+        except (RuntimeError, OSError, ValueError, KeyError):
+            out["files"][n] = None
+    return out
+
+
+CLEAN = "DubSplice-Projekt ohne Namen"

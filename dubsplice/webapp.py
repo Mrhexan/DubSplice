@@ -950,7 +950,8 @@ class Queue:
 
         def run(P):
             try:
-                return dict(text=GS.told(GS.build(e["project"], None, _keys().get("deepl", ""), P, self.say)))
+                r = GS.build(e["project"], None, _keys().get("deepl", ""), P, self.say)
+                return dict(text=GS.told(r), look=r["look"])
             except (ValueError, LookupError) as x:
                 raise D.DvdError(str(x)) from None
         self._side_start("Untertitel", run)
@@ -961,7 +962,8 @@ class Queue:
 
         def run(P):
             try:
-                return dict(text=GS.told(GS.from_film(p, None, _keys().get("deepl", ""), P, self.say)))
+                r = GS.from_film(p, None, _keys().get("deepl", ""), P, self.say)
+                return dict(text=GS.told(r), look=r["look"])
             except (ValueError, LookupError) as x:
                 raise D.DvdError(str(x)) from None
         self._side_start("Untertitel", run)
@@ -1495,7 +1497,7 @@ class Queue:
             try:
                 if what == "scan":
                     self.found = CU.scan(folder, self._busy_files(), P)
-                    return dict(rows=self.found[:1000])
+                    return dict(rows=self.found[:1000], space=CU.space(folder, self.found))
                 if what == "plan":
                     self.sorting = (folder, CU.sort_plan(folder, self._busy_files(), P))
                     return dict(rows=self.sorting[1][:1000])
@@ -3550,13 +3552,22 @@ def _past(q):
     return e
 
 
+def _gap_look(q):
+    """Untertitel für Originalstellen durchsehen (id oder path), mit out und cues verbessert speichern"""
+    film = _past(q)["output"] if q.get("id") else inspect(q.get("path"))["path"]
+    try:
+        return dict(lines=GS.save(film, q.get("out"), q["cues"])) if q.get("cues") else GS.look(film)
+    except (ValueError, KeyError, TypeError, OSError) as x:
+        raise Problem(str(x) if isinstance(x, ValueError) else "Das ließ sich nicht speichern.") from None
+
+
 def _times(q):
-    """Zuordnung eines fertigen Films ohne Namen, Ordner und Ton"""
+    """Zuordnung eines fertigen Films ohne Namen, Ordner und Ton. whole=1: das ganze Projekt, ebenso ohne Namen"""
     e = _past(q)
     if not e["has_project"]:
         raise Problem("Zu diesem Film gibt es keine Projektdatei mehr.")
     try:
-        return SC.pack(e["project"])
+        return SC.clean(e["project"]) if str(q.get("whole") or "") == "1" else SC.pack(e["project"])
     except SC.ShareError as x:
         raise Problem(str(x)) from None
 
@@ -3903,6 +3914,8 @@ ROUTES = {
     ("POST", "film_subs"): lambda s, q: s.queue.film_subs_start(q),
     ("POST", "recut"): lambda s, q: s.queue.recut_start(q),
     ("GET", "history_times"): lambda s, q: _times(q),
+    ("GET", "gapsubs_look"): lambda s, q: _gap_look({k: q.get(k) for k in ("id", "path")}),
+    ("POST", "gapsubs_save"): lambda s, q: _gap_look(q),
     ("GET", "history_spot"): lambda s, q: _spot(q),
     ("POST", "overview"): lambda s, q: _overview(q),
     ("POST", "studio"): lambda s, q: s.queue.studio_start(q),

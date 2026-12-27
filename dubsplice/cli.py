@@ -81,7 +81,7 @@ def main(argv=None):
         return gap_subs(argv[1:])
     if argv and argv[0] in ("--short-cut", "--mend-picture", "--cut-ads"):
         return other_cut(argv[0], argv[1:])
-    if argv and argv[0] in ("--share-times", "--use-times", "--take-over", "--report-spot"):
+    if argv and argv[0] in ("--share-times", "--share-project", "--use-times", "--take-over", "--report-spot"):
         return times(argv[0], argv[1:])
     if argv and argv[0] == "--recut":
         return recut(argv[1:])
@@ -816,11 +816,14 @@ def clean(what, argv):
         elif what == "--unneeded" and argv and (len(argv) == 1 or argv[1] == "--trash" and len(argv) > 2):
             found = CU.scan(argv[0])
             if len(argv) == 1:
-                for k, t in (("dvd", "Ausgelesene DVD-Ordner"), ("free", "Von keinem fertigen Film gebraucht"), ("used", "Noch gebraucht")):
+                for k, t in (("old", "Überholte Fassungen"), ("dvd", "Ausgelesene DVD-Ordner"), ("free", "Von keinem fertigen Film gebraucht"), ("used", "Noch gebraucht")):
                     xs = [x for x in found if x["kind"] == k]
                     if xs:
                         print(f"{t} ({size(sum(x['size'] for x in xs))}):")
                         print("\n".join(f"  {size(x['size']):>8}  {x['path']}\n            {x['why']}" for x in xs))
+                s = CU.space(argv[0], found)
+                names = dict(done="Fertige Filme", used="Noch gebraucht", remake="Tonstudio-Pakete und Hörproben", old="Überholte Fassungen", dvd="Ausgelesene DVD-Ordner", free="Von keinem fertigen Film gebraucht", rest="Übriges")
+                print(f"Platz ({size(s['total'])}, frei {size(s['free'])}): " + ", ".join(f"{names[x['kind']]} {size(x['size'])}" for x in s["parts"]) + f". Außerdem Zwischenstände {size(s['cache'])} und Modelle {size(s['models'])}")
                 return 0
             n, got, bad = CU.drop([os.path.abspath(os.path.expanduser(p)) for p in argv[2:]], found)
             print("\n".join([f"{n} im Papierkorb, {size(got)}", *bad]))
@@ -1355,17 +1358,18 @@ def proof_set(argv):
 
 def times(what, argv):
     """dubsplice --share-times PROJEKT_ODER_FILM ZIEL.json (Zuordnung weitergeben: nur die Zeiten, ohne Namen und Ton) |
+    --share-project PROJEKT_ODER_FILM ZIEL.json (ganzes Projekt zum Einschicken: mit Prüfpunkten und Antworten, ohne Ordner, Namen und Sätze aus dem Film) |
     --use-times ZUORDNUNG.json --en REFERENZ --de FASSUNG [--en-track N] [--de-track N] [--out ORDNER] [--plan-only] (fremde Zuordnung auf die eigenen Dateien anwenden) |
     --take-over FILM (ergänzte Fassung ersetzt die bisherige, diese kommt in den Papierkorb) |
     --report-spot PROJEKT_ODER_FILM 1:02:03 ZIEL.json ["Was stimmt dort nicht?"] (eine Stelle für einen Fehlerbericht speichern: nur Zahlen, ohne Namen und Ton)"""
     from . import refill as RF, sharing as SC, shelf as SH, store as ST
     try:
-        if what == "--share-times" and len(argv) == 2:
+        if what in ("--share-times", "--share-project") and len(argv) == 2:
             p = argv[0] if PF.is_project(argv[0]) else (RF.project_of(argv[0]) or (None,))[0]
             if not p:
                 print("Zu diesem Film gibt es keine Projektdatei.")
                 return 1
-            print("Gespeichert: " + SC.write(p, argv[1]))
+            print("Gespeichert: " + SC.write(p, argv[1], what == "--share-project"))
             return 0
         if what == "--report-spot" and len(argv) in (3, 4):
             from . import clip as CL

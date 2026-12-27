@@ -58,6 +58,27 @@ class Teilen(Fall):
         self.assertEqual(odd["ref_lang"], "")
         self.assertFalse({"note", "xf"} & set(odd["segs"][0]))
 
+    def test_projekt_ohne_namen(self):
+        """Das ganze Projekt zum Einschicken: Plan, Prüfpunkte und Antworten bleiben, alles Persönliche fehlt"""
+        *_, p = self.made()
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        d["job"].update(out_dir=os.path.dirname(p), out_name="Geheimer Titel (1990)", mkv_title="Geheimer Titel", deepl_key="Schlüssel77", fmt="ac3", de_more=[d["job"]["de_path"]])
+        d.update(created="2026-01-01", sources=dict(en=dict(path=d["job"]["en_path"])), fremd="Ganz privat", checks=[dict(kind="dup", title="Doppelt verwendet", detail="Geheimer Titel: gesagt wird „Ganz privat“ bei 0:12", text="Ganz privat", a=1.5)],
+                 answers=[["c1", dict(title="Lautstärke springt", spoken="Ganz privat", t=3.0)]], warns=["0:09:40: bitte anhören"])
+        d["plan"][0]["kind_in"] = "remove"
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        c = SC.clean(p)
+        s = json.dumps(c, ensure_ascii=False)
+        for bad in ("Geheim", "privat", "Schlüssel77", os.path.dirname(p), "2026-01-01"):
+            self.assertNotIn(bad, s)
+        self.assertEqual((len(c["segs"]), c["checks"][0]["title"], c["checks"][0]["a"], c["answers"][0][0], c["answers"][0][1]["t"]), (3, "Doppelt verwendet", 1.5, "c1", 3.0))
+        self.assertEqual((c["job"]["fmt"], c["warns"], c["files"]["en"]["audio"][0]["channels"]), ("ac3", ["0:09:40: bitte anhören"], 1))
+        self.assertEqual(d, json.load(open(p, encoding="utf-8")))
+        with self.assertRaises(SC.ShareError):
+            SC.clean(self.path("gibt es nicht.json"))
+
     def test_stelle_melden(self):
         """Eine Stelle als Zahlen: gemessen wird der richtige Versatz, Namen und Ordner fehlen"""
         x, en, de, p = self.made()

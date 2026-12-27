@@ -4,6 +4,7 @@ Hier wird nur vorgeschlagen. In den Papierkorb kommt ausschließlich, was der Nu
 wartender Auftrag noch braucht."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -152,6 +153,46 @@ def scan(folder, busy=(), say=lambda f, t="": None):
 
 
 # ---------------------------------------------------------------------------- Papierkorb
+REMAKE = re.compile(r" - Tonstudio( \d+)?$|_Hoerproben$")          # Ordner, die sich aus Film und Projekt jederzeit neu erzeugen lassen
+
+
+def _bytes(folder):
+    """[(Pfad, Bytes)] aller Dateien darunter, Verknüpfungen nicht"""
+    out = []
+    for d, _, names in os.walk(folder):
+        for n in names:
+            p = os.path.join(d, n)
+            try:
+                if not os.path.islink(p):
+                    out.append((p, os.path.getsize(p)))
+            except OSError:
+                pass
+    return out
+
+
+def space(folder, found):
+    """Wofür der Platz in diesem Ordner draufgeht. found: Ergebnis von scan. Rückgabe: dict(parts=[dict(kind, size, n)], total, free, cache, models)
+    kind: done (fertige Filme), used, old, dvd, free wie bei scan, remake (jederzeit neu erzeugbar), rest"""
+    from . import cache as CA, speech as SP
+    folder = os.path.abspath(os.path.expanduser(str(folder or "")))
+    done, kinds = {_norm(e["output"]) for e in ST.history()}, {_norm(x["path"]): x["kind"] for x in found}
+    got, homes = {}, {}
+    for p, size in _bytes(folder):
+        d = os.path.dirname(p)
+        if d not in homes:                      # gehört der Ordner als Ganzes zu etwas?
+            up = [d]
+            while len(up[-1]) > len(folder):
+                up.append(os.path.dirname(up[-1]))
+            homes[d] = "remake" if any(REMAKE.search(x) for x in up) else next((kinds[k] for x in up if (k := _norm(x)) in kinds), None)
+        k = _norm(p)
+        kind = "remake" if homes[d] == "remake" else kinds.get(k) or homes[d] or ("done" if k in done else "rest")
+        x = got.setdefault(kind, dict(kind=kind, size=0, n=0))
+        x["size"] += size
+        x["n"] += 1
+    return dict(parts=[got[k] for k in ("done", "used", "remake", "old", "dvd", "free", "rest") if k in got], total=sum(x["size"] for x in got.values()), free=shutil.disk_usage(folder).free,
+                cache=CA.size(), models=sum(s for _, s in _bytes(SP.models_dir())))
+
+
 def _own_bin(path):
     """Papierkorb des Laufwerks auf dem Mac"""
     home = os.path.expanduser("~/.Trash")

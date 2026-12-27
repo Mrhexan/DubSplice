@@ -63,7 +63,7 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `POST aside` | Offene Kontrolle beiseitelegen, der nächste Auftrag beginnt |
 | `GET peek` | Zehn Sekunden aus einer Datei (`path`, `track`, `t`) |
 | `GET setup`, `POST setup` | Einrichtung lesen und ändern: `lang` (gewünschte Sprache), `out` (fester Zielordner, leer löscht ihn), `auto`, `poster`, `imdb` (Filmdaten), `seen`. Nur Angegebenes ändert sich, geladen wird dabei nichts |
-| `GET history_times` | Zuordnung eines fertigen Films (`id`) ohne Namen, Ordner und Ton |
+| `GET history_times` | Zuordnung eines fertigen Films (`id`) ohne Namen, Ordner und Ton. `whole=1`: das ganze Projekt mit Prüfpunkten und Antworten, ebenso ohne Namen |
 | `POST seen` | Merken, bis wohin ein fertiger Film (`id`) geschaut wurde (`t`, 0 vergisst es) |
 | `POST pins` | Lesezeichen eines fertigen Films setzen: `pins` = `[{t, note}]` |
 | `GET report_look` | Fehlerbericht zusammenstellen und zeigen: `files` mit Name, Größe und Text. Mit `id` und `t` nur eine Stelle |
@@ -96,7 +96,8 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `POST straighten` | Aufnahme mit schwankendem Tempo begradigen (`en_path`, `en_track`, `de_path`, `de_track`). Ergebnis über `GET side`: `text`, `path` (leer, wenn das Tempo gleichmäßig ist) |
 | `POST surround` | 5.1-Spur zu einem fertigen Film (`id`). Ergebnis über `GET side` |
 | `GET sentences?at=&odd=&text=` | Satzliste der offenen Kontrolle |
-| `POST gapsubs` | Untertitel für Stellen im Original (`id`). Ergebnis über `GET side` |
+| `POST gapsubs` | Untertitel für Stellen im Original (`id`). Ergebnis über `GET side`, `look` enthält jede Zeile mit Zeit, Text und Original |
+| `GET gapsubs_look`, `POST gapsubs_save` | Diese Untertitel durchsehen (`id` oder `path`) und verbessert speichern (dazu `out` und `cues` mit `a`, `b`, `text`) |
 | `POST long` | Lange Fassung zu einem fertigen Film (`id`, `sure`: nur bildgenau verortete Szenen, `what`: short oder mend für kurze Fassung und Bild ausbessern). Ergebnis über `GET side` |
 | `POST cuts` | Schnittbericht zu einem fertigen Film (`id`, `texts`) |
 | `POST repair` | Den zuletzt geprüften Film als Auftrag zum Reparieren einreihen |

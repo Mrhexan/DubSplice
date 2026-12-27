@@ -204,6 +204,15 @@ class LangeFassung(Fall):
         with open(r["out"], encoding="utf-8") as f:
             self.assertIn("Übersetzt 9", f.read())
         self.assertIn("3 Untertitel für 1 Stelle", GS.told(r))
+        # Durchsehen und verbessern: Original daneben, leere Zeilen fallen weg, fremde Dateien bleiben unberührt
+        k = r["look"]
+        self.assertEqual((k["track"], [c["was"] for c in k["cues"]], k["cues"][0]["text"]), (1, ["Line 8", "Line 9", "Line 10"], "Übersetzt 8"))
+        k["cues"][0]["text"], k["cues"][1]["text"] = "Besser --> so", " "
+        self.assertEqual(GS.save(k["film"], k["out"], k["cues"]), 2)
+        self.assertEqual([c["text"] for c in GS.look(k["film"])["cues"]], ["Besser  so", "Übersetzt 10"])
+        for out, cues, why in ((self.path("s.srt"), k["cues"], "liegt nicht mehr"), (k["out"], [dict(k["cues"][0], text="")], "Mindestens ein")):
+            with self.assertRaisesRegex(ValueError, why):
+                GS.save(k["film"], out, cues)
         # Dasselbe ohne Projektdatei, für einen von Hand gemachten Dub: Die Stellen werden gemessen
         from dubsplice import control as CT
         fertig = p.replace(".dubsplice.json", ".mkv")

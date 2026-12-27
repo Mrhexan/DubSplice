@@ -4,6 +4,7 @@ Player laden „Film.de.forced.srt“ von selbst dazu. Quelle ist, was schon da 
 Mitschrift. Übersetzt wird auf dem eigenen Rechner oder, wenn ein Schlüssel eingetragen ist, mit DeepL (dann geht nur Text hinaus)."""
 import json
 import os
+import re
 import tempfile
 
 from .cutlist import _wrap
@@ -98,17 +99,53 @@ def _make(film, info, where, lang, ref, orig, deepl_key, say, log):
     cues = O.forced_cues(cues, where, 0.0)
     if not cues:
         raise ValueError("An diesen Stellen wird nicht gesprochen.")
-    service = "nicht nötig"
+    service, before = "nicht nötig", [None] * len(cues)
     if frm != lang:
         say(0.82, "Untertitel werden übersetzt")
         done, service = TR.translate([t.replace("\n", " ") for *_, t in cues], lang, deepl_key, log, lambda t: say(0.85, t), source=frm)
+        before = [t.replace("\n", " ") for *_, t in cues]
         cues = [(a, b, _wrap(t)) for (a, b, _), t in zip(cues, done)]
     out = f"{os.path.splitext(film)[0]}.{lang}.forced.srt"
     O.write_srt([(a + lead, b + lead, t) for a, b, t in cues], out)
     say(1.0, "Fertig")
-    return dict(out=out, lines=len(cues), spans=len(where), secs=sum(b - a for a, b in where), source=source, service=service)
+    return dict(out=out, lines=len(cues), spans=len(where), secs=sum(b - a for a, b in where), source=source, service=service, look=dict(film=film, out=out, track=orig["rel"] if orig else None, cues=[dict(a=a + lead, b=b + lead, text=t, was=w) for (a, b, t), w in zip(cues, before)]))
 
 
 def told(r):
     return (f"{r['lines']} Untertitel für {r['spans']} Stelle{'n' if r['spans'] != 1 else ''} im Original ({ff.fmt_time(r['secs'], ms=False)}). Grundlage: {r['source']}, Übersetzung: {r['service']}. "
             "Die Datei liegt neben dem Film, die meisten Player laden sie von selbst.")
+
+
+def _files(film):
+    """Die Untertitel für Originalstellen, die schon neben dem Film liegen"""
+    base = os.path.splitext(film)[0]
+    try:
+        names = sorted(os.listdir(os.path.dirname(film) or "."))
+    except OSError:
+        return []
+    return [os.path.join(os.path.dirname(film), n) for n in names if n.startswith(os.path.basename(base) + ".") and re.fullmatch(r"\.[a-z]{2,3}\.forced\.srt", n[len(os.path.basename(base)):])]
+
+
+def look(film):
+    """Vorhandene Untertitel zum Durchsehen"""
+    got = _files(film)
+    if not got:
+        raise ValueError("Neben diesem Film liegen noch keine Untertitel für Originalstellen. Bitte zuerst erstellen.")
+    info = ff.probe(film)
+    out, lang = got[0], os.path.basename(got[0]).split(".")[-3]
+    orig = next((a for a in info["audio"][1:] if TR.lang_from_tag(a["lang"]) != lang), None)
+    return dict(film=film, out=out, track=orig["rel"] if orig else None, cues=[dict(a=a, b=b, text=t, was=None) for a, b, t in O.parse_srt(O.read_text_file(out))])
+
+
+def save(film, out, cues):
+    """Verbesserte Sätze zurückschreiben. Leere fallen weg. Geschrieben wird nur in eine Untertitel-Datei, die schon zu diesem Film gehört."""
+    out = next((x for x in _files(film) if os.path.normcase(x) == os.path.normcase(str(out))), None)
+    if out is None:
+        raise ValueError("Die Untertitel-Datei liegt nicht mehr neben dem Film.")
+    rows = [(float(c["a"]), float(c["b"]), re.sub(r"\s*\n\s*", "\n", str(c["text"]).replace("-->", "").strip())) for c in cues]
+    rows = [r for r in rows if r[2] and 0 <= r[0] < r[1] < 1e6]
+    if not rows:
+        raise ValueError("Mindestens ein Untertitel muss bleiben.")
+    O.write_srt(rows, out + ".neu")
+    os.replace(out + ".neu", out)
+    return len(rows)

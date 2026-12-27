@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (308) | 288 | 5 | 15 | – |
+| Teil M, als Nächstes (310) | 291 | 5 | 14 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 20 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 19 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -696,10 +696,10 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Der eigene Dub als Lehrer: zeigen, wo DubSplice regelmäßig anders schneidet als ein Dub von Hand | Nicht implementiert | compare.py | Handgemachte Dubs sind der beste Maßstab. Neu aufgenommen am 27.12.2026 | hoch |
 | Überholte Fassungen desselben Films finden und zum Löschen vorschlagen, mit Größe und was bleibt | Implementiert | cleanup.py outdated, tests/test_aufraeumen.py | Unter „Sammlung“, „Aufräumen“. Nur vorgeschlagen, nie vorgewählt, immer in den Papierkorb | – |
 | Kryptisch benannte Dateien von selbst einordnen: Titel aus dem Vorspann lesen, Ordner je Film anlegen | Nicht implementiert | titles.py, cleanup.py sort_plan | Ganz auf dem eigenen Rechner. Heute braucht das Lesen aus dem Film einen TMDB-Schlüssel. Neu aufgenommen am 27.12.2026 | hoch |
-| Projekt ohne persönliche Angaben speichern: nur Zeiten, keine Ordner und Namen | Nicht implementiert | sharing.py | Damit Tester Projektdateien gefahrlos schicken können. Neu aufgenommen am 27.12.2026 | mittel |
+| Projekt ohne persönliche Angaben speichern: nur Zeiten, keine Ordner und Namen | Implementiert | sharing.py clean, --share-project; Test: tests/test_teilen.py | Beim fertigen Film unter „Export“. Text bleibt nur in Feldern, die das Programm selbst schreibt, Filmnamen und Zitate darin werden ersetzt | – |
 | Namensliste für die Übersetzung: Figuren und Orte heißen im ganzen Film gleich | Nicht implementiert | translate.py | Neu aufgenommen am 27.12.2026 | mittel |
-| Untertitel für Originalstellen vor dem Speichern ansehen und verbessern: Satz, Bild und Original nebeneinander | Nicht implementiert | gapsubs.py | Neu aufgenommen am 27.12.2026 | mittel |
-| Platzübersicht: Was belegen Quellen, fertige Filme und Zwischenstände, was lässt sich neu erzeugen? | Nicht implementiert | cleanup.py | Neu aufgenommen am 27.12.2026 | mittel |
+| Untertitel für Originalstellen vor dem Speichern ansehen und verbessern: Satz, Bild und Original nebeneinander | Implementiert | gapsubs.py look, save; web/app.js gapList; Test: tests/test_langfassung.py | Gespeichert wird sofort neben dem Film, jede Änderung danach auch | – |
+| Platzübersicht: Was belegen Quellen, fertige Filme und Zwischenstände, was lässt sich neu erzeugen? | Implementiert | cleanup.py space; web/app.js roomBox; Test: tests/test_aufraeumen.py | Unter „Sammlung“, „Aufräumen“, und bei `--unneeded`. Was sich neu erzeugen lässt, steht für sich | – |
 | Kurze Aussetzer ohne Echo schließen: Ton ringsum unmerklich dehnen statt Bruchstücke zu wiederholen | Implementiert | losses.py conceal, _joins, tests/test_kleinteile.py | An echter Sprache gemessen: hörbare Echos bei Lücken ab 0,1 s vorher in jedem Versuch, jetzt in keinem | – |
 | Weniger Fragen in der Kontrolle: kurze und unsichere Stellen nur auf Wunsch | Implementiert | webapp.py minor, web/app.js questions | Rückmeldung aus dem Forum vom 27.12.2026 | – |
 | Hörproben der Kontrolle in voller Güte, Stereo mit 48 kHz | Implementiert | clearsound.py | Rückmeldung aus dem Forum vom 27.12.2026. Vorher mono mit 8 kHz | – |
@@ -708,6 +708,8 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Serienfolgen, die sich nur in Intro und Outro unterscheiden, ohne Rückfragen durchlaufen lassen | Nicht implementiert | – | Rückmeldung aus dem Forum vom 27.12.2026. Dafür fehlt noch ein echtes Beispiel | hoch |
 | Verschiedene Bildformate (4:3 und 16:9) von Anfang an nur am gemeinsamen Ausschnitt vergleichen | Teilweise | refine.py _learn_framing | Rückmeldung aus dem Forum vom 27.12.2026. Heute lernt DubSplice den Ausschnitt erst aus schon zugeordneten Bildern | hoch |
 | Zeitleiste: Bilder und Ton beider Fassungen untereinander, Rechtsklick auf ein Stück wählt Synchronton, Original oder Stille | Implementiert | web/app.js timeline reel, offer | Wunsch eines Dubbers vom 27.12.2026, wie im Editor von DubSync | – |
+| Tonspur eines beliebigen Films auffrischen, ganz ohne Dubben: Rauschen, Brummen, Pfeifen, Knackser | Nicht implementiert | restore.py | Wunsch eines Nutzers vom 27.12.2026. Heute geht das nur beim Anpassen | hoch |
+| Dauernden Pfeifton erkennen und schmal herausfiltern | Nicht implementiert | restore.py | Heute mindert ihn nur das Entrauschen. Wunsch eines Nutzers vom 27.12.2026 | mittel |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

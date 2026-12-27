@@ -2040,6 +2040,20 @@ function deed(name, text, acts, below) {
 // Aufgabe im Hintergrund, mit Balken in der Zeile
 const work = (path, data, end = r => r.text) => async (bar, said) => { bar.hidden = false; said.textContent = "Startet …"; return end(await side(path, data, bar, said)); };
 const beside = r => `${r.text} Gespeichert neben dem Film.`;
+// Untertitel für Originalstellen durchsehen: Bild, Original und Übersetzung nebeneinander. Jede Änderung ist sofort gespeichert
+function gapList(r) {
+  const said = h("p", { className: "soft", role: "status" }, "Leere Zeilen fallen weg. Änderungen sind sofort gespeichert."), seen = new IntersectionObserver(all => { for (const e of all.filter(x => x.isIntersecting)) { seen.unobserve(e.target); e.target.fetchIt(); } }, { rootMargin: "200px" });
+  let last = Promise.resolve();          // der Reihe nach, sonst überholt ein älterer Stand den neueren
+  const keep = () => { last = last.then(async () => { said.className = "soft"; try { const n = (await post("gapsubs_save", { path: r.film, out: r.out, cues: r.cues })).lines; said.textContent = n === 1 ? "Gespeichert, 1 Untertitel." : `Gespeichert, ${n} Untertitel.`; } catch (e) { said.className = "error"; said.textContent = e.message; } }); };
+  return h("div", {}, said, h("ol", { className: "fix" }, ...r.cues.map(c => {
+    const img = h("img", { alt: `Bild bei ${clock(c.a)}` });
+    img.fetchIt = () => get("still", { path: r.film, t: ((c.a + c.b) / 2).toFixed(1) }).then(b => { img.src = URL.createObjectURL(b); img.onload = () => URL.revokeObjectURL(img.src); }, () => { img.hidden = true; });
+    seen.observe(img);
+    return h("li", {}, img, h("div", {}, h("small", { className: "soft" }, clock(c.a) + (c.was ? `, im Original: ${c.was}` : "")),
+      h("textarea", { rows: 2, value: c.text, "aria-label": `Untertitel bei ${clock(c.a)}`, onchange: e => { c.text = e.target.value; keep(); } }),
+      r.track === null ? null : h("button", { type: "button", className: "quiet", onclick: attempt(async () => { await play(await get("track_clip", { path: r.film, track: r.track, t: c.a.toFixed(1) })); }) }, "Original anhören")));
+  })));
+}
 // Klappt etwas unter der Zeile auf und zu
 const folds = el => { el.hidden = true; return async () => { el.hidden = !el.hidden; if ("open" in el) el.open = !el.hidden; }; };
 // Eine Gruppe: links Symbol und Thema, rechts ihre Zeilen. Dieselbe Ordnung wie auf der Seite „Einstellungen“
@@ -2051,6 +2065,7 @@ function ico(name) {
 const group = (icon, title, ...rows) => { rows = rows.filter(Boolean); return rows.length ? h("section", { className: "group" }, h("h4", {}, ico(icon), title), h("ul", {}, ...rows)) : null; };
 // Freiwilliges nach Thema. Passt etwas besonders zu diesem Film, steht es zuoberst
 function choices(x, play, gaps) {
+  const gapBox = h("div", {});
   const lab = soundLab(x), plans = planBox(x, play);
   // Synchronton ohne Lücke: erst nachsehen, wie viel Bild es dafür gibt, dann in der Zeile bestätigen. Der Plan wird dabei nur einmal gerechnet
   const keep = h("input", { type: "text", spellcheck: false, placeholder: "0:00-1:52" }), sure = h("div", { className: "row", hidden: true }), write = h("button", { type: "button", className: "primary" }, "So schreiben");
@@ -2081,7 +2096,7 @@ function choices(x, play, gaps) {
       return work("long", { id: x.id, what: "noads", spans: ads.map(a => [a.a, a.b]) }, beside)(bar, said);
     }]]),
       deed("Früheren Schnittplan zurückholen", "Nach jedem neuen Anpassen bleibt der vorige Stand erhalten.", [["Ansehen", folds(plans)]], plans)),
-    group("words", "Untertitel", deed("Untertitel für Szenen im Original", "Erkennt den Dialog dort und übersetzt ihn.", [["Erstellen", work("gapsubs", { id: x.id })]]),
+    group("words", "Untertitel", deed("Untertitel für Szenen im Original", "Erkennt den Dialog dort und übersetzt ihn.", [["Erstellen", work("gapsubs", { id: x.id }, r => { gapBox.replaceChildren(gapList(r.look)); return r.text; })], ["Ansehen und verbessern", async () => { gapBox.replaceChildren(gapList(await get("gapsubs_look", { id: x.id }))); return ""; }]], gapBox),
       deed("Untertitel für Schilder und Briefe", "Liest ab, was nur die Synchronfassung übersetzt im Bild zeigt.", [["Erstellen", work("signs", { id: x.id })]])));
 }
 // Paket zum Weitergeben
@@ -2158,7 +2173,8 @@ $("dr-stop").addEventListener("click", attempt(() => post("side_stop")));
 async function filmSubs(path) {
   pickPlace($("p-forced")); $("fs-error").textContent = $("fs-result").textContent = ""; $("fs-text").textContent = "Startet …";
   $("fs-go").disabled = true; $("fs-busy").hidden = $("fs-stop").hidden = false;
-  try { $("fs-result").textContent = (await side("film_subs", { path }, $("fs-bar"), $("fs-text"))).text; } catch (e) { $("fs-error").textContent = e.message; }
+  $("fs-list").replaceChildren();
+  try { const r = await side("film_subs", { path }, $("fs-bar"), $("fs-text")); $("fs-result").textContent = r.text; $("fs-list").replaceChildren(gapList(r.look)); } catch (e) { $("fs-error").textContent = e.message; }
   $("fs-go").disabled = false; $("fs-busy").hidden = $("fs-stop").hidden = true;
 }
 $("fs-go").addEventListener("click", () => browse("file", "Fertigen Film wählen", conf.last_dir, filmSubs));
@@ -2555,7 +2571,8 @@ async function drawPast() {
           whole && spots.length ? deed("Marker", "Alle offenen Stellen als Marken für Audacity, DaVinci Resolve oder LosslessCut, oder als Tabelle.", [[markerPick({ id: x.id })]]) : null),
         group("share", "Für andere", whole ? deed("Befunde als ZIP", "Zum Zeigen oder Nachfragen: alle Befunde mit kurzen Ausschnitten, ohne den ganzen Film.", [[handoff({ id: x.id }, x.has_project)]]) : null,
           plan ? deed("Vorher und nachher", "Kurzer Clip: dieselbe Stelle erst in der Quelle, dann im fertigen Film.", [["Erstellen", work("demo", { id: x.id })]]) : null,
-          plan ? deed("Zuordnung", "Nur die Zeiten, für andere mit denselben zwei Fassungen. Ohne Namen, Ordner und Ton.", [["Speichern", async () => { saveJson(await get("history_times", { id: x.id }), "DubSplice-Zuordnung.json"); return "Gespeichert. Wer beide Fassungen hat, wählt sie unter „Neuer Film“ und lädt dort diese Datei."; }]]) : null))), "share"],
+          plan ? deed("Zuordnung", "Nur die Zeiten, für andere mit denselben zwei Fassungen. Ohne Namen, Ordner und Ton.", [["Speichern", async () => { saveJson(await get("history_times", { id: x.id }), "DubSplice-Zuordnung.json"); return "Gespeichert. Wer beide Fassungen hat, wählt sie unter „Neuer Film“ und lädt dort diese Datei."; }]]) : null,
+          plan ? deed("Projekt zum Einschicken", "Wenn etwas nicht stimmt: der ganze Schnittplan mit deinen Antworten. Ohne Ordner, Dateinamen, Titel und Sätze aus dem Film.", [["Speichern", async () => { saveJson(await get("history_times", { id: x.id, whole: 1 }), "DubSplice-Projekt-ohne-Namen.json"); return "Gespeichert. Diese Datei kannst du weitergeben."; }]]) : null))), "share"],
       ["Berichte", (x.has_report || whole) && (() => page(
         group("file", "Ansehen", x.has_report ? deed("Bericht", "Alle Befunde, Hörproben und technischen Angaben.", [["Öffnen", go("report")]]) : null,
           plan ? deed("Schnittbericht", "Beide Fassungen im Vergleich: Szene für Szene mit Bild, was fehlt und was zusätzlich ist.", [["Erstellen", work("cuts", { id: x.id, texts: false, english: ENGLISH }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich. Der Bericht ist geöffnet.`)], ["Auch andere Schrift im Bild", work("cuts", { id: x.id, texts: true, english: ENGLISH }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich, ${r.texts} Stellen mit anderer Schrift. Der Bericht ist geöffnet.`)]]) : null),
@@ -3013,9 +3030,18 @@ async function clean(what, extra = {}) {
   catch (e) { $("cl-error").textContent = e.message; return null; }
   finally { $("cl-busy").hidden = $("cl-stop").hidden = true; $("cl-scan").disabled = $("cl-plan").disabled = false; }
 }
+const ROOM = { done: "Fertige Filme", used: "Noch gebraucht", remake: "Tonstudio-Pakete und Hörproben, neu erzeugbar", old: "Überholte Fassungen", dvd: "Ausgelesene DVD-Ordner", free: "Von keinem fertigen Film gebraucht", rest: "Übriges" };
+// Wofür der Platz draufgeht: ein Balken, darunter die Zahlen
+function roomBox(s) {
+  const pct = x => `${(x.size / Math.max(1, s.total) * 100).toFixed(2)}%`;
+  return h("div", { className: "room" }, h("p", {}, h("strong", {}, `${size(s.total)} in diesem Ordner`), h("span", { className: "soft" }, `, auf der Platte sind noch ${size(s.free)} frei`)),
+    h("div", { className: "roombar", "aria-hidden": "true" }, ...s.parts.map(x => h("i", { className: "r-" + x.kind, style: `width:${pct(x)}` }))),
+    h("ul", {}, ...s.parts.map(x => h("li", {}, h("i", { className: "r-" + x.kind, "aria-hidden": "true" }), h("span", {}, ROOM[x.kind]), h("span", { className: "num" }, size(x.size))))),
+    h("p", { className: "soft" }, `Dazu kommen Zwischenstände (${size(s.cache)}) und Sprachmodelle (${size(s.models)}) von DubSplice selbst.`));
+}
 $("cl-scan").addEventListener("click", async () => {
   const box = $("cl-result"); box.replaceChildren(); const r = await clean("scan"); if (!r) return;
-  if (!r.rows.length) { box.replaceChildren(h("p", {}, "Hier liegen keine Quellen.")); return; }
+  if (!r.rows.length) { box.replaceChildren(roomBox(r.space), h("p", {}, "Hier liegen keine Quellen.")); return; }
   const on = new Map(), go = h("button", { type: "button", className: "primary", disabled: true }, "In den Papierkorb"), sum = h("span", { className: "soft", role: "status" });
   const count = () => { const xs = r.rows.filter(x => on.get(x.path)?.checked); go.disabled = !xs.length; sum.textContent = xs.length ? `${xs.length} ausgewählt, ${size(xs.reduce((n, x) => n + x.size, 0))}` : ""; };
   const part = k => { const xs = r.rows.filter(x => x.kind === k); return xs.length ? h("details", { open: k !== "used", className: "clean" }, h("summary", {}, h("strong", {}, `${CLEAN[k][0]} (${xs.length}, ${size(xs.reduce((n, x) => n + x.size, 0))})`), h("span", { className: "soft" }, ` ${CLEAN[k][1]}`)),
@@ -3025,7 +3051,7 @@ $("cl-scan").addEventListener("click", async () => {
     if (!confirm(`${xs.length === 1 ? "Diese Datei" : `Diese ${xs.length} Dateien`} in den Papierkorb legen?\n\n${xs.slice(0, 12).map(x => x.name).join("\n")}${xs.length > 12 ? `\nund ${xs.length - 12} weitere` : ""}`)) return;
     const d = await post("clean_drop", { paths: xs.map(x => x.path) }); box.replaceChildren(h("p", {}, `${d.n === 1 ? "Eine Datei liegt" : `${d.n} Dateien liegen`} im Papierkorb, ${size(d.bytes)}. Der Platz wird frei, wenn du ihn leerst.`), ...d.bad.map(t => h("p", { className: "error" }, t)));
   }));
-  box.replaceChildren(...["old", "dvd", "free", "used"].map(part).filter(Boolean), h("div", { className: "row" }, go, sum));
+  box.replaceChildren(roomBox(r.space), ...["old", "dvd", "free", "used"].map(part).filter(Boolean), h("div", { className: "row" }, go, sum));
 });
 $("cl-plan").addEventListener("click", async () => {
   const box = $("cl-result"); box.replaceChildren(); const r = await clean("plan"); if (!r) return;
