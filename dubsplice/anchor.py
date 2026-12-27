@@ -174,7 +174,7 @@ def suggest(en, de, voices, sound, a, b, d, G_dur, langs=None):
 
 
 def clip(en, sound, segs, a, b, d, side=1.5):
-    """Vorschau (MP4): Bild der Referenz um a..b, darin der Ton der anderen Fassung mit Versatz d, davor und danach die
+    """Vorschau (MP4): Bild der Referenz um a..b, darin der Ton der anderen Fassung mit Versatz d (None: alles wie jetzt), davor und danach die
     jetzige Schnittliste. Der Ton ist zum Ansehen gedacht: mono, 8 kHz."""
     E, G = sound
     SR = TK.SR
@@ -192,7 +192,8 @@ def clip(en, sound, segs, a, b, d, side=1.5):
     for s in segs:
         if s["b"] > t0 and s["a"] < t1 and s["src"] != "sil":
             put(G if s["src"] == "de" else E, max(t0, s["a"]), min(t1, s["b"]), s["d"] if s["src"] == "de" else 0.0)
-    put(G, a, b, d)
+    if d is not None:
+        put(G, a, b, d)
     x = x / max(0.05, float(np.abs(x).max())) * 0.9
     with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
         wav, out = os.path.join(td, "t.wav"), os.path.join(td, "v.mp4")

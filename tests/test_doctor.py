@@ -195,6 +195,70 @@ class UeberMinuten(Fall):
         self.assertTrue(all(min(abs(o), abs(o - 0.15)) < 0.003 for _, _, o, _ in got), got)
         self.assertEqual(DO._over_minutes(D, b[::-1].copy(), 600.0, []), [])
 
+class EigenerDub(Fall):
+    def test_ohne_note(self):
+        """Der eigene Dub wird geprüft wie jeder andere, aber nirgends benotet"""
+        from dubsplice import english as EN
+        r = dict(path=self.path("film.mkv"), name="film.mkv", dub=0, orig=1, dub_name="Deutsch", orig_name="Englisch", dur=60.0, total=47, grade="2 Stellen zum Nachhören", notes=[], scenes=None,
+                 parts=[dict(name=p, points=47, text="Etwas") for p in DO.PARTS], items=[dict(level=2, part="Klang", title="2 Aussetzer, zusammen 3,0 s", cause="", advice="", places=[(1.0, 2.0)])])
+        with mock.patch.object(DO, "_strip", return_value=""):
+            for own in (False, True):
+                r["own"] = own
+                with open(DO.write_report(r), encoding="utf-8") as f:
+                    page = f.read().split("<main>")[1]
+                for text in ("\n".join(DO.lines(r)), "\n".join(EN.lines(r)), page):
+                    self.assertEqual("47" in text, not own, text)
+                    self.assertTrue("Aussetzer" in text or "dropout" in text, text)
+
+
+class Spurnamen(Fall):
+    def test_mehrere_spuren_derselben_sprache(self):
+        spur = lambda *x: dict(audio=[dict(rel=i, lang=l, title=t) for i, (l, t) in enumerate(x)])
+        self.assertEqual([n for _, n in DO._names(spur(("ger", ""), ("eng", "Stereo")))], ["Deutsch", "Englisch"])
+        self.assertEqual([n for _, n in DO._names(spur(("ger", ""), ("jpn", "Mono 1969"), ("jpn", "5.1"), ("eng", ""), ("eng", ""), ("und", "Musik")))],
+                         ["Deutsch", "Japanisch, Mono 1969", "Japanisch, 5.1", "Englisch, Tonspur 4", "Englisch, Tonspur 5", "Musik"])
+
+
+class WeitDaneben(Fall):
+    """Ton, der um viele Sekunden falsch liegt, sah früher aus wie „nicht messbar“: Der Film behielt eine gute Note"""
+    @staticmethod
+    def spuren(n=600):
+        r = np.random.default_rng(5)
+        laut = lambda: np.repeat(np.exp(r.normal(0, 1, n * 4)), 2000).astype(np.float32)
+        x = [(r.standard_normal(n * 8000) * laut()).astype(np.float32) for _ in range(3)]
+        return x[0] + 0.7 * x[1], x[0] + 0.7 * x[2]
+
+    def test_findet_verschobenes_stueck(self):
+        O, D = self.spuren()
+        self.assertEqual(DO._far(D, O, 600.0, []), [])
+        for d in (10.3, -20.6):
+            E, k = D.copy(), int(d * 8000)
+            E[200 * 8000:350 * 8000] = D[200 * 8000 - k:350 * 8000 - k]
+            got = DO._far(E, O, 600.0, [])
+            self.assertEqual(len(got), 1, got)
+            u, w, o = got[0]
+            self.assertAlmostEqual(o, d, delta=0.05)
+            self.assertTrue(180 <= u <= 225 and 330 <= w <= 385, got)
+        self.assertEqual(DO._far(E, O, 600.0, [(0.0, 600.0, 0.0, 99)]), [])           # was fein gemessen ist, wird nicht noch einmal gesucht
+
+    def test_wiederholte_musik_ist_kein_fehler(self):
+        """Eine Schleife passt auch an der falschen Stelle, dann aber ebenso an der richtigen."""
+        O, D = self.spuren()
+        for x in (O, D):
+            x[200 * 8000:350 * 8000] = np.tile(O[:10 * 8000], 15) + 0.2 * x[200 * 8000:350 * 8000]
+        self.assertEqual(DO._far(D, O, 600.0, []), [])
+
+    def test_worte(self):
+        level, cost, title, cause, _ = DO._far_words([(100.0, 160.0, 10.3), (400.0, 430.0, 20.6)], 600.0)
+        self.assertEqual(title, "An 2 Stellen liegt der Ton weit daneben, bis zu 20,6 s")
+        self.assertIn("zu spät", cause)
+        self.assertGreater(cost, 40)
+        self.assertEqual(level, DO.DG.ACT)
+        self.assertEqual(DO._far_words([(100.0, 124.0, 2.0)], 600.0)[:2], (DO.DG.LISTEN, 8))       # kurz: kann an der Synchronmischung liegen
+        from dubsplice import repair as RE
+        self.assertEqual(RE.fixable([dict(title=title, level=2)]), [title])
+
+
 
 if __name__ == "__main__":
     main()

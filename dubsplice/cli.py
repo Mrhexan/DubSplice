@@ -605,6 +605,7 @@ def doctor(argv):
     ap.add_argument("path")
     ap.add_argument("--dub", type=int, help="Nummer der synchronisierten Tonspur, ab 0")
     ap.add_argument("--orig", type=int, help="Nummer der Originalspur, ab 0")
+    ap.add_argument("--own", action="store_true", help="dein eigener Dub: Stellen zeigen, ohne Note")
     ap.add_argument("--english", action="store_true", help="Bericht auf Englisch, zum Beispiel für ein Forum")
     ap.add_argument("--report", action="store_true", help="Bericht (HTML) neben den Film legen")
     ap.add_argument("--markers", choices=("audacity", "edl", "csv", "llc"), help="Befunde als Marker-Datei neben den Film legen")
@@ -624,7 +625,7 @@ def doctor(argv):
     if any(x is not None and not 0 <= x < n for x in (a.dub, a.orig)) or a.dub is not None and a.dub == a.orig:
         ap.exit(2, f"Diese Tonspur gibt es nicht (vorhanden: 0 bis {n - 1}, beide verschieden).\n")
     try:
-        r = DO.check(a.path, a.dub, a.orig, picture=a.picture, source=a.source)
+        r = dict(DO.check(a.path, a.dub, a.orig, picture=a.picture, source=a.source), own=a.own)
         two = DO.check(a.against, picture=a.picture, source=a.source) if a.against else None
     except DO.DoctorError as e:
         ap.exit(2, f"{e}\n")

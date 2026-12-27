@@ -272,6 +272,79 @@ def _over_minutes(D, O, dur, known, win=90.0, hop=30.0):
     return out
 
 
+# Weite Suche: Ton, der um viele Sekunden falsch liegt. Beim feinen Messen fällt er nicht auf, dort sieht er aus wie „nicht messbar“
+FAR, FAR_WIN, FAR_HOP = 30.0, 12.0, 6.0
+
+
+def _bands(x):
+    """Lautstärke-Änderungen in vier Tonlagen, 100 Werte je Sekunde. Geräusche und Musik beider Fassungen stimmen darin überein, Stimmen nicht."""
+    n = SR // 100
+    if len(x) < 4 * n:
+        return np.zeros((0, 4), np.float32)
+    s = np.abs(np.fft.rfft(x[:len(x) // n * n].reshape(-1, n) * np.hanning(n), axis=1)) ** 2
+    y = np.diff(np.log(np.stack([s[:, a:b].sum(1) for a, b in ((1, 4), (4, 9), (9, 18), (18, 38))], 1) + 1e-6), axis=0)
+    return ((y - y.mean(0)) / (y.std(0) + 1e-6)).astype(np.float32)
+
+
+def _far(D, O, dur, known):
+    """Wo liegt der Ton um mehr als 2 bis 30 s falsch? known: sicher gemessene Bereiche, dort wird nicht gesucht. Rückgabe: [(von, bis, Versatz)]
+    Zusammengezählt werden 5 und 12 Fenster (36 und 78 s): Eines allein sagt bei leiser Tonmischung zu wenig. Gezählt wird nur, was mehrmals
+    nacheinander denselben Versatz ergibt, während an der richtigen Stelle nichts übereinstimmt: Ein sich wiederholendes Musikstück passt auch an
+    der falschen Stelle, dann aber ebenso an der richtigen."""
+    eo, ed, n, L = _bands(O), _bands(D), int(FAR_WIN * 100), int(FAR * 100)
+    ts = np.arange(0, max(0.0, dur - FAR_WIN), FAR_HOP)
+    free = np.array([sum(max(0.0, min(w, t + FAR_WIN) - max(u, t)) for u, w, *_ in known) < FAR_WIN / 3 for t in ts], bool)
+
+    def one(t):
+        LS._stop()
+        i = int(t * 100)
+        a = eo[i:i + n]
+        b = np.zeros((2 * L + n, 4), np.float32)                                       # vor dem Anfang und nach dem Ende: Stille
+        part = ed[max(0, i - L):i + L + n]
+        b[max(0, L - i):max(0, L - i) + len(part)] = part
+        N = 1 << int(np.ceil(np.log2(len(b) + n)))
+        c = np.fft.irfft((np.fft.rfft(b, N, axis=0) * np.conj(np.fft.rfft(a, N, axis=0))).sum(1), N)[:2 * L + 1]
+        c = np.convolve((c - c.mean()) / (c.std() + 1e-9), (0.5, 1.0, 0.5), "same")   # 10 ms Unschärfe
+        return np.clip(c / (c.std() + 1e-9), -4, 9).astype(np.float32)                 # ein einzelner Knall überstimmt die anderen Fenster nicht
+    out = []
+    with ThreadPoolExecutor(8) as ex:
+        for u, w in _runs(free, 5):
+            Z = np.stack(list(ex.map(one, ts[u:w])))
+            for join in (5, 12):
+                S = Z[:join].sum(0) if len(Z) >= join else None
+                for k in range(len(Z) - join + 1):
+                    if k:
+                        S = S + Z[k + join - 1] - Z[k - 1]
+                    z = S / np.sqrt(join)
+                    m = int(z.argmax())
+                    o, here = (m - L) / 100, z[L - 60:L + 61].max()
+                    rest = max(z[:max(0, m - 5)].max(initial=0), z[m + 6:].max(initial=0))
+                    if z[m] < 7 or abs(o) <= 2 or here > 0.6 * z[m] or rest > 0.75 * z[m]:
+                        continue
+                    on = np.flatnonzero(Z[k:k + join, max(0, m - 3):m + 4].max(1) >= 3)     # wo im Fenster es tatsächlich passt
+                    on = np.array([x for x in on if x - 1 in on or x + 1 in on])           # ein einzelnes Fenster am Rand ist Zufall
+                    if len(on) < 3:
+                        continue
+                    a, b = float(ts[u + k + on[0]]), float(ts[u + k + on[-1]] + FAR_WIN)
+                    x = next((x for x in out if a <= x["b"] + FAR_HOP and b >= x["a"] - FAR_HOP and abs(o - x["o"][-1]) <= 0.06), None)
+                    if x:
+                        x["a"], x["b"] = min(x["a"], a), max(x["b"], b)
+                        x["o"].append(o)
+                    else:
+                        out.append(dict(a=a, b=b, o=[o]))
+    return [(x["a"], x["b"], float(np.median(x["o"]))) for x in sorted(out, key=lambda x: x["a"]) if len(x["o"]) >= 3]
+
+
+def _far_words(wide, dur):
+    """(Stufe, Punktabzug, Titel, Ursache, Rat) für weit verschobenen Ton. Kurze Stellen können schon in der Synchronmischung so sein"""
+    places, worst = DG._join([(u, w) for u, w, _ in wide], 1.0), max((o for *_, o in wide), key=abs)
+    long = sum(w - u for u, w in places)
+    short = long < 60
+    return (DG.LISTEN if short else DG.ACT, 8 if short else min(90, 25 + 150 * long / max(1.0, dur)), DG._n(len(places), "An einer Stelle", "An {} Stellen") + f" liegt der Ton weit daneben, bis zu {DG._num(abs(worst), 's')}",
+            "Was dort zu hören ist, gehört zu einer anderen Stelle des Films" + (": Es kommt zu spät. " if worst > 0 else ": Es kommt zu früh. ") + ("Bei so kurzen Stellen kann schon die Synchronfassung so gemischt sein." if short else "So etwas entsteht, wenn in einer Quelle ein Stück fehlt oder Bild und Ton der Quelle selbst nicht zusammenpassen."),
+            "Ansehen und auf die Lippen achten." if short else "Die Tonspur mit DubSplice neu anpassen: Sie wird dann abschnittsweise ausgerichtet.")
+
+
 def _from_dub(path, dur):
     """[(von, bis)], wo der Ton laut der Projektdatei neben dem Film aus der anderen Fassung stammt. Leer, wenn es keine passende gibt."""
     from . import refill
@@ -510,11 +583,21 @@ def _judge(side, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX,
         good = _agree(raw)
         good = sorted(good + _over_minutes(D, O, min(sec, len(O) / SR), good))
         n_ok = sum(k for *_, k in good)
-        if n_ok < 12:
+        P(0.74, "Weit verschobener Ton wird gesucht")
+        dur_ = min(sec, len(O) / SR)
+        wide = _far(D, O, dur_, good)
+        seen = sum(w - u for u, w in DG._join([(u, min(w, dur_)) for u, w, *_ in [*good, *wide]], 0.1)) / max(1.0, dur_)
+        if wide:
+            level, *said = _far_words(wide, dur_)
+            add(level, "Synchronität", *said, DG._join([(u, w) for u, w, _ in wide], 1.0))
+        if n_ok < 12 and wide:
+            text["Synchronität"] = f"Messbar waren {100 * seen:.0f} % des Films"
+        elif n_ok < 12:
             pts["Synchronität"] = None
             text["Synchronität"] = "Nicht messbar: zu wenig gemeinsame Geräusche"
         else:
             whole, found, text["Synchronität"] = _placed(good)
+            text["Synchronität"] += f". Messbar waren {100 * seen:.0f} % des Films"
             for x in found:
                 add(x["level"], "Synchronität", x["cost"], x["title"], x["cause"], x["advice"], x["places"])
         if info["audio"][dub]["channels"] == info["audio"][orig]["channels"] == 2 and _swapped(path, dub, orig, sec, whole):
@@ -598,7 +681,7 @@ def _judge(side, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX,
     P(1.0, "Fertig")
     items.sort(key=lambda x: -x["level"])
     r = dict(path=path, dub=dub, orig=orig, name=os.path.basename(path), dub_name=_name(info, dub), orig_name=_name(info, orig) if orig is not None else "", dur=sec, total=total, lufs=q["lufs"], matrix=more,
-             grade=label(items), raw=raw, channels={a["rel"]: a["channels"] for a in info["audio"]}, tracks=[(a["rel"], _name(info, a["rel"])) for a in info["audio"]], parts=[dict(name=p, points=pts[p], text=text.get(p, "")) for p in PARTS], items=items, notes=notes,
+             grade=label(items), raw=raw, channels={a["rel"]: a["channels"] for a in info["audio"]}, tracks=_names(info), parts=[dict(name=p, points=pts[p], text=text.get(p, "")) for p in PARTS], items=items, notes=notes,
              scenes=dict(step=SC.WIN, points=[None if not np.isfinite(x) else int(x) for x in SC.points(sD)],
                          level=[round(float(x), 1) for x in sD["level"]], level_orig=[round(float(x), 1) for x in sO["level"]] if sO is not None else []))
     for x in lines(r):
@@ -719,10 +802,24 @@ def _name(info, rel):
     return TR.lang_name(code) if code else a["title"] or f"Tonspur {rel + 1}"
 
 
+def _names(info):
+    """Alle Tonspuren mit eindeutigem Namen. Gibt es eine Sprache mehrmals, steht dabei, welche es ist: [(Nummer, Name)]"""
+    plain = [_name(info, a["rel"]) for a in info["audio"]]
+    out = []
+    for a, n in zip(info["audio"], plain):
+        if plain.count(n) > 1:
+            title = (a["title"] or "").strip()
+            others = [(b["title"] or "").strip() for b, m in zip(info["audio"], plain) if m == n]
+            n = f"{n}, {title}" if title and title != n and others.count(title) == 1 else f"{n}, Tonspur {a['rel'] + 1}"
+        out.append((a["rel"], n))
+    return out
+
+
 def lines(r):
     """Ergebnis als Text."""
-    out = [f"{r['name']}: {r['total']} von 100, {r['grade']}  (geprüft: {r['dub_name']}" + (f", Original: {r['orig_name']})" if r["orig_name"] else ")")]
-    out += [f"  {p['name']:<16}{'  –' if p['points'] is None else format(p['points'], '3d')}   {p['text']}" for p in r["parts"]]
+    own = r.get("own")                                                      # der eigene Dub: zeigen, was auffällt, ohne ihn zu benoten
+    out = [f"{r['name']}: {'' if own else str(r['total']) + ' von 100, '}{r['grade']}  (geprüft: {r['dub_name']}" + (f", Original: {r['orig_name']})" if r["orig_name"] else ")")]
+    out += [f"  {p['name']:<16}{'' if own else '  –' if p['points'] is None else format(p['points'], '3d')}   {p['text']}" for p in r["parts"]]
     for x in r["items"]:
         out.append(f"  [{DG.NAMES[x['level']]}] {x['title']}" + (f" (bei {DG.where(x['places'])})" if x["places"] else ""))
         if x["cause"]:
@@ -818,6 +915,6 @@ def write_report(r, out=None):
     notes = "".join(f"<p class='soft'>{e(n)}</p>" for n in r["notes"])
     out = out or os.path.splitext(r["path"])[0] + "_Doctor.html"
     with open(out, "w", encoding="utf-8") as f:
-        f.write(PS.page("Dub Doctor: " + title, PS.head(title, lead + f" <span class='soft'>{e(r['grade'][0].upper() + r['grade'][1:])}</span>", year, r["total"] if shown() else None, "von 100") + f"<section style='margin-top:1.5rem'><h2>Befunde</h2>{finds(r['items'])}</section><section><h2>Messwerte</h2>{PS.bars(r['parts'])}<div class='said'>{notes}</div></section>{_strip(r)}",
+        f.write(PS.page("Dub Doctor: " + title, PS.head(title, lead + f" <span class='soft'>{e(r['grade'][0].upper() + r['grade'][1:])}</span>", year, r["total"] if shown() and not r.get("own") else None, "von 100") + f"<section style='margin-top:1.5rem'><h2>Befunde</h2>{finds(r['items'])}</section><section><h2>Messwerte</h2>{PS.bars(r['parts'], not r.get('own'))}<div class='said'>{notes}</div></section>{_strip(r)}",
                         css=".run{display:block;width:100%;height:5rem}.run rect{fill:var(--track)}.run .low{fill:var(--sig)}.said{margin-top:1rem}"))
     return out

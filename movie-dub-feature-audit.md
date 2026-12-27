@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (276) | 267 | 4 | 5 | – |
+| Teil M, als Nächstes (288) | 275 | 4 | 9 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 9 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 13 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -547,7 +547,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Suchliste: welche Tonquelle fehlt noch, mit Titel, Jahr und Laufzeit | Implementiert | advice.py wishlist; cli.py --wishlist; tests/test_aufraeumen.py | Als Tabelle, mit umgerechneter PAL-Laufzeit | mittel |
 | Quellen nennen, die kein fertiger Film mehr braucht, und in den Papierkorb legen | Implementiert | cleanup.py scan, drop, trash; cli.py --unneeded; tests/test_aufraeumen.py | Immer in den Papierkorb, nur Angekreuztes. Was bei einem fertigen Film liegt, bleibt | hoch |
 | Audiokommentar einer anderen Ausgabe mit derselben Zuordnung übernehmen | Implementiert | jobs.py extra_tracks, --extra-tracks | Die andere Ausgabe als Tonquelle wählen, ihre Hauptspur ordnet zu, der Kommentar läuft unter „Weitere Spuren“ mit | – |
-| Hilfesuche in der Oberfläche: Wie mache ich …? | Implementiert | web/app.js HELP, drawHelp, showSpot | Knopf „Hilfe“ oben rechts oder Taste ?. 27 Fragen, sucht auch auf Englisch und führt an die richtige Stelle | – |
+| Hilfesuche in der Oberfläche: Wie mache ich …? | Implementiert | web/app.js HELP, drawHelp, showSpot | Knopf „Hilfe“ oben rechts oder Taste ?. 63 Fragen in neun Themen, sucht auch auf Englisch und führt an die richtige Stelle | – |
 | Untertitel für Hörgeschädigte aus der neuen Spur, mit Hinweisen wie [Musik] | Nicht implementiert | – | Neu aufgenommen am 26.12.2026 | mittel |
 | DubSplice ohne Bildschirm auf Server oder NAS, als Docker-Paket | Implementiert | Dockerfile, docker-compose.yml, .github/workflows/docker.yml; webapp.py net_server (--listen, --name); Test: tests/test_handy.py | Docker baut das Abbild selbst, ein fertiges ist nicht veröffentlicht | – |
 | Eigener Player für den fertigen Film: Sprache per Taste wechseln, ohne dass das Bild springt, Fehler beim Schauen markieren und danach gesammelt nachbessern, mit Hinweisen zu den Tasten | Implementiert | web/app.js clipBox, flagRow; refill.py job; tests/test_nacharbeit.py | Tasten für Stelle, Pause, Original und Schleife. Beim Umschalten bleibt die Stelle. Korrekturen werden vorgemerkt und zusammen eingebaut | hoch |
@@ -676,6 +676,18 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Vom Befund mit einem Klick an die Stelle: Lücke gewählt, Vorschläge für den Synchronton gleich offen | Implementiert | web/app.js fixSpots, spotList | Frage eines Dubbers vom 27.12.2026. Beim fertigen Film und im Dub Doctor, solange Projektdatei und Quellen da sind. An einem Film mit fünf Lücken durchgespielt | – |
 | Neuer Film: Infos und Prüfungen gruppiert, jede Prüfung mit Zweck, Knopf und Ergebnis in ihrer Zeile | Implementiert | web/index.html .insight, web/app.js check | Wunsch vom 27.12.2026 | – |
 | Sauberer Titel und Jahr aus Dateiname, Ordner und Titel in der Datei, auch ohne IMDb-Nummer | Implementiert | titles.py tries, tidy, clean; Test: tests/test_namen.py | Vorschlag vom 27.12.2026. An 312 Filmen nur mit den Listen auf dem Rechner verglichen: 171 statt 134 erkannt, keiner verloren | – |
+| Dub Doctor findet Ton, der um viele Sekunden falsch liegt, und nennt, wie viel er messen konnte | Implementiert | doctor.py _far, _far_words, tests/test_doctor.py WeitDaneben | Sucht bis 30 s in beide Richtungen, wo nichts gemessen wurde. 123 von 145 absichtlich verschobenen Stücken in 26 Filmen gefunden, eine kurze Stelle gemeldet, die eine zweite Messung bestätigt. Nicht jedes falsche Stück wird gefunden, deshalb steht der messbare Anteil dabei | – |
+| Bessere Tonspur derselben Datei von selbst vorschlagen | Nicht implementiert | – | Eine DVD hatte neben blechernem 5.1 eine gute Stereospur | hoch |
+| Untertitel einer DVD finden, die in ihrem Verzeichnis fehlen | Nicht implementiert | – | Im Datenstrom nachsehen statt nur in der IFO | hoch |
+| Fertige Filme nach einer Verbesserung nachprüfen und lohnende neue Läufe nennen | Nicht implementiert | – | Nur vorschlagen, nie von selbst ersetzen | mittel |
+| Alle Lücken in einem Durchgang schließen: anhören, übernehmen, weiter | Implementiert | web/app.js startGaps, nextGap, spotList | Im freien Editor, Reiter Lücken. Maus oder Tastatur. Lücken über einer Minute in Teilen | – |
+| Vorher und nachher beim Korrigieren einer Stelle direkt nacheinander hören | Implementiert | web/app.js fillAnchor, anchor.py clip | Mit Bild, einzeln oder direkt nacheinander | – |
+| Nach Korrekturen nur die geänderten Stellen neu schreiben | Nicht implementiert | – | – | mittel |
+| Titel, Jahr und IMDb-Nummer aus .nfo-Dateien lesen | Implementiert | nfo.py, titles.py _noted, tests/test_namen.py | Nur wenn die Datei sicher zu diesem Film gehört und die Laufzeit nicht dagegen spricht | – |
+| Ganze Ordner nach dem erkannten Film umbenennen, mit Vorschau und Rückgängig | Implementiert | tidyname.py scan, rename_all, undo_all, webapp.py rename_plan | War schon vollständig vorhanden, beim Aufnehmen der Idee übersehen | – |
+| Spurauswahl im Dub Doctor bei vielen Tonspuren im Rahmen, gleiche Sprachen unterscheidbar | Implementiert | web/app.js clipBox, doctor.py _names | Meldung eines Benutzers vom 27.12.2026 mit sieben Spuren | – |
+| Eigenen Dub im Dub Doctor prüfen, ohne ihn zu benoten | Implementiert | web/index.html dr-own, doctor.py lines, cli.py --own | Wunsch eines Benutzers vom 27.12.2026. Der Dub und der Originalton müssen in derselben Datei liegen | – |
+| Sammlung und Prüfen nach Bereichen gegliedert, gleicher Aufbau wie die Einstellungen | Implementiert | web/index.html .place, web/app.js pickPlace, ADVICE | Wunsch vom 27.12.2026. Acht Auswertungen stehen einzeln da statt in einer Auswahlliste. Zwei Knöpfe ohne Funktion wieder angeschlossen, ein Test wacht darüber | – |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

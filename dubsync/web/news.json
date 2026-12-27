@@ -1,5 +1,50 @@
 [
  {
+  "time": 1798385219,
+  "de": [
+   "Eigener Dub: Mit einem Haken prüft der Dub Doctor deinen Dub wie jeden anderen, zeigt aber nur die Stellen und vergibt keine Note.",
+   "Filme werden auch an der .nfo-Datei daneben erkannt, wie sie Kodi und Jellyfin anlegen.",
+   "Hilfe: „Wie mache ich …?“ ist nach Themen geordnet.",
+   "Hilfe: 23 neue Fragen, zum Beispiel zu eigenen Untertiteln, 5.1 und dem Weitergeben.",
+   "Sammlung und Prüfen neu geordnet: links die Bereiche, rechts nur, was du gerade brauchst.",
+   "Sammlung: „Auffrischen, nur Neues zeigen“ und das Einlesen der IMDb-Listen funktionieren wieder."
+  ],
+  "en": [
+   "Your own dub: tick a box and the Dub Doctor checks it like any other, but only shows the places and gives no grade.",
+   "Films are also recognised from the .nfo file next to them, as created by Kodi and Jellyfin.",
+   "Help: “How do I …?” is sorted by topic.",
+   "Help: 23 new questions, for example about your own subtitles, 5.1 and passing things on.",
+   "Collection and Check rearranged: areas on the left, only what you need on the right.",
+   "Collection: “Refresh, show only what is new” and reading the IMDb lists work again."
+  ],
+  "in": [
+   "sound",
+   "collection",
+   "look",
+   "look",
+   "look",
+   "collection"
+  ]
+ },
+ {
+  "time": 1798384464,
+  "de": [
+   "Dub Doctor: findet jetzt auch Ton, der um viele Sekunden falsch liegt, und sagt, wie viel vom Film messbar war.",
+   "Alle Lücken in einem Durchgang: Vorschlag ansehen, übernehmen, weiter. Vorher und nachher hörst du direkt nacheinander, auch mit der Tastatur.",
+   "Viele Tonspuren: Die Spurauswahl bleibt im Rahmen, und gleiche Sprachen lassen sich unterscheiden."
+  ],
+  "en": [
+   "Dub Doctor: now also finds audio that is out of sync by many seconds, and says how much of the film could be measured.",
+   "All gaps in one go: watch a suggestion, accept it, move on. Hear before and after in turn, also from the keyboard.",
+   "Many audio tracks: the track selection stays inside its frame, and tracks in the same language can be told apart."
+  ],
+  "in": [
+   "sound",
+   "cut",
+   "look"
+  ]
+ },
+ {
   "time": 1798382693,
   "de": [
    "Stellen direkt korrigieren: Ein Klick beim Befund öffnet den Schnittplan genau dort, mit Vorschlägen für den Synchronton. Ohne neue Analyse, auch aus dem Dub Doctor.",

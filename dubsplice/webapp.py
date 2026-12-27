@@ -1022,17 +1022,17 @@ class Queue:
             return dict(text=WP.told(r), path=r["out"], line=r["line"], dur=r["dur"])
         self._side_start("Tempo begradigen", run)
 
-    def doctor_start(self, path, picture=False, source=None):
+    def doctor_start(self, path, picture=False, source=None, own=False):
         p, src = inspect(path)["path"], inspect(source)["path"] if source else None
 
         def run(P):
             g = getattr(self, "graded", None)
             known = g["full"] if g and not picture and not src and os.path.normcase(g["path"]) == os.path.normcase(p) and g["stamp"] == _stamp(p) else None
-            r = self.checked = known or DO.check(p, progress=P, log=self.say, picture=picture, source=src)
+            r = self.checked = dict(known or DO.check(p, progress=P, log=self.say, picture=picture, source=src), own=own)
             r["changes"] = IS.changes(p, r["items"], r["total"])
             r = dict(DO.without(r, _wrong(p, r["items"])), changes=r["changes"])
             plan = RF.project_of(p)              # gibt es den Schnittplan noch? Dann führt jeder Befund in den Editor
-            return dict({k: r[k] for k in ("path", "changes", "name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes", "tracks", "dub")}, project=plan[0] if plan else None, start=float(plan[1]) if plan else 0.0, can_repair=bool(r["orig"] is not None and RP.fixable(r["items"])), can_fill=bool(r["orig"] is not None and RF.project_of(p)),
+            return dict({k: r[k] for k in ("path", "changes", "name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes", "tracks", "dub", "own")}, project=plan[0] if plan else None, start=float(plan[1]) if plan else 0.0, can_repair=bool(r["orig"] is not None and RP.fixable(r["items"])), can_fill=bool(r["orig"] is not None and RF.project_of(p)),
                         items=[dict(level=DG.NAMES[x["level"]], title=x["title"], cause=x["cause"], advice=x["advice"], places=x["places"], **{k: x[k] for k in ("id", "state", "note")}) for x in IS.annotate(p, r["items"])])
         self._side_start("Dub Doctor", run)
 
@@ -2188,7 +2188,7 @@ class Queue:
     def anchor_clip(self, q):
         with self.review_lock:
             d, hold, a, b = self._anchor_data(q)
-            x = self._anchor_offset(d, a, b, q.get("d"))
+            x = None if q.get("d") is None else self._anchor_offset(d, a, b, q["d"])            # ohne Versatz: wie es jetzt ist
             en, segs = d["_src"][0], [dict(s) for s in d["segs"]]
         return AN.clip(en, hold.sound, segs, a, b, x)
 
@@ -3684,7 +3684,7 @@ ROUTES = {
     ("POST", "dvd"): lambda s, q: s.queue.dvd_start(q.get("path"), q.get("title")),
     ("POST", "compare"): lambda s, q: s.queue.compare_start(q.get("a"), q.get("b"), bool(q.get("own"))),
     ("GET", "compare_clip"): lambda s, q: (s.queue.compare_clip(q), "video/mp4"),
-    ("POST", "doctor"): lambda s, q: s.queue.doctor_start(q.get("path"), bool(q.get("picture")), q.get("source")),
+    ("POST", "doctor"): lambda s, q: s.queue.doctor_start(q.get("path"), bool(q.get("picture")), q.get("source"), bool(q.get("own"))),
     ("GET", "doctor_clip"): lambda s, q: (s.queue.doctor_clip(q), "video/mp4"),
     ("POST", "doctor_report"): lambda s, q: s.queue.doctor_report(bool(q.get("english"))),
     ("POST", "rate"): lambda s, q: s.queue.rate_start(q.get("paths")),

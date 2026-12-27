@@ -209,5 +209,19 @@ class Englisch(Fall):
         self.assertEqual(dict(zip(want, json.loads(r.stdout))), want)
 
 
+class Knoepfe(unittest.TestCase):
+    def test_kein_knopf_ohne_wirkung(self):
+        """Beim Umbau gingen zwei Knöpfe verloren: Sie standen da, aber ein Klick tat nichts"""
+        import re
+        web = os.path.join(os.path.dirname(WA.__file__), "web")
+        with open(os.path.join(web, "index.html"), encoding="utf-8") as f:
+            ids = re.findall(r'<button[^>]*\bid="([^"]+)"', f.read())
+        with open(os.path.join(web, "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        many = r"(mode|ui|tab|view|save|test|drop|nt|sv|wh|hear|simple-tv)-\w+|past-(list|wall)|vs-[ab]|wz-(de|en)|start|update|selftest|bugreport"      # in Schleifen oder als Absenden verbunden
+        self.assertGreater(len(ids), 100)
+        self.assertEqual([i for i in ids if f'$("{i}").addEventListener' not in js and f'$("{i}").onclick' not in js and not re.fullmatch(many, i)], [])
+
+
 if __name__ == "__main__":
     main()

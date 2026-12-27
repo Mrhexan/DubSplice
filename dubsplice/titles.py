@@ -7,7 +7,7 @@ import unicodedata
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from . import branding as B, ff, imdb as IM, namesearch as N, output as O
+from . import branding as B, ff, imdb as IM, namesearch as N, nfo as NF, output as O
 
 LOCK = threading.Lock()
 STYLES = {"plain": "Titel (Jahr)", "release": "Titel.Jahr.Kennzeichen"}
@@ -124,6 +124,8 @@ def tries(ref, adj="", files=True):
         out += [(t, y), (tidy(t), y), (tidy(LEAD.sub("", t).strip()), y)]
     # Zwei Titel in einem Namen, „A AKA B“ oder „Reihe 3 - Titel“: jeder für sich, aber erst zuletzt
     out += [(x, y) for t, y in list(out) if t for x in re.split(r"(?i)\s+a\.?\s?k\.?\s?a\.?\s+|\s+[-–]\s+", tidy(t)) if len(x) > 5 and x != t]
+    if files:
+        out = [(x["title"], x["year"] or year) for x in map(NF.of, filter(None, (ref, adj))) if x["title"]] + out
     seen = {}
     for t, y in out:
         if t and len(t) > 1 and IM.norm(t):
@@ -139,11 +141,27 @@ def clean(ref, adj=""):
     return next((x for x in got if x[1]), got[0] if got else ("", None))
 
 
+def _noted(path, secs):
+    """Der Film laut der .nfo-Datei daneben, wenn darin eine IMDb-Nummer steht. Passt die Laufzeit gar nicht, gehört sie zu einem anderen Film"""
+    x = NF.of(path)
+    if not x["id"]:
+        return None
+    r = IM.by_id(x["id"])
+    if r:
+        c = _local([r])[0]
+        mins = c.extra.get("mins")
+        return None if secs and mins and not 0.6 < secs / 60 / mins < 1.5 else c
+    return N.Candidate("NFO-Datei", x["title"], x["year"], "movie", x["id"], {"IMDB": x["id"]}, f"https://www.imdb.com/title/{x['id']}/", {}) if x["title"] else None
+
+
 def best(ref, adj="", secs=None, key="", online=True):
-    """Der Film zu diesen Dateinamen, wenn genau einer sicher passt, sonst None. Zuerst die IMDb-Listen auf dem Rechner, dann das Internet."""
+    """Der Film zu diesen Dateinamen, wenn genau einer sicher passt, sonst None. Zuerst die .nfo daneben, dann die IMDb-Listen auf dem Rechner, dann das Internet."""
     p = guess(ref, adj)
     if p["code"]:                               # Serien brauchen die Folge dazu
         return None
+    said = {c.ids["IMDB"]: c for c in (_noted(x, secs) for x in (ref, adj)) if c}
+    if len(said) == 1:
+        return next(iter(said.values()))
     text, plain = p["title"], bool(p["title"]) and not N.code_name(p["title"])
     here = offline(ref, adj, secs)
     good = [c for c in here if not plain and c.extra["mins"] and secs or plain and _fits(c, text, p["year"], secs)]

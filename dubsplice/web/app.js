@@ -1257,7 +1257,7 @@ const parseClock = s => s.trim().replace(",", ".").split(":").reduce((n, x) => n
 const WHY = { now: "Wie jetzt", speech: "Gleicher Sprechrhythmus", picture: "Gleiches Bild", meaning: "Gleiche Bedeutung", own: "Eigene Einstellung" };
 async function openAnchor(p, t, end) {
   anc = { ...end ? { a: t, b: end } : await get("anchor_at", { t }), items: null, sel: 0 };
-  if (rv) { rv.own = true; rv.tool = "lines"; }
+  if (rv) { rv.own = true; rv.tool = rv.run ? "spots" : "lines"; }
   drawAttention(p, true);
   $("anchor")?.scrollIntoView({ block: "start" });
   await findAnchor(p);
@@ -1292,16 +1292,21 @@ function fillAnchor(p) {
     if (Number.isNaN(t)) throw new Error("Zeit bitte wie 0:19:33,5 angeben.");
     anc[k] = t; await findAnchor(p); }) }));
   const cur = anc.items?.[anc.sel], base = anc.items?.[0].d;
-  const video = h("video", { controls: true, playsInline: true });
-  const show = attempt(async () => {
-    const no = ++ancNo;
-    note.textContent = "Vorschau wird gerechnet …";
-    const b = await get("anchor_clip", { a: anc.a, b: anc.b, d: cur.d });
+  const video = h("video", { controls: true, playsInline: true }), run = running();
+  // Vorher: der jetzige Schnittplan. Nachher: mit dem gewählten Vorschlag. Beides läuft direkt nacheinander, damit man den Unterschied hört
+  const clips = anc.clips ??= new Map(), clip = d => { const k = `${anc.a} ${anc.b} ${d}`; if (!clips.has(k)) { const c = get("anchor_clip", { a: anc.a, b: anc.b, ...d === null ? {} : { d } }); clips.set(k, c); c.catch(() => clips.delete(k)); } return clips.get(k); };
+  const heard = [["old", "Vorher (V)"], ["new", "Nachher (N)"], ["both", "Beides nacheinander (B)"]].map(([k, t]) => h("button", { type: "button", "aria-pressed": "false", onclick: () => show(k) }, t));
+  const show = attempt(async (how = "new") => {
+    const no = ++ancNo, first = how !== "new";
+    heard.forEach((b, i) => b.setAttribute("aria-pressed", String(["old", "new", "both"][i] === how)));
+    note.textContent = "Vorschau wird gerechnet …"; video.pause();
+    let b, after;
+    try { [b, after] = await Promise.all([clip(first ? null : cur.d), how === "both" ? clip(cur.d) : null]); } catch (e) { if (no === ancNo) note.textContent = e.message; return; }
     if (no !== ancNo) return;
-    URL.revokeObjectURL(ancUrl); video.src = ancUrl = URL.createObjectURL(b);
-    note.textContent = "";
+    const start = (x, text) => { URL.revokeObjectURL(ancUrl); video.src = ancUrl = URL.createObjectURL(x); note.textContent = text; return video.play().catch(() => {}); };
     if (player) player.pause();
-    await video.play().catch(() => {});
+    video.onended = after ? () => { video.onended = null; if (no === ancNo) start(after, "Nachher"); } : null;
+    await start(b, first ? "Vorher" : "Nachher");
   });
   const pickIt = i => { anc.sel = i; fillAnchor(p); };
   const nudge = x => { const d = cur.d + x, own = { d, why: "own", score: null };
@@ -1309,20 +1314,49 @@ function fillAnchor(p) {
     fillAnchor(p); };
   const far = d => { const x = d - base; return Math.abs(x) < .005 ? "" : `${Math.abs(x).toFixed(2).replace(".", ",")} s ${x > 0 ? "weiter hinten" : "weiter vorn"} in der anderen Fassung`; };
   const note = h("p", { className: "soft", role: "status" });
-  box.replaceChildren(h("div", { className: "row" }, edge("a", "Von"), edge("b", "bis"), sound("Jetzigen Ton anhören", (anc.a + anc.b) / 2)),
+  const take = attempt(async () => {
+    const { a, b } = anc, q = rv?.asked;
+    p.view = await post("anchor_set", { a, b, d: cur.d, around }); anc = null; ancNo++; if (rv?.found || run) rv.tool = "spots";
+    if (run) return nextGap(p, 1);
+    if (q && q.t >= a - 2 && q.t <= b + 2) { rv.asked = null; decide(p, q, "anchor", { a, b }); } else drawAttention(p, true); });
+  anc.keys = !cur ? { escape: () => endGaps(p), w: () => nextGap(p, 1, true) } : { v: () => show("old"), n: () => show("new"), b: () => show("both"), enter: take, w: () => nextGap(p, 1, true), z: () => nextGap(p, -1), escape: () => endGaps(p), ...Object.fromEntries(anc.items.slice(0, 9).map((x, i) => [i + 1, () => pickIt(i)])) };
+  box.replaceChildren(run ? h("div", { className: "row" }, h("strong", {}, `Lücke ${rv.run.at + 1} von ${rv.spots.length}`), h("span", { className: "soft" }, "Tasten: 1 bis 9 wählt einen Vorschlag, Eingabe übernimmt ihn, W geht weiter"), !cur ? h("button", { type: "button", className: "quiet", onclick: () => endGaps(p) }, "Beenden (Esc)") : "") : "",
+    h("div", { className: "row" }, edge("a", "Von"), edge("b", "bis")),
     !anc.items ? h("p", { className: "soft", role: "status" }, "Passende Stellen werden gesucht …") : h("div", { className: "anchor-grid" },
       h("div", { className: "field" }, h("ul", { className: "picks" }, ...anc.items.map((x, i) => h("li", {}, h("label", {}, h("input", { type: "radio", name: "anc", checked: i === anc.sel, onchange: () => pickIt(i) }),
         h("span", {}, h("strong", {}, i === 0 && anc.nowSrc === "en" ? `${p.view.adj_name} mit dem Versatz daneben` : WHY[x.why]), h("span", { className: "soft" }, " " + far(x.d))))))),
         anc.items.length === 1 ? h("p", { className: "soft" }, "Keine Vorschläge gefunden. Verschiebe den Ton mit den Knöpfen.") : null,
         h("div", { className: "row" }, ...[[-1, "1 s"], [-.1, "0,1 s"], [-.04, "1 Bild"]].map(([x, t]) => h("button", { type: "button", onclick: () => nudge(-x) }, `Ton ${t} früher`)),
           ...[[.04, "1 Bild"], [.1, "0,1 s"], [1, "1 s"]].map(([x, t]) => h("button", { type: "button", onclick: () => nudge(-x) }, `Ton ${t} später`)))),
-      h("div", { className: "field" }, video, note, h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: attempt(async () => {
-        const { a, b } = anc, q = rv?.asked;
-        p.view = await post("anchor_set", { a, b, d: cur.d, around }); anc = null; if (rv?.spots) rv.tool = "spots";
-        if (q && q.t >= a - 2 && q.t <= b + 2) { rv.asked = null; decide(p, q, "anchor", { a, b }); } else drawAttention(p, true); }) }, "Diese Stelle nehmen"), takeAlong(),
-        h("button", { type: "button", className: "quiet", onclick: () => { anc = null; ancNo++; fillAnchor(p); } }, "Schließen")))));
+      h("div", { className: "field" }, video, h("div", { className: "row" }, h("span", { className: "seg", role: "group", "aria-label": "Anhören" }, ...heard), note), h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: take }, "Diese Stelle nehmen"),
+        ...run ? [h("button", { type: "button", onclick: () => nextGap(p, 1, true) }, "Weiter ohne Änderung (W)"), rv.run.at ? h("button", { type: "button", onclick: () => nextGap(p, -1) }, "Zurück (Z)") : null].filter(Boolean) : [takeAlong()],
+        h("button", { type: "button", className: "quiet", onclick: () => run ? endGaps(p) : (anc = null, ancNo++, fillAnchor(p)) }, run ? "Beenden (Esc)" : "Schließen")))));
   if (cur) show();
 }
+// Alle Lücken in einem Durchgang: Nach jeder Entscheidung öffnet sich die nächste, ihre Vorschläge laufen gleich los
+const running = () => !!(rv?.run && anc);
+const closed = (v, [a, b]) => v.anchors.some(k => k.a < b && k.b > a);
+// Für die Suche reicht höchstens eine Minute, längere Lücken kommen in Teilen dran
+const inParts = list => list.flatMap(([a, b]) => { const n = Math.ceil((b - a) / 60), w = (b - a) / n; return Array.from({ length: n }, (_, i) => [a + i * w, a + (i + 1) * w]); });
+const joined = list => list.reduce((l, [a, b]) => { const n = l.at(-1); if (n && a - n[1] < .5) n[1] = b; else l.push([a, b]); return l; }, []);
+const gapsOf = v => inParts(joined(v.segs.filter(s => s.src !== "de" && s.src !== "alt" && s.b - s.a >= 1.5 && !(v.songs || []).some(([a, b]) => a < s.b - .5 && b > s.a + .5)).map(s => [s.a, s.b])));
+function zoomTo(v, [a, b]) { const half = Math.max(12, (b - a) * .8); tl = { ...tl, a: Math.max(0, a - half), b: Math.min(v.dur, b + half), sel: [a, Math.min(b, v.dur)], at: a, open: true }; }
+const startGaps = p => { rv.run = { at: -1, skip: new Set() }; const n = rv.spots.findIndex(x => !closed(p.view, x)); rv.run.at = Math.max(0, n); return openGap(p); };
+const openGap = attempt(p => { const x = rv.spots[rv.run.at]; zoomTo(p.view, x); return openAnchor(p, ...x); });
+function nextGap(p, by, skip) {
+  if (skip) rv.run.skip.add(rv.run.at);
+  let n = rv.run.at + by;
+  while (by > 0 && n < rv.spots.length && closed(p.view, rv.spots[n])) n++;
+  if (n < 0) return;
+  if (n >= rv.spots.length) return endGaps(p);
+  rv.run.at = n; openGap(p);
+}
+function endGaps(p) { rv.run = null; anc = null; ancNo++; rv.tool = "spots"; if (player) player.pause(); drawAttention(p, true); }
+document.addEventListener("keydown", e => {
+  if (!running() || e.ctrlKey || e.metaKey || e.altKey || e.target.matches("input[type=text], textarea, select") || e.key === "Enter" && e.target.matches("button, a, summary")) return;
+  const f = anc.keys?.[e.key.toLowerCase()];
+  if (f) { e.preventDefault(); e.stopPropagation(); f(); }
+}, true);
 // Eine Frage nach der anderen: ansehen, anhören, antworten. Alles andere steht zugeklappt darunter
 let rv = null;
 function questions(p) {
@@ -1497,11 +1531,12 @@ function drawReview(p) {
     rv.closed = all.length > 0 && n < 0; rv.at = Math.max(0, n);
     if (fixAt && p.view.can_lane) {
       const [a, b] = fixAt[0], half = Math.max(12, (b - a) * .8);
-      localStorage.setItem("review", "free"); rv.spots = fixAt; rv.tool = "spots"; fixAt = null;
+      localStorage.setItem("review", "free"); rv.spots = inParts(fixAt); rv.found = true; rv.tool = "spots"; fixAt = null;
       tl = { a: Math.max(0, a - half), b: Math.min(p.view.dur, b + half), sel: [a, Math.min(b, p.view.dur)], at: a, open: true };
       if (p.view.can_anchor) setTimeout(attempt(() => openAnchor(p, a, Math.min(b, a + 60))), 400);
     }
   }
+  rv.spots ??= p.view.can_anchor ? gapsOf(p.view) : [];
   const v = p.view, all = questions(p), left = all.filter(q => !decision(p, q)).length;
   if (left && rv.closed) { rv.closed = false; rv.at = all.findIndex(q => !decision(p, q)); }        // eine Antwort wurde zurückgenommen
   const send = (path, data) => attempt(async () => { banner(""); if (player) player.pause(); await post(path, data); await poll(); });
@@ -1509,7 +1544,7 @@ function drawReview(p) {
   const answered = () => [...rv.said].filter(([k]) => { const q = all.find(x => x.key === k); return q && decision(p, q); }), later = [...document.querySelectorAll("#jobs li")].some(e => /^(Wartet|Waiting)/.test(e.querySelector("p:nth-of-type(2)")?.textContent || ""));
   // Zwei Wege: geführt von Stelle zu Stelle, oder frei auf der Zeitleiste. Der gewählte Weg gilt auch beim nächsten Film
   const free = !conf.phone && localStorage.getItem("review") === "free" && !!v.can_lane && !rv.asked;
-  const pickWay = k => () => { localStorage.setItem("review", k); rv.asked = null; if (player) player.pause(); drawAttention(p, true); };
+  const pickWay = k => () => { localStorage.setItem("review", k); rv.asked = rv.run = null; if (player) player.pause(); drawAttention(p, true); };
   const ways = v.can_lane && !conf.phone ? h("div", { className: "ways" }, h("span", { className: "seg", role: "group", "aria-label": "Arbeitsweise" }, ...[["guided", "Schritt für Schritt"], ["free", "Freier Editor"]].map(([k, t]) => h("button", { type: "button", "aria-pressed": String(free === (k === "free")), onclick: pickWay(k) }, t))),
     h("span", { className: "soft" }, free ? "Alles auf einer Zeitleiste: hineinzoomen, Bereiche ziehen, verschieben, Originalton wählen." : "DubSplice zeigt dir nacheinander die Stellen, die unsicher sind."), h("button", { type: "button", className: "quiet", onclick: phone }, "Am Handy weitermachen")) : null;
   if (free) tl && (tl.open = true);
@@ -1517,7 +1552,7 @@ function drawReview(p) {
     h("p", { className: "soft" }, "Zeitleiste, einzelne Sätze, Schnitte und Lautstärke. Für die meisten Filme brauchst du das nicht."));
   if (!free) own.addEventListener("toggle", () => { rv.own = own.open; });
   if (v.can_lane) { const lane = timeline(p); if (free) lane.open = true; own.append(lane); }
-  const tools = [["spots", "Zu korrigieren", "flag", free && !!rv.spots, () => [spotList(p)], rv.spots?.filter(([a, b]) => !v.anchors.some(k => k.a < b && k.b > a)).length],
+  const tools = [["spots", rv.found ? "Zu korrigieren" : "Lücken", "flag", free && rv.spots.length > 0, () => [spotList(p)], rv.spots.filter(x => !closed(v, x)).length],
     ["open", "Offene Stellen", "tasks", all.length > 0, () => [openList(p, all, marks)], left],
     ["lines", "Sätze", "words", v.can_anchor || v.anchors.length > 0, () => { if (free && sl) sl.open = true; else if (free) sl = { open: true, at: 0, odd: false, text: false, data: null }; return [v.can_anchor || v.anchors.length ? anchorBox(p) : null, v.can_anchor ? sentences(p) : null]; }],
     ["cuts", "Übergänge", "cut", v.cuts.length > 0, () => [cutTour(p), drawCuts(p)]],
@@ -1525,9 +1560,9 @@ function drawReview(p) {
   if (!free) for (const t of tools.filter(t => !["open", "spots"].includes(t[0]))) own.append(...t[4]().filter(Boolean).reverse().sort((a, b) => (b.className === "spot" && b.tagName === "DETAILS") - (a.className === "spot" && a.tagName === "DETAILS")));
   else if (tools.length) {
     const area = h("div", { className: "tool" }), tabs = tools.map(([k, name, sign, , , n]) => h("button", { type: "button", onclick: () => open(k) }, ico(sign), h("span", {}, name), n ? h("span", { className: "count" }, String(n)) : null));
-    const open = k => { const t = tools.find(t => t[0] === k) || tools[0]; rv.tool = t[0]; tabs.forEach((b, i) => b.setAttribute("aria-expanded", String(tools[i] === t))); area.replaceChildren(...t[4]().filter(Boolean)); if (t[0] === "lines" && anc) fillAnchor(p); };
+    const open = k => { const t = tools.find(t => t[0] === k) || tools[0]; rv.tool = t[0]; tabs.forEach((b, i) => b.setAttribute("aria-expanded", String(tools[i] === t))); area.replaceChildren(...t[4]().filter(Boolean)); if (anc) fillAnchor(p); };
     own.append(h("div", { className: "tabs", role: "group", "aria-label": "Werkzeuge" }, ...tabs), area);
-    open(anc ? "lines" : rv.tool || (left ? "open" : tools[0][0]));
+    open(anc && !rv.run ? "lines" : rv.tool || (left ? "open" : tools[0][0]));
   }
   return h("div", { className: "panel" }, h("p", { className: "soft" }, p.name),
     h("h2", {}, !all.length ? "Alles eindeutig, bereit zum Schreiben" : left ? `Noch ${left === 1 ? "eine Stelle" : left + " Stellen"} zum Anhören` : "Alles angehört, bereit zum Schreiben"),
@@ -1546,11 +1581,15 @@ function drawReview(p) {
 }
 // Mit diesen Stellen kam man aus einem Befund: zeigen, und für jede deutschen Ton suchen
 function spotList(p) {
-  const v = p.view, set = i => { const [a, b] = rv.spots[i], half = Math.max(12, (b - a) * .8); Object.assign(tl, { a: Math.max(0, a - half), b: Math.min(v.dur, b + half), sel: [a, Math.min(b, v.dur)], at: a, open: true }); };
-  return h("ul", { className: "openlist" }, ...rv.spots.map(([a, b], i) => { const s = pieceAt(v, (a + b) / 2), own = v.anchors.some(k => k.a < b && k.b > a);
-    return h("li", { className: own ? "done" : "" }, h("button", { type: "button", className: "num", onclick: () => { set(i); drawAttention(p, true); document.querySelector(".tlbox")?.scrollIntoView({ block: "nearest" }); } }, clock(a)),
-      h("span", {}, own ? "von dir zugeordnet" : `${Math.max(1, Math.round(b - a))} s, hier läuft ${{ de: v.adj_name, alt: v.adj_name, en: v.ref_name, sil: "Stille" }[s.src]}`),
-      v.can_anchor ? h("button", { type: "button", className: "quiet", onclick: attempt(() => { set(i); return openAnchor(p, a, Math.min(b, a + 60)); }) }, `Ton von ${v.adj_name} suchen`) : null); }));
+  const v = p.view, open = rv.spots.filter(x => !closed(v, x)).length;
+  if (rv.run) return h("div", { id: "anchor", className: "anchor", hidden: !anc });
+  const box = h("div", { className: "field" }, open && v.can_anchor ? h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: () => startGaps(p) }, open === 1 ? "Diese Lücke schließen" : `${open} Lücken nacheinander schließen`),
+    h("span", { className: "soft" }, "Vorschläge ansehen, übernehmen, weiter. Alles geht auch mit der Tastatur.")) : "",
+    h("ul", { className: "openlist" }, ...rv.spots.map((x, i) => { const [a, b] = x, s = pieceAt(v, (a + b) / 2), own = closed(v, x);
+      return h("li", { className: own ? "done" : "" }, h("button", { type: "button", className: "num", onclick: () => { zoomTo(v, x); drawAttention(p, true); document.querySelector(".tlbox")?.scrollIntoView({ block: "nearest" }); } }, clock(a)),
+        h("span", {}, own ? "von dir zugeordnet" : `${Math.max(1, Math.round(b - a))} s, hier läuft ${{ de: v.adj_name, alt: v.adj_name, en: v.ref_name, sil: "Stille" }[s.src]}`),
+        v.can_anchor ? h("button", { type: "button", className: "quiet", onclick: attempt(() => { zoomTo(v, x); return openAnchor(p, a, b); }) }, `Ton von ${v.adj_name} suchen`) : null); })));
+  return box;
 }
 // Freier Editor: die unsicheren Stellen als Liste, ein Klick zeigt sie in der Zeitleiste
 function openList(p, all, marks) {
@@ -1634,10 +1673,11 @@ function drawAttention(p, force) {
 const mark = p => p === null ? "" : p >= (conf.marks?.[0] ?? 78) ? "grün" : p >= (conf.marks?.[1] ?? 60) ? "gelb" : "rot";
 let drPrev = null, drSource = null;
 async function doctor(path, other = null) {
+  pickPlace($("p-doctor"));
   drPrev = other;
   $("dr-error").textContent = ""; $("dr-result").replaceChildren(); $("dr-text").textContent = "Startet …";
   $("dr-go").disabled = true; $("dr-busy").hidden = $("dr-stop").hidden = false;
-  try { drawDoctor(await (path ? side("doctor", { path, picture: $("dr-pic").checked, ...drSource ? { source: drSource } : {} }, $("dr-bar"), $("dr-text")) : follow($("dr-bar"), $("dr-text")))); }      // ohne Pfad: eine laufende Prüfung weiter anzeigen
+  try { drawDoctor(await (path ? side("doctor", { path, picture: $("dr-pic").checked, own: $("dr-own").checked, ...drSource ? { source: drSource } : {} }, $("dr-bar"), $("dr-text")) : follow($("dr-bar"), $("dr-text")))); }      // ohne Pfad: eine laufende Prüfung weiter anzeigen
   catch (e) { $("dr-error").textContent = e.message; }
   drSource = null; $("dr-go").disabled = false; $("dr-busy").hidden = $("dr-stop").hidden = true;
 }
@@ -1731,6 +1771,7 @@ function clipBox(load, tracks, spec, missing, moved, fix, end = 0) {
     const my = ++no;
     time.textContent = clock(flow ? start() : at); cap.textContent = "wird geladen …"; box.hidden = false; box.classList.add("loading"); moved?.(flow ? start() : at);
     for (const [k, b2] of sw) b2.setAttribute("aria-pressed", k === which);
+    if (many) many.value = String(which);
     try {
       const v = which === "pair" ? pair.video : video, same = shown === at, pos = same ? (last || video).currentTime : 0;
       const w = want(at), b = ahead?.key === w.key && await ahead.p || await w.get();
@@ -1750,6 +1791,8 @@ function clipBox(load, tracks, spec, missing, moved, fix, end = 0) {
     } catch (e) { if (my === no) { cap.textContent = e.message; box.classList.remove("loading"); } }
   };
   const sw = tracks.map(([k, t]) => [k, h("button", { type: "button", onclick: () => { which = k; show(); } }, t)]);      // in der gegebenen Reihenfolge
+  // Ab fünf Spuren eine Auswahlliste: Knöpfe bräuchten mehrere Zeilen
+  const many = tracks.length > 4 ? h("select", { "aria-label": "Spur", onchange: () => { which = tracks.find(([k]) => String(k) === many.value)[0]; show(); } }, ...tracks.map(([k, t]) => h("option", { value: String(k) }, t))) : null;
   // Zum genauen Prüfen: Spektrogramm derselben zehn Sekunden, nur ein Kanal, Ton zur Probe verschoben
   const pic = h("img", { className: "spec", alt: "Spektrogramm: Zeit nach rechts, Tonhöhe nach oben" });
   const drawSpec = async () => { if (!more.open || !spec) return; const b = await spec(at, which); URL.revokeObjectURL(pic.src); pic.src = URL.createObjectURL(b); };
@@ -1783,7 +1826,7 @@ function clipBox(load, tracks, spec, missing, moved, fix, end = 0) {
     const f = { arrowleft: () => step(-1), arrowright: () => step(1), " ": () => { if (e.target.tagName === "BUTTON") return false; const v = now(); v.paused ? v.play().catch(() => {}) : v.pause(); }, l: () => loop.click(), o: () => { const k = which === tracks[0][0] ? 1 : 0; sw[k]?.[1].click(); } }[e.key.toLowerCase()];
     if (f && f() !== false) { e.preventDefault(); e.stopPropagation(); } } },
     h("div", { className: "bar" }, time, count, h("span", { className: "hops" }, back, next), again, fix?.pin ? h("button", { type: "button", onclick: () => { const t = where(), note = prompt(`Lesezeichen bei ${clock(t)}. Notiz, darf leer bleiben:`); if (note !== null) fix.pin(t, note); } }, "Lesezeichen") : null, h("button", { type: "button", className: "shut-it", title: "Schließen", "aria-label": "Schließen", onclick: () => { if (flow) fix?.seen?.(where(), end, true); no++; video.pause(); pair?.stop(); box.hidden = true; mark(null); moved?.(null); } }, "×")),
-    video, pair?.box, h("div", { className: "tracks" }, h("span", { className: "soft" }, "Spur"), h("span", { className: "seg", role: "group", "aria-label": "Spur" }, ...sw.map(x => x[1]))), cap, more);
+    video, pair?.box, h("div", { className: "tracks" }, h("span", { className: "soft" }, "Spur"), many || h("span", { className: "seg", role: "group", "aria-label": "Spur" }, ...sw.map(x => x[1]))), cap, more);
   // Der Player kommt dorthin, wo geklickt wurde, und geht für die Zeitleiste an seinen Platz zurück
   let place = null, lit = null;
   const mark = b => { lit?.removeAttribute("aria-current"); lit = b; b?.setAttribute("aria-current", "true"); };
@@ -1983,22 +2026,23 @@ function fillBox(places, play) {
     h("div", { className: "row" }, go, h("span", { className: "soft" }, "Ohne neue Analyse. Der Film bleibt, das Ergebnis liegt daneben.")));
 }
 function drawDoctor(r) {
+  const plain = r.own || hides("grade");          // der eigene Dub wird geprüft, aber nicht benotet
   const state = h("p", { className: "soft", role: "status" }), count = () => { state.textContent = openLeft(r.items); };
   count();
   // Was als „kein Fehler“ abgehakt ist, zählt nicht mehr: Note und Zahl der Stellen rechnen sofort mit
   const total = h("span", {}), marks = h("ul", { className: "marks" }), score = x => {
-    total.replaceChildren(h("span", { className: "found" }, x.grade), hides("grade") ? "" : h("span", { className: "soft" }, ` ${x.total} von 100`));
-    marks.replaceChildren(...x.parts.map(p => { const e = h("li", {}, hides("grade") ? null : h("strong", { className: "num" }, p.points === null ? "–" : String(p.points)), h("span", {}, p.name), h("small", {}, p.text)); e.style.setProperty("--v", hides("grade") ? "0%" : `${p.points || 0}%`); return e; }));
+    total.replaceChildren(h("span", { className: "found" }, x.grade), plain ? "" : h("span", { className: "soft" }, ` ${x.total} von 100`));
+    marks.replaceChildren(...x.parts.map(p => { const e = h("li", {}, plain ? null : h("strong", { className: "num" }, p.points === null ? "–" : String(p.points)), h("span", {}, p.name), h("small", {}, p.text)); e.style.setProperty("--v", plain ? "0%" : `${p.points || 0}%`); return e; }));
   };
   score(r);
-  const c = r.changes, news = c ? h("p", {}, `Seit der letzten Prüfung (${c.was} Punkte): ` + ([...c.new.map(t => `neu „${t}“`), ...c.gone.map(t => `nicht mehr da „${t}“`)].join(", ") || "nichts Neues") + ".") : "";
+  const c = r.changes, news = c ? h("p", {}, (plain ? "Seit der letzten Prüfung: " : `Seit der letzten Prüfung (${c.was} Punkte): `) + ([...c.new.map(t => `neu „${t}“`), ...c.gone.map(t => `nicht mehr da „${t}“`)].join(", ") || "nichts Neues") + ".") : "";
   const { box, play } = clipBox((t, which, ear) => get("doctor_clip", { t, which, ...ear }), [...r.tracks].sort((a, b) => (b[0] === r.dub) - (a[0] === r.dub)), (t, which) => get("spectrum", { t, which }));      // dieselbe Stelle in jeder Sprache der Datei
   $("dr-result").replaceChildren(
     h("div", { className: "dr-head" }, h("div", {}, h("h2", {}, r.name), h("p", { className: "soft" }, r.orig_name ? `${r.dub_name} verglichen mit ${r.orig_name}` : r.dub_name)),
       h("p", { className: "dr-total" }, total)),
-    marks, h("p", { className: "soft" }, "Gemessen wird, wo die Spur vom Originalton abweicht. Ob das Absicht ist oder stört, entscheidest du: Mit „Kein Fehler“ zählt ein Befund nicht mehr mit."),
+    marks, h("p", { className: "soft" }, r.own ? "Dein eigener Dub: Du siehst, wo er vom Originalton abweicht, eine Note gibt es nicht. Was Absicht ist, hakst du mit „Kein Fehler“ ab." : "Gemessen wird, wo die Spur vom Originalton abweicht. Ob das Absicht ist oder stört, entscheidest du: Mit „Kein Fehler“ zählt ein Befund nicht mehr mit."),
     news, state,
-    drPrev ? h("table", { className: "versus" }, h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, drPrev.name), h("th", {}, r.name))), h("tbody", {}, h("tr", {}, h("th", {}, "Gesamt"), h("td", {}, String(drPrev.total)), h("td", {}, String(r.total))),
+    drPrev && !plain ? h("table", { className: "versus" }, h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, drPrev.name), h("th", {}, r.name))), h("tbody", {}, h("tr", {}, h("th", {}, "Gesamt"), h("td", {}, String(drPrev.total)), h("td", {}, String(r.total))),
       ...r.parts.map((x, i) => { const o = drPrev.parts[i].points, n = x.points; return h("tr", {}, h("th", {}, x.name), h("td", { className: o > n ? "best" : "" }, o === null ? "–" : String(o)), h("td", { className: n > o ? "best" : "" }, n === null ? "–" : String(n))); }))) : "",
     r.can_repair ? h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: attempt(async () => { await post("repair"); await poll(); openMode("jobs"); }) }, "Beheben"),
       h("span", { className: "soft" }, "Richtet die Synchronspur neu am Originalton aus und füllt Aussetzer. Der Film bleibt, das Ergebnis liegt daneben.")) : "",
@@ -2019,6 +2063,7 @@ function drawDoctor(r) {
       h("button", { type: "button", onclick: () => browse("file", "Zweite Fassung desselben Films wählen", conf.last_dir, p => { doctor(p, r); }) }, "Mit anderer Fassung vergleichen"), r.items.some(d => d.places.length) ? markerPick({}) : null, handoff({}, false)));
 }
 $("dr-go").addEventListener("click", () => browse("file", "Fertigen Film wählen", conf.last_dir, p => { doctor(p); }));
+$("dr-own").checked = localStorage.getItem("dr-own") === "1"; $("dr-own").addEventListener("change", e => localStorage.setItem("dr-own", e.target.checked ? "1" : ""));
 $("dr-stop").addEventListener("click", attempt(() => post("side_stop")));
 
 // ---------------------------------------------------------------- Datei prüfen und reparieren
@@ -2134,7 +2179,22 @@ function pickTopic(t) {
   for (const x of topicList) { x.hidden = x !== t; topicButton.get(x).toggleAttribute("aria-current", x === t); }
   for (const x of document.querySelectorAll(".set.nomatch")) x.classList.remove("nomatch");
 }
-const reveal = e => { const t = e?.closest(".topic"); if (t) pickTopic(t); };
+// Sammlung und Prüfen: ebenso, die Bereiche stehen in Gruppen. Je Seite bleibt der zuletzt gewählte offen
+const placeButton = new Map(), placesOf = nav => [...$(nav).closest("section").querySelectorAll(".place")];
+function pickPlace(t) {
+  const nav = t.closest("section:has(.topics)").querySelector("nav").id;
+  localStorage.setItem("place " + nav, t.id);
+  for (const x of placesOf(nav)) { x.hidden = x !== t; placeButton.get(x).toggleAttribute("aria-current", x === t); }
+  const bar = $(nav), b = placeButton.get(t); if (bar.scrollWidth > bar.clientWidth) bar.scrollLeft = b.offsetLeft - bar.offsetLeft - 16;      // schmal: die Bereiche stehen in einer Zeile zum Schieben
+}
+for (const nav of ["co-nav", "vs-nav"]) {
+  const all = placesOf(nav);
+  for (const g of new Set(all.map(t => t.dataset.group)))
+    $(nav).append(h("div", { role: "group", "aria-label": g }, h("p", {}, g), ...all.filter(t => t.dataset.group === g).map(t => { const b = h("button", { type: "button", onclick: () => { pickPlace(t); if (scrollY > 200) scrollTo({ top: 0 }); } }, t.querySelector("h2").textContent); placeButton.set(t, b); return b; })));
+  pickPlace(all.find(t => t.id === localStorage.getItem("place " + nav)) || all[0]);
+}
+for (const b of document.querySelectorAll(".to-stock")) b.addEventListener("click", () => { pickPlace($("stock")); $("sk-folder").focus(); });
+const reveal = e => { const t = e?.closest(".topic"), c = e?.closest(".place"); if (t) pickTopic(t); if (c) pickPlace(c); };
 for (const t of topicList) { const b = h("button", { type: "button", onclick: () => { pickTopic(t); if (scrollY > 200) scrollTo({ top: 0 }); } }, t.querySelector("h2").textContent); topicButton.set(t, b); $("set-nav").append(b); }
 $("set-find").addEventListener("input", () => {
   const words = $("set-find").value.toLowerCase().split(/\s+/).filter(Boolean); let n = 0;
@@ -2159,7 +2219,7 @@ function openMode(m) {
 }
 for (const m of MODES) $("mode-" + m).addEventListener("click", () => openMode(m));
 // Wo eine Nebenarbeit angezeigt wird: Ein Klick oben führt dorthin, auch nach dem Neuladen der Seite
-const SIDE_AT = { "Grafikkarte testen": ["program", "gpubox"], "Neue Filme": ["collection", "stock"], "Titel lesen": ["adapt", "name-open"], "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "cudabox"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "stock"], "Sammlung": ["collection"], "Filme zuordnen": ["collection"],
+const SIDE_AT = { "Grafikkarte testen": ["program", "gpubox"], "Neue Filme": ["collection", "sk-places"], "Titel lesen": ["adapt", "name-open"], "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "cudabox"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "sk-advice"], "Sammlung": ["collection"], "Filme zuordnen": ["collection"],
   "Namen vorschlagen": ["collection"], "Vergleich": ["compare", "vs-go"], "Dub Doctor": ["compare", "dr-go"], "Bewertung": ["compare", "rt-go"], "Datei prüfen": ["compare", "fi-go"], "Untertitel": ["compare", "su-go"] };
 let sideNow = null;
 $("live").addEventListener("click", () => {
@@ -2174,7 +2234,7 @@ async function sideResume() {
   if (!s.running) return;
   if (s.what === "Filmtitel") { openMode("program"); reveal($("titles-imdb")); $("titles-imdb").scrollIntoView({ block: "center" }); await titlesFollow(); }
   else if (s.what === "Filmbestand") openMode("collection");
-  else if (s.what === "Vergleich") { openMode("compare"); $("vs-go").closest(".card").scrollIntoView(); await versusRun(() => follow($("vs-bar"), $("vs-text"))); }
+  else if (s.what === "Vergleich") { openMode("compare"); pickPlace($("p-versus")); await versusRun(() => follow($("vs-bar"), $("vs-text"))); }
   else if (s.what === "Dub Doctor") { openMode("compare"); await doctor(null); }
 }
 $("resume").addEventListener("click", attempt(async () => { await post("resume"); await poll(); }));
@@ -2404,7 +2464,7 @@ async function drawPast() {
         group("file", "Ansehen", x.has_report ? deed("Bericht", "Alle Befunde, Hörproben und technischen Angaben.", [["Öffnen", go("report")]]) : null,
           plan ? deed("Schnittbericht", "Beide Fassungen im Vergleich: Szene für Szene mit Bild, was fehlt und was zusätzlich ist.", [["Erstellen", work("cuts", { id: x.id, texts: false, english: ENGLISH }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich. Der Bericht ist geöffnet.`)], ["Auch andere Schrift im Bild", work("cuts", { id: x.id, texts: true, english: ENGLISH }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich, ${r.texts} Stellen mit anderer Schrift. Der Bericht ist geöffnet.`)]]) : null),
         group("check", "Prüfen", whole && /\.mkv$/i.test(x.name) ? deed("Neu benoten", "Der Dub Doctor prüft den Film noch einmal, etwa eine halbe Minute lang.", [["Doctor fragen", async () => { openMode("compare"); scrollTo({ top: 0 }); doctor(x.path); }]]) : null,
-          whole ? deed("Mit deinem Dub vergleichen", "Zeigt nur, wo DubSplice von deiner eigenen Fassung abweicht, und spielt beide nacheinander.", [["Dub wählen", async () => { browse("file", "Deinen eigenen Dub wählen", x.folder, async p => { openMode("compare"); $("vs-own").checked = true; await versusSet("a", p); await versusSet("b", x.path); $("vs-go").closest(".card").scrollIntoView(); $("vs-go").click(); }); }]]) : null,
+          whole ? deed("Mit deinem Dub vergleichen", "Zeigt nur, wo DubSplice von deiner eigenen Fassung abweicht, und spielt beide nacheinander.", [["Dub wählen", async () => { browse("file", "Deinen eigenen Dub wählen", x.folder, async p => { openMode("compare"); $("vs-own").checked = true; await versusSet("a", p); await versusSet("b", x.path); pickPlace($("p-versus")); $("vs-go").click(); }); }]]) : null,
           plan ? deed("Prüfsatz", "DubSplice rechnet diesen Film nach jeder Änderung am Programm nach.", [[proofButton(x.id)]]) : null))), "file"],
       ["Datei", () => page(group("file", "Wo sie liegt", h("li", { className: "deed" }, ico("folder"), h("div", {}, h("strong", { "data-own": "" }, x.name), h("small", { "data-own": "" }, x.folder), x.bytes ? h("small", {}, size(x.bytes)) : null),
           x.there ? h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(go("folder")) }, "Im Ordner zeigen"), whole ? h("button", { type: "button", className: "quiet", onclick: () => browse("dir", "Wohin verschieben?", x.folder, async p => { await post("history_move", { id: x.id, folder: p }); await drawPast(); }) }, "Verschieben") : null) : null)),
@@ -2685,17 +2745,27 @@ async function drawPlaces() {
   $("sk-places").replaceChildren(...places.map(p => h("li", {}, h("span", {}, p.path, h("span", { className: "soft" }, ` ${p.films === 1 ? "1 Film" : p.films + " Filme"}${p.here ? "" : ", nicht angeschlossen"}`)),
     h("button", { type: "button", title: "Aus dem Bestand nehmen, die Dateien bleiben", onclick: attempt(async () => { await post("stock_forget", { folder: p.path }); await drawPlaces(); }) }, "Vergessen"))));
   $("sk-read").textContent = places.length && !$("sk-folder").value ? "Alle auffrischen" : "Einlesen";
-  for (const id of ["sk-pairs", "sk-news", "sk-versions"]) $(id).disabled = !places.length || !$("sk-busy").hidden;
+  const none = !places.length;
+  for (const b of document.querySelectorAll("#sk-pairs, #sk-news, #sk-versions, #sk-wish, #sk-advice button")) b.disabled = none || !$("sk-busy").hidden;
+  for (const e of document.querySelectorAll(".need-stock")) e.hidden = !none;
   if (!$("sk-lang").options.length) $("sk-lang").replaceChildren(...conf.langs.map(([c, n]) => h("option", { value: c, selected: c === lang.de }, n)));
 }
-$("sk-advice").addEventListener("change", () => { const kind = $("sk-advice").value; $("sk-advice").value = ""; if (kind) stock("advice", stockLines, false, { kind }); });
+// Auswertungen: je Frage eine Zeile, das Ergebnis steht darunter
+const ADVICE = [["Was fehlt", ["missing", "Filme ohne Ton in deiner Sprache", "Die Sprache wählst du unter „Passende Fassungen“."], ["series", "Serien", "Fehlende und schwache Folgen."], ["sagas", "Filmreihen", "Fehlende Teile."]],
+  ["Was sich lohnt", ["again", "Neu rechnen", "Filme, bei denen sich ein neuer Lauf lohnt."], ["second", "Zweite Fassung", "Für fertige Filme, in denen noch Originalton läuft."], ["recut", "Neuer Bildschnitt", "Wenn sonst viel im Originalton bliebe."]],
+  ["Zustand", ["check", "Dateischäden", "Prüft die fertigen Filme."], ["patterns", "Muster", "Was sich über alle Filme wiederholt."]]];
+$("sk-advice").append(...ADVICE.map(([name, ...rows]) => h("section", {}, h("h3", {}, name), h("ul", {}, ...rows.map(([kind, t, text]) => h("li", {}, h("div", {}, h("strong", {}, t), h("small", {}, text)), h("button", { type: "button", onclick: e => { const li = e.currentTarget.closest("li"); stock("advice", stockLines, false, { kind }); li.append($("sk-run")); } }, "Zeigen")))))));
 const stockLines = r => {
   const hide = x => r.kind === "missing" && x.path ? h("span", { className: "row" }, ...[["done", "Erledigt"], ["no", "Will ich nicht"]].map(([s, t]) => h("button", { type: "button", className: "quiet", onclick: attempt(async e => { const li = e.currentTarget.closest("li"); await post("stock_hide", { path: x.path, state: s }); li.remove(); }) }, t))) : null;
   $("sk-result").replaceChildren(r.kind === "missing" && r.lines.some(x => x.path) ? h("p", {}, `${r.lines.length} Filme. Ausgeblendetes findest du über die Suche unten wieder.`) : "",
     h("ul", { className: "lines" }, ...r.lines.map(x => h("li", {}, x.text, x.path && r.kind === "missing" ? h("div", { className: "soft" }, x.path) : null, hide(x)))));
 };
+const STOCK_AT = { pairs: "pairs", news: "pairs", versions: "pairs", advice: "advice" };
+const stockAt = id => { if ($("sk-run").parentElement !== $(id)) { $("sk-result").replaceChildren(); $("sk-all").hidden = true; if (id === "stock") $("sk-weak").after($("sk-run")); else $(id).append($("sk-run")); } };      // Fortschritt und Ergebnis stehen dort, wo gedrückt wurde
+stockAt("stock");
 async function stock(what, done, running, extra = {}) {
-  $("sk-error").textContent = ""; $("sk-text").textContent = "Startet …"; for (const id of ["sk-read", "sk-pairs", "sk-news", "sk-versions"]) $(id).disabled = true; $("sk-all").hidden = true; $("sk-busy").hidden = $("sk-stop").hidden = false;
+  stockAt(STOCK_AT[what] || "stock"); $("sk-result").replaceChildren();
+  $("sk-error").textContent = ""; $("sk-text").textContent = "Startet …"; for (const b of document.querySelectorAll("#sk-read, #sk-pairs, #sk-news, #sk-versions, #sk-advice button")) b.disabled = true; $("sk-all").hidden = true; $("sk-busy").hidden = $("sk-stop").hidden = false;
   try { done(await (running ? follow($("sk-bar"), $("sk-text")) : side("stock", { what, folder: $(what === "imdb" ? "sk-imdb" : "sk-folder").value, lang: $("sk-lang").value, eye: $("sk-eye").checked, ...extra }, $("sk-bar"), $("sk-text")))); }
   catch (e) { $("sk-error").textContent = e.message; }
   $("sk-read").disabled = false; $("sk-busy").hidden = $("sk-stop").hidden = true;
@@ -2800,7 +2870,7 @@ function versusPick(films, base) {
 }
 async function versusOf(a, b) {
   for (const [k, p] of [["a", a], ["b", b]]) await versusSet(k, p);
-  openMode("compare"); $("vs-go").closest(".card").scrollIntoView(); $("vs-go").focus();
+  openMode("compare"); pickPlace($("p-versus")); $("vs-go").focus();
 }
 const stockVersions = r => {
   const list = h("ul", { className: "vcards" }, ...r.versions.map(g => { const li = versionCard(g); li.dataset.words = [g.name, ...g.films.map(f => f.path)].join(" ").toLowerCase(); return li; }));
@@ -2821,10 +2891,12 @@ $("sk-queue").addEventListener("click", async () => {
 });
 $("sk-read").addEventListener("click", () => stock("read", stockRead));
 $("sk-pairs").addEventListener("click", () => stock("pairs", stockPairs));
+$("sk-news").addEventListener("click", () => stock("news", stockPairs));
+$("sk-imdb-go").addEventListener("click", () => stock("imdb", stockRead));
 // Läuft noch etwas vom letzten Besuch? Dann wieder anzeigen
 async function stockResume() {
   const s = await get("side");
-  if (s.running && s.what === "Filmbestand" && $("sk-busy").hidden) stock("", r => (r.pairs ? stockPairs : r.versions ? stockVersions : stockRead)(r), true);
+  if (s.running && s.what === "Filmbestand" && $("sk-busy").hidden) stock("", r => { const at = r.pairs || r.versions ? "pairs" : r.lines ? "advice" : "stock"; stockAt(at); pickPlace($(at)); (r.pairs ? stockPairs : r.versions ? stockVersions : r.lines ? stockLines : stockRead)(r); }, true);
 }
 $("sk-wish").addEventListener("click", attempt(async () => {
   const a = h("a", { href: URL.createObjectURL(await get("wishlist", { lang: $("sk-lang").value })), download: `Suchliste ${$("sk-lang").selectedOptions[0]?.textContent || ""}.csv` });
@@ -2871,12 +2943,13 @@ $("sk-find").addEventListener("input", () => { clearTimeout(stockTimer); stockTi
 const CO = { archive: ["Diese Sprachen soll jeder Film haben (Kürzel, darf leer bleiben)", "Liest jede Datei ganz, das dauert bei großen Ordnern. Beim nächsten Mal zeigt sich, was sich verändert hat."],
   catalog: ["Suchworte", "Durchsucht, was beim letzten „Bestand prüfen“ gefunden wurde."], doctor: ["", "Etwa eine halbe Minute je Film. Nennt Ausreißer und was schlechter wurde."],
   same: ["", "Länge und Jahr grenzen ein, der Ton entscheidet."], matrix: ["", "Etwa 20 Sekunden je Paar, höchstens 40 Paare."], find: ["Gesuchter Satz", "Beim ersten Mal wird jeder Film mitgeschrieben, das dauert mehrere Minuten je Film. Danach geht es sofort."] };
-const coForm = () => { const [label, hint] = CO[$("co-what").value]; $("co-words").hidden = !label; $("co-label").textContent = label; $("co-hint").textContent = hint; $("co-second").hidden = $("co-what").value !== "matrix"; };
-$("co-what").addEventListener("change", () => { coForm(); $("co-text").value = ""; $("co-result").replaceChildren(); });
+const coWhat = () => document.querySelector("input[name=co]:checked").value;
+const coForm = () => { const [label, hint] = CO[coWhat()]; $("co-words").hidden = !label; $("co-label").textContent = label; $("co-hint").textContent = hint; $("co-second").hidden = coWhat() !== "matrix"; };
+$("co-pick").addEventListener("change", () => { coForm(); $("co-text").value = ""; $("co-result").replaceChildren(); });
 coForm();
 $("co-stop").addEventListener("click", attempt(() => post("side_stop")));
 $("co-go").addEventListener("click", async () => {
-  const q = { what: $("co-what").value, folder: $("co-folder").value, folder2: $("co-folder2").value, text: $("co-text").value };
+  const q = { what: coWhat(), folder: $("co-folder").value, folder2: $("co-folder2").value, text: $("co-text").value };
   $("co-error").textContent = ""; $("co-result").replaceChildren(); $("co-text2").textContent = "Startet …";
   $("co-go").disabled = true;
   try {
@@ -3107,45 +3180,80 @@ $("wish-go").addEventListener("click", async () => {
   catch (e) { $("wish-text").textContent = e.message; }
   $("wish-go").disabled = false;
 });
-// Hilfesuche: Frage, Antwort, Bereich und Stelle, dazu Worte, nach denen man auch suchen könnte
+// Hilfe: Themen mit ihren Fragen. Je Frage: Antwort, Bereich und Stelle, dazu Worte, nach denen man auch suchen könnte
 const HELP = [
-  ["Wie bringe ich deutschen Ton auf ein besseres Bild?", "Unter „Neuer Film“ oben den Film mit dem guten Bild wählen, darunter die Fassung mit dem gewünschten Ton. Dann „Tonspur anpassen“.", "adapt", "lane-en", "anfang start synchron tonspur anpassen beginnen"],
-  ["Wie teste ich erst ein kurzes Stück?", "Beide Filme wählen, unten eine Stelle wie 12:30 eintragen und „30 Sekunden testen“ drücken.", "adapt", "clip-at", "probe testclip vorschau ausschnitt"],
-  ["Passen die beiden Fassungen überhaupt zusammen?", "Beide wählen, dann „Ist das derselbe Film?“. Nach etwa 20 Sekunden steht da auch, wie viel im Original bleiben wird.", "adapt", "pair", "derselbe film vergleich prognose lohnt"],
-  ["Wie füge ich eine zweite Synchronfassung hinzu?", "Unter „Neuer Film“ auf „Weitere Fassung hinzufügen“. Sie füllt, was in der ersten fehlt.", "adapt", "lane-de2", "lücken füllen zweite fassung"],
-  ["Was mache ich, wenn das Tempo schwankt oder leiert?", "Vor dem Start „Schwankt das Tempo?“ drücken. Beim fertigen Film hilft „Leiernden Ton glätten“ unter „Verbessern“.", "adapt", "straighten", "leiern band kassette vhs geschwindigkeit"],
-  ["Der Ton rauscht, brummt oder knackst. Was hilft?", "Unter „Neuer Film“, „Ton“, „Klang verbessern“ die passende Korrektur einschalten. Beim fertigen Film vergleicht „Klang auswählen“ mehrere Bearbeitungen.", "adapt", "tab-sound", "rauschen brummen knacken dumpf klang höhen entrauschen"],
-  ["Dialoge sind zu leise. Was hilft?", "Unter „Ton“ die Einstellung „Leise Dialoge“ auf „Anheben“ stellen.", "adapt", "dynamics", "leise lauter lautstärke stimmen"],
-  ["Wie ändere ich das Tonformat, zum Beispiel AC3 oder FLAC?", "Unter „Neuer Film“, „Ton“, „Format“.", "adapt", "fmt", "ac3 eac3 flac aac bitrate codec"],
-  ["Wie speichere ich meine Einstellungen für später?", "Links unter den Einstellungen „Als Profil speichern“.", "adapt", "profile-save", "profil vorlage merken"],
-  ["An einer Stelle passt der Ton nicht. Wie berichtige ich das?", "Unter „Aufträge“ den Film aufklappen und in der Zeitleiste auf die Stelle klicken. Unter „Genauer prüfen“ den Ton verschieben und vormerken, danach „Zusammen einbauen“.", "jobs", "past", "versatz lippen synchron verschieben daneben falsch"],
-  ["Wie setze ich an einer Stelle den Originalton ein?", "Stelle abspielen, „Genauer prüfen“, „Ab hier Originalton“ und „Bis hier“. Danach „Zusammen einbauen“.", "jobs", "past", "original einsetzen satz fehlt lücke"],
-  ["Viele Szenen laufen im Originalton. Was kann ich tun?", "Beim fertigen Film unter „Verbessern“ hilft „Synchronton ohne Lücke“, oder du nimmst eine zweite Synchronfassung dazu.", "jobs", "past", "original englisch lücke schnitt fehlende szenen"],
-  ["Wie vergleiche ich beide Fassungen im Bild?", "Im Player „Beide nebeneinander“, auf Wunsch „Übereinander mit Schieber“. Den ganzen Film vergleicht der Schnittbericht unter „Berichte“.", "jobs", "past", "schnittbericht nebeneinander schieber unterschied"],
-  ["Der Dub Doctor meldet zu viel oder zu wenig. Lässt sich das einstellen?", "Unter „Einstellungen“, „Qualität“ bei „Ab wann ein Versatz zählt“ die Millisekunden ändern. Einzelne Befunde hakst du mit „Kein Fehler“ ab.", "program", "tolbox", "toleranz millisekunden streng genau versatz schwelle"],
-  ["Was bedeutet die Note?", "Der Dub Doctor prüft Lage, Vollständigkeit, Klang, Übergänge und Lautstärke. Die Zahl sagt, wie nah die Spur am Originalton liegt, nicht wie gut dein Dub ist. Stört dich ein Befund nicht, hak ihn mit „Kein Fehler“ ab, dann zählt er nicht mehr.", "compare", "dr-go", "note punkte doctor bewertung schwach"],
-  ["Welche von mehreren Tonspuren ist die beste?", "Unter „Prüfen“, „Tonspuren bewerten“ die Dateien hinzufügen.", "compare", "rt-add", "beste tonspur vergleichen bewerten"],
-  ["Ein Film bleibt im Player hängen. Lässt er sich reparieren?", "Unter „Prüfen“, „Datei prüfen und reparieren“.", "compare", "fi-go", "hängt stockt reparieren mkv kaputt"],
-  ["Untertitel laufen zu früh oder zu spät. Was hilft?", "Unter „Prüfen“, „Untertitel an einen Film anpassen“.", "compare", "su-add", "untertitel srt versatz"],
-  ["Wie passe ich ganze Ordner auf einmal an?", "Unter „Sammlung“, „Ganze Ordner anpassen“. Für die Nacht lässt sich die Rechenzeit eingrenzen.", "collection", "folders", "stapel mehrere viele ordner nacht automatisch"],
-  ["Welche Fassungen in meiner Sammlung passen zusammen?", "Unter „Sammlung“ den Ordner einlesen, dann nach passenden Paaren suchen.", "collection", "stock", "bestand paare finden festplatte"],
-  ["Wie benenne ich Dateien sauber?", "Unter „Sammlung“, „Dateinamen aufräumen“. Ein Knopf nimmt alles zurück.", "collection", "ti-folder", "umbenennen name kürzel titel"],
-  ["Welche Quellen kann ich löschen?", "Unter „Sammlung“, „Aufräumen“, „Was wird noch gebraucht?“.", "collection", "cl-folder", "platz speicher löschen papierkorb quellen"],
-  ["Wie bekomme ich eine Nachricht aufs Handy?", "Unter „Einstellungen“, „Meldungen“ ein eigenes Thema für die App ntfy eintragen. Daneben wählst du, wofür und wann.", "program", "phonebox", "handy telefon nachricht benachrichtigung ntfy"],
-  ["Wie rechnet DubSplice nur nachts?", "Unter „Einstellungen“, „Rechnen“, „Nur zu bestimmten Zeiten“.", "program", "hours", "nacht zeit langsam rechner strom"],
-  ["Wie finde ich den Titel, wenn der Dateiname nichts verrät?", "Beide Fassungen wählen, dann „Name suchen“ und „Aus dem Film lesen“. DubSplice liest Vor- und Abspann und sucht den Film über die Personen.", "adapt", "name-open", "titel unbekannt vorspann abspann lesen texterkennung namenlos"],
-  ["Kann DubSplice neue Filme meiner Sammlung von selbst prüfen?", "Unter „Einstellungen“, „Qualität“ einschalten. Gemeldet wird nur, was auffällt.", "program", "newcomers", "neue filme überwachen automatisch mediathek schwach"],
-  ["Wie prüfe ich einen Film direkt aus dem Finder oder Explorer?", "Unter „Einstellungen“, „Allgemein“ den Rechtsklick einschalten. Danach steht im Menü jeder Filmdatei „Mit DubSplice prüfen“.", "program", "rightclick-box", "rechtsklick kontextmenü finder explorer schnellaktion"],
-  ["Wie mache ich am Handy oder Tablet weiter?", "„Am Handy weitermachen“ drücken und den Code mit der Kamera ansehen. Beide Geräte brauchen dasselbe WLAN.", "jobs", "past-view", "handy tablet smartphone wlan qr code sofa unterwegs"],
-  ["Wird meine Grafikkarte wirklich genutzt?", "Unter „Einstellungen“, „Rechnen“ auf „Grafikkarte testen“ drücken. Du siehst dann, wie schnell sie ist und ob sie richtig rechnet.", "program", "gpubox", "nvidia cuda gpu grafikkarte schnell langsam spracherkennung prüfen"],
-  ["Wie blende ich Links oder Angaben bei den Filmen aus?", "Unter „Einstellungen“ bei „Was bei einem Film steht“ einzeln ausschalten.", "program", "film-info", "ausblenden verstecken tmdb imdb links angaben inhalt darsteller"],
-  ["Kann ich bei jedem Film eigene Seiten verlinken?", "Unter „Einstellungen“ bei „Eigene Links“ Name und Adresse eintragen, mit {titel}, {jahr} oder {imdb} als Platzhalter. Der Link steht dann bei jedem Film.", "program", "links-add", "eigene links seite webseite suche verknüpfen datenbank imdb"],
-  ["Wie sehe ich meine fertigen Filme als Plakate?", "Bei „Fertig“ von „Liste“ auf „Plakate“ umschalten. Ein Klick auf ein Plakat öffnet den Film.", "jobs", "past-view", "plakatwand ansicht raster cover kacheln"],
-  ["Eine eingesetzte Originalstelle ist zu laut oder zu leise. Was tun?", "In der Kontrolle den „Freien Editor“ wählen und in der Zeitleiste die waagrechte Linie über der Stelle hoch oder herunter ziehen.", "jobs", "attention", "lautstärke pegel leiser lauter linie ziehen"],
-  ["Wie bekomme ich Filmplakate und Inhaltsangaben?", "Unter „Einstellungen“, „Filmdaten“ einen kostenlosen TMDB-Schlüssel eintragen und die Plakate einschalten.", "program", "key-tmdb", "plakat cover poster tmdb schlüssel"],
-  ["Wie lege ich einen festen Zielordner fest?", "Unter „Einstellungen“, „Allgemein“.", "program", "home-out", "zielordner speicherort ausgabe"],
-  ["Wie bekomme ich die neueste Version?", "Unter „Einstellungen“, „Nach neuer Version suchen“.", "program", "update", "update aktualisieren version"],
-  ["Etwas funktioniert nicht. Wie melde ich das?", "Unter „Einstellungen“ zuerst den Selbsttest starten, dann „Fehlerbericht speichern“. Er enthält keine Filmnamen.", "program", "bugreport", "fehler problem melden bericht kaputt"]];
+  ["Film anpassen", [
+    ["Wie bringe ich deutschen Ton auf ein besseres Bild?", "Unter „Neuer Film“ oben den Film mit dem guten Bild wählen, darunter die Fassung mit dem gewünschten Ton. Dann „Tonspur anpassen“.", "adapt", "lane-en", "anfang start synchron tonspur anpassen beginnen"],
+    ["Wie teste ich erst ein kurzes Stück?", "Beide Filme wählen, unten eine Stelle wie 12:30 eintragen und „30 Sekunden testen“ drücken.", "adapt", "clip-at", "probe testclip vorschau ausschnitt"],
+    ["Passen die beiden Fassungen überhaupt zusammen?", "Beide wählen, dann „Ist das derselbe Film?“. Nach etwa 20 Sekunden steht da auch, wie viel im Original bleiben wird.", "adapt", "pair", "derselbe film vergleich prognose lohnt"],
+    ["Wie füge ich eine zweite Synchronfassung hinzu?", "Unter „Neuer Film“ auf „Weitere Fassung hinzufügen“. Sie füllt, was in der ersten fehlt.", "adapt", "lane-de2", "lücken füllen zweite fassung"],
+    ["Wie finde ich den Titel, wenn der Dateiname nichts verrät?", "Beide Fassungen wählen, dann „Name suchen“ und „Aus dem Film lesen“. DubSplice liest Vor- und Abspann und sucht den Film über die Personen.", "adapt", "name-open", "titel unbekannt vorspann abspann lesen texterkennung namenlos"],
+    ["Wie speichere ich meine Einstellungen für später?", "Links unter den Einstellungen „Als Profil speichern“.", "adapt", "profile-save", "profil vorlage merken"],
+    ["Wie passe ich ganze Ordner auf einmal an?", "Unter „Sammlung“, „Ganze Ordner anpassen“. Für die Nacht lässt sich die Rechenzeit eingrenzen.", "collection", "folders", "stapel mehrere viele ordner nacht automatisch"],
+    ["Welche Dateien kann ich verwenden?", "MKV, MP4, AVI, MPG und TS, Aufnahmen vom Receiver (REC, TRP) sowie DVD- und Blu-ray-Ordner. Kopiergeschützte oder verschlüsselte Quellen liest DubSplice nicht.", "adapt", "lane-en", "format mkv avi dvd video_ts iso rec bluray kopierschutz"],
+    ["Bleiben meine Originaldateien unverändert?", "Ja. DubSplice liest sie nur und schreibt immer eine neue Datei. Das Bild der Referenz wird kopiert, nicht neu kodiert.", "adapt", "lane-en", "original überschreiben sicher verändert qualität verlust"],
+    ["Was stelle ich bei einer Aufnahme vom Fernseher ein?", "Beide Fassungen wählen und bei „Ist das eine Aufnahme vom Fernseher?“ auf „Ja“ drücken. DubSplice sucht dann auch Empfangsfehler.", "adapt", "simple-tv", "tv aufnahme fernsehen receiver werbung empfangsfehler"]]],
+  ["Stellen korrigieren", [
+    ["An einer Stelle passt der Ton nicht. Wie berichtige ich das?", "Unter „Aufträge“ den Film aufklappen und in der Zeitleiste auf die Stelle klicken. Unter „Genauer prüfen“ den Ton verschieben und vormerken, danach „Zusammen einbauen“.", "jobs", "past", "versatz lippen synchron verschieben daneben falsch"],
+    ["Wie schließe ich alle Lücken nacheinander?", "In der Kontrolle den „Freien Editor“ wählen, dann „Lücken“. DubSplice zeigt zu jeder Lücke Vorschläge. Eingabe übernimmt, W geht weiter, V und N spielen vorher und nachher.", "jobs", "attention", "lücken füllen durchgang tastatur vorher nachher englisch"],
+    ["Wie setze ich an einer Stelle den Originalton ein?", "Stelle abspielen, „Genauer prüfen“, „Ab hier Originalton“ und „Bis hier“. Danach „Zusammen einbauen“.", "jobs", "past", "original einsetzen satz fehlt lücke"],
+    ["Viele Szenen laufen im Originalton. Was kann ich tun?", "Beim fertigen Film unter „Verbessern“ hilft „Synchronton ohne Lücke“, oder du nimmst eine zweite Synchronfassung dazu.", "jobs", "past", "original englisch lücke schnitt fehlende szenen"],
+    ["Eine eingesetzte Originalstelle ist zu laut oder zu leise. Was tun?", "In der Kontrolle den „Freien Editor“ wählen und in der Zeitleiste die waagrechte Linie über der Stelle hoch oder herunter ziehen.", "jobs", "attention", "lautstärke pegel leiser lauter linie ziehen"],
+    ["Ich habe etwas falsch geändert. Wie nehme ich es zurück?", "In der Kontrolle „Letzte Änderung zurücknehmen“. Beim fertigen Film findest du ältere Stände unter „Verbessern“, „Früheren Schnittplan zurückholen“.", "jobs", "past", "rückgängig zurück undo alter stand schnittplan"]]],
+  ["Klang und Tempo", [
+    ["Der Ton rauscht, brummt oder knackst. Was hilft?", "Unter „Neuer Film“, „Ton“, „Klang verbessern“ die passende Korrektur einschalten. Beim fertigen Film vergleicht „Klang auswählen“ mehrere Bearbeitungen.", "adapt", "tab-sound", "rauschen brummen knacken dumpf klang höhen entrauschen"],
+    ["Dialoge sind zu leise. Was hilft?", "Unter „Ton“ die Einstellung „Leise Dialoge“ auf „Anheben“ stellen.", "adapt", "dynamics", "leise lauter lautstärke stimmen"],
+    ["Was mache ich, wenn das Tempo schwankt oder leiert?", "Vor dem Start „Schwankt das Tempo?“ drücken. Beim fertigen Film hilft „Leiernden Ton glätten“ unter „Verbessern“.", "adapt", "straighten", "leiern band kassette vhs geschwindigkeit"],
+    ["Wie ändere ich das Tonformat, zum Beispiel AC3 oder FLAC?", "Unter „Neuer Film“, „Ton“, „Format“.", "adapt", "fmt", "ac3 eac3 flac aac bitrate codec"],
+    ["Wie mache ich die Synchronspur so laut wie das Original?", "Unter „Neuer Film“, „Ton“ bei „Lautstärke der neuen Spur“ auf „So laut wie der Originalton“ stellen.", "adapt", "boost", "lautstärke lauter leiser angleichen lufs"],
+    ["Wie bekomme ich 5.1 für eine Stereo-Synchronfassung?", "Beim fertigen Film unter „Verbessern“, „Raumklang 5.1“. Das Original muss selbst 5.1 haben: Von dort kommen Musik und Geräusche, die Stimmen aus der Synchronfassung.", "jobs", "past", "surround raumklang 5.1 stereo mehrkanal"]]],
+  ["Bild und Schnitt", [
+    ["Welches der beiden Bilder ist besser?", "Beide Fassungen wählen, dann bei „Welches Bild ist besser?“ auf „Vergleichen“. Mit einem Klick nimmst du das andere.", "adapt", "picture-row", "bildqualität schärfe vergleichen tauschen besseres bild"],
+    ["Wie nehme ich für einen fertigen Film ein besseres Bild?", "Beim fertigen Film unter „Verbessern“, „Besseres Bild verwenden“. Deine Änderungen wandern mit.", "jobs", "past", "neue referenz bluray besseres bild austauschen"],
+    ["Das Bild ist zu breit oder zu schmal. Was hilft?", "Beim fertigen Film unter „Verbessern“, „Bildformat berichtigen“ 4:3 oder 16:9 wählen. Das Bild wird nicht neu kodiert.", "jobs", "past", "seitenverhältnis verzerrt gestreckt 4:3 16:9 format"],
+    ["Wie baue ich eine lange Fassung aus beiden?", "Beim fertigen Film unter „Verbessern“, „Lange Fassung“. Szenen, die es nur in der anderen Fassung gibt, kommen samt Bild und Ton dazu. „Kurze Fassung“ lässt weg, was im Original läuft.", "jobs", "past", "uncut extended zusätzliche szenen langfassung kurzfassung"],
+    ["Wie entferne ich Werbung aus einer Aufnahme?", "Beim fertigen Film unter „Verbessern“, „Werbung herausschneiden“. Vor dem Schneiden siehst du die Stellen und bestätigst sie.", "jobs", "past", "werbeblock werbepause tv herausschneiden"]]],
+  ["Prüfen und vergleichen", [
+    ["Was bedeutet die Note?", "Der Dub Doctor prüft Lage, Vollständigkeit, Klang, Übergänge und Lautstärke. Die Zahl sagt, wie nah die Spur am Originalton liegt, nicht wie gut dein Dub ist. Stört dich ein Befund nicht, hak ihn mit „Kein Fehler“ ab, dann zählt er nicht mehr.", "compare", "dr-go", "note punkte doctor bewertung schwach"],
+    ["Der Dub Doctor meldet zu viel oder zu wenig. Lässt sich das einstellen?", "Unter „Einstellungen“, „Qualität“ bei „Ab wann ein Versatz zählt“ die Millisekunden ändern. Einzelne Befunde hakst du mit „Kein Fehler“ ab.", "program", "tolbox", "toleranz millisekunden streng genau versatz schwelle"],
+    ["Wie prüfe ich meinen eigenen Dub, ohne Note?", "Unter „Prüfen“ beim Dub Doctor „Eigener Dub“ einschalten und den Film wählen. Dub und Originalton müssen in derselben Datei liegen.", "compare", "dr-own", "eigener dub selbst gemacht ohne bewertung"],
+    ["Wie vergleiche ich meinen Dub mit einer anderen Fassung?", "Unter „Prüfen“, „Fassungen vergleichen“.", "compare", "vs-go", "eigener dub zwei fassungen versionen unterschied"],
+    ["Wie vergleiche ich beide Fassungen im Bild?", "Im Player „Beide nebeneinander“, auf Wunsch „Übereinander mit Schieber“. Den ganzen Film vergleicht der Schnittbericht unter „Berichte“.", "jobs", "past", "schnittbericht nebeneinander schieber unterschied"],
+    ["Welche von mehreren Tonspuren ist die beste?", "Unter „Prüfen“, „Tonspuren bewerten“ die Dateien hinzufügen.", "compare", "rt-add", "beste tonspur vergleichen bewerten"],
+    ["Wie prüfe ich einen Film direkt aus dem Finder oder Explorer?", "Unter „Einstellungen“, „Allgemein“ den Rechtsklick einschalten. Danach steht im Menü jeder Filmdatei „Mit DubSplice prüfen“.", "program", "rightclick-box", "rechtsklick kontextmenü finder explorer schnellaktion"],
+    ["Kann DubSplice neue Filme meiner Sammlung von selbst prüfen?", "Unter „Einstellungen“, „Qualität“ einschalten. Gemeldet wird nur, was auffällt.", "program", "newcomers", "neue filme überwachen automatisch mediathek schwach"],
+    ["Wie sehe ich, welche Szenen in einer Fassung fehlen?", "Beim fertigen Film unter „Berichte“, „Schnittbericht“. Er zeigt Szene für Szene mit Bild, was fehlt und was zusätzlich ist.", "jobs", "past", "schnittbericht zensur fehlende szenen unterschiede uncut"]]],
+  ["Untertitel und Spuren", [
+    ["Untertitel laufen zu früh oder zu spät. Was hilft?", "Unter „Prüfen“, „Untertitel anpassen“.", "compare", "su-add", "untertitel srt versatz"],
+    ["Ein Film bleibt im Player hängen. Lässt er sich reparieren?", "Unter „Prüfen“, „Datei reparieren“.", "compare", "fi-go", "hängt stockt reparieren mkv kaputt"],
+    ["Wie bekomme ich Untertitel für Szenen, die im Original laufen?", "Beim fertigen Film unter „Verbessern“, „Untertitel für Szenen im Original“. Vor dem Start geht es unter „Sprache und Untertitel“.", "jobs", "past", "untertitel forced übersetzen automatisch lücken englisch"],
+    ["Wie nehme ich meine eigenen Untertitel mit?", "Unter „Neuer Film“, „Sprache und Untertitel“ auf „Datei hinzufügen“. Es dürfen mehrere sein, jede mit Sprache und Art. Sie werden mit dem Ton angepasst.", "adapt", "adj-add", "srt ass sup idx sub extern mehrere forced sdh"],
+    ["Wie bringe ich mehrere Sprachen in einen Film?", "Unter „Neuer Film“, „Sprache und Untertitel“ bei „Danach noch eine Sprache in denselben Film“ die nächste Tonquelle wählen.", "adapt", "then-add", "mehrsprachig sprachen französisch dual multi audio"],
+    ["Wie ändere ich Reihenfolge und Namen der Tonspuren?", "Unter „Neuer Film“, „Spuren“. Dort wählst du auch, welche Spuren mitkommen und welche von selbst läuft.", "adapt", "tab-tracks", "spuren standard default sortieren benennen reihenfolge"]]],
+  ["Sammlung und Plakate", [
+    ["Welche Fassungen in meiner Sammlung passen zusammen?", "Unter „Sammlung“, „Ordner und Suche“ den Ordner einlesen, dann unter „Passende Fassungen“ Paare vorschlagen lassen.", "collection", "sk-pairs", "bestand paare finden festplatte"],
+    ["Wie benenne ich Dateien sauber?", "Unter „Sammlung“, „Dateinamen“. Ein Knopf nimmt alles zurück.", "collection", "ti-folder", "umbenennen name kürzel titel"],
+    ["Welche Quellen kann ich löschen?", "Unter „Sammlung“, „Aufräumen“, „Was wird noch gebraucht?“.", "collection", "cl-folder", "platz speicher löschen papierkorb quellen"],
+    ["Wie sehe ich meine fertigen Filme als Plakate?", "Bei „Fertig“ von „Liste“ auf „Plakate“ umschalten. Ein Klick auf ein Plakat öffnet den Film.", "jobs", "past-view", "plakatwand ansicht raster cover kacheln"],
+    ["Wie bekomme ich Filmplakate und Inhaltsangaben?", "Unter „Einstellungen“, „Filmdaten“ einen kostenlosen TMDB-Schlüssel eintragen und die Plakate einschalten.", "program", "key-tmdb", "plakat cover poster tmdb schlüssel"],
+    ["Kann ich bei jedem Film eigene Seiten verlinken?", "Unter „Einstellungen“ bei „Eigene Links“ Name und Adresse eintragen, mit {titel}, {jahr} oder {imdb} als Platzhalter. Der Link steht dann bei jedem Film.", "program", "links-add", "eigene links seite webseite suche verknüpfen datenbank imdb"],
+    ["Wie blende ich Links oder Angaben bei den Filmen aus?", "Unter „Einstellungen“ bei „Was bei einem Film steht“ einzeln ausschalten.", "program", "film-info", "ausblenden verstecken tmdb imdb links angaben inhalt darsteller"],
+    ["Wie finde ich beschädigte Dateien in meiner Sammlung?", "Unter „Sammlung“, „Ordner prüfen“ den Ordner wählen und starten. Filme werden nur gelesen.", "collection", "co-pick", "defekt kaputt prüfsumme beschädigt verschwunden"]]],
+  ["Weitergeben", [
+    ["Wie arbeite ich im Schnittprogramm weiter?", "Beim fertigen Film unter „Export“, „Paket fürs Tonstudio“. Es enthält Bild, Originalton und jedes Stück der Synchronfassung einzeln, mit Projekten für mehrere Programme.", "jobs", "past", "resolve premiere cubase nuendo reaper shotcut export studio schnittprogramm"],
+    ["Jemand hat dieselben zwei Fassungen. Wie spart er sich die Analyse?", "Beim fertigen Film unter „Export“ die „Zuordnung“ speichern und weitergeben. Sie enthält nur Zeiten, keinen Ton und keine Namen. Geladen wird sie unter „Neuer Film“, „Zuordnung laden“.", "jobs", "past", "zuordnung zeiten teilen weitergeben laden"],
+    ["Wie zeige ich jemandem einzelne Stellen, ohne den ganzen Film?", "Beim fertigen Film unter „Export“, „Befunde als ZIP“. Darin sind alle Befunde mit kurzen Ausschnitten.", "jobs", "past", "zip ausschnitt clip zeigen fragen forum"]]],
+  ["Programm und Handy", [
+    ["Wie lege ich einen festen Zielordner fest?", "Unter „Einstellungen“, „Allgemein“.", "program", "home-out", "zielordner speicherort ausgabe"],
+    ["Wie rechnet DubSplice nur nachts?", "Unter „Einstellungen“, „Rechnen“, „Nur zu bestimmten Zeiten“.", "program", "hours", "nacht zeit langsam rechner strom"],
+    ["Wird meine Grafikkarte wirklich genutzt?", "Unter „Einstellungen“, „Rechnen“ auf „Grafikkarte testen“ drücken. Du siehst dann, wie schnell sie ist und ob sie richtig rechnet.", "program", "gpubox", "nvidia cuda gpu grafikkarte schnell langsam spracherkennung prüfen"],
+    ["Wie mache ich am Handy oder Tablet weiter?", "„Am Handy weitermachen“ drücken und den Code mit der Kamera ansehen. Beide Geräte brauchen dasselbe WLAN.", "jobs", "past-view", "handy tablet smartphone wlan qr code sofa unterwegs"],
+    ["Wie bekomme ich eine Nachricht aufs Handy?", "Unter „Einstellungen“, „Meldungen“ ein eigenes Thema für die App ntfy eintragen. Daneben wählst du, wofür und wann.", "program", "phonebox", "handy telefon nachricht benachrichtigung ntfy"],
+    ["Wie bekomme ich die neueste Version?", "Unter „Einstellungen“, „Nach neuer Version suchen“.", "program", "update", "update aktualisieren version"],
+    ["Etwas funktioniert nicht. Wie melde ich das?", "Unter „Einstellungen“ zuerst den Selbsttest starten, dann „Fehlerbericht speichern“. Er enthält keine Filmnamen.", "program", "bugreport", "fehler problem melden bericht kaputt"],
+    ["Werden meine Filme irgendwohin hochgeladen?", "Nein. Gerechnet wird auf deinem Rechner. Ins Netz gehen nur Dinge, die du selbst einschaltest, zum Beispiel Titelsuche, Plakate, Übersetzung mit DeepL oder Meldungen aufs Handy.", "program", "set-links", "datenschutz privat internet cloud hochladen offline"],
+    ["Wie erscheinen fertige Filme von selbst in Plex, Jellyfin oder Emby?", "Unter „Einstellungen“, „Verbindungen“ den Medienserver eintragen. Nach jedem Film liest er seine Mediathek neu ein.", "program", "serverbox", "plex jellyfin emby medienserver mediathek"],
+    ["Wie wünsche ich mir eine neue Funktion?", "Unter „Einstellungen“, „Programm und Hilfe“ bei „Wünsche“. Dafür brauchst du den Zugangscode für Testende. Ohne ihn geht es über GitHub.", "program", "set-app", "wunsch idee vorschlag funktion entwickler"]]]];
 function showSpot(e, m) {                                     // Stelle zeigen. Ist sie noch verborgen, sagen, wann sie erscheint
   reveal(e);
   const up = !!e?.getClientRects().length && !(e.id === "past" && !e.children.length);
@@ -3155,12 +3263,21 @@ function showSpot(e, m) {                                     // Stelle zeigen. 
   e.scrollIntoView({ block: e.offsetHeight > innerHeight * .8 ? "start" : "center" }); e.classList.add("here"); setTimeout(() => e.classList.remove("here"), 2500);
   (e.matches("button, input, select, summary") ? e : e.querySelector("button, input, select, summary"))?.focus({ preventScroll: true });
 }
+let helpAt = 0;
+function helpItem(x, open, group) {
+  const go = () => { $("help").close(); openMode(x.m); const e = $(x.t); if (x.m === "adapt" && e?.closest(".fs")) openTab($(e.closest(".fs").getAttribute("aria-labelledby"))); showSpot(e, x.m); };
+  return h("li", {}, h("details", { open }, h("summary", {}, x.q, group ? h("small", { className: "soft" }, x.g) : null), h("p", {}, x.a), h("button", { type: "button", onclick: go }, "Zeig mir die Stelle")));
+}
 function drawHelp() {
   const ws = $("help-q").value.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !/^(wie|was|ich|der|die|das|ein|eine|kann|mache|how|the|can|what)$/.test(w));
-  const hits = HELP.map(([q, a, m, t, w]) => { const s = [tr(q), tr(a), w + " " + tr(w)].map(x => x.toLowerCase()); return { q, a, m, t, n: ws.reduce((n, x) => n + (s[0].includes(x) ? 3 : s[2].includes(x) ? 2 : s[1].includes(x) ? 1 : 0), 0) }; }).filter(x => !ws.length || x.n).sort((a, b) => b.n - a.n);
-  $("help-list").replaceChildren(...hits.length ? hits.slice(0, ws.length ? 8 : 40).map(x => h("li", {}, h("details", { open: !!ws.length && x === hits[0] }, h("summary", {}, x.q), h("p", {}, x.a), h("button", { type: "button", onclick: () => { $("help").close(); openMode(x.m); const e = $(x.t); if (x.m === "adapt" && e?.closest(".fs")) openTab($(e.closest(".fs").getAttribute("aria-labelledby"))); showSpot(e, x.m); } }, "Zeig mir die Stelle")))) : [h("li", {}, "Dazu gibt es noch keine Antwort. Versuche ein anderes Wort, zum Beispiel „leise“ oder „Ordner“.")]);
+  const all = HELP.flatMap(([g, list], i) => list.map(([q, a, m, t, w]) => { const s = [tr(q), tr(a), w + " " + tr(w)].map(x => x.toLowerCase()); return { g, i, q, a, m, t, n: ws.reduce((n, x) => n + (s[0].includes(x) ? 3 : s[2].includes(x) ? 2 : s[1].includes(x) ? 1 : 0), 0) }; }));
+  // Beim Suchen zählen alle Themen, sonst steht rechts nur das gewählte
+  const hits = ws.length ? all.filter(x => x.n).sort((a, b) => b.n - a.n).slice(0, 8) : all.filter(x => x.i === helpAt);
+  $("help-topics").replaceChildren(...HELP.map(([g, list], i) => h("button", { type: "button", "aria-pressed": String(!ws.length && i === helpAt), onclick: () => { helpAt = i; $("help-q").value = ""; drawHelp(); } }, h("span", {}, g), h("span", { className: "num soft" }, String(list.length)))));
+  $("help-list").replaceChildren(...hits.length ? hits.map(x => helpItem(x, !!ws.length && x === hits[0], ws.length > 0)) : [h("li", {}, "Dazu gibt es noch keine Antwort. Versuche ein anderes Wort, zum Beispiel „leise“ oder „Ordner“.")]);
+  $("help-list").scrollTop = 0;
 }
-const openHelp = () => { $("help-q").value = ""; drawHelp(); $("help").showModal(); $("help-q").focus(); };
+const openHelp = () => { $("help-q").value = ""; helpAt = 0; drawHelp(); $("help").showModal(); $("help-q").focus(); };
 $("help-q").addEventListener("input", drawHelp);
 $("ask-help").addEventListener("click", openHelp);
 $("help-close").addEventListener("click", () => $("help").close());

@@ -9,7 +9,8 @@ Diese Seite nennt gemessene Werte, keine Versprechen. Stand: Dezember 2026.
 | Tonspur auf eine andere Schnittfassung legen | zuverlässig | über 20 echte Filme, Messreihe unten, automatische Tests |
 | Bild und Länge der Referenz unverändert übernehmen | zuverlässig | jede fertige Datei wird nachgemessen |
 | Tempo (PAL, NTSC, leicht abweichend) | zuverlässig | Tests und echte Filme |
-| Fertige Filme prüfen und benoten (Dub Doctor) | zuverlässig | wird bei jedem Film ausgeführt |
+| Fertige Filme prüfen und benoten (Dub Doctor) | zuverlässig, wo es etwas zu messen gibt | wird bei jedem Film ausgeführt und nennt den messbaren Anteil |
+| Ton finden, der um viele Sekunden falsch liegt | gut, aber nicht vollständig | Messreihe unten |
 | Beschädigte oder unvollständige Quellen | gut, noch jung | zwei echte defekte Dateien, neue Tests |
 | Stark gekürzte oder umgestellte Fassungen | brauchbar, bitte anhören | wenige echte Filme |
 | Ton ohne gemeinsame Geräusche (nur neue Musik und Sprache) | experimentell | ein echter Film, rund die Hälfte der Sätze nachweisbar richtig |
@@ -53,6 +54,18 @@ Note des Dub Doctors für die ersten 14 fertigen Filme, Quellen von VHS über DV
 
 Eine niedrige Note heißt oft: Der Fassung fehlen Szenen, die dann im Original laufen.
 
+## Findet der Dub Doctor weit verschobenen Ton?
+
+In 26 fertigen Filmen wurden je bis zu sechs Stücke von drei Minuten absichtlich um 10,3 Sekunden verschoben.
+
+| | Ergebnis |
+|---|---|
+| Verschobene Stücke gefunden | 123 von 145 |
+| Befunde ohne Verschiebung | 1 kurze Stelle in 26 Filmen, 2 Sekunden Versatz über 24 Sekunden. Eine zweite Messung bestätigt sie |
+| Messbarer Anteil der Filme | 19 bis 99 %, in der Mitte 86 % |
+
+Gefunden heißt: Die Stelle wird genannt, aber nicht immer in ganzer Länge. Bei Filmen mit wenig gemeinsamen Geräuschen bleibt mehr unentdeckt.
+
 ## Geprüfte Formate
 
 | | An echten Filmen | Nur im automatischen Test | Ungeprüft |
@@ -66,11 +79,12 @@ Beim Anpassen wird das Bild nur kopiert. Neu kodiert wird es nur bei eigenen Wer
 
 ## Automatische Tests
 
-Über 300 Tests laufen vor jedem Commit auf dem Mac und bei jeder Änderung am Programm unter [Windows und Linux](https://github.com/Mrhexan/DubSplice/actions/workflows/tests.yml).
+Über 500 Tests laufen vor jedem Commit auf dem Mac und bei jeder Änderung am Programm unter [Windows und Linux](https://github.com/Mrhexan/DubSplice/actions/workflows/tests.yml).
 
 ## Bekannte Grenzen
 
 - Die Kontrolle misst an denselben Dateien wie die Zuordnung. Ein Fehler in der Quelle kann beide täuschen, deshalb zählt auch das Bild.
+- Der Dub Doctor misst an gemeinsamen Geräuschen und Musik. Wo beide Fassungen nichts gemeinsam haben, kann auch ein grober Fehler unbemerkt bleiben. Deshalb nennt er den messbaren Anteil.
 - Der Schnelltest hält sehr stark gekürzte Fassungen manchmal für einen anderen Film.
 - Fehlt im deutschen Ton eine Szene, bleibt sie im Original. DubSplice erfindet keine Stimmen.
 - Aus Stereo allein wird kein echter Raumklang. Mit einem Original in 5.1 lässt er sich nachbauen, je älter die Aufnahme, desto schlechter.

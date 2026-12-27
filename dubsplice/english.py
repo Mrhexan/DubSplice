@@ -27,6 +27,7 @@ RULES = [
     (r"Die Aufnahme leiert, die Tonhöhe schwankt um etwa ([\d.,]+) %", "Wow and flutter, pitch varies by about {0} %"),
     (r"Die ganze Spur liegt (\d+) ms zu (spät|früh)", "The whole track is {0} ms {1}"),
     (rf"{AT} liegt der Ton (leicht )?daneben, bis zu (\d+) ms", "Audio {1}out of sync in {n} place(s), up to {2} ms"),
+    (rf"{AT} liegt der Ton weit daneben, bis zu ([\d.,]+) s", "Audio far out of sync in {n} place(s), up to {1} s"),
     (rf"{AT} weicht der Ton leicht ab, bis zu (\d+) ms", "Audio slightly off in {n} place(s), up to {1} ms, usually not noticeable"),
     (r"Über einen Verstärker spielt die neue Spur (\d+) dB (leiser|lauter) als gemessen", "On an amplifier the new track plays {0} dB {1} than measured (dialnorm)"),
     (rf"{AT} läuft der Originalton mitsamt Stimmen, zusammen (\d+) s", "Original audio with voices in {n} place(s), {1} s in total"),
@@ -93,8 +94,9 @@ def lines(r):
     of = lambda x: LANGS.get(x, x)
     n = re.match(r"(\d+|eine) ", r["grade"])
     found = GRADES.get(r["grade"]) or (f"{1 if n[1] == 'eine' else n[1]} place(s) to listen to" if n else "nothing to listen to")
-    out = [f"{r['name']}: {r['total']}/100 ({found}), checked: {of(r['dub_name'])}" + (f", original: {of(r['orig_name'])}" if r["orig_name"] else "")]
-    out += [f"  {PARTS[p['name']]:<14}{'  -' if p['points'] is None else format(p['points'], '3d')}" for p in r["parts"]]
+    own = r.get("own")
+    out = [f"{r['name']}: {found if own else str(r['total']) + '/100 (' + found + ')'}, checked: {of(r['dub_name'])}" + (f", original: {of(r['orig_name'])}" if r["orig_name"] else "")]
+    out += [] if own else [f"  {PARTS[p['name']]:<14}{'  -' if p['points'] is None else format(p['points'], '3d')}" for p in r["parts"]]
     for x in r["items"]:
         t = title(x["title"])
         if t:

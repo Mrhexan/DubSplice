@@ -49,6 +49,25 @@ class Namen(Fall):
             self.assertEqual(TT.best("/x/Di89Wo.avi", "", secs / 1.0427).title, "Die Wolfsjäger")       # nur das Kürzel, PAL-Tempo
         self.assertEqual({c.ids["IMDB"] for c in TT.offline("/x/timber", "", None)}, {"tt1", "tt4", "tt2"})
 
+    def test_nfo_neben_dem_film(self):
+        """IMDb-Nummer, Titel und Jahr aus der .nfo. Nur wenn klar ist, dass sie zu diesem Film gehört"""
+        from dubsplice import nfo as NF
+        with open(self.path("eins.nfo"), "w", encoding="utf-8") as f:
+            f.write("<?xml version='1.0'?><movie><title>Timber &amp; Tal</title><year>1989</year><uniqueid type='tmdb'>5</uniqueid><uniqueid type='imdb'>tt0000011</uniqueid></movie>\nhttps://www.imdb.com/title/tt0000099/")
+        film = self.file("eins.mkv")
+        self.assertEqual(NF.of(film), dict(id="tt0000011", title="Timber & Tal", year=1989))
+        c = TT.best(film, "", None, online=False)                       # ohne IMDb-Listen genügt, was in der Datei steht
+        self.assertEqual((c.title, c.year, c.ids["IMDB"]), ("Timber & Tal", 1989, "tt0000011"))
+        with mock.patch.object(IM, "by_id", return_value=dict(id="tt0000011", title="Timber", de="Holz", orig="Timber", year=1989, mins=98)):
+            self.assertEqual(TT.best(film, "", 97 * 60, online=False).title, "Holz")
+            self.assertNotEqual(getattr(TT.best(film, "", 20 * 60, online=False), "title", None), "Holz")      # falsche Laufzeit
+        zwei = self.file("zwei.mkv")
+        self.assertEqual(NF.of(zwei)["id"], "")                         # gehört zum anderen Film
+        for text, want in (("Link: http://imdb.com/title/tt0000012/ Gruß", "tt0000012"), ("tt0000012 und tt0000013", ""), ("<episodedetails><uniqueid type='imdb'>tt0000014</uniqueid></episodedetails>", ""), ("<movie><title>kaputt</movie> tt0000015", "tt0000015")):
+            with open(self.path("zwei.nfo"), "w", encoding="cp1252") as f:
+                f.write(text)
+            self.assertEqual(NF.of(zwei)["id"], want, text)
+
     def test_vorsatz_vor_dem_titel(self):
         """„uncut“ und „CUT“ vor dem Titel stören nicht, „Uncut Gems“ bleibt trotzdem „Uncut Gems“"""
         both = TT.tries("/x/uncut A.Killer.Within.2004.1080p.WEB.H264-X.mkv", "/y/CUT Der Mann in dir (2004) WS 720p.mkv")

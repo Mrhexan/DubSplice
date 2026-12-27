@@ -94,6 +94,8 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 
 ## Dub Doctor und Berichte
 
+- **Eigener Dub:** Ein Haken genügt, dann zeigt der Dub Doctor nur die Stellen und vergibt keine Note (`--doctor FILM --own`)
+- **Weit verschobener Ton:** Findet Stücke, die bis zu 30 Sekunden falsch liegen, und nennt, wie viel vom Film überhaupt messbar war
 - **Benotet jeden fertigen Film**, auch aus anderen Programmen: Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke (`--doctor`)
 - Nennt Stellen zum Nachhören statt Urteile. Gewertet wird, was man beim Ansehen merkt, die Grenze lässt sich einstellen (`--tolerance`). Was du als „Kein Fehler“ abhakst, zählt nicht mehr mit
 - Findet Versatz, Aussetzer, fehlende Sätze, fremde Sprachen, Lautstärkesprünge und Knackser und sagt, woran es liegt und was zu tun ist
@@ -101,6 +103,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Benennt Bildstörungen: durchlaufendes Bild, Standbild, Schwarzbild, Klötzchen, hochgerechnete Auflösung
 - Merkt sich Stand und Notiz zu jedem Befund und zeigt beim nächsten Prüfen, was neu und was behoben ist
 - Vergleicht zwei Fassungen, auf Wunsch blind (`--against`, `--compare`)
+- **Alle Lücken in einem Durchgang:** Vorschlag ansehen, übernehmen, weiter zur nächsten. Vorher und nachher laufen auf Wunsch direkt nacheinander, alles auch mit der Tastatur
 - **Vom Befund an die Stelle:** Ein Klick öffnet den Schnittplan ohne neue Analyse, die Lücke ist gewählt, Vorschläge für den Synchronton stehen bereit
 - **Dein eigener Dub gegen den Vorschlag:** zeigt nur, wo beide abweichen, und spielt sie nacheinander vor, ohne Urteil (`--compare --own`)
 - **Rechtsklick im Finder oder Explorer:** „Mit DubSplice prüfen“, einzuschalten unter „Einstellungen“, „Allgemein“ (`--context-menu on`)

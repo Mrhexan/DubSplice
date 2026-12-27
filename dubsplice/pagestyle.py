@@ -54,8 +54,10 @@ def table(head, rows, kind=""):
     return f"<div class='wide'><table{kind}><tr>{''.join(f'<th>{h}</th>' for h in head)}</tr>{rows}</table></div>"
 
 
-def bars(parts):
-    """Teilnoten als Balken. parts: [dict(name, points, text)]"""
+def bars(parts, marks=True):
+    """Teilnoten als Balken. parts: [dict(name, points, text)]. Ohne marks nur, was gemessen wurde"""
+    if not marks:
+        return "<ul class='parts'>" + "".join(f"<li><b><span>{e(p['name'])}</span></b><small>{e(p['text'])}</small></li>" for p in parts if p["text"]) + "</ul>"
     return "<ul class='parts'>" + "".join(f"<li><b><span>{e(p['name'])}</span><span class='num'>{p['points']}</span></b><i class='{'bad' if p['points'] < 40 else 'weak' if p['points'] < 70 else ''}'><span style='width:{p['points']}%'></span></i>{'<small>' + e(p['text']) + '</small>' if p['text'] else ''}</li>"
                                           for p in parts if p["points"] is not None) + "</ul>"
 
