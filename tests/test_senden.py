@@ -7,7 +7,8 @@ import zipfile
 from unittest import mock
 
 from hilfe import Fall
-from dubsplice import reportsend as RS
+from dubsplice import reportsend as RS, webapp as WA
+from dubsplice.jobs import Job
 
 KEY = "github_pat_" + "A1b2C3d4" * 5
 CODE = "jemand/berichte:" + KEY
@@ -64,6 +65,21 @@ class Senden(Fall):
         self.assertEqual((seen[1]["title"], seen[1]["labels"]), ("Wunsch: Dunkle Karte", ["Wunsch"]))
         self.assertNotIn("@team", seen[1]["body"])
         self.assertNotIn("DubSplice", seen[1]["body"])
+
+    def test_protokoll_nach_neustart(self):
+        """Nach einem Neustart steht der letzte Auftrag noch im Bericht, ohne Filmnamen und Ordner"""
+        film = self.path("Geheimer Titel (1999).mkv")
+        with open(self.path("Geheimer Titel (1999)_Bericht.html"), "w", encoding="utf-8") as f:
+            f.write("<p>Befund</p>")
+        q = WA.Queue()
+        q.say("Geheimer Titel (1999).mkv: Fehler beim Lesen")
+        q._remember_log(dict(_job=Job(en_path=film, en_track=0, de_path=self.path("x.avi"), de_track=0, out_dir=self.path(""), out_name="Geheimer Titel (1999)")))
+        files = {f["name"]: f["text"] for f in RS.contents(WA.Queue().bugreport())}
+        self.assertIn("Fehler beim Lesen", files["protokoll.txt"])
+        self.assertTrue(any(n.endswith("_Bericht.html") for n in files))
+        for t in [*files, *files.values()]:
+            self.assertNotIn("Geheimer", t)
+            self.assertNotIn(self.dir, t)
 
     def test_nur_an_private(self):
         with mock.patch.object(RS, "_ask", return_value=dict(private=False)) as m, self.assertRaises(RS.SendError):

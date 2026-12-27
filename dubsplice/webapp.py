@@ -1199,6 +1199,22 @@ class Queue:
             return dict(ok=ok, lines=lines)
         self._side_start("Selbsttest", run)
 
+    @staticmethod
+    def _traces(job):
+        """Protokoll, Bericht und Projekt eines Auftrags, soweit es sie gibt"""
+        stem = os.path.join(job.out_dir, safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path))
+        return [stem + "_Debug.log", stem + "_Bericht.html", PF.beside(stem)]
+
+    def _remember_log(self, j):
+        """Protokoll des letzten Auftrags aufheben, damit ein Fehlerbericht auch nach einem Neustart noch etwas aussagt"""
+        try:
+            with self.lock:
+                log = "\n".join(t for _, t in self.log)[-400000:]
+            job = j["_job"]
+            _write_json(_data_file("letzter_auftrag.json"), dict(log=log, name=job.out_name, paths=[p for p in (job.en_path, job.de_path, job.video_path) if p], files=self._traces(job)))
+        except (OSError, ValueError, TypeError) as e:
+            ff.dbg(f"[Protokoll] nicht aufgehoben: {e}")
+
     def bugreport(self, job=None):
         """ZIP mit Protokoll, Technik und den Berichten eines Auftrags (sonst des letzten), ohne Benutzername, Ordner, Filmnamen und Schlüssel"""
         from . import learn
@@ -1208,9 +1224,11 @@ class Queue:
             log = "\n".join(t for _, t in self.log)
         files = []
         if j:
-            job = j["_job"]
-            stem = os.path.join(job.out_dir, safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path))
-            files = [stem + "_Debug.log", stem + "_Bericht.html", PF.beside(stem)]
+            files = self._traces(j["_job"])
+        elif last := _read_json(_data_file("letzter_auftrag.json")):         # nach einem Neustart: Der Auftrag davor ist meist der, um den es geht
+            files = [str(p) for p in last.get("files") or []]
+            names |= BR.film_names([str(p) for p in last.get("paths") or []], [str(last.get("name") or "")])
+            log = "\n".join(["(vor dem letzten Neustart)", last.get("log") or "", "(seitdem)", log])
         st = {k: v for k, v in _read_json(_data_file("browser_einstellungen.json")).items() if k not in ("keys", "last_dir", "release", "report_who")}
         with tempfile.TemporaryDirectory() as tmp:
             p = BR.make_zip(os.path.join(tmp, "bericht.zip"), log, st, files + learn.recent(5) + B.crash_logs(), names)
@@ -1740,6 +1758,7 @@ class Queue:
             with self.lock:
                 self.review = self.pending = None
                 j.update(upd, progress=None)
+            self._remember_log(j)
 
     # ---- Kontrolle vor dem Schreiben
     def _review(self, j, data):

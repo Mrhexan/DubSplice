@@ -1,4 +1,5 @@
 """Gemeinsames für die Tests: künstliche Filme, Dateien mit vielen Spuren, Aufträge ohne Fenster."""
+import atexit
 import os
 import shutil
 import subprocess
@@ -14,6 +15,11 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, "tools")]
 import genauigkeit as GZ                                    # noqa: E402
 from dubsplice import ff, output as O                         # noqa: E402
 from dubsplice.pipeline import Job, run_job                   # noqa: E402
+
+# Einstellungen, Verlauf und Lerndaten der Tests kommen nie in den echten Ordner des Nutzers
+DATA = tempfile.mkdtemp(prefix="dubsplice_testdaten_")
+os.environ["APPDATA"] = DATA
+atexit.register(shutil.rmtree, DATA, True)
 
 SR = 48000
 FLAC = next(f for f in O.FORMAT_NAMES if f.startswith("FLAC"))

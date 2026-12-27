@@ -3428,5 +3428,7 @@
 "Dein Name": "Your name",
 "Verschickt wird nur, was hier steht. Andere Testende können es lesen.": "Only what is written here is sent. Other testers can read it.",
 "Absenden": "Submit",
-"Gib deinem Wunsch einen kurzen Titel.": "Give your wish a short title."
+"Gib deinem Wunsch einen kurzen Titel.": "Give your wish a short title.",
+"(vor dem letzten Neustart)": "(before the last restart)",
+"(seitdem)": "(since then)"
 }
