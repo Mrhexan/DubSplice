@@ -28,7 +28,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -1917,13 +1917,13 @@ class Queue:
     def _review_view(d):
         segs, spots = d["segs"], []
         for x in d["res"].get("dialog") or []:
-            spots.append(dict(t=round((x["a"] + x["b"]) / 2, 1), why=CT.text(x, d["an"]) + ".", w=40 + 10 * min(3, abs(x["lag"])) + 20 * bool(x["sure"] or x.get("meant")),
+            spots.append(dict(t=round((x["a"] + x["b"]) / 2, 1), why=CT.text(x, d["an"]) + ".", w=40 + 10 * min(3, abs(x["lag"])) + 20 * bool(x["sure"] or x.get("meant")), minor=not (x["sure"] or x.get("meant")),
                               sure="Ziemlich sicher: Geräusche oder Bedeutung bestätigen es." if x["sure"] or x.get("meant") else "Unsicher: Es spricht nur der Sprechrhythmus dafür."))
         for a, b in d["res"].get("silent") or []:
-            spots.append(dict(t=round((a + b) / 2, 1), why="Im Original wird hier gesprochen, in der neuen Spur nicht.", w=20 + 5 * min(12, b - a),
+            spots.append(dict(t=round((a + b) / 2, 1), why="Im Original wird hier gesprochen, in der neuen Spur nicht.", w=20 + 5 * min(12, b - a), minor=b - a < 4,
                               sure=f"Ziemlich sicher: Das Original spricht dort {b - a:.0f} s lang." if b - a >= 4 else "Unsicher: Es geht nur um einen kurzen Satz oder Ausruf."))
         for t in d["res"].get("chopped") or []:
-            spots.append(dict(t=round(t, 1), why="Am Schnitt wird gerade gesprochen, ein Wort kann abgeschnitten sein.", w=25, sure="Unsicher: Oft ist nichts zu hören."))
+            spots.append(dict(t=round(t, 1), why="Am Schnitt wird gerade gesprochen, ein Wort kann abgeschnitten sein.", w=25, minor=True, sure="Unsicher: Oft ist nichts zu hören."))
         for x in d["res"].get("why") or []:
             if x["open"]:
                 spots.append(dict(t=x["a"], why=x["why"] + ".", w=35, sure=""))
@@ -2202,7 +2202,8 @@ class Queue:
             d, hold, a, b = self._anchor_data(q)
             x = None if q.get("d") is None else self._anchor_offset(d, a, b, q["d"])            # ohne Versatz: wie es jetzt ist
             en, segs = d["_src"][0], [dict(s) for s in d["segs"]]
-        return AN.clip(en, hold.sound, segs, a, b, x)
+            fine = lambda s, u, v, p: self._heard(d, s, u, v, p)
+            return AN.clip(en, hold.sound, segs, a, b, x, fine=fine)
 
     def anchor_set(self, q):
         with self.review_lock:
@@ -2338,6 +2339,16 @@ class Queue:
             raise Problem("Ungültige Zeitangabe.")
         return t
 
+    def _heard(self, d, segs, a, b, path):
+        """Neue Tonspur zwischen a und b in voller Güte. False, wenn der grobe Ton dafür fehlt oder eine zweite Fassung mitspielt"""
+        snd, job = getattr(d.get("control"), "sound", None), d.get("job")
+        if not snd or not job or not d["res"].get("ratio") or any(s.get("alt") and s["b"] > a and s["a"] < b for s in segs):
+            return False
+        if d.get("_clear") is None:
+            d["_clear"] = CS.Clear(job, d["res"]["ratio"], snd)
+        CS.render(d["_clear"], segs, a, b, path)
+        return True
+
     def sound(self, t, which="new", cut=None, at=None):
         """Hörprobe um t. which: new (wie es wird), ref, adj (eine Fassung allein) oder both (Original links, neue Spur rechts). cut, at: so, als läge dieser Schnitt bei at"""
         with self.review_lock:
@@ -2352,6 +2363,10 @@ class Queue:
             one = dict(ref=[dict(src="en", a=0.0, b=dur)], adj=[dict(src="de", a=0.0, b=dur, d=self._offset_at(d["segs"], t))])
             out = []
             for k, x in enumerate([one["ref"], segs] if which == "both" else [one.get(which, segs)]):
+                p = os.path.join(d["_dir"], f"stelle{k}.wav")
+                if which != "both" and self._heard(d, x, t - 3, t + 3, p):
+                    out.append(p)
+                    continue
                 self._have_sound(d, t, segs=x)
                 p = os.path.join(d["_dir"], f"stelle{k}.wav")
                 render_at(d["res"], x, t, p)
@@ -2395,16 +2410,17 @@ class Queue:
             if not fi.get("en_video") or not fi.get("de_video"):
                 raise Problem("Dafür brauchen beide Fassungen ein Bild.")
             segs = [dict(s) for s in d["segs"]]
-            self._have_sound(d, t)
             wav, out = os.path.join(d["_dir"], "beide.wav"), os.path.join(d["_dir"], "beide.mp4")
-            render_at(d["res"], segs, t, wav)
+            if not self._heard(d, segs, t - 3, t + 3, wav):
+                self._have_sound(d, t)
+                render_at(d["res"], segs, t, wav)
             r = float(fi.get("ratio") or 1.0)
             other = (t0 + self._offset_at(segs, t)) / r + fi.get("de_off", 0.0)
             skip = ["-ss", f"{t0 - (t - 3):.3f}"] if t < 3 else []
             half = "yadif=deint=interlaced,scale=480:360:force_original_aspect_ratio=decrease,pad=480:360:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25"
             ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-ss", f"{t0 + fi.get('en_off', 0.0):.3f}", "-t", "6", "-i", fi["en_video"], "-ss", f"{max(0.0, other):.3f}", "-t", f"{6 / r + 0.5:.3f}", "-i", fi["de_video"], *skip, "-i", wav,
                     "-filter_complex", f"[0:V:0]setpts=PTS-STARTPTS,{half}[l];[1:V:0]setpts=(PTS-STARTPTS)*{r:.6f},{half}[r];[l][r]hstack[v]", "-map", "[v]", "-map", "2:a", "-t", "6", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
-                    "-c:a", "aac", "-ar", "44100", "-b:a", "96k", "-movflags", "+faststart", out])
+                    "-c:a", "aac", "-ar", "48000", "-b:a", "192k", "-movflags", "+faststart", out])
             return _bytes(out)
 
     @staticmethod

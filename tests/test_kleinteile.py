@@ -324,6 +324,54 @@ class Saetze(Fall):
         en = [dict(src="de", a=0.0, b=11.5, d=0.0), dict(src="en", a=11.5, b=30.0)]
         self.assertEqual(CT.chopped(en, p), [11.5])
 
+    def test_hoerprobe_in_voller_guete(self):
+        """Der Ton der Kontrolle kommt aus den Quellen, auch wenn eine schneller läuft. Passt die Datei nicht zum groben Ton, bleibt es beim groben"""
+        import wave
+        from types import SimpleNamespace as NS
+        from dubsplice import clearsound as CS
+        r = np.random.default_rng(6)
+        x = np.convolve(r.standard_normal(40 * 48000), np.hanning(12) / 5, "same").astype(np.float32) * 0.2 * (1 + np.sin(np.arange(40 * 48000) / 9000)).astype(np.float32)
+        two = np.stack([x, x * 0.5], 1)
+        for k, name in ((0, "e.wav"), (1, "g.wav")):
+            with wave.open(self.path(name), "wb") as f:
+                f.setnchannels(2), f.setsampwidth(2), f.setframerate(48000)
+                y = two if k == 0 else np.stack([np.interp(np.arange(int(len(x) / 1.04)) * 1.04, np.arange(len(x)), two[:, c]) for c in (0, 1)], 1)      # läuft 4 % schneller
+                f.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
+        low = two.mean(1)[:len(x) // 6 * 6].reshape(-1, 6).mean(1)
+        job = NS(en_path=self.path("e.wav"), en_track=0, de_path=self.path("g.wav"), de_track=0)
+        for src, d, start in (("en", 0.0, 20.0), ("de", -2.0, 18.0)):
+            c = CS.Clear(job, 1.04, (low, low))
+            CS.render(c, [dict(src=src, a=0.0, b=40.0, d=d)], 20.0, 22.0, self.path("o.wav"))
+            with wave.open(self.path("o.wav")) as f:
+                self.assertEqual((f.getnchannels(), f.getframerate()), (2, 48000))
+                y = np.frombuffer(f.readframes(f.getnframes()), "<i2").reshape(-1, 2).astype(np.float32)
+            want = two[int(start * 48000):int(start * 48000) + len(y)]
+            self.assertGreater(np.corrcoef(y[:, 0], want[:, 0])[0, 1], 0.97 if src == "en" else 0.8, src)          # umgerechnet liegt er auf ein Zehntel einer Millisekunde richtig
+            self.assertAlmostEqual(float(np.abs(y[:, 1]).mean() / np.abs(y[:, 0]).mean()), 0.5, delta=0.02)          # Stereo bleibt Stereo
+        other = r.standard_normal(len(low)).astype(np.float32) * 0.1
+        c = CS.Clear(job, 1.04, (low, other))
+        self.assertIsNone(c._read("de", 8.0))
+        self.assertEqual(c.take("de", 9.0, 4800).shape, (4800, 2))
+
+    def test_aussetzer_ohne_echo(self):
+        """Ein Aussetzer mitten im Wort: Der Ton daneben darf nicht noch einmal laufen, sonst klingt es wie ein Echo"""
+        from dubsplice import losses as LS
+        r, SR = np.random.default_rng(3), LS.SR
+        G = np.convolve(r.standard_normal(4 * SR), np.hanning(9) / 4, "same").astype(np.float32) * 0.1
+        t = np.arange(len(G)) / SR
+        G += (0.2 * np.sign(np.sin(2 * np.pi * 120 * t)) * (1 + 0.5 * np.sin(2 * np.pi * 3.7 * t))).astype(np.float32)
+        G[2 * SR:int(2.13 * SR)] = 0
+        whole = dict(src="de", a=1.0, b=5.0, d=-1.0)                        # der Film läuft eine Sekunde später
+        for sound, eased in ((None, False), (G, True)):
+            segs, errs = LS.fill_holes([dict(whole)], dict(spans=[(2.0, 2.13)]), 0.2, sound)
+            self.assertEqual((segs[0]["a"], segs[-1]["b"], segs[-1]["d"], len(errs)), (1.0, 5.0, -1.0, 1))
+            self.assertTrue(all(abs(x["b"] - y["a"]) < 1e-9 and x["b"] > x["a"] for x, y in zip(segs, segs[1:])))
+            back = [(x["b"] + x["d"]) - (y["a"] + y["d"]) for x, y in zip(segs, segs[1:])]      # so viel läuft an jedem Schnitt noch einmal
+            self.assertEqual(max(back) < 0.023, eased, back)
+            if eased:
+                self.assertLess(max(abs(s["d"] + 1.0) for s in segs), 0.07)       # nie mehr als die halbe Lücke neben dem Bild
+                self.assertLess(sum(max(0.0, min(s["b"] + s["d"], 2.13) - max(s["a"] + s["d"], 2.0)) for s in segs), 0.015)       # vom Loch selbst bleibt fast nichts
+
     def test_kein_wort_doppelt(self):
         """An beiden Schnittkanten ist es still, dazwischen liegt aber ein ganzes kurzes Wort: Es liefe zweimal oder gar nicht"""
         p = self.voice(self.sound([(5, 9), (11.0, 11.3), (13, 20)]))

@@ -1,0 +1,120 @@
+"""Hörproben in der Kontrolle in voller Güte: Der Ton kommt stückweise aus den Quellen selbst, in Stereo mit 48 kHz.
+
+Für die Analyse genügt grober Ton (mono, 8 kHz), er liegt vollständig im Speicher. Hier dient er als Lineal: Jedes gelesene Stück wird an ihm ausgerichtet.
+Passt es nicht dazu, bleibt es beim groben Ton, damit nie etwas anderes zu hören ist als später im Film."""
+import subprocess
+import wave
+
+import numpy as np
+
+from . import ff
+
+SR, LOW, BLOCK, SLACK, KEEP = 48000, 8000, 8.0, 0.3, 24
+
+
+class Clear:
+    def __init__(self, job, ratio, sound):
+        self.files = dict(en=(job.en_path, job.en_track, 1.0), de=(job.de_path, job.de_track, float(ratio)))
+        self.low = dict(en=sound[0], de=sound[1])
+        self.blocks, self.off = {}, {}
+
+    def _rough(self, which, a, n):
+        """Dasselbe Stück aus dem groben Ton"""
+        x, t = self.low[which], a * LOW + np.arange(n) * LOW / SR
+        y = np.interp(t, np.arange(len(x)), x, 0.0, 0.0) if len(x) < 4 * LOW else self._interp(x, t)
+        return np.stack([y, y], 1).astype(np.float32)
+
+    @staticmethod
+    def _interp(x, t):
+        i0 = max(0, int(t[0]) - 1)
+        part = x[i0:max(i0, int(t[-1]) + 3)]
+        return np.interp(t - i0, np.arange(len(part)), part, 0.0, 0.0) if len(part) else np.zeros(len(t))
+
+    def _read(self, which, a):
+        """Block ab a (Zeit des Schnittplans) aus der Quelle, ausgerichtet am groben Ton, oder None"""
+        path, rel, r = self.files[which]
+        lead = SLACK + 0.2
+        f0 = max(0.0, (a - lead + self.off.get(which, 0.0)) / r)
+        cmd = [ff.FFMPEG, "-v", "error", "-nostdin", *ff.sound_at(path, f0, (BLOCK + 2 * lead) / r + 0.2), "-map", f"0:a:{int(rel or 0)}", "-ac", "2", "-ar", str(SR), "-f", "f32le", "pipe:1"]
+        p = subprocess.run(cmd, capture_output=True, check=False, timeout=60, **ff._POPEN_KW)
+        x = np.frombuffer(p.stdout[:len(p.stdout) // 8 * 8], np.float32).reshape(-1, 2)
+        if len(x) < SR:
+            return None
+        n = int(len(x) * r)
+        if abs(r - 1) > 1e-6:
+            t = np.arange(n) / r
+            x = np.stack([np.interp(t, np.arange(len(x)), x[:, k]) for k in (0, 1)], 1).astype(np.float32)
+        begin = f0 * r                                          # hier beginnt x nach der Uhr der Datei
+        k = SR // LOW
+        mono = x[:len(x) // k * k].mean(1).reshape(-1, k).mean(1)
+        i = max(0, int(a * LOW))
+        want = self.low[which][i:i + int(BLOCK * LOW)]
+        if len(want) < LOW or float(np.abs(want).max(initial=0)) < 2e-3:
+            return None
+        N = 1 << int(np.ceil(np.log2(len(mono) + len(want))))
+        c = np.fft.irfft(np.fft.rfft(mono, N) * np.conj(np.fft.rfft(want, N)), N)[:max(1, len(mono) - len(want) // 2)]
+        j = int(np.abs(c).argmax())
+        got = mono[j:j + len(want)]
+        w = want[:len(got)]
+        q = abs(float((got * w).sum())) / (float(np.sqrt((got * got).sum() * (w * w).sum())) + 1e-9)
+        if q < 0.7:
+            ff.dbg(f"[Hörprobe] {which} bei {a:.1f} s: passt nicht zum Lineal ({q:.2f}), bleibt grob")
+            return None
+        gain = float(np.sqrt((w * w).sum() / ((got * got).sum() + 1e-9)))
+        self.off.setdefault(which, 0.0)
+        s = int(round((j / LOW + (a - i / LOW)) * SR))
+        y = x[s:s + int(BLOCK * SR)] * gain
+        ff.dbg(f"[Hörprobe] {which} bei {a:.1f} s: Uhr der Datei {begin + j / LOW - i / LOW:+.3f} s, Güte {q:.2f}")
+        return np.concatenate([y, np.zeros((int(BLOCK * SR) - len(y), 2), np.float32)]) if len(y) < BLOCK * SR else y
+
+    def take(self, which, a, n):
+        """n Werte ab der Zeit a"""
+        out = self._rough(which, a, n)
+        k0, k1 = int(max(0.0, a) // BLOCK), int(max(0.0, a + n / SR) // BLOCK)
+        for k in range(k0, k1 + 1):
+            key = which, k
+            if key not in self.blocks:
+                try:
+                    y = self._read(which, k * BLOCK)
+                except (OSError, subprocess.SubprocessError, RuntimeError, ValueError) as e:
+                    ff.dbg(f"[Hörprobe] {e}")
+                    y = None
+                while len(self.blocks) >= KEEP:
+                    self.blocks.pop(next(iter(self.blocks)))
+                self.blocks[key] = y
+            y = self.blocks[key]
+            if y is None:
+                continue
+            at = int(round((k * BLOCK - a) * SR))
+            i, j = max(0, at), min(n, at + len(y))
+            if j > i:
+                out[i:j] = y[i - at:j - at]
+        return out
+
+
+def render(clear, segs, a0, a1, path):
+    """Neue Tonspur zwischen a0 und a1 nach der Schnittliste, mit denselben Überblendungen wie im fertigen Film, als WAV"""
+    n = int((a1 - a0) * SR)
+    out, t = np.zeros((n, 2), np.float32), a0 + np.arange(n) / SR
+    for i, s in enumerate(segs):
+        if s["b"] <= a0 or s["a"] >= a1 or s["src"] == "sil":
+            continue
+        xin = max(0.003, s.get("xf", 0.02)) if i else 0.0
+        xout = max(0.003, segs[i + 1].get("xf", 0.02)) if i + 1 < len(segs) else 0.0
+        i0, i1 = max(0, int((s["a"] - xin / 2 - a0) * SR)), min(n, int(np.ceil((s["b"] + xout / 2 - a0) * SR)))
+        if i1 <= i0:
+            continue
+        x, w = t[i0:i1], np.ones(i1 - i0, np.float32)
+        if xin:
+            w *= np.sin(np.pi / 2 * np.clip((x - (s["a"] - xin / 2)) / xin, 0, 1))
+        if xout:
+            w *= np.cos(np.pi / 2 * np.clip((x - (s["b"] - xout / 2)) / xout, 0, 1))
+        y = clear.take("en" if s["src"] == "en" else "de", x[0] + (s.get("d", 0.0) if s["src"] == "de" else 0.0), i1 - i0)
+        out[i0:i1] += y * (w * 10 ** (s.get("gain", 0.0) / 20))[:, None]
+    out = out / max(float(np.abs(out).max(initial=0)) or 1.0, 0.3) * 0.9
+    with wave.open(path, "wb") as f:
+        f.setnchannels(2)
+        f.setsampwidth(2)
+        f.setframerate(SR)
+        f.writeframes((out * 32767).astype("<i2").tobytes())
+    return path

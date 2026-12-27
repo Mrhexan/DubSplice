@@ -30,7 +30,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 ## Lücken und Übergänge
 
 - Sucht fehlende Stellen erst gezielt nach, dann in weiteren Fassungen, und nimmt erst zuletzt den Originalton. Stille nur, wo die Referenz selbst still ist
-- Füllt Aussetzer der Aufnahme, möglichst aus einer anderen Fassung
+- Füllt Aussetzer der Aufnahme, möglichst aus einer anderen Fassung. Sehr kurze schließt es, ohne dass ein Echo zu hören ist
 - **Mehrere Synchronfassungen:** Auf Wunsch kommt für jede Szene die am besten klingende
 - Legt Übergänge in Sprechpausen, sodass kein Wort doppelt oder halb zu hören ist, und meldet Schnitte, an denen ein Wort zerteilt bleibt
 - Gleicht eingefügte Stellen in Lautstärke, Klangfarbe und Rauschen an ihre Umgebung an
@@ -58,7 +58,8 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 ## Kontrolle vor dem Schreiben
 
 - **Zwei Wege:** Schritt für Schritt durch die unsicheren Stellen oder frei auf der Zeitleiste
-- Beide Bilder laufen nebeneinander mit dem neuen Ton
+- Beide Bilder laufen nebeneinander mit dem neuen Ton, in Stereo und voller Güte
+- Fragt nur nach, wo es sich lohnt. Kurze und unsichere Stellen zeigt es auf Wunsch
 - **Zeitleiste:** beide Fassungen übereinander, hineinzoomen, je Bereich Quelle und Lautstärke ändern. Die Lautstärke eingesetzter Stellen lässt sich als Linie ziehen
 - **Satzliste:** jeder Satz mit Zustand und Text, verschieben per Knopf. Sätze lassen sich auch von Hand zuordnen
 - Alle Übergänge nacheinander anhören, gleichartige Stellen auf einmal entscheiden, Lesezeichen setzen

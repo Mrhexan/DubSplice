@@ -847,7 +847,7 @@ def build_segments(job, res, SR, log):
     if not lost.get("traced") and not res.get("takes"):      # sonst liegen die Übergänge genau dort, wo der Ton springt: nichts verschieben
         segs = _transition_check(job, res, segs, log, dyn)
     if lost.get("spans"):
-        segs, errs = LS.fill_holes(segs, lost, SOFT_MAX)
+        segs, errs = LS.fill_holes(segs, lost, SOFT_MAX, res["sound8"][1] if res.get("sound8") is not None else None)
         LS.room_tone(segs, lost)
         res["errors"] = sorted([e for e in res.get("errors", []) if not e.get("hole")] + errs, key=lambda e: e["at"])
     if res.get("voices") and not lost.get("traced") and not res.get("takes"):     # sonst sitzt der Sprung genau dort, wo die Aufnahme springt

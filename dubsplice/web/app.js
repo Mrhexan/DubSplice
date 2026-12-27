@@ -1367,11 +1367,13 @@ document.addEventListener("keydown", e => {
 let rv = null;
 function questions(p) {
   const v = p.view, now = [...v.checks.map(c => ({ key: "c" + c.id, a: c.a, b: c.b, t: (c.a + c.b) / 2, title: c.title, text: c.detail, check: c, w: 60 + Math.min(40, c.b - c.a) })),
-    ...v.spots.map(s => ({ key: "s" + s.t, a: s.t, b: s.t, t: s.t, title: s.why.replace(/\.$/, ""), w: s.w || 0, sure: s.sure, habit: s.habit }))];
+    ...v.spots.map(s => ({ key: "s" + s.t, a: s.t, b: s.t, t: s.t, title: s.why.replace(/\.$/, ""), w: s.w || 0, sure: s.sure, habit: s.habit, minor: !!s.minor }))];
   // Eine beantwortete Stelle fällt nach der Änderung oft nicht mehr auf. Sie bleibt trotzdem in der Liste, sonst ließe sich die Antwort nicht mehr ansehen
   const known = new Set(now.map(q => q.key)), kept = rv ? [...rv.said].filter(([k, x]) => !known.has(k) && x.kind !== "check").map(([key, x]) => ({ key, a: x.t, b: x.t, t: x.t, title: x.title })) : [];
-  return [...now, ...kept].sort((x, y) => x.t - y.t);
+  // Kurze und unsichere Stellen: Meist fehlt der Satz schon in der Synchronfassung, daran lässt sich nichts ändern. Gefragt wird nur auf Wunsch
+  return [...now.filter(q => !q.minor || rv?.minor || rv?.said.has(q.key)), ...kept].sort((x, y) => x.t - y.t);
 }
+const minorOf = v => v.spots.filter(s => s.minor).length;
 // Welche Stelle kommt als Nächstes? Nach der Zeit oder das Wichtigste zuerst, Zurückgestelltes am Schluss
 function upcoming(p, all, from) {
   const open = all.map((q, i) => ({ q, i })).filter(x => !decision(p, x.q) && x.i !== from), fresh = open.filter(x => !rv.later.has(x.q.key)), pool = fresh.length ? fresh : open;
@@ -1493,7 +1495,7 @@ function ask(p) {
   const box = h("section", { className: "ask", tabIndex: -1, "aria-label": `Stelle ${at + 1} von ${all.length}` },
     h("div", { className: "row ask-top" }, h("span", {}, `Stelle ${at + 1} von ${all.length}, bei ${clock(q.t)}`), h("span", { className: "row" },
       h("button", { type: "button", className: "quiet ask-back", disabled: !at, onclick: () => go(at - 1) }, "Zurück"), h("button", { type: "button", className: "quiet ask-next", disabled: at === all.length - 1, onclick: () => go(at + 1) }, "Weiter"),
-      has ? null : h("button", { type: "button", className: "quiet ask-later", title: "Kommt am Schluss noch einmal", onclick: () => { rv.later.add(q.key); keepRv(p); const n = upcoming(p, all, at); if (n < 0) banner("Das ist die letzte offene Stelle."); else go(n); } }, "Später"))),
+      h("button", { type: "button", className: "quiet ask-later", disabled: !!has, title: "Kommt am Schluss noch einmal", onclick: () => { rv.later.add(q.key); keepRv(p); const n = upcoming(p, all, at); if (n < 0) banner("Das ist die letzte offene Stelle."); else go(n); } }, "Später"))),
     h("h3", {}, q.title), has ? h("p", { className: "yours" }, "Deine Antwort: ", h("strong", {}, has)) : null, q.text ? h("p", { className: "soft" }, q.text) : null,
     q.sure ? h("p", { className: "soft" }, q.sure) : null, q.habit ? h("p", { className: "soft" }, q.habit) : null,
     q.check?.like ? h("p", {}, `Schon eingestellt wie ${q.check.like}.`) : null,
@@ -1577,6 +1579,8 @@ function drawReview(p) {
     v.songs?.length ? h("p", { className: "soft" }, `In beiden Fassungen gleich gesungen oder gesprochen, meist Lieder: ${v.songs.slice(0, 6).map(([a, b]) => `${clock(a)} bis ${clock(b)}`).join(", ")}${v.songs.length > 6 ? ` und ${v.songs.length - 6} weitere` : ""}. Dazu gibt es keine Fragen.`) : null,
     ...(v.picture || []).map(t => h("p", { className: "light gelb" }, t)),
     v.second && v.segs.some(s => s.src === "en") ? h("p", {}, `Stellen mit ${v.ref_name} werden beim Schreiben noch aus der zweiten Fassung gefüllt, soweit sie dort vorkommen.`) : null,
+    minorOf(v) ? h("p", { className: "soft minor" }, rv.minor ? `Darunter ${minorOf(v)} kurze oder unsichere Stellen. ` : `${minorOf(v) === 1 ? "Eine kurze oder unsichere Stelle ist" : minorOf(v) + " kurze oder unsichere Stellen sind"} nicht dabei. Meist sagt dort schon die Synchronfassung nichts. `,
+      h("button", { type: "button", className: "quiet", onclick: () => { rv.minor = !rv.minor; rv.closed = false; rv.at = 0; const all = questions(p); rv.at = Math.max(0, all.findIndex(q => !decision(p, q))); drawAttention(p, true); } }, rv.minor ? "Ausblenden" : "Auch zeigen")) : null,
     left > 2 && !rv.closed && !free ? h("label", { className: "row" }, h("input", { type: "checkbox", checked: rv.first, onchange: e => { rv.first = e.target.checked; keepRv(p); rv.at = Math.max(0, upcoming(p, all, -1)); drawAttention(p, true); } }), "Wichtiges zuerst") : null,
     ways, free ? own : ask(p), changesOf(p), chaptersOf(p),
     h("div", { className: "row finish" }, h("button", { type: "button", className: "primary", onclick: attempt(() => send("accept", { said: answered(), ...rv.chapters !== undefined && rv.chapters !== chapterText(v) ? { chapters: rv.chapters } : {} })()) }, "Übernehmen und schreiben"),

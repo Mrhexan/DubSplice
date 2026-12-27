@@ -209,6 +209,22 @@ class Englisch(Fall):
         self.assertEqual(dict(zip(want, json.loads(r.stdout))), want)
 
 
+class Namen(unittest.TestCase):
+    def test_kein_name_doppelt_vergeben(self):
+        """Eine zweite Festlegung am Ende einer Datei überschreibt die erste, ohne dass es jemand merkt"""
+        import ast
+        folder, bad = os.path.dirname(WA.__file__), []
+        for n in sorted(x for x in os.listdir(folder) if x.endswith(".py")):
+            with open(os.path.join(folder, n), encoding="utf-8") as f:
+                body = ast.parse(f.read()).body
+            seen = set()
+            for x in body:
+                names = [x.name] if isinstance(x, (ast.FunctionDef, ast.ClassDef)) else [y.id for t in x.targets for y in ast.walk(t) if isinstance(y, ast.Name) and isinstance(y.ctx, ast.Store)] if isinstance(x, ast.Assign) else []
+                bad += [f"{n}: {y}" for y in names if y in seen]
+                seen.update(names)
+        self.assertEqual(bad, [])
+
+
 class Knoepfe(unittest.TestCase):
     def test_kein_knopf_ohne_wirkung(self):
         """Beim Umbau gingen zwei Knöpfe verloren: Sie standen da, aber ein Klick tat nichts"""

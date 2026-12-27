@@ -1,5 +1,26 @@
 [
  {
+  "time": 1798388084,
+  "de": [
+   "Kein Echo mehr an kurzen Aussetzern: Der Ton ringsum wird unmerklich gedehnt, statt Bruchstücke zu wiederholen.",
+   "Kontrolle: deutlich weniger Fragen. Kurze und unsichere Stellen zeigt DubSplice nur noch auf Wunsch.",
+   "Kontrolle: Die Hörproben klingen jetzt wie der Film, in Stereo und voller Güte.",
+   "Freier Editor: nutzt die ganze Fensterbreite. Zurück, Weiter und Später bleiben immer am selben Platz."
+  ],
+  "en": [
+   "No more echo at short dropouts: the surrounding audio is stretched imperceptibly instead of repeating fragments.",
+   "Review: far fewer questions. Short and uncertain places are only shown on request.",
+   "Review: previews now sound like the film, in stereo and full quality.",
+   "Free editor: uses the full window width. Back, Next and Later always stay in the same place."
+  ],
+  "in": [
+   "sound",
+   "cut",
+   "sound",
+   "look"
+  ]
+ },
+ {
   "time": 1798387174,
   "de": [
    "Weniger doppelte Wörter: Springt der Ton am Schnitt ein Stück zurück oder vor, liegt der Schnitt jetzt dort, wo in diesem Stück niemand spricht.",

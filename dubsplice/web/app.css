@@ -640,3 +640,6 @@ section.own { margin-top: 0; } .panel > .ways { margin-bottom: 0; }
 .slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; } .slot { border: 1px dashed var(--edge); background: var(--page); min-height: 5rem; padding: 1rem 1.25rem; text-align: left; font-weight: 600; white-space: normal; overflow-wrap: anywhere; } .slot:hover { border-color: var(--ink); }
 .asks { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 1rem 1.25rem; margin: 0; padding-top: 1.1rem; border-top: 1px solid var(--line); } .asks dt { font-weight: 600; } .asks dd { margin: .15rem 0 0; color: var(--soft); font-size: .9rem; } #dr-result:not(:empty) + .asks, #dr-busy:not([hidden]) ~ .asks { display: none; }
 .place fieldset h3 { font: 600 1rem/1.5 inherit; font-family: inherit; margin: 1.1rem 0 .5rem; } #ti-sample { margin: 0; overflow-wrap: anywhere; }
+/* Kontrolle im freien Editor: Die Zeitleiste bekommt den ganzen Bildschirm */
+@media (min-width: 88rem) { .jobs:has(section.own) { margin-left: 1.5rem; margin-right: 1.5rem; } }
+.ask-top .quiet { min-width: 5.5rem; text-align: center; } .minor { margin: 0; }

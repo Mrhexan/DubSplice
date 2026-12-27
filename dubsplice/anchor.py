@@ -173,9 +173,18 @@ def suggest(en, de, voices, sound, a, b, d, G_dur, langs=None):
     return out
 
 
-def clip(en, sound, segs, a, b, d, side=1.5):
+def _with(segs, a, b, d):
+    """Schnittliste, in der a..b aus der anderen Fassung mit Versatz d kommt (None: wie sie ist)"""
+    if d is None:
+        return segs
+    left = [dict(s, b=min(s["b"], a)) for s in segs if s["a"] < a - 1e-6]
+    right = [dict(s, a=max(s["a"], b)) for s in segs if s["b"] > b + 1e-6]
+    return [*left, dict(src="de", a=a, b=b, d=d, xf=0.02), *right]
+
+
+def clip(en, sound, segs, a, b, d, side=1.5, fine=None):
     """Vorschau (MP4): Bild der Referenz um a..b, darin der Ton der anderen Fassung mit Versatz d (None: alles wie jetzt), davor und danach die
-    jetzige Schnittliste. Der Ton ist zum Ansehen gedacht: mono, 8 kHz."""
+    jetzige Schnittliste. fine(Schnittliste, von, bis, Datei) schreibt den Ton in voller Güte, sonst ist er mono mit 8 kHz."""
     E, G = sound
     SR = TK.SR
     t0, t1 = max(0.0, a - side), b + side
@@ -197,14 +206,15 @@ def clip(en, sound, segs, a, b, d, side=1.5):
     x = x / max(0.05, float(np.abs(x).max())) * 0.9
     with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
         wav, out = os.path.join(td, "t.wav"), os.path.join(td, "v.mp4")
-        with wave.open(wav, "wb") as f:
-            f.setnchannels(1)
-            f.setsampwidth(2)
-            f.setframerate(SR)
-            f.writeframes((x * 32767).astype("<i2").tobytes())
+        if not (fine and fine(_with(segs, a, b, d), t0, t1, wav)):
+            with wave.open(wav, "wb") as f:
+                f.setnchannels(1)
+                f.setsampwidth(2)
+                f.setframerate(SR)
+                f.writeframes((x * 32767).astype("<i2").tobytes())
         ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-ss", f"{max(0.0, en.file_time(t0)):.3f}", "-t", f"{t1 - t0:.3f}", "-i", en.path, "-i", wav,
                 "-map", f"0:V:{en.v['rel']}", "-map", "1:a", "-vf", "yadif=deint=interlaced,scale=640:-2,format=yuv420p", "-c:v", "libx264", "-preset",
-                "veryfast", "-crf", "23", "-c:a", "aac", "-ar", "44100", "-b:a", "96k", "-movflags", "+faststart", "-shortest", out])
+                "veryfast", "-crf", "23", "-c:a", "aac", "-ar", "48000", "-b:a", "192k", "-movflags", "+faststart", "-shortest", out])
         with open(out, "rb") as f:
             return f.read()
 

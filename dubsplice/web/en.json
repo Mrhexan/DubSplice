@@ -4026,5 +4026,14 @@
 "Stellen im Original werden gesucht": "Looking for passages in the original",
 "Dafür braucht DubSplice die Spracherkennung. Sie lässt sich unter „Einstellungen“ laden.": "DubSplice needs speech recognition for this. You can load it under “Settings”.",
 "Keine Stelle gefunden, an der in der Synchronspur der Originalton mit Stimmen läuft. Untertitel braucht dieser Film nicht.": "No passage found where the dub contains original audio with voices. This film needs no subtitles.",
-"{} Schnitt(e) in eine Sprechpause verlegt, damit kein Wort doppelt oder halb zu hören ist.": "{} cut(s) moved into a pause so that no word is heard twice or cut in half."
+"{} Schnitt(e) in eine Sprechpause verlegt, damit kein Wort doppelt oder halb zu hören ist.": "{} cut(s) moved into a pause so that no word is heard twice or cut in half.",
+"Darunter {} kurze oder unsichere Stellen.": "Including {} short or uncertain places.",
+"{} nicht dabei. Meist sagt dort schon die Synchronfassung nichts.": "{} not included. Usually the dub itself says nothing there.",
+"Eine kurze oder unsichere Stelle ist": "One short or uncertain place is",
+"{} kurze oder unsichere Stellen sind": "{} short or uncertain places are",
+"Auch zeigen": "Show too",
+"kurze oder unsichere Stellen sind": "short or uncertain places are",
+"{} kurze oder unsichere Stellen sind nicht dabei. Meist sagt dort schon die Synchronfassung nichts.": "{} short or uncertain places are not included. Usually the dub itself says nothing there.",
+"Eine kurze oder unsichere Stelle ist nicht dabei. Meist sagt dort schon die Synchronfassung nichts.": "One short or uncertain place is not included. Usually the dub itself says nothing there.",
+"überbrückt (der Ton ringsum unmerklich gedehnt)": "bridged (the surrounding audio stretched imperceptibly)"
 }

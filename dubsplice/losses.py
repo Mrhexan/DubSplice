@@ -492,22 +492,84 @@ def spans(holes, ratio=1.0, join=0.1):
     return [tuple(x) for x in out]
 
 
-def fill_holes(segs, found, bridge):
-    """Bekannte Lücken der anzupassenden Spur in der Schnittliste füllen. Bis bridge Sekunden mit dem deutschen Ton direkt danach und
-    davor, größere mit der Referenz. Rückgabe: (Schnittliste, Liste der Verluste)."""
+EASE_STEP, EASE_LEAD = (0.004, 0.022), (0.03, 0.055)          # s: so viel Ton wiederholt eine Dehnstelle (ein, zwei Schwingungen der Stimme), so weit liegen sie auseinander
+
+
+def _joins(G, p, need, way):
+    """Stellen, an denen sich der Ton unhörbar dehnen lässt: von p aus rückwärts (way -1) oder vorwärts (+1), bis need Sekunden gewonnen sind.
+    [(Zeit in G, wiederholte Dauer)] oder None am Rand der Datei. Genommen wird jeweils die Stelle, an der sich der Ton am ähnlichsten ist"""
+    lo, hi, w = int(EASE_STEP[0] * SR), int(EASE_STEP[1] * SR), int(0.012 * SR)
+    out, pos, need_n, done = [], int(p * SR), int(need * SR), 0
+    while need_n - done >= lo:
+        best = None
+        for x in range(int(EASE_LEAD[0] * SR), int(EASE_LEAD[1] * SR), 8):
+            c = pos + way * x
+            if c - hi < 0 or c + w > len(G):
+                continue
+            nxt, back = G[c:c + w], np.lib.stride_tricks.sliding_window_view(G[c - min(hi, need_n - done):c - lo + w], w)       # so ginge es weiter, das käme stattdessen
+            if not len(back):
+                continue
+            e = float((nxt * nxt).sum())
+            q = (back @ nxt + 1e-6) / (np.sqrt((back * back).sum(1) * e) + 1e-6)
+            k = int(q.argmax())
+            r = float(q[k]) - 0.6 * min(1.0, np.sqrt(e / w) / 0.05)                          # leise Stellen vertragen mehr
+            if best is None or r > best[0]:
+                best = (r, c, min(hi, need_n - done) - k)
+        if best is None:
+            return None
+        out.append((best[1] / SR, best[2] / SR))
+        done, pos = done + best[2], best[1]
+    return out
+
+
+def conceal(G, a, b, d, lo, hi):
+    """Kurzen Aussetzer a..b (Zeit der Referenz) schließen, ohne etwas hörbar zu wiederholen: Der Ton davor und danach wird unmerklich gedehnt. Den Ton
+    daneben einfach noch einmal zu nehmen klingt mitten im Wort wie ein Echo. Rückgabe: [(ab, Versatz)] von der ersten Dehnstelle bis zum gewohnten
+    Versatz, oder None. lo, hi: so weit reicht das Stück."""
+    g = b - a
+    left, right = _joins(G, a + d - 0.004, g / 2, -1), _joins(G, b + d + 0.004, g / 2, 1)
+    if left is None or right is None:
+        return None
+    out, off = [], d
+    for x, t in reversed(left):                          # vor der Lücke: der Ton läuft nach und nach später
+        off -= t
+        out.append((x - off - t, off))
+    end = a + d - off                                    # bis hierhin reicht der Ton davor
+    off = d + sum(t for _, t in right)
+    out.append((max(end, b + d - off), off))
+    for x, t in right:
+        out.append((x - off, off - t))
+        off -= t
+    ok = all(v > u for (u, _), (v, _) in zip(out, out[1:])) and out[0][0] > lo + 0.03 and out[-1][0] < hi - 0.03
+    return out if ok else None
+
+
+def fill_holes(segs, found, bridge, G=None):
+    """Bekannte Lücken der anzupassenden Spur in der Schnittliste füllen. Bis bridge Sekunden mit dem deutschen Ton ringsum (G, 8 kHz, siehe conceal),
+    größere mit der Referenz. Rückgabe: (Schnittliste, Liste der Verluste)."""
     out, errs = [], []
     for s in segs:
         if s["src"] != "de" or s.get("alt"):
             out.append(s)
             continue
         d, rest = s["d"], s
-        for a, b in found["spans"]:
-            a, b = max(a - d, rest["a"]), min(b - d, rest["b"])
+        here = [(u - d, w - d) for u, w in found["spans"] if w - d > s["a"] and u - d < s["b"]]
+        for a0, b0 in found["spans"]:
+            a, b = max(a0 - d, rest["a"]), min(b0 - d, rest["b"])
             if b - a < 0.002:
                 continue
             g = b - a
             e = dict(type="loss", at=a, end=b, ms=g * 1000, sure=True, edit=True, hole=True)
             errs.append(e)
+            near = [x for x in here if x[1] <= a - 1e-6], [x for x in here if x[0] >= b + 1e-6]
+            soft = conceal(G, a, b, d, max([rest["a"]] + [x[1] for x in near[0]]), min([s["b"]] + [x[0] for x in near[1]])) if G is not None and g <= bridge else None
+            if soft:
+                kw = {k: v for k, v in rest.items() if k not in ("moved_in", "moved_out", "xf", "key")}
+                out.append(dict(rest, b=soft[0][0]))
+                out += [dict(kw, a=u, b=w, d=x, xf=0.005, soft_in=True, keep_short=True, eased=True) for (u, x), (w, _) in zip(soft, soft[1:])]
+                e["action"] = "überbrückt (der Ton ringsum unmerklich gedehnt)"
+                rest = dict(kw, a=soft[-1][0], xf=0.005, soft_in=True, eased=True)
+                continue
             if a > rest["a"] + 1e-6:
                 out.append(dict(rest, b=a))
             kw = {k: v for k, v in rest.items() if k not in ("moved_in", "moved_out", "xf", "key")}
