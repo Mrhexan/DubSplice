@@ -320,7 +320,7 @@
         <div class="set"><div><h3>Selbsttest</h3><p class="soft">Rechnet einen künstlichen Film und prüft, ob alles richtig eingerichtet ist.</p></div>
           <div><button type="button" id="selftest">Selbsttest</button></div></div>
         <div class="set"><div><h3>Fehlerbericht</h3><p class="soft">Enthält das Protokoll und den Bericht des letzten Auftrags, aber keinen Benutzernamen, keine Ordner, keine Filmnamen und keine Schlüssel.</p></div>
-          <div><button type="button" id="bugreport">Fehlerbericht speichern</button></div></div>
+          <div class="row"><button type="button" id="bugreport">Fehlerbericht speichern</button><button type="button" id="report-open" hidden>Bericht senden</button></div></div>
         <div id="st-busy" role="status" hidden><p id="st-text"></p><progress id="st-bar" max="1" value="0" aria-label="Fortschritt"></progress></div>
         <div id="program-text" class="lines" role="status"></div>
       </div>
@@ -398,6 +398,8 @@
           <div><span class="with-button"><input type="password" id="key-deepl" autocomplete="off" aria-label="Schlüssel für DeepL"><button type="button" id="save-deepl">Speichern</button><button type="button" id="test-deepl" hidden>Testen</button></span><p id="said-deepl" class="soft" role="status"></p></div></div>
         <div class="set"><div><h3>TMDB</h3><p class="soft">Freiwillig. Macht die Namenssuche genauer und holt Filmplakate. So bekommst du ihn: kostenloses Konto bei TMDB anlegen, dann dort unter „Einstellungen“, „API“ einen Schlüssel für private Nutzung anfordern. Der Schlüssel bleibt auf diesem Rechner.</p><p><a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">Schlüsselseite von TMDB öffnen</a></p></div>
           <div><span class="with-button"><input type="password" id="key-tmdb" autocomplete="off" aria-label="Schlüssel für TMDB"><button type="button" id="save-tmdb">Speichern</button><button type="button" id="test-tmdb" hidden>Testen</button></span><p id="said-tmdb" class="soft" role="status"></p></div></div>
+        <div class="set"><div><h3>Berichte senden</h3><p class="soft">Für Testende. Mit dem Zugangscode, den du vom Entwickler bekommen hast, schickst du Fehlerberichte direkt aus dem Programm. Vorher siehst du immer, was verschickt wird.</p></div>
+          <div><span class="with-button"><input type="password" id="key-report" autocomplete="off" aria-label="Zugangscode für Berichte"><button type="button" id="save-report">Speichern</button><button type="button" id="test-report" hidden>Testen</button></span><p id="said-report" class="soft" role="status"></p></div></div>
       </div>
     </section>
     <section class="topic" aria-labelledby="pg-disk"><h2 id="pg-disk">Speicher und Beenden</h2>
@@ -498,6 +500,7 @@
   <div class="row end"><button type="button" class="quiet" id="wz-later">Später</button><button type="button" id="wz-back">Zurück</button><button type="button" id="wz-end" hidden>Ohne Beispiel fertig</button><button type="button" class="primary" id="wz-next">Weiter</button></div>
 </dialog>
 <dialog id="whatsnew" aria-labelledby="whatsnew-title"><h2 id="whatsnew-title">Was ist neu?</h2><div id="whatsnew-body" tabindex="0"></div><div class="row end"><button type="button" class="primary" id="whatsnew-close">Schließen</button></div></dialog>
+<dialog id="report" aria-labelledby="report-title"><div class="row"><h2 id="report-title">Bericht senden</h2><button type="button" class="quiet" id="report-close">Schließen</button></div><label class="wide">Was ist passiert? <textarea id="report-note" rows="4" maxlength="5000"></textarea></label><label class="wide">Dein Name, falls ich nachfragen soll <input type="text" id="report-who" maxlength="60" autocomplete="off"></label><p class="soft">Das wird verschickt. Ein Klick zeigt den Inhalt.</p><div id="report-files"></div><div class="row"><button type="button" class="primary" id="report-go">Jetzt senden</button><span id="report-text" class="soft" role="status"></span></div></dialog>
 <dialog id="help" aria-labelledby="help-title"><div class="row"><h2 id="help-title">Wie mache ich …?</h2><button type="button" class="quiet" id="help-close">Schließen</button></div><input type="search" id="help-q" placeholder="Zum Beispiel: Ton zu leise" aria-label="Wonach suchst du?" autocomplete="off"><ul id="help-list" aria-live="polite"></ul></dialog>
 <dialog id="posters" aria-labelledby="posters-title"><div class="row"><h2 id="posters-title">Plakat wählen</h2><button type="button" class="quiet" id="posters-close">Schließen</button></div><p id="posters-text" class="soft" role="status"></p><div id="posters-body"></div></dialog>
 <dialog id="matrix" aria-labelledby="matrix-title"><div class="row"><h2 id="matrix-title">Profile im Vergleich</h2><button type="button" class="quiet" id="matrix-close">Schließen</button></div>

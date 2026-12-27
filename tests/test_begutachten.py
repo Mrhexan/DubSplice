@@ -322,6 +322,26 @@ class Bereiche(Fall):
         self.assertEqual((segs[1]["gain"], segs[1]["gain_manual"]), (0.0, True))
         self.assertNotIn("gain_manual", segs[0])
 
+    def test_originalstelle_nicht_viel_lauter(self):
+        """Zu weit angehobene Originalstellen werden leiser. Passende bleiben, auch laute Szenen, und lauter wird dabei nichts"""
+        from dubsplice import checks as CK
+        hz = CK.ENV_HZ
+        eE = np.full(300 * hz, -35.0)
+        eE[200 * hz:220 * hz] = -20.0                                        # im Original wirklich eine laute Szene
+        eG = np.full(300 * hz, -20.0)                                         # die Synchronfassung ist überall 15 dB lauter
+        make = lambda *g: [dict(src="de", a=0.0, b=100.0, d=0.0), dict(src="en", a=100.0, b=120.0, gain=g[0]), dict(src="de", a=120.0, b=200.0, d=0.0), dict(src="en", a=200.0, b=220.0, gain=g[1]), dict(src="de", a=220.0, b=300.0, d=0.0)]
+        res = dict(envE=eE, envG=eG)
+        segs = make(33.7, 15.0)
+        self.assertEqual(CK.loud_guard(res, segs), 1)
+        self.assertAlmostEqual(segs[1]["gain"], 15.0, delta=0.1)
+        self.assertEqual(segs[3]["gain"], 15.0)
+        for g in ((15.0, 15.0), (5.0, 2.0), (20.0, 18.0)):
+            segs = make(*g)
+            self.assertEqual(CK.loud_guard(res, segs), 0, g)
+        segs = make(33.7, 15.0)
+        segs[1]["gain_manual"] = True                                        # selbst eingestellt gilt
+        self.assertEqual(CK.loud_guard(res, segs), 0)
+
     def test_schnittliste(self):
         from dubsplice import edits as ED
         segs = [dict(src="de", a=0.0, b=40.0, d=1.0), dict(src="en", a=40.0, b=42.0), dict(src="de", a=42.0, b=90.0, d=3.0), dict(src="en", a=90.0, b=91.0, glitch=True), dict(src="de", a=91.0, b=99.0, d=3.0),

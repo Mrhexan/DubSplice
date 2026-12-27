@@ -66,6 +66,8 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `GET history_times` | Zuordnung eines fertigen Films (`id`) ohne Namen, Ordner und Ton |
 | `POST seen` | Merken, bis wohin ein fertiger Film (`id`) geschaut wurde (`t`, 0 vergisst es) |
 | `POST pins` | Lesezeichen eines fertigen Films setzen: `pins` = `[{t, note}]` |
+| `GET report_look` | Fehlerbericht zusammenstellen und zeigen: `files` mit Name, Größe und Text. Mit `id` und `t` nur eine Stelle |
+| `POST report_send` | Den gezeigten Bericht an den Empfänger des Zugangscodes schicken (`note`, `who`) |
 | `POST overview` | Übersicht aller fertigen Filme als Seite schreiben und öffnen |
 | `GET history_still` | Kleines Bild eines fertigen Films (`id`) an der Stelle `t` |
 | `GET history_spot` | Stelle `t` eines fertigen Films (`id`) als Zahlen für einen Fehlerbericht, `note`: eigener Text |

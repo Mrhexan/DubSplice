@@ -227,6 +227,10 @@ def findings(job, res, segs, warns, rn, an):
         a, b = res["grades"]
         add(INFO, f"Klangnote nach der Bearbeitung: {b} statt {a} von 100" if b != a else f"Die Bearbeitung ändert die Klangnote nicht ({a} von 100)", "Verglichen sind die anzupassende Tonspur und die fertige.",
             "" if b >= a else "Kurz vergleichen, ob es ohne die Bearbeitung besser klingt.")
+    if res.get("turned"):
+        k = len(res["turned"])
+        add(INFO, _n(k, "Eine Szene ist", "{} Szenen sind") + f" in der Fassung {an} spiegelverkehrt", "Links und rechts sind dort vertauscht, manche Fernsehfassungen machen das. DubSplice hat das beim Vergleichen berücksichtigt.",
+            "Nichts zu tun. Im fertigen Film ist nichts gespiegelt, denn das Bild kommt von der Referenz.", res["turned"])
     kind = _edition(alone, ends, res)
     if kind:
         add(INFO, kind, "Geschlossen aus fehlenden und zusätzlichen Szenen.", "")

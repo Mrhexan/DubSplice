@@ -85,6 +85,8 @@ def main(argv=None):
         return recut(argv[1:])
     if argv and argv[0] == "--long-cut":
         return long_cut(argv[1:])
+    if argv and argv[0] == "--send-report":
+        return send_report(argv[1:])
     if argv and argv[0] == "--studio":
         return studio(argv[1:])
     if argv and argv[0] == "--overview":
@@ -1101,6 +1103,31 @@ def long_cut(argv):
         print(str(e).splitlines()[0])
         return 1
     print(LC.told(r) + "\n" + r["out"])
+    return 0
+
+
+def send_report(argv):
+    """dubsplice --send-report DATEI "Was ist passiert?" [NAME] – gespeicherten Fehlerbericht (.zip) oder eine Stelle (.json aus --report-spot) an den Entwickler schicken.
+    Für Testende: Der Zugangscode steht in der Umgebungsvariablen DUBSPLICE_REPORT"""
+    import io
+    import zipfile
+    from . import reportsend as RS
+    if not 2 <= len(argv) <= 3 or not os.path.isfile(argv[0]) or not argv[0].lower().endswith((".zip", ".json")):
+        print(send_report.__doc__)
+        return 2
+    with open(argv[0], "rb") as f:
+        data = f.read()
+    if argv[0].lower().endswith(".json"):
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("stelle.json", data)
+        data = b.getvalue()
+    try:
+        r = RS.send(os.environ.get("DUBSPLICE_REPORT", ""), data, argv[1], argv[2] if len(argv) == 3 else "")
+    except (RS.SendError, zipfile.BadZipFile) as e:
+        print(e)
+        return 1
+    print(f"Angekommen, danke. Nummer {r['number']}.")
     return 0
 
 

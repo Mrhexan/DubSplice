@@ -666,6 +666,19 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Der Editor lag zugeklappt am Ende der Kontrolle. Ein geübter Nutzer hielt ihn für abgeschafft. „Anhören“ spielte nur den Ton zu zwei Standbildern, das sah nach einem Fehler aus.
 - **Entscheidung:** Oben steht ein Umschalter, der sich den gewählten Weg merkt. „Ansehen“ spielt beide Bilder nebeneinander mit dem neuen Ton.
 
+### 110. Originalstellen dürfen nicht aus dem Film herausstechen
+27.12.2026
+- **Lage:** Zwei Regler hoben eingesetzte Originalstellen nacheinander an, zusammen um bis zu 37 dB. In einem fertigen Film lief eine Szene von fast vier Minuten 13 dB lauter als alles ringsum.
+- **Entscheidung:** Zum Schluss wird jedes Stück mit der Minute davor und danach verglichen. Ist es mehr als 6 dB lauter und zugleich mehr als 6 dB stärker angehoben, als sich die Fassungen dort unterscheiden, bekommt es genau diesen Unterschied.
+- **Nur leiser, nie lauter:** Laute Szenen des Originals bleiben laut. An elf geprüften Filmen ändern sich drei, alle an Stellen, die nachweislich zu laut waren.
+
+### 111. Berichte schicken nur Testende, mit eigenem Code
+27.12.2026
+- **Entscheidung:** Empfänger ist ein privates GitHub-Repository, jeder Bericht wird dort ein Eintrag. Ein eigener Server ist damit unnötig.
+- **Zugangscode:** Er enthält Repository und Schlüssel und kommt vom Empfänger. Im öffentlichen Quelltext steht davon nichts, und jeder Code lässt sich einzeln sperren.
+- **Kein stiller Versand:** Vor jedem Senden ist zu sehen, was hinausgeht. Ist das Repository öffentlich, verweigert DubSplice das Senden.
+- **Grenze:** Wer einen Code hat, kann auch die Berichte der anderen lesen. Sie enthalten deshalb keine Filmnamen, Ordner, Benutzernamen und keinen Ton.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

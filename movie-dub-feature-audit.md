@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (251) | 232 | 2 | 17 | – |
+| Teil M, als Nächstes (254) | 234 | 2 | 18 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 19 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 20 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -660,10 +660,13 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Gleichartige Befunde in „Zu tun“ auf einmal als erledigt abhaken | Implementiert | diagnose.py merge | Gleiche Befunde mit verschiedenen Zeiten stehen als einer da, mit allen Zeiten zum Anklicken und einem gemeinsamen Stand | – |
 | Paket fürs Tonstudio: Bild, Spuren und jedes Stück einzeln als Projekt für Schnittprogramme | Implementiert | studio.py, --studio | Resolve, Premiere Pro, Reaper, dazu WAV-Dateien und Marker für alles andere. Auf den Abtastwert genau | hoch |
 | Stellen als Abschnitte für LosslessCut | Implementiert | markers.py, --markers llc | Offene Stellen, Szenen im Originalton und Lesezeichen. Liegt die Datei neben dem Film, lädt LosslessCut sie von selbst | mittel |
+| Lautstärke-Kurve in der Zeitleiste: eingesetzte Originalstellen einzeln lauter oder leiser ziehen | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | hoch |
+| Hinweis vor dem Start, wenn der Ton nicht zusammenpasst und nur das Bild zählt | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | mittel |
+| Liste der gespiegelten Szenen im Bericht | Implementiert | diagnose.py, pipeline.py _turned | Unter „Gut zu wissen“ beim fertigen Film und im Bericht, mit anklickbaren Zeiten | – |
 | Spiegelverkehrte Szenen beim Bildvergleich erkennen | Implementiert | video.py mirrored, unmirror | Am Beispielfilm fünf Einstellungen gefunden, an acht anderen Filmen kein Fehlalarm | – |
 | Standbild statt Video beim Durchsehen der Schnitte beheben | Implementiert | web/app.js ask, watch | „Ansehen“ spielt beide Bilder nebeneinander mit dem neuen Ton. Vorher spielte „Anhören“ nur den Ton zu zwei festen Bildern | – |
 | Freier Editor gut sichtbar: alles auf einer Zeitleiste nach und nach abarbeiten und verschieben | Implementiert | web/app.js drawReview | Umschalter „Schritt für Schritt“ oder „Freier Editor“, gilt auch beim nächsten Film | – |
-| Fehlerberichte direkt aus dem Programm schicken | Nicht implementiert | – | Braucht einen Empfänger und jedes Mal die Zustimmung. Vorschlag eines Nutzers vom 27.12.2026 | mittel |
+| Fehlerberichte direkt aus dem Programm schicken | Implementiert | reportsend.py, --send-report, tools/berichte.py | Empfänger ist ein privates GitHub-Repository. Jeder Testende hat einen eigenen Zugangscode, im Programm steht davon nichts | – |
 
 ## Teil B: Bisheriger Katalog
 

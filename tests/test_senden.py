@@ -1,0 +1,72 @@
+"""Bericht senden: Zugangscode, Ansicht vor dem Senden, Stückeln und Zusammensetzen. Ins Netz geht dabei nichts."""
+import io
+import os
+import unittest
+import urllib.error
+import zipfile
+from unittest import mock
+
+from hilfe import Fall
+from dubsplice import reportsend as RS
+
+KEY = "github_pat_" + "A1b2C3d4" * 5
+CODE = "jemand/berichte:" + KEY
+
+
+def pack(**files):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, v in files.items():
+            z.writestr(n.replace("_", "."), v)
+    return b.getvalue()
+
+
+class Senden(Fall):
+    def test_zugangscode(self):
+        self.assertEqual(RS.parse(f"  {CODE} "), ("jemand", "berichte", KEY))
+        for bad in ("", KEY, "jemand/berichte", "jemand/berichte:geheim", f"../x/y:{KEY}", f"jemand/be richte:{KEY}", f"https://github.com/jemand/berichte:{KEY}"):
+            with self.assertRaises(RS.SendError):
+                RS.parse(bad)
+
+    def test_hin_und_zurueck(self):
+        """Ein großer Bericht kommt in Teilen an und lässt sich genau so wieder zusammensetzen. Niemand wird angeschrieben, der Schlüssel steht nirgends"""
+        data, seen = pack(system_txt="Mac", protokoll_txt=os.urandom(120000).hex()), []
+
+        def ask(path, token, body=None):
+            self.assertEqual(token, KEY)
+            seen.append((path, body))
+            return dict(private=True) if body is None else dict(number=7)
+        with mock.patch.object(RS, "_ask", ask):
+            r = RS.send(CODE, data, "Ton @alle daneben", "Kim")
+        self.assertEqual((r["number"], r["left"]), (7, []))
+        issue, parts = seen[1][1], [b["body"] for p, b in seen[2:]]
+        self.assertGreater(len(parts), 1)
+        self.assertTrue(all(len(p) < 65000 for p in parts))
+        self.assertIn("Kim", issue["title"])
+        self.assertNotIn("@alle", issue["body"])
+        self.assertNotIn(KEY, str([b for _, b in seen]))
+        self.assertEqual(RS.join(parts[::-1] + ["danke!"]), data)
+        with self.assertRaises(RS.SendError):
+            RS.join(parts[1:])
+
+    def test_nur_an_private(self):
+        with mock.patch.object(RS, "_ask", return_value=dict(private=False)) as m, self.assertRaises(RS.SendError):
+            RS.send(CODE, pack(system_txt="x"))
+        self.assertEqual(m.call_count, 1)                       # es wurde nichts eingetragen
+
+    def test_zu_grosses_faellt_weg(self):
+        """Das Protokoll bleibt, der größte Anhang geht zuerst"""
+        data, left = RS.shrink(pack(system_txt="s", protokoll_txt="p" * 1000, gross_json=os.urandom(700000).hex(), klein_json="{}"))
+        self.assertEqual(left, ["gross.json"])
+        self.assertEqual([f["name"] for f in RS.contents(data)], ["system.txt", "protokoll.txt", "klein.json"])
+
+    def test_fehler_verstaendlich(self):
+        for code, word in ((401, "gilt nicht mehr"), (404, "nicht zu erreichen"), (500, "500")):
+            with mock.patch.object(RS, "open_url", side_effect=urllib.error.HTTPError("u", code, "x", {}, None)), self.assertRaises(RS.SendError) as c:
+                RS.test(CODE)
+            self.assertIn(word, str(c.exception))
+            self.assertNotIn(KEY, str(c.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()

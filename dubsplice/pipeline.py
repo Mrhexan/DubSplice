@@ -175,6 +175,20 @@ def _pitch(job, res, sound, log, warns, ask):
 MOST_ALIEN = 35         # höchste Note für zwei verschieden gedrehte Fassungen
 
 
+def _turned(job, res, segs):
+    """Spiegelverkehrte Einstellungen der anzupassenden Datei in Zeit der Referenz: [[von, bis]], soweit sie im Film vorkommen"""
+    found = getattr(job, "_turned", None)
+    if found is None:
+        return res.get("turned") or []
+    r, off, out = float(res["ratio"]), getattr(job, "_da_off", 0.0), []
+    for a, b in found:
+        ga, gb = (a - off) * r, (b - off) * r
+        for s in segs:
+            if s["src"] == "de" and (y := min(gb - s["d"], s["b"])) - (x := max(ga - s["d"], s["a"])) > 0.3:
+                out.append([round(x, 2), round(y, 2)])
+    return sorted(out)
+
+
 def _grade(job, final, dub, res, log, T):
     """Den fertigen Film unabhängig prüfen und benoten. Eine schlechte Note gehört in die Befunde: Die Zuordnung kann sich sicher sein und trotzdem irren."""
     if len(ff.probe(final)["audio"]) < 2:
@@ -626,6 +640,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             job._guard = BT.watch(job, stem)
             pj = os.path.join(job.out_dir, stem + PF.END)
             PN.keep(PF.beside(os.path.join(job.out_dir, stem)))
+            res["turned"] = _turned(job, res, segs)
             save_project(pj, job, res, shifted(first_segs, -job.shift_ms), warns)     # der Versatz gilt nur für diese Ausgabe
             PF.written(pj)
             log(f"Analyse gespeichert: {os.path.basename(pj)} (über „Projekt laden“ wiederverwendbar)")

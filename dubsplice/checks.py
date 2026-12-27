@@ -562,6 +562,7 @@ def _lev(env, t0, t1):
 
 
 LEVEL_FIX_MIN = 2.0      # ab diesem Sprung wird nachkorrigiert
+FAR_GAIN = 12.0          # dB: so weit darf ein nachgeregeltes Stück vom Grundunterschied des Films abweichen
 
 
 def _jump_at(res, segs, k):
@@ -589,10 +590,11 @@ def _jump_at(res, segs, k):
 
 def level_fix(res, segs, log=None):
     """Eingefügte Referenz-Stücke so nachregeln, dass an beiden Kanten kein Pegelsprung bleibt, den die Referenz
-    an der Stelle nicht hat (Ausgleich zwischen Anfangs- und Endkante, höchstens ±12 dB). -> Anzahl geändert"""
+    an der Stelle nicht hat (Ausgleich zwischen Anfangs- und Endkante, höchstens 12 dB neben dem Grundunterschied des Films). -> Anzahl geändert"""
     if res.get("envE") is None or res.get("envG") is None or res.get("takes"):         # andere Aufnahmen: Ein Sprung an der Kante sagt nichts, dort beginnt nur ein anderer Satz
         return 0
-    n = 0
+    from .cutlist import global_gain
+    n, base = 0, global_gain(res) or 0.0
     for i, s in enumerate(segs):
         if s["src"] != "en" or s.get("gain_manual"):
             continue
@@ -608,13 +610,57 @@ def level_fix(res, segs, log=None):
         if abs(x) < LEVEL_FIX_MIN:
             continue
         x = max(-24.0, min(24.0, x))
-        s["gain"] = s.get("gain", 0.0) + x
+        # Beide Kanten können leise sein, während die Szene selbst laut wird, und in stillen Szenen zieht viel Verstärkung nur das Rauschen hoch
+        old = s.get("gain", 0.0)
+        x = min(max(old, base + FAR_GAIN), max(min(old, base - FAR_GAIN), old + x)) - old
+        if abs(x) < LEVEL_FIX_MIN:
+            continue
+        s["gain"] = old + x
         s["gain_fix"] = round(x, 1)
         n += 1
         ff.dbg(f"[Lautheit] Übergang {ff.fmt_time(s['a'])}: eingefügtes Stück um {x:+.1f} dB nachgeregelt "
                f"(Sprung vorher {'' if j1 is None else f'{j1:+.1f}'} / {'' if j2 is None else f'{j2:+.1f}'} dB)")
     if n and log:
         log(f"Lautstärke an {n} Übergang/Übergängen automatisch angeglichen.")
+    return n
+
+
+TOO_LOUD = 6.0          # dB: so viel lauter als die Umgebung und als der Unterschied der Fassungen dort ist verdächtig
+NEAR = 60.0             # s: so weit davor und danach zählt als Umgebung
+
+
+def loud_guard(res, segs, log=None):
+    """Letzte Kontrolle: Ein eingefügtes Stück, das deutlich lauter wäre als der Film ringsum, obwohl die Fassungen sich dort gar nicht so stark unterscheiden,
+    wird leiser gestellt. Lauter macht das nie etwas, und laute Szenen bleiben laut, wenn sie es im Original auch sind. -> Zahl der geänderten"""
+    eE, eG = res.get("envE"), res.get("envG")
+    if eE is None or eG is None:
+        return 0
+    power = lambda v: float(10 * np.log10(np.mean(10 ** (np.concatenate(v) / 10)) + 1e-12))
+    n = 0
+    for i, s in enumerate(segs):
+        if s["src"] != "en" or s.get("alt") or s.get("gain_manual") or s["b"] - s["a"] < 2:
+            continue
+        here = _lev(eE, s["a"], s["b"])
+        e, g = [], []
+        for t in segs:
+            lo, hi = max(t["a"], s["a"] - NEAR), min(t["b"], s["b"] + NEAR)
+            if t["src"] != "de" or hi - lo < 0.5:
+                continue
+            x, y = eE[int(lo * ENV_HZ):int(hi * ENV_HZ)], eG[max(0, int((lo + t["d"]) * ENV_HZ)):max(0, int((hi + t["d"]) * ENV_HZ))]
+            k = min(len(x), len(y))
+            if k:
+                e.append(x[:k])
+                g.append(y[:k])
+        if here is None or sum(map(len, g)) < 15 * ENV_HZ:
+            continue
+        around, usual, old = power(g), power(g) - power(e), s.get("gain", 0.0)
+        if here + old - around > TOO_LOUD and old - usual > TOO_LOUD:
+            s["gain"] = usual
+            s["gain_fix"] = round(usual - old, 1)
+            n += 1
+            ff.dbg(f"[Lautheit] {ff.fmt_time(s['a'])}: eingefügtes Stück wäre {here + old - around:.0f} dB lauter als die Umgebung, {usual - old:+.1f} dB")
+    if n and log:
+        log(f"{n} Originalstelle(n) wären deutlich lauter gewesen als der Film ringsum und wurden leiser gestellt.")
     return n
 
 

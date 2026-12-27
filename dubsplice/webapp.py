@@ -20,13 +20,14 @@ import traceback
 import unicodedata
 import urllib.request
 import webbrowser
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RP, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RP, reportsend as RS, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -1210,7 +1211,7 @@ class Queue:
             job = j["_job"]
             stem = os.path.join(job.out_dir, safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path))
             files = [stem + "_Debug.log", stem + "_Bericht.html", PF.beside(stem)]
-        st = {k: v for k, v in _read_json(_data_file("browser_einstellungen.json")).items() if k not in ("keys", "last_dir", "release")}
+        st = {k: v for k, v in _read_json(_data_file("browser_einstellungen.json")).items() if k not in ("keys", "last_dir", "release", "report_who")}
         with tempfile.TemporaryDirectory() as tmp:
             p = BR.make_zip(os.path.join(tmp, "bericht.zip"), log, st, files + learn.recent(5) + B.crash_logs(), names)
             with open(p, "rb") as f:
@@ -2587,15 +2588,50 @@ def _keys():
     if d is None:                   # noch nie gespeichert: was im früheren Programmfenster eingetragen war, gilt weiter
         old = _read_json(_data_file("einstellungen.json"))
         d = {"deepl": old.get("deepl_key"), "tmdb": old.get("tmdb_key")}
-    return {k: v for k, v in d.items() if k in ("deepl", "tmdb") and isinstance(v, str) and v} if isinstance(d, dict) else {}
+    return {k: v for k, v in d.items() if k in ("deepl", "tmdb", "report") and isinstance(v, str) and v} if isinstance(d, dict) else {}
 
 
 def _keys_save(q):
     k, v = q.get("kind"), str(q.get("value") or "").strip()
-    if k not in ("deepl", "tmdb"):
+    if k not in ("deepl", "tmdb", "report"):
         raise Problem("Unbekannter Schlüssel.")
+    if k == "report" and v:
+        try:
+            RS.parse(v)
+        except RS.SendError as e:
+            raise Problem(str(e)) from None
     _change(keys={x: y for x, y in {**_keys(), k: v}.items() if y})
     return dict(keys=sorted(_keys()))
+
+
+def _report_send(s, q):
+    """Den zuletzt gezeigten Bericht an den Empfänger des Zugangscodes schicken"""
+    data = getattr(s.queue, "to_send", None)
+    if not data:
+        raise Problem("Sieh dir den Bericht zuerst an.")
+    try:
+        r = RS.send(_keys().get("report", ""), data, q.get("note"), q.get("who"), "Stelle" if q.get("spot") else "Bericht")
+    except RS.SendError as e:
+        raise Problem(str(e)) from None
+    s.queue.to_send = None
+    _change(report_who=str(q.get("who") or "")[:60])
+    return r
+
+
+def _report_look(s, q):
+    """Bericht zum Senden zusammenstellen und zeigen, was darin steht. Mit id und t: nur eine Stelle eines fertigen Films"""
+    if q.get("id"):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("stelle.json", json.dumps(_spot(q), ensure_ascii=False, indent=1))
+        data = out.getvalue()
+    else:
+        data = s.queue.bugreport(q.get("job"))
+    try:
+        s.queue.to_send, left = RS.shrink(data)
+    except RS.SendError as e:
+        raise Problem(str(e)) from None
+    return dict(files=RS.contents(s.queue.to_send), left=left, who=_read_json(_data_file("browser_einstellungen.json")).get("report_who") or "")
 
 
 def _film_facts(q):
@@ -2616,8 +2652,14 @@ def _key_test(kind):
     """Funktioniert der gespeicherte Schlüssel? Fragt den Dienst einmal, ohne etwas zu suchen oder zu übersetzen. -> dict(ok, text)"""
     import urllib.error
     key = _keys().get(kind)
-    if kind not in ("deepl", "tmdb") or not key:
+    if kind not in ("deepl", "tmdb", "report") or not key:
         raise Problem("Es ist kein Schlüssel gespeichert.")
+    if kind == "report":
+        try:
+            RS.test(key)
+            return dict(ok=True, text="Der Empfänger ist zu erreichen.")
+        except RS.SendError as e:
+            return dict(ok=False, text=str(e))
     name = {"deepl": "DeepL", "tmdb": "TMDB"}[kind]
     try:
         if kind == "tmdb":
@@ -3510,6 +3552,8 @@ ROUTES = {
     ("POST", "tell"): lambda s, q: _tell_rules(q),
     ("POST", "mains"): lambda s, q: s.queue.set_mains(q),
     ("POST", "update_auto"): lambda s, q: _update_auto(q),
+    ("GET", "report_look"): lambda s, q: _report_look(s, q),
+    ("POST", "report_send"): lambda s, q: _report_send(s, q),
     ("POST", "key"): lambda s, q: _keys_save(q),
     ("GET", "setup"): lambda s, q: _setup(),
     ("POST", "setup"): lambda s, q: _setup(q),

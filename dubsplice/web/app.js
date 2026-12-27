@@ -1603,7 +1603,7 @@ function clipBox(load, tracks, spec, missing, moved, fix, end = 0) {
   const talk = h("dl", { className: "talk", role: "status" }), say = edit?.lines ? h("button", { type: "button", onclick: async e => { const b = e.currentTarget, t = at; b.disabled = true; talk.replaceChildren(h("dd", {}, "Wird mitgeschrieben …"));
     try { const x = await fix.lines(t); if (t === at) talk.replaceChildren(...[["Neue Spur", x.dub], ["Original", x.orig]].filter(k => k[1] !== undefined).flatMap(([k, s]) => [h("dt", {}, k), h("dd", { "data-own": "" }, s || "–")])); else talk.replaceChildren(); } catch (x) { talk.replaceChildren(h("dd", {}, x.message)); } b.disabled = false; } }, "Was wird gesagt?") : null;
   const more = h("details", { className: "exact", ontoggle: () => { drawSpec().catch(() => {}); } }, h("summary", {}, "Genauer prüfen"), h("div", { className: "exact-grid" }, h("label", {}, "Kanal", chan), h("label", {}, "Tempo", rate), h("div", { className: "ticks2" }, h("label", {}, loop, "In Schleife"), h("label", {}, even, "Beide Spuren gleich laut")),
-    h("div", { className: "nudge2" }, h("label", {}, h("span", {}, "Ton zur Probe verschieben: ", val), slide), take)), edit ? h("div", { className: "row" }, orig, say, fix.tell ? h("button", { type: "button", className: "quiet", title: "Speichert Zahlen zu dieser Stelle, ohne Namen und Ton", onclick: async e => { const b = e.currentTarget, t = where(), note = prompt("Was stimmt an dieser Stelle nicht? Der Text kommt mit in die Datei."); if (note === null) return; b.disabled = true; try { await fix.tell(t, note); cap.textContent = "Gespeichert. Die Datei enthält nur Zahlen und deinen Text, du kannst sie an eine Fehlermeldung hängen."; } catch (x) { cap.textContent = x.message; } b.disabled = false; } }, "Stelle melden") : null) : null, talk, spec ? pic : null,
+    h("div", { className: "nudge2" }, h("label", {}, h("span", {}, "Ton zur Probe verschieben: ", val), slide), take)), edit ? h("div", { className: "row" }, orig, say, fix.tell ? h("button", { type: "button", className: "quiet", title: "Speichert Zahlen zu dieser Stelle, ohne Namen und Ton", onclick: async e => { const b = e.currentTarget, t = where(), note = prompt("Was stimmt an dieser Stelle nicht? Der Text kommt mit in die Datei."); if (note === null) return; b.disabled = true; try { await fix.tell(t, note); cap.textContent = conf.keys.includes("report") ? "" : "Gespeichert. Die Datei enthält nur Zahlen und deinen Text, du kannst sie an eine Fehlermeldung hängen."; } catch (x) { cap.textContent = x.message; } b.disabled = false; } }, "Stelle melden") : null) : null, talk, spec ? pic : null,
     h("p", { className: "soft" }, "Tasten: Pfeil links und rechts wechselt die Stelle, Leertaste hält an, O wechselt zum Original und zurück, L spielt in Schleife."));
   // Vor und zurück zwischen den Stellen derselben Zeile
   let row = [], here = -1, group = null; const count = h("span", { className: "soft" });
@@ -2107,7 +2107,7 @@ async function drawPast() {
     const spots = x.there ? x.diag.filter(d => d.level !== "Gut zu wissen").flatMap(d => (d.places || []).map(([a, b]) => ({ a, b: Math.max(b, a + 1), title: d.title }))) : [];
     const { box, play, home } = clipBox((t, which, ear) => get("history_clip", { id: x.id, t, which, ...ear, ...x.clip ? { n: Math.ceil(x.dur) + 1 } : {} }), [["dub", x.adj_name], ["orig", x.ref_name], ...(x.has_project ? [["other", "Andere Fassung"], ["pair", "Beide nebeneinander"]] : [])], (t, which) => get("spectrum", { id: x.id, t, which: which === "other" ? "dub" : which }),
       t => x.segs.find(s => s.a <= t && t < s.b)?.src === "en", t => { needle.hidden = t === null; needle.style.left = `${(t || 0) / x.dur * 100}%`; },
-      !x.clip && x.there ? { ...x.has_project ? {} : { bare: true }, pin: (t, note) => keepPins([...x.pins, { t, note }]), seen: (t, end, now) => { if (!now && Date.now() - lastSeen < 15000) return; lastSeen = Date.now(); x.seen = t < end - 120 && t > 30 ? t : 0; drawGoOn(); post("seen", { id: x.id, t: x.seen }).catch(() => {}); }, shift: (t, ms) => { const f = fixes(); f.shifts = [...f.shifts.filter(k => Math.abs(k[0] - t) > 1), [t, ms]]; keep(f); }, place: (a, b) => { const f = fixes(); f.places.push([a, b]); keep(f); }, lines: t => get("history_lines", { id: x.id, t }), tell: async (t, note) => saveJson(await get("history_spot", { id: x.id, t, note }), "DubSplice-Stelle.json") } : null, x.dur);
+      !x.clip && x.there ? { ...x.has_project ? {} : { bare: true }, pin: (t, note) => keepPins([...x.pins, { t, note }]), seen: (t, end, now) => { if (!now && Date.now() - lastSeen < 15000) return; lastSeen = Date.now(); x.seen = t < end - 120 && t > 30 ? t : 0; drawGoOn(); post("seen", { id: x.id, t: x.seen }).catch(() => {}); }, shift: (t, ms) => { const f = fixes(); f.shifts = [...f.shifts.filter(k => Math.abs(k[0] - t) > 1), [t, ms]]; keep(f); }, place: (a, b) => { const f = fixes(); f.places.push([a, b]); keep(f); }, lines: t => get("history_lines", { id: x.id, t }), tell: async (t, note) => conf.keys.includes("report") ? openReport({ id: x.id, t, note }, note) : saveJson(await get("history_spot", { id: x.id, t, note }), "DubSplice-Stelle.json") } : null, x.dur);
     // Weiterschauen und eigene Lesezeichen: Das merkt sich DubSplice zum Film, auch nach dem Verschieben
     let lastSeen = 0;
     const goOn = h("button", { type: "button", hidden: true, onclick: () => play(x.seen, null, null, true) }), drawGoOn = () => { goOn.hidden = !x.seen; goOn.textContent = `Weiter ab ${clock(x.seen || 0)}`; };
@@ -2349,7 +2349,7 @@ for (const p of Object.keys(TELL)) {
   $(p + "-drop").addEventListener("click", () => saveServer(p, ""));
 }
 const cacheSize = attempt(async () => { $("cache-size").textContent = `Belegt: ${size((await get("cache")).bytes)}`; });
-for (const k of ["deepl", "tmdb"]) {
+for (const k of ["deepl", "tmdb", "report"]) {
   const said = $("said-" + k), test = async () => {
     said.textContent = "Wird geprüft …"; $("test-" + k).disabled = true;
     try { const r = await post("key_test", { kind: k }); said.textContent = r.text; said.className = r.ok ? "soft" : "error"; }
@@ -2362,7 +2362,7 @@ for (const k of ["deepl", "tmdb"]) {
     if (conf.keys.includes(k)) await test(); else said.textContent = "Gelöscht.";
   }));
 }
-function drawKeys() { for (const k of ["deepl", "tmdb"]) { $("key-" + k).value = ""; $("key-" + k).placeholder = conf.keys.includes(k) ? "gespeichert, leer speichern löscht" : "nicht hinterlegt"; $("test-" + k).hidden = !conf.keys.includes(k); } }
+function drawKeys() { $("report-open").hidden = !conf.keys.includes("report"); for (const k of ["deepl", "tmdb", "report"]) { $("key-" + k).value = ""; $("key-" + k).placeholder = conf.keys.includes(k) ? "gespeichert, leer speichern löscht" : "nicht hinterlegt"; $("test-" + k).hidden = !conf.keys.includes(k); } }
 $("cache-clear").addEventListener("click", attempt(async () => { await post("cache_clear"); cacheSize(); }));
 $("pause").addEventListener("click", attempt(async e => { await post("pause", { on: e.currentTarget.getAttribute("aria-pressed") !== "true" }); await poll(); }));
 
@@ -2810,6 +2810,24 @@ $("quit").addEventListener("click", attempt(async () => {
   document.querySelector("main").replaceChildren(h("p", { id: "banner" }, "DubSplice ist beendet. Du kannst diese Seite schließen."));
   document.querySelectorAll(".top nav").forEach(n => { n.hidden = true; }); $("live").hidden = document.querySelector(".look").hidden = true;
 }));
+// Bericht senden: erst zeigen, was darin steht, dann schicken. what: leer für den letzten Auftrag, { id, t } für eine Stelle
+let reportWhat = null;
+async function openReport(what = null, note = "") {
+  reportWhat = what; $("report-files").replaceChildren(); $("report-note").value = note; $("report-text").textContent = "Wird zusammengestellt …"; $("report-go").disabled = true; $("report-go").textContent = "Jetzt senden";
+  if (!$("report").open) $("report").showModal();
+  try {
+    const r = await get("report_look", what || undefined); $("report-who").value ||= r.who;
+    $("report-files").replaceChildren(...r.files.map(f => h("details", {}, h("summary", {}, f.name, " ", h("span", { className: "soft" }, f.size < 1e6 ? `${Math.ceil(f.size / 1000)} KB` : size(f.size))), h("pre", { "data-own": "" }, f.text))));
+    $("report-text").textContent = r.left.length ? `Zu groß und deshalb nicht dabei: ${r.left.join(", ")}` : ""; $("report-go").disabled = false;
+  } catch (e) { $("report-text").textContent = e.message; }
+}
+$("report-open").addEventListener("click", () => openReport());
+$("report-close").addEventListener("click", () => $("report").close());
+$("report-go").addEventListener("click", async () => {
+  $("report-go").disabled = true; $("report-text").textContent = "Wird gesendet …";
+  try { const r = await post("report_send", { note: $("report-note").value, who: $("report-who").value, spot: !!reportWhat }); $("report-text").textContent = `Angekommen, danke. Nummer ${r.number}.`; $("report-go").textContent = "Gesendet"; }
+  catch (e) { $("report-text").textContent = e.message; $("report-go").disabled = false; }
+});
 // Hilfesuche: Frage, Antwort, Bereich und Stelle, dazu Worte, nach denen man auch suchen könnte
 const HELP = [
   ["Wie bringe ich deutschen Ton auf ein besseres Bild?", "Unter „Neuer Film“ oben den Film mit dem guten Bild wählen, darunter die Fassung mit dem gewünschten Ton. Dann „Tonspur anpassen“.", "adapt", "lane-en", "anfang start synchron tonspur anpassen beginnen"],
