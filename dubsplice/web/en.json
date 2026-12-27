@@ -3786,5 +3786,8 @@
 "Zu korrigieren": "To correct",
 "von dir zugeordnet": "assigned by you",
 "{} s, hier läuft {}": "{} s, playing {} here",
-"Ton von {} suchen": "Find {} audio"
+"Ton von {} suchen": "Find {} audio",
+"Nicht erkannt. Mit dem Film kommen Cover, Laufzeit und Links.": "Not recognised. Once the film is known, cover, running time and links appear.",
+"Film suchen": "Find film",
+"So steht es in den Namen. Nachgeschlagen und eindeutig gefunden wurde der Film nicht, deshalb fehlen Cover, Laufzeit und Links.": "This is what the names say. The film was looked up but not found unambiguously, so cover, running time and links are missing."
 }

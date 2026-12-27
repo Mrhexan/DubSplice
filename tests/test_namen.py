@@ -49,6 +49,30 @@ class Namen(Fall):
             self.assertEqual(TT.best("/x/Di89Wo.avi", "", secs / 1.0427).title, "Die Wolfsjäger")       # nur das Kürzel, PAL-Tempo
         self.assertEqual({c.ids["IMDB"] for c in TT.offline("/x/timber", "", None)}, {"tt1", "tt4", "tt2"})
 
+    def test_vorsatz_vor_dem_titel(self):
+        """„uncut“ und „CUT“ vor dem Titel stören nicht, „Uncut Gems“ bleibt trotzdem „Uncut Gems“"""
+        both = TT.tries("/x/uncut A.Killer.Within.2004.1080p.WEB.H264-X.mkv", "/y/CUT Der Mann in dir (2004) WS 720p.mkv")
+        self.assertLessEqual({("A Killer Within", 2004), ("Der Mann in dir", 2004)}, set(both))
+        self.assertEqual(TT.tries("/x/Uncut Gems (2019).mkv")[0], ("Uncut Gems", 2019))
+        self.assertEqual(TT.clean("/x/Uncut Gems (2019).mkv"), ("Uncut Gems", 2019))
+        c = N.Candidate("TMDB", "A Killer Within", 2004, "movie", 1, {"IMDB": "tt7"}, "", dict(mins=95))
+        asked = []
+        with mock.patch.object(TT, "offline", return_value=[]), mock.patch.object(TT, "search", side_effect=lambda t, *k: (asked.append(t), ([c] if t == "A Killer Within" else [], []))[1]):
+            self.assertIs(TT.best("/x/uncut A.Killer.Within.2004.1080p.WEB.H264-X.mkv", "", 95 * 60), c)
+        self.assertEqual(asked, ["uncut A Killer Within", "A Killer Within"])
+
+    def test_sauberer_titel(self):
+        """Titel und Jahr aus dem, was Dateien wirklich heißen. Hilft der Dateiname nicht, dann der Ordner"""
+        for name, want in (("Das Tal.rec", ("Das Tal", None)), ("Timber Valley (Made in Italy) (Verleih).mkv", ("Timber Valley", None)), ("Timber Valley [ENGLISH.mkv", ("Timber Valley", None)), ("Ein Mann im Tal VHS2DVD.mkv", ("Ein Mann im Tal", None)),
+                           ("Timber.Valley.1989.German.DL.1080p.BluRay.x264-GRP.mkv", ("Timber Valley", 1989)), ("Timber Valley (1989) neu.mkv", ("Timber Valley", 1989)), ("Il Tale 1080p [0B78146D].mkv", ("Il Tale", None)), ("Blade Runner 2049.mkv", ("Blade Runner 2049", None)),
+                           ("Das Tal_USA 1991.vhsrip.x.mkv", ("Das Tal", 1991)), ("Das Tal der Wölfe_F-BRD 1980.vhsrip.x.mkv", ("Das Tal der Wölfe", 1980)), ("Made in USA (1987).mkv", ("Made in USA", 1987))):
+            self.assertEqual(TT.clean("/gibt/es/nicht/" + name), want, name)
+        d = self.path("Timber Valley (1989)")
+        os.makedirs(d)
+        with open(os.path.join(d, "Di89Wo.avi"), "wb") as f:
+            f.write(b"x")
+        self.assertEqual(TT.clean(os.path.join(d, "Di89Wo.avi")), ("Timber Valley", 1989))
+
     def test_wikidata_wenn_keine_liste_da_ist(self):
         say = {"wbsearchentities": dict(search=[dict(id="Q1"), dict(id="Q2")]), "wbgetentities": dict(entities={
             "Q1": dict(labels=dict(en=dict(value="Timber Valley War")), claims=dict(P31=[dict(mainsnak=dict(datavalue=dict(value=dict(id="Q11424"))))], P345=[dict(mainsnak=dict(datavalue=dict(value="tt1")))],

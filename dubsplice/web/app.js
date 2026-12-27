@@ -490,7 +490,8 @@ async function drawFacts() {
     get("film_picture", { path: pick.en.path, cover: 1 }).then(b => { if (no === factsNo) box.prepend(h("img", { className: "poster", alt: "", src: URL.createObjectURL(b) })); }).catch(() => {});
   }
   $("film-notes").replaceChildren(...r.notes.map(n => h("li", {}, n.text + " ", n.pick ? h("button", { type: "button", onclick: () => { [track.en, lang.en] = n.pick; drawLanes(); drawFacts(); later(); } }, "Einstellen") : null)));
-  $("film-card").hidden = !r.film && !r.notes.length;
+  if (!r.film) $("film-known").replaceChildren(r.guess?.title ? h("strong", { "data-own": "" }, r.guess.title + (r.guess.year ? ` (${r.guess.year})` : "")) : "", h("p", { className: "soft" }, r.guess?.title ? "So steht es in den Namen. Nachgeschlagen und eindeutig gefunden wurde der Film nicht, deshalb fehlen Cover, Laufzeit und Links." : "Nicht erkannt. Mit dem Film kommen Cover, Laufzeit und Links."), h("div", { className: "row" }, h("button", { type: "button", onclick: () => $("name-open").click() }, "Film suchen")));
+  $("film-card").hidden = false;
 }
 async function swap() {
   const [a, b] = [pick.en.path, pick.de.path];      // die Sprachen gehören zur Rolle, nicht zur Datei

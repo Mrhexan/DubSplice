@@ -3,6 +3,7 @@ import json
 import os
 import re
 import threading
+import unicodedata
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -59,6 +60,85 @@ def _fits(c, text, year, secs):
     return like >= 0.85 and same is not False and run is not False and bool(same or run)
 
 
+# Was jemand vor den Titel geschrieben hat, um Fassungen auseinanderzuhalten. Es gibt aber auch „Uncut Gems“ und „Cut Bank“: Deshalb zählt der ganze Name zuerst
+LEAD = re.compile(r"(?i)^(?:(?:uncut|cut|unrated|extended|remastered|restored|neu|new|alt|old|gut|orig(?:inal)?|german|deutsch|english|dir(?:ector'?s)?[ .]?cut|dc|dvd|vhs|bd|web|tv|hd|sd)[ ._-]+)+(?=\S)")
+
+
+# Was am Ende eines Titels von der Quelle erzählt und kein Kennzeichen im üblichen Sinn ist
+TAIL = re.compile(r"(?i)[ ._-]+(?:(?:vhs|tv|dvd|sat|laser ?disc|video)[ ._-]?(?:2|to)?[ ._-]?(?:dvd|rip|mkv|aufnahme|mitschnitt)|vhs|dvd ?r?|laserdisc|aufnahme|mitschnitt|german|deutsch|englisch|english|uncut|ungeschnitten|ntsc|pal|neu|fertig|kopie|copy)$")
+PLACES = {"downloads", "download", "filme", "film", "movies", "movie", "videos", "video", "video_ts", "bdmv", "stream", "fertig", "quellen", "neu", "neue filme", "torrents", "complete", "completed", "desktop", "schreibtisch", "aufnahmen", "recordings", "backup", "tmp", "temp"}
+
+
+# „Titel_USA 1991“, „Titel_F-BRD 1980“: Mancher schreibt das Herstellungsland vor das Jahr
+_LAND = "USA|BRD|DDR|GB|UK|F|I|D|J|E|S|A|CH|CZ|NZ|HK|Kan|Can|Aus|Sp|Belg?|Norw|Schwed|Taiwan|Jap|Ital|Mex|Arg|Isr|Phil|Pol|D.n|Finn|Holl|NL|Ung|Jug|T.r|S.dafr|Indien|China|Korea"
+LAND = re.compile(rf"[_ ](?:{_LAND})(?:[-,/ ]+(?:{_LAND}))*(?=[ ._]+(?:19|20)\d\d(?!\d))")
+
+
+def tidy(text):
+    """Titel ohne Beiwerk: Anmerkungen in Klammern, offene Klammern und Angaben zur Quelle am Ende"""
+    t = re.sub(r"\s*[\[({][^\])}]*[\])}]", " ", text)
+    t = re.sub(r"\s*[\[({][^\])}]*$", "", t)
+    t = re.sub(r"\s+", " ", t).strip(" -_.,")
+    while (u := TAIL.sub("", t).strip(" -_.,")) != t and len(u) > 1:
+        t = u
+    return t if len(t) > 1 else text.strip()
+
+
+def _named(path):
+    """Namen, die etwas über diese Datei sagen: sie selbst, ihr Ordner, wenn er nur für sie da ist, und der Titel in der Datei"""
+    path = str(path or "")
+    out, d = [os.path.basename(path)], os.path.dirname(path)
+    for _ in range(2):                          # „Film (1990)/VIDEO_TS/VTS_01_1.VOB“
+        n = os.path.basename(d)
+        if n and n.lower() not in PLACES and not n.startswith("."):
+            try:
+                many = sum(x.lower().endswith((".mkv", ".mp4", ".avi", ".ts", ".rec", ".m4v", ".mpg")) for x in os.listdir(d))
+            except OSError:
+                many = 0
+            if many <= 4 and os.path.dirname(os.path.dirname(d)) not in ("", "/", os.path.sep) and d != os.path.expanduser("~"):
+                out.append(n)
+            break
+        d = os.path.dirname(d)
+    if os.path.isfile(path):
+        try:
+            inside = str(ff.probe(path)["tags"].get("TITLE") or "")
+        except (RuntimeError, OSError, ValueError, KeyError):
+            inside = ""
+        if 2 < len(inside) < 120 and re.search(r"[^\W\d_]{3}", inside) and not re.search(r"(?i)www\.|https?:|encoded|rip by|ripped", inside):
+            out.append(inside)
+    return out
+
+
+def tries(ref, adj="", files=True):
+    """[(Titel, Jahr)], unter denen der Film zu suchen ist, der wahrscheinlichste zuerst: erst die Dateinamen, wie sie sind, dann ohne Beiwerk, dann Ordner und Titel in der Datei"""
+    neat = lambda n: LAND.sub("", unicodedata.normalize("NFC", n)) if "_" in n else unicodedata.normalize("NFC", n)
+    p = guess(neat(os.path.basename(str(ref or ""))), neat(os.path.basename(str(adj or ""))))
+    out, year = [(p["title"], p["year"])], p["year"]
+    names = [os.path.basename(str(x)) for x in (ref, adj) if x]
+    more = [n for x in (ref, adj) if x for n in _named(x)[1:]] if files else []
+    for n in [None, *names, *more]:
+        q = p if n is None else guess(neat(n))
+        if not q["title"] or q["code"] or n and N.code_name(n):
+            continue
+        t, y = q["title"], q["year"] or year
+        out += [(t, y), (tidy(t), y), (tidy(LEAD.sub("", t).strip()), y)]
+    # Zwei Titel in einem Namen, „A AKA B“ oder „Reihe 3 - Titel“: jeder für sich, aber erst zuletzt
+    out += [(x, y) for t, y in list(out) if t for x in re.split(r"(?i)\s+a\.?\s?k\.?\s?a\.?\s+|\s+[-–]\s+", tidy(t)) if len(x) > 5 and x != t]
+    seen = {}
+    for t, y in out:
+        if t and len(t) > 1 and IM.norm(t):
+            seen.setdefault(IM.norm(t), [t, y])
+            seen[IM.norm(t)][1] = seen[IM.norm(t)][1] or y
+    return [tuple(x) for x in seen.values()][:7]          # jeder Versuch kann eine Anfrage im Netz sein
+
+
+def clean(ref, adj=""):
+    """(Titel, Jahr) zum Anzeigen, auch wenn der Film nicht erkannt wurde, oder ("", None), wenn der Name nichts hergibt"""
+    got = [(tidy(LEAD.sub("", t).strip()) if not re.fullmatch(r"(?i)(uncut|cut) \S+", t) else t, y) for t, y in tries(ref, adj)]
+    got = [(t, y) for t, y in got if re.search(r"[^\W\d_]{2}", t) and not N.code_name(t)]
+    return next((x for x in got if x[1]), got[0] if got else ("", None))
+
+
 def best(ref, adj="", secs=None, key="", online=True):
     """Der Film zu diesen Dateinamen, wenn genau einer sicher passt, sonst None. Zuerst die IMDb-Listen auf dem Rechner, dann das Internet."""
     p = guess(ref, adj)
@@ -67,9 +147,14 @@ def best(ref, adj="", secs=None, key="", online=True):
     text, plain = p["title"], bool(p["title"]) and not N.code_name(p["title"])
     here = offline(ref, adj, secs)
     good = [c for c in here if not plain and c.extra["mins"] and secs or plain and _fits(c, text, p["year"], secs)]
-    if not good and plain and online:
-        hits, _ = search(text, p["year"], "movie", key)
-        good = [c for c in hits if _fits(c, text, p["year"], secs)]
+    for t, y in () if good else tries(ref, adj):
+        if N.code_name(t):
+            continue
+        good = [c for c in offline(ref, adj, secs, t, y) if _fits(c, t, y, secs)]
+        if not good and online:
+            good = [c for c in search(t, y, "movie", key)[0] if _fits(c, t, y, secs)]
+        if good:
+            break
     films = {(IM.norm(c.title), c.year): c for c in reversed(good)}
     return next(iter(films.values())) if len(films) == 1 else None
 

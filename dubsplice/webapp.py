@@ -2860,7 +2860,8 @@ def _film_facts(q):
     except (OSError, ValueError, KeyError) as e:
         ff.dbg(f"[Filmdaten] {type(e).__name__}: {e}")
         x = None
-    return dict(film=dict(x, language=TR.lang_name(x["lang"]) if x.get("lang") in TR.BY_CODE else "") if x else None, notes=FF.notes(x, en, de, int(q.get("en_track") or 0), q.get("ref_lang") or "en") if x else [])
+    title, year = (x["title"], x["year"]) if x else TT.clean(en["path"], de["path"])
+    return dict(guess=dict(title=title, year=year), film=dict(x, language=TR.lang_name(x["lang"]) if x.get("lang") in TR.BY_CODE else "") if x else None, notes=FF.notes(x, en, de, int(q.get("en_track") or 0), q.get("ref_lang") or "en") if x else [])
 
 
 def _key_test(kind):

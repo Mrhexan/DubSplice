@@ -3,15 +3,21 @@
   "time": 1798382693,
   "de": [
    "Stellen direkt korrigieren: Ein Klick beim Befund öffnet den Schnittplan genau dort, mit Vorschlägen für den Synchronton. Ohne neue Analyse, auch aus dem Dub Doctor.",
-   "„Neuer Film“ geordnet: der erkannte Film, die wichtigsten Unterschiede auf einen Blick, und jede Prüfung mit ihrem Ergebnis in einer eigenen Zeile."
+   "„Neuer Film“ geordnet: der erkannte Film, die wichtigsten Unterschiede auf einen Blick, und jede Prüfung mit ihrem Ergebnis in einer eigenen Zeile.",
+   "Behoben: Steht „uncut“ oder „CUT“ vor dem Titel im Dateinamen, erkennt DubSplice den Film trotzdem, mit Cover.",
+   "DubSplice erkennt viel mehr Filme am Namen: Es liest Titel und Jahr sauber heraus, lässt Zusätze weg und nimmt notfalls den Ordner oder den Titel in der Datei."
   ],
   "en": [
    "Correct passages directly: one click on a finding opens the cut plan right there, with suggestions for the dubbed audio. No new analysis, also from the Dub Doctor.",
-   "“New film” rearranged: the recognised film, the main differences at a glance, and each check with its result in its own row."
+   "“New film” rearranged: the recognised film, the main differences at a glance, and each check with its result in its own row.",
+   "Fixed: if “uncut” or “CUT” precedes the title in the file name, DubSplice still recognises the film, with cover.",
+   "DubSplice recognises many more films by name: it reads title and year cleanly, ignores additions, and falls back to the folder or the title inside the file."
   ],
   "in": [
    "cut",
-   "look"
+   "look",
+   "program",
+   "program"
   ]
  },
  {

@@ -172,7 +172,7 @@ def _words(s):
 def parse_release(name, groups=None):
     """Zerlegt z. B. „MythBusters.S2003E02.Das.Vakuum-WC.GERMAN.DL.720p.WEB.H264-GRP.mkv“."""
     groups = groups or TAG_GROUPS
-    base = re.sub(r"(?i)\.(mkv|mp4|avi|m2ts|ts|mka|flac|ac3|eac3|dts|wav|mov|wmv)$", "", name.strip())
+    base = re.sub(r"(?i)\.(mkv|mp4|m4v|avi|m2ts|mts|m2t|ts|trp|tp|rec|mpg|mpeg|vob|iso|webm|mka|flac|ac3|eac3|dts|wav|mov|wmv)$", "", name.strip())
     base = re.sub(r"(?i)\.(DE|EN)-angepasst$", "", base)
     out = dict(raw=base, title="", year=None, prefix=None, season=None, episode=None, episode2=None,
                code="", ep_title="", tags=[], group="")
