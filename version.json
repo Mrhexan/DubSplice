@@ -1,21 +1,21 @@
 {
-  "version": "3.1",
+  "version": "3.1.1",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2026-12-27",
-  "text": "Kontrolle am Handy, freier Editor mit Video, neue Berichte, Paket fürs Tonstudio und vieles mehr.",
+  "text": "Einstellungen und fertige Filme neu geordnet, Projekte für Shotcut, Nuendo und Cubase, Titel aus dem Vorspann.",
   "builds": {
     "windows-amd64": {
-      "time": 1798365507,
-      "commit": "9ef5067",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.1-20261227-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "4e6265581656cc9deff237b7f327aa0cf2f568dba1185fb79a541928aeb767eb",
+      "time": 1798369682,
+      "commit": "0d58e16",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.1.1-20261227-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "8696e8bc9c14c477d251d9258d351862584e52d45a36fb1cf29aaed09de3c72e",
       "mb": 115
     },
     "windows-arm64": {
-      "time": 1798365507,
-      "commit": "9ef5067",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.1-20261227-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "2367903c350cf8f0f91da1d32dc067304aab51f9ab7a2d28b4a3facbe5387c65",
+      "time": 1798369682,
+      "commit": "0d58e16",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.1.1-20261227-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "d28a77ad25afef71e22f7f8192166fbe26729f347197d5726cdb7af5d1f9660c",
       "mb": 77
     },
     "mac-arm64": {
@@ -27,6 +27,13 @@
     }
   },
   "changes": {
+    "3.1.1": [
+      "Neu: Einstellungen in sieben Bereichen mit Suche. Fertige Filme mit geordneten Angaben, Links lassen sich ausblenden.",
+      "Neu: Paket fürs Tonstudio auch für Shotcut sowie Nuendo und Cubase ab Version 14.",
+      "Neu: Titel aus Vor- und Abspann lesen, Quelle am Bild vermuten, Rechtsklick „Mit DubSplice prüfen“.",
+      "Verbessert: Bei mehreren Synchronfassungen kommt für jede Szene die am besten klingende.",
+      "Verbessert: Fehlerberichte nennen Uhrzeit, Schritt und Dauer eines abgebrochenen Auftrags."
+    ],
     "3.1": [
       "Neu: Am Handy weitermachen. QR-Code ansehen, dann Stellen im eigenen WLAN anhören und entscheiden.",
       "Neu: Freier Editor wieder gut sichtbar, „Ansehen“ zeigt beide Bilder nebeneinander, Lautstärke eingesetzter Stellen in der Zeitleiste ziehen.",

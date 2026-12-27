@@ -1,0 +1,168 @@
+# Alle Funktionen
+
+Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt es im Browser und in der Kommandozeile, der Schalter steht in Klammern. Zurück zur [Übersicht](README.md).
+
+**Inhalt:** [Vorher prüfen](#vorher-prüfen) · [Zuordnen](#zuordnen) · [Lücken und Übergänge](#lücken-und-übergänge) · [Klang](#klang) · [Kontrolle vor dem Schreiben](#kontrolle-vor-dem-schreiben) · [Ausgabe](#ausgabe) · [Fertige Filme](#fertige-filme) · [Dub Doctor](#dub-doctor-und-berichte) · [Bild und Schnitt umbauen](#bild-und-schnitt-umbauen) · [Untertitel](#untertitel) · [Titel und Dateinamen](#titel-und-dateinamen) · [Sammlung](#sammlung) · [Aufträge](#aufträge-und-automatik) · [Weitergeben](#weitergeben) · [KI-Programme](#ki-programme-befragen-lassen-mcp)
+
+## Vorher prüfen
+
+- **Ist das derselbe Film?** Antwort in etwa 20 Sekunden, mit Passung in Prozent. Sagt auch, wie viel im Original bleiben wird, welche Tonspur des Originals sich zum Vergleichen besser eignet und wann der Ton kaum trägt (`--check-pair`)
+- **Tonspuren bewerten:** etwa 10 Sekunden je Spur, mit Warnung bei falsch angegebener Sprache (`--rate`)
+- **Laufzeit und Originalsprache:** Ist eine Fassung gekürzt, hat die Referenz den Originalton? (`--film-facts`)
+- **Quelle am Bild vermuten:** VHS, DVD oder Fernsehen, im Zweifel ohne Vermutung (`--guess-source`)
+- **Testclip** von 30 Sekunden mit Bild und neuem Ton
+- Fragt nach, wenn etwas auffällt: schon einmal angepasst, Quelle verändert, unpassende Einstellung, bessere Fassung im Bestand
+
+## Zuordnen
+
+- Findet fehlende, zusätzliche und umgestellte Szenen, auch Werbeblöcke. Läuft danach ein Stück Film noch einmal, wird es übersprungen
+- Vergleicht Ton und Bild. Andere Auflösung, schwarze Balken und Senderlogos stören nicht, spiegelverkehrte Einstellungen werden erkannt
+- Gleicht PAL (4 % schneller), NTSC mit 3:2-Pulldown und variable Bildraten aus
+- Misst den Versatz auf Bruchteile einer Millisekunde, führt ihn über den ganzen Film nach und misst danach ein zweites Mal
+- Setzt verlorenen Ton an seinen Platz. AVI-Dateien verraten die Stellen meist selbst, sonst wird der Verlauf gemessen
+- Ordnet Sätze auf Wunsch nach ihrer Bedeutung zu: Beide Fassungen werden mitgeschrieben und übersetzt, alles auf dem eigenen Rechner
+- Nennt, wenn beide Quellen verschieden synchron sind oder verschieden gedreht wurden
+- Betriebsart „Keine Schnitte“ für gleich geschnittene Fassungen, etwa dreimal so schnell
+- **Schwankendes Tempo begradigen:** Läuft eine Aufnahme mal zu schnell und mal zu langsam, schreibt DubSplice sie gleichmäßig neu (`--straighten`)
+- Verschiebt auf Wunsch die ganze Spur um einen festen Wert
+
+## Lücken und Übergänge
+
+- Sucht fehlende Stellen erst gezielt nach, dann in weiteren Fassungen, und nimmt erst zuletzt den Originalton. Stille nur, wo die Referenz selbst still ist
+- Füllt Aussetzer der Aufnahme, möglichst aus einer anderen Fassung
+- **Mehrere Synchronfassungen:** Auf Wunsch kommt für jede Szene die am besten klingende
+- Legt Übergänge in Sprechpausen und meldet Schnitte, an denen ein Wort zerteilt bleibt
+- Gleicht eingefügte Stellen in Lautstärke, Klangfarbe und Rauschen an ihre Umgebung an
+- Behandelt Empfangsfehler in TV-Aufnahmen: übernehmen, ersetzen oder glätten
+- Nimmt sehr kurze Einsätze des Originals zurück oder lässt sie weg
+- Erkennt Lieder, die in beiden Fassungen gleich gesungen werden
+
+## Klang
+
+- **Klang auswählen:** 20 Sekunden in mehreren Bearbeitungen, alle gleich laut, Umschalten beim Hören (`--sound-lab`, `--sound-take`)
+- **Alten Ton auffrischen** in zwei Stufen, dumpfe Kassetten aufhellen (`--clearer`), übersteuerte Spitzen wiederherstellen
+- **Höhen vom Original leihen**, wo auf dem Band oben nur noch Rauschen ist und niemand spricht (`--air`)
+- **Einzelne Fehler beheben:** Netzbrummen, Knackser und schiefe Balance, jeweils nur wenn messbar (`--fix-hum`, `--fix-clicks`, `--fix-balance`)
+- **Leiernden Ton glätten** am Originalton, ohne reine Sprachstellen anzufassen (`--steady`)
+- Prüft an gemeinsamer Musik, ob die Tonhöhe stimmt
+- Gleicht einen schiefen Tonkopf aus
+- Hebt leise Dialoge an, für den Abend auch mit zurückgenommenen lauten Stellen
+- Macht die ganze Spur so laut wie das Original, bringt sie auf −23 LUFS oder so weit, wie es ohne Übersteuern geht
+- **5.1 für die Synchronfassung:** Raumklang vom Original, Stimmen aus der Stereo-Spur, ohne KI (`--surround`, `--voices`)
+
+## Kontrolle vor dem Schreiben
+
+- **Zwei Wege:** Schritt für Schritt durch die unsicheren Stellen oder frei auf der Zeitleiste
+- Beide Bilder laufen nebeneinander mit dem neuen Ton
+- **Zeitleiste:** beide Fassungen übereinander, hineinzoomen, je Bereich Quelle und Lautstärke ändern. Die Lautstärke eingesetzter Stellen lässt sich als Linie ziehen
+- **Satzliste:** jeder Satz mit Zustand und Text, verschieben per Knopf. Sätze lassen sich auch von Hand zuordnen
+- Alle Übergänge nacheinander anhören, gleichartige Stellen auf einmal entscheiden, Lesezeichen setzen
+- Jede Änderung einzeln zurücknehmen. Antworten bleiben im Projekt, Gewohnheiten gelten für die nächsten Folgen
+- **Am Handy oder Tablet weitermachen:** QR-Code ansehen, im eigenen WLAN anhören und entscheiden. Der Zugang ist aus, bis du ihn einschaltest, hat jedes Mal einen neuen Schlüssel und erlaubt weder Ordner noch Einstellungen (`--phone` beim Start)
+- Eine offene Kontrolle beiseitelegen, solange der nächste Film rechnet. Kapitel benennen
+
+## Ausgabe
+
+- FLAC, AC3, E-AC3, DTS, AAC, Opus, MP3 oder WAV in Stereo, 5.1 oder 7.1, oder eine fertige MKV oder MP4
+- AC3, E-AC3 und DTS bleiben unverändert, wenn nichts geschnitten werden muss
+- Tonspuren und Untertitel wählen, ordnen, benennen und kennzeichnen, Kanäle umsortieren
+- Format passend zum Gerät: Fernseher, Computer oder Handy (`--device`)
+- Kapitel an Szenenwechseln, wenn die Quelle keine hat
+- Trailer vor dem Film abschneiden
+- Liest die fertige Datei noch einmal ein und prüft Spuren, Länge, Synchronität und Zeitstempel
+- Ordner „Titel (Jahr)“, Prüfsummen, NFO und Plakat für Medienserver (`--media-files`), Manifest mit der Begründung zu jedem Stück der Spur
+- Einstellungen als Profil speichern und vergleichen (`--profiles`)
+
+## Fertige Filme
+
+- **Filmkarte:** Plakat, Note, Regie, Darsteller und Inhalt, daneben Datei, Bild- und Tonquelle. Links zu TMDB, IMDb, OFDb, Synchronkartei, Schnittberichte, DVDCompare, Blu-ray.com, Videotapes und eigenen Seiten, jede Gruppe ausblendbar
+- Als Liste oder Plakatwand, mit Suche, Notizen und Ordnen nach Note, Genre oder Jahrzehnt
+- **Zeitleiste zum Anklicken** mit Vorschaubild. Ein Knopf spielt nur die Stellen im Originalton, ein anderer alle offenen Stellen
+- **Beim Anhören korrigieren:** Ton einer Szene verschieben oder Originalton wählen, vormerken, alles zusammen einbauen
+- Schleife, Zeitlupe, einzelne Kanäle, Spektrogramm, beide Fassungen nebeneinander oder mit Schieber übereinander
+- Weiterschauen, wo man aufgehört hat, und Lesezeichen mit Notiz
+- **Nie schlechter:** Rechnest du einen Film neu, vergleicht der Dub Doctor beide, und die bessere bleibt (abschaltbar, `--always-new`)
+- **Frühere Schnittpläne** ansehen und zurückholen (`--plans`, `--plan-take`)
+- Einzelne Stellen ohne neue Analyse mit Originalton füllen (`--fill`)
+- **Mehrere Sprachen** nacheinander in denselben Film, oder denselben Film mit besserer Referenz neu aufbauen (`--new-ref`)
+- Verschieben samt Bericht und Projekt, verschobene wiederfinden (`--history`, `--move-film`, `--find-moved`, `--take-over`, `--note`)
+
+## Dub Doctor und Berichte
+
+- **Benotet jeden fertigen Film**, auch aus anderen Programmen: Synchronität, Vollständigkeit, Klang, Übergänge und Lautstärke (`--doctor`)
+- Findet Versatz, Aussetzer, fehlende Sätze, fremde Sprachen, Lautstärkesprünge und Knackser und sagt, woran es liegt und was zu tun ist
+- **Beheben** richtet die Synchronspur am Originalton neu aus (`--repair`)
+- Benennt Bildstörungen: durchlaufendes Bild, Standbild, Schwarzbild, Klötzchen, hochgerechnete Auflösung
+- Merkt sich Stand und Notiz zu jedem Befund und zeigt beim nächsten Prüfen, was neu und was behoben ist
+- Vergleicht zwei Fassungen, auf Wunsch blind (`--against`, `--compare`)
+- **Rechtsklick im Finder oder Explorer:** „Mit DubSplice prüfen“, einzuschalten unter „Einstellungen“, „Allgemein“ (`--context-menu on`)
+- **Bericht** mit Ergebnis, Note und Hörprobe am Befund, auch auf Englisch (`--english-report`). Übersicht aller Filme auf einer Seite (`--overview`)
+- **Schnittbericht** mit Standbildern: Was fehlt, was ist zusätzlich? (`--cut-report`)
+- **Mitschrift** von Original und Synchronfassung nebeneinander (`--transcript`)
+- Die Datei von innen: Datenrate, Bilddauer, Verpackung (`--inside`). Hängende MKV reparieren
+- **Prüfsatz:** rechnet schwierige Filme nach jeder Änderung am Programm nach und meldet, wenn einer schlechter wird (`--proof-set`, `--golden`)
+
+## Bild und Schnitt umbauen
+
+- **Bild nach dem Schnitt der Synchronfassung:** Der Synchronton läuft unverändert durch, das bessere Bild wird passend dazu neu zusammengesetzt. Vorher sagt DubSplice, wie viel davon das wäre (`--recut`, mit `--check` nur nachsehen)
+- **Lange Fassung:** Szenen aus der anderen Fassung samt Bild und Ton einsetzen (`--long-cut`), oder als eigene Datei (`--scenes-only`)
+- **Kurze Fassung** ohne alles, was im Original läuft (`--short-cut`)
+- **Gestörtes Bild** durch das der anderen Fassung ersetzen (`--mend-picture`)
+
+## Untertitel
+
+- Für Stellen, die im Original laufen, auch nachträglich, auf Wunsch übersetzt, offline oder mit DeepL (`--gap-subs`)
+- Aus der Synchronspur mitschreiben
+- Untertitel und Kapitel der anzupassenden Fassung auf die neue Länge übertragen
+- Fremde SRT-Dateien am Sprechrhythmus ausrichten und prüfen, auch bei anderem Schnitt (`--sync-subs`)
+- Bild-Untertitel von DVD und Blu-ray in Text umwandeln (`--read-subs`, `--subs-to-text`)
+- Übersetzte Schilder und Briefe aus dem Bild ablesen (`--sign-subs`)
+
+## Titel und Dateinamen
+
+- Erkennt Kürzel wie `Di89Wo.avi` und schlägt den Film nach: in der Filmliste von IMDb auf dem eigenen Rechner (`--imdb-get`, nur für private Nutzung), sonst bei Wikidata, Wikipedia und TMDB
+- **Aus dem Film lesen:** Verrät der Name nichts, liest DubSplice Vor- und Abspann und sucht den Film, in dem mehrere der Namen zusammen vorkommen (`--read-title`). Braucht einen eigenen, kostenlosen TMDB-Schlüssel und unter Windows tesseract
+- Benennt Originaldateien einzeln oder ordnerweise um, mit eigener Vorlage, und macht es rückgängig (`--tidy-name`, `--tidy-folder`, `--template`, `--untidy-name`)
+- Hört auf Wunsch hinein, ob die genannte Sprache stimmt (`--listen`)
+- Bildet Namen nach den „DL / Multi Audio Release Rules“
+
+## Sammlung
+
+- **Filmbestand:** merkt sich Filme aus vielen Ordnern und Festplatten und schlägt vor, welche zwei zusammengehören, auch bei verschiedenen Namen (`--stock-read`, `--stock-pairs`, `--stock-list`, `--stock-versions`)
+- **Auswertungen:** Filme ohne Ton in deiner Sprache, fehlende Folgen und Teile von Filmreihen, wo sich Neurechnen lohnt (`--stock-advice`, `--stock-hide`)
+- **Neue Filme** auf Wunsch von selbst anhören und schwache Tonspuren melden
+- Welche Tonquelle passt zu welchem Film? (`--fit-matrix`) Welche Folge fällt aus der Reihe? (`--doctor-folder`)
+- Satz oder Tonstück in der ganzen Sammlung finden (`--find-text`, `--find-sound`), dieselbe Synchronfassung oder denselben Film wiedererkennen (`--same-dub`, `--same-films`)
+- Beschädigte, veränderte und doppelte Dateien melden (`--archive`, `--spot-check`), auch ohne Laufwerk durchsuchen (`--catalog`)
+- **Aufräumen:** nicht mehr gebrauchte Quellen nennen, Filme in Ordner legen, Suchliste fehlender Tonquellen (`--unneeded`, `--needed-by`, `--sort-folder`, `--wishlist`). Immer in den Papierkorb, nie endgültig
+
+## Aufträge und Automatik
+
+- Warteschlange mit geschätzter Fertig-Uhrzeit, Reihenfolge durch Ziehen, Pause und Höchstdauer
+- Ganze Ordner zuordnen, Staffeln nacheinander, Ordner überwachen (Browser), sichere Paare über Nacht (`--stock-run`)
+- Nur nachts, nur am Strom oder mit halber Kraft rechnen
+- **Grafikkarte testen:** Rechnet sie wirklich, wie schnell und richtig? (`--gpu-test`)
+- Meldungen im Browser, auf dem Handy (ntfy) oder an eine eigene Adresse. Jellyfin, Emby und Plex lesen neu ein
+- Merkt sich Messungen und unfertige Aufträge, wiederholt nach kurzen Störungen des Netzlaufwerks
+- Auf Server und NAS mit Docker, siehe [Installation](README.md#server-und-nas)
+
+## Weitergeben
+
+- **Paket fürs Tonstudio:** Bild, Originalton und jedes Stück der Synchronfassung einzeln, mit Projekt für DaVinci Resolve, Premiere Pro, Shotcut, Nuendo und Cubase (ab 14), Studio One, Bitwig, Reaper und Samplitude. Für Magix Video deluxe und andere sind alle Dateien gleich lang (`--studio`)
+- **Marker** für Audacity, DaVinci Resolve und LosslessCut oder als Tabelle
+- **Zuordnung weitergeben:** nur die Zeiten, ohne Namen und Ton. Wer dieselben zwei Fassungen hat, spart sich die Analyse (`--share-times`, `--use-times`)
+- Befunde mit kurzen Ausschnitten als ZIP, ohne Benutzername und Ordner
+- Eine Stelle melden, nur mit Zahlen und eigenem Text (`--report-spot`)
+- Testende mit Zugangscode schicken Berichte und Wünsche aus dem Programm und sehen vorher, was verschickt wird (`--send-report`, `--wish`)
+
+## KI-Programme befragen lassen (MCP)
+
+Programme, die das Model Context Protocol sprechen, können DubSplice befragen: „Welche fertigen Filme sind am schwächsten und warum?“, „Was ist bei 0:18:20 los?“ Den Eintrag für die Einstellungen des KI-Programms gibt DubSplice aus:
+
+```bash
+.venv/bin/python DubSplice.pyw --mcp --config
+```
+
+- **Nur lesen:** Bestand, Verlauf, Befunde, einzelne Stellen und der Dub Doctor. Anpassen, löschen oder verschieben kann die KI nicht
+- **Vorschläge entscheidest du:** Sie warten unter „Aufträge“, „Fertig“. Nimmst du einen an, entsteht der neue Film neben dem bisherigen
+- **Datenschutz:** DubSplice schickt selbst nichts ins Netz. Was das KI-Programm abfragt, etwa Filmtitel, Pfade, Befunde, Notizen, Mitschriften und auf Wunsch Standbilder, geht aber an dessen Anbieter, wenn das Modell nicht auf deinem Rechner läuft. Dein Benutzerordner erscheint nur als `~`
