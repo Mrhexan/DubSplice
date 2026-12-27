@@ -2182,6 +2182,48 @@ $("fs-go").addEventListener("click", () => browse("file", "Fertigen Film wählen
 $("fs-stop").addEventListener("click", attempt(() => post("side_stop")));
 $("fi-stop").addEventListener("click", attempt(() => post("side_stop")));
 
+// ---------------------------------------------------------------- Spuren vieler Dateien ordnen
+const TS_BOXES = ["names", "comments", "doubles", "clean"], TS_PICKS = ["first", "unknown", "video"];
+function tracksForm() {
+  const old = JSON.parse(localStorage.getItem("tracks") || "{}"), few = ["de", "en", "fr", "es", "it", "ja"], rest = conf.langs.filter(l => !few.includes(l[1]) && !few.includes(l[0]));
+  const name = c => conf.langs.find(l => l[0] === c)?.[1] || c;
+  for (const k of TS_PICKS) { $("ts-" + k).append(...conf.langs.map(l => h("option", { value: l[0] }, l[1]))); $("ts-" + k).value = old[k] || ""; }
+  for (const k of ["audio", "subs"]) {
+    const on = old[k] || [], more = h("select", { "aria-label": "Weitere Sprache" }, h("option", { value: "" }, "Weitere …"), ...rest.map(l => h("option", { value: l[0] }, l[1])));
+    const chip = c => h("label", { className: "switch" }, h("input", { type: "checkbox", value: c, checked: on.includes(c), onchange: tracksKeep }), " " + name(c));
+    more.addEventListener("change", () => { if (more.value) { const c = chip(more.value); c.firstChild.checked = true; more.before(c); more.value = ""; tracksKeep(); } });
+    $("ts-" + k).replaceChildren(...few.map(chip), ...on.filter(c => !few.includes(c)).map(chip), more);
+  }
+  for (const k of TS_BOXES) if (k in old) $("ts-" + k).checked = old[k];
+  if (old.subs_mode) $("ts-subs-mode").value = old.subs_mode;
+}
+const tracksAsk = () => ({ ...Object.fromEntries(TS_BOXES.map(k => [k, $("ts-" + k).checked])), ...Object.fromEntries(TS_PICKS.map(k => [k, $("ts-" + k).value])), subs_mode: $("ts-subs-mode").value, ...Object.fromEntries(["audio", "subs"].map(k => [k, [...document.querySelectorAll(`#ts-${k} input:checked`)].map(b => b.value)])) });
+const tracksKeep = () => localStorage.setItem("tracks", JSON.stringify(tracksAsk()));
+for (const k of [...TS_BOXES, ...TS_PICKS, "subs-mode"]) $("ts-" + k).addEventListener("change", tracksKeep);
+$("ts-stop").addEventListener("click", attempt(() => post("side_stop")));
+async function tracksRun(ask) {
+  $("ts-error").textContent = ""; $("ts-text").textContent = "Startet …"; $("ts-busy").hidden = $("ts-stop").hidden = false; $("ts-go").disabled = true;
+  try { return await side("tracks", ask, $("ts-bar"), $("ts-text")); } catch (e) { $("ts-error").textContent = e.message; return null; }
+  finally { $("ts-busy").hidden = $("ts-stop").hidden = true; $("ts-go").disabled = false; }
+}
+$("ts-go").addEventListener("click", async () => {
+  const out = $("ts-result"); out.replaceChildren(); const r = await tracksRun({ what: "plan", folder: $("ts-folder").value, ...tracksAsk() }); if (!r) return;
+  const todo = r.files.filter(f => !f.same && !f.error), same = r.files.filter(f => f.same).length, bad = r.files.filter(f => f.error), on = new Map();
+  if (!r.files.length) return out.replaceChildren(h("p", {}, "Hier liegen keine MKV- oder MP4-Dateien."));
+  const line = x => h("li", { className: x.keep ? "" : "gone" }, h("span", { className: "soft" }, x.kind === "audio" ? "Ton" : "Untertitel"), h("span", {}, x.keep ? h("strong", { "data-own": "" }, x.name || x.lang) : h("s", { "data-own": "" }, x.was || x.name || x.lang), x.keep && x.default ? " (Standard)" : "", x.keep ? x.was !== x.name ? h("small", {}, x.was ? h("span", {}, "bisher ", h("span", { "data-own": "" }, x.was)) : "bisher ohne Namen") : null : h("small", {}, x.why)));
+  const swap = h("input", { type: "checkbox", id: "ts-replace" }), go = h("button", { type: "button", className: "primary" }), count = () => { const n = [...on.values()].filter(b => b.checked).length; go.disabled = !n; go.textContent = n === 1 ? "Eine Datei schreiben" : `${n} Dateien schreiben`; };
+  go.addEventListener("click", async () => {
+    const paths = [...on].filter(([, b]) => b.checked).map(([p]) => p);
+    if (swap.checked && !confirm(`${paths.length === 1 ? "Die neue Datei ersetzt das Original" : `${paths.length} neue Dateien ersetzen die Originale`}. Diese kommen in den Papierkorb. Fortfahren?`)) return;
+    const d = await tracksRun({ what: "do", paths, replace: swap.checked }); if (!d) return;
+    out.replaceChildren(h("p", {}, d.done.length === 1 ? "Eine Datei geschrieben." : `${d.done.length} Dateien geschrieben.`), ...d.bad.map(t => h("p", { className: "error" }, t)));
+  });
+  const said = [todo.length === 1 ? "Eine Datei ändert sich." : `${todo.length} Dateien ändern sich.`, same ? same === 1 ? "Bei einer ist nichts zu tun." : `Bei ${same} ist nichts zu tun.` : ""];
+  out.replaceChildren(h("p", {}, said.filter(Boolean).join(" ")), ...bad.map(f => h("p", { className: "error" }, h("span", { "data-own": "" }, f.name), ": ", f.error)),
+    h("ul", { className: "trackplan" }, ...todo.map(f => { const b = h("input", { type: "checkbox", checked: true, onchange: count, "aria-label": f.name }); on.set(f.path, b); return h("li", {}, h("label", { className: "row" }, b, h("strong", { "data-own": "" }, f.name)), h("ul", {}, ...f.rows.map(line)), ...f.notes.map(t => h("small", { className: "soft" }, t))); })),
+    todo.length ? h("div", {}, h("label", { className: "switch" }, swap, " Originale ersetzen, sie kommen in den Papierkorb"), h("div", { className: "row" }, go)) : "");
+  if (todo.length) count();
+});
 // ---------------------------------------------------------------- Tonspur auffrischen, ohne Anpassen
 // Dieselbe Stelle vor und nach dem Auffrischen anhören. r: Ergebnis von refresh, path: die Quelle
 function freshEars(r, path) {
@@ -2370,7 +2412,7 @@ function openMode(m) {
 for (const m of MODES) $("mode-" + m).addEventListener("click", () => openMode(m));
 // Wo eine Nebenarbeit angezeigt wird: Ein Klick oben führt dorthin, auch nach dem Neuladen der Seite
 const SIDE_AT = { "Grafikkarte testen": ["program", "gpubox"], "Neue Filme": ["collection", "sk-places"], "Titel lesen": ["adapt", "name-open"], "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "cudabox"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "sk-advice"], "Sammlung": ["compare", "co-go"], "Filme zuordnen": ["collection"],
-  "Namen vorschlagen": ["tools", "ti-go"], "Vergleich": ["compare", "vs-go"], "Dub Doctor": ["compare", "dr-go"], "Bewertung": ["compare", "rt-go"], "Datei prüfen": ["tools", "fi-go"], "Untertitel": ["tools", "su-go"], "Tonspur auffrischen": ["tools", "rf-go"], "Hörprobe": ["tools", "rf-go"] };
+  "Namen vorschlagen": ["tools", "ti-go"], "Vergleich": ["compare", "vs-go"], "Dub Doctor": ["compare", "dr-go"], "Bewertung": ["compare", "rt-go"], "Datei prüfen": ["tools", "fi-go"], "Untertitel": ["tools", "su-go"], "Tonspur auffrischen": ["tools", "rf-go"], "Spuren ordnen": ["tools", "ts-go"], "Hörprobe": ["tools", "rf-go"] };
 let sideNow = null;
 $("live").addEventListener("click", () => {
   const [mode, id] = sideNow ? SIDE_AT[sideNow] || [] : ["jobs"];
@@ -3402,6 +3444,7 @@ const HELP = [
     ["Wie ändere ich Reihenfolge und Namen der Tonspuren?", "Unter „Neuer Film“, „Spuren“. Dort wählst du auch, welche Spuren mitkommen und welche von selbst läuft.", "adapt", "tab-tracks", "spuren standard default sortieren benennen reihenfolge"]]],
   ["Sammlung und Plakate", [
     ["Welche Fassungen in meiner Sammlung passen zusammen?", "Unter „Sammlung“, „Ordner und Suche“ den Ordner einlesen, dann unter „Passende Fassungen“ Paare vorschlagen lassen.", "collection", "sk-pairs", "bestand paare finden festplatte"],
+    ["Wie entferne ich Sprachen oder Untertitel aus vielen Filmen?", "Unter „Werkzeuge“, „Spuren ordnen“ den Ordner wählen. Du siehst zuerst für jede Datei, was wegfällt.", "tools", "ts-folder", "tonspuren untertitel entfernen löschen mkv stapel sprache benennen atmos forced standard"],
     ["Wie benenne ich Dateien sauber?", "Unter „Werkzeuge“, „Dateinamen“. Ein Knopf nimmt alles zurück.", "tools", "ti-folder", "umbenennen name kürzel titel"],
     ["Welche Quellen kann ich löschen?", "Unter „Sammlung“, „Aufräumen“, „Was wird noch gebraucht?“.", "collection", "cl-folder", "platz speicher löschen papierkorb quellen"],
     ["Wie sehe ich meine fertigen Filme als Plakate?", "Bei „Fertig“ von „Liste“ auf „Plakate“ umschalten. Ein Klick auf ein Plakat öffnet den Film.", "jobs", "past-view", "plakatwand ansicht raster cover kacheln"],
@@ -3574,7 +3617,7 @@ async function wzStart(sample) {
 }
 function applySetup() {
   if (!pick.en && !pick.de) { lang.en = conf.settings.ref_lang; lang.de = conf.settings.adj_lang; drawLanes(); }
-  $("titles-auto").checked = conf.titles.auto; $("titles-imdb").checked = conf.titles.imdb; $("titles-poster").checked = conf.titles.poster; $("home-out").value = conf.home.out; $("ti-form").value = conf.tidy_template; tidyForm(); if (conf.tidy_template) $("ti-form").closest("details").open = true; drawKeys();
+  $("titles-auto").checked = conf.titles.auto; $("titles-imdb").checked = conf.titles.imdb; $("titles-poster").checked = conf.titles.poster; $("home-out").value = conf.home.out; $("ti-form").value = conf.tidy_template; tracksForm(); tidyForm(); if (conf.tidy_template) $("ti-form").closest("details").open = true; drawKeys();
   if (conf.home.there) for (const id of ["fo-out", "sk-out"]) if (!$(id).value) $(id).value = conf.home.out;
 }
 $("wz-open").addEventListener("click", attempt(() => wizard()));

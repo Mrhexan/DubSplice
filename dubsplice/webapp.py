@@ -30,7 +30,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -1156,6 +1156,32 @@ class Queue:
             if TN.can(p):
                 out.append(dict(key=key, path=p, old=os.path.basename(p), new=TN.proposal(p, c.title, c.year, q.get(key + "_lang") or "", q.get("tech") != "false", int(q.get(key + "_track") or 0), q.get("dots") != "false", _read_json(_data_file("browser_einstellungen.json")).get("tidy_template") or "", c.extra.get("orig") or "")))
         return dict(files=[x for x in out if x["old"] != x["new"]])
+
+    def tracks_start(self, q):
+        """Spuren vieler Dateien ordnen. what: plan (nur ansehen) oder do (die angekreuzten aus dem letzten Plan schreiben)"""
+        what = q.get("what")
+        if what == "do":
+            known, want = getattr(self, "trackplan", None) or {}, set(q.get("paths") or [])
+            rows, waits = [known[p] for p in want if p in known], {os.path.normcase(p) for p in self._busy_files() if p}
+            if not rows:
+                raise Problem("Kreuze mindestens eine Datei an.")
+            if any(os.path.normcase(x["path"]) in waits for x in rows):
+                raise Problem("Auf eine dieser Dateien wartet noch ein Auftrag.")
+        else:
+            try:
+                o = TSO.options(q)
+            except TSO.SortError as e:
+                raise Problem(str(e)) from None
+
+        def run(P):
+            try:
+                if what == "do":
+                    return TSO.run(sorted(rows, key=lambda x: x["path"]), bool(q.get("replace")), P)
+                self.trackplan = {x["path"]: x for x in TSO.scan(q.get("folder"), o, P)}
+                return dict(files=list(self.trackplan.values())[:2000])
+            except TSO.SortError as e:
+                raise D.DvdError(str(e)) from None
+        self._side_start("Spuren ordnen", run)
 
     def tidy_start(self, q):
         """Einen Ordner durchsehen und Namen vorschlagen. Gefragt wird im Netz nur, wenn der Nutzer das hier ankreuzt."""
@@ -3957,6 +3983,7 @@ ROUTES = {
     ("POST", "gapsubs"): lambda s, q: s.queue.gapsubs_start(q),
     ("POST", "film_subs"): lambda s, q: s.queue.film_subs_start(q),
     ("POST", "refresh"): lambda s, q: s.queue.refresh_start(q),
+    ("POST", "tracks"): lambda s, q: s.queue.tracks_start(q),
     ("GET", "fresh_wav"): lambda s, q: (s.queue.fresh_wav(q), "audio/wav"),
     ("POST", "recut"): lambda s, q: s.queue.recut_start(q),
     ("GET", "history_times"): lambda s, q: _times(q),

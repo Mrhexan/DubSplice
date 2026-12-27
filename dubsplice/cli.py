@@ -38,6 +38,8 @@ def main(argv=None):
         return repair(argv[1:])
     if argv and argv[0] == "--surround":
         return surround(argv[1:])
+    if argv and argv[0] == "--sort-tracks":
+        return sort_tracks(argv[1:])
     if argv and argv[0] == "--refresh-sound":
         return refresh(argv[1:])
     if argv and argv[0] in ("--steady", "--inside"):
@@ -717,6 +719,38 @@ def repair(argv):
         print(str(e).splitlines()[0])
         return 1
     return 0
+
+
+def sort_tracks(argv):
+    """dubsplice --sort-tracks ORDNER_ODER_DATEI [--audio de,en] [--subs de] [--subs-mode all|forced|none] [--first de] [--unknown de] [--video en] [--no-names] [--no-comments]
+    [--keep-doubles] [--clean] [--do] [--replace] – Spuren vieler Filme ordnen: Sprachen weglassen, Namen und Kennzeichen einheitlich setzen, --first stellt eine Sprache nach vorn, --unknown
+    gilt für Spuren ohne Angabe, --clean leert Werbetexte. Ohne --do nur zeigen. Geschrieben werden neue Dateien daneben, mit --replace kommt das Original in den Papierkorb."""
+    from . import tracksort as TSO
+    ap = argparse.ArgumentParser(add_help=False)
+    ap.add_argument("folder")
+    for k in ("audio", "subs", "first", "unknown", "video"):
+        ap.add_argument("--" + k, default="")
+    ap.add_argument("--subs-mode", default="all", choices=["all", "forced", "none"])
+    for k in ("no-names", "no-comments", "keep-doubles", "clean", "do", "replace"):
+        ap.add_argument("--" + k, action="store_true")
+    try:
+        a = ap.parse_args(argv)
+    except SystemExit:
+        print(sort_tracks.__doc__)
+        return 2
+    try:
+        o = TSO.options(dict(audio=a.audio, subs=a.subs, subs_mode=a.subs_mode, first=a.first, unknown=a.unknown, video=a.video, names=not a.no_names, comments=not a.no_comments, doubles=not a.keep_doubles, clean=a.clean))
+        plans = TSO.scan(a.folder, o)
+        for p in plans:
+            print("\n".join(TSO.told(p)))
+        if not a.do:
+            return 0
+        r = TSO.run(plans, a.replace)
+    except (TSO.SortError, OSError, RuntimeError) as e:
+        print(str(e).splitlines()[0])
+        return 1
+    print("\n".join([f"{len(r['done'])} geschrieben", *r["done"], *r["bad"]]))
+    return 1 if r["bad"] else 0
 
 
 def refresh(argv):

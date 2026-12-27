@@ -210,6 +210,14 @@ class Englisch(Fall):
 
 
 class Namen(unittest.TestCase):
+    def test_kennungen_sind_eindeutig(self):
+        """Zwei Elemente mit derselben id: Dann greift ein Knopf ins falsche"""
+        import collections
+        import re
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dubsplice", "web", "index.html"), encoding="utf-8") as f:
+            ids = re.findall(r'\bid="([^"]+)"', f.read())
+        self.assertEqual([k for k, n in collections.Counter(ids).items() if n > 1], [])
+
     def test_kein_name_doppelt_vergeben(self):
         """Eine zweite Festlegung am Ende einer Datei überschreibt die erste, ohne dass es jemand merkt"""
         import ast

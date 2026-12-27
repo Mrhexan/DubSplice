@@ -1,5 +1,17 @@
 [
  {
+  "time": 1798395714,
+  "de": [
+   "Neues Werkzeug „Spuren ordnen“: In ganzen Ordnern Sprachen weglassen, Spuren einheitlich benennen und deine Sprache nach vorn stellen. Vorher siehst du für jede Datei, was sich ändert."
+  ],
+  "en": [
+   "New tool “Sort tracks”: drop languages in whole folders, name tracks consistently and put your language first. You see what changes for every file beforehand."
+  ],
+  "in": [
+   "program"
+  ]
+ },
+ {
   "time": 1798395155,
   "de": [
    "„Dateinamen“ steht jetzt unter „Werkzeuge“, „Ordner prüfen“ unter „Prüfen“."
