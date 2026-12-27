@@ -55,7 +55,7 @@ Meldet sich dein Virenschutz, lass die Meldung bitte nicht zu und [schreib uns](
 
 ### Mac
 
-**[Für Apple-Prozessoren herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.0-beta-20261226-mac-2)** (Version 3.0 Beta). Neuer ist der Quelltext.
+**[Für Apple-Prozessoren herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.2-20261227-mac-1)** (Version 3.2, ab macOS 14).
 
 1. ZIP entpacken und DubSplice in „Programme“ ziehen.
 2. Beim ersten Mal mit der rechten Maustaste anklicken und „Öffnen“ wählen. Blockiert macOS trotzdem: *Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“*.

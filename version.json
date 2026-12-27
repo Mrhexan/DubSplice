@@ -19,10 +19,10 @@
       "mb": 77
     },
     "mac-arm64": {
-      "time": 1798310902,
-      "commit": "a87778a",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.0-beta-20261226-mac-2/DubSplice-macOS-arm64.zip",
-      "sha256": "e9616a8a6e682ac55eb88a733778f57decf4657eef28da54d0152a604e095803",
+      "time": 1798376849,
+      "commit": "a8ea461",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.2-20261227-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "02ed09b3fcb887fdeb847a925c3966bafc024d7e72daa44c9643a401f6827e36",
       "mb": 79
     }
   },
