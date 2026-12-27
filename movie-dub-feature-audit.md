@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (254) | 234 | 2 | 18 | – |
+| Teil M, als Nächstes (255) | 235 | 2 | 18 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -667,6 +667,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Standbild statt Video beim Durchsehen der Schnitte beheben | Implementiert | web/app.js ask, watch | „Ansehen“ spielt beide Bilder nebeneinander mit dem neuen Ton. Vorher spielte „Anhören“ nur den Ton zu zwei festen Bildern | – |
 | Freier Editor gut sichtbar: alles auf einer Zeitleiste nach und nach abarbeiten und verschieben | Implementiert | web/app.js drawReview | Umschalter „Schritt für Schritt“ oder „Freier Editor“, gilt auch beim nächsten Film | – |
 | Fehlerberichte direkt aus dem Programm schicken | Implementiert | reportsend.py, --send-report, tools/berichte.py | Empfänger ist ein privates GitHub-Repository. Jeder Testende hat einen eigenen Zugangscode, im Programm steht davon nichts | – |
+| Wünsche direkt aus dem Programm einreichen | Implementiert | reportsend.py wish, --wish | Formular für alle mit Zugangscode, ohne technische Angaben | hoch |
 
 ## Teil B: Bisheriger Katalog
 

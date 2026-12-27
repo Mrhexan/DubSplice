@@ -3418,5 +3418,15 @@
 "Sieh dir den Bericht zuerst an.": "Look at the report first.",
 "Dieser Eintrag enthält keinen vollständigen Bericht.": "This entry does not contain a complete report.",
 "Anfang des Protokolls": "beginning of the log",
-"Zu groß, weggelassen: {}": "Too large, left out: {}"
+"Zu groß, weggelassen: {}": "Too large, left out: {}",
+"Wünsche": "Wishes",
+"Fehlt dir etwas, oder ginge etwas einfacher? Dein Wunsch geht direkt an den Entwickler, ohne technische Angaben.": "Is something missing, or could something be easier? Your wish goes straight to the developer, without technical details.",
+"Wunsch einreichen": "Submit a wish",
+"Was wünschst du dir?": "What would you like?",
+"Kurz, in einem Satz": "Briefly, in one sentence",
+"Wofür brauchst du es, und wie stellst du es dir vor?": "What do you need it for, and how do you imagine it?",
+"Dein Name": "Your name",
+"Verschickt wird nur, was hier steht. Andere Testende können es lesen.": "Only what is written here is sent. Other testers can read it.",
+"Absenden": "Submit",
+"Gib deinem Wunsch einen kurzen Titel.": "Give your wish a short title."
 }

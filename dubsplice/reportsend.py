@@ -81,6 +81,20 @@ def contents(data):
         return [dict(name=i.filename, size=i.file_size, text=z.read(i).decode("utf-8", "replace")[:20000]) for i in z.infolist()]
 
 
+_plain = lambda t, n: str(t or "").replace("@", "@\u200b").strip()[:n]              # niemanden aus Versehen anschreiben
+
+
+def wish(code, title, text="", who=""):
+    """Wunsch für das Programm eintragen, ohne technische Angaben. -> dict(number)"""
+    owner, repo, token = parse(code)
+    title = " ".join(_plain(title, 120).split())
+    if len(title) < 3:
+        raise SendError("Gib deinem Wunsch einen kurzen Titel.")
+    test(code)
+    x = _ask(f"/repos/{owner}/{repo}/issues", token, dict(title="Wunsch: " + title, body="\n".join([_plain(text, 10000) or "(ohne Beschreibung)", "", f"Von: {_plain(who, 60) or 'ohne Namen'}"]), labels=["Wunsch"]))
+    return dict(number=int(x["number"]))
+
+
 def send(code, data, note="", who="", title="Bericht"):
     """Bericht (ZIP) schicken. -> dict(number, left)"""
     owner, repo, token = parse(code)
@@ -88,9 +102,8 @@ def send(code, data, note="", who="", title="Bericht"):
     data, left = shrink(data)
     text = base64.b64encode(data).decode()
     parts = [text[i:i + PIECE] for i in range(0, len(text), PIECE)]
-    plain = lambda t, n: str(t or "").replace("@", "@\u200b").strip()[:n]       # niemanden aus Versehen anschreiben
-    body = "\n".join([plain(note, 5000) or "(ohne Text)", "", f"Von: {plain(who, 60) or 'ohne Namen'}", f"DubSplice {VERSION}, {len(data) // 1024} KB, {len(parts)} Teil(e)", *([f"Zu groß, weggelassen: {', '.join(left)}"] if left else []), f"<!-- {MARK} {len(parts)} -->"])
-    x = _ask(f"/repos/{owner}/{repo}/issues", token, dict(title=f"{plain(title, 80)}{': ' + plain(who, 40) if who else ''}", body=body))
+    body = "\n".join([_plain(note, 5000) or "(ohne Text)", "", f"Von: {_plain(who, 60) or 'ohne Namen'}", f"DubSplice {VERSION}, {len(data) // 1024} KB, {len(parts)} Teil(e)", *([f"Zu groß, weggelassen: {', '.join(left)}"] if left else []), f"<!-- {MARK} {len(parts)} -->"])
+    x = _ask(f"/repos/{owner}/{repo}/issues", token, dict(title=f"{_plain(title, 80)}{': ' + _plain(who, 40) if who else ''}", body=body, labels=["Fehlerbericht"]))
     for i, p in enumerate(parts, 1):
         _ask(f"/repos/{owner}/{repo}/issues/{int(x['number'])}/comments", token, dict(body=f"<details><summary>Teil {i} von {len(parts)}</summary>\n\n```\n{p}\n```\n</details>\n<!-- {MARK} {i}/{len(parts)} -->"))
     return dict(number=int(x["number"]), left=left)

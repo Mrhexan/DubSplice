@@ -2362,7 +2362,7 @@ for (const k of ["deepl", "tmdb", "report"]) {
     if (conf.keys.includes(k)) await test(); else said.textContent = "Gelöscht.";
   }));
 }
-function drawKeys() { $("report-open").hidden = !conf.keys.includes("report"); for (const k of ["deepl", "tmdb", "report"]) { $("key-" + k).value = ""; $("key-" + k).placeholder = conf.keys.includes(k) ? "gespeichert, leer speichern löscht" : "nicht hinterlegt"; $("test-" + k).hidden = !conf.keys.includes(k); } }
+function drawKeys() { $("report-open").hidden = $("wish-row").hidden = !conf.keys.includes("report"); for (const k of ["deepl", "tmdb", "report"]) { $("key-" + k).value = ""; $("key-" + k).placeholder = conf.keys.includes(k) ? "gespeichert, leer speichern löscht" : "nicht hinterlegt"; $("test-" + k).hidden = !conf.keys.includes(k); } }
 $("cache-clear").addEventListener("click", attempt(async () => { await post("cache_clear"); cacheSize(); }));
 $("pause").addEventListener("click", attempt(async e => { await post("pause", { on: e.currentTarget.getAttribute("aria-pressed") !== "true" }); await poll(); }));
 
@@ -2827,6 +2827,15 @@ $("report-go").addEventListener("click", async () => {
   $("report-go").disabled = true; $("report-text").textContent = "Wird gesendet …";
   try { const r = await post("report_send", { note: $("report-note").value, who: $("report-who").value, spot: !!reportWhat }); $("report-text").textContent = `Angekommen, danke. Nummer ${r.number}.`; $("report-go").textContent = "Gesendet"; }
   catch (e) { $("report-text").textContent = e.message; $("report-go").disabled = false; }
+});
+// Wunsch einreichen. Der Text bleibt stehen, bis er angekommen ist
+$("wish-open").addEventListener("click", () => { $("wish-who").value ||= conf.report_who || ""; $("wish-text").textContent = ""; $("wish-go").disabled = false; $("wish").showModal(); $("wish-short").focus(); });
+$("wish-close").addEventListener("click", () => $("wish").close());
+$("wish-go").addEventListener("click", async () => {
+  $("wish-go").disabled = true; $("wish-text").textContent = "Wird gesendet …";
+  try { const r = await post("wish", { title: $("wish-short").value, text: $("wish-long").value, who: $("wish-who").value }); $("wish-text").textContent = `Angekommen, danke. Nummer ${r.number}.`; $("wish-short").value = $("wish-long").value = ""; conf.report_who = $("wish-who").value; }
+  catch (e) { $("wish-text").textContent = e.message; }
+  $("wish-go").disabled = false;
 });
 // Hilfesuche: Frage, Antwort, Bereich und Stelle, dazu Worte, nach denen man auch suchen könnte
 const HELP = [

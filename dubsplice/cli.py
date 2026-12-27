@@ -85,6 +85,8 @@ def main(argv=None):
         return recut(argv[1:])
     if argv and argv[0] == "--long-cut":
         return long_cut(argv[1:])
+    if argv and argv[0] == "--wish":
+        return wish(argv[1:])
     if argv and argv[0] == "--send-report":
         return send_report(argv[1:])
     if argv and argv[0] == "--studio":
@@ -1103,6 +1105,21 @@ def long_cut(argv):
         print(str(e).splitlines()[0])
         return 1
     print(LC.told(r) + "\n" + r["out"])
+    return 0
+
+
+def wish(argv):
+    """dubsplice --wish TITEL [BESCHREIBUNG] [NAME] – Wunsch für das Programm an den Entwickler schicken. Für Testende: Der Zugangscode steht in der Umgebungsvariablen DUBSPLICE_REPORT"""
+    from . import reportsend as RS
+    if not 1 <= len(argv) <= 3 or argv[0].startswith("-"):
+        print(wish.__doc__)
+        return 2
+    try:
+        r = RS.wish(os.environ.get("DUBSPLICE_REPORT", ""), *argv)
+    except RS.SendError as e:
+        print(e)
+        return 1
+    print(f"Angekommen, danke. Nummer {r['number']}.")
     return 0
 
 

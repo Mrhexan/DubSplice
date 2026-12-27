@@ -2618,6 +2618,16 @@ def _report_send(s, q):
     return r
 
 
+def _wish(q):
+    """Wunsch an den Empfänger des Zugangscodes schicken"""
+    try:
+        r = RS.wish(_keys().get("report", ""), q.get("title"), q.get("text"), q.get("who"))
+    except RS.SendError as e:
+        raise Problem(str(e)) from None
+    _change(report_who=str(q.get("who") or "")[:60])
+    return r
+
+
 def _report_look(s, q):
     """Bericht zum Senden zusammenstellen und zeigen, was darin steht. Mit id und t: nur eine Stelle eines fertigen Films"""
     if q.get("id"):
@@ -2782,7 +2792,7 @@ def config():
     return dict(version=VERSION, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
                 hours=_hours(saved.get("hours")), marks=DO.limits(), links=_own_links(), limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
-                             audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history(), home=_home(), tell=ST.tell_rules(), mains=bool(saved.get("mains")), update_auto=bool(saved.get("update_auto")), update_new=bool(saved.get("update_new")), tidy_template=saved.get("tidy_template") or "")
+                             audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history(), home=_home(), tell=ST.tell_rules(), mains=bool(saved.get("mains")), update_auto=bool(saved.get("update_auto")), update_new=bool(saved.get("update_new")), tidy_template=saved.get("tidy_template") or "", report_who=saved.get("report_who") or "")
 
 
 # ---------------------------------------------------------------------------- Server
@@ -3553,6 +3563,7 @@ ROUTES = {
     ("POST", "mains"): lambda s, q: s.queue.set_mains(q),
     ("POST", "update_auto"): lambda s, q: _update_auto(q),
     ("GET", "report_look"): lambda s, q: _report_look(s, q),
+    ("POST", "wish"): lambda s, q: _wish(q),
     ("POST", "report_send"): lambda s, q: _report_send(s, q),
     ("POST", "key"): lambda s, q: _keys_save(q),
     ("GET", "setup"): lambda s, q: _setup(),

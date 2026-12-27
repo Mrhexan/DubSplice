@@ -203,7 +203,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Zeitleiste fertiger Filme zum Anklicken: Beim Darüberfahren erscheinen Bild, Zeit und Ton, ein Klick spielt ab dort weiter. Ein Knopf spielt nur die Stellen im Originalton nacheinander
 - Weiterschauen, wo man aufgehört hat, und eigene Lesezeichen mit Notiz, auch im Bericht
 - Übersicht aller fertigen Filme auf einer Seite: Note, offene Punkte, Anteil Originalton (`--overview`)
-- Testende mit Zugangscode schicken Berichte direkt aus dem Programm, vorher sehen sie genau, was verschickt wird (`--send-report`)
+- Testende mit Zugangscode schicken Berichte und Wünsche direkt aus dem Programm, vorher sehen sie genau, was verschickt wird (`--send-report`, `--wish`)
 - Eine Stelle melden, nur mit Zahlen und eigenem Text, ohne Namen und Ton (`--report-spot`)
 - Kontrolle mit der Tastatur, Wichtiges zuerst, gleichartige Stellen auf einmal, jede eigene Änderung einzeln zurücknehmbar, Lesezeichen
 - Zeigt in der Kontrolle zu jeder Stelle deine Antwort, behält sie im Projekt, merkt sich deine Gewohnheiten und übernimmt sie für Vor- und Abspann in den nächsten Folgen

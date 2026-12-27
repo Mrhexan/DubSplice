@@ -49,6 +49,22 @@ class Senden(Fall):
         with self.assertRaises(RS.SendError):
             RS.join(parts[1:])
 
+    def test_wunsch(self):
+        """Ein Wunsch geht als ein Eintrag hinaus, nur mit dem eigenen Text"""
+        seen = []
+
+        def ask(path, token, body=None):
+            seen.append(body)
+            return dict(private=True) if body is None else dict(number=9)
+        with mock.patch.object(RS, "_ask", ask):
+            self.assertEqual(RS.wish(CODE, " Dunkle\nKarte ", "Bitte @team", "Kim"), dict(number=9))
+            with self.assertRaises(RS.SendError):
+                RS.wish(CODE, " ")
+        self.assertEqual(len(seen), 2)
+        self.assertEqual((seen[1]["title"], seen[1]["labels"]), ("Wunsch: Dunkle Karte", ["Wunsch"]))
+        self.assertNotIn("@team", seen[1]["body"])
+        self.assertNotIn("DubSplice", seen[1]["body"])
+
     def test_nur_an_private(self):
         with mock.patch.object(RS, "_ask", return_value=dict(private=False)) as m, self.assertRaises(RS.SendError):
             RS.send(CODE, pack(system_txt="x"))
