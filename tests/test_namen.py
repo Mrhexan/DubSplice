@@ -211,6 +211,18 @@ class Namen(Fall):
         with mock.patch.object(PO, "from_tmdb", return_value=b"\xff\xd8plakat"):
             self.assertEqual(PO.picture(e, "schluessel", True), b"\xff\xd8plakat")
         self.assertEqual(PO.picture(e), b"\xff\xd8plakat")                          # liegt danach auf dem Rechner
+        # Erst nicht erkannt und deshalb ohne Plakat, später erkannt: Die Notiz „keines da“ gilt dann nicht mehr
+        none = self.path("notiz.keins")
+        with open(none, "w", encoding="utf-8"):
+            pass
+        with mock.patch.object(PO, "film_id", return_value=None):
+            self.assertTrue(PO._none_yet(none, e))
+        with mock.patch.object(PO, "film_id", return_value="tt7"):
+            self.assertFalse(PO._none_yet(none, e))
+            with open(none, "w", encoding="utf-8") as f:
+                f.write("tt7")
+            self.assertTrue(PO._none_yet(none, e))
+        self.assertFalse(PO._none_yet(self.path("fehlt.keins"), e))
         ffmpeg("-f", "lavfi", "-i", "color=c=blue:s=60x90", "-frames:v", "1", self.path("cover.png"))
         ffmpeg("-i", film, "-i", self.path("cover.png"), "-map", "0", "-map", "1", "-c", "copy", "-disposition:v:1", "attached_pic", self.path("mit.mp4"))
         x = PO.cover(self.path("mit.mp4"))

@@ -182,13 +182,26 @@ def picture(entry, key="", online=False, ask=False, stills=True):
         return None
 
 
+def _none_yet(none, entry):
+    """Wurde für genau diesen Film schon vergeblich nach einem Plakat gefragt? Ist er inzwischen erkannt oder ein anderer, gilt das nicht mehr"""
+    try:
+        if time.time() - os.path.getmtime(none) >= AGAIN:
+            return False
+        with open(none, encoding="utf-8") as f:
+            was = f.read().strip()
+    except OSError:
+        return False
+    now = film_id(entry)
+    return not now or now == was
+
+
 def _picture(entry, key, online, ask, stills):
     film, kept, none = entry["output"], _file(entry["output"], ".jpg"), _file(entry["output"], ".keins")
     if os.path.isfile(kept):
         with open(kept, "rb") as f:
             return f.read()
     x = None
-    if online and key and not (os.path.isfile(none) and time.time() - os.path.getmtime(none) < AGAIN):
+    if online and key and not _none_yet(none, entry):
         try:
             i = film_id(entry, key, ask)
             x = from_tmdb(i, key) if i else None
@@ -199,8 +212,8 @@ def _picture(entry, key, online, ask, stills):
             return cover(film) or (still(entry) if stills else None)
         if x is None:
             os.makedirs(os.path.dirname(none), exist_ok=True)
-            with open(none, "w", encoding="utf-8"):
-                pass
+            with open(none, "w", encoding="utf-8") as f:
+                f.write(i or "")
     if x is None:
         x = cover(film)
     if x is None:
