@@ -2974,7 +2974,7 @@ $("sk-wish").addEventListener("click", attempt(async () => {
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }));
 // ---- Aufräumen: ansehen, ankreuzen, bestätigen
-const CLEAN = { dvd: ["Ausgelesene DVD-Ordner", "Die MKV daneben ist vollständig und so lang wie der Hauptfilm."], free: ["Von keinem fertigen Film gebraucht", "Soweit DubSplice weiß. Sieh nach, ob du sie noch anpassen willst."], used: ["Noch gebraucht", "Ohne diese Dateien lassen sich die Filme nicht neu schreiben."] };
+const CLEAN = { old: ["Überholte Fassungen", "Aus denselben Quellen gibt es eine bessere oder neuere. Projekt, Bericht und Hörproben gehen mit."], dvd: ["Ausgelesene DVD-Ordner", "Die MKV daneben ist vollständig und so lang wie der Hauptfilm."], free: ["Von keinem fertigen Film gebraucht", "Soweit DubSplice weiß. Sieh nach, ob du sie noch anpassen willst."], used: ["Noch gebraucht", "Ohne diese Dateien lassen sich die Filme nicht neu schreiben."] };
 $("cl-stop").addEventListener("click", attempt(() => post("side_stop")));
 async function clean(what, extra = {}) {
   $("cl-error").textContent = ""; $("cl-text").textContent = "Startet …"; $("cl-busy").hidden = $("cl-stop").hidden = false; $("cl-scan").disabled = $("cl-plan").disabled = true;
@@ -2994,7 +2994,7 @@ $("cl-scan").addEventListener("click", async () => {
     if (!confirm(`${xs.length === 1 ? "Diese Datei" : `Diese ${xs.length} Dateien`} in den Papierkorb legen?\n\n${xs.slice(0, 12).map(x => x.name).join("\n")}${xs.length > 12 ? `\nund ${xs.length - 12} weitere` : ""}`)) return;
     const d = await post("clean_drop", { paths: xs.map(x => x.path) }); box.replaceChildren(h("p", {}, `${d.n === 1 ? "Eine Datei liegt" : `${d.n} Dateien liegen`} im Papierkorb, ${size(d.bytes)}. Der Platz wird frei, wenn du ihn leerst.`), ...d.bad.map(t => h("p", { className: "error" }, t)));
   }));
-  box.replaceChildren(...["dvd", "free", "used"].map(part).filter(Boolean), h("div", { className: "row" }, go, sum));
+  box.replaceChildren(...["old", "dvd", "free", "used"].map(part).filter(Boolean), h("div", { className: "row" }, go, sum));
 });
 $("cl-plan").addEventListener("click", async () => {
   const box = $("cl-result"); box.replaceChildren(); const r = await clean("plan"); if (!r) return;

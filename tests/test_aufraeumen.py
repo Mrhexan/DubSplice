@@ -68,6 +68,31 @@ class Aufraeumen(Fall):
         self.assertIn("nicht mehr da", got[d][1])
         self.assertIn("Alt (1980)", got[alt][1])
 
+    def test_ueberholte_fassungen(self):
+        """Mehrere fertige Filme aus denselben Quellen: Der beste bleibt, die anderen werden samt Projekt und Bericht vorgeschlagen"""
+        a, b, c = (self.datei("Q", n) for n in ("a.mkv", "b.avi", "c.avi"))
+
+        def film(name, src, note, when):
+            f = self.datei("F1", name + ".mkv")
+            with open(f[:-4] + ".dubsplice.json", "w", encoding="utf-8") as x:
+                json.dump(dict(job=dict(en_path=a, de_path=src, ref_lang="en", adj_lang="de", de_track=0), segs=[1], grade=dict(total=note) if note else None), x)
+            self.datei("F1", name + "_Bericht.html")
+            os.utime(f, (when, when))
+            return f
+        alt, gut, neu, fremd = film("Film alt", b, 60, 1000), film("Film gut", b, 90, 2000), film("Film neu", b, 85, 3000), film("Film andere Quelle", c, 40, 1500)
+        got = CU.scan(self.path("F", "F1"))
+        old = {x["path"]: x for x in got if x["kind"] == "old"}
+        self.assertEqual(set(old), {alt, neu})
+        self.assertIn("Note 90 statt 60", old[alt]["why"])
+        n, _, bad = CU.drop([alt], got)
+        self.assertEqual((n, bad, len(self.binned)), (1, [], 3))                                # Film, Projekt und Bericht
+        self.assertTrue(os.path.exists(gut) and os.path.exists(neu) and os.path.exists(fremd))
+        os.remove(gut)
+        n, _, bad = CU.drop([neu], got)
+        self.assertEqual((n, len(bad)), (0, 1))                                                 # der bessere ist weg: nichts anfassen
+        film("Film gut", b, None, 2000)
+        self.assertEqual({x["path"] for x in CU.outdated(self.path("F", "F1"))}, {gut})          # ohne Noten zählt das Alter
+
     def test_ordner_je_titel(self):
         """Lose Filme wandern samt Untertiteln in ihren Ordner, der Verlauf und Projekte finden sie, und es lässt sich zurücknehmen."""
         src, sub, out = self.datei("Alter.Film.1985.German.avi"), self.datei("Alter.Film.1985.German.srt"), self.datei("Neuer Film (1999).mkv")

@@ -2,6 +2,7 @@
 
 Hier wird nur vorgeschlagen. In den Papierkorb kommt ausschließlich, was der Nutzer selbst ankreuzt, und nie eine Datei, die ein fertiger Film oder ein
 wartender Auftrag noch braucht."""
+import json
 import os
 import shutil
 import subprocess
@@ -57,6 +58,46 @@ def _ripped(folder):
         return None
 
 
+BESIDE = (PF.END, "_Bericht.html", "_Bericht_Report.html", "_Doctor.html", "_Hoerproben", ".manifest.json", "_Schnittbericht.html", "_Debug.log")     # was neben einem fertigen Film liegt und nur zu ihm gehört
+
+
+def outdated(folder):
+    """Fertige Filme, zu denen es aus denselben zwei Quellen einen besseren oder neueren gibt: [dict(path, size, kind="old", why, more=[was dazugehört])]
+    Grundlage sind die Projektdateien daneben. Behalten wird der mit der besten Note, bei gleicher der neueste."""
+    groups, notes = {}, {_norm(e["output"]): (e.get("grade") or {}).get("total") for e in ST.history()}
+    for d, dirs, names in os.walk(folder):
+        dirs[:] = [x for x in dirs if not x.startswith((".", "_", "$")) and not x.endswith("_Hoerproben")]
+        for n in names:
+            film = os.path.join(d, PF.stem(n) + ".mkv") if PF.is_project(n) else ""
+            if not film or not os.path.isfile(film):
+                continue
+            try:
+                with open(os.path.join(d, n), encoding="utf-8") as f:
+                    x = json.load(f)
+                j = x["job"]
+                key = tuple(_norm(TN.now(j[k])) for k in ("en_path", "de_path")) + (j.get("ref_lang"), j.get("adj_lang"))
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+            note = notes.get(_norm(film))
+            note = note if note is not None else (x.get("grade") or {}).get("total")
+            groups.setdefault(key, []).append(dict(path=film, note=note, time=os.path.getmtime(film), track=j.get("de_track")))
+    out = []
+    for xs in groups.values():
+        if len(xs) < 2:
+            continue
+        rated = [x for x in xs if x["note"] is not None]
+        keep = max(rated, key=lambda x: (x["note"], x["time"])) if len(rated) == len(xs) else max(xs, key=lambda x: x["time"])       # nur vergleichen, was überall da ist
+        for x in xs:
+            if x is keep:
+                continue
+            base = os.path.splitext(x["path"])[0]
+            more = [base + e for e in BESIDE if os.path.exists(base + e)]
+            why = f"Aus denselben Quellen gibt es „{os.path.basename(keep['path'])}“" + (f" mit der Note {keep['note']} statt {x['note']}" if None not in (keep["note"], x["note"]) and keep["note"] != x["note"] else ", neuer" if keep["time"] > x["time"] else "")
+            why += ", aus einer anderen Tonspur" if keep["track"] != x["track"] else ""
+            out.append(dict(path=x["path"], name=os.path.relpath(x["path"], folder), size=SH._size(x["path"]), kind="old", why=why + ". Der bleibt.", more=more, keep=keep["path"]))
+    return out
+
+
 def _finished_beside(folder, shelves):
     """Liegt neben den anderen fertigen Filmen ein Ordner mit demselben Namen und einem Film darin? Dann stammt er wohl von diesen Quellen, auch wenn er nicht in der Liste steht"""
     for s in shelves:
@@ -105,7 +146,9 @@ def scan(folder, busy=(), say=lambda f, t="": None):
             out.append(dict(x, kind="dvd", why=f"Vollständig ausgelesen in {os.path.basename(mkv)}"))
         else:
             out.append(dict(x, kind="free", why="Aus dieser Datei ist noch kein fertiger Film entstanden, oder er steht nicht mehr in der Liste."))
-    return sorted(out, key=lambda x: ({"dvd": 0, "free": 1, "used": 2}[x["kind"]], -x["size"]))
+    old = [x for x in outdated(folder) if _norm(x["path"]) not in waits]
+    out = [x for x in out if x["path"] not in {y["path"] for y in old}] + old
+    return sorted(out, key=lambda x: ({"old": 0, "dvd": 1, "free": 2, "used": 3}[x["kind"]], -x["size"]))
 
 
 # ---------------------------------------------------------------------------- Papierkorb
@@ -166,8 +209,16 @@ def drop(paths, found, busy=()):
         if x is None or SH.needed_by(p) or _norm(p) in waits:
             bad.append(f"{os.path.basename(p)} wird noch gebraucht und bleibt.")
             continue
+        if x["kind"] == "old" and (not os.path.isfile(x["keep"]) or x["keep"] in paths):
+            bad.append(f"{os.path.basename(p)} bleibt, denn die bessere Fassung ist nicht mehr da.")
+            continue
         try:
             trash(p)
+            for q in x.get("more") or ():               # Projekt, Bericht und Hörproben dieses Films
+                try:
+                    trash(q)
+                except CleanError as e:
+                    bad.append(str(e))
             n, size = n + 1, size + x["size"]
         except CleanError as e:
             bad.append(str(e))

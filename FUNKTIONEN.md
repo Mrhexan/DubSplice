@@ -152,7 +152,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Welche Tonquelle passt zu welchem Film? (`--fit-matrix`) Welche Folge fällt aus der Reihe? (`--doctor-folder`)
 - Satz oder Tonstück in der ganzen Sammlung finden (`--find-text`, `--find-sound`), dieselbe Synchronfassung oder denselben Film wiedererkennen (`--same-dub`, `--same-films`)
 - Beschädigte, veränderte und doppelte Dateien melden (`--archive`, `--spot-check`), auch ohne Laufwerk durchsuchen (`--catalog`)
-- **Aufräumen:** nicht mehr gebrauchte Quellen nennen, Filme in Ordner legen, Suchliste fehlender Tonquellen (`--unneeded`, `--needed-by`, `--sort-folder`, `--wishlist`). Immer in den Papierkorb, nie endgültig
+- **Aufräumen:** nicht mehr gebrauchte Quellen und überholte Fassungen nennen, Filme in Ordner legen, Suchliste fehlender Tonquellen (`--unneeded`, `--needed-by`, `--sort-folder`, `--wishlist`). Immer in den Papierkorb, nie endgültig
 
 ## Aufträge und Automatik
 

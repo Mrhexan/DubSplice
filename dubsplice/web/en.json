@@ -4052,5 +4052,19 @@
 "Hier ist der Film zu Ende.": "The film ends here.",
 "Wie spiele ich den Film ab einer bestimmten Stelle ab?": "How do I play the film from a certain place?",
 "In der Kontrolle den „Freien Editor“ wählen, in die Zeitleiste klicken und „Ab hier abspielen“ oder die Leertaste drücken.": "In the review choose “Free editor”, click in the timeline and press “Play from here” or the space bar.",
-"abspielen durchlaufen leertaste play zeitleiste": "play run through space bar timeline"
+"abspielen durchlaufen leertaste play zeitleiste": "play run through space bar timeline",
+"Überholte Fassungen": "Outdated versions",
+"Aus denselben Quellen gibt es eine bessere oder neuere. Projekt, Bericht und Hörproben gehen mit.": "There is a better or newer one from the same sources. Project, report and audio samples go along.",
+"Nicht mehr gebrauchte Dateien": "Files no longer needed",
+"Zeigt Quellen, die kein fertiger Film mehr braucht, und überholte Fassungen.": "Shows sources no finished film needs any more, and outdated versions.",
+"Aus denselben Quellen gibt es „{}“ mit der Note {} statt {}. Der bleibt.": "From the same sources there is “{}” with grade {} instead of {}. That one stays.",
+"Aus denselben Quellen gibt es „{}“, neuer. Der bleibt.": "From the same sources there is “{}”, which is newer. That one stays.",
+"Aus denselben Quellen gibt es „{}“{}{}. Der bleibt.": "From the same sources there is “{}”{}{}. That one stays.",
+"{} bleibt, denn die bessere Fassung ist nicht mehr da.": "{} stays, because the better version is no longer there.",
+", aus einer anderen Tonspur": ", from another audio track",
+". Der bleibt.": ". That one stays.",
+" mit der Note {} statt {}": " with grade {} instead of {}",
+"Aus denselben Quellen gibt es „{}“": "From the same sources there is “{}”",
+"Aus denselben Quellen gibt es „{}“ mit der Note {} statt {}": "From the same sources there is “{}” with grade {} instead of {}",
+"Aus denselben Quellen gibt es „{}“, neuer": "From the same sources there is “{}”, which is newer"
 }
