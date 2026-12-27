@@ -1,5 +1,80 @@
 [
  {
+  "time": 1798398249,
+  "de": [
+   "Zehn neue Ton-Werkzeuge: Aussetzer flicken, Pegelwechsel ausgleichen, defekten Kanal ersetzen, Echo entfernen, S-Laute zähmen, Nachtmodus und mehr.",
+   "Ein Störgeräusch lernen: Stelle markieren, und DubSplice mindert genau dieses Geräusch im ganzen Film.",
+   "Bild in eigenem Fenster: Unter jedem Video, etwa für den zweiten Bildschirm.",
+   "Auffrischen: Die Hörprobe zeigt den Ton auch als Bild, und die Einstellungen werden je Ordner gemerkt."
+  ],
+  "en": [
+   "Ten new audio tools: patch dropouts, even out level changes, replace a faulty channel, remove echo, tame sibilance, night mode and more.",
+   "Learn a noise: mark a place, and DubSplice reduces exactly that noise throughout the film.",
+   "Picture in its own window: below every video, for example for a second screen.",
+   "Refresh: the sample also shows the audio as a picture, and settings are remembered per folder."
+  ],
+  "in": [
+   "sound",
+   "sound",
+   "player",
+   "sound"
+  ]
+ },
+ {
+  "time": 1798398249,
+  "de": [
+   "Werkzeuge zeigen zur gewählten Datei Plakat, Titel, Inhalt und Links zu IMDb und TMDB."
+  ],
+  "en": [
+   "Tools show poster, title, plot and links to IMDb and TMDB for the chosen file."
+  ],
+  "in": [
+   "program"
+  ]
+ },
+ {
+  "time": 1798397554,
+  "de": [
+   "Plakat und Titel: „Film suchen“ holt Titel, Jahr, IMDb-Kennung und Plakate von TMDB und schreibt sie in die Datei."
+  ],
+  "en": [
+   "Poster and title: “Find film” fetches title, year, IMDb ID and posters from TMDB and writes them into the file."
+  ],
+  "in": [
+   "program"
+  ]
+ },
+ {
+  "time": 1798397498,
+  "de": [
+   "Schneiden, Teilen und Clips: eine Zeitleiste mit Bildern und Tonkurve zum Durchfahren. Anfang und Ende ziehst du mit der Maus, und du siehst, wo der Schnitt wirklich landet."
+  ],
+  "en": [
+   "Trimming, splitting and clips: a timeline with pictures and waveform to scrub through. Drag the start and end with the mouse, and see where the cut really lands."
+  ],
+  "in": [
+   "program"
+  ]
+ },
+ {
+  "time": 1798397440,
+  "de": [
+   "Abläufe: mehrere Werkzeuge hintereinander mit einem Klick, auch für ganze Ordner oder von selbst für jede neue Datei.",
+   "Untertitel-Werkzeuge: säubern, zwei Sprachen übereinander, Forced herauslösen, umwandeln, Schriften prüfen.",
+   "HDR prüfen und als normale Fassung speichern, Audiokommentare erkennen und kennzeichnen."
+  ],
+  "en": [
+   "Workflows: several tools in a row with one click, also for whole folders or by themselves for every new file.",
+   "Subtitle tools: clean up, two languages on top of each other, extract forced, convert, check fonts.",
+   "Check HDR and save a normal version, recognise and mark audio commentaries."
+  ],
+  "in": [
+   "program",
+   "program",
+   "program"
+  ]
+ },
+ {
   "time": 1798396693,
   "de": [
    "20 neue Werkzeuge, zum Beispiel: Kapitel bearbeiten, Film teilen, Ton verschieben oder in AC3 umwandeln, schwarze Balken entfernen, Prüfsummen für Ordner.",

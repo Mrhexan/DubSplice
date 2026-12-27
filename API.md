@@ -98,6 +98,10 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `GET sentences?at=&odd=&text=` | Satzliste der offenen Kontrolle |
 | `POST gapsubs` | Untertitel für Stellen im Original (`id`). Ergebnis über `GET side`, `look` enthält jede Zeile mit Zeit, Text und Original |
 | `GET filetools`, `POST filetool` | Kleine Werkzeuge: Beschreibung aller mit ihren Feldern, und eines ausführen (`tool`, `path`, dazu die Felder). Ergebnis über `GET side` |
+| `GET cover_find` | Film zu einer Datei bei TMDB suchen (`path`, `title`): Titel, Jahr, Kennungen, Plakate |
+| `GET peaks` | Tonkurve einer Datei zwischen `a` und `b` Sekunden, `n` Werte von 0 bis 1 |
+| `GET landing` | Wo ein Schnitt bei `t` ohne Neukodieren landet (`path`) |
+| `GET flows`, `POST flow` | Abläufe: `what=save` (`name`, `steps`), `run` (`id`, `files` oder `folder`), `watch` und `unwatch` (`folder`), `drop` |
 | `GET toolog`, `POST toolundo` | Was die Werkzeuge geschrieben haben, und einen Eintrag (`id`) in den Papierkorb legen |
 | `POST tracks` | Spuren vieler Dateien ordnen. `what=plan` mit `folder`, `audio`, `subs`, `subs_mode`, `first`, `unknown`, `video`, `names`, `comments`, `doubles`, `clean` zeigt den Plan, `what=do` mit `paths` und `replace` führt ihn aus. Ergebnis über `GET side` |
 | `POST refresh` | Eine Tonspur ohne Anpassen verbessern (`path`, `track`, `hum`, `whistle`, `clicks`, `clip`, `noise` leer, `light` oder `strong`, `tones` in Hz, `spans` wie `0:10:00-0:12:30`). Mit `trial` und `t` nur eine Hörprobe. Ergebnis über `GET side` |

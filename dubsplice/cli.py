@@ -38,6 +38,8 @@ def main(argv=None):
         return repair(argv[1:])
     if argv and argv[0] == "--surround":
         return surround(argv[1:])
+    if argv and argv[0] in ("--flow", "--flows"):
+        return flow(argv[1:])
     if argv and argv[0] in ("--tool", "--tools"):
         return file_tool(argv[1:])
     if argv and argv[0] == "--sort-tracks":
@@ -720,6 +722,27 @@ def repair(argv):
     except RuntimeError as e:
         print(str(e).splitlines()[0])
         return 1
+    return 0
+
+
+def flow(argv):
+    """dubsplice --flows (gespeicherte Abläufe) | --flow NAME DATEI_ODER_ORDNER … (Ablauf ausführen). Angelegt werden sie im Browser unter „Werkzeuge“, „Abläufe“"""
+    from . import flows as FW, tracksort as TSO
+    got = FW.listed()
+    if not argv:
+        print("\n".join(f"{x['name']}: " + ", ".join(FW._tool(s["tool"])["name"] for s in x["steps"]) for x in got) or "Noch kein Ablauf gespeichert.")
+        return 0
+    x = next((x for x in got if x["name"].lower() == argv[0].lower()), None)
+    if len(argv) < 2 or not x:
+        print(flow.__doc__ if len(argv) < 2 else "Diesen Ablauf gibt es nicht.")
+        return 2 if len(argv) < 2 else 1
+    try:
+        files = [q for p in argv[1:] for q in TSO.find(p)]
+        r = FW.run_many(x["id"], files, lambda f, t="": None)
+    except (ValueError, OSError) as e:
+        print(e)
+        return 1
+    print("\n".join([*r["lines"], r["text"], *r["outs"]]))
     return 0
 
 

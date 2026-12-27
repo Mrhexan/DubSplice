@@ -48,6 +48,8 @@ def info(imdb, key="", online=False):
         return None
     p = _file(imdb)
     got = _kept(p)
+    if got and "imdb" not in got and online and key:              # früher gemerkte Karten kannten die Nummer noch nicht
+        got = None
     if got is not None or not (online and key):
         return got or _kept(p, fresh=False) or None
     hit = dict(id=imdb[4:]) if imdb.startswith("tmdb") else (N._tmdb(key, f"/find/{imdb}", external_source="imdb_id").get("movie_results") or [None])[0]
@@ -57,7 +59,7 @@ def info(imdb, key="", online=False):
         plot = d.get("overview") or N._tmdb(key, f"/movie/{int(hit['id'])}", language="en-US").get("overview") or ""
         names = lambda xs, n: [str(x.get("name")) for x in xs if x.get("name")][:n]
         c = d.get("credits") or {}
-        out = dict(tmdb=int(hit["id"]), title=d.get("title") or "", original=d.get("original_title") or "", year=int((d.get("release_date") or "0")[:4] or 0) or None, mins=d.get("runtime") or None,
+        out = dict(tmdb=int(hit["id"]), imdb=str(d.get("imdb_id") or "") if re.fullmatch(r"tt\d+", str(d.get("imdb_id") or "")) else "", title=d.get("title") or "", original=d.get("original_title") or "", year=int((d.get("release_date") or "0")[:4] or 0) or None, mins=d.get("runtime") or None,
                    director=names([x for x in c.get("crew") or [] if x.get("job") == "Director"], 3), cast=names(c.get("cast") or [], 5), genres=names(d.get("genres") or [], 4), plot=plot[:1500], age=_age(d),
                    series=[int(d["belongs_to_collection"]["id"]), str(d["belongs_to_collection"].get("name") or "")] if (d.get("belongs_to_collection") or {}).get("id") else None)
     _save(p, out)

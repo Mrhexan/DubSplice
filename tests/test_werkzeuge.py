@@ -127,6 +127,17 @@ class Werkzeuge(Fall):
         self.assertAlmostEqual((i["audio"][0]["start_time"] - i["video"][0]["start_time"]) * 1000, -self.lag(r["out"]) - 5000, delta=3)
         with self.assertRaises(ValueError):
             self.go("trim")
+        self.assertEqual([round(FT.landing(self.film, t), 2) for t in (0, 5.6, 6.0, 99)], [0.0, 5.0, 6.0, 19.0])
+
+    def test_tonkurve(self):
+        """Stille ist flach, Lautes hoch, und die Zeiten stimmen"""
+        x = np.zeros((20 * SR, 2), np.float32)
+        x[5 * SR:10 * SR] = 0.5
+        write(self.path("k.flac"), x * np.sin(np.arange(20 * SR) / 20)[:, None].astype(np.float32))
+        v = FT.peaks(self.path("k.flac"), 0, 20, 20)
+        self.assertTrue(min(v[5:10]) > 0.8 and max(v[:4] + v[11:]) == 0, v)                # an der Kante klingt der Filter einen Augenblick nach
+        self.assertEqual(max(FT.peaks(self.path("k.flac"), 10.1, 19, 50)), 0)
+        self.assertEqual(FT.peaks(self.path("k.flac"), 90, 99, 10), [0] * 10)
 
     def test_teilen_und_verbinden(self):
         r = self.go("split", at="0:10")
@@ -230,15 +241,42 @@ class Werkzeuge(Fall):
                     FT.undo(e["id"])
         self.assertTrue(os.path.isfile(self.film))
 
+    def test_plakat_von_tmdb(self):
+        """Film suchen füllt alles aus, das gewählte Plakat und die Kennungen stehen danach in der Datei"""
+        from dubsplice import filmcard as FC, namesearch as N, poster as PO
+        ffmpeg("-f", "lavfi", "-i", "color=red:s=20x30", "-frames:v", "1", self.path("p.jpg"))
+        with open(self.path("p.jpg"), "rb") as f:
+            jpg = f.read()
+        asked = []
+
+        def tmdb(key, what, **k):
+            asked.append((what, k.get("query"), k.get("year")))
+            return {"/search/movie": dict(results=[dict(id=7)]), "/movie/7": dict(title="Der Probefilm", original_title="Probe", release_date="1990-05-01", imdb_id="tt0123456")}[what]
+        with mock.patch.object(N, "_tmdb", tmdb), mock.patch.object(PO, "_by_title", return_value=None), mock.patch.object(FC, "posters", return_value=[dict(path="/a.jpg", lang="de")]):
+            r = FT.cover_find(self.film, "Probe (1990)", "k")
+            self.assertEqual((asked[0], r["title"], r["year"], r["imdb"], len(r["posters"])), (("/search/movie", "Probe", "1990"), "Der Probefilm", "1990", "tt0123456", 1))
+            FT.cover_find(self.film, "", "k")
+            self.assertEqual(asked[2][1], "Film")
+        with self.assertRaisesRegex(ValueError, "TMDB-Schlüssel"):
+            FT.cover_find(self.film, "", "")
+        with mock.patch.object(FC, "_image", return_value=jpg) as get:
+            o = self.go("cover", title=r["title"], year=r["year"], imdb=r["imdb"], tmdb=r["tmdb"], poster="/a.jpg")["out"]
+        self.assertTrue(get.call_args[0][0].endswith("w780"))
+        t = ff.probe(o)["tags"]
+        self.assertEqual((t["TITLE"], t["DATE_RELEASED"], t["IMDB"], t["TMDB"]), ("Der Probefilm", "1990", "tt0123456", "movie/7"))
+        for bad in (dict(imdb="nm12"), dict(year="90"), {}):
+            with self.assertRaises(ValueError):
+                self.go("cover", **bad)
+
     def test_beschreibung(self):
         """Jedes Werkzeug hat Namen, Erklärung und bekannte Feldarten. Unbekanntes wird abgelehnt."""
         S = FT.spec()
         self.assertEqual(len({x["name"] for x in S}), len(S))
-        self.assertLessEqual({f["kind"] for x in S for f in x["fields"]}, {"text", "number", "flag", "choice", "track", "file", "lang", "lines"})
+        self.assertLessEqual({f["kind"] for x in S for f in x["fields"]}, {"text", "number", "flag", "choice", "track", "file", "subs", "lang", "lines"})
         with open(os.path.join(os.path.dirname(FT.__file__), "web", "en.json"), encoding="utf-8") as f:
             words = json.load(f)
         said = [y for x in S for y in (x["name"], x["group"], x["text"], x["go"], *[z for g in x["fields"] for z in (g["name"], g.get("hint") or "", *[o[1] for o in g.get("options", []) + g.get("fill", [])])])]
-        self.assertEqual([y for y in said if any(c.islower() for c in y) and y not in words], [])
+        self.assertEqual([y for y in said if any(c.islower() for c in y) and not y.startswith("tt0") and y not in words], [])
         for bad in (("gibts nicht", self.film), ("sheet", self.path("weg.mkv"))):
             with self.assertRaises(ValueError):
                 FT.run(*bad, {})

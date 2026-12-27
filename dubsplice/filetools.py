@@ -5,7 +5,9 @@ import base64
 import json
 import os
 import re
+import subprocess
 import tempfile
+import threading
 import time
 from html import escape
 
@@ -317,6 +319,42 @@ def _near(path, t, dur):
     return ks[-1] if ks else 0.0
 
 
+def landing(path, t):
+    """Wo ein Schnitt bei t ohne Neukodieren wirklich landet"""
+    info = ff.probe(path)
+    t = max(0.0, min(float(t), info["duration"]))
+    return _near(path, t, info["duration"]) if t and info["video"] else t
+
+
+_PEAKS, _PLOCK, PHZ = {}, threading.Lock(), 50
+
+
+def peaks(path, a, b, n=600):
+    """Tonkurve zwischen a und b in Sekunden: n Werte von 0 bis 1 (−60 dB bis voll). Die Spur wird einmal gelesen und danach gemerkt"""
+    import numpy as np
+    key = (path, os.path.getmtime(path), os.path.getsize(path))
+    with _PLOCK:                                # beide Leisten fragen gleichzeitig: nur einmal rechnen
+        x = _PEAKS.get(key)
+        if x is None:
+            info = ff.probe(path)
+            if not info["audio"]:
+                x = np.zeros(1, np.float32)
+            else:
+                t = next((t for t in info["audio"] if t["default"]), info["audio"][0])
+                sr, late = 4000, t["start_time"] - info["start_time"]
+                p = ff.popen([ff.FFMPEG, "-v", "error", "-nostdin", "-i", path, "-map", f"0:a:{t['rel']}", "-vn", "-ac", "1", "-ar", str(sr), "-f", "s16le", "pipe:1"], stdout=-1, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
+                w, got = sr // PHZ, [np.zeros(max(0, round(late * PHZ)), np.float32)]
+                while d := p.stdout.read(w * 2 * 4000):
+                    y = np.abs(np.frombuffer(d[:len(d) // (2 * w) * 2 * w], np.int16).astype(np.float32)).reshape(-1, w)
+                    got.append(y.max(1) / 32768)
+                p.wait()
+                x = np.clip(20 * np.log10(np.concatenate(got) + 1e-6) / 60 + 1, 0, 1)
+            _PEAKS.clear() if len(_PEAKS) > 4 else None
+            _PEAKS[key] = x
+    e = np.linspace(a * PHZ, b * PHZ, n + 1)
+    return [round(float(x[max(0, int(u)):max(int(u) + 1, int(v))].max(initial=0)), 2) if v > 0 and u < len(x) else 0 for u, v in zip(e, e[1:])]
+
+
 def trim(path, q, say):
     info = ff.probe(path)
     dur = info["duration"]
@@ -465,7 +503,88 @@ def sheet(path, q, say):
     return dict(text=f"Übersicht mit {len(pics)} Bildern gespeichert.", out=out, open=True)
 
 
+def _cube(path, hlg):
+    """Farbtabelle von HDR (BT.2020, PQ oder HLG) nach SDR (BT.709). Bis 60 % des Weißwerts bleibt alles, darüber laufen die Lichter weich aus"""
+    import numpy as np
+    n = 33
+    v = np.linspace(0, 1, n)
+    if hlg:
+        a, b, c = 0.17883277, 0.28466892, 0.55991073
+        lin = np.where(v <= 0.5, v * v / 3, (np.exp((v - c) / a) + b) / 12)
+    else:
+        m1, m2, c1, c2, c3 = 2610 / 16384, 2523 / 32, 3424 / 4096, 2413 / 128, 2392 / 128
+        p = v ** (1 / m2)
+        lin = 10000 * (np.maximum(p - c1, 0) / (c2 - c3 * p)) ** (1 / m1)
+    B, G, R_ = np.meshgrid(lin, lin, lin, indexing="ij")                    # Rot läuft in der Datei am schnellsten
+    x = np.stack([R_, G, B], -1)
+    if hlg:                                     # Szenenlicht in Anzeigelicht eines Schirms mit 1000 cd/m²
+        x = 1000 * x * np.maximum(x @ [0.2627, 0.6780, 0.0593], 1e-6)[..., None] ** 0.2
+    x = x / 203                                 # Weiß eines SDR-Bildes in HDR nach BT.2408
+    top = np.maximum(x.max(-1, keepdims=True), 1e-9)
+    knee = 0.6
+    x = x * np.where(top <= knee, top, knee + (1 - knee) * (1 - np.exp(-(top - knee) / (1 - knee)))) / top
+    x = np.clip(x @ np.array([[1.6605, -0.1246, -0.0182], [-0.5876, 1.1329, -0.1006], [-0.0728, -0.0083, 1.1187]]), 0, 1) ** (1 / 2.4)
+    with open(path, "w", encoding="ascii") as f:
+        f.write(f"LUT_3D_SIZE {n}\n" + "\n".join("%.6f %.6f %.6f" % tuple(r) for r in x.reshape(-1, 3)) + "\n")
+
+
+def hdr(path, q, say):
+    """HDR erkennen, auf Wunsch eine SDR-Fassung schreiben"""
+    info, t = ff.probe(path), TI.read(path)
+    if not info["video"]:
+        raise ToolError("Die Datei hat kein Bild.")
+    s = json.loads(ff.run([ff.FFPROBE, "-v", "error", "-select_streams", "V:0", "-show_entries", "stream=color_transfer,color_primaries", "-of", "json", path]).stdout)["streams"][0]
+    kinds, curve = t["video"]["hdr"], s.get("color_transfer")
+    names = " und ".join({"HDR": "HDR10", "DV": "Dolby Vision"}.get(k, k) for k in kinds)
+    if not kinds and curve not in ("smpte2084", "arib-std-b67"):
+        return dict(text="Dieser Film ist SDR, also ohne erweiterten Kontrast.", out=None)
+    text = f"Dieser Film hat {names or ('HLG' if curve == 'arib-std-b67' else 'HDR')}."
+    if not q.get("sdr"):
+        return dict(text=text, out=None)
+    if curve not in ("smpte2084", "arib-std-b67"):
+        raise ToolError("Dieses Dolby Vision hat kein HDR10 darunter und lässt sich hier nicht umrechnen.")
+    with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+        lut = os.path.join(td, "l.cube")
+        _cube(lut, curve == "arib-std-b67")
+        esc = lut.replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
+        flt = f"scale=in_color_matrix=bt2020:in_range=tv:out_range=pc,format=gbrp12le,lut3d=file='{esc}':interp=tetrahedral,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"
+        out = _make(["-i", path, "-map", "0:V:0", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?", "-c", "copy", *_subs(info), *KEEP, "-vf", flt, "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"],
+                    beside(path, "SDR", ".mkv"), info["duration"], say, "Bild wird neu kodiert", 0.9 * info["duration"])
+    return dict(text=text + " Die SDR-Fassung liegt daneben, das Bild wurde dafür neu kodiert.", out=out)
+
+
 # ---------------------------------------------------------------------------- Prüfen und Retten
+def comments(path, q, say):
+    """Kommentare, Hörfassungen und doppelten Ton am Klang erkennen, auf Wunsch kennzeichnen"""
+    from . import control as CT, dubs as DU
+    info = ff.probe(path)
+    A = info["audio"]
+    if len(A) < 2:
+        raise ToolError("Die Datei hat nur eine Tonspur.")
+    main = next((a for a in A if a["default"]), A[0])
+    got, waves = [], {}
+    for n, a in enumerate(A[:8]):
+        say(0.8 * n / len(A), "Tonspuren werden verglichen")
+        waves[a["rel"]] = ff.read_all_mono(path, a["rel"], DU.SR)
+    V = {k: CT.voice(x) for k, x in waves.items()}
+    if V[main["rel"]] is None:
+        raise ToolError("Dafür braucht DubSplice die Spracherkennung. Sie lässt sich unter „Einstellungen“ laden.")
+    word = {"commentary": "Kommentar", "described": "Hörfassung", "same": "gleicher Ton wie die Hauptspur", "other": "eigene Fassung, zum Beispiel eine andere Sprache", None: "nicht sicher zu sagen"}
+    for a in A[:8]:
+        k = "main" if a is main else DU.kind(waves[main["rel"]], waves[a["rel"]], V[main["rel"]], V[a["rel"]])
+        got.append((a, k))
+    lines = [f"Tonspur {a['rel'] + 1}: " + ("Hauptspur" if k == "main" else word[k]) for a, k in got]
+    new = [(a, k) for a, k in got if k in ("commentary", "described") and {"commentary": "comment", "described": "visual_impaired"}[k] not in a["flags"]]
+    if not new or not q.get("mark"):
+        return dict(text=f"{len(new)} Spuren sind nicht gekennzeichnet." if new else "Hier ist nichts zu kennzeichnen.", out=None, lines=lines)
+    more = []
+    for a, k in new:
+        lang = TR.lang_from_tag(a["lang"])
+        more += [f"-disposition:a:{a['rel']}", "comment" if k == "commentary" else "visual_impaired", f"-metadata:s:a:{a['rel']}", "title=" + " ".join(filter(None, (TR.lang_name(lang) if lang else "", word[k])))]
+    out = _make(["-i", path, "-map", "0:V?", "-map", "0:a", "-map", "0:s?", "-map", "0:t?", "-c", "copy", *_subs(info), "-map_chapters", "0", *more, "-default_mode", "passthrough"], beside(path, "gekennzeichnet", ".mkv"), info["duration"], lambda f, t="": say(0.85 + 0.15 * f, t), "Film wird geschrieben", 0.9 * info["duration"])
+    return dict(text=f"{len(new)} Spuren gekennzeichnet, der Player spielt sie nicht mehr von selbst.", out=out, lines=lines)
+
+
 def compare(path, q, say):
     other = str(q.get("file") or "")
     if not os.path.isfile(other):
@@ -588,21 +707,60 @@ def rescue(path, q, say):
     return dict(text=f"{len(gaps)} Stellen waren nicht lesbar, zusammen {lost / 1e6:.2f} MB von {size / 1e6:.0f} MB.".replace(".", ",", 1), out=out, lines=[(f"bei etwa {ff.fmt_time(dur * a / size, ms=False)}, " if dur else "") + f"{(b - a) // 1024 or 1} KB" for a, b in gaps[:50]])
 
 
+POSTER = "https://image.tmdb.org/t/p/w780"
+
+
+def cover_find(path, title, key):
+    """Film zu einer Datei bei TMDB suchen: dict(title, original, year, imdb, tmdb, posters). title: was der Nutzer selbst eingegeben hat, sonst gilt der Dateiname"""
+    from . import filmcard as FC, namesearch as N, poster as PO, titles as TT
+    if not key:
+        raise ToolError("Dafür braucht es deinen TMDB-Schlüssel. Er lässt sich unter „Einstellungen“ eintragen und kostet nichts.")
+    hit = None
+    if title:
+        m = re.search(r"\(?\b((?:19|20)\d\d)\)?\s*$", title)
+        d = N._tmdb(key, "/search/movie", query=(title[:m.start()] if m else title).strip(), language="de-DE", **({"year": m[1]} if m else {}))
+        hit = next(iter(d.get("results") or []), None)
+    else:
+        hit = PO._by_title((path, None), key)
+        if not hit:                             # nicht eindeutig: der erste Treffer zum Titel aus dem Dateinamen, der Nutzer sieht ja, was es ist
+            g = TT.guess(path)
+            d = N._tmdb(key, "/search/movie", query=g.get("title") or "", language="de-DE", **({"year": str(g["year"])} if g.get("year") else {})) if g.get("title") else {}
+            hit = next(iter(d.get("results") or []), None)
+    if not hit:
+        raise ToolError("Dazu findet TMDB keinen Film. Gib den Titel ein, am besten mit Jahr, und suche noch einmal.")
+    d = N._tmdb(key, f"/movie/{int(hit['id'])}", language="de-DE")
+    imdb = str(d.get("imdb_id") or "")
+    return dict(title=d.get("title") or "", original=d.get("original_title") or "", year=(d.get("release_date") or "")[:4], imdb=imdb if re.fullmatch(r"tt\d+", imdb) else "", tmdb=int(hit["id"]), posters=FC.posters(hit["id"], key))
+
+
 def cover(path, q, say):
-    """Plakat als Anhang und Titel in die Datei. Als Anhang, nicht als Bildspur: Die machte in manchen Playern den Ton stumm"""
-    info, pic, title = ff.probe(path), str(q.get("file") or ""), str(q.get("title") or "").strip()
-    if not pic and not title:
+    """Plakat, Titel und Kennungen in die Datei. Das Plakat als Anhang, nicht als Bildspur: Die machte in manchen Playern den Ton stumm"""
+    info, pic, title, year, imdb, web = ff.probe(path), str(q.get("file") or ""), str(q.get("title") or "").strip(), str(q.get("year") or "").strip(), str(q.get("imdb") or "").strip(), str(q.get("poster") or "")
+    if not any((pic, title, year, imdb, web)):
         raise ToolError("Wähle ein Bild oder gib einen Titel ein.")
-    more = []
-    if pic:
-        ext = os.path.splitext(pic)[1].lower()
-        if ext not in (".jpg", ".jpeg", ".png") or not os.path.isfile(pic):
-            raise ToolError("Das Plakat muss eine JPG- oder PNG-Datei sein.")
-        n = ff.run([ff.FFPROBE, "-v", "error", "-select_streams", "t", "-show_entries", "stream=index", "-of", "csv=p=0", path]).stdout.split()
-        kind = "png" if ext == ".png" else "jpeg"
-        more = ["-attach", pic, f"-metadata:s:t:{len(n)}", f"mimetype=image/{kind}", f"-metadata:s:t:{len(n)}", f"filename=cover.{'png' if kind == 'png' else 'jpg'}"]
-    out = _make(["-i", path, "-map", "0:V?", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?", "-c", "copy", *_subs(info), *KEEP, *(["-metadata", f"title={title}"] if title else []), *more], beside(path, "mit Plakat" if pic else "mit Titel", ".mkv"), info["duration"], say, "Film wird geschrieben", 0.9 * info["duration"])
-    return dict(text="Geschrieben: " + " und ".join(filter(None, ("Plakat" if pic else "", f"Titel „{title}“" if title else ""))) + ".", out=out)
+    if year and not re.fullmatch(r"(18|19|20)\d\d", year):
+        raise ToolError("Das Jahr bitte vierstellig angeben.")
+    if imdb and not re.fullmatch(r"tt\d{5,10}", imdb):
+        raise ToolError("Eine IMDb-Kennung sieht so aus: tt0083658.")
+    with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+        if web and not pic:
+            from . import filmcard as FC
+            say(0.01, "Plakat wird geholt")
+            pic = os.path.join(td, "cover.jpg")
+            with open(pic, "wb") as f:
+                f.write(FC._image(POSTER, web))
+        more = []
+        if pic:
+            ext = os.path.splitext(pic)[1].lower()
+            if ext not in (".jpg", ".jpeg", ".png") or not os.path.isfile(pic):
+                raise ToolError("Das Plakat muss eine JPG- oder PNG-Datei sein.")
+            n = ff.run([ff.FFPROBE, "-v", "error", "-select_streams", "t", "-show_entries", "stream=index", "-of", "csv=p=0", path]).stdout.split()
+            kind = "png" if ext == ".png" else "jpeg"
+            more = ["-attach", pic, f"-metadata:s:t:{len(n)}", f"mimetype=image/{kind}", f"-metadata:s:t:{len(n)}", f"filename=cover.{'png' if kind == 'png' else 'jpg'}"]
+        for k, v in (("title", title), ("DATE_RELEASED", year), ("IMDB", imdb), ("TMDB", f"movie/{int(q['tmdb'])}" if str(q.get("tmdb") or "").isdigit() else "")):
+            more += ["-metadata", f"{k}={v}"] if v else []
+        out = _make(["-i", path, "-map", "0:V?", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?", "-c", "copy", *_subs(info), *KEEP, *more], beside(path, "mit Plakat" if pic else "mit Titel", ".mkv"), info["duration"], say, "Film wird geschrieben", 0.9 * info["duration"])
+    return dict(text="Geschrieben: " + ", ".join(filter(None, ("Plakat" if pic else "", f"Titel „{title}“" if title else "", f"Jahr {year}" if year else "", f"IMDb {imdb}" if imdb else ""))) + ".", out=out)
 
 
 # ---------------------------------------------------------------------------- Verzeichnis
@@ -611,10 +769,10 @@ TRACK = F("track", "Tonspur", "track")
 TOOLS = dict(
     chapters=dict(name="Kapitel bearbeiten", group="Film", text="Kapitel setzen, umbenennen oder entfernen. Eine Zeile je Kapitel: Zeit und Name.", run=chapters, go="Kapitel schreiben",
                   fields=[F("chapters", "Kapitel", "lines", fill=[("read", "Vorhandene laden"), ("scenes", "An Szenenwechseln vorschlagen"), ("every", "Alle zehn Minuten")])]),
-    trim=dict(name="Anfang und Ende abschneiden", group="Film", text="Entfernt Werbung oder Trailer am Rand, ohne neu zu kodieren. Der Anfang liegt dann auf dem nächsten passenden Bild davor.", run=trim, go="Schneiden", fields=[F("start", "Neuer Anfang", hint="0:01:30, leer für den Anfang"), F("end", "Neues Ende", hint="1:32:00, leer für das Ende")]),
-    split=dict(name="Film teilen", group="Film", text="Teilt an den angegebenen Stellen, ohne neu zu kodieren.", run=split, go="Teilen", fields=[F("at", "Teilen bei", hint="0:45:00, 1:30:00")]),
+    trim=dict(name="Anfang und Ende abschneiden", group="Film", text="Entfernt Werbung oder Trailer am Rand, ohne neu zu kodieren. Der Anfang liegt dann auf dem nächsten passenden Bild davor.", run=trim, go="Schneiden", scrub="span", fields=[F("start", "Neuer Anfang", hint="0:01:30, leer für den Anfang"), F("end", "Neues Ende", hint="1:32:00, leer für das Ende")]),
+    split=dict(name="Film teilen", group="Film", text="Teilt an den angegebenen Stellen, ohne neu zu kodieren.", run=split, go="Teilen", scrub="cuts", fields=[F("at", "Teilen bei", hint="0:45:00, 1:30:00")]),
     join=dict(name="Teile verbinden", group="Film", text="Macht aus CD1 und CD2 eine Datei, ohne neu zu kodieren. Den zweiten Teil findet DubSplice oft selbst.", run=join, go="Verbinden", fields=[F("file", "Zweiter Teil, leer für die Suche von selbst", "file")]),
-    snippet=dict(name="Szene als Clip", group="Film", text="Kurzer Ausschnitt als MP4, zum Zeigen oder Nachfragen. Titel und andere Angaben stehen nicht darin.", run=snippet, go="Clip speichern", fields=[F("start", "Beginn", hint="0:12:30"), F("secs", "Länge in Sekunden", "number", value=30), TRACK]),
+    snippet=dict(name="Szene als Clip", group="Film", text="Kurzer Ausschnitt als MP4, zum Zeigen oder Nachfragen. Titel und andere Angaben stehen nicht darin.", run=snippet, go="Clip speichern", scrub="clip", fields=[F("start", "Beginn", hint="0:12:30"), F("secs", "Länge in Sekunden", "number", value=30), TRACK]),
     sheet=dict(name="Bildübersicht", group="Film", text="Eine Seite mit Standbildern quer durch den Film und allen technischen Angaben.", run=sheet, go="Übersicht erstellen", fields=[F("count", "Zahl der Bilder", "number", value=20)]),
     shift=dict(name="Ton verschieben", group="Ton", text="Kommt der Ton im ganzen Film zu früh oder zu spät? Hier rückst du ihn zurecht, ohne neu zu kodieren.", run=shift, go="Verschieben", fields=[TRACK, F("ms", "Millisekunden, mit Minus früher", hint="250 oder -120"), F("all", "Alle Tonspuren verschieben", "flag")]),
     convert=dict(name="Ton umwandeln", group="Ton", text="Macht aus DTS, TrueHD oder FLAC zum Beispiel AC3, das jeder Fernseher spielt.", run=convert, go="Umwandeln",
@@ -624,10 +782,12 @@ TOOLS = dict(
     louder=dict(name="Gleich laut machen", group="Ton", text="Bringt alle Filme eines Ordners auf dieselbe Lautstärke, etwa die Folgen einer Serie. Es entstehen Kopien.", run=louder, go="Angleichen", folder=True, fields=[F("lufs", "Ziel in LUFS", "number", value=-23), F("look", "Nur messen", "flag")]),
     extract=dict(name="Spur herausziehen", group="Spuren", text="Speichert eine Tonspur oder Untertitel als eigene Datei, unverändert.", run=extract, go="Speichern", fields=[F("kind", "Art", "choice", options=[("audio", "Tonspur"), ("subs", "Untertitel")]), F("track", "Nummer der Spur", "number", value=1)]),
     add=dict(name="Spur hinzufügen", group="Spuren", text="Setzt eine Tondatei oder Untertitel in den Film ein. Länge und Tempo müssen schon passen.", run=add, go="Einsetzen", fields=[F("file", "Ton- oder Untertiteldatei", "file"), F("lang", "Sprache", "lang"), F("title", "Name der Spur"), F("ms", "Verschieben um Millisekunden", hint="0")]),
-    cover=dict(name="Plakat und Titel", group="Spuren", text="Schreibt ein Plakat und den Titel in die Datei, damit Mediatheken den Film richtig zeigen.", run=cover, go="Schreiben", fields=[F("file", "Plakat (JPG oder PNG)", "file"), F("title", "Titel")]),
+    cover=dict(name="Plakat und Titel", group="Spuren", text="Schreibt Plakat, Titel, Jahr und IMDb-Kennung in die Datei, damit Mediatheken den Film richtig zeigen. „Film suchen“ holt alles von TMDB.", run=cover, go="Schreiben", fields=[F("title", "Titel"), F("year", "Jahr"), F("imdb", "IMDb-Kennung", hint="tt0083658"), F("file", "Eigenes Plakat (JPG oder PNG)", "file")]),
     aspect=dict(name="Bildformat berichtigen", group="Bild", text="Läuft der Film gestreckt oder gestaucht? Das Bild wird dafür nicht neu kodiert.", run=aspect, go="Berichtigen", fields=[F("shape", "Richtiges Format", "choice", options=[(x, x) for x in ("16:9", "4:3", "1.85:1", "2.35:1", "2.39:1")])]),
     crop=dict(name="Schwarze Balken entfernen", group="Bild", text="Findet eingebrannte schwarze Ränder und schneidet sie weg, ohne neu zu kodieren.", run=crop, go="Balken entfernen", fields=[F("look", "Nur nachsehen", "flag")]),
     fields=dict(name="Halbbilder prüfen", group="Bild", text="Zeigt, ob eine DVD oder Aufnahme aus Halbbildern besteht. Auf Wunsch entstehen Vollbilder, dafür wird das Bild neu kodiert.", run=fields, go="Prüfen", fields=[F("fix", "Gleich beheben", "flag")]),
+    hdr=dict(name="HDR prüfen", group="Bild", text="Zeigt, ob ein Film HDR10, HLG oder Dolby Vision hat. Auf Wunsch entsteht eine normale Fassung für Schirme ohne HDR, dafür wird das Bild neu kodiert.", run=hdr, go="Prüfen", fields=[F("sdr", "SDR-Fassung schreiben", "flag")]),
+    comments=dict(name="Kommentare erkennen", group="Spuren", text="Hört, welche Tonspur ein Audiokommentar oder eine Hörfassung ist, und kennzeichnet sie, damit der Player sie nicht von selbst abspielt.", run=comments, go="Erkennen", fields=[F("mark", "Gleich kennzeichnen", "flag")]),
     compare=dict(name="Zwei Dateien vergleichen", group="Prüfen", text="Bild, Ton, Spuren und Laufzeit nebeneinander, um zu entscheiden, welche du behältst.", run=compare, go="Vergleichen", fields=[F("file", "Zweite Datei", "file")]),
     device=dict(name="Läuft das auf meinem Gerät?", group="Prüfen", text="Nennt, was am Fernseher oder Handy Probleme machen könnte. Das sind Erfahrungswerte, keine Messung am Gerät.", run=device, go="Nachsehen", fields=[F("device", "Gerät", "choice", options=[(k, v[0]) for k, v in DEVICES.items()])]),
     sums=dict(name="Prüfsummen für Ordner", group="Prüfen", text="Damit siehst du nach dem Kopieren auf eine andere Platte, ob jede Datei heil angekommen ist.", run=sums, go="Starten", folder=True, fields=[F("mode", "Was tun?", "choice", options=[("make", "Liste anlegen"), ("check", "Mit der Liste vergleichen")])]),
@@ -635,9 +795,14 @@ TOOLS = dict(
 )
 
 
+from . import soundtools as _SDT, subtools as _SBT  # noqa: E402 – beide brauchen die Hilfen von oben
+TOOLS.update(_SBT.TOOLS)
+TOOLS.update(_SDT.TOOLS)
+
+
 def spec():
     """Beschreibung aller Werkzeuge für Browser und Kommandozeile"""
-    return [dict(id=k, **{x: t[x] for x in ("name", "group", "text", "go", "fields")}, folder=bool(t.get("folder"))) for k, t in TOOLS.items()]
+    return [dict(id=k, **{x: t[x] for x in ("name", "group", "text", "go", "fields")}, folder=bool(t.get("folder")), subs=bool(t.get("subs")), scrub=t.get("scrub") or "") for k, t in TOOLS.items()]
 
 
 def run(tool, path, q, say=lambda f, t="": None):

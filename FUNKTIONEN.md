@@ -49,6 +49,11 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Alten Ton auffrischen** in zwei Stufen, dumpfe Kassetten aufhellen (`--clearer`), übersteuerte Spitzen wiederherstellen
 - **Höhen vom Original leihen**, wo auf dem Band oben nur noch Rauschen ist und niemand spricht (`--air`)
 - **Kleine Werkzeuge für jede Datei:** Kapitel bearbeiten, Anfang und Ende abschneiden, teilen, verbinden, Clip, Bildübersicht, Ton verschieben, umwandeln und einpassen, Folgen gleich laut machen, Spuren herausziehen und einsetzen, Plakat und Titel, Bildformat, schwarze Balken, Halbbilder, Dateien vergleichen, Gerätecheck, Prüfsummen, Notfall-Kopie (`--tools`, `--tool`). Mit Suche und einer Liste zum Zurücknehmen
+- **Ton-Werkzeuge:** Aussetzer flicken, dauerhafte Pegelwechsel ausgleichen, defekten Kanal ersetzen, Knackser einzeln, S-Laute zähmen, ein Störgeräusch an einer Stelle lernen und überall mindern, Echo herausrechnen, Nachtmodus als eigene Spur, Tempo, Gleichlauf und Tonhöhe messen, ganze Ordner auf Brummen und Pfeifen hören
+- **Bild in eigenem Fenster,** etwa auf dem zweiten Bildschirm
+- **Untertitel-Werkzeuge:** säubern (Hörgeschädigte, Werbung, Lesefehler), zweisprachig zusammenlegen, Forced herauslösen, umwandeln, Schriften prüfen und einbetten
+- **HDR und Kommentare:** HDR10, HLG und Dolby Vision erkennen und als SDR schreiben, Audiokommentare und Hörfassungen am Ton erkennen und kennzeichnen
+- **Abläufe:** mehrere Werkzeuge hintereinander, für eine Datei, einen Ordner oder von selbst für jede neue Datei (`--flows`, `--flow`)
 - **Spuren ordnen, für ganze Ordner:** Sprachen weglassen, Tonspuren und Untertitel einheitlich benennen (auch Atmos, DTS:X, Forced, SDH), eigene Sprache nach vorn, doppelte Spuren und Werbetexte entfernen, mit Vorschau (`--sort-tracks`)
 - **Tonspur auffrischen, ganz ohne Anpassen:** Brummen, Pfeifton, Knackser, übersteuerte Spitzen und Rauschen in einem beliebigen Film oder einer Tondatei, auch nur in einem Abschnitt und mit eigenen Störtönen (`--refresh-sound`). Vorher eine Hörprobe, auch von dem, was entfernt wurde
 - **Einzelne Fehler beheben:** Netzbrummen, dauernde Pfeiftöne, Knackser und schiefe Balance, jeweils nur wenn messbar (`--fix-hum`, `--fix-clicks`, `--fix-balance`)

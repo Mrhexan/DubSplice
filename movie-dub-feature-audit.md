@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (371) | 324 | 5 | 42 | – |
+| Teil M, als Nächstes (373) | 353 | 6 | 14 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 47 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 20 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -706,7 +706,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Freier Editor über die ganze Fensterbreite, Zurück, Weiter und Später an festen Plätzen | Implementiert | web/app.css, web/app.js ask | Rückmeldung aus dem Forum vom 27.12.2026 | – |
 | Im freien Editor an jeder Stelle fortlaufend abspielen, ohne Nachladen, beide Bilder genau gleich | Implementiert | clearsound.py play, webapp.py play, _beside, web/app.js streamer | Rückmeldung aus dem Forum vom 27.12.2026. Beide Bilder nebeneinander gibt es weiter als Ausschnitt von sechs Sekunden, sie springen jetzt an Schnitten mit. Mit einer zweiten Synchronfassung geht das Durchlaufen noch nicht | – |
 | Serienfolgen, die sich nur in Intro und Outro unterscheiden, ohne Rückfragen durchlaufen lassen | Nicht implementiert | – | Rückmeldung aus dem Forum vom 27.12.2026. Dafür fehlt noch ein echtes Beispiel | hoch |
-| Verschiedene Bildformate (4:3 und 16:9) von Anfang an nur am gemeinsamen Ausschnitt vergleichen | Teilweise | refine.py _learn_framing | Rückmeldung aus dem Forum vom 27.12.2026. Heute lernt DubSplice den Ausschnitt erst aus schon zugeordneten Bildern | hoch |
+| Verschiedene Bildformate (4:3 und 16:9) von Anfang an nur am gemeinsamen Ausschnitt vergleichen | Teilweise | refine.py _learn_framing | Am 27.12.2026 an sieben Filmen ausprobiert, von Anfang an nur den gemeinsamen Ausschnitt zu vergleichen: kein Gewinn, einer schlechter, einer ganz anders geschnitten. Deshalb lernt DubSplice den Ausschnitt weiter aus schon zugeordneten Bildern | – |
 | Zeitleiste: Bilder und Ton beider Fassungen untereinander, Rechtsklick auf ein Stück wählt Synchronton, Original oder Stille | Implementiert | web/app.js timeline reel, offer | Wunsch eines Dubbers vom 27.12.2026, wie im Editor von DubSync | – |
 | Tonspur eines beliebigen Films auffrischen, ganz ohne Dubben: Rauschen, Brummen, Pfeifen, Knackser | Implementiert | refresh.py, --refresh-sound; Test: tests/test_auffrischen.py | Unter „Prüfen“. Schreibt eine Kopie, die bisherige Spur bleibt darin | – |
 | Dauernden Pfeifton erkennen und schmal herausfiltern | Implementiert | soundfix.py whistles; Test: tests/test_auffrischen.py | In 14 eigenen Filmen das Pfeifen der Zeilenablenkung gefunden (15,6 und 15,7 kHz). Läuft auch beim Anpassen mit „Brummen und Pfeifton entfernen“ | – |
@@ -714,63 +714,65 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Auffrischen: Hörprobe vor dem Schreiben | Implementiert | refresh.py sample; Test: tests/test_auffrischen.py | Zwölf Sekunden ab jeder Stelle, `--sample` | – |
 | Auffrischen: nur einen Abschnitt bearbeiten | Implementiert | refresh.py _patch; Test: tests/test_auffrischen.py | Außerhalb bleibt jeder Abtastwert, `--spans` | – |
 | Pfeifton als Hinweis auf die Herkunft: 15.625 Hz spricht für PAL, 15.734 Hz für NTSC | Implementiert | soundfix.py origin; Test: tests/test_auffrischen.py | Erkennt auch, ob das Tempo seither geändert wurde | – |
-| Ganze Sammlung auf Pfeifen und Brummen durchsuchen und nennen, wo sich Auffrischen lohnt | Nicht implementiert | refresh.py | Neu aufgenommen am 27.12.2026 | mittel |
+| Ganze Sammlung auf Pfeifen und Brummen durchsuchen und nennen, wo sich Auffrischen lohnt | Implementiert | soundtools.py scan; Test: tests/test_tonwerkzeuge.py | Werkzeug „Ordner auf Störungen hören“ | – |
 | Auffrischen: eigene Störtöne von Hand angeben | Implementiert | refresh.py measured; Test: tests/test_auffrischen.py | `--tones` | – |
 | Auffrischen: „Was wurde entfernt?“ anhören | Implementiert | refresh.py sample; Test: tests/test_auffrischen.py | Der Unterschied, lauter gemacht | – |
-| Kurze Tonausfälle in einer beliebigen Spur flicken, ohne Anpassen | Nicht implementiert | losses.py conceal | Beim Anpassen gibt es das schon. Neu aufgenommen am 27.12.2026 | hoch |
-| Lautstärke angleichen, wenn ein Film mittendrin leiser oder lauter wird | Nicht implementiert | refresh.py | Neu aufgenommen am 27.12.2026 | mittel |
-| Auffrischen: Einstellungen je Film oder Serie merken | Nicht implementiert | refresh.py | Neu aufgenommen am 27.12.2026 | niedrig |
-| Defekten Kanal aus dem sauberen ersetzen | Nicht implementiert | soundfix.py balance | Wenn links oder rechts knistert oder ausfällt. Neu aufgenommen am 27.12.2026 | mittel |
-| Scharfe S-Laute zähmen, auch ohne Anpassen | Nicht implementiert | match.py Bright | Neu aufgenommen am 27.12.2026 | mittel |
-| Auffrischen: Vorher und Nachher als Bild des Tons | Nicht implementiert | spectrum.py | Brummen und Pfeifen stehen darin als Linien. Neu aufgenommen am 27.12.2026 | mittel |
-| Bandgeschwindigkeit am Pfeifton ablesen und berichtigen | Nicht implementiert | soundfix.py whistles | Nur, wo die Fernsehnorm der Quelle feststeht. Neu aufgenommen am 27.12.2026 | mittel |
+| Kurze Tonausfälle in einer beliebigen Spur flicken, ohne Anpassen | Implementiert | soundtools.py patch; Test: tests/test_tonwerkzeuge.py | Bis 0,2 s, der Ton ringsum wird gedehnt | – |
+| Lautstärke angleichen, wenn ein Film mittendrin leiser oder lauter wird | Implementiert | soundtools.py even; Test: tests/test_tonwerkzeuge.py | Erst ab anderthalb Minuten und 4 dB, kurze Szenen bleiben | – |
+| Auffrischen: Einstellungen je Film oder Serie merken | Implementiert | web/app.js freshRecall | Je Ordner, denn Folgen einer Serie liegen meist beisammen | – |
+| Defekten Kanal aus dem sauberen ersetzen | Implementiert | soundtools.py channel; Test: tests/test_tonwerkzeuge.py | Der Ton ist danach mono | – |
+| Scharfe S-Laute zähmen, auch ohne Anpassen | Implementiert | soundtools.py deess; Test: tests/test_tonwerkzeuge.py | – | – |
+| Auffrischen: Vorher und Nachher als Bild des Tons | Implementiert | webapp.py fresh_png | Bei der Hörprobe | – |
+| Bandgeschwindigkeit am Pfeifton ablesen und berichtigen | Implementiert | soundtools.py speed; Test: tests/test_tonwerkzeuge.py | Berichtigt nur einzelne Tondateien, in einem Film passte der Ton sonst nicht mehr zum Bild | – |
 | Hintergrundpegel in Dialogpausen angleichen, damit das Rauschen an Schnitten nicht springt | Nicht implementiert | refresh.py | Neu aufgenommen am 27.12.2026 | mittel |
-| Tonbericht zum Weitergeben: was beim Auffrischen gefunden und behoben wurde | Nicht implementiert | refresh.py | Neu aufgenommen am 27.12.2026 | niedrig |
-| Echo und Doppelton entfernen, wenn eine Spur leicht versetzt doppelt läuft | Nicht implementiert | echoes.py | Der Dub Doctor findet solche Stellen schon. Neu aufgenommen am 27.12.2026 | mittel |
-| Störgeräusch-Vorlage: eine Stelle nur mit der Störung markieren, das Geräusch im ganzen Film mindern | Nicht implementiert | restore.py | Neu aufgenommen am 27.12.2026 | hoch |
-| Nachtmodus: zusätzliche Tonspur mit leiseren Knallern und verständlichen Stimmen | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | mittel |
+| Tonbericht zum Weitergeben: was beim Auffrischen gefunden und behoben wurde | Implementiert | web/app.js | „Tonbericht kopieren“ nach dem Auffrischen | – |
+| Echo und Doppelton entfernen, wenn eine Spur leicht versetzt doppelt läuft | Implementiert | soundtools.py echo; Test: tests/test_tonwerkzeuge.py | Nur gleichbleibender Abstand. Gegen Raumhall hilft es nicht | – |
+| Störgeräusch-Vorlage: eine Stelle nur mit der Störung markieren, das Geräusch im ganzen Film mindern | Implementiert | soundtools.py template; Test: tests/test_tonwerkzeuge.py | – | – |
+| Nachtmodus: zusätzliche Tonspur mit leiseren Knallern und verständlichen Stimmen | Implementiert | soundtools.py night; Test: tests/test_tonwerkzeuge.py | – | – |
 | Stimmen vom Rest trennen, Musik und Dialog einzeln regeln | Nicht implementiert | – | Braucht wohl ein KI-Modell auf dem eigenen Rechner, geladen nur mit Zustimmung. Neu aufgenommen am 27.12.2026 | mittel |
-| Gleichlauf einer einzelnen Tonspur prüfen, ohne zweite Fassung | Nicht implementiert | flutter.py | Heute braucht es die gemeinsame Musik beider Fassungen. Neu aufgenommen am 27.12.2026 | mittel |
-| Mehrere Filme über Nacht auffrischen, mit Übersicht am Morgen | Nicht implementiert | refresh.py | Neu aufgenommen am 27.12.2026 | mittel |
-| Tonhöhe einer einzelnen Spur prüfen (PAL-Beschleunigung) und auf Wunsch berichtigen | Nicht implementiert | – | Ohne Vergleich nur mit Vorsicht zu beurteilen. Neu aufgenommen am 27.12.2026 | mittel |
-| Knackser einzeln durchgehen: anhören, behalten oder entfernen | Nicht implementiert | soundfix.py | Damit kein gewollter Knall verschwindet. Neu aufgenommen am 27.12.2026 | mittel |
-| Auffrischen rückgängig machen | Nicht implementiert | refresh.py | Die bisherige Spur liegt in der Kopie schon dahinter. Neu aufgenommen am 27.12.2026 | niedrig |
-| Zwei Monitore: Bild groß auf dem einen, Zeitleiste und Knöpfe auf dem anderen | Nicht implementiert | web/app.js | Neu aufgenommen am 27.12.2026 | mittel |
+| Gleichlauf einer einzelnen Tonspur prüfen, ohne zweite Fassung | Implementiert | soundtools.py speed; Test: tests/test_tonwerkzeuge.py | Am Zeilenton alter Fernsehtechnik, soweit er zu hören ist | – |
+| Mehrere Filme über Nacht auffrischen, mit Übersicht am Morgen | Implementiert | flows.py run_many; Test: tests/test_werkzeuge2.py | Als Ablauf für einen ganzen Ordner, am Ende steht für jeden Film, was gefunden wurde | – |
+| Tonhöhe einer einzelnen Spur prüfen (PAL-Beschleunigung) und auf Wunsch berichtigen | Implementiert | soundtools.py tuning; Test: tests/test_tonwerkzeuge.py | Schätzt an der Stimmung der Musik, ein Hinweis und kein Beweis | – |
+| Knackser einzeln durchgehen: anhören, behalten oder entfernen | Implementiert | soundtools.py clicks; Test: tests/test_tonwerkzeuge.py | – | – |
+| Auffrischen rückgängig machen | Implementiert | filetools.py undo; Test: tests/test_werkzeuge.py | Unter „Zuletzt geschrieben“. Die Quelle bleibt ohnehin unverändert | – |
+| Zwei Monitore: Bild groß auf dem einen, Zeitleiste und Knöpfe auf dem anderen | Implementiert | web/app.js screenShow | „Bild in eigenem Fenster“ unter jedem Video, Doppelklick macht es bildschirmfüllend | – |
 | Eingesetzte Stellen nicht lauter als ähnlich laute Szenen der Fassung (geebneter Fernsehton) | Implementiert | checks.py loud_guard, _alike; Test: tests/test_begutachten.py | An allen fertigen Filmen durchgerechnet: 47 von 317 Stellen waren zu laut, bis zu 19 dB über der Umgebung, danach höchstens 4 dB | – |
 | Eigene Rubrik „Werkzeuge“: Tonspur auffrischen, Untertitel anpassen, Untertitel für Originalstellen, Datei reparieren | Implementiert | web/index.html, web/app.js openMode | „Prüfen“ behält Dub Doctor, Vergleich und Bewertung. Wunsch vom 27.12.2026 | – |
 | Werkzeug: Tonspuren und Untertitel vieler MKV-Dateien auf einmal entfernen, benennen und Sprachen setzen, mit Vorschau | Implementiert | tracksort.py, --sort-tracks; Test: tests/test_spurenordnen.py | Schreibt neue Dateien, auf Wunsch ersetzt die neue das Original (dieses kommt in den Papierkorb) | – |
 | Werkzeug: Filme teilen oder Teile zusammenfügen, ohne Neukodieren | Implementiert | filetools.py split, join, --tool; Test: tests/test_werkzeuge.py | – | – |
-| Werkzeug: Untertitel umwandeln, Bild in Text und ASS in SRT | Nicht implementiert | ocr.py | Bild in Text gibt es unter „Untertitel anpassen“ schon. Wunsch vom 27.12.2026 | mittel |
+| Werkzeug: Untertitel umwandeln, Bild in Text und ASS in SRT | Implementiert | subtools.py convert; Test: tests/test_werkzeuge2.py | – | – |
 | Werkzeug: Ton umwandeln, etwa DTS oder FLAC in AC3 für Fernseher | Implementiert | filetools.py convert, --tool; Test: tests/test_werkzeuge.py | – | – |
 | Werkzeug: Kapitel setzen, umbenennen oder an Szenenwechseln vorschlagen | Implementiert | filetools.py chapters, --tool; Test: tests/test_werkzeuge.py | Vorschläge an Schwarzblenden und Szenenwechseln in der Nähe jeder zehnten Minute | – |
 | Werkzeug: Ton, der durchgehend zu früh oder zu spät kommt, verschieben, ohne zweite Fassung | Implementiert | filetools.py shift, --tool; Test: tests/test_werkzeuge.py | Auf die Millisekunde, ohne neu zu kodieren | – |
-| Werkzeug: Forced-Untertitel aus einer vollen Spur herauslösen | Nicht implementiert | gapsubs.py | Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Plakat und Titel in die Datei schreiben | Implementiert | filetools.py cover, --tool; Test: tests/test_werkzeuge.py | Das Plakat kommt als Anhang hinein, nicht als Bildspur, die in manchen Playern den Ton stumm machte | – |
+| Werkzeug: Forced-Untertitel aus einer vollen Spur herauslösen | Implementiert | subtools.py forced; Test: tests/test_werkzeuge2.py | Nach der gesprochenen Sprache der Tonspur, in Schritten von 25 Sekunden | – |
+| Werkzeug: Plakat und Titel in die Datei schreiben | Implementiert | filetools.py cover, cover_find; Test: tests/test_werkzeuge.py | „Film suchen“ holt Titel, Jahr, IMDb-Kennung und Plakate von TMDB. Das Plakat kommt als Anhang hinein, nicht als Bildspur | – |
 | Werkzeug: Lautstärke mehrerer Dateien angleichen, etwa der Folgen einer Serie | Implementiert | filetools.py louder, --tool; Test: tests/test_werkzeuge.py | Lauter nur, solange nichts übersteuert | – |
 | Werkzeug: Spuren herausziehen oder in eine vorhandene Datei einsetzen | Implementiert | filetools.py extract, add, --tool; Test: tests/test_werkzeuge.py | – | – |
 | Werkzeug: Anfang und Ende abschneiden, ohne Neukodieren | Implementiert | filetools.py trim, --tool; Test: tests/test_werkzeuge.py | Der Anfang liegt auf dem Schlüsselbild davor | – |
 | Werkzeug: Bildübersicht: eine Seite mit Standbildern und technischen Angaben | Implementiert | filetools.py sheet, --tool; Test: tests/test_werkzeuge.py | – | – |
-| Werkzeug: Abläufe speichern: mehrere Werkzeuge hintereinander mit einem Klick | Nicht implementiert | – | Wunsch vom 27.12.2026 | mittel |
+| Werkzeug: Abläufe speichern: mehrere Werkzeuge hintereinander mit einem Klick | Implementiert | flows.py, --flow; Test: tests/test_werkzeuge2.py | – | – |
 | Werkzeug: Szene als Clip speichern | Implementiert | filetools.py snippet, --tool; Test: tests/test_werkzeuge.py | – | – |
 | Werkzeug: Bildformat für jede Datei berichtigen, ohne Neukodieren | Implementiert | filetools.py aspect, --tool; Test: tests/test_werkzeuge.py | – | – |
-| Werkzeug: Untertitel säubern: Hinweise für Hörgeschädigte, Werbezeilen, Lesefehler | Nicht implementiert | subcheck.py | Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Zweisprachige Untertitel, zwei Sprachen übereinander | Nicht implementiert | – | Wunsch vom 27.12.2026 | mittel |
+| Werkzeug: Untertitel säubern: Hinweise für Hörgeschädigte, Werbezeilen, Lesefehler | Implementiert | subtools.py clean; Test: tests/test_werkzeuge2.py | – | – |
+| Werkzeug: Zweisprachige Untertitel, zwei Sprachen übereinander | Implementiert | subtools.py two; Test: tests/test_werkzeuge2.py | – | – |
 | Werkzeug: „Läuft das auf meinem Fernseher?“: Datei mit dem Gerät abgleichen | Implementiert | filetools.py device, --tool; Test: tests/test_werkzeuge.py | Aus Erfahrungswerten, nicht am Gerät gemessen | – |
 | Werkzeug: Zwei Dateien vergleichen: Bild, Ton, Spuren und Laufzeit nebeneinander | Implementiert | filetools.py compare, --tool; Test: tests/test_werkzeuge.py | – | – |
 | Werkzeug: Metadaten säubern: Werbetexte, fremde Titel und Programmnamen entfernen | Implementiert | tracksort.py, --sort-tracks; Test: tests/test_spurenordnen.py | Im Werkzeug „Spuren ordnen“. Ein Titel, der schlicht der Filmtitel ist, bleibt | – |
-| Werkzeug: Ordner überwachen und neue Dateien durch einen gespeicherten Ablauf schicken | Nicht implementiert | – | Braucht zuerst die Abläufe. Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: HDR10 und Dolby Vision erkennen, auf Wunsch eine SDR-Fassung schreiben | Nicht implementiert | techinfo.py | Das Bild wird dabei neu kodiert. Wunsch vom 27.12.2026 | mittel |
+| Werkzeug: Ordner überwachen und neue Dateien durch einen gespeicherten Ablauf schicken | Implementiert | flows.py watch, due; Test: tests/test_werkzeuge2.py | Nur neue Dateien, und erst, wenn sie fertig kopiert sind | – |
+| Werkzeug: HDR10 und Dolby Vision erkennen, auf Wunsch eine SDR-Fassung schreiben | Implementiert | filetools.py hdr; Test: tests/test_werkzeuge2.py | Das Bild wird für SDR neu kodiert | – |
 | Werkzeug: Doppelte Spuren in einer Datei finden | Implementiert | tracksort.py, --sort-tracks; Test: tests/test_spurenordnen.py | Im Werkzeug „Spuren ordnen“, für Tonspuren mit denselben Daten | – |
-| Werkzeug: Serienfolgen am Ton oder Vorspann zuordnen | Nicht implementiert | library.py | Wunsch vom 27.12.2026 | mittel |
+| Werkzeug: Serienfolgen am Ton oder Vorspann zuordnen | Teilweise | archive.py matrix, --fit-matrix | „Ordner prüfen“, „Tonquellen zuordnen“ findet am Ton, zu welcher Folge einer benannten Fassung eine Datei gehört. Ohne benannte Fassung geht es nicht | mittel |
 | Werkzeug: Schwarze Balken erkennen und dem Player zum Ausblenden angeben | Implementiert | filetools.py crop, --tool; Test: tests/test_werkzeuge.py | Schneidet sie im Bildstrom weg, ohne neu zu kodieren. Bei H.264 und H.265 | – |
 | Werkzeug: Halbbilder und falsche Bildrate erkennen und auf Wunsch beheben | Implementiert | filetools.py fields, --tool; Test: tests/test_werkzeuge.py | – | – |
 | Werkzeug: Prüfsummen für ganze Ordner | Implementiert | filetools.py sums, --tool; Test: tests/test_werkzeuge.py | – | – |
-| Werkzeug: Fehlende Schriften von ASS-Untertiteln melden und einbetten | Nicht implementiert | – | Wunsch vom 27.12.2026 | mittel |
-| Werkzeug: Audiokommentare und Hörfassungen am Ton erkennen und kennzeichnen | Nicht implementiert | trackrules.py | Wunsch vom 27.12.2026 | mittel |
+| Werkzeug: Fehlende Schriften von ASS-Untertiteln melden und einbetten | Implementiert | subtools.py fonts; Test: tests/test_werkzeuge2.py | Bettet ein, was auf dem Rechner liegt | – |
+| Werkzeug: Audiokommentare und Hörfassungen am Ton erkennen und kennzeichnen | Implementiert | filetools.py comments; Test: tests/test_werkzeuge2.py | Vergleicht jede Tonspur mit der Hauptspur | – |
 | Werkzeug: Änderungen der letzten Tage auflisten und einzeln zurücknehmen | Implementiert | filetools.py recent, undo, --tool; Test: tests/test_werkzeuge.py | Unter „Zuletzt geschrieben“ | – |
 | Werkzeug: Einzelne Tondatei im Tempo an den Film anpassen | Implementiert | filetools.py fit, --tool; Test: tests/test_werkzeuge.py | – | – |
 | Werkzeug: Notfall-Kopie aus beschädigten Dateien und Scheiben, mit Liste der Lücken | Implementiert | filetools.py rescue, --tool; Test: tests/test_werkzeuge.py | Ein Kopierschutz wird nicht umgangen | – |
 | Werkzeug: Werkzeug-Suche nach Stichwort | Implementiert | web/app.js; Test: tests/test_werkzeuge.py | Findet auch Beschreibungen wie „brummt“ oder „zu spät“ | – |
+| Zeitleiste mit Bildern beim Abschneiden, Teilen und für Clips: Anfang und Ende ziehen, sehen, wo der Schnitt landet | Implementiert | web/app.js scrubber; filetools.py landing, peaks; Test: tests/test_werkzeuge.py | Mit Tonkurve unter den Bildern. Wunsch vom 27.12.2026 | – |
+| Werkzeuge zeigen Plakat, Titel und Links zu IMDb und TMDB, sobald eine Datei gewählt ist | Implementiert | web/app.js filmBanner | Nur, wenn das Nachschlagen in den Einstellungen erlaubt ist. Wunsch vom 27.12.2026 | – |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

@@ -998,6 +998,23 @@ async function play(blob) {
   player = new Audio(playUrl = URL.createObjectURL(blob));
   await player.play();
 }
+// Bild in ein eigenes Fenster legen, etwa auf den zweiten Bildschirm. Bedient wird weiter hier, das Fenster zeigt nur, was gerade läuft
+let screenWin = null, screenVid = null;
+function screenShow(v) {
+  if (!screenWin || screenWin.closed || !screenVid) return;
+  const s = v.captureStream?.() || v.mozCaptureStream?.();
+  if (s) { if (screenVid.srcObject !== s) screenVid.srcObject = s; } else if (screenVid.src !== v.currentSrc) { screenVid.srcObject = null; screenVid.src = v.currentSrc; }
+  const go = () => { if (!s && Math.abs(screenVid.currentTime - v.currentTime) > 0.12) screenVid.currentTime = v.currentTime; if (v.paused) screenVid.pause(); else screenVid.play().catch(() => {}); };
+  go(); for (const e of ["play", "pause", "seeked", "timeupdate"]) v[`on${e}`] ||= go;
+}
+document.addEventListener("play", e => {
+  const v = e.target; if (!(v instanceof HTMLVideoElement)) return;
+  if (!v.nextElementSibling?.classList.contains("popbtn")) v.after(h("button", { type: "button", className: "quiet popbtn", onclick: () => {
+    if (!screenWin || screenWin.closed) { screenWin = open("", "dubsplice-bild", "popup,width=1280,height=720"); if (!screenWin) return banner("Dein Browser hat das Fenster blockiert. Erlaube es für diese Seite."); const d = screenWin.document; d.title = "DubSplice"; d.body.style.cssText = "margin:0;background:#000;display:grid;height:100vh"; screenVid = d.createElement("video"); screenVid.muted = true; screenVid.playsInline = true; screenVid.style.cssText = "width:100%;height:100vh;object-fit:contain"; screenVid.ondblclick = () => screenVid.requestFullscreen?.(); d.body.replaceChildren(screenVid); }
+    screenShow(v); screenWin.focus(); } }, "Bild in eigenem Fenster"));
+  screenShow(v);
+}, true);
+addEventListener("pagehide", () => screenWin?.close());
 // Der Knopf wird beim Abspielen zu „Anhalten“, ein zweiter Klick stoppt
 let playing = null;
 // Wie angehört wird: Quelle, Tempo, Schleife, danach weiter. Gilt, bis die Seite neu lädt
@@ -2183,53 +2200,170 @@ $("fs-stop").addEventListener("click", attempt(() => post("side_stop")));
 $("fi-stop").addEventListener("click", attempt(() => post("side_stop")));
 
 // ---------------------------------------------------------------- Kleine Werkzeuge: Jedes beschreibt sich im Programm selbst, hier entsteht daraus die Seite
-const TOOL_GROUPS = ["Film", "Ton", "Untertitel", "Spuren", "Bild", "Prüfen", "Datei"], base = p => p.split(/[\\/]/).pop();
+const TOOL_GROUPS = ["Mehrere auf einmal", "Film", "Ton", "Untertitel", "Spuren", "Bild", "Prüfen", "Datei"], base = p => p.split(/[\\/]/).pop();
+// Welcher Film ist das? Plakat, Titel und Links zur gewählten Datei. Nachgeschlagen wird nur, was unter „Einstellungen“ erlaubt ist
+async function filmBanner(box, path) {
+  box.hidden = true; box.replaceChildren(); box.dataset.path = path;
+  if (/\.(srt|ass|ssa|vtt|sup|idx)$/i.test(path)) return;
+  const where = { path, cover: 1 }, same = () => box.dataset.path === path, { card: c } = await get("film_card", where).catch(() => ({})); if (!same()) return;
+  const pic = await get("film_picture", where).catch(() => null); if (!same() || !c && !pic) return;
+  const facts = c ? [c.mins ? `${c.mins} Minuten` : "", c.genres?.join(", "), c.director?.length ? `Regie: ${c.director.join(", ")}` : ""].filter(Boolean) : [];
+  box.replaceChildren(pic ? h("img", { alt: "", src: URL.createObjectURL(pic) }) : "", h("div", {}, c ? h("strong", { "data-own": "" }, c.title + (c.year ? ` (${c.year})` : "")) : "", c && c.original && c.original !== c.title ? h("span", { className: "soft", "data-own": "" }, c.original) : "", ...facts.map(f => h("span", { className: "soft" }, f)), c?.plot ? h("p", { className: "soft plot", "data-own": "" }, c.plot) : "", filmLinks(linkBox(), where)));
+  box.hidden = false;
+}
+// Ein Feld bauen. vals[key] liefert seinen Wert, tracks füllt Spurlisten, sobald die Datei bekannt ist
+const toolSet = (name, ctl, soft) => h("div", { className: "set" }, h("div", {}, h("h3", {}, name), soft || null), h("div", {}, ctl));
+function toolField(f, t, vals, tracks, now, start, ask) {
+    const label = { "aria-label": f.name };
+    if (f.kind === "flag") { const b = h("input", { type: "checkbox", checked: !!f.value, ...label }); vals[f.key] = () => b.checked; return toolSet(f.name, h("label", { className: "switch only" }, b)); }
+    if (f.kind === "choice" || f.kind === "lang" || f.kind === "track") {
+      const s = h("select", label, ...f.kind === "choice" ? f.options.map(([v, n]) => h("option", { value: v }, n)) : f.kind === "lang" ? [h("option", { value: "" }, "Von selbst erkennen"), ...conf.langs.map(l => h("option", { value: l[0] }, l[1]))] : []), box = toolSet(f.name, s);
+      if (f.kind === "track") { box.hidden = true; tracks.push(() => { s.replaceChildren(...now().audio.map((a, i) => h("option", { value: i + 1 }, a.text || `Spur ${i + 1}`))); box.hidden = now().audio.length < 2; }); }
+      vals[f.key] = () => s.value; return box;
+    }
+    if (f.kind === "file" || f.kind === "subs") {
+      const name = h("p", { className: "soft" }, ""); let p = "";
+      const kind = t.id === "cover" ? "image" : f.kind === "subs" ? "subs" : t.id === "add" ? "any" : "file", drop = h("button", { type: "button", className: "quiet", hidden: true, onclick: () => { p = ""; name.textContent = ""; drop.hidden = true; } }, "Entfernen");
+      vals[f.key] = () => p; return toolSet(f.name, h("div", { className: "row" }, h("button", { type: "button", onclick: () => browse(kind, f.name, start() || conf.last_dir, async x => { p = x; name.replaceChildren(h("span", { "data-own": "" }, base(x))); drop.hidden = false; }) }, "Wählen"), drop), name);
+    }
+    if (f.kind === "lines") {
+      const a = h("textarea", { rows: 10, spellcheck: false, className: "wide", ...label }); vals[f.key] = () => a.value;
+      return h("div", { className: "toollines" }, h("div", { className: "row" }, ...f.fill.map(([k, n]) => h("button", { type: "button", className: "quiet", onclick: () => { ask(k, x => { a.value = x; }); } }, n))), a);
+    }
+    const i = h("input", { type: f.kind === "number" ? "number" : "text", value: f.value ?? "", placeholder: f.hint || "", spellcheck: false, step: "any", ...label }); vals[f.key] = () => i.value; vals[f.key].el = i; return toolSet(f.name, i);
+}
+// Zeitleiste zum Schneiden: Vorschaubild, Bilder quer durch den Film, darunter eine Minute rund um den gewählten Griff. what: span (Anfang und Ende), cuts (Teilstellen) oder clip (Beginn und Länge)
+const secsOf = t => { const m = String(t).trim().replace(",", ".").match(/^(?:(\d+):)?(?:(\d+):)?(\d+(?:\.\d+)?)$/); return m ? (m[2] !== undefined ? +m[1] * 3600 + +m[2] * 60 : m[1] !== undefined ? +m[1] * 60 : 0) + +m[3] : null; };
+const timeText = t => { const x = Math.max(0, Math.round(t * 10) / 10), s = x % 60; return `${Math.floor(x / 3600)}:${String(Math.floor(x / 60) % 60).padStart(2, "0")}:${s % 1 ? s.toFixed(1).padStart(4, "0") : String(Math.round(s)).padStart(2, "0")}`; };
+function scrubber(what, vals) {
+  const N = 14, M = 12, big = h("img", { alt: "" }), at = h("strong", { className: "num" }), lands = h("p", { className: "soft", role: "status" }), strip = h("div", { className: "scrub-pics" }), over = h("div", { className: "scrub-over" }), waveAll = h("canvas", { className: "scrub-wave", "aria-hidden": "true" }), waveFine = h("canvas", { className: "scrub-wave", "aria-hidden": "true" }), track = h("div", { className: "scrub" }, strip, waveAll, over), fine = h("div", { className: "scrub-pics" }), needle = h("i", { className: "scrub-needle" }), loupe = h("div", { className: "scrub", "data-fine": "" }, fine, waveFine, needle), video = h("video", { controls: true, hidden: true, playsInline: true }), acts = h("div", { className: "row" });
+  let path = "", dur = 0, marks = [], now = 0, gen = 0, wide = 0, lastSrc = "";
+  const pic = (img, t, big_) => get(big_ ? "frame_at" : "still", { path, t: Math.min(t, Math.max(0, dur - 0.5)).toFixed(2) }).then(b => { const u = URL.createObjectURL(b); img.onload = () => URL.revokeObjectURL(u); img.src = u; }, () => {});
+  // Tonkurve: am Ton sieht man oft am besten, wo Werbung aufhört
+  const wave = async (c, a, b) => { const w = c.width = Math.round((c.clientWidth || 600) * devicePixelRatio), H = c.height = Math.round(36 * devicePixelRatio), p0 = path; let v; try { ({ v } = await get("peaks", { path, a: a.toFixed(2), b: b.toFixed(2), n: Math.min(1200, Math.max(100, Math.round(w / 2))) })); } catch { return; } if (p0 !== path) return; const g = c.getContext("2d"); g.clearRect(0, 0, w, H); g.fillStyle = "#e8eaec"; v.forEach((y, i) => { const k = Math.max(1, y ** 4 * H); g.fillRect(i * w / v.length, (H - k) / 2, Math.max(1, w / v.length - devicePixelRatio * 0.5), k); }); };
+  const names = () => what === "span" ? ["Anfang", "Ende"] : what === "clip" ? ["Beginn", "Ende des Clips"] : marks.map((_, i) => `Schnitt ${i + 1}`);
+  const write = () => {
+    if (what === "span") { vals.start.el.value = marks[0] > 0.05 ? timeText(marks[0]) : ""; vals.end.el.value = marks[1] < dur - 0.3 ? timeText(marks[1]) : ""; }
+    else if (what === "clip") { vals.start.el.value = timeText(marks[0]); vals.secs.el.value = Math.max(1, Math.min(300, Math.round(marks[1] - marks[0]))); }
+    else vals.at.el.value = marks.map(timeText).join(", ");
+  };
+  const span = () => Math.min(60, dur || 60), win = () => Math.max(0, Math.min(dur - span(), wide - 30));          // am Rand des Films rückt die Minute hinein
+  const pct = t => `${(100 * t / dur).toFixed(3)}%`;
+  function draw() {
+    const nm = names();
+    over.replaceChildren(...what === "cuts" ? [] : [h("i", { className: "scrub-off", style: `left:0;width:${pct(marks[0])}` }), h("i", { className: "scrub-off", style: `left:${pct(marks[1])};right:0` })],
+      ...marks.map((t, i) => h("button", { type: "button", className: "scrub-mark" + (i === now ? " on" : ""), role: "slider", "aria-label": nm[i], "aria-valuemin": 0, "aria-valuemax": Math.round(dur), "aria-valuenow": Math.round(t), "aria-valuetext": timeText(t), style: `left:${pct(t)}`, "data-i": i })));
+    needle.style.left = `${Math.max(0, Math.min(100, ((marks[now] ?? wide) - win()) / span() * 100))}%`; at.textContent = marks.length ? `${nm[now]}: ${timeText(marks[now])}` : "Klick in die Leiste, um einen Schnitt zu setzen.";
+    acts.hidden = !marks.length; less.hidden = what !== "cuts";
+  }
+  // Bilder erst holen, wenn die Hand ruht: Jedes kostet einen Aufruf von ffmpeg
+  function settle() { const g = ++gen; setTimeout(async () => { if (g !== gen || !marks.length) return; const t = marks[now]; wide = t; pic(big, t, true); [...fine.children].forEach((im, k) => pic(im, win() + span() * (k + 0.5) / M)); wave(waveFine, win(), win() + span()); draw();
+    lands.textContent = ""; if (what === "cuts" || what === "span" && !now && t > 0.05) try { const r = await get("landing", { path, t: t.toFixed(3) }); if (g === gen && t - r.t > 0.15) lands.textContent = `Der Schnitt landet bei ${timeText(r.t)}, dem nächsten Bild davor, an dem es ohne Neukodieren geht.`; } catch { /* nur ein Hinweis */ } }, 220); }
+  function move(t) {
+    t = Math.max(0, Math.min(dur, t));
+    if (what !== "cuts") t = now ? Math.max(marks[0] + 1, t) : Math.min(marks[1] - 1, t);
+    if (what === "clip") { if (now) t = Math.min(t, marks[0] + 300); else { const n = marks[1] - marks[0]; marks[1] = Math.min(dur, t + n); } }
+    marks[now] = t; video.hidden = true; big.hidden = false; write(); draw(); settle();
+  }
+  const place = (e, box, from, len) => { const r = box.getBoundingClientRect(); return from + len * Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
+  const drag = (box, range) => box.addEventListener("pointerdown", e => {
+    if (!dur) return; e.preventDefault(); const [from, len] = range(), t = place(e, box, from, len), hit = e.target.closest(".scrub-mark");
+    if (hit) now = +hit.dataset.i; else if (box === track) { if (what === "cuts") { const k = marks.findIndex(x => Math.abs(x - t) < dur * 0.01); if (k >= 0) now = k; else { marks.push(t); marks.sort((a, b) => a - b); now = marks.indexOf(t); } } else now = Math.abs(t - marks[0]) <= Math.abs(t - marks[1]) ? 0 : 1; move(t); } else move(t);
+    draw(); box.setPointerCapture(e.pointerId); const go = x => move(place(x, box, from, len)); box.addEventListener("pointermove", go);
+    const end = () => { box.removeEventListener("pointermove", go); if (what === "cuts") { const t2 = marks[now]; marks.sort((a, b) => a - b); now = marks.indexOf(t2); write(); draw(); } settle(); }; box.addEventListener("pointerup", end, { once: true }); box.addEventListener("pointercancel", end, { once: true });
+  });
+  drag(track, () => [0, dur]); drag(loupe, () => [win(), span()]);
+  over.addEventListener("keydown", e => { const s = { ArrowLeft: -1, ArrowRight: 1 }[e.key], b = e.target.closest(".scrub-mark"); if (!s || !b) return; e.preventDefault(); now = +b.dataset.i; move(marks[now] + s * (e.shiftKey ? 10 : e.altKey ? 0.1 : 1)); over.querySelectorAll(".scrub-mark")[now]?.focus(); });
+  const step = (label, d) => h("button", { type: "button", onclick: () => move(marks[now] + d) }, label);
+  const less = h("button", { type: "button", className: "quiet", onclick: () => { marks.splice(now, 1); now = Math.max(0, now - 1); write(); draw(); settle(); } }, "Diesen Schnitt entfernen");
+  acts.append(step("−10 s", -10), step("−1 s", -1), step("−0,1 s", -0.1), step("+0,1 s", 0.1), step("+1 s", 1), step("+10 s", 10), h("button", { type: "button", onclick: attempt(async () => { const b = await get("track_clip", { path, track: 0, t: Math.max(0, marks[now] + (what !== "cuts" && now ? -7 : 3)).toFixed(2) }); URL.revokeObjectURL(lastSrc); video.src = lastSrc = URL.createObjectURL(b); video.hidden = false; big.hidden = true; await video.play(); }) }, "Hier abspielen"), less);
+  const el = h("div", { className: "scrubber", hidden: true }, h("div", { className: "scrub-view" }, big, video), at, track, h("p", { className: "soft" }, "Eine Minute rund um die gewählte Stelle:"), loupe, acts, lands);
+  for (const k of ["start", "end", "secs", "at"]) vals[k]?.el?.addEventListener("change", () => { read(); draw(); settle(); });
+  function read() {
+    const v = k => secsOf(vals[k]?.el?.value || "");
+    if (what === "span") marks = [v("start") ?? 0, v("end") ?? dur]; else if (what === "clip") { const a = v("start") ?? Math.min(dur / 3, dur - 1); marks = [a, Math.min(dur, a + (+vals.secs.el.value || 30))]; } else marks = vals.at.el.value.split(/[,;]+/).map(secsOf).filter(x => x !== null && x < dur).sort((a, b) => a - b);
+    marks = marks.map(t => Math.min(dur, t)); now = Math.min(now, Math.max(0, marks.length - 1));
+  }
+  return { el, load(p, d) {
+    path = p; dur = d; now = 0; el.hidden = false; read(); if (what === "clip") write();
+    strip.replaceChildren(...Array.from({ length: N }, () => h("img", { alt: "" }))); fine.replaceChildren(...Array.from({ length: M }, () => h("img", { alt: "" })));
+    wave(waveAll, 0, dur); (async () => { for (const [k, im] of [...strip.children].entries()) { if (path !== p) return; await pic(im, dur * (k + 0.5) / N); } })(); draw(); settle();
+  } };
+}
 function toolPlace(t) {
   const id = "ft-" + t.id, vals = {}; let info = null, path = "";
   const said = h("p", { className: "soft" }, t.folder ? "Noch kein Ordner gewählt." : "Noch nichts gewählt."), error = h("p", { className: "error", role: "alert" }), result = h("div", { role: "status" }), bar = h("progress", { max: 1, value: 0, "aria-label": "Fortschritt" }), text = h("p", {});
   const stop = h("button", { type: "button", onclick: attempt(() => post("side_stop")) }, "Abbrechen"), busy = h("div", { hidden: true }, text, bar, stop), go = h("button", { type: "button", className: "primary", id: id + "-go", disabled: true }, t.go), tracks = [];
-  const set = (name, ctl, soft) => h("div", { className: "set" }, h("div", {}, h("h3", {}, name), soft || null), h("div", {}, ctl));
   const run = async (ask, then) => { error.textContent = ""; text.textContent = "Startet …"; busy.hidden = false; go.disabled = true; try { then(await side("filetool", { tool: t.id, path, ...ask }, bar, text)); } catch (e) { error.textContent = e.message; } busy.hidden = true; go.disabled = !path; };
-  const field = f => {
-    const label = { "aria-label": f.name };
-    if (f.kind === "flag") { const b = h("input", { type: "checkbox", checked: !!f.value, ...label }); vals[f.key] = () => b.checked; return set(f.name, h("label", { className: "switch only" }, b)); }
-    if (f.kind === "choice" || f.kind === "lang" || f.kind === "track") {
-      const s = h("select", label, ...f.kind === "choice" ? f.options.map(([v, n]) => h("option", { value: v }, n)) : f.kind === "lang" ? [h("option", { value: "" }, "Von selbst erkennen"), ...conf.langs.map(l => h("option", { value: l[0] }, l[1]))] : []), box = set(f.name, s);
-      if (f.kind === "track") { box.hidden = true; tracks.push(() => { s.replaceChildren(...info.audio.map((a, i) => h("option", { value: i + 1 }, a.text || `Spur ${i + 1}`))); box.hidden = info.audio.length < 2; }); }
-      vals[f.key] = () => s.value; return box;
-    }
-    if (f.kind === "file") {
-      const name = h("p", { className: "soft" }, ""); let p = "";
-      const kind = t.id === "cover" ? "image" : t.id === "add" ? "any" : "file", drop = h("button", { type: "button", className: "quiet", hidden: true, onclick: () => { p = ""; name.textContent = ""; drop.hidden = true; } }, "Entfernen");
-      vals[f.key] = () => p; return set(f.name, h("div", { className: "row" }, h("button", { type: "button", onclick: () => browse(kind, f.name, path || conf.last_dir, async x => { p = x; name.replaceChildren(h("span", { "data-own": "" }, base(x))); drop.hidden = false; }) }, "Wählen"), drop), name);
-    }
-    if (f.kind === "lines") {
-      const a = h("textarea", { rows: 10, spellcheck: false, className: "wide", ...label }); vals[f.key] = () => a.value;
-      return h("div", { className: "toollines" }, h("div", { className: "row" }, ...f.fill.map(([k, n]) => h("button", { type: "button", className: "quiet", onclick: () => { if (!path) error.textContent = "Wähle zuerst die Datei."; else run({ fill: k }, r => { a.value = r.value; }); } }, n))), a);
-    }
-    const i = h("input", { type: f.kind === "number" ? "number" : "text", value: f.value ?? "", placeholder: f.hint || "", spellcheck: false, step: "any", ...label }); vals[f.key] = () => i.value; return set(f.name, i);
-  };
-  const pick = h("button", { type: "button", onclick: () => browse(t.folder ? "dir" : "file", t.folder ? "Ordner wählen" : "Datei wählen", path || conf.last_dir, async p => { if (!t.folder && tracks.length) { info = await get("inspect", { path: p }); for (const f of tracks) f(); } path = p; said.replaceChildren(h("span", { "data-own": "" }, base(p))); go.disabled = false; result.replaceChildren(); error.textContent = ""; }) }, t.folder ? "Ordner wählen" : "Datei wählen");
+  const film = h("div", { className: "toolfilm", hidden: true });
+  const fields = t.fields.map(f => toolField(f, t, vals, tracks, () => info, () => path, (k, then) => { if (!path) error.textContent = "Wähle zuerst die Datei."; else run({ fill: k }, r => then(r.value)); })), line = t.scrub ? scrubber(t.scrub, vals) : null;
+  const pick = h("button", { type: "button", onclick: () => browse(t.folder ? "dir" : t.subs ? "any" : "file", t.folder ? "Ordner wählen" : "Datei wählen", path || conf.last_dir, async p => { if (!t.folder && (tracks.length || t.scrub)) { info = await get("inspect", { path: p }); for (const f of tracks) f(); } path = p; if (line) line.load(p, info.duration); if (!t.folder) filmBanner(film, p); said.replaceChildren(h("span", { "data-own": "" }, base(p))); go.disabled = false; result.replaceChildren(); error.textContent = ""; }) }, t.folder ? "Ordner wählen" : "Datei wählen");
   go.addEventListener("click", () => { result.replaceChildren(); run(Object.fromEntries(Object.entries(vals).map(([k, f]) => [k, f()])), r => {
     const outs = r.outs || (r.out ? [r.out] : []);
     result.replaceChildren(h("p", {}, h("strong", {}, r.text)), r.lines?.length ? h("ul", { className: "notes" }, ...r.lines.map(l => h("li", {}, l))) : "", r.table ? h("table", { className: "versus" }, h("thead", {}, h("tr", {}, ...r.table.head.map(x => h("th", { "data-own": "" }, x)))), h("tbody", {}, ...r.table.rows.map(([n, a, b, same]) => h("tr", {}, h("th", {}, n), h("td", {}, a), h("td", { className: same ? "" : "best" }, b))))) : "",
       outs.length ? h("p", { className: "soft" }, "Gespeichert daneben: ", h("span", { "data-own": "" }, outs.map(base).join(", "))) : ""); drawRecent();
   }); });
-  return h("section", { className: "place", id, "data-group": t.group, "aria-labelledby": "h-" + id }, h("header", {}, h("h2", { id: "h-" + id }, t.name), h("p", { className: "soft" }, t.text)), set(t.folder ? "Ordner" : "Datei", pick, said), ...t.fields.map(field), h("div", { className: "row" }, go), error, busy, result);
+  return h("section", { className: "place", id, "data-group": t.group, "aria-labelledby": "h-" + id }, h("header", {}, h("h2", { id: "h-" + id }, t.name), h("p", { className: "soft" }, t.text)), toolSet(t.folder ? "Ordner" : t.subs ? "Untertitel-Datei oder Film" : "Datei", pick, said), film, line?.el || "", t.id === "cover" ? coverFinder(vals, () => path) : "", ...fields, h("div", { className: "row" }, go), error, busy, result);
 }
 async function drawTools() {
   const { tools } = await get("filetools"), box = $("p-fresh").parentElement;
   for (const t of tools) if (!$("ft-" + t.id)) { box.append(toolPlace(t)); SIDE_AT[t.name] = ["tools", `ft-${t.id}-go`]; }
   const rank = e => TOOL_GROUPS.indexOf(e.dataset.group); box.append(...[...box.children].sort((a, b) => rank(a) - rank(b)));
-  buildNav("tl-nav"); drawRecent();
+  buildNav("tl-nav"); drawRecent(); drawFlows();
 }
 async function drawRecent() {
   const { items } = await get("toolog");
   $("tl-recent").replaceChildren(...items.length ? items.map(e => h("li", { className: "row" }, h("span", {}, h("strong", {}, e.name), " ", h("span", { className: "soft" }, new Date(e.time * 1000).toLocaleString(ENGLISH ? "en-GB" : "de-CH", { dateStyle: "short", timeStyle: "short" })), h("small", {}, ...e.outs.map(o => h("span", { "data-own": "" }, o.name)))),
     e.outs.some(o => o.there) ? h("button", { type: "button", className: "quiet", onclick: attempt(async () => { if (!confirm("Das Geschriebene in den Papierkorb legen? Die Quelle bleibt.")) return; await post("toolundo", { id: e.id }); await drawRecent(); }) }, "In den Papierkorb") : h("small", {}, "Nicht mehr da oder seither geändert"))) : [h("li", {}, "Noch nichts geschrieben.")]);
 }
+// Film bei TMDB suchen: füllt Titel, Jahr und Kennung und zeigt die Plakate zur Auswahl
+function coverFinder(vals, start) {
+  const said = h("p", { className: "soft", role: "status" }, "Sucht nach dem Dateinamen, oder nach dem Titel, den du unten einträgst."), grid = h("div", { className: "coverpick" }); let poster = "", tmdb = "", mine = "";
+  vals.poster = () => poster; vals.tmdb = () => tmdb;
+  const b = h("button", { type: "button", onclick: async () => {
+    if (!start()) { said.textContent = "Wähle zuerst die Datei."; return; }
+    b.disabled = true; said.textContent = "Film wird gesucht …"; grid.replaceChildren(); poster = tmdb = "";
+    try {
+      const typed = vals.title.el.value.trim(), r = await get("cover_find", { path: start(), title: typed === mine ? "" : typed });
+      mine = vals.title.el.value = r.title; vals.year.el.value = r.year; vals.imdb.el.value = r.imdb; tmdb = r.tmdb;
+      said.replaceChildren(h("strong", { "data-own": "" }, `${r.title} (${r.year})`), r.original && r.original !== r.title ? h("span", { "data-own": "" }, `, ${r.original}`) : "", " ", h("span", {}, r.posters.length ? "Wähle ein Plakat. Daten und Bilder von TMDB." : "TMDB hat zu diesem Film kein Plakat."));
+      grid.replaceChildren(...r.posters.map((p, i) => {
+        const img = h("img", { alt: "", loading: "lazy" }), c = h("button", { type: "button", "aria-pressed": "false", "aria-label": `Plakat ${p.lang || "ohne Schrift"}`, onclick: () => { const on = poster !== p.path; poster = on ? p.path : ""; for (const x of grid.children) x.setAttribute("aria-pressed", x === c && on); } }, img, h("small", {}, p.lang ? p.lang.toUpperCase() : "ohne Schrift"));
+        new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); get("film_poster", { path: p.path }).then(n => { img.src = URL.createObjectURL(n); }, () => c.remove()); } }, { root: grid, rootMargin: "300px" }).observe(c);
+        if (!i) setTimeout(() => c.click()); return c; }));
+    } catch (e) { said.textContent = e.message; }
+    b.disabled = false; } }, "Film suchen");
+  return h("div", {}, toolSet("Von TMDB holen", b, said), grid);
+}
+// ---- Abläufe: Werkzeuge hintereinander, auch für jede neue Datei eines Ordners
+let flowSteps = [];
+$("fl-stop").addEventListener("click", attempt(() => post("side_stop")));
+async function flowRun(ask) {
+  $("fl-error").textContent = ""; $("fl-result").replaceChildren(); $("fl-text").textContent = "Startet …"; $("fl-busy").hidden = false;
+  try { await post("flow", { what: "run", ...ask }); const r = await follow($("fl-bar"), $("fl-text")); $("fl-result").replaceChildren(h("p", {}, h("strong", {}, r.text)), h("ul", { className: "notes" }, ...r.lines.map(l => h("li", {}, l)))); drawRecent(); } catch (e) { $("fl-error").textContent = e.message; }
+  $("fl-busy").hidden = true;
+}
+async function drawFlows(r) {
+  r ||= await get("flows"); flowSteps = r.steps; const named = id => flowSteps.find(x => x.id === id)?.name || id;
+  $("fl-list").replaceChildren(...r.flows.length ? r.flows.map(f => { const w = r.watched.filter(x => x.flow === f.id); return h("div", { className: "set" }, h("div", {}, h("h3", { "data-own": "" }, f.name), h("p", { className: "soft" }, ...f.steps.flatMap((s, i) => [i ? ", " : "", h("span", {}, named(s.tool))])),
+    ...w.map(x => h("p", { className: "soft" }, "Läuft von selbst für neue Dateien in ", h("span", { "data-own": "" }, x.folder), " ", h("button", { type: "button", className: "quiet", onclick: attempt(async () => drawFlows(await post("flow", { what: "unwatch", folder: x.folder }))) }, "Beenden")))),
+    h("div", { className: "flowacts" }, h("button", { type: "button", onclick: () => browse("file", "Datei wählen", conf.last_dir, async p => { flowRun({ id: f.id, files: [p] }); }) }, "Datei"), h("button", { type: "button", onclick: () => browse("dir", "Ordner wählen", conf.last_dir, async p => { flowRun({ id: f.id, folder: p }); }) }, "Ganzer Ordner"),
+      h("button", { type: "button", className: "quiet", onclick: () => browse("dir", "Welchen Ordner überwachen?", conf.last_dir, async p => { drawFlows(await post("flow", { what: "watch", folder: p, id: f.id })); }) }, "Ordner überwachen"), h("button", { type: "button", className: "quiet", onclick: () => flowEdit(f) }, "Ändern"),
+      h("button", { type: "button", className: "quiet", onclick: attempt(async () => { if (confirm("Diesen Ablauf löschen?")) drawFlows(await post("flow", { what: "drop", id: f.id })); }) }, "Löschen"))); }) : [h("p", { className: "soft" }, "Noch kein Ablauf. Ein Beispiel: Tonspur auffrischen, dann Spuren ordnen.")]);
+}
+function flowEdit(f) {
+  const box = $("fl-edit"), rows = [], list = h("ol", { className: "flowsteps" }), name = h("input", { type: "text", value: f?.name || "", placeholder: "Alte Aufnahmen", spellcheck: false }), more = h("select", { "aria-label": "Schritt hinzufügen" }, h("option", { value: "" }, "Schritt hinzufügen …"), ...flowSteps.map(s => h("option", { value: s.id }, s.name)));
+  const draw = () => list.replaceChildren(...rows.map((r, i) => h("li", {}, h("div", { className: "row" }, h("strong", {}, r.name), h("button", { type: "button", className: "quiet", disabled: !i, onclick: () => { rows.splice(i - 1, 0, rows.splice(i, 1)[0]); draw(); } }, "Nach oben"), h("button", { type: "button", className: "quiet", onclick: () => { rows.splice(i, 1); draw(); } }, "Entfernen")), r.body)));
+  const put = (id, q = {}) => { const s = flowSteps.find(x => x.id === id); if (!s) return; const vals = {}; rows.push({ id, name: s.name, vals, body: h("div", {}, ...s.fields.filter(x => x.kind !== "lines").map(x => toolField({ ...x, ...x.kind === "track" ? { kind: "number", value: 1 } : {}, ...x.key in q ? { value: q[x.key] } : {} }, { id }, vals, [], () => null, () => "", () => {}))) });
+    for (const x of s.fields) if (["choice", "lang"].includes(x.kind) && x.key in q) { const e = [...rows.at(-1).body.querySelectorAll("select")].find(c => c.getAttribute("aria-label") === x.name); if (e) e.value = q[x.key]; } draw(); };
+  more.addEventListener("change", () => { put(more.value); more.value = ""; });
+  for (const s of f?.steps || []) put(s.tool, s.q);
+  box.replaceChildren(h("label", { className: "wide" }, "Name ", name), list, h("div", { className: "row" }, more), h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: async () => { $("fl-error").textContent = ""; try { drawFlows(await post("flow", { what: "save", id: f?.id, name: name.value, steps: rows.map(r => ({ tool: r.id, q: Object.fromEntries(Object.entries(r.vals).map(([k, v]) => [k, v()])) })) })); box.hidden = true; } catch (e) { $("fl-error").textContent = e.message; } } }, "Speichern"), h("button", { type: "button", className: "quiet", onclick: () => { box.hidden = true; } }, "Verwerfen")));
+  box.hidden = false; name.focus();
+}
+$("fl-new").addEventListener("click", () => flowEdit());
 // Suche: findet auch, was man nicht so nennt wie das Werkzeug
-const TOOL_WORDS = { "p-fresh": "brummt pfeift knackt rauscht störgeräusch", "p-subs": "untertitel zu früh zu spät versatz srt", "p-forced": "forced übersetzen", "p-sort": "sprache entfernen löschen mkv stapel benennen atmos standard", tidy: "umbenennen name kürzel", "pr-file": "hängt stockt kaputt repariert", "p-recent": "rückgängig zurücknehmen papierkorb undo", "ft-chapters": "kapitelmarken", "ft-trim": "werbung trailer kürzen schneiden", "ft-split": "zerlegen cd1 cd2", "ft-join": "zusammenfügen cd1 cd2", "ft-snippet": "ausschnitt mp4 forum", "ft-sheet": "screenshots standbilder thumbnails", "ft-shift": "asynchron versatz zu früh zu spät delay lippen", "ft-convert": "dts truehd flac ac3 eac3 aac stumm fernseher", "ft-fit": "pal tempo zu lang zu kurz", "ft-louder": "lautstärke leise laut serie folgen normalisieren", "ft-extract": "demux speichern exportieren", "ft-add": "einfügen mux", "ft-cover": "poster bild kodi plex", "ft-aspect": "gestreckt gestaucht 16:9 4:3", "ft-crop": "schwarzer rand letterbox zuschneiden", "ft-fields": "interlaced deinterlace kammstreifen ruckelt pulldown", "ft-compare": "unterschied welche besser", "ft-device": "fernseher handy abspielen stumm geht nicht", "ft-sums": "sha256 kopie festplatte heil", "ft-rescue": "kratzer beschädigt lesefehler dvd retten" };
+const TOOL_WORDS = { "p-fresh": "brummt pfeift knackt rauscht störgeräusch", "p-subs": "untertitel zu früh zu spät versatz srt", "p-forced": "forced übersetzen", "p-sort": "sprache entfernen löschen mkv stapel benennen atmos standard", tidy: "umbenennen name kürzel", "pr-file": "hängt stockt kaputt repariert", "p-recent": "rückgängig zurücknehmen papierkorb undo", "ft-chapters": "kapitelmarken", "ft-trim": "werbung trailer kürzen schneiden", "ft-split": "zerlegen cd1 cd2", "ft-join": "zusammenfügen cd1 cd2", "ft-snippet": "ausschnitt mp4 forum", "ft-sheet": "screenshots standbilder thumbnails", "ft-shift": "asynchron versatz zu früh zu spät delay lippen", "ft-convert": "dts truehd flac ac3 eac3 aac stumm fernseher", "ft-fit": "pal tempo zu lang zu kurz", "ft-louder": "lautstärke leise laut serie folgen normalisieren", "ft-extract": "demux speichern exportieren", "ft-add": "einfügen mux", "ft-cover": "poster bild kodi plex", "ft-aspect": "gestreckt gestaucht 16:9 4:3", "ft-crop": "schwarzer rand letterbox zuschneiden", "ft-fields": "interlaced deinterlace kammstreifen ruckelt pulldown", "ft-compare": "unterschied welche besser", "ft-device": "fernseher handy abspielen stumm geht nicht", "ft-sums": "sha256 kopie festplatte heil", "p-flows": "stapel automatisch nacheinander ordner überwachen kette", "ft-hdr": "dolby vision zu dunkel blass farben sdr", "ft-comments": "audiokommentar hörfilm", "ft-subclean": "hörgeschädigte sdh werbung ocr fehler", "ft-subtwo": "sprachen lernen dual", "ft-subforced": "erzwungen fremdsprache", "ft-subconvert": "ocr pgs vobsub bild text ass srt", "ft-fonts": "schriftart ass anime", "ft-patch": "loch dropout tonausfall lücke", "ft-even": "mittendrin leiser lauter", "ft-channel": "links rechts mono knistert", "ft-clicks": "knacken knistern", "ft-deess": "zischt scharf höhen", "ft-template": "lüfter summen geräusch probe", "ft-echo": "hall doppelt", "ft-night": "leise abends nachbarn explosionen dialog verständlich", "ft-speed": "leiert pal ntsc tonhöhe gleichlauf", "ft-scan": "sammlung brummen pfeifen durchsuchen", "ft-rescue": "kratzer beschädigt lesefehler dvd retten" };
 $("tl-find").addEventListener("input", () => {
   const words = $("tl-find").value.toLowerCase().split(/\s+/).filter(Boolean); let first = null;
   for (const t of placesOf("tl-nav")) { const all = (t.querySelector("h2").textContent + " " + t.querySelector("header p").textContent + " " + (TOOL_WORDS[t.id] || "") + " " + tr(TOOL_WORDS[t.id] || "")).toLowerCase(), hit = words.every(w => all.includes(w)); placeButton.get(t).hidden = !hit; if (hit) first ||= t; }
@@ -2298,20 +2432,25 @@ let fresh = null;
 $("rf-stop").addEventListener("click", attempt(() => post("side_stop")));
 $("rf-file").addEventListener("click", () => browse("file", "Film oder Tondatei wählen", conf.last_dir, async p => {
   fresh = await get("inspect", { path: p }); $("rf-error").textContent = ""; $("rf-result").replaceChildren();
-  $("rf-name").textContent = fresh.path.split(/[\\/]/).pop(); $("rf-tracks").hidden = fresh.audio.length < 2; $("rf-go").disabled = !fresh.audio.length; $("rf-trial").hidden = !fresh.audio.length; $("rf-ears").hidden = true; $("rf-found").textContent = "";
+  $("rf-name").textContent = fresh.path.split(/[\\/]/).pop(); filmBanner($("rf-film"), fresh.path); $("rf-tracks").hidden = fresh.audio.length < 2; $("rf-go").disabled = !fresh.audio.length; $("rf-trial").hidden = !fresh.audio.length; $("rf-ears").hidden = $("rf-pics").hidden = true; $("rf-found").textContent = "";
+  freshRecall(fresh.path);
   $("rf-at").max = Math.max(1, Math.floor(fresh.duration - 12)); $("rf-at").value = Math.floor(fresh.duration / 3); $("rf-clock").textContent = clock(+$("rf-at").value);
   $("rf-track").replaceChildren(...fresh.audio.map((a, i) => h("option", { value: a.rel }, a.text || `Spur ${i + 1}`)));
 }));
+// Einstellungen je Ordner merken: Folgen derselben Serie liegen meist beisammen
+const freshKey = p => "fresh " + p.replace(/[\\/][^\\/]*$/, ""), FRESH = ["hum", "whistle", "clicks", "clip"];
+function freshRecall(p) { try { const o = JSON.parse(localStorage.getItem(freshKey(p)) || "null"); if (!o) return; for (const k of FRESH) $("rf-" + k).checked = o[k]; $("rf-noise").value = o.noise; $("rf-tones").value = o.tones || ""; } catch { /* nichts gemerkt */ } }
+function freshStore() { localStorage.setItem(freshKey(fresh.path), JSON.stringify({ ...Object.fromEntries(FRESH.map(k => [k, $("rf-" + k).checked])), noise: $("rf-noise").value, tones: $("rf-tones").value })); }
 const freshAsk = () => ({ path: fresh.path, track: +$("rf-track").value || 0, noise: $("rf-noise").value, tones: $("rf-tones").value, spans: $("rf-spans").value, ...Object.fromEntries(["hum", "whistle", "clicks", "clip"].map(k => [k, $("rf-" + k).checked])) });
 async function freshRun(ask, then) {
   $("rf-error").textContent = ""; $("rf-result").replaceChildren(); $("rf-text").textContent = "Startet …"; $("rf-go").disabled = $("rf-try").disabled = true; $("rf-busy").hidden = $("rf-stop").hidden = false;
   try { then(await side("refresh", ask, $("rf-bar"), $("rf-text"))); } catch (e) { $("rf-error").textContent = e.message; }
   $("rf-go").disabled = $("rf-try").disabled = false; $("rf-busy").hidden = $("rf-stop").hidden = true;
 }
-$("rf-go").addEventListener("click", () => freshRun(freshAsk(), r => $("rf-result").replaceChildren(freshEars(r, fresh.path))));
+$("rf-go").addEventListener("click", () => { freshStore(); freshRun(freshAsk(), r => { drawRecent(); $("rf-result").replaceChildren(freshEars(r, fresh.path), h("div", { className: "row" }, h("button", { type: "button", className: "quiet", onclick: attempt(async e => { const b = e.currentTarget; await navigator.clipboard.writeText([r.name, new Date().toLocaleDateString("de-CH"), "", "Tonspur aufgefrischt mit DubSplice:", ...r.told.map(x => "- " + x)].join("\n")); b.textContent = "Kopiert"; }) }, "Tonbericht kopieren"))); }); });
 $("rf-at").addEventListener("input", () => { $("rf-clock").textContent = clock(+$("rf-at").value); });
-$("rf-try").addEventListener("click", () => { $("rf-ears").hidden = true; $("rf-found").textContent = ""; freshRun({ ...freshAsk(), trial: true, t: +$("rf-at").value }, r => {
-  const s = r.told.join(", "); $("rf-found").textContent = `${s[0].toUpperCase()}${s.slice(1)}. ` + `„Was wurde entfernt?“ ist um ${r.louder} dB verstärkt. Hörst du darin Stimmen oder Musik, nimm eine schwächere Einstellung.`; $("rf-ears").hidden = false;
+$("rf-try").addEventListener("click", () => { $("rf-ears").hidden = $("rf-pics").hidden = true; $("rf-found").textContent = ""; freshRun({ ...freshAsk(), trial: true, t: +$("rf-at").value }, r => {
+  const s = r.told.join(", "); $("rf-found").textContent = `${s[0].toUpperCase()}${s.slice(1)}. ` + `„Was wurde entfernt?“ ist um ${r.louder} dB verstärkt. Hörst du darin Stimmen oder Musik, nimm eine schwächere Einstellung.`; $("rf-ears").hidden = false; $("rf-pics").hidden = false; for (const [id, w] of [["a", "vorher"], ["b", "nachher"]]) get("fresh_png", { which: w }).then(b => { $("rf-pic-" + id).src = URL.createObjectURL(b); }, () => { $("rf-pics").hidden = true; });
 }); });
 $("rf-ears").addEventListener("click", attempt(async e => { const w = e.target.closest("button")?.dataset.ear; if (w) await play(await get("fresh_wav", { which: w })); }));
 $("fi-go").addEventListener("click", () => browse("file", "Datei wählen", conf.last_dir, path => { checkFile(path); }));
@@ -2468,7 +2607,7 @@ function openMode(m) {
 for (const m of MODES) $("mode-" + m).addEventListener("click", () => openMode(m));
 // Wo eine Nebenarbeit angezeigt wird: Ein Klick oben führt dorthin, auch nach dem Neuladen der Seite
 const SIDE_AT = { "Grafikkarte testen": ["program", "gpubox"], "Neue Filme": ["collection", "sk-places"], "Titel lesen": ["adapt", "name-open"], "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "cudabox"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "sk-advice"], "Sammlung": ["compare", "co-go"], "Filme zuordnen": ["collection"],
-  "Namen vorschlagen": ["tools", "ti-go"], "Vergleich": ["compare", "vs-go"], "Dub Doctor": ["compare", "dr-go"], "Bewertung": ["compare", "rt-go"], "Datei prüfen": ["tools", "fi-go"], "Untertitel": ["tools", "su-go"], "Tonspur auffrischen": ["tools", "rf-go"], "Spuren ordnen": ["tools", "ts-go"], "Hörprobe": ["tools", "rf-go"] };
+  "Namen vorschlagen": ["tools", "ti-go"], "Vergleich": ["compare", "vs-go"], "Dub Doctor": ["compare", "dr-go"], "Bewertung": ["compare", "rt-go"], "Datei prüfen": ["tools", "fi-go"], "Untertitel": ["tools", "su-go"], "Tonspur auffrischen": ["tools", "rf-go"], "Spuren ordnen": ["tools", "ts-go"], "Ablauf": ["tools", "fl-new"], "Hörprobe": ["tools", "rf-go"] };
 let sideNow = null;
 $("live").addEventListener("click", () => {
   const [mode, id] = sideNow ? SIDE_AT[sideNow] || [] : ["jobs"];

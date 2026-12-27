@@ -30,7 +30,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filetools as FT, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -549,6 +549,36 @@ class Queue:
         """Fertige Filme einmal am Tag stichprobenartig prüfen, wenn nichts anderes läuft"""
         _change(spot=bool(q.get("on")))
 
+    def flow_start(self, i, files):
+        self._side_start("Ablauf", lambda P: FW.run_many(i, files, P))
+
+    def flow_due(self, now=None):
+        """Neue Dateien in überwachten Ordnern durch ihren Ablauf schicken, wenn sonst nichts läuft"""
+        if self.busy() or self.side and self.side["running"] or not FW.watched():
+            return False
+        todo = FW.due()
+        if not todo:
+            return False
+        i = todo[0][0]
+
+        def run(P):
+            r = {}
+            for k in dict.fromkeys(x for x, _ in todo):
+                r = FW.run_many(k, [p for x, p in todo if x == k], P)
+                for t in r["lines"]:
+                    self.say("Überwachter Ordner: " + t.strip())
+            return dict(text=r["text"], out=None)
+        self._side_start("Ablauf", run)
+        return bool(i)
+
+    def flow_watch(self, every=60):
+        while not self.closing:
+            time.sleep(every)
+            try:
+                self.flow_due()
+            except (Problem, ValueError, OSError) as e:
+                ff.dbg(f"[Ablauf] {e}")
+
     def newcomers_due(self, now=None):
         """Neue Filme der Sammlung anhören, wenn eingeschaltet und sonst nichts läuft"""
         from . import newcomers as NC
@@ -989,7 +1019,8 @@ class Queue:
         def run(P):
             try:
                 r = RSH.build(f["path"], rel, want, level, say=P, tones=tones, spans=spans)
-                return dict(text=RSH.text(r), out=r["out"], was=r["was"], dur=f["duration"])
+                FT.remember("Tonspur auffrischen", f["path"], [r["out"]])
+                return dict(text=RSH.text(r), out=r["out"], was=r["was"], dur=f["duration"], name=os.path.basename(f["path"]), told=r["told"])
             except ValueError as x:
                 raise D.DvdError(str(x)) from None
         self._side_start("Tonspur auffrischen", run)
@@ -1001,6 +1032,14 @@ class Queue:
             raise Problem("Diese Hörprobe gibt es nicht mehr. Rechne sie noch einmal.")
         with open(p, "rb") as f:
             return f.read()
+
+    def fresh_png(self, q):
+        """Die Hörprobe als Bild: Zeit nach rechts, Tonhöhe nach oben. Brummen und Pfeifen stehen darin als waagrechte Linien"""
+        d, n = (getattr(self, "fresh", None) or {}).get("dir"), q.get("which")
+        p = os.path.join(d, n + ".wav") if d and n in ("vorher", "nachher", "entfernt") else ""
+        if not p or not os.path.isfile(p):
+            raise Problem("Diese Hörprobe gibt es nicht mehr. Rechne sie noch einmal.")
+        return SX.png(p, 0, 0.0, 12.0, 700, 180)
 
     def film_subs_start(self, q):
         """Untertitel für Stellen im Original, zu irgendeinem fertigen Film mit beiden Tonspuren"""
@@ -3299,6 +3338,42 @@ def _open(srv, q):
     open_path(j["_output"], reveal=what == "folder")
 
 
+def _flow(srv, q):
+    """Abläufe: what = save, drop, run (files oder folder), watch, unwatch"""
+    what = q.get("what")
+    try:
+        if what == "save":
+            FW.save(q)
+        elif what == "drop":
+            FW.drop(str(q.get("id")))
+        elif what == "watch":
+            FW.watch(q.get("folder"), str(q.get("id")))
+        elif what == "unwatch":
+            FW.unwatch(str(q.get("folder")))
+        elif what == "run":
+            files = [os.path.abspath(p) for p in q.get("files") or []] or TSO.find(q.get("folder"))
+            if not files:
+                raise Problem("Hier liegen keine Filme.")
+            srv.queue.flow_start(str(q.get("id")), files)
+        return _flows()
+    except ValueError as e:
+        raise Problem(str(e)) from None
+
+
+def _flows():
+    return dict(flows=FW.listed(), steps=FW.steps(), watched=[dict(folder=w["folder"], flow=w["flow"]) for w in FW.watched()])
+
+
+def _cover_find(q):
+    """Film und Plakate zu einer Datei. Gefragt wird TMDB nur, weil der Nutzer auf „Film suchen“ geklickt hat; hinaus geht nur der Titel"""
+    try:
+        return FT.cover_find(inspect(q.get("path"), sound=False)["path"], str(q.get("title") or "").strip(), _keys().get("tmdb", ""))
+    except ValueError as e:
+        raise Problem(str(e)) from None
+    except (OSError, KeyError):
+        raise Problem("TMDB ist gerade nicht erreichbar.") from None
+
+
 def _toolundo(q):
     try:
         return dict(n=FT.undo(str(q.get("id"))))
@@ -3592,7 +3667,13 @@ def _film_poster(q, choose=False):
 
 def _film_pages(q):
     key, poster, auto = _film_ask()
-    return PO.pages(_film_entry(q), key, poster or auto, auto, _own_links())
+    e = _film_entry(q)
+    out = PO.pages(e, key, poster or auto, auto, _own_links())
+    if "imdb" not in out:                       # über den Titel bei TMDB gefunden: dort steht auch die IMDb-Nummer
+        c = FC.of(e, key, poster or auto, auto)
+        if c and c.get("imdb"):
+            out["imdb"] = f"https://www.imdb.com/title/{c['imdb']}/"
+    return out
 
 
 def _own_links():
@@ -4016,7 +4097,13 @@ ROUTES = {
     ("GET", "filetools"): lambda s, q: dict(tools=FT.spec()),
     ("POST", "filetool"): lambda s, q: s.queue.filetool_start(q),
     ("GET", "toolog"): lambda s, q: dict(items=FT.recent()),
+    ("GET", "cover_find"): lambda s, q: _cover_find(q),
+    ("GET", "peaks"): lambda s, q: dict(v=FT.peaks(inspect(q.get("path"), sound=False)["path"], _number(q.get("a") or 0, 0, 1e6), _number(q.get("b") or 0, 0, 1e6), int(_number(q.get("n") or 600, 10, 2000)))),
+    ("GET", "landing"): lambda s, q: dict(t=FT.landing(inspect(q.get("path"), sound=False)["path"], _number(q.get("t") or 0, 0, 1e6))),
+    ("GET", "flows"): lambda s, q: _flows(),
+    ("POST", "flow"): lambda s, q: _flow(s, q),
     ("POST", "toolundo"): lambda s, q: _toolundo(q),
+    ("GET", "fresh_png"): lambda s, q: (s.queue.fresh_png(q), "image/png"),
     ("GET", "fresh_wav"): lambda s, q: (s.queue.fresh_wav(q), "audio/wav"),
     ("POST", "recut"): lambda s, q: s.queue.recut_start(q),
     ("GET", "history_times"): lambda s, q: _times(q),
@@ -4284,6 +4371,7 @@ def main(argv=()):
     if "--idle-end" in argv:
         threading.Thread(target=srv.end_when_forgotten, daemon=True).start()
     threading.Thread(target=srv.queue.spot_watch, daemon=True).start()
+    threading.Thread(target=srv.queue.flow_watch, daemon=True).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

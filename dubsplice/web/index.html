@@ -454,6 +454,7 @@
     <div class="topicbody">
     <section class="place" id="p-fresh" data-group="Ton" aria-labelledby="h-p-fresh"><header><h2 id="h-p-fresh">Tonspur auffrischen</h2><p class="soft">Brummt, pfeift oder knackt es im Film? DubSplice behebt das auch ohne Anpassen. Du bekommst eine Kopie, in der die verbesserte Spur vorn steht und die bisherige dahinter. Das Bild wird nur kopiert.</p></header>
       <div class="set"><div><h3>Film oder Tondatei</h3><p class="soft" id="rf-name">Noch nichts gewählt.</p></div><div><button type="button" id="rf-file">Datei wählen</button></div></div>
+      <div class="toolfilm" id="rf-film" hidden></div>
       <div class="set" id="rf-tracks" hidden><div><h3>Tonspur</h3></div><div><select id="rf-track" aria-label="Tonspur"></select></div></div>
       <div class="set"><div><h3>Netzbrummen</h3><p class="soft">Der tiefe Dauerton alter Bänder und schlechter Kabel. Nur, wenn es messbar ist.</p></div><div><label class="switch only"><input type="checkbox" id="rf-hum" checked aria-label="Netzbrummen"></label></div></div>
       <div class="set"><div><h3>Pfeifton</h3><p class="soft">Ein hoher Ton, der den ganzen Film über zu hören ist, oft von alter Fernsehtechnik.</p></div><div><label class="switch only"><input type="checkbox" id="rf-whistle" checked aria-label="Pfeifton"></label></div></div>
@@ -465,6 +466,7 @@
         <label class="wide">Nur diese Abschnitte, leer für den ganzen Film <input type="text" id="rf-spans" placeholder="0:10:00-0:12:30" spellcheck="false"></label>
       </details>
       <div class="set" id="rf-trial" hidden><div><h3>Vorher hineinhören</h3><p class="soft"><label>Stelle im Film <input type="range" id="rf-at" min="0" max="1" step="1"></label> <span class="num" id="rf-clock"></span></p><p id="rf-found" class="soft" role="status"></p>
+        <div class="freshpics" id="rf-pics" hidden><figure><img alt="Bild des Tons vorher" id="rf-pic-a"><figcaption>Vorher</figcaption></figure><figure><img alt="Bild des Tons nachher" id="rf-pic-b"><figcaption>Nachher. Brummen und Pfeifen sind waagrechte Linien.</figcaption></figure></div>
         <div class="row" id="rf-ears" hidden><button type="button" data-ear="vorher">Vorher</button><button type="button" data-ear="nachher">Nachher</button><button type="button" data-ear="entfernt">Was wurde entfernt?</button></div></div><div><button type="button" id="rf-try">Hörprobe rechnen</button></div></div>
       <div class="row"><button type="button" class="primary" id="rf-go" disabled>Auffrischen</button></div>
       <p id="rf-error" class="error" role="alert"></p>
@@ -486,7 +488,7 @@
       <p id="fs-result" role="status"></p>
       <div id="fs-list"></div>
     </section>
-    <section class="place" id="p-sort" data-group="Spuren" aria-labelledby="h-p-sort"><header><h2 id="h-p-sort">Spuren ordnen</h2><p class="soft">Für viele Filme auf einmal: Sprachen weglassen, Spuren einheitlich benennen und deine Sprache nach vorn stellen. Zuerst siehst du für jede Datei, was sich ändert. Bild und Ton werden nur kopiert.</p></header>
+    <section class="place" id="p-sort" data-group="Mehrere auf einmal" aria-labelledby="h-p-sort"><header><h2 id="h-p-sort">Spuren ordnen</h2><p class="soft">Für viele Filme auf einmal: Sprachen weglassen, Spuren einheitlich benennen und deine Sprache nach vorn stellen. Zuerst siehst du für jede Datei, was sich ändert. Bild und Ton werden nur kopiert.</p></header>
       <label class="wide">Ordner samt Unterordnern <span class="with-button"><input type="text" id="ts-folder" spellcheck="false"><button type="button" data-pick="ts-folder">Wählen</button></span></label>
       <div class="set"><div><h3>Deine Sprache</h3><p class="soft">Kommt nach vorn und läuft beim Öffnen. Passende Forced-Untertitel gehen von selbst an.</p></div><div><select id="ts-first" aria-label="Deine Sprache"><option value="">Reihenfolge lassen</option></select></div></div>
       <div class="set"><div><h3>Tonspuren behalten</h3><p class="soft">Nichts angekreuzt heißt alle. Passt keine Spur, bleiben alle: Ohne Ton bleibt nie eine Datei.</p></div><div><div class="row chips" id="ts-audio"></div></div></div>
@@ -522,6 +524,14 @@
       <p id="fi-error" class="error" role="alert"></p>
       <div id="fi-busy" role="status" hidden><p id="fi-text"></p><progress id="fi-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="fi-stop" hidden>Abbrechen</button></div>
       <div id="fi-result" class="lines" role="status"></div>
+    </section>
+    <section class="place" id="p-flows" data-group="Mehrere auf einmal" aria-labelledby="h-p-flows"><header><h2 id="h-p-flows">Abläufe</h2><p class="soft">Mehrere Werkzeuge hintereinander mit einem Klick, für eine Datei oder einen ganzen Ordner. Übrig bleibt nur das Ergebnis neben der Quelle.</p></header>
+      <div id="fl-list"></div>
+      <div class="row"><button type="button" class="primary" id="fl-new">Neuer Ablauf</button></div>
+      <div id="fl-edit" hidden></div>
+      <p id="fl-error" class="error" role="alert"></p>
+      <div id="fl-busy" role="status" hidden><p id="fl-text"></p><progress id="fl-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="fl-stop">Abbrechen</button></div>
+      <div id="fl-result" role="status"></div>
     </section>
     <section class="place" id="p-recent" data-group="Datei" aria-labelledby="h-p-recent"><header><h2 id="h-p-recent">Zuletzt geschrieben</h2><p class="soft">Alles, was die Werkzeuge neu geschrieben haben. Deine Quellen sind unverändert. Was du nicht brauchst, kommt mit einem Klick in den Papierkorb.</p></header>
       <ul id="tl-recent" class="lines"></ul>
