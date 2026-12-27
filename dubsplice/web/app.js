@@ -1817,7 +1817,7 @@ function drawDoctor(r) {
         /mitsamt Stimmen/.test(d.title) ? h("div", { className: "row" }, h("button", { type: "button", onclick: () => browse("file", "Quelle der Synchronfassung wählen", conf.last_dir, p => { drSource = p; doctor(r.path); }) }, "Lief das schon in der Quelle so?")) : null,
         d.cause ? h("p", {}, "Ursache: " + d.cause) : null, d.advice ? h("p", {}, "Was tun: " + d.advice) : null, issueBox(d, {}, count))])) : h("p", {}, "Nichts gefunden, der Film ist in Ordnung.")),
     ...r.notes.map(t => h("p", { className: "soft" }, t)),
-    h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(() => post("doctor_report")) }, "Bericht speichern und öffnen"),
+    h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(() => post("doctor_report", { english: ENGLISH })) }, "Bericht speichern und öffnen"),
       h("button", { type: "button", onclick: attempt(async e => { const b = e.currentTarget, t = (await get("doctor_english")).text; try { await navigator.clipboard.writeText(t); b.textContent = "Kopiert"; } catch { prompt("Englischer Bericht zum Kopieren:", t); } }) }, "Auf Englisch kopieren"),
       h("button", { type: "button", onclick: attempt(async e => { const b = e.currentTarget, out = h("p", { className: "soft", role: "status" }, "Paketlisten werden gelesen …"); b.disabled = true; b.closest(".row").after(out);
         try { const x = await get("packets"); out.replaceWith(h("div", {}, ratePlot(x), h("ul", { className: "notes" }, ...x.lines.map(t => h("li", {}, t))))); } catch (y) { out.textContent = y.message; } }) }, "Datei von innen"),
@@ -1895,7 +1895,7 @@ function drawVersus(r) {
     r.rows.length ? h("div", { className: "vsides" }, side("A", r.names[0], A), side("B", r.names[1], B)) : null, h("p", { className: "soft" }, r.summary),
     r.rows.length ? h("figure", { className: "vline" }, h("figcaption", {}, "Dunkel: Hier ist diese Fassung besser. Hell in beiden Bahnen: verschieden, aber nicht eindeutig."), lane("A"), lane("B"), ticks) : null,
     r.rows.length ? h("table", { className: "vs" }, h("thead", {}, h("tr", {}, ...["Stelle", "Unterschied", "Besser"].map(t => h("th", {}, t)))), body) : null, all,
-    h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(() => post("compare_open")) }, "Bericht mit Hörproben öffnen"))));
+    h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(() => post("compare_open", { english: ENGLISH })) }, "Bericht mit Hörproben öffnen"))));
 }
 $("vs-stop").addEventListener("click", attempt(() => post("side_stop")));
 $("vs-go").addEventListener("click", () => versusRun(() => side("compare", { a: vs.a.path, b: vs.b.path }, $("vs-bar"), $("vs-text"))));
@@ -1943,6 +1943,7 @@ async function sideResume() {
 }
 $("resume").addEventListener("click", attempt(async () => { await post("resume"); await poll(); }));
 
+$("past-page").addEventListener("click", attempt(async () => { await post("overview", { english: ENGLISH }); }));
 $("past-q").addEventListener("input", () => filterPast());
 $("past-by").addEventListener("change", attempt(() => drawPast()));
 $("past-adopt").addEventListener("click", () => browse("dir", "Ordner mit fertigen Filmen wählen", conf.last_dir, async p => {

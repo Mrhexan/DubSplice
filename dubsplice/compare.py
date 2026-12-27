@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from . import control as CT, dubs as DU, ff, track as TK, translate as TR
+from . import control as CT, dubs as DU, ff, pagestyle as PS, track as TK, translate as TR
 from .ff import fmt_time
 
 SR = TK.SR
@@ -251,10 +251,10 @@ def _blind(spots):
     pairs = [[s["wavA"], s["wavB"], fmt_time(s["a"], ms=False)] for s in spots if s.get("wavA") and s.get("wavB")]
     if len(pairs) < 2:
         return ""
-    return """<details><summary>Blind vergleichen: Hörst du den Unterschied wirklich?</summary>
-<p>X ist zufällig A oder B. Höre alle drei und entscheide. Ab etwa acht Runden wird das Ergebnis aussagekräftig.</p>
-<p id="bt"></p><p><button onclick="bp('A')">A</button> <button onclick="bp('B')">B</button> <button onclick="bp('X')"><b>X</b></button>
-&nbsp; X ist <button onclick="bg('A')">A</button> <button onclick="bg('B')">B</button></p><p id="br" role="status"></p></details>
+    return """<section id="blind"><h2>Blind vergleichen</h2>
+<p class="soft">Hörst du den Unterschied wirklich? X ist zufällig A oder B. Höre alle drei und entscheide. Ab etwa acht Runden wird das Ergebnis aussagekräftig.</p>
+<p id="bt" class="num"></p><div class="pick"><button onclick="bp('A')">A hören</button><button onclick="bp('B')">B hören</button><button onclick="bp('X')"><b>X hören</b></button></div>
+<div class="pick"><button onclick="bg('A')">X ist A</button><button onclick="bg('B')">X ist B</button></div><p id="br" role="status"></p></section>
 <script>const P=%s;let k=0,x="A",good=0,all=0,au=null;
 const bn=()=>{k=Math.floor(Math.random()*P.length);x=Math.random()<.5?"A":"B";document.getElementById("bt").textContent="Stelle bei "+P[k][2]};
 const bp=w=>{if(au)au.pause();const q=w==="X"?x:w;au=new Audio(P[k][q==="A"?0:1]);au.play()};
@@ -264,24 +264,14 @@ document.getElementById("br").textContent=(ok?"Richtig, ":"Falsch, ")+"X war "+x
 
 
 def _write(path, names, say, spots, dur):
-    row = []
-    for s in spots:
-        clip = lambda k: f'<audio controls preload="none" src="{html.escape(s["wav" + k])}"></audio>' if s.get("wav" + k) else ""
-        row.append(f"<tr class='{'x' + s['better']}'><td>{fmt_time(s['a'], ms=False)}</td><td>{fmt_time(s['b'], ms=False)}</td>"
-                   f"<td>{html.escape(s['why'])}</td><td><b>{s['better'] or '–'}</b></td><td>{clip('A')}</td><td>{clip('B')}</td></tr>")
-    bars = "".join(f"<rect x='{s['a'] / dur * 1000:.2f}' width='{max(2, (s['b'] - s['a']) / dur * 1000):.2f}' height='30' "
-                   f"class='x{s['better']}'><title>{fmt_time(s['a'], ms=False)}: {html.escape(s['why'])}</title></rect>" for s in spots)
-    table = (f"<table><tr><th>von</th><th>bis</th><th>Unterschied</th><th>besser</th><th>A anhören</th><th>B anhören</th></tr>"
-             f"{''.join(row)}</table>") if row else ""
-    doc = f"""<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Vergleich</title><style>
-body{{font-family:Segoe UI,Avenir Next,Arial,sans-serif;margin:2em;max-width:1300px;color:#222}}
-table{{border-collapse:collapse;width:100%;font-size:.9em}} td,th{{border:1px solid #ccc;padding:4px 8px;text-align:left}}
-th{{background:#f0f0f0}} audio{{height:28px;width:240px}} svg{{width:100%;height:30px;background:#eee}}
-rect{{fill:#999}} rect.xA{{fill:#c2185b}} rect.xB{{fill:#1565c0}} .A{{color:#c2185b}} .B{{color:#1565c0}}
-</style></head><body><h1>Zwei Fassungen im Vergleich</h1>
-<p><b class="A">A</b> {html.escape(names[0])}<br><b class="B">B</b> {html.escape(names[1])}</p><p><b>{html.escape(say)}</b></p>
-<svg viewBox="0 0 1000 30" preserveAspectRatio="none">{bars}</svg>
-<p>Farbig: Stellen mit Unterschied. <span class="A">Hier ist A besser</span>, <span class="B">hier B</span>, grau: nicht eindeutig.</p>
-{_blind(spots)}{table}</body></html>"""
+    e, T = html.escape, lambda t: fmt_time(t, ms=False)
+    clip = lambda s, k: PS.play(s["wav" + k], T(s["a"])) if s.get("wav" + k) else ""
+    rows = "".join(f"<tr><td class='n'>{T(s['a'])}–{T(s['b'])}</td><td>{e(s['why'])}</td><td>{f'<span class="tag {s["better"]}">{s["better"]}</span>' if s['better'] else '–'}</td><td>{clip(s, 'A')}</td><td>{clip(s, 'B')}</td></tr>" for s in spots)
+    lane = lambda k: "".join(f"<rect class='{'best' if s['better'] == k else 'odd'}' x='{s['a'] / dur * 1000:.2f}' y='0' width='{max(2, (s['b'] - s['a']) / dur * 1000):.2f}' height='30'><title>{T(s['a'])}: {e(s['why'])}</title></rect>" for s in spots)
+    step = next((x for x in (60, 300, 600, 900, 1200, 1800, 3600) if dur / x <= 12), 7200)
+    ticks = "".join(f"<span style='left:{t / dur * 100:.2f}%'>{T(t)}</span>" for t in range(0, int(dur), step) if t < 0.95 * dur)
+    lanes = "".join(f"<p class='who'><b>{k}</b> <span data-own>{e(n)}</span></p><svg viewBox='0 0 1000 30' preserveAspectRatio='none' role='img' aria-label='Fassung {k}'><rect class='all' x='0' y='0' width='1000' height='30'/>{lane(k)}</svg>" for k, n in zip("AB", names))
+    body = (f"<header class='top'><div><h1>Zwei Fassungen im Vergleich</h1><p class='lead'>{e(say)}</p></div></header><section class='lanes' style='margin-top:1.5rem'>{lanes}<div class='ticks' aria-hidden='true'>{ticks}</div>"
+            f"<p class='key'><span style='--c:var(--sig)'>Hier ist diese Fassung besser</span><span style='--c:var(--mid)'>Verschieden</span></p></section>" + (f"<section><h2>Unterschiede</h2>{PS.table(('Zeit', 'Unterschied', 'Besser', 'A anhören', 'B anhören'), rows)}</section>" if rows else "") + _blind(spots))
     with open(path, "w", encoding="utf-8") as f:
-        f.write(ff.anon(doc))
+        f.write(ff.anon(PS.page("Zwei Fassungen im Vergleich", body, css=".lanes svg{display:block;width:100%;height:2.4rem;margin:.3rem 0 .9rem}.all{fill:var(--track)}.odd{fill:var(--mid)}.best{fill:var(--sig)}.who{overflow-wrap:anywhere}")))

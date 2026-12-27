@@ -242,7 +242,28 @@ def findings(job, res, segs, warns, rn, an):
     for w in warns:
         if not any(u in w for u in used):
             add(LISTEN if "bitte" in w.lower() else INFO, w, "", "")
-    return sorted(out, key=lambda x: -x["level"])
+    return merge(sorted(out, key=lambda x: -x["level"]))
+
+
+def merge(items):
+    """Befunde wie „Bereich ab 0:12:30: …“, die sich nur in der Zeit unterscheiden, werden einer mit allen Stellen. Der erste gibt den Platz vor."""
+    out, seen = [], {}
+    for x in items:
+        m = re.match(r"Bereich ab ((?:\d+:)?\d+:\d+(?:[.,]\d+)?): (.+)", x["title"], re.S)
+        if not m:
+            out.append(x)
+            continue
+        t = sum(float(p.replace(",", ".")) * 60 ** k for k, p in enumerate(reversed(m[1].split(":"))))
+        k = (x["level"], m[2])
+        if k in seen:
+            seen[k]["places"].append([t, t + 1.0])
+        else:
+            seen[k] = dict(x, places=[[t, t + 1.0]], rest=m[2])
+            out.append(seen[k])
+    for x in out:
+        if (rest := x.pop("rest", None)) and len(x["places"]) > 1:
+            x["title"], x["places"] = f"An {len(x['places'])} Stellen: {rest}", sorted(x["places"])
+    return out
 
 
 def summary(items, weak=False):

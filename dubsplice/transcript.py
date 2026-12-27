@@ -8,7 +8,7 @@ import re
 
 import numpy as np
 
-from . import cache as CA, control as CT, ff, meaning as MN, speech as SP, translate as TR
+from . import cache as CA, control as CT, ff, meaning as MN, speech as SP, translate as TR, pagestyle as PS, titles as TT
 from .ff import fmt_time
 
 SR = 8000
@@ -118,11 +118,11 @@ def report(path, out=None, model="small", log=lambda m: None, progress=None):
         note = f"<p>Die Untertitel ({e(nb)}) stimmen zu {subs[0] * 100:.0f} % mit dem gesprochenen Text überein" + (". Das ist eine eigene Übersetzung, nicht der Dialog.</p>" if subs[0] < 0.45 else ".</p>")
     out = out or os.path.splitext(path)[0] + "_Mitschrift.html"
     with open(out, "w", encoding="utf-8") as f:
-        f.write(f"<!DOCTYPE html><html lang='de'><meta charset='utf-8'><title>Mitschrift: {e(os.path.basename(path))}</title><style>body{{font-family:Segoe UI,Avenir Next,Arial,sans-serif;margin:2em;"
-                f"max-width:75em;color:#222;line-height:1.45}}td{{vertical-align:top;padding:.35em 1em .35em 0;border-top:1px solid #ddd;width:48%}}td:first-child{{width:4%;color:#777;white-space:nowrap}}"
-                f"input{{font:inherit;padding:.4em;width:20em}}</style><h1>{e(os.path.basename(path))}</h1><p>Von der Spracherkennung mitgeschrieben, mit Hörfehlern. Suchen mit Strg+F (Mac: Cmd+F).</p>{note}"
-                f"<table><tr><th></th><th align=left>{e(na)}</th><th align=left>{e(nb)}</th></tr>"
-                + "".join(f"<tr><td>{fmt_time(t, ms=False)}</td><td>{e(a)}</td><td>{e(b)}</td></tr>" for t, a, b in rows) + "</table></html>")
+        title, year = TT.label(os.path.basename(path))
+        lines = "".join(f"<tr><td class='n'>{fmt_time(t, ms=False)}</td><td>{e(a)}</td><td>{e(b)}</td></tr>" for t, a, b in rows)
+        f.write(PS.page("Mitschrift: " + title, PS.head(title, "Von der Spracherkennung mitgeschrieben, mit Hörfehlern.", year) + f"<section style='margin-top:1.5rem'>{note}<p class='seek'><label>Suchen <input type='search' id='seek'></label> <span id='hits' class='soft' role='status'></span></p><div id='said' data-own>{PS.table(('', e(na), e(nb)), lines)}</div></section>",
+                        "const Q=document.querySelector('#seek'),R=[...document.querySelectorAll('#said tr')].slice(1);Q.oninput=()=>{const w=Q.value.toLowerCase().trim();let n=0;R.forEach(r=>{r.hidden=!!w&&!r.textContent.toLowerCase().includes(w);n+=!r.hidden});document.querySelector('#hits').textContent=w?String(n):''};",
+                        "#said td:nth-child(n+2){width:48%}.seek{margin-bottom:1rem}.seek input{font:inherit;color:inherit;background:var(--page);border:1px solid var(--line);border-radius:4px;padding:.4rem .7rem;width:min(22rem,70vw)}"))
     P(1.0, "Fertig")
     return dict(report=out, rows=len(rows), subs=subs)
 

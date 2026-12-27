@@ -64,6 +64,7 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `GET peek` | Zehn Sekunden aus einer Datei (`path`, `track`, `t`) |
 | `GET setup`, `POST setup` | Einrichtung lesen und ändern: `lang` (gewünschte Sprache), `out` (fester Zielordner, leer löscht ihn), `auto`, `poster`, `imdb` (Filmdaten), `seen`. Nur Angegebenes ändert sich, geladen wird dabei nichts |
 | `GET history_times` | Zuordnung eines fertigen Films (`id`) ohne Namen, Ordner und Ton |
+| `POST overview` | Übersicht aller fertigen Filme als Seite schreiben und öffnen |
 | `GET history_still` | Kleines Bild eines fertigen Films (`id`) an der Stelle `t` |
 | `GET history_spot` | Stelle `t` eines fertigen Films (`id`) als Zahlen für einen Fehlerbericht, `note`: eigener Text |
 | `POST times` | Fremde Zuordnung (`data`: Text der Datei) auf `en_path` und `de_path` anwenden. Ergebnis über `GET side`: `project`, `spots`, `moved`, `text` |

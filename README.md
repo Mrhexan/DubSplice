@@ -199,6 +199,7 @@ Programme, die das Model Context Protocol sprechen, können DubSplice befragen: 
 - Erkennt Lieder, die in beiden Fassungen gleich gesungen werden: Dort wird nicht gefragt, und der Dub Doctor zieht nichts ab
 - „Genauer vergleichen“ in der Kontrolle: Original oder Synchronfassung allein, links und rechts getrennt, schneller oder in Schleife, beide Bilder nebeneinander, und was in beiden Fassungen gesagt wird
 - Zeitleiste fertiger Filme zum Anklicken: Beim Darüberfahren erscheinen Bild, Zeit und Ton, ein Klick spielt ab dort weiter. Ein Knopf spielt nur die Stellen im Originalton nacheinander
+- Übersicht aller fertigen Filme auf einer Seite: Note, offene Punkte, Anteil Originalton (`--overview`)
 - Eine Stelle melden, nur mit Zahlen und eigenem Text, ohne Namen und Ton (`--report-spot`)
 - Kontrolle mit der Tastatur, Wichtiges zuerst, gleichartige Stellen auf einmal, jede eigene Änderung einzeln zurücknehmbar, Lesezeichen
 - Zeigt in der Kontrolle zu jeder Stelle deine Antwort, behält sie im Projekt, merkt sich deine Gewohnheiten und übernimmt sie für Vor- und Abspann in den nächsten Folgen

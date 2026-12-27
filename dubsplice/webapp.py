@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, shelf as SH, wording as WO, oldreport as OR, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, shelf as SH, wording as WO, oldreport as OR, overview as OV, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -1566,8 +1566,9 @@ class Queue:
         except DO.DoctorError as e:
             raise Problem(str(e)) from None
 
-    def doctor_report(self):
-        open_path(DO.write_report(self._checked()))
+    def doctor_report(self, english=False):
+        p = DO.write_report(self._checked())
+        open_path(_in_english(p) if english else p)
 
     def rate_start(self, paths):
         """Alle Tonspuren der gewählten Dateien bewerten."""
@@ -1586,10 +1587,10 @@ class Queue:
                     for r in QL.rate(items, P, log=self.say)]
         self._side_start("Bewertung", run)
 
-    def compare_open(self):
+    def compare_open(self, english=False):
         if not getattr(self, "report", None):
             raise Problem("Es gibt noch keinen Vergleich.")
-        open_path(self.report)
+        open_path(_in_english(self.report) if english else self.report)
 
     def restore_sample(self, q):
         """Hörprobe vor und nach dem Auffrischen."""
@@ -2808,7 +2809,9 @@ def _open(srv, q):
     if j["status"] != "fertig":
         raise Problem("Der Auftrag ist noch nicht fertig.")
     what = q["what"]
-    open_path(j["_report"] if what == "report" else j["_output"], reveal=what == "folder")
+    if what == "report":
+        return open_path(_in_english(j["_report"]) if q.get("english") else j["_report"])
+    open_path(j["_output"], reveal=what == "folder")
 
 
 def _proof():
@@ -2847,7 +2850,7 @@ def _brief(e):
 
 def _findings(e):
     """Befunde für die Liste. Die Note selbst ist keine Aufgabe, sie steht schon daneben."""
-    return [dict(i, level=DG.INFO) if re.search(r"bekommt nur \d+ von", i["title"]) else i for i in IS.annotate(e["output"], e.get("diag") or [])]
+    return [dict(i, level=DG.INFO) if re.search(r"bekommt nur \d+ von", i["title"]) else i for i in IS.annotate(e["output"], DG.merge(e.get("diag") or []))]
 
 
 def _history():
@@ -3151,6 +3154,16 @@ def _film_still(q):
     return b
 
 
+def _overview(q):
+    """Alle fertigen Filme als eine Seite schreiben und öffnen"""
+    try:
+        r = OV.write(_data_file("Meine Filme.html"))
+    except ValueError as x:
+        raise Problem(str(x)) from None
+    open_path(_in_english(r["report"]) if q.get("english") else r["report"])
+    return dict(films=r["films"], open=r["open"])
+
+
 def _spot(q):
     """Eine Stelle eines fertigen Films als Zahlen für einen Fehlerbericht"""
     e = _past(q)
@@ -3324,9 +3337,9 @@ ROUTES = {
     ("POST", "compare"): lambda s, q: s.queue.compare_start(q.get("a"), q.get("b")),
     ("POST", "doctor"): lambda s, q: s.queue.doctor_start(q.get("path"), bool(q.get("picture")), q.get("source")),
     ("GET", "doctor_clip"): lambda s, q: (s.queue.doctor_clip(q), "video/mp4"),
-    ("POST", "doctor_report"): lambda s, q: s.queue.doctor_report(),
+    ("POST", "doctor_report"): lambda s, q: s.queue.doctor_report(bool(q.get("english"))),
     ("POST", "rate"): lambda s, q: s.queue.rate_start(q.get("paths")),
-    ("POST", "compare_open"): lambda s, q: s.queue.compare_open(),
+    ("POST", "compare_open"): lambda s, q: s.queue.compare_open(bool(q.get("english"))),
     ("GET", "restore"): lambda s, q: (s.queue.restore_sample(q), "audio/wav"),
     ("GET", "wave"): lambda s, q: s.queue.wave(q.get("cut")),
     ("GET", "sentences"): lambda s, q: s.queue.sentences(q),
@@ -3430,6 +3443,7 @@ ROUTES = {
     ("POST", "recut"): lambda s, q: s.queue.recut_start(q),
     ("GET", "history_times"): lambda s, q: _times(q),
     ("GET", "history_spot"): lambda s, q: _spot(q),
+    ("POST", "overview"): lambda s, q: _overview(q),
     ("POST", "times"): lambda s, q: s.queue.times_start(q),
     ("POST", "history_take"): lambda s, q: _take_over(s, q),
     ("POST", "long"): lambda s, q: s.queue.long_start(q),

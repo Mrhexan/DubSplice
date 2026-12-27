@@ -209,5 +209,18 @@ class Satz(TestCase):
         self.assertEqual((DG.summary(x), DG.summary(x, True)), ("Gut, mit 2 Punkten zum Nachhören.", "Noch nicht gut, mit 2 Punkten zum Nachhören."))
 
 
+class Zusammen(TestCase):
+    def test_gleiche_befunde(self):
+        """Nur in der Zeit verschiedene Befunde werden einer, mit allen Stellen. Andere und einzelne bleiben"""
+        x = lambda t, level=1: dict(level=level, title=t, cause="", advice="", places=[])
+        items = [x("Bereich ab 1:02:03.5: Feinabgleich nicht möglich"), x("Anderes"), x("Bereich ab 0:00:10: Feinabgleich nicht möglich"), x("Bereich ab 0:05:00: etwas Einzelnes")]
+        got = DG.merge(items)
+        self.assertEqual([g["title"] for g in got], ["An 2 Stellen: Feinabgleich nicht möglich", "Anderes", "Bereich ab 0:05:00: etwas Einzelnes"])
+        self.assertEqual([p[0] for p in got[0]["places"]], [10.0, 3723.5])
+        self.assertEqual(got[2]["places"], [[300.0, 301.0]])
+        self.assertEqual(items[0]["places"], [])                 # das Original bleibt
+        self.assertEqual(DG.merge(got), got)
+
+
 if __name__ == "__main__":
     main()

@@ -85,6 +85,8 @@ def main(argv=None):
         return recut(argv[1:])
     if argv and argv[0] == "--long-cut":
         return long_cut(argv[1:])
+    if argv and argv[0] == "--overview":
+        return overview(argv[1:])
     if argv and argv[0] == "--english-report":
         return english_report(argv[1:])
     if argv and argv[0] == "--cut-report":
@@ -1097,6 +1099,21 @@ def long_cut(argv):
         print(str(e).splitlines()[0])
         return 1
     print(LC.told(r) + "\n" + r["out"])
+    return 0
+
+
+def overview(argv):
+    """dubsplice --overview [ZIEL.html] – alle fertigen Filme auf einer Seite: Note, offene Punkte, Anteil Originalton"""
+    from . import overview as OV
+    if len(argv) > 1 or argv and argv[0].startswith("-"):
+        print(overview.__doc__)
+        return 2
+    try:
+        r = OV.write(os.path.abspath(argv[0] if argv else "Meine Filme.html"))
+    except (ValueError, OSError) as e:
+        print(e)
+        return 1
+    print(f"{r['films']} Filme, bei {r['open']} wartet noch etwas: {r['report']}")
     return 0
 
 

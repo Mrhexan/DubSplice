@@ -5,9 +5,10 @@ import re
 import unittest
 from fractions import Fraction
 from html.parser import HTMLParser
+from unittest import mock
 
 from hilfe import Fall
-from dubsplice import oldreport as OR, report as RP, wording as WO
+from dubsplice import oldreport as OR, overview as OV, report as RP, wording as WO
 
 SR = 48000
 
@@ -54,10 +55,11 @@ class Bericht(Fall):
         self.assertIn("Eine Stelle &lt;liegt&gt; daneben", s)
         self.assertLess(s.index("id='b1'"), s.index("id='schnitt'"))
         self.assertIn("href='#b1'", s)
+        self.assertIn("href='#c4'", s)                       # Stelle ohne Hörprobe führt zur Zeile der Schnittliste
         self.assertIn("data-src='Film (1989)_Hoerproben/001.wav'", s)
         self.assertIn("mitten in Sprache (Deutsch)!", s)
         self.assertIn("Vorschlag war: Original", s)
-        self.assertEqual(len(re.findall(r"<tr data-k=", s)), 4)
+        self.assertEqual(len(re.findall(r"<tr id=.c\d+. data-k=", s)), 4)
         self.assertIn("Hinweis &amp; mehr", s)
         ids = re.findall(r" id='([^']+)'", s)
         self.assertEqual(len(ids), len(set(ids)))
@@ -111,6 +113,28 @@ class Bericht(Fall):
         self.assertNotIn("Neu dazugekommen", box)
         d["before"] = dict(total=71, titles=[t], time="x")
         self.assertNotIn("id='vorher'", self.page(d)[1])
+
+    def test_uebersicht(self):
+        """Offenes zuerst, dann die schwächste Note. Ordner stehen nicht auf der Seite, Testclips und fehlende Dateien auch nicht"""
+        rows = []
+        for i, (n, total, level) in enumerate((("Gut (1990).mkv", 90, 0), ("Offen (1980).mkv", 85, 1), ("Schwach (1970).mkv", 40, 0), ("Weg (1960).mkv", 50, 0), ("Clip.mkv", None, 0))):
+            p = self.path(n)
+            if "Weg" not in n:
+                open(p, "w").close()
+            rows.append(dict(id=str(i), output=p, clip="Clip" in n, there="Weg" not in n, time=1e9, dur=100.0, adj_lang="de", grade=dict(total=total, grade="x") if total else None, segs=[dict(a=0, b=25, src="en"), dict(a=25, b=100, src="de")], diag=[dict(level=level, title="Ein <Befund>", cause="", advice="", places=[])]))
+        with mock.patch.object(OV.ST, "history", lambda: rows):
+            r = OV.write(self.path("alle.html"))
+        self.assertEqual((r["films"], r["open"]), (3, 1))
+        with open(r["report"], encoding="utf-8") as f:
+            s = f.read()
+        self.balanced(s)
+        self.assertLess(s.index("Offen"), s.index("Schwach</b>"))
+        self.assertLess(s.index("Schwach</b>"), s.index("Gut</b>"))
+        self.assertIn("Ein &lt;Befund&gt;", s)
+        self.assertIn("25 %", s)
+        self.assertNotIn(os.path.dirname(r["report"]), s)
+        with mock.patch.object(OV.ST, "history", lambda: []), self.assertRaises(ValueError):
+            OV.write(self.path("leer.html"))
 
     def test_wenig_daten(self):
         """Ohne Note, Befunde, Prüfpunkte und Kontrolle bleibt die Seite vollständig"""

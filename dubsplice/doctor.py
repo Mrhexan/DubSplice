@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from . import analysis as A, control as CT, diagnose as DG, dubs as DU, ff, losses as LS, output as OP, picture as PIC, pitch as PT, projectfile as PF, quality as QL, scenes as SC, subcheck as SK, trackrules as TRR, translate as TR, video as VID
+from . import analysis as A, control as CT, diagnose as DG, dubs as DU, ff, losses as LS, output as OP, picture as PIC, pitch as PT, projectfile as PF, quality as QL, scenes as SC, subcheck as SK, trackrules as TRR, translate as TR, video as VID, pagestyle as PS
 from .ff import fmt_time
 
 SR, FINE = 8000, 24000
@@ -709,31 +709,35 @@ def _swapped(path, dub, orig, dur, shift):
     return None if len(got) < 6 else float(np.mean(got)) < -0.6
 
 
-def _strip(r, col):
+def _strip(r):
     """Verlauf der Klangnote über den Film als kleine Grafik (SVG)."""
     p = (r.get("scenes") or {}).get("points") or []
     if not p:
         return ""
-    w = 900 / len(p)
-    bars = "".join(f"<rect x='{i * w:.2f}' y='{60 - 0.6 * v:.1f}' width='{w + 0.3:.2f}' height='{0.6 * v:.1f}' fill='{col(v)}'><title>{fmt_time(i * r['scenes']['step'], ms=False)}: {v}</title></rect>"
-                   for i, v in enumerate(p) if v is not None)
-    return f"<h2>Klang im Verlauf</h2><p>Jeder Strich steht für {r['scenes']['step']:.0f} Sekunden, je höher, desto besser.</p><svg viewBox='0 0 900 60' style='width:100%;height:5em;background:#f6f8fa' role='img' aria-label='Klangnote über den Film'>{bars}</svg>"
+    w = 1000 / len(p)
+    bars = "".join(f"<rect class='{'low' if v < 60 else ''}' x='{i * w:.2f}' y='{60 - 0.6 * v:.1f}' width='{w * (0.8 if len(p) <= 150 else 1.05):.2f}' height='{0.6 * v:.1f}'><title>{fmt_time(i * r['scenes']['step'], ms=False)}: {v}</title></rect>" for i, v in enumerate(p) if v is not None)
+    return f"<section><h2>Klang im Verlauf</h2><p class='soft'>Jeder Strich steht für {r['scenes']['step']:.0f} Sekunden, je höher, desto besser. Gelb: schwach.</p><svg class='run' viewBox='0 0 1000 60' preserveAspectRatio='none' role='img' aria-label='Klangnote über den Film'>{bars}</svg></section>"
+
+
+def finds(items, most=40):
+    """Befunde als Liste, das Wichtige nummeriert, der Rest zugeklappt"""
+    e = html.escape
+    todo, info = [x for x in items if x["level"] != DG.INFO], [x for x in items if x["level"] == DG.INFO]
+    one = lambda n, x: (f"<li class='{'act' if x['level'] == DG.ACT else ''}'><span class='nr'>{n}</span><div><h3>{e(x['title'])}</h3>" + (f"<p class='soft'>{e(x['cause'])}</p>" if x["cause"] else "") + (f"<p><b>Was tun:</b> <span>{e(x['advice'])}</span></p>" if x["advice"] else "")
+                        + (f"<div class='at'>{''.join(f'<span>{fmt_time(a, ms=False)}</span>' for a, b in x['places'][:most])}{f'<small>und {len(x["places"]) - most} weitere</small>' if len(x['places']) > most else ''}</div>" if x["places"] else "") + "</div></li>")
+    known = "".join(f"<li><b>{e(x['title'])}</b>" + (f" <span>{e(x['cause'])}</span>" if x["cause"] else "") + (f" <span>({e(DG.where(x['places'], 6))})</span>" if x["places"] else "") + "</li>" for x in info)
+    return ("<ol class='finds'>" + "".join(one(n, x) for n, x in enumerate(todo, 1)) + "</ol>" if todo else "<p>Nichts gefunden.</p>") + (f"<details><summary>Gut zu wissen ({len(info)})</summary><ul>{known}</ul></details>" if info else "")
 
 
 def write_report(r, out=None):
     """Bericht (HTML) neben den Film legen. Rückgabe: Pfad."""
+    from . import titles as TT
     e = html.escape
-    col = lambda p: "#8c959f" if p is None else "#1a7f37" if p >= 78 else "#bf8700" if p >= 60 else "#cf222e"
-    bars = "".join(f"<tr><td>{p['name']}</td><td><b>{'–' if p['points'] is None else p['points']}</b></td><td><div style='width:12em;background:#eaeef2'><div style='height:.7em;width:"
-                   f"{p['points'] or 0}%;background:{col(p['points'])}'></div></div></td><td>{e(p['text'])}</td></tr>" for p in r["parts"])
-    it = "".join(f"<div style='margin:1em 0;padding-left:14px;border-left:4px solid {('#8c959f', '#bf8700', '#cf222e')[x['level']]}'><b>{e(x['title'])}</b>"
-                 + (f"<br>Stellen: {e(DG.where(x['places'], 40))}" if x["places"] else "") + (f"<br>Ursache: {e(x['cause'])}" if x["cause"] else "")
-                 + (f"<br>Was tun: {e(x['advice'])}" if x["advice"] else "") + "</div>" for x in r["items"])
+    title, year = TT.label(r["name"])
+    lead = f"<span>Geprüft: {e(r['dub_name'])}" + (f", verglichen mit {e(r['orig_name'])}" if r["orig_name"] else "") + f".</span> <span class='soft'>{fmt_time(r['dur'], ms=False)}</span>"
+    notes = "".join(f"<p class='soft'>{e(n)}</p>" for n in r["notes"])
     out = out or os.path.splitext(r["path"])[0] + "_Doctor.html"
     with open(out, "w", encoding="utf-8") as f:
-        f.write(f"<!DOCTYPE html><html lang='de'><meta charset='utf-8'><title>Dub Doctor: {e(r['name'])}</title><style>body{{font-family:Segoe UI,Avenir Next,Arial,sans-serif;"
-                f"margin:2em;max-width:60em;color:#222;line-height:1.5}}td{{padding:.3em 1em .3em 0;vertical-align:top}}</style><h1>{e(r['name'])}</h1>"
-                f"<p style='font-size:1.4em'><b style='color:{col(r['total'])}'>{r['total']} von 100</b>, {r['grade']}</p><p>Geprüft: {e(r['dub_name'])}"
-                + (f", verglichen mit {e(r['orig_name'])}" if r["orig_name"] else "") + f". Länge {fmt_time(r['dur'], ms=False)}.</p><table>{bars}</table>{_strip(r, col)}<h2>Befunde</h2>"
-                + (it or "<p>Nichts gefunden.</p>") + "".join(f"<p>{e(n)}</p>" for n in r["notes"]) + "</html>")
+        f.write(PS.page("Dub Doctor: " + title, PS.head(title, lead, year, r["total"], r["grade"]) + f"<section style='margin-top:1.5rem'><h2>Befunde</h2>{finds(r['items'])}</section><section><h2>Bewertung</h2>{PS.bars(r['parts'])}<div class='said'>{notes}</div></section>{_strip(r)}",
+                        css=".run{display:block;width:100%;height:5rem}.run rect{fill:var(--track)}.run .low{fill:var(--sig)}.said{margin-top:1rem}"))
     return out

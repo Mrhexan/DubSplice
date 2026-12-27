@@ -20,7 +20,7 @@ from concurrent.futures import as_completed, ThreadPoolExecutor
 import numpy as np
 
 from .season import episode_key
-from . import analysis as A, bluray as BR, branding as B, cache as CA, dvd as D, ff, imdb as IM, library as LI, quality as QL, translate as TR
+from . import analysis as A, bluray as BR, branding as B, cache as CA, dvd as D, ff, imdb as IM, library as LI, quality as QL, translate as TR, pagestyle as PS
 
 HZ, BANDS = 10, 8
 PIECE, SPOTS, BACK = 10, 60, 900        # s je Stück, geprüfte Stellen, so weit darf der Versatz reichen (s)
@@ -700,11 +700,8 @@ def night(ps, out_dir, work, most=20, spare=20e9, say=print):
         except Exception as e:      # noqa: BLE001 – ein Film darf die Nacht nicht beenden
             rows.append((p, None, ff.anon(str(e)).strip().splitlines()[0][:200] if str(e).strip() else type(e).__name__))
     esc, mins = html.escape, lambda r: f"{r['secs'] / 60:.0f} min" if r else ""
-    body = "".join(f"<tr><td>{esc(p['name'])}</td><td class=n>{(r['grade'] or {}).get('total', '–') if r else '–'}</td><td>{esc(r['why'] if r else bad)}</td><td>{mins(r)}</td><td class=p>{esc(r['output'] if r else '')}</td></tr>"
-                   for p, r, bad in rows)
+    body = "".join(f"<tr><td data-own>{esc(p['name'])}</td><td class='n'><b>{(r['grade'] or {}).get('total', '–') if r else '–'}</b></td><td>{esc(r['why'] if r else bad)}</td><td class='n'>{mins(r)}</td><td data-own><small>{esc(r['output'] if r else '')}</small></td></tr>" for p, r, bad in rows)
     path = os.path.join(out_dir, f"DubSplice_Uebersicht_{time.strftime('%Y-%m-%d')}.html")
     with open(path, "w", encoding="utf-8") as f:
-        f.write("<!doctype html><html lang=de><meta charset=utf-8><title>DubSplice Übersicht</title><style>body{font:16px/1.5 system-ui;margin:2rem auto;max-width:70rem;padding:0 1rem}table{border-collapse:collapse;width:100%}"
-                "td,th{padding:.5rem .6rem;border-bottom:1px solid #ccc;text-align:left;vertical-align:top}.n{font-weight:700;font-size:1.2rem}.p{overflow-wrap:anywhere;font-size:.85rem}</style>"
-                f"<h1>{sum(r is not None for _, r, _ in rows)} von {len(todo)} Filmen fertig</h1><table><tr><th>Film<th>Note<th>Ergebnis<th>Dauer<th>Datei</tr>{body}</table></html>")
+        f.write(PS.page("DubSplice Übersicht", f"<header class='top'><h1>{sum(r is not None for _, r, _ in rows)} von {len(todo)} Filmen fertig</h1></header><section style='margin-top:1.5rem'>{PS.table(('Film', 'Note', 'Ergebnis', 'Dauer', 'Datei'), body)}</section>", css="td small{overflow-wrap:anywhere}"))
     return path
