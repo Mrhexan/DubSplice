@@ -200,6 +200,8 @@ def odd(job):
     out = []
     en, de = ff.probe(job.en_path), ff.probe(job.de_path)
     da = de["audio"][min(job.de_track, len(de["audio"]) - 1)]
+    if da["channels"] > 2 and not job.extra_tracks and any(x["channels"] == 2 for x in ff.twins(de, da["rel"])):
+        out.append("Die Datei hat dieselbe Sprache auch in Stereo. Bei alten Filmen ist 5.1 oft nachträglich erzeugt und klingt dann blechern. Unter der Tonspur lassen sich beide anhören.")
     for e in earlier(job.en_path, job.de_path)[:1]:
         t = (e.get("grade") or {}).get("total")
         out.append(f"Diese beiden Dateien hast du am {time.strftime('%d.%m.%Y', time.localtime(e['time']))} schon angepasst" + (f" ({t} Punkte)." if t is not None else "."))

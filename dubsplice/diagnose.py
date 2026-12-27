@@ -115,7 +115,7 @@ def findings(job, res, segs, warns, rn, an):
             "Dort wird in der neuen Spur zu anderen Zeiten gesprochen als im Original. " + (
                 "Auch die Geräusche sprechen für einen Versatz." if sure else
                 "Das kann ein Versatz sein oder nur eine freiere Übersetzung, die früher oder später einsetzt."),
-            "Stelle ansehen. Passen die Lippen nicht, den Satz unter „Wenn du möchtest“, „Stellen von Hand korrigieren“ zuordnen.",
+            "Stelle ansehen. Passen die Lippen nicht, den Satz unter „Verbessern“, „Stellen von Hand korrigieren“ zuordnen.",
             [(x["a"], x["b"]) for x in dia], ["Dialog ("])
     sil = res.get("silent") or []
     if sil:

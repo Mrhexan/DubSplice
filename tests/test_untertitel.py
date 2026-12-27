@@ -6,7 +6,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import Fall, ffmpeg, film, job, movie, run, write
-from dubsplice import control as CT, ff, subsync as SS
+from dubsplice import adjsubs as AS, control as CT, ff, output as O, subsync as SS
 
 
 def words_sup(path, cues):
@@ -106,6 +106,54 @@ class Bilder(Fall):
         self.assertEqual([round(t) for t, s in times(r["output"], bild) if s >= 80], [28, 78])
         self.assertEqual([round(t) for t, _ in times(r["output"], text)], [28, 78])
         self.assertEqual([(round(c["start"]), c["title"]) for c in i["chapters"]][:2], [(0, "Anfang"), (60, "Mitte")])
+
+
+class Mehrere(Fall):
+    def test_name(self):
+        for n, want in (("Film.de.forced.srt", ("de", "forced")), ("Film.1990.eng.SDH.srt", ("en", "sdh")), ("Film (1990) Deutsch.srt", ("de", "")), ("It Came From.srt", (None, "")), ("Film.srt", (None, ""))):
+            self.assertEqual(AS.guess(n), want, n)
+
+    def test_viele_auf_einmal(self):
+        """Eine Spur der Datei und fünf eigene Dateien, Text und Bild: Alle wandern 2 s mit, jede behält Sprache und Art, Standard ist nur Forced in der Sprache der neuen Spur"""
+        en, de = film(4)
+        a, b = movie(self.path("en.mkv"), en, 3), movie(self.path("de0.mkv"), np.concatenate([np.zeros(2 * 48000, np.float32), de])[:len(de)], 3)
+        names = ["Film.de.srt", "Film.de.forced.srt", "Film.de.sdh.srt", "Film.en.forced.srt"]
+        for n in names:
+            O.write_srt([(30, 32, n), (80, 83, "Zwei")], self.path(n))
+        with open(self.path("Film.fr.srt"), "w", encoding="cp1252") as f:
+            f.write("1\n00:00:30,000 --> 00:00:32,000\nÉté\n")
+        words_sup(self.path("Film.it.sup"), [(30, 32, "Eins"), (80, 83, "Zwei")])
+        ffmpeg("-i", b, "-i", self.path(names[0]), "-map", "0", "-map", "1", "-c", "copy", "-metadata:s:s:0", "language=ger", self.path("de.mkv"))
+        self.assertEqual(len(AS.beside(self.path(names[0]))), 5)
+        more = [("", 0, "de", "")] + [y for n in [*names, "Film.fr.srt", "Film.it.sup"] for y in AS.parse(self.path(n))]
+        self.assertEqual([x[2:] for x in more[1:]], [("de", ""), ("de", "forced"), ("de", "sdh"), ("en", "forced"), ("fr", ""), ("it", "")])
+        r, log = run(job(a, self.path("de.mkv"), self.path("o"), mux_mkv=True, video_match=False, adj_subs_more=tuple(more), save_project=False))
+        subs = ff.probe(r["output"])["subs"]
+        self.assertEqual([(s["lang"], s["title"], "forced" in s["flags"], "hearing_impaired" in s["flags"], s["default"]) for s in subs],
+                         [("ger", "Deutsch", False, False, False), ("ger", "Deutsch", False, False, False), ("ger", "Deutsch (Forced)", True, False, True), ("ger", "Deutsch (SDH)", False, True, False),
+                          ("eng", "Englisch (Forced)", True, False, False), ("fre", "Französisch", False, False, False), ("ita", "Italienisch", False, False, False)], log[-30:])
+        for s in subs:
+            got = [round(t) for t, _ in times(r["output"], s["rel"])]
+            self.assertEqual(got[0], 28, (s["title"], got))
+
+    def test_zweite_spur_derselben_sprache(self):
+        """5.1 und Stereo auf derselben DVD: Die andere Spur wird genannt, Kommentare und andere Sprachen nicht"""
+        a = lambda rel, lang, ch, title="", flags=(): dict(rel=rel, lang=lang, channels=ch, title=title, flags=list(flags))
+        info = dict(audio=[a(0, "ger", 6), a(1, "ger", 2), a(2, "ger", 2, "Audiokommentar"), a(3, "eng", 2), a(4, "ger", 2, "", ["visual_impaired"])])
+        self.assertEqual([x["rel"] for x in ff.twins(info, 0)], [1])
+        self.assertEqual(ff.twins(info, 3), [])
+        self.assertEqual(ff.twins(dict(audio=[a(0, "und", 6), a(1, "und", 2)]), 0), [])
+
+    def test_angaben(self):
+        O.write_srt([(1, 2, "x")], self.path("a.srt"))
+        self.assertEqual(AS.parse(self.path("a.srt") + "#en-sdh")[0][2:], ("en", "sdh"))
+        self.assertEqual(AS.parse(self.path("a.srt") + "#forced")[0][2:], ("", "forced"))
+        with self.assertRaisesRegex(ValueError, "keine Angabe"):
+            AS.parse(self.path("a.srt") + "#xx")
+        with open(self.path("b.idx"), "w", encoding="utf-8") as f:
+            f.write("# VobSub")
+        with self.assertRaisesRegex(ValueError, "fehlt die SUB-Datei"):
+            AS.look(self.path("b.idx"))
 
 
 class Rhythmus(Fall):

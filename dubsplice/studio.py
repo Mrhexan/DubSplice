@@ -14,12 +14,25 @@ from xml.sax.saxutils import escape as x_
 
 import numpy as np
 
-from . import diagnose as DG, doctor as DO, ff, losses as LS, tidyname as TN, titles as TT, translate as TR
+from . import diagnose as DG, doctor as DO, ff, issues as IS, losses as LS, tidyname as TN, titles as TT, translate as TR
 from .jobs import Job, de_pre, safe_name
 
 SR = 48000
 HANDLE = 2.0            # s Überstand an jedem Ende
 COPY = {"h264", "hevc"}                     # solches Bild passt unverändert in eine MP4-Datei
+
+
+RED, YELLOW, GREY, BLUE = "#d93025", "#f6be1b", "#8a9097", "#3b7dd8"
+
+
+def checklist(diag, pins=(), en=(), shift=0.0, off=0.0):
+    """Prüfliste für die Zeitleiste: offene Befunde nummeriert, das Dringende rot und so benannt, der Hinweis als Kommentar. Dazu Szenen im Original und Lesezeichen.
+    diag: Befunde, abgehakte (state) fallen weg. shift, off: so viel später liegen Film und Referenz auf der Zeitleiste. -> [dict(a, b, name, note, color)]"""
+    todo = sorted((p[0], max(p), x) for x in diag if x["level"] != DG.INFO and x.get("state", "open") in ("open", "later") for p in x["places"]) if diag else []
+    out = [dict(a=a + shift, b=b + shift, name=f"{i}/{len(todo)} " + ("Zuerst ansehen: " if x["level"] == DG.ACT else "") + x["title"], note=" ".join(t for t in (x.get("cause"), x.get("advice"), x.get("note")) if t), color=RED if x["level"] == DG.ACT else YELLOW) for i, (a, b, x) in enumerate(todo, 1)]
+    out += [dict(a=a + off, b=b + off, name=f"Nicht synchronisiert, {b - a:.0f} s", note="", color=GREY) for a, b, _ in en if b - a >= 1]
+    out += [dict(a=x["t"] + shift, b=x["t"] + shift, name="Lesezeichen" + (f": {x['note']}" if x["note"] else ""), note="", color=BLUE) for x in pins]
+    return sorted((dict(m, a=max(0.0, m["a"]), b=max(0.0, m["b"])) for m in out), key=lambda m: m["a"])
 
 
 class StudioError(ValueError):
@@ -143,7 +156,7 @@ def xmeml(title, fps, end, tracks, marks, size):
     video = "".join(f"<track>{''.join(clip(t, *c) for c in t['clips'])}</track>" for t in tracks if t.get("video"))
     # Jeder Kanal einer Datei ist hier eine eigene Spur, so verlangt es das Format
     audio = "".join(f"<track>{''.join(clip(t, *c, ch=k + 1) for c in t['clips'])}<enabled>{'TRUE' if t['on'] else 'FALSE'}</enabled></track>" for t in tracks if not t.get("video") for k in range(t["ch"]))
-    mk = "".join(f"<marker><name>{x_(name)}</name><comment></comment><in>{F(a)}</in><out>-1</out></marker>" for a, name in marks)
+    mk = "".join(f"<marker><name>{x_(m['name'])}</name><comment>{x_(m['note'])}</comment><in>{F(m['a'])}</in><out>{F(m['b']) if m['b'] > m['a'] else -1}</out></marker>" for m in marks)
     return (f'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n<xmeml version="4"><sequence id="sequence-1"><name>{x_(title)}</name><duration>{total}</duration>{rate}<timecode>{rate}<string>00:00:00:00</string><frame>0</frame><displayformat>NDF</displayformat></timecode>'
             f"<media><video><format><samplecharacteristics>{rate}<width>{size[0]}</width><height>{size[1]}</height></samplecharacteristics></format>{video}</video><audio><format><samplecharacteristics><depth>24</depth><samplerate>{SR}</samplerate></samplecharacteristics></format>{audio}</audio></media>{mk}</sequence></xmeml>\n")
 
@@ -152,7 +165,7 @@ def reaper(tracks, marks, fps):
     """Projekt für Reaper: dieselben Spuren und Clips, auf den Abtastwert genau"""
     q = lambda t: '"' + str(t).replace('"', "'").replace("\n", " ") + '"'
     out = ["<REAPER_PROJECT 0.1 \"6.0\" 0", f"  SAMPLERATE {SR} 0 0", f"  TIMEMODE 5 5 -1 {round(fps)} 0 0 -1"]
-    out += [f"  MARKER {n} {a:.6f} {q(name)} 0" for n, (a, name) in enumerate(marks, 1)]
+    out += [f"  MARKER {n} {m['a']:.6f} {q(m['name'])} 0" for n, m in enumerate(marks, 1)]
     for t in tracks:
         out += ["  <TRACK", f"    NAME {q(t['name'])}", f"    MUTESOLO {0 if t['on'] else 1} 0 0", f"    NCHAN {max(2, t.get('ch', 2) + t.get('ch', 2) % 2)}"]
         for a, b, db, name in t["clips"]:
@@ -204,7 +217,7 @@ def shotcut(title, fps, end, tracks, marks, size):
         mix.append(f'<transition>{prop("a_track", 0)}{prop("b_track", n)}{prop("mlt_service", "mix")}{prop("always_active", 1)}{prop("sum", 1)}</transition>')
         if t.get("video"):
             mix.append(f'<transition>{prop("a_track", 0)}{prop("b_track", n)}{prop("mlt_service", "qtblend")}{prop("compositing", 0)}{prop("threads", 0)}{prop("disable", 1)}</transition>')
-    mk = "".join(f'<properties name="{n}">{prop("text", name)}{prop("start", tc(a))}{prop("end", tc(a))}{prop("color", "#f6be1b")}</properties>' for n, (a, name) in enumerate(marks))
+    mk = "".join(f'<properties name="{n}">{prop("text", m["name"])}{prop("start", tc(m["a"]))}{prop("end", tc(max(m["a"], m["b"])))}{prop("color", m["color"])}</properties>' for n, m in enumerate(marks))
     ch = 6 if any(t.get("ch", 0) > 2 for t in tracks) else 2
     return (f'<?xml version="1.0" encoding="utf-8" standalone="no"?>\n<mlt LC_NUMERIC="C" version="7.0.0" title="{x_(title, {chr(34): "&quot;"})}" producer="main_bin">'
             f'<profile description="" width="{w}" height="{h}" progressive="1" sample_aspect_num="1" sample_aspect_den="1" display_aspect_num="{shape.numerator}" display_aspect_den="{shape.denominator}" frame_rate_num="{fps.numerator}" frame_rate_den="{fps.denominator}" colorspace="709"/>'
@@ -230,7 +243,7 @@ def dawproject(title, tracks, marks):
         if any(abs(c[2]) > 0.05 for c in t["clips"]):       # einzelne Clips kennen hier keinen Pegel, deshalb als Automation der Spur
             loud = f'<Points unit="linear"><Target parameter="v{n}"/>' + "".join(f'<RealPoint time="{a:.6f}" value="{min(2.0, 10 ** (db / 20)):.4f}" interpolation="hold"/>' for a, _, db, _ in t["clips"]) + "</Points>"
         lanes_.append(f'<Lanes track="t{n}"><Clips>{cs}</Clips>{loud}</Lanes>')
-    mk = f'<Markers timeUnit="seconds">{"".join(f"""<Marker time="{a:.6f}" name="{q(name)}"/>""" for a, name in marks)}</Markers>' if marks else ""
+    mk = f'<Markers timeUnit="seconds">{"".join(f"""<Marker time="{m['a']:.6f}" name="{q(m['name'])}" comment="{q(m['note'])}" color="{m['color']}"/>""" for m in marks)}</Markers>' if marks else ""
     head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
     return (head + f'<Project version="1.0"><Application name="DubSplice" version="{VERSION}"/><Transport><Tempo max="666" min="20" unit="bpm" value="120" id="tempo" name="Tempo"/><TimeSignature denominator="4" numerator="4" id="takt"/></Transport>'
             f'<Structure>{"".join(build)}</Structure><Arrangement id="zeit"><Lanes timeUnit="seconds" id="spuren">{"".join(lanes_)}</Lanes>{mk}</Arrangement><Scenes/></Project>\n',
@@ -240,7 +253,7 @@ def dawproject(title, tracks, marks):
 HELP = ("Projekt.xml: für DaVinci Resolve und Premiere Pro (auch CS5 und CS6), dort importieren. Fragt das Programm nach den Dateien, diesen Ordner wählen.", "Projekt.mlt: für Shotcut, einfach öffnen.", "Projekt.dawproject: für Nuendo und Cubase ab Version 14, Studio One und Bitwig. Importieren unter Datei, Importieren, DAWproject, die WAV-Dateien müssen im selben Ordner bleiben. Das Bild dort über Datei, Importieren, Videodatei an den Anfang legen.",
         "Projekt.rpp: für Reaper, einfach öffnen.", "Projekt.edl: Schnittliste für Samplitude und Sequoia, dort in ein leeres Projekt importieren. Das Bild danach von Hand an den Anfang legen.",
         "Magix Video deluxe, TMPGEnc, Pro Tools und andere: alle WAV-Dateien und das Bild an den Anfang der Zeitleiste legen, sie sind gleich lang. Die Marker stehen in Marker.csv.", "",
-        "Die Stücke der Synchronfassung liegen abwechselnd auf A und B, mit bis zu 2 Sekunden Überstand an jedem Ende.", "Ihr Ton ist unbearbeitet, nur das Tempo ist angeglichen.", "Die fertige Mischung ist im Projekt stumm geschaltet.", "Alle WAV-Dateien: 48 kHz, 24 Bit.")
+        "Die Marker sind deine Prüfliste: offene Stellen mit Nummer, Dringendes mit „Zuerst ansehen“, dazu Szenen im Originalton und Lesezeichen. Was du in DubSplice abgehakt hast, fehlt hier.", "Die Stücke der Synchronfassung liegen abwechselnd auf A und B, mit bis zu 2 Sekunden Überstand an jedem Ende.", "Ihr Ton ist unbearbeitet, nur das Tempo ist angeglichen.", "Die fertige Mischung ist im Projekt stumm geschaltet.", "Alle WAV-Dateien: 48 kHz, 24 Bit.")
 
 
 def build(project, film="", out=None, diag=(), pins=(), start=0.0, say=lambda f, t="": None):
@@ -325,8 +338,8 @@ def build(project, film="", out=None, diag=(), pins=(), start=0.0, say=lambda f,
         tr.append(dict(name=f"Original {ref}, ganz", file=names["ref"], ch=ce, on=False, clips=[(0.0, end, 0.0, f"Original {ref}")]))
         if mix:
             tr.append(dict(name="Fertige Mischung, zum Vergleich", file=names["mix"], ch=mix[2], on=False, clips=[(0.0, end, 0.0, "Fertige Mischung")]))
-        marks = [(a + off, f"Nicht synchronisiert, {b - a:.0f} s") for a, b, _ in en_ if b - a >= 1] + [(p[0] + start + off, x["title"]) for x in DG.merge(list(diag)) if x["level"] != DG.INFO for p in x["places"]] + [(x["t"] + start + off, "Lesezeichen" + (f": {x['note']}" if x["note"] else "")) for x in pins]
-        marks = sorted((max(0.0, a), t) for a, t in marks)
+        found = DG.merge(list(diag))
+        marks = checklist(IS.annotate(film, found) if film and os.path.isfile(film) else found, pins, en_, start + off, off)
         size = (int(v.get("width") or 1920), int(v.get("height") or 1080)) if v else (1920, 1080)
 
         def put(f, t):
@@ -340,7 +353,8 @@ def build(project, film="", out=None, diag=(), pins=(), start=0.0, say=lambda f,
             for f, t in zip(("project.xml", "metadata.xml"), dawproject(name, [dict(t, secs=end) for t in tr], marks)):
                 z.writestr(f, t)
         tc = lambda t: (lambda k: f"{k // (3600 * round(fps)):02d}:{k // (60 * round(fps)) % 60:02d}:{k // round(fps) % 60:02d}:{k % round(fps):02d}")(int(round(t * float(fps))))
-        put("Marker.csv", "\ufeffZeit;Timecode;Text\r\n" + "".join(f'{ff.fmt_time(a)};{tc(a)};"{t.replace(chr(34), chr(39))}"\r\n' for a, t in marks))
+        cell = lambda t: '"' + t.replace('"', "'").replace("\n", " ") + '"'
+        put("Marker.csv", "\ufeffZeit;Timecode;Text;Hinweis\r\n" + "".join(f"{ff.fmt_time(m['a'])};{tc(m['a'])};{cell(m['name'])};{cell(m['note'])}\r\n" for m in marks))
         what = dict(pic="Das Bild ohne Ton", ref="Der ganze Originalton", a="Stücke der Synchronfassung, jedes zweite", b="Stücke der Synchronfassung, die übrigen", mix="So klingt der fertige Film")
         from .wording import english
         there = [(names[k], t) for k, t in what.items() if os.path.exists(os.path.join(folder, names[k]))]

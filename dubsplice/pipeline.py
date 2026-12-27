@@ -11,7 +11,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from . import adjsubs as AS, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, check_pair, ENV_HZ
 from .assemble import _air, _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -116,7 +116,7 @@ def _disk_check(job, en_info, dur, fmt, C, SR, bitrate, log, ask, n_tracks, ea=N
     if spec["codec"] == "flac":
         audio = SR * C * 3 * dur * 0.65
     elif spec["codec"].startswith("pcm"):
-        audio = SR * C * 3 * dur
+        audio = SR * C * (2 if "s16" in spec["codec"] else 3) * dur
     else:
         br = int(str(bitrate or "640k").rstrip("k")) * 1000
         audio = br / 8 * dur
@@ -228,14 +228,25 @@ def _join(job, video_info, audio_files, eng_off, final, plan, subs, chap, T, met
         return plan
     except RuntimeError as e:
         first = ff.anon(str(e)).strip().splitlines()[-1][:200]
-    log(f"Zusammenfügen gescheitert ({first}). Zweiter Versuch mit neu verpacktem Bild.")
+    if any(x["new"] is None for x in plan[1]):               # meist liegt es an den Untertiteln der Quelle: Bild und Originalton sollen deshalb nicht verloren gehen
+        log(f"Zusammenfügen gescheitert ({first}). Zweiter Versuch ohne die Untertitel der Quelle.")
+        less = (plan[0], [x for x in plan[1] if x["new"] is not None])
+        try:
+            go(video_info, less, subs)
+            warns.append("Die Untertitel der Quelle ließen sich nicht übernehmen. Der fertige Film enthält sie deshalb nicht.")
+            return less
+        except RuntimeError as e:
+            ff.dbg(f"[Zusammenfügen] auch ohne Untertitel gescheitert: {e}")
+    log(f"Zusammenfügen gescheitert ({first}). Neuer Versuch mit neu verpacktem Bild.")
     try:
         again = os.path.join(tmp, "bild_neu.mkv")
-        T.update(0.0, "Zweiter Versuch: Das Bild wird neu verpackt")
+        T.update(0.0, "Neuer Versuch: Das Bild wird neu verpackt")
         ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-fflags", "+genpts+igndts+discardcorrupt", "-err_detect", "ignore_err", "-i", video_info["path"], "-map", "0:V:0", "-c", "copy", "-max_interleave_delta", "0", again])
         info = ff.probe(again)
         if not info["video"] or info["duration"] < 0.98 * video_info["duration"] - 2:
             raise RuntimeError("Das neu verpackte Bild ist unvollständig.")
+        # Beginnt das Bild der Quelle später als ihr Ton, muss dieser Vorsprung bleiben: Allein verpackt beginnt es bei null
+        info["lead"] = max(0.0, ff.first_kept(video_info) - video_info["start_time"])
         small = tuple([x for x in xs if x["new"] is not None] for xs in plan)
         go(info, small, subs)
         warns.append("Die Quelle mit dem Bild ließ sich nicht direkt übernehmen und wurde neu verpackt. Der fertige Film enthält deshalb nur die neuen Spuren, nicht die übrigen der Quelle.")
@@ -354,6 +365,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             "Schiefer Tonkopf: nichts auszugleichen (die Kanäle sind zeitgleich, oder es ist echtes Stereo).")
     log(f"Referenz ({RN(job)}): {ff.describe_audio(ea)}")
     log(f"Anzupassen ({AN(job)}): {ff.describe_audio(da)}")
+    if (same := ff.twins(de_info, da["rel"])) and not extra:
+        log("In derselben Sprache gibt es dort auch: " + "; ".join(ff.describe_audio(x) for x in same) + ". Klingt der fertige Film nicht gut, nimm diese.")
     for x in extra:
         log(f"Zusätzlich anzupassen: {ff.describe_audio(x)}")
 
@@ -676,52 +689,23 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             raise
         except Exception as e:
             warns.append(f"Untertitel konnten nicht erstellt werden: {e}")
-    if job.adj_subs_mode != "none":
+    def read_images(path, rel, lang):
+        T.update(0.0, "Bild-Untertitel werden in Text umgewandelt")
+        got = OC.cues(path, rel, lang, lambda f, t="": T.update(f, t or None))
+        log(OC.told(got) + " Sie kommen als Textspur dazu.")
+        return got["cues"]
+    for n, item in enumerate(AS.listed(job)):
         try:
-            de_off = da["start_time"] - de_info["start_time"]
-            sinfo = de_info["subs"][job.adj_subs_track] if job.adj_subs_mode == "track" else None
-            lang3 = sinfo["lang"] if sinfo and sinfo["lang"] != "und" else TR.iso3(job.adj_lang)
-            if sinfo and sinfo["codec"] in SS.IMAGE:
-                cues = mc = None
-                if not video_info:
-                    warns.append("Bild-Untertitel lassen sich nur in eine Filmdatei übernehmen, nicht einzeln speichern.")
-                else:
-                    pth = os.path.join(tmp, "subs_bild.mks")
-                    n0, n1 = SS.move_images(job.de_path, job.adj_subs_track, sinfo["codec"], segs, res["ratio"], de_off, pth)
-                    if n1:
-                        image_subs.append((pth, lang3, f"{AN(job)} (angepasst)", False))
-                        log(f"Bild-Untertitel ({SS.IMAGE[sinfo['codec']]}) der anzupassenden Fassung übertragen: {n1} von {n0} Paketen.")
-                        if job.subs_text:
-                            T.update(0.0, "Bild-Untertitel werden in Text umgewandelt")
-                            got = OC.cues(job.de_path, job.adj_subs_track, TR.lang_from_tag(sinfo["lang"]) if sinfo["lang"] != "und" else job.adj_lang, lambda f, t="": T.update(f, t or None))
-                            cues = got["cues"]
-                            log(OC.told(got) + " Sie kommen als Textspur dazu.")
-                    else:
-                        warns.append("Die Untertitel der anzupassenden Fassung passten an keiner Stelle.")
-            elif sinfo:
-                cues = O.extract_sub_track(job.de_path, job.adj_subs_track, tmp)
-            else:
-                cues = O.parse_srt(O.read_text_file(job.adj_subs_file))
-                if res.get("voices"):                   # eine fremde Datei passt oft nicht zum Film
-                    fit = SS.align([((a_ - de_off) * float(res["ratio"]), (b_ - de_off) * float(res["ratio"]), t_) for a_, b_, t_ in cues], res["voices"][1], CT.HZ)
-                    log("Untertitel-Datei geprüft: " + SS.words(fit))
-                    if fit and fit["sure"] and SS.words(fit) != "Die Untertitel passen zum Film.":
-                        cues = SS.corrected(cues, dict(fit, shift=fit["shift"] / float(res["ratio"])))
-                        log("Die Zeiten wurden berichtigt.")
-                    elif fit and not fit["sure"]:
-                        warns.append("Die Untertitel-Datei passt nicht erkennbar zur anzupassenden Fassung – bitte prüfen.")
-            if cues is not None:
-                mc = map_adj_cues(cues, segs, res["ratio"], de_off)
-            if cues is None:
-                pass
-            elif mc:
-                sub_sets.append((mc, lang3, f"{AN(job)} (angepasst)", False))
-                log(f"Untertitel der anzupassenden Fassung übertragen: {len(mc)} von {len(cues)} Zeilen.")
-            else:
-                warns.append("Die Untertitel der anzupassenden Fassung passten an keiner Stelle.")
-        except Exception as e:
-            warns.append(f"Untertitel der anzupassenden Fassung konnten nicht übertragen werden: {e}")
-    if job.dub_subs and job.adj_subs_mode == "none" and not job.clip:
+            T.update(0.0, "Untertitel werden angepasst")
+            a_, b_, w_ = AS.carry(job, item, n, de_info, segs, res["ratio"], da["start_time"] - de_info["start_time"], (res.get("voices") or (None, None))[1], tmp, log, f"{AN(job)} (angepasst)", bool(video_info), read_images if job.subs_text else None)
+            sub_sets += a_
+            image_subs += b_
+            warns += w_
+        except ff.Cancelled:
+            raise
+        except Exception as e:      # noqa: BLE001 – ohne diese Untertitel wird der Film trotzdem fertig
+            warns.append(f"Untertitel „{os.path.basename(item[0]) or AN(job)}“ konnten nicht übertragen werden: {str(e).splitlines()[0]}")
+    if job.dub_subs and not AS.listed(job) and not job.clip:
         try:
             T.update(0.0, "Der Dialog wird mitgeschrieben")
             said = TS.write(job.de_path, da["rel"], job.adj_lang, job.whisper_model, log, lambda f: T.update(f, f"Der Dialog wird mitgeschrieben ({f * 100:.0f} %)"))
@@ -739,12 +723,14 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             pth = os.path.join(tmp, f"subs_{n}.srt")
             O.write_srt(cues, pth)
         else:
-            pth = os.path.join(tmp, f"{stem}.{'forced.' if forced else ''}{lang3}.srt")
+            pth = os.path.join(tmp, f"{stem}.{'sdh.' if forced == 'sdh' else 'forced.' if forced else ''}{lang3}.srt")
+            if any(pth == x[0] for x in sub_files):
+                pth = pth[:-4] + f".{n + 1}.srt"
             O.write_srt([(a + eng_off, b + eng_off, t) for a, b, t in cues], pth)
         sub_files.append((pth, lang3, title, forced))
         log(f"Untertitel „{title}“: {len(cues)} Zeilen.")
     sub_files += image_subs
-    n_forced = sum(len(c) for c, _, _, f in sub_sets if f)
+    n_forced = sum(len(c) for c, _, _, f in sub_sets if f in (True, "forced"))
 
     # Alles entsteht im Zwischenordner und kommt erst nach der Kontrolle an seinen Platz: Ein Abbruch lässt so weder
     # Unfertiges zurück noch beschädigt er eine Datei, die es unter diesem Namen schon gibt
@@ -890,6 +876,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             plan, gone = O.only_langs(plan, video_info, job.keep_langs)
             if gone:
                 log(f"Nur gewünschte Sprachen behalten: {gone} Spur(en) der Referenz weggelassen.")
+        if gone := sorted({s["lang"] for s in video_info["subs"] if s["codec"] in O.NOT_IN_MKV}) if job.keep_orig else []:
+            warns.append("Der Videotext der Aufnahme kommt nicht mit in den Film, MKV kann ihn nicht speichern (" + ", ".join(TR.lang_name(TR.lang_from_tag(x)) if TR.lang_from_tag(x) else x for x in gone) + ").")
         if job.tracks:
             log(f"Spuren nach Auswahl: {len(plan[0])} Ton, {len(plan[1])} Untertitel.")
         chap = None

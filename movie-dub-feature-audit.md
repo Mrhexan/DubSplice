@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (264) | 252 | 4 | 8 | – |
+| Teil M, als Nächstes (268) | 259 | 4 | 5 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 12 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 9 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -664,9 +664,13 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Studiopaket auch für die Programme der Dubber: Shotcut, Nuendo, Premiere CS5 und CS6, Magix Video deluxe, TMPGEnc | Teilweise | studio.py shotcut, dawproject; Test: tests/test_studio.py | Shotcut: mit dessen Rechenmaschine wiedergegeben, auf den Abtastwert genau. Nuendo und Cubase ab 14 über DAWproject, nach der Formatbeschreibung geschrieben, in Nuendo selbst nicht geöffnet. Premiere CS5 und CS6: Projekt.xml in Fassung 4 des Formats, dort nicht geöffnet. Magix Video deluxe und TMPGEnc haben keinen belegten Import für Schnittlisten, dort die gleich langen Dateien untereinander legen | hoch |
 | Dub Doctor nennt Stellen statt Urteile, und „Kein Fehler“ zählt nicht mehr mit | Implementiert | doctor.py felt, _placed, label, without; Test: tests/test_doctor.py | Rückmeldung eines Dubbers. Gewertet wird, was man merkt (ITU-R BT.1359), an fertigen Filmen verglichen | – |
 | Eigene Toleranz: ab wie vielen Millisekunden zählt ein Versatz? | Implementiert | doctor.py tolerance, --tolerance; Test: tests/test_doctor.py | Zu früh und zu spät getrennt, unter „Einstellungen“, „Qualität“ | – |
-| Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | hoch |
-| Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Nicht implementiert | – | Neu aufgenommen am 27.12.2026 | hoch |
-| „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Nicht implementiert | – | Wunsch vom 27.12.2026 | hoch |
+| Aufnahmen vom Receiver mit der Endung .rec als Quelle | Implementiert | ff.py AIR, locked; Test: tests/test_lesen.py | Mit einer echten Aufnahme eines Topfield-Receivers geprüft. Videotext passt nicht in MKV und bleibt weg, DVB-Untertitel kommen mit. Verschlüsselt gespeicherte werden als solche benannt | – |
+| Fertige Tonspur auch als WAV mit 16 Bit | Implementiert | output.py FORMATS; Test: tests/test_lesen.py | Unter „Ton“ als Format und mit --format. Das Paket fürs Tonstudio bleibt bei 24 Bit | – |
+| Mehrere externe Untertitel zugleich anpassen: Forced, komplett, SDH, weitere Sprachen | Implementiert | adjsubs.py, --adj-subs-file, --adj-subs-track all; Test: tests/test_untertitel.py | Bis 40, als SRT, ASS, VTT, SUP oder IDX mit SUB. Sprache und Art aus dem Dateinamen. IDX noch nicht mit einer echten Datei geprüft | – |
+| Tonspuren einer Datei vor dem Start anhören, Hinweis auf eine Stereospur neben 5.1 | Implementiert | web/app.js hearTracks, ff.py twins; Test: tests/test_untertitel.py | Rückmeldung eines Dubbers: Die 5.1-Spur einer DVD klang blechern, die Stereospur daneben nicht. DubSplice nimmt weiterhin die gewählte, sagt es aber | – |
+| Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
+| Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
+| „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |
 | Grafikkarte testen: rechnet sie wirklich, und richtig? | Implementiert | gputest.py, --gpu-test; Test: tests/test_senden.py | Mit dem Apple-Chip ausgeführt. Mit einer NVIDIA-Karte noch nicht, dafür braucht es einen Tester. AMD und Intel über Vulkan prüft er nicht | – |
 | Einstellungen in Bereichen mit Übersicht und Suche | Implementiert | web/index.html .topic, web/app.js pickTopic | Wunsch vom 27.12.2026. Sieben Bereiche, je Bereich eine Seite | – |
 | Filmangaben und Links bei fertigen Filmen einzeln ausblenden | Implementiert | webapp.py FILM_INFO; web/app.js hides; Test: tests/test_namen.py | Wunsch vom 27.12.2026, unter „Einstellungen“, „Filmdaten“ | – |

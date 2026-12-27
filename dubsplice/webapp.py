@@ -28,7 +28,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -41,7 +41,7 @@ IDLE_END = 7200     # s: Ohne offene Seite und ohne Arbeit beendet sich ein unsi
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/lang.js": ("lang.js", "text/javascript"), "/theme.js": ("theme.js", "text/javascript"),
           "/app.css": ("app.css", "text/css"), "/icon.png": (B.res("icon_256.png"), "image/png"), "/icon.svg": (B.res("icon.svg"), "image/svg+xml")}
-MEDIA = set(".mkv .mp4 .m4v .avi .mov .ts .m2ts .mts .vob .mpg .mpeg .wmv .webm .flv .ogm .ogv .3gp .ac3 .eac3 .ec3 "
+MEDIA = set(".mkv .mp4 .m4v .avi .mov .ts .m2ts .mts .m2t .trp .tp .rec .vob .mpg .mpeg .wmv .webm .flv .ogm .ogv .3gp .ac3 .eac3 .ec3 "
             ".dts .dtshd .thd .truehd .mlp .mka .mp3 .mp2 .aac .m4a .flac .wav .w64 .opus .ogg .wma .aiff .aif .ape "
             ".wv .tta .mpa .iso .img".split())
 # Vom Browser einstellbar: Feld -> erlaubte Werte bzw. Typ. Alles andere behält die Vorgabe von Job.
@@ -190,10 +190,10 @@ def browse(path):
         t = _dvd_titles(path)
         if t is None:
             raise Problem("In diesem Abbild ist keine lesbare DVD.")
-        return dict(path=path, up=os.path.dirname(path), places=places(), dvd=t, dirs=[], files=[], projects=[], texts=[])
+        return dict(path=path, up=os.path.dirname(path), places=places(), dvd=t, dirs=[], files=[], projects=[], texts=[], subs=[])
     if os.path.isfile(path):
         path = os.path.dirname(path)
-    dirs, files, projects, texts = [], [], [], []
+    dirs, files, projects, texts, subs = [], [], [], [], []
     try:
         with os.scandir(path) as it:
             for e in it:
@@ -206,6 +206,9 @@ def browse(path):
                         files.append(dict(name=e.name, size=e.stat().st_size))
                     elif e.name.lower().endswith(".srt"):
                         texts.append(dict(name=e.name, size=e.stat().st_size))
+                        subs.append(texts[-1])
+                    elif e.name.lower().endswith(AS.ENDS):
+                        subs.append(dict(name=e.name, size=e.stat().st_size))
                     elif is_project(e.name):
                         projects.append(dict(name=e.name, size=e.stat().st_size))
                 except OSError:
@@ -220,7 +223,7 @@ def browse(path):
     return dict(path=path, up=up if up != path else None, places=places(), dvd=_dvd_titles(path),
                 dirs=[dict(name=n, path=os.path.join(path, n)) for n in sorted(dirs, key=str.lower)],
                 **{k: [dict(f, path=os.path.join(path, f["name"])) for f in sorted(x, key=lambda f: f["name"].lower())]
-                   for k, x in (("files", files), ("projects", projects), ("texts", texts))})
+                   for k, x in (("files", files), ("projects", projects), ("texts", texts), ("subs", subs))})
 
 
 PACKAGES = (".app", ".photoslibrary", ".musiclibrary", ".tvlibrary", ".fcpbundle", ".bundle", ".framework")
@@ -262,7 +265,7 @@ def search(path, text, kind="file", limit=200, secs=6.0):
                     # Verknüpfungen nicht folgen (Kreise), Programme und Mediatheken sind keine Ordner für den Benutzer
                     if not e.is_symlink() and e.path != skip and not e.name.lower().endswith(PACKAGES):
                         todo.append(e.path)
-                elif hit and (is_project(e.name) if kind == "project" else kind == "file" and os.path.splitext(e.name)[1].lower() in MEDIA):
+                elif hit and (is_project(e.name) if kind == "project" else e.name.lower().endswith(AS.ENDS) if kind == "subs" else kind == "file" and os.path.splitext(e.name)[1].lower() in MEDIA):
                     files.append(dict(item, size=e.stat().st_size))
             except OSError:
                 continue
@@ -277,7 +280,9 @@ def inspect(path, sound=True):
         raise Problem("Diese Datei gibt es nicht.")
     try:
         info = ff.probe(path)
-    except (RuntimeError, ValueError, KeyError):
+    except (RuntimeError, ValueError, KeyError) as e:
+        if ff.locked(path):
+            raise Problem(str(e)) from None
         raise Problem("Diese Datei kann nicht gelesen werden. Ist sie vollständig und ein Film oder eine Tonspur?") \
             from None
     if not info["audio"] and sound:
@@ -962,17 +967,29 @@ class Queue:
                 raise D.DvdError(str(e)) from None
         self._side_start("Teile verbinden", run)
 
-    def compare_start(self, a, b):
+    def compare_start(self, a, b, own=False):
         a, b = inspect(a)["path"], inspect(b)["path"]
         if os.path.normcase(a) == os.path.normcase(b):
             raise Problem("Das ist zweimal dieselbe Datei.")
 
         def run(P):
-            r = CP.compare(a, b, self.say, P)
+            r = CP.compare(a, b, self.say, P, own=own)
             self.report = r["report"]
-            return dict(summary=r["summary"], better=r["better"], names=r["names"], n=len(r["rows"]), dur=r["dur"],
+            self.versus = dict(a=(a, r["tracks"][0], 0.0), b=(b, r["tracks"][1], r["offset"]), dur=r["dur"])
+            return dict(summary=r["summary"], better=r["better"], names=r["names"], n=len(r["rows"]), dur=r["dur"], own=own,
                         rows=[dict(a=x["a"], b=x["b"], why=x["why"], better=x["better"]) for x in r["rows"][:200]])
         self._side_start("Vergleich", run)
+
+    def compare_clip(self, q):
+        """Dieselbe Stelle aus Fassung a oder b, beide gleich laut"""
+        v, t = getattr(self, "versus", None), float(q.get("t") or 0)
+        if not v or q.get("which") not in ("a", "b") or not 0 <= t <= v["dur"]:
+            raise Problem("Diese Stelle gibt es nicht.")
+        p, rel, off = v[q["which"]]
+        try:
+            return DO.clip(p, rel, max(0.0, t + off), min(20.0, max(4.0, float(q.get("n") or 8))), even=True)
+        except DO.DoctorError as e:
+            raise Problem(str(e)) from None
 
     def pair_start(self, q):
         en, de = inspect(q.get("en_path")), inspect(q.get("de_path"))
@@ -1774,7 +1791,7 @@ class Queue:
         base = re.sub(r" \+ [^+]+$", "", os.path.splitext(os.path.basename(r["output"]))[0]) if j.get("_chained") else os.path.splitext(os.path.basename(r["output"]))[0]
         tail = (j.get("_tail") or []) + [TR.lang_name(lang)]
         job = dataclasses.replace(j["_job"], en_path=r["output"], en_track=k, de_path=path, de_track=rel, adj_lang=lang, out_dir=os.path.dirname(r["output"]), out_name=safe_name(f"{base} + {' und '.join(tail)}"), project_file="", carry="", tracks=(), de2_path="", de_more=(),
-                                  extra_tracks=(), film_folder=False, video_path="", mkv_title="", track_title="", keep_orig=True, adj_subs_mode="none", subs_mode="none", release=None, default_audio=0, tv_recording=guess_tv(path)[0] is True)
+                                  extra_tracks=(), film_folder=False, video_path="", mkv_title="", track_title="", keep_orig=True, adj_subs_mode="none", adj_subs_more=(), subs_mode="none", release=None, default_audio=0, tv_recording=guess_tv(path)[0] is True)
         with self.lock:
             n = dict(self._entry(job, "wartet"), _langs=todo, _chained=True, _tail=tail, _dur=info["duration"])
             self.jobs.insert(self.jobs.index(j) + 1, n)
@@ -2518,6 +2535,47 @@ def _ref_subs(d, kw, en):
         kw["subs_langs"] = _codes(d.get("subs_langs"))
 
 
+def _adj_subs(xs, de_path):
+    """Untertitel, die mit angepasst werden: aus der anzupassenden Datei (ohne Pfad) oder eigene Dateien"""
+    out, own = [], None
+    for x in (xs if isinstance(xs, list) else [])[:AS.MOST]:
+        rel, lang, kind = str(x.get("rel") or 0), str(x.get("lang") or ""), str(x.get("kind") or "")
+        if not rel.isdigit() or lang and lang not in TR.BY_CODE or kind not in AS.KINDS:
+            raise Problem("Diese Untertitel lassen sich nicht übernehmen.")
+        if x.get("path"):
+            try:
+                got = AS.look(x["path"])
+            except ValueError as e:
+                raise Problem(str(e)) from None
+        else:
+            own = got = own if own is not None else [dict(path="", rel=s["rel"]) for s in ff.probe(de_path)["subs"] if s["text"] or s["codec"] in SS.IMAGE]
+        hit = next((g for g in got if g["rel"] == int(rel)), None)
+        if not hit:
+            raise Problem("Diese Untertitel lassen sich nicht übernehmen.")
+        out.append((hit["path"], int(rel), lang, kind))
+    return tuple(dict.fromkeys(out))
+
+
+def _track_clip(q):
+    """Zehn Sekunden einer Tonspur vor dem Start, alle Spuren gleich laut"""
+    f = inspect(q.get("path"))
+    rel, t = int(q.get("track") or 0), float(q.get("t") or 0)
+    if not 0 <= rel < len(f["audio"]) or not 0 <= t <= f["duration"]:
+        raise Problem("Diese Stelle gibt es nicht.")
+    try:
+        return DO.clip(f["path"], rel, t, 10.0, even=True)
+    except DO.DoctorError as e:
+        raise Problem(str(e)) from None
+
+
+def adj_look(path):
+    try:
+        got = AS.look(path)
+    except ValueError as e:
+        raise Problem(str(e)) from None
+    return dict(items=got, beside=[dict(path=p, name=os.path.basename(p)) for p in AS.beside(got[0]["path"])])
+
+
 def _srt(path):
     p = os.path.abspath(os.path.expanduser(str(path or "")))
     if not path or not os.path.isfile(p) or not p.lower().endswith(".srt"):
@@ -2608,6 +2666,7 @@ def make_job(d, keep=True):
     kw["mkv_ids"] = _ids(d.get("mkv_ids"))
     kw["deepl_key"] = _keys().get("deepl", "")
     _ref_subs(d, kw, en)
+    kw["adj_subs_more"] = _adj_subs(d.get("adj_more"), de["path"])
     if d.get("adj_srt"):
         kw["adj_subs_mode"], kw["adj_subs_file"] = "file", _srt(d["adj_srt"])
     elif str(d.get("adj_subs") or "") != "":
@@ -3051,7 +3110,9 @@ def _brief(e):
 
 def _findings(e):
     """Befunde für die Liste. Die Note selbst ist keine Aufgabe, sie steht schon daneben."""
-    return [dict(i, level=DG.INFO) if re.search(r"bekommt nur \d+ von", i["title"]) else i for i in IS.annotate(e["output"], DG.merge(e.get("diag") or []))]
+    # Ältere Befunde nennen die Rubrik „Verbessern“ noch beim alten Namen
+    old = [{k: v.replace("„Wenn du möchtest“", "„Verbessern“") if isinstance(v, str) else v for k, v in i.items()} for i in e.get("diag") or []]
+    return [dict(i, level=DG.INFO) if re.search(r"bekommt nur \d+ von", i["title"]) else i for i in IS.annotate(e["output"], DG.merge(old))]
 
 
 def _history():
@@ -3538,7 +3599,7 @@ def _markers(srv, q):
     if q.get("id"):
         e = _past(q)
         path, start = e["output"], float(e.get("start") or 0)
-        pts = MK.points(e.get("diag") or [], start)
+        pts = MK.points([x for x in _findings(e) if x["state"] in ("open", "later")], start)         # Abgehaktes bleibt weg
         if q["kind"] == "llc":                  # dort sind es Abschnitte: dazu die Szenen im Originalton und die eigenen Lesezeichen
             pts = sorted([*pts, *((s["a"] - start, s["b"] - start, "Originalton", 0) for s in e.get("segs") or [] if s["src"] == "en" and s["b"] - s["a"] >= 1 and s["a"] >= start), *((x["t"], x["t"] + 1.0, "Lesezeichen" + (f": {x['note']}" if x["note"] else ""), 0) for x in IS.pins(path))])
     else:
@@ -3573,6 +3634,8 @@ ROUTES = {
     ("GET", "browse"): lambda s, q: browse(q.get("path")),
     ("GET", "search"): lambda s, q: search(q.get("path"), q.get("q"), q.get("kind") or "file"),
     ("GET", "inspect"): lambda s, q: inspect(q.get("path")),
+    ("GET", "track_clip"): lambda s, q: (_track_clip(q), "video/mp4"),
+    ("GET", "subs_look"): lambda s, q: adj_look(q.get("path")),
     ("GET", "tech"): lambda s, q: tech(q),
     ("GET", "origin"): lambda s, q: origin(q),
     ("GET", "levels"): lambda s, q: levels(q.get("path"), q.get("track")),
@@ -3587,7 +3650,8 @@ ROUTES = {
     ("GET", "side"): lambda s, q: s.queue.side_state(),
     ("POST", "side_stop"): lambda s, q: s.queue.side_stop(),
     ("POST", "dvd"): lambda s, q: s.queue.dvd_start(q.get("path"), q.get("title")),
-    ("POST", "compare"): lambda s, q: s.queue.compare_start(q.get("a"), q.get("b")),
+    ("POST", "compare"): lambda s, q: s.queue.compare_start(q.get("a"), q.get("b"), bool(q.get("own"))),
+    ("GET", "compare_clip"): lambda s, q: (s.queue.compare_clip(q), "video/mp4"),
     ("POST", "doctor"): lambda s, q: s.queue.doctor_start(q.get("path"), bool(q.get("picture")), q.get("source")),
     ("GET", "doctor_clip"): lambda s, q: (s.queue.doctor_clip(q), "video/mp4"),
     ("POST", "doctor_report"): lambda s, q: s.queue.doctor_report(bool(q.get("english"))),

@@ -33,6 +33,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Mehrere Synchronfassungen:** Auf Wunsch kommt für jede Szene die am besten klingende
 - Legt Übergänge in Sprechpausen und meldet Schnitte, an denen ein Wort zerteilt bleibt
 - Gleicht eingefügte Stellen in Lautstärke, Klangfarbe und Rauschen an ihre Umgebung an
+- Liest Aufnahmen vom Receiver (`.ts`, `.rec`, `.trp`), solange sie nicht verschlüsselt gespeichert sind
 - Behandelt Empfangsfehler in TV-Aufnahmen: übernehmen, ersetzen oder glätten
 - Nimmt sehr kurze Einsätze des Originals zurück oder lässt sie weg
 - Erkennt Lieder, die in beiden Fassungen gleich gesungen werden
@@ -63,7 +64,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 
 ## Ausgabe
 
-- FLAC, AC3, E-AC3, DTS, AAC, Opus, MP3 oder WAV in Stereo, 5.1 oder 7.1, oder eine fertige MKV oder MP4
+- FLAC, AC3, E-AC3, DTS, AAC, Opus, MP3 oder WAV (16 oder 24 Bit) in Stereo, 5.1 oder 7.1, oder eine fertige MKV oder MP4
 - AC3, E-AC3 und DTS bleiben unverändert, wenn nichts geschnitten werden muss
 - Tonspuren und Untertitel wählen, ordnen, benennen und kennzeichnen, Kanäle umsortieren
 - Format passend zum Gerät: Fernseher, Computer oder Handy (`--device`)
@@ -96,6 +97,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Benennt Bildstörungen: durchlaufendes Bild, Standbild, Schwarzbild, Klötzchen, hochgerechnete Auflösung
 - Merkt sich Stand und Notiz zu jedem Befund und zeigt beim nächsten Prüfen, was neu und was behoben ist
 - Vergleicht zwei Fassungen, auf Wunsch blind (`--against`, `--compare`)
+- **Dein eigener Dub gegen den Vorschlag:** zeigt nur, wo beide abweichen, und spielt sie nacheinander vor, ohne Urteil (`--compare --own`)
 - **Rechtsklick im Finder oder Explorer:** „Mit DubSplice prüfen“, einzuschalten unter „Einstellungen“, „Allgemein“ (`--context-menu on`)
 - **Bericht** mit Ergebnis, Note und Hörprobe am Befund, auch auf Englisch (`--english-report`). Übersicht aller Filme auf einer Seite (`--overview`)
 - **Schnittbericht** mit Standbildern: Was fehlt, was ist zusätzlich? (`--cut-report`)
@@ -115,6 +117,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Für Stellen, die im Original laufen, auch nachträglich, auf Wunsch übersetzt, offline oder mit DeepL (`--gap-subs`)
 - Aus der Synchronspur mitschreiben
 - Untertitel und Kapitel der anzupassenden Fassung auf die neue Länge übertragen
+- **Beliebig viele eigene Untertitel** zugleich mit anpassen: komplett, Forced oder SDH, in mehreren Sprachen, als SRT, ASS, VTT, SUP oder IDX mit SUB (`--adj-subs-file`, mehrfach)
 - Fremde SRT-Dateien am Sprechrhythmus ausrichten und prüfen, auch bei anderem Schnitt (`--sync-subs`)
 - Bild-Untertitel von DVD und Blu-ray in Text umwandeln (`--read-subs`, `--subs-to-text`)
 - Übersetzte Schilder und Briefe aus dem Bild ablesen (`--sign-subs`)
@@ -149,7 +152,10 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 
 ## Weitergeben
 
+Beim fertigen Film unter „Export“.
+
 - **Paket fürs Tonstudio:** Bild, Originalton und jedes Stück der Synchronfassung einzeln, mit Projekt für DaVinci Resolve, Premiere Pro, Shotcut, Nuendo und Cubase (ab 14), Studio One, Bitwig, Reaper und Samplitude. Für Magix Video deluxe und andere sind alle Dateien gleich lang (`--studio`)
+- **Prüfliste im Schnittprogramm:** Öffnest du das Projekt aus dem Paket, stehen die offenen Stellen nummeriert auf der Zeitleiste, mit Hinweis. Abgehaktes fehlt
 - **Marker** für Audacity, DaVinci Resolve und LosslessCut oder als Tabelle
 - **Zuordnung weitergeben:** nur die Zeiten, ohne Namen und Ton. Wer dieselben zwei Fassungen hat, spart sich die Analyse (`--share-times`, `--use-times`)
 - Befunde mit kurzen Ausschnitten als ZIP, ohne Benutzername und Ordner

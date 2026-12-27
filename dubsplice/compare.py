@@ -80,8 +80,9 @@ def pick_tracks(ia, ib, ta=None, tb=None, ref=None):
     return ta, tb, ref
 
 
-def compare(path_a, path_b, log=lambda m: None, progress=None, out=None, tracks=(None, None, None)):
-    """Vergleichen und einen Bericht (HTML mit Hörproben) schreiben. Rückgabe: dict(rows, summary, report, better)."""
+def compare(path_a, path_b, log=lambda m: None, progress=None, out=None, tracks=(None, None, None), own=False):
+    """Vergleichen und einen Bericht (HTML mit Hörproben) schreiben. own: A ist von Hand gemacht, B der Vorschlag. Dann nur zeigen, wo beide abweichen, ohne Urteil.
+    Rückgabe: dict(rows, summary, report, better, tracks, offset)."""
     P = progress or (lambda f, t="": None)
     ff.check_tools()
     ia, ib = ff.probe(path_a), ff.probe(path_b)
@@ -166,7 +167,10 @@ def compare(path_a, path_b, log=lambda m: None, progress=None, out=None, tracks=
     gain = [r["lb"] - r["la"] for r in rows if r["talk"] > 0.3 and min(r["la"], r["lb"]) > -50]
     gain = float(np.median(gain)) if gain else 0.0
     sums = {k: sum(s["b"] - s["a"] for s in spots if s["better"] == k) for k in ("A", "B", "")}
-    if not spots:
+    if own:
+        spots = plain(spots)
+        better, say = "", differ(spots)
+    elif not spots:
         better, say = "", "Die beiden Tonspuren sind praktisch gleich."
     elif max(sums["A"], sums["B"]) >= 5 and max(sums["A"], sums["B"]) > 1.5 * min(sums["A"], sums["B"]):
         better = "A" if sums["A"] > sums["B"] else "B"
@@ -181,7 +185,7 @@ def compare(path_a, path_b, log=lambda m: None, progress=None, out=None, tracks=
         say += f" B ist {abs(gain):.0f} dB {'lauter' if gain > 0 else 'leiser'}."
     if voices["same"] is not None:
         say += " Beide enthalten dieselbe Synchronfassung: Es sind dieselben Sprachaufnahmen." if voices["same"] else " Es sind verschiedene Sprachaufnahmen, also zwei Synchronfassungen oder andere Sprecher."
-    if not ref:
+    if not ref and not own:
         say += " Ohne Originalton in einer der Dateien lässt sich nur zeigen, wo sie sich unterscheiden, nicht was besser ist."
     log(f"A: {names[0]}\nB: {names[1]}\n{say}")
     for s in spots[:40]:
@@ -201,7 +205,18 @@ def compare(path_a, path_b, log=lambda m: None, progress=None, out=None, tracks=
     _write(rep, names, say, spots, n)
     log(f"Bericht: {rep}")
     P(1.0, "Fertig")
-    return dict(rows=spots, summary=say, better=better, dur=n, report=rep, names=names, offset=off, gain=gain, same_voices=voices["same"])
+    return dict(rows=spots, summary=say, better=better, dur=n, report=rep, names=names, offset=off, tracks=(ta, tb), gain=gain, same_voices=voices["same"])
+
+
+def plain(spots):
+    """Dieselben Stellen ohne Urteil: Welche Fassung dort besser ist, entscheidet, wer sie gemacht hat"""
+    return [dict(s, better="", why=s["why"]) for s in spots]
+
+
+def differ(spots):
+    if not spots:
+        return "Dein Dub und der Vorschlag stimmen überein."
+    return f"Abweichungen zwischen deinem Dub (A) und dem Vorschlag (B): {len(spots)}, zusammen {sum(s['b'] - s['a'] for s in spots):.0f} s. Sonst stimmen beide überein."
 
 
 def _judge(rows, dia, ref):

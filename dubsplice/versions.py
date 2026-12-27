@@ -23,7 +23,7 @@ def fetch(job, res, C, SR, tmp, log, T, warns, path, track, n=1, of=1):
     name = {1: "mono", 2: "stereo", 6: "5.1", 8: "7.1"}[C]
     sub = replace(job, de_path=path, de_track=track, de2_path="", de_more=(), out_dir=os.path.join(tmp, f"fassung{n + 1}"),
                   out_name=f"fassung{n + 1}", channel_map="", manifest=False, mux_mkv=False, fmt=next(n for n in O.FORMAT_NAMES if n.startswith("FLAC")), bitrate="",
-                  channels=name, sample_rate=SR, boost="", dynamics="", extra_tracks=(), subs_mode="none", adj_subs_mode="none", review=False,
+                  channels=name, sample_rate=SR, boost="", dynamics="", extra_tracks=(), subs_mode="none", adj_subs_mode="none", adj_subs_more=(), review=False,
                   previews=False, save_project=False, film_folder=False, checksum=False, container="mkv", project_file="", debug=False, chapters=False, track_title="")
     log(f"--- {which}: {os.path.basename(path)} ---")
     try:

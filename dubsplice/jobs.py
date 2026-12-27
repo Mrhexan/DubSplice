@@ -89,6 +89,7 @@ class Job:
     adj_subs_mode: str = "none"   # Untertitel der anzupassenden Fassung mit anpassen: none | track | file
     adj_subs_track: int = 0
     adj_subs_file: str = ""
+    adj_subs_more: tuple = ()     # weitere: ((Pfad oder "" für die anzupassende Datei, Spur, Sprache, "" | forced | sdh), …)
     review: bool = True           # vor dem Schreiben prüfen (nur mit Fenster)
     project_file: str = ""        # gespeicherte Analyse laden statt neu zu analysieren
     save_project: bool = True     # Analyse als <Name>.dubsplice.json speichern
@@ -297,7 +298,7 @@ def guess_tv(path):
     name = os.path.basename(path or "")
     low = name.lower()
     ext = os.path.splitext(low)[1]
-    if ext in (".ts", ".trp", ".tp", ".rec", ".mts") and ext != ".m2ts":
+    if ext in (".ts", ".m2t", ".trp", ".tp", ".rec", ".mts"):
         return True, f"Dateiendung {ext} (typisch für Aufnahmen vom Receiver)"
     for tag in ("web-dl", "webrip", "web.", ".web", "web ", "bluray", "blu-ray", "bdrip", "brrip", "remux", "dvdrip",
                 "dvd", "uhd", "amzn", "dsnp"):

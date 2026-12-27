@@ -240,8 +240,8 @@ def main(argv=None):
     ap.add_argument("--clip", nargs="?", const="", metavar="ZEIT",
                     help="nur einen Testclip von 30 s rechnen, z. B. --clip 12:30; ohne Zeit sucht DubSplice die Stelle selbst aus")
     ap.add_argument("--extra-tracks", default="", help="weitere Spuren der anzupassenden Datei, z. B. 1,2")
-    ap.add_argument("--adj-subs-track", type=int, default=None, help="Untertitelspur der anzupassenden Datei mitnehmen, ab 0")
-    ap.add_argument("--adj-subs-file", default="", metavar="DATEI.srt", help="eigene Untertitel zur anzupassenden Fassung mit anpassen")
+    ap.add_argument("--adj-subs-track", default="", metavar="0,2|all", help="Untertitelspuren der anzupassenden Datei mitnehmen, ab 0, oder all für alle")
+    ap.add_argument("--adj-subs-file", action="append", default=[], metavar="DATEI[#de-forced]", help="eigene Untertitel zur anzupassenden Fassung mit anpassen, mehrfach möglich: SRT, ASS, VTT, SUP, IDX. Dahinter auf Wunsch Sprache und Art, etwa #de, #de-forced, #en-sdh")
     ap.add_argument("--video", default="", metavar="DATEI", help="Bild aus dieser Datei nehmen, sie muss so lang sein wie die Referenz")
     ap.add_argument("--title-tag", default="", metavar="TITEL", help="Titel, der in der Datei steht")
     ap.add_argument("--id", action="append", default=[], metavar="IMDB=tt…", help="Kennung in die Datei schreiben: IMDB, TMDB oder TVDB, mehrfach möglich")
@@ -315,10 +315,16 @@ def main(argv=None):
         for k, v in ps[a.profile].items():
             if k != "release" and getattr(job, k) == getattr(first, k) or k == "fmt" and a.format == ap.get_default("format"):
                 setattr(job, k, v)
-    if a.adj_subs_file:
-        job.adj_subs_mode, job.adj_subs_file = "file", a.adj_subs_file
-    elif a.adj_subs_track is not None:
-        job.adj_subs_mode, job.adj_subs_track = "track", a.adj_subs_track
+    if a.adj_subs_file or a.adj_subs_track:
+        from . import adjsubs as AS, output as O
+        try:
+            have = [x for x in O.track_list(ff.probe(job.de_path)) if x["kind"] == "sub"] if a.adj_subs_track else []
+            want = {x["rel"] for x in have} if a.adj_subs_track == "all" else {int(x) for x in a.adj_subs_track.split(",") if x.strip()}
+            if want - {x["rel"] for x in have}:
+                raise ValueError("Diese Untertitelspur gibt es in der anzupassenden Datei nicht.")
+            job.adj_subs_more = tuple([("", x["rel"], x["lang"], "forced" if "forced" in x["flags"] else "sdh" if "hearing_impaired" in x["flags"] else "") for x in have if x["rel"] in want] + [y for f in a.adj_subs_file for y in AS.parse(f)])
+        except (ValueError, RuntimeError) as e:
+            ap.exit(2, f"{e}\n")
     if a.subs_auto:
         job.subs_mode, job.subs_langs = "auto", tuple(x.strip() for x in a.subs_auto.split(",") if x.strip())
     elif a.subs_file:
@@ -1610,15 +1616,16 @@ def dvd_list(argv):
 
 
 def compare(argv):
-    """dubsplice --compare A.mkv B.mkv – zwei fertige Fassungen vergleichen."""
+    """dubsplice --compare A.mkv B.mkv [--own] – zwei fertige Fassungen vergleichen."""
     from . import compare as CP
     ap = argparse.ArgumentParser(prog="dubsplice --compare")
     ap.add_argument("a")
     ap.add_argument("b")
     ap.add_argument("--out", default=None, help="Ordner für Bericht und Hörproben")
+    ap.add_argument("--own", action="store_true", help="A ist dein eigener Dub: nur zeigen, wo B abweicht, ohne Urteil")
     a = ap.parse_args(argv)
     try:
-        CP.compare(a.a, a.b, print, out=a.out)
+        CP.compare(a.a, a.b, print, out=a.out, own=a.own)
     except CP.CompareError as e:
         ap.exit(2, f"{e}\n")
     return 0

@@ -72,6 +72,8 @@ def _verify_output(job, final, audio_files, video_info, plan, res, segs, log, P,
         if video_info["video"] and "avi" in video_info["format_name"]:
             # AVI nennt als Beginn 0, das erste Bild erscheint bei B-Bildern aber ein Bild später (wie im MKV)
             vs0 = _first_picture(video_info["path"], vs0)
+        elif video_info["video"]:
+            vs0 = ff.first_kept(video_info) - video_info["start_time"]
         if info["video"]:
             exp_start = (info["video"][0]["start_time"] - info["start_time"]) + eng_off - vs0
         titles = {a["rel"]: a.get("title") or f"{a['lang']} {a['codec'].upper()}" for a in info["audio"]}

@@ -34,7 +34,7 @@ def nfo(title, year=None, ids=None, mins=None, orig=None):
 def _alone(film):
     """Liegt der Film in einem eigenen Ordner? Dann gelten die kurzen Namen movie.nfo und poster.jpg."""
     try:
-        return sum(n.lower().endswith((".mkv", ".mp4", ".avi", ".m4v", ".ts", ".iso")) and not n.startswith(".") for n in os.listdir(os.path.dirname(film))) == 1
+        return sum(n.lower().endswith((".mkv", ".mp4", ".avi", ".m4v", ".ts", ".rec", ".iso")) and not n.startswith(".") for n in os.listdir(os.path.dirname(film))) == 1
     except OSError:
         return False
 

@@ -11,7 +11,7 @@ from dataclasses import asdict
 from . import ff, translate as TR
 from .version import VERSION
 
-SKIP = ("deepl_key", "out_dir", "project_file", "en_path", "de_path", "de2_path", "video_path", "subs_file", "adj_subs_file", "de_more")
+SKIP = ("deepl_key", "out_dir", "project_file", "en_path", "de_path", "de2_path", "video_path", "subs_file", "adj_subs_file", "adj_subs_more", "de_more")
 
 
 def tools():

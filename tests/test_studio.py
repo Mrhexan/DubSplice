@@ -58,7 +58,7 @@ class Studio(Fall):
         clips = root.findall(".//audio/track/clipitem")
         self.assertTrue(all(c.find("start").text == c.find("in").text for c in clips))
         self.assertEqual(len(root.findall(".//sequence/marker")), 3)
-        self.assertIn("Hier <hören>", [m.find("name").text for m in root.findall(".//sequence/marker")])
+        self.assertIn("1/1 Hier <hören>", [m.find("name").text for m in root.findall(".//sequence/marker")])
         self.assertAlmostEqual(float(root.find(".//parameter/value").text), 1.9953, places=3)
         with open(os.path.join(got["folder"], "Projekt.edl"), encoding="utf-8") as f:
             rows = [r.split() for r in f.read().splitlines() if re.match(r"\s+\d+\s+\d+\s+\d+\s", r)]
@@ -90,6 +90,16 @@ class Studio(Fall):
         self.assertAlmostEqual(float(daw.find(".//RealPoint").get("value")), 1.9953, places=3)
         rpp = texts["Projekt.rpp"]
         self.assertEqual(len(re.findall(r"^\s*<", rpp, re.M)), len(re.findall(r"^\s*>$", rpp, re.M)))
+
+    def test_pruefliste(self):
+        """Offene Befunde nummeriert nach Zeit, Dringendes rot, Abgehaktes fehlt, der Hinweis kommt mit"""
+        f = lambda title, level, at, **k: dict(level=level, title=title, cause="", advice="", places=[[at, at + 2]], **k)
+        m = SD.checklist([dict(f("Spät", 1, 50), advice="Hinhören."), f("Früh", 2, 10, state="later"), f("Passt", 1, 20, state="wrong"), f("Fertig", 2, 30, state="done"), f("Nur so", 0, 5)], [dict(t=40, note="Tür")], [[60, 70, 0.0], [80, 80.5, 0.0]], shift=1.0)
+        self.assertEqual([(x["a"], x["name"]) for x in m], [(11, "1/2 Zuerst ansehen: Früh"), (41, "Lesezeichen: Tür"), (51, "2/2 Spät"), (60, "Nicht synchronisiert, 10 s")])
+        self.assertEqual((m[0]["color"], m[2]["color"], m[2]["note"], m[2]["b"]), (SD.RED, SD.YELLOW, "Hinhören.", 53))
+        for t in (SD.xmeml("x", 25, 90, [], m, (64, 64)), SD.shotcut("x", 25, 90, [], m, (64, 64)), SD.dawproject("x", [dict(name="Bild", file="Bild.mp4", ch=2, on=True, secs=90.0, clips=[(0.0, 90.0, 0.0, "Bild")])], m)[0]):
+            ET.fromstring(t.encode())
+            self.assertIn("1/2 Zuerst ansehen: Früh", t)
 
     def test_ohne_quelle(self):
         pj = self.path("x.dubsplice.json")

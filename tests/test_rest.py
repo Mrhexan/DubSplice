@@ -12,6 +12,24 @@ from hilfe import ROOT, SR, Fall, ffmpeg, film, movie, write
 from dubsplice import compare as CP, english as EN, ff, flutter as FL, packets as PK, store as ST
 
 
+class EigenerDub(Fall):
+    def test_nur_abweichungen(self):
+        """Eigener Dub gegen den Vorschlag: nur die Stelle, an der er abweicht, ohne Urteil. Stimmen beide überein, steht nichts da"""
+        _, de = film(9)
+        other = de.copy()
+        i, j, k = 60 * SR, 80 * SR, int(0.2 * SR)
+        other[i:j] = de[i - k:j - k]                                    # hier liegt der Vorschlag 200 ms später
+        a, b = movie(self.path("meiner.mkv"), de, 9), movie(self.path("vorschlag.mkv"), other, 9)
+        r = CP.compare(a, b, out=self.path("v"), own=True)
+        self.assertEqual((r["better"], {x["better"] for x in r["rows"]}, r["tracks"]), ("", {""}, (0, 0)))
+        self.assertTrue(r["rows"] and all(50 <= x["a"] and x["b"] <= 90 for x in r["rows"]), r["rows"])
+        self.assertTrue(any("ms später" in x["why"] for x in r["rows"]), r["rows"])
+        self.assertIn("deinem Dub (A)", r["summary"])
+        self.assertNotIn("besser", r["summary"])
+        same = CP.compare(a, movie(self.path("gleich.mkv"), de, 9), out=self.path("w"), own=True)
+        self.assertEqual((same["rows"], "stimmen überein" in same["summary"]), ([], True))
+
+
 class Leiern(Fall):
     def movie(self, amp):
         """Synchronfassung, die gegen das Original um amp Sekunden hin und her wandert (0,7-mal je Sekunde)"""

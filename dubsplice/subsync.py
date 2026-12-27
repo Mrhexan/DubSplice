@@ -24,8 +24,9 @@ def spans(segs, ratio, off):
     return [tuple(x) for x in out]
 
 
-def move_images(path, rel, codec, segs, ratio, off, out):
-    """Bild-Untertitel-Spur auf die Zeitachse des Zielfilms umschreiben (MKS). Rückgabe: (Pakete vorher, Pakete nachher)."""
+def move_images(path, rel, codec, segs, ratio, off, out, raw=False):
+    """Bild-Untertitel-Spur auf die Zeitachse des Zielfilms umschreiben (MKS). raw: eigene Untertitel-Datei, deren Zeiten unverändert gelten
+    (ffmpeg zöge sonst die Zeit des ersten Untertitels ab). Rückgabe: (Pakete vorher, Pakete nachher)."""
     sp = spans(segs, ratio, off)
     if not sp:
         return 0, 0
@@ -40,7 +41,7 @@ def move_images(path, rel, codec, segs, ratio, off, out):
     alive = "+".join(keep)
     if codec == "hdmv_pgs_subtitle":
         alive += "+lt(size,80)"
-    ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-i", path, "-map", f"0:s:{rel}", "-c", "copy", "-bsf:s", f"noise=drop='not({alive})':amount=0,setts=ts='{where}'",
+    ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", *(["-copyts"] if raw else []), "-i", path, "-map", f"0:s:{rel}", "-c", "copy", "-bsf:s", f"noise=drop='not({alive})':amount=0,setts=ts='{where}'",
             "-default_mode", "infer_no_subs", "-f", "matroska", out])
     count = lambda p, k: ff.run([ff.FFPROBE, "-v", "error", "-select_streams", f"s:{k}", "-count_packets", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", p]).stdout.strip(", \n")
     n = [int(x) if x.isdigit() else 0 for x in (count(path, rel), count(out, 0))]

@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 import traceback
+from fractions import Fraction
 
 import numpy as np
 
@@ -351,7 +352,33 @@ def _ratio(txt):
         return None
 
 
+AIR = (".ts", ".m2ts", ".mts", ".m2t", ".trp", ".tp", ".rec")            # Aufnahmen vom Receiver, meist ein Transportstrom
+
+
+def locked(path):
+    """Ist eine Receiver-Aufnahme verschlüsselt gespeichert? Stichprobe aus der Mitte: Jedes Paket sagt das in seinem Kopf"""
+    if os.path.splitext(str(path))[1].lower() not in AIR:
+        return False
+    try:
+        with open(path, "rb") as f:
+            f.seek(os.path.getsize(path) // 2)
+            x = np.frombuffer(f.read(188 * 4000), np.uint8)
+    except OSError:
+        return False
+    for size in (188, 192):                     # 192: mit Zeitstempel, wie auf Blu-ray und bei manchen Receivern
+        n = len(x) // size
+        if n < 200:
+            continue
+        hits = (x[:n * size].reshape(n, size) == 0x47).mean(0)
+        k = int(hits.argmax())
+        if hits[k] > 0.95 and k + 3 < size:
+            return bool((x[:n * size].reshape(n, size)[:, k + 3] >= 128).mean() > 0.5)
+    return False
+
+
 def probe(path):
+    if locked(path):
+        raise RuntimeError("Diese Aufnahme ist verschlüsselt gespeichert, Bild und Ton lassen sich deshalb nicht lesen. Hier hilft nur eine unverschlüsselte Aufnahme.")
     p = run([FFPROBE, "-v", "error", "-print_format", "json", "-show_format", "-show_streams",
              "-show_chapters", path])
     data = json.loads(p.stdout)
@@ -398,6 +425,44 @@ def probe(path):
         info["chapters"].append({"start": float(c["start_time"]), "end": float(c["end_time"]),
                                  "title": (c.get("tags") or {}).get("title", "")})
     return info
+
+
+def first_kept(info):
+    """Zeit des ersten Bildes, das beim Kopieren übrig bleibt (beim Dekodieren füllt ffmpeg den Anfang mit dem ersten Bild auf, dort gilt der angegebene Beginn). Aufnahmen vom Receiver beginnen oft mitten in einer Bildgruppe: Alles vor dem ersten
+    Schlüsselbild fällt weg, der Film beginnt dann bis zu einer halben Sekunde später, als die Datei angibt."""
+    v = info["video"][0]
+    if "mpeg" not in info["format_name"]:
+        return v["start_time"]
+    p = run([FFPROBE, "-v", "error", "-select_streams", "V:0", "-read_intervals", "%+15", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", info["path"]], check=False)
+    got = [x.split(",") for x in (p.stdout or "").split() if x[:1].isdigit() and "," in x]
+    if not got or "K" in got[0][1]:
+        return v["start_time"]
+    return next((float(t) for t, f, *_ in got if "K" in f), v["start_time"])
+
+
+def ahead(info, audio=()):
+    """Um wie viele Sekunden zieht ffmpeg diese Aufnahme beim Kopieren von Bild und diesen Tonspuren nach vorn? In einem Transportstrom gilt je nach ffmpeg als Anfang
+    die ganze Datei oder nur, was mitgenommen wird. Beginnen Untertitel oder Videotext früher als Bild und Ton, läge alles Neue sonst um den Unterschied daneben. Gemessen, nicht angenommen."""
+    if "mpeg" not in info["format_name"] or not info["video"]:
+        return 0.0
+    p = run([FFMPEG, "-v", "error", "-nostdin", "-i", info["path"], "-map", "0:V:0", *(x for k in audio for x in ("-map", f"0:a:{k}")), "-c", "copy", "-t", "16", "-f", "framecrc", "-"], check=False)
+    tb, first = None, None
+    for ln in (p.stdout or "").splitlines():
+        if ln.startswith("#tb 0:"):
+            tb = Fraction(ln.split(":")[1].strip())
+        elif tb and ln.startswith("0,"):
+            first = int(ln.split(",")[2]) * tb
+            break
+    if first is None:
+        return 0.0
+    late = first_kept(info) - info["start_time"] - float(first)
+    return late if 0.001 < late < 60 else 0.0
+
+
+def twins(info, rel):
+    """Weitere Tonspuren derselben Sprache, ohne Kommentare: Auf DVDs liegt neben einer nachträglich erzeugten 5.1-Spur oft die bessere in Stereo"""
+    me = info["audio"][rel]
+    return [a for a in info["audio"] if a["rel"] != rel and a["lang"] == me["lang"] != "und" and not {"comment", "visual_impaired", "hearing_impaired"} & set(a.get("flags") or ()) and not re.search(r"(?i)comment|kommentar|audiodes", a.get("title") or "")]
 
 
 def describe_audio(a):
@@ -477,7 +542,7 @@ def _holes(copy):
 @functools.lru_cache(64)
 def aac_in_ts(path, a_rel):
     """AAC in einer TV-Aufnahme braucht beim Kopieren einen Umbau. Ohne ihn scheitert ffmpeg, wenn die Aufnahme mitten in einem Tonpaket beginnt."""
-    if os.path.splitext(path)[1].lower() not in (".ts", ".m2ts", ".mts", ".m2t", ".trp"):
+    if os.path.splitext(path)[1].lower() not in AIR:
         return False
     r = run([FFPROBE, "-v", "error", "-select_streams", f"a:{a_rel}", "-show_entries", "stream=codec_name", "-of", "csv=p=0", path], check=False)
     return "aac" in r.stdout
@@ -774,7 +839,8 @@ def read_all_mono(path, a_rel, sr, pre_filters=(), expected_dur=None, progress=N
             parts, total = p2, t2
         else:
             del GAPS[key]
-    lines = [x.strip() for x in err.splitlines() if x.strip()]
+    # Meldungen über das Bild gehören nicht zum Ton: Manche Aufnahme meldet beim Öffnen ein unfertiges Bild
+    lines = [x.strip() for x in err.splitlines() if x.strip() and not re.match(r"\s*\[(mpeg2video|mpeg1video|h264|hevc|vc1|mpeg4)\b|\s*Last message repeated", x)]
     miss = (expected_dur or 0) - total / sr
     miss = miss if miss > max(5.0, 0.005 * (expected_dur or 0)) else 0.0
     if first:                                # eine Kopie hat ihre Fehler schon gemeldet

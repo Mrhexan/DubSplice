@@ -24,12 +24,17 @@ class Spuren(Fall):
         return self.path("z.mkv")
 
     def test_zusammenfuegen_scheitert(self):
-        """Zweiter Versuch mit neu verpacktem Bild. Geht auch der nicht, bleibt die fertige Tonspur."""
+        """Erst ohne die Untertitel der Quelle, dann mit neu verpacktem Bild. Geht auch das nicht, bleibt die fertige Tonspur."""
         from types import SimpleNamespace as N
         echt, plan, log, warns = O.mux_mkv, O.plan_tracks(self.info, self.new, ()), [], []
         args = (N(out_dir=self.dir), self.info, self.new, 0.0, self.path("z.mkv"), plan, (), None, N(update=lambda *a: None), None, None, self.dir, "Film", log.append, warns)
         fehler = RuntimeError("ffmpeg-Fehler:\nkaputt")
         with mock.patch.object(O, "mux_mkv", side_effect=[fehler, mock.DEFAULT], wraps=echt):
+            PL._join(*args)
+        i = ff.probe(self.path("z.mkv"))
+        self.assertEqual((len(i["audio"]), len(i["subs"])), (3, 0))                 # Originalton bleibt
+        self.assertIn("Untertitel der Quelle", warns.pop())
+        with mock.patch.object(O, "mux_mkv", side_effect=[fehler, fehler, mock.DEFAULT], wraps=echt):
             klein = PL._join(*args)
         i = ff.probe(self.path("z.mkv"))
         self.assertEqual((len(i["video"]), len(i["audio"]), len(klein[0])), (1, 1, 1))

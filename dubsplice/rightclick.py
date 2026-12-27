@@ -9,7 +9,7 @@ import sys
 from . import branding as B, mac as M
 
 NAME = "Mit DubSplice prüfen"
-ENDS = (".mkv", ".mp4", ".m4v", ".avi", ".mov", ".mpg", ".mpeg", ".ts", ".m2ts", ".vob", ".webm", ".wmv")
+ENDS = (".mkv", ".mp4", ".m4v", ".avi", ".mov", ".mpg", ".mpeg", ".ts", ".m2ts", ".trp", ".rec", ".vob", ".webm", ".wmv")
 KEY = r"Software\Classes\SystemFileAssociations\%s\shell\DubSplice"
 
 

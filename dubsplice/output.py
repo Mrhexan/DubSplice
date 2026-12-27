@@ -29,6 +29,7 @@ FORMATS = {
     "MP3": dict(codec="libmp3lame", ext="mp3", maxch=2, args=[], rates={2: "320k"},
                 choices=["320k", "256k", "192k"], srs=(32000, 44100, 48000)),
     "WAV (PCM 24 Bit)": dict(codec="pcm_s24le", ext="wav", maxch=8, args=["-rf64", "auto"], rates=None),
+    "WAV (PCM 16 Bit)": dict(codec="pcm_s16le", ext="wav", maxch=8, args=["-rf64", "auto", "-af", "aresample=osf=s16:dither_method=triangular"], rates=None),
 }
 SAME_AS_GERMAN = "Wie anzupassende Spur (automatisch)"
 
@@ -266,13 +267,14 @@ def mux_mkv(video_info, audios, offset, out_path, plan, subs=(), chapters_path=N
     vp = video_info["path"]
     P = progress or (lambda f: None)
     side = None
-    if any(x["new"] is None for x in plan[1]):
+    own = [x["rel"] for x in plan[1] if x["new"] is None]
+    if own:
         # Original-Untertitel zuerst in eine kleine Zwischendatei: Liest ffmpeg sie aus der großen
         # Videodatei, wartet es dort auf den nächsten Untertitel und schreibt die neue Tonspur als
         # Block weit hinten in die Datei – Player bleiben dann hängen (Fehler bis 1.9.1).
         side = out_path[:-4] + ".untertitel.mks"
-        xc = [ff.FFMPEG, "-v", "error", "-y", *ff.inp(vp), "-map", "0:s", "-c", "copy"]
-        if any(s["codec"] == "mov_text" for s in video_info["subs"]):
+        xc = [ff.FFMPEG, "-v", "error", "-y", *ff.inp(vp), *(t for k in own for t in ("-map", f"0:s:{k}")), "-c", "copy"]
+        if any(video_info["subs"][k]["codec"] == "mov_text" for k in own):
             xc += ["-c:s", "srt"]  # MP4-Untertitel können nicht 1:1 ins MKV
         xc += ["-default_mode", "infer_no_subs", "-f", "matroska", side]
         try:
@@ -342,11 +344,15 @@ def clean_tracks(raw, info):
     return tuple(out)
 
 
+# Untertitel, die MKV nicht aufnehmen kann: Videotext aus TV-Aufnahmen und ähnliches. Mit ihnen scheitert das ganze Zusammenfügen
+NOT_IN_MKV = {"dvb_teletext", "eia_608", "eia_708", "arib_caption", "xsub"}
+
+
 def track_list(info):
     """Spuren einer Datei für die Auswahl: [dict(kind, rel, text, title, lang, flags, default)]"""
     from . import translate as TR
     out = []
-    for kind, xs in (("audio", info["audio"]), ("sub", info["subs"])):
+    for kind, xs in (("audio", info["audio"]), ("sub", [s for s in info["subs"] if s["codec"] not in NOT_IN_MKV])):
         for x in xs:
             ch = {1: "Mono", 2: "Stereo", 6: "5.1", 8: "7.1"}.get(x.get("channels"), "")
             what = {"subrip": "Text (SRT)", "ass": "Text (ASS)", "mov_text": "Text", "dvd_subtitle": "Bild (DVD)",
@@ -400,13 +406,14 @@ def plan_tracks(video_info, audios, subs=(), keep_orig=True, default_audio=0, or
             S = [dict(new=None, rel=s["rel"], lang=None, title=None, flags=_flags(s, s["default"])) for s in video_info["subs"]]
         k = len(audios) + default_audio - 1 if default_audio else 0
         A[k if 0 <= k < len(A) else 0]["flags"].append("default")
-    ns = [dict(new=n, rel=None, lang=x[1], title=x[2], flags=["forced"] if x[3] else []) for n, x in enumerate(subs)]
-    first = next((x for x in ns if x["flags"]), None)
+    ns = [dict(new=n, rel=None, lang=x[1], title=x[2], flags=["forced"] if x[3] in (True, "forced") else ["hearing_impaired"] if x[3] == "sdh" else []) for n, x in enumerate(subs)]
+    # Mitgebrachte Forced-Untertitel werden nur dann Standard, wenn sie zur Sprache der neuen Tonspur gehören
+    first = next((x for x, s in zip(ns, subs) if s[3] is True or s[3] == "forced" and audios and s[1] == audios[0][1]), None)
     if first:                           # eine neue Forced-Spur ist der Standard, sonst bleibt er, wo er war
         first["flags"].append("default")
         for x in S:
             x["flags"] = [f for f in x["flags"] if f != "default"]
-    return A, ns + S
+    return A, ns + [x for x in S if video_info["subs"][x["rel"]].get("codec") not in NOT_IN_MKV]
 
 
 def only_langs(plan, video_info, langs):
@@ -423,7 +430,11 @@ def only_langs(plan, video_info, langs):
 
 def _mux(video_info, audios, offset, out_path, plan, subs, chapters_path, P, side, meta=None, leads={}):
     # AVI (DivX/Xvid mit B-Bildern) hat Bilder ohne Zeitstempel – die nimmt das MKV-Format nicht an
-    cmd = [ff.FFMPEG, "-v", "error", "-y", "-fflags", "+genpts", *ff.inp(video_info["path"])]
+    if not video_info.get("lead"):
+        offset -= (base := ff.ahead(video_info, [x["rel"] for x in plan[0] if x["new"] is None]))
+    else:
+        base = 0.0
+    cmd = [ff.FFMPEG, "-v", "error", "-y", "-fflags", "+genpts", *(["-itsoffset", f"{video_info['lead']:.6f}"] if video_info.get("lead") else []), *ff.inp(video_info["path"])]
     n_in = 1
     a0 = n_in
     for k, (pth, _, _) in enumerate(audios):
@@ -437,17 +448,18 @@ def _mux(video_info, audios, offset, out_path, plan, subs, chapters_path, P, sid
         n_in += 1
     side_idx = chap_idx = None
     if side:
-        cmd += ["-i", side]
+        cmd += [*(["-itsoffset", f"{-base:.6f}"] if base else []), "-i", side]
         side_idx, n_in = n_in, n_in + 1
     if chapters_path:
         cmd += ["-i", chapters_path]
         chap_idx, n_in = n_in, n_in + 1
     cmd += ["-map", "0:V?"]   # V = echtes Video, ohne Coverbilder (sonst bleibt der Ton in Playern stumm)
     A, S = plan
+    own = [x["rel"] for x in S if x["new"] is None]          # in dieser Reihenfolge stehen sie in der Zwischendatei
     for x in A:
         cmd += ["-map", f"0:a:{x['rel']}" if x["new"] is None else f"{a0 + x['new']}:a"]
     for x in S:
-        cmd += ["-map", f"{side_idx}:s:{x['rel']}" if x["new"] is None else f"{s0 + x['new']}:s"]
+        cmd += ["-map", f"{side_idx}:s:{own.index(x['rel'])}" if x["new"] is None else f"{s0 + x['new']}:s"]
     cmd += ["-map", "0:t?", "-c", "copy"]
     for n, x in enumerate(A):
         if x["new"] is None and ff.aac_in_ts(video_info["path"], x["rel"]):

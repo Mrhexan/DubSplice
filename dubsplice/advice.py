@@ -317,7 +317,7 @@ def lines(kind, lang="de", say=lambda f, t="": None):
         fs = [dict(output=x["path"], dur=x["dur"]) for x in _stock() if (x["dur"] or 0) >= SO.SHORT]
         return [dict(text=FC.tell_series(x)) for x in FC.series(fs, key, say)] or [dict(text="Im Bestand fehlt zu keiner Filmreihe ein Teil.")]
     if kind == "recut":
-        return [dict(text=f"{x['name']}: {x['share'] * 100:.0f} % laufen im Original. Unter „Aufträge“, „Wenn du möchtest“ sagt „Synchronton ohne Lücke“, ob es besser geht.", id=x["id"]) for x in recuts()] or [dict(text="Kein fertiger Film hat viel Originalton, bei dem beide Quellen noch da sind.")]
+        return [dict(text=f"{x['name']}: {x['share'] * 100:.0f} % laufen im Original. Unter „Aufträge“, „Verbessern“ sagt „Synchronton ohne Lücke“, ob es besser geht.", id=x["id"]) for x in recuts()] or [dict(text="Kein fertiger Film hat viel Originalton, bei dem beide Quellen noch da sind.")]
     if kind == "patterns":
         got, n = patterns()
         return got or [dict(text=f"Noch kein Muster zu erkennen ({n} Filme mit Befunden). Gemeldet wird, was sich bei mindestens drei Filmen wiederholt.")]

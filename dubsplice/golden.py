@@ -88,7 +88,7 @@ def redo(path, progress=None):
         data = json.load(f)
     with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
         job = ST.job_from(data["job"], out_dir=td, project_file="", review=True, previews=False, save_project=False, debug=False, shift_ms=0.0, film_folder=False,
-                          de2_path="", de_more=(), subs_mode="none", adj_subs_mode="none", clip=(), deepl_key="")
+                          de2_path="", de_more=(), subs_mode="none", adj_subs_mode="none", adj_subs_more=(), clip=(), deepl_key="")
         for q in (job.en_path, job.de_path):
             if not os.path.exists(q):
                 raise RuntimeError(f"Die Quelle {os.path.basename(q)} liegt nicht mehr dort.")

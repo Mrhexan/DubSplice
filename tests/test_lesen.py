@@ -5,6 +5,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import SR, Fall, O, ff, film, job, run, write
+from dubsplice import webapp as WA
 from dubsplice.loudness import track_loudness
 from dubsplice.pipeline import valid_boost
 
@@ -114,6 +115,67 @@ class Lesefehler(Fall):
         self.assertTrue(ff.aac_in_ts(q, 0))
         self.assertFalse(ff.aac_in_ts(self.p, 0))
         self.assertGreater(len(ff.read_all_mono(q, 0, 8000, expected_dur=60.0, copy_to=self.path("k.mka"))) / 8000, 59)
+
+    def test_aufnahme_vom_receiver(self):
+        """.rec: Transportstrom mit Kopfdaten des Geräts davor. Verschlüsselt gespeicherte werden als solche benannt"""
+        ff.run([ff.FFMPEG, "-v", "error", "-y", "-i", self.p, "-c:a", "mp2", "-muxrate", "2M", self.path("a.ts")])
+        with open(self.path("a.ts"), "rb") as f:
+            raw = f.read()
+        q, z = self.path("Film.rec"), self.path("zu.rec")
+        with open(q, "wb") as f:
+            f.write(os.urandom(3760) + raw)
+        self.assertIn(".rec", WA.MEDIA)
+        self.assertGreater(len(ff.read_all_mono(q, 0, 8000, expected_dur=ff.probe(q)["duration"])) / 8000, 59)
+        x = np.frombuffer(raw, np.uint8).copy()
+        x[3::188] |= 0x80
+        with open(z, "wb") as f:
+            f.write(os.urandom(3760) + x.tobytes())
+        self.assertFalse(ff.locked(q))
+        with self.assertRaisesRegex(RuntimeError, "verschlüsselt gespeichert"):
+            ff.probe(z)
+        with self.assertRaisesRegex(WA.Problem, "verschlüsselt gespeichert"):
+            WA.inspect(z)
+
+    def test_aufnahme_beginnt_mitten_im_bild(self):
+        """Fängt eine Aufnahme mitten in einer Bildgruppe an und beginnt eine nicht übernommene Spur früher als Bild und Ton, muss die neue Spur trotzdem genau zum Bild passen"""
+        t, cut = self.path("t.ts"), self.path("Film.rec")
+        ff.run([ff.FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=160x120:r=25:d=20", "-itsoffset", "-0.4", "-f", "lavfi", "-i", "sine=300:d=20", "-f", "lavfi", "-i", "sine=500:d=20", "-map", "0", "-map", "1", "-map", "2",
+                "-c:v", "mpeg2video", "-g", "25", "-c:a", "mp2", t])
+        with open(t, "rb") as f:
+            raw = f.read()
+        with open(cut, "wb") as f:
+            f.write(raw[len(raw) // 188 // 3 * 188:])
+        vi, new = ff.probe(cut), self.path("neu.flac")
+        ff.run([ff.FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "sine=700:d=8", new])
+        want = ff.first_kept(vi) - vi["audio"][1]["start_time"]
+        self.assertGreater(ff.first_kept(vi), vi["video"][0]["start_time"] + 0.01)
+        audio, out = [(new, "ger", "Neu")], self.path("Fertig.mkv")
+        plan = O.plan_tracks(vi, audio, tracks=[dict(kind="new"), dict(kind="audio", rel=1)])
+        for lead in (0.0, 1.0):                      # 1: Ersatzweg mit neu verpacktem Bild
+            info, pl = vi, plan
+            if lead:
+                ff.run([ff.FFMPEG, "-v", "error", "-y", "-i", cut, "-map", "0:V:0", "-c", "copy", self.path("nur.mkv")])
+                info, pl = dict(ff.probe(self.path("nur.mkv")), lead=ff.first_kept(vi) - vi["start_time"]), (plan[0][:1], [])
+            O.mux_mkv(info, audio, vi["audio"][1]["start_time"] - vi["start_time"], out, pl)
+            got = ff.probe(out)
+            for x in got["audio"]:
+                self.assertAlmostEqual(got["video"][0]["start_time"] - x["start_time"], want, delta=0.03, msg=(lead, x["title"]))
+
+    def test_wav_mit_16_bit(self):
+        """16 Bit zum Muxen, 24 zum Weiterbearbeiten. Mit Rauschen gerundet, damit Leises nicht verzerrt"""
+        x = (np.sin(np.arange(SR) * 0.05) * 1e-3).astype(np.float32)
+        for bits in (16, 24):
+            p = self.path(f"{bits}.wav")
+            subprocess.run(O.writer_cmd(f"WAV (PCM {bits} Bit)", 1, SR, None, p), input=x.tobytes(), check=True)
+            self.assertEqual(ff.probe(p)["audio"][0]["codec"], f"pcm_s{bits}le")
+            y = ff.read_all_mono(p, 0, SR)
+            self.assertEqual(len(y), len(x))
+            self.assertLess(np.abs(y - x).max(), 1e-4)
+
+    def test_videotext_passt_nicht_in_mkv(self):
+        info = dict(audio=[], subs=[dict(rel=0, codec="dvb_teletext", lang="fin", title="", flags=[], default=False), dict(rel=1, codec="dvb_subtitle", lang="fin", title="", flags=[], default=False)])
+        self.assertEqual([x["rel"] for x in O.plan_tracks(info, [("a", "ger", "Neu")])[1]], [1])
+        self.assertEqual([x["rel"] for x in O.track_list(info)], [1])
 
     def test_scheitert_das_kopieren_wird_trotzdem_gelesen(self):
         x = ff.read_all_mono(self.p, 0, 8000, expected_dur=60.0, copy_to=self.path("gibt", "es", "nicht.mka"))

@@ -11,8 +11,8 @@ import time
 from . import branding as B, ff, namesearch as N
 from .jobs import safe_name
 
-FILMS = {".mkv", ".mp4", ".m4v", ".avi", ".mov", ".ts", ".m2ts", ".mpg", ".mpeg", ".vob", ".wmv", ".webm", ".mka", ".ac3", ".eac3", ".dts", ".flac", ".wav", ".mp3", ".m4a", ".aac"}
-PICTURES = {".mkv", ".mp4", ".m4v", ".avi", ".mov", ".ts", ".m2ts", ".mpg", ".mpeg", ".wmv", ".webm"}
+FILMS = {".mkv", ".mp4", ".m4v", ".avi", ".mov", ".ts", ".m2ts", ".trp", ".tp", ".rec", ".mpg", ".mpeg", ".vob", ".wmv", ".webm", ".mka", ".ac3", ".eac3", ".dts", ".flac", ".wav", ".mp3", ".m4a", ".aac"}
+PICTURES = {".mkv", ".mp4", ".m4v", ".avi", ".mov", ".ts", ".m2ts", ".trp", ".tp", ".rec", ".mpg", ".mpeg", ".wmv", ".webm"}
 SOUND = {"ac3": "AC3", "eac3": "E-AC3", "aac": "AAC", "mp3": "MP3", "flac": "FLAC", "opus": "OPUS", "dts": "DTS"}         # andere stehen nicht im Namen
 KEEP = 5000             # so viele Umbenennungen bleiben im Protokoll
 NO_CUT = {"REPACK", "PROPER", "iNTERNAL", "READNFO", "FS", "WS", "COMPLETE"}           # keine Schnittfassungen

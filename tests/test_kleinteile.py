@@ -87,7 +87,8 @@ class Start(Fall):
 
 class Gleichstand(Fall):
     """Browser und Kommandozeile müssen alles einstellen können, was ein Auftrag kennt."""
-    INNER = {"ts_gapfill", "save_project", "clip", "carry"}                   # Technik bzw. eigener Knopf und Schalter (--new-ref)
+    INNER = {"ts_gapfill", "save_project", "clip", "carry",                    # Technik bzw. eigener Knopf und Schalter (--new-ref)
+             "adj_subs_mode", "adj_subs_track", "adj_subs_file"}                  # nur noch für früher gespeicherte Aufträge, heute adj_subs_more
 
     def test_jedes_feld_erreichbar(self):
         import dataclasses

@@ -1,5 +1,41 @@
 [
  {
+  "time": 1798373138,
+  "de": [
+   "Fertige Filme in fünf Rubriken: „Zu tun“ und „Verbessern“ für die Arbeit am Film, „Export“, „Berichte“ und „Datei“ für alles Weitere.",
+   "„Zu tun“ zeigt oben, wie viel erledigt ist, und darunter zuerst das Dringende.",
+   "Eigenen Dub vergleichen: DubSplice zeigt nur, wo sein Vorschlag abweicht, und spielt beide nacheinander vor. Unter „Berichte“ oder „Prüfen“.",
+   "Im Projekt fürs Schnittprogramm stehen die offenen Stellen als nummerierte Prüfliste auf der Zeitleiste.",
+   "Aufnahmen vom Receiver mit der Endung .rec lassen sich als Quelle wählen.",
+   "Beliebig viele eigene Untertitel zugleich anpassen, jeder mit Sprache und Art: komplett, Forced oder SDH.",
+   "Fertige Tonspur auch als WAV mit 16 Bit.",
+   "Behoben: Bei TV-Aufnahmen mit Videotext scheiterte das Zusammenfügen, oder der Ton lag um Zehntelsekunden daneben.",
+   "Hat eine Datei mehrere Tonspuren, hörst du vor dem Start in jede hinein. Neben einer blechernen 5.1-Spur liegt auf mancher DVD die bessere in Stereo."
+  ],
+  "en": [
+   "Finished films in five sections: “To do” and “Improve” for work on the film, “Export”, “Reports” and “File” for everything else.",
+   "“To do” shows how much is done, with urgent items first.",
+   "Compare your own dub: DubSplice shows only where its proposal differs and plays both in turn. Under “Reports” or “Check”.",
+   "In the project for your editing program, open passages appear on the timeline as a numbered checklist.",
+   "Receiver recordings ending in .rec can be chosen as a source.",
+   "Adapt any number of your own subtitles at once, each with language and type: full, forced or SDH.",
+   "Finished audio track also as 16-bit WAV.",
+   "Fixed: with TV recordings containing teletext, joining failed or the audio was off by tenths of a second.",
+   "If a file has several audio tracks, you can listen to each before starting. Some DVDs have a better stereo track next to a tinny 5.1 one."
+  ],
+  "in": [
+   "look",
+   "look",
+   "look",
+   "program",
+   "program",
+   "settings",
+   "sound",
+   "program",
+   "sound"
+  ]
+ },
+ {
   "time": 1798372596,
   "de": [
    "Behoben: Der Dub Doctor auf der Seite „Prüfen“ brach am Schluss ab, ebenso die Hörprobe beim Auffrischen.",

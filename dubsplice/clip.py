@@ -189,7 +189,7 @@ def run(job, log, progress, dbg_lines, t_start, ask):
     sub = replace(job, clip=(), en_path=e_file, de_path=d_file, de_track=0 if whole else job.de_track, out_dir=out_f("clip"), out_name="clip", fmt=fmt,
                   bitrate=rate, mux_mkv=True, video_path="", de2_path="", de_more=(), extra_tracks=() if whole else job.extra_tracks, review=False,
                   previews=False, save_project=False, project_file="", debug=False, chapters=False, release=None,
-                  subs_mode="none" if job.subs_mode == "file" else job.subs_mode, adj_subs_mode="none" if job.adj_subs_mode == "file" else job.adj_subs_mode)
+                  subs_mode="none" if job.subs_mode == "file" else job.subs_mode, adj_subs_mode="none" if job.adj_subs_mode == "file" else job.adj_subs_mode, adj_subs_more=())
     sub._pair_ok = sub._lang_ok = True
     took, inner = round(time.time() - t0), []
 
