@@ -475,6 +475,15 @@ async function suggest() {
 const later = () => { clearTimeout(nameTimer); nameTimer = setTimeout(suggest, 300); };
 for (const k of RULES) $("r-" + k).addEventListener("input", later);
 $("rules-on").addEventListener("change", suggest);
+$("r-look").addEventListener("click", async () => {
+  const b = $("r-look"), said = $("r-look-text"); b.disabled = true; said.textContent = "Bilder werden angesehen, das dauert einige Sekunden …";
+  try {
+    const r = await get("origin", source());
+    for (const [id, x] of [["r-video_source", r.en], ["r-audio_source", r.de]]) if (x.source && [...$(id).options].some(o => o.value === x.source)) $(id).value = x.source;
+    said.textContent = [["Bild", r.en], ["Ton", r.de]].map(([n, x]) => `${n}: ${x.source ? `vermutlich ${x.source}. ` : ""}${x.why}`).join(" "); later();
+  } catch (e) { said.textContent = e.message; }
+  b.disabled = false;
+});
 function setupRules() {
   const R = conf.release, fill = (id, list, first) => $(id).replaceChildren(h("option", { value: "" }, first), ...list.map(v => h("option", { value: v }, v)));
   fill("r-video_source", R.video, "Unbekannt");
@@ -1991,7 +2000,7 @@ function openMode(m) {
 }
 for (const m of MODES) $("mode-" + m).addEventListener("click", () => openMode(m));
 // Wo eine Nebenarbeit angezeigt wird: Ein Klick oben führt dorthin, auch nach dem Neuladen der Seite
-const SIDE_AT = { "Titel lesen": ["adapt", "name-open"], "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "update"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "stock"], "Sammlung": ["collection"], "Filme zuordnen": ["collection"],
+const SIDE_AT = { "Neue Filme": ["collection", "stock"], "Titel lesen": ["adapt", "name-open"], "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "update"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "stock"], "Sammlung": ["collection"], "Filme zuordnen": ["collection"],
   "Namen vorschlagen": ["collection"], "Vergleich": ["compare", "vs-go"], "Dub Doctor": ["compare", "dr-go"], "Bewertung": ["compare", "rt-go"], "Datei prüfen": ["compare", "fi-go"], "Untertitel": ["compare", "su-go"] };
 let sideNow = null;
 $("live").addEventListener("click", () => {
@@ -2477,7 +2486,14 @@ for (const [id, fn] of [["update", async () => {
 });
 
 // ---------------------------------------------------------------- Filmbestand
+// Neue Filme, bei denen auch die beste Tonspur schwach ist
+function drawWeak(r) {
+  $("sk-weak").hidden = !r.weak.length;
+  $("sk-weak").replaceChildren(h("h3", {}, "Neu und schwach im Ton"), h("ul", { className: "notes" }, ...r.weak.map(x => h("li", {}, h("strong", { "data-own": "" }, x.name), ` ${x.points} von 100. `, x.why, " ",
+    h("button", { type: "button", className: "quiet", onclick: () => { openMode("compare"); doctor(x.path); } }, "Dub Doctor"), " ", h("button", { type: "button", className: "quiet", onclick: attempt(async () => drawWeak(await post("newcomers", { drop: x.path }))) }, "Erledigt")))));
+}
 async function drawPlaces() {
+  get("newcomers").then(drawWeak).catch(() => {});
   const { places } = await get("stock");
   $("sk-places").replaceChildren(...places.map(p => h("li", {}, h("span", {}, p.path, h("span", { className: "soft" }, ` ${p.films === 1 ? "1 Film" : p.films + " Filme"}${p.here ? "" : ", nicht angeschlossen"}`)),
     h("button", { type: "button", title: "Aus dem Bestand nehmen, die Dateien bleiben", onclick: attempt(async () => { await post("stock_forget", { folder: p.path }); await drawPlaces(); }) }, "Vergessen"))));
@@ -2721,6 +2737,7 @@ $("proof-stop").addEventListener("click", attempt(() => post("side_stop", {})));
 // Rechenzeit
 const sendHours = attempt(async () => { await post("hours", { on: $("hours").checked, from: $("hours-from").value, to: $("hours-to").value }); await poll(); });
 for (const id of ["mark-good", "mark-weak"]) $(id).addEventListener("change", attempt(async () => { conf.marks = (await post("marks", { good: $("mark-good").value, weak: $("mark-weak").value })).marks; }));
+$("newcomers").addEventListener("change", attempt(() => post("newcomers", { on: $("newcomers").checked })));
 $("spot").addEventListener("change", attempt(() => post("spot", { on: $("spot").checked })));
 $("limit").addEventListener("change", attempt(() => post("limit", { hours: $("limit").value })));
 $("rightclick").addEventListener("change", attempt(async () => { const b = $("rightclick"); try { b.checked = conf.rightclick = (await post("rightclick", { on: b.checked })).on; } catch (e) { b.checked = !b.checked; throw e; } }));
@@ -2925,6 +2942,7 @@ const HELP = [
   ["Wie bekomme ich eine Nachricht aufs Handy?", "Unter „Einstellungen“, „Bescheid geben“ ein eigenes Thema für die App ntfy eintragen. Daneben wählst du, wofür und wann.", "program", "phonebox", "handy telefon nachricht benachrichtigung ntfy"],
   ["Wie rechnet DubSplice nur nachts?", "Unter „Einstellungen“, „Rechenzeit“, „Nur zu bestimmten Zeiten“.", "program", "hours", "nacht zeit langsam rechner strom"],
   ["Wie finde ich den Titel, wenn der Dateiname nichts verrät?", "Beide Fassungen wählen, dann „Name suchen“ und „Aus dem Film lesen“. DubSplice liest Vor- und Abspann und sucht den Film über die Personen.", "adapt", "name-open", "titel unbekannt vorspann abspann lesen texterkennung namenlos"],
+  ["Kann DubSplice neue Filme meiner Sammlung von selbst prüfen?", "Unter „Einstellungen“, „Qualität überwachen“ einschalten. Gemeldet wird nur, was schwach klingt.", "program", "newcomers", "neue filme überwachen automatisch mediathek schwach"],
   ["Wie prüfe ich einen Film direkt aus dem Finder oder Explorer?", "Unter „Einstellungen“, „Ordner“ den Rechtsklick einschalten. Danach steht im Menü jeder Filmdatei „Mit DubSplice prüfen“.", "program", "rightclick-box", "rechtsklick kontextmenü finder explorer schnellaktion"],
   ["Wie mache ich am Handy oder Tablet weiter?", "„Am Handy weitermachen“ drücken und den Code mit der Kamera ansehen. Beide Geräte brauchen dasselbe WLAN.", "jobs", "past-view", "handy tablet smartphone wlan qr code sofa unterwegs"],
   ["Wie sehe ich meine fertigen Filme als Plakate?", "Bei „Fertig“ von „Liste“ auf „Plakate“ umschalten. Ein Klick auf ein Plakat öffnet den Film.", "jobs", "past-view", "plakatwand ansicht raster cover kacheln"],
@@ -3130,7 +3148,7 @@ $("ui-theme").addEventListener("click", () => setTheme((document.documentElement
   drawOwnLinks(conf.links);
   [$("mark-good").value, $("mark-weak").value] = conf.marks;
   $("titles-auto").checked = conf.titles.auto; $("titles-imdb").checked = conf.titles.imdb; $("titles-poster").checked = conf.titles.poster; titlesSay(conf.titles);
-  $("limit").value = conf.limit || 0; $("spot").checked = !!conf.spot;
+  $("limit").value = conf.limit || 0; $("spot").checked = !!conf.spot; $("newcomers").checked = !!conf.newcomers;
   get("proof").then(r => { const t = r.items.filter(x => x.bad); if (t.length) banner("Im Prüfsatz fiel auf: " + t.map(x => x.text).join("; ")); }).catch(() => {});
   if (conf.spot_bad?.length) banner("Bei der letzten Stichprobe fiel auf: " + conf.spot_bad.join(" "));
   $("mains").checked = conf.mains; $("update-auto").checked = conf.update_auto; newDot();

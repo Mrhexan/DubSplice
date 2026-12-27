@@ -1,5 +1,5 @@
 """Bildstörungen: eingebaute Fehler müssen gefunden werden, ein sauberer Film bleibt ohne Befund."""
-from unittest import main
+from unittest import TestCase, main
 
 import numpy as np
 from hilfe import Fall, ffmpeg
@@ -162,6 +162,37 @@ class Spiegel(Fall):
         """Zwei verschiedene Filme: Zufällige Ähnlichkeit dreht nichts um"""
         fp = lambda xs: dict(frames=np.concatenate(xs), times=np.arange(sum(map(len, xs))) / VID.VFPS)
         self.assertEqual(VID.unmirror(fp(self.film(range(30))), fp(self.film(range(100, 130))))[1], [])
+
+
+class Quelle(TestCase):
+    """Woher eine Aufnahme stammt: an gebauten Bildern mit genau den Merkmalen, die ein Videoband und ein Sender hinterlassen"""
+
+    def shots(self, soft=0, switch=False, logo=False):
+        rng, out = np.random.default_rng(4), []
+        for _ in range(20):
+            x = np.repeat(rng.normal(0, 1, (12, 720)), 48, 0).cumsum(1)                      # waagrecht viel Verlauf, senkrecht ähnlich
+            x = 120 + 45 * (x - x.mean()) / x.std() + rng.normal(0, 3, (576, 720)) + rng.normal(0, 5, (1, 720))
+            if soft:
+                x = np.apply_along_axis(lambda r: np.convolve(r, np.hanning(soft) / np.hanning(soft).sum(), "same"), 1, x)
+            if switch:
+                x[-10:] = np.roll(x[-10:], 230, 1)[:, ::-1]
+            if logo:
+                x[40:80, 600:660:8] = 250
+                x[40:80, 604:660:8] = 30
+            out.append(np.clip(x, 0, 255).astype(np.float32))
+        return out
+
+    def test_vermutung(self):
+        from dubsplice import origin as OG
+        v = lambda codec="h264", h=576: dict(codec=codec, width=720, height=h)
+        see = lambda **k: OG.measure(self.shots(**k))
+        self.assertEqual(OG.judge(see(), v())[0], "")
+        self.assertEqual(OG.judge(see(), v("mpeg2video"))[0], "DVD")
+        self.assertEqual(OG.judge(see(switch=True), v("mpeg2video"))[0], "VHS")
+        self.assertEqual(OG.judge(see(soft=25), v())[0], "VHS")
+        self.assertEqual(OG.judge(see(soft=25), v(h=1080))[0], "")                         # ein weicher alter Film in HD ist kein Band
+        self.assertEqual([OG.judge(see(logo=True), v(h=h))[0] for h in (576, 720)], ["TV", "HDTV"])
+        self.assertIsNone(OG.measure(self.shots()[:5]))
 
 
 if __name__ == "__main__":

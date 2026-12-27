@@ -91,6 +91,18 @@ def main(argv=None):
         return send_report(argv[1:])
     if argv and argv[0] == "--studio":
         return studio(argv[1:])
+    if argv and argv[0] == "--guess-source":
+        from . import origin as OG
+        if len(argv) != 2:
+            print("dubsplice --guess-source FILM – Quelle nach dem Bild vermuten: VHS, TV, HDTV oder DVD")
+            return 2
+        try:
+            src, why = OG.guess(argv[1])
+        except (RuntimeError, OSError) as e:
+            print(str(e).splitlines()[0])
+            return 2
+        print(f"{src or 'Unbekannt'}: {why}")
+        return 0 if src else 1
     if argv and argv[0] == "--read-title":
         return read_title(argv[1:])
     if argv and argv[0] == "--context-menu":

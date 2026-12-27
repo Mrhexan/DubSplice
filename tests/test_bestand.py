@@ -305,5 +305,35 @@ class Auswerten(Fall):
         self.assertIn("Fehler des Laufwerks", got["kaputt.mkv"])
 
 
+class NeueFilme(Fall):
+    def test_nur_neues_und_nur_schwaches(self):
+        import shutil
+        from unittest import mock
+        from dubsplice import newcomers as NC, stock as SO
+        d = self.path("sammlung")
+        os.makedirs(d)
+
+        def film(name, f):
+            ffmpeg("-f", "lavfi", "-i", "testsrc=s=160x120:d=8:r=25", "-f", "lavfi", "-i", f"sine={f}:d=8", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "ac3", os.path.join(d, name))
+        points = {"Alt.mkv": 10, "Gut.mkv": 90, "Schwach.mkv": 40}
+        rate = lambda items, *a, **k: [dict(points=points.get(os.path.basename(items[0][0]), 5), minus=[(30, "Dumpf", "")], notes=[])]
+        with mock.patch.dict(os.environ, APPDATA=self.path("daten")), mock.patch.object(NC.QL, "rate", side_effect=rate) as heard:
+            self.assertFalse(NC.due())                                                # ohne Sammlung gibt es nichts zu tun
+            film("Alt.mkv", 300)
+            SO.read([d], langs=False)
+            self.assertTrue(NC.due())
+            self.assertEqual(NC.look(), dict(new=0, weak=[]))
+            self.assertFalse(NC.due())
+            film("Gut.mkv", 500)
+            film("Schwach.mkv", 700)
+            shutil.move(os.path.join(d, "Alt.mkv"), os.path.join(d, "Umbenannt.mkv"))
+            r = NC.look()
+            self.assertEqual((r["new"], [x["name"] for x in r["weak"]]), (2, ["Schwach.mkv"]))
+            self.assertEqual(heard.call_count, 2)
+            self.assertEqual(NC.weak()[0]["why"], "Dumpf")
+            NC.drop(NC.weak()[0]["path"])
+            self.assertEqual(NC.weak(), [])
+
+
 if __name__ == "__main__":
     main()

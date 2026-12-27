@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (255) | 243 | 3 | 9 | – |
+| Teil M, als Nächstes (255) | 245 | 3 | 7 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 12 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 10 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -587,7 +587,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Fassungen über die IMDb-Nummer zusammenbringen | Implementiert | stock.py pairs, tidyname.py film_of; Test: tests/test_bestand.py | Gleiche Nummer und andere Sprache ergibt einen Vorschlag, auch bei sehr verschiedener Länge. Bestätigt ihn der Ton nicht, gilt er als unsicher | hoch |
 | Dateinamen eines ganzen Ordners aufräumen: Vorschläge ankreuzen, alles auf einmal zurücknehmen | Implementiert | tidyname.py scan, rename_all, undo_all; Test: tests/test_namen.py | Unklare Treffer und doppelte neue Namen sind nicht angekreuzt. Serienfolgen bleiben, wie sie sind | hoch |
 | Titel aus Vor- und Abspann lesen, wenn der Dateiname nichts verrät | Implementiert | credits.py, --read-title; webapp.py name_read; Test: tests/test_namen.py | „Name suchen“, „Aus dem Film lesen“. Gesucht wird der Film, in dem mehrere gelesene Namen zusammen vorkommen, dazu Titel und Laufzeit. Braucht eine Texterkennung (macOS eingebaut, sonst tesseract) und einen TMDB-Schlüssel | – |
-| Quelle am Bild erkennen (VHS, DVD, TV) und für den Namen vorschlagen | Nicht implementiert | – | Vorschlagen, nicht einfach eintragen. Neu aufgenommen am 26.12.2026 | mittel |
+| Quelle am Bild erkennen (VHS, DVD, TV) und für den Namen vorschlagen | Implementiert | origin.py, --guess-source; Test: tests/test_bild.py | Knopf „Quelle am Bild erkennen“ bei den Namensregeln. An 48 Dateien gemessen: keine Netz- oder DVD-Fassung für ein Band gehalten. Etwa jedes dritte Band verrät sich nicht, dann gibt es keine Vermutung | – |
 | Schnittfassung in den Namen: Uncut, Extended oder gekürzt, aus Laufzeit und Vergleich | Implementiert | tidyname.py length_note, scan | Uncut, Extended und Ähnliches bleiben aus dem alten Namen erhalten. Weicht die Laufzeit klar ab, steht ein Hinweis da. Geraten wird nicht: Verschieden lange Fassungen desselben Films bekommen die Laufzeit in den Namen | – |
 | Eigene Namensvorlage auch für Originaldateien | Implementiert | tidyname.py check_template, _fill, --template | Zehn Felder zum Anklicken mit Beispiel. Leere Felder fallen samt Klammern weg | – |
 | Vor dem Umbenennen warnen, wenn Name und Inhalt nicht passen, etwa bei der Sprache | Implementiert | tidyname.py heard, --listen | Auf Wunsch. An 46 Dateien geprüft: 11 fehlende Sprachangaben richtig ergänzt, kein Fehlalarm. Bei Widerspruch ist die Datei nicht angekreuzt | – |
@@ -600,7 +600,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | DVD-Ordner nach dem Auslesen für den Papierkorb anbieten, wenn die MKV vollständig ist | Implementiert | cleanup.py _ripped; tests/test_aufraeumen.py | Nur wenn die MKV daneben so lang ist wie der Hauptfilm | hoch |
 | Quellen und fertige Filme in Ordner je Titel einsortieren, Projekte ziehen mit um | Implementiert | cleanup.py sort_plan, sort_do; tidyname.py move; cli.py --sort-folder; tests/test_aufraeumen.py | Projekte und Verlauf finden alles am neuen Platz | hoch |
 | Mehrere Schnittpläne je Film behalten, vergleichen und zurückholen | Implementiert | plans.py, web/app.js planBox; cli.py --plans, --plan-take; Test: tests/test_merken.py | Bis zu zwölf Stände je Film im Datenordner, mit Note und Unterschieden. Zurückholen schreibt den Film daneben neu | hoch |
-| Neue Filme der Mediathek von selbst prüfen und schwache Tonspuren melden | Nicht implementiert | – | Nur melden, Aufträge starten nicht ungefragt. Neu aufgenommen am 26.12.2026 | mittel |
+| Neue Filme der Mediathek von selbst prüfen und schwache Tonspuren melden | Implementiert | newcomers.py; Test: tests/test_bestand.py | Schalter unter „Qualität überwachen“. Alle sechs Stunden, höchstens vier Filme je Durchgang, nur wenn sonst nichts läuft | – |
 | Balance zwischen links und rechts angleichen | Implementiert | soundfix.py balance; cli.py --fix-balance; tests/test_klang.py | Gemessen am Dialog in der Mitte, nur bei klarer Schieflage | mittel |
 | Kapitel prüfen: fehlende, doppelte oder hinter dem Filmende | Implementiert | filecheck.py chapter_problems | Teil von „Datei prüfen und reparieren“: hinter dem Filmende, doppelt, durcheinander, erstes Kapitel zu spät | – |
 | Aufgeräumte Filmkarte unter „Fertig“: Bild, Note, ein Satz, ansehen, alles andere im Menü | Implementiert | web/app.js drawPast; poster.py; Test: tests/test_namen.py | Cover aus der Datei oder Standbild. Plakate von TMDB nur, wenn eingeschaltet und mit eigenem Schlüssel | hoch |

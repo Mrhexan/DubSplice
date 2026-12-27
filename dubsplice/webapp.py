@@ -4,6 +4,7 @@ Schutz: Der Server ist nur unter 127.0.0.1 erreichbar. Jede Anfrage an /api brau
 Kopfteil „X-DubSplice“. Er steht in der Startadresse hinter dem „#“ – diesen Teil schickt der Browser nie mit. Andere
 Webseiten können DubSplice deshalb nicht bedienen. Zusätzlich wird der Host geprüft (gegen DNS-Tricks)."""
 import dataclasses
+import functools
 import hmac
 import io
 import json
@@ -534,6 +535,24 @@ class Queue:
         """Fertige Filme einmal am Tag stichprobenartig prüfen, wenn nichts anderes läuft"""
         _change(spot=bool(q.get("on")))
 
+    def newcomers_due(self, now=None):
+        """Neue Filme der Sammlung anhören, wenn eingeschaltet und sonst nichts läuft"""
+        from . import newcomers as NC
+        if not _read_json(_data_file("browser_einstellungen.json")).get("newcomers") or self.busy() or self.side and self.side["running"] or any(j["status"] == "wartet" for j in self.jobs):
+            return False
+        if self.hours and not self.in_hours(now) or not NC.due(now):
+            return False
+
+        def run(P):
+            r = NC.look(P)
+            for x in r["weak"]:
+                self.say(f"Neu in der Sammlung und schwach im Ton: {x['name']} ({x['points']} Punkte)")
+            if r["weak"]:
+                ST.tell_phone(f"Neu in der Sammlung und schwach im Ton: {', '.join(x['name'] for x in r['weak'])}", self.say)
+            return dict(text=f"{r['new']} neue Filme")
+        self._side_start("Neue Filme", run)
+        return True
+
     def spot_due(self, now=None):
         """Ist die tägliche Stichprobe fällig? Startet sie. Nur wenn DubSplice gerade nichts zu tun hat."""
         p, now = _data_file("browser_einstellungen.json"), now or time.time()
@@ -583,7 +602,7 @@ class Queue:
                 ST.tell_held(self.say)
                 self.power_check()
                 _update_due()
-                self.spot_due() or self.imdb_due() or self.proof_due()
+                self.spot_due() or self.imdb_due() or self.proof_due() or self.newcomers_due()
             except Problem:
                 pass                        # gerade beschäftigt, beim nächsten Mal wieder
 
@@ -2423,6 +2442,22 @@ def tech(q):
     return TI.compare(TI.read(a["path"]), TI.read(b["path"]), int(q.get("en_track") or 0), int(q.get("de_track") or 0))
 
 
+@functools.lru_cache(maxsize=64)
+def _origin(path, mtime):
+    from . import origin as OG
+    return OG.guess(path)
+
+
+def origin(q):
+    """Vermutete Quelle beider Dateien nach dem Bild: {en, de: dict(source, why)}"""
+    out = {}
+    for k in ("en", "de"):
+        p = inspect(q.get(k + "_path"))["path"]
+        src, why = _origin(p, os.path.getmtime(p))
+        out[k] = dict(source=src, why=why)
+    return out
+
+
 def _told(fn, *a):
     """Aufruf, dessen Fehlertext für den Benutzer gedacht ist"""
     try:
@@ -2846,7 +2881,7 @@ def config():
     from . import rightclick as RC
     return dict(version=VERSION, rightclick=RC.state() if RC.possible() else None, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], flags=O.FLAG_NAMES, profiles=_profiles(),
-                hours=_hours(saved.get("hours")), marks=DO.limits(), links=_own_links(), limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
+                hours=_hours(saved.get("hours")), marks=DO.limits(), links=_own_links(), limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), newcomers=bool(saved.get("newcomers")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
                              audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history(), home=_home(), tell=ST.tell_rules(), mains=bool(saved.get("mains")), update_auto=bool(saved.get("update_auto")), update_new=bool(saved.get("update_new")), tidy_template=saved.get("tidy_template") or "", report_who=saved.get("report_who") or "")
 
 
@@ -3072,6 +3107,16 @@ def _odd(q):
 
 def _needed(path):
     return dict(films=[dict(id=e["id"], name=os.path.basename(e["output"]), there=e["there"]) for e in SH.needed_by(inspect(path, sound=False)["path"])])
+
+
+def _newcomers(q):
+    """Schalter (on) oder eine Meldung weglegen (drop). Rückgabe: was noch gemeldet ist"""
+    from . import newcomers as NC
+    if "on" in q:
+        _change(newcomers=bool(q["on"]))
+    if q.get("drop"):
+        NC.drop(str(q["drop"]))
+    return dict(weak=NC.weak())
 
 
 def _gentle(q):
@@ -3475,6 +3520,7 @@ ROUTES = {
     ("GET", "search"): lambda s, q: search(q.get("path"), q.get("q"), q.get("kind") or "file"),
     ("GET", "inspect"): lambda s, q: inspect(q.get("path")),
     ("GET", "tech"): lambda s, q: tech(q),
+    ("GET", "origin"): lambda s, q: origin(q),
     ("GET", "levels"): lambda s, q: levels(q.get("path"), q.get("track")),
     ("GET", "still"): lambda s, q: (still(q.get("path"), q.get("t")), "image/jpeg"),
     ("POST", "name"): lambda s, q: suggest_name(q),
@@ -3606,6 +3652,8 @@ ROUTES = {
     ("POST", "long"): lambda s, q: s.queue.long_start(q),
     ("POST", "cuts"): lambda s, q: s.queue.cuts_start(q),
     ("POST", "join"): lambda s, q: s.queue.join_start(q.get("path")),
+    ("GET", "newcomers"): lambda s, q: _newcomers({}),
+    ("POST", "newcomers"): lambda s, q: _newcomers(q),
     ("POST", "gentle"): lambda s, q: _gentle(q),
     ("GET", "cache"): lambda s, q: dict(bytes=CA.size()),
     ("POST", "cache_clear"): lambda s, q: _cache_clear(),
