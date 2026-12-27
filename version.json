@@ -1,21 +1,21 @@
 {
-  "version": "3.1.2",
+  "version": "3.2",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2026-12-27",
-  "text": "Behebt den Abbruch des Dub Doctors auf der Seite „Prüfen“. Er nennt jetzt Stellen statt Urteile.",
+  "text": "Mehrere eigene Untertitel, Aufnahmen vom Receiver, Tonspuren vorher anhören, gestrecktes Bild berichtigen.",
   "builds": {
     "windows-amd64": {
-      "time": 1798373060,
-      "commit": "56594b9",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.1.2-20261227-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "bcaeb342ceb3a432298256a07b5abf46c10272cda2c487cb2519e00a99b84b15",
+      "time": 1798376849,
+      "commit": "a8ea461",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.2-20261227-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "9c5f1c88bb9ac6f7eb3a901ba4b5cb9ae9981bcf7f7d47f0d5f3cc0890fea61a",
       "mb": 115
     },
     "windows-arm64": {
-      "time": 1798373060,
-      "commit": "56594b9",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.1.2-20261227-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "76b79c71ff9af1fd68a218531e58fc235a7fde47599bcd842143578708b513c3",
+      "time": 1798376849,
+      "commit": "a8ea461",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.2-20261227-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "839fb25fe4e592c53fc1dc6e1661c63828b97c9cac37bdfcd4bf82e956c6821e",
       "mb": 77
     },
     "mac-arm64": {
@@ -27,6 +27,13 @@
     }
   },
   "changes": {
+    "3.2": [
+      "Neu: beliebig viele eigene Untertitel zugleich anpassen, jeder mit Sprache und Art.",
+      "Neu: Aufnahmen vom Receiver mit der Endung .rec. Behoben: TV-Aufnahmen mit Videotext.",
+      "Neu: Tonspuren vor dem Start anhören, eigenen Dub mit dem Vorschlag vergleichen, WAV mit 16 Bit.",
+      "Neu: gestrecktes Bild erkennen und das Seitenverhältnis ohne Neukodieren berichtigen.",
+      "Verbessert: fertige Filme in fünf Rubriken, Prüfliste im Projekt fürs Schnittprogramm."
+    ],
     "3.1.2": [
       "Behoben: Der Dub Doctor auf der Seite „Prüfen“ brach am Schluss ab, ebenso die Hörprobe beim Auffrischen.",
       "Neu: Dub Doctor nennt Stellen zum Nachhören statt Urteile. „Kein Fehler“ zählt nicht mehr mit.",
