@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (268) | 259 | 4 | 5 | – |
+| Teil M, als Nächstes (269) | 260 | 4 | 5 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -668,6 +668,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Fertige Tonspur auch als WAV mit 16 Bit | Implementiert | output.py FORMATS; Test: tests/test_lesen.py | Unter „Ton“ als Format und mit --format. Das Paket fürs Tonstudio bleibt bei 24 Bit | – |
 | Mehrere externe Untertitel zugleich anpassen: Forced, komplett, SDH, weitere Sprachen | Implementiert | adjsubs.py, --adj-subs-file, --adj-subs-track all; Test: tests/test_untertitel.py | Bis 40, als SRT, ASS, VTT, SUP oder IDX mit SUB. Sprache und Art aus dem Dateinamen. IDX noch nicht mit einer echten Datei geprüft | – |
 | Tonspuren einer Datei vor dem Start anhören, Hinweis auf eine Stereospur neben 5.1 | Implementiert | web/app.js hearTracks, ff.py twins; Test: tests/test_untertitel.py | Rückmeldung eines Dubbers: Die 5.1-Spur einer DVD klang blechern, die Stereospur daneben nicht. DubSplice nimmt weiterhin die gewählte, sagt es aber | – |
+| Gestrecktes Bild erkennen und das Seitenverhältnis ohne Neukodieren berichtigen | Implementiert | aspect.py, --aspect, --fix-aspect; Test: tests/test_spuren.py | An 26 Filmen der Sammlung verglichen: einer gestreckt, echte Breitbild-Ausschnitte nicht gemeldet. Welche Fassung recht hat, entscheidet der Mensch | – |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

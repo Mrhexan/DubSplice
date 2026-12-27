@@ -64,6 +64,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 
 ## Ausgabe
 
+- **Gestrecktes Bild** erkennen und das Seitenverhältnis berichtigen, ohne neu zu kodieren (`--aspect 4:3`, `--fix-aspect`)
 - FLAC, AC3, E-AC3, DTS, AAC, Opus, MP3 oder WAV (16 oder 24 Bit) in Stereo, 5.1 oder 7.1, oder eine fertige MKV oder MP4
 - AC3, E-AC3 und DTS bleiben unverändert, wenn nichts geschnitten werden muss
 - Tonspuren und Untertitel wählen, ordnen, benennen und kennzeichnen, Kanäle umsortieren

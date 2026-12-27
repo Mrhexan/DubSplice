@@ -89,6 +89,8 @@ def main(argv=None):
         return wish(argv[1:])
     if argv and argv[0] == "--send-report":
         return send_report(argv[1:])
+    if argv and argv[0] == "--fix-aspect":
+        return fix_aspect(argv[1:])
     if argv and argv[0] == "--studio":
         return studio(argv[1:])
     if argv and argv[0] == "--guess-source":
@@ -242,6 +244,7 @@ def main(argv=None):
     ap.add_argument("--extra-tracks", default="", help="weitere Spuren der anzupassenden Datei, z. B. 1,2")
     ap.add_argument("--adj-subs-track", default="", metavar="0,2|all", help="Untertitelspuren der anzupassenden Datei mitnehmen, ab 0, oder all für alle")
     ap.add_argument("--adj-subs-file", action="append", default=[], metavar="DATEI[#de-forced]", help="eigene Untertitel zur anzupassenden Fassung mit anpassen, mehrfach möglich: SRT, ASS, VTT, SUP, IDX. Dahinter auf Wunsch Sprache und Art, etwa #de, #de-forced, #en-sdh")
+    ap.add_argument("--aspect", default="", metavar="4:3", help="Seitenverhältnis des fertigen Films, wenn die Referenz falsch gekennzeichnet ist. Ohne Neukodieren")
     ap.add_argument("--video", default="", metavar="DATEI", help="Bild aus dieser Datei nehmen, sie muss so lang sein wie die Referenz")
     ap.add_argument("--title-tag", default="", metavar="TITEL", help="Titel, der in der Datei steht")
     ap.add_argument("--id", action="append", default=[], metavar="IMDB=tt…", help="Kennung in die Datei schreiben: IMDB, TMDB oder TVDB, mehrfach möglich")
@@ -303,7 +306,7 @@ def main(argv=None):
               video_match=not a.no_video, video_hw=not a.no_video_hw, tv_recording=not a.not_tv,
               sensitivity="tolerant" if a.tolerant else "normal",
               extra_tracks=tuple(int(x) for x in a.extra_tracks.split(",") if x.strip()),
-              video_path=a.video, mkv_title=a.title_tag, mkv_ids=_ids(a.id, ap), track_title=a.track_title, default_audio=a.default_audio, sample_rate=a.sample_rate, extra_gain_db=a.insert_gain,
+              aspect=a.aspect, video_path=a.video, mkv_title=a.title_tag, mkv_ids=_ids(a.id, ap), track_title=a.track_title, default_audio=a.default_audio, sample_rate=a.sample_rate, extra_gain_db=a.insert_gain,
               loudness=not a.no_loudness, tempo_auto=not a.no_tempo, keep_pitch=a.keep_pitch, keep_orig=not a.only_new, chapters=not a.no_chapters, previews=not a.no_previews,
               grade=not a.no_grade, keep_better=not a.always_new, no_cuts=a.no_cuts, min_insert_s=a.min_insert, xfade_ms=a.crossfade, maxshift_min=a.max_shift, whisper_device=a.whisper_device)
     if a.profile:
@@ -1183,6 +1186,20 @@ def send_report(argv):
         print(e)
         return 1
     print(f"Angekommen, danke. Nummer {r['number']}.")
+    return 0
+
+
+def fix_aspect(argv):
+    """dubsplice --fix-aspect FILM 4:3 – Seitenverhältnis eines fertigen Films berichtigen, ohne das Bild neu zu kodieren. Schreibt eine Datei daneben"""
+    from . import aspect as AP
+    if len(argv) != 2 or not os.path.isfile(argv[0]):
+        print(fix_aspect.__doc__)
+        return 2
+    try:
+        print(AP.fix(argv[0], argv[1]))
+    except (ValueError, RuntimeError, OSError) as x:
+        print(x)
+        return 1
     return 0
 
 

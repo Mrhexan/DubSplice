@@ -68,6 +68,10 @@ def findings(job, res, segs, warns, rn, an):
             "Den Auftrag noch einmal rechnen. Bleibt es dabei, mit eingeschaltetem Debug-Modus wiederholen und einen Fehlerbericht erstellen.")
     used.append("Kontrolle der fertigen Datei")
     foreign = sum(s["b"] - s["a"] for s in segs if s["src"] == "en" and not s.get("alt")) / max(1.0, float(res["E_dur"]))
+    if (res.get("stretched") or {}).get("stretched") and not job.aspect:
+        x, y = (f"{v:.2f}".replace(".", ",") for v in res["stretched"]["ar"])
+        add(LISTEN, "Eine der beiden Fassungen zeigt das Bild gestreckt", f"Beide zeigen denselben Ausschnitt, {rn} aber in {x}:1 und {an} in {y}:1. Eines davon ist falsch gekennzeichnet, der fertige Film hat das der Referenz.",
+            "Auf Gesichter und Kreise achten. Wirken sie zu breit oder zu schmal, unter „Verbessern“ mit „Bildformat berichtigen“ das andere wählen, ohne neue Berechnung.", covers=[])
     if res.get("alien"):
         add(ACT, "Die beiden Fassungen zeigen verschiedene Aufnahmen", f"Nur an {res['alien']['same'] * 100:.0f} % der Stellen bewegt sich dasselbe im Bild. Der Film wurde vermutlich in zwei Fassungen gedreht oder völlig neu geschnitten.",
             "Eine Bildfassung suchen, die zur Synchronfassung gehört. Mit dieser hier passt der Ton nie richtig zu den Lippen.",

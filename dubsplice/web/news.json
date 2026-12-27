@@ -1,5 +1,17 @@
 [
  {
+  "time": 1798376362,
+  "de": [
+   "Zeigt eine Fassung das Bild gestreckt, sagt DubSplice es. Berichtigen geht ohne Neukodieren: „Verbessern“, „Bildformat berichtigen“."
+  ],
+  "en": [
+   "If one version shows a stretched picture, DubSplice tells you. Correct it without re-encoding: “Improve”, “Correct aspect ratio”."
+  ],
+  "in": [
+   "program"
+  ]
+ },
+ {
   "time": 1798373138,
   "de": [
    "Fertige Filme in fünf Rubriken: „Zu tun“ und „Verbessern“ für die Arbeit am Film, „Export“, „Berichte“ und „Datei“ für alles Weitere.",

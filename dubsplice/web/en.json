@@ -3703,5 +3703,19 @@
 "Spur {}, 7.1": "Track {}, 7.1",
 "Spur {}{}": "Track {}{}",
 "Dieselbe Sprache gibt es auch in Stereo. 5.1 ist bei alten Filmen oft nachträglich erzeugt, höre in beide hinein.": "The same language is also available in stereo. For old films, 5.1 was often created afterwards; listen to both.",
-"Die Untertitel dieser Datei kommen von selbst mit. Eigene Dateien kannst du beliebig viele dazunehmen, jede mit Sprache und Art.": "This file's subtitles are included automatically. You can add any number of your own files, each with language and type."
+"Die Untertitel dieser Datei kommen von selbst mit. Eigene Dateien kannst du beliebig viele dazunehmen, jede mit Sprache und Art.": "This file's subtitles are included automatically. You can add any number of your own files, each with language and type.",
+"Eine der beiden Fassungen zeigt das Bild gestreckt": "One of the two versions shows a stretched picture",
+"Beide zeigen denselben Ausschnitt, {} aber in {}:1 und {} in {}:1. Eines davon ist falsch gekennzeichnet, der fertige Film hat das der Referenz.": "Both show the same framing, but {} in {}:1 and {} in {}:1. One of them is flagged wrongly; the finished film uses the reference's.",
+"Auf Gesichter und Kreise achten. Wirken sie zu breit oder zu schmal, unter „Verbessern“ mit „Bildformat berichtigen“ das andere wählen, ohne neue Berechnung.": "Look at faces and circles. If they seem too wide or too narrow, choose the other one under “Improve” with “Correct aspect ratio”; no new analysis needed.",
+"Bildformat berichtigen": "Correct aspect ratio",
+"Wenn alles zu breit oder zu schmal wirkt. Das Bild wird nicht neu kodiert.": "If everything looks too wide or too narrow. The picture is not re-encoded.",
+"Seitenverhältnis des Bildes": "Picture aspect ratio",
+"Wie die Referenz": "Same as the reference",
+"Das Bildformat wird berichtigt": "Correcting the aspect ratio",
+"Das Bildformat muss eine Angabe wie 4:3 oder 16:9 sein.": "The aspect ratio must be a value like 4:3 or 16:9.",
+"Dieses Bildformat kennt DubSplice nicht.": "DubSplice does not know this aspect ratio.",
+"„{}“ gibt es schon.": "“{}” already exists.",
+"Geschrieben: {}.": "Written: {}.",
+"Bildformat": "Aspect ratio",
+"Bildformat: Der fertige Film bekommt {}, das Bild wird dafür nicht neu kodiert.": "Aspect ratio: the finished film gets {}; the picture is not re-encoded for this."
 }

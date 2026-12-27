@@ -3,8 +3,9 @@ import json
 import subprocess
 from unittest import main, mock
 
+import numpy as np
 from hilfe import Fall, O, ff, ffmpeg, rich_file
-from dubsplice import cli, filecheck as FC, pipeline as PL, techinfo as TI
+from dubsplice import aspect as AP, cli, filecheck as FC, pipeline as PL, techinfo as TI
 
 
 def tracks(path, kind="audio"):
@@ -42,6 +43,33 @@ class Spuren(Fall):
         with mock.patch.object(O, "mux_mkv", side_effect=fehler), self.assertRaisesRegex(RuntimeError, "Tonspur ist gerettet"):
             PL._join(*args)
         self.assertEqual(ff.probe(self.path("Film.ger.flac"))["audio"][0]["codec"], "flac")
+
+    def test_gestrecktes_bild(self):
+        """Dasselbe Bild mit anderer Kennzeichnung ist gestreckt, ein oben und unten beschnittenes nicht"""
+        rng = np.random.default_rng(5)
+        full = [np.kron(rng.integers(20, 235, (9, 12)), np.ones((8, 8))).astype(np.float32) for _ in range(8)]
+        blur = lambda x: (x + np.roll(x, 1, 0) + np.roll(x, 1, 1) + np.roll(x, 2, 0) + np.roll(x, 2, 1)) / 5
+        full = [blur(x) for x in full]
+        self.assertTrue(AP.stretched([(x, x + rng.normal(0, 6, x.shape)) for x in full], 16 / 9, 4 / 3)["stretched"])
+        cut = [(AP._part(x, 0.75, 0.5, True), x) for x in full]
+        self.assertFalse(AP.stretched(cut, 16 / 9, 4 / 3)["stretched"])
+        self.assertFalse(AP.stretched([(b, a) for a, b in cut], 4 / 3, 16 / 9)["stretched"])
+        self.assertIsNone(AP.stretched(cut, 1.33, 1.37))
+        self.assertIsNone(AP.stretched([(x, y) for x, y in zip(full, full[1:])], 16 / 9, 4 / 3))
+
+    def test_seitenverhaeltnis_berichtigen(self):
+        for codec, name in (("mpeg2video", "a.mkv"), ("libx264", "b.mkv")):
+            ffmpeg("-f", "lavfi", "-i", "testsrc=s=720x576:r=25:d=2", "-f", "lavfi", "-i", "sine=d=2", "-vf", "setdar=16/9", "-c:v", codec, "-c:a", "ac3", self.path(name))
+            out = AP.fix(self.path(name), "4:3")
+            i, j = ff.probe(self.path(name)), ff.probe(out)
+            self.assertAlmostEqual(i["video"][0]["dar"], 16 / 9, places=2)
+            self.assertAlmostEqual(j["video"][0]["dar"], 4 / 3, places=2)
+            self.assertEqual((j["video"][0]["codec"], len(j["audio"])), (i["video"][0]["codec"], 1))
+        info = dict(self.info, aspect="16:9")
+        O.mux_mkv(info, self.new, 0.0, self.path("z.mkv"), O.plan_tracks(info, self.new))
+        self.assertAlmostEqual(ff.probe(self.path("z.mkv"))["video"][0]["dar"], 16 / 9, delta=0.01)
+        with self.assertRaises(ValueError):
+            AP.value("breit")
 
     def test_zuschneiden(self):
         """Fremder Anfang fällt weg, ohne Neukodieren und ohne den Ton zu verschieben."""

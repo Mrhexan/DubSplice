@@ -28,7 +28,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, release as RL, repair as RP, restore as RS, sharing as SC, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -1578,6 +1578,19 @@ class Queue:
         r["cues"][i] = (a, b, str(q.get("text") or "").strip()[:500])
         O.write_srt([c for c in r["cues"] if c[2]], r["out"])
 
+    def aspect_start(self, q):
+        """Seitenverhältnis eines fertigen Films berichtigen"""
+        e, shape = _past(q), str(q.get("shape") or "")
+        if shape not in AP.SHAPES:
+            raise Problem("Dieses Bildformat kennt DubSplice nicht.")
+
+        def run(P):
+            try:
+                return dict(text=f"Geschrieben: {os.path.basename(AP.fix(e['output'], shape, progress=lambda f: P(f, 'Das Bildformat wird berichtigt')))}.")
+            except ValueError as x:
+                raise D.DvdError(str(x)) from None
+        self._side_start("Bildformat", run)
+
     def steady_start(self, q):
         """Leiernden Ton eines fertigen Films glätten"""
         e = _past(q)
@@ -2666,6 +2679,12 @@ def make_job(d, keep=True):
     kw["mkv_ids"] = _ids(d.get("mkv_ids"))
     kw["deepl_key"] = _keys().get("deepl", "")
     _ref_subs(d, kw, en)
+    if d.get("aspect"):
+        try:
+            AP.value(d["aspect"])
+        except ValueError as e:
+            raise Problem(str(e)) from None
+        kw["aspect"] = str(d["aspect"])
     kw["adj_subs_more"] = _adj_subs(d.get("adj_more"), de["path"])
     if d.get("adj_srt"):
         kw["adj_subs_mode"], kw["adj_subs_file"] = "file", _srt(d["adj_srt"])
@@ -3748,6 +3767,7 @@ ROUTES = {
     ("GET", "peek"): lambda s, q: (_peek(q), "video/mp4"),
     ("GET", "doctor_english"): lambda s, q: dict(text="\n".join(EN.lines(s.queue._checked()))),
     ("GET", "packets"): lambda s, q: s.queue.packets(),
+    ("POST", "aspect"): lambda s, q: s.queue.aspect_start(q),
     ("POST", "steady"): lambda s, q: s.queue.steady_start(q),
     ("POST", "signs"): lambda s, q: s.queue.signs_start(q),
     ("POST", "demo"): lambda s, q: s.queue.demo_start(q),

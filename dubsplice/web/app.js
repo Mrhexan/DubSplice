@@ -567,7 +567,7 @@ $("straighten").addEventListener("click", async () => {
 const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "boost", "restore", "dynamics", "container", "bitrate", "err_mode", "whisper_model", "whisper_device"];
 const NUMS = ["sample_rate", "xfade_ms", "maxshift_min", "speech_ext_s", "extra_gain_db", "min_insert_s"];
 // Gilt nur für den einen Film und wird nach dem Start geleert
-const ONCE = ["video_path", "mkv_title", "track_title", "subs_file", "subs_langs"];
+const ONCE = ["aspect", "video_path", "mkv_title", "track_title", "subs_file", "subs_langs"];
 const BOXES = ["review", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "dialog_check", "declip", "fix_hum", "fix_clicks", "fix_balance", "clearer", "air", "de2_better", "film_folder", "checksum", "manifest", "media_files", "trim", "gentle", "dub_subs", "subs_text", "azimuth",
   "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "debug", "grade", "keep_better"];
 for (const [id, which] of [["hear-before", "vorher"], ["hear-after", "nachher"]]) $(id).addEventListener("click", async ev => {
@@ -1822,7 +1822,7 @@ function tour(items, load, mark, done) {
   start.addEventListener("click", () => { start.hidden = true; box.hidden = false; i = 0; next = null; said.clear(); box.focus(); show(); });
   return h("div", {}, start, box);
 }
-const SIGNS = {"Synchronton ohne Lücke": "sound", "Klang auswählen": "tune", "Leiernden Ton glätten": "wave", "Raumklang 5.1": "speaker", "Besseres Bild verwenden": "picture", "Gestörtes Bild ersetzen": "mend", "Stellen von Hand korrigieren": "pencil", "Lange Fassung": "longer", "Kurze Fassung": "shorter", "Werbung herausschneiden": "block", "Früheren Schnittplan zurückholen": "undo", "Paket fürs Tonstudio": "layers", "Marker": "flag", "Befunde als ZIP": "box", "Vorher und nachher": "play", "Zuordnung": "clock", "Bericht": "file", "Schnittbericht": "columns", "Neu benoten": "gauge", "Mit deinem Dub vergleichen": "swap", "Prüfsatz": "repeat", "Bisherige Fassung ersetzen": "swap"};
+const SIGNS = {"Synchronton ohne Lücke": "sound", "Klang auswählen": "tune", "Leiernden Ton glätten": "wave", "Raumklang 5.1": "speaker", "Besseres Bild verwenden": "picture", "Gestörtes Bild ersetzen": "mend", "Bildformat berichtigen": "columns", "Stellen von Hand korrigieren": "pencil", "Lange Fassung": "longer", "Kurze Fassung": "shorter", "Werbung herausschneiden": "block", "Früheren Schnittplan zurückholen": "undo", "Paket fürs Tonstudio": "layers", "Marker": "flag", "Befunde als ZIP": "box", "Vorher und nachher": "play", "Zuordnung": "clock", "Bericht": "file", "Schnittbericht": "columns", "Neu benoten": "gauge", "Mit deinem Dub vergleichen": "swap", "Prüfsatz": "repeat", "Bisherige Fassung ersetzen": "swap"};
 // Eine Zeile je Möglichkeit: was sie heißt, was sie tut, und der Knopf dazu. acts: [[Beschriftung, Aufgabe], …], die Aufgabe bekommt Balken und Textzeile und gibt den Schlusssatz zurück
 function deed(name, text, acts, below) {
   const said = h("p", { className: "soft", role: "status" }), bar = h("progress", { max: 1, value: 0, hidden: true, "aria-label": "Fortschritt" });
@@ -1866,6 +1866,7 @@ function choices(x, play, gaps) {
       deed("Leiernden Ton glätten", "Für alte Bänder, deren Musik schwankt.", [["Glätten", work("steady", { id: x.id })]]),
       deed("Raumklang 5.1", "Musik und Geräusche vom Original, Stimmen aus der Synchronfassung.", [["Erstellen", work("surround", { id: x.id })], ["Mit lauteren Stimmen", work("surround", { id: x.id, voices: 4 })]])),
     group("picture", "Bild", deed("Besseres Bild verwenden", "Der fertige Ton kommt auf eine andere Bilddatei, deine Änderungen wandern mit.", [["Datei wählen", async () => browse("file", "Neue Referenz wählen (Bild und Originalton)", conf.last_dir, async p => { await post("with_ref", { id: x.id, ref: p }); await poll(); scrollTo({ top: 0 }); })]]),
+      deed("Bildformat berichtigen", "Wenn alles zu breit oder zu schmal wirkt. Das Bild wird nicht neu kodiert.", [["4:3", work("aspect", { id: x.id, shape: "4:3" }, beside)], ["16:9", work("aspect", { id: x.id, shape: "16:9" }, beside)]]),
       deed("Gestörtes Bild ersetzen", "Sucht Bildfehler und nimmt dort das Bild der anderen Fassung.", [["Suchen", work("long", { id: x.id, what: "mend" }, beside)]])),
     group("cut", "Schnitt", deed("Stellen von Hand korrigieren", "Öffnet den Schnittplan: Sätze verschieben oder Originalton wählen, dann neu schreiben. Ohne neue Analyse.", [["Öffnen", async () => { await openProject(x.project); openMode("adapt"); }]]),
       gaps ? null : recut, deed("Lange Fassung", "Setzt Szenen ein, die es nur in der anderen Fassung gibt, samt Bild und Ton.", [["Erstellen", long({ sure: false })], ["Nur sichere Szenen", long({ sure: true })], ["Nur die Szenen einzeln", long({ scenes: true })]]),

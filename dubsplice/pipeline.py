@@ -11,7 +11,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import adjsubs as AS, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from . import adjsubs as AS, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, check_pair, ENV_HZ
 from .assemble import _air, _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -246,6 +246,7 @@ def _join(job, video_info, audio_files, eng_off, final, plan, subs, chap, T, met
         if not info["video"] or info["duration"] < 0.98 * video_info["duration"] - 2:
             raise RuntimeError("Das neu verpackte Bild ist unvollständig.")
         # Beginnt das Bild der Quelle später als ihr Ton, muss dieser Vorsprung bleiben: Allein verpackt beginnt es bei null
+        info["aspect"] = video_info.get("aspect")
         info["lead"] = max(0.0, ff.first_kept(video_info) - video_info["start_time"])
         small = tuple([x for x in xs if x["new"] is not None] for xs in plan)
         go(info, small, subs)
@@ -554,6 +555,13 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     ff.dbg(f"[Prüfung] Anteil Referenz-Ton {share * 100:.1f} %, zugeordnete Abschnitte {mf * 100:.0f} %")
     if not from_project:       # bei Projekten steht der Hinweis schon in den übernommenen Hinweisen
         res["different"] = CK.very_different(job, res, segs, en_info, de_info)
+        if getattr(job, "_vid_ok", False) and any("Bildformat" in x for x in res["different"]):
+            try:
+                res["stretched"] = AP.look(getattr(job, "_vref_info", en_info), de_info, segs, res["ratio"], getattr(job, "_ea_off", 0.0), getattr(job, "_da_off", 0.0))
+            except (RuntimeError, OSError, ValueError) as e:       # nur ein Hinweis
+                ff.dbg(f"[Bildformat] nicht vergleichbar: {e}")
+            if (res.get("stretched") or {}).get("stretched"):
+                res["different"] = [x for x in res["different"] if "Bildformat" not in x]
         res["alien"] = CK.other_takes(res, segs)
     if res.get("alien") and not from_project:
         msg_a = (f"Die beiden Fassungen zeigen offenbar verschiedene Aufnahmen: Nur an {res['alien']['same'] * 100:.0f} % der Stellen bewegt sich dasselbe im Bild, und gemeinsame Geräusche gibt es kaum. "
@@ -591,6 +599,10 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         eng_off = ea["start_time"] - video_info["start_time"]
     else:
         eng_off = 0.0
+
+    if video_info is not None and job.aspect:
+        video_info["aspect"] = job.aspect
+        log(f"Bildformat: Der fertige Film bekommt {job.aspect}, das Bild wird dafür nicht neu kodiert.")
 
     more = VS.listed(job)
     second = [x for x in (VS.fetch(job, res, C, SR, tmp, log, T, warns, p_, t_, n_, len(more)) for n_, (p_, t_) in enumerate(more, 1)) if x]

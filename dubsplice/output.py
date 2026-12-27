@@ -7,7 +7,7 @@ import subprocess
 
 import numpy as np
 
-from . import ff
+from . import aspect as AS, ff
 
 # Anzeigename -> Encoder-Einstellungen
 FORMATS = {
@@ -464,6 +464,8 @@ def _mux(video_info, audios, offset, out_path, plan, subs, chapters_path, P, sid
     for n, x in enumerate(A):
         if x["new"] is None and ff.aac_in_ts(video_info["path"], x["rel"]):
             cmd += [f"-bsf:a:{n}", "aac_adtstoasc"]
+    if video_info.get("aspect") and video_info["video"]:
+        cmd += AS.args(video_info["video"][0], video_info["aspect"])
     if chap_idx is not None:
         cmd += ["-map_chapters", str(chap_idx)]
     for kind, xs in (("a", A), ("s", S)):

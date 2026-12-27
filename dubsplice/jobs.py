@@ -89,6 +89,7 @@ class Job:
     adj_subs_mode: str = "none"   # Untertitel der anzupassenden Fassung mit anpassen: none | track | file
     adj_subs_track: int = 0
     adj_subs_file: str = ""
+    aspect: str = ""              # Seitenverhältnis des fertigen Films, etwa "4:3", wenn die Bildquelle falsch gekennzeichnet ist
     adj_subs_more: tuple = ()     # weitere: ((Pfad oder "" für die anzupassende Datei, Spur, Sprache, "" | forced | sdh), …)
     review: bool = True           # vor dem Schreiben prüfen (nur mit Fenster)
     project_file: str = ""        # gespeicherte Analyse laden statt neu zu analysieren
