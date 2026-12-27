@@ -1,21 +1,21 @@
 {
-  "version": "3.1.1",
+  "version": "3.1.2",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2026-12-27",
-  "text": "Einstellungen und fertige Filme neu geordnet, Projekte für Shotcut, Nuendo und Cubase, Titel aus dem Vorspann.",
+  "text": "Behebt den Abbruch des Dub Doctors auf der Seite „Prüfen“. Er nennt jetzt Stellen statt Urteile.",
   "builds": {
     "windows-amd64": {
-      "time": 1798369682,
-      "commit": "0d58e16",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.1.1-20261227-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "8696e8bc9c14c477d251d9258d351862584e52d45a36fb1cf29aaed09de3c72e",
+      "time": 1798373060,
+      "commit": "56594b9",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.1.2-20261227-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "bcaeb342ceb3a432298256a07b5abf46c10272cda2c487cb2519e00a99b84b15",
       "mb": 115
     },
     "windows-arm64": {
-      "time": 1798369682,
-      "commit": "0d58e16",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.1.1-20261227-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "d28a77ad25afef71e22f7f8192166fbe26729f347197d5726cdb7af5d1f9660c",
+      "time": 1798373060,
+      "commit": "56594b9",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.1.2-20261227-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "76b79c71ff9af1fd68a218531e58fc235a7fde47599bcd842143578708b513c3",
       "mb": 77
     },
     "mac-arm64": {
@@ -27,6 +27,11 @@
     }
   },
   "changes": {
+    "3.1.2": [
+      "Behoben: Der Dub Doctor auf der Seite „Prüfen“ brach am Schluss ab, ebenso die Hörprobe beim Auffrischen.",
+      "Neu: Dub Doctor nennt Stellen zum Nachhören statt Urteile. „Kein Fehler“ zählt nicht mehr mit.",
+      "Neu: eigene Toleranz für Versatz, Note ausblendbar, „Grafikkarte testen“."
+    ],
     "3.1.1": [
       "Neu: Einstellungen in sieben Bereichen mit Suche. Fertige Filme mit geordneten Angaben, Links lassen sich ausblenden.",
       "Neu: Paket fürs Tonstudio auch für Shotcut sowie Nuendo und Cubase ab Version 14.",
