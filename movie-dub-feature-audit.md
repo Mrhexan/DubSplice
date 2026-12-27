@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (273) | 264 | 4 | 5 | – |
+| Teil M, als Nächstes (275) | 266 | 4 | 5 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -673,6 +673,8 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Klangnote von 5.1 an der Mitte messen, blecherne Stimmen neben breiter Musik benennen | Implementiert | quality.py measure, judge; Test: tests/test_pruefen.py | Vorher zählten die Seitenkanäle, in denen kaum gesprochen wird. An 15 Spuren mit 5.1 verglichen, zwei bekamen deutlich weniger Punkte, beide zu Recht | – |
 | Freier Editor nach Arbeitsschritten geordnet: Zeitleiste, anhören, ändern, Werkzeuge in Reitern | Implementiert | web/app.js timeline, drawReview, openList | Wunsch vom 27.12.2026. Im Browser mit einem echten Film durchgespielt, breit, schmal und dunkel | – |
 | Welche Fassung hat das bessere Bild? Dieselben Bilder nebeneinander, Rollen mit einem Klick tauschen | Implementiert | sharper.py, --compare-picture; Test: tests/test_bild.py | Frage vom 27.12.2026. Nennt Kanten, Schatten und Kompression, aber keinen Sieger: An 22 Paaren zeigte sich, dass nachgeschärfte Kanten jedes Maß täuschen | – |
+| Vom Befund mit einem Klick an die Stelle: Lücke gewählt, Vorschläge für den Synchronton gleich offen | Implementiert | web/app.js fixSpots, spotList | Frage eines Dubbers vom 27.12.2026. Beim fertigen Film und im Dub Doctor, solange Projektdatei und Quellen da sind. An einem Film mit fünf Lücken durchgespielt | – |
+| Neuer Film: Infos und Prüfungen gruppiert, jede Prüfung mit Zweck, Knopf und Ergebnis in ihrer Zeile | Implementiert | web/index.html .insight, web/app.js check | Wunsch vom 27.12.2026 | – |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

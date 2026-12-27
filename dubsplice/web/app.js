@@ -403,10 +403,10 @@ function drawProject() {
   const open = () => browse("project", "Projekt öffnen", $("out_dir").value || conf.last_dir, openProject);
   $("project").replaceChildren(...project ? [h("strong", {}, "Projekt"), h("span", { title: project.path }, `${project.name}, vom ${new Date(project.created.replace(" ", "T")).toLocaleString(ENGLISH ? "en-GB" : "de-DE", { dateStyle: "medium", timeStyle: "short" })}. Die Analyse wird übernommen.`),
     h("button", { type: "button", className: "quiet", onclick: () => { project = null; drawProject(); } }, "Neu analysieren")]
-    : pick.en && pick.de ? [h("span", {}, "Hat jemand diese zwei Fassungen schon zugeordnet?"), h("button", { type: "button", className: "quiet", onclick: () => $("times-file").click() }, "Zuordnung laden"), h("span", { className: "soft", id: "times-text", role: "status" }), h("progress", { id: "times-bar", max: 1, value: 0, hidden: true, "aria-label": "Fortschritt" })]
     : pick.en || pick.de ? [] : [h("span", {}, "Einen fertigen Film ändern, ohne ihn neu zu analysieren:"), h("button", { type: "button", onclick: open }, "Projekt öffnen")]);
-  $("project").hidden = !$("project").children.length;
+  $("project").hidden = !$("project").children.length; $("times-row").hidden = !!project;
 }
+$("times-load").addEventListener("click", () => $("times-file").click());
 $("times-file").addEventListener("change", attempt(async e => {
   const f = e.target.files[0]; e.target.value = "";
   if (!f) return;
@@ -430,6 +430,15 @@ async function openProject(path) {
   project = p;
   drawLanes();
 }
+// Vom Befund an die Stelle: Der Schnittplan öffnet sich ohne neue Analyse, die Lücke ist gewählt und die Vorschläge stehen schon da
+let fixAt = null;
+async function fixSpots(project, places, shift = 0) {
+  await openProject(project); openMode("adapt");
+  $("review").checked = true; fixAt = places.map(([a, b]) => [a + shift, Math.max(b, a + .5) + shift]);
+  await begin(null);
+  if ($("form-error").textContent) fixAt = null; else openMode("jobs");
+}
+const fixButton = (project, places, shift) => h("button", { type: "button", className: "quiet", title: "Öffnet den Schnittplan an dieser Stelle, ohne neue Analyse", onclick: attempt(() => fixSpots(project, places, shift)) }, places.length === 1 ? "Stelle korrigieren" : "Stellen korrigieren");
 async function choose(w, path) {
   const f = await get("inspect", { path });
   pick[w] = f;
@@ -443,7 +452,7 @@ async function choose(w, path) {
     document.querySelector(`input[name=tv][value="${f.tv ? 1 : 0}"]`).checked = true;
     $("tv-hint").textContent = f.tv === null ? "DubSplice kann das am Dateinamen nicht erkennen." : `Vorschlag wegen: ${f.tv_why}`;
   } else if (!dirTouched) $("out_dir").value = conf.home.there ? conf.home.out : f.dir;
-  $("pair-text").textContent = "";
+  clearChecks();
   drawLanes();
   drawTech(); drawFacts();
   await suggest();
@@ -451,8 +460,8 @@ async function choose(w, path) {
 // ---------------------------------------------------------------- Technischer Vergleich
 let techNo = 0;
 async function drawTech() {
-  const no = ++techNo, both = pick.en && pick.de; $("picture-pair").hidden = true; $("which-picture").hidden = !(both && pick.en.video && pick.de.video);
-  $("tech").hidden = true; $("tech-swap").replaceChildren();
+  const no = ++techNo, both = pick.en && pick.de; $("picture-pair").hidden = true; $("picture-row").hidden = !(both && pick.en.video && pick.de.video);
+  $("tech").hidden = true; $("tech-swap").replaceChildren(); $("tech-notes").replaceChildren(); $("glance").replaceChildren();
   if (!both) return;
   const t = await get("tech", source()).catch(() => null);
   if (!t || no !== techNo) return;
@@ -460,13 +469,16 @@ async function drawTech() {
   const wrong = n => /vertauscht/.test(n);        // nur das verlangt eine Handlung, der Rest steht zugeklappt
   $("tech-swap").replaceChildren(...t.notes.filter(wrong).map(n => h("li", { className: "row" }, n, h("button", { type: "button", onclick: attempt(swap) }, "Rollen tauschen"))));
   $("tech-notes").replaceChildren(...t.notes.filter(n => !wrong(n)).map(n => h("li", {}, n)));
+  // Das Wichtigste daraus steht offen da, der Rest zugeklappt
+  const cell = k => t.rows.find(r => r.label === k), line = (name, ...ks) => { const rs = ks.map(cell).filter(Boolean); return rs.length ? h("tr", {}, h("th", { scope: "row" }, name), ...["a", "b"].map(q => h("td", {}, rs.map(r => r[q]).join(", ")))) : null; };
+  $("glance").replaceChildren(h("thead", {}, h("tr", {}, h("td", {}), h("th", { scope: "col" }, "Bild und Länge"), h("th", { scope: "col" }, "Dieser Ton"))), h("tbody", {}, ...[line("Länge", "Länge"), line("Bild", "Auflösung", "Bitrate des Bildes"), line("Ton", "Verwendete Tonspur")].filter(Boolean)));
   $("tech-table").replaceChildren(h("thead", {}, h("tr", {}, h("th", {}), h("th", {}, "Referenz"), h("th", {}, "Anzupassende Fassung"))),
     h("tbody", {}, ...t.rows.map(r => h("tr", { className: r.same ? "same" : "" }, h("td", {}, r.label), h("td", {}, r.a), h("td", {}, r.b)))));
 }
 // Was über den Film bekannt ist: gekürzt? Originalton dabei? Ein Knopf stellt die richtige Spur ein
 let factsNo = 0;
 async function drawFacts() {
-  const no = ++factsNo; $("film-notes").replaceChildren(); $("film-known").hidden = true;
+  const no = ++factsNo; $("film-notes").replaceChildren(); $("film-known").replaceChildren(); $("film-card").hidden = true;
   if (!(pick.en && pick.de)) return;
   const r = await get("film_facts", source()).catch(() => null);
   if (!r || no !== factsNo) return;
@@ -474,10 +486,11 @@ async function drawFacts() {
     const f = r.film, box = h("div", { className: "known" }, h("div", {}, h("strong", { "data-own": "" }, f.title + (f.year ? ` (${f.year})` : "")),
       h("p", { className: "soft" }, [f.language && `Original ${f.language}`, f.mins && `${Math.round(f.mins)} Minuten`, `erkannt über ${f.source}`].filter(Boolean).join(", ")),
       h("div", { className: "row" }, filmLinks(linkBox(), { path: pick.en.path, cover: 1 }), h("button", { type: "button", className: "quiet", onclick: () => $("name-open").click() }, "Anderer Film?"))));
-    $("film-known").replaceChildren(box); $("film-known").hidden = false;
+    $("film-known").replaceChildren(box);
     get("film_picture", { path: pick.en.path, cover: 1 }).then(b => { if (no === factsNo) box.prepend(h("img", { className: "poster", alt: "", src: URL.createObjectURL(b) })); }).catch(() => {});
   }
   $("film-notes").replaceChildren(...r.notes.map(n => h("li", {}, n.text + " ", n.pick ? h("button", { type: "button", onclick: () => { [track.en, lang.en] = n.pick; drawLanes(); drawFacts(); later(); } }, "Einstellen") : null)));
+  $("film-card").hidden = !r.film && !r.notes.length;
 }
 async function swap() {
   const [a, b] = [pick.en.path, pick.de.path];      // die Sprachen gehören zur Rolle, nicht zur Datei
@@ -528,34 +541,34 @@ function setupRules() {
   $("rules-on").checked = R.on; $("r-group").value = R.saved.group || ""; $("r-template").value = R.saved.template || R.template;
   suggest();
 }
-$("pair").addEventListener("click", async () => {
-  $("pair").disabled = true; $("pair-bar").hidden = false; $("pair-text").textContent = "";
-  try {
-    const r = await side("pair", source(), $("pair-bar"), $("pair-text")); $("pair-text").textContent = r.text + " ";
-    if (r.track) $("pair-text").append(h("button", { type: "button", onclick: e => { track.en = r.track.rel; if (r.track.lang) lang.en = r.track.lang; e.currentTarget.remove(); drawLanes(); summary(); $("pair-text").textContent = `${r.track.name} ist jetzt gewählt.`; } }, `${r.track.name} nehmen`));
-  }
-  catch (e) { $("pair-text").textContent = e.message; }
-  $("pair").disabled = false; $("pair-bar").hidden = true;
-});
+// Jede Prüfung zeigt Fortschritt und Ergebnis in ihrer eigenen Zeile. Es läuft immer nur eine
+const CHECKS = ["pair", "which-picture", "straighten", "times-load"];
+const clearChecks = () => { for (const k of ["pair", "picpair", "tempo", "times"]) { $(k + "-text").textContent = ""; $(k + "-bar").hidden = true; } $("tempo-curve").replaceChildren(); $("picture-pair").hidden = true; };
+async function check(k, work) {
+  const bar = $(k + "-bar"), text = $(k + "-text"); for (const b of CHECKS) $(b).disabled = true; bar.hidden = false; text.textContent = ""; text.className = "";
+  try { await work(bar, text); } catch (e) { text.textContent = e.message; text.className = "error"; }
+  for (const b of CHECKS) $(b).disabled = false; bar.hidden = true;
+}
+$("pair").addEventListener("click", () => check("pair", async (bar, text) => {
+  const r = await side("pair", source(), bar, text); text.textContent = r.text + " ";
+  if (r.track) text.append(h("button", { type: "button", onclick: e => { track.en = r.track.rel; if (r.track.lang) lang.en = r.track.lang; e.currentTarget.remove(); drawLanes(); summary(); text.textContent = `${r.track.name} ist jetzt gewählt.`; } }, `${r.track.name} nehmen`));
+}));
 // Dasselbe Bild aus beiden Dateien nebeneinander. Wer das andere besser findet, tauscht mit einem Klick, samt den Sprachen
-$("which-picture").addEventListener("click", async () => {
-  const b = $("which-picture"), box = $("picture-pair"), en = pick.en, de = pick.de; b.disabled = true; $("pair-bar").hidden = false; $("pair-text").textContent = ""; box.hidden = true;
-  try {
-    const r = await side("picture_pair", source(), $("pair-bar"), $("pair-text")); $("pair-text").textContent = "";
+$("which-picture").addEventListener("click", () => check("picpair", async (bar, text) => {
+    const box = $("picture-pair"), en = pick.en, de = pick.de; box.hidden = true;
+    const r = await side("picture_pair", source(), bar, text); text.textContent = "";
     if (pick.en !== en || pick.de !== de) return;
     let at = 0; const shots = h("div", { className: "picpair-shots" }), n = h("span", { className: "soft" });
     const show = () => { const [t, u] = r.pairs[at]; n.textContent = `Bild ${at + 1} von ${r.pairs.length}`;
       shots.replaceChildren(...[[en, t, "Jetzt gewählt"], [de, u, "Andere Fassung"]].map(([f, x, who]) => { const img = h("img", { alt: `${who}: ${f.name} bei ${clock(x)}` }); get("frame_at", { path: f.path, t: x.toFixed(3) }).then(y => { img.src = URL.createObjectURL(y); }, () => {}); return h("figure", {}, img, h("figcaption", {}, h("strong", {}, who), " ", h("span", { "data-own": "" }, f.name))); })); };
-    box.replaceChildren(h("h3", {}, "Welches Bild ist besser?"), h("ul", { className: "notes" }, ...r.notes.map(t => h("li", {}, t))), r.pairs.length ? shots : null,
+    box.replaceChildren(h("ul", { className: "notes" }, ...r.notes.map(t => h("li", {}, t))), r.pairs.length ? shots : null,
       r.pairs.length ? h("div", { className: "row" }, h("button", { type: "button", onclick: () => { at = (at + 1) % r.pairs.length; show(); } }, "Anderes Bild"), n) : null,
       h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: attempt(async () => { const l = { ...lang }; box.hidden = true; await swap(); lang.en = l.de; lang.de = l.en; drawLanes(); later();
         for (const t of tracks) if (t.kind !== "sub") t.default = t.kind === "audio" && t.rel === track.en;          // gehört wird weiter die Sprache, um die es ging
         tracksTouched = true; drawTracks(); }) }, "Bild der anderen Fassung nehmen"), h("button", { type: "button", onclick: () => { box.hidden = true; } }, "So lassen")),
       h("p", { className: "soft" }, "Nimmst du das andere Bild, wird der Ton der jetzigen Datei darauf angepasst. Am Ende sind beide Sprachen drin."));
     if (r.pairs.length) show(); box.hidden = false;
-  } catch (e) { $("pair-text").textContent = e.message; }
-  b.disabled = false; $("pair-bar").hidden = true;
-});
+}));
 $("out_name").addEventListener("input", e => { nameTouched = e.target.value !== ""; later(); });
 $("out_dir").addEventListener("input", e => { dirTouched = e.target.value !== ""; });
 $("pick-dir").addEventListener("click", () => browse("dir", "Zielordner wählen", $("out_dir").value || conf.last_dir,
@@ -572,17 +585,12 @@ function tempoCurve(r) {
   return h("figure", { className: "tempo" }, h("figcaption", {}, `Tempo der Aufnahme, ${Math.min(...r.line).toFixed(1).replace(".", ",")} bis ${Math.max(...r.line).toFixed(1).replace(".", ",")} % der Referenz. Die gerade Linie ist 100 %.`), s, ticks);
 }
 // Aufnahme, die mal zu schnell und mal zu langsam läuft: messen, begradigen, die neue Datei gleich nehmen
-$("straighten").addEventListener("click", async () => {
-  const all = [$("pair"), $("straighten")];
-  all.forEach(b => b.disabled = true); $("pair-bar").hidden = false; $("pair-text").textContent = "";
-  try {
-    const r = await side("straighten", source(), $("pair-bar"), $("pair-text"));
-    if (r.path) await choose("de", r.path);
-    if (r.line?.length > 3) $("pair-text").closest(".row").after(tempoCurve(r));
-    $("pair-text").textContent = r.text + (r.path ? " Sie liegt neben dem Original und ist schon ausgewählt." : "");
-  } catch (e) { $("pair-text").textContent = e.message; }
-  all.forEach(b => b.disabled = false); $("pair-bar").hidden = true;
-});
+$("straighten").addEventListener("click", () => check("tempo", async (bar, text) => {
+  const r = await side("straighten", source(), bar, text);
+  if (r.path) await choose("de", r.path);
+  $("tempo-curve").replaceChildren(...r.line?.length > 3 ? [tempoCurve(r)] : []);
+  text.textContent = r.text + (r.path ? " Sie liegt neben dem Original und ist schon ausgewählt." : "");
+}));
 const SELECTS = ["fmt", "channels", "sensitivity", "subs_mode", "track_names", "boost", "restore", "dynamics", "container", "bitrate", "err_mode", "whisper_model", "whisper_device"];
 const NUMS = ["sample_rate", "xfade_ms", "maxshift_min", "speech_ext_s", "extra_gain_db", "min_insert_s"];
 // Gilt nur für den einen Film und wird nach dem Start geleert
@@ -1309,7 +1317,7 @@ function fillAnchor(p) {
           ...[[.04, "1 Bild"], [.1, "0,1 s"], [1, "1 s"]].map(([x, t]) => h("button", { type: "button", onclick: () => nudge(-x) }, `Ton ${t} später`)))),
       h("div", { className: "field" }, video, note, h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: attempt(async () => {
         const { a, b } = anc, q = rv?.asked;
-        p.view = await post("anchor_set", { a, b, d: cur.d, around }); anc = null;
+        p.view = await post("anchor_set", { a, b, d: cur.d, around }); anc = null; if (rv?.spots) rv.tool = "spots";
         if (q && q.t >= a - 2 && q.t <= b + 2) { rv.asked = null; decide(p, q, "anchor", { a, b }); } else drawAttention(p, true); }) }, "Diese Stelle nehmen"), takeAlong(),
         h("button", { type: "button", className: "quiet", onclick: () => { anc = null; ancNo++; fillAnchor(p); } }, "Schließen")))));
   if (cur) show();
@@ -1486,6 +1494,12 @@ function drawReview(p) {
     takeStand(p.view.stand);
     const all = questions(p), n = upcoming(p, all, -1);
     rv.closed = all.length > 0 && n < 0; rv.at = Math.max(0, n);
+    if (fixAt && p.view.can_lane) {
+      const [a, b] = fixAt[0], half = Math.max(12, (b - a) * .8);
+      localStorage.setItem("review", "free"); rv.spots = fixAt; rv.tool = "spots"; fixAt = null;
+      tl = { a: Math.max(0, a - half), b: Math.min(p.view.dur, b + half), sel: [a, Math.min(b, p.view.dur)], at: a, open: true };
+      if (p.view.can_anchor) setTimeout(attempt(() => openAnchor(p, a, Math.min(b, a + 60))), 400);
+    }
   }
   const v = p.view, all = questions(p), left = all.filter(q => !decision(p, q)).length;
   if (left && rv.closed) { rv.closed = false; rv.at = all.findIndex(q => !decision(p, q)); }        // eine Antwort wurde zurückgenommen
@@ -1502,11 +1516,12 @@ function drawReview(p) {
     h("p", { className: "soft" }, "Zeitleiste, einzelne Sätze, Schnitte und Lautstärke. Für die meisten Filme brauchst du das nicht."));
   if (!free) own.addEventListener("toggle", () => { rv.own = own.open; });
   if (v.can_lane) { const lane = timeline(p); if (free) lane.open = true; own.append(lane); }
-  const tools = [["open", "Offene Stellen", "tasks", all.length > 0, () => [openList(p, all, marks)], left],
+  const tools = [["spots", "Zu korrigieren", "flag", free && !!rv.spots, () => [spotList(p)], rv.spots?.filter(([a, b]) => !v.anchors.some(k => k.a < b && k.b > a)).length],
+    ["open", "Offene Stellen", "tasks", all.length > 0, () => [openList(p, all, marks)], left],
     ["lines", "Sätze", "words", v.can_anchor || v.anchors.length > 0, () => { if (free && sl) sl.open = true; else if (free) sl = { open: true, at: 0, odd: false, text: false, data: null }; return [v.can_anchor || v.anchors.length ? anchorBox(p) : null, v.can_anchor ? sentences(p) : null]; }],
     ["cuts", "Übergänge", "cut", v.cuts.length > 0, () => [cutTour(p), drawCuts(p)]],
     ["track", "Ganze Spur", "tune", v.pieces.length > 1 && v.pieces.some(s => s.src === "de"), () => [quick(p)]]].filter(t => t[3]);
-  if (!free) for (const t of tools.filter(t => t[0] !== "open")) own.append(...t[4]().filter(Boolean).reverse().sort((a, b) => (b.className === "spot" && b.tagName === "DETAILS") - (a.className === "spot" && a.tagName === "DETAILS")));
+  if (!free) for (const t of tools.filter(t => !["open", "spots"].includes(t[0]))) own.append(...t[4]().filter(Boolean).reverse().sort((a, b) => (b.className === "spot" && b.tagName === "DETAILS") - (a.className === "spot" && a.tagName === "DETAILS")));
   else if (tools.length) {
     const area = h("div", { className: "tool" }), tabs = tools.map(([k, name, sign, , , n]) => h("button", { type: "button", onclick: () => open(k) }, ico(sign), h("span", {}, name), n ? h("span", { className: "count" }, String(n)) : null));
     const open = k => { const t = tools.find(t => t[0] === k) || tools[0]; rv.tool = t[0]; tabs.forEach((b, i) => b.setAttribute("aria-expanded", String(tools[i] === t))); area.replaceChildren(...t[4]().filter(Boolean)); if (t[0] === "lines" && anc) fillAnchor(p); };
@@ -1527,6 +1542,14 @@ function drawReview(p) {
       h("button", { type: "button", disabled: !v.undo, onclick: attempt(async () => { p.view = await post("undo"); drawAttention(p, true); }) }, "Letzte Änderung zurücknehmen"),
       h("button", { type: "button", className: "quiet", onclick: attempt(async () => { if (confirm("Diesen Auftrag abbrechen?")) await send("cancel", { job: p.job })(); }) }, "Auftrag abbrechen")),
     !free && own.children.length > 2 ? own : null);
+}
+// Mit diesen Stellen kam man aus einem Befund: zeigen, und für jede deutschen Ton suchen
+function spotList(p) {
+  const v = p.view, set = i => { const [a, b] = rv.spots[i], half = Math.max(12, (b - a) * .8); Object.assign(tl, { a: Math.max(0, a - half), b: Math.min(v.dur, b + half), sel: [a, Math.min(b, v.dur)], at: a, open: true }); };
+  return h("ul", { className: "openlist" }, ...rv.spots.map(([a, b], i) => { const s = pieceAt(v, (a + b) / 2), own = v.anchors.some(k => k.a < b && k.b > a);
+    return h("li", { className: own ? "done" : "" }, h("button", { type: "button", className: "num", onclick: () => { set(i); drawAttention(p, true); document.querySelector(".tlbox")?.scrollIntoView({ block: "nearest" }); } }, clock(a)),
+      h("span", {}, own ? "von dir zugeordnet" : `${Math.max(1, Math.round(b - a))} s, hier läuft ${{ de: v.adj_name, alt: v.adj_name, en: v.ref_name, sil: "Stille" }[s.src]}`),
+      v.can_anchor ? h("button", { type: "button", className: "quiet", onclick: attempt(() => { set(i); return openAnchor(p, a, Math.min(b, a + 60)); }) }, `Ton von ${v.adj_name} suchen`) : null); }));
 }
 // Freier Editor: die unsicheren Stellen als Liste, ein Klick zeigt sie in der Zeitleiste
 function openList(p, all, marks) {
@@ -1983,6 +2006,7 @@ function drawDoctor(r) {
     h("div", { className: "dr-body" }, box, r.items.length ? h("dl", { className: "diag" }, ...r.items.flatMap(d => [h("dt", {}, h("span", { className: "lv " + d.level.split(" ").pop() }, d.level), " ", d.title),
       h("dd", {}, d.places.length ? h("div", { className: "row places" }, ...d.places.slice(0, 14).map(([a]) => h("button", { type: "button", title: "Stelle abspielen", "data-t": a, onclick: e => play(a, matchMedia("(min-width: 64rem)").matches ? null : e.currentTarget) }, clock(a))),
         d.places.length > 14 ? h("span", { className: "soft" }, `und ${d.places.length - 14} weitere im Bericht`) : null) : null,
+        r.project && d.places.length ? h("div", { className: "row" }, fixButton(r.project, d.places, r.start)) : null,
         r.can_fill && d.places.length && /fehlen Stimmen/.test(d.title) ? fillBox(d.places, play) : null,
         /mitsamt Stimmen/.test(d.title) ? h("div", { className: "row" }, h("button", { type: "button", onclick: () => browse("file", "Quelle der Synchronfassung wählen", conf.last_dir, p => { drSource = p; doctor(r.path); }) }, "Lief das schon in der Quelle so?")) : null,
         d.cause ? h("p", {}, "Ursache: " + d.cause) : null, d.advice ? h("p", {}, "Was tun: " + d.advice) : null, issueBox(d, {}, m => { count(); if (m?.parts) { Object.assign(r, { total: m.total, grade: m.grade, parts: m.parts }); score(r); } }))])) : h("p", {}, "Nichts gefunden.")),
@@ -2351,8 +2375,8 @@ async function drawPast() {
       const all = x.there ? d.places || [] : [], time = ([a]) => h("button", { type: "button", title: "Stelle abspielen", "data-t": a, onclick: e => play(a, e.currentTarget) }, clock(a)), few = all.slice(0, 4).map(time);
       const rest = all.length > 4 ? h("button", { type: "button", className: "quiet", onclick: e => { e.currentTarget.replaceWith(...all.slice(4).map(time)); } }, `${all.length - 4} weitere`) : null;
       const more = h("div", { className: "why", hidden: true }, h("dl", {}, ...[["Ursache", d.cause], ["Was tun", d.advice]].filter(k => k[1]).flatMap(([k, t]) => [h("dt", {}, k), h("dd", {}, t)])), noteBox(d, { id: x.id }));
-      const tell = h("button", { type: "button", className: "quiet", "aria-expanded": "false", onclick: () => { more.hidden = !more.hidden; tell.setAttribute("aria-expanded", !more.hidden); } }, "Warum?");
-      return h("li", { className: "task" + (d.level === "Bitte handeln" ? " must" : "") }, h("div", { className: "what" }, h("strong", {}, d.title), tell),
+      const tell = h("button", { type: "button", className: "quiet", "aria-expanded": "false", onclick: () => { more.hidden = !more.hidden; tell.setAttribute("aria-expanded", !more.hidden); } }, "Warum?"), mend = x.has_project && x.there && d.places?.length && !x.clip && !conf.phone ? fixButton(x.project, d.places) : null;
+      return h("li", { className: "task" + (d.level === "Bitte handeln" ? " must" : "") }, h("div", { className: "what" }, h("strong", {}, d.title), h("div", { className: "row" }, tell, mend)),
         h("div", { className: "places" }, ...few, rest, !all.length && d.where ? h("span", { className: "soft" }, d.where) : null), stateBox(d, { id: x.id }, () => attempt(drawPast)()), more);
     };
     const todo = x.diag.filter(isOpen).sort((a, b) => rank(a) - rank(b)), done = x.diag.filter(d => d.level !== "Gut zu wissen" && !isOpen(d)), known = x.diag.filter(d => d.level === "Gut zu wissen");

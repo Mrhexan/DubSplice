@@ -38,17 +38,19 @@
       <div class="findings">
         <div id="more-box" hidden><ul id="more"></ul><div class="row"><button type="button" class="quiet" id="more-add">Noch eine Fassung hinzufügen</button><span class="soft">Füllt der Reihe nach, was dann noch fehlt.</span></div></div>
         <div class="row" id="project"></div><input type="file" id="times-file" accept=".json,application/json" hidden>
-        <div id="film-known" hidden></div>
-        <div class="row" id="facts" hidden><p id="compare"></p><ul id="film-notes" class="notes" aria-live="polite"></ul>
-          <button type="button" class="quiet" id="pair">Ist das derselbe Film?</button>
-          <button type="button" class="quiet" id="which-picture">Welches Bild ist besser?</button>
-          <button type="button" class="quiet" id="straighten" title="Für Aufnahmen, die mal zu schnell und mal zu langsam laufen">Schwankt das Tempo?</button>
-          <progress id="pair-bar" class="short" max="1" value="0" aria-label="Fortschritt" hidden></progress><span id="pair-text" role="status"></span></div>
-        <div class="row" id="simple-tv" hidden><strong>Ist das eine Aufnahme vom Fernseher?</strong>
-          <span class="seg"><button type="button" id="simple-tv-yes" aria-pressed="false">Ja</button><button type="button" id="simple-tv-no" aria-pressed="true">Nein</button></span></div>
-        <div id="picture-pair" class="picpair" hidden></div>
-        <ul id="tech-swap"></ul>
-        <details id="tech" hidden><summary>Technische Daten vergleichen</summary><ul id="tech-notes" class="notes"></ul><table class="vs" id="tech-table"></table></details>
+        <div id="facts" class="insight" hidden>
+          <section class="icard" id="film-card" aria-labelledby="film-h" hidden><h3 id="film-h">Film</h3><div id="film-known"></div><ul id="film-notes" class="notes" aria-live="polite"></ul></section>
+          <section class="icard" aria-labelledby="glance-h"><h3 id="glance-h">Auf einen Blick</h3><table id="glance"></table><p id="compare"></p><ul id="tech-notes" class="notes"></ul><ul id="tech-swap"></ul>
+            <details id="tech" hidden><summary>Alle technischen Daten</summary><table class="vs" id="tech-table"></table></details></section>
+          <section class="icard wide" aria-labelledby="checks-h"><h3 id="checks-h">Prüfen vor dem Start</h3><p class="soft">Alles freiwillig. Du kannst auch gleich „Tonspur anpassen“ drücken.</p>
+            <ul class="checks">
+            <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4L19 6.500"/></svg><div><strong>Ist das derselbe Film?</strong><small>Vergleicht beide und sagt voraus, wie viel im Original bleiben wird. Etwa 20 Sekunden.</small></div><button type="button" id="pair">Prüfen</button><div class="out"><progress id="pair-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="pair-text" role="status"></p></div></li>
+            <li id="picture-row"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h7v13H4zM13 5.500h7v13h-7z"/></svg><div><strong>Welches Bild ist besser?</strong><small>Dieselben Bilder nebeneinander. Mit einem Klick nimmst du das andere.</small></div><button type="button" id="which-picture">Vergleichen</button><div class="out"><progress id="picpair-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="picpair-text" role="status"></p></div><div id="picture-pair" class="picpair" hidden></div></li>
+            <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0"/></svg><div><strong>Schwankt das Tempo?</strong><small>Für Bänder, die mal zu schnell und mal zu langsam laufen.</small></div><button type="button" id="straighten">Messen</button><div class="out"><progress id="tempo-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="tempo-text" role="status"></p></div><div id="tempo-curve"></div></li>
+            <li id="simple-tv"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.500h16v11H4zM8.500 4L12 7.500 15.500 4"/></svg><div><strong>Ist das eine Aufnahme vom Fernseher?</strong><small>Am Dateinamen ist es nicht zu erkennen. Dann sucht DubSplice auch Empfangsfehler.</small></div><span class="seg"><button type="button" id="simple-tv-yes" aria-pressed="false">Ja</button><button type="button" id="simple-tv-no" aria-pressed="true">Nein</button></span></li>
+            <li id="times-row"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 8v4l3 2"/></svg><div><strong>Hat jemand diese zwei Fassungen schon zugeordnet?</strong><small>Mit seiner Datei entfällt die Analyse.</small></div><button type="button" id="times-load">Zuordnung laden</button><div class="out"><progress id="times-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="times-text" role="status"></p></div></li>
+            </ul></section>
+        </div>
       </div>
     </section>
 

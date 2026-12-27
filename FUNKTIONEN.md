@@ -100,6 +100,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Benennt Bildstörungen: durchlaufendes Bild, Standbild, Schwarzbild, Klötzchen, hochgerechnete Auflösung
 - Merkt sich Stand und Notiz zu jedem Befund und zeigt beim nächsten Prüfen, was neu und was behoben ist
 - Vergleicht zwei Fassungen, auf Wunsch blind (`--against`, `--compare`)
+- **Vom Befund an die Stelle:** Ein Klick öffnet den Schnittplan ohne neue Analyse, die Lücke ist gewählt, Vorschläge für den Synchronton stehen bereit
 - **Dein eigener Dub gegen den Vorschlag:** zeigt nur, wo beide abweichen, und spielt sie nacheinander vor, ohne Urteil (`--compare --own`)
 - **Rechtsklick im Finder oder Explorer:** „Mit DubSplice prüfen“, einzuschalten unter „Einstellungen“, „Allgemein“ (`--context-menu on`)
 - **Bericht** mit Ergebnis, Note und Hörprobe am Befund, auch auf Englisch (`--english-report`). Übersicht aller Filme auf einer Seite (`--overview`)

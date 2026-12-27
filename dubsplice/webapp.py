@@ -1031,7 +1031,8 @@ class Queue:
             r = self.checked = known or DO.check(p, progress=P, log=self.say, picture=picture, source=src)
             r["changes"] = IS.changes(p, r["items"], r["total"])
             r = dict(DO.without(r, _wrong(p, r["items"])), changes=r["changes"])
-            return dict({k: r[k] for k in ("path", "changes", "name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes", "tracks", "dub")}, can_repair=bool(r["orig"] is not None and RP.fixable(r["items"])), can_fill=bool(r["orig"] is not None and RF.project_of(p)),
+            plan = RF.project_of(p)              # gibt es den Schnittplan noch? Dann führt jeder Befund in den Editor
+            return dict({k: r[k] for k in ("path", "changes", "name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes", "tracks", "dub")}, project=plan[0] if plan else None, start=float(plan[1]) if plan else 0.0, can_repair=bool(r["orig"] is not None and RP.fixable(r["items"])), can_fill=bool(r["orig"] is not None and RF.project_of(p)),
                         items=[dict(level=DG.NAMES[x["level"]], title=x["title"], cause=x["cause"], advice=x["advice"], places=x["places"], **{k: x[k] for k in ("id", "state", "note")}) for x in IS.annotate(p, r["items"])])
         self._side_start("Dub Doctor", run)
 

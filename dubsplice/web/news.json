@@ -1,5 +1,20 @@
 [
  {
+  "time": 1798382693,
+  "de": [
+   "Stellen direkt korrigieren: Ein Klick beim Befund öffnet den Schnittplan genau dort, mit Vorschlägen für den Synchronton. Ohne neue Analyse, auch aus dem Dub Doctor.",
+   "„Neuer Film“ geordnet: der erkannte Film, die wichtigsten Unterschiede auf einen Blick, und jede Prüfung mit ihrem Ergebnis in einer eigenen Zeile."
+  ],
+  "en": [
+   "Correct passages directly: one click on a finding opens the cut plan right there, with suggestions for the dubbed audio. No new analysis, also from the Dub Doctor.",
+   "“New film” rearranged: the recognised film, the main differences at a glance, and each check with its result in its own row."
+  ],
+  "in": [
+   "cut",
+   "look"
+  ]
+ },
+ {
   "time": 1798382191,
   "de": [
    "„Welches Bild ist besser?“ zeigt dieselben Bilder beider Fassungen nebeneinander. Mit einem Klick nimmst du das andere Bild, die Sprachen bleiben richtig.",
