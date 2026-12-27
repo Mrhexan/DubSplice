@@ -27,6 +27,7 @@ Begonnen hat DubSplice im Dezember 2026 auf der Grundlage von [DubSync 2.1 Beta 
 | **mehr aus zwei Fassungen machen** | setzt Szenen der langen Fassung ein, schneidet das bessere Bild nach der Synchronfassung oder baut 5.1 aus Stereo |
 | **viele Filme bearbeiten** | erkennt in deiner Sammlung, welche Dateien zusammengehören, und rechnet über Nacht |
 | **im Schnittprogramm weiterarbeiten** | schreibt Projekte für DaVinci Resolve, Premiere Pro, Shotcut, Nuendo, Cubase, Reaper und Samplitude |
+| **eine einzelne Datei verbessern** | schneidet mit Zeitleiste und Tonkurve, frischt den Ton auf, ordnet Spuren und Untertitel, wandelt Formate um, für eine Datei oder ganze Ordner |
 | **Ordnung bei den Namen** | erkennt den Film auch hinter Kürzeln oder an Vor- und Abspann und benennt sauber |
 
 Es liest Filmdateien, DVD-Ordner und -Abbilder, Blu-ray-Ordner und mehrteilige Aufnahmen. Die Originaldateien ändert DubSplice nur, wenn du es ausdrücklich verlangst, etwa beim Umbenennen.
