@@ -1,5 +1,20 @@
 [
  {
+  "time": 1798389789,
+  "de": [
+   "Freier Editor: „Ab hier abspielen“ läuft ab jeder Stelle ohne Pausen durch, die Zeitleiste läuft mit. Die Leertaste startet und hält an.",
+   "Kontrolle: Beide Bilder bleiben auch dann synchron, wenn mitten im Ausschnitt ein Schnitt liegt."
+  ],
+  "en": [
+   "Free editor: “Play from here” runs from any place without pauses, and the timeline follows. The space bar starts and stops.",
+   "Review: both pictures now stay in sync even when there is a cut in the middle of the excerpt."
+  ],
+  "in": [
+   "cut",
+   "player"
+  ]
+ },
+ {
   "time": 1798388084,
   "de": [
    "Kein Echo mehr an kurzen Aussetzern: Der Ton ringsum wird unmerklich gedehnt, statt Bruchstücke zu wiederholen.",

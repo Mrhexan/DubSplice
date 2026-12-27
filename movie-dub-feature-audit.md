@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (307) | 284 | 5 | 18 | – |
+| Teil M, als Nächstes (307) | 285 | 5 | 17 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 23 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 22 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -704,7 +704,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Weniger Fragen in der Kontrolle: kurze und unsichere Stellen nur auf Wunsch | Implementiert | webapp.py minor, web/app.js questions | Rückmeldung aus dem Forum vom 27.12.2026 | – |
 | Hörproben der Kontrolle in voller Güte, Stereo mit 48 kHz | Implementiert | clearsound.py | Rückmeldung aus dem Forum vom 27.12.2026. Vorher mono mit 8 kHz | – |
 | Freier Editor über die ganze Fensterbreite, Zurück, Weiter und Später an festen Plätzen | Implementiert | web/app.css, web/app.js ask | Rückmeldung aus dem Forum vom 27.12.2026 | – |
-| Im freien Editor an jeder Stelle fortlaufend abspielen, ohne Nachladen, beide Bilder genau gleich | Nicht implementiert | webapp.py both, web/app.js watcher | Rückmeldung aus dem Forum vom 27.12.2026. Heute wird je sechs Sekunden neu gerechnet | hoch |
+| Im freien Editor an jeder Stelle fortlaufend abspielen, ohne Nachladen, beide Bilder genau gleich | Implementiert | clearsound.py play, webapp.py play, _beside, web/app.js streamer | Rückmeldung aus dem Forum vom 27.12.2026. Beide Bilder nebeneinander gibt es weiter als Ausschnitt von sechs Sekunden, sie springen jetzt an Schnitten mit. Mit einer zweiten Synchronfassung geht das Durchlaufen noch nicht | – |
 | Serienfolgen, die sich nur in Intro und Outro unterscheiden, ohne Rückfragen durchlaufen lassen | Nicht implementiert | – | Rückmeldung aus dem Forum vom 27.12.2026. Dafür fehlt noch ein echtes Beispiel | hoch |
 | Verschiedene Bildformate (4:3 und 16:9) von Anfang an nur am gemeinsamen Ausschnitt vergleichen | Teilweise | refine.py _learn_framing | Rückmeldung aus dem Forum vom 27.12.2026. Heute lernt DubSplice den Ausschnitt erst aus schon zugeordneten Bildern | hoch |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |

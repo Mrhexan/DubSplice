@@ -1017,6 +1017,37 @@ async function listen(t, btn, how = {}) {
   playing = my; btn.textContent = "Anhalten"; btn.setAttribute("aria-pressed", "true");
   my.p.addEventListener("pause", stop); my.p.addEventListener("ended", () => { stop(); if (ear.next && btn.closest(".ask")) document.querySelector(".ask-next")?.click(); });
 }
+// Fortlaufend abspielen, ohne Pausen zum Nachladen: Der Browser bekommt Bild und Ton als Strom und holt rechtzeitig das nächste Stück
+const TYPE = 'video/mp4; codecs="avc1.4D401F, mp4a.40.2"', canStream = () => "MediaSource" in window && MediaSource.isTypeSupported(TYPE);
+function streamer(video, dur, said) {
+  let run = null;
+  const stop = () => { run?.quit.abort(); run = null; };
+  const start = async at => {
+    stop(); const my = run = { quit: new AbortController(), at }, ms = new MediaSource();
+    URL.revokeObjectURL(video.src); video.src = URL.createObjectURL(ms); said("wird geladen …");
+    await new Promise(ok => ms.addEventListener("sourceopen", ok, { once: true }));
+    const buf = ms.addSourceBuffer(TYPE), idle = () => buf.updating ? new Promise(ok => buf.addEventListener("updateend", ok, { once: true })) : Promise.resolve();
+    const put = async x => { for (;;) { await idle(); if (run !== my) return; try { buf.appendBuffer(x); return idle(); } catch (e) { if (e.name !== "QuotaExceededError") throw e; await new Promise(r => setTimeout(r, 1000)); } } };
+    video.play().catch(() => said("Der Browser hat das Abspielen angehalten. Drücke auf ▶ im Bild."));
+    try {
+      for (let t = at; t < dur - .5 && run === my;) {
+        const r = await fetch(`/api/play?t=${t}`, { headers: { "X-DubSplice": KEY }, signal: my.quit.signal });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Unerwarteter Fehler.");
+        await idle(); buf.timestampOffset = t - at;
+        const rd = r.body.getReader();
+        for (;;) { const { done, value } = await rd.read(); if (done || run !== my) break; await put(value); if (t === at) said(""); }
+        if (run !== my) return;
+        const end = buf.buffered.length ? buf.buffered.end(buf.buffered.length - 1) + at : t;
+        if (end < t + 1) break;
+        t = end;
+        while (run === my && end - at - video.currentTime > 30) await new Promise(ok => setTimeout(ok, 1000));
+        if (video.currentTime > 90) { await idle(); buf.remove(0, video.currentTime - 60); }
+      }
+      await idle(); if (run === my && ms.readyState === "open") ms.endOfStream();
+    } catch (e) { if (e.name !== "AbortError" && run === my) said(e.message); }
+  };
+  return { start, stop, now: () => run ? run.at + video.currentTime : null };
+}
 const sound = (label, t, how) => h("button", { type: "button", onclick: attempt(e => listen(t, e.currentTarget, how)) }, label);
 const shotCache = new Map();
 function shot(side, t, name) {
@@ -1161,7 +1192,7 @@ function timeline(p) {
     tl.a = x; tl.b = x + n; mark(); clearTimeout(wait); wait = setTimeout(attempt(load), 120);
   };
   const zoom = (f, t = tl.sel ? (tl.sel[0] + tl.sel[1]) / 2 : tl.at >= tl.a && tl.at <= tl.b ? tl.at : (tl.a + tl.b) / 2) => { const n = (tl.b - tl.a) * f; view(t - (t - tl.a) * f, t - (t - tl.a) * f + n); };
-  const look = () => shots.replaceChildren(...[v.frames.ref ? shot("ref", tl.at, v.ref_name) : null, v.frames.adj ? shot("adj", tl.at, v.adj_name) : null].filter(Boolean));
+  const look = () => { shots.hidden = !film.hidden || !flow.hidden && !flow.paused; if (!flow.hidden && !flow.paused) return st.start(tl.at); flow.hidden = true; st.stop(); shots.hidden = false; shots.replaceChildren(...[v.frames.ref ? shot("ref", tl.at, v.ref_name) : null, v.frames.adj ? shot("adj", tl.at, v.adj_name) : null].filter(Boolean)); };
   let down = null;
   svg.addEventListener("pointerdown", e => { down = T(e); svg.setPointerCapture(e.pointerId); });
   svg.addEventListener("pointermove", e => { if (down === null) return; const t = T(e); if (Math.abs(X(t) - X(down)) > 6) { tl.sel = [Math.min(t, down), Math.max(t, down)]; mark(); } });
@@ -1198,7 +1229,17 @@ function timeline(p) {
   const other = btn(`Andere Stelle von ${v.adj_name} suchen`, attempt(() => { if (tl.sel[1] - tl.sel[0] > 60) throw new Error("Für die Suche reicht ein Satz: Wähle höchstens eine Minute."); return openAnchor(p, tl.sel[0], tl.sel[1]); }));
   other.hidden = !v.can_anchor;
   const film = h("video", { controls: true, playsInline: true, hidden: true, className: "pairplay" }), told = h("p", { className: "soft", role: "status" });
-  const see = v.frames.ref && v.frames.adj ? watcher(v, film, told)("Bild und Ton ansehen", () => tl.at) : null;
+  const see = v.frames.ref && v.frames.adj ? watcher(v, film, told)("Beide Bilder, 6 Sekunden", () => tl.at) : null;
+  // Ab hier laufen lassen: großes Bild der Referenz mit der neuen Tonspur, die Linie auf der Zeitleiste läuft mit
+  const flow = h("video", { controls: true, playsInline: true, hidden: true, className: "flow" }), st = streamer(flow, v.dur, t => { told.textContent = t; });
+  const go = v.frames.ref && canStream() ? h("button", { type: "button", className: "primary flow-go", title: "Leertaste", onclick: () => {
+    if (!flow.hidden && !flow.paused) return flow.pause();
+    if (player) player.pause(); film.pause(); film.hidden = true; shots.hidden = true;
+    const same = !flow.hidden && Math.abs((st.now() ?? -9) - tl.at) < 1; flow.hidden = false;
+    if (same) flow.play(); else st.start(tl.at); } }, "Ab hier abspielen") : null;
+  flow.addEventListener("play", () => { go.textContent = "Anhalten"; }); flow.addEventListener("pause", () => { go.textContent = "Ab hier abspielen"; });
+  flow.addEventListener("timeupdate", () => { const t = st.now(); if (t === null || flow.paused || down !== null) return; if (!flow.isConnected) { flow.pause(); return st.stop(); }
+    tl.at = Math.min(v.dur, t); if (tl.at > tl.b - (tl.b - tl.a) * .05 && tl.b < v.dur) view(tl.at - (tl.b - tl.a) * .1, tl.at + (tl.b - tl.a) * .9); else mark(); });
   // Oben die Zeitleiste mit ihrer Navigation, darunter links anhören, rechts ändern. Rechts steht nur, was gerade möglich ist
   const bookmark = btn("Lesezeichen setzen", () => { if (!rv.marks.some(t => Math.abs(t - tl.at) < .5)) rv.marks.push(tl.at); rv.marks.sort((a, b) => a - b); keepRv(p); drawAttention(p, true); });
   const whole = btn("Ganzes Stück wählen", () => { const s = pieceAt(v, tl.at); if (s) { tl.sel = [s.a, s.b]; mark(); } }), drop = btn("Auswahl aufheben", () => { tl.sel = null; mark(); });
@@ -1216,7 +1257,7 @@ function timeline(p) {
     h("div", { className: "tl-wrap" }, svg, ticks, here, h("span", { className: "tl-name" }, v.ref_name), h("span", { className: "tl-name low" }, v.adj_name)),
     h("ul", { className: "tl-key" }, key("k-on", "zu hören"), key("k-off", "nicht zu hören"), v.checks.length ? key("k-check", "offene Stelle") : null, guess.length ? key("k-near", "ungemessen, bitte anhören") : null,
       v.pieces.some(s => s.trust === "picture") ? key("k-pic", "nur nach dem Bild gelegt") : null, v.anchors.length ? key("k-own", "von dir festgelegt") : null, inset.length ? key("k-level", "Lautstärke, zum Ziehen") : null),
-    h("div", { className: "desk" }, h("section", { className: "bench" }, h("h3", {}, "Anhören"), h("p", { className: "at" }, h("strong", {}, place)), about, h("div", { className: "row" }, see, hear, bookmark), film, told, shots),
+    h("div", { className: "desk" }, h("section", { className: "bench" }, h("h3", {}, "Anhören"), h("p", { className: "at" }, h("strong", {}, place)), about, h("div", { className: "row" }, go, see, hear, bookmark), flow, film, told, shots),
       h("section", { className: "bench" }, h("h3", {}, "Ändern"), empty, chosen)));
   box.addEventListener("toggle", () => { tl.open = box.open; if (box.open) { mark(); attempt(load)(); } });
   if (window.ResizeObserver) new ResizeObserver(() => tl && scale(ticks, tl.a, tl.b)).observe(ticks);
@@ -1443,6 +1484,12 @@ document.addEventListener("keydown", e => {
   if (e.key === " " && e.target.closest?.("button")) return;
   const hit = { " ": () => box.querySelector(".hear button"), ArrowLeft: () => box.querySelector(".ask-back"), ArrowRight: () => box.querySelector(".ask-next"), s: () => box.querySelector(".ask-later") }[e.key]?.() || (/^[1-9]$/.test(e.key) ? box.querySelectorAll(".answer")[e.key - 1] : null);
   if (hit && !hit.disabled) { e.preventDefault(); hit.click(); }
+});
+// Freier Editor: Die Leertaste startet und hält an, wie in jedem Schnittprogramm
+document.addEventListener("keydown", e => {
+  const b = document.querySelector(".flow-go");
+  if (e.key !== " " || !b || !b.offsetParent || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("input, select, textarea, button, video, summary, dialog, .tour") || document.querySelector("dialog[open]")) return;
+  e.preventDefault(); b.click();
 });
 // Alle Stellen, an denen etwas geändert wurde, am Stück anhören
 function playAll(qs) {
@@ -3223,6 +3270,7 @@ const HELP = [
     ["Wie setze ich an einer Stelle den Originalton ein?", "Stelle abspielen, „Genauer prüfen“, „Ab hier Originalton“ und „Bis hier“. Danach „Zusammen einbauen“.", "jobs", "past", "original einsetzen satz fehlt lücke"],
     ["Viele Szenen laufen im Originalton. Was kann ich tun?", "Beim fertigen Film unter „Verbessern“ hilft „Synchronton ohne Lücke“, oder du nimmst eine zweite Synchronfassung dazu.", "jobs", "past", "original englisch lücke schnitt fehlende szenen"],
     ["Eine eingesetzte Originalstelle ist zu laut oder zu leise. Was tun?", "In der Kontrolle den „Freien Editor“ wählen und in der Zeitleiste die waagrechte Linie über der Stelle hoch oder herunter ziehen.", "jobs", "attention", "lautstärke pegel leiser lauter linie ziehen"],
+    ["Wie spiele ich den Film ab einer bestimmten Stelle ab?", "In der Kontrolle den „Freien Editor“ wählen, in die Zeitleiste klicken und „Ab hier abspielen“ oder die Leertaste drücken.", "jobs", "attention", "abspielen durchlaufen leertaste play zeitleiste"],
     ["Ich habe etwas falsch geändert. Wie nehme ich es zurück?", "In der Kontrolle „Letzte Änderung zurücknehmen“. Beim fertigen Film findest du ältere Stände unter „Verbessern“, „Früheren Schnittplan zurückholen“.", "jobs", "past", "rückgängig zurück undo alter stand schnittplan"]]],
   ["Klang und Tempo", [
     ["Der Ton rauscht, brummt oder knackst. Was hilft?", "Unter „Neuer Film“, „Ton“, „Klang verbessern“ die passende Korrektur einschalten. Beim fertigen Film vergleicht „Klang auswählen“ mehrere Bearbeitungen.", "adapt", "tab-sound", "rauschen brummen knacken dumpf klang höhen entrauschen"],

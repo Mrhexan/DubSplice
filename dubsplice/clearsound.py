@@ -3,6 +3,7 @@
 Für die Analyse genügt grober Ton (mono, 8 kHz), er liegt vollständig im Speicher. Hier dient er als Lineal: Jedes gelesene Stück wird an ihm ausgerichtet.
 Passt es nicht dazu, bleibt es beim groben Ton, damit nie etwas anderes zu hören ist als später im Film."""
 import subprocess
+import threading
 import wave
 
 import numpy as np
@@ -92,8 +93,8 @@ class Clear:
         return out
 
 
-def render(clear, segs, a0, a1, path):
-    """Neue Tonspur zwischen a0 und a1 nach der Schnittliste, mit denselben Überblendungen wie im fertigen Film, als WAV"""
+def mix(clear, segs, a0, a1):
+    """Neue Tonspur zwischen a0 und a1 nach der Schnittliste, mit denselben Überblendungen wie im fertigen Film: Stereo, 48 kHz"""
     n = int((a1 - a0) * SR)
     out, t = np.zeros((n, 2), np.float32), a0 + np.arange(n) / SR
     for i, s in enumerate(segs):
@@ -111,6 +112,12 @@ def render(clear, segs, a0, a1, path):
             w *= np.cos(np.pi / 2 * np.clip((x - (s["b"] - xout / 2)) / xout, 0, 1))
         y = clear.take("en" if s["src"] == "en" else "de", x[0] + (s.get("d", 0.0) if s["src"] == "de" else 0.0), i1 - i0)
         out[i0:i1] += y * (w * 10 ** (s.get("gain", 0.0) / 20))[:, None]
+    return out
+
+
+def render(clear, segs, a0, a1, path):
+    """Hörprobe als WAV, auf gute Lautstärke gebracht"""
+    out = mix(clear, segs, a0, a1)
     out = out / max(float(np.abs(out).max(initial=0)) or 1.0, 0.3) * 0.9
     with wave.open(path, "wb") as f:
         f.setnchannels(2)
@@ -118,3 +125,38 @@ def render(clear, segs, a0, a1, path):
         f.setframerate(SR)
         f.writeframes((out * 32767).astype("<i2").tobytes())
     return path
+
+
+STEP = 4.0              # s: in solchen Stücken wird der Ton beim Abspielen nachgeliefert
+
+
+def play(clear, segs, video, at, start, secs):
+    """Fortlaufend abspielen: Bild der Referenz ab start mit der neuen Tonspur, als MP4-Strom in kleinen Teilen. video: (Datei, Nummer der Bildspur), at: Zeit im Film -> Zeit in
+    der Datei. Erzeugt wird nur so schnell, wie jemand liest"""
+    cmd = [ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{max(0.0, start + at):.3f}", "-t", f"{secs:.3f}", "-i", video[0], "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "pipe:0", "-map", f"0:V:{video[1]}", "-map", "1:a",
+           "-vf", "yadif=deint=interlaced,scale=640:-2,fps=25,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-profile:v", "main", "-level", "3.1", "-g", "25", "-bf", "0",
+           "-c:a", "aac", "-b:a", "192k", "-t", f"{secs:.3f}", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "pipe:1"]
+    p = subprocess.Popen([x for x in cmd if x != "-nostdin"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
+
+    def feed():
+        try:
+            t, end = start, start + secs
+            while t < end - 1e-6:
+                u = min(end, t + STEP)
+                p.stdin.write((mix(clear, segs, t, u) * 0.9).clip(-1, 1).astype("<f4").tobytes())
+                t = u
+        except (OSError, ValueError):                       # der Zuhörer ist weg
+            pass
+        finally:
+            try:
+                p.stdin.close()
+            except OSError:
+                pass
+    threading.Thread(target=feed, daemon=True).start()
+    try:
+        while part := p.stdout.read1(1 << 16):
+            yield part
+    finally:
+        p.kill()
+        p.stdout.close()
+        p.wait()

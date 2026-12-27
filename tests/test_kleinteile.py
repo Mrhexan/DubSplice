@@ -396,6 +396,49 @@ class Saetze(Fall):
         same(segs(0.0), en, de)
         same(segs(8.0, check=3), en, de)                                                     # von dir entschieden
 
+    def test_fortlaufend_abspielen(self):
+        """Bild und neuer Ton als Strom. Wer aufhört zuzuhören, lässt nichts weiterlaufen"""
+        import subprocess
+        import wave
+        from types import SimpleNamespace as NS
+        from hilfe import ffmpeg
+        from dubsplice import clearsound as CS, ff
+        r, n = np.random.default_rng(1), 30 * 48000
+        x = np.repeat(np.convolve(r.standard_normal(n), np.hanning(30) / 9, "same")[:, None], 2, 1).astype(np.float32) * 0.2
+        with wave.open(self.path("q.wav"), "wb") as f:
+            f.setnchannels(2), f.setsampwidth(2), f.setframerate(48000)
+            f.writeframes((x.clip(-1, 1) * 32767).astype("<i2").tobytes())
+        ffmpeg("-f", "lavfi", "-i", "testsrc=s=128x96:r=25:d=30", "-c:v", "libx264", self.path("v.mkv"))
+        low = x[:, 0].reshape(-1, 6).mean(1)
+        job = NS(en_path=self.path("q.wav"), en_track=0, de_path=self.path("q.wav"), de_track=0)
+        segs = [dict(src="en", a=0.0, b=12.0), dict(src="de", a=12.0, b=30.0, d=-3.0)]
+        play = lambda: CS.play(CS.Clear(job, 1.0, (low, low)), segs, (self.path("v.mkv"), 0), 0.0, 10.0, 6.0)
+        with open(self.path("s.mp4"), "wb") as f:
+            for part in play():
+                f.write(part)
+        info = ff.probe(self.path("s.mp4"))
+        self.assertAlmostEqual(info["duration"], 6.0, delta=0.15)
+        self.assertEqual((len(info["video"]), info["audio"][0]["channels"]), (1, 2))
+        y = ff.read_all_mono(self.path("s.mp4"), 0, 8000)
+        lag = lambda t, src: max(range(-600, 601), key=lambda k: float(np.dot(y[int(t * 8000) + k:int(t * 8000) + k + 4000], low[int(src * 8000):int(src * 8000) + 4000]))) / 8000
+        self.assertLess(abs(lag(1.0, 11.0)), 0.03)                              # erst die Referenz, dann die andere Fassung mit ihrem Versatz
+        self.assertLess(abs(lag(4.0, 11.0)), 0.03)
+        gen, made = play(), []
+        real = subprocess.Popen
+        with mock.patch.object(subprocess, "Popen", side_effect=lambda *a, **k: made.append(real(*a, **k)) or made[-1]):
+            next(gen)
+            gen.close()
+        self.assertIsNotNone(made[0].poll())
+
+    def test_bild_springt_mit(self):
+        """Beide Bilder nebeneinander: Springt der Ton an einem Schnitt, muss das Bild der anderen Fassung mitspringen"""
+        from dubsplice import webapp as WA
+        segs = [dict(src="de", a=0.0, b=10.0, d=1.0), dict(src="de", a=10.0, b=10.02, d=0.99, eased=True), dict(src="de", a=10.02, b=20.0, d=1.0), dict(src="en", a=20.0, b=21.0),
+                dict(src="de", a=21.0, b=60.0, d=5.5)]
+        self.assertEqual(WA.Queue._beside(segs, 7.0, 6.0), [(7.0, 13.0, 1.0)])               # winzige Dehnstellen zählen nicht
+        self.assertEqual(WA.Queue._beside(segs, 18.0, 6.0), [(18.0, 21.0, 1.0), (21.0, 24.0, 5.5)])
+        self.assertEqual(WA.Queue._beside(segs, 30.0, 6.0), [(30.0, 36.0, 5.5)])
+
     def test_kein_wort_doppelt(self):
         """An beiden Schnittkanten ist es still, dazwischen liegt aber ein ganzes kurzes Wort: Es liefe zweimal oder gar nicht"""
         p = self.voice(self.sound([(5, 9), (11.0, 11.3), (13, 20)]))

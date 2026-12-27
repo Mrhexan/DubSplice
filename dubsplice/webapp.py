@@ -2405,6 +2405,47 @@ class Queue:
             got[key] = memo[k]
         return dict(a=round(a, 2), b=round(b, 2), subs=subs, **got)
 
+    PLAY = 180.0            # s: so viel liefert eine Anfrage, danach holt der Browser das nächste Stück
+
+    def play(self, t):
+        """Ab t fortlaufend abspielen: Strom aus Bild der Referenz und neuer Tonspur"""
+        with self.review_lock:
+            d = self._cur_review()
+            t, fi = self._time(d, t), d["frames"]
+            snd, job = getattr(d.get("control"), "sound", None), d.get("job")
+            if not fi.get("en_video") or not snd or not job or not d["res"].get("ratio"):
+                raise Problem("Dafür braucht DubSplice das Bild der Referenz und die Einstellung „Dialoge und eingefügte Stellen einzeln nachprüfen“.")
+            segs = [dict(s) for s in d["segs"]]
+            if any(s.get("alt") for s in segs):
+                raise Problem("Mit einer zweiten Fassung geht das fortlaufende Abspielen noch nicht. Einzelne Stellen lassen sich anhören.")
+            secs = min(self.PLAY, d["res"]["E_dur"] - t)
+            if secs < 0.5:
+                raise Problem("Hier ist der Film zu Ende.")
+            clear = CS.Clear(job, d["res"]["ratio"], snd)               # eigener Vorrat: Das Abspielen läuft neben allem anderen
+        return CS.play(clear, segs, (fi["en_video"], 0), fi.get("en_off", 0.0), t, secs)
+
+    @staticmethod
+    def _beside(segs, t0, n):
+        """Womit das Bild der anderen Fassung zu jedem Augenblick passt: [(von, bis, Versatz)]. Springt der Ton an einem Schnitt, muss das Bild mitspringen"""
+        out = []
+        for s in segs:
+            a, b = max(t0, s["a"]), min(t0 + n, s["b"])
+            if b - a < 1e-3:
+                continue
+            d = s["d"] if s["src"] == "de" and not s.get("alt") and not s.get("room") and not s.get("eased") else out[-1][2] if out else Queue._offset_at(segs, a)
+            if out and abs(d - out[-1][2]) < 0.02:
+                out[-1][1] = b
+            else:
+                out.append([a, b, d])
+        # Winzige Stücke sind als Bild nur ein Zucken
+        keep = []
+        for x in out:
+            if keep and x[1] - x[0] < 0.2:
+                keep[-1][1] = x[1]
+            else:
+                keep.append(x)
+        return [tuple(x) for x in keep] or [(t0, t0 + n, Queue._offset_at(segs, t0))]
+
     def both(self, t):
         """Beide Bilder nebeneinander, sechs Sekunden um t, mit der neuen Tonspur (MP4)"""
         with self.review_lock:
@@ -2419,11 +2460,14 @@ class Queue:
                 self._have_sound(d, t)
                 render_at(d["res"], segs, t, wav)
             r = float(fi.get("ratio") or 1.0)
-            other = (t0 + self._offset_at(segs, t)) / r + fi.get("de_off", 0.0)
             skip = ["-ss", f"{t0 - (t - 3):.3f}"] if t < 3 else []
             half = "yadif=deint=interlaced,scale=480:360:force_original_aspect_ratio=decrease,pad=480:360:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25"
-            ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-ss", f"{t0 + fi.get('en_off', 0.0):.3f}", "-t", "6", "-i", fi["en_video"], "-ss", f"{max(0.0, other):.3f}", "-t", f"{6 / r + 0.5:.3f}", "-i", fi["de_video"], *skip, "-i", wav,
-                    "-filter_complex", f"[0:V:0]setpts=PTS-STARTPTS,{half}[l];[1:V:0]setpts=(PTS-STARTPTS)*{r:.6f},{half}[r];[l][r]hstack[v]", "-map", "[v]", "-map", "2:a", "-t", "6", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
+            parts = self._beside(segs, t0, 6.0)
+            inputs = [x for a, b, d_ in parts for x in ("-ss", f"{max(0.0, (a + d_) / r + fi.get('de_off', 0.0)):.3f}", "-t", f"{(b - a) / r + 0.5:.3f}", "-i", fi["de_video"])]
+            right = "".join(f"[{k + 1}:V:0]setpts=(PTS-STARTPTS)*{r:.6f},{half},tpad=stop_mode=clone:stop_duration=1,trim=duration={b - a:.3f},setpts=PTS-STARTPTS[p{k}];" for k, (a, b, _) in enumerate(parts))
+            right += "".join(f"[p{k}]" for k in range(len(parts))) + f"concat=n={len(parts)}:v=1[r];"
+            ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-ss", f"{t0 + fi.get('en_off', 0.0):.3f}", "-t", "6", "-i", fi["en_video"], *inputs, *skip, "-i", wav,
+                    "-filter_complex", f"[0:V:0]setpts=PTS-STARTPTS,{half}[l];{right}[l][r]hstack[v]", "-map", "[v]", "-map", f"{len(parts) + 1}:a", "-t", "6", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
                     "-c:a", "aac", "-ar", "48000", "-b:a", "192k", "-movflags", "+faststart", out])
             return _bytes(out)
 
@@ -3079,6 +3123,19 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _stream(self, parts, ctype):
+        """Nach und nach senden, das Ende ist das Ende der Verbindung"""
+        self.close_connection = True
+        self.send_response(200)
+        for k, v in (("Content-Type", ctype), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"), ("Connection", "close")):
+            self.send_header(k, v)
+        self.end_headers()
+        try:
+            for x in parts:
+                self.wfile.write(x)
+        finally:
+            parts.close()
+
     def _handle(self, method):
         srv = self.server
         u = urlsplit(self.path)
@@ -3117,6 +3174,8 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:      # noqa: BLE001
             srv.queue.say(f"FEHLER: {e}\n{traceback.format_exc()}")
             return self._send(500, dict(error=f"Unerwarteter Fehler: {ff.anon(str(e))[:300]}"))
+        if isinstance(r, tuple) and not isinstance(r[0], (bytes, str, dict, list)):
+            return self._stream(*r)
         if isinstance(r, tuple):
             return self._send(200, r[0], r[1])
         if srv.only is not None:
@@ -3746,6 +3805,7 @@ ROUTES = {
     ("POST", "issue"): lambda s, q: _issue(s, q),
     ("POST", "handoff"): lambda s, q: s.queue.handoff_start(q),
     ("POST", "repair"): lambda s, q: s.queue.repair(),
+    ("GET", "play"): lambda s, q: (s.queue.play(q.get("t")), "video/mp4"),
     ("GET", "stock"): lambda s, q: dict(places=SO.places()),
     ("POST", "stock"): lambda s, q: s.queue.stock_start(q),
     ("POST", "clean"): lambda s, q: s.queue.clean_start(q),

@@ -4043,5 +4043,14 @@
 "Anhören. Mit DubSplice neu angepasst, liegen die Schnitte in Sprechpausen.": "Listen. When adapted again with DubSplice, the cuts are placed in pauses.",
 "Sieh auf die Lippen.": "Watch the lips.",
 "Geräusche und Bild sagen hier nichts.": "Sounds and picture say nothing here.",
-"Hier läuft {} nur nach Länge und Sprechrhythmus": "Here {} was placed only by length and speech rhythm"
+"Hier läuft {} nur nach Länge und Sprechrhythmus": "Here {} was placed only by length and speech rhythm",
+"Ab hier abspielen": "Play from here",
+"Beide Bilder, 6 Sekunden": "Both pictures, 6 seconds",
+"Leertaste": "Space bar",
+"Der Browser hat das Abspielen angehalten. Drücke auf ▶ im Bild.": "The browser has stopped playback. Press ▶ in the picture.",
+"Mit einer zweiten Fassung geht das fortlaufende Abspielen noch nicht. Einzelne Stellen lassen sich anhören.": "Continuous playback does not work with a second version yet. You can listen to single places.",
+"Hier ist der Film zu Ende.": "The film ends here.",
+"Wie spiele ich den Film ab einer bestimmten Stelle ab?": "How do I play the film from a certain place?",
+"In der Kontrolle den „Freien Editor“ wählen, in die Zeitleiste klicken und „Ab hier abspielen“ oder die Leertaste drücken.": "In the review choose “Free editor”, click in the timeline and press “Play from here” or the space bar.",
+"abspielen durchlaufen leertaste play zeitleiste": "play run through space bar timeline"
 }

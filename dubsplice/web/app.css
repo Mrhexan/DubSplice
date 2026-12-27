@@ -643,3 +643,4 @@ section.own { margin-top: 0; } .panel > .ways { margin-bottom: 0; }
 /* Kontrolle im freien Editor: Die Zeitleiste bekommt den ganzen Bildschirm */
 @media (min-width: 88rem) { .jobs:has(section.own) { margin-left: 1.5rem; margin-right: 1.5rem; } }
 .ask-top .quiet { min-width: 5.5rem; text-align: center; } .minor { margin: 0; }
+.flow { width: 100%; max-height: 60vh; background: #000; border-radius: 4px; }
