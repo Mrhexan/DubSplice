@@ -27,7 +27,8 @@ RED, YELLOW, GREY, BLUE = "#d93025", "#f6be1b", "#8a9097", "#3b7dd8"
 def checklist(diag, pins=(), en=(), shift=0.0, off=0.0):
     """Prüfliste für die Zeitleiste: offene Befunde nummeriert, das Dringende rot und so benannt, der Hinweis als Kommentar. Dazu Szenen im Original und Lesezeichen.
     diag: Befunde, abgehakte (state) fallen weg. shift, off: so viel später liegen Film und Referenz auf der Zeitleiste. -> [dict(a, b, name, note, color)]"""
-    todo = sorted((p[0], max(p), x) for x in diag if x["level"] != DG.INFO and x.get("state", "open") in ("open", "later") for p in x["places"]) if diag else []
+    # Zwei Befunde an derselben Stelle: nur nach der Zeit ordnen, Befunde selbst lassen sich nicht vergleichen
+    todo = sorted(((p[0], max(p), x) for x in diag or () if x["level"] != DG.INFO and x.get("state", "open") in ("open", "later") for p in x["places"]), key=lambda t: t[:2])
     out = [dict(a=a + shift, b=b + shift, name=f"{i}/{len(todo)} " + ("Zuerst ansehen: " if x["level"] == DG.ACT else "") + x["title"], note=" ".join(t for t in (x.get("cause"), x.get("advice"), x.get("note")) if t), color=RED if x["level"] == DG.ACT else YELLOW) for i, (a, b, x) in enumerate(todo, 1)]
     out += [dict(a=a + off, b=b + off, name=f"Nicht synchronisiert, {b - a:.0f} s", note="", color=GREY) for a, b, _ in en if b - a >= 1]
     out += [dict(a=x["t"] + shift, b=x["t"] + shift, name="Lesezeichen" + (f": {x['note']}" if x["note"] else ""), note="", color=BLUE) for x in pins]

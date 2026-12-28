@@ -1,5 +1,17 @@
 [
  {
+  "time": 1798464836,
+  "de": [
+   "Behoben: „Paket fürs Tonstudio“ brach mit einer Fehlermeldung ab, wenn zwei Befunde genau an derselben Stelle lagen."
+  ],
+  "en": [
+   "Fixed: “Package for the sound studio” stopped with an error message when two findings were at exactly the same place."
+  ],
+  "in": [
+   "program"
+  ]
+ },
+ {
   "time": 1798464284,
   "de": [
    "Unter Windows liest DubSplice Bild-Untertitel, Schilder und Titel jetzt ohne tesseract, mit der Texterkennung von Windows. Die Sprache muss in Windows eingerichtet sein."

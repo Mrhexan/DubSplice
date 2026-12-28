@@ -91,6 +91,12 @@ class Studio(Fall):
         rpp = texts["Projekt.rpp"]
         self.assertEqual(len(re.findall(r"^\s*<", rpp, re.M)), len(re.findall(r"^\s*>$", rpp, re.M)))
 
+    def test_zwei_befunde_an_derselben_stelle(self):
+        """Damit brach das Paket fürs Tonstudio ab: '<' not supported between instances of 'dict' and 'dict'"""
+        f = lambda t: dict(title=t, level=2, places=[[12.0, 15.0]], cause="", advice="")
+        self.assertEqual([m["name"][4:] for m in SD.checklist([f("Eins"), f("Zwei")])], ["Zuerst ansehen: Eins", "Zuerst ansehen: Zwei"])
+        self.assertEqual(SD.checklist(None), [])
+
     def test_pruefliste(self):
         """Offene Befunde nummeriert nach Zeit, Dringendes rot, Abgehaktes fehlt, der Hinweis kommt mit"""
         f = lambda title, level, at, **k: dict(level=level, title=title, cause="", advice="", places=[[at, at + 2]], **k)
