@@ -710,6 +710,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Schnelltest:** Er beginnt nur auf Knopfdruck. Von selbst zu starten war ausprobiert und wurde verworfen: Er liest beide Tonspuren und belastet den Rechner, ohne dass jemand darum gebeten hat.
 - **Profile:** Vorlagen legen nur einen Teil fest. Jede beginnt beim eigenen Stand vor dem ersten Profil, sonst hinge das Ergebnis davon ab, was man vorher angeklickt hat.
 
+### 117. Der Editor sieht wieder aus wie bei DubSync 2.1
+28.12.2026
+- **Lage:** Der eigene Editor konnte mehr, war aber nicht zu durchschauen. Tester vermissten den Überblick aus DubSync 2.1 von xXMoMoHXx: Farben für die Quellen, eine Zeile für die Sicherheit, alles auf einem Schirm.
+- **Entscheidung:** Aufbau und Handgriffe folgen dem Vorbild (GPL 3), darunter arbeitet weiter unsere Schnittliste. Seltenes steht unter „Mehr“ und „Listen und weitere Werkzeuge“. Der Editor öffnet sich von selbst.
+- **Tasten:** 1, 2 und 3 schalten wieder um, was zu hören ist. Die Quelle wechseln jetzt D, O und S.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

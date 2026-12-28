@@ -2224,7 +2224,7 @@ class Queue:
             lo, hi, org = Queue._span(d, i)
             least, most, _ = Queue._span(d, i, wide=True)
             cuts.append(dict(i=i, t=round(R["a"], 3), org=round(org, 3), lo=round(lo, 3), hi=round(hi, 3), least=round(least, 3), most=round(most, 3), left=L["src"], right=R["src"], step=round(abs(R["d"] - L["d"]) * 1000) if L["src"] == R["src"] == "de" else None,
-                             moved=abs(org - R["a"]) > 0.0015,
+                             moved=abs(org - R["a"]) > 0.0015, jump=Queue._loud(d["res"], segs, i),
                              why=next((w["why"] for w in d["res"].get("why") or [] if abs(w["a"] - R["a"]) < 0.05), "")
                              if R["src"] == "en" else ""))
             # Springt die Lautstärke zwischen zwei langen Stücken derselben Tonspur, ist sie so abgemischt. Geändert haben Tester nur, wo ein kurzes Stück am falschen Platz lag
@@ -2276,6 +2276,15 @@ class Queue:
                     checks=[dict(id=c["id"], title=c["title"], detail=c["detail"], a=c["a"], b=c["b"], choice=c["choice"],
                                  default=c["default"], minor=c["id"] in quiet, like=c.get("like"), opts=[dict(key=o["key"], label=o["label"]) for o in c["opts"]])
                             for c in d.get("checks") or []])
+
+    @staticmethod
+    def _loud(res, segs, i):
+        """Pegelsprung am Übergang vor Stück i in dB, gemessen gegen die Referenz. None: nicht messbar"""
+        try:
+            x = CK._jump_at(res, segs, i)
+        except (KeyError, IndexError, TypeError, ValueError):
+            return None
+        return None if x is None or x != x else round(float(x), 1)
 
     def _cur_review(self):
         if self.review is None:

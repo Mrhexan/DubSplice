@@ -1,5 +1,26 @@
 [
  {
+  "time": 1798488973,
+  "de": [
+   "Die Kontrolle hat einen neuen Editor nach dem Vorbild von DubSync 2.1: großes Bild, rechts das ausgewählte Stück, darunter alle Spuren im selben Zeitmaß.",
+   "Die Zeile „Ergebnis“ zeigt in Farben, was wo läuft: blau die Synchronfassung, rot das Original, gelb Stille. Darunter steht, wie sicher jede Stelle ist.",
+   "„Alle Übergänge“ spielt jeden Schnitt nacheinander, drei Sekunden davor bis drei danach. N geht weiter, M merkt, Esc beendet.",
+   "Ein Klick in eine Spur schaltet um, was du hörst. Auf der Tastatur sind das 1, 2 und 3."
+  ],
+  "en": [
+   "The review has a new editor modelled on DubSync 2.1: large picture, the selected piece on the right, and all tracks below on one time scale.",
+   "The “Result” row shows in colours what plays where: blue the dubbed version, red the original, yellow silence. Below it you see how certain each place is.",
+   "“All transitions” plays every cut in turn, from three seconds before to three after. N goes on, M marks, Esc stops.",
+   "A click in a track switches what you hear. On the keyboard that is 1, 2 and 3."
+  ],
+  "in": [
+   "cut",
+   "cut",
+   "cut",
+   "cut"
+  ]
+ },
+ {
   "time": 1798487862,
   "de": [
    "„Neuer Film“ führt jetzt in nummerierten Schritten durch: oben die Quellen, danach prüfen und einstellen, zuletzt erstellen. Nur der erste Schritt ist Pflicht.",

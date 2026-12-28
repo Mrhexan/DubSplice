@@ -152,7 +152,7 @@ def play(clear, segs, video, at, start, secs):
     """Fortlaufend abspielen: Bild der Referenz ab start mit der neuen Tonspur, als MP4-Strom in kleinen Teilen. video: (Datei, Nummer der Bildspur), at: Zeit im Film -> Zeit in
     der Datei. Erzeugt wird nur so schnell, wie jemand liest"""
     cmd = [ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{max(0.0, start + at):.3f}", "-t", f"{secs:.3f}", "-i", video[0], "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "pipe:0", "-map", f"0:V:{video[1]}", "-map", "1:a",
-           "-vf", "yadif=deint=interlaced,scale=640:-2,fps=25,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-profile:v", "main", "-level", "3.1", "-g", "25", "-bf", "0",
+           "-vf", "yadif=deint=interlaced,scale='min(960,iw)':-2,fps=25,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-profile:v", "main", "-level", "3.1", "-g", "25", "-bf", "0",
            "-c:a", "aac", "-b:a", "192k", "-t", f"{secs:.3f}", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "pipe:1"]
     p = subprocess.Popen([x for x in cmd if x != "-nostdin"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
 
