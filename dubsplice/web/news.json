@@ -1,6 +1,6 @@
 [
  {
-  "time": 1798489718,
+  "time": 1798490488,
   "de": [
    "Die Kontrolle hat einen neuen Editor nach dem Vorbild von DubSync 2.1: großes Bild, rechts das ausgewählte Stück, darunter alle Spuren im selben Zeitmaß.",
    "Die Zeile „Ergebnis“ zeigt in Farben, was wo läuft: blau die Synchronfassung, rot das Original, gelb Stille. Darunter steht, wie sicher jede Stelle ist.",
@@ -8,7 +8,11 @@
    "Ein Klick in eine Spur schaltet um, was du hörst. Auf der Tastatur sind das 1, 2 und 3.",
    "Untertitel im Editor: DubSplice schreibt mit, was an den Originalstellen gesagt wird, und übersetzt es. Die Zeilen kommen nach und nach, die Stelle beim Zeiger zuerst.",
    "Unsichere Stellen mit mehreren Möglichkeiten entscheidest du direkt rechts beim Stück. Auch „kurze Stücke auf Deutsch“, „Pegel angleichen“ und „Ganz ohne Schnitte“ stehen dort.",
-   "Behoben: Wer an einer unsicheren Stelle anders entschied, bekam manchmal auch weit entfernt andere Schnitte. Jetzt ändert sich nur diese Stelle."
+   "Behoben: Wer an einer unsicheren Stelle anders entschied, bekam manchmal auch weit entfernt andere Schnitte. Jetzt ändert sich nur diese Stelle.",
+   "Werkzeuge im Editor: Schere zum Teilen, Kleben zum Verbinden, Verschieben und Fade. Tasten V, C, G, Y und F, auf Wunsch wie in Nuendo und Cubase auf 1 bis 5.",
+   "Fades ziehst du an den oberen Ecken eines Stücks oder gibst sie rechts in Sekunden ein. Im fertigen Film klingen sie genau wie im Editor.",
+   "Die Abspielstelle lässt sich oben an der Zeitskala und an den Bildern ziehen.",
+   "Behoben: „Ab hier abspielen“ ließ die selbst gezeichnete Lautstärkekurve weg."
   ],
   "en": [
    "The review has a new editor modelled on DubSync 2.1: large picture, the selected piece on the right, and all tracks below on one time scale.",
@@ -17,7 +21,11 @@
    "A click in a track switches what you hear. On the keyboard that is 1, 2 and 3.",
    "Subtitles in the editor: DubSplice writes down what is said where the original plays, and translates it. The lines arrive bit by bit, the place at the pointer first.",
    "Uncertain places with several options are decided right next to the piece. “Short pieces to the dub”, “match levels” and “no cuts at all” are there too.",
-   "Fixed: deciding differently at an uncertain place sometimes changed cuts far away as well. Now only that place changes."
+   "Fixed: deciding differently at an uncertain place sometimes changed cuts far away as well. Now only that place changes.",
+   "Tools in the editor: scissors to split, glue to join, move and fade. Keys V, C, G, Y and F, or 1 to 5 as in Nuendo and Cubase.",
+   "Drag fades at the upper corners of a piece or enter them in seconds on the right. They sound the same in the finished film as in the editor.",
+   "You can drag the playhead at the time scale on top and at the pictures.",
+   "Fixed: “Play from here” left out the volume curve you had drawn."
   ],
   "in": [
    "cut",
@@ -26,7 +34,11 @@
    "cut",
    "cut",
    "cut",
-   "cut"
+   "cut",
+   "cut",
+   "sound",
+   "cut",
+   "sound"
   ]
  },
  {

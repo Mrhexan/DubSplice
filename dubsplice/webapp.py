@@ -2268,8 +2268,9 @@ class Queue:
         return dict(no=d["_no"], due=bool(d.get("_due")), resumed=d.get("resumed", 0), stand=d.get("_stand"), mine=Queue._mine(d), chapters=d.get("chapters") or [], songs=[[round(a, 1), round(b, 1)] for a, b in d["res"].get("songs") or []], said=d["res"].get("answers") or [], notes=d["res"].get("notes") or [], curve=d["res"].get("own_curve") or [], picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
                     anchors=[dict(a=a, b=b, d=x) for a, b, x in d.get("_anchors") or []],
                     can_anchor=bool(getattr(hold, "sound", None) and d["frames"].get("en_video")),
+                    splits=Queue._loose_ends(segs, d.get("_splits") or []), fades=d["res"].get("own_fades") or [],
                     pieces=[dict(trust=_trust(d["res"].get("plan") or [], s), src="alt" if s.get("alt") else s["src"], a=round(s["a"], 2), b=round(s["b"], 2), d=round(s["d"], 3) if s["src"] == "de" else None, gain=round(s.get("gain", 0.0), 1), own=bool(s.get("manual")), calm=bool(s.get("calm")))
-                            for s in segs], undo=len(d.get("_undo") or []), again=len(d.get("_again") or []), small=[round(s["b"] - s["a"], 2) for i, s in enumerate(segs) if ED.is_small(segs, i, 30.0, d["res"].get("G_dur"))],
+                            for s in ED.with_splits(segs, d.get("_splits") or [])], undo=len(d.get("_undo") or []), again=len(d.get("_again") or []), small=[round(s["b"] - s["a"], 2) for i, s in enumerate(segs) if ED.is_small(segs, i, 30.0, d["res"].get("G_dur"))],
                     dur=d["res"]["E_dur"], segs=_seg_view(segs), spots=sorted(spots, key=lambda s: s["t"]), light=col, why=why, cuts=cuts,
                     second=bool(d.get("second")), calm=SM.have(),
                     ref_name=d["rn"], adj_name=d["an"], coarse=_coarse(d["res"]), editable=d.get("rebuild") is not None,
@@ -2277,6 +2278,18 @@ class Queue:
                     checks=[dict(id=c["id"], title=c["title"], detail=c["detail"], a=c["a"], b=c["b"], choice=c["choice"],
                                  default=c["default"], minor=c["id"] in quiet, like=c.get("like"), opts=[dict(key=o["key"], label=o["label"]) for o in c["opts"]])
                             for c in d.get("checks") or []])
+
+    @staticmethod
+    def _loose_ends(segs, splits):
+        """Teilungen, die bisher nur auf der Zeitleiste stehen: [dict(t, least, most, src)]. least, most: so weit lässt sich eine verschieben"""
+        ts = sorted({s["a"] for s in segs} | {segs[-1]["b"]} | set(splits)) if segs else []
+        out = []
+        for t in splits:
+            s = next((s for s in segs if s["a"] + 0.02 < t < s["b"] - 0.02), None)
+            if s:
+                i = ts.index(t)
+                out.append(dict(t=t, least=round(ts[i - 1] + 0.1, 3), most=round(ts[i + 1] - 0.1, 3), src=s["src"]))
+        return out
 
     @staticmethod
     def _loud(res, segs, i):
@@ -2418,13 +2431,27 @@ class Queue:
                 if s.get("_db") and min(b, s["b"]) - max(a, s["a"]) > ED.MIN_S:
                     new = ED.add_gain(new, max(a, s["a"]), min(b, s["b"]), s["_db"])
             return new
+        splits, fades = [], {(side, t): n for t, side, n in d.setdefault("_fades0", [list(f) for f in res.get("own_fades") or []])}
+        near = lambda t, u: abs(t - u) < 0.02
         for kind, *x in d.get("_edits") or []:
-            if kind == "src":
+            if kind == "split":
+                splits = [t for t in splits if not near(t, x[0])] + [x[0]]
+            elif kind == "join":
+                if any(near(t, x[0]) for t in splits):
+                    splits = [t for t in splits if not near(t, x[0])]
+                    if all(not near(s["a"], x[0]) for s in segs):
+                        continue
+                segs = ED.join(segs, x[0])
+                fades = {k: n for k, n in fades.items() if not near(k[1], x[0])}
+            elif kind == "fade":
+                fades = {k: n for k, n in fades.items() if not (k[0] == x[1] and near(k[1], x[0]))} | ({(x[1], x[0]): x[2]} if x[2] > 0 else {})
+            elif kind == "src":
                 segs = ED.set_range(segs, *x, G_dur=G)
             elif kind == "anchor":
                 segs = as_loud(segs, AN.apply(segs, *x), x[0], x[1])
             elif kind == "cut":
                 segs = ED.tidy(ED.roll(segs, *x))
+                fades = {(side, x[1] if near(t, x[0]) else t): n for (side, t), n in fades.items()}          # die Blende gehört zum Rand und wandert mit
             elif kind == "slip":
                 segs = ED.tidy(ED.slip(segs, *x, G_dur=G))
             elif kind == "calm":
@@ -2441,7 +2468,11 @@ class Queue:
                 for s in segs:
                     s["_even"] = True
         matched()
-        d["segs"] = ED.tidy(segs)
+        segs, d["_splits"], res["own_fades"] = ED.tidy(segs), sorted(splits), sorted([t, side, n] for (side, t), n in fades.items())
+        for s in segs:
+            if any(near(t, s["a"]) for t, _, _ in res["own_fades"]):
+                s["xf"] = 0.004                     # hier blendet jemand selbst, eine zweite Überblendung wäre als Tick zu hören
+        d["segs"] = segs
 
     @staticmethod
     def _even(res, segs):
@@ -2470,6 +2501,13 @@ class Queue:
                 new = ("slip", a, b, round(_number(q.get("by"), -600, 600), 4))
             elif what == "gain":
                 new = ("gain", a, b, _number(q.get("db"), -24, 24))
+            elif what in ("split", "join", "fade"):
+                t = round(self._time(d, q.get("t")), 3)
+                if what == "split" and not ED.split_free(d["segs"], d.get("_splits") or [], t):
+                    raise Problem("So dicht an einem Schnitt lässt sich nicht teilen.")
+                if what == "fade" and q.get("side") not in ("in", "out"):
+                    raise Problem("Unbekannte Änderung.")
+                new = ("fade", t, q["side"], round(_number(q.get("secs"), 0, 60), 2)) if what == "fade" else (what, t)
             elif what == "calm":
                 if not SM.have():
                     raise Problem("Für das Original ohne Stimme fehlt noch das Modell.")
@@ -2767,7 +2805,7 @@ class Queue:
             return False
         if d.get("_clear") is None:
             d["_clear"] = CS.Clear(job, d["res"]["ratio"], snd)
-        d["_clear"].drawn = d["res"].get("own_curve") or []
+        d["_clear"].drawn = DY.points(d["res"])
         CS.render(d["_clear"], segs, a, b, path)
         return True
 
@@ -2848,7 +2886,8 @@ class Queue:
             secs = min(self.PLAY, d["res"]["E_dur"] - t)
             if secs < 0.5:
                 raise Problem("Hier ist der Film zu Ende.")
-            clear = CS.Clear(job, d["res"]["ratio"], snd)               # eigener Vorrat: Das Abspielen läuft neben allem anderen
+            clear, drawn = CS.Clear(job, d["res"]["ratio"], snd), DY.points(d["res"]) if which == "new" else []               # eigener Vorrat: Das Abspielen läuft neben allem anderen
+        clear.drawn = drawn
         return CS.play(clear, segs, (fi["en_video"], 0), fi.get("en_off", 0.0), t, secs)
 
     @staticmethod
@@ -2907,7 +2946,8 @@ class Queue:
             out.append(dict(id=f"e{i}", text=dict(src=lambda: f"{c(x[0])} bis {c(x[1])}: {name[x[2]]}", gain=lambda: f"{c(x[0])} bis {c(x[1])}: {abs(x[2]):g} dB {'lauter' if x[2] > 0 else 'leiser'}".replace(".", ","),
                                                   anchor=lambda: f"{c(x[0])} bis {c(x[1])}: andere Stelle zugeordnet", cut=lambda: f"Schnitt bei {c(x[0])} um {abs(x[1] - x[0]):.2f} s {'später' if x[1] > x[0] else 'früher'}".replace(".", ","),
                                                   slip=lambda: f"{c(x[0])} bis {c(x[1])}: Ton um {abs(x[2]):.2f} s {'später' if x[2] > 0 else 'früher'}".replace(".", ","), small=lambda: f"Einfügungen unter {x[0]:g} s zurückgenommen".replace(".", ","),
-                                                  calm=lambda: f"Einfügungen unter {x[0]:g} s ohne Stimme".replace(".", ","), straight=lambda: "Ganze Spur ohne Schnitte", levels=lambda: "Lautstärke angeglichen")[kind]()))
+                                                  calm=lambda: f"Einfügungen unter {x[0]:g} s ohne Stimme".replace(".", ","), split=lambda: f"Geteilt bei {c(x[0])}", join=lambda: f"Verbunden bei {c(x[0])}", fade=lambda: f"{c(x[0])}: {'Einblenden' if x[1] == 'in' else 'Ausblenden'} " + (f"{x[2]:g} s".replace(".", ",") if x[2] else "entfernt"),
+                                                  straight=lambda: "Ganze Spur ohne Schnitte", levels=lambda: "Lautstärke angeglichen")[kind]()))
         return out
 
     def drop_edit(self, key):

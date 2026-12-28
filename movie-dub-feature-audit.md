@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (448) | 435 | 10 | 3 | – |
+| Teil M, als Nächstes (453) | 437 | 10 | 6 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 13 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 16 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -848,6 +848,11 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Editor nach dem Vorbild von DubSync 2.1: Ergebnis in Farben, Sicherheit, alle Spuren untereinander, Übergänge am Stück | Implementiert | web/app.js timeline; webapp.py _loud; Test: tests/test_einstieg.py | Tester kamen mit dem bisherigen Editor nicht zurecht. Öffnet sich von selbst, „Schritt für Schritt“ bleibt wählbar | – |
 | Untertitel im Editor: was an den Originalstellen gesagt wird, übersetzt | Implementiert | captions.py; web/app.js capsGo; Test: tests/test_nacharbeit.py | Wunsch aus dem Forum vom 28.12.2026. Nimmt Text-Untertitel der Referenz, sonst eine Mitschrift. Erst auf Knopfdruck, danach gemerkt | – |
 | Andere Wahl an einer unsicheren Stelle ändert nur diese Stelle | Implementiert | edits.py only_there; Test: tests/test_nacharbeit.py | Vorher entstand der ganze Schnittplan neu, spätere Verbesserungen gingen verloren | – |
+| Werkzeuge im Editor: Schere, Kleben, Verschieben, Fade, auf Tasten | Implementiert | edits.py with_splits, join; web/app.js TOOLS; Test: tests/test_nacharbeit.py | Rückmeldung eines Testers vom 28.12.2026, Vorbild Nuendo. Teilen ändert den Ton erst, wenn jemand ein Teilstück bearbeitet | – |
+| Fades an den Rändern einzelner Stücke | Implementiert | dynamics.py points; Test: tests/test_auftrag.py | Vorschau und fertiger Film nutzen dieselbe Kurve | – |
+| Stücke am Rand dehnen und stauchen | Nicht implementiert | – | Paket 2 aus der Rückmeldung vom 28.12.2026 | Kleine Schnittunterschiede überbrücken |
+| Stücke durch Wiederholen verlängern | Nicht implementiert | – | Paket 2 | Ruhige Stellen füllen |
+| Zweite Ebene: kopieren, überlappen, Grundrauschen über Uncut-Szenen | Nicht implementiert | – | Paket 3, betrifft auch Schreiben, Projektdatei und Note | Gleichmäßige Geräuschkulisse |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

@@ -923,8 +923,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         if tones and ti == 0:
             res["tone"] = "; ".join(("Stücke aus der zweiten Fassung: " if k == "alt1" else f"Stücke aus der {int(k[3:]) + 1}. Fassung: " if k.startswith("alt") else f"Fassung {AN(job)} aufgehellt: " if k == "de" else f"Stücke aus {RN(job)}: ") + t.text() for k, t in tones.items())
             log("Eingesetzte Stücke im Klang angeglichen. " + res["tone"] + ".")
-        if res.get("own_curve"):
-            curve = DY.Drawn(res["own_curve"], SR, job.shift_ms / 1000, curve)
+        if DY.points(res):
+            curve = DY.Drawn(DY.points(res), SR, job.shift_ms / 1000, curve)
         nx, pf = _assemble(job, ea, dx, res, sg_x, SR, layx, Cx, wcmd, prev_dir if ti == 0 else None,
                            prog_build, dl, up, alt, tones, curve, _air(job, ea, dx, res, sg_x, SR, layx, log) if ti == 0 else None)
         if ti == 0:

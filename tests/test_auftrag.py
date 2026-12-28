@@ -5,7 +5,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import FLAC, SR, Fall, O, ff, ffmpeg, film, job, movie, run, run_job, write
-from dubsplice import pipeline as PL
+from dubsplice import pipeline as PL, project as PJ
 
 
 class Auftrag(Fall):
@@ -64,6 +64,28 @@ class Auftrag(Fall):
     def test_name_wie_quelle(self):
         with self.assertRaisesRegex(RuntimeError, "derselbe"):
             run(self.job(project_file=self.plan, out_dir=self.dir, out_name="film"))
+
+    def test_fades_im_fertigen_film(self):
+        """Fades aus dem Editor stehen im Projekt und sind im fertigen Film genau dort zu hören, wo sie gezogen wurden"""
+        run(self.job(project_file=self.plan))
+        plain = ff.read_all_mono(self.old, 0, 8000)
+        with open(self.plan, encoding="utf-8") as f:
+            d = json.load(f)
+        d["own_fades"] = [[20.0, "in", 4.0], [16.0, "out", 2.0], ["x", "in", 1], [5.0, "quer", 1.0]]                   # Unsinn aus fremden Dateien zählt nicht
+        with open(self.plan, "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        r, _ = run(self.job(project_file=self.plan))
+        self.assertTrue(r["res"]["final_check"]["ok"], r["res"]["final_check"]["problems"])
+        now = ff.read_all_mono(self.old, 0, 8000)
+        gain = lambda a, b: 20 * np.log10((np.sqrt((now[int(a * 8000):int(b * 8000)] ** 2).mean()) + 1e-9) / (np.sqrt((plain[int(a * 8000):int(b * 8000)] ** 2).mean()) + 1e-9))
+        for a, b, want in ((10, 13.9, 0), (14.9, 15.1, -6), (15.75, 15.85, -20), (16.1, 19.9, 0), (21.9, 22.1, -6), (24.1, 28, 0)):
+            self.assertAlmostEqual(gain(a, b), want, delta=1.5, msg=(a, b))
+        self.assertLess(gain(20.0, 20.1), -30)
+        self.assertEqual(r["res"]["own_fades"], [[20.0, "in", 4.0], [16.0, "out", 2.0]])
+        again = self.path("nochmals.dubsplice.json")
+        PJ.save_project(again, self.job(), r["res"], [], [])
+        with open(again, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["own_fades"], [[20.0, "in", 4.0], [16.0, "out", 2.0]])
 
     def test_fertige_datei(self):
         r, log = run(self.job(project_file=self.plan))

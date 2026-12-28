@@ -367,6 +367,40 @@ class Kontrolle(Fall):
         self.assertEqual(CAP.step([de(0.0, 9.0)], {}, 0.0, source, turn), dict(done=1.0, rows=[], spans=0))
         self.assertEqual(CAP.from_subs([(1.5, 2.5, "a"), (9.8, 11.0, "b")], 0.5, 0.0, 9.0), [(1.0, 2.0, "a")])
 
+    def test_schere_kleben_fades(self):
+        """Teilen ist nur ein Strich, bis jemand ein Teilstück ändert. Fades hängen am Rand und wandern mit dem Schnitt"""
+        q = self.queue()
+        see = lambda v: [(s["src"], s["a"], s["b"]) for s in v["pieces"]]
+        v = q.edit(dict(what="split", t=20.0))
+        self.assertEqual((see(v), len(q.review["segs"]), v["splits"][0]["least"]), ([("de", 0, 20), ("de", 20, 50), ("en", 50, 100)], 2, 0.1))
+        self.assertRaises(WA.Problem, q.edit, dict(what="split", t=20.05))
+        q.edit(dict(what="split", t=30.0))
+        v = q.edit(dict(what="slip", a=20.0, b=30.0, by=0.5))                      # nur das mittlere Stück
+        self.assertEqual([(s["a"], s["b"], s["d"]) for s in v["pieces"][:3]], [(0, 20, 0.0), (20, 30, -0.5), (30, 50, 0.0)])
+        with self.assertRaisesRegex(WA.Problem, "nicht verbinden"):
+            q.edit(dict(what="join", t=20.0))
+        self.assertEqual(len(q.review["segs"]), 4)                                  # der Versuch hat nichts verändert
+        q.undo()
+        self.assertEqual(see(q.edit(dict(what="join", t=20.0))), [("de", 0, 30), ("de", 30, 50), ("en", 50, 100)])
+        self.assertRaises(WA.Problem, q.edit, dict(what="join", t=50.0))
+        q.edit(dict(what="fade", t=50.0, side="in", secs=2.0))
+        v = q.edit(dict(what="fade", t=50.0, side="out", secs=1.0))
+        self.assertEqual((v["fades"], q.review["segs"][1]["xf"]), ([[50.0, "in", 2.0], [50.0, "out", 1.0]], 0.004))
+        q.review["_edits"].append(("cut", 50.0, 48.0))
+        self.assertEqual([f[0] for f in q.edit(dict(what="split", t=70.0))["fades"]], [48.0, 48.0])
+        v = q.edit(dict(what="fade", t=48.0, side="out", secs=0))
+        self.assertEqual((v["fades"], v["mine"][-1]["text"]), ([[48.0, "in", 2.0]], "0:00:48: Ausblenden entfernt"))
+        self.assertRaises(WA.Problem, q.edit, dict(what="fade", t=48.0, side="oben", secs=1))
+
+    def test_kurve_und_fades_zusammen(self):
+        from dubsplice import dynamics as DY
+        self.assertEqual(DY.points({}), [])
+        g = lambda t, **res: 20 * np.log10(max(1e-3, float(DY.own_gain(DY.points(res), np.array([t]))[0])))
+        both = dict(own_curve=[[0.0, -6.0], [100.0, -6.0]], own_fades=[[10.0, "in", 4.0], [30.0, "out", 2.0]])
+        for t, want in ((5.0, -6), (12.0, -12), (14.5, -6), (20.0, -6), (29.0, -12), (30.5, -6)):
+            self.assertAlmostEqual(g(t, **both), want, delta=0.3, msg=t)
+        self.assertLess(g(10.0, **both), -55)
+
     def test_andere_wahl_aendert_nur_ihre_stelle(self):
         """Der gezeigte Plan ist nachgebessert. Wählt jemand an einer Stelle etwas anderes, bleibt der Rest, wie er ist"""
         from dubsplice import edits as ED

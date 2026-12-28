@@ -116,6 +116,25 @@ def own_gain(points, t):
     return np.where(db <= -59.9, 0.0, 10 ** (db / 20)).astype(np.float32)
 
 
+FADE = [(0.0, -60.0), (0.05, -26.0), (0.1, -20.0), (0.2, -14.0), (0.35, -9.1), (0.5, -6.0), (0.75, -2.5), (1.0, 0.0)]          # gleichmäßig lauter: Anteil der Blende -> dB
+
+
+def points(res):
+    """Alles, was jemand selbst an der Lautstärke gezeichnet hat, als eine Kurve: die Lautstärkekurve und die Fades an den Rändern der Stücke. own_fades: [[Rand, in oder out, Sekunden]]"""
+    curve, fades = res.get("own_curve") or [], [f for f in res.get("own_fades") or [] if f[2] > 0]
+    if not fades:
+        return curve
+    lines = [curve] if curve else []
+    for t, side, n in fades:
+        at = (lambda u, t=t, n=n: t + u * n) if side == "in" else (lambda u, t=t, n=n: t - u * n)
+        p = sorted([at(u), db] for u, db in FADE)
+        # Außerhalb der Blende gilt nichts davon: am leisen Ende ein harter Rand
+        lines.append([[p[0][0] - 0.001, 0.0], *p] if side == "in" else [*p, [p[-1][0] + 0.001, 0.0]])
+    ts = sorted({round(p[0], 4) for l in lines for p in l if p[0] >= 0})
+    total = sum(np.interp(ts, [p[0] for p in l], [p[1] for p in l], 0.0, 0.0) for l in lines)
+    return [[t, max(-60.0, round(float(db), 2))] for t, db in zip(ts, total)]
+
+
 class Drawn:
     """Eigene Lautstärkekurve, auf Wunsch zusammen mit der berechneten (Curve)"""
 

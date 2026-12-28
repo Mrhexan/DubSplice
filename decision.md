@@ -717,6 +717,13 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Farben:** Dieselben Werte wie bei DubSync 2.1, auch die Ampel in der Zeile „Sicherheit“. Rot heißt dort „bitte anhören“, nicht „falsch“. Die Zeile erklärt sich beim Darüberfahren selbst.
 - **Tasten:** 1, 2 und 3 schalten wieder um, was zu hören ist. Die Quelle wechseln jetzt D, O und S.
 
+### 118. Werkzeuge wie im Schnittprogramm
+28.12.2026
+- **Lage:** Tester mit Erfahrung in Nuendo wünschen Schere, Kleben, Fades und Werkzeuge auf Tasten.
+- **Tasten:** Videoprogramme sind sich nicht einig: Premiere nimmt V, C und Y, DaVinci Resolve A und B, Nuendo und Cubase 1, 3 und 4. Vorgabe sind V, C, G, Y und F nach Premiere, die Belegung von Nuendo gibt es mit einem Klick.
+- **Teilen** ist zuerst nur ein Strich auf der Zeitleiste. Eine Überblendung einer Spur mit sich selbst wäre zu hören. Erst wer ein Teilstück ändert, macht daraus einen Schnitt.
+- **Fades** gehören zum Rand und wandern mit dem Schnitt. Sie laufen durch dieselbe Verstärkung wie die Lautstärkekurve, damit Vorschau und fertiger Film gleich klingen.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.
