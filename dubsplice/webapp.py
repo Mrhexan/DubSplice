@@ -2137,7 +2137,7 @@ class Queue:
                              moved=round(R["a"], 3) in moved, fixed=bool(L.get("anchor") or R.get("anchor") or L.get("edited_src") or R.get("edited_src")),
                              why=next((w["why"] for w in d["res"].get("why") or [] if abs(w["a"] - R["a"]) < 0.05), "")
                              if R["src"] == "en" else ""))
-            why = []
+            why = []                    # In Projekten von Testern blieb der Wechsel in Sprache 43 von 43 Mal, wie er war. Gefragt wird, wenn auch die Prüfung der Wörter dort etwas findet
             m = R.get("moved_in") or L.get("moved_out")
             if m and m.get("de_speech"):
                 why.append("Der Wechsel liegt mitten in Sprache")
@@ -2146,7 +2146,8 @@ class Queue:
             if R.get("video_bad") or L.get("video_bad"):
                 why.append("Das Bild passt nicht zur Referenz")
             if why:
-                spots.append(dict(t=R["a"], cut=True, pic=len(why) == 1 and bool(R.get("video_bad") or L.get("video_bad")), why=". ".join(why) + ".", w=30 + 10 * len(why), sure="Gemessen, ob es stört, entscheidet das Ohr."))
+                spots.append(dict(t=R["a"], cut=True, pic=len(why) == 1 and bool(R.get("video_bad") or L.get("video_bad")), why=". ".join(why) + ".", w=30 + 10 * len(why), minor=why == ["Der Wechsel liegt mitten in Sprache"] and all(abs(t - R["a"]) > 0.5 for t in d["res"].get("chopped") or []),
+                                  sure="Gemessen, ob es stört, entscheidet das Ohr."))
         col, why = d.get("ampel") or ("gelb", "")
         hold = d.get("control")
         for x in spots:

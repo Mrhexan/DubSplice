@@ -421,6 +421,18 @@ class Kontrolle(Fall):
         x, = [x for x in WA.Queue._review_view(q.review)["spots"] if "zweites Mal" in x["why"]]
         self.assertEqual(x["t"], 21.0)
 
+    def test_wechsel_in_sprache_nur_mit_zweitem_hinweis(self):
+        """Liegt ein Wechsel in Sprache, wird nur gefragt, wenn auch die Prüfung der Wörter dort etwas findet oder noch etwas anderes auffällt"""
+        q = self.queue()
+        segs = [dict(src="de", a=float(a), b=float(a + 30), d=float(-a / 100)) for a in range(0, 300, 30)]
+        for i in (3, 5, 7):
+            segs[i]["moved_in"] = dict(de_speech=True)
+        segs[7]["level_jump"] = 12.0
+        q.review["segs"] = segs
+        q.review["res"].update(chopped=[150.1], dialog=[], silent=[], why=[])
+        got = {x["t"]: bool(x.get("minor")) for x in WA.Queue._review_view(q.review)["spots"] if "mitten in Sprache" in x["why"]}
+        self.assertEqual(got, {90.0: True, 150.0: False, 210.0: False})
+
     def test_gewicht_und_sicherheit(self):
         s = {x["t"]: x for x in WA.Queue._review_view(self.queue().review)["spots"]}
         self.assertGreater(s[44.0]["w"], s[60.5]["w"])

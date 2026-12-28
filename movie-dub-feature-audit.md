@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (406) | 395 | 10 | 1 | – |
+| Teil M, als Nächstes (407) | 396 | 10 | 1 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -806,6 +806,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Eigene Tastenkürzel im freien Editor | Implementiert | web/app.js KEYS, keyBox | Gemerkt im Browser. Pfeile und Strg Z bleiben fest | – |
 | Sammelbericht für Tester in einer Datei | Implementiert | sharing.py bundle, --tester-report; Test: tests/test_ergebnisse.py Sammelbericht | Ohne Namen, Ton und Bild | – |
 | Untertitel des Originals als Hilfe beim Suchen der richtigen Stelle | Implementiert | meaning.py find cues; anchor.py suggest; Test: tests/test_bedeutung.py | Nur als zusätzlicher Vorschlag, entschieden wird nichts von selbst. Braucht englische Text-Untertitel im Original | – |
+| Wechsel in Sprache nur fragen, wenn zwei Messungen es bestätigen | Implementiert | webapp.py _review_view; Test: tests/test_nacharbeit.py | In vier Projekten von Testern blieb die Stelle 43 von 43 Mal, wie sie war. In einem davon jetzt 35 statt 87 Fragen | – |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |
