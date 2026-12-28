@@ -2302,6 +2302,13 @@ function absentDeed(x) {
   return deed("Wo fehlt die Synchronfassung?", "Alle Stellen im Original mit Zeit, Länge und ob dort gesprochen wird. Hilft beim Suchen nach einer zweiten Fassung.", [["Auflisten", work("absent", { id: x.id }, r => {
     box.replaceChildren(placeList(r.rows, [["Ansehen", x.id]], s => { const n = Math.round(s.b - s.a); return s.said === null ? `${n} s` : s.said < .5 ? `${n} s, kein Dialog` : `${n} s, davon ${Math.round(s.said)} s Dialog`; }), h("div", { className: "row" }, h("button", { type: "button", onclick: () => saveText(r.full, "DubSplice-fehlende-Stellen.txt") }, "Als Text speichern"))); return r.text; })]], box);
 }
+// Nach dem Neurechnen von selbst: Was ist gegenüber dem vorigen Ergebnis anders?
+function sinceBox(x) {
+  if (!x.since || !x.there) return null;
+  const d = h("details", { className: "since" }, h("summary", {}, h("strong", {}, "Gegenüber vorher"), ...x.since.said.map(t => h("span", {}, t))));
+  d.addEventListener("toggle", () => { if (d.open && d.children.length < 2) d.append(placeList(x.since.rows, [...x.since.old ? [["Vorher", x.since.old]] : [], ["Jetzt", x.id]], s => `${Math.max(1, Math.round(s.b - s.a))} s, ${s.text}`)); });
+  return d;
+}
 function diffDeed(x) {
   const box = h("div", {});
   return deed("Zwei Ergebnisse vergleichen", "Derselbe Film, einmal älter und einmal neuer gerechnet: nur die Stellen, die sich unterscheiden, zum Anhören nacheinander.", [["Vergleichen", async () => {
@@ -2398,13 +2405,15 @@ function fillBox(places, play) {
   return h("details", {}, h("summary", {}, "Hier den Originalton nehmen"), h("ul", { className: "picks" }, ...places.map(([a, b], i) => h("li", { className: "row" }, h("label", { className: "row" }, on[i], `${clock(a)} bis ${clock(b)}`), h("button", { type: "button", className: "quiet", onclick: () => play(a) }, "Ansehen")))),
     h("div", { className: "row" }, go, h("span", { className: "soft" }, "Ohne neue Analyse. Der Film bleibt, das Ergebnis liegt daneben.")));
 }
+// Gesamtnote in zwei Hälften: Was hat DubSplice geleistet, was gibt die Synchronfassung her?
+const sidesLine = s => s && s.fit != null && s.source != null ? h("small", { className: "halves", title: "Anpassung: Synchronität und Übergänge. Quelle: Vollständigkeit, Klang und Lautstärke, also vor allem, was die Synchronfassung mitbringt." }, h("span", {}, `Anpassung ${s.fit}`), h("span", {}, `Quelle ${s.source}`)) : "";
 function drawDoctor(r) {
   const plain = r.own || hides("grade");          // der eigene Dub wird geprüft, aber nicht benotet
   const state = h("p", { className: "soft", role: "status" }), count = () => { state.textContent = openLeft(r.items); };
   count();
   // Was als „kein Fehler“ abgehakt ist, zählt nicht mehr: Note und Zahl der Stellen rechnen sofort mit
   const total = h("span", {}), marks = h("ul", { className: "marks" }), score = x => {
-    total.replaceChildren(h("span", { className: "found" }, x.grade), plain ? "" : h("span", { className: "soft" }, ` ${x.total} von 100`));
+    total.replaceChildren(h("span", { className: "found" }, x.grade), plain ? "" : h("span", { className: "soft" }, ` ${x.total} von 100`), plain ? "" : sidesLine(x.sides));
     marks.replaceChildren(...x.parts.map(p => { const e = h("li", {}, plain ? null : h("strong", { className: "num" }, p.points === null ? "–" : String(p.points)), h("span", {}, p.name), h("small", {}, p.text)); e.style.setProperty("--v", plain ? "0%" : `${p.points || 0}%`); return e; }));
   };
   score(r);
@@ -2420,7 +2429,7 @@ function drawDoctor(r) {
     r.can_repair ? h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: attempt(async () => { await post("repair"); await poll(); openMode("jobs"); }) }, "Beheben"),
       h("span", { className: "soft" }, "Richtet die Synchronspur neu am Originalton aus und füllt Aussetzer. Der Film bleibt, das Ergebnis liegt daneben.")) : "",
     r.whistle ? whistleRow(r) : "",
-    tour(r.items, t => get("doctor_clip", { t: Math.max(0, t), which: r.dub, n: 6 }), async (d, x) => { const m = await post("issue", { issue: d.id, title: d.title, ...x }); if (m.parts) Object.assign(r, { total: m.total, grade: m.grade, parts: m.parts }); return m; }, () => drawDoctor(r)) || "",
+    tour(r.items, t => get("doctor_clip", { t: Math.max(0, t), which: r.dub, n: 6 }), async (d, x) => { const m = await post("issue", { issue: d.id, title: d.title, ...x }); if (m.parts) Object.assign(r, { total: m.total, grade: m.grade, parts: m.parts, sides: m.sides }); return m; }, () => drawDoctor(r)) || "",
     drStrip(r, play),
     h("div", { className: "dr-body" }, box, r.items.length ? h("dl", { className: "diag" }, ...r.items.flatMap(d => [h("dt", {}, h("span", { className: "lv " + d.level.split(" ").pop() }, d.level), " ", d.title),
       h("dd", {}, d.places.length ? h("div", { className: "row places" }, ...d.places.slice(0, 14).map(([a]) => h("button", { type: "button", title: "Stelle abspielen", "data-t": a, onclick: e => play(a, matchMedia("(min-width: 64rem)").matches ? null : e.currentTarget) }, clock(a))),
@@ -2428,7 +2437,7 @@ function drawDoctor(r) {
         r.project && d.places.length ? h("div", { className: "row" }, fixButton(r.project, d.places, r.start)) : null,
         r.can_fill && d.places.length && /fehlen Stimmen/.test(d.title) ? fillBox(d.places, play) : null,
         /mitsamt Stimmen/.test(d.title) ? h("div", { className: "row" }, h("button", { type: "button", onclick: () => browse("file", "Quelle der Synchronfassung wählen", conf.last_dir, p => { drSource = p; doctor(r.path); }) }, "Lief das schon in der Quelle so?"), h("button", { type: "button", onclick: () => filmSubs(r.path) }, "Untertitel dafür erstellen")) : null,
-        d.cause ? h("p", {}, "Ursache: " + d.cause) : null, d.advice ? h("p", {}, "Was tun: " + d.advice) : null, issueBox(d, {}, m => { count(); if (m?.parts) { Object.assign(r, { total: m.total, grade: m.grade, parts: m.parts }); score(r); } }))])) : h("p", {}, "Nichts gefunden.")),
+        d.cause ? h("p", {}, "Ursache: " + d.cause) : null, d.advice ? h("p", {}, "Was tun: " + d.advice) : null, issueBox(d, {}, m => { count(); if (m?.parts) { Object.assign(r, { total: m.total, grade: m.grade, parts: m.parts, sides: m.sides }); score(r); } }))])) : h("p", {}, "Nichts gefunden.")),
     ...r.notes.map(t => h("p", { className: "soft" }, t)),
     h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(() => post("doctor_report", { english: ENGLISH })) }, "Bericht speichern und öffnen"),
       h("button", { type: "button", onclick: attempt(async e => { const b = e.currentTarget, t = (await get("doctor_english")).text; try { await navigator.clipboard.writeText(t); b.textContent = "Kopiert"; } catch { prompt("Englischer Bericht zum Kopieren:", t); } }) }, "Auf Englisch kopieren"),
@@ -2838,7 +2847,7 @@ const SHELVES = [
   { over: "Spuren", nav: "Untertitel", name: "Untertitel", parts: [["An den Film anpassen", ["p-subs", "ft-submove"]], ["Vorhandene verbessern", ["ft-pace", "ft-subclean", "ft-subconvert", "ft-fonts"]], ["Neue erstellen", ["p-forced", "ft-subforced", "ft-subtwo", "ft-subheard"]]] },
   { over: "Spuren", nav: "Spuren und Titel", name: "Spuren und Titel", parts: [["Ton und Untertitel", ["ft-add", "ft-extract", "ft-comments"]], ["Angaben zum Film", ["ft-cover"]]] },
   { over: "Dateien", nav: "Prüfen und retten", name: "Prüfen und retten", parts: [["Prüfen", ["ft-compare", "ft-device", "ft-sums"]], ["Finden", ["ft-silent", "ft-scene"]], ["Retten", ["pr-file", "ft-rescue"]]] },
-  { over: "Dateien", nav: "Ganze Ordner", name: "Ganze Ordner", parts: [["Benennen und ordnen", ["tidy", "ft-cryptic", "p-sort"]], ["Untertitel", ["ft-subseason"]], ["Durchsehen", ["ft-scan", "ft-review"]], ["Von selbst", ["p-flows"]]] },
+  { over: "Dateien", nav: "Ganze Ordner", name: "Ganze Ordner", parts: [["Benennen und ordnen", ["tidy", "ft-cryptic", "p-sort"]], ["Untertitel", ["ft-subseason"]], ["Durchsehen", ["ft-scan", "ft-review", "ft-lessons"]], ["Von selbst", ["p-flows"]]] },
 ];
 let shelfNow = SHELVES.find(s => s.name === localStorage.getItem("shelf")) || SHELVES[0];
 const shelfOf = t => SHELVES.find(s => s.parts.some(x => x[1].includes(t.id))) || (t.id === "p-recent" ? null : SHELVES.at(-1));
@@ -3208,9 +3217,9 @@ async function drawPast() {
     const li = h("li", {}, pic, h("div", { className: "film" }, h("div", { className: "film-text" }, h("h3", {}, bar), h("p", { className: "soft brief" }, `${clock(x.dur)}, ${[...new Set([x.adj_name, x.ref_name])].join(" und ")}`, badge),
         h("div", { className: "facts" }, h("div", { className: "about" }, about), made, links),
         x.changed.length ? h("p", { className: "light gelb" }, `Seitdem verändert: ${x.changed.join(", ")}. Neu schreiben geht damit nicht, nur neu anpassen.`) : null,
-        x.diag.length && !todo.length ? h("p", { className: "advice" }, h("strong", {}, "Fertig."), " Hier wartet nichts mehr auf dich.") : !(x.verdict || x.why) && x.light === "grün" ? null : h("p", { className: "advice " + x.light }, x.light === "grün" ? null : h("strong", {}, { gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), ` ${x.verdict || x.why}`), note, x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`),
+        x.diag.length && !todo.length ? h("p", { className: "advice" }, h("strong", {}, "Fertig."), " Hier wartet nichts mehr auf dich.") : !(x.verdict || x.why) && x.light === "grün" ? null : h("p", { className: "advice " + x.light }, x.light === "grün" ? null : h("strong", {}, { gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), ` ${x.verdict || x.why}`), sinceBox(x), note, x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`),
         h("div", { className: "row deeds" }, first, film, x.there ? goOn : null, only, x.there && x.clip ? h("button", { type: "button", onclick: attempt(go("file")) }, "Im eigenen Player") : null)),
-      hides("grade") ? null : x.grade ? h("p", { className: "score", title: "Note des Dub Doctors, höchstens 100" }, h("strong", {}, String(x.grade.total)), h("span", { className: "soft" }, " von 100")) : h("p", { className: "score-none" }, h("span", { className: "soft" }, "ohne Note")), h("span", { className: "arrow", "aria-hidden": "true" })),
+      hides("grade") ? null : x.grade ? h("p", { className: "score", title: "Note des Dub Doctors, höchstens 100" }, h("strong", {}, String(x.grade.total)), h("span", { className: "soft" }, " von 100"), sidesLine(x.grade)) : h("p", { className: "score-none" }, h("span", { className: "soft" }, "ohne Note")), h("span", { className: "arrow", "aria-hidden": "true" })),
       h("div", { className: "rest" }, walk, ...x.tips.map(t => tipBox(t, play)),
       h("div", {}, wait.length ? flagRow(wait, x.dur, play) : null, ...cutLane(x.segs, x.dur, x.ref_name, x.adj_name, [], whole ? () => levelsOf(x.path, 0) : null), pinBox, box, fixBox),
       h("div", { className: "tabs", role: "group", "aria-label": "Bereiche" }, ...tabs), area));
@@ -3921,7 +3930,8 @@ const HELP = [
     ["Eine eingesetzte Originalstelle ist zu laut oder zu leise. Was tun?", "In der Kontrolle den „Freien Editor“ wählen und in der Zeitleiste die waagrechte Linie über der Stelle hoch oder herunter ziehen.", "jobs", "attention", "lautstärke pegel leiser lauter linie ziehen"],
     ["Wie nehme ich für ein Stück Deutsch statt Englisch?", "In der Kontrolle den „Freien Editor“ wählen und mit der rechten Maustaste auf das Stück klicken.", "jobs", "attention", "rechtsklick maustaste synchronton übernehmen original stille editor zeitleiste"],
     ["Wie spiele ich den Film ab einer bestimmten Stelle ab?", "In der Kontrolle den „Freien Editor“ wählen, in die Zeitleiste klicken und „Ab hier abspielen“ oder die Leertaste drücken.", "jobs", "attention", "abspielen durchlaufen leertaste play zeitleiste"],
-    ["Ich habe den Film neu gerechnet. Was ist jetzt anders?", "Beim fertigen Film unter „Berichte“ auf „Zwei Ergebnisse vergleichen“ gehen und das ältere Projekt wählen. Du hörst nur die Stellen, die sich unterscheiden.", "jobs", "past", "vergleichen unterschied alt neu ergebnis version neu gerechnet"],
+    ["Lohnt es sich, ältere Filme neu zu rechnen?", "Unter „Werkzeuge“ „Fertige Filme nachprüfen“ öffnen und den Ordner wählen. DubSplice nennt Filme, in denen eine frühere Version etwas falsch gemacht hat. Mit „Gleich daneben neu schreiben“ entsteht die bessere Fassung ohne neue Analyse, der alte Film bleibt.", "tools", "ft-review", "alte filme neu rechnen verbessern nachprüfen version update"],
+    ["Ich habe den Film neu gerechnet. Was ist jetzt anders?", "Das steht beim fertigen Film von selbst unter „Gegenüber vorher“. Andere Ergebnisse vergleichst du unter „Berichte“, „Zwei Ergebnisse vergleichen“. Du hörst nur die Stellen, die sich unterscheiden.", "jobs", "past", "vergleichen unterschied alt neu ergebnis version neu gerechnet"],
     ["Ich habe etwas falsch geändert. Wie nehme ich es zurück?", "In der Kontrolle „Letzte Änderung zurücknehmen“. Beim fertigen Film findest du ältere Stände unter „Verbessern“, „Früheren Schnittplan zurückholen“.", "jobs", "past", "rückgängig zurück undo alter stand schnittplan"]]],
   ["Freier Editor", [
     ["Kann ich erst einmal üben?", "Ja. Unter „Neuer Film“ auf „Zum Üben: Beispielfilm“ drücken. DubSplice zeichnet einen Film von zwei Minuten mit drei eingebauten Fehlern. Er entsteht auf deinem Rechner, geladen wird nichts.", "new", "practice", "üben ausprobieren beispiel anfänger lernen testen demo"],

@@ -212,6 +212,18 @@ def _score(raw, items):
     return pts, min(total, 70) if any(x["level"] == DG.ACT for x in items) else total
 
 
+OURS = ("Synchronität", "Übergänge")             # daran arbeitet DubSplice, die übrigen Teile bringt vor allem die Synchronfassung mit
+
+
+def two_sides(points):
+    """Zwei Zahlen statt einer: Wie gut sitzt der Ton, und wie viel gibt die Synchronfassung her? points: {Teil: Punkte}. Eine gekürzte oder anders abgemischte
+    Fassung drückt die Note, auch wenn alles richtig sitzt. -> dict(fit, source), None ohne Messung"""
+    def mean(ours):
+        known = [(points[p], w) for p, w in zip(PARTS, WEIGHT) if (p in OURS) == ours and points.get(p) is not None]
+        return int(round(sum(p * w for p, w in known) / sum(w for _, w in known))) if known else None
+    return dict(fit=mean(True) if points.get("Synchronität") is not None else None, source=mean(False))
+
+
 def label(items):
     """Was gefunden wurde, als Zahl und ohne Urteil: Ob es stört, hört nur ein Mensch"""
     n = sum(max(1, len(x.get("places") or ())) for x in items if x["level"] != DG.INFO)
@@ -834,6 +846,9 @@ def lines(r):
     own = r.get("own")                                                      # der eigene Dub: zeigen, was auffällt, ohne ihn zu benoten
     out = [f"{r['name']}: {'' if own else str(r['total']) + ' von 100, '}{r['grade']}  (geprüft: {r['dub_name']}" + (f", Original: {r['orig_name']})" if r["orig_name"] else ")")]
     out += [f"  {p['name']:<16}{'' if own else '  –' if p['points'] is None else format(p['points'], '3d')}   {p['text']}" for p in r["parts"]]
+    two = {} if own else two_sides({p["name"]: p["points"] for p in r["parts"]})
+    if two.get("fit") is not None and two["source"] is not None:
+        out.append(f"  Anpassung {two['fit']}, Quelle {two['source']}")
     for x in r["items"]:
         out.append(f"  [{DG.NAMES[x['level']]}] {x['title']}" + (f" (bei {DG.where(x['places'])})" if x["places"] else ""))
         if x["cause"]:

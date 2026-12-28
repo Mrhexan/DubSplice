@@ -187,7 +187,9 @@ Beim fertigen Film unter „Export“.
 - **Prüfliste im Schnittprogramm:** Öffnest du das Projekt aus dem Paket, stehen die offenen Stellen nummeriert auf der Zeitleiste, mit Hinweis. Abgehaktes fehlt
 - **Marker** für Audacity, DaVinci Resolve und LosslessCut oder als Tabelle
 - **Wo fehlt die Synchronfassung?** Alle Stellen mit Zeit, Länge und ob dort gesprochen wird (`--missing`)
-- **Zwei Ergebnisse vergleichen:** nur die Unterschiede hören (`--compare-results`)
+- **Zwei Ergebnisse vergleichen:** nur die Unterschiede hören (`--compare-results`). Nach dem Neurechnen steht von selbst da, was anders ist
+- **Fertige Filme nachprüfen:** findet, wo eine frühere Version Synchronton weggelassen oder das Original zu laut eingesetzt hat, und schreibt den Film ohne neue Analyse daneben (`--tool review`)
+- **Antworten auswerten:** Welche Vorschläge in der Kontrolle wurden übernommen, welche geändert? (`--tool lessons`)
 - **Zuordnung weitergeben:** nur die Zeiten, ohne Namen und Ton. Wer dieselben zwei Fassungen hat, spart sich die Analyse (`--share-times`, `--use-times`)
 - **Projekt zum Einschicken:** ganzer Schnittplan mit Prüfpunkten und Antworten, ohne Ordner, Dateinamen, Titel und Sätze aus dem Film (`--share-project`)
 - **Sammelbericht für Tester:** Notizen, Befunde und Projekt in einer Datei, ohne Namen, Ton und Bild (`--tester-report`)

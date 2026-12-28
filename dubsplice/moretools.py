@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import subprocess
 
 import numpy as np
 
@@ -47,6 +48,96 @@ def loud(film, segs):
     return out
 
 
+def thrown(d):
+    """Synchronton, den frühere Versionen wegen einer kleinen Überschneidung durch das Original ersetzt haben: [(Prüfpunkt, Stücke der Fassung)]. Was jemand
+    selbst so entschieden oder schon geändert hat, bleibt"""
+    said, out = {a[0] for a in d.get("answers") or []}, []
+    for c in d.get("checks") or []:
+        m = re.search(r"\(([\d.]+) s\)", c.get("detail") or "")
+        if c.get("kind") != "dup" or c.get("default") != "en" or c.get("choice") != "en" or f"c{c.get('id')}" in said or "weit entfernt" in c["detail"] or "Geräusche" in c["detail"] or not m or float(m[1]) >= 0.5 * (c["b"] - c["a"]):
+            continue
+        inside = lambda s: max(0.0, min(s["b"], c["b"]) - max(s["a"], c["a"]))
+        if sum(inside(s) for s in d["segs"] if s["src"] == "en") < 0.5 * (c["b"] - c["a"]):
+            continue
+        parts = [dict(src="de", a=max(s["a"], c["a"]), b=min(s["b"], c["b"]), d=s["d"], gain=0.0, xf=0.02) for s in d.get("base") or [] if s["src"] == "de" and inside(s) > 0.3]
+        if parts:
+            out.append((c, parts))
+    return out
+
+
+def proven(d):
+    """Dasselbe, aber nur, was die Geräusche der beiden Quellen bestätigen, wie bei einer neuen Analyse. Liegt ein Stück nach ihnen beim Versatz eines Nachbarn, wird
+    es dorthin gerückt. OSError, wenn eine Quelle fehlt"""
+    from . import checks as CK, tidyname as TN
+    job, out, r = d["job"], [], float(d["ratio"][0]) / float(d["ratio"][1])
+    en, de = TN.now(job["en_path"]), TN.now(job["de_path"])
+    for p in (en, de):
+        if not os.path.isfile(p):
+            raise FileNotFoundError("Die Quellen dazu sind nicht mehr da.")
+
+    def cut(path, rel, a, n, stretch):
+        """n Sekunden ab a, in der Zeit der Referenz, 8 kHz"""
+        x = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{max(0.0, a / stretch):.4f}", "-t", f"{n / stretch:.4f}", "-i", path, "-map", f"0:a:{rel}", "-ac", "1", "-af", "aresample=48000,lowpass=f=3600", "-f", "f32le", "pipe:1"], capture_output=True, check=False, **ff._POPEN_KW).stdout
+        y = np.concatenate([np.zeros(int(max(0.0, -a / stretch) * 48000), np.float32), np.frombuffer(x, np.float32)])
+        t = np.arange(int(n * 8000)) * 6 / stretch
+        return np.interp(t, np.arange(len(y)), y, right=0.0).astype(np.float32) if len(y) else np.zeros(int(n * 8000), np.float32)
+    for c, parts in thrown(d):
+        good = []
+        for p in parts:
+            n = p["b"] - p["a"]
+            pair = cut(en, job.get("en_track") or 0, p["a"], n, 1.0), cut(de, job.get("de_track") or 0, p["a"] + p["d"], n, r)
+            near = [s["d"] for s in d["segs"] if s["src"] == "de" and (abs(s["b"] - c["a"]) < 1 or abs(s["a"] - c["b"]) < 1)]
+            hits, times = CK.clear_hits(pair, 0.0, n, 0.0, when=True)
+            say = CK.verdict(hits, p["d"], near, n)
+            if say == "ok":                         # nur die Teile, für die es Belege gibt
+                at = p["a"]
+                for u, v in [*CK.unproven(hits, times, 0.0, n), (n, n)]:
+                    if p["a"] + u - at > 0.3:
+                        good.append(dict(p, a=at, b=p["a"] + u))
+                    at = p["a"] + v
+            elif say != "no":
+                good.append(dict(p, d=say))
+        if good:
+            out.append((c, good))
+    return out
+
+
+def restore(d, found=None):
+    """Diesen Ton wieder einsetzen. Was dabei am Rand doppelt liefe, bleibt beim Original. -> Sekunden"""
+    total = 0.0
+    for _, parts in thrown(d) if found is None else found:
+        for p in parts:
+            for s in d["segs"]:                     # derselbe Ton in einem anderen Stück: dort beginnt oder endet dieses später oder früher
+                if s["src"] != "de" or s["b"] - s["a"] < 0.05:
+                    continue
+                lo, hi = max(s["a"] + s["d"], p["a"] + p["d"]), min(s["b"] + s["d"], p["b"] + p["d"])
+                if hi - lo > 0.05 and hi - lo < 0.5 * (p["b"] - p["a"]):
+                    if lo - (p["a"] + p["d"]) < (p["b"] + p["d"]) - hi:
+                        p["a"] = hi - p["d"]
+                    else:
+                        p["b"] = lo - p["d"]
+            if p["b"] - p["a"] < 0.3:
+                continue
+            new = []
+            for s in d["segs"]:
+                if s["src"] != "en" or s["b"] <= p["a"] or s["a"] >= p["b"]:
+                    new.append(s)
+                    continue
+                a, b = max(s["a"], p["a"]), min(s["b"], p["b"])
+                if a - s["a"] > 0.05:
+                    new.append(dict(s, b=a))
+                else:
+                    a = s["a"]
+                rest = s["b"] - b > 0.05
+                b = b if rest else s["b"]
+                new.append(dict(p, a=a, b=b))
+                total += b - a
+                if rest:
+                    new.append(dict(s, a=b))
+            d["segs"] = new
+    return total
+
+
 def review(path, q, say):
     """Projekte neben fertigen Filmen durchsehen. fix: Pegel im Projekt berichtigen und den Film daneben neu schreiben, ohne neue Analyse"""
     found = [os.path.join(d, n) for d, dirs, names in os.walk(path) if not dirs.sort() for n in sorted(names) if PF.is_project(n) and os.path.isfile(os.path.join(d, PF.stem(n) + ".mkv"))]
@@ -60,14 +151,24 @@ def review(path, q, say):
             with open(p, encoding="utf-8") as f:
                 d = json.load(f)
             hits = loud(film, d["segs"])
+            try:
+                back = proven(d) if thrown(d) else []
+            except FileNotFoundError:
+                rows.append((1, f"{os.path.basename(film)}: Hier fehlt vielleicht Synchronton, die Quellen dazu sind aber nicht mehr da"))
+                back = []
+            lost = sum(p["b"] - p["a"] for _, ps in back for p in ps)
         except (OSError, ValueError, KeyError, RuntimeError, TypeError):
             continue
-        if not hits:
+        if not hits and not lost:
             continue
-        rows.append((len(hits), f"{os.path.basename(film)}: {'eine eingesetzte Stelle ist' if len(hits) == 1 else str(len(hits)) + ' eingesetzte Stellen sind bis zu'} {max(o - n for _, o, n in hits):.0f} dB lauter als ähnliche Szenen, zum Beispiel bei {ff.fmt_time(d['segs'][hits[0][0]]['a'], ms=False)}"))
+        if lost:
+            rows.append((1000 + lost, f"{os.path.basename(film)}: etwa {lost:.0f} s Synchronton wurden zu Unrecht durch das Original ersetzt"))
+        if hits:
+            rows.append((len(hits), f"{os.path.basename(film)}: {'eine eingesetzte Stelle ist' if len(hits) == 1 else str(len(hits)) + ' eingesetzte Stellen sind bis zu'} {max(o - n for _, o, n in hits):.0f} dB lauter als ähnliche Szenen, zum Beispiel bei {ff.fmt_time(d['segs'][hits[0][0]]['a'], ms=False)}"))
         if q.get("fix"):
             for i, _, new in hits:
                 d["segs"][i].update(gain=new, gain_manual=True)
+            restore(d, back)
             base = os.path.basename(PF.stem(p)) + " neu"
             if os.path.exists(os.path.join(os.path.dirname(p), base + ".mkv")):
                 rows.append((0, f"{base}.mkv gibt es schon"))
@@ -77,7 +178,7 @@ def review(path, q, say):
             except (RuntimeError, ValueError, OSError, FileNotFoundError) as e:
                 rows.append((0, f"{os.path.basename(film)}: {str(e).splitlines()[0][:160]}"))
     rows.sort(key=lambda x: -x[0])
-    n = sum(1 for x, _ in rows if x)
+    n = len({t.split(".mkv: ")[0] for x, t in rows if x})
     text = f"{len(found)} fertige Filme angesehen. " + (f"Bei {n} lohnt sich ein neuer Lauf." if n else "Kein neuer Lauf nötig.")
     return dict(text=text, out=outs[0] if outs else None, outs=outs, lines=[t for _, t in rows])
 
@@ -200,9 +301,60 @@ def habits():
     return [f"In {f} von {len(es)} deiner Dubs, zusammen {n} Mal ({s:.0f} s): {k}" for f, n, s, k in rows[:8]]
 
 
+# ---------------------------------------------------------------------------- Aus Antworten lernen
+def answers(projects):
+    """Welche Meldungen und Vorschläge haben Menschen übernommen, welche geändert? -> (Projekte mit Antworten, [dict(name, kept, changed, where)]), das Auffälligste zuerst.
+    Bei Prüfpunkten zählt der Vorschlag mit: „Auf Original gestellt“ und „So gelassen“ sind zweierlei"""
+    all_, n, seen = {}, 0, set()
+    for p in projects:
+        try:
+            with open(p, encoding="utf-8") as f:
+                d = json.load(f)
+            said = {a[0]: a[1] for a in d.get("answers") or []}
+            key = json.dumps([sorted(said), len(d["segs"])])
+            if not said or key in seen:
+                continue
+            seen.add(key)
+            rows = []
+            for c in d.get("checks") or []:
+                if f"c{c['id']}" in said:
+                    what = next((o["label"] for o in c.get("opts") or [] if o["key"] == c["default"]), c["default"])
+                    rows.append((f"{c['title']}, Vorschlag: {what}", c["choice"] == c["default"], c["a"]))
+            for k, a in said.items():
+                if a.get("kind") != "check":
+                    rows.append((re.sub(r"\d+([.,]\d+)?", "…", a["title"]).strip(), a.get("kind") == "ok", a["t"]))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+        n += 1
+        for name, kept, t in rows:
+            x = all_.setdefault(name, dict(name=name, kept=0, changed=0, where=[]))
+            x["kept" if kept else "changed"] += 1
+            if not kept:
+                x["where"].append((os.path.basename(PF.stem(p)), float(t)))
+    share = lambda x: x["changed"] / (x["kept"] + x["changed"])
+    return n, sorted(all_.values(), key=lambda x: (-(share(x) >= 0.5 and x["changed"] >= 2), -x["changed"], -x["kept"]))
+
+
+def lessons(path, q, say):
+    """Projekte eines Ordners: Wo lag DubSplice nach den Antworten falsch, und wo fragt es umsonst?"""
+    found = [path] if os.path.isfile(path) else [os.path.join(d, n) for d, _, names in os.walk(path) for n in sorted(names) if n.lower().endswith(".json")]
+    n, rows = answers(found)
+    if not n:
+        return dict(text="In diesem Ordner liegt kein Projekt, in dem jemand Fragen beantwortet hat.")
+    lines = []
+    for x in rows:
+        total = x["kept"] + x["changed"]
+        sign = "Vorschlag meist falsch" if x["changed"] >= 2 and x["changed"] >= total / 2 else "Frage vermutlich unnötig" if total >= 10 and not x["changed"] else ""
+        lines.append(f"{x['name']}: {x['kept']} Mal so gelassen, {x['changed']} Mal geändert" + (f". {sign}" if sign else ""))
+        lines += [f"    geändert bei {ff.fmt_time(t, ms=False)} in {name}" for name, t in x["where"][:5]]
+    bad = sum("Vorschlag meist falsch" in t for t in lines)
+    return dict(text=f"{n} Projekte mit Antworten ausgewertet. " + (f"Bei {bad} Meldungen lag der Vorschlag meist falsch." if bad else "Kein Vorschlag lag auffällig oft falsch."), lines=lines)
+
+
 F = FT.F
 TOOLS = dict(
-    review=dict(name="Fertige Filme nachprüfen", group="Mehrere auf einmal", text="Prüft Filme früherer Versionen mit den heutigen Regeln und nennt, wo sich ein neuer Lauf lohnt. Zurzeit geht es um Originalstellen, die zu laut eingesetzt wurden.", run=review, go="Nachprüfen", folder=True,
+    lessons=dict(name="Antworten auswerten", group="Mehrere auf einmal", text="Liest Projekte eines Ordners, auch eingeschickte, und zeigt, welche Vorschläge in der Kontrolle übernommen und welche geändert wurden. So fallen falsche Vorschläge und unnötige Fragen auf.", run=lessons, go="Auswerten", folder=True, fields=[]),
+    review=dict(name="Fertige Filme nachprüfen", group="Mehrere auf einmal", text="Prüft Filme früherer Versionen mit den heutigen Regeln und nennt, wo sich ein neuer Lauf lohnt. Zurzeit geht es um Originalstellen, die zu laut eingesetzt wurden, und um Synchronton, den eine frühere Version zu Unrecht weggelassen hat.", run=review, go="Nachprüfen", folder=True,
                 fields=[F("fix", "Gleich daneben neu schreiben, ohne neue Analyse", "flag")]),
     cryptic=dict(name="Unklare Namen auflösen", group="Mehrere auf einmal", text="Heißt eine Datei nur „Di89Wo“ oder „aufnahme3“? DubSplice liest den Titel im Vorspann und vergleicht die Laufzeit. Alles bleibt auf deinem Rechner.", run=cryptic, go="Vorspann lesen", folder=True,
                  fields=[F("do", "Gleich umbenennen und in Ordner je Film legen", "flag")]),

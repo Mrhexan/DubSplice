@@ -41,6 +41,8 @@ Ab etwa 45 ms fällt ein Versatz auf. Bei schlechten Quellen kann das an einzeln
 
 Nachmessen: `python tools/genauigkeit.py`
 
+Alt gegen neu an ganzen Filmen: `python tools/vergleich.py` rechnet die Filme aus dem Prüfsatz mit dem letzten Commit und mit dem jetzigen Stand und meldet, wo Sätze fehlen, Dialoge versetzt sind oder mehr Original läuft
+
 ## Echte Filme
 
 Note des Dub Doctors für die ersten 14 fertigen Filme, Quellen von VHS über DVD bis WEB:

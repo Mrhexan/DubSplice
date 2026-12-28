@@ -1,4 +1,5 @@
 """Fertige Ergebnisse auswerten, aus ihren Projektdateien: Wo fehlt die Synchronfassung, und worin unterscheiden sich zwei Ergebnisse desselben Films?"""
+import gzip
 import json
 import os
 
@@ -15,7 +16,7 @@ class ResultError(ValueError):
 
 def load(path):
     try:
-        with open(path, encoding="utf-8") as f:
+        with (gzip.open if str(path).endswith(".gz") else open)(path, "rt", encoding="utf-8") as f:
             d = json.load(f)
         d["job"]["en_path"], d["segs"][0]["a"]
         return d
@@ -143,3 +144,19 @@ def compare_text(r):
     if g1 is not None and g2 is not None:
         head = f"{n} Stellen sind anders. Schnitte vorher {k1}, jetzt {k2}. {r['adj']} fehlte {m1:.0f} s, jetzt {m2:.0f} s, Note {g1} und {g2}."
     return "\n".join([head, "", *(f"{c(x['a'])} bis {c(x['b'])}: {told(x, r['ref'], r['adj'])}" for x in r["rows"])]) + "\n"
+
+
+def since(old, new):
+    """Was hat das Neurechnen gebracht? dict(text, rows) oder None, wenn nichts anders ist"""
+    r = compare(old, new)
+    if not r["rows"]:
+        return None
+    (k1, k2), (m1, m2), said = r["cuts"], r["missing"], []
+    if abs(m1 - m2) >= 1:
+        said.append(f"{abs(m1 - m2):.0f} s {'mehr' if m1 > m2 else 'weniger'} {r['adj']}")
+    if k1 != k2:
+        n = abs(k1 - k2)
+        said.append(f"{n} Schnitt{'' if n == 1 else 'e'} {'weniger' if k1 > k2 else 'mehr'}")
+    n = len(r["rows"])
+    said.append("eine Stelle ist anders" if n == 1 else f"{n} Stellen sind anders")
+    return dict(text=", ".join(said), said=said, rows=[dict(a=x["a"], b=x["b"], text=told(x, r["ref"], r["adj"])) for x in r["rows"][:60]])

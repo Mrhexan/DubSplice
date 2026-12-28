@@ -1172,7 +1172,7 @@ class Queue:
             r["changes"] = IS.changes(p, r["items"], r["total"])
             r = dict(DO.without(r, _wrong(p, r["items"])), changes=r["changes"])
             plan = RF.project_of(p)              # gibt es den Schnittplan noch? Dann führt jeder Befund in den Editor
-            return dict({k: r[k] for k in ("path", "changes", "name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes", "tracks", "dub", "own")}, project=plan[0] if plan else None, start=float(plan[1]) if plan else 0.0, whistle=any(x["title"].startswith("Dauernder Pfeifton") for x in r["items"]), can_repair=bool(r["orig"] is not None and RP.fixable(r["items"])), can_fill=bool(r["orig"] is not None and RF.project_of(p)),
+            return dict({k: r[k] for k in ("path", "changes", "name", "dub_name", "orig_name", "dur", "total", "grade", "parts", "notes", "scenes", "tracks", "dub", "own")}, sides=DO.two_sides({x["name"]: x["points"] for x in r["parts"]}), project=plan[0] if plan else None, start=float(plan[1]) if plan else 0.0, whistle=any(x["title"].startswith("Dauernder Pfeifton") for x in r["items"]), can_repair=bool(r["orig"] is not None and RP.fixable(r["items"])), can_fill=bool(r["orig"] is not None and RF.project_of(p)),
                         items=[dict(level=DG.NAMES[x["level"]], title=x["title"], cause=x["cause"], advice=x["advice"], places=x["places"], **{k: x[k] for k in ("id", "state", "note")}) for x in IS.annotate(p, r["items"])])
         self._side_start("Dub Doctor", run)
 
@@ -2102,7 +2102,7 @@ class Queue:
         for c in d.get("checks") or []:
             if c.get("kind") != "dup" or not heard or c["choice"] != c["default"]:
                 continue
-            if any(x.get("fix") and c["a"] - 1 <= x["t"] <= c["b"] + 1 for x in spots) or CT.said_twice(segs, heard[1], c["a"], c["b"]) < 0.4:
+            if any(x.get("fix") and c["a"] - 1 <= x["t"] <= c["b"] + 1 for x in spots) or CT.said_twice(segs, heard[1], c["a"], c["b"]) < 1.0:
                 out.add(c["id"])
         return out
 
@@ -2137,6 +2137,7 @@ class Queue:
                              moved=round(R["a"], 3) in moved, fixed=bool(L.get("anchor") or R.get("anchor") or L.get("edited_src") or R.get("edited_src")),
                              why=next((w["why"] for w in d["res"].get("why") or [] if abs(w["a"] - R["a"]) < 0.05), "")
                              if R["src"] == "en" else ""))
+            # Springt die Lautstärke zwischen zwei langen Stücken derselben Tonspur, ist sie so abgemischt. Geändert haben Tester nur, wo ein kurzes Stück am falschen Platz lag
             why = []                    # In Projekten von Testern blieb der Wechsel in Sprache 43 von 43 Mal, wie er war. Gefragt wird, wenn auch die Prüfung der Wörter dort etwas findet
             m = R.get("moved_in") or L.get("moved_out")
             if m and m.get("de_speech"):
@@ -2146,7 +2147,8 @@ class Queue:
             if R.get("video_bad") or L.get("video_bad"):
                 why.append("Das Bild passt nicht zur Referenz")
             if why:
-                spots.append(dict(t=R["a"], cut=True, pic=len(why) == 1 and bool(R.get("video_bad") or L.get("video_bad")), why=". ".join(why) + ".", w=30 + 10 * len(why), minor=why == ["Der Wechsel liegt mitten in Sprache"] and all(abs(t - R["a"]) > 0.5 for t in d["res"].get("chopped") or []),
+                spots.append(dict(t=R["a"], cut=True, pic=len(why) == 1 and bool(R.get("video_bad") or L.get("video_bad")), why=". ".join(why) + ".", w=30 + 10 * len(why), minor=why == ["Der Wechsel liegt mitten in Sprache"] and all(abs(t - R["a"]) > 0.5 for t in d["res"].get("chopped") or [])
+                                  or len(why) == 1 and R.get("level_jump") is not None and L["src"] == R["src"] == "de" and not (L.get("alt") or R.get("alt")) and min(L["b"] - L["a"], R["b"] - R["a"]) >= 5,
                                   sure="Gemessen, ob es stört, entscheidet das Ohr."))
         col, why = d.get("ampel") or ("gelb", "")
         hold = d.get("control")
@@ -3543,13 +3545,33 @@ def _findings(e):
     return [dict(i, level=DG.INFO) if re.search(r"bekommt nur \d+ von", i["title"]) else i for i in IS.annotate(e["output"], DG.merge(old))]
 
 
+@functools.lru_cache(256)
+def _sides_of(project, stamp):
+    """Anpassung und Quelle aus den Teilnoten, die im Projekt stehen"""
+    try:
+        with open(project, encoding="utf-8") as f:
+            return DO.two_sides((json.load(f).get("grade") or {}).get("parts") or {})
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
+
+
+def _graded(e):
+    g = e.get("grade")
+    if not g or not e.get("has_project"):
+        return g
+    try:
+        return dict(g, **_sides_of(e["project"], os.path.getmtime(e["project"])))
+    except OSError:
+        return g
+
+
 def _history():
     tips = {}
     for x in TP.pending():
         tips.setdefault(x["film"], []).append(dict(id=x["id"], what=TP.tell(x), reason=x["reason"], places=x["places"]))
     return dict(items=[dict({k: x[k] for k in ("id", "time", "secs", "light", "why", "ref", "adj", "dur", "segs", "there", "has_report", "has_project", "clip",
                                                "project")}, name=os.path.basename(x["output"]), label=TT.label(os.path.basename(x["output"])), before=os.path.basename(SH.before(x["output"]) or "") if x["there"] else "", bytes=x.get("bytes") or 0, path=x["output"], folder=os.path.dirname(x["output"]),
-                            grade=x.get("grade"), tips=tips.get(x["id"], []), hints=x.get("hints") or [], verdict=DG.summary(_findings(x)) if x.get("diag") else "",
+                            since=x.get("since"), grade=_graded(x), tips=tips.get(x["id"], []), hints=x.get("hints") or [], verdict=DG.summary(_findings(x)) if x.get("diag") else "",
                             diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12), places=i["places"][:60],
                                        **{k: i[k] for k in ("id", "state", "note")}) for i in _findings(x)],
                             memo=IS.memo(x["output"]) if x["there"] else "", seen=IS.seen(x["output"]) if x["there"] else 0, pins=IS.pins(x["output"]) if x["there"] else [], card=_brief(x), program=x.get("program") or "", changed=[os.path.basename(p) for p in SH.changed(x)] if x["there"] else [],
@@ -4068,7 +4090,7 @@ def _issue(srv, q):
     try:
         m = IS.mark(path, q.get("issue"), q.get("state"), q.get("note"), str(q.get("title") or ""))
         now = DO.without(r, _wrong(path, r["items"])) if r else None
-        return dict(m, total=now["total"], grade=now["grade"], parts=now["parts"]) if now else m
+        return dict(m, total=now["total"], grade=now["grade"], parts=now["parts"], sides=DO.two_sides({p["name"]: p["points"] for p in now["parts"]})) if now else m
     except ValueError as e:
         raise Problem(str(e)) from None
 

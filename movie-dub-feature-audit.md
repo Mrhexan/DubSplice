@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (407) | 396 | 10 | 1 | – |
+| Teil M, als Nächstes (414) | 403 | 10 | 1 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -807,6 +807,13 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Sammelbericht für Tester in einer Datei | Implementiert | sharing.py bundle, --tester-report; Test: tests/test_ergebnisse.py Sammelbericht | Ohne Namen, Ton und Bild | – |
 | Untertitel des Originals als Hilfe beim Suchen der richtigen Stelle | Implementiert | meaning.py find cues; anchor.py suggest; Test: tests/test_bedeutung.py | Nur als zusätzlicher Vorschlag, entschieden wird nichts von selbst. Braucht englische Text-Untertitel im Original | – |
 | Wechsel in Sprache nur fragen, wenn zwei Messungen es bestätigen | Implementiert | webapp.py _review_view; Test: tests/test_nacharbeit.py | In vier Projekten von Testern blieb die Stelle 43 von 43 Mal, wie sie war. In einem davon jetzt 35 statt 87 Fragen | – |
+| Kleine Überschneidung ersetzt nicht mehr das ganze Stück durch das Original | Implementiert | checks.py find_checks, „Doppelt verwendet“; Test: tests/test_pruefen.py DoppeltVerwendet | Vorher fielen für 0,6 s bis zu 45 s passender Ton weg. Es entscheiden die Geräusche: Bestätigen sie das Stück, bleibt es, bestätigen sie die Lage des Nachbarn, rückt es dorthin, sonst kommt das Original | hoch |
+| Lautstärkesprung zwischen zwei langen Stücken derselben Tonspur nicht mehr fragen | Implementiert | webapp.py _review_view; Test: tests/test_nacharbeit.py | Angeglichen wird dort nichts: Beide Seiten haben denselben Pegel, die Fassung ist so gemischt | – |
+| Note aufteilen: Anpassung und Quelle | Implementiert | doctor.py two_sides; Test: tests/test_doctor.py | Die Gesamtnote bleibt, damit alte und neue Filme vergleichbar sind | – |
+| Fertige Filme finden, in denen eine frühere Version Synchronton weggelassen hat, und ihn ohne neue Analyse zurückholen | Implementiert | moretools.py thrown, restore, review; advice.py again; Test: tests/test_letzteideen.py | Werkzeug „Fertige Filme nachprüfen“. Der neue Film liegt daneben. Eigene Entscheidungen bleiben | hoch |
+| Nach dem Neurechnen von selbst zeigen, was anders ist | Implementiert | resultlist.py since; store.py add_history; web/app.js sinceBox; Test: tests/test_ergebnisse.py SeitDemLetztenMal | Verglichen wird mit dem überschriebenen Schnittplan oder dem jüngsten Ergebnis aus denselben Dateien | – |
+| Antworten aus Projekten auswerten: falsche Vorschläge und unnötige Fragen | Implementiert | moretools.py answers, lessons; Test: tests/test_letzteideen.py | Auch für eingeschickte Projekte. Dasselbe Projekt zählt nur einmal | – |
+| Ein Befehl rechnet bekannte Filme alt gegen neu und meldet nur Verschlechterungen | Implementiert | tools/vergleich.py; Test: tests/test_ergebnisse.py AltGegenNeu | Für die Entwicklung. Der Prüfsatz im Programm vergleicht dagegen mit dem ersten Lauf | – |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

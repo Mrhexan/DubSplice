@@ -433,6 +433,20 @@ class Kontrolle(Fall):
         got = {x["t"]: bool(x.get("minor")) for x in WA.Queue._review_view(q.review)["spots"] if "mitten in Sprache" in x["why"]}
         self.assertEqual(got, {90.0: True, 150.0: False, 210.0: False})
 
+    def test_lautstaerke_zwischen_langen_stuecken(self):
+        """Dieselbe Tonspur auf beiden Seiten und beide Stücke lang: keine Frage. Mit einem kurzen Stück oder dem Original daneben schon"""
+        q, at = self.queue(), 0.0
+        segs = []
+        for n, (src, long) in enumerate((("de", 40), ("de", 40), ("de", 3), ("de", 40), ("en", 40), ("de", 40))):
+            segs.append(dict(src=src, a=at, b=at + long, d=-0.1 * n))
+            at += long
+        for i in (1, 2, 5):
+            segs[i]["level_jump"] = 12.0
+        q.review["segs"] = segs
+        q.review["res"].update(chopped=[], dialog=[], silent=[], why=[])
+        got = {x["t"]: bool(x.get("minor")) for x in WA.Queue._review_view(q.review)["spots"] if "springt" in x["why"]}
+        self.assertEqual(got, {40.0: True, 80.0: False, 163.0: False})
+
     def test_gewicht_und_sicherheit(self):
         s = {x["t"]: x for x in WA.Queue._review_view(self.queue().review)["spots"]}
         self.assertGreater(s[44.0]["w"], s[60.5]["w"])

@@ -22,6 +22,7 @@ python3.12 -m venv .venv
 
 Wo was steht, erklärt [agent.md](agent.md). Warum etwas so ist, steht in [decision.md](decision.md).
 
+- Ändert sich am Zuordnen, Schneiden oder Prüfen etwas, vorher `python tools/vergleich.py` laufen lassen. Kein Film darf schlechter werden.
 - Oberfläche, Meldungen und Kommentare sind deutsch. Neue Texte der Oberfläche und Meldungen des Programms brauchen eine Zeile in `dubsplice/web/en.json`, was fehlt, zeigt `python tools/texte.py --offen`.
 - Jeder behobene Fehler bekommt einen Test, der ohne die Änderung fehlschlägt.
 - Testfilme werden im Test erzeugt, nie mitgeliefert.

@@ -45,6 +45,36 @@ class Ergebnisse(Fall):
         self.assertRaises(RL.ResultError, RL.compare, self.project("alt", one), p)
 
 
+class SeitDemLetztenMal(Ergebnisse):
+    def test_neu_gerechnet(self):
+        """Nach dem Neurechnen steht von selbst da, was es gebracht hat"""
+        import gzip
+        old = self.project("alt", [S("de", 0, 20, d=0.0), S("en", 20, 40), S("de", 40, 60, d=0.0)])
+        new = self.project("neu", [S("de", 0, 60, d=0.0)])
+        with open(old, "rb") as f, gzip.open(self.path("alt.json.gz"), "wb") as g:                # so liegen frühere Schnittpläne
+            g.write(f.read())
+        r = RL.since(self.path("alt.json.gz"), new)
+        self.assertEqual(r["text"], "20 s mehr Deutsch, 2 Schnitte weniger, eine Stelle ist anders")
+        self.assertEqual((r["rows"][0]["a"], r["rows"][0]["b"]), (20.0, 40.0))
+        self.assertIsNone(RL.since(new, new))
+
+    test_fehlende_stellen = test_zwei_ergebnisse = None
+
+
+class AltGegenNeu(Fall):
+    def test_was_als_schlechter_gilt(self):
+        """tools/vergleich.py: mehr Synchronton ist nur gut, wenn dabei kein Dialog verrutscht"""
+        import os
+        import sys
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+        import vergleich as V
+        old = dict(segs=[S("de", 0, 50, d=0.0), S("en", 50, 90)], missing=2, late=1)
+        new = dict(segs=[S("de", 0, 90, d=0.0)], missing=2, late=1)
+        self.assertEqual(V.compare(old, new), (["40 s", "1 → 0", "40 → 0 s", "2 → 2", "1 → 1"], []))
+        self.assertEqual(V.compare(old, dict(new, late=5))[1], ["mehr versetzte Dialoge"])
+        self.assertEqual(V.compare(new, dict(old, missing=3))[1], ["mehr fehlende Sätze", "mehr Original"])
+
+
 class NurUntertitel(Fall):
     def test_wandern_ohne_ton(self):
         """Untertitel einer Fassung, der eine Szene fehlt: Text und Bild landen im anderen Film an der richtigen Stelle, geschrieben wird nur eine Datei daneben"""

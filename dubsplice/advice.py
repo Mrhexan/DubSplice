@@ -231,15 +231,31 @@ def _built():
         return 0.0
 
 
+def _thrown(e):
+    """Sekunden Synchronton, die eine frühere Version wegen einer kleinen Überschneidung weggelassen hat"""
+    from . import moretools as MT
+    try:
+        with open(e["project"], encoding="utf-8") as f:
+            return sum(c["b"] - c["a"] for c, _ in MT.thrown(json.load(f))) if e.get("has_project") else 0.0
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0.0
+
+
 def again():
     """Fertige Filme, bei denen sich Neurechnen lohnen könnte: schwache oder keine Note, mit einer älteren Programmfassung entstanden, Quellen noch da. [dict(id, name, grade, why)]"""
     built, out = _built(), []
     for e in ST.history():
         g = (e.get("grade") or {}).get("total")
-        if e["clip"] or not e["there"] or e["time"] >= built or g is not None and g >= 80:
+        if e["clip"] or not e["there"]:
             continue
         s = SH.sources(e)
         if not s or not all(os.path.exists(x["path"]) for x in s):
+            continue
+        lost = _thrown(e)
+        if lost >= 1:
+            out.append(dict(id=e["id"], name=os.path.basename(e["output"]), grade=-lost, why=f"Vielleicht fehlen etwa {lost:.0f} s Synchronton. Das Werkzeug „Fertige Filme nachprüfen“ prüft es an den Quellen und setzt ihn ohne neue Analyse wieder ein"))
+            continue
+        if e["time"] >= built or g is not None and g >= 80:
             continue
         out.append(dict(id=e["id"], name=os.path.basename(e["output"]), grade=g, why=(f"{g} Punkte" if g is not None else "noch nie benotet") + f", gerechnet am {time.strftime('%d.%m.%Y', time.localtime(e['time']))}"))
     return sorted(out, key=lambda x: (x["grade"] is None, x["grade"]))

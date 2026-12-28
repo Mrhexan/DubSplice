@@ -251,7 +251,44 @@ def _base_label(an):
     return f"{an} behalten"
 
 
-def find_checks(job, res, base, log, an="Deutsch", rn="Englisch"):
+BLIND = 20.0            # s: ein längeres Stück braucht einen Beleg, ein kürzeres bleibt auch ohne
+
+
+def clear_hits(sound, a, b, d, reach=1.3, when=False):
+    """Wo liegen die Geräusche von a..b in der Fassung? Abweichungen (s) vom Versatz d, nur eindeutige Messungen. when: dazu ihre Zeiten"""
+    from . import track as TK
+    m = TK.measure(*sound, [(a, b, d)], reach=reach)[0] if sound is not None and b - a >= 6 else None
+    if m is None:
+        return (np.zeros(0), np.zeros(0)) if when else np.zeros(0)
+    z = m[1]
+    ok = z.max(1) >= TK.STRONG
+    off = (z.argmax(1)[ok] - (z.shape[1] - 1) // 2) / 1000
+    return (off, m[0][ok] + TK.WIN / 2) if when else off
+
+
+def unproven(hits, times, a, b):
+    """Teile von a..b, die länger als BLIND ohne ein bestätigendes Geräusch sind: [(von, bis)]. Ein Beleg am Anfang sagt nichts über das Ende, dazwischen kann
+    der Ton weglaufen"""
+    good = [float(t) for h, t in zip(hits, times) if abs(h) < 0.06]
+    edge = [a, *good, b]
+    return [(x if x == a else x + 2.0, y if y == b else y - 2.0) for x, y in zip(edge, edge[1:]) if y - x > BLIND]
+
+
+def verdict(hits, d, others, long):
+    """Gehört ein Stück mit Versatz d hierher? "ok", "no" oder der Versatz eines Nachbarn, den die Geräusche stattdessen bestätigen"""
+    if not len(hits):
+        return "no" if long > BLIND else "ok"
+    if (np.abs(hits) < 0.06).mean() >= 0.5:
+        return "ok"
+    for o in others:
+        if (np.abs(hits - (o - d)) < 0.1).sum() >= max(3, 0.5 * len(hits)):
+            return float(o)
+    if long <= BLIND and (np.abs(hits - np.median(hits)) < 0.1).sum() < max(2, 0.5 * len(hits)):
+        return "ok"                         # die Messungen widersprechen einander, das beweist nichts
+    return "no"
+
+
+def find_checks(job, res, base, log, an="Deutsch", rn="Englisch", sound=None):
     """Alle Prüfpunkte zur Grund-Schnittliste base bestimmen. Gibt die Liste zurück."""
     ctx = Ctx(res)
     checks = []
@@ -424,6 +461,24 @@ def find_checks(job, res, base, log, an="Deutsch", rn="Englisch"):
                 w, s = (sa, sb) if q_of[id(sa)] < q_of[id(sb)] else (sb, sa)
                 clearly = q_of[id(w)] < q_of[id(s)] - 0.2 or (ctx.video and q_of[id(w)] < 0.4)
                 why = "; hier passt er schlechter" if clearly else ""
+                # Überschneiden sich nur die Ränder, ist nicht das ganze Stück falsch: Für 0,6 s fielen sonst bis zu 45 s passender Ton weg. In Projekten von
+                # Testern wurde der Wechsel zur Referenz 6 von 6 Mal zurückgenommen. Es entscheiden die Geräusche. Wiederholt sich ein Satz, löst das no_double
+                if clearly and ov < 0.5 * (w["b"] - w["a"]):
+                    near = [n["d"] for n in neighbours(pos_of[id(w)]) if n is not None]
+                    hits, times = clear_hits(sound, w["a"], w["b"], w["d"], when=True)
+                    say = verdict(hits, w["d"], near, w["b"] - w["a"])
+                    ff.dbg(f"[Prüfrunde] {ff.fmt_time(w['a'])}, {w['b'] - w['a']:.1f} s: nur {ov:.1f} s doppelt, Geräusche: {say}")
+                    if isinstance(say, float):
+                        log(f"Bei {ff.fmt_time(w['a'], ms=False)} lag ein Stück um {abs(say - w['d']):.2f} s neben seiner Umgebung. Die Geräusche bestätigen die Umgebung, es ist berichtigt.")
+                        w["d"] = say
+                        continue
+                    clearly = say == "no"
+                    why = why if clearly else ""
+                    parts = [] if clearly else unproven(hits, times, w["a"], w["b"])
+                    for u, v in parts:
+                        add("dup", u, v, f"Derselbe Teil von {an} ({ov:.1f} s) wird auch bei {ff.fmt_time(s['a'])} verwendet; davor oder danach bestätigen ihn die Geräusche, hier nicht", [keep, take_en], "en")
+                    if parts:
+                        continue
             add("dup", w["a"], w["b"], f"Derselbe Teil von {an} ({ov:.1f} s) wird auch bei {ff.fmt_time(s['a'])} "
                                        "verwendet" + why, [keep, take_en], "en" if clearly else "base")
 

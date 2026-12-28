@@ -841,7 +841,7 @@ def run(tool, path, q, say=lambda f, t="": None):
     if not (os.path.isdir(path) if t.get("folder") else os.path.isfile(path)) and not (t.get("folder") and os.path.isfile(path)):
         raise ToolError("Diesen Ordner gibt es nicht." if t.get("folder") else "Diese Datei gibt es nicht mehr.")
     r = dict(tool=tool, name=t["name"], **t["run"](path, q, say))
-    remember(t["name"], path, r.get("outs") or [r["out"]])
+    remember(t["name"], path, r.get("outs") or [r.get("out")])
     return r
 
 

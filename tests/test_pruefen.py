@@ -3,11 +3,43 @@ import json
 import os
 import subprocess
 import time
-from unittest import main, mock
+from unittest import TestCase, main, mock
 
 import numpy as np
 from hilfe import SR, Fall, write
 from dubsplice import branding as B, cache as CA, diagnose as DG, doctor as DO, ff, markers as MK, quality as QL, transitions as TN
+
+
+class DoppeltVerwendet(TestCase):
+    def test_kleine_ueberschneidung_kostet_keinen_ton(self):
+        """Überschneiden sich nur die Ränder zweier Stücke, bleibt der Synchronton. Ist ein Stück ganz doppelt und passt schlecht, kommt das Original"""
+        from dubsplice import checks as CK
+        S = lambda a, b, d: dict(src="de", a=float(a), b=float(b), d=float(d))
+        for base, want in (([S(0, 60, 0), S(60, 90, -0.7)], "base"), ([S(0, 60, 0), S(60, 70, -20.0)], "en")):
+            ctx = mock.Mock(video=False, envE=None, envG=None, G_dur=100.0)
+            ctx.audio_sim.side_effect = lambda a, b, d: 0.9 if d == 0 else 0.45
+            ctx.video_sim.return_value = None
+            with mock.patch.object(CK, "Ctx", return_value=ctx), mock.patch.object(CK, "clear_hits", return_value=(np.zeros(4), np.arange(62.0, 88.0, 8.0))):
+                got = [c for c in CK.find_checks(mock.Mock(), dict(E_dur=90.0, G_dur=100.0), base, lambda m: None) if c["kind"] == "dup"]
+            self.assertEqual([(c["a"], c["default"]) for c in got], [(60.0, want)])
+
+    def test_die_geraeusche_entscheiden(self):
+        """Bestätigen sie das Stück, bleibt es. Bestätigen sie den Nachbarn, rückt es dorthin. Widersprechen sie, kommt das Original"""
+        from dubsplice import checks as CK
+        A = np.array
+        self.assertEqual(CK.verdict(A([0.01, -0.02, 0.0, 0.9]), -5.0, [-4.4], 30), "ok")
+        self.assertEqual(CK.verdict(A([0.58, 0.6, 0.59, 0.0]), -5.0, [-9.0, -4.4], 12), -4.4)
+        self.assertEqual(CK.verdict(A([0.3, -1.1, 0.9, 0.0]), -5.0, [-9.0], 400), "no")
+        self.assertEqual(CK.verdict(A([0.3, -1.1, 0.9, 0.0]), -5.0, [-9.0], 12), "ok")                      # kurz und uneinig
+        self.assertEqual(CK.verdict(A([0.8, 0.81, 0.79, 0.0]), -5.0, [-9.0], 12), "no")
+        self.assertEqual([CK.verdict(A([]), 0.0, [], n) for n in (8, 90)], ["ok", "no"])                   # nichts zu hören: kurz bleibt, lang braucht einen Beleg
+        self.assertEqual(CK.unproven(A([0.02, 0.01, 0.02, 1.2]), A([2.0, 6.0, 12.0, 30.0]), 0.0, 40.0), [(14.0, 40.0)])          # belegt ist nur der Anfang
+        self.assertEqual(CK.unproven(A([0.0, 0.0]), A([10.0, 28.0]), 0.0, 40.0), [])
+        rng = np.random.default_rng(3)
+        x = rng.normal(size=40 * 8000).astype(np.float32) * 0.1
+        hits = CK.clear_hits((x, np.roll(x, 4000)), 5.0, 30.0, 0.0)
+        self.assertGreater(len(hits), 5)
+        self.assertAlmostEqual(float(np.median(hits)), 0.5, delta=0.01)
 
 
 class Uebergaenge(Fall):

@@ -188,6 +188,26 @@ def tell_waiting(name, log=lambda m: None):
     _phone("waiting", dict(event="waiting", program="DubSplice", file=name, summary=f"{name}: Eine Entscheidung wartet.", time=time.strftime("%Y-%m-%dT%H:%M:%S")), log)
 
 
+def _since(job, r, project):
+    """Vergleich mit dem vorigen Ergebnis aus denselben Dateien: dem Schnittplan, der hier gerade überschrieben wurde, sonst dem jüngsten im Verlauf"""
+    if job.clip or not project or not os.path.isfile(project):
+        return None
+    from . import resultlist as RL
+    same = lambda p, q: bool(p and q) and os.path.basename(str(p)) == os.path.basename(str(q))
+    old, film = r["res"].get("older"), None
+    if not old and not job.project_file:
+        x = next((x for x in history() if x["has_project"] and not x["clip"] and x["output"] != r["output"] and same(x.get("ref"), job.en_path) and same(x.get("adj"), job.de_path)), None)
+        old, film = (x["project"], x["id"] if x["there"] else None) if x else (None, None)
+    if not old:
+        return None
+    try:
+        got = RL.since(old, project)
+        return dict(got, old=film) if got else None
+    except (RL.ResultError, KeyError, TypeError, ValueError, IndexError) as e:
+        ff.dbg(f"[Verlauf] kein Vergleich mit dem vorigen Ergebnis: {e}")
+        return None
+
+
 def add_history(job, r, secs):
     """Fertigen Auftrag eintragen. r: Rückgabe von run_job."""
     if r.get("kept"):                       # die bisherige Fassung ist geblieben, ihr Eintrag stimmt weiter
@@ -206,6 +226,7 @@ def add_history(job, r, secs):
     e = dict(id=secrets.token_hex(6), program=VERSION, sources=[stat(p) for p in used], bytes=stat(r["output"]).get("size"), time=time.time(), secs=round(secs), output=r["output"], report=r["report"], project=pj, light=col, why=why,
              ref=os.path.basename(job.en_path), adj=os.path.basename(job.de_path), ref_lang=job.ref_lang, adj_lang=job.adj_lang,
              start=float((r["res"].get("trimmed") or (0.0,))[0]), dur=r["res"]["E_dur"], grade={k: r["grade"][k] for k in ("total", "grade")} if r.get("grade") else None, segs=_merged(r["segments"]), clip=bool(job.clip), diag=[dict(x, title=ff.anon(x["title"]), cause=ff.anon(x["cause"])) for x in r["res"].get("diagnose") or []], hints=[ff.anon(w) for w in r["warnings"][:40]])
+    e["since"] = _since(job, r, pj)
     # Dieselbe Datei neu geschrieben: der alte Eintrag wäre falsch
     _write("verlauf.json", [e] + [x for x in _read("verlauf.json") if x.get("output") != e["output"]][:MAX_HISTORY - 1])
 

@@ -144,6 +144,34 @@ class Filme(Fall):
         segs[1]["gain_manual"] = True                                                # selbst eingestellt: bleibt
         self.assertEqual(MT.loud(self.path("F", "Film.mkv"), segs), [])
 
+    def test_verlorener_synchronton(self):
+        """Wegen einer kleinen Überschneidung lief das ganze Stück im Original: wird genannt und ohne neue Analyse zurückgeholt, außer jemand wollte es so"""
+        base = [dict(src="de", a=0.0, b=60.0, d=0.0), dict(src="de", a=60.0, b=90.0, d=-0.6), dict(src="de", a=90.0, b=120.0, d=5.0)]
+        d = dict(base=base, segs=[dict(base[0]), dict(src="en", a=60.0, b=90.0, gain=3.0), dict(base[2])], answers=[],
+                 checks=[dict(id=1, kind="dup", a=60.0, b=90.0, default="en", choice="en", detail="Derselbe Teil von Deutsch (0.6 s) wird auch bei 0:00:00 verwendet; hier passt er schlechter")])
+        self.assertEqual(MT.thrown(dict(d, answers=[["c1", dict(kind="check")]])), [])                      # selbst entschieden
+        self.assertEqual(MT.thrown(dict(d, checks=[dict(d["checks"][0], detail="Derselbe Teil von Deutsch (20.0 s) wird auch …")])), [])
+        with self.assertRaises(FileNotFoundError):                                                         # ohne Quellen kein Beleg
+            MT.proven(dict(d, ratio=[1, 1], job=dict(en_path="weg.mkv", de_path="weg2.mkv")))
+        self.assertAlmostEqual(MT.restore(d), 29.4, delta=0.01)
+        self.assertEqual([(s["src"], round(s["a"], 2), round(s["b"], 2)) for s in d["segs"]], [("de", 0, 60), ("en", 60, 60.6), ("de", 60.6, 90), ("de", 90, 120)])
+        self.assertEqual(MT.thrown(d), [])                                                                 # erledigt
+
+    def test_antworten_auswerten(self):
+        """Ein Vorschlag, den fast alle zurücknehmen, steht oben, eine nie geänderte Frage heißt unnötig, dasselbe Projekt zählt nur einmal"""
+        opts = [dict(key="base", label="Deutsch behalten"), dict(key="en", label="Englisch-Ton nehmen")]
+        for n in (1, 2):
+            checks = [dict(id=k, title="Doppelt verwendet", a=10.0 * k, b=10.0 * k + 5, opts=opts, default="en", choice="base") for k in range(n + 1)]
+            said = [[f"c{c['id']}", dict(kind="check", t=c["a"], title=c["title"])] for c in checks] + [[f"s{k}", dict(kind="ok", t=float(k), title=f"Die Lautstärke springt um {k} dB")] for k in range(6)]
+            for name in (f"P{n}", f"P{n} Kopie"):
+                with open(self.path("F", name + ".dubsplice.json"), "w", encoding="utf-8") as f:
+                    json.dump(dict(segs=[1] * n, checks=checks, answers=said), f)
+        r = FT.run("lessons", self.path("F"), {})
+        self.assertIn("2 Projekte", r["text"])
+        self.assertIn("Bei 1 Meldungen", r["text"])
+        self.assertIn("Vorschlag: Englisch-Ton nehmen: 0 Mal so gelassen, 5 Mal geändert. Vorschlag meist falsch", r["lines"][0])
+        self.assertIn("springt um … dB: 12 Mal so gelassen, 0 Mal geändert. Frage vermutlich unnötig", r["lines"][-1])
+
     def test_titel_im_vorspann(self):
         """Der gelesene Titel zählt nur mit passender Laufzeit, und nur, wenn er fast allein auf dem Bild steht"""
         from dubsplice import imdb as IM

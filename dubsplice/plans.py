@@ -28,7 +28,7 @@ def _read(path):
 
 
 def keep(project):
-    """Den jetzigen Stand sichern, bevor er überschrieben wird. Ein Fehler darf den Auftrag nicht aufhalten."""
+    """Den jetzigen Stand sichern, bevor er überschrieben wird. Ein Fehler darf den Auftrag nicht aufhalten. -> wo er liegt"""
     try:
         if not os.path.isfile(project):
             return
@@ -42,8 +42,12 @@ def keep(project):
             with gzip.open(name + ".neu", "wb") as f:
                 f.write(raw)
             os.replace(name + ".neu", name)
+            kept = name
+        else:
+            kept = next(os.path.join(d, n) for n in os.listdir(d) if n.endswith(name[-16:]))
         for n in sorted(n for n in os.listdir(d) if n.endswith(".json.gz"))[:-MOST]:
             os.remove(os.path.join(d, n))
+        return kept
     except (OSError, ValueError, KeyError) as e:
         ff.dbg(f"[Schnittpläne] nicht gesichert: {e}")
 

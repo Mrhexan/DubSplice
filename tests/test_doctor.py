@@ -169,6 +169,13 @@ class Merklich(Fall):
             with mock.patch.object(DO, "OWN", [own]):
                 self.assertEqual(self.place([0.0] * 60 + [0.1] * 40)[0] == 100, points, own)
 
+    def test_anpassung_und_quelle(self):
+        """Sitzt alles, aber die Fassung ist gekürzt und anders gemischt, sieht man das an zwei Zahlen"""
+        p = {"Synchronität": 100, "Vollständigkeit": 34, "Klang": 94, "Übergänge": 75, "Lautstärke": 15}
+        self.assertEqual(DO.two_sides(p), dict(fit=94, source=45))
+        self.assertEqual(DO.two_sides({k: v for k, v in p.items() if k != "Synchronität"})["fit"], None)              # nicht gemessen: keine Zahl
+        self.assertEqual(DO.two_sides({}), dict(fit=None, source=None))
+
     def test_note_ausblenden(self):
         import json
         import os

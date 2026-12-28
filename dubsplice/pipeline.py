@@ -204,6 +204,9 @@ def _grade(job, final, dub, res, log, T):
         ff.dbg(f"[Doctor] keine Note: {e}")
         return None
     log(f"Dub Doctor: {r['total']} von 100, {r['grade']} (" + ", ".join(f"{p['name']} {p['points'] if p['points'] is not None else '–'}" for p in r["parts"]) + ")")
+    two = DO.two_sides({p["name"]: p["points"] for p in r["parts"]})
+    if two["fit"] is not None and two["source"] is not None:
+        log(f"Aufgeteilt: Anpassung {two['fit']}, Quelle {two['source']}. Die Quelle zeigt, wie viel die Synchronfassung hergibt.")
     # Die Zuordnung prüft sich mit ihren eigenen Annahmen. Was an der fertigen Datei nicht passt, gehört deshalb auch in die Befunde
     for x in r.get("items") or []:
         if x["part"] == "Synchronität" and "liegt" in x["title"] and x["level"] >= DG.LISTEN:
@@ -501,7 +504,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             if v_[0] is not None and v_[1] is not None:
                 res["voices"] = v_
                 base = CT.settle(base, *v_, log)
-        checks = [] if taken or straight else CK.find_checks(job, res, base, log, AN(job), RN(job))
+        checks = [] if taken or straight else CK.find_checks(job, res, base, log, AN(job), RN(job), sound)
         for c in checks:                    # Vor- und Abspann sind in einer Staffel gleich
             key, ref = ST.season_choices(job).get(c["kind"], (None, "")) if c["kind"] in ("head", "tail") else (None, "")
             if any(o["key"] == key for o in c["opts"]):
@@ -687,7 +690,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         try:
             job._guard = BT.watch(job, stem)
             pj = os.path.join(job.out_dir, stem + PF.END)
-            PN.keep(PF.beside(os.path.join(job.out_dir, stem)))
+            res["older"] = PN.keep(PF.beside(os.path.join(job.out_dir, stem)))
             res["turned"] = _turned(job, res, segs)
             save_project(pj, job, res, shifted(first_segs, -job.shift_ms), warns)     # der Versatz gilt nur für diese Ausgabe
             PF.written(pj)

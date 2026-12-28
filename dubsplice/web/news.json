@@ -1,5 +1,32 @@
 [
  {
+  "time": 1798452478,
+  "de": [
+   "Behoben: Überschnitten sich zwei Stücke der Synchronfassung nur um einen Sekundenbruchteil, lief auf der ganzen Stelle das Original, manchmal für mehr als 30 Sekunden.",
+   "Das Werkzeug „Fertige Filme nachprüfen“ findet betroffene Filme und schreibt sie auf Wunsch ohne neue Analyse daneben neu.",
+   "Neu gerechnet? Beim fertigen Film steht jetzt von selbst, was gegenüber vorher anders ist, zum Anhören.",
+   "Kontrolle: Lautstärkesprünge zwischen zwei langen Stücken derselben Tonspur kommen nicht mehr als Frage.",
+   "Neben der Note stehen jetzt zwei Zahlen: „Anpassung“ zeigt, wie gut der Ton sitzt, „Quelle“, wie viel die Synchronfassung hergibt.",
+   "Neues Werkzeug „Antworten auswerten“: zeigt über viele Projekte, welche Vorschläge falsch lagen und welche Fragen unnötig sind."
+  ],
+  "en": [
+   "Fixed: if two pieces of the dub overlapped by only a fraction of a second, the original ran for the whole passage, sometimes for more than 30 seconds.",
+   "The tool “Recheck finished films” finds affected films and, if you like, rewrites them alongside without a new analysis.",
+   "Recalculated? The finished film now shows by itself what is different from before, ready to listen to.",
+   "Review: volume jumps between two long pieces of the same audio track are no longer asked about.",
+   "Next to the score there are now two numbers: “Fit” shows how well the sound sits, “Source” how much the dub has to offer.",
+   "New tool “Evaluate answers”: shows across many projects which suggestions were wrong and which questions are unnecessary."
+  ],
+  "in": [
+   "cut",
+   "program",
+   "collection",
+   "cut",
+   "look",
+   "program"
+  ]
+ },
+ {
   "time": 1798451463,
   "de": [
    "Kontrolle: „Der Wechsel liegt mitten in Sprache“ kommt nur noch als Frage, wenn eine zweite Messung es bestätigt. Im Projekt eines Testers blieben 35 von 87 Fragen. Die übrigen stehen bei den unsicheren Stellen."
