@@ -42,6 +42,7 @@ class Job:
     mux_mkv: bool = True
     container: str = "mkv"       # mkv | mp4 (ohne Neukodieren umgepackt; MP4 nimmt nicht alles auf)
     film_folder: bool = False    # im Zielordner einen eigenen Ordner „Titel (Jahr)“ anlegen
+    cut_out: tuple = ()          # ((von, bis), …) in s: beim Schreiben ganz aus dem Film nehmen, Bild und Ton
     trim: bool = False           # fremden Anfang und Schluss der Referenz (Trailer, Hinweise) abschneiden
     checksum: bool = False       # SHA-256-Prüfsumme neben die fertige Datei schreiben
     azimuth: bool = False        # schiefen Tonkopf ausgleichen: links und rechts zeitgleich machen (azimuth.py)

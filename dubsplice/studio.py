@@ -13,7 +13,7 @@ from xml.sax.saxutils import escape as x_
 
 import numpy as np
 
-from . import diagnose as DG, doctor as DO, ff, issues as IS, losses as LS, tidyname as TN, titles as TT, translate as TR
+from . import cutout as CO, diagnose as DG, doctor as DO, ff, issues as IS, losses as LS, tidyname as TN, titles as TT, translate as TR
 from .jobs import Job, de_pre, safe_name
 
 SR = 48000
@@ -260,6 +260,10 @@ def build(project, film="", out=None, diag=(), pins=(), start=0.0, say=lambda f,
     """Paket schreiben. film: der fertige Film, für die Mischung. start: so viel fehlt ihm am Anfang der Referenz. -> dict(folder, clips, original, size, text)"""
     with open(project, encoding="utf-8") as f:
         pj = json.load(f)
+    try:
+        CO.refuse(pj)
+    except CO.CutError as e:
+        raise StudioError(str(e)) from None
     j = pj["job"]
     en, de = TN.now(j["en_path"]), TN.now(j["de_path"])
     for p in (en, de):

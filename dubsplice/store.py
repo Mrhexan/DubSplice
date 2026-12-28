@@ -8,7 +8,7 @@ import os
 import secrets
 import time
 
-from . import branding as B, ff, library as LI, output as O, projectfile as PF
+from . import branding as B, cutout as CO, ff, library as LI, output as O, projectfile as PF
 from .jobs import Job
 from .season import episode_key
 from .version import VERSION
@@ -225,7 +225,7 @@ def add_history(job, r, secs):
     used = [p for p in (job.en_path, job.de_path, job.de2_path, *(x[0] for x in job.de_more or ())) if p]
     e = dict(id=secrets.token_hex(6), program=VERSION, sources=[stat(p) for p in used], bytes=stat(r["output"]).get("size"), time=time.time(), secs=round(secs), quick=bool(job.project_file), output=r["output"], report=r["report"], project=pj, light=col, why=why,
              ref=os.path.basename(job.en_path), adj=os.path.basename(job.de_path), ref_lang=job.ref_lang, adj_lang=job.adj_lang,
-             start=float((r["res"].get("trimmed") or (0.0,))[0]), dur=r["res"]["E_dur"], grade={k: r["grade"][k] for k in ("total", "grade")} if r.get("grade") else None, segs=_merged(r["segments"]), clip=bool(job.clip), diag=[dict(x, title=ff.anon(x["title"]), cause=ff.anon(x["cause"])) for x in r["res"].get("diagnose") or []], hints=[ff.anon(w) for w in r["warnings"][:40]])
+             start=float((r["res"].get("trimmed") or (0.0,))[0]), dur=r["res"]["E_dur"], grade={k: r["grade"][k] for k in ("total", "grade")} if r.get("grade") else None, segs=CO.shown(_merged(r["segments"]), r["res"].get("gone") or []), gone=r["res"].get("gone") or [], clip=bool(job.clip), diag=[dict(x, title=ff.anon(x["title"]), cause=ff.anon(x["cause"])) for x in r["res"].get("diagnose") or []], hints=[ff.anon(w) for w in r["warnings"][:40]])
     e["since"] = _since(job, r, pj)
     # Dieselbe Datei neu geschrieben: der alte Eintrag wäre falsch
     _write("verlauf.json", [e] + [x for x in _read("verlauf.json") if x.get("output") != e["output"]][:MAX_HISTORY - 1])
@@ -276,10 +276,21 @@ def drop_work(key):
         _write(WORK, [x for x in xs if x.get("key") != key])
 
 
+def file_time(e, t):
+    """Zeit des ganzen Films -> Zeit in der fertigen Datei. Vorn kann Fremdes fehlen, dazwischen Herausgeschnittenes"""
+    start = float(e.get("start") or 0)
+    return CO.file_time([[max(a, start), b] for a, b in e.get("gone") or [] if b > start], t) - start
+
+
+def filed(e, items):
+    """Befunde mit den Zeiten der fertigen Datei"""
+    return [dict(i, places=[[file_time(e, a), file_time(e, b)] for a, b in i.get("places") or []]) for i in items]
+
+
 def history():
     """Einträge, neueste zuerst; dazu, was davon noch da ist."""
     return [dict(x, clip=bool(x.get("clip")), there=os.path.isfile(x["output"]), has_report=os.path.isfile(x.get("report") or ""),
-                 has_project=os.path.isfile(x.get("project") or "")) for x in _read("verlauf.json") if x.get("id") and x.get("output")]
+                 has_project=os.path.isfile(x.get("project") or "") and not x.get("gone"), editable=os.path.isfile(x.get("project") or "")) for x in _read("verlauf.json") if x.get("id") and x.get("output")]
 
 
 def load_watch():

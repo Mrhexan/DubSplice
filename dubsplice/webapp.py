@@ -31,7 +31,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, ownclips as OWN, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutout as CO, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, ownclips as OWN, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -1583,7 +1583,7 @@ class Queue:
     def history_lines(self, q):
         """Was wird in den zehn Sekunden um t gesagt, in der neuen Spur und im Original?"""
         e = _past(q)
-        t, info, out = float(q.get("t") or 0) - float(e.get("start") or 0), ff.probe(e["output"]), {}
+        t, info, out = ST.file_time(e, float(q.get("t") or 0)), ff.probe(e["output"]), {}
         for key, rel, lang in zip(("dub", "orig"), DO.tracks(info), (e.get("adj_lang") or "de", e.get("ref_lang") or "en")):
             if rel is None:
                 continue
@@ -1922,7 +1922,7 @@ class Queue:
         """Paket zum Weitergeben, aus dem Verlauf (id) oder vom Dub Doctor."""
         if q.get("id"):
             e = _past(q)
-            a = (e["output"], e.get("diag") or [], e["report"] if e["has_report"] else "", e["project"] if e["has_project"] else "", float(e.get("start") or 0))
+            a = (e["output"], ST.filed(e, e.get("diag") or []) if e.get("gone") else e.get("diag") or [], e["report"] if e["has_report"] else "", e["project"] if e["has_project"] else "", 0.0 if e.get("gone") else float(e.get("start") or 0))
         else:
             r = self._checked()
             a = (r["path"], [{k: x[k] for k in ("level", "title", "cause", "advice", "places")} for x in r["items"]])
@@ -2284,10 +2284,10 @@ class Queue:
         return dict(fps=Queue._fps(d), no=d["_no"], due=bool(d.get("_due")), resumed=d.get("resumed", 0), stand=d.get("_stand"), mine=Queue._mine(d), chapters=d.get("chapters") or [], songs=[[round(a, 1), round(b, 1)] for a, b in d["res"].get("songs") or []], said=d["res"].get("answers") or [], notes=d["res"].get("notes") or [], curve=d["res"].get("own_curve") or [], picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
                     anchors=[dict(a=a, b=b, d=x) for a, b, x in d.get("_anchors") or []],
                     can_anchor=bool(getattr(hold, "sound", None) and d["frames"].get("en_video")),
-                    splits=Queue._loose_ends(segs, d.get("_splits") or []), fades=d["res"].get("own_fades") or [], clips=d["res"].get("own_clips") or [],
+                    splits=Queue._loose_ends(segs, d.get("_splits") or []), fades=d["res"].get("own_fades") or [], clips=d["res"].get("own_clips") or [], gone=d["res"].get("own_gone") or [],
                     pieces=[dict(trust=_trust(d["res"].get("plan") or [], s), src="alt" if s.get("alt") else s["src"], a=round(s["a"], 2), b=round(s["b"], 2), d=round(s["d"], 3) if s["src"] == "de" else None, gain=round(s.get("gain", 0.0), 1), own=bool(s.get("manual")), calm=bool(s.get("calm")))
                             for s in ED.with_splits(segs, d.get("_splits") or [])], undo=len(d.get("_undo") or []), again=len(d.get("_again") or []), small=[round(s["b"] - s["a"], 2) for i, s in enumerate(segs) if ED.is_small(segs, i, 30.0, d["res"].get("G_dur"))],
-                    dur=d["res"]["E_dur"], segs=_seg_view(segs), spots=sorted(spots, key=lambda s: s["t"]), light=col, why=why, cuts=cuts,
+                    dur=d["res"]["E_dur"], segs=_seg_view(segs), spots=sorted((x for x in spots if not CO.inside(d["res"].get("own_gone"), x["t"])), key=lambda s: s["t"]), light=col, why=why, cuts=cuts,
                     second=bool(d.get("second")), calm=SM.have(),
                     ref_name=d["rn"], adj_name=d["an"], coarse=_coarse(d["res"]), editable=d.get("rebuild") is not None,
                     frames=dict(ref=bool(d["frames"].get("en_video")), adj=bool(d["frames"].get("de_video"))),
@@ -2464,6 +2464,7 @@ class Queue:
         splits, fades = [], {(side, t): n for t, side, n in d.setdefault("_fades0", [list(f) for f in res.get("own_fades") or []])}
         near = lambda t, u: abs(t - u) < 0.02
         clips = {c["id"]: dict(c) for c in d.setdefault("_clips0", OWN.clean(res.get("own_clips"), res["E_dur"]))}
+        gone, E = d.setdefault("_gone0", CO.clean(res.get("own_gone"), res["E_dur"])), res["E_dur"]
         for kind, *x in d.get("_edits") or []:
             if kind == "split":
                 splits = [t for t in splits if not near(t, x[0])] + [x[0]]
@@ -2482,6 +2483,10 @@ class Queue:
                 clips[x[0]].update(x[1])
             elif kind == "unclip":
                 clips.pop(x[0], None)
+            elif kind == "gone":
+                gone = CO.clean([*gone, x], E)
+            elif kind == "back":
+                gone = CO.without(gone, *x, E)
             elif kind == "src":
                 segs = ED.set_range(segs, *x, G_dur=G)
             elif kind == "anchor":
@@ -2505,6 +2510,7 @@ class Queue:
                 for s in segs:
                     s["_even"] = True
         matched()
+        res["own_gone"] = gone
         res["own_clips"] = OWN.clean(list(clips.values()), res["E_dur"])
         segs, d["_splits"], res["own_fades"] = ED.tidy(segs), sorted(splits), sorted([t, side, n] for (side, t), n in fades.items())
         for s in segs:
@@ -2527,18 +2533,27 @@ class Queue:
         with self.review_lock:
             d = self._cur_review()
             what, a, b = q.get("what"), None, None
-            if what in ("src", "gain", "slip"):
-                a, b = round(self._time(d, q.get("a")), 3), round(self._time(d, q.get("b")), 3)
-                if b - a < 0.2:
+            spans, told = [], {}
+            if what in ("src", "gain", "slip", "gone", "back"):
+                many = q.get("spans") if what != "slip" and isinstance(q.get("spans"), list) else [[q.get("a"), q.get("b")]]
+                if not 0 < len(many) <= 500 or any(not isinstance(x, (list, tuple)) or len(x) != 2 for x in many):
+                    raise Problem("Kein Bereich gewählt.")
+                spans = [(round(self._time(d, x), 3), round(self._time(d, y), 3)) for x, y in many]
+                if any(y - x < 0.2 for x, y in spans):
                     raise Problem("Der Bereich ist zu kurz, nötig sind 0,2 Sekunden.")
+                a, b = spans[0]
             if what == "src" and q.get("src") in ("de", "en", "sil", "calm"):
                 if q["src"] == "calm" and not SM.have():
                     raise Problem("Für das Original ohne Stimme fehlt noch das Modell.")
-                new = ("src", a, b, q["src"])
+                new = [("src", x, y, q["src"]) for x, y in spans]
             elif what == "slip":
                 new = ("slip", a, b, round(_number(q.get("by"), -600, 600), 4))
             elif what == "gain":
-                new = ("gain", a, b, _number(q.get("db"), -24, 24))
+                new = [("gain", x, y, _number(q.get("db"), -24, 24)) for x, y in spans]
+            elif what == "back":
+                new = [("back", x, y) for x, y in spans]
+            elif what == "gone":
+                new, told = self._take_out(d, spans, bool(q.get("after")))
             elif what in ("split", "join", "fade"):
                 t = round(self._time(d, q.get("t")), 3)
                 if what == "split" and not ED.split_free(d["segs"], d.get("_splits") or [], t):
@@ -2568,12 +2583,31 @@ class Queue:
             old = list(d.get("_edits") or [])
             d["_edits"] = old + (new if isinstance(new, list) else [new])
             try:
-                return self._anchor_done(d, q.get("fast"))
+                return dict(self._anchor_done(d, q.get("fast")), **told)
             except ValueError as e:
                 d["_edits"] = old
                 d["_undo"].pop()
                 self._redo(d)
                 raise Problem(str(e)) from None
+
+    @staticmethod
+    def _take_out(d, spans, after=False):
+        """Bereiche ganz aus dem Film nehmen. Das Ende rückt auf ein Bild, an dem es ohne Neukodieren weitergeht. -> (Änderungen, Auskunft für den Browser)"""
+        fi, job, E = d["frames"], d.get("job"), d["res"]["E_dur"]
+        if not fi.get("en_video") or job is not None and not job.mux_mkv:
+            raise Problem("Herausschneiden geht nur, wenn DubSplice den ganzen Film mit Bild schreibt.")
+        out, late = [], fi.get("en_off", 0.0)
+        for x, y in CO.clean([list(s) for s in spans], E):          # Blöcke, die aneinanderstoßen, sind eine Stelle
+            try:
+                out.append(CO.snap(fi["en_video"], x, y, E, late, after))
+            except CO.CutError as e:
+                raise Problem(str(e)) from None
+            except (OSError, RuntimeError):
+                raise Problem("Das Bild der Referenz lässt sich gerade nicht lesen.") from None
+        if E - CO.seconds(CO.clean([*(d["res"].get("own_gone") or []), *map(list, out)], E)) < CO.LEFT:
+            raise Problem("Von diesem Film bliebe nichts übrig.")
+        (_, y), (a, b) = spans[-1], out[-1]
+        return [("gone", *s) for s in out], dict(took=dict(a=a, b=b, short=round(max(s[1] for s in spans) - b, 2)))
 
     def _own_clip(self, d, what, q):
         """Änderungen für eigene Tonstücke, siehe ownclips. stretch und extend: Kante des Stücks bei t0 nach t ziehen, side sagt, zu welchem Stück sie gehört (left: seine rechte
@@ -3078,7 +3112,7 @@ class Queue:
                                                   anchor=lambda: f"{c(x[0])} bis {c(x[1])}: andere Stelle zugeordnet", cut=lambda: f"Schnitt bei {c(x[0])} um {abs(x[1] - x[0]):.2f} s {'später' if x[1] > x[0] else 'früher'}".replace(".", ","),
                                                   slip=lambda: f"{c(x[0])} bis {c(x[1])}: Ton um {abs(x[2]):.2f} s {'später' if x[2] > 0 else 'früher'}".replace(".", ","), small=lambda: f"Einfügungen unter {x[0]:g} s zurückgenommen".replace(".", ","),
                                                   calm=lambda: f"Einfügungen unter {x[0]:g} s ohne Stimme".replace(".", ","), split=lambda: f"Geteilt bei {c(x[0])}", join=lambda: f"Verbunden bei {c(x[0])}", fade=lambda: f"{c(x[0])}: {'Einblenden' if x[1] == 'in' else 'Ausblenden'} " + (f"{x[2]:g} s".replace(".", ",") if x[2] else "entfernt"),
-                                                  straight=lambda: "Ganze Spur ohne Schnitte", levels=lambda: "Lautstärke angeglichen", clip=lambda: Queue._clip_text(x[0], c, name),
+                                                  straight=lambda: "Ganze Spur ohne Schnitte", gone=lambda: f"{c(x[0])} bis {c(x[1])}: herausgeschnitten", back=lambda: f"{c(x[0])} bis {c(x[1])}: zurückgeholt", levels=lambda: "Lautstärke angeglichen", clip=lambda: Queue._clip_text(x[0], c, name),
                                                   reclip=lambda: "Eigenes Tonstück geändert", unclip=lambda: "Eigenes Tonstück entfernt")[kind]()))
         return out
 
@@ -3968,7 +4002,7 @@ def _history():
     for x in TP.pending():
         tips.setdefault(x["film"], []).append(dict(id=x["id"], what=TP.tell(x), reason=x["reason"], places=x["places"]))
     return dict(items=[dict({k: x[k] for k in ("id", "time", "secs", "light", "why", "ref", "adj", "dur", "segs", "there", "has_report", "has_project", "clip",
-                                               "project")}, name=os.path.basename(x["output"]), label=TT.label(os.path.basename(x["output"])), before=os.path.basename(SH.before(x["output"]) or "") if x["there"] else "", bytes=x.get("bytes") or 0, path=x["output"], folder=os.path.dirname(x["output"]),
+                                               "project", "editable")}, gone=x.get("gone") or [], long=x["dur"] - CO.seconds(x.get("gone")), name=os.path.basename(x["output"]), label=TT.label(os.path.basename(x["output"])), before=os.path.basename(SH.before(x["output"]) or "") if x["there"] else "", bytes=x.get("bytes") or 0, path=x["output"], folder=os.path.dirname(x["output"]),
                             since=x.get("since"), proof=_seen_in(x)[1], grade=_graded(x), tips=tips.get(x["id"], []), hints=x.get("hints") or [], verdict=DG.summary(_findings(x)) if x.get("diag") else "",
                             diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12), places=i["places"][:60],
                                        **{k: i[k] for k in ("id", "state", "note")}) for i in _findings(x)],
@@ -4379,7 +4413,7 @@ def _film_still(q):
     e = _past(q)
     t = _number(q.get("t") or 0, 0, e["dur"] + 1)
     with STILL:
-        b = CR.still(e["output"], t, 240)
+        b = CR.still(e["output"], max(0.0, ST.file_time(e, t)), 240)
     if not b:
         raise Problem("Zu dieser Stelle gibt es kein Bild.")
     return b
@@ -4489,7 +4523,7 @@ def _pair_clip(e, t):
 def _history_clip(q):
     """Eine Stelle eines fertigen Films als kurzes Video, mit der neuen oder der Originalspur."""
     e = _past(q)
-    t = float(q.get("t") or 0) - float(e.get("start") or 0)
+    t = ST.file_time(e, float(q.get("t") or 0))
     if not 0 <= t <= e["dur"] + 1:
         raise Problem("Diese Stelle gehört nicht mehr zur fertigen Datei.")
     if q.get("which") == "pair":
@@ -4508,7 +4542,7 @@ def _spectrum(srv, q):
     if q.get("id"):
         e = _past(q)
         dub, orig = DO.tracks(ff.probe(e["output"]))
-        path, rel, t = e["output"], orig if q.get("which") == "orig" and orig is not None else dub, float(q["t"]) - float(e.get("start") or 0)
+        path, rel, t = e["output"], orig if q.get("which") == "orig" and orig is not None else dub, ST.file_time(e, float(q["t"]))
     else:
         r = srv.queue._checked()
         path, rel, t = r["path"], int(q["which"]), float(q["t"])
@@ -4541,9 +4575,10 @@ def _markers(srv, q):
     if q.get("id"):
         e = _past(q)
         path, start = e["output"], float(e.get("start") or 0)
-        pts = MK.points([x for x in _findings(e) if x["state"] in ("open", "later")], start)         # Abgehaktes bleibt weg
+        at = lambda t: ST.file_time(e, t)
+        pts = MK.points(ST.filed(e, [x for x in _findings(e) if x["state"] in ("open", "later")]), 0.0)         # Abgehaktes bleibt weg
         if q["kind"] == "llc":                  # dort sind es Abschnitte: dazu die Szenen im Originalton und die eigenen Lesezeichen
-            pts = sorted([*pts, *((s["a"] - start, s["b"] - start, "Originalton", 0) for s in e.get("segs") or [] if s["src"] == "en" and s["b"] - s["a"] >= 1 and s["a"] >= start), *((x["t"], x["t"] + 1.0, "Lesezeichen" + (f": {x['note']}" if x["note"] else ""), 0) for x in IS.pins(path))])
+            pts = sorted([*pts, *((at(s["a"]), at(s["b"]), "Originalton", 0) for s in e.get("segs") or [] if s["src"] == "en" and s["b"] - s["a"] >= 1 and s["a"] >= start), *((x["t"], x["t"] + 1.0, "Lesezeichen" + (f": {x['note']}" if x["note"] else ""), 0) for x in IS.pins(path))])
     else:
         r = srv.queue._checked()
         path, pts = r["path"], MK.points(r["items"])

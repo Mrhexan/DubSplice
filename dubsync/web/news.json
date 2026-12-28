@@ -14,7 +14,8 @@
    "Fortschritt im Kopf des Editors: wie viele Stellen schon erledigt sind.",
    "Eigene Tasten und Ansicht speichert jetzt DubSplice selbst. Sie gelten in jedem Browser und bleiben nach Updates.",
    "Unter „Fertig“ lassen sich mehrere Filme auf einmal aus der Liste entfernen: „Auswählen“, Haken setzen. Auch das Protokoll dazu wird vergessen, die Dateien bleiben.",
-   "Pegelanzeige neben dem Bild im Editor: links und rechts, mit Spitzenwert. Rot heißt übersteuert. Der Griff daneben oder U blendet sie aus."
+   "Pegelanzeige neben dem Bild im Editor: links und rechts, mit Spitzenwert. Rot heißt übersteuert. Der Griff daneben oder U blendet sie aus.",
+   "Intro, Werbung oder Abspann im Editor ganz herausschneiden, Bild und Ton: Block anklicken, mit Cmd oder Strg weitere dazunehmen, dann „Herausschneiden“ oder Entf. Bis zum Schreiben lässt sich alles zurückholen."
   ],
   "en": [
    "Frame by frame with comma and period, from cut to cut with the up and down arrows, Z zooms to the selected piece and back. The time is shown to the hundredth.",
@@ -29,7 +30,8 @@
    "Progress at the top of the editor: how many places are already done.",
    "DubSplice itself now stores your own keys and view. They apply in every browser and stay after updates.",
    "Under “Done” you can remove several films from the list at once: “Select”, then tick them. The log that goes with it is forgotten too, the files stay.",
-   "Level meter next to the picture in the editor: left and right, with peak value. Red means clipping. The handle next to it or U hides it."
+   "Level meter next to the picture in the editor: left and right, with peak value. Red means clipping. The handle next to it or U hides it.",
+   "Cut an intro, adverts or credits out of the film in the editor, picture and audio: click a block, add more with Cmd or Ctrl, then “Cut out” or Delete. Until the film is written everything can be brought back."
   ],
   "in": [
    "cut",
@@ -44,7 +46,8 @@
    "cut",
    "settings",
    "collection",
-   "sound"
+   "sound",
+   "cut"
   ]
  },
  {

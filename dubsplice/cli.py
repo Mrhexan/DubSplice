@@ -217,6 +217,7 @@ def main(argv=None):
     ap.add_argument("--film-folder", action="store_true", help="im Zielordner einen eigenen Ordner „Titel (Jahr)“ anlegen")
     ap.add_argument("--keep-langs", default="", metavar="de,en", help="nur Original-Spuren in diesen Sprachen übernehmen")
     ap.add_argument("--gentle", action="store_true", help="andere Programme vorlassen: niedrige Priorität, halbe Kerne")
+    ap.add_argument("--cut-out", nargs="+", default=(), metavar="VON-BIS", help="diese Stellen ganz aus dem Film nehmen, Bild und Ton, z. B. 0:00-0:45 (Zeit in der Referenz)")
     ap.add_argument("--trim", action="store_true", help="Anfang und Schluss der Referenz abschneiden, die es in der anderen Fassung nicht gibt (Trailer, ab 60 s)")
     ap.add_argument("--checksum", action="store_true", help="SHA-256-Prüfsumme neben die fertige Datei schreiben")
     ap.add_argument("--azimuth", action="store_true", help="schiefen Tonkopf ausgleichen: links und rechts zeitgleich machen (nur, wenn beide dieselbe Aufnahme sind)")
@@ -309,9 +310,14 @@ def main(argv=None):
             ap.exit(2, f"{e}\n")
         a.out_name = a.out_name or s["name"]
         print(f"Name: {a.out_name}" + (f"  (unbekannt und deshalb nicht im Namen: {', '.join(s['missing'])})" if s["missing"] else ""))
+    try:
+        from .recut import spans as _spans
+        spans = _spans(a.cut_out)
+    except ValueError as e:
+        ap.exit(2, f"{e}\n")
     if a.device:
         a.format = list(O.DEVICES)[["tv", "player", "mobile"].index(a.device)]
-    job = Job(air=a.air, fix_hum=a.fix_hum, fix_clicks=a.fix_clicks, fix_balance=a.fix_balance, match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, de_more=tuple(_version(x) for x in a.de_more), container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, manifest=a.manifest, media_files=a.media_files, channel_map=a.channel_map, azimuth=a.azimuth, dub_subs=a.dub_subs, subs_text=a.subs_to_text, trim=a.trim, keep_langs=a.keep_langs, gentle=a.gentle, restore=a.restore, clearer=a.clearer, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
+    job = Job(air=a.air, fix_hum=a.fix_hum, fix_clicks=a.fix_clicks, fix_balance=a.fix_balance, match_sound=not a.no_match_sound, release=rules, shift_ms=a.shift, tracks=tracks, de2_path=a.de2, de2_track=a.de2_track, de_more=tuple(_version(x) for x in a.de_more), container="mp4" if a.mp4 else "mkv", film_folder=a.film_folder, checksum=a.checksum, manifest=a.manifest, media_files=a.media_files, channel_map=a.channel_map, azimuth=a.azimuth, dub_subs=a.dub_subs, subs_text=a.subs_to_text, trim=a.trim, cut_out=spans, keep_langs=a.keep_langs, gentle=a.gentle, restore=a.restore, clearer=a.clearer, declip=a.declip, dynamics=a.dynamics, de2_better=a.de2_better, dialog_check=not a.no_dialog_check, out_name=a.out_name, boost=a.boost, en_path=a.en, en_track=a.en_track, de_path=a.de, de_track=a.de_track, out_dir=a.out,
               fmt=a.format, channels=a.channels, bitrate=a.bitrate, mux_mkv=not a.no_mkv,
               speech_cuts=not a.no_speech, speech_ext_s=a.ext, whisper_model=a.whisper_model,
               deepl_key=a.deepl_key, ref_lang=a.ref_lang, adj_lang=a.adj_lang, track_names=a.track_names, err_mode=a.err_mode,

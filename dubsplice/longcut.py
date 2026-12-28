@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from . import ff, projectfile as PF, translate as TR, video as VID
+from . import cutout as CO, ff, projectfile as PF, translate as TR, video as VID
 from .jobs import de_pre
 
 LEAST = 1.0             # s: Kürzeres einzusetzen lohnt nicht
@@ -25,6 +25,7 @@ def load(project):
     """Projektdatei, fertiger Film daneben und die anzupassende Fassung: dict"""
     with open(project, encoding="utf-8") as f:
         data = json.load(f)
+    CO.refuse(data)
     j, film, adj = data["job"], PF.stem(project) + ".mkv", data["job"]["de_path"]
     for x, what in ((film, "Der fertige Film"), (adj, "Die anzupassende Fassung")):
         if not os.path.isfile(x):

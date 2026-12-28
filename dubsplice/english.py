@@ -15,6 +15,11 @@ N = r"(einer|eine|ein|einmal|\d+)"
 AT = rf"an {N} stellen?"
 # (Muster, Englisch). Die Klammern des Musters stehen als {0}, {1} … bereit, die erste Zahl als {n}
 RULES = [
+    (r"Gewählte Stellen werden herausgeschnitten(?: \((\d+) %\))?", "Cutting out the chosen places ({0} %)"),
+    (r"Herausgeschnitten: (\d+) Stellen?, zusammen (.+?)\. Zeitangaben im Bericht zählen im ganzen Film\.", "Cut out: {0} place(s), {1} in total. Times in the report refer to the whole film."),
+    (r"Herausschneiden geht nur, wenn DubSplice den ganzen Film schreibt\. Die Tonspur ist vollständig\.", "Cutting out only works when DubSplice writes the whole film. The audio track is complete."),
+    (r"Herausschneiden hat nicht geklappt, der Film ist vollständig: (.+)", "Cutting out failed, the film is complete: {0}"),
+    (r"Nicht herausgeschnitten: (\S+) bis (\S+)\. Kurz davor oder dahinter fehlt das Schlüsselbild, an dem es ohne Neukodieren weitergehen könnte\.", "Not cut out: {0} to {1}. There is no keyframe nearby where the film could go on without re-encoding."),
     (rf"{N} stellen? (?:ist|sind) übersteuert", "Clipping in {n} place(s)"),
     (r"Knistern: etwa (\d+) Knackser je Stunde", "Crackle: about {0} clicks per hour"),
     (rf"{N} deutlicher? Knackser", "{n} loud click(s)"),

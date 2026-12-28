@@ -11,7 +11,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import adjsubs as AS, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, ownclips as OWN, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from . import adjsubs as AS, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, cutout as CO, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, ownclips as OWN, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, _hidden_tempo, check_pair, ENV_HZ
 from .assemble import _air, _assemble, _level_plan, _own, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -188,6 +188,29 @@ def _turned(job, res, segs):
     return sorted(out)
 
 
+def _cut_out(job, final, path, gone, late, res, T, log, warns):
+    """Eigene Stellen aus der fertigen Datei nehmen. Was sich nicht schneiden lässt, bleibt im Film und wird gemeldet. -> die wirklich entfernten Stellen in der Zeit des Films"""
+    T.update(1.0, "Gewählte Stellen werden herausgeschnitten")
+    done = []
+    for a, b in gone:
+        try:
+            done.append(list(CO.snap(final, a, b, res["E_dur"], late)))
+        except CO.CutError:
+            warns.append(f"Nicht herausgeschnitten: {ff.fmt_time(a, ms=False)} bis {ff.fmt_time(b, ms=False)}. Kurz davor oder dahinter fehlt das Schlüsselbild, an dem es ohne Neukodieren weitergehen könnte.")
+    done = CO.clean(done, res["E_dur"])
+    if not done:
+        return []
+    try:
+        n = CO.cut(final, path, done, late, lambda f: T.update(1.0, f"Gewählte Stellen werden herausgeschnitten ({f * 100:.0f} %)"), res["E_dur"])
+    except (CO.CutError, RuntimeError) as e:
+        warns.append(f"Herausschneiden hat nicht geklappt, der Film ist vollständig: {str(e).splitlines()[0]}")
+        return []
+    os.replace(path, final)
+    log(f"Herausgeschnitten: {', '.join(f'{ff.fmt_time(a, ms=False)} bis {ff.fmt_time(b, ms=False)}' for a, b in done)}, zusammen {ff.fmt_time(CO.seconds(done), ms=False)}. Der Film ist jetzt {ff.fmt_time(n, ms=False)} lang.")
+    warns.append(f"Herausgeschnitten: {len(done)} {'Stelle' if len(done) == 1 else 'Stellen'}, zusammen {ff.fmt_time(CO.seconds(done), ms=False)}. Zeitangaben im Bericht zählen im ganzen Film.")
+    return done
+
+
 def _grade(job, final, dub, res, log, T):
     """Den fertigen Film unabhängig prüfen und benoten. Eine schlechte Note gehört in die Befunde: Die Zuordnung kann sich sicher sein und trotzdem irren."""
     if len(ff.probe(final)["audio"]) < 2:
@@ -210,7 +233,8 @@ def _grade(job, final, dub, res, log, T):
     for x in r.get("items") or []:
         if x["part"] == "Synchronität" and "liegt" in x["title"] and x["level"] >= DG.LISTEN:
             log(f"Nachgemessen an der fertigen Datei: {x['title']} ({DG.where(x['places'])})" if x["places"] else f"Nachgemessen an der fertigen Datei: {x['title']}")
-            res["diagnose"].insert(0, {k: x[k] for k in ("level", "title", "cause", "advice", "places")})
+            whole = lambda t: CO.film_time(res.get("gone"), t)
+            res["diagnose"].insert(0, dict({k: x[k] for k in ("level", "title", "cause", "advice")}, places=[(whole(a), whole(b)) for a, b in x["places"]]))
     if res.get("alien") and r["total"] > MOST_ALIEN:         # die Note misst, was sich messen lässt, und das ist hier fast nichts
         log(f"Die Note ist auf {MOST_ALIEN} begrenzt: Die Fassungen zeigen verschiedene Aufnahmen.")
         r = dict(r, total=MOST_ALIEN)
@@ -594,6 +618,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     if job.shift_ms:
         segs = _to_samples(shifted(segs, job.shift_ms), SR)
         log(f"Ganze Spur um {abs(job.shift_ms):.0f} ms {'später' if job.shift_ms > 0 else 'früher'} gelegt.")
+    if job.cut_out:
+        res["own_gone"] = CO.clean([*(res.get("own_gone") or []), *map(list, job.cut_out)], res["E_dur"])
     control = _control(job, ea, da, res, None if from_project else sound, T, log) if job.dialog_check else None
     if not from_project:
         del sound
@@ -1055,6 +1081,11 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             warns.append(f"Zeitangaben im Bericht zählen ab dem Beginn der Referenz. Die fertige Datei beginnt {ff.fmt_time(at, ms=False)} später.")
         else:
             log("Zuschneiden: Die Referenz hat keinen fremden Anfang oder Schluss.")
+    gone = CO.clean(res.get("own_gone"), res["E_dur"])
+    if gone and not video_info:
+        warns.append("Herausschneiden geht nur, wenn DubSplice den ganzen Film schreibt. Die Tonspur ist vollständig.")
+    elif gone and not job.clip:
+        res["gone"] = _cut_out(job, final, os.path.join(tmp, "fertig", f"{stem}.geschnitten.mkv"), gone, eng_off - (res.get("trimmed") or (0.0,))[0], res, T, log, warns)
     if video_info and job.container == "mp4":
         T.update(1.0, "Als MP4 speichern")
         mp4 = os.path.join(tmp, "fertig", f"{stem}.mp4")
@@ -1067,7 +1098,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             warns.append(f"Als MKV gespeichert, MP4 geht hier nicht: {str(e).splitlines()[0]}")
     done = [final] if video_info else [a[0] for a in audio_files] + [s_[0] for s_ in sub_files]
     guard = getattr(job, "_guard", None)
-    if guard and fc["ok"] and not any(s_.get("manual") for s_ in segs):         # eigene Entscheidungen in der Kontrolle gehen jeder Note vor
+    if guard and fc["ok"] and not gone and not any(s_.get("manual") for s_ in segs):         # eigene Entscheidungen in der Kontrolle gehen jeder Note vor
         guard.aside(os.path.join(job.out_dir, os.path.basename(final)))
     done = [_deliver(p_, os.path.join(job.out_dir, os.path.basename(p_)), not fc["ok"]) for p_ in done]
     for p_ in done:
@@ -1095,7 +1126,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     said_ = res.pop("said", None)
     if said_ and job.release is None and not job.clip:
         try:
-            log("Originaltext der eingefügten Stellen, zum Nachlesen oder selbst Übersetzen: " + os.path.basename(O.write_said([(a_ + eng_off, b_ + eng_off, t_) for a_, b_, t_ in said_], os.path.join(job.out_dir, stem + ".x"), job.ref_lang)))
+            log("Originaltext der eingefügten Stellen, zum Nachlesen oder selbst Übersetzen: " + os.path.basename(O.write_said([(CO.file_time(res.get("gone"), a_) + eng_off, CO.file_time(res.get("gone"), b_) + eng_off, t_) for a_, b_, t_ in said_ if not CO.inside(res.get("gone"), a_, b_)], os.path.join(job.out_dir, stem + ".x"), job.ref_lang)))
         except OSError as e:
             warns.append(f"Der Originaltext der eingefügten Stellen ließ sich nicht speichern: {e}")
     log("Fertig: " + (final if video_info else ", ".join(os.path.basename(p_) for p_ in done)))
@@ -1112,7 +1143,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     # --- Diagnose, Ampel, Bericht ----------------------------------------------
     warns = warns + [w_ for w_ in dyn if w_ not in warns]
     res["picture"] = PIC.job_findings(job, pics, en_info, de_info, segs, res["ratio"], (eng_off, da["start_time"] - de_info["start_time"]))
-    res["diagnose"] = DG.findings(job, res, segs, warns, RN(job), AN(job))
+    res["diagnose"] = CO.left_over(DG.findings(job, res, segs, warns, RN(job), AN(job)), res.get("gone"))
     res["grade"] = _grade(job, final, new_rel, res, log, T) if video_info and "doctor" in T.keys else None
     if res["grade"] and job.save_project and not from_project:
         PN.graded(PF.beside(os.path.join(job.out_dir, stem)), res["grade"])

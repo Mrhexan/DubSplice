@@ -5,7 +5,7 @@ import time
 from dataclasses import asdict
 from fractions import Fraction
 
-from . import checks as CK, ff, ownclips as OC
+from . import checks as CK, cutout as CO, ff, ownclips as OC
 from .cutlist import _loud_diffs, seg_gain
 from .edits import tidy
 
@@ -28,6 +28,7 @@ def save_project(path, job, res, segs, warns):
     jd = asdict(job)
     jd["deepl_key"] = ""
     jd["project_file"] = ""
+    jd["cut_out"] = ()                          # steht in own_gone, dort lässt es sich im Editor zurückholen
     plan = [{k: p.get(k) for k in ("start", "end", "d", "d_fine", "ncc", "n_anchor", "by_picture", "by_sound", "d_spread_ms", "cut_in",
                                     "cut_out", "reorder", "kind_in", "pid", "extra", "cut_video_ms")}
             for p in res["plan"]]
@@ -40,7 +41,7 @@ def save_project(path, job, res, segs, warns):
                 filled=[[n, r, ff.GAPS[ff._cache_key(p, r)]] for n, p in (("en", job.en_path), ("de", job.de_path)) for r in range(32)
                         if ff._cache_key(p, r) in ff.GAPS],
                 base=[{k: s_[k] for k in SEG_KEYS if k in s_} for s_ in (res.get("base") or [])] or None,
-                checks=res.get("checks", []), answers=res.get("answers") or [], notes=res.get("notes") or [], own_curve=res.get("own_curve") or [], own_fades=res.get("own_fades") or [], own_clips=OC.clean(res.get("own_clips"), res["E_dur"]), songs=res.get("songs") or [], proof=res.get("proof"), edit_mode=bool(res.get("edit_mode")),
+                checks=res.get("checks", []), answers=res.get("answers") or [], notes=res.get("notes") or [], own_curve=res.get("own_curve") or [], own_fades=res.get("own_fades") or [], own_clips=OC.clean(res.get("own_clips"), res["E_dur"]), own_gone=CO.clean(res.get("own_gone"), res["E_dur"]), songs=res.get("songs") or [], proof=res.get("proof"), edit_mode=bool(res.get("edit_mode")),
                 ampel=res.get("ampel"), turned=res.get("turned") or [], different=res.get("different") or [], alien=res.get("alien"), avsync=res.get("avsync"), patched=bool((res.get("lost") or {}).get("spans")),
                 lost={k: res["lost"][k] for k in ("steps", "total")} if res.get("lost") else None)
     with open(path, "w", encoding="utf-8") as f:
@@ -62,7 +63,7 @@ def load_project(path, job, log, warns):
     res = dict(plan=data["plan"], ratio=Fraction(*data["ratio"]), tempo_name=data.get("tempo_name", ""),
                E_dur=data["E_dur"], G_dur=data["G_dur"], match_frac=data.get("match_frac", 1.0),
                errors=data.get("errors", []), transitions=data.get("transitions", []), speech_win={}, chunks=[],
-               base=data.get("base"), checks=data.get("checks") or [], answers=data.get("answers") or [], notes=data.get("notes") or [], own_curve=data.get("own_curve") or [], own_fades=_fades(data.get("own_fades")), own_clips=OC.clean(data.get("own_clips"), data["E_dur"]), proof=data.get("proof"), edit_mode=data.get("edit_mode", False),
+               base=data.get("base"), checks=data.get("checks") or [], answers=data.get("answers") or [], notes=data.get("notes") or [], own_curve=data.get("own_curve") or [], own_fades=_fades(data.get("own_fades")), own_clips=OC.clean(data.get("own_clips"), data["E_dur"]), own_gone=CO.clean(data.get("own_gone"), data["E_dur"]), proof=data.get("proof"), edit_mode=data.get("edit_mode", False),
                different=data.get("different") or [], turned=data.get("turned") or [], alien=data.get("alien"), avsync=data.get("avsync"))
     for n, r, secs in data.get("filled") or []:                 # die Zeiten dieser Analyse gelten für den gefüllten Ton
         ff.GAPS[ff._cache_key(job.en_path if n == "en" else job.de_path, r)] = secs

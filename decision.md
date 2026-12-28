@@ -756,6 +756,14 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Eigene Tasten merkte sich nur der Browser. In einem anderen Browser, nach dem Löschen der Browserdaten oder auf einem anderen Port galt wieder die Vorgabe.
 - **Entscheidung:** Sie stehen zusätzlich in den Einstellungen (`/api/look`). Beim Öffnen gilt, was DubSplice weiß, Neues aus dem Browser wird übernommen. Auch Gelöschtes bleibt vermerkt, sonst brächte ein anderer Browser die alten Tasten zurück. Zugangsschlüssel und Angaben zu einzelnen Filmen bleiben im Browser, das Handy behält seine eigene Ansicht.
 
+### 123. Herausschneiden erst ganz am Schluss und ohne Neukodieren
+29.12.2026
+- **Lage:** Ein Intro oder Werbung ließ sich im Editor nur stumm schalten, das Bild blieb.
+- **Entscheidung:** Alles rechnet weiter in der Zeit des ganzen Films: Editor, Projekt, Schlusskontrolle, Bericht und die Liste „Fertig“. Erst die geprüfte Datei wird geschnitten (`cutout.py`), `file_time` übersetzt danach. So bleibt jede Änderung rückgängig zu machen, und keine Prüfung muss von Schnitten wissen.
+- **Preis:** Hinter einem Schnitt muss ein Schlüsselbild kommen. An acht Filmen lag es bei DVD-Material höchstens 0,4 s vor dem gewünschten Ende, bei H.264 meist 0,5 bis 2 s, höchstens 4,8 s. Der Editor zeigt das wirkliche Ende und bietet das nächste Bild dahinter an.
+- **Ton und Bild:** An acht echten Filmen mit je vier Stücken lagen beide nach dem Schnitt auf 0,0 ms so zueinander wie vorher, gemessen an den Zeitstempeln wiedererkannter Pakete. Vor einer Naht hört das Bild an einer abgeschlossenen Gruppe auf, das sind bis zu 0,1 s früher als der Ton.
+- **Nicht möglich:** Werkzeuge, die am fertigen Film nach der Zeit der Projektdatei arbeiten, sind bei geschnittenen Filmen aus. Der Editor geht.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.
