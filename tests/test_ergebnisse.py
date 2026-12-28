@@ -45,5 +45,37 @@ class Ergebnisse(Fall):
         self.assertRaises(RL.ResultError, RL.compare, self.project("alt", one), p)
 
 
+class NurUntertitel(Fall):
+    def test_wandern_ohne_ton(self):
+        """Untertitel einer Fassung, der eine Szene fehlt: Text und Bild landen im anderen Film an der richtigen Stelle, geschrieben wird nur eine Datei daneben"""
+        import os
+        from dubsplice import filetools as FT, output as O, practice as PRA
+        from hilfe import ffmpeg
+        from dubsplice import ff
+        from test_untertitel import words_sup
+        film, other = PRA.build(self.dir)
+        scenes = [k for k in range(9) if k != PRA.MISSING]
+        lines = [(i * PRA.SCENE + 3, i * PRA.SCENE + 5, f"Szene {k + 1}") for i, k in enumerate(scenes)]
+        want = [k * PRA.SCENE + 3 for k in scenes]
+        O.write_srt(lines, self.path("andere.de.srt"))
+        before = set(os.listdir(self.dir))
+        r = FT.TOOLS["submove"]["run"](film, dict(other=other, subs=self.path("andere.de.srt")), lambda f, t="": None)
+        self.assertEqual(set(os.listdir(self.dir)) - before, {os.path.basename(r["out"])})
+        self.assertTrue(r["out"].endswith(".de.srt"))
+        got = O.parse_srt(O.read_text_file(r["out"]))
+        self.assertEqual([t for _, _, t in got], [t for _, _, t in lines])
+        for (a, _, _), b in zip(got, want):
+            self.assertAlmostEqual(a, b, delta=0.06)
+        words_sup(self.path("b.sup"), lines)
+        ffmpeg("-copyts", "-i", other, "-i", self.path("b.sup"), "-map", "0", "-map", "1", "-c", "copy", "-metadata:s:s:0", "language=ger", self.path("mit.mkv"))
+        r = FT.TOOLS["submove"]["run"](film, dict(other=self.path("mit.mkv")), lambda f, t="": None)
+        rows = [x.split(",") for x in ff.run([ff.FFPROBE, "-v", "error", "-show_entries", "packet=pts_time,size", "-of", "csv=p=0", r["out"]]).stdout.split()]
+        big = [float(t) for t, n in rows if int(n) > 2000]
+        self.assertEqual(len(big), len(want))
+        for a, b in zip(big, want):
+            self.assertAlmostEqual(a, b, delta=0.06)
+        self.assertRaises(FT.ToolError, FT.TOOLS["submove"]["run"], film, dict(other=other), lambda f, t="": None)          # er hat gar keine
+
+
 if __name__ == "__main__":
     main()

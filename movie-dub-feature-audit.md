@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (402) | 390 | 11 | 1 | – |
+| Teil M, als Nächstes (402) | 391 | 10 | 1 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 12 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 11 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -801,7 +801,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Übungsfilm für den ersten Versuch | Implementiert | practice.py; Test: tests/test_nacharbeit.py | Gezeichnet, zwei Minuten, drei Fehler | – |
 | Drei Kostproben vor dem Start | Implementiert | web/app.js clip-three | Bei 20, 50 und 80 Prozent des Films | – |
 | Lautstärkekurve im freien Editor | Implementiert | dynamics.py clean_points, own_gain; clearsound.py mix; Test: tests/test_nacharbeit.py | Am geschriebenen Film nachgemessen | – |
-| Nur Untertitel an einen Film anpassen, ohne Ton zu schreiben | Teilweise | subcheck.py fit_files; subsync.py align_cut | Wunsch eines Nutzers vom 28.12.2026. Geht für Textdateien am Sprechrhythmus. Es fehlt der Weg über den Vergleich beider Filme, auch für Bild-Untertitel | – |
+| Nur Untertitel an einen Film anpassen, ohne Ton zu schreiben | Implementiert | subsmove.py; Werkzeug „Untertitel aus einer anderen Fassung“; Test: tests/test_ergebnisse.py NurUntertitel | Wunsch eines Nutzers vom 28.12.2026. Text, Blu-ray und DVD. Nur eine SRT-Datei ohne den anderen Film: weiter mit „Untertitel anpassen“ | – |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

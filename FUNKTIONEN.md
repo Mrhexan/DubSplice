@@ -147,6 +147,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Untertitel und Kapitel der anzupassenden Fassung auf die neue Länge übertragen
 - **Beliebig viele eigene Untertitel** zugleich mit anpassen: komplett, Forced oder SDH, in mehreren Sprachen, als SRT, ASS, VTT, SUP oder IDX mit SUB (`--adj-subs-file`, mehrfach)
 - Fremde SRT-Dateien am Sprechrhythmus ausrichten und prüfen, auch bei anderem Schnitt (`--sync-subs`)
+- **Nur Untertitel aus einer anders geschnittenen Fassung anpassen**, ohne Ton zu schreiben, auch Bild-Untertitel (`--tool submove`)
 - Bild-Untertitel von DVD und Blu-ray in Text umwandeln (`--read-subs`, `--subs-to-text`)
 - Übersetzte Schilder und Briefe aus dem Bild ablesen (`--sign-subs`)
 

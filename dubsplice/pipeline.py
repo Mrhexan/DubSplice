@@ -752,6 +752,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             raise
         except Exception as e:      # noqa: BLE001 – eine Zugabe
             warns.append(f"Untertitel aus der Synchronspur gingen nicht: {str(e).splitlines()[0]}")
+    if getattr(job, "_only_subs", None):            # subsmove.py: Gebraucht werden nur die Untertitel, kein Ton
+        job._only_subs(sub_sets, image_subs, eng_off)
+        return dict(output="", warnings=warns, segments=segs, res=res, SR=SR)
     sub_files = []
     for n, (cues, lang3, title, forced) in enumerate(sub_sets):
         if video_info:

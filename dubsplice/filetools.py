@@ -823,7 +823,7 @@ TOOLS = dict(
 )
 
 
-from . import findtools, moretools, soundtools, subtools  # noqa: E402, F401 – sie brauchen die Hilfen von oben und tragen sich am Ende selbst in TOOLS ein
+from . import findtools, moretools, soundtools, subsmove, subtools  # noqa: E402, F401 – sie brauchen die Hilfen von oben und tragen sich am Ende selbst in TOOLS ein
 
 
 def spec():
