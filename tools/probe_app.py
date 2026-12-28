@@ -28,7 +28,7 @@ for _ in range(60 if by_bat else 120):
 else:
     if by_bat:                                      # pythonw schweigt bei Fehlern: noch einmal mit python.exe, das sie nennt
         x = os.path.join(os.path.dirname(cmd[0]), "python", "python.exe")
-        for a in (["-c", "import sys; print(sys.version, sys.path); import numpy, PIL, truststore, faster_whisper, sentencepiece; print('Pakete gefunden')"], [os.path.join(os.path.dirname(cmd[0]), "DubSplice.pyw"), "--browser", "--no-open"]):
+        for a in (["-c", "import sys; print(sys.version, sys.path); import numpy, PIL, truststore, faster_whisper, sentencepiece, winrt.windows.media.ocr; print('Pakete gefunden')"], [os.path.join(os.path.dirname(cmd[0]), "DubSplice.pyw"), "--browser", "--no-open"]):
             try:
                 r = subprocess.run([x, *a], env=env, capture_output=True, text=True, errors="replace", timeout=20)
                 print(r.returncode, r.stdout[-1500:], r.stderr[-3000:])

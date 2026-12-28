@@ -1,5 +1,17 @@
 [
  {
+  "time": 1798464284,
+  "de": [
+   "Unter Windows liest DubSplice Bild-Untertitel, Schilder und Titel jetzt ohne tesseract, mit der Texterkennung von Windows. Die Sprache muss in Windows eingerichtet sein."
+  ],
+  "en": [
+   "On Windows, DubSplice now reads image subtitles, signs and titles without tesseract, using the text recognition of Windows. The language must be set up in Windows."
+  ],
+  "in": [
+   "program"
+  ]
+ },
+ {
   "time": 1798462309,
   "de": [
    "Lange Fassung: „Bild vorher ansehen“ zeigt an echten Szenen, wie das Bild angepasst wird. Zur Wahl stehen wie der Film, ganzes Bild oder Fläche füllen."

@@ -1,6 +1,6 @@
 """Bild-Untertitel von DVD und Blu-ray in Text umwandeln (.srt).
 
-Die Bilder liest PyAV, das mit der Spracherkennung schon dabei ist. Lesen lässt DubSplice sie von der Texterkennung in macOS, auf anderen Systemen von
+Die Bilder liest PyAV, das mit der Spracherkennung schon dabei ist. Lesen lässt DubSplice sie von der Texterkennung in macOS oder Windows, sonst von
 tesseract, wenn es installiert ist. Es wird nichts heruntergeladen und nichts verschickt."""
 import json
 import os
@@ -134,11 +134,57 @@ def pictures(path, rel, say=lambda f: None):
     return [(a, min(b or a + LONGEST, a + 4 * LONGEST), x) for a, b, x in out]
 
 
+def _winrt():
+    """Bausteine der Texterkennung von Windows oder None. Angesprochen wird sie im eigenen Prozess: Ein fremdes Programm wie PowerShell dafür zu starten, melden Virenscanner"""
+    if os.name != "nt":
+        return None
+    try:
+        from winrt.windows.globalization import Language
+        from winrt.windows.graphics.imaging import BitmapPixelFormat, SoftwareBitmap
+        from winrt.windows.media.ocr import OcrEngine
+        from winrt.windows.storage.streams import DataWriter
+        return Language, BitmapPixelFormat, SoftwareBitmap, OcrEngine, DataWriter
+    except (ImportError, OSError) as e:
+        ff.dbg(f"[Texterkennung] Windows: {e}")
+        return None
+
+
 def engine():
-    """vision (macOS), tesseract oder None"""
+    """vision (macOS), tesseract, windows oder None"""
     if sys.platform == "darwin" and shutil.which("osascript"):
         return "vision"
-    return "tesseract" if shutil.which("tesseract") else None
+    if shutil.which("tesseract"):
+        return "tesseract"
+    return "windows" if _winrt() else None
+
+
+OTHER_SCRIPT = {"ru", "uk", "bg", "sr", "el", "ja", "ko", "zh", "th", "ar"}           # hier hilft eine andere eingerichtete Sprache nicht weiter
+
+
+def _windows(images, lang):
+    """Bilder (Graustufen) mit der Texterkennung von Windows lesen: [Text]. Sie kann die Sprachen, die in Windows eingerichtet sind"""
+    import asyncio
+    Language, Format, Bitmap, Engine, Writer = _winrt()
+    want = Language(VISION.get(lang, "en-US"))
+    eng = Engine.try_create_from_language(want) if Engine.is_language_supported(want) else None
+    if eng is None and lang not in OTHER_SCRIPT:                    # lateinische Schrift liest auch eine andere Sprache, nur Umlaute und Akzente leiden
+        eng = Engine.try_create_from_user_profile_languages()
+    if eng is None:
+        raise ValueError(f"Windows kann {TR.lang_name(lang)} noch nicht lesen. Füge die Sprache in den Windows-Einstellungen unter „Zeit und Sprache“, „Sprache und Region“ hinzu, dann klappt es.")
+
+    async def one(x):
+        w = Writer()
+        w.write_bytes(np.ascontiguousarray(x).tobytes())
+        r = await eng.recognize_async(Bitmap.create_copy_from_buffer(w.detach_buffer(), Format.GRAY8, x.shape[1], x.shape[0]))
+        rows = []
+        for line in r.lines:
+            b = [q.bounding_rect for q in line.words]
+            rows.append((min(q.y for q in b), min(q.x for q in b), max(q.height for q in b), line.text))
+        return _rows(rows)
+
+    async def all_():
+        return [await one(x) for x in images]
+    return asyncio.run(all_())
 
 
 def _rows(lines):
@@ -174,6 +220,8 @@ def read(images, lang, say=lambda f: None, how=None, sure=None):
         for i, x in enumerate(images):
             im = Image.fromarray(x)
             k = 3 if x.shape[0] < 200 else 2
+            if how == "windows":                    # größere Bilder lehnt Windows ab
+                k = max(1, min(k, 2500 // max(x.shape[:2])))
             im.resize((im.width * k, im.height * k), Image.LANCZOS).save(os.path.join(td, f"{i:05d}.png"))
             names.append(f"{i:05d}.png")
 
@@ -193,10 +241,13 @@ def read(images, lang, say=lambda f: None, how=None, sure=None):
                     raise RuntimeError("tesseract meldet: " + r.stderr.strip()[:200])
                 got[n] = r.stdout.strip()
             return got
+
+        def windows(part):
+            return dict(zip(part, _windows([np.asarray(Image.open(os.path.join(td, n)).convert("L")) for n in part], lang)))
         conf = {}
         parts, got = [names[i:i + 25] for i in range(0, len(names), 25)], {}
         with ThreadPoolExecutor(min(4, max(1, ff.cores() // 2))) as ex:
-            for k, r in enumerate(ex.map(vision if how == "vision" else tess, parts), 1):
+            for k, r in enumerate(ex.map(dict(vision=vision, windows=windows).get(how, tess), parts), 1):
                 if ff.CANCEL.is_set():
                     ex.shutdown(cancel_futures=True)
                     raise ff.Cancelled()

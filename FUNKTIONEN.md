@@ -149,13 +149,13 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Beliebig viele eigene Untertitel** zugleich mit anpassen: komplett, Forced oder SDH, in mehreren Sprachen, als SRT, ASS, VTT, SUP oder IDX mit SUB (`--adj-subs-file`, mehrfach)
 - Fremde SRT-Dateien am Sprechrhythmus ausrichten und prüfen, auch bei anderem Schnitt (`--sync-subs`)
 - **Nur Untertitel aus einer anders geschnittenen Fassung anpassen**, ohne Ton zu schreiben, auch Bild-Untertitel (`--tool submove`), auf Wunsch für eine ganze Staffel (`--tool subseason`)
-- Bild-Untertitel von DVD und Blu-ray in Text umwandeln (`--read-subs`, `--subs-to-text`)
+- Bild-Untertitel von DVD und Blu-ray in Text umwandeln, unter Mac und Windows ohne Zusatzprogramm (`--read-subs`, `--subs-to-text`)
 - Übersetzte Schilder und Briefe aus dem Bild ablesen (`--sign-subs`)
 
 ## Titel und Dateinamen
 
 - Erkennt Kürzel wie `Di89Wo.avi` und schlägt den Film nach: in der Filmliste von IMDb auf dem eigenen Rechner (`--imdb-get`, nur für private Nutzung), sonst bei Wikidata, Wikipedia und TMDB
-- **Aus dem Film lesen:** Verrät der Name nichts, liest DubSplice Vor- und Abspann und sucht den Film, in dem mehrere der Namen zusammen vorkommen (`--read-title`). Braucht einen eigenen, kostenlosen TMDB-Schlüssel und unter Windows tesseract
+- **Aus dem Film lesen:** Verrät der Name nichts, liest DubSplice Vor- und Abspann und sucht den Film, in dem mehrere der Namen zusammen vorkommen (`--read-title`). Braucht einen eigenen, kostenlosen TMDB-Schlüssel
 - Benennt Originaldateien einzeln oder ordnerweise um, mit einzeln wählbaren Angaben samt Gruppennamen oder eigener Vorlage, und macht es rückgängig (`--tidy-name`, `--tidy-folder`, `--parts`, `--template`, `--untidy-name`)
 - Hört auf Wunsch hinein, ob die genannte Sprache stimmt (`--listen`)
 - Bildet Namen nach den „DL / Multi Audio Release Rules“

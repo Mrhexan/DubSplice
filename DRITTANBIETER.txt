@@ -12,6 +12,7 @@ Programme und Bibliotheken
   (nur geladen, wenn der Knopf „ffmpeg laden“ gedrückt wird)
 - Python 3.12 (Windows, liegt dem fertigen Programm bei) – PSF-Lizenz  https://www.python.org
 - truststore (Windows) – MIT                          https://github.com/sethmlarson/truststore
+- PyWinRT (Windows, Zugang zur Texterkennung) – MIT   https://github.com/pywinrt/pywinrt
 - NVIDIA cuBLAS und cuDNN (Windows) – Lizenz von NVIDIA  https://pypi.org/project/nvidia-cublas-cu12
   (nur geladen, wenn der Knopf „NVIDIA-Unterstützung laden“ gedrückt wird, nicht mitgeliefert)
 - Python                               – PSF-Lizenz     https://www.python.org

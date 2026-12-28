@@ -679,6 +679,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Kein stiller Versand:** Vor jedem Senden ist zu sehen, was hinausgeht. Ist das Repository öffentlich, verweigert DubSplice das Senden.
 - **Grenze:** Wer einen Code hat, kann auch die Berichte der anderen lesen. Sie enthalten deshalb keine Filmnamen, Ordner, Benutzernamen und keinen Ton.
 
+### 112. Unter Windows liest Windows die Schrift
+28.12.2026
+- **Lage:** Schilder, Titel und Bild-Untertitel brauchten unter Windows das Programm tesseract, das kaum jemand hat. Ein Nutzer blieb daran hängen.
+- **Verworfen:** PowerShell zu starten. Virenscanner melden unsignierte Programme, die das verdeckt tun, siehe Entscheidung 74. tesseract mitzuliefern hätte das Paket vergrößert.
+- **Entscheidung:** PyWinRT spricht die Texterkennung von Windows im eigenen Prozess an, zusammen unter 0,5 MB. Wer tesseract installiert hat, behält es.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

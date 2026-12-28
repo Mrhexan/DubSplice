@@ -247,5 +247,56 @@ class BildUntertitel(Fall):
             OC.convert(write(self.path("a.flac"), np.zeros(48000)))
 
 
+
+class WindowsLesen(Fall):
+    def windows(self, supported=(), profile=True):
+        """Nachgebildete Texterkennung: liest aus dem Bild die Zahl im ersten Punkt, je Bild zwei Zeilen in falscher Reihenfolge"""
+        from types import SimpleNamespace as NS
+
+        class Engine:
+            is_language_supported = staticmethod(lambda x: x in supported)
+            try_create_from_language = staticmethod(lambda x: Engine())
+            try_create_from_user_profile_languages = staticmethod(lambda: Engine() if profile else None)
+
+            async def recognize_async(self, bitmap):
+                word = lambda y: NS(bounding_rect=NS(x=5.0, y=y, width=40.0, height=20.0))
+                return NS(lines=[NS(words=[word(40.0)], text="unten"), NS(words=[word(10.0)], text=f"oben {bitmap[0][0]}")])
+
+        class Writer:
+            def write_bytes(self, b):
+                self.b = b
+
+            def detach_buffer(self):
+                return self.b
+        return str, NS(GRAY8=0), NS(create_copy_from_buffer=lambda b, form, w, h: (b, w, h)), Engine, Writer
+
+    def test_reihenfolge_und_sprachen(self):
+        from dubsplice import ocr as OC
+        pics = [np.full((30, 60), n, np.uint8) for n in (7, 9)]
+        with mock.patch.object(OC, "_winrt", return_value=self.windows(("de-DE",))):
+            self.assertEqual(OC._windows(pics, "de"), ["oben 7\nunten", "oben 9\nunten"])
+            self.assertEqual(len(OC._windows(pics, "fr")), 2)                          # Französisch fehlt, eine andere lateinische Sprache liest es auch
+            with self.assertRaisesRegex(ValueError, "Chinesisch noch nicht lesen"):
+                OC._windows(pics, "zh")
+        with mock.patch.object(OC, "_winrt", return_value=self.windows(profile=False)), self.assertRaisesRegex(ValueError, "Zeit und Sprache"):
+            OC._windows(pics, "de")
+
+    def test_wirklich_unter_windows(self):
+        """Nur auf einem Windows-Rechner: ein Bild mit Schrift lesen, mit der Texterkennung, die Windows mitbringt"""
+        import os
+        if os.name != "nt":
+            self.skipTest("nur unter Windows")
+        from PIL import Image, ImageDraw, ImageFont
+        from dubsplice import ocr as OC
+        self.assertIsNotNone(OC._winrt())
+        if not list(OC._winrt()[3].available_recognizer_languages):
+            self.skipTest("in diesem Windows ist keine Sprache für die Texterkennung eingerichtet")
+        im = Image.new("L", (900, 260), 255)
+        d, f = ImageDraw.Draw(im), ImageFont.truetype("arial.ttf", 64)
+        d.text((30, 30), "WELCOME HOME", fill=0, font=f)
+        d.text((30, 140), "SECOND LINE", fill=0, font=f)
+        got = OC.read([np.asarray(im)] * 3, "en", how="windows")
+        self.assertEqual([x.upper().split("\n") for x in got], [["WELCOME HOME", "SECOND LINE"]] * 3)
+
 if __name__ == "__main__":
     main()

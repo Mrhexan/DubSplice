@@ -110,6 +110,16 @@ class Laden(Fall):
         for url, want, names in GG.FILES:
             self.assertTrue(url.startswith("https://files.pythonhosted.org/") and len(want) == 64 and names)
 
+    def test_startdateien_fuer_windows(self):
+        """Ohne die Zeilenenden von Windows überspringt cmd in Startdateien manche Sprungmarken"""
+        import glob
+        found = glob.glob(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "*.bat"))
+        self.assertTrue(found)
+        for p in found:
+            with open(p, "rb") as f:
+                b = f.read()
+            self.assertEqual(b.count(b"\n"), b.count(b"\r\n"), p)
+
     def test_kein_fremdes_programm_zum_laden(self):
         """Ein unsigniertes Programm, das verdeckt curl oder PowerShell startet, hält der Virenschutz für Schadsoftware. Geladen wird deshalb nur mit eigenen Mitteln."""
         import glob

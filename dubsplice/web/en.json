@@ -5174,5 +5174,6 @@
 "Bild vorher ansehen": "Look at the picture first",
 "Bei {} davon kann der Übergang ein paar Bilder zu früh oder zu spät sitzen, das Bild war dort nicht eindeutig.": "For {0} of them, the transition may be a few frames too early or too late, the picture was not clear there.",
 "Bei allen kann der Übergang ein paar Bilder zu früh oder zu spät sitzen, das Bild war dort nicht eindeutig.": "For all of them, the transition may be a few frames too early or too late, the picture was not clear there.",
-"Bei ihr kann der Übergang ein paar Bilder zu früh oder zu spät sitzen, das Bild war dort nicht eindeutig.": "Its transition may be a few frames too early or too late, the picture was not clear there."
+"Bei ihr kann der Übergang ein paar Bilder zu früh oder zu spät sitzen, das Bild war dort nicht eindeutig.": "Its transition may be a few frames too early or too late, the picture was not clear there.",
+"Windows kann {} noch nicht lesen. Füge die Sprache in den Windows-Einstellungen unter „Zeit und Sprache“, „Sprache und Region“ hinzu, dann klappt es.": "Windows cannot read {0} yet. Add the language in the Windows settings under “Time & language”, “Language & region”, then it works."
 }
