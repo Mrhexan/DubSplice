@@ -73,6 +73,8 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Fragt nur nach, wo es sich lohnt. Kurze und unsichere Stellen zeigt es auf Wunsch
 - **Schritt für Schritt** durch die unsicheren Stellen, auf Wunsch nur einen Teil davon ändern
 - **Freier Editor:** Bild, gewähltes Stück und Zeitleiste auf einem Schirm, Schnitte ziehen, Ton verschieben, Lautstärke als Kurve zeichnen, alles mit Tasten, die du selbst festlegen kannst
+- **Mit der Maus:** Stück anklicken und seine Wellenform ziehen verschiebt den Ton, Kanten ziehen verlegt den Schnitt. Jede Änderung ist sofort zu sehen und zu hören. Der ganze Film liegt als Leiste darunter
+- **Nichts geht verloren:** Jede Änderung liegt sofort auf der Platte und ist nach einem Absturz wieder da
 - **Original ohne Stimme:** eingesetzte Stücke behalten Musik und Geräusche (`--calm-inserts`)
 - **Zeitleiste:** Bilder und Ton beider Fassungen untereinander, hineinzoomen, mit der rechten Maustaste je Stück Synchronton, Original oder Stille wählen, je Bereich Quelle und Lautstärke ändern. Die Lautstärke eingesetzter Stellen lässt sich als Linie ziehen
 - **Belege:** Grün bestätigen gemeinsame Geräusche oder das Bild den Ton, gelb bleibt zum Anhören, mit einem Knopf zur nächsten Stelle. Auch beim fertigen Film und für ältere Filme (`--evidence`)

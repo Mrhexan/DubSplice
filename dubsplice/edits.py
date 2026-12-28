@@ -35,6 +35,56 @@ def is_small(segs, i, limit=3.0, G_dur=None):
     return bool(s["src"] == "en" and s["b"] - s["a"] < limit and not s.get("glitch") and not s.get("hole") and nb and has_sound(s, s.get("orig_d", nb["d"]), G_dur))
 
 
+def roll(segs, t0, t):
+    """Die Grenze bei t0 auf t legen, der Nachbar passt sich an. Stücke, über die sie hinweggeht, verschwinden. Reicht der Ton einer Seite nicht, bleibt die Grenze vorher stehen"""
+    out = [dict(s) for s in segs]
+    k = min(range(1, len(out)), key=lambda i: abs(out[i]["a"] - t0), default=0)
+    if not k or abs(out[k]["a"] - t0) > 0.02:
+        return out
+    while k > 1 and t <= out[k - 1]["a"] + MIN_S:
+        out.pop(k - 1)
+        k -= 1
+    while k < len(out) - 1 and t >= out[k]["b"] - MIN_S:
+        out.pop(k)
+    L, R = out[k - 1], out[k]
+    t = round(max(L["a"] + MIN_S, min(R["b"] - MIN_S, t)), 3)
+    L["b"] = R["a"] = t
+    L["manual"] = R["manual"] = True
+    for s, key in ((L, "moved_out"), (R, "moved_in"), (R, "level_jump")):
+        s.pop(key, None)
+    if L["src"] == R["src"] != "de" and not any(s.get(x) for s in (L, R) for x in ("alt", "glitch")) and bool(L.get("calm")) == bool(R.get("calm")):
+        L["b"] = R["b"]                         # dazwischen ist alles verschwunden: ein Stück statt zwei gleicher
+        out.pop(k)
+    return out
+
+
+def slip(segs, a, b, by, G_dur=None):
+    """Den Ton der anzupassenden Fassung in a..b um by Sekunden später (negativ: früher) legen. Die Schnitte bleiben, wo sie sind. Hat die Fassung am Rand
+    keinen Ton mehr, etwa vor ihrem Anfang, läuft dort die Referenz"""
+    segs = _cut_at(_cut_at(segs, a), b)
+    out, todo = [], set(_inside(segs, a, b))
+    if not any(segs[i]["src"] == "de" and not segs[i].get("alt") for i in todo):
+        raise ValueError("Hier läuft die anzupassende Fassung nicht. Es gibt nichts zu verschieben.")
+    for i, s in enumerate(segs):
+        if i not in todo or s["src"] != "de" or s.get("alt"):
+            out.append(s)
+            continue
+        d = round(s["d"] - by, 4)
+        lo, hi = s["a"], s["b"]
+        if not has_sound(s, d, G_dur) and has_sound(s, s["d"], G_dur):
+            lo, hi = max(lo, round(-d, 3)), hi if G_dur is None else min(hi, round(G_dur - d, 3))
+            lo, hi = lo if lo - s["a"] > MIN_S else s["a"], hi if s["b"] - hi > MIN_S else s["b"]
+        if hi - lo < 0.2:
+            raise ValueError("Dort hat die anzupassende Fassung keinen Ton mehr.")
+        fill = dict(src="en", d=0.0, xf=0.03, gain=0.0, manual=True, edited_src=True)
+        if lo > s["a"]:
+            out.append(dict(fill, a=s["a"], b=lo))
+        out.append(dict({k: v for k, v in s.items() if k not in ("moved_in", "moved_out", "level_jump")}, a=lo, b=hi, d=d, orig_d=s.get("orig_d", s["d"]), manual=True))
+        if hi < s["b"]:
+            out.append(dict(fill, a=hi, b=s["b"]))
+    return out
+
+
 def small_refs_to_de(segs, limit=3.0, G_dur=None):
     """Kurze Einfügungen der Referenz zurücknehmen: Dort läuft die anzupassende Fassung weiter. -> (Schnittliste, Anzahl)"""
     out, n = [dict(s) for s in segs], 0
@@ -159,7 +209,7 @@ def set_range(segs, a, b, src, G_dur=None):
         elif s["src"] == "de":
             s["orig_d"] = s["d"]
         s.update(src=src, edited_src=True, manual=True, xf=max(s.get("xf", 0.02), 0.03), gain=0.0)
-        for k in ("check", "alt", "gain_manual", "moved_in", "level_jump"):
+        for k in ("check", "alt", "gain_manual", "moved_in", "level_jump", "_db", "_even"):
             s.pop(k, None)
         if quiet:
             s["calm"] = True
@@ -179,7 +229,7 @@ def add_gain(segs, a, b, db):
     """a..b um db lauter oder leiser"""
     out = _cut_at(_cut_at(segs, a), b)
     for i in _inside(out, a, b):
-        out[i].update(gain=out[i].get("gain", 0.0) + db, gain_manual=True, manual=True)
+        out[i].update(gain=out[i].get("gain", 0.0) + db, _db=out[i].get("_db", 0.0) + db, gain_manual=True, manual=True)
     return out
 
 

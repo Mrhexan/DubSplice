@@ -1,5 +1,32 @@
 [
  {
+  "time": 1798465857,
+  "de": [
+   "Der freie Editor reagiert sofort: Jede Änderung ist gleich zu sehen und wird gleich angespielt. Ob die Sätze noch passen, prüft DubSplice danach im Hintergrund.",
+   "Mit der Maus: Stück anklicken und seine Wellenform ziehen verschiebt den Ton, die Welle läuft dabei mit. Das Mausrad vergrößert, unten liegt der ganze Film als Leiste, und mit Strg oder Cmd ziehst du auf Tausendstel genau.",
+   "Umschalten zwischen Ergebnis, Original und Synchronfassung, während der Film läuft.",
+   "Behoben: Eine verschobene Schnittkante ging bei der nächsten Änderung manchmal verloren, und die Kanten eines geänderten Stücks ließen sich nicht mehr ziehen.",
+   "Deine Arbeit in der Kontrolle bleibt erhalten, auch wenn der Browser, das Programm oder der Rechner ausgeht.",
+   "Die Anleitung im Paket fürs Tonstudio erklärt genauer, wie das Bild nach Nuendo und Cubase kommt."
+  ],
+  "en": [
+   "The free editor responds at once: every change shows immediately and is played right away. DubSplice checks in the background whether the sentences still fit.",
+   "With the mouse: click a piece and drag its waveform to move the sound, the wave moves along. The mouse wheel zooms, the whole film lies below as a strip, and with Ctrl or Cmd you drag accurate to a thousandth.",
+   "Switch between result, original and dub while the film is playing.",
+   "Fixed: a moved cut edge was sometimes lost with the next change, and the edges of a changed piece could no longer be dragged.",
+   "Your work in the review is kept, even if the browser, the program or the computer goes down.",
+   "The guide in the package for the sound studio explains more precisely how the picture gets into Nuendo and Cubase."
+  ],
+  "in": [
+   "cut",
+   "cut",
+   "player",
+   "cut",
+   "program",
+   "program"
+  ]
+ },
+ {
   "time": 1798464836,
   "de": [
    "Behoben: „Paket fürs Tonstudio“ brach mit einer Fehlermeldung ab, wenn zwei Befunde genau an derselben Stelle lagen."

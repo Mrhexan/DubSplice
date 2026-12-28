@@ -6,6 +6,7 @@ Webseiten können DubSplice deshalb nicht bedienen. Zusätzlich wird der Host ge
 import atexit
 import dataclasses
 import functools
+import hashlib
 import hmac
 import io
 import json
@@ -1872,6 +1873,7 @@ class Queue:
                 raise Problem("Ungültige Anfrage.")
             d["_stand"] = dict({k: q[k] for k in ("said", "later", "marks")}, notes=_notes(q.get("notes")))
             d["_no"] = d.get("_no", 0) + 1
+            self._keep_work(d)
             self.pending["view"] = dict(self.pending["view"], no=d["_no"], stand=d["_stand"])
             return dict(no=d["_no"])
 
@@ -2105,6 +2107,7 @@ class Queue:
             data["_dir"] = td
             with self.review_lock:
                 self.review = data
+                self._resume(data)
             try:
                 ok = self._wait(kind="review", job=j["id"], view=self._review_view(data))
             finally:
@@ -2117,7 +2120,52 @@ class Queue:
             raise a
         if not ok:
             raise ff.Cancelled()
+        ST.drop_work(data.get("_key"))
         return [{k: v for k, v in s.items() if k != "orig_a"} for s in data["segs"]]
+
+    # ---- Die Handarbeit liegt nach jeder Änderung auf der Platte: Geht der Browser, das Programm oder der Rechner aus, ist sie beim nächsten Mal wieder da
+    @staticmethod
+    def _work_key(d):
+        """Gilt nur für dieselben Dateien und denselben Vorschlag. Namen stehen nicht darin"""
+        job, base = d.get("job"), d.get("_plain") or d["segs"]
+        if job is None:
+            return None
+        files = [(os.path.basename(p), os.path.getsize(p)) for p in (job.en_path, job.de_path) if p and os.path.isfile(p)]
+        return hashlib.sha256(repr((files, job.en_track, job.de_track, [(round(s["a"], 2), s["src"], round(s.get("d") or 0.0, 2)) for s in base], [c["id"] for c in d.get("checks") or []])).encode()).hexdigest()[:32]
+
+    @staticmethod
+    def _keep_work(d):
+        if d.get("_key"):
+            ST.keep_work(d["_key"], dict({k: v for k, v in Queue._stage(d).items() if k != "_plain"} if "_plain" in d else {}, stand=d.get("_stand")))
+
+    def _resume(self, d):
+        try:
+            d["_key"] = self._work_key(d)
+            x = ST.work(d["_key"]) if d["_key"] else None
+            if not x:
+                return
+            d["_stand"] = x.get("stand")
+            checks = d.get("checks") or []
+            edits, anchors, curve = [tuple(e) for e in x.get("_edits") or []], [tuple(e) for e in x.get("_anchors") or []], x.get("curve") or []
+            choices = x.get("choices") or [c["choice"] for c in checks]
+            changed = [c["choice"] for c in checks] != choices and d.get("rebuild") is not None and len(choices) == len(checks)
+            if not (edits or anchors or curve or changed):
+                return
+            self._remember(d)
+            if changed:
+                for c, k in zip(checks, choices):
+                    c["choice"] = k if k in [o["key"] for o in c["opts"]] else c["choice"]
+                d["_plain"] = d["rebuild"]()
+            d["_edits"], d["_anchors"], d["res"]["own_curve"], d["resumed"] = edits, anchors, curve, len(edits) + bool(curve) + bool(changed)
+            self._redo(d)
+        except Exception as e:      # noqa: BLE001 – dann beginnt die Kontrolle eben von vorn
+            ff.dbg(f"[Kontrolle] Stand nicht übernommen: {e}")
+            if d.get("_undo"):
+                s = d["_undo"].pop()
+                for c, k in zip(d.get("checks") or [], s["choices"]):
+                    c["choice"] = k
+                d["_plain"], d["_edits"], d["_anchors"], d["res"]["own_curve"] = s["_plain"], [], [], []
+                self._redo(d)
 
     @staticmethod
     def _harmless(d, segs, heard, spots):
@@ -2152,13 +2200,13 @@ class Queue:
             if s.get("guess") and s["src"] == "de":
                 spots.append(dict(t=round((s["a"] + s["b"]) / 2, 1), why=f"Hier läuft {d['an']} nur nach Länge und Sprechrhythmus.", w=30, minor=s["guess"] >= 0.7,
                                   sure="Geräusche und Bild sagen hier nichts. Sieh auf die Lippen."))
-        moved = {v: k for k, v in (d.get("_moves") or {}).items()}
         cuts = []
         for i in range(1, len(segs)):
             L, R = segs[i - 1], segs[i]
             lo, hi, org = Queue._span(d, i)
-            cuts.append(dict(i=i, t=round(R["a"], 3), org=round(org, 3), lo=round(lo, 3), hi=round(hi, 3), left=L["src"], right=R["src"], step=round(abs(R["d"] - L["d"]) * 1000) if L["src"] == R["src"] == "de" else None,
-                             moved=round(R["a"], 3) in moved, fixed=bool(L.get("anchor") or R.get("anchor") or L.get("edited_src") or R.get("edited_src")),
+            least, most, _ = Queue._span(d, i, wide=True)
+            cuts.append(dict(i=i, t=round(R["a"], 3), org=round(org, 3), lo=round(lo, 3), hi=round(hi, 3), least=round(least, 3), most=round(most, 3), left=L["src"], right=R["src"], step=round(abs(R["d"] - L["d"]) * 1000) if L["src"] == R["src"] == "de" else None,
+                             moved=abs(org - R["a"]) > 0.0015,
                              why=next((w["why"] for w in d["res"].get("why") or [] if abs(w["a"] - R["a"]) < 0.05), "")
                              if R["src"] == "en" else ""))
             # Springt die Lautstärke zwischen zwei langen Stücken derselben Tonspur, ist sie so abgemischt. Geändert haben Tester nur, wo ein kurzes Stück am falschen Platz lag
@@ -2198,7 +2246,7 @@ class Queue:
             if x.get("n"):
                 x["sure"] = f"{x['n']} Stellen dicht hintereinander, bis {ff.fmt_time(x['b'], ms=False)}. " + (x.get("sure") or "")
         d["_no"] = d.get("_no", 0) + 1            # daran erkennt ein zweites Gerät, dass sich etwas geändert hat
-        return dict(no=d["_no"], stand=d.get("_stand"), mine=Queue._mine(d), chapters=d.get("chapters") or [], songs=[[round(a, 1), round(b, 1)] for a, b in d["res"].get("songs") or []], said=d["res"].get("answers") or [], notes=d["res"].get("notes") or [], curve=d["res"].get("own_curve") or [], picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
+        return dict(no=d["_no"], due=bool(d.get("_due")), resumed=d.get("resumed", 0), stand=d.get("_stand"), mine=Queue._mine(d), chapters=d.get("chapters") or [], songs=[[round(a, 1), round(b, 1)] for a, b in d["res"].get("songs") or []], said=d["res"].get("answers") or [], notes=d["res"].get("notes") or [], curve=d["res"].get("own_curve") or [], picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
                     anchors=[dict(a=a, b=b, d=x) for a, b, x in d.get("_anchors") or []],
                     can_anchor=bool(getattr(hold, "sound", None) and d["frames"].get("en_video")),
                     pieces=[dict(trust=_trust(d["res"].get("plan") or [], s), src="alt" if s.get("alt") else s["src"], a=round(s["a"], 2), b=round(s["b"], 2), d=round(s["d"], 3) if s["src"] == "de" else None, gain=round(s.get("gain", 0.0), 1), own=bool(s.get("manual")), calm=bool(s.get("calm")))
@@ -2232,54 +2280,59 @@ class Queue:
             except Exception as e:      # noqa: BLE001
                 c["choice"] = old
                 raise Problem(f"Änderung nicht möglich: {e}") from e
-            view = self._review_view(d)
-            with self.lock:
-                if self.pending and self.pending["kind"] == "review":
-                    self.pending["view"] = view
-            return view
+            return self._show(d)
 
     # ---- Schnitte verschieben
     @staticmethod
-    def _span(d, i):
-        """(kleinste, größte Zeit, ursprüngliche Zeit) für den Schnitt vor Stück i."""
+    def _org(d, t):
+        """Wo lag der Schnitt, der jetzt bei t liegt, vor der ersten eigenen Verschiebung?"""
+        for kind, *x in reversed(d.get("_edits") or []):
+            if kind == "cut" and abs(x[1] - t) < 0.0015:
+                t = x[0]
+        return t
+
+    @staticmethod
+    def _span(d, i, wide=False):
+        """(kleinste, größte Zeit, ursprüngliche Zeit) für den Schnitt vor Stück i. wide: so weit der Ton reicht, auch über kurze Nachbarn hinweg"""
         segs, res = d["segs"], d["res"]
         L, R = segs[i - 1], segs[i]
         t = R["a"]
-        org = next((k for k, v in (d.get("_moves") or {}).items() if abs(v - t) < 0.0015), t)
-        lo, hi = max(org - MOVE, L["a"] + 0.1), min(org + MOVE, R["b"] - 0.1)
+        org = Queue._org(d, t)
+        lo, hi = (0.1, res["E_dur"] - 0.1) if wide else (max(org - MOVE, L["a"] + 0.1), min(org + MOVE, R["b"] - 0.1))
         if L["src"] == "de":                    # so weit reicht der Ton dieser Fassung
             hi = min(hi, res["G_dur"] - L["d"])
         if R["src"] == "de":
             lo = max(lo, -R["d"])
         return min(lo, t), max(hi, t), org
 
-    @staticmethod
-    def _set_cut(segs, i, t):
-        L, R = dict(segs[i - 1]), dict(segs[i])
-        L["b"] = R["a"] = t
-        L["manual"] = R["manual"] = True
-        for s, k in ((L, "moved_out"), (R, "moved_in"), (R, "level_jump")):
-            s.pop(k, None)
-        segs[i - 1], segs[i] = L, R
-
-    def _moves_again(self, d):
-        """Nach einer neuen Entscheidung wird die Schnittliste neu gebaut: eigene Verschiebungen wieder anbringen."""
-        old, d["_moves"] = d.get("_moves") or {}, {}
-        for org, t in old.items():
-            i = next((i for i in range(1, len(d["segs"])) if abs(d["segs"][i]["a"] - org) < 0.02), None)
-            if i is not None:
-                lo, hi, _ = self._span(d, i)
-                t = round(min(hi, max(lo, t)), 3)
-                self._set_cut(d["segs"], i, t)
-                d["_moves"][org] = t
-
-    def _redo(self, d):
-        """Schnittliste aus dem Vorschlag, den eigenen Verschiebungen und den Ankerpunkten neu zusammensetzen."""
+    def _redo(self, d, check=True):
+        """Schnittliste aus dem Vorschlag und den eigenen Änderungen neu zusammensetzen. check=False: Sätze und Dialoge erst nachher prüfen, siehe recheck"""
         d["segs"] = [dict(s) for s in d["_plain"]]
-        self._moves_again(d)
         self._edits_again(d)
-        if d.get("control"):
+        d["_state"], d["_due"] = d.get("_state", 0) + 1, bool(d.get("control"))
+        if check:
+            self._check_now(d)
+
+    @staticmethod
+    def _check_now(d):
+        if d.get("_due"):
             d["control"](d["segs"])
+            d["_due"] = False
+
+    def recheck(self):
+        """Nach schnellen Änderungen: Sätze und Dialoge neu prüfen. Dabei bleibt alles bedienbar. Kommt inzwischen eine weitere Änderung, zählt das Ergebnis nicht"""
+        with self.review_lock:
+            d = self._cur_review()
+            if not d.get("_due"):
+                return dict(view=None)
+            segs, res, state = [dict(s) for s in d["segs"]], dict(d["res"]), d["_state"]
+        d["control"](segs, res)
+        with self.review_lock:
+            if self.review is not d or d["_state"] != state:
+                return dict(view=None)
+            d["res"].update({k: res[k] for k in ("dialog", "songs", "silent", "chopped", "why") if k in res})
+            d["_due"] = False
+            return dict(view=self._show(d))
 
     # ---- Bereiche ändern, Rückgängig
     @staticmethod
@@ -2296,9 +2349,9 @@ class Queue:
     @staticmethod
     def _stage(d):
         """Alles, woraus die Schnittliste entsteht"""
-        return dict(choices=[c["choice"] for c in d.get("checks") or []], _plain=d["_plain"], _moves=dict(d.get("_moves") or {}), _anchors=list(d.get("_anchors") or []), _edits=list(d.get("_edits") or []), curve=[list(x) for x in d["res"].get("own_curve") or []])
+        return dict(choices=[c["choice"] for c in d.get("checks") or []], _plain=d["_plain"], _anchors=list(d.get("_anchors") or []), _edits=list(d.get("_edits") or []), curve=[list(x) for x in d["res"].get("own_curve") or []])
 
-    def undo(self, again=False):
+    def undo(self, again=False, fast=False):
         """Letzte Änderung zurücknehmen, again: die zuletzt zurückgenommene wieder anbringen"""
         with self.review_lock:
             d = self._cur_review()
@@ -2309,9 +2362,9 @@ class Queue:
             d.setdefault(put, []).append(self._stage(d))
             for c, x in zip(d.get("checks") or [], s["choices"]):
                 c["choice"] = x
-            d.update({k: s[k] for k in ("_plain", "_moves", "_anchors", "_edits")})
+            d.update({k: s[k] for k in ("_plain", "_anchors", "_edits")})
             d["res"]["own_curve"] = s["curve"]
-            return self._anchor_done(d)
+            return self._anchor_done(d, fast)
 
     def set_curve(self, points):
         """Eigene Lautstärkekurve: [[Sekunden, dB]]"""
@@ -2323,28 +2376,42 @@ class Queue:
 
     @staticmethod
     def _edits_again(d):
-        """Eigene Änderungen in ihrer Reihenfolge anbringen, die spätere gilt. Zuletzt die Lautstärke."""
+        """Eigene Änderungen in ihrer Reihenfolge anbringen, die spätere gilt. Die Lautstärke gehört zum Stück und wandert mit seinen Grenzen mit"""
         job, res, G, segs = d["job"], d["res"], d["res"].get("G_dur"), d["segs"]
+
+        def matched():                              # von Hand eingesetztes Original so laut wie seine Umgebung, dazu die eigenen dB
+            for i, s in enumerate(segs):
+                if job.loudness and s["src"] == "en" and s.get("edited_src") and not s.get("_even"):
+                    s["gain"] = seg_gain(res, segs, i) + job.extra_gain_db + s.get("_db", 0.0)
+
+        def as_loud(old, new, a, b):                # was hier schon lauter oder leiser gestellt war, bleibt es
+            for s in old:
+                if s.get("_db") and min(b, s["b"]) - max(a, s["a"]) > ED.MIN_S:
+                    new = ED.add_gain(new, max(a, s["a"]), min(b, s["b"]), s["_db"])
+            return new
         for kind, *x in d.get("_edits") or []:
             if kind == "src":
                 segs = ED.set_range(segs, *x, G_dur=G)
             elif kind == "anchor":
-                segs = AN.apply(segs, *x)
+                segs = as_loud(segs, AN.apply(segs, *x), x[0], x[1])
+            elif kind == "cut":
+                segs = ED.tidy(ED.roll(segs, *x))
+            elif kind == "slip":
+                segs = ED.tidy(ED.slip(segs, *x, G_dur=G))
             elif kind == "calm":
                 segs = ED.calm_small(segs, x[0])[0]
             elif kind == "small":
                 segs = ED.small_refs_to_de(segs, x[0], G)[0]
             elif kind == "straight":
-                segs = ED.stretch_only(segs, G)[0]
-        if job.loudness:
-            for i, s in enumerate(segs):
-                if s["src"] == "en" and s.get("edited_src"):
-                    s["gain"] = seg_gain(res, segs, i) + job.extra_gain_db
-        for kind, *x in d.get("_edits") or []:
-            if kind == "gain":
+                segs = as_loud(segs, ED.stretch_only(segs, G)[0], 0.0, res["E_dur"])
+            elif kind == "gain":
                 segs = ED.add_gain(segs, *x)
             elif kind == "levels":
+                matched()
                 Queue._even(res, segs)
+                for s in segs:
+                    s["_even"] = True
+        matched()
         d["segs"] = ED.tidy(segs)
 
     @staticmethod
@@ -2358,11 +2425,11 @@ class Queue:
         return n
 
     def edit(self, q):
-        """what: levels (Pegel angleichen) | src (Bereich a..b auf de, en, sil) | gain (a..b um db) | small (Einfügungen unter limit s zurücknehmen) | straight (keine Schnitte)"""
+        """what: levels (Pegel angleichen) | src (Bereich a..b auf de, en, sil) | slip (Ton in a..b um by Sekunden später) | gain (a..b um db) | small (Einfügungen unter limit s zurücknehmen) | straight (keine Schnitte). fast: Die Prüfung der Sätze kommt nachher mit recheck"""
         with self.review_lock:
             d = self._cur_review()
             what, a, b = q.get("what"), None, None
-            if what in ("src", "gain"):
+            if what in ("src", "gain", "slip"):
                 a, b = round(self._time(d, q.get("a")), 3), round(self._time(d, q.get("b")), 3)
                 if b - a < 0.2:
                     raise Problem("Der Bereich ist zu kurz, nötig sind 0,2 Sekunden.")
@@ -2370,6 +2437,8 @@ class Queue:
                 if q["src"] == "calm" and not SM.have():
                     raise Problem("Für das Original ohne Stimme fehlt noch das Modell.")
                 new = ("src", a, b, q["src"])
+            elif what == "slip":
+                new = ("slip", a, b, round(_number(q.get("by"), -600, 600), 4))
             elif what == "gain":
                 new = ("gain", a, b, _number(q.get("db"), -24, 24))
             elif what == "calm":
@@ -2392,7 +2461,7 @@ class Queue:
             old = list(d.get("_edits") or [])
             d["_edits"] = old + [new]
             try:
-                return self._anchor_done(d)
+                return self._anchor_done(d, q.get("fast"))
             except ValueError as e:
                 d["_edits"] = old
                 d["_undo"].pop()
@@ -2518,7 +2587,9 @@ class Queue:
             segs = [dict(s) for s in d["segs"]]
         SR, n, np = AN.TK.SR, 500, AN.np
         t = a + (b - a) * np.arange(n + 1) / n
-        off = np.zeros(n)
+        off = np.zeros(n) if q.get("d") is None else np.full(n, _number(q["d"], -1e5, 1e5))       # mit d: die ganze Fassung mit diesem Versatz
+        if q.get("d") is not None:
+            segs = []
         last = next((s["d"] for s in segs if s["src"] == "de"), 0.0)
         for s in segs:
             last = s["d"] if s["src"] == "de" else last
@@ -2540,8 +2611,12 @@ class Queue:
             d["_edits"] = [k for k in d.get("_edits") or [] if k[0] != "anchor" or abs(k[1] - a) > 0.002]
             return self._anchor_done(d)
 
-    def _anchor_done(self, d):
-        self._redo(d)
+    def _anchor_done(self, d, fast=False):
+        self._redo(d, not fast)
+        return self._show(d)
+
+    def _show(self, d):
+        self._keep_work(d)
         view = self._review_view(d)
         with self.lock:
             if self.pending and self.pending["kind"] == "review":
@@ -2575,26 +2650,26 @@ class Queue:
             lo, hi, _ = self._span(d, i)
             return dict(spans=CT.calm_spots(d["segs"][i - 1], d["segs"][i], v[0], v[1], lo, hi))
 
-    def move(self, i, t):
-        """Schnitt i auf die Zeit t legen; t = None: zurück auf den Vorschlag."""
+    def move(self, i, t, fast=False, at=None):
+        """Schnitt i auf die Zeit t legen; t = None: zurück auf den Vorschlag. fast: auch weit weg, über kurze Nachbarn hinweg, geprüft wird nachher mit recheck"""
         with self.review_lock:
             d = self._cur_review()
             i = self._cut(d, i)
-            if d["segs"][i - 1].get("anchor") or d["segs"][i].get("anchor"):
-                raise Problem("Dieser Schnitt gehört zu einer Zuordnung von Hand. Ändere dort Anfang und Ende.")
+            if at is not None and abs(d["segs"][i]["a"] - self._time(d, at)) > 0.002:            # inzwischen hat sich die Liste geändert: Es zählt, wo der Schnitt lag
+                i = min(range(1, len(d["segs"])), key=lambda n: abs(d["segs"][n]["a"] - float(at)))
+                if abs(d["segs"][i]["a"] - float(at)) > 0.002:
+                    raise Problem("Diesen Schnitt gibt es nicht mehr.")
+            lo, hi, org = self._span(d, i, wide=fast)
+            at, t = round(d["segs"][i]["a"], 3), round(min(hi, max(lo, org if t is None else self._time(d, t))), 3)
+            if abs(t - at) < 0.0015:
+                return self._show(d)
             self._remember(d)
-            lo, hi, org = self._span(d, i)
-            t = round(min(hi, max(lo, org if t is None else self._time(d, t))), 3)
-            mv = {k: v for k, v in (d.get("_moves") or {}).items() if k != org}
-            self._set_cut(d["segs"], i, t)
-            if abs(t - org) > 0.0015:
-                mv[org] = t
-            d["_moves"] = mv
-            view = self._review_view(d)
-            with self.lock:
-                if self.pending and self.pending["kind"] == "review":
-                    self.pending["view"] = view
-            return view
+            old = list(d.get("_edits") or [])
+            # Mehrmals nacheinander am selben Schnitt gezogen: Das ist eine Änderung, zurück am Anfang keine mehr
+            if old and old[-1][0] == "cut" and abs(old[-1][2] - at) < 0.0015:
+                at = old.pop()[1]
+            d["_edits"] = old + ([("cut", at, t)] if abs(t - at) > 0.0015 else [])
+            return self._anchor_done(d, fast)
 
     def wave(self, i):
         """Lautstärkeverlauf beider Seiten rund um den Schnitt: links und rechts je 400 Werte von 0 bis 1."""
@@ -2620,6 +2695,7 @@ class Queue:
     def accept(self, said=None, chapters=None, notes=None):
         with self.review_lock, self.lock:
             d = self._cur_review()
+            self._check_now(d)
             d["res"]["answers"], d["res"]["notes"] = _answers(said), _notes(notes)            # kommen ins Projekt
             ST.learn_answers(d["res"]["answers"], d.get("checks"))
             if chapters is not None:
@@ -2656,7 +2732,7 @@ class Queue:
             if cut is not None:
                 i = self._cut(d, cut)
                 lo, hi, org = self._span(d, i)
-                self._set_cut(segs, i, min(hi, max(lo, org if at in (None, "") else self._time(d, at))))
+                segs = ED.roll(segs, segs[i]["a"], min(hi, max(lo, org if at in (None, "") else self._time(d, at))))
             dur = d["res"]["E_dur"]
             one = dict(ref=[dict(src="en", a=0.0, b=dur)], adj=[dict(src="de", a=0.0, b=dur, d=self._offset_at(d["segs"], t))])
             out = []
@@ -2709,15 +2785,16 @@ class Queue:
 
     PLAY = 180.0            # s: so viel liefert eine Anfrage, danach holt der Browser das nächste Stück
 
-    def play(self, t):
-        """Ab t fortlaufend abspielen: Strom aus Bild der Referenz und neuer Tonspur"""
+    def play(self, t, which="new"):
+        """Ab t fortlaufend abspielen: Strom aus Bild der Referenz und Ton. which: new (neue Tonspur), ref oder adj (eine Fassung ganz, die andere so gelegt wie bei t)"""
         with self.review_lock:
             d = self._cur_review()
             t, fi = self._time(d, t), d["frames"]
             snd, job = getattr(d.get("control"), "sound", None), d.get("job")
             if not fi.get("en_video") or not snd or not job or not d["res"].get("ratio"):
                 raise Problem("Dafür braucht DubSplice das Bild der Referenz und die Einstellung „Dialoge und eingefügte Stellen einzeln nachprüfen“.")
-            segs = [dict(s) for s in d["segs"]]
+            dur = d["res"]["E_dur"]
+            segs = [dict(src="en", a=0.0, b=dur)] if which == "ref" else [dict(src="de", a=0.0, b=dur, d=self._offset_at(d["segs"], t))] if which == "adj" else [dict(s) for s in d["segs"]]
             if any(s.get("alt") for s in segs):
                 raise Problem("Mit einer zweiten Fassung geht das fortlaufende Abspielen noch nicht. Einzelne Stellen lassen sich anhören.")
             secs = min(self.PLAY, d["res"]["E_dur"] - t)
@@ -2780,9 +2857,10 @@ class Queue:
         name = dict(de=d["an"], en=d["rn"], sil="Stille", calm=f"{d['rn']} ohne Stimme")
         for i, (kind, *x) in enumerate(d.get("_edits") or []):
             out.append(dict(id=f"e{i}", text=dict(src=lambda: f"{c(x[0])} bis {c(x[1])}: {name[x[2]]}", gain=lambda: f"{c(x[0])} bis {c(x[1])}: {abs(x[2]):g} dB {'lauter' if x[2] > 0 else 'leiser'}".replace(".", ","),
-                                                  anchor=lambda: f"{c(x[0])} bis {c(x[1])}: andere Stelle zugeordnet", small=lambda: f"Einfügungen unter {x[0]:g} s zurückgenommen".replace(".", ","),
+                                                  anchor=lambda: f"{c(x[0])} bis {c(x[1])}: andere Stelle zugeordnet", cut=lambda: f"Schnitt bei {c(x[0])} um {abs(x[1] - x[0]):.2f} s {'später' if x[1] > x[0] else 'früher'}".replace(".", ","),
+                                                  slip=lambda: f"{c(x[0])} bis {c(x[1])}: Ton um {abs(x[2]):.2f} s {'später' if x[2] > 0 else 'früher'}".replace(".", ","), small=lambda: f"Einfügungen unter {x[0]:g} s zurückgenommen".replace(".", ","),
                                                   calm=lambda: f"Einfügungen unter {x[0]:g} s ohne Stimme".replace(".", ","), straight=lambda: "Ganze Spur ohne Schnitte", levels=lambda: "Lautstärke angeglichen")[kind]()))
-        return out + [dict(id=f"m{k}", text=f"Schnitt bei {c(k)} um {abs(t - k):.2f} s {'später' if t > k else 'früher'}".replace(".", ",")) for k, t in (d.get("_moves") or {}).items()]
+        return out
 
     def drop_edit(self, key):
         with self.review_lock:
@@ -2790,11 +2868,12 @@ class Queue:
             if str(key) not in [x["id"] for x in self._mine(d)]:
                 raise Problem("Diese Änderung gibt es nicht mehr.")
             self._remember(d)
-            if key[0] == "m":
-                d["_moves"] = {k: v for k, v in d["_moves"].items() if f"m{k}" != key}
-                return self._anchor_done(d)
             old = list(d["_edits"])
             gone = old.pop(int(key[1:]))
+            if gone[0] == "cut":                        # wer denselben Schnitt später noch einmal verschoben hat, behält das
+                n = next((n for n in range(int(key[1:]), len(old)) if old[n][0] == "cut" and abs(old[n][1] - gone[2]) < 0.0015), None)
+                if n is not None:
+                    old[n] = ("cut", gone[1], old[n][2])
             d["_edits"] = old
             if gone[0] == "anchor":
                 d["_anchors"] = [k for k in d.get("_anchors") or [] if tuple(k) != tuple(gone[1:])]
@@ -4247,7 +4326,7 @@ ROUTES = {
     ("GET", "anchor_clip"): lambda s, q: (s.queue.anchor_clip(q), "video/mp4"),
     ("POST", "anchor_set"): lambda s, q: s.queue.anchor_set(q),
     ("POST", "edit"): lambda s, q: s.queue.edit(q),
-    ("POST", "undo"): lambda s, q: s.queue.undo(bool(q.get("again"))),
+    ("POST", "undo"): lambda s, q: s.queue.undo(bool(q.get("again")), q.get("fast")),
     ("GET", "pauses"): lambda s, q: s.queue.pauses(q["cut"]),
     ("GET", "lane"): lambda s, q: s.queue.lane(q),
     ("POST", "issue"): lambda s, q: _issue(s, q),
@@ -4257,7 +4336,7 @@ ROUTES = {
     ("POST", "translate_with"): lambda s, q: _translate_with(q),
     ("POST", "bundle"): lambda s, q: s.queue.bundle_start(q),
     ("POST", "repair"): lambda s, q: s.queue.repair(),
-    ("GET", "play"): lambda s, q: (s.queue.play(q.get("t")), "video/mp4"),
+    ("GET", "play"): lambda s, q: (s.queue.play(q.get("t"), q.get("which")), "video/mp4"),
     ("GET", "stock"): lambda s, q: dict(places=SO.places()),
     ("POST", "stock"): lambda s, q: s.queue.stock_start(q),
     ("POST", "clean"): lambda s, q: s.queue.clean_start(q),
@@ -4269,7 +4348,8 @@ ROUTES = {
     ("POST", "subs"): lambda s, q: s.queue.subs_start(q.get("film"), q.get("paths")),
     ("POST", "anchor_drop"): lambda s, q: s.queue.anchor_drop(q.get("a")),
     ("POST", "calm_load"): lambda s, q: dict(ok=bool(SM.load())),
-    ("POST", "move"): lambda s, q: s.queue.move(q["cut"], q.get("t")),
+    ("POST", "move"): lambda s, q: s.queue.move(q["cut"], q.get("t"), q.get("fast"), q.get("at")),
+    ("POST", "recheck"): lambda s, q: s.queue.recheck(),
     ("POST", "add"): lambda s, q: dict(id=s.queue.add(q)),
     ("POST", "remove"): lambda s, q: s.queue.remove(q["job"]),
     ("POST", "cancel"): lambda s, q: s.queue.cancel(q["job"]),

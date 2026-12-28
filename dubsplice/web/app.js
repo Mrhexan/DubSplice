@@ -1065,11 +1065,11 @@ async function listen(t, btn, how = {}) {
 }
 // Fortlaufend abspielen, ohne Pausen zum Nachladen: Der Browser bekommt Bild und Ton als Strom und holt rechtzeitig das nächste Stück
 const TYPE = 'video/mp4; codecs="avc1.4D401F, mp4a.40.2"', canStream = () => "MediaSource" in window && MediaSource.isTypeSupported(TYPE);
-function streamer(video, dur, said) {
+function streamer(video, dur, said, which = () => "new") {
   let run = null;
   const stop = () => { run?.quit.abort(); run = null; };
   const start = async at => {
-    stop(); const my = run = { quit: new AbortController(), at }, ms = new MediaSource();
+    stop(); const my = run = { quit: new AbortController(), at }, ms = new MediaSource(), ear = which();
     URL.revokeObjectURL(video.src); video.src = URL.createObjectURL(ms); said("wird geladen …");
     await new Promise(ok => ms.addEventListener("sourceopen", ok, { once: true }));
     const buf = ms.addSourceBuffer(TYPE), idle = () => buf.updating ? new Promise(ok => buf.addEventListener("updateend", ok, { once: true })) : Promise.resolve();
@@ -1077,7 +1077,7 @@ function streamer(video, dur, said) {
     video.play().catch(() => said("Der Browser hat das Abspielen angehalten. Drücke auf ▶ im Bild."));
     try {
       for (let t = at; t < dur - .5 && run === my;) {
-        const r = await fetch(`/api/play?t=${t}`, { headers: { "X-DubSplice": KEY }, signal: my.quit.signal });
+        const r = await fetch(`/api/play?t=${t}&which=${ear}`, { headers: { "X-DubSplice": KEY }, signal: my.quit.signal });
         if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Unerwarteter Fehler.");
         await idle(); buf.timestampOffset = t - at;
         const rd = r.body.getReader();
@@ -1123,7 +1123,7 @@ function trimmer(p, c, wave, redraw) {
     const d = t - c.org;
     label.textContent = Math.abs(d) < .005 ? "Vorschlag von DubSplice" : `${Math.abs(d).toFixed(2).replace(".", ",")} s ${d > 0 ? "später" : "früher"} als vorgeschlagen`;
   };
-  const go = attempt(async t => { p.view = await post("move", { cut: c.i, t }); redraw(); });
+  const go = attempt(async t => { p.view = await post("move", { cut: c.i, at: c.t, t }); redraw(); });
   slider.addEventListener("input", () => show(+slider.value));
   slider.addEventListener("change", () => go(+slider.value));
   show(c.t);
@@ -1141,7 +1141,7 @@ function drawCuts(p) {
   const fill = () => ul.replaceChildren(...p.view.cuts.map(c => {
     const li = h("li", {}, h("div", { className: "row" }, h("time", {}, clock(c.t, true)),
       h("span", {}, c.left === c.right ? `${name(c.left)}, anderer Versatz` : `${name(c.left)} zu ${name(c.right)}`, c.moved ? h("strong", {}, " verschoben") : null),
-      c.fixed ? h("span", { className: "soft" }, "von Hand geändert") : h("button", { type: "button", "aria-expanded": String(openCut === c.org), onclick: () => { openCut = openCut === c.org ? null : c.org; redraw(); } },
+      h("button", { type: "button", "aria-expanded": String(openCut === c.org), onclick: () => { openCut = openCut === c.org ? null : c.org; redraw(); } },
         openCut === c.org ? "Schließen" : "Verschieben")),
       c.why ? h("p", { className: "soft" }, c.why) : null);
     if (openCut === c.org) get("wave", { cut: c.i }).then(w => li.append(trimmer(p, c, w, redraw)), e => banner(e.message));
@@ -1171,10 +1171,27 @@ function scale(box, a, b) {
   }
   box.replaceChildren(...out);
 }
+// Änderungen im Editor gehen der Reihe nach zum Programm und sind sofort zu sehen. Die Sätze prüft es danach, wenn gerade nichts mehr kommt
+let editLine = Promise.resolve(), checkSoon = 0;
+function edited(p, path, q) {
+  const one = editLine.then(async () => { p.view = await post(path, { ...q, fast: 1 }); if (shown !== p.id) return false; drawAttention(p, true); checkLater(p); return true; });
+  editLine = one.catch(() => {});
+  return one.catch(e => { banner(e.message); drawAttention(p, true); return false; });
+}
+function checkLater(p, wait = 900) {
+  clearTimeout(checkSoon);
+  checkSoon = setTimeout(async () => {
+    const room = document.querySelector("#attention .studio"), typing = () => $("attention").contains(document.activeElement) && document.activeElement.matches("input[type=text], textarea, select");
+    if (shown !== p.id || !p.view.due) return;
+    const no = p.view.no, r = await post("recheck").catch(() => null);
+    const show = () => { if (shown !== p.id || p.view.no !== no) return; if (room?.busy() || typing()) return void setTimeout(show, 500); p.view = r.view; if (room?.isConnected) { room.renew(p, true); besideRoom(p, room); if (anc) fillAnchor(p); } else drawAttention(p, true); };
+    if (r?.view) show();
+  }, wait);
+}
 // studio: der freie Editor. Oben Bild und gewähltes Stück, darunter die Zeitleiste. Er bleibt bei jeder Änderung stehen, nur sein Inhalt wird neu
 let studioKeys = null;
 // Eigene Tastenkürzel: gemerkt in diesem Browser. Pfeile und Strg Z bleiben fest
-const KEYS = { play: [" ", "Abspielen und anhalten"], loop: ["l", "In Schleife"], next: ["n", "Nächste Stelle"], prev: ["v", "Vorige Stelle"], ref: ["1", "Original"], dub: ["2", "Synchronton"], hush: ["3", "Stille"], in: ["+", "Vergrößern"], out: ["-", "Verkleinern"] };
+const KEYS = { play: [" ", "Abspielen und anhalten"], loop: ["l", "In Schleife"], next: ["n", "Nächste Stelle"], prev: ["v", "Vorige Stelle"], ref: ["1", "Original"], dub: ["2", "Synchronton"], hush: ["3", "Stille"], ear: ["h", "Andere Tonspur hören"], in: ["+", "Vergrößern"], out: ["-", "Verkleinern"] };
 const ownKeys = () => { let o = {}; try { o = JSON.parse(localStorage.getItem("keys")) || {}; } catch { /* unlesbar: Vorgabe */ } return Object.fromEntries(Object.entries(KEYS).map(([k, [d]]) => [k, typeof o[k] === "string" && o[k].length === 1 ? o[k] : d])); };
 const keyFor = e => { const now = ownKeys(), c = e.key.length === 1 ? e.key.toLowerCase() : e.key; return Object.keys(now).find(k => now[k] === c); };
 function keyBox() {
@@ -1191,7 +1208,7 @@ function keyBox() {
   });
   list.addEventListener("focusout", e => { if (wait && !list.contains(e.relatedTarget)) draw(); });
   draw();
-  return h("details", { className: "keybox" }, h("summary", {}, "Tastenkürzel"), h("p", { className: "soft" }, "Klick auf eine Taste und drück die neue. Die Pfeile gehen ein Stück weiter, Strg Z nimmt zurück, Strg Y wiederholt."), list, said, h("button", { type: "button", className: "quiet", onclick: () => { localStorage.removeItem("keys"); said.textContent = ""; draw(); } }, "Vorgabe wiederherstellen"));
+  return h("details", { className: "keybox" }, h("summary", {}, "Tastenkürzel"), h("p", { className: "soft" }, "Klick auf eine Taste und drück die neue. Die Pfeile gehen ein Stück weiter, mit Umschalt schieben sie den Ton um ein Bild, Strg Z nimmt zurück, Strg Y wiederholt."), list, said, h("button", { type: "button", className: "quiet", onclick: () => { localStorage.removeItem("keys"); said.textContent = ""; draw(); } }, "Vorgabe wiederherstellen"));
 }
 function timeline(p, studio) {
   let v = p.view; const W = 1000, el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
@@ -1199,6 +1216,10 @@ function timeline(p, studio) {
   let no = 0, wait = 0;
   const svg = el("svg", { viewBox: `0 0 ${W} 150`, preserveAspectRatio: "none", class: "tl", "aria-hidden": "true" });
   const X = t => (t - tl.a) / (tl.b - tl.a) * W, T = e => { const r = svg.getBoundingClientRect(); return Math.max(tl.a, Math.min(tl.b, tl.a + (e.clientX - r.left) / r.width * (tl.b - tl.a))); };
+  let busy = false;                             // gerade wird gezogen
+  // Weg der Maus in Sekunden. Mit Strg oder Cmd ist ein Bildpunkt eine Tausendstelsekunde, beim Drücken und Loslassen springt nichts
+  const pace = (e, t) => { let x = e.clientX; return e => { t += (e.clientX - x) * (e.ctrlKey || e.metaKey ? .001 : (tl.b - tl.a) / svg.getBoundingClientRect().width); x = e.clientX; return t; }; };
+  const act = (path, q, at) => edited(p, path, q).then(ok => { if (ok && at !== undefined) heard(at); });
   const waves = el("g", {}), over = el("g", {}), shots = h("div", { className: "shots" }), range = h("p", { className: "soft", role: "status" });
   svg.append(waves, over);
   const ticks = h("div", { className: "ticks", "aria-hidden": "true" }), here = h("output", { className: "tl-now" });
@@ -1221,33 +1242,36 @@ function timeline(p, studio) {
       by = Math.max(-15, Math.min(15, Math.round((from - e.clientY) / svg.getBoundingClientRect().height * 150 / 2.2 * 2) / 2)); put(); });
     const end = keep => attempt(async e => { e.stopPropagation(); if (from === null) return; from = null; const db = by; by = 0;
       if (!keep || !db) { put(); mark(); return; }
-      tl.at = s.a; p.view = await post("edit", { a: s.a, b: s.b, what: "gain", db }); drawAttention(p, true); });
+      act("edit", { a: s.a, b: s.b, what: "gain", db }, s.a); });
     grab.addEventListener("pointerup", end(true)); grab.addEventListener("pointercancel", end(false));
     over.append(seen, grab);
   } };
   // Stücke mit ihren Grenzen. Eine Grenze lässt sich ziehen, der Nachbar passt sich an
   const drawPieces = () => {
     for (const s of v.pieces) if (s.b > tl.a && s.a < tl.b) over.append(el("rect", { x: X(s.a) + .6, width: Math.max(.8, X(s.b) - X(s.a) - 1.2), y: 140, height: 10, class: `tl-piece p-${s.src}` }));
-    if (tl.b - tl.a > 240) return;
-    for (const c of v.cuts) if (c.t > tl.a && c.t < tl.b) {
-      const seen = el("line", { x1: X(c.t), x2: X(c.t), y1: 0, y2: 150, class: "tl-edge" }), grab = el("line", { x1: X(c.t), x2: X(c.t), y1: 0, y2: 150, class: "tl-hold" }); let at = null, calm = null;
-      if (c.fixed) { over.append(seen); continue; }
-      const put = t => { for (const q of [seen, grab]) for (const k of ["x1", "x2"]) q.setAttribute(k, X(t)); here.textContent = `Schnitt ${clock(t, true)}`; };
-      grab.addEventListener("pointerdown", e => { if (e.button) return; e.stopPropagation(); at = c.t; calm = null; get("pauses", { cut: c.i }).then(r => { calm = r.spans; }, () => {}); grab.setPointerCapture(e.pointerId); put(at); });
-      // In Sprechpausen rastet die Kante ein, mit der Alt-Taste nicht
+    if (tl.b - tl.a > 900) return;
+    const names = { de: v.adj_name, alt: v.adj_name, en: v.ref_name, sil: "Stille" }, near = 9 * W / Math.max(300, svg.getBoundingClientRect().width || 900);
+    v.cuts.forEach((c, n) => { if (!(c.t > tl.a && c.t < tl.b)) return;
+      const seen = el("line", { x1: X(c.t), x2: X(c.t), y1: 0, y2: 150, class: "tl-edge" }), grab = el("line", { x1: X(c.t), x2: X(c.t), y1: 0, y2: 150, class: "tl-hold" }), gone = el("rect", { y: 0, height: 150, width: 0, class: "tl-moved" }); let hold = null, at = null, calm = null;
+      // Liegen Schnitte zu dicht, trifft sie niemand: erst näher heran
+      if ([v.cuts[n - 1], v.cuts[n + 1]].some(o => o && Math.abs(X(o.t) - X(c.t)) < near)) { over.append(seen); return; }
+      const put = t => { for (const q of [seen, grab]) for (const k of ["x1", "x2"]) q.setAttribute(k, X(t)); const by = t - c.t, len = Math.abs(by).toFixed(2).replace(".", ",");
+        gone.setAttribute("x", X(Math.min(t, c.t))); gone.setAttribute("width", Math.abs(X(t) - X(c.t))); here.textContent = Math.abs(by) < .001 ? `Schnitt ${clock(t, true)}` : `Schnitt ${clock(t, true)}: ${names[by > 0 ? c.left : c.right]} ${len} s länger`; };
+      grab.addEventListener("pointerdown", e => { if (e.button) return; e.stopPropagation(); hold = pace(e, c.t); at = c.t; calm = null; busy = true; get("pauses", { cut: c.i }).then(r => { calm = r.spans; }, () => {}); grab.setPointerCapture(e.pointerId); put(at); });
+      // In Sprechpausen rastet die Kante ein. Mit Alt nicht, mit Strg oder Cmd geht es in Tausendsteln
       const snap = t => { if (!calm || calm.some(([a, b]) => t >= a && t <= b)) return t; const near = Math.min(.3, (tl.b - tl.a) / 60), to = calm.flatMap(([a, b]) => [Math.min(b, a + .04), Math.max(a, b - .04)]).sort((x, y) => Math.abs(x - t) - Math.abs(y - t))[0]; return to !== undefined && Math.abs(to - t) <= near ? to : t; };
-      grab.addEventListener("pointermove", e => { e.stopPropagation(); if (at === null) { here.textContent = `Schnitt ${clock(c.t, true)}, zum Ziehen`; return; } const raw = Math.max(c.lo, Math.min(c.hi, T(e))); at = e.altKey ? raw : Math.max(c.lo, Math.min(c.hi, snap(raw))); put(at); seen.classList.toggle("snapped", at !== raw); });
-      const end = keep => attempt(async e => { e.stopPropagation(); if (at === null) return; const t = at; at = null;
-        if (!keep || Math.abs(t - c.t) < .01) { tl.at = c.t; mark(); return look(); }
-        tl.at = t; tl.sel = null; p.view = await post("move", { cut: c.i, t }); drawAttention(p, true); });
+      grab.addEventListener("pointermove", e => { e.stopPropagation(); if (at === null) { here.textContent = `Schnitt ${clock(c.t, true)}, zum Ziehen`; return; } const raw = Math.max(c.least, Math.min(c.most, hold(e))); at = e.altKey || e.ctrlKey || e.metaKey ? raw : Math.max(c.least, Math.min(c.most, snap(raw))); put(at); seen.classList.toggle("snapped", at !== raw); });
+      const end = keep => e => { e.stopPropagation(); if (at === null) return; const t = at; at = null; busy = false;
+        if (!keep || Math.abs(t - c.t) < .002) { tl.at = c.t; mark(); return look(); }
+        tl.sel = null; act("move", { cut: c.i, at: c.t, t }, t); };
       grab.addEventListener("pointerup", end(true)); grab.addEventListener("pointercancel", end(false));
-      over.append(seen, grab);
-    }
+      over.append(gone, seen, grab);
+    });
   };
   // Eigene Lautstärkekurve: Doppelklick setzt einen Punkt, Ziehen ändert ihn, Doppelklick auf einen Punkt nimmt ihn weg
   let draws = false; const VY = db => db <= -30 ? 148 : 75 - Math.max(-30, Math.min(12, db)) * (db < 0 ? 2.3 : 5.5), VD = y => y >= 146 ? -60 : Math.round(Math.max(-30, Math.min(12, (75 - y) / (y > 75 ? 2.3 : 5.5))) * 2) / 2;
   const curveAt = (c, t) => { if (!c.length || t < c[0][0] || t > c.at(-1)[0]) return 0; const i = c.findIndex(x => x[0] >= t); if (i <= 0) return c[0][1]; const [t0, a] = c[i - 1], [t1, b] = c[i]; return a + (b - a) * (t - t0) / Math.max(1e-6, t1 - t0); };
-  const saveCurve = c => attempt(async () => { p.view = await post("curve", { points: c }); drawAttention(p, true); })();
+  const saveCurve = c => act("curve", { points: c });
   const drawCurve = () => {
     const c = v.curve || []; if (!draws && !c.length) return;
     const pts = [[tl.a, curveAt(c, tl.a)], ...c.filter(x => x[0] > tl.a && x[0] < tl.b), [tl.b, curveAt(c, tl.b)]], line = el("polyline", { points: pts.map(([t, d]) => `${X(t)},${VY(d)}`).join(" "), class: "tl-curve" });
@@ -1280,14 +1304,24 @@ function timeline(p, studio) {
   const drawProof = () => { if (!proof) return; for (const x_ of proof.good) { const [a, b] = x_; if (b > tl.a && a < tl.b) over.append(el("rect", { x: X(a), width: Math.max(1, X(b) - X(a)), y: 137, height: 6, class: x_[2] === "p" ? "tl-proof seen" : "tl-proof" })); }
     for (const [a, b] of proof.open) if (b > tl.a && a < tl.b) over.append(el("rect", { x: X(a), width: Math.max(2, X(b) - X(a)), y: 137, height: 6, class: "tl-bare" })); };
   // Ton im gewählten Stück verschieben, ohne die Schnitte zu ändern
-  const slipOf = () => { if (!tl.sel || !v.can_anchor) return null; const s = pieceAt(v, (tl.sel[0] + tl.sel[1]) / 2), a = Math.max(s.a, tl.sel[0]), b = Math.min(s.b, tl.sel[1]); return s.src === "de" && b - a >= .3 && b - a <= 60 ? { a, b, d: s.d } : null; };
-  const slip = by => attempt(async () => { const x = slipOf(); if (!x) return; p.view = await post("anchor_set", { a: x.a, b: x.b, d: x.d - by, around: false }); drawAttention(p, true); })();
+  const slipOf = () => { if (!tl.sel) return null; const s = pieceAt(v, (tl.sel[0] + tl.sel[1]) / 2), a = Math.max(s.a, tl.sel[0]), b = Math.min(s.b, tl.sel[1]); return s.src === "de" && b - a >= .2 ? { a, b, d: s.d } : null; };
+  const slip = by => { const x = slipOf(); if (x) act("edit", { what: "slip", a: x.a, b: x.b, by }, x.a <= tl.at && tl.at < x.b ? tl.at : x.a); };
+  // Beim Ziehen läuft die Welle mit. Was von außen hereinkommt, wird gleich beim Anfassen geholt
+  let ghost = null;
+  const lift = x => {
+    const clip = `c${Math.random().toString(36).slice(2)}`, g = el("g", { class: "tl-lift" }), move = el("g", {}), u = Math.max(tl.a, x.a), w = Math.min(tl.b, x.b), box = el("clipPath", { id: clip });
+    box.append(el("rect", { x: X(u), width: Math.max(1, X(w) - X(u)), y: 76, height: 62 })); g.setAttribute("clip-path", `url(#${clip})`); g.append(el("rect", { x: X(u), width: Math.max(1, X(w) - X(u)), y: 76, height: 62, class: "tl-lifted" }), move);
+    for (const r of waves.querySelectorAll(".w-de")) move.append(r.cloneNode());
+    over.append(box, g); ghost = { move, g }; const mine = ghost, half = (tl.b - tl.a) / 2, a = Math.max(0, tl.a - half), b = Math.min(v.dur, tl.b + half);
+    get("lane", { a, b, d: x.d }).then(r => { if (ghost !== mine) return; const w = (X(b) - X(a)) / 500; move.replaceChildren(...r.adj.map((y, i) => el("rect", { x: X(a) + i * w, width: w * .85, y: 112 - Math.max(.6, y * 33), height: Math.max(1.2, y * 66), class: "w-de" }))); }, () => {});
+  };
   const mark = () => {
     over.replaceChildren();
     for (const s of v.pieces) if (["near", "picture"].includes(s.trust) && s.b > tl.a && s.a < tl.b) over.append(el("rect", { x: X(s.a), width: Math.max(1, X(s.b) - X(s.a)), y: 72, height: s.trust === "near" ? 7 : 4, class: "tl-" + s.trust }));
     for (const c of v.checks) if (c.b > tl.a && c.a < tl.b) over.append(el("rect", { x: X(c.a), width: Math.max(3, X(c.b) - X(c.a)), y: 1, height: 148, class: "tl-check" }));
     for (const k of v.anchors) if (k.b > tl.a && k.a < tl.b) over.append(el("rect", { x: X(k.a), width: Math.max(3, X(k.b) - X(k.a)), y: 145, height: 5, class: "tl-own" }));
-    if (studio) drawPieces();
+    ghost = null;
+    if (studio) { drawPieces(); drawMap(); }
     if (!draws) drawLevels();
     if (tl.sel) over.append(el("rect", { x: X(tl.sel[0]), width: Math.max(1, X(tl.sel[1]) - X(tl.sel[0])), y: 0, height: 150, class: "tl-sel" }));
     over.append(el("line", { x1: X(tl.at), x2: X(tl.at), y1: 0, y2: 150, class: "tl-at" }));
@@ -1344,7 +1378,7 @@ function timeline(p, studio) {
   const offer = e => {
     e.preventDefault(); shut(); const t = T(e), s = pieceAt(v, t);
     if (!tl.sel || t < tl.sel[0] || t > tl.sel[1]) { tl.sel = [s.a, s.b]; tl.at = t; mark(); look(); }
-    const src = pieceAt(v, (tl.sel[0] + tl.sel[1]) / 2).src, set = k => attempt(async () => { shut(); p.view = await post("edit", { a: tl.sel[0], b: tl.sel[1], what: "src", src: k }); drawAttention(p, true); });
+    const src = pieceAt(v, (tl.sel[0] + tl.sel[1]) / 2).src, set = k => () => { shut(); act("edit", { a: tl.sel[0], b: tl.sel[1], what: "src", src: k }, tl.sel[0]); };
     const item = (icon, name, fn, on) => h("button", { type: "button", role: "menuitem", disabled: !!on, onclick: fn }, ico(icon), h("span", {}, name), on ? h("small", {}, "läuft hier") : null);
     menu = h("div", { className: "tl-menu", role: "menu", "aria-label": "Dieses Stück" }, h("p", { className: "soft" }, `${clock(tl.sel[0], true)} bis ${clock(tl.sel[1], true)}`),
       item("speaker", `${v.adj_name} nehmen`, set("de"), src === "de" || src === "alt"), item("speaker", `${v.ref_name} nehmen`, set("en"), src === "en"), item("block", "Stille", set("sil"), src === "sil"), h("hr", {}),
@@ -1357,18 +1391,32 @@ function timeline(p, studio) {
     setTimeout(() => { addEventListener("pointerdown", function off(x) { if (!menu?.contains(x.target)) { shut(); removeEventListener("pointerdown", off, true); } }, true); addEventListener("scroll", shut, { once: true, capture: true }); });
   };
   for (const e of [svg, strips.ref, strips.adj]) e.addEventListener("contextmenu", offer);
-  let pull = null;
+  let pull = null, held = null;
+  const onDub = e => { const r = svg.getBoundingClientRect(), y = (e.clientY - r.top) / r.height * 150, t = T(e), x = slipOf(); return y > 76 && y < 140 && x && t >= x.a && t <= x.b; };
   svg.addEventListener("pointerdown", e => { if (e.button) return; down = T(e); svg.setPointerCapture(e.pointerId);
-    if (studio && e.shiftKey) { if (!tl.sel || down < tl.sel[0] || down > tl.sel[1]) { const s = pieceAt(v, down); tl.sel = [s.a, s.b]; } tl.at = down; mark(); pull = slipOf() ? 0 : null; if (pull === null) here.textContent = `Nur Stücke mit ${v.adj_name} bis 60 s lassen sich verschieben`; } });
-  svg.addEventListener("pointermove", e => { if (down === null) return; const t = T(e);
-    if (e.shiftKey && studio || pull !== null) { if (pull !== null) { pull = t - down; const n = Math.abs(pull).toFixed(2).replace(".", ","); here.textContent = pull < 0 ? `Ton ${n} s früher` : `Ton ${n} s später`; } return; } if (Math.abs(X(t) - X(down)) > 6) { tl.sel = [Math.min(t, down), Math.max(t, down)]; mark(); } });
+    if (studio && e.shiftKey && !slipOf() | (tl.sel && (down < tl.sel[0] || down > tl.sel[1]))) { const s = pieceAt(v, down); tl.sel = [s.a, s.b]; mark(); }
+    if (studio && !draws && (e.shiftKey || onDub(e))) { if (slipOf()) { pull = 0; held = pace(e, 0); busy = true; } else here.textContent = `Hier läuft nicht ${v.adj_name}, da gibt es nichts zu verschieben`; } });
+  svg.addEventListener("pointermove", e => { if (down === null) { if (studio) svg.style.cursor = !draws && (e.shiftKey || onDub(e)) ? "ew-resize" : ""; return; } const t = T(e);
+    if (pull !== null) { pull = held(e); if (!ghost && Math.abs(X(t) - X(down)) > 3) lift(slipOf()); ghost?.move.setAttribute("transform", `translate(${X(tl.a + pull)} 0)`); const n = Math.abs(pull).toFixed(e.ctrlKey || e.metaKey ? 3 : 2).replace(".", ","); here.textContent = pull < 0 ? `Ton ${n} s früher` : `Ton ${n} s später`; return; }
+    if (e.shiftKey && studio) return; if (Math.abs(X(t) - X(down)) > 6) { tl.sel = [Math.min(t, down), Math.max(t, down)]; mark(); } });
   svg.addEventListener("pointerup", e => { if (down === null) return; const t = T(e), click = Math.abs(X(t) - X(down)) <= 6;
-    if (pull !== null) { const by = pull; pull = down = null; return Math.abs(by) < .005 ? mark() : slip(by); }
+    if (pull !== null) { const by = pull, moved = !!ghost; pull = down = null; busy = false; if (moved && Math.abs(by) >= .001) return slip(by); if (moved || e.shiftKey) return mark(); down = t; }
     if (e.shiftKey && studio) { down = null; return; }
     if (click && draws) { const twice = e.timeStamp - tapped[0] < 450 && Math.abs(e.clientX - tapped[1]) < 6; tapped = twice ? [0, 0] : [e.timeStamp, e.clientX]; clearTimeout(tapped.wait); down = null; if (twice) return bendHere(e); tl.at = t; mark(); tapped.wait = setTimeout(look, 480); return; }
     tl.at = click ? t : tl.sel[0]; if (click) { const s = studio && pieceAt(v, t); tl.sel = s ? [s.a, s.b] : null; } down = null; mark(); look(); });
-  svg.addEventListener("pointercancel", () => { down = pull = null; });
-  svg.addEventListener("wheel", e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoom(e.deltaY > 0 ? 1.25 : .8, T(e)); }, { passive: false });
+  svg.addEventListener("pointercancel", () => { down = pull = null; busy = false; mark(); });
+  // Im Editor vergrößert das Mausrad, wie in jedem Schnittprogramm. Seitlich oder mit Umschalt schiebt es den Ausschnitt
+  svg.addEventListener("wheel", e => { if (!studio && !e.ctrlKey && !e.metaKey) return; e.preventDefault(); if (busy) return; const unit = e.deltaMode ? 30 : 1, side = e.shiftKey ? e.deltaY || e.deltaX : e.deltaX;
+    if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) { const by = side * unit / Math.max(300, svg.getBoundingClientRect().width) * (tl.b - tl.a); return view(tl.a + by, tl.b + by); }
+    zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY * unit)) * (e.ctrlKey ? .012 : .004)), T(e)); }, { passive: false });
+  // Der ganze Film als schmale Leiste: farbig, was läuft, Striche, wo etwas offen ist. Klicken und Ziehen führt sofort hin
+  const map = el("svg", { viewBox: `0 0 ${W} 26`, preserveAspectRatio: "none", class: "tl tl-map", "aria-hidden": "true" }), mapped = el("g", {}), frame = el("rect", { y: 1, height: 24, class: "tl-window" }); let mapOf = null; map.append(mapped, frame);
+  const drawMap = () => { const x = t => t / v.dur * W;
+    if (mapOf !== v) { mapOf = v; mapped.replaceChildren(...v.pieces.map(s => el("rect", { x: x(s.a), width: Math.max(.7, x(s.b) - x(s.a)), y: 7, height: 14, class: `p-${s.src}` })), ...questions(p).filter(q => !decision(p, q)).map(q => el("rect", { x: x(q.t) - 1, width: 2, y: 0, height: 6, class: "tl-ask" })), ...v.pieces.filter(s => s.own).map(s => el("rect", { x: x(s.a), width: Math.max(1.5, x(s.b) - x(s.a)), y: 22, height: 4, class: "tl-own" }))); }
+    const n = Math.max(5, x(tl.b - tl.a)); frame.setAttribute("x", Math.min(W - n, x((tl.a + tl.b) / 2) - n / 2)); frame.setAttribute("width", n); };
+  const glide = e => { const r = map.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * v.dur, n = Math.min(tl.b - tl.a, tl.b - tl.a > v.dur / 2 ? 120 : v.dur); view(t - n / 2, t + n / 2); };
+  map.addEventListener("pointerdown", e => { if (e.button) return; map.setPointerCapture(e.pointerId); glide(e); }); map.addEventListener("pointermove", e => { if (e.buttons & 1) glide(e); });
+  map.addEventListener("pointerup", e => { const r = map.getBoundingClientRect(); tl.at = Math.max(0, Math.min(v.dur, (e.clientX - r.left) / r.width * v.dur)); tl.sel = null; mark(); look(); });
   // Direkt zu einer Zeit springen: Ist gerade der ganze Film zu sehen, wird dabei auf eine Minute vergrößert
   const goto = h("input", { type: "text", size: 9, placeholder: "0:19:33", "aria-label": "Gehe zu Zeit" });
   const jump = attempt(async () => {
@@ -1389,11 +1437,11 @@ function timeline(p, studio) {
   from.addEventListener("change", typed); to.addEventListener("change", typed);
   const btn = (t, fn, label) => h("button", { type: "button", onclick: fn, ...label ? { "aria-label": label, title: label } : {} }, t);
   // Den Bereich ändern: andere Quelle, lauter, leiser
-  const change = (label, what, told) => btn(label, attempt(async () => { p.view = await post("edit", { a: tl.sel[0], b: tl.sel[1], ...what }); drawAttention(p, true); }), told);
+  const change = (label, what, told) => btn(label, () => act("edit", { a: tl.sel[0], b: tl.sel[1], ...what }, tl.sel[0]), told);
   const acts = [change(v.ref_name, { what: "src", src: "en" }), change(v.adj_name, { what: "src", src: "de" }), change("Stille", { what: "src", src: "sil" }), change("−1 dB", { what: "gain", db: -1 }, "1 dB leiser"), change("+1 dB", { what: "gain", db: 1 }, "1 dB lauter"),
     change("−3 dB", { what: "gain", db: -3 }, "3 dB leiser"), change("+3 dB", { what: "gain", db: 3 }, "3 dB lauter")];
   // Original ohne Stimme: Das Modell dafür kommt erst auf den Rechner, wenn es jemand will
-  const calm = btn(`${v.ref_name} ohne Stimme`, attempt(async e => { if (!await calmReady(v, e?.currentTarget)) return; p.view = await post("edit", { a: tl.sel[0], b: tl.sel[1], what: "src", src: "calm" }); drawAttention(p, true); }), "Musik und Geräusche bleiben, die Stimme verschwindet");
+  const calm = btn(`${v.ref_name} ohne Stimme`, attempt(async e => { if (!await calmReady(v, e?.currentTarget)) return; act("edit", { a: tl.sel[0], b: tl.sel[1], what: "src", src: "calm" }, tl.sel[0]); }), "Musik und Geräusche bleiben, die Stimme verschwindet");
   const about = h("p", { role: "status" }), place = h("span", {});
   let empty = null, chosen = null;
   let guess; const guesses = () => { guess = v.pieces.filter(s => s.trust === "near").reduce((l, s) => { const n = l.at(-1); if (n && s.a - n.b < 1) n.b = s.b; else l.push({ a: s.a, b: s.b }); return l; }, []).filter(s => s.b - s.a >= 1); };
@@ -1404,9 +1452,14 @@ function timeline(p, studio) {
   const film = h("video", { controls: true, playsInline: true, hidden: true, className: "pairplay" }), told = h("p", { className: "soft", role: "status" });
   const see = v.frames.ref && v.frames.adj ? watcher(v, film, told)(studio ? "Beide Bilder" : "Beide Bilder, 6 Sekunden", () => tl.at) : null;
   // Ab hier laufen lassen: großes Bild der Referenz mit der neuen Tonspur, die Linie auf der Zeitleiste läuft mit
-  const flow = h("video", { controls: true, playsInline: true, hidden: true, className: "flow" }), st = streamer(flow, v.dur, t => { told.textContent = t; });
+  const flow = h("video", { controls: true, playsInline: true, hidden: true, className: "flow" }), st = streamer(flow, v.dur, t => { told.textContent = t; }, () => tl?.ear || "new");
+  // Nach jeder Änderung ist sie gleich zu hören: ab zwei Sekunden davor, sechs Sekunden lang
+  let until = null; const auto = h("input", { type: "checkbox", checked: localStorage.getItem("editorplay") !== "off", onchange: () => localStorage.setItem("editorplay", auto.checked ? "on" : "off") });
+  const heard = t => { tl.at = Math.max(0, t); mark(); if (!studio || !go || !auto.checked) return look(); film.pause(); film.hidden = shots.hidden = true; flow.hidden = false; until = Math.min(v.dur, t + 4); st.start(round()?.[0] ?? Math.max(0, t - 2)); };
+  const ears = [["new", "Ergebnis", "So wird der Film klingen"], ["ref", v.ref_name, "Die ganze Spur, ohne Schnitte"], ["adj", v.adj_name, "Die ganze Spur, so gelegt wie hier"]].map(([k, name, why]) => { const b = btn(name, () => { tl.ear = k; earAt(); if (!flow.hidden && !flow.paused) st.start(st.now() ?? tl.at); else st.stop(); }, why); b.removeAttribute("aria-label"); b.dataset.ear = k; return b; });
+  const earAt = () => { for (const b of ears) b.setAttribute("aria-pressed", String((tl.ear || "new") === b.dataset.ear)); };
   const go = v.frames.ref && canStream() ? h("button", { type: "button", className: "primary flow-go", title: "Leertaste", onclick: () => {
-    if (!flow.hidden && !flow.paused) return flow.pause();
+    until = null; if (!flow.hidden && !flow.paused) return flow.pause();
     if (player) player.pause(); film.pause(); film.hidden = true; shots.hidden = true;
     const same = !flow.hidden && Math.abs((st.now() ?? -9) - tl.at) < 1; flow.hidden = false;
     if (round()) return st.start(round()[0]);
@@ -1417,7 +1470,8 @@ function timeline(p, studio) {
   flow.addEventListener("play", () => { go.textContent = "Anhalten"; }); flow.addEventListener("pause", () => { go.textContent = "Ab hier abspielen"; });
   flow.addEventListener("timeupdate", () => { const t = st.now(); if (t === null || flow.paused || down !== null) return; if (!flow.isConnected) { flow.pause(); return st.stop(); }
     const lap = round(); if (lap) { if (t < lap[0] - .5 || t > lap[1] + 1.5) return void st.start(lap[0]); if (t >= lap[1]) { const back = st.now() - lap[0]; flow.currentTime = Math.max(0, flow.currentTime - back); return; } }
-    tl.at = Math.min(v.dur, t); if (tl.at > tl.b - (tl.b - tl.a) * .05 && tl.b < v.dur) view(tl.at - (tl.b - tl.a) * .1, tl.at + (tl.b - tl.a) * .9); else mark(); });
+    if (until !== null && t >= until && !lap) { until = null; flow.pause(); }
+    tl.at = Math.min(v.dur, t); if (busy) return; if (tl.at > tl.b - (tl.b - tl.a) * .05 && tl.b < v.dur) view(tl.at - (tl.b - tl.a) * .1, tl.at + (tl.b - tl.a) * .9); else mark(); });
   // Oben die Zeitleiste mit ihrer Navigation, darunter links anhören, rechts ändern. Rechts steht nur, was gerade möglich ist
   const bookmark = btn("Lesezeichen setzen", () => { if (!rv.marks.some(t => Math.abs(t - tl.at) < .5)) rv.marks.push(tl.at); rv.marks.sort((a, b) => a - b); keepRv(p); drawAttention(p, true); });
   const whole = btn("Ganzes Stück wählen", () => { const s = pieceAt(v, tl.at); if (s) { tl.sel = [s.a, s.b]; mark(); } }), drop = btn("Auswahl aufheben", () => { tl.sel = null; mark(); });
@@ -1439,22 +1493,27 @@ function timeline(p, studio) {
   const memo = h("div", {}), memoAt = () => { if (!memo.contains(document.activeElement)) memo.replaceChildren(placeNote(p, () => tl.at)); };
   if (studio) {
     if (tl.b - tl.a > 300 && !tl.seen) { const q = questions(p).find(q => !decision(p, q)), t = q ? q.t : 0; tl.at = t; tl.a = Math.max(0, Math.min(v.dur - 60, t - 30)); tl.b = Math.min(v.dur, tl.a + 60); const s = pieceAt(v, t); tl.sel = [s.a, s.b]; }
+    // Beim ersten Öffnen soll alles auf einen Blick da sein: Bild, Werkzeuge und die ganze Zeitleiste
+    if (!tl.seen) setTimeout(() => { if (room.offsetParent) room.scrollIntoView({ block: "start" }); }, 60);
     tl.seen = true;
     const bendHelp = h("p", { className: "soft", hidden: true }, "Doppelklick setzt einen Punkt, Ziehen macht lauter oder leiser, Doppelklick auf einen Punkt nimmt ihn weg. Ganz unten ist Ruhe. Die Kurve gilt für alles, was hier zu hören ist."), bend = btn("Lautstärkekurve", () => { draws = !draws; bend.setAttribute("aria-pressed", String(draws)); bendHelp.hidden = !draws; mark(); }); bend.setAttribute("aria-pressed", "false");
     const proofHelp = h("p", { className: "soft", hidden: true }, "Grün: Gemeinsame Geräusche bestätigen, dass der Ton hier genau sitzt. Hellgrün: Das Bild bestätigt es. Gelb: Hier wird gesprochen, aber über 20 Sekunden lang gibt es keinen Beleg. Falsch muss das nicht sein, solche Stellen lohnen sich beim Anhören zuerst."), proofs = btn("Belege", () => { proof = proof ? null : { good: [], open: [], done: 0 }; proofs.setAttribute("aria-pressed", String(!!proof)); proofHelp.hidden = !proof; proofSaid.textContent = ""; if (proof) measureProof(); else { proofNo++; bare.hidden = true; } mark(); }, "Zeigt, wo gemeinsame Geräusche den Ton bestätigen"); proofs.setAttribute("aria-pressed", "false");
-    const undo = btn("Rückgängig", attempt(async () => { p.view = await post("undo"); drawAttention(p, true); })), redo = btn("Wiederholen", attempt(async () => { p.view = await post("undo", { again: 1 }); drawAttention(p, true); })), undoAt = () => { undo.disabled = !v.undo; redo.disabled = !v.again; };
+    const undo = btn("Rückgängig", () => act("undo", {})), redo = btn("Wiederholen", () => act("undo", { again: 1 })), undoAt = () => { undo.disabled = !v.undo; redo.disabled = !v.again; };
     chosen.append(h("span", {}, "Versatz"), h("div", { className: "seg", role: "group", "aria-label": "Ton verschieben" }, ...slips)); drop.hidden = true;
     const room = h("section", { className: "studio", "aria-label": "Freier Editor" },
       h("div", { className: "stage" }, h("div", { className: "player" }, h("div", { className: "screen" }, flow, film, shots, told),
-        h("div", { className: "transport" }, go, btn("Vorige Stelle", () => step(-1)), btn("Nächste Stelle", () => step(1)), go ? again : null, see, hear)),
+        h("div", { className: "transport" }, go, btn("Vorige Stelle", () => step(-1)), btn("Nächste Stelle", () => step(1)), go ? again : null, see, hear), go ? h("div", { className: "transport" }, h("span", {}, "Zu hören"), h("div", { className: "seg", role: "group", "aria-label": "Zu hören" }, ...ears), h("label", { className: "row" }, auto, "Änderungen gleich anspielen")) : null),
         h("section", { className: "inspect" }, h("div", { className: "transport" }, h("h3", {}, place), h("div", { className: "row" }, bookmark, undo, redo)), about, asked, empty, chosen, memo)),
       h("div", { className: "tl-bar" }, h("div", { className: "seg", role: "group", "aria-label": "Ausschnitt" }, btn("◀", () => view(tl.a - (tl.b - tl.a) * .7, tl.b - (tl.b - tl.a) * .7), "Früher"), btn("−", () => zoom(2), "Verkleinern"), btn("Ganzer Film", () => view(0, v.dur)),
         btn("+", () => zoom(.5), "Vergrößern"), btn("▶", () => view(tl.a + (tl.b - tl.a) * .7, tl.b + (tl.b - tl.a) * .7), "Später")), range, h("div", { className: "row" }, h("label", { className: "row" }, "Gehe zu", goto), btn("Los", jump, "Zu dieser Zeit springen"), bend, proofs, bare, proofSaid)),
-      v.frames.ref ? strips.ref : null, h("div", { className: "tl-wrap" }, svg, ticks, here, h("span", { className: "tl-name" }, v.ref_name), h("span", { className: "tl-name low" }, v.adj_name)), v.frames.adj ? strips.adj : null, bendHelp, proofHelp,
-      h("p", { className: "soft" }, "Klick wählt ein Stück, Ziehen einen Bereich. Schnitte lassen sich an ihrer Kante ziehen und rasten in Sprechpausen ein, mit Alt nicht. Mit Umschalt verschiebst du den Ton."), keyBox());
+      v.frames.ref ? strips.ref : null, h("div", { className: "tl-wrap" }, svg, ticks, here, h("span", { className: "tl-name" }, v.ref_name), h("span", { className: "tl-name low" }, v.adj_name)), v.frames.adj ? strips.adj : null, map, bendHelp, proofHelp,
+      h("ul", { className: "tl-how" }, ...[["Klick", "wählt ein Stück"], [`${v.adj_name} ziehen`, "verschiebt den Ton im gewählten Stück"], ["Kante ziehen", "verlegt den Schnitt, rastet in Sprechpausen ein"], ["Oben ziehen", "wählt einen Bereich"], ["Mausrad", "vergrößert und verkleinert"], ["Strg oder Cmd", "beim Ziehen: auf Tausendstel genau"]].map(([a, b]) => h("li", {}, h("strong", {}, a), " ", b))), keyBox());
     room.classList.add("tlbox");
-    room.renew = now => { p = now; v = p.view; if (proof) measureProof(); levels(); guesses(); undoAt(); mark(); clearTimeout(wait); attempt(load)(); if (!flow.hidden && !flow.paused) st.start(round()?.[0] ?? tl.at); else { st.stop(); look(); } };
-    studioKeys = { room, ref: () => acts[0], dub: () => acts[1], hush: () => acts[2], next: () => step(1), prev: () => step(-1), undo: () => undo, redo: () => redo, loop: () => go ? again : null, in: () => zoom(.5), out: () => zoom(2), ArrowLeft: () => { tl.at = Math.max(0, tl.at - (tl.b - tl.a) / 20); mark(); look(); }, ArrowRight: () => { tl.at = Math.min(v.dur, tl.at + (tl.b - tl.a) / 20); mark(); look(); } };
+    earAt();
+    room.busy = () => busy || !!menu;
+    // calm: Nur die Prüfung ist neu, der Ton nicht. Dann läuft weiter, was gerade läuft
+    room.renew = (now, calm) => { p = now; v = p.view; if (proof && !calm) measureProof(); levels(); guesses(); undoAt(); mark(); if (calm) return; clearTimeout(wait); attempt(load)(); if (!flow.hidden && !flow.paused) st.start(round()?.[0] ?? tl.at); else { st.stop(); look(); } };
+    studioKeys = { room, ref: () => acts[0], dub: () => acts[1], hush: () => acts[2], next: () => step(1), prev: () => step(-1), undo: () => undo, redo: () => redo, slipLeft: () => slip(-.04), slipRight: () => slip(.04), ear: () => ears[(ears.findIndex(b => b.dataset.ear === (tl.ear || "new")) + 1) % 3], loop: () => go ? again : null, in: () => zoom(.5), out: () => zoom(2), ArrowLeft: () => { tl.at = Math.max(0, tl.at - (tl.b - tl.a) / 20); mark(); look(); }, ArrowRight: () => { tl.at = Math.min(v.dur, tl.at + (tl.b - tl.a) / 20); mark(); look(); } };
     if (window.ResizeObserver) new ResizeObserver(() => tl && scale(ticks, tl.a, tl.b)).observe(ticks);
     undoAt(); mark(); setTimeout(() => { attempt(load)(); look(); });
     return room;
@@ -1743,7 +1802,7 @@ document.addEventListener("keydown", e => {
 document.addEventListener("keydown", e => {
   const k = studioKeys, fwd = (e.metaKey || e.ctrlKey) && (e.shiftKey && e.key.toLowerCase() === "z" || e.key === "y"), back = fwd || (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === "z";
   if (!k?.room.isConnected || !k.room.offsetParent || e.altKey || (e.metaKey || e.ctrlKey) && !back || e.target.closest?.("input, select, textarea, video, dialog, .tour") || anc || document.querySelector("dialog[open]")) return;
-  const f = k[fwd ? "redo" : back ? "undo" : /^Arrow/.test(e.key) ? e.key : keyFor(e)]; if (!f) return;
+  const f = k[fwd ? "redo" : back ? "undo" : e.shiftKey && /^Arrow(Left|Right)$/.test(e.key) ? "slip" + e.key.slice(5) : /^Arrow/.test(e.key) ? e.key : keyFor(e)]; if (!f) return;
   e.preventDefault(); const b = f(); if (b?.click && !b.disabled) b.click();
 });
 // Alle Stellen, an denen etwas geändert wurde, am Stück anhören
@@ -1896,7 +1955,8 @@ function drawReview(p, kept) {
   return h("div", { className: "panel" }, h("p", { className: "soft" }, p.name),
     h("h2", {}, !all.length ? "Alles eindeutig, bereit zum Schreiben" : left ? `Noch ${left === 1 ? "eine Stelle" : left + " Stellen"} zum Anhören` : "Alles angehört, bereit zum Schreiben"),
     left && !free ? h("p", {}, "Überall ist schon ein Vorschlag gewählt. Du kannst die Stellen kurz anhören oder den Film gleich schreiben.") : null, free ? ways : null, free ? own : null,
-    ...cutLane(v.segs, v.dur, v.ref_name, v.adj_name, marks, null, v.frames.ref), coarse(v.coarse),
+    v.resumed ? h("p", { className: "light gelb", role: "status" }, `Deine Arbeit vom letzten Mal ist wieder da: ${v.resumed === 1 ? "eine Änderung" : `${v.resumed} Änderungen`}. Mit „Letzte Änderung zurücknehmen“ beginnst du von vorn.`) : null,
+    ...free ? [] : cutLane(v.segs, v.dur, v.ref_name, v.adj_name, marks, null, v.frames.ref), coarse(v.coarse),
     v.songs?.length ? h("p", { className: "soft" }, `In beiden Fassungen gleich gesungen oder gesprochen, meist Lieder: ${v.songs.slice(0, 6).map(([a, b]) => `${clock(a)} bis ${clock(b)}`).join(", ")}${v.songs.length > 6 ? ` und ${v.songs.length - 6} weitere` : ""}. Dazu gibt es keine Fragen.`) : null,
     ...(v.picture || []).map(t => h("p", { className: "light gelb" }, t)),
     v.second && v.segs.some(s => s.src === "en") ? h("p", {}, `Stellen mit ${v.ref_name} werden beim Schreiben noch aus der zweiten Fassung gefüllt, soweit sie dort vorkommen.`) : null,

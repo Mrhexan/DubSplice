@@ -259,6 +259,23 @@ def adopt(folder):
     return [os.path.splitext(os.path.basename(x["output"]))[0] for x in new]
 
 
+WORK = "kontrollen.json"         # angefangene Handarbeit der letzten Kontrollen
+
+
+def keep_work(key, x):
+    _write(WORK, [dict(x, key=key, time=int(time.time()))] + [y for y in _read(WORK) if y.get("key") != key][:9])
+
+
+def work(key):
+    return next((x for x in _read(WORK) if x.get("key") == key), None)
+
+
+def drop_work(key):
+    xs = _read(WORK)
+    if any(x.get("key") == key for x in xs):
+        _write(WORK, [x for x in xs if x.get("key") != key])
+
+
 def history():
     """Einträge, neueste zuerst; dazu, was davon noch da ist."""
     return [dict(x, clip=bool(x.get("clip")), there=os.path.isfile(x["output"]), has_report=os.path.isfile(x.get("report") or ""),

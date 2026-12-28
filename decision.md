@@ -685,6 +685,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Verworfen:** PowerShell zu starten. Virenscanner melden unsignierte Programme, die das verdeckt tun, siehe Entscheidung 74. tesseract mitzuliefern hätte das Paket vergrößert.
 - **Entscheidung:** PyWinRT spricht die Texterkennung von Windows im eigenen Prozess an, zusammen unter 0,5 MB. Wer tesseract installiert hat, behält es.
 
+### 113. Der Editor zeigt zuerst und prüft danach
+28.12.2026
+- **Lage:** Ein geübter Tester fand den Editor der alten Fassung besser: schneller Überblick, einzelne Stücke verschieben, Änderungen sofort da. Im Browser wartete jede Änderung auf die Prüfung aller Sätze. Verschobene Schnitte lagen in einer eigenen Liste und gingen verloren, wenn danach etwas anderes geändert wurde.
+- **Entscheidung:** Alle Änderungen stehen in einer Liste und werden in ihrer Reihenfolge angebracht, die spätere gilt. Zu sehen sind sie sofort, geprüft wird, sobald gerade nichts mehr kommt. Jede Änderung liegt gleich auf der Platte.
+- **Nebenwirkung:** Hinweise zu Sätzen erscheinen etwa eine Sekunde nach der Änderung.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

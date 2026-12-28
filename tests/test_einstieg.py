@@ -279,6 +279,19 @@ class Namen(unittest.TestCase):
             ids = re.findall(r'\bid="([^"]+)"', f.read())
         self.assertEqual([k for k, n in collections.Counter(ids).items() if n > 1], [])
 
+    def test_keine_python_funktion_doppelt(self):
+        """Zwei Funktionen mit demselben Namen in einer Klasse: Die zweite verdrängt die erste, und Python sagt nichts"""
+        import ast
+        import glob
+        twice = []
+        for f in glob.glob(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dubsplice", "*.py")):
+            with open(f, encoding="utf-8") as fh:
+                t = ast.parse(fh.read())
+            for n in [t, *(x for x in ast.walk(t) if isinstance(x, ast.ClassDef))]:
+                names = [x.name for x in n.body if isinstance(x, (ast.FunctionDef, ast.ClassDef)) and not any(isinstance(d, ast.Attribute) for d in x.decorator_list)]
+                twice += [f"{os.path.basename(f)}: {x}" for x in set(names) if names.count(x) > 1]
+        self.assertEqual(twice, [])
+
     def test_kein_name_doppelt_vergeben(self):
         """Eine zweite Festlegung am Ende einer Datei überschreibt die erste, ohne dass es jemand merkt"""
         import ast

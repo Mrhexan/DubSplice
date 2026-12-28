@@ -311,6 +311,86 @@ class Bereiche(Fall):
         self.assertEqual((look(v), v["undo"]), ([("de", 0.0, 100.0, 0.0)], 0))
         self.assertRaises(WA.Problem, q.undo)
 
+    def desk(self, **more):
+        import threading
+        q = WA.Queue.__new__(WA.Queue)
+        q.review_lock, q.lock, q.pending, checked = threading.RLock(), threading.RLock(), None, []
+        x = (np.sin(np.arange(100 * AN.TK.SR) / 3) * 0.3).astype(np.float32)
+
+        class Hold:
+            sound, voices = (x, x), None
+
+            def __call__(self, segs, res=None):
+                checked.append(len(segs))
+                if res is not None:
+                    res["silent"] = [(1.0, 2.0)]
+        q.review = dict(dict(segs=[dict(src="de", a=0.0, b=40.0, d=0.0), dict(src="en", a=40.0, b=42.0), dict(src="de", a=42.0, b=90.0, d=1.0)], res=dict(E_dur=90.0, G_dur=100.0, plan=[]), control=Hold(), frames={}, checks=[],
+                             rn="Englisch", an="Deutsch", _dir=self.dir, job=job("a", "b", self.dir, loudness=False)), **more)
+        return q, checked
+    look = staticmethod(lambda v: [(p["src"], p["a"], p["b"], p["d"], p["gain"]) for p in v["pieces"]])
+
+    def test_editor_ziehen(self):
+        """Kanten bleiben nach jeder Änderung beweglich, und keine Änderung verdrängt eine frühere. Vorher ging eine verschobene Kante bei der nächsten Änderung verloren"""
+        q, checked = self.desk()
+        v = q.edit(dict(what="slip", a=0, b=40, by=0.5, fast=1))
+        self.assertEqual(self.look(v)[:2], [("en", 0.0, 0.5, None, 0.0), ("de", 0.5, 40.0, -0.5, 0.0)])         # vor dem Anfang der Fassung läuft die Referenz
+        self.assertEqual((v["due"], checked), (True, []))                                        # sofort da, geprüft wird nachher
+        q.undo()
+        checked.clear()
+        v = q.edit(dict(what="slip", a=0, b=40, by=-0.5, fast=1))
+        self.assertEqual((self.look(v)[0], v["due"], checked), (("de", 0.0, 40.0, 0.5, 0.0), True, []))
+        v = q.edit(dict(what="gain", a=0, b=40, db=3, fast=1))
+        v = q.move(1, 30.0, True, 40.0)
+        self.assertEqual(self.look(v), [("de", 0.0, 30.0, 0.5, 3.0), ("en", 30.0, 42.0, None, 0.0), ("de", 42.0, 90.0, 1.0, 0.0)])      # die Lautstärke geht mit
+        v = q.edit(dict(what="src", a=60, b=70, src="sil", fast=1))
+        self.assertEqual([p["a"] for p in v["pieces"]], [0.0, 30.0, 42.0, 60.0, 70.0])
+        v = q.move(3, 55.0, True, 60.0)                                                          # Kante eines selbst geänderten Stücks
+        self.assertEqual((v["pieces"][3]["a"], v["cuts"][2]["org"], v["cuts"][2]["moved"]), (55.0, 60.0, True))
+        v = q.move(3, 50.0, True, 55.0)
+        self.assertEqual(len(v["mine"]), 5)                                                      # zweimal am selben Schnitt ist eine Änderung
+        self.assertIn("um 10,00 s früher", v["mine"][-1]["text"])
+        v = q.move(1, 41.99, True, 30.0)
+        v = q.drop_edit("e2")
+        self.assertEqual(v["pieces"][0]["b"], 41.99)      # die spätere Verschiebung bleibt
+        q, _ = self.desk()
+        v = q.move(1, 60.0, True)                                                                # über das kurze Stück hinweg: Es verschwindet
+        self.assertEqual(self.look(v), [("de", 0.0, 60.0, 0.0, 0.0), ("de", 60.0, 90.0, 1.0, 0.0)])
+        self.assertEqual(self.look(q.undo(fast=True)), [("de", 0.0, 40.0, 0.0, 0.0), ("en", 40.0, 42.0, None, 0.0), ("de", 42.0, 90.0, 1.0, 0.0)])
+        self.assertRaisesRegex(WA.Problem, "nichts zu verschieben", q.edit, dict(what="slip", a=40, b=42, by=1))
+        self.assertRaisesRegex(WA.Problem, "keinen Ton mehr", q.edit, dict(what="slip", a=0, b=40, by=50))
+        self.assertRaisesRegex(WA.Problem, "nicht mehr", q.move, 1, 30.0, True, 77.0)
+        self.assertEqual(len(q.review.get("_edits") or []), 0)
+
+    def test_editor_prueft_nachher(self):
+        q, checked = self.desk()
+        q.edit(dict(what="gain", a=0, b=9, db=1, fast=1))
+        self.assertEqual(checked, [])
+        v = q.recheck()["view"]
+        self.assertEqual((checked, v["due"]), ([4], False))
+        self.assertIn("Im Original wird hier gesprochen", str(v["spots"]))
+        self.assertIsNone(q.recheck()["view"])
+        self.assertFalse(q.edit(dict(what="gain", a=0, b=9, db=1))["due"])                       # ohne fast wie bisher alles auf einmal
+        self.assertEqual(len(checked), 2)
+
+    def test_editor_uebersteht_absturz(self):
+        """Die Handarbeit liegt nach jeder Änderung auf der Platte. Beim nächsten Mal ist sie wieder da, aber nur für denselben Vorschlag"""
+        with mock.patch.dict(os.environ, {"APPDATA": self.path("app")}):
+            q, _ = self.desk()
+            q._resume(q.review)
+            q.edit(dict(what="slip", a=0, b=40, by=-0.5, fast=1))
+            old = self.look(q.move(1, 30.0, True))
+            self.assertNotIn(self.dir, open([os.path.join(r, f) for r, _, fs in os.walk(self.path("app")) for f in fs if f == "kontrollen.json"][0], encoding="utf-8").read())
+            q, _ = self.desk()
+            q._resume(q.review)
+            v = q._review_view(q.review)
+            self.assertEqual((self.look(v), v["resumed"], v["undo"]), (old, 2, 1))
+            self.assertEqual(self.look(q.undo())[0], ("de", 0.0, 40.0, 0.0, 0.0))
+            q.edit(dict(what="gain", a=0, b=9, db=1, fast=1))
+            q, _ = self.desk(segs=[dict(src="de", a=0.0, b=90.0, d=0.0)])
+            q._resume(q.review)
+            self.assertEqual(q._review_view(q.review)["resumed"], 0)
+            ST.drop_work(q.review["_key"])
+
     def test_pegel_angleichen(self):
         """Ein zu lautes eingesetztes Stück wird leiser, und das bleibt beim Schreiben so."""
         from unittest import mock

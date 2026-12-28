@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (429) | 416 | 10 | 3 | – |
+| Teil M, als Nächstes (432) | 419 | 10 | 3 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -829,6 +829,9 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Direkt zum Film bei OFDb | Implementiert | poster.py ofdb_number; Test: tests/test_namen.py | Die Nummer kommt aus Wikidata. Die Suchseite von OFDb ist laut deren robots.txt nichts für Programme | – |
 | Vor „Lange Fassung“ sehen, wie das Bild angepasst wird, und selbst wählen: wie der Film, ganzes Bild, Fläche füllen | Implementiert | longcut.py preview, _place; web/app.js fitBox; --long-cut --fit; Test: tests/test_langfassung.py | Wunsch eines Nutzers vom 28.12.2026. Daneben das Bild im Film davor und die Quelle | – |
 | Texterkennung unter Windows ohne tesseract | Implementiert | ocr.py _winrt, _windows; Test: tests/test_untertitel.py WindowsLesen | Nutzt die Texterkennung von Windows im eigenen Prozess, über PyWinRT. Auf Windows x64 und ARM bei GitHub geprüft. Sie liest Sprachen, die in Windows eingerichtet sind | hoch |
+| Freier Editor: Änderungen sofort sichtbar und hörbar, Prüfung der Sätze danach | Implementiert | webapp.py recheck, _anchor_done; web/app.js edited, checkLater; Test: tests/test_begutachten.py | Rückmeldung eines Testers vom 28.12.2026. An einem Film mit 453 Stücken dauerte eine Änderung 0,9 s, jetzt rund 0,03 s | – |
+| Ton im Stück mit der Maus ziehen, die Welle läuft mit, Mausrad vergrößert, ganzer Film als Leiste, ganze Spuren zum Vergleich | Implementiert | web/app.js timeline; edits.py slip, roll; webapp.py play; Test: tests/test_begutachten.py | Wie im früheren Programmfenster. An einem echten Film durchgespielt | – |
+| Handarbeit übersteht einen Absturz | Implementiert | webapp.py _resume, _keep_work; store.py keep_work; Test: tests/test_begutachten.py | Gemerkt werden die letzten zehn Kontrollen, ohne Dateinamen | – |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

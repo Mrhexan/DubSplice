@@ -953,7 +953,7 @@ def _control(job, ea, da, res, sound, T, log):
         ff.dbg(f"[Dialoge] Kontrolle nicht möglich: {e}")
         return None
 
-    def run(segs):
+    def run(segs, res=res):
         ok = pE is not None and pG is not None
         res["dialog"] = CT.dialogs(pE, pG, segs, sound) if ok else []
         if ok and "songs" not in res:
