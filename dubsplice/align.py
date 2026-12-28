@@ -837,8 +837,10 @@ def _hidden_tempo(pts, least=150e-6):
     Steigung, die viele Messpaare teilen und der keine andere nahekommt: Schnitte und Versatzsprünge streuen über alle Werte"""
     P = []
     for k in {x[0] for x in pts}:
-        q = sorted((x[1], x[2]) for x in pts if x[0] == k)
-        P += [((d2 - d1) / (t2 - t1), t2 - t1) for i, (t1, d1) in enumerate(q) for t2, d2 in q[i + 1:i + 4] if 20 <= t2 - t1 <= 150]
+        q = np.array(sorted((x[1], x[2]) for x in pts if x[0] == k))
+        t = q[:, 0]
+        for i in range(len(q)):                 # Partner nach Zeit statt nach Nummer: So hängt es nicht davon ab, wie dicht gemessen wurde
+            P += [((q[j, 1] - q[i, 1]) / (t[j] - t[i]), t[j] - t[i]) for j in {int(np.searchsorted(t, t[i] + w)) for w in (20, 40)} if j < len(q) and t[j] - t[i] <= 150]
     if len(P) < 30:
         return None
     s, dt = np.array(P).T
@@ -847,7 +849,7 @@ def _hidden_tempo(pts, least=150e-6):
     on = np.abs(s - top) < 40e-6 + 2e-3 / dt
     other = n[np.abs(s - top) > 300e-6]
     slope = float(np.average(s[on], weights=dt[on]))
-    if abs(slope) < least or on.mean() < 0.3 or len(other) and other.max() > on.sum() / 4:
+    if abs(slope) < least or on.mean() < 0.3 or len(other) and other.max() > 0.4 * on.sum():
         return None
     return slope
 

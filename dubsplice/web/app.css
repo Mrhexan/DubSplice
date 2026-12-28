@@ -694,3 +694,6 @@ section.own { margin-top: 0; } .panel > .ways { margin-bottom: 0; }
 .tl-how { list-style: none; display: flex; flex-wrap: wrap; gap: .2rem 1.4rem; margin: 0; padding: 0; font-size: .8125rem; color: var(--soft); } .tl-how strong { color: var(--ink); font-weight: 600; }
 .transport > label.row { width: auto; margin: 0; flex: 0 0 auto; gap: .5rem; } .transport > label.row input { flex: none; width: auto; margin: 0; }
 .studio .transport > button { padding: .35rem .7rem; }
+/* Die Zeitleiste bleibt stehen, egal ob Bilder, Film oder nichts zu sehen ist: Wer gerade zieht, dem darf sie nicht weglaufen */
+.studio .stage { min-height: 27.6rem; } .studio .screen { height: 19rem; min-height: 0; overflow: hidden; } .studio .screen .flow, .studio .screen .pairplay { max-height: 15.5rem; } .studio .screen .shots img { max-height: 15.5rem; object-fit: contain; } .studio .screen button { color: #d5d8da; }
+@media (max-width: 60rem) { .studio .stage { min-height: 0; } }

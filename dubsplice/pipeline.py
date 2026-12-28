@@ -13,7 +13,7 @@ import numpy as np
 
 from . import adjsubs as AS, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from .loudness import track_loudness
-from .align import _analyze, _envelope, _fine, check_pair, ENV_HZ
+from .align import _analyze, _envelope, _fine, _hidden_tempo, check_pair, ENV_HZ
 from .assemble import _air, _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
 from .cutlist import (_auto_subs, _better_tempo, _by_meaning, _control, _control_words, _foreign_ends, _loose, _NoTracker, _prefer_de, _soft_cuts,
     _speech_masks, build_segments, no_double)
@@ -265,6 +265,22 @@ def _join(job, video_info, audio_files, eng_off, final, plan, subs, chap, T, met
     raise RuntimeError(f"Bild und Ton ließen sich nicht zusammenfügen: {first}. Die fertige Tonspur ist gerettet: {', '.join(saved)}. Sie passt genau zum Bild der Referenz.")
 
 
+def _sawtooth(job, res, log):
+    """Zweite Chance nach dem Verfolgen des Tons: Steigt der Versatz überall gleich schnell an und springt dazwischen zurück, stimmt das Tempo nicht. Die ersten Messpunkte
+    liegen 20 Sekunden auseinander und zeigen das nicht immer. Dann rechnet alles noch einmal, mit dem richtigen Tempo. Gemessen wird direkt am Ton: Aus der fertigen
+    Zuordnung geschätzt lag das Tempo um ein Zehntausendstel daneben, und der Film wurde schlechter statt besser"""
+    pts = res.pop("_points", None)
+    if not pts or not job.tempo_auto or getattr(job, "_tempo_fixed", False) or len(res["plan"]) < 20:
+        return False
+    slope = _hidden_tempo(pts)
+    new = _better_tempo(res["ratio"], slope) if slope else None
+    if new is None:
+        return False
+    log(f"Verdeckte Tempoabweichung erkannt ({slope * 1e6:+.0f} ppm) – die Analyse beginnt mit Faktor {float(new):.6f} neu.")
+    job._tempo_fixed, job._ratio = True, new
+    return True
+
+
 def _one_piece(job, res, slope):
     """Betriebsart „Keine Schnitte“: Zuordnung auf ein einziges Stück bringen. Rückgabe: Resttempo (Versatz in s je s)"""
     r = ED.straight(res["plan"], res["E_dur"], res["G_dur"])
@@ -368,7 +384,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             log("TV-Aufnahme (MPEG-TS) erkannt: Lücken im Datenstrom werden anhand der Zeitstempel "
                 "in der richtigen Länge aufgefüllt.")
     job._vid_ok = False
-    job._vfp = None
+    job._vfp, job._own_done = None, False           # auch wenn die Analyse neu beginnt: Sonst fehlt danach das berichtigte Bild
     if job.video_match and not from_project:
         vref_info = en_info if en_info["video"] else (ff.probe(job.video_path) if job.video_path else None)
         if vref_info and vref_info["video"] and de_info["video"]:
@@ -447,7 +463,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         _to_samples(segs, SR)
         ff.prepare(job.de_path, da["rel"], de_pre(job, res["ratio"], da), SR, os.path.join(tmp, "tempo.flac"))
     else:
-        res = _analyze(job, ea, da, log, T)
+        res = _analyze(job, ea, da, log, T, forced_ratio=getattr(job, "_ratio", None))
+        if getattr(job, "_ratio", None):
+            res["tempo_name"] = f"individuell ({float(job._ratio):.6f})"
         ff.prepare(job.de_path, da["rel"], de_pre(job, res["ratio"], da), SR, os.path.join(tmp, "tempo.flac"))
         slope = _fine(job, ea, da, res, SR, layout, C, log, T, want_speech, want_subs)
         if straight:
@@ -478,6 +496,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             res["lost"] = _known_losses(job, res, sound, holes)
         lossy = not holes and not straight and _close_losses(job, res, sound, log, T, warns)
         drifting = straight or lossy or _follow_sound(res, sound, log, T)
+        if not straight and _sawtooth(job, res, log):
+            ff.AUDIO_CACHE.clear()
+            return _run_job(job, log, progress, dbg_lines, t_start, ask, review)
         if not lossy and not straight:
             _detect_errors(job, ea, da, res, SR, layout, C, log, T, warns)
         if not drifting:

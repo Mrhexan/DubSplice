@@ -691,6 +691,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Alle Änderungen stehen in einer Liste und werden in ihrer Reihenfolge angebracht, die spätere gilt. Zu sehen sind sie sofort, geprüft wird, sobald gerade nichts mehr kommt. Jede Änderung liegt gleich auf der Platte.
 - **Nebenwirkung:** Hinweise zu Sätzen erscheinen etwa eine Sekunde nach der Änderung.
 
+### 114. Das Tempo wird am Ton geschätzt, nicht an der Stückliste
+28.12.2026
+- **Lage:** Die erste Erkennung übersah einen verdeckten Tempofehler. Eine zweite Schätzung aus der fertigen Stückliste lag um 100 ppm daneben und machte den Testfilm schlechter.
+- **Entscheidung:** Geschätzt wird aus den einzelnen deutlichen Messungen am Ton. Neu gerechnet wird höchstens einmal.
+- **Offen:** Der Film des Testers lag nicht vor, geprüft ist an einem Nachbau mit derselben Störung.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

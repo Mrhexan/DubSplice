@@ -1,5 +1,23 @@
 [
  {
+  "time": 1798468291,
+  "de": [
+   "Viel weniger Schnitte, wenn das Tempo einer Fassung ganz leicht falsch ist und Rücksprünge das verdecken. An einem nachgebauten Film wurden aus 92 Stücken 37, und der Ton liegt genauer.",
+   "Behoben: Begann die Analyse neu, etwa wegen der Tonhöhe, vergaß DubSplice, dass in der Datei Bild und Ton auseinanderlaufen.",
+   "Freier Editor: Die Zeitleiste bleibt beim Abspielen stehen."
+  ],
+  "en": [
+   "Far fewer cuts when the speed of a version is very slightly wrong and backward jumps hide it. In a rebuilt test film, 92 pieces became 37, and the sound is placed more precisely.",
+   "Fixed: when the analysis started over, for example because of the pitch, DubSplice forgot that picture and sound drift apart in the file.",
+   "Free editor: the timeline stays in place during playback."
+  ],
+  "in": [
+   "cut",
+   "cut",
+   "player"
+  ]
+ },
+ {
   "time": 1798465857,
   "de": [
    "Der freie Editor reagiert sofort: Jede Änderung ist gleich zu sehen und wird gleich angespielt. Ob die Sätze noch passen, prüft DubSplice danach im Hintergrund.",

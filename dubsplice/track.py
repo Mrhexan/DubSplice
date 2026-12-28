@@ -128,6 +128,19 @@ def find_slope(meas):
     return float(fine[int(np.argmax(v))])
 
 
+def points(meas, ds, least=8.0):
+    """Einzelne deutliche Messungen: [(Bereich, Zeit, Versatz)]"""
+    out = []
+    for k, (m, d) in enumerate(zip(meas, ds)):
+        if m is None:
+            continue
+        ts, C = m
+        c = C.argmax(1)
+        z = C[np.arange(len(ts)), c]
+        out += [(k, float(t + WIN / 2), float(d - (C.shape[1] - 1) / 2000 + o / 1000)) for t, o, q in zip(ts, c, z) if q >= least]
+    return out
+
+
 def follow(meas, slope, d):
     """Linienstücke eines Bereichs: [dict(a, b, t0, d0, slope, n, sure)] – Versatz bei t: d0 + slope·(t − t0).
     n = Zahl der Fenster, die das Stück eindeutig bestätigen; sure = genug davon und nicht nur an einer Stelle, oder zwei besonders klare."""

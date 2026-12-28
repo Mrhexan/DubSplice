@@ -1012,6 +1012,7 @@ def _follow_sound(res, sound, log, T):
     if not slope:           # kein Wandern: die einzelnen Messpunkte sind genauer und erkennen auch Empfangsfehler
         ff.dbg("[Tonverlauf] Ton wandert nicht")
         return False
+    res["_points"] = TK.points(meas, [p["d"] for p in plan])
     lines = [TK.follow(m, slope, p["d"]) if m is not None else [] for m, p in zip(meas, plan)]
     total = sum(p["end"] - p["start"] for p in plan) or 1.0
     share = sum(x["b"] - x["a"] for ls in lines for x in ls if x["sure"]) / total

@@ -352,6 +352,25 @@ class Kontrolle(Fall):
         self.assertIsNone(AL._hidden_tempo([(0, x, np.floor(x / 37) * 7 % 5 * 0.02) for x in t]))              # nur Sprünge
         self.assertIsNone(AL._hidden_tempo([(0, x, rng.uniform(-0.05, 0.05)) for x in t]))                     # Zufall
         self.assertIsNone(AL._hidden_tempo(saw[:12]))
+        # Es darf nicht darauf ankommen, wie dicht gemessen wurde: Mit einem Punkt alle zwei Sekunden blieb der Fehler früher unerkannt
+        for step in (1.0, 2.0, 5.0, 20.0):
+            dense = [(0, x, 0.64e-3 * (x % 95) + rng.normal(0, 0.8e-3)) for x in np.arange(0, 4800, step)]
+            self.assertAlmostEqual(AL._hidden_tempo(dense) * 1e6, 640, delta=25)
+            self.assertIsNone(AL._hidden_tempo([(0, x, rng.normal(0, 0.8e-3)) for x in np.arange(0, 4800, step)]))
+
+    def test_zweite_chance_beim_tempo(self):
+        """Der Ton verrät das falsche Tempo erst beim Verfolgen. Dann beginnt die Analyse neu, aber nur einmal und nur, wenn es wirklich so ist"""
+        from fractions import Fraction
+        from dubsplice import pipeline as PL
+        saw = [(0, x, 0.64e-3 * (x % 95)) for x in np.arange(0.0, 4800, 2)]
+        plan, said = [dict(start=0, end=1, d=0)] * 40, []
+        j = job("a", "b", self.dir)
+        self.assertTrue(PL._sawtooth(j, dict(ratio=Fraction(1), plan=plan, _points=saw), said.append))
+        self.assertAlmostEqual(float(j._ratio) * 1e6, 1e6 / 1.00064, delta=20)
+        self.assertFalse(PL._sawtooth(j, dict(ratio=Fraction(1), plan=plan, _points=saw), said.append))                   # kein zweites Mal
+        self.assertEqual(len(said), 1)
+        for res in (dict(plan=plan, _points=[(0, x, 0.0) for x in np.arange(0.0, 4800, 2)]), dict(plan=plan[:5], _points=saw), dict(plan=plan)):
+            self.assertFalse(PL._sawtooth(job("a", "b", self.dir), dict(res, ratio=Fraction(1)), said.append))
 
     def test_original_ohne_stimme(self):
         """Ohne Modell geprüft: Die Maske bestimmt, was verschwindet. Lage, Länge und Nähte müssen stimmen, und wo nichts gesprochen wird, bleibt der Ton gleich"""
