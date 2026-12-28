@@ -4,6 +4,7 @@ import atexit
 import contextlib
 import functools
 import gc
+import glob
 import json
 import os
 import re
@@ -105,6 +106,25 @@ def app_dir():
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def behind(path):
+    """Chocolatey und Scoop legen vor jedes Programm ein kleines Zwischenprogramm. Wird das beendet, läuft das echte manchmal weiter und hält
+    seine Dateien fest. Deshalb gleich das echte nehmen. Ist path keines davon oder unklar, bleibt es dabei."""
+    folder, exe = os.path.split(path)
+    try:
+        with open(os.path.splitext(path)[0] + ".shim", encoding="utf-8-sig") as f:                      # Scoop schreibt den Weg daneben
+            m = re.search(r'^\s*path\s*=\s*"?([^"\r\n]+?)"?\s*$', f.read(), re.M)
+        if m and os.path.isfile(m[1]):
+            return m[1]
+    except (OSError, ValueError):
+        pass
+    root = os.path.dirname(folder)
+    if os.path.basename(folder).lower() == "bin" and os.path.basename(root).lower() == "chocolatey":
+        found = [os.path.join(d, exe) for pack in glob.glob(os.path.join(glob.escape(root), "lib", "ffmpeg*", "tools")) for d, _, fs in os.walk(pack) if exe.lower() in [f.lower() for f in fs]]
+        if len(found) == 1:
+            return found[0]
+    return path
+
+
 def _find_tool(name):
     exe = name + (".exe" if os.name == "nt" else "")
     base = data_root()
@@ -112,6 +132,8 @@ def _find_tool(name):
                  os.path.join(base, exe)):
         if os.path.isfile(cand):
             return cand
+    if os.name == "nt" and (p := shutil.which(name)):
+        return behind(p)
     return shutil.which(name) or next((p for d in M.TOOL_DIRS if os.path.isfile(p := os.path.join(d, name))), None)
 
 

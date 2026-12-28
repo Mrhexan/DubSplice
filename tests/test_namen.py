@@ -1,5 +1,6 @@
 """Kürzel im Dateinamen: Film finden, sauber benennen, Originaldatei auf Wunsch umbenennen und zurücknehmen."""
 import gzip
+import json
 import os
 from unittest import main, mock
 
@@ -312,6 +313,13 @@ class Namen(Fall):
             return dict(query=dict(search=[dict(title="Q1")])) if "list=search" in url else dict(claims=dict(P3138=[dict(mainsnak=dict(datavalue=dict(value="2239")))]))
         with mock.patch.object(PO.N, "_get_json", web):
             self.assertEqual((PO.ofdb_number("tt0000001"), PO.ofdb_number("tt0000001"), len(asked)), ("2239", "2239", 2))
+            # Viele Filme zugleich: Keiner verdrängt den anderen, und niemand stolpert über die Zwischendatei des anderen
+            from concurrent.futures import ThreadPoolExecutor
+            ids = [f"tt9{n:06d}" for n in range(40)]
+            with ThreadPoolExecutor(8) as ex:
+                self.assertEqual(len(list(ex.map(PO.ofdb_number, ids))), 40)
+            with open(os.path.join(PO.B.data_dir(), "ofdb.json"), encoding="utf-8") as f:
+                self.assertLessEqual(set(ids), set(json.load(f)))
         with mock.patch.object(PO.N, "_get_json", side_effect=OSError):
             self.assertIsNone(PO.ofdb_number("tt0000002"))
         self.assertFalse(any("ofdb.de" in x for x in asked))

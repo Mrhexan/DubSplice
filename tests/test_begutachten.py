@@ -592,6 +592,25 @@ class Sammlung(Daten):
 
 
 class Beenden(Fall):
+    def test_echtes_programm_statt_zwischenprogramm(self):
+        """Chocolatey und Scoop: gleich das echte ffmpeg nehmen. Ist es nicht eindeutig zu finden, bleibt der gefundene Weg."""
+        def file(*p, text=""):
+            os.makedirs(os.path.dirname(self.path(*p)), exist_ok=True)
+            with open(self.path(*p), "w", encoding="utf-8") as f:
+                f.write(text)
+            return self.path(*p)
+        shim = file("Chocolatey", "bin", "ffmpeg.exe")
+        self.assertEqual(ff.behind(shim), shim)
+        real = file("Chocolatey", "lib", "ffmpeg-full", "tools", "ffmpeg", "bin", "ffmpeg.exe")
+        self.assertEqual(ff.behind(shim), real)
+        file("Chocolatey", "lib", "ffmpeg", "tools", "ffmpeg.exe")
+        self.assertEqual(ff.behind(shim), shim)                 # zwei Pakete: welches gilt, ist unklar
+        scoop, there = file("scoop", "shims", "ffmpeg.exe"), file("scoop", "apps", "ffmpeg", "bin", "ffmpeg.exe")
+        file("scoop", "shims", "ffmpeg.shim", text=f'path = "{there}"\n')
+        self.assertEqual(ff.behind(scoop), there)
+        plain = file("ffmpeg", "bin", "ffmpeg.exe")
+        self.assertEqual(ff.behind(plain), plain)
+
     def test_mit_allem_was_daraus_entstanden_ist(self):
         """Wie das Zwischenprogramm von Chocolatey: Python startet Python, das eine Datei offen hält."""
         import subprocess

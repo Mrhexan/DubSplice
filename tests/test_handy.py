@@ -49,6 +49,9 @@ class Handy(Fall):
             self.assertEqual(self.ask(p)[0], 403, p)
         for p in ("add", "quit", "key", "setup", "open", "history_open", "history_drop", "update_load", "report_send", "clean_drop", "phone", "server"):
             self.assertEqual(self.ask(p, data={})[0], 403, p)
+        # Auch eine Ablehnung liest die Anfrage zu Ende: Windows brach die Verbindung sonst manchmal ab, und niemand sah die Begründung
+        for n in (1000, 200000):
+            self.assertEqual(self.ask("add", data=dict(x="y" * n))[0], 403)
         self.assertLessEqual({k for k in WA.ON_PHONE}, {k for _, k in WA.ROUTES})
         self.assertEqual(self.ask("state", key=self.srv.key)[0], 403)            # der Schlüssel des Rechners gilt dort nicht
         self.assertEqual(self.ask("state", Host="boese.test")[0], 403)

@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (436) | 423 | 10 | 3 | – |
+| Teil M, als Nächstes (437) | 424 | 10 | 3 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -836,6 +836,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Ansicht „Einfach“ oder „Profi“, beim ersten Start gewählt und jederzeit umschaltbar | Implementiert | web/app.js setView, needPro; web/index.html; Test: tests/test_einstieg.py | Rückmeldung eines Testers vom 28.12.2026: Gefahr der Überladung. Wer DubSplice schon kennt, behält „Profi“ | – |
 | Originaltext zu übersetzten Forced-Untertiteln als eigene SRT neben dem Film | Implementiert | output.py write_said; gapsubs.py, pipeline.py; Test: tests/test_langfassung.py | Wunsch eines Testers vom 28.12.2026, um selbst zu übersetzen | – |
 | Scrollbalken im freien Editor | Implementiert | web/app.js timeline | Rückmeldung aus dem Forum vom 28.12.2026. Das helle Feld auf der Filmleiste | – |
+| Windows: echtes ffmpeg statt des Zwischenprogramms von Chocolatey und Scoop starten | Implementiert | ff.py behind; Test: tests/test_begutachten.py | Nach einem Abbruch lief das echte ffmpeg manchmal weiter, und der Zwischenordner blieb liegen. Am 28.12.2026 auf Windows gemessen | – |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

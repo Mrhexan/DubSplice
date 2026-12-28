@@ -1396,7 +1396,7 @@ class Queue:
         return dict(best=best, episodes=[f"{e.code()} {e.title or e.title_orig}" for e in eps])
 
     def name_pick(self, q):
-        """Beide Schreibweisen für den gewählten Titel"""
+        """Beide Schreibweisen für den gewählten Titel."""
         c, p = self._title(q)
         try:
             ep = c.episodes[int(q["ep"])] if str(q.get("ep", "")) != "" else None
@@ -3510,6 +3510,19 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    _left = 0                       # so viele Bytes der Anfrage sind noch ungelesen
+
+    def _drain(self):
+        """Den Rest der Anfrage lesen, bevor die Verbindung zugeht. Windows bricht sie sonst ab, und statt der Ablehnung kommt beim Anfragenden ein Verbindungsfehler an"""
+        n, self._left = self._left, 0
+        if not 0 < n <= 1 << 18:
+            return
+        try:
+            self.connection.settimeout(2)
+            self.rfile.read(n)
+        except OSError:
+            pass
+
     def _send(self, code, body, ctype="application/json"):
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=False, default=float).encode("utf-8")
@@ -3523,6 +3536,7 @@ class Handler(BaseHTTPRequestHandler):
                          "img-src 'self' blob:; media-src blob:; connect-src 'self'; form-action 'none'; "
                          "base-uri 'none'; frame-ancestors 'none'")
         if code >= 400:
+            self._drain()
             self.close_connection = True
             self.send_header("Connection", "close")
         self.end_headers()
@@ -3543,6 +3557,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _handle(self, method):
         srv = self.server
+        length = self.headers.get("Content-Length") or ""
+        self._left = int(length) if method == "POST" and length.isdigit() else 0
         u = urlsplit(self.path)
         host = self.headers.get("Host", "").lower()
         if host not in [f"{x}:{srv.server_port}" for x in srv.names] and re.sub(r":\d+$", "", host) not in srv.known_as:
@@ -3568,6 +3584,7 @@ class Handler(BaseHTTPRequestHandler):
                 n = int(self.headers.get("Content-Length") or 0)
                 if not 0 <= n <= 1 << 18:
                     return self._send(413, dict(error="Anfrage zu groß."))
+                self._left = 0
                 q = json.loads(self.rfile.read(n) or b"{}")
                 if not isinstance(q, dict):
                     raise ValueError

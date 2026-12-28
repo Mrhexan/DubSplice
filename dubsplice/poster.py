@@ -7,6 +7,7 @@ import json
 import os
 import re
 import subprocess
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -110,14 +111,20 @@ def _fill(url, **have):
     return re.sub(r"\{(\w+)\}", lambda m: urllib.parse.quote_plus(str(have[m[1]])), url) if all(have.get(n) for n in need) else None
 
 
+OFDB_LOCK = threading.Lock()
+
+
 def ofdb_number(imdb):
     """Nummer des Films bei OFDb, aus Wikidata, einmal gefragt und gemerkt. Die Suche bei OFDb selbst ist laut deren robots.txt nichts für Programme"""
     path = os.path.join(B.data_dir(), "ofdb.json")
-    try:
-        with open(path, encoding="utf-8") as f:
-            have = json.load(f)
-    except (OSError, ValueError):
-        have = {}
+
+    def known():
+        try:
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return {}
+    have = known()
     if imdb in have:
         return have[imdb]
     api = lambda **p: N._get_json("https://www.wikidata.org/w/api.php?" + urllib.parse.urlencode(dict(p, format="json", formatversion=2)))
@@ -128,12 +135,17 @@ def ofdb_number(imdb):
     except (OSError, ValueError, KeyError, IndexError, TypeError, RuntimeError) as e:
         ff.dbg(f"[OFDb] {type(e).__name__}")
         return None
-    have[imdb] = n if n and n.isdigit() else None
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".neu", "w", encoding="utf-8") as f:
-        json.dump(have, f)
-    os.replace(path + ".neu", path)
-    return have[imdb]
+    n = n if n and n.isdigit() else None
+    with OFDB_LOCK:                             # die Seite fragt oft nach mehreren Filmen zugleich
+        have = dict(known(), **{imdb: n})
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path + ".neu", "w", encoding="utf-8") as f:
+                json.dump(have, f)
+            os.replace(path + ".neu", path)
+        except OSError as e:                    # merken ist Zugabe, der Link kommt trotzdem
+            ff.dbg(f"[OFDb] nicht gemerkt: {type(e).__name__}")
+    return n
 
 
 def pages(entry, key="", online=False, ask=False, own=()):
