@@ -5203,5 +5203,18 @@
 "Hier läuft die anzupassende Fassung nicht. Es gibt nichts zu verschieben.": "The version being adapted is not playing here. There is nothing to move.",
 "Diesen Schnitt gibt es nicht mehr.": "This cut no longer exists.",
 "{} bis {}: Ton um {} s später": "{0} to {1}: sound {2} s later",
-"{} bis {}: Ton um {} s früher": "{0} to {1}: sound {2} s earlier"
+"{} bis {}: Ton um {} s früher": "{0} to {1}: sound {2} s earlier",
+"Einfach": "Simple",
+"Profi": "Advanced",
+"Angepasst wird mit deinen gemerkten Einstellungen. Ändern kannst du sie in der Ansicht „Profi“, oben rechts.": "Your saved settings are used. You can change them in the “Advanced” view, top right.",
+"Wie viel willst du sehen?": "How much do you want to see?",
+"Film wählen, Ergebnis ansehen, nacharbeiten, exportieren.": "Choose a film, look at the result, rework, export.",
+"Dazu alle Werkzeuge, Prüfungen, die Sammlung und jede Einstellung.": "Plus all tools, checks, the collection and every setting.",
+"Ansicht wählen": "Choose view",
+"Nur das Nötige: Film wählen, Ergebnis, Nacharbeit, Export": "Only what you need: choose a film, result, rework, export",
+"Alle Werkzeuge und Einstellungen": "All tools and settings",
+"Dafür ist jetzt die Ansicht „Profi“ an. Zurück geht es oben rechts mit „Einfach“.": "The “Advanced” view is now on for this. Go back at the top right with “Simple”.",
+"Im Editor nacharbeiten": "Rework in the editor",
+"Ohne neue Analyse. Dein Film bleibt liegen, das Ergebnis kommt daneben.": "Without a new analysis. Your film stays, the result is placed next to it.",
+"{} In Nuendo und Cubase kommt das Bild nicht von selbst mit: Hole es dort über „Datei“, „Importieren“, „Videodatei“ dazu.": "{0} Nuendo and Cubase do not bring in the picture by themselves: add it there via “File”, “Import”, “Video File”."
 }

@@ -697,3 +697,10 @@ section.own { margin-top: 0; } .panel > .ways { margin-bottom: 0; }
 /* Die Zeitleiste bleibt stehen, egal ob Bilder, Film oder nichts zu sehen ist: Wer gerade zieht, dem darf sie nicht weglaufen */
 .studio .stage { min-height: 27.6rem; } .studio .screen { height: 19rem; min-height: 0; overflow: hidden; } .studio .screen .flow, .studio .screen .pairplay { max-height: 15.5rem; } .studio .screen .shots img { max-height: 15.5rem; object-fit: contain; } .studio .screen button { color: #d5d8da; }
 @media (max-width: 60rem) { .studio .stage { min-height: 0; } }
+/* Zwei Ansichten: Was nur Geübte brauchen, verschwindet in „Einfach“ */
+[data-look="simple"] .pro { display: none !important; } [data-look="pro"] .plain { display: none !important; }
+#ui-view button { padding: .3rem .7rem; min-height: 0; font-size: .875rem; } .wz-view { border: 0; padding: 0; margin: 0; }
+#live-text { white-space: nowrap; } 
+/* Läuft etwas, wird es oben in „Profi“ eng: Hilfe und Einstellungen zeigen dann nur ihr Zeichen, der Name steht beim Überfahren da */
+@media (min-width: 60.01rem) and (max-width: 100rem) { [data-look="pro"] #live-name { display: none; } [data-look="pro"] #live progress { width: 4rem; } [data-look="pro"] .top:has(#live:not([hidden])) .aside button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+[data-phone] #ui-view { display: none; }

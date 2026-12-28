@@ -230,7 +230,24 @@ class BildUntertitel(Fall):
                     text = f.read()
                 self.assertEqual((r["n"], r["empty"]), (3, 0))
                 for _, _, t in self.CUES:
+                    if OC.engine() == "windows":                             # diese enge Schrift liest Windows nicht auf den Buchstaben genau, Wörter darf es aber nicht zerteilen
+                        import difflib
+                        got = max((b.split("\n", 2)[2] for b in text.strip().split("\n\n")), key=lambda b: difflib.SequenceMatcher(None, b, t).ratio())
+                        self.assertGreater(difflib.SequenceMatcher(None, got, t).ratio(), 0.9, path)
+                        self.assertEqual(len(got.split()), len(t.split()), got)
+                        continue
                     self.assertIn(t, text, path)
+
+    def test_wortteile(self):
+        """Windows trennte „tonight“ in „tonig ht“. Zusammen kommt nur, was in der kleinen Lesung wirklich ein Wort ist"""
+        from dubsplice import ocr as OC
+        self.assertEqual(OC._whole("Not even you r mother.\nThen we leave ton ig ht.", "Not even your mother.\nThen we leave tonight"), "Not even your mother.\nThen we leave tonight.")
+        self.assertEqual(OC._whole("Is it in side or out?", "inside, in side"), "Is it in side or out?")          # beide Wörter gibt es auch einzeln
+        self.assertEqual(OC._whole("No. Body here", "nobody here"), "No. Body here")
+        self.assertEqual(OC._half(np.full((5, 7), 9, np.uint8)).shape, (2, 3))
+        x = np.full((100, 50), 255, np.uint8)
+        x[10:40, 5:9] = x[60:88, 5:9] = x[92:94, 5] = 0
+        self.assertEqual((OC._tall(x), OC._tall(x * 0 + 255)), (29, 0))
 
     def test_ordnen(self):
         from dubsplice import ocr as OC

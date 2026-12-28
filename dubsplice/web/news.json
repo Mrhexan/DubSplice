@@ -1,5 +1,23 @@
 [
  {
+  "time": 1798469295,
+  "de": [
+   "Zwei Ansichten, oben rechts umschaltbar: „Einfach“ zeigt nur Film wählen, Ergebnis, Nacharbeit und Export. „Profi“ zeigt alles.",
+   "Beim fertigen Film führt „Im Editor nacharbeiten“ in der Ansicht „Einfach“ direkt in den Editor.",
+   "Texterkennung unter Windows trennt Wörter nicht mehr mitten drin."
+  ],
+  "en": [
+   "Two views, switched at the top right: “Simple” shows only choosing a film, result, rework and export. “Advanced” shows everything.",
+   "For a finished film, “Rework in the editor” in the “Simple” view leads straight into the editor.",
+   "Text recognition on Windows no longer splits words in the middle."
+  ],
+  "in": [
+   "look",
+   "cut",
+   "program"
+  ]
+ },
+ {
   "time": 1798468291,
   "de": [
    "Viel weniger Schnitte, wenn das Tempo einer Fassung ganz leicht falsch ist und Rücksprünge das verdecken. An einem nachgebauten Film wurden aus 92 Stücken 37, und der Ton liegt genauer.",

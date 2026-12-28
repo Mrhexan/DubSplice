@@ -72,6 +72,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Beide Bilder laufen nebeneinander mit dem neuen Ton, in Stereo und voller Güte
 - Fragt nur nach, wo es sich lohnt. Kurze und unsichere Stellen zeigt es auf Wunsch
 - **Schritt für Schritt** durch die unsicheren Stellen, auf Wunsch nur einen Teil davon ändern
+- **Einfach oder Profi:** „Einfach“ zeigt nur Film wählen, Ergebnis, Nacharbeit und Export, „Profi“ alles. Umschalten geht jederzeit oben rechts
 - **Freier Editor:** Bild, gewähltes Stück und Zeitleiste auf einem Schirm, Schnitte ziehen, Ton verschieben, Lautstärke als Kurve zeichnen, alles mit Tasten, die du selbst festlegen kannst
 - **Mit der Maus:** Stück anklicken und seine Wellenform ziehen verschiebt den Ton, Kanten ziehen verlegt den Schnitt. Jede Änderung ist sofort zu sehen und zu hören. Der ganze Film liegt als Leiste darunter
 - **Nichts geht verloren:** Jede Änderung liegt sofort auf der Platte und ist nach einem Absturz wieder da

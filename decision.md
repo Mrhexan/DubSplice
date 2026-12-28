@@ -697,6 +697,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Geschätzt wird aus den einzelnen deutlichen Messungen am Ton. Neu gerechnet wird höchstens einmal.
 - **Offen:** Der Film des Testers lag nicht vor, geprüft ist an einem Nachbau mit derselben Störung.
 
+### 115. Zwei Ansichten statt weniger Funktionen
+28.12.2026
+- **Lage:** Tester fanden das Programm überladen. Andere nutzen gerade die Werkzeuge.
+- **Entscheidung:** „Einfach“ blendet aus, was für den Weg von zwei Fassungen zum fertigen Film nicht nötig ist. Entfernt wird nichts. Führt die Hilfe zu etwas Ausgeblendetem, schaltet die Seite auf „Profi“ um und sagt es.
+- **Nebenwirkung:** Einstellungen aus „Profi“ gelten auch in „Einfach“. Darauf weist die Seite hin.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

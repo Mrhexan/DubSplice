@@ -279,6 +279,18 @@ class Namen(unittest.TestCase):
             ids = re.findall(r'\bid="([^"]+)"', f.read())
         self.assertEqual([k for k, n in collections.Counter(ids).items() if n > 1], [])
 
+    def test_ansicht_einfach(self):
+        """In „Einfach“ bleibt der Weg von zwei Fassungen zum fertigen Film. Was dort fehlt, holt ein Sprung aus der Hilfe von selbst zurück"""
+        import re
+        web = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dubsplice", "web")
+        page, code = (open(os.path.join(web, f), encoding="utf-8").read() for f in ("index.html", "app.js"))
+        self.assertEqual(re.findall(r'id="mode-(\w+)" class="pro"', page), ["compare", "tools", "collection"])
+        for x in ("lane-en", "lane-de", "go", "pair", "past", "attention", "set-general", "ask-help"):
+            tag = re.search(rf'<[^>]*id="{x}"[^>]*>', page).group(0)
+            self.assertNotRegex(tag, r'class="[^"]*\bpro\b', x)
+        self.assertRegex(code, r"function openMode\(m\) \{\n  needPro\(")
+        self.assertIn("const reveal = e => { needPro(e);", code)
+
     def test_keine_python_funktion_doppelt(self):
         """Zwei Funktionen mit demselben Namen in einer Klasse: Die zweite verdrängt die erste, und Python sagt nichts"""
         import ast

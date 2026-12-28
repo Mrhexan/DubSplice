@@ -183,8 +183,36 @@ def _windows(images, lang):
         return _rows(rows)
 
     async def all_():
-        return [await one(x) for x in images]
+        return [_whole(await one(x), await one(_half(x))) if min(x.shape) >= 40 else await one(x) for x in images]
     return asyncio.run(all_())
+
+
+def _tall(x):
+    """Höhe einer Textzeile in Bildpunkten"""
+    ink = np.concatenate([[False], (x < 128).any(1), [False]]).astype(int)
+    a, b = np.flatnonzero(np.diff(ink) > 0), np.flatnonzero(np.diff(ink) < 0)
+    return int(np.median((b - a)[b - a > 3])) if (b - a > 3).any() else 0
+
+
+def _half(x):
+    """Bild halb so groß"""
+    h, w = x.shape[0] // 2 * 2, x.shape[1] // 2 * 2
+    return x[:h, :w].reshape(h // 2, 2, w // 2, 2).mean((1, 3)).astype(np.uint8)
+
+
+def _whole(text, small):
+    """Bei engen Schriften trennt Windows große Bilder mitten im Wort („tonig ht“), kleine liest es am Stück: Was dort ein Wort ist, gehört zusammen"""
+    bare = lambda w: re.sub(r"\W", "", w).lower()
+    known, out = {bare(w) for w in small.split()}, []
+    for line in text.split("\n"):
+        words, i = line.split(), 0
+        while i < len(words):
+            n = next((n for n in (4, 3, 2) if i + n <= len(words) and all(re.search(r"\w$", w) for w in words[i:i + n - 1]) and bare("".join(words[i:i + n])) in known
+                      and not all(bare(w) in known for w in words[i:i + n])), 1)
+            words[i:i + n] = ["".join(words[i:i + n])]
+            i += 1
+        out.append(" ".join(words))
+    return "\n".join(out)
 
 
 def _rows(lines):
@@ -220,8 +248,8 @@ def read(images, lang, say=lambda f: None, how=None, sure=None):
         for i, x in enumerate(images):
             im = Image.fromarray(x)
             k = 3 if x.shape[0] < 200 else 2
-            if how == "windows":                    # größere Bilder lehnt Windows ab
-                k = max(1, min(k, 2500 // max(x.shape[:2])))
+            if how == "windows":                    # Vergrößert trennt es mitten im Wort, nur sehr kleine Schrift liest es so besser. Bilder über 2500 Punkte lehnt es ab
+                k = max(1, min(2 if _tall(x) < 20 else 1, 2500 // max(x.shape[:2])))
             im.resize((im.width * k, im.height * k), Image.LANCZOS).save(os.path.join(td, f"{i:05d}.png"))
             names.append(f"{i:05d}.png")
 

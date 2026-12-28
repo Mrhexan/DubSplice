@@ -21,7 +21,8 @@ class Pakete(unittest.TestCase):
         b = v["builds"]
         self.assertEqual((s["version"], s["architecture"]["64bit"]["url"], s["architecture"]["64bit"]["hash"], s["architecture"]["arm64"]["url"], s["architecture"]["arm64"]["hash"]),
                          (v["version"], b["windows-amd64"]["url"], b["windows-amd64"]["sha256"], b["windows-arm64"]["url"], b["windows-arm64"]["sha256"]))
-        self.assertEqual([re.search(rf'^  {k} "([^"]+)"', c, re.M)[1] for k in ("version", "sha256", "url")], [v["version"], b["mac-arm64"]["sha256"], b["mac-arm64"]["url"]])
+        mac = re.search(r"/v([\d.]+)-", b["mac-arm64"]["url"])[1]                      # die Mac-Fassung kann später kommen als die für Windows
+        self.assertEqual([re.search(rf'^  {k} "([^"]+)"', c, re.M)[1] for k in ("version", "sha256", "url")], [mac, b["mac-arm64"]["sha256"], b["mac-arm64"]["url"]])
 
 
 class Module(unittest.TestCase):

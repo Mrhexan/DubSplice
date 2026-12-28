@@ -12,11 +12,11 @@
 <header class="top">
   <img src="/icon.svg" alt="" width="30" height="30">
   <h1>DubSplice</h1>
-  <nav class="main" aria-label="Ansicht"><button type="button" id="mode-adapt" aria-current="page">Neuer Film</button><button type="button" id="mode-jobs">Aufträge<span id="jobs-state"></span></button><button type="button" id="mode-compare">Prüfen</button><button type="button" id="mode-tools">Werkzeuge</button><button type="button" id="mode-collection">Sammlung</button></nav>
+  <nav class="main" aria-label="Ansicht"><button type="button" id="mode-adapt" aria-current="page">Neuer Film</button><button type="button" id="mode-jobs">Aufträge<span id="jobs-state"></span></button><button type="button" id="mode-compare" class="pro">Prüfen</button><button type="button" id="mode-tools" class="pro">Werkzeuge</button><button type="button" id="mode-collection" class="pro">Sammlung</button></nav>
   <button type="button" id="live" hidden><span id="live-name"></span><progress id="live-bar" max="1" value="0" aria-label="Fortschritt"></progress><span id="live-text" class="num"></span></button>
   <nav class="aside" aria-label="Hilfe"><button type="button" id="ask-help" title="Wie mache ich …? (Taste ?)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.600 2.200c-.8.400-1.100.9-1.100 1.800M12 16.500v.01"/></svg><span>Hilfe</span></button></nav>
-  <nav class="aside" aria-label="Einstellungen"><button type="button" id="mode-program"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg><span>Einstellungen</span></button></nav>
-  <div class="look"><button type="button" id="ui-theme" aria-label="Zwischen Hell und Dunkel wechseln" title="Zwischen Hell und Dunkel wechseln"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path class="half" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg></button>
+  <nav class="aside" aria-label="Einstellungen"><button type="button" id="mode-program" title="Einstellungen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg><span>Einstellungen</span></button></nav>
+  <div class="look"><div class="seg" id="ui-view" role="group" aria-label="Ansicht wählen"><button type="button" id="view-simple" title="Nur das Nötige: Film wählen, Ergebnis, Nacharbeit, Export">Einfach</button><button type="button" id="view-pro" title="Alle Werkzeuge und Einstellungen">Profi</button></div><button type="button" id="ui-theme" aria-label="Zwischen Hell und Dunkel wechseln" title="Zwischen Hell und Dunkel wechseln"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path class="half" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg></button>
     <div class="langs" role="group" aria-label="Sprache"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5.2 5 11.8 0 17M12 3.5c-5 5.2-5 11.8 0 17"/></svg><button type="button" id="ui-de" lang="de" aria-label="Deutsch" data-own>DE</button><button type="button" id="ui-en" lang="en" aria-label="English" data-own>EN</button></div></div>
 </header>
 <main>
@@ -41,20 +41,20 @@
         <div id="facts" class="insight" hidden>
           <section class="icard" id="film-card" aria-labelledby="film-h" hidden><h3 id="film-h">Film</h3><div id="film-known"></div><ul id="film-notes" class="notes" aria-live="polite"></ul></section>
           <section class="icard" aria-labelledby="glance-h"><h3 id="glance-h">Auf einen Blick</h3><table id="glance"></table><p id="compare"></p><ul id="tech-notes" class="notes"></ul><ul id="tech-swap"></ul>
-            <details id="tech" hidden><summary>Alle technischen Daten</summary><table class="vs" id="tech-table"></table></details></section>
+            <details id="tech" class="pro" hidden><summary>Alle technischen Daten</summary><table class="vs" id="tech-table"></table></details></section>
           <section class="icard wide" aria-labelledby="checks-h"><h3 id="checks-h">Prüfen vor dem Start</h3><p class="soft">Alles freiwillig. Du kannst auch gleich „Tonspur anpassen“ drücken.</p>
             <ul class="checks">
             <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4L19 6.500"/></svg><div><strong>Ist das derselbe Film?</strong><small>Vergleicht beide und sagt voraus, wie viel im Original bleiben wird. Etwa 20 Sekunden.</small></div><button type="button" id="pair">Prüfen</button><div class="out"><progress id="pair-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="pair-text" role="status"></p></div></li>
-            <li id="picture-row"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h7v13H4zM13 5.500h7v13h-7z"/></svg><div><strong>Welches Bild ist besser?</strong><small>Dieselben Bilder nebeneinander. Mit einem Klick nimmst du das andere.</small></div><button type="button" id="which-picture">Vergleichen</button><div class="out"><progress id="picpair-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="picpair-text" role="status"></p></div><div id="picture-pair" class="picpair" hidden></div></li>
-            <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0"/></svg><div><strong>Schwankt das Tempo?</strong><small>Für Bänder, die mal zu schnell und mal zu langsam laufen.</small></div><button type="button" id="straighten">Messen</button><div class="out"><progress id="tempo-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="tempo-text" role="status"></p></div><div id="tempo-curve"></div></li>
+            <li id="picture-row" class="pro"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h7v13H4zM13 5.500h7v13h-7z"/></svg><div><strong>Welches Bild ist besser?</strong><small>Dieselben Bilder nebeneinander. Mit einem Klick nimmst du das andere.</small></div><button type="button" id="which-picture">Vergleichen</button><div class="out"><progress id="picpair-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="picpair-text" role="status"></p></div><div id="picture-pair" class="picpair" hidden></div></li>
+            <li class="pro"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0"/></svg><div><strong>Schwankt das Tempo?</strong><small>Für Bänder, die mal zu schnell und mal zu langsam laufen.</small></div><button type="button" id="straighten">Messen</button><div class="out"><progress id="tempo-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="tempo-text" role="status"></p></div><div id="tempo-curve"></div></li>
             <li id="simple-tv"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.500h16v11H4zM8.500 4L12 7.500 15.500 4"/></svg><div><strong>Ist das eine Aufnahme vom Fernseher?</strong><small>Am Dateinamen ist es nicht zu erkennen. Dann sucht DubSplice auch Empfangsfehler.</small></div><span class="seg"><button type="button" id="simple-tv-yes" aria-pressed="false">Ja</button><button type="button" id="simple-tv-no" aria-pressed="true">Nein</button></span></li>
-            <li id="times-row"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 8v4l3 2"/></svg><div><strong>Hat jemand diese zwei Fassungen schon zugeordnet?</strong><small>Mit seiner Datei entfällt die Analyse.</small></div><button type="button" id="times-load">Zuordnung laden</button><div class="out"><progress id="times-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="times-text" role="status"></p></div></li>
-            </ul></section>
+            <li id="times-row" class="pro"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 8v4l3 2"/></svg><div><strong>Hat jemand diese zwei Fassungen schon zugeordnet?</strong><small>Mit seiner Datei entfällt die Analyse.</small></div><button type="button" id="times-load">Zuordnung laden</button><div class="out"><progress id="times-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="times-text" role="status"></p></div></li>
+            </ul><p class="soft plain" id="plain-note" hidden>Angepasst wird mit deinen gemerkten Einstellungen. Ändern kannst du sie in der Ansicht „Profi“, oben rechts.</p></section>
         </div>
       </div>
     </section>
 
-    <section class="setup" id="setup" aria-label="Einstellungen" hidden>
+    <section class="setup pro" id="setup" aria-label="Einstellungen" hidden>
       <div class="side">
       <div class="list" role="tablist" aria-orientation="vertical" aria-label="Einstellungen">
         <button type="button" role="tab" id="tab-check" aria-controls="p-check" aria-selected="true"><strong>Abgleich</strong><span id="sum-check"></span></button>
@@ -230,14 +230,14 @@
       <ul id="jobs"></ul>
     </div>
     <div class="stack">
-      <div class="row"><h2>Fertig</h2><span id="past-sum" class="soft"></span><div class="seg" id="past-view" role="group" aria-label="Ansicht" hidden><button type="button" id="past-list">Liste</button><button type="button" id="past-wall">Plakate</button></div><button type="button" class="quiet" id="past-adopt" title="Nimmt fertige Filme auf, neben denen noch ihre Projektdatei liegt">Ordner aufnehmen</button><button type="button" class="quiet" data-phone>Am Handy weitermachen</button><span id="past-adopted" class="soft" role="status"></span></div>
+      <div class="row"><h2>Fertig</h2><span id="past-sum" class="soft"></span><div class="seg" id="past-view" role="group" aria-label="Ansicht" hidden><button type="button" id="past-list">Liste</button><button type="button" id="past-wall">Plakate</button></div><button type="button" class="quiet pro" id="past-adopt" title="Nimmt fertige Filme auf, neben denen noch ihre Projektdatei liegt">Ordner aufnehmen</button><button type="button" class="quiet" data-phone>Am Handy weitermachen</button><span id="past-adopted" class="soft" role="status"></span></div>
       <p id="past-empty" class="soft">Noch kein fertiger Film. Wähle unter „Neuer Film“ zwei Fassungen und starte.</p>
       <div class="row" id="past-tools" hidden><label class="row">Suchen <input type="search" id="past-q" placeholder="Titel, Quelle oder Notiz"></label>
         <label class="row">Ordnen <select id="past-by"><option value="time">Neueste zuerst</option><option value="todo">Offene zuerst</option><option value="low">Schwächste Note zuerst</option><option value="high">Beste Note zuerst</option><option value="name">Nach Titel</option><option value="genre">Nach Genre</option><option value="decade">Nach Jahrzehnt</option></select></label>
-        <button type="button" class="quiet" id="past-look" hidden title="Schlägt die übrigen Filme bei TMDB nach">Fehlende Angaben holen</button><button type="button" class="quiet" id="past-find" hidden>Filme und Quellen wiederfinden</button><button type="button" class="quiet" id="past-page" title="Note, offene Punkte und Anteil Originalton aller Filme auf einer Seite">Übersicht als Bericht</button><progress id="past-bar" class="short" max="1" value="0" hidden aria-label="Fortschritt"></progress><span id="past-text" class="soft" role="status"></span></div>
+        <button type="button" class="quiet" id="past-look" hidden title="Schlägt die übrigen Filme bei TMDB nach">Fehlende Angaben holen</button><button type="button" class="quiet pro" id="past-find" hidden>Filme und Quellen wiederfinden</button><button type="button" class="quiet pro" id="past-page" title="Note, offene Punkte und Anteil Originalton aller Filme auf einer Seite">Übersicht als Bericht</button><progress id="past-bar" class="short" max="1" value="0" hidden aria-label="Fortschritt"></progress><span id="past-text" class="soft" role="status"></span></div>
       <ul id="past"></ul>
     </div>
-    <details id="logbox"><summary>Protokoll</summary><pre id="log" role="log" aria-label="Protokoll" aria-live="off" tabindex="0"></pre></details>
+    <details id="logbox" class="pro"><summary>Protokoll</summary><pre id="log" role="log" aria-label="Protokoll" aria-live="off" tabindex="0"></pre></details>
   </section>
 
   <section class="collection">
@@ -328,7 +328,7 @@
           <div><ul id="links-own"></ul><button type="button" id="links-add">Link hinzufügen</button><p id="links-text" class="soft" role="status"></p></div></div>
       </div>
     </section>
-    <section class="topic" id="set-calc" aria-labelledby="pg-calc"><header><h2 id="pg-calc">Rechnen</h2><p class="soft">Wann und wie stark der Rechner arbeitet</p></header>
+    <section class="topic pro" id="set-calc" aria-labelledby="pg-calc"><header><h2 id="pg-calc">Rechnen</h2><p class="soft">Wann und wie stark der Rechner arbeitet</p></header>
       <div>
         <div class="set" id="gentlebox"><div><h3>Andere Programme vorlassen</h3><p class="soft">Nur die halben Kerne und niedrige Priorität. Dauert länger, der Rechner bleibt flüssig.</p></div>
           <div><label class="switch only"><input type="checkbox" id="gentle" aria-label="Andere Programme vorlassen"></label></div></div>
@@ -346,7 +346,7 @@
           <div><div class="row"><span id="cache-size"></span><button type="button" id="cache-clear">Messungen löschen</button></div></div></div>
       </div>
     </section>
-    <section class="topic" id="set-tell" aria-labelledby="pg-tell"><header><h2 id="pg-tell">Meldungen</h2><p class="soft">Was du erfährst, und wo</p></header>
+    <section class="topic pro" id="set-tell" aria-labelledby="pg-tell"><header><h2 id="pg-tell">Meldungen</h2><p class="soft">Was du erfährst, und wo</p></header>
       <div>
         <div class="set" id="notifybox"><div><h3>Im Browser</h3><p class="soft">Meldet, wenn ein Film fertig ist, ein Fehler auftritt oder eine Entscheidung wartet.</p></div>
           <div><label class="switch only"><input type="checkbox" id="notify" aria-label="Im Browser"></label><p id="notify-text" class="soft" role="status"></p></div></div>
@@ -357,7 +357,7 @@
             <label class="switch"><input type="checkbox" id="tell-progress"> Zwischenstand bei langen Aufträgen</label><div class="row hours"><label><input type="checkbox" id="tell-quiet"> Ruhe zwischen</label> <input type="number" id="tell-from" min="0" max="23" value="22" aria-label="Ruhe von (Stunde)"> und <input type="number" id="tell-to" min="0" max="23" value="7" aria-label="Ruhe bis (Stunde)"> Uhr</div><p id="tell-text" class="error" role="alert"></p></div></div>
       </div>
     </section>
-    <section class="topic" id="set-check" aria-labelledby="pg-check"><header><h2 id="pg-check">Qualität</h2><p class="soft">Fertige und neue Filme überwachen</p></header>
+    <section class="topic pro" id="set-check" aria-labelledby="pg-check"><header><h2 id="pg-check">Qualität</h2><p class="soft">Fertige und neue Filme überwachen</p></header>
       <div>
         <div class="set"><div><h3>Neue Filme der Sammlung anhören</h3><p class="soft">Alle sechs Stunden in den Ordnern der Sammlung nachsehen, wenn sonst nichts läuft. Fällt bei einem neuen Film auch die beste Tonspur auf, steht er danach unter „Sammlung“. An den Filmen ändert sich nichts.</p></div>
           <div><label class="switch only"><input type="checkbox" id="newcomers" aria-label="Neue Filme der Sammlung anhören"></label></div></div>
@@ -371,7 +371,7 @@
           <div><div class="row"><label class="row">Grün ab <input type="number" id="mark-good" min="2" max="99"></label><label class="row">Rot unter <input type="number" id="mark-weak" min="1" max="98"></label></div></div></div>
       </div>
     </section>
-    <section class="topic" id="set-links" aria-labelledby="pg-links"><header><h2 id="pg-links">Verbindungen</h2><p class="soft">Medienserver, Übersetzung und eigene Automatisierung</p></header>
+    <section class="topic pro" id="set-links" aria-labelledby="pg-links"><header><h2 id="pg-links">Verbindungen</h2><p class="soft">Medienserver, Übersetzung und eigene Automatisierung</p></header>
       <div>
         <div class="set" id="serverbox"><div><h3>Medienserver</h3><p class="soft">Nach jedem fertigen Film liest der Server seine Mediathek neu ein, der Film erscheint dort von selbst. Der Schlüssel bleibt auf diesem Rechner.</p></div>
           <div><label class="field">Server <select id="sv-kind"><option value="jellyfin">Jellyfin</option><option value="emby">Emby</option><option value="plex">Plex</option></select></label><label class="field">Adresse<input type="text" id="sv-url" spellcheck="false" placeholder="http://192.168.1.10:8096"></label><label class="field">Schlüssel (API-Key)<input type="password" id="sv-token" autocomplete="off"></label><div class="row"><button type="button" id="sv-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="sv-drop" hidden>Eintrag löschen</button></div><span id="sv-text" role="status"></span></div></div>
@@ -563,6 +563,9 @@
     <section data-title="Willkommen bei DubSplice">
       <p>DubSplice legt die Tonspur einer Fassung passend auf das Bild einer anderen. Fünf kurze Schritte, alles lässt sich später ändern.</p>
       <div class="field"><span>Sprache der Oberfläche</span><span class="seg" role="group" aria-label="Sprache"><button type="button" id="wz-de" lang="de" data-own>Deutsch</button><button type="button" id="wz-en" lang="en" data-own>English</button></span></div>
+      <fieldset class="field wz-view"><legend>Wie viel willst du sehen?</legend>
+        <label class="tick"><input type="radio" name="wz-view" value="simple" checked><span>Einfach<small>Film wählen, Ergebnis ansehen, nacharbeiten, exportieren.</small></span></label>
+        <label class="tick"><input type="radio" name="wz-view" value="pro"><span>Profi<small>Dazu alle Werkzeuge, Prüfungen, die Sammlung und jede Einstellung.</small></span></label></fieldset>
       <label class="field">Hell oder dunkel<select id="wz-theme"><option value="">Wie das System</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></label>
     </section>
     <section data-title="Ist alles da?" hidden><ul id="wz-parts"></ul>

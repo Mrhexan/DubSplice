@@ -174,7 +174,7 @@ function drawLanes() {
   $("more").replaceChildren(...more.map((m, i) => h("li", {}, `${i + 3}. Fassung: ${m.name} `, h("button", { type: "button", className: "quiet", onclick: () => { more.splice(i, 1); drawLanes(); } }, "Entfernen"))));
   $("lane-de2").hidden = !both;
   drawRefSubs();
-  $("facts").hidden = $("setup").hidden = $("go").hidden = !both;
+  $("facts").hidden = $("setup").hidden = $("go").hidden = $("plain-note").hidden = !both;
   drawView();
   drawRuler(longest);
   drawProject();
@@ -1505,7 +1505,7 @@ function timeline(p, studio) {
         h("div", { className: "transport" }, go, btn("Vorige Stelle", () => step(-1)), btn("Nächste Stelle", () => step(1)), go ? again : null, see, hear), go ? h("div", { className: "transport" }, h("span", {}, "Zu hören"), h("div", { className: "seg", role: "group", "aria-label": "Zu hören" }, ...ears), h("label", { className: "row" }, auto, "Änderungen gleich anspielen")) : null),
         h("section", { className: "inspect" }, h("div", { className: "transport" }, h("h3", {}, place), h("div", { className: "row" }, bookmark, undo, redo)), about, asked, empty, chosen, memo)),
       h("div", { className: "tl-bar" }, h("div", { className: "seg", role: "group", "aria-label": "Ausschnitt" }, btn("◀", () => view(tl.a - (tl.b - tl.a) * .7, tl.b - (tl.b - tl.a) * .7), "Früher"), btn("−", () => zoom(2), "Verkleinern"), btn("Ganzer Film", () => view(0, v.dur)),
-        btn("+", () => zoom(.5), "Vergrößern"), btn("▶", () => view(tl.a + (tl.b - tl.a) * .7, tl.b + (tl.b - tl.a) * .7), "Später")), range, h("div", { className: "row" }, h("label", { className: "row" }, "Gehe zu", goto), btn("Los", jump, "Zu dieser Zeit springen"), bend, proofs, bare, proofSaid)),
+        btn("+", () => zoom(.5), "Vergrößern"), btn("▶", () => view(tl.a + (tl.b - tl.a) * .7, tl.b + (tl.b - tl.a) * .7), "Später")), range, h("div", { className: "row" }, h("label", { className: "row" }, "Gehe zu", goto), btn("Los", jump, "Zu dieser Zeit springen"), forPro(bend), forPro(proofs), bare, proofSaid)),
       v.frames.ref ? strips.ref : null, h("div", { className: "tl-wrap" }, svg, ticks, here, h("span", { className: "tl-name" }, v.ref_name), h("span", { className: "tl-name low" }, v.adj_name)), v.frames.adj ? strips.adj : null, map, bendHelp, proofHelp,
       h("ul", { className: "tl-how" }, ...[["Klick", "wählt ein Stück"], [`${v.adj_name} ziehen`, "verschiebt den Ton im gewählten Stück"], ["Kante ziehen", "verlegt den Schnitt, rastet in Sprechpausen ein"], ["Oben ziehen", "wählt einen Bereich"], ["Mausrad", "vergrößert und verkleinert"], ["Strg oder Cmd", "beim Ziehen: auf Tausendstel genau"]].map(([a, b]) => h("li", {}, h("strong", {}, a), " ", b))), keyBox());
     room.classList.add("tlbox");
@@ -2432,6 +2432,7 @@ const ICONS = { wave: "M3 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0", speaker: "M7 4h10v16H
 function ico(name) {
   const s = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "ico"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", ICONS[name]); s.append(p); return s;
 }
+const forPro = e => { e?.classList.add("pro"); return e; };
 const group = (icon, title, ...rows) => { rows = rows.filter(Boolean); return rows.length ? h("section", { className: "group" }, h("h4", {}, ico(icon), title), h("ul", {}, ...rows)) : null; };
 // Freiwilliges nach Thema. Passt etwas besonders zu diesem Film, steht es zuoberst
 function choices(x, play, gaps) {
@@ -2999,8 +3000,8 @@ function buildNav(nav) {
 for (const nav of ["co-nav", "vs-nav"]) buildNav(nav);
 buildShelves();
 for (const b of document.querySelectorAll(".to-stock")) b.addEventListener("click", () => { pickPlace($("stock")); $("sk-folder").focus(); });
-const reveal = e => { const t = e?.closest(".topic"), c = e?.closest(".place"); if (t) pickTopic(t); if (c) pickPlace(c); };
-for (const t of topicList) { const b = h("button", { type: "button", onclick: () => { pickTopic(t); if (scrollY > 200) scrollTo({ top: 0 }); } }, t.querySelector("h2").textContent); topicButton.set(t, b); $("set-nav").append(b); }
+const reveal = e => { needPro(e); const t = e?.closest(".topic"), c = e?.closest(".place"); if (t) pickTopic(t); if (c) pickPlace(c); };
+for (const t of topicList) { const b = h("button", { type: "button", className: t.classList.contains("pro") ? "pro" : "", onclick: () => { pickTopic(t); if (scrollY > 200) scrollTo({ top: 0 }); } }, t.querySelector("h2").textContent); topicButton.set(t, b); $("set-nav").append(b); }
 $("set-find").addEventListener("input", () => {
   const words = $("set-find").value.toLowerCase().split(/\s+/).filter(Boolean); let n = 0;
   if (!words.length) return pickTopic(topicNow);
@@ -3013,7 +3014,21 @@ $("set-find").addEventListener("input", () => {
 });
 pickTopic(topicNow);
 const MODES = ["adapt", "jobs", "compare", "tools", "collection", "program"];
+// Zwei Ansichten: „Einfach“ zeigt den Weg von zwei Fassungen zum fertigen Film, „Profi“ alles. Gemerkt in diesem Browser. Wer DubSplice schon kennt, behält „Profi“
+const viewNow = () => document.body.dataset.look;
+function setView(v, tell) {
+  document.body.dataset.look = v; localStorage.setItem("look", v);
+  for (const k of ["simple", "pro"]) $("view-" + k).setAttribute("aria-pressed", String(k === v));
+  if (v === "simple" && $("mode-" + document.body.dataset.mode)?.classList.contains("pro")) openMode("adapt");
+  if (v === "simple" && topicNow?.classList.contains("pro")) pickTopic(topicList[0]);
+  if (tell) banner("Dafür ist jetzt die Ansicht „Profi“ an. Zurück geht es oben rechts mit „Einfach“.", true);
+}
+const needPro = e => { if (viewNow() === "simple" && e?.closest(".pro")) setView("pro", true); };
+for (const k of ["simple", "pro"]) $("view-" + k).addEventListener("click", () => { banner(""); setView(k); });
+document.body.dataset.look = localStorage.getItem("look") === "simple" ? "simple" : "pro";
+for (const k of ["simple", "pro"]) $("view-" + k).setAttribute("aria-pressed", String(k === viewNow()));
 function openMode(m) {
+  needPro($("mode-" + m));
   document.body.dataset.mode = m;
   for (const x of MODES) $("mode-" + x).toggleAttribute("aria-current", false);
   $("mode-" + m).setAttribute("aria-current", "page");
@@ -3258,23 +3273,25 @@ async function drawPast() {
     // Fünf Rubriken: was auf dich wartet, was den Film besser macht, was hinausgeht, was ihn beschreibt, und die Datei selbst. Gezeichnet wird eine erst, wenn sie geöffnet wird
     const orig = x.segs.reduce((n, q) => n + (q.src === "en" ? q.b - q.a : 0), 0) / Math.max(1, x.dur);
     const page = (...xs) => { xs = xs.filter(Boolean); return xs.length ? h("div", {}, ...xs) : null; };
-    const parts = [["Zu tun", facts && (() => facts), "tasks"],
-      ["Verbessern", plan && (() => choices(x, play, orig > .08)), "tune"],
+    // In „Einfach“ steht das Nacharbeiten gleich hier, in „Profi“ unter „Verbessern“
+    const again = plan && !conf.phone ? h("div", { className: "row plain" }, h("button", { type: "button", className: "primary", onclick: attempt(async () => { localStorage.setItem("review", "free"); await openProject(x.project); openMode("adapt"); }) }, "Im Editor nacharbeiten"), h("span", { className: "soft" }, "Ohne neue Analyse. Dein Film bleibt liegen, das Ergebnis kommt daneben.")) : null;
+    const parts = [["Zu tun", (facts || again) && (() => page(again, facts)), "tasks"],
+      ["Verbessern", plan && (() => choices(x, play, orig > .08)), "tune", "pro"],
       ["Export", whole && (() => page(
-        group("cut", "Für dein Schnittprogramm", plan ? deed("Paket fürs Tonstudio", "Bild, Originalton und jedes Stück der Synchronfassung einzeln, mit fertigem Projekt für DaVinci Resolve, Premiere Pro, Nuendo, Cubase, Shotcut, Reaper und Samplitude. In anderen Programmen legst du die gleich langen Dateien untereinander. Braucht einige Gigabyte.", [["Erstellen", work("studio", { id: x.id })], ["Anderer Ordner", async (bar, said) => new Promise((ok, no) => browse("dir", "Wohin mit dem Paket?", x.folder, async p => { work("studio", { id: x.id, folder: p })(bar, said).then(t => { said.textContent = t; }, e => { said.textContent = e.message; }); ok(); }))]]) : null,
+        group("cut", "Für dein Schnittprogramm", plan ? deed("Paket fürs Tonstudio", "Bild, Originalton und jedes Stück der Synchronfassung einzeln, mit fertigem Projekt für DaVinci Resolve, Premiere Pro, Nuendo, Cubase, Shotcut, Reaper und Samplitude. In anderen Programmen legst du die gleich langen Dateien untereinander. Braucht einige Gigabyte.", [["Erstellen", work("studio", { id: x.id }, r => `${r.text} In Nuendo und Cubase kommt das Bild nicht von selbst mit: Hole es dort über „Datei“, „Importieren“, „Videodatei“ dazu.`)], ["Anderer Ordner", async (bar, said) => new Promise((ok, no) => browse("dir", "Wohin mit dem Paket?", x.folder, async p => { work("studio", { id: x.id, folder: p })(bar, said).then(t => { said.textContent = t; }, e => { said.textContent = e.message; }); ok(); }))]]) : null,
           whole && spots.length ? deed("Marker", "Alle offenen Stellen als Marken für Audacity, DaVinci Resolve oder LosslessCut, oder als Tabelle.", [[markerPick({ id: x.id })]]) : null),
-        group("share", "Für andere", whole ? deed("Befunde als ZIP", "Zum Zeigen oder Nachfragen: alle Befunde mit kurzen Ausschnitten, ohne den ganzen Film.", [[handoff({ id: x.id }, x.has_project)]]) : null,
+        forPro(group("share", "Für andere", whole ? deed("Befunde als ZIP", "Zum Zeigen oder Nachfragen: alle Befunde mit kurzen Ausschnitten, ohne den ganzen Film.", [[handoff({ id: x.id }, x.has_project)]]) : null,
           plan ? deed("Vorher und nachher", "Kurzer Clip: dieselbe Stelle erst in der Quelle, dann im fertigen Film.", [["Erstellen", work("demo", { id: x.id })]]) : null,
           plan ? deed("Zuordnung", "Nur die Zeiten, für andere mit denselben zwei Fassungen. Ohne Namen, Ordner und Ton.", [["Speichern", async () => { saveJson(await get("history_times", { id: x.id }), "DubSplice-Zuordnung.json"); return "Gespeichert. Wer beide Fassungen hat, wählt sie unter „Neuer Film“ und lädt dort diese Datei."; }]]) : null,
           plan ? deed("Sammelbericht für Tester", "Ein Paket für den, der helfen soll: alle Befunde und Notizen zum Lesen, dazu das Projekt und Angaben zum Rechner. Ohne Namen, Ordner, Ton und Bild.", [["Erstellen", work("bundle", { id: x.id }, r => `${r.name} liegt neben dem Film.`)]]) : null,
-          plan ? deed("Projekt zum Einschicken", "Wenn etwas nicht stimmt: der ganze Schnittplan mit deinen Antworten und Notizen. Ohne Ordner, Dateinamen, Titel und Sätze aus dem Film.", [["Speichern", async () => { saveJson(await get("history_times", { id: x.id, whole: 1 }), "DubSplice-Projekt-ohne-Namen.json"); return "Gespeichert. Diese Datei kannst du weitergeben."; }]]) : null))), "share"],
+          plan ? deed("Projekt zum Einschicken", "Wenn etwas nicht stimmt: der ganze Schnittplan mit deinen Antworten und Notizen. Ohne Ordner, Dateinamen, Titel und Sätze aus dem Film.", [["Speichern", async () => { saveJson(await get("history_times", { id: x.id, whole: 1 }), "DubSplice-Projekt-ohne-Namen.json"); return "Gespeichert. Diese Datei kannst du weitergeben."; }]]) : null)))), "share"],
       ["Berichte", (x.has_report || whole) && (() => page(
         group("file", "Ansehen", x.has_report ? deed("Bericht", "Alle Befunde, Hörproben und technischen Angaben.", [["Öffnen", go("report")]]) : null,
           plan ? deed("Schnittbericht", "Beide Fassungen im Vergleich: Szene für Szene mit Bild, was fehlt und was zusätzlich ist.", [["Erstellen", work("cuts", { id: x.id, texts: false, english: ENGLISH }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich. Der Bericht ist geöffnet.`)], ["Auch andere Schrift im Bild", work("cuts", { id: x.id, texts: true, english: ENGLISH }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich, ${r.texts} Stellen mit anderer Schrift. Der Bericht ist geöffnet.`)]]) : null),
         group("check", "Prüfen", whole && /\.mkv$/i.test(x.name) ? deed("Neu benoten", "Der Dub Doctor prüft den Film noch einmal, etwa eine halbe Minute lang.", [["Doctor fragen", async () => { openMode("compare"); scrollTo({ top: 0 }); doctor(x.path); }]]) : null,
           whole ? deed("Mit deinem Dub vergleichen", "Zeigt nur, wo DubSplice von deiner eigenen Fassung abweicht, und spielt beide nacheinander.", [["Dub wählen", async () => { browse("file", "Deinen eigenen Dub wählen", x.folder, async p => { openMode("compare"); $("vs-own").checked = true; await versusSet("a", p); await versusSet("b", x.path); pickPlace($("p-versus")); $("vs-go").click(); }); }]]) : null,
           plan ? proofDeed(x) : null, plan ? absentDeed(x) : null, plan ? diffDeed(x) : null,
-          plan ? deed("Prüfsatz", "DubSplice rechnet diesen Film nach jeder Änderung am Programm nach.", [[proofButton(x.id)]]) : null))), "file"],
+          plan ? deed("Prüfsatz", "DubSplice rechnet diesen Film nach jeder Änderung am Programm nach.", [[proofButton(x.id)]]) : null))), "file", "pro"],
       ["Datei", () => page(group("file", "Wo sie liegt", h("li", { className: "deed" }, ico("folder"), h("div", {}, h("strong", { "data-own": "" }, x.name), h("small", { "data-own": "" }, x.folder), x.bytes ? h("small", {}, size(x.bytes)) : null),
           x.there ? h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(go("folder")) }, "Im Ordner zeigen"), whole ? h("button", { type: "button", className: "quiet", onclick: () => browse("dir", "Wohin verschieben?", x.folder, async p => { await post("history_move", { id: x.id, folder: p }); await drawPast(); }) }, "Verschieben") : null) : null)),
         x.before ? group("sound", "Zwei Fassungen", deed("Bisherige Fassung ersetzen", "Diese Fassung bekommt den Namen der bisherigen. Die bisherige kommt samt Bericht in den Papierkorb. Höre vorher hinein.", [["Ersetzen", async () => { if (!confirm(`„${x.before}“ in den Papierkorb legen und durch diese Fassung ersetzen?`)) return ""; const r = await post("history_take", { id: x.id }); banner(`Ersetzt: ${r.name}`, true); await drawPast(); return ""; }]])) : null,
@@ -3283,7 +3300,7 @@ async function drawPast() {
     const area = h("div", { className: "area", hidden: true }), 
       // Erst die Arbeit am Film, dann abgesetzt, was hinausgeht oder ihn beschreibt
       apart = parts.findIndex(p => ["Export", "Berichte", "Datei"].includes(p[0])),
-      tabs = parts.map(([name, make, sign], i) => h("button", { type: "button", className: i && i === apart ? "apart" : "", "aria-expanded": "false", onclick: () => open(i) }, ico(sign), h("span", {}, name), name === "Zu tun" && todo.length ? h("span", { className: "count" }, String(todo.length)) : null)), drawn = [];
+      tabs = parts.map(([name, make, sign, pro], i) => h("button", { type: "button", className: [i && i === apart ? "apart" : "", pro || ""].join(" ").trim(), "aria-expanded": "false", onclick: () => open(i) }, ico(sign), h("span", {}, name), name === "Zu tun" && todo.length ? h("span", { className: "count" }, String(todo.length)) : null)), drawn = [];
     // Der geöffnete Bereich bleibt offen, auch wenn die Liste neu gezeichnet wird. Noch ein Klick schließt ihn
     const open = (i, stay) => {
       const shut = !stay && tabs[i].getAttribute("aria-expanded") === "true"; home(); drawn[i] ||= parts[i][1]();
@@ -4215,7 +4232,7 @@ let wzAt = 0, wzNow = {}, wzStock = "";
 async function wizard(at = 0) {
   conf = await get("config");
   $("wz-lang").replaceChildren(...conf.langs.map(([c, n]) => h("option", { value: c, selected: c === (conf.home.lang || conf.settings.adj_lang) }, n)));
-  $("wz-out").value = conf.home.out; $("wz-stock").value = wzStock = ""; $("wz-theme").value = $("theme").value;
+  $("wz-out").value = conf.home.out; $("wz-stock").value = wzStock = ""; $("wz-theme").value = $("theme").value; for (const r of document.querySelectorAll("[name=wz-view]")) r.checked = r.value === (localStorage.getItem("look") || (conf.home.seen ? "pro" : "simple"));
   $("wz-auto").checked = conf.titles.auto; $("wz-poster").checked = conf.titles.poster; $("wz-imdb").checked = conf.titles.imdb; $("wz-key-said").textContent = "";
   await wzShow(at); if (!$("wizard").open) $("wizard").showModal(); $("wz-title").focus();
 }
@@ -4259,7 +4276,7 @@ async function wzSave() {
 }
 const wzTry = fn => async () => { try { $("wz-error").textContent = ""; await fn(); } catch (e) { $("wz-error").textContent = e.message; } };
 // Schließen in jedem Fall: nicht noch einmal von selbst öffnen, und was gespeichert ist, gleich in der Seite zeigen
-async function wzClose() { await post("setup", { seen: true }); $("wizard").close(); conf = await get("config"); applySetup(); }
+async function wzClose() { setView(document.querySelector("[name=wz-view]:checked").value); await post("setup", { seen: true }); $("wizard").close(); conf = await get("config"); applySetup(); }
 async function wzDone(sample) { await wzClose(); await attempt(wzStart)(sample); }
 async function wzStart(sample) {
   if (sample) await startSample();
