@@ -11,10 +11,10 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import adjsubs as AS, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from . import adjsubs as AS, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, ownclips as OWN, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, _hidden_tempo, check_pair, ENV_HZ
-from .assemble import _air, _assemble, _level_plan, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
+from .assemble import _air, _assemble, _level_plan, _own, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
 from .cutlist import (_auto_subs, _better_tempo, _by_meaning, _control, _control_words, _foreign_ends, _loose, _NoTracker, _prefer_de, _soft_cuts,
     _speech_masks, build_segments, no_double)
 from .jobs import (_fps_ratio, _use_copy, AN, channel_filter, de_pre, default_name, en_pre, guess_tv, Job, orig_names, RN, safe_name, track_title, Tracker, TS_FIX,
@@ -867,7 +867,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     b0 = 0.45 if job.restore else 0.0
     leads = {}
     for ti, (dx, title, lang3) in enumerate(tracks):
-        d_copy = _copy_offset(job, dx, segs if ti == 0 else first_segs, res, SR) if video_info and not holes else None
+        d_copy = _copy_offset(job, dx, segs if ti == 0 else first_segs, res, SR) if video_info and not holes and not (ti == 0 and (DY.points(res) or res.get("own_clips"))) else None
         if d_copy is not None:
             out_x = os.path.join(tmp, f"{stem}.kopie{ti + 1}.{dx['codec']}")
             T.update(b0 + (1 - b0) * ti / len(tracks), "Tonspur wird unverändert übernommen")
@@ -926,7 +926,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         if DY.points(res):
             curve = DY.Drawn(DY.points(res), SR, job.shift_ms / 1000, curve)
         nx, pf = _assemble(job, ea, dx, res, sg_x, SR, layx, Cx, wcmd, prev_dir if ti == 0 else None,
-                           prog_build, dl, up, alt, tones, curve, _air(job, ea, dx, res, sg_x, SR, layx, log) if ti == 0 else None)
+                           prog_build, dl, up, alt, tones, curve, _air(job, ea, dx, res, sg_x, SR, layx, log) if ti == 0 else None,
+                           _own(job, ea, dx, res, SR, layx, Cx) if ti == 0 else None)
         if ti == 0:
             n_out, prev_files = nx, pf
         audio_files.append((out_x, lang3, title))
@@ -1012,7 +1013,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     T.begin("verify", "Fertige Datei wird eingelesen")
     log("Kontrolle der fertigen Datei:")
     try:
-        fc = _verify_output(job, final, audio_files, video_info, plan, res, segs, log,
+        fc = _verify_output(job, final, audio_files, video_info, plan, res, OWN.hidden(segs, OWN.clean(res.get("own_clips"), res["E_dur"])), log,
                             lambda f, txt="Fertige Datei wird geprüft": T.update(f, txt), eng_off)
     except ff.Cancelled:
         raise

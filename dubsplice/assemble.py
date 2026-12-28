@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from . import analysis as A, control as CT, dynamics as DY, ff, match as MA, output as O
+from . import analysis as A, control as CT, dynamics as DY, ff, match as MA, output as O, ownclips as OC
 from .loudness import Meter, track_loudness
 from .jobs import de_pre, en_pre
 
@@ -267,6 +267,25 @@ def _back(segs, SR):
     return most + SR if most > 0 else 0
 
 
+def _own(job, ea, da, res, SR, layout, C):
+    """Eigene Tonstücke aus dem Editor, fertig zum Einmischen, oder None"""
+    clips = OC.clean(res.get("own_clips"), res.get("E_dur"))
+    if not clips:
+        return None
+    open_ = {}
+
+    def read(src, start, n):
+        if src not in open_:
+            path, a, flt = (job.en_path, ea, en_pre(job)) if src == "en" else (job.de_path, da, de_pre(job, res["ratio"], da))
+            open_[src] = ff.SeekStream(ff.decode_cmd(path, a["rel"], SR, layout=layout, pre_filters=flt), C, SR * 5, "Eigene Stücke")
+        return np.concatenate([open_[src].read(start + k, min(SR * 5, n - k)) for k in range(0, n, SR * 5)])
+    try:
+        return OC.Layer(clips, SR, read, job.shift_ms / 1000).load()
+    finally:
+        for s in open_.values():
+            s.close()
+
+
 def _tones(job, ea, da, res, segs, SR, layout, C, alt):
     """Klangunterschied der Quellen lernen, aus denen Stücke eingesetzt werden: {"en": Tone, "alt1": Tone, …}."""
     if not job.match_sound and not job.clearer:
@@ -313,7 +332,7 @@ def _tones(job, ea, da, res, segs, SR, layout, C, alt):
     return {k: t for k, t in out.items() if t is not None}
 
 
-def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0, boost=0.0, alt=None, tones=None, curve=None, air=None):
+def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0, boost=0.0, alt=None, tones=None, curve=None, air=None, own=None):
     hs = [0] + [int(s.get("xf", job.xfade_ms / 1000) * SR / 2) for s in segs[1:]]
     de_flt = de_pre(job, res["ratio"], da)
     BLK = SR * 5
@@ -392,6 +411,9 @@ def _assemble(job, ea, da, res, segs, SR, layout, C, wcmd, prev_dir, P, delay=0,
                     new_pending.append(blk[max(0, emit_end):])
                 if emit_end > 0:
                     part = blk[:emit_end]
+                    if own is not None:
+                        part = own.mix(part, out_pos, 10 ** (boost / 20), curve.at if curve is not None else None)
+                        _softclip(part)
                     sink.write(part)
                     o0, o1 = out_pos, out_pos + emit_end
                     for pv in previews:

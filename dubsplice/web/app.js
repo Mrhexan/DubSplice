@@ -1335,15 +1335,25 @@ function checkLater(p, wait = 900) {
 // studio: der freie Editor. Oben Bild und gewähltes Stück, darunter die Zeitleiste. Er bleibt bei jeder Änderung stehen, nur sein Inhalt wird neu
 let studioKeys = null;
 // Eigene Tastenkürzel: gemerkt in diesem Browser. Pfeile und Strg Z bleiben fest
-const KEYS = { play: [" ", "Abspielen und anhalten"], loop: ["l", "In Schleife"], time: ["t", "Zeit eintippen"], near: ["7", "10 Sekunden zeigen"], mid: ["8", "1 Minute zeigen"], far: ["9", "10 Minuten zeigen"], all: ["0", "Ganzen Film zeigen"], next: ["n", "Nächste Stelle"], prev: ["p", "Vorige Stelle"], earNew: ["1", "Ergebnis hören"], earRef: ["2", "Original hören"], earAdj: ["3", "Synchronfassung hören"], dub: ["d", "Synchronton nehmen"], ref: ["o", "Original nehmen"], hush: ["s", "Stille nehmen"], toolPick: ["v", "Werkzeug: Auswahl"], toolCut: ["c", "Werkzeug: Schere"], toolGlue: ["g", "Werkzeug: Kleben"], toolSlide: ["y", "Werkzeug: Verschieben"], toolFade: ["f", "Werkzeug: Fade"], split: ["k", "An der Abspielstelle teilen"], note: ["m", "Stelle merken"], in: ["+", "Vergrößern"], out: ["-", "Verkleinern"] };
+const KEYS = { play: [" ", "Abspielen und anhalten"], loop: ["l", "In Schleife"], time: ["t", "Zeit eintippen"], back: [",", "Ein Bild zurück"], ahead: [".", "Ein Bild vor"], fit: ["z", "Auf das Stück zoomen"], near: ["7", "10 Sekunden zeigen"], mid: ["8", "1 Minute zeigen"], far: ["9", "10 Minuten zeigen"], all: ["0", "Ganzen Film zeigen"], next: ["n", "Nächste Stelle"], prev: ["p", "Vorige Stelle"], earNew: ["1", "Ergebnis hören"], earRef: ["2", "Original hören"], earAdj: ["3", "Synchronfassung hören"], dub: ["d", "Synchronton nehmen"], ref: ["o", "Original nehmen"], hush: ["s", "Stille nehmen"], toolPick: ["v", "Werkzeug: Auswahl"], toolCut: ["c", "Werkzeug: Schere"], toolGlue: ["g", "Werkzeug: Kleben"], toolSlide: ["y", "Werkzeug: Verschieben"], toolFade: ["f", "Werkzeug: Fade"], toolStretch: ["r", "Werkzeug: Dehnen"], toolExtend: ["x", "Werkzeug: Verlängern"], split: ["k", "An der Abspielstelle teilen"], note: ["m", "Stelle merken"], in: ["+", "Vergrößern"], out: ["-", "Verkleinern"] };
 // Wer aus Nuendo oder Cubase kommt, hat die Werkzeuge auf den Zahlen. Was zu hören ist, rückt dafür auf Q, W und E
 const NUENDO = { toolPick: "1", toolSlide: "2", toolCut: "3", toolGlue: "4", toolFade: "5", earNew: "q", earRef: "w", earAdj: "e" };
 const ownKeys = () => { let o = {}; try { o = JSON.parse(localStorage.getItem("keys")) || {}; } catch { /* unlesbar: Vorgabe */ } return Object.fromEntries(Object.entries(KEYS).map(([k, [d]]) => [k, typeof o[k] === "string" && o[k].length === 1 ? o[k] : d])); };
 const keyFor = e => { const now = ownKeys(), c = e.key.length === 1 ? e.key.toLowerCase() : e.key; return Object.keys(now).find(k => now[k] === c); };
+// Geordnet, wie man sie braucht. Dahinter die festen Tasten, die sich nicht ändern lassen
+const CMD = /Mac/.test(navigator.platform) ? "⌘" : "Strg ", SHIFT = "⇧";
+const KEYGROUPS = [["Abspielen und hören", ["play", "loop", "earNew", "earRef", "earAdj"], [["Fünf Sekunden zurück, vor", "← →"]]],
+  ["Springen", ["back", "ahead", "prev", "next", "time", "note"], [["Voriger, nächster Schnitt", "↑ ↓"]]],
+  ["Zoom", ["out", "in", "near", "mid", "far", "all", "fit"], []],
+  ["Werkzeuge", ["toolPick", "toolCut", "toolGlue", "toolSlide", "toolFade", "toolStretch", "toolExtend", "split"], []],
+  ["Stück ändern", ["dub", "ref", "hush"], [["Ton ein Bild früher, später", `${SHIFT}← ${SHIFT}→`], ["Kopieren", CMD + "C"], ["Einfügen", CMD + "V"], ["Dazumischen", SHIFT + CMD + "V"], ["Eigenes Stück löschen", "Entf"]]],
+  ["Zurück", [], [["Rückgängig", CMD + "Z"], ["Wiederholen", CMD === "⌘" ? SHIFT + CMD + "Z" : CMD + "Y"], ["Zum Werkzeug Auswahl", "Esc"]]]];
 function keyBox() {
   const list = h("div", { className: "keylist" }), said = h("p", { className: "soft", role: "status" }); let wait = null;
   const save = o => { localStorage.setItem("keys", JSON.stringify(o)); draw(); };
-  const draw = () => { document.dispatchEvent(new Event("keyschanged")); const now = ownKeys(); wait = null; list.replaceChildren(...Object.entries(KEYS).map(([k, [, name]]) => { const b = h("button", { type: "button", "aria-label": `Taste ändern: ${name}`, onclick: () => { draw(); const me = list.querySelector(`[data-key="${k}"]`); me.textContent = "Taste drücken"; me.focus(); wait = k; said.textContent = ""; } }, now[k] === " " ? "Leertaste" : now[k].toUpperCase()); b.dataset.key = k; return h("div", { className: "row" }, h("span", {}, name), b); })); };
+  const draw = () => { document.dispatchEvent(new Event("keyschanged")); const now = ownKeys(); wait = null; const one = ([k, [, name]]) => { const b = h("button", { type: "button", "aria-label": `Taste ändern: ${name}`, onclick: () => { draw(); const me = list.querySelector(`[data-key="${k}"]`); me.textContent = "Taste drücken"; me.focus(); wait = k; said.textContent = ""; } }, { " ": "Leertaste", ",": "Komma", ".": "Punkt", "-": "−" }[now[k]] || now[k].toUpperCase()); b.dataset.key = k; return h("div", { className: "row" }, h("span", {}, name), b); };
+    const placed = KEYGROUPS.flatMap(g => g[1]), rest = Object.keys(KEYS).filter(k => !placed.includes(k)), groups = rest.length ? [...KEYGROUPS, ["Weitere", rest, []]] : KEYGROUPS;
+    list.replaceChildren(...groups.map(([title, ks, fixed]) => h("section", {}, h("h4", {}, title), ...ks.map(k => one([k, KEYS[k]])), ...fixed.map(([name, key]) => h("div", { className: "row" }, h("span", {}, name), h("kbd", {}, key)))))); };
   list.addEventListener("keydown", e => {
     if (!wait || /^Tab$/.test(e.key)) return; e.preventDefault(); e.stopPropagation(); const k = wait;
     if (e.key === "Escape") { draw(); return; }
@@ -1354,7 +1364,7 @@ function keyBox() {
   });
   list.addEventListener("focusout", e => { if (wait && !list.contains(e.relatedTarget)) draw(); });
   draw();
-  return h("section", { className: "keybox" }, h("h3", {}, "Tastenkürzel"), h("p", { className: "soft" }, "Klick auf eine Taste und drück die neue. Die Pfeile gehen fünf Sekunden weiter, mit Umschalt schieben sie den Ton um ein Bild, Strg Z nimmt zurück, Strg Y wiederholt."), list, said, h("div", { className: "row" }, h("button", { type: "button", onclick: () => { save({ ...Object.fromEntries(Object.entries(KEYS).map(([k, [d]]) => [k, d])), ...NUENDO }); said.textContent = "Werkzeuge liegen auf 1 bis 5, Hören auf Q, W und E."; } }, "Wie in Nuendo und Cubase"), h("button", { type: "button", className: "quiet", onclick: () => { localStorage.removeItem("keys"); said.textContent = ""; draw(); } }, "Vorgabe wiederherstellen")));
+  return h("section", { className: "keybox" }, h("h3", {}, "Tastenkürzel"), h("p", { className: "soft" }, "Zum Ändern auf eine Taste klicken und die neue drücken. Grau hinterlegte sind fest."), list, said, h("div", { className: "row" }, h("button", { type: "button", onclick: () => { save({ ...Object.fromEntries(Object.entries(KEYS).map(([k, [d]]) => [k, d])), ...NUENDO }); said.textContent = "Werkzeuge liegen auf 1 bis 5, Hören auf Q, W und E."; } }, "Wie in Nuendo und Cubase"), h("button", { type: "button", className: "quiet", onclick: () => { localStorage.removeItem("keys"); said.textContent = ""; draw(); } }, "Vorgabe wiederherstellen")));
 }
 function timeline(p, studio) {
   let v = p.view; const W = 1000, el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
@@ -1363,6 +1373,9 @@ function timeline(p, studio) {
   const svg = el("svg", { viewBox: `0 0 ${W} 150`, preserveAspectRatio: "none", class: "tl", "aria-hidden": "true" });
   const X = t => (t - tl.a) / (tl.b - tl.a) * W, T = e => { const r = svg.getBoundingClientRect(); return Math.max(tl.a, Math.min(tl.b, tl.a + (e.clientX - r.left) / r.width * (tl.b - tl.a))); };
   let busy = false;                             // gerade wird gezogen
+  // Bilder der Referenz, gezählt ab 1. Eine Zeit mitten im Bild gehört zu ihm
+  const fps = v.fps || 25, frameNo = t => Math.floor(t * fps + .02) + 1, frameTime = n => Math.max(0, (n - 1) / fps), frames = frameNo(Math.max(0, v.dur - 1 / fps)), picNo = h("span", { className: "pic-no", title: "Bild der Referenz. Im Zeitfeld springt #7631 zu einem Bild" }), whereNow = () => { if (!studio) return `Stelle ${clock(tl.at, true)}`; picNo.textContent = `Bild ${frameNo(tl.at)} / ${frames}`; return ""; };
+  const EDGE = 36;                              // Punkte am Rand der Zeitleiste, ab denen sie beim Ziehen mitläuft
   // Weg der Maus in Sekunden. Mit Strg oder Cmd ist ein Bildpunkt eine Tausendstelsekunde, beim Drücken und Loslassen springt nichts
   const pace = (e, t) => { let x = e.clientX; return e => { t += (e.clientX - x) * (e.ctrlKey || e.metaKey ? .001 : (tl.b - tl.a) / svg.getBoundingClientRect().width); x = e.clientX; return t; }; };
   const act = (path, q, at) => edited(p, path, q).then(ok => { if (ok && at !== undefined) heard(at); });
@@ -1384,7 +1397,7 @@ function timeline(p, studio) {
     pins.replaceChildren(...cuts.length > wide / 9 ? [] : cuts.map(c => { const loud = Math.abs(c.jump || 0) >= 8 && tl.b - tl.a <= 1800; return h("i", { className: rv?.marks.some(t => Math.abs(t - c.t) < .5) ? "kept" : "", style: `left:${(c.t - tl.a) / (tl.b - tl.a) * 100}%` }, loud ? h("b", {}, `${c.jump > 0 ? "+" : "−"}${Math.abs(Math.round(c.jump))} dB`) : null); }));
   };
   svg.addEventListener("pointermove", e => { here.textContent = clock(T(e), true); });
-  svg.addEventListener("pointerleave", () => { here.textContent = `Stelle ${clock(tl.at, true)}`; });
+  svg.addEventListener("pointerleave", () => { if (!pulled) here.textContent = whereNow(); });
   const from = h("input", { type: "text", size: 9, "aria-label": "Bereich von" }), to = h("input", { type: "text", size: 9, "aria-label": "Bereich bis" });
   // Lautstärke der eingesetzten Stücke als Linie zum Ziehen. Die Mitte ist, was für diesen Film üblich ist
   let inset, usual;
@@ -1406,6 +1419,25 @@ function timeline(p, studio) {
     grab.addEventListener("pointerup", end(true)); grab.addEventListener("pointercancel", end(false));
     over.append(seen, grab);
   } };
+  // Eine Schnittkante ziehen. Am Rand läuft die Zeitleiste mit
+  let pulled = null;
+  const outside = x => { const r = ticks.getBoundingClientRect(), u = x - r.left; return u > r.width - EDGE ? u - r.width + EDGE : u < EDGE ? u - EDGE : 0; };
+  const speed = out => Math.sign(out) * (.15 + 1.5 * Math.min(1, Math.abs(out) / 100) ** 1.5);
+  const pullCut = (e, c) => {
+    const move = pace(e, c.t), me = pulled = { c, at: c.t, raw: c.t, calm: null, x: e.clientX, alt: false, moved: false, t: performance.now(), loaded: 0, put: () => {}, lines: [] }; busy = true;
+    get("pauses", { cut: c.i }).then(r => { me.calm = r.spans; }, () => {});
+    // In Sprechpausen rastet die Kante ein. Mit Alt nicht, mit Strg oder Cmd geht es in Tausendsteln
+    const snap = t => { if (!me.calm || me.calm.some(([a, b]) => t >= a && t <= b)) return t; const near = Math.min(.3, (tl.b - tl.a) / 60), to = me.calm.flatMap(([a, b]) => [Math.min(b, a + .04), Math.max(a, b - .04)]).sort((x, y) => Math.abs(x - t) - Math.abs(y - t))[0]; return to !== undefined && Math.abs(to - t) <= near ? to : t; };
+    const place = () => { const raw = Math.max(c.least, Math.min(c.most, me.raw)); me.at = me.alt ? raw : Math.max(c.least, Math.min(c.most, snap(raw))); me.put(me.at); for (const x of me.lines) x.classList.toggle("snapped", me.at !== raw); };
+    const onMove = e => { me.raw = move(e); me.x = e.clientX; me.alt = e.altKey || e.ctrlKey || e.metaKey; me.moved = true; place(); };
+    const run = setInterval(() => { const now = performance.now(), dt = Math.min(.2, (now - me.t) / 1000), out = outside(me.x), n = tl.b - tl.a; me.t = now; if (!svg.isConnected) return done(false);
+      if (!out || !me.moved || me.at <= c.least && out < 0 || me.at >= c.most && out > 0) return; const a = Math.max(0, Math.min(v.dur - n, tl.a + speed(out) * n * dt)); if (a === tl.a) return;
+      me.raw += a - tl.a; tl.a = a; tl.b = a + n; mark(); place(); if (now - me.loaded > 350) { me.loaded = now; attempt(load)(); } }, 33);
+    const done = keep => { clearInterval(run); removeEventListener("pointermove", onMove, true); removeEventListener("pointerup", up, true); removeEventListener("pointercancel", drop, true); const t = me.at; pulled = null; busy = false;
+      if (!keep || Math.abs(t - c.t) < .002) { tl.at = Math.max(tl.a, Math.min(tl.b, c.t)); mark(); return look(); } tl.sel = null; act("move", { cut: c.i, at: c.t, t }, t); };
+    const up = e => { e.stopPropagation(); done(true); }, drop = () => done(false);
+    addEventListener("pointermove", onMove, true); addEventListener("pointerup", up, true); addEventListener("pointercancel", drop, true); mark();
+  };
   // Stücke mit ihren Grenzen. Eine Grenze lässt sich ziehen, der Nachbar passt sich an
   const drawPieces = () => {
     drawResult(); drawFades();
@@ -1419,20 +1451,15 @@ function timeline(p, studio) {
     }
     if (tl.b - tl.a > 900) return;
     const names = { de: v.adj_name, alt: v.adj_name, en: v.ref_name, sil: "Stille" }, near = 9 * W / Math.max(300, svg.getBoundingClientRect().width || 900);
-    v.cuts.forEach((c, n) => { if (!(c.t > tl.a && c.t < tl.b)) return;
-      const line = (H, k) => el("line", { x1: X(c.t), x2: X(c.t), y1: 0, y2: H, class: k }), seen = line(150, "tl-edge"), seen2 = line(RH, "tl-edge"), grab = line(150, "tl-hold"), grab2 = line(RH, "tl-hold"), gone = el("rect", { y: 0, height: 150, width: 0, class: "tl-moved" }); let hold = null, at = null, calm = null;
+    v.cuts.forEach((c, n) => { if (!(c.t > tl.a && c.t < tl.b) && pulled?.c.i !== c.i) return;
+      const line = (H, k) => el("line", { x1: X(c.t), x2: X(c.t), y1: 0, y2: H, class: k }), seen = line(150, "tl-edge"), seen2 = line(RH, "tl-edge"), grab = line(150, "tl-hold"), grab2 = line(RH, "tl-hold"), gone = el("rect", { y: 0, height: 150, width: 0, class: "tl-moved" });
       // Liegen Schnitte zu dicht, trifft sie niemand: erst näher heran
       if ([v.cuts[n - 1], v.cuts[n + 1]].some(o => o && Math.abs(X(o.t) - X(c.t)) < near)) { over.append(seen); resOver.append(seen2); return; }
       const put = t => { for (const q of [seen, grab, seen2, grab2]) for (const k of ["x1", "x2"]) q.setAttribute(k, X(t)); const by = t - c.t, len = Math.abs(by).toFixed(2).replace(".", ",");
         gone.setAttribute("x", X(Math.min(t, c.t))); gone.setAttribute("width", Math.abs(X(t) - X(c.t))); here.textContent = Math.abs(by) < .001 ? `Schnitt ${clock(t, true)}` : `Schnitt ${clock(t, true)}: ${names[by > 0 ? c.left : c.right]} ${len} s länger`; };
-      for (const g of [grab, grab2]) g.addEventListener("pointerdown", e => { if (e.button) return; e.stopPropagation(); hold = pace(e, c.t); at = c.t; calm = null; busy = true; get("pauses", { cut: c.i }).then(r => { calm = r.spans; }, () => {}); g.setPointerCapture(e.pointerId); put(at); });
-      // In Sprechpausen rastet die Kante ein. Mit Alt nicht, mit Strg oder Cmd geht es in Tausendsteln
-      const snap = t => { if (!calm || calm.some(([a, b]) => t >= a && t <= b)) return t; const near = Math.min(.3, (tl.b - tl.a) / 60), to = calm.flatMap(([a, b]) => [Math.min(b, a + .04), Math.max(a, b - .04)]).sort((x, y) => Math.abs(x - t) - Math.abs(y - t))[0]; return to !== undefined && Math.abs(to - t) <= near ? to : t; };
-      for (const g of [grab, grab2]) g.addEventListener("pointermove", e => { e.stopPropagation(); if (at === null) { here.textContent = `Schnitt ${clock(c.t, true)}, zum Ziehen`; return; } const raw = Math.max(c.least, Math.min(c.most, hold(e))); at = e.altKey || e.ctrlKey || e.metaKey ? raw : Math.max(c.least, Math.min(c.most, snap(raw))); put(at); for (const x of [seen, seen2]) x.classList.toggle("snapped", at !== raw); });
-      const end = keep => e => { e.stopPropagation(); if (at === null) return; const t = at; at = null; busy = false;
-        if (!keep || Math.abs(t - c.t) < .002) { tl.at = c.t; mark(); return look(); }
-        tl.sel = null; act("move", { cut: c.i, at: c.t, t }, t); };
-      for (const g of [grab, grab2]) { g.addEventListener("pointerup", end(true)); g.addEventListener("pointercancel", end(false)); }
+      // Gezogen wird über das ganze Fenster: Läuft die Zeitleiste am Rand mit, zeichnet sie sich neu, und der Griff ist ein anderer
+      for (const g of [grab, grab2]) { g.addEventListener("pointerdown", e => { if (e.button) return; e.stopPropagation(); e.preventDefault(); pullCut(e, c); }); g.addEventListener("pointermove", () => { if (!pulled) here.textContent = `Schnitt ${clock(c.t, true)}, zum Ziehen`; }); }
+      if (pulled?.c.i === c.i) { pulled.put = put; pulled.lines = [seen, seen2]; put(pulled.at); }
       over.append(gone, seen, grab); resOver.append(seen2, grab2);
     });
   };
@@ -1496,18 +1523,18 @@ function timeline(p, studio) {
     over.append(el("line", { x1: X(tl.at), x2: X(tl.at), y1: 0, y2: 150, class: "tl-at" }));
     if (studio) { drawProof(); drawCurve(); }
     range.textContent = `Gezeigt: ${clock(tl.a, true)} bis ${clock(tl.b, true)}`;
-    here.textContent = `Stelle ${clock(tl.at, true)}`;
+    if (!pulled) here.textContent = whereNow();
     scale(ticks, tl.a, tl.b);
     from.value = tl.sel ? clock(tl.sel[0], true) : ""; to.value = tl.sel ? clock(tl.sel[1], true) : "";
     for (const b of [...acts, other]) b.disabled = !tl.sel;
     about.textContent = pieceText(p, tl.sel ? (tl.sel[0] + tl.sel[1]) / 2 : tl.at);
-    place.textContent = studio ? clock(tl.at, true) : `Stelle ${clock(tl.at, true)}`;
+    place.textContent = studio ? clockFine(tl.at) : `Stelle ${clock(tl.at, true)}`;
     if (empty) { empty.hidden = !!tl.sel; chosen.hidden = !tl.sel; }
     const now = tl.sel && pieceAt(v, (tl.sel[0] + tl.sel[1]) / 2).src;
     const soft = tl.sel && pieceAt(v, (tl.sel[0] + tl.sel[1]) / 2).calm;
     ["en", "de", "sil"].forEach((k, i) => acts[i].setAttribute("aria-pressed", String(now === k && !(k === "en" && soft))));
     calm.disabled = !tl.sel; calm.setAttribute("aria-pressed", String(!!soft));
-    if (studio) { for (const [side, i] of [["in", fadeIn], ["out", fadeOut]]) if (document.activeElement !== i) { const s = pieceAt(v, (tl.sel[0] + tl.sel[1]) / 2), n = fadeOf(s, side); i.value = n ? String(n).replace(".", ",") : ""; } const box = ticks.closest(".lanes"); if (box) { const x = (tl.at - tl.a) / (tl.b - tl.a) * 100; box.style.setProperty("--at", x + "%"); box.classList.toggle("away", x < 0 || x > 100); box.style.setProperty("--whole", tl.at / v.dur * 100 + "%"); } drawFacts2(); drawCaps(); if (flow.hidden || flow.paused) memoAt(); const can = !!slipOf(); for (const b of [...slips, slipIn]) b.disabled = !can; if (tl.sel && document.activeElement !== gainIn) { gainIn.value = dB(gainNow()); gainIn.removeAttribute("aria-invalid"); } const q = openAt(); asked.hidden = !q; const askKey = q && [q.key, q.title, q.check?.choice, v.cuts.find(c => Math.abs(c.t - q.t) < .05)?.jump].join(); if (q && asked.dataset.q !== askKey) { asked.dataset.q = askKey; choices.replaceChildren(...(q.check?.opts || []).length > 1 ? q.check.opts.map(o => h("button", { type: "button", "aria-pressed": String(o.key === q.check.choice), title: o.key === q.check.default ? "Vorschlag von DubSplice" : "", onclick: attempt(async () => { if (o.key !== q.check.choice) p.view = await post("choose", { check: q.check.id, key: o.key }); decide(p, q, "check"); }) }, o.label)) : []); drawAsk(q); } }
+    if (studio) { for (const [side, i] of [["in", fadeIn], ["out", fadeOut]]) if (document.activeElement !== i) { const s = pieceAt(v, (tl.sel[0] + tl.sel[1]) / 2), n = fadeOf(s, side); i.value = n ? String(n).replace(".", ",") : ""; } const box = ticks.closest(".lanes"); if (box) { const x = (tl.at - tl.a) / (tl.b - tl.a) * 100; box.style.setProperty("--at", x + "%"); box.classList.toggle("away", x < 0 || x > 100); box.style.setProperty("--whole", tl.at / v.dur * 100 + "%"); } drawOwn(); drawFacts2(); drawCaps(); if (flow.hidden || flow.paused) memoAt(); const can = !!slipOf(); for (const b of [...slips, slipIn]) b.disabled = !can; if (tl.sel && document.activeElement !== gainIn) { gainIn.value = dB(gainNow()); gainIn.removeAttribute("aria-invalid"); } const q = openAt(); asked.hidden = !q; const askKey = q && [q.key, q.title, q.check?.choice, v.cuts.find(c => Math.abs(c.t - q.t) < .05)?.jump].join(); if (q && asked.dataset.q !== askKey) { asked.dataset.q = askKey; choices.replaceChildren(...(q.check?.opts || []).length > 1 ? q.check.opts.map(o => h("button", { type: "button", "aria-pressed": String(o.key === q.check.choice), title: o.key === q.check.default ? "Vorschlag von DubSplice" : "", onclick: attempt(async () => { if (o.key !== q.check.choice) p.view = await post("choose", { check: q.check.id, key: o.key }); decide(p, q, "check"); }) }, o.label)) : []); drawAsk(q); } }
   };
   const load = async () => {
     const my = ++no, r = await get("lane", { a: tl.a, b: tl.b });
@@ -1536,7 +1563,7 @@ function timeline(p, studio) {
     await Promise.all([0, 1, 2].map(async () => { while (todo.length && my === no && svg.isConnected) await one(...todo.shift()); }));
   };
   const view = (a, b) => {
-    const n = Math.max(4, Math.min(v.dur, b - a)), x = Math.max(0, Math.min(v.dur - n, a));
+    const n = Math.max(studio ? 1.5 : 4, Math.min(v.dur, b - a)), x = Math.max(0, Math.min(v.dur - n, a));
     tl.a = x; tl.b = x + n; mark(); clearTimeout(wait); wait = setTimeout(attempt(load), 120);
   };
   const zoom = (f, t = tl.sel ? (tl.sel[0] + tl.sel[1]) / 2 : tl.at >= tl.a && tl.at <= tl.b ? tl.at : (tl.a + tl.b) / 2) => { const n = (tl.b - tl.a) * f; view(t - (t - tl.a) * f, t - (t - tl.a) * f + n); };
@@ -1579,13 +1606,12 @@ function timeline(p, studio) {
   // Oben an der Zeitskala oder an den Bildern ziehen bewegt die Abspielstelle, wie in jedem Schnittprogramm. Das Bild läuft mit
   // Am linken und rechten Rand läuft die Zeitleiste mit, je weiter hinaus, desto schneller
   let scrub = null, peekAt = 0, loadAt = 0;
-  const EDGE = 36;
   const scrubTo = last => { const r = ticks.getBoundingClientRect(); tl.at = Math.max(tl.a, Math.min(tl.b, v.dur - .1, tl.a + (scrub.x - r.left) / r.width * (tl.b - tl.a))); const s = pieceAt(v, tl.at); tl.sel = [s.a, s.b]; mark();
     if (last || performance.now() - peekAt > 140) { peekAt = performance.now(); look(); } };
-  const glide = () => { const now = performance.now(), dt = Math.min(.2, (now - scrub.t) / 1000), r = ticks.getBoundingClientRect(), x = scrub.x - r.left, out = x > r.width - EDGE ? x - r.width + EDGE : x < EDGE ? x - EDGE : 0, n = tl.b - tl.a; scrub.t = now;
+  const glide = () => { const now = performance.now(), dt = Math.min(.2, (now - scrub.t) / 1000), out = outside(scrub.x), n = tl.b - tl.a; scrub.t = now;
     if (!svg.isConnected) return clearInterval(scrub.run);
     if (!out || !scrub.moved) return;
-    const a = Math.max(0, Math.min(v.dur - n, tl.a + Math.sign(out) * (.15 + 1.5 * Math.min(1, Math.abs(out) / 100) ** 1.5) * n * dt)); if (a === tl.a) return;
+    const a = Math.max(0, Math.min(v.dur - n, tl.a + speed(out) * n * dt)); if (a === tl.a) return;
     tl.a = a; tl.b = a + n; scrubTo(); if (now - loadAt > 350) { loadAt = now; attempt(load)(); } };
   if (studio) for (const box of [ticks, strips.ref]) {
     box.addEventListener("pointerdown", e => { if (e.button) return; e.preventDefault(); box.setPointerCapture(e.pointerId); busy = true; if (!flow.paused) flow.pause(); scrub = { x: e.clientX, from: e.clientX, moved: false, t: performance.now(), run: setInterval(glide, 33) }; scrubTo(); });
@@ -1593,7 +1619,7 @@ function timeline(p, studio) {
     for (const n of ["pointerup", "pointercancel"]) box.addEventListener(n, e => { if (!scrub) return; clearInterval(scrub.run); scrub.x = e.clientX || scrub.x; scrubTo(true); scrub = null; busy = false; view(tl.a, tl.b); });
   }
   // Werkzeuge: Was ein Klick oder Ziehen auf einem Stück tut
-  const TOOLS = { pick: ["Auswahl", "pointer", "Stück wählen, Kanten ziehen, Fades an den oberen Ecken ziehen"], cut: ["Schere", "scissors", "Klick teilt das Stück an dieser Stelle"], glue: ["Kleben", "link", "Klick auf eine Grenze verbindet die zwei Stücke wieder"], slide: ["Verschieben", "slide", "Ziehen verschiebt den Ton im Stück, die Schnitte bleiben"], fade: ["Fade", "fade", "In der linken Hälfte ziehen blendet ein, in der rechten aus"] };
+  const TOOLS = { pick: ["Auswahl", "pointer", "Stück wählen, Kanten ziehen, Fades an den oberen Ecken ziehen"], cut: ["Schere", "scissors", "Klick teilt das Stück an dieser Stelle"], glue: ["Kleben", "link", "Klick auf eine Grenze verbindet die zwei Stücke wieder"], slide: ["Verschieben", "slide", "Ziehen verschiebt den Ton im Stück, die Schnitte bleiben"], fade: ["Fade", "fade", "In der linken Hälfte ziehen blendet ein, in der rechten aus"], stretch: ["Dehnen", "stretch", "Kante ziehen dehnt oder staucht das Stück, die Tonhöhe bleibt"], extend: ["Verlängern", "extend", "Über die Kante hinausziehen füllt mit Wiederholungen des Stücks"] };
   const tool = () => studio ? tl.tool || "pick" : "pick", toolBtns = Object.entries(TOOLS).map(([k, [name, sign, why]]) => { const b = h("button", { type: "button", title: why, onclick: () => setTool(k) }, ico(sign), h("span", {}, name)); b.dataset.tool = k; return b; }), toolSays = h("span", { className: "soft" });
   let goes = [], zoomKeys = null;
   const setTool = k => { tl.tool = k; aimOff(); const keys = ownKeys(); ears.forEach((b, i) => { b.dataset.key = keys[["earNew", "earRef", "earAdj"][i]].toUpperCase(); }); again.dataset.key = keys.loop.toUpperCase(); zoomKeys?.(keys); bookmark.dataset.key = keys.note.toUpperCase(); goes.forEach((b, i) => { b.dataset.key = keys[i ? "next" : "prev"].toUpperCase(); }); for (const b of toolBtns) { const on = b.dataset.tool === k; b.setAttribute("aria-pressed", String(on)); b.dataset.key = keys["tool" + b.dataset.tool[0].toUpperCase() + b.dataset.tool.slice(1)].toUpperCase(); } toolSays.textContent = TOOLS[k][2]; for (const x of [res, svg]) x.dataset.tool = k; };
@@ -1622,19 +1648,29 @@ function timeline(p, studio) {
   const cutPoint = t => Math.abs(X(tl.at) - X(t)) < W * 8 / Math.max(300, res.getBoundingClientRect().width) ? tl.at : t;          // rastet an der Abspielstelle ein
   const aimSay = h("span", { className: "aim-say", hidden: true }), aimOff = () => { aim.replaceChildren(); aimSay.hidden = true; };
   const aimAt = e => { const k = tool(), t = T(e), s = pieceAt(v, t), line = (x, c) => el("line", { x1: X(x), x2: X(x), y1: 0, y2: RH, class: c }), box = (a, b) => el("rect", { x: X(Math.max(a, tl.a)), width: Math.max(1, X(Math.min(b, tl.b)) - X(Math.max(a, tl.a))), y: 0, height: RH, class: "aim-box" });
-    if (k === "pick" || blend || pull !== null || busy) return aimOff(); res.append(aim); const say = (x, t) => { aimSay.hidden = false; aimSay.textContent = t; aimSay.style.left = `${Math.max(4, Math.min(96, X(x) / W * 100))}%`; if (aimSay.parentNode !== res.parentElement) res.parentElement.append(aimSay); };
+    if (blend || tug) return; if (k === "pick" || pull !== null || busy) return aimOff(); res.append(aim); const say = (x, t) => { aimSay.hidden = false; aimSay.textContent = t; aimSay.style.left = `${Math.max(4, Math.min(96, X(x) / W * 100))}%`; if (aimSay.parentNode !== res.parentElement) res.parentElement.append(aimSay); };
     if (k === "cut") { const x = cutPoint(t); aim.replaceChildren(line(x, "aim-back"), line(x, "aim-cut")); say(x, x === tl.at ? "An der Abspielstelle teilen" : `Teilen bei ${clock(x, true)}`); }
     else if (k === "glue") { const all = edgesOf(), n = all.length ? all.reduce((a, b) => Math.abs(b - t) < Math.abs(a - t) ? b : a) : null, hit = n !== null && Math.abs(X(n) - X(t)) <= 25; aim.replaceChildren(...hit ? [line(n, "aim-glue")] : []); say(hit ? n : t, hit ? `Verbinden bei ${clock(n, true)}` : "Klick auf eine Grenze zwischen zwei Stücken"); }
+    else if (k === "stretch" || k === "extend") { const x = edgeNear(t); aim.replaceChildren(...x ? [box(x.s.a, x.s.b), line(x.c.t, "aim-glue")] : []); say(x ? x.c.t : t, x ? k === "stretch" ? "Kante ziehen dehnt dieses Stück" : "Kante hinausziehen verlängert dieses Stück" : "Näher an eine Kante gehen"); }
     else if (k === "slide") { aim.replaceChildren(...s.src === "de" ? [box(s.a, s.b)] : []); say(t, s.src === "de" ? "Ziehen verschiebt den Ton" : `Hier läuft nicht ${v.adj_name}, da gibt es nichts zu verschieben`); }
     else { const m = (s.a + s.b) / 2, first = t < m; aim.replaceChildren(first ? box(s.a, m) : box(m, s.b)); say(t, first ? "Ziehen blendet ein" : "Ziehen blendet aus"); } };
   for (const x of [res, svg]) { x.addEventListener("pointermove", aimAt); x.addEventListener("pointerleave", aimOff); }
   const toolDown = e => { const k = tool(), t = T(e), s = pieceAt(v, t); if (k === "pick") return false;
     aimOff(); if (k === "cut") { splitAt(Math.round(cutPoint(t) * 1000) / 1000); return true; } if (k === "glue") { joinAt(t); return true; }
+    if (k === "stretch" || k === "extend") { const x = edgeNear(t); if (!x) return true; tl.sel = [x.s.a, x.s.b]; mark(); tug = { ...x, k, t: x.c.t, move: pace(e, x.c.t) }; busy = true; tugDraw(); return true; }
     tl.sel = [s.a, s.b]; mark();
     if (k === "slide") { if (slipOf()) { down = t; pull = 0; held = pace(e, 0); busy = true; } else here.textContent = `Hier läuft nicht ${v.adj_name}, da gibt es nichts zu verschieben`; return true; }
     const side = t < (s.a + s.b) / 2 ? "in" : "out"; blend = { s, side, n: fadeSecs(s, side, t), shape: el("polygon", { class: "tl-fade" }) }; busy = true; resOver.append(blend.shape); toolMove(e); return true; };
-  const toolMove = e => { if (!blend) return false; blend.n = fadeSecs(blend.s, blend.side, T(e)); blend.shape.setAttribute("points", fadeShape(blend.s, blend.side, blend.n)); fadeSay(blend.side, blend.n); return true; };
-  const toolUp = () => { if (!blend) return false; const { s, side, n } = blend; blend = null; busy = false; setFade(s, side, n); return true; };
+  // Dehnen und Verlängern fassen die Kante des Stücks, über dem der Zeiger steht
+  let tug = null;
+  const edgeNear = t => { const all = v.cuts, c = all.length ? all.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a) : null; if (!c || Math.abs(X(c.t) - X(t)) > 40) return null;
+    const i = v.pieces.findIndex(x => Math.abs(x.a - c.t) < .05), left = t < c.t, s = v.pieces[left ? i - 1 : i]; return s && s.src !== "sil" ? { c, s, left } : null; };
+  const tugSay = () => { const { k, s, c, left, t } = tug, was = s.b - s.a, now = left ? t - s.a : s.b - t, more = left ? t - c.t : c.t - t;
+    return k === "stretch" ? now / was < .5 || now / was > 2 ? "Geht von der Hälfte bis zum Doppelten" : `${now >= was ? "Dehnen" : "Stauchen"} auf ${Math.round(now / was * 100)} %` : more > 0 ? `Um ${more.toFixed(1).replace(".", ",")} s verlängern` : "Über die Kante hinausziehen"; };
+  const tugDraw = () => { const { k, s, c, left, t } = tug, [a, b] = k === "stretch" ? left ? [s.a, t] : [t, s.b] : left ? [c.t, Math.max(c.t, t)] : [Math.min(c.t, t), c.t], u = Math.max(tl.a, a), w = Math.min(tl.b, b); res.append(aim);
+    aim.replaceChildren(el("rect", { x: X(u), width: Math.max(1, X(w) - X(u)), y: 0, height: RH, class: "aim-box" })); aimSay.hidden = false; aimSay.textContent = tugSay(); aimSay.style.left = `${Math.max(4, Math.min(96, X(t) / W * 100))}%`; if (aimSay.parentNode !== res.parentElement) res.parentElement.append(aimSay); };
+  const toolMove = e => { if (tug) { tug.t = Math.max(0, Math.min(v.dur, tug.move(e))); tugDraw(); return true; } if (!blend) return false; blend.n = fadeSecs(blend.s, blend.side, T(e)); blend.shape.setAttribute("points", fadeShape(blend.s, blend.side, blend.n)); fadeSay(blend.side, blend.n); return true; };
+  const toolUp = () => { if (tug) { const { k, c, left, t } = tug; tug = null; busy = false; aimOff(); if (Math.abs(t - c.t) >= .05) act("edit", { what: k, t0: c.t, t: Math.round(t * 1000) / 1000, side: left ? "left" : "right" }, Math.min(c.t, t)); else mark(); return true; } if (!blend) return false; const { s, side, n } = blend; blend = null; busy = false; setFade(s, side, n); return true; };
   let pan = null; const wheel = e => svg.dispatchEvent(new WheelEvent("wheel", e));
   res.addEventListener("pointerdown", e => { if (e.button) return; const t = T(e); res.setPointerCapture(e.pointerId); if (toolDown(e)) return; const s = pieceAt(v, t);
     if (e.shiftKey) { tl.sel = [s.a, s.b]; mark(); if (slipOf()) { down = t; pull = 0; held = pace(e, 0); busy = true; } else here.textContent = `Hier läuft nicht ${v.adj_name}, da gibt es nichts zu verschieben`; return; }
@@ -1644,8 +1680,8 @@ function timeline(p, studio) {
     if (!pan) { res.style.cursor = e.shiftKey ? "ew-resize" : ""; return; }
     const by = (e.clientX - pan.x) / res.getBoundingClientRect().width * (pan.b - pan.a); if (Math.abs(e.clientX - pan.x) > 4) pan.moved = true; if (pan.moved) { res.style.cursor = "grabbing"; view(pan.a - by, pan.b - by); } });
   res.addEventListener("pointerup", e => { if (toolUp()) return; if (pull !== null) { const by = pull, moved = !!ghost; pull = down = null; busy = false; if (moved && Math.abs(by) >= .001) return void slip(by); return mark(); }
-    const click = pan && !pan.moved; pan = null; res.style.cursor = ""; if (!click) return; const t = T(e), s = pieceAt(v, t); tl.at = t; tl.sel = [s.a, s.b]; hearing2("new"); });
-  res.addEventListener("pointercancel", () => { pan = pull = down = blend = null; busy = false; mark(); });
+    const click = pan && !pan.moved; pan = null; res.style.cursor = ""; if (!click) return; tl.clip = null; const t = T(e), s = pieceAt(v, t); tl.at = t; tl.sel = [s.a, s.b]; hearing2("new"); });
+  res.addEventListener("pointercancel", () => { pan = pull = down = blend = tug = null; busy = false; aimOff(); mark(); });
   res.addEventListener("wheel", e => { e.preventDefault(); wheel(e); }, { passive: false });
   // Im Editor vergrößert das Mausrad, wie in jedem Schnittprogramm. Seitlich oder mit Umschalt schiebt es den Ausschnitt
   svg.addEventListener("wheel", e => { if (!studio && !e.ctrlKey && !e.metaKey) return; e.preventDefault(); if (busy) return; const unit = e.deltaMode ? 30 : 1, side = e.shiftKey ? e.deltaY || e.deltaX : e.deltaX;
@@ -1735,21 +1771,20 @@ function timeline(p, studio) {
   const key = (cls, text) => h("li", {}, h("i", { className: cls }), text);
   // Von Stelle zu Stelle: was offen ist, dazu die Lesezeichen
   const stops = () => [...questions(p).map(q => q.t), ...rv.marks].sort((a, b) => a - b).filter((t, i, all) => !i || t - all[i - 1] > .3), openAt = () => questions(p).find(q => tl.at >= q.a - 1 && tl.at <= q.b + 1 && !decision(p, q));
-  const step = by => { const all = stops(), t = by > 0 ? all.find(t => t > tl.at + .3) : all.reverse().find(t => t < tl.at - .3); if (t === undefined) { told.textContent = by > 0 ? "Danach kommt keine Stelle mehr." : "Davor gibt es keine Stelle."; return; }
+  const step = by => { tl.clip = null; const all = stops(), t = by > 0 ? all.find(t => t > tl.at + .3) : all.reverse().find(t => t < tl.at - .3); if (t === undefined) { told.textContent = by > 0 ? "Danach kommt keine Stelle mehr." : "Davor gibt es keine Stelle."; setTimeout(() => { if (told.textContent) told.textContent = ""; }, 2500); return; }
     const s = pieceAt(v, t), n = Math.min(60, Math.max(20, tl.b - tl.a)); told.textContent = ""; tl.at = t; tl.sel = [s.a, s.b]; view(t - n / 2, t + n / 2); mark(); look(); };
   // Links weniger, rechts mehr, in der Mitte der Wert zum Eintippen. Die Pfeiltasten hoch und runter ändern ihn um einen kleinen Schritt
-  const slips = [[-.1, "−0,1 s"], [-.04, "−1 Bild"], [.04, "+1 Bild"], [.1, "+0,1 s"]].map(([by, t]) => btn(t, () => slip(by), by < 0 ? "Ton früher" : "Ton später"));
+  const slips = [[-.1, "−0,1 s"], [-1 / fps, "−1 Bild"], [1 / fps, "+1 Bild"], [.1, "+0,1 s"]].map(([by, t]) => btn(t, () => slip(by), by < 0 ? "Ton früher" : "Ton später"));
   const asNumber = x => { const t = x.trim().replace("−", "-").replace(",", "."), n = parseFloat(t); return /^[+-]?\d*\.?\d+\s*(s|db)?$/i.test(t) && Number.isFinite(n) ? n : null; };
   const valueIn = (name, told, set, nudge) => { const i = h("input", { type: "text", inputMode: "decimal", size: 6, "aria-label": name, title: told, onfocus: () => i.select(), onchange: () => { const n = asNumber(i.value); i.toggleAttribute("aria-invalid", n === null); if (n !== null) set(n); } });
     i.addEventListener("keydown", e => { if (e.key === "Enter") setTimeout(() => { if (!i.hasAttribute("aria-invalid")) i.blur(); }); if (e.key === "Escape") { i.removeAttribute("aria-invalid"); i.blur(); mark(); } const d = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); nudge(d); } }); return i; };
   const gainNow = () => pieceAt(v, (tl.sel[0] + tl.sel[1]) / 2).gain || 0;
   const gainIn = valueIn("Lautstärke in Dezibel", "Wert eintippen, 0 ist unverändert", n => { const db = Math.max(-24, Math.min(24, n)) - gainNow(); if (Math.abs(db) >= .05) act("edit", { a: tl.sel[0], b: tl.sel[1], what: "gain", db: Math.max(-24, Math.min(24, db)) }, tl.sel[0]); }, d => (d > 0 ? acts[4] : acts[3]).click());
-  const slipIn = valueIn("Ton verschieben in Sekunden", "Um so viele Sekunden verschieben: 0,25 später, −0,25 früher", n => { slipIn.value = ""; if (n) slip(n); }, d => slip(d * .04)); slipIn.placeholder = "um … s"; if (studio) acts[3].after(gainIn);
+  const slipIn = valueIn("Ton verschieben in Sekunden", "Um so viele Sekunden verschieben: 0,25 später, −0,25 früher", n => { slipIn.value = ""; if (n) slip(n); }, d => slip(d / fps)); slipIn.placeholder = "um … s"; if (studio) acts[3].after(gainIn);
   const fadeInput = (side, name) => h("input", { type: "text", inputMode: "decimal", size: 4, placeholder: "0", "aria-label": name, onchange: e => { const n = parseFloat(e.target.value.replace(",", ".") || "0"); if (!(n >= 0)) return; const s = pieceAt(v, (tl.sel[0] + tl.sel[1]) / 2); setFade(s, side, Math.min(n, s.b - s.a)); } }), fadeIn = fadeInput("in", "Einblenden in Sekunden"), fadeOut = fadeInput("out", "Ausblenden in Sekunden");
   const choices = h("div", { className: "choices" }), asked = h("section", { className: "ask-card", "aria-label": "Offene Frage" });
   // Zu jedem Befund, was er bedeutet. Bei der Lautstärke sagt die Messung auch, welche Seite lauter ist
-  const meaning = (text, q, c) => /^Die Lautstärke springt/.test(text) && c?.jump ? (c.jump > 0 ? "Ab hier ist der Ton lauter als davor, im Original nicht." : "Ab hier ist der Ton leiser als davor, im Original nicht.")
-    : text === "Das Bild passt nicht zur Referenz" ? "Der Ton könnte zu einer anderen Szene gehören." : text === "Der Wechsel liegt mitten in Sprache" ? "Ein Wort könnte abgeschnitten sein." : q.text && q.text !== text ? q.text : "";
+  const meaning = (text, q, c) => /^Die Lautstärke springt/.test(text) && c?.jump ? [text, c.jump > 0 ? "Ab hier ist der Ton lauter als davor, im Original nicht." : "Ab hier ist der Ton leiser als davor, im Original nicht."] : easy(v, text, q.text || "");
   // Übergang anhören: drei Sekunden davor bis drei danach
   const hearCut = (a, b = a) => { if (!go) return listen(a); film.pause(); film.hidden = shots.hidden = true; flow.hidden = false; until = Math.min(v.dur, b + 3, a + 30); st.start(Math.max(0, a - 3)); };
   // Angeglichen wird das kürzere der beiden Stücke, das längere gibt den Ton an
@@ -1757,7 +1792,7 @@ function timeline(p, studio) {
     const x = R.b - R.a <= L.b - L.a ? R : L, db = Math.round((x === R ? -c.jump : c.jump) * 2) / 2, n = String(Math.abs(db)).replace(".", ",");
     return btn(x === R ? db < 0 ? `Danach ${n} dB leiser` : `Danach ${n} dB lauter` : db < 0 ? `Davor ${n} dB leiser` : `Davor ${n} dB lauter`, () => act("edit", { a: x.a, b: x.b, what: "gain", db }, c.t), "Gleicht das kürzere der beiden Stücke an. Rückgängig nimmt es zurück"); };
   const drawAsk = q => { const c = v.cuts.find(c => Math.abs(c.t - q.t) < .05), found = q.check ? [q.title] : q.title.split(". "), loud = found.some(t => /^Die Lautstärke springt/.test(t));
-    asked.replaceChildren(...[...found.map(t => h("div", { className: "ask-find" }, ico("flag"), h("div", {}, h("strong", {}, t), meaning(t, q, c) ? h("p", {}, meaning(t, q, c)) : null))), choices.childElementCount ? choices : null,
+    asked.replaceChildren(...[...found.map(t => h("div", { className: "ask-find" }, ico("flag"), h("div", { title: t }, h("strong", {}, meaning(t, q, c)[0]), meaning(t, q, c)[1] ? h("p", {}, meaning(t, q, c)[1]) : null))), choices.childElementCount ? choices : null,
       h("div", { className: "ask-acts" }, c ? btn("Übergang anhören", () => hearCut(c.t), "Drei Sekunden davor bis drei danach") : btn("Stelle anhören", () => hearCut(q.a, q.b), "Drei Sekunden davor bis drei danach"), loud && c ? evenOut(c) : null, h("button", { type: "button", className: "primary", onclick: () => { const q = openAt(); if (q) decide(p, q, "ok"); step(1); } }, "Passt so, weiter"))].filter(Boolean)); };
   // Notiz zur Stelle, an der man gerade steht
   const memo = h("div", {}), memoAt = () => { if (!memo.contains(document.activeElement)) memo.replaceChildren(placeNote(p, () => tl.at)); };
@@ -1773,10 +1808,33 @@ function timeline(p, studio) {
     const cell = (name, x, cls) => h("div", {}, h("dt", {}, name), h("dd", { className: cls || "" }, x));
     facts.replaceChildren(...[h("div", { className: "piece-top" }, h("strong", { className: `piece-src is-${s.src === "alt" ? "de" : s.src}${s.own ? " mine" : ""}` }, name), s.own ? h("span", { className: "soft" }, "von dir geändert") : null, h("span", { className: "piece-long" }, `${num(s.b - s.a)} s`)),
       h("dl", {}, h("div", { className: "wide" }, h("dt", {}, "Zeit im Film"), h("dd", {}, `${clock(s.a, true)} – ${clock(s.b, true)}`)), cell("Sicherheit", { high: "hoch", mid: "mittel", low: "bitte anhören" }[sure], `sure-${sure}`), cell("Lautstärke", s.gain ? dB(s.gain) : "unverändert"), s.d === null ? null : cell("Versatz", `${s.d < 0 ? "−" : "+"}${Math.abs(s.d).toFixed(3).replace(".", ",")} s`), s.d === null ? null : cell("Ab in der Quelle", clock(s.a + s.d, true)), loud.length ? cell("Pegelsprung", loud.join(", ")) : null),
-      reason ? h("p", { className: "piece-why" }, reason) : null, said?.was ? h("blockquote", {}, h("p", {}, said.text || said.was), said.text && said.text !== said.was ? h("p", { className: "soft" }, said.was) : null) : null].filter(Boolean));
+      reason ? h("p", { className: `piece-why${easy(v, reason, q?.text)[1] ? "" : " plain"}`, title: reason }, h("strong", {}, easy(v, reason, q?.text)[0]), " ", easy(v, reason, q?.text)[1]) : null, said?.was ? h("blockquote", {}, h("p", {}, said.text || said.was), said.text && said.text !== said.was ? h("p", { className: "soft" }, said.was) : null) : null].filter(Boolean));
   };
   // Texte an den Stellen, die im Original laufen. Sie kommen nach und nach, die Stelle beim Zeiger zuerst
   const caps = h("div", { className: "tl-caps" }), capsNow = h("p", { className: "caption", "aria-live": "off" }); let capsNo = 0;
+  // Eigene Tonstücke: gedehnt, wiederholt, eingefügt oder dazugemischt. Ziehen verschiebt, der rechte Rand ändert die Länge
+  const ownLane = h("div", { className: "own-lane" }), clipBox = h("section", { className: "clip-box", hidden: true, "aria-label": "Eigenes Tonstück" }); let ownRow = [], heldClip = null;
+  const clipNow = () => (v.clips || []).find(c => c.id === tl.clip);
+  const clipName = c => { const n = c.src === "de" ? v.adj_name : v.ref_name, k = Math.round((c.b - c.a) / (c.y - c.x) * 100); return c.how === "stretch" ? `${n}, ${k} %` : c.how === "loop" ? `${n}, wiederholt` : n; };
+  const reclip = (c, x, at) => act("edit", { what: "reclip", id: c.id, ...x }, at);
+  const dropClip = c => { tl.clip = null; return act("edit", { what: "unclip", id: c.id }); };
+  const drawOwn = () => { const all = v.clips || [], pct = t => (t - tl.a) / (tl.b - tl.a) * 100; for (const x of ownRow) x.hidden = !all.length; ownLane.classList.toggle("both", all.some(c => c.under) && all.some(c => !c.under)); if (!heldClip) ownLane.replaceChildren(...all.filter(c => c.b > tl.a && c.a < tl.b).map(c => { const b = h("button", { type: "button", className: `own-clip src-${c.src}${c.under ? " under" : ""}`, "aria-pressed": String(c.id === tl.clip), title: `${clipName(c)}, ${c.under ? "dazugemischt" : "ersetzt, was hier läuft"}`, style: `left:${pct(c.a)}%;width:${Math.max(.3, pct(c.b) - pct(c.a))}%` }, h("span", {}, clipName(c)), h("i", {}));
+      b.addEventListener("pointerdown", e => { if (e.button) return; e.preventDefault(); e.stopPropagation(); b.setPointerCapture(e.pointerId); const end = b.getBoundingClientRect().right - e.clientX < 9; heldClip = { c, end, move: pace(e, end ? c.b : c.a), a: c.a, b: c.b, moved: false }; busy = true; });
+      b.addEventListener("pointermove", e => { const x = heldClip; if (!x || x.c !== c) return; let t = x.move(e); const near = [tl.at, ...v.cuts.map(k => k.t)].find(k => Math.abs(X(k) - X(t)) < 6); if (near !== undefined && !e.altKey) t = near; if (Math.abs(t - (x.end ? c.b : c.a)) > .01) x.moved = true;
+        if (x.end) x.b = Math.max(c.a + .1, Math.min(v.dur, c.how === "once" ? Math.min(c.a + c.y - c.x, t) : c.how === "stretch" ? Math.max(c.a + (c.y - c.x) * .5, Math.min(c.a + (c.y - c.x) * 2, t)) : t)); else { x.a = Math.max(0, Math.min(v.dur - (c.b - c.a), t)); x.b = x.a + c.b - c.a; }
+        b.style.left = pct(x.a) + "%"; b.style.width = Math.max(.3, pct(x.b) - pct(x.a)) + "%"; here.textContent = x.end ? `Länge ${(x.b - x.a).toFixed(2).replace(".", ",")} s` : `Ab ${clock(x.a, true)}`; });
+      const up = keep => () => { const x = heldClip; if (!x) return; heldClip = null; busy = false; tl.clip = c.id; if (keep && x.moved) return void reclip(c, { a: Math.round(x.a * 1000) / 1000, b: Math.round(x.b * 1000) / 1000 }, x.a); tl.at = c.a; mark(); look(); };
+      b.addEventListener("pointerup", up(true)); b.addEventListener("pointercancel", up(false)); return b; }));
+    // Im Ergebnis ist zu sehen, wo ein eigenes Stück an die Stelle des Tons tritt
+    for (const c of all) if (!c.under && c.b > tl.a && c.a < tl.b) resOver.prepend(el("rect", { x: X(Math.max(c.a, tl.a)), width: Math.max(1, X(Math.min(c.b, tl.b)) - X(Math.max(c.a, tl.a))), y: 0, height: RH, class: `own-over p-${c.src}` }));
+    const c = clipNow(); clipBox.hidden = !c; chosen.classList.toggle("aside", !!c); if (!c) { clipBox.dataset.for = ""; return; } const key = JSON.stringify(c); if (clipBox.dataset.for === key) return; clipBox.dataset.for = key;
+    const num = (name, x, unit, set) => h("label", { className: "row" }, name, h("input", { type: "text", inputMode: "decimal", size: 4, value: String(x).replace(".", ","), onchange: e => { const n = asNumber(e.target.value); if (n === null) { e.target.setAttribute("aria-invalid", "true"); return; } set(n); } }), unit);
+    clipBox.replaceChildren(h("header", {}, h("div", {}, h("h3", {}, "Eigenes Stück"), h("span", { className: "soft" }, `${clipName(c)}, ${(c.b - c.a).toFixed(1).replace(".", ",")} s`)), btn("Löschen", () => dropClip(c), "Taste Entf"), btn("Fertig", () => { tl.clip = null; mark(); }, "Zurück zu den Reglern des Stücks")),
+      h("div", { className: "clip-form" }, h("div", { className: "seg", role: "group", "aria-label": "Art" }, ...[[false, "Ersetzt"], [true, "Dazu"]].map(([k, t]) => { const b = btn(t, () => reclip(c, { under: k }, c.a), k ? "Läuft zusätzlich zur neuen Spur" : "Läuft anstelle der neuen Spur"); b.setAttribute("aria-pressed", String(c.under === k)); return b; })), num("Lautstärke", c.db, "dB", n => reclip(c, { db: n }, c.a)), num("Ein", c.fi, "s", n => reclip(c, { fi: Math.max(0, n) }, c.a)), num("Aus", c.fo, "s", n => reclip(c, { fo: Math.max(0, n) }, Math.max(c.a, c.b - 2)))));
+  };
+  const copyIt = () => { tl.copied = [...tl.sel]; pasteBtns.forEach(b => { b.disabled = false; }); here.textContent = `Kopiert: ${(tl.sel[1] - tl.sel[0]).toFixed(1).replace(".", ",")} s`; };
+  const pasteIt = under => { if (tl.copied) act("edit", { what: "clip", a: tl.copied[0], b: tl.copied[1], at: tl.at, under }, tl.at); };
+  const pasteBtns = [btn("Einfügen", () => pasteIt(false), "An der Abspielstelle, ersetzt dort den Ton"), btn("Dazumischen", () => pasteIt(true), "An der Abspielstelle, zusätzlich zum Ton, etwa für Atmo")];
   // Die Zeile gibt es erst, wenn jemand die Untertitel einschaltet
   const capsOn = h("button", { type: "button", onclick: () => { localStorage.setItem("captions", "on"); capsGo(); } }, `Zeigen, was ${v.ref_name} gesagt wird`); let capsRow = [];
   const capAt = t => (tl.caps?.rows || []).find(r => t >= r.a - .1 && t <= r.b + .3);
@@ -1809,30 +1867,38 @@ function timeline(p, studio) {
     const bendHelp = h("p", { className: "soft", hidden: true }, "Doppelklick setzt einen Punkt, Ziehen macht lauter oder leiser, Doppelklick auf einen Punkt nimmt ihn weg. Ganz unten ist Ruhe. Die Kurve gilt für alles, was hier zu hören ist."), bend = btn("Lautstärkekurve", () => { draws = !draws; bend.setAttribute("aria-pressed", String(draws)); bendHelp.hidden = !draws; mark(); }); bend.setAttribute("aria-pressed", "false");
     const proofHelp = h("p", { className: "soft", hidden: true }, "Grün: Gemeinsame Geräusche bestätigen, dass der Ton hier genau sitzt. Hellgrün: Das Bild bestätigt es. Gelb: Hier wird gesprochen, aber über 20 Sekunden lang gibt es keinen Beleg. Falsch muss das nicht sein, solche Stellen lohnen sich beim Anhören zuerst."), proofs = btn("Belege", () => { proof = proof ? null : { good: [], open: [], done: 0 }; proofs.setAttribute("aria-pressed", String(!!proof)); proofHelp.hidden = !proof; proofSaid.textContent = ""; if (proof) measureProof(); else { proofNo++; bare.hidden = true; } mark(); }, "Zeigt, wo gemeinsame Geräusche den Ton bestätigen"); proofs.setAttribute("aria-pressed", "false");
     const undo = btn("↶", () => act("undo", {}), "Rückgängig"), redo = btn("↷", () => act("undo", { again: 1 }), "Wiederholen"), undoAt = () => { undo.disabled = !v.undo; redo.disabled = !v.again; };
-    chosen.append(h("span", {}, "Versatz"), h("div", { className: "seg step5", role: "group", "aria-label": "Ton verschieben" }, slips[0], slips[1], slipIn, slips[2], slips[3]), h("span", {}, "Fades"), h("div", { className: "row fades" }, h("label", { className: "row" }, "Ein", fadeIn, "s"), h("label", { className: "row" }, "Aus", fadeOut, "s"))); drop.hidden = true;
+    pasteBtns.forEach(b => { b.disabled = !tl.copied; });
+    chosen.append(h("span", {}, "Versatz"), h("div", { className: "seg step5", role: "group", "aria-label": "Ton verschieben" }, slips[0], slips[1], slipIn, slips[2], slips[3]), h("span", {}, "Fades"), h("div", { className: "row fades" }, h("label", { className: "row" }, "Ein", fadeIn, "s"), h("label", { className: "row" }, "Aus", fadeOut, "s"))); chosen.append(h("span", {}, "Kopieren"), h("div", { className: "seg", role: "group", "aria-label": "Kopieren" }, btn("Kopieren", copyIt, "Das gewählte Stück merken"), ...pasteBtns), h("span", {}, "Raumton"), h("div", { className: "row" }, btn("Grundrauschen hierher", () => act("edit", { what: "hush", a: tl.sel[0], b: tl.sel[1] }, tl.sel[0]), "Legt ruhigen Ton aus der Nähe unter das gewählte Stück, zum Beispiel wo es plötzlich still ist"))); drop.hidden = true;
     const span = n => view(tl.at - n / 2, tl.at + n / 2);
     const goTo = t => { tl.at = Math.max(0, Math.min(v.dur - .5, t)); const s = pieceAt(v, tl.at); tl.sel = [s.a, s.b]; if (tl.at < tl.a || tl.at > tl.b) { const n = tl.b - tl.a; view(tl.at - n / 2, tl.at + n / 2); } mark(); look(); };
     const TOLD = { Ergebnis: "Was im fertigen Film läuft: blau die Synchronfassung, rot das Original, gelb Stille", Untertitel: "Was an den Stellen gesagt wird, die im Original laufen, übersetzt", Sicherheit: "Wie sicher ist, dass der Ton hier richtig liegt? Grün: gemessen oder von dir festgelegt. Gelb: geschätzt oder nur nach dem Bild gelegt. Rot: noch offen, bitte anhören. Falsch muss das nicht sein", "Ganzer Film": "Das helle Feld ist der gezeigte Ausschnitt. Ziehen verschiebt ihn, ein Klick springt hin" };
     const row = (name, ...x) => [h("span", { className: "lane-name", title: TOLD[name] || "" }, name), h("div", { className: "lane-body", title: name === "Sicherheit" ? TOLD[name] : "" }, ...x)];
     capsRow = row("Untertitel", caps);
+    ownRow = row("Eigene Stücke", ownLane);
     // Zieher zwischen Bild und Spuren: hinauf macht die Spuren höher, hinunter das Bild größer. Doppelklick stellt zurück
     const hop = b => { b.className = "hop"; return b; }; for (const [b, k, t] of [[undo, "back", "Rückgängig"], [redo, "again", "Wiederholen"]]) { b.replaceChildren(ico(k)); b.setAttribute("aria-label", t); b.title = `${t} (${/Mac/.test(navigator.platform) ? k === "back" ? "Cmd Z" : "Cmd Umschalt Z" : k === "back" ? "Strg Z" : "Strg Y"})`; b.dataset.key = /Mac/.test(navigator.platform) ? k === "back" ? "⌘Z" : "⇧⌘Z" : `${ENGLISH ? "Ctrl" : "Strg"} ${k === "back" ? "Z" : "Y"}`; }
     // Die Handgriffe zeigt das Fragezeichen, ein Klick daneben oder Esc schließt sie wieder
-    const how = h("div", { className: "tl-how", role: "group", "aria-label": "Handgriffe im Editor" }, h("div", {}, h("h3", {}, "Handgriffe im Editor"), ...[
-      ["Abspielen und wählen", ["Leertaste", "abspielen und anhalten"], ["Klick", "wählt das Stück und die Spur zum Hören"], ["Oben ziehen", "bewegt die Abspielstelle"]],
+    const how = h("div", { className: "tl-how", role: "group", "aria-label": "Handgriffe im Editor" }, h("div", {}, h("h3", {}, "Mit der Maus"), ...[
+      ["Abspielen und wählen", ["Klick", "wählt das Stück und die Spur zum Hören"], ["Oben ziehen", "bewegt die Abspielstelle"]],
       ["Ansicht", ["Mausrad", "zoomt"], ["Ergebnis ziehen", "schiebt den Ausschnitt"]],
-      ["Schneiden", ["Kante ziehen", "verlegt den Schnitt, rastet in Sprechpausen ein"], ["Obere Ecke ziehen", "blendet ein oder aus"], ["Umschalt und ziehen", "verschiebt den Ton im Stück"], ["Strg oder Cmd", "beim Ziehen: auf Tausendstel genau"], ["Rechtsklick", "wechselt die Quelle"], ["Esc", "zurück zum Werkzeug Auswahl"], ["Strg oder Cmd Z", "nimmt die letzte Änderung zurück"], ["Strg Y, Cmd Umschalt Z", "wiederholt sie"]]
+      ["Schneiden", ["Kante ziehen", "verlegt den Schnitt, rastet in Sprechpausen ein"], ["Obere Ecke ziehen", "blendet ein oder aus"], ["Umschalt und ziehen", "verschiebt den Ton im Stück"], ["Strg oder Cmd", "beim Ziehen: auf Tausendstel genau"], ["Rechtsklick", "wechselt die Quelle"], ["Eigenes Stück ziehen", "verschiebt es, am rechten Rand ändert es die Länge"], ["Linie unter dem Bild", "teilt den Platz zwischen Bild und Spuren"]]
     ].map(([name, ...x]) => h("section", {}, h("h4", {}, name), h("dl", {}, ...x.flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)]))))), keyBox()); how.hidden = true;
     const askHow = btn("?", () => howTo(how.hidden), "Handgriffe mit Maus und Tasten"), howTo = on => { how.hidden = !on; askHow.setAttribute("aria-expanded", String(on)); }; howTo(false);
     const outside = e => { if (!how.isConnected) return document.removeEventListener("pointerdown", outside); if (!e.target.closest(".howto")) howTo(false); }; document.addEventListener("pointerdown", outside);
     askHow.addEventListener("keydown", e => { if (e.key === "Escape") howTo(false); });
     // Zeit eintippen: Klick auf die Anzeige oder T. „1:36,2“ springt dorthin, „+10“ und „-5“ von hier aus
-    const clockIn = h("input", { type: "text", hidden: true, size: 9, "aria-label": "Zu dieser Zeit springen", title: "Zum Beispiel 0:12:30, 95 oder +10. Eingabe springt, Esc bricht ab" });
+    const clockIn = h("input", { type: "text", hidden: true, size: 9, "aria-label": "Zu dieser Zeit springen", title: "Zum Beispiel 0:12:30, 95, +10 oder #7631 für ein Bild. Eingabe springt, Esc bricht ab" });
     const clockEnd = () => { clockIn.hidden = true; clockBtn.hidden = false; };
     const clockBtn = h("button", { type: "button", className: "clocktime", title: "Klicken und eine Zeit eintippen", onclick: () => { clockIn.style.width = clockBtn.offsetWidth + "px"; clockIn.value = place.textContent; clockIn.removeAttribute("aria-invalid"); clockBtn.hidden = true; clockIn.hidden = false; clockIn.focus(); clockIn.select(); } }, place);
     clockIn.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Escape") return clockEnd(); if (e.key !== "Enter") return; e.preventDefault();
-      const x = clockIn.value.trim().replace("−", "-"), by = /^[+-]/.test(x), t = parseClock(by ? x.slice(1) : x); if (!x || !Number.isFinite(t)) return clockIn.setAttribute("aria-invalid", "true"); clockEnd(); goTo(by ? tl.at + (x[0] === "-" ? -t : t) : t); });
+      const x = clockIn.value.trim().replace("−", "-"), pic = /^#\s*(\d+)$/.exec(x); if (pic) { clockEnd(); return goTo(frameTime(Math.min(frames, Math.max(1, +pic[1])))); }
+      const by = /^[+-]/.test(x), t = parseClock(by ? x.slice(1) : x); if (!x || !Number.isFinite(t)) return clockIn.setAttribute("aria-invalid", "true"); clockEnd(); goTo(by ? tl.at + (x[0] === "-" ? -t : t) : t); });
     clockIn.addEventListener("blur", clockEnd);
+    // Von Schnitt zu Schnitt, Bild für Bild, und nah an das gewählte Stück heran. Noch einmal Z geht zurück zum Ausschnitt davor
+    const frame = by => { if (!flow.paused) flow.pause(); goTo(frameTime(frameNo(tl.at) + by)); };
+    const cutTo = by => { const all = edgesOf(), t = by > 0 ? all.find(t => t > tl.at + .02) : all.reverse().find(t => t < tl.at - .02); if (t !== undefined) goTo(t); };
+    let before = null;
+    const fitIt = () => { const [a, b] = tl.sel, n = Math.max(1.5, (b - a) * 1.3), m = (a + b) / 2, x = Math.max(0, Math.min(v.dur - n, m - n / 2)); if (before && Math.abs(tl.a - x) < .05 && Math.abs(tl.b - tl.a - n) < .05) { const [u, w] = before; before = null; return view(u, w); } before = [tl.a, tl.b]; view(x, x + n); };
     const allBtn = btn("Alles", () => view(0, v.dur), "Den ganzen Film zeigen"), tenBtn = btn("10 min", () => span(600), "10 Minuten zeigen"), spanBtns = [btn("10 s", () => span(10), "10 Sekunden zeigen"), btn("1 min", () => span(60), "1 Minute zeigen"), tenBtn, allBtn], zoomBtns = [btn("−", () => zoom(2), "Verkleinern"), btn("+", () => zoom(.5), "Vergrößern")]; tenBtn.className = "ten";
     // Tasten der Zoom-Gruppe: Bei − und + ist das Zeichen schon die Taste, erst eine andere steht daneben
     zoomKeys = keys => { ["near", "mid", "far", "all"].forEach((k, i) => { spanBtns[i].dataset.key = keys[k].toUpperCase(); }); [["out", "-"], ["in", "+"]].forEach(([k, own], i) => { if (keys[k] === own) delete zoomBtns[i].dataset.key; else zoomBtns[i].dataset.key = keys[k].toUpperCase(); }); };
@@ -1848,16 +1914,16 @@ function timeline(p, studio) {
     const room = h("section", { className: "studio", "aria-label": "Editor" },
       h("div", { className: "stage" }, h("div", { className: "player" }, h("div", { className: "screen" }, flow, film, shots, capsNow),
         tourSaid, told),
-        h("section", { className: "inspect" }, h("header", {}, h("h3", {}, "Ausgewähltes Stück"), whichOne, bookmark), h("div", { className: "stepgo" }, ...goes), asked, facts, empty), h("div", { className: "inspect" }, h("div", { className: "headseat" }), h("section", {}, h("h3", {}, "Ändern"), chosen), h("section", {}, h("h3", {}, "Ganzer Film"), whole2, capsOn, h("div", { className: "listseat" }),
+        h("section", { className: "inspect" }, h("header", {}, h("h3", {}, "Ausgewähltes Stück"), whichOne, bookmark), h("div", { className: "stepgo" }, ...goes), asked, facts, empty), h("div", { className: "inspect" }, h("div", { className: "headseat" }), h("section", {}, h("h3", {}, "Ändern"), chosen, clipBox), h("section", {}, h("h3", {}, "Ganzer Film"), whole2, capsOn, h("div", { className: "listseat" }),
           h("details", { className: "more" }, h("summary", {}, "Mehr"), h("div", { className: "more-body" }, h("div", { className: "bench-form" }, h("span", {}, "Bereich"), h("div", { className: "row" }, from, "bis", to)),
             h("div", { className: "row" }, other, see, hear, forPro(bend), forPro(proofs), bare, proofSaid), bendHelp, proofHelp, h("label", { className: "row" }, auto, "Änderungen gleich anspielen"), memo)))), h("div", { className: "sheetseat" })),
       halve, h("div", { className: "tl-bar toolbar" },
         h("div", { className: "toolpart", role: "group", "aria-label": "Abspielen" }, btn("|◀", () => goTo(0), "Zum Anfang"), hop(btn("−5 s", () => goTo(tl.at - 5), "5 Sekunden zurück")), go, hop(btn("+5 s", () => goTo(tl.at + 5), "5 Sekunden vor")), btn("▶|", () => goTo(v.dur - 5), "Zum Ende"),
-          h("span", { className: "clockface" }, clockBtn, clockIn, h("span", { className: "soft" }, ` / ${clock(v.dur)}`)), go ? again : null, go ? tourGoes : null),
+          h("span", { className: "clockface" }, h("span", { className: "clock-line" }, clockBtn, clockIn, h("span", { className: "soft" }, ` / ${clock(v.dur)}`)), picNo), go ? again : null, go ? tourGoes : null),
         go ? h("div", { className: "toolpart" }, h("span", { className: "soft" }, "Zu hören"), h("div", { className: "seg", role: "group", "aria-label": "Zu hören" }, ...ears)) : null,
         h("div", { className: "toolpart" }, h("div", { className: "seg", id: "toolset", role: "group", "aria-label": "Werkzeug" }, ...toolBtns), undo, redo),
         h("div", { className: "toolpart" }, h("div", { className: "seg", role: "group", "aria-label": "Zoom" }, ...zoomBtns, ...spanBtns))),
-      h("div", { className: "lanes" }, h("div", { className: "howto" }, askHow, how), row("", ticks, here)[1], ...v.frames.ref ? row("Bilder", strips.ref) : [], h("div", { className: "lane-name", title: TOLD.Ergebnis }, laneOf[0]), row("Ergebnis", pins, res)[1], ...capsRow, h("div", { className: "lane-name two-names" }, laneOf[1], laneOf[2]), h("div", { className: "lane-body" }, svg),
+      h("div", { className: "lanes" }, h("div", { className: "howto" }, askHow, how), row("", ticks, here)[1], ...v.frames.ref ? row("Bilder", strips.ref) : [], h("div", { className: "lane-name", title: TOLD.Ergebnis }, laneOf[0]), row("Ergebnis", pins, res)[1], ...ownRow, ...capsRow, h("div", { className: "lane-name two-names" }, laneOf[1], laneOf[2]), h("div", { className: "lane-body" }, svg),
         ...row("Sicherheit", safe), ...row("Ganzer Film", map)),
       h("ul", { className: "tl-key" }, key("k-de", v.adj_name), key("k-mine", `${v.adj_name}, von dir geändert`), key("k-en", v.ref_name), key("k-sil", "Stille"), key("k-cut", "Übergang"), h("li", { className: "apart" }, "Sicherheit:"), key("k-high", "sicher"), key("k-mid", "mittel"), key("k-low", "bitte anhören")));
     room.classList.add("tlbox"); room.style.setProperty("--k", nowK());
@@ -1869,7 +1935,7 @@ function timeline(p, studio) {
     room.busy = () => busy || !!menu;
     // calm: Nur die Prüfung ist neu, der Ton nicht. Dann läuft weiter, was gerade läuft
     room.renew = (now, calm) => { p = now; v = p.view; if (proof && !calm) measureProof(); levels(); guesses(); undoAt(); drawWhole(); mark(); if (tl.caps && !calm) capsGo(); if (calm) return; clearTimeout(wait); attempt(load)(); if (!flow.hidden && !flow.paused) st.start(round()?.[0] ?? tl.at); else { st.stop(); look(); } };
-    studioKeys = { room, ...Object.fromEntries(toolBtns.map(b => ["tool" + b.dataset.tool[0].toUpperCase() + b.dataset.tool.slice(1), () => b])), split: () => { splitAt(Math.round(tl.at * 1000) / 1000); }, ref: () => acts[0], dub: () => acts[1], hush: () => acts[2], note: () => { bookmark.click(); }, time: () => clockBtn, near: () => spanBtns[0], mid: () => spanBtns[1], far: () => spanBtns[2], all: () => allBtn, earNew: () => ears[0], earRef: () => ears[1], earAdj: () => ears[2], Escape: () => { if (tour) tourEnd("Beendet."); else if (tool() !== "pick") { setTool("pick"); aimOff(); } }, next: () => tour ? tourGo(1) : step(1), prev: () => tour ? tourGo(-1) : step(-1), undo: () => undo, redo: () => redo, slipLeft: () => slip(-.04), slipRight: () => slip(.04), loop: () => go ? again : null, in: () => zoom(.5), out: () => zoom(2), ArrowLeft: () => goTo(tl.at - 5), ArrowRight: () => goTo(tl.at + 5) };
+    studioKeys = { room, ...Object.fromEntries(toolBtns.map(b => ["tool" + b.dataset.tool[0].toUpperCase() + b.dataset.tool.slice(1), () => b])), split: () => { splitAt(Math.round(tl.at * 1000) / 1000); }, ref: () => acts[0], dub: () => acts[1], hush: () => acts[2], note: () => { bookmark.click(); }, time: () => clockBtn, back: () => frame(-1), ahead: () => frame(1), fit: fitIt, ArrowUp: () => cutTo(-1), ArrowDown: () => cutTo(1), near: () => spanBtns[0], mid: () => spanBtns[1], far: () => spanBtns[2], all: () => allBtn, copy: copyIt, paste: () => pasteBtns[0], mix: () => pasteBtns[1], remove: () => { const c = clipNow(); if (c) dropClip(c); }, earNew: () => ears[0], earRef: () => ears[1], earAdj: () => ears[2], Escape: () => { if (tour) tourEnd("Beendet."); else if (tool() !== "pick") { setTool("pick"); aimOff(); } }, next: () => tour ? tourGo(1) : step(1), prev: () => tour ? tourGo(-1) : step(-1), undo: () => undo, redo: () => redo, slipLeft: () => slip(-.04), slipRight: () => slip(.04), loop: () => go ? again : null, in: () => zoom(.5), out: () => zoom(2), ArrowLeft: () => goTo(tl.at - 5), ArrowRight: () => goTo(tl.at + 5) };
     // Bild und Regler bekommen die Höhe, die neben Werkzeugen und Spuren übrig bleibt: So ist alles ohne Rollen zu sehen
     const fit = () => { if (!room.isConnected) return; const pic = room.querySelector(".screen"), stage = room.firstElementChild, lanes = room.querySelector(".tl-key"), above = room.getBoundingClientRect().top + scrollY, below = lanes.getBoundingClientRect().bottom - stage.getBoundingClientRect().bottom + pic.parentElement.offsetHeight - pic.offsetHeight;
       room.style.setProperty("--high", `${Math.max(200, Math.floor(innerHeight - above - below - 8))}px`); }; room.fit = fit;
@@ -2038,6 +2104,25 @@ document.addEventListener("keydown", e => {
 }, true);
 // Eine Frage nach der anderen: ansehen, anhören, antworten. Alles andere steht zugeklappt darunter
 let rv = null;
+// Auf Hundertstel genau, sonst sähe man einzelne Bilder nicht
+const clockFine = t => { const n = Math.round(t * 100); return clock(Math.floor(n / 100)) + clock(.1, true).replace(/^.*(\D)\d$/, "$1") + String(n % 100).padStart(2, "0"); };
+// Befunde in einfachen Worten: [was auffällt, was es heißt]. Die genauen Sätze stehen weiter im Protokoll
+function easy(v, title, detail = "") {
+  const de = v.adj_name, en = v.ref_name, comma = x => x.replace(/(\d)\.(\d)/g, "$1,$2"), pic = /Bild(?:-Übereinstimmung)? (\d+) %/.exec(detail)?.[1], ton = /Ton-Übereinstimmung (\d+) %/.exec(detail)?.[1], rate = pic && ton ? `Übereinstimmung mit dem Original: Bild ${pic} %, Ton ${ton} %.` : "";
+  title = title.replace(/\.$/, "");
+  if (/^Die Fassung .+ eigenen Ton \(gebraucht /.test(title)) return [`${de} passt hier nicht zum Film`, "Weder Bild noch Geräusche stimmen überein, darum läuft hier das Original."];
+  if (/^Diese Szene fehlt in der Fassung/.test(title)) return [title, ""];
+  if (/^Hier bestätigt lange nichts/.test(title)) return ["Nicht sicher, ob der Ton hier sitzt", "Es wird gesprochen, aber kein gemeinsames Geräusch bestätigt es. Falsch muss das nicht sein, kurz anhören genügt."];
+  if (/^Im Original wird hier gesprochen/.test(title)) return ["Hier könnte ein Satz fehlen", `In ${en} wird gesprochen, in ${de} nicht.`];
+  if (/^Hier läuft derselbe Satz/.test(title)) return ["Derselbe Satz kommt zweimal", "Einer von beiden ist vermutlich zu viel."];
+  if (title === "Das Bild passt nicht zur Referenz") return ["Das Bild passt nicht zum Original", "Der Ton könnte zu einer anderen Szene gehören."];
+  if (title === "Der Wechsel liegt mitten in Sprache") return ["Der Schnitt liegt mitten im Satz", "Ein Wort könnte abgeschnitten sein."];
+  if (title === "Abschnitt passt nicht sicher" && /davor und danach passt alles/.test(detail)) return ["Das Bild passt hier nicht", "Davor und danach stimmt alles, die Fassung läuft also vermutlich durch."];
+  if (title === "Abschnitt passt nicht sicher" && /Ton passt auch nicht/.test(detail)) return ["Bild und Ton passen hier nicht", rate];
+  if (title === "Abschnitt passt nicht sicher" && /evtl. andere Bildfassung/.test(detail)) return ["Der Ton passt, das Bild nicht", `Vielleicht ist das Bild anders geschnitten. ${rate}`.trim()];
+  const end = /^Die (ersten|letzten) ([\d.]+) s/.exec(detail); if (end) return end[1] === "ersten" ? ["Der Filmanfang passt nicht", `Die ersten ${comma(end[2])} s stimmen nicht überein, oft ist es ein anderes Studio-Logo.`] : ["Das Filmende passt nicht", `Die letzten ${comma(end[2])} s stimmen nicht überein.`];
+  return [title, detail && detail !== title ? comma(detail) : ""];
+}
 function questions(p) {
   const v = p.view, now = [...v.checks.map(c => ({ key: "c" + c.id, a: c.a, b: c.b, t: (c.a + c.b) / 2, title: c.title, text: c.detail, check: c, minor: !!c.minor, w: 60 + Math.min(40, c.b - c.a) })),
     ...v.spots.map(s => ({ key: "s" + s.t, a: s.t, b: s.b ?? s.t, t: s.t, title: s.why.replace(/\.$/, ""), w: s.w || 0, sure: s.sure, habit: s.habit, minor: !!s.minor, fix: s.fix }))];
@@ -2158,6 +2243,12 @@ const playKey = e => { const b = document.querySelector(".flow-go"), typing = e.
   return keyFor(e) === "play" && b?.offsetParent && !e.metaKey && !e.ctrlKey && !e.altKey && !typing && !document.querySelector("dialog[open]") ? b : null; };
 document.addEventListener("keydown", e => { const b = playKey(e); if (!b) return; e.preventDefault(); e.stopPropagation(); if (!e.repeat) b.click(); }, true);
 document.addEventListener("keyup", e => { if (playKey(e)) { e.preventDefault(); e.stopPropagation(); } }, true);          // sonst drückt die Leertaste beim Loslassen noch den Knopf, der gerade den Fokus hat
+// Kopieren und Einfügen wie überall. Ist Text markiert, gehört die Taste dem Browser
+document.addEventListener("keydown", e => {
+  const k = studioKeys, c = e.key.toLowerCase(); if (!k?.room.isConnected || !k.room.offsetParent || e.altKey || anc || e.target.closest?.("input, select, textarea, dialog") || document.querySelector("dialog[open]")) return;
+  const f = e.metaKey || e.ctrlKey ? c === "c" && !e.shiftKey && !String(getSelection()) ? k.copy : c === "v" ? e.shiftKey ? k.mix : k.paste : null : /^(Delete|Backspace)$/.test(e.key) ? k.remove : null;
+  if (!f) return; e.preventDefault(); const b = f(); if (b?.click && !b.disabled) b.click();
+});
 document.addEventListener("keydown", e => {
   const k = studioKeys, fwd = (e.metaKey || e.ctrlKey) && (e.shiftKey && e.key.toLowerCase() === "z" || e.key === "y"), back = fwd || (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === "z";
   if (!k?.room.isConnected || !k.room.offsetParent || e.altKey || (e.metaKey || e.ctrlKey) && !back || e.target.closest?.("input, select, textarea, video, dialog, .tour") || anc || document.querySelector("dialog[open]")) return;
@@ -2255,12 +2346,20 @@ function chaptersOf(p) {
     h("p", { className: "soft" }, "Eine Zeile je Kapitel, zum Beispiel „0:12:30 Die Flucht“. Änderst du nichts, setzt DubSplice die Kapitel wie sonst."), t,
     h("div", { className: "row" }, h("button", { type: "button", onclick: () => { t.value += `${t.value && !t.value.endsWith("\n") ? "\n" : ""}${clock(tl?.at || 0)} `; rv.chapters = t.value; t.focus(); } }, "Stelle aus der Zeitleiste einfügen")));
 }
+// Aus „0:24:49 bis 0:25:10: 2 dB leiser“ werden Zeit, Art und Inhalt
+const KINDS = [[/^Schnitt/, "Schnitt"], [/^Geteilt|^Verbunden/, "Teilen"], [/blenden/, "Fade"], [/ dB (lauter|leiser)/, "Lautstärke"], [/: Ton um/, "Versatz"], [/andere Stelle/, "Zuordnung"], [/^Einfügungen|^Ganze Spur|angeglichen$/, "Ganzer Film"], [/gedehnt$|gestaucht$|wiederholt$|eingefügt$|dazugemischt$|^Eigenes Tonstück/, "Eigenes Stück"]];
+function changeParts(text) {
+  const time = /\d+:\d\d:\d\d/.exec(text)?.[0] || "", end = /bis (\d+:\d\d:\d\d)/.exec(text)?.[1] || "";
+  return { time, end, kind: KINDS.find(([re]) => re.test(text))?.[1] || "Verwenden", what: text.replace(/^\d+:\d\d:\d\d( bis \d+:\d\d:\d\d)?: /, "").replace(/ bei \d+:\d\d:\d\d/, "") };
+}
 // Eigene Änderungen, jede einzeln zurücknehmbar, und Lesezeichen
 function changesOf(p) {
   const v = p.view, mine = v.mine || [], marks = rv.marks, notes = rv.notes;
   if (!mine.length && !marks.length && !notes.length) return null;
   return h("details", { className: "mine", open: rv.mine, ontoggle: e => { rv.mine = e.currentTarget.open; } }, h("summary", {}, [mine.length ? `${mine.length} eigene Änderung${mine.length === 1 ? "" : "en"}` : "", marks.length ? `${marks.length} Lesezeichen` : "", notes.length ? notes.length === 1 ? "eine Notiz" : `${notes.length} Notizen` : ""].filter(Boolean).join(", ")),
-    h("ul", { className: "notes" }, ...mine.map(x => h("li", {}, x.text, " ", h("button", { type: "button", className: "quiet", onclick: attempt(async () => { p.view = await post("drop_edit", { id: x.id }); drawAttention(p, true); }) }, "Zurücknehmen"))),
+    mine.length ? sheet(["Zeit", "Art", "Änderung", ""], [...mine].reverse().map(x => { const c = changeParts(x.text), t = c.time ? parseClock(c.time) : null, go = t === null ? null : () => { zoomTo(v, [t, c.end ? parseClock(c.end) : t + 1]); drawAttention(p, true); };
+      return { go, cells: [c.time, c.kind, c.what, h("button", { type: "button", className: "quiet", onclick: attempt(async e => { e.stopPropagation(); p.view = await post("drop_edit", { id: x.id }); drawAttention(p, true); }) }, "Zurücknehmen")] }; })) : null,
+    h("ul", { className: "notes" },
       ...notes.map(n => h("li", {}, h("strong", {}, clock(n.t)), " ", h("span", { "data-own": "" }, n.text), " ", h("button", { type: "button", className: "quiet", onclick: () => { rv.notes = notes.filter(x => x !== n); keepRv(p); drawAttention(p, true); } }, "Entfernen"))),
       ...marks.map((t, i) => h("li", {}, `Lesezeichen bei ${clock(t, true)} `, sound("Anhören", t), " ", h("button", { type: "button", className: "quiet", onclick: () => { rv.own = true; tl = { a: Math.max(0, t - 20), b: Math.min(v.dur, t + 20), sel: null, at: t, open: true }; drawAttention(p, true); document.querySelector(".tlbox")?.scrollIntoView(); } }, "Zeigen"), " ",
         h("button", { type: "button", className: "quiet", onclick: () => { marks.splice(i, 1); keepRv(p); drawAttention(p, true); } }, "Entfernen")))));
@@ -2284,7 +2383,7 @@ function drawReview(p, kept) {
     }
   }
   rv.spots ??= p.view.can_anchor ? gapsOf(p.view) : [];
-  const v = p.view, all = questions(p), left = all.filter(q => !decision(p, q)).length;
+  const v = p.view, all = questions(p), left = all.filter(q => !decision(p, q)).length, ready = all.length - left;
   if (left && rv.closed) { rv.closed = false; rv.at = all.findIndex(q => !decision(p, q)); }        // eine Antwort wurde zurückgenommen
   const send = (path, data) => attempt(async () => { banner(""); if (player) player.pause(); await post(path, data); await poll(); });
   const marks = all.map((q, i) => ({ a: q.a, b: Math.max(q.b, q.a), title: q.title, said: decision(p, q), now: !rv.closed && i === Math.min(rv.at, all.length - 1), done: !!decision(p, q), on: () => { if (free) { const half = Math.min(30, v.dur / 2); Object.assign(tl, { at: q.t, a: Math.max(0, q.t - half), b: Math.min(v.dur, q.t + half), sel: null, open: true }); rv.at = i; return drawAttention(p, true); } rv.closed = false; rv.at = i; drawAttention(p, true); document.querySelector(".ask")?.scrollIntoView({ block: "nearest" }); } }));
@@ -2332,29 +2431,32 @@ function drawReview(p, kept) {
     if (rv.extra || anc || rv.run || rv.found && rv.extra === undefined) open(anc && !rv.run ? "lines" : rv.tool || (left ? "open" : all[0][0]));
     return box.hidden ? [group, box] : [box];
   };
-  return h("div", { className: "panel" }, ...free ? [h("div", { className: "deskhead" }, head, name, v.why && v.light !== "grün" ? h("p", { className: `traffic ${v.light}`, role: "status", title: v.why, onclick: e => e.currentTarget.classList.toggle("open") }, v.why) : null, ways, accept)] : [name, head],
+  return h("div", { className: "panel" }, ...free ? [h("div", { className: "deskhead" }, all.length ? h("div", { className: "gauge", title: left ? `Noch ${left} offen` : "Alles angehört" }, h("strong", {}, `${ready} von ${all.length} erledigt`), h("progress", { max: all.length, value: ready, "aria-label": "Erledigte Stellen" })) : head, name, v.why && v.light !== "grün" ? h("p", { className: `traffic ${v.light}`, role: "status", title: v.why, onclick: e => e.currentTarget.classList.toggle("open") }, v.why) : null, ways, accept)] : [name, head],
     left && !free ? h("p", {}, "Überall ist schon ein Vorschlag gewählt. Du kannst die Stellen kurz anhören oder den Film gleich erstellen.") : null, free ? own : null,
     ...free ? [] : [v.resumed ? hints.shift() : null, ...cutLane(v.segs, v.dur, v.ref_name, v.adj_name, marks, null, v.frames.ref), ...hints],
     left > 2 && !rv.closed && !free ? h("label", { className: "row" }, h("input", { type: "checkbox", checked: rv.first, onchange: e => { rv.first = e.target.checked; keepRv(p); rv.at = Math.max(0, upcoming(p, all, -1)); drawAttention(p, true); } }), "Wichtiges zuerst") : null,
     ...free ? drawers() : [ways, ask(p), changesOf(p), chaptersOf(p), finish],
     !free && own.children.length > 2 ? own : null);
 }
+// Tabelle auf einer Tafel. Ein Klick auf eine Zeile springt zur Stelle
+function sheet(heads, rows) {
+  return h("table", { className: "sheet-list" }, h("thead", {}, h("tr", {}, ...heads.map(t => h("th", { scope: "col" }, t)))), h("tbody", {}, ...rows.map(x => { const tr = h("tr", { className: x.done ? "done" : "" }, ...x.cells.map(c => h("td", {}, c))); if (x.go) { tr.tabIndex = 0; tr.addEventListener("click", x.go); tr.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === tr) x.go(); }); } return tr; })));
+}
 // Mit diesen Stellen kam man aus einem Befund: zeigen, und für jede deutschen Ton suchen
 function spotList(p) {
   const v = p.view, open = rv.spots.filter(x => !closed(v, x)).length;
   if (rv.run) return h("div", { id: "anchor", className: "anchor", hidden: !anc });
+  const wrap = { de: v.adj_name, alt: v.adj_name, en: v.ref_name, sil: "Stille" }, jump = x => () => { zoomTo(v, x); drawAttention(p, true); };
   const box = h("div", { className: "field" }, open && v.can_anchor ? h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: () => startGaps(p) }, open === 1 ? "Diese Lücke schließen" : `${open} Lücken nacheinander schließen`),
     h("span", { className: "soft" }, "Vorschläge ansehen, übernehmen, weiter. Alles geht auch mit der Tastatur.")) : "",
-    h("ul", { className: "openlist" }, ...rv.spots.map((x, i) => { const [a, b] = x, s = pieceAt(v, (a + b) / 2), own = closed(v, x);
-      return h("li", { className: own ? "done" : "" }, h("button", { type: "button", className: "num", onclick: () => { zoomTo(v, x); drawAttention(p, true); document.querySelector(".tlbox")?.scrollIntoView({ block: "nearest" }); } }, clock(a)),
-        h("span", {}, own ? "von dir zugeordnet" : `${Math.max(1, Math.round(b - a))} s, hier läuft ${{ de: v.adj_name, alt: v.adj_name, en: v.ref_name, sil: "Stille" }[s.src]}`),
-        v.can_anchor ? h("button", { type: "button", className: "quiet", onclick: attempt(() => { zoomTo(v, x); return openAnchor(p, a, b); }) }, `Ton von ${v.adj_name} suchen`) : null); })));
+    sheet(["Zeit", "Länge", "Hier läuft", ""], rv.spots.map(x => { const [a, b] = x, s = pieceAt(v, (a + b) / 2), own = closed(v, x);
+      return { done: own, go: jump(x), cells: [clock(a), `${Math.max(1, Math.round(b - a))} s`, h("span", { className: `src-${s.src === "alt" ? "de" : s.src}` }, wrap[s.src]),
+        own ? h("span", { className: "soft" }, "von dir zugeordnet") : v.can_anchor ? h("button", { type: "button", className: "quiet", onclick: attempt(e => { e.stopPropagation(); zoomTo(v, x); return openAnchor(p, a, b); }) }, `Ton von ${v.adj_name} suchen`) : null] }; })));
   return box;
 }
 // Freier Editor: die unsicheren Stellen als Liste, ein Klick zeigt sie in der Zeitleiste
 function openList(p, all, marks) {
-  return h("ul", { className: "openlist" }, ...all.map((q, i) => h("li", { className: marks[i].done ? "done" : "" }, h("button", { type: "button", className: "num", onclick: () => { marks[i].on(); document.querySelector(".tlbox")?.scrollIntoView({ block: "nearest" }); } }, clock(q.a)),
-    h("span", {}, q.title), marks[i].done ? h("span", { className: "soft" }, "entschieden") : h("button", { type: "button", className: "quiet", onclick: () => { rv.asked = q; rv.closed = false; rv.at = i; drawAttention(p, true); } }, "Vorschläge ansehen"))));
+  return sheet(["Zeit", "Was auffällt", "Stand"], all.map((q, i) => ({ done: marks[i].done, go: () => marks[i].on(), cells: [clock(q.a), q.title.split(". ").map(t => easy(p.view, t, q.text || "")[0]).join(", "), h("span", { className: marks[i].done ? "soft" : "" }, marks[i].done ? "erledigt" : "offen")] })));
 }
 // Alle Übergänge nacheinander anhören, bevor geschrieben wird
 function cutTour(p) {
@@ -2809,7 +2911,7 @@ function gapList(r) {
 // Klappt etwas unter der Zeile auf und zu
 const folds = el => { el.hidden = true; return async () => { el.hidden = !el.hidden; if ("open" in el) el.open = !el.hidden; }; };
 // Eine Gruppe: links Symbol und Thema, rechts ihre Zeilen. Dieselbe Ordnung wie auf der Seite „Einstellungen“
-const ICONS = { help: "M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM12 11v5.500M12 7.500v.01", back: "M8.500 5L4 9.500 8.500 14M4.500 9.500H14a5 5 0 0 1 0 10H9", again: "M15.500 5L20 9.500 15.500 14M19.500 9.500H10a5 5 0 0 0 0 10h5", pointer: "M6 4l12 8-5.500 1.200L15.500 19l-2.700 1.200L10 14.500 6 18z", scissors: "M8.500 7.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM8.500 16.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM8 9l12 8M8 15l12-8", link: "M4 8h6v8H4zM14 8h6v8h-6zM10 12h4", slide: "M3 12h18M6 9l-3 3 3 3M18 9l3 3-3 3M9 6h6v12H9z", fade: "M4 18L14 6h6M4 18h16", wave: "M3 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0", speaker: "M7 4h10v16H7zM12 8h.01M12 17a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z", mend: "M4 5.500h16v13H4zM9 12h6M12 9v6", pencil: "M5 19l1-4L16 5l3 3L9 18zM14 7l3 3", longer: "M12 8v8M8 12H3M5.500 9.500L3 12l2.500 2.500M16 12h5M18.500 9.500L21 12l-2.500 2.500", shorter: "M12 6v12M3 12h6M6.500 9.500L9 12l-2.500 2.500M21 12h-6M17.500 9.500L15 12l2.500 2.500", block: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM6.500 6.500l11 11", undo: "M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3", layers: "M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4", flag: "M6 20V5h11l-2.500 3.500L17 12H6", box: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", play: "M8 5.500l10 6.500-10 6.500z", clock: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 8v4l3 2", columns: "M4 5h7v14H4zM13 5h7v14h-7z", gauge: "M4 17a8 8 0 1 1 16 0M12 17l4-5", repeat: "M5 11a7 7 0 0 1 12-4l2 2M19 5v4h-4M19 13a7 7 0 0 1-12 4l-2-2M5 19v-4h4", swap: "M5 8h13M15 5l3 3-3 3M19 16H6M9 13l-3 3 3 3", tasks: "M4 6.500l1.500 1.500L8 5M4 16.500L5.500 18 8 15M11.500 7H20M11.500 17H20", tune: "M4 7h8M16 7h4M4 17h4M12 17h8M14 5v4M10 15v4", folder: "M4 6.500h5.500l2 2.500H20v9.500H4z", star: "M12 4l2.4 5 5.6.7-4.1 3.8 1 5.5-4.9-2.7L7.100 19l1-5.500L4 9.700 9.600 9z", sound: "M4 10v4h3l5 4V6L7 10zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11", picture: "M4 5.500h16v13H4zM4 15l4.500-4 4 3.500 3-2.500 4.500 4M15.500 9.500h.01", cut: "M6.500 8.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6.500 19.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 8l11 9M8 16l11-9",
+const ICONS = { stretch: "M4 6v12M20 6v12M7.500 12h9M10 9l-3 3 3 3M14 9l3 3-3 3", extend: "M4 7h7v10H4zM11 9.500h4v5h-4M15 9.500h5v5h-5", copy: "M8 8h11v11H8zM5 16V5h11", help: "M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM12 11v5.500M12 7.500v.01", back: "M8.500 5L4 9.500 8.500 14M4.500 9.500H14a5 5 0 0 1 0 10H9", again: "M15.500 5L20 9.500 15.500 14M19.500 9.500H10a5 5 0 0 0 0 10h5", pointer: "M6 4l12 8-5.500 1.200L15.500 19l-2.700 1.200L10 14.500 6 18z", scissors: "M8.500 7.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM8.500 16.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM8 9l12 8M8 15l12-8", link: "M4 8h6v8H4zM14 8h6v8h-6zM10 12h4", slide: "M3 12h18M6 9l-3 3 3 3M18 9l3 3-3 3M9 6h6v12H9z", fade: "M4 18L14 6h6M4 18h16", wave: "M3 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0", speaker: "M7 4h10v16H7zM12 8h.01M12 17a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z", mend: "M4 5.500h16v13H4zM9 12h6M12 9v6", pencil: "M5 19l1-4L16 5l3 3L9 18zM14 7l3 3", longer: "M12 8v8M8 12H3M5.500 9.500L3 12l2.500 2.500M16 12h5M18.500 9.500L21 12l-2.500 2.500", shorter: "M12 6v12M3 12h6M6.500 9.500L9 12l-2.500 2.500M21 12h-6M17.500 9.500L15 12l2.500 2.500", block: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM6.500 6.500l11 11", undo: "M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3", layers: "M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4", flag: "M6 20V5h11l-2.500 3.500L17 12H6", box: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", play: "M8 5.500l10 6.500-10 6.500z", clock: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 8v4l3 2", columns: "M4 5h7v14H4zM13 5h7v14h-7z", gauge: "M4 17a8 8 0 1 1 16 0M12 17l4-5", repeat: "M5 11a7 7 0 0 1 12-4l2 2M19 5v4h-4M19 13a7 7 0 0 1-12 4l-2-2M5 19v-4h4", swap: "M5 8h13M15 5l3 3-3 3M19 16H6M9 13l-3 3 3 3", tasks: "M4 6.500l1.500 1.500L8 5M4 16.500L5.500 18 8 15M11.500 7H20M11.500 17H20", tune: "M4 7h8M16 7h4M4 17h4M12 17h8M14 5v4M10 15v4", folder: "M4 6.500h5.500l2 2.500H20v9.500H4z", star: "M12 4l2.4 5 5.6.7-4.1 3.8 1 5.5-4.9-2.7L7.100 19l1-5.500L4 9.700 9.600 9z", sound: "M4 10v4h3l5 4V6L7 10zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11", picture: "M4 5.500h16v13H4zM4 15l4.500-4 4 3.500 3-2.500 4.500 4M15.500 9.500h.01", cut: "M6.500 8.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6.500 19.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 8l11 9M8 16l11-9",
   words: "M4 5.500h16v13H4zM7 12h4M13 12h4M7 15.500h7", file: "M6 3.500h8l4 4v13H6zM14 3.500v4h4", check: "M5 12.500l4.500 4.500L19 7.500", share: "M12 15V4M8 7.500L12 4l4 3.500M5 13v7h14v-7", note: "M5 19l1-4L16 5l3 3L9 18z" };
 function ico(name) {
   const s = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "ico"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", ICONS[name]); s.append(p); return s;
@@ -4456,7 +4558,7 @@ const HELP = [
   ["Editor", [
     ["Kann ich erst einmal üben?", "Ja. Unter „Neuer Film“ oben rechts auf „Mit Beispielfilm üben“ drücken. DubSplice zeichnet einen Film von zwei Minuten mit drei eingebauten Fehlern. Er entsteht auf deinem Rechner, geladen wird nichts.", "new", "practice", "üben ausprobieren beispiel anfänger lernen testen demo"],
     ["Wie funktioniert der Editor?", "Die Kontrolle öffnet ihn von selbst. Links läuft das Bild, rechts steht das ausgewählte Stück, darunter liegen alle Spuren im selben Zeitmaß. Die Zeile „Ergebnis“ zeigt in Farben, was wo läuft. Ein Klick wählt ein Stück, die Leertaste spielt ab. Was du änderst, hörst du sofort.", "jobs", "attention", "editor zeitleiste schnittprogramm bedienen bearbeiten"],
-    ["Welche Tasten gibt es im Editor?", "Leertaste spielt ab und hält an. 1, 2 und 3 schalten um, was du hörst: Ergebnis, Original oder Synchronfassung. D, O und S nehmen für das Stück Synchronton, Original oder Stille. T oder ein Klick auf die Zeitanzeige springt zu einer Zeit, die du eintippst. V, C, G, Y und F wählen die Werkzeuge Auswahl, Schere, Kleben, Verschieben und Fade, K teilt an der Abspielstelle. N und P springen zur nächsten und vorigen Stelle, M merkt eine Stelle, die Pfeile gehen fünf Sekunden weiter, Plus und Minus zoomen, 7, 8, 9 und 0 zeigen 10 Sekunden, 1 Minute, 10 Minuten oder den ganzen Film. L spielt das Stück in Schleife. Strg Z nimmt zurück, Strg Y wiederholt, am Mac Cmd Z und Cmd Umschalt Z. Beim „?“ links neben der Zeitskala legst du eigene fest oder nimmst die Belegung von Nuendo und Cubase.", "jobs", "attention", "tastatur kürzel shortcuts tasten"],
+    ["Welche Tasten gibt es im Editor?", "Die ganze Übersicht zeigt das „?“ links neben der Zeitskala, dort änderst du auch Tasten oder nimmst die Belegung von Nuendo und Cubase. Die wichtigsten: Leertaste spielt ab und hält an. Komma und Punkt gehen ein Bild zurück oder vor, die Pfeile links und rechts fünf Sekunden, hoch und runter von Schnitt zu Schnitt. N und P springen zur nächsten und vorigen offenen Stelle, T zu einer Zeit, die du eintippst. 1, 2 und 3 schalten um, was du hörst. Plus und Minus zoomen, Z zeigt das gewählte Stück, 7, 8, 9 und 0 zeigen 10 Sekunden, 1 Minute, 10 Minuten oder den ganzen Film. V, C, G, Y, F, R und X wählen die Werkzeuge. Strg Z nimmt zurück, Strg C und V kopieren, am Mac mit Cmd.", "jobs", "attention", "tastatur kürzel shortcuts tasten"],
     ["Muss ich den ganzen Film anhören, um sicher zu sein?", "Nein. Im Editor unter „Mehr“ die „Belege“ einschalten. Grün heißt: Gemeinsame Geräusche oder das Bild bestätigen, dass der Ton sitzt. Gelb sind Stellen, an denen gesprochen wird und lange nichts den Ton bestätigt. Mit „Nächste Stelle ohne Beleg“ springst du von einer zur anderen.", "jobs", "attention", "prüfen anhören sicher beleg geräusche grün gelb ganzer film"],
     ["Ein Schnitt sitzt zu früh oder zu spät. Wie verschiebe ich ihn?", "Im Editor hineinzoomen, bis die weißen Linien erscheinen, und die Linie an ihre richtige Stelle ziehen. In Sprechpausen rastet sie ein, mit gedrückter Alt-Taste nicht.", "jobs", "attention", "schnitt kante grenze ziehen übergang wort abgeschnitten"],
     ["Nur ein Satz liegt daneben. Wie rücke ich ihn zurecht?", "Im Editor den Satz mit gedrückter Umschalttaste nach links oder rechts ziehen, oder rechts bei „Versatz“ auf „+0,1 s“ und die anderen Knöpfe drücken. Die Schnitte bleiben, wo sie sind.", "jobs", "attention", "satz verschieben versatz umschalt lippen"],
@@ -4724,7 +4826,24 @@ function setTheme(t) {
 $("theme").value = document.documentElement.dataset.theme || "";
 $("theme").addEventListener("change", () => setTheme($("theme").value));
 $("ui-theme").addEventListener("click", () => setTheme((document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark" ? "light" : "dark"));
+// Tasten und Ansicht merkt sich der Browser je Adresse. Damit sie auch in einem anderen Browser und auf einem anderen Port gelten, liegen sie zusätzlich in DubSplice
+const LOOK = ["keys", "lanes", "nobar", "editorplay", "captions", "review", "theme", "look", "ui", "view", "past", "favtools", "trackorder", "dots", "tidy"];
+async function sameLook() {
+  const { look } = await get("look"); if (!look) return false;                 // am Handy gilt die eigene Ansicht
+  const here = Object.fromEntries(LOOK.map(k => [k, localStorage.getItem(k)])), more = LOOK.filter(k => here[k] !== null && !(k in look)), other = LOOK.filter(k => k in look && look[k] !== here[k]);
+  for (const k of other) if (look[k] === null) localStorage.removeItem(k); else localStorage.setItem(k, look[k]);
+  if (more.length) await post("look", Object.fromEntries(more.map(k => [k, here[k]])));
+  let soon = null; const wait = {}, send = () => { clearTimeout(soon); soon = null; const x = { ...wait }; for (const k in wait) delete wait[k]; if (Object.keys(x).length) post("look", x).catch(() => {}); };
+  const note = (k, v) => { if (!LOOK.includes(k)) return; wait[k] = v; clearTimeout(soon); soon = setTimeout(send, 400); };
+  const { setItem, removeItem } = Storage.prototype;
+  Storage.prototype.setItem = function (k, v) { const was = this === localStorage ? this.getItem(k) : null; setItem.call(this, k, v); if (this === localStorage && was !== String(v)) note(k, String(v)); };
+  Storage.prototype.removeItem = function (k) { const was = this.getItem(k); removeItem.call(this, k); if (this === localStorage && was !== null) note(k, null); };
+  addEventListener("pagehide", () => { const x = { ...wait }; if (Object.keys(x).length) fetch("/api/look", { method: "POST", keepalive: true, headers: { "X-DubSplice": KEY, "Content-Type": "application/json" }, body: JSON.stringify(x) }); });
+  return other.length > 0;
+}
 (async () => {
+  if (await sameLook().catch(() => false) && !sessionStorage.getItem("looked")) { sessionStorage.setItem("looked", "1"); return location.reload(); }          // einmal neu laden, dann gilt alles von Anfang an
+  sessionStorage.removeItem("looked");
   await startEnglish(() => get("english")).catch(() => {});
   try { conf = await get("config"); }
   catch (e) { $("new").hidden = true; return banner(e.message); }

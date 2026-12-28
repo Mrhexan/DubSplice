@@ -73,7 +73,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Fragt nur nach, wo es sich lohnt. Kurze und unsichere Stellen zeigt es auf Wunsch
 - **Schritt für Schritt** durch die unsicheren Stellen, auf Wunsch nur einen Teil davon ändern
 - **Einfach oder Profi:** „Einfach“ zeigt nur Film wählen, Ergebnis, Nacharbeit und Export, „Profi“ alles. Umschalten geht jederzeit oben rechts
-- **Editor:** Bild, gewähltes Stück und alle Spuren auf einem Schirm, das Ergebnis in Farben, dazu was an den Originalstellen gesagt wird, Schere, Kleben und Fades, Schnitte ziehen, Ton verschieben, Pegelsprünge um den gemessenen Wert angleichen, zu einer Zeit springen, Zoom auf Tasten, Lautstärke als Kurve zeichnen, alles mit Tasten, die du selbst festlegen kannst
+- **Editor:** Bild, gewähltes Stück und alle Spuren auf einem Schirm, das Ergebnis in Farben, dazu was an den Originalstellen gesagt wird, Schere, Kleben und Fades, Schnitte ziehen, Ton verschieben, Stücke dehnen, wiederholen, kopieren und dazumischen, Grundrauschen unterlegen, Pegelsprünge um den gemessenen Wert angleichen, zu einer Zeit springen, Zoom auf Tasten, Lautstärke als Kurve zeichnen, alles mit Tasten, die du selbst festlegen kannst
 - **Mit der Maus:** Stück anklicken und seine Wellenform ziehen verschiebt den Ton, Kanten ziehen verlegt den Schnitt. Jede Änderung ist sofort zu sehen und zu hören. Der ganze Film liegt als Leiste darunter
 - **Nichts geht verloren:** Jede Änderung liegt sofort auf der Platte und ist nach einem Absturz wieder da
 - **Original ohne Stimme:** eingesetzte Stücke behalten Musik und Geräusche (`--calm-inserts`)

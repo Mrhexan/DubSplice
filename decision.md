@@ -739,8 +739,22 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Regler:** Links weniger, rechts mehr, in der Mitte der Wert zum Eintippen, für Lautstärke und Versatz gleich.
 - **Pegelsprung:** Der Knopf ändert das kürzere der beiden Stücke um den gemessenen Wert. Von selbst geschieht nichts, denn oft ist der Film so abgemischt.
 - **Leertaste** spielt immer ab oder hält an. Knöpfe bedient man mit der Eingabetaste.
+- **Befunde** stehen im Editor in einfachen Worten, der genaue Satz beim Darüberfahren und im Protokoll. So bleiben alte Projekte lesbar und die Fehlersuche genau.
 - **Kein Zucken:** Meldungen liegen über dem Bild, Knöpfe behalten ihre Breite.
 - **Nur für den Schreibtisch:** Schmale Fenster und Handys werden im Editor nicht eigens berücksichtigt.
+
+### 121. Ein Baustein für Dehnen, Wiederholen, Kopieren und die zweite Ebene
+28.12.2026
+- **Lage:** Tester wünschen Dehnen, Verlängern durch Wiederholen, Kopieren und eine Spur für Atmo.
+- **Entscheidung:** Alles ist ein „eigenes Tonstück“ mit Quelle, Ziel, Art, Lautstärke und Fades, das ersetzt oder dazukommt (`ownclips.py`). Die Schnittliste bleibt, wie sie ist, die Analyse merkt nichts davon.
+- **Gleicher Klang:** Vorschau und fertiger Film mischen mit derselben Klasse, erst was ersetzt, dann was dazukommt.
+- **Schlusskontrolle:** Wo eigene Stücke liegen, gibt es keinen Vergleich mit den Quellen, dort prüft sie nicht.
+- **Grenzen:** halbe bis doppelte Länge, Vorlagen bis zwei Minuten, zusammen 400 Sekunden, damit der Speicher reicht.
+
+### 122. Tasten und Ansicht liegen auch in DubSplice
+28.12.2026
+- **Lage:** Eigene Tasten merkte sich nur der Browser. In einem anderen Browser, nach dem Löschen der Browserdaten oder auf einem anderen Port galt wieder die Vorgabe.
+- **Entscheidung:** Sie stehen zusätzlich in den Einstellungen (`/api/look`). Beim Öffnen gilt, was DubSplice weiß, Neues aus dem Browser wird übernommen. Auch Gelöschtes bleibt vermerkt, sonst brächte ein anderer Browser die alten Tasten zurück. Zugangsschlüssel und Angaben zu einzelnen Filmen bleiben im Browser, das Handy behält seine eigene Ansicht.
 
 ## Bewusst nicht gebaut
 

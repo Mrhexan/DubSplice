@@ -1,5 +1,47 @@
 [
  {
+  "time": 1798496506,
+  "de": [
+   "Bild für Bild mit Komma und Punkt, von Schnitt zu Schnitt mit Pfeil hoch und runter, Z zoomt auf das gewählte Stück und zurück. Die Zeit steht auf Hundertstel genau.",
+   "Ziehst du eine Schnittkante an den Rand, läuft die Zeitleiste mit.",
+   "Offene Stellen sind einfacher formuliert, zum Beispiel „Der Ton passt, das Bild nicht“.",
+   "Lücken, offene Stellen und eigene Änderungen stehen als Tabelle. Ein Klick auf eine Zeile springt zur Stelle.",
+   "Stücke dehnen und stauchen: Werkzeug „Dehnen“ (R), Kante ziehen. Die Tonhöhe bleibt, möglich ist die halbe bis doppelte Länge.",
+   "Stücke durch Wiederholen verlängern: Werkzeug „Verlängern“ (X), über die Kante hinausziehen.",
+   "Stücke kopieren und einfügen, auch als zweite Ebene über dem Ton. Eigene Stücke haben eine Zeile, dort lassen sie sich verschieben, leiser stellen, blenden und löschen.",
+   "„Grundrauschen hierher“ legt ruhigen Ton aus der Nähe unter eine Stelle, die plötzlich still ist.",
+   "Bildzähler unter der Zeitanzeige. Im Zeitfeld springt „#7631“ zu einem Bild. Schritte richten sich nach der echten Bildrate.",
+   "Fortschritt im Kopf des Editors: wie viele Stellen schon erledigt sind.",
+   "Eigene Tasten und Ansicht speichert jetzt DubSplice selbst. Sie gelten in jedem Browser und bleiben nach Updates."
+  ],
+  "en": [
+   "Frame by frame with comma and period, from cut to cut with the up and down arrows, Z zooms to the selected piece and back. The time is shown to the hundredth.",
+   "When you drag a cut edge to the border, the timeline moves along.",
+   "Open places are worded more simply, for example “The audio matches, the picture does not”.",
+   "Gaps, open places and your own changes are shown as tables. A click on a row jumps to the place.",
+   "Stretch and squeeze pieces: tool “Stretch” (R), drag the edge. The pitch stays, half to double length is possible.",
+   "Extend pieces by repeating them: tool “Extend” (X), drag beyond the edge.",
+   "Copy and paste pieces, also as a second layer on top of the audio. Own pieces have a row where you can move, turn down, fade and delete them.",
+   "“Add room tone here” puts quiet audio from nearby under a place that suddenly goes silent.",
+   "Frame counter below the time display. In the time field, “#7631” jumps to a frame. Steps follow the real frame rate.",
+   "Progress at the top of the editor: how many places are already done.",
+   "DubSplice itself now stores your own keys and view. They apply in every browser and stay after updates."
+  ],
+  "in": [
+   "cut",
+   "cut",
+   "cut",
+   "cut",
+   "sound",
+   "sound",
+   "sound",
+   "sound",
+   "cut",
+   "cut",
+   "settings"
+  ]
+ },
+ {
   "time": 1798493772,
   "de": [
    "Werkzeugleiste im Editor in vier Gruppen: Abspielen, Hören, Bearbeiten, Zoom. Die Tasten stehen direkt an den Knöpfen.",

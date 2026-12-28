@@ -8,7 +8,7 @@ import wave
 
 import numpy as np
 
-from . import ff, stems as SM
+from . import ff, ownclips as OC, stems as SM
 
 SR, LOW, BLOCK, SLACK, KEEP = 48000, 8000, 8.0, 0.3, 24
 
@@ -17,7 +17,7 @@ class Clear:
     def __init__(self, job, ratio, sound):
         self.files = dict(en=(job.en_path, job.en_track, 1.0), de=(job.de_path, job.de_track, float(ratio)))
         self.low = dict(en=sound[0], de=sound[1])
-        self.blocks, self.off, self.quiet, self.drawn = {}, {}, {}, []
+        self.blocks, self.off, self.quiet, self.drawn, self.own = {}, {}, {}, [], None
 
     def _rough(self, which, a, n):
         """Dasselbe Stück aus dem groben Ton"""
@@ -108,6 +108,11 @@ class Clear:
         return out
 
 
+def own_layer(clear, clips):
+    """Eigene Tonstücke für die Vorschau"""
+    return OC.Layer(clips, SR, lambda src, start, n: clear.take(src, start / SR, n)) if clips else None
+
+
 def mix(clear, segs, a0, a1):
     """Neue Tonspur zwischen a0 und a1 nach der Schnittliste, mit denselben Überblendungen wie im fertigen Film: Stereo, 48 kHz"""
     n = int((a1 - a0) * SR)
@@ -130,6 +135,8 @@ def mix(clear, segs, a0, a1):
     if getattr(clear, "drawn", None):
         from .dynamics import own_gain
         out *= own_gain(clear.drawn, t)[:, None]
+    if clear.own is not None:
+        out = clear.own.mix(out, int(round(a0 * SR)), 1.0, (lambda p, k: own_gain(clear.drawn, np.arange(p, p + k) / SR)) if clear.drawn else None)
     return out
 
 

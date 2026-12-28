@@ -16,6 +16,19 @@ class Merken(Fall):
         env.start()
         self.addCleanup(env.stop)
 
+    def test_tasten_und_ansicht(self):
+        """Gelten in jedem Browser, lassen andere Einstellungen in Ruhe und nehmen nichts Fremdes an"""
+        WA._change(limit=3.0)
+        self.assertEqual(WA._look(), dict(look={}))
+        WA._look(dict(keys='{"play":"q"}', lanes="1.5"))
+        self.assertEqual(WA._look(dict(lanes=None, nobar="1")), dict(look=dict(keys='{"play":"q"}', lanes=None, nobar="1")))
+        self.assertIn("lanes", WA._look()["look"])                            # Gelöschtes bleibt gemerkt
+        self.assertEqual((WA._look()["look"]["nobar"], WA._read_json(WA._data_file("browser_einstellungen.json"))["limit"]), ("1", 3.0))
+        for bad in (dict(key="geheim"), dict(keys=5), dict(theme="x" * 20001)):
+            self.assertRaises(WA.Problem, WA._look, bad)
+        WA._change(look="kaputt")
+        self.assertEqual(WA._look(), dict(look={}))
+
     def films(self):
         en, de = film(3)
         en, de = en[:70 * SR], de[:70 * SR]
