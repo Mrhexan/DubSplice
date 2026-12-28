@@ -1,14 +1,14 @@
 {
-  "version": "3.5",
+  "version": "3.6",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2026-12-28",
-  "text": "Editor reagiert sofort und lässt sich mit der Maus bedienen, Ansicht „Einfach“ oder „Profi“, viel weniger Schnitte und Fragen.",
+  "text": "Neuer Editor nach dem Vorbild von DubSync 2.1: alles auf einem Schirm, mit Schere, Kleben und Fades. „Neuer Film“ führt in Schritten durch.",
   "builds": {
     "windows-amd64": {
-      "time": 1798485912,
-      "commit": "60ecb02",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.5-20261228-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "12360e5713fc147e10fceb7f21c52e145979118d9456d94c1c1e8138eab93576",
+      "time": 1798495630,
+      "commit": "e5e0ee8",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.6-20261228-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "c6d9ec107619dea77e0471a93fa91de1655e695ffe76c979595274db8788f973",
       "mb": 117
     },
     "windows-arm64": {
@@ -27,6 +27,13 @@
     }
   },
   "changes": {
+    "3.6": [
+      "Neu: Editor nach dem Vorbild von DubSync 2.1, alles auf einem Schirm: Bild, ausgewähltes Stück, Regler und alle Spuren.",
+      "Neu: Schere, Kleben, Verschieben und Fades auf Tasten, auf Wunsch wie in Nuendo und Cubase.",
+      "Neu: Offene Stellen erklären, was auffällt. Pegelsprünge lassen sich mit einem Knopf angleichen.",
+      "Neu: „Neuer Film“ führt in Schritten durch, beide Dateien auf einmal hineinziehen.",
+      "Behoben: Eine andere Entscheidung an einer unsicheren Stelle änderte manchmal weit entfernte Schnitte."
+    ],
     "3.5": [
       "Neu: Der Editor zeigt jede Änderung sofort und spielt sie an. Ton verschieben mit der Maus, ganzer Film als Leiste, Schutz vor Abstürzen.",
       "Neu: Ansicht „Einfach“ oder „Profi“, oben rechts umschaltbar.",
