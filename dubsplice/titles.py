@@ -214,7 +214,7 @@ def remember(c, *paths):
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p + ".neu", "w", encoding="utf-8") as f:
             json.dump(dict(list(d.items())[-5000:]), f, ensure_ascii=False)
-        os.replace(p + ".neu", p)
+        ff.swap_in(p + ".neu", p)
 
 
 def which(ref, adj="", secs=None, key="", online=True):

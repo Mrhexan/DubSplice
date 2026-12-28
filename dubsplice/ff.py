@@ -284,6 +284,17 @@ def remove_tree(path):
     dbg(f"[Aufräumen] nicht gelöscht: {path} ({', '.join(f for _, _, fs in os.walk(path) for f in fs)})")
 
 
+def swap_in(new, path):
+    """Fertig geschriebene Datei an ihren Platz legen. Unter Windows geht das nicht, solange jemand die alte gerade liest: kurz warten, noch einmal"""
+    for wait in (0.02, 0.05, 0.1, 0.2, 0.5, 1, None):
+        try:
+            return os.replace(new, path)
+        except PermissionError:
+            if wait is None or sys.platform != "win32":
+                raise
+            time.sleep(wait)
+
+
 @contextlib.contextmanager
 def workdir(prefix, folder):
     """Zwischenordner in folder, der am Ende auch unter Windows sicher verschwindet"""

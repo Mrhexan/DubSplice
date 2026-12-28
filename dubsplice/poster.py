@@ -124,7 +124,8 @@ def ofdb_number(imdb):
                 return json.load(f)
         except (OSError, ValueError):
             return {}
-    have = known()
+    with OFDB_LOCK:                             # auch das Lesen: Windows ersetzt keine Datei, die gerade offen ist
+        have = known()
     if imdb in have:
         return have[imdb]
     api = lambda **p: N._get_json("https://www.wikidata.org/w/api.php?" + urllib.parse.urlencode(dict(p, format="json", formatversion=2)))
@@ -142,7 +143,7 @@ def ofdb_number(imdb):
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path + ".neu", "w", encoding="utf-8") as f:
                 json.dump(have, f)
-            os.replace(path + ".neu", path)
+            ff.swap_in(path + ".neu", path)
         except OSError as e:                    # merken ist Zugabe, der Link kommt trotzdem
             ff.dbg(f"[OFDb] nicht gemerkt: {type(e).__name__}")
     return n

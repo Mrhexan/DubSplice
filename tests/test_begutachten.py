@@ -592,6 +592,20 @@ class Sammlung(Daten):
 
 
 class Beenden(Fall):
+    def test_datei_ersetzen_waehrend_jemand_liest(self):
+        """Windows ersetzt eine offene Datei nicht. Dann wird gewartet, bis sie frei ist, statt aufzugeben."""
+        import threading
+        import time
+        p = self.path("merk.json")
+        for q, t in ((p, "alt"), (p + ".neu", "neu")):
+            with open(q, "w", encoding="utf-8") as f:
+                f.write(t)
+        f = open(p, encoding="utf-8")
+        threading.Thread(target=lambda: (time.sleep(0.3), f.close()), daemon=True).start()
+        ff.swap_in(p + ".neu", p)
+        with open(p, encoding="utf-8") as g:
+            self.assertEqual(g.read(), "neu")
+
     def test_echtes_programm_statt_zwischenprogramm(self):
         """Chocolatey und Scoop: gleich das echte ffmpeg nehmen. Ist es nicht eindeutig zu finden, bleibt der gefundene Weg."""
         def file(*p, text=""):
