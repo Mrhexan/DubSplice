@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (414) | 403 | 10 | 1 | – |
+| Teil M, als Nächstes (418) | 406 | 10 | 2 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 11 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 12 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -814,6 +814,10 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Nach dem Neurechnen von selbst zeigen, was anders ist | Implementiert | resultlist.py since; store.py add_history; web/app.js sinceBox; Test: tests/test_ergebnisse.py SeitDemLetztenMal | Verglichen wird mit dem überschriebenen Schnittplan oder dem jüngsten Ergebnis aus denselben Dateien | – |
 | Antworten aus Projekten auswerten: falsche Vorschläge und unnötige Fragen | Implementiert | moretools.py answers, lessons; Test: tests/test_letzteideen.py | Auch für eingeschickte Projekte. Dasselbe Projekt zählt nur einmal | – |
 | Ein Befehl rechnet bekannte Filme alt gegen neu und meldet nur Verschlechterungen | Implementiert | tools/vergleich.py; Test: tests/test_ergebnisse.py AltGegenNeu | Für die Entwicklung. Der Prüfsatz im Programm vergleicht dagegen mit dem ersten Lauf | – |
+| Fehlende Quellen wiederfinden, auch umbenannt, und sagen, welches Laufwerk angeschlossen werden muss | Implementiert | shelf.py missing, refind; tidyname.py drive, found; --find-moved, --missing-sources; Test: tests/test_verlauf.py | Erkannt an der Größe auf das Byte, bei der Referenz auch an der Länge | hoch |
+| In der Zeitleiste zeigen, wo gemeinsame Geräusche den Ton bestätigen und wo nicht | Implementiert | webapp.py proof; web/app.js drawProof; Test: tests/test_nacharbeit.py | An einem ganzen Film blieben 24 Stellen mit zusammen 12 von 94 Minuten anzuhören | hoch |
+| Fehlt der Fassung nur ein Augenblick, eine kurze Pause statt sekundenlang Original | Implementiert | cutlist.py _hold; Test: tests/test_sync.py | Bis 0,6 s. Die Pause liegt in der nächsten Sprechpause, höchstens 2,5 s neben dem Schnitt | – |
+| Ton, der innerhalb eines langen Stücks wegläuft, nachträglich aufspüren | Nicht implementiert | – | Bewusst nicht: In sechs ganzen Filmen gab es nur drei kurze Stellen. Die vorhandenen Prüfungen reichen | nein |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

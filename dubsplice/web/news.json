@@ -1,5 +1,23 @@
 [
  {
+  "time": 1798456299,
+  "de": [
+   "Freier Editor: „Belege“ zeigt grün, wo gemeinsame Geräusche bestätigen, dass der Ton genau sitzt. Du hörst nur noch die gelben Stellen an, bei einem Film von 94 Minuten waren das 12.",
+   "Fehlende Quellen: DubSplice sagt, welche Platte angeschlossen werden muss, und findet verschobene und umbenannte Dateien wieder.",
+   "Fehlt der Synchronfassung nur ein Sekundenbruchteil, bekommt sie eine kurze Pause zwischen zwei Sätzen. Vorher lief dort manchmal mehrere Sekunden lang das Original."
+  ],
+  "en": [
+   "Free editor: “Evidence” shows in green where shared background sounds confirm that the sound sits exactly. You only listen to the yellow passages, in a film of 94 minutes that was 12.",
+   "Missing sources: DubSplice says which drive needs to be connected and finds moved and renamed files again.",
+   "If the dub lacks only a fraction of a second, it gets a short pause between two sentences. Before, the original sometimes ran there for several seconds."
+  ],
+  "in": [
+   "cut",
+   "program",
+   "cut"
+  ]
+ },
+ {
   "time": 1798452478,
   "de": [
    "Behoben: Überschnitten sich zwei Stücke der Synchronfassung nur um einen Sekundenbruchteil, lief auf der ganzen Stelle das Original, manchmal für mehr als 30 Sekunden.",

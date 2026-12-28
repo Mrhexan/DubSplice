@@ -75,6 +75,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Freier Editor:** Bild, gewähltes Stück und Zeitleiste auf einem Schirm, Schnitte ziehen, Ton verschieben, Lautstärke als Kurve zeichnen, alles mit Tasten, die du selbst festlegen kannst
 - **Original ohne Stimme:** eingesetzte Stücke behalten Musik und Geräusche (`--calm-inserts`)
 - **Zeitleiste:** Bilder und Ton beider Fassungen untereinander, hineinzoomen, mit der rechten Maustaste je Stück Synchronton, Original oder Stille wählen, je Bereich Quelle und Lautstärke ändern. Die Lautstärke eingesetzter Stellen lässt sich als Linie ziehen
+- **Belege:** Grün bestätigen gemeinsame Geräusche den Ton, gelb bleibt zum Anhören, mit einem Knopf zur nächsten Stelle
 - **Ab hier abspielen:** läuft im freien Editor ab jeder Stelle ohne Pausen durch, die Zeitleiste läuft mit. Die Leertaste startet und hält an
 - **Satzliste:** jeder Satz mit Zustand und Text, verschieben per Knopf. Sätze lassen sich auch von Hand zuordnen
 - Alle Übergänge nacheinander anhören, gleichartige Stellen auf einmal entscheiden, Lesezeichen setzen
@@ -188,6 +189,7 @@ Beim fertigen Film unter „Export“.
 - **Marker** für Audacity, DaVinci Resolve und LosslessCut oder als Tabelle
 - **Wo fehlt die Synchronfassung?** Alle Stellen mit Zeit, Länge und ob dort gesprochen wird (`--missing`)
 - **Zwei Ergebnisse vergleichen:** nur die Unterschiede hören (`--compare-results`). Nach dem Neurechnen steht von selbst da, was anders ist
+- **Fehlende Quellen:** nennt das Laufwerk, das angeschlossen werden muss, und findet verschobene und umbenannte Dateien (`--missing-sources`, `--find-moved`)
 - **Fertige Filme nachprüfen:** findet, wo eine frühere Version Synchronton weggelassen oder das Original zu laut eingesetzt hat, und schreibt den Film ohne neue Analyse daneben (`--tool review`)
 - **Antworten auswerten:** Welche Vorschläge in der Kontrolle wurden übernommen, welche geändert? (`--tool lessons`)
 - **Zuordnung weitergeben:** nur die Zeiten, ohne Namen und Ton. Wer dieselben zwei Fassungen hat, spart sich die Analyse (`--share-times`, `--use-times`)

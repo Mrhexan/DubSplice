@@ -289,6 +289,28 @@ def _speech_masks(job, res, log, T, warns):
     T.update(1.0)
 
 
+HOLD_MAX = 0.6          # s: so viel darf fehlen, damit eine Pause in der eigenen Fassung genügt
+HOLD_FAR = 2.5          # s: so weit vom Schnitt darf sie liegen, denn bis dorthin läuft der Ton um das fehlende Stück versetzt
+
+
+def _hold(prev, s, nxt, ivA, ivB, full):
+    """Fehlt der Fassung nur ein Augenblick, wandert die Lücke in ihre nächste Sprechpause: Der Satz läuft durch, statt dass sekundenlang die Referenz zu hören ist.
+    In vier Projekten von Testern war das die Stelle, an der sie den Vorschlag am häufigsten änderten. full: So lang würde das Referenz-Stück sonst.
+    -> neuer Beginn der Lücke oder None"""
+    g = s["b"] - s["a"]
+    if not 0.05 < g <= HOLD_MAX or full < max(1.2, 2.5 * g) or abs(nxt["d"] - prev["d"] + g) > 0.12 or ivA is None or ivB is None:
+        return None
+    best = None
+    for k in np.arange(-HOLD_FAR, HOLD_FAR + 1e-9, 0.02):
+        t = s["a"] + k
+        if t < prev["a"] + 0.5 or t + g > nxt["b"] - 0.5:
+            continue
+        free = _clear(ivA, t) if k <= 0 else _clear(ivB, t + g)          # nach dem Schnitt läuft derselbe Ton wie im nächsten Stück, nur g später
+        if free >= 0.04 and (best is None or abs(k) - min(free, 0.15) < best[0]):
+            best = abs(k) - min(free, 0.15), float(t)
+    return best and best[1]
+
+
 def _speech_transitions(job, res, segs, log, T, warns):
     """Verschiebt die Grenzen der englischen Stellen in Sprechpausen (Spracherkennung nur beim ersten Mal)."""
     T = T or _NoTracker()
@@ -297,7 +319,7 @@ def _speech_transitions(job, res, segs, log, T, warns):
     masks = res["masks"]
     ext = max(0.0, float(job.speech_ext_s))
     xmin = job.xfade_ms / 1000
-    info = []
+    info, held = [], 0
     segs = list(segs)
     i = 0
     while i < len(segs):
@@ -307,6 +329,22 @@ def _speech_transitions(job, res, segs, log, T, warns):
         if s["src"] == "en" and (not s.get("glitch") or (res.get("edit_mode") and s["b"] - s["a"] > 0.25)):
             # ohne TV-Aufnahme auch echte Lücken (fehlende Stücke) in Sprechpausen legen – nie mitten im Satz
             key = s["key"]
+            if prev is not None and nxt is not None and prev["src"] == nxt["src"] == "de" and not s.get("check"):
+                A_, B_ = masks.get(("deA", key)), masks.get(("deB", key))
+                full = s["b"] - s["a"]
+                if A_ is not None and B_ is not None and full <= HOLD_MAX:
+                    lo = _best_cut(max(prev["a"] + 0.5, s["a"] - ext), s["a"], s["a"], A_, masks.get(("enA", key)) or [])[0]
+                    hi = _best_cut(s["b"], min(nxt["b"] - 0.5, s["b"] + ext), s["b"], B_, masks.get(("enB", key)) or [])[0]
+                    t = _hold(prev, s, nxt, A_, B_, hi - lo)
+                    if t is not None:
+                        g = full
+                        ff.dbg(f"[Übergang] {ff.fmt_time(s['a'])}: es fehlen nur {g:.2f} s, Pause bei {ff.fmt_time(t)} statt {hi - lo:.1f} s {RN(job)}")
+                        prev["b"] = s["a"] = t
+                        s["b"] = nxt["a"] = t + g
+                        s["xf"] = nxt["xf"] = 0.03
+                        s["held"], held = True, held + 1
+                        i += 1
+                        continue
             if prev is not None and prev["src"] == "de":
                 ivG, ivE = masks.get(("deA", key)), masks.get(("enA", key))
                 if ivG is not None or ivE is not None:
@@ -362,6 +400,8 @@ def _speech_transitions(job, res, segs, log, T, warns):
                 else:
                     nxt["xf"] = _xf_for(min(_clear(ivA, c0), _clear(ivB, c0)), 10, xmin)
         i += 1
+    if held:
+        log(f"An {held} Stelle(n) fehlt nur ein Augenblick: Dort bekommt die Fassung {AN(job)} eine kurze Pause, statt dass sekundenlang {RN(job)} läuft.")
     moved = [x for x in info if abs(x["moved"]) > 0.005]
     bad = [x for x in info if x["de_speech"]]
     log(f"Übergänge: {len(info)} geprüft, {len(moved)} in eine Sprechpause verschoben"

@@ -336,11 +336,50 @@ def film_of(path, size=None):
     return None
 
 
+def _found():
+    """Wiedergefundene Quellen: {alter Pfad: neuer Pfad}"""
+    try:
+        with open(os.path.join(B.data_dir(), "quellen_gefunden.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def found(old, new):
+    """Merken, wo eine Quelle jetzt liegt. Projekte und Verlauf bleiben, wie sie sind"""
+    d, p = _found(), os.path.join(B.data_dir(), "quellen_gefunden.json")
+    d[os.path.abspath(old)] = os.path.abspath(new)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p + ".neu", "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False)
+    os.replace(p + ".neu", p)
+
+
+def drive(path):
+    """Name des Laufwerks, wenn die Datei auf einem liegt, das gerade nicht angeschlossen ist, sonst None"""
+    p = str(path or "")
+    if m := re.match(r"/(?:Volumes|media/[^/]+|run/media/[^/]+|mnt)/([^/]+)", p):
+        return None if os.path.ismount(m[0]) or os.path.isdir(m[0]) and os.listdir(m[0]) else m[1]
+    if os.name == "nt" and (m := re.match(r"([A-Za-z]:)[\\/]", p)):
+        return None if os.path.exists(m[1] + "\\") else m[1]
+    return None
+
+
+def gone(path):
+    """Warum eine Quelle fehlt, als Satz"""
+    d = drive(path)
+    return f"Das Laufwerk „{d}“ ist nicht angeschlossen, darauf liegt {os.path.basename(path)}." if d else f"Diese Quelle ist nicht mehr da, wo sie war: {os.path.basename(path)}. „Filme und Quellen wiederfinden“ sucht sie."
+
+
 def now(path):
-    """Wie heißt die Datei heute? Für Projekte, die noch den alten Namen kennen."""
+    """Wie heißt die Datei heute, und wo liegt sie? Für Projekte, die noch den alten Namen kennen."""
     if not path or os.path.exists(path):
         return path
     p = os.path.abspath(path)
+    there = _found().get(p)
+    if there and os.path.exists(there):
+        return there
     for r in entries():                         # der Reihe nach, eine Datei kann mehrmals umbenannt worden sein
         for a, b in r["files"]:
             if os.path.join(r["folder"], a) == p:

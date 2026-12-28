@@ -1,10 +1,13 @@
 """Verlauf und Warteschlange: verschieben, wiederfinden, Hinweise vor dem Start, Reihenfolge, Höchstdauer."""
+import json
 import os
 import threading
 import time
 from unittest import main, mock
 
-from hilfe import Fall, ffmpeg, job
+import numpy as np
+
+from hilfe import SR, Fall, ffmpeg, job, write
 from dubsplice import ff, issues as IS, shelf as SH, store as ST, webapp as WA
 
 
@@ -73,6 +76,25 @@ class Regal(Daten):
         e, = ST.history()
         self.assertTrue(e["there"] and e["has_project"])
         self.assertTrue(e["report"].startswith(self.path("a")))      # der Bericht blieb liegen
+
+    def test_fehlende_quellen(self):
+        """Eine umbenannte Quelle wird an Größe und Länge erkannt, gleich große andere Dateien nicht. Liegt sie auf einem fremden Laufwerk, wird das gesagt"""
+        from dubsplice import tidyname as TN
+        out, en, de = self.film()
+        write(self.path("ton.flac"), np.random.default_rng(1).normal(size=3 * SR) * 0.1)
+        p = os.path.splitext(out)[0] + ".dubsplice.json"
+        away = "/Volumes/Fremde Platte/quelle.mkv"
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(dict(E_dur=3.0, sources=dict(en=dict(path=self.path("alt.flac"), size=os.path.getsize(self.path("ton.flac"))), de=dict(path=away, size=5))), f)
+        self.assertEqual({r["path"]: r["drive"] for r in SH.missing()}, {self.path("alt.flac"): None, away: "Fremde Platte"})
+        self.assertIn("„Fremde Platte“ ist nicht angeschlossen", TN.gone(away))
+        os.makedirs(self.path("neu"))
+        os.replace(self.path("ton.flac"), self.path("neu", "ganz anders.flac"))
+        with open(self.path("neu", "a.flac"), "wb") as f:                                   # gleich groß, aber kein Ton
+            f.write(bytes(os.path.getsize(self.path("neu", "ganz anders.flac"))))
+        self.assertEqual(SH.refind(self.path("neu")), [("alt.flac", self.path("neu", "ganz anders.flac"))])
+        self.assertEqual(TN.now(self.path("alt.flac")), self.path("neu", "ganz anders.flac"))
+        self.assertEqual([r["path"] for r in SH.missing()], [away])
 
     def test_quellen(self):
         out, en, de = self.film()

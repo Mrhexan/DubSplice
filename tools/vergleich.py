@@ -2,6 +2,8 @@
 
     python tools/vergleich.py [STAND] [--films Teil,Teil] [--most 6]
 
+    Mit --films kommt es auf den Namen an, gesucht wird dann auch im ganzen Verlauf.
+
 STAND ist ein Commit, ohne Angabe der letzte. Der jetzige Stand ist der Ordner, wie er gerade ist, auch ohne Commit. Filme sind die aus dem Prüfsatz, sonst die
 jüngsten aus dem Verlauf, deren Quellen noch da sind. Geschrieben werden nur Tonspuren in einen eigenen Ordner, und die verschwinden wieder. Der frühere Stand
 wird je Film nur einmal gerechnet. Ergebnis 1, wenn ein Film schlechter wurde."""
@@ -25,7 +27,8 @@ MORE_ORIGINAL = 5.0         # s: so viel mehr Original darf laufen, bevor es als
 def films(words, most):
     """[(Name, Auftrag)]"""
     from dubsplice import proofset as PS, store as ST
-    paths = [x["project"] for x in PS.members()] or [e["project"] for e in ST.history() if e["has_project"] and not e["clip"]]
+    chosen, past = [x["project"] for x in PS.members()], [e["project"] for e in ST.history() if e["has_project"] and not e["clip"]]
+    paths = chosen + past if words else chosen or past
     out, seen = [], set()
     for p in paths:
         try:

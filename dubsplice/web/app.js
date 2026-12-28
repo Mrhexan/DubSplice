@@ -1270,6 +1270,15 @@ function timeline(p, studio) {
     const inside = c.length && t > c[0][0] && t < c.at(-1)[0], hold = inside ? [] : [[t - wide, 0], [t + wide, 0]].filter(x => x[0] >= 0 && x[0] <= v.dur && !c.some(y => Math.abs(y[0] - x[0]) < wide));
     saveCurve([...c, ...hold, [t, db]].sort((a, b) => a[0] - b[0]));
   };
+  // Belege: Wo bestätigen gemeinsame Geräusche den Ton? Gemessen wird häppchenweise, dabei bleibt alles bedienbar
+  let proof = null, proofNo = 0; const proofSaid = h("span", { className: "soft", role: "status" });
+  const toBare = () => { const o = proof?.open || []; if (!o.length) return; const x = o.find(x => x[0] > tl.at + .05) || o[0]; tl.at = x[0]; tl.sel = [x[0], x[1]]; view(x[0] - 5, x[1] + 5); mark(); look(); };
+  const bare = h("button", { type: "button", hidden: true, onclick: toBare }, "Nächste Stelle ohne Beleg");
+  const measureProof = async () => { const my = ++proofNo; bare.hidden = true;
+    try { do { const r = await get("proof"); if (my !== proofNo || !proof || !svg.isConnected) return; proof = r; mark(); proofSaid.textContent = r.done < .999 ? `Belege werden gemessen: ${Math.round(r.done * 100)} %` : r.open.length ? "" : "Überall, wo gesprochen wird, gibt es Belege in der Nähe."; } while (proof.done < .999); bare.hidden = !proof.open.length; bare.textContent = proof.open.length === 1 ? "Eine Stelle ohne Beleg" : `Nächste von ${proof.open.length} Stellen ohne Beleg`; }
+    catch (e) { proofSaid.textContent = e.message; } };
+  const drawProof = () => { if (!proof) return; for (const [a, b] of proof.good) if (b > tl.a && a < tl.b) over.append(el("rect", { x: X(a), width: Math.max(1, X(b) - X(a)), y: 137, height: 6, class: "tl-proof" }));
+    for (const [a, b] of proof.open) if (b > tl.a && a < tl.b) over.append(el("rect", { x: X(a), width: Math.max(2, X(b) - X(a)), y: 137, height: 6, class: "tl-bare" })); };
   // Ton im gewählten Stück verschieben, ohne die Schnitte zu ändern
   const slipOf = () => { if (!tl.sel || !v.can_anchor) return null; const s = pieceAt(v, (tl.sel[0] + tl.sel[1]) / 2), a = Math.max(s.a, tl.sel[0]), b = Math.min(s.b, tl.sel[1]); return s.src === "de" && b - a >= .3 && b - a <= 60 ? { a, b, d: s.d } : null; };
   const slip = by => attempt(async () => { const x = slipOf(); if (!x) return; p.view = await post("anchor_set", { a: x.a, b: x.b, d: x.d - by, around: false }); drawAttention(p, true); })();
@@ -1282,7 +1291,7 @@ function timeline(p, studio) {
     if (!draws) drawLevels();
     if (tl.sel) over.append(el("rect", { x: X(tl.sel[0]), width: Math.max(1, X(tl.sel[1]) - X(tl.sel[0])), y: 0, height: 150, class: "tl-sel" }));
     over.append(el("line", { x1: X(tl.at), x2: X(tl.at), y1: 0, y2: 150, class: "tl-at" }));
-    if (studio) drawCurve();
+    if (studio) { drawProof(); drawCurve(); }
     range.textContent = `Gezeigt: ${clock(tl.a, true)} bis ${clock(tl.b, true)}`;
     here.textContent = `Stelle ${clock(tl.at, true)}`;
     scale(ticks, tl.a, tl.b);
@@ -1432,6 +1441,7 @@ function timeline(p, studio) {
     if (tl.b - tl.a > 300 && !tl.seen) { const q = questions(p).find(q => !decision(p, q)), t = q ? q.t : 0; tl.at = t; tl.a = Math.max(0, Math.min(v.dur - 60, t - 30)); tl.b = Math.min(v.dur, tl.a + 60); const s = pieceAt(v, t); tl.sel = [s.a, s.b]; }
     tl.seen = true;
     const bendHelp = h("p", { className: "soft", hidden: true }, "Doppelklick setzt einen Punkt, Ziehen macht lauter oder leiser, Doppelklick auf einen Punkt nimmt ihn weg. Ganz unten ist Ruhe. Die Kurve gilt für alles, was hier zu hören ist."), bend = btn("Lautstärkekurve", () => { draws = !draws; bend.setAttribute("aria-pressed", String(draws)); bendHelp.hidden = !draws; mark(); }); bend.setAttribute("aria-pressed", "false");
+    const proofHelp = h("p", { className: "soft", hidden: true }, "Grün: Gemeinsame Geräusche bestätigen, dass der Ton hier genau sitzt. Gelb: Hier wird gesprochen, aber über 20 Sekunden lang gibt es keinen Beleg. Falsch muss das nicht sein, solche Stellen lohnen sich beim Anhören zuerst."), proofs = btn("Belege", () => { proof = proof ? null : { good: [], open: [], done: 0 }; proofs.setAttribute("aria-pressed", String(!!proof)); proofHelp.hidden = !proof; proofSaid.textContent = ""; if (proof) measureProof(); else { proofNo++; bare.hidden = true; } mark(); }, "Zeigt, wo gemeinsame Geräusche den Ton bestätigen"); proofs.setAttribute("aria-pressed", "false");
     const undo = btn("Rückgängig", attempt(async () => { p.view = await post("undo"); drawAttention(p, true); })), redo = btn("Wiederholen", attempt(async () => { p.view = await post("undo", { again: 1 }); drawAttention(p, true); })), undoAt = () => { undo.disabled = !v.undo; redo.disabled = !v.again; };
     chosen.append(h("span", {}, "Versatz"), h("div", { className: "seg", role: "group", "aria-label": "Ton verschieben" }, ...slips)); drop.hidden = true;
     const room = h("section", { className: "studio", "aria-label": "Freier Editor" },
@@ -1439,11 +1449,11 @@ function timeline(p, studio) {
         h("div", { className: "transport" }, go, btn("Vorige Stelle", () => step(-1)), btn("Nächste Stelle", () => step(1)), go ? again : null, see, hear)),
         h("section", { className: "inspect" }, h("div", { className: "transport" }, h("h3", {}, place), h("div", { className: "row" }, bookmark, undo, redo)), about, asked, empty, chosen, memo)),
       h("div", { className: "tl-bar" }, h("div", { className: "seg", role: "group", "aria-label": "Ausschnitt" }, btn("◀", () => view(tl.a - (tl.b - tl.a) * .7, tl.b - (tl.b - tl.a) * .7), "Früher"), btn("−", () => zoom(2), "Verkleinern"), btn("Ganzer Film", () => view(0, v.dur)),
-        btn("+", () => zoom(.5), "Vergrößern"), btn("▶", () => view(tl.a + (tl.b - tl.a) * .7, tl.b + (tl.b - tl.a) * .7), "Später")), range, h("div", { className: "row" }, h("label", { className: "row" }, "Gehe zu", goto), btn("Los", jump, "Zu dieser Zeit springen"), bend)),
-      v.frames.ref ? strips.ref : null, h("div", { className: "tl-wrap" }, svg, ticks, here, h("span", { className: "tl-name" }, v.ref_name), h("span", { className: "tl-name low" }, v.adj_name)), v.frames.adj ? strips.adj : null, bendHelp,
+        btn("+", () => zoom(.5), "Vergrößern"), btn("▶", () => view(tl.a + (tl.b - tl.a) * .7, tl.b + (tl.b - tl.a) * .7), "Später")), range, h("div", { className: "row" }, h("label", { className: "row" }, "Gehe zu", goto), btn("Los", jump, "Zu dieser Zeit springen"), bend, proofs, bare, proofSaid)),
+      v.frames.ref ? strips.ref : null, h("div", { className: "tl-wrap" }, svg, ticks, here, h("span", { className: "tl-name" }, v.ref_name), h("span", { className: "tl-name low" }, v.adj_name)), v.frames.adj ? strips.adj : null, bendHelp, proofHelp,
       h("p", { className: "soft" }, "Klick wählt ein Stück, Ziehen einen Bereich. Schnitte lassen sich an ihrer Kante ziehen und rasten in Sprechpausen ein, mit Alt nicht. Mit Umschalt verschiebst du den Ton."), keyBox());
     room.classList.add("tlbox");
-    room.renew = now => { p = now; v = p.view; levels(); guesses(); undoAt(); mark(); clearTimeout(wait); attempt(load)(); if (!flow.hidden && !flow.paused) st.start(round()?.[0] ?? tl.at); else { st.stop(); look(); } };
+    room.renew = now => { p = now; v = p.view; if (proof) measureProof(); levels(); guesses(); undoAt(); mark(); clearTimeout(wait); attempt(load)(); if (!flow.hidden && !flow.paused) st.start(round()?.[0] ?? tl.at); else { st.stop(); look(); } };
     studioKeys = { room, ref: () => acts[0], dub: () => acts[1], hush: () => acts[2], next: () => step(1), prev: () => step(-1), undo: () => undo, redo: () => redo, loop: () => go ? again : null, in: () => zoom(.5), out: () => zoom(2), ArrowLeft: () => { tl.at = Math.max(0, tl.at - (tl.b - tl.a) / 20); mark(); look(); }, ArrowRight: () => { tl.at = Math.min(v.dur, tl.at + (tl.b - tl.a) / 20); mark(); look(); } };
     if (window.ResizeObserver) new ResizeObserver(() => tl && scale(ticks, tl.a, tl.b)).observe(ticks);
     undoAt(); mark(); setTimeout(() => { attempt(load)(); look(); });
@@ -3010,9 +3020,10 @@ function filmPicture(box, path) {
   box.prepend(pic);
   return box;
 }
-$("past-find").addEventListener("click", () => browse("dir", "Wo liegen die Filme jetzt?", conf.last_dir, async p => {
+$("past-find").addEventListener("click", () => browse("dir", "Wo soll gesucht werden?", conf.last_dir, async p => {
   $("past-bar").hidden = false;
-  try { const { found } = await side("history_find", { folder: p }, $("past-bar"), $("past-text")); await drawPast(); $("past-text").textContent = found.length ? `${found.length} wiedergefunden: ${found.map(x => x.name).slice(0, 4).join(", ")}` : "Dort liegt keiner der vermissten Filme."; }
+  try { const { found, sources, left } = await side("history_find", { folder: p }, $("past-bar"), $("past-text")), all = [...found, ...sources], drives = [...new Set(left.map(x => x.drive).filter(Boolean))], rest = left.filter(x => !x.drive); await drawPast();
+    $("past-text").replaceChildren(h("span", {}, all.length ? `${all.length} wiedergefunden: ${all.map(x => x.name).slice(0, 4).join(", ")}` : "Dort liegt nichts von dem, was vermisst wird."), drives.length ? h("span", {}, ` Nicht angeschlossen, mit Quellen darauf: ${drives.join(", ")}.`) : "", rest.length ? h("span", {}, ` Es fehlen noch: ${rest.map(x => x.name).slice(0, 6).join(", ")}.`) : ""); }
   catch (e) { $("past-text").textContent = e.message; }
   $("past-bar").hidden = true;
 }));
@@ -3106,7 +3117,7 @@ async function drawPast() {
   const lost = by === "genre" ? items.filter(x => !x.card && x.there) : [];
   $("past-look").hidden = !lost.length; $("past-look").onclick = attempt(async e => { const b = e.currentTarget; b.disabled = true; for (const [i, x] of lost.entries()) { $("past-text").textContent = `${i + 1} von ${lost.length}`; await get("film_card", { id: x.id }).catch(() => {}); } $("past-text").textContent = ""; b.disabled = false; await drawPast(); });
   if (by === "low" || by === "high") items.sort((a, b) => (pts(a) === undefined) - (pts(b) === undefined) || (by === "low" ? pts(a) - pts(b) : pts(b) - pts(a)) || 0);
-  $("past-tools").hidden = $("past-view").hidden = items.length < 2; $("past-find").hidden = !items.some(x => !x.there);
+  $("past-tools").hidden = $("past-view").hidden = items.length < 2; $("past-find").hidden = !items.length;
   $("past-empty").hidden = items.length > 0;
   const open = items.filter(x => x.there && waits(x)).length; $("past-sum").textContent = !items.length ? "" : `${items.length === 1 ? "1 Film" : items.length + " Filme"}${open ? `, bei ${open} wartet noch etwas auf dich` : ", nichts offen"}`;
   $("past").replaceChildren(...items.map(x => {
@@ -3937,6 +3948,7 @@ const HELP = [
     ["Kann ich erst einmal üben?", "Ja. Unter „Neuer Film“ auf „Zum Üben: Beispielfilm“ drücken. DubSplice zeichnet einen Film von zwei Minuten mit drei eingebauten Fehlern. Er entsteht auf deinem Rechner, geladen wird nichts.", "new", "practice", "üben ausprobieren beispiel anfänger lernen testen demo"],
     ["Wie funktioniert der freie Editor?", "In der Kontrolle „Freier Editor“ wählen. Oben läuft das Bild, daneben steht das gewählte Stück, darunter die Zeitleiste. Ein Klick wählt ein Stück, Ziehen einen Bereich. Was du änderst, hörst du sofort.", "jobs", "attention", "editor zeitleiste schnittprogramm bedienen bearbeiten"],
     ["Welche Tasten gibt es im Editor?", "Leertaste spielt ab und hält an. 1, 2 und 3 wählen Original, Synchronton oder Stille. N und V springen zur nächsten und vorigen Stelle, die Pfeile gehen ein Stück weiter, Plus und Minus zoomen. L spielt das Stück in Schleife. Strg Z nimmt zurück, Strg Y wiederholt, am Mac Cmd Z und Cmd Umschalt Z. Unter dem Editor bei „Tastenkürzel“ legst du eigene fest.", "jobs", "attention", "tastatur kürzel shortcuts tasten"],
+    ["Muss ich den ganzen Film anhören, um sicher zu sein?", "Nein. Im freien Editor „Belege“ einschalten. Grün heißt: Gemeinsame Geräusche bestätigen, dass der Ton genau sitzt. Gelb sind Stellen, an denen gesprochen wird und lange nichts den Ton bestätigt. Mit „Nächste Stelle ohne Beleg“ springst du von einer zur anderen.", "jobs", "attention", "prüfen anhören sicher beleg geräusche grün gelb ganzer film"],
     ["Ein Schnitt sitzt zu früh oder zu spät. Wie verschiebe ich ihn?", "Im freien Editor hineinzoomen, bis die weißen Linien erscheinen, und die Linie an ihre richtige Stelle ziehen. In Sprechpausen rastet sie ein, mit gedrückter Alt-Taste nicht.", "jobs", "attention", "schnitt kante grenze ziehen übergang wort abgeschnitten"],
     ["Nur ein Satz liegt daneben. Wie rücke ich ihn zurecht?", "Im freien Editor den Satz mit gedrückter Umschalttaste nach links oder rechts ziehen, oder rechts bei „Versatz“ auf „+0,1 s“ und die anderen Knöpfe drücken. Die Schnitte bleiben, wo sie sind.", "jobs", "attention", "satz verschieben versatz umschalt lippen"],
     ["In einer Stelle wechselt die Sprache mittendrin. Kann ich sie aufteilen?", "Ja. In „Schritt für Schritt“ auf „Nur einen Teil ändern“ drücken, über einen Abschnitt ziehen und wählen, was dort laufen soll. Danach den nächsten Abschnitt.", "jobs", "attention", "teilen aufteilen sekunden abschnitt mischen original deutsch"],
@@ -4000,6 +4012,7 @@ const HELP = [
   ["Weitergeben", [
     ["Wie arbeite ich im Schnittprogramm weiter?", "Beim fertigen Film unter „Export“, „Paket fürs Tonstudio“. Es enthält Bild, Originalton und jedes Stück der Synchronfassung einzeln, mit Projekten für mehrere Programme.", "jobs", "past", "resolve premiere cubase nuendo reaper shotcut export studio schnittprogramm"],
     ["Jemand hat dieselben zwei Fassungen. Wie spart er sich die Analyse?", "Beim fertigen Film unter „Export“ die „Zuordnung“ speichern und weitergeben. Sie enthält nur Zeiten, keinen Ton und keine Namen. Geladen wird sie unter „Neuer Film“, „Zuordnung laden“.", "jobs", "past", "zuordnung zeiten teilen weitergeben laden"],
+    ["DubSplice findet eine Quelle nicht mehr. Was nun?", "Liegt sie auf einer externen Platte, schließ diese an, DubSplice nennt ihren Namen. Hast du die Datei verschoben oder umbenannt, geh unter „Fertig“ auf „Filme und Quellen wiederfinden“ und wähle den Ordner.", "jobs", "past-find", "quelle fehlt verschoben umbenannt platte laufwerk angeschlossen wiederfinden"],
     ["Ich möchte einen Fehler melden. Was schicke ich mit?", "Beim fertigen Film unter „Export“ den „Sammelbericht für Tester“ erstellen. Darin stehen deine Notizen, alle Befunde und der Schnittplan. Namen, Ton und Bild sind nicht dabei.", "jobs", "past", "fehler melden bericht tester einschicken notizen forum"],
     ["Wie zeige ich jemandem einzelne Stellen, ohne den ganzen Film?", "Beim fertigen Film unter „Export“, „Befunde als ZIP“. Darin sind alle Befunde mit kurzen Ausschnitten.", "jobs", "past", "zip ausschnitt clip zeigen fragen forum"]]],
   ["Programm und Handy", [

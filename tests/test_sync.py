@@ -1,7 +1,7 @@
 """Synchronisation an künstlichen Filmen mit bekannter Wahrheit (Zeiten in Sekunden)."""
 import os
 import subprocess
-from unittest import main
+from unittest import TestCase, main
 
 import numpy as np
 from hilfe import FLAC, O, SR, Fall, ff, ffmpeg, film, holey_avi, job, movie, run, run_job, write
@@ -379,6 +379,19 @@ class TonUeberMinuten(Fall):
         res = dict(plan=[dict(p) for p in near])
         self.assertEqual(RF._edges_by_sound(res, (ref, dub), lambda m: None), 0)
 
+
+
+class KurzePause(TestCase):
+    def test_luecke_wandert_in_die_sprechpause(self):
+        """Es fehlen 0,3 s mitten im Satz: Die Pause kommt danach oder davor, der Satz läuft durch. Ohne Sprechpause in der Nähe oder ohne Gewinn bleibt alles beim Alten"""
+        from dubsplice import cutlist as CL
+        a, gap, b = dict(src="de", a=0.0, b=20.0, d=0.0), dict(src="en", a=20.0, b=20.3), dict(src="de", a=20.3, b=60.0, d=-0.3)
+        t = CL._hold(a, gap, b, [(18.5, 23.0)], [(17.0, 21.5)], 3.0)                  # der Satz endet, im Ton des zweiten Stücks, bei 21,5
+        self.assertAlmostEqual(t, 21.26, delta=0.05)
+        self.assertAlmostEqual(CL._hold(a, gap, b, [(19.9, 23.0)], [(17.0, 24.0)], 3.0), 19.82, delta=0.05)
+        self.assertIsNone(CL._hold(a, gap, b, [(10.0, 30.0)], [(10.0, 30.0)], 3.0))
+        self.assertIsNone(CL._hold(a, gap, b, [(18.5, 23.0)], [(17.0, 21.5)], 0.8))    # das Original liefe ohnehin nur kurz
+        self.assertIsNone(CL._hold(a, gap, dict(b, d=5.0), [(18.5, 23.0)], [(17.0, 21.5)], 3.0))
 
 if __name__ == "__main__":
     main()

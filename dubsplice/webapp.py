@@ -1514,7 +1514,7 @@ class Queue:
         d = os.path.abspath(os.path.expanduser(str(q.get("folder") or "")))
         if not q.get("folder") or not os.path.isdir(d):
             raise Problem("Wähle den Ordner, in dem die Filme jetzt liegen.")
-        self._side_start("Filme wiederfinden", lambda P: dict(found=[dict(name=n, folder=f) for n, f in SH.relocate(d, P)]))
+        self._side_start("Filme wiederfinden", lambda P: dict(found=[dict(name=n, folder=f) for n, f in SH.relocate(d, P)], sources=[dict(name=n, path=p) for n, p in SH.refind(d, P)], left=[dict(name=os.path.basename(r["path"]), drive=r["drive"]) for r in SH.missing()][:20]))
 
     def refill(self, q):
         """Im zuletzt geprüften Film an diesen Stellen den Originalton nehmen und ihn neu schreiben."""
@@ -2414,6 +2414,42 @@ class Queue:
                         memo[k] = AN.spoken(x, r["a"] + off, r["b"] + off, lang)
                     r[key] = memo[k]
         return dict(rows=some, first=first, total=len(rows))
+
+    def proof(self, q=None, budget=1.5):
+        """Wo bestätigen gemeinsame Geräusche, dass die Synchronfassung richtig liegt? Je Aufruf ein Stück weiter, gemerkt je Stück der Schnittliste: Nach einer
+        Änderung wird nur das Geänderte neu gemessen. -> dict(done, good=[(von, bis)], open=[(von, bis)] länger ohne Beleg, obwohl gesprochen wird)"""
+        with self.review_lock:
+            d = self._cur_review()
+            hold = d.get("control")
+            if not getattr(hold, "sound", None):
+                raise Problem("Dafür braucht DubSplice die Einstellung „Dialoge und eingefügte Stellen einzeln nachprüfen“.")
+            segs = [dict(a=s["a"], b=s["b"], d=s["d"]) for s in d["segs"] if s["src"] == "de" and not (s.get("room") or s.get("alt"))]
+            memo, sound, voices = d.setdefault("_proof", {}), hold.sound, hold.voices
+        key = lambda s: (round(s["a"], 2), round(s["b"], 2), round(s["d"], 3))
+        began = time.time()
+        for s in segs:
+            if key(s) not in memo:
+                off, when = CK.clear_hits(sound, s["a"], s["b"], s["d"], when=True)
+                memo[key(s)] = [float(t) for o, t in zip(off, when) if abs(o) < 0.06]
+                if time.time() - began > budget:
+                    break
+        good, bare, ready = [], [], 0.0
+        for s in segs:
+            hits = memo.get(key(s))
+            if hits is None:
+                continue
+            ready += s["b"] - s["a"]
+            for t in hits:
+                a, b = max(s["a"], t - 1.25), min(s["b"], t + 1.25)
+                if good and a <= good[-1][1] + 0.1:
+                    good[-1][1] = b
+                else:
+                    good.append([a, b])
+            for a, b in CK.unproven([0.0] * len(hits), hits, s["a"], s["b"]):
+                talk = float((voices[1][max(0, int((a + s["d"]) * CT.HZ)):max(0, int((b + s["d"]) * CT.HZ))] > 0.5).sum() / CT.HZ) if voices else 9.0
+                if talk >= 3:
+                    bare.append([a, b])
+        return dict(done=round(ready / max(1e-6, sum(s["b"] - s["a"] for s in segs)), 3), good=[[round(x, 1) for x in g] for g in good], open=[[round(x, 1) for x in g] for g in bare])
 
     def anchor_find(self, q):
         with self.review_lock:
@@ -4277,6 +4313,7 @@ ROUTES = {
     ("POST", "curve"): lambda s, q: s.queue.set_curve(q.get("points")),
     ("POST", "absent"): lambda s, q: s.queue.absent_start(q),
     ("GET", "results_like"): lambda s, q: _results_like(q),
+    ("GET", "proof"): lambda s, q: s.queue.proof(q),
     ("GET", "result_diff"): lambda s, q: _result_diff(q),
     ("POST", "surround"): lambda s, q: s.queue.surround_start(q),
     ("POST", "gapsubs"): lambda s, q: s.queue.gapsubs_start(q),

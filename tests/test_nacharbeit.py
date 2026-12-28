@@ -447,6 +447,28 @@ class Kontrolle(Fall):
         got = {x["t"]: bool(x.get("minor")) for x in WA.Queue._review_view(q.review)["spots"] if "springt" in x["why"]}
         self.assertEqual(got, {40.0: True, 80.0: False, 163.0: False})
 
+    def test_belege(self):
+        """Grün ist, was Geräusche bestätigen. Offen bleibt, wo lange nichts bestätigt und gesprochen wird. Nach einer Änderung wird nur das Geänderte neu gemessen"""
+        from dubsplice import checks as CK, control as CT
+        q, talk = self.queue(), np.ones(int(300 * CT.HZ))
+        q.review["segs"] = [dict(src="de", a=0.0, b=100.0, d=0.0), dict(src="en", a=100.0, b=110.0), dict(src="de", a=110.0, b=140.0, d=1.0)]
+        q.review["control"].sound, q.review["control"].voices = (0, 0), (talk, talk)
+        seen = []
+
+        def hits(sound, a, b, d, when):
+            seen.append(a)
+            t = np.arange(a + 2, b if d else 50.0, 4.0)
+            return np.zeros(len(t)), t
+        with mock.patch.object(CK, "clear_hits", hits):
+            r = q.proof()
+            self.assertEqual((r["done"], r["open"]), (1.0, [[48.0, 100.0]]))
+            self.assertEqual(r["good"][0], [0.8, 3.2])
+            q.review["segs"][2]["d"] = 2.0
+            q.proof()
+        self.assertEqual(seen, [0.0, 110.0, 110.0])
+        talk[:] = 0
+        self.assertEqual(q.proof()["open"], [])                               # niemand spricht: nichts anzuhören
+
     def test_gewicht_und_sicherheit(self):
         s = {x["t"]: x for x in WA.Queue._review_view(self.queue().review)["spots"]}
         self.assertGreater(s[44.0]["w"], s[60.5]["w"])

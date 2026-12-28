@@ -685,3 +685,4 @@ section.own { margin-top: 0; } .panel > .ways { margin-bottom: 0; }
 .keylist { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: .4rem 2rem; margin: .6rem 0; } .keylist .row { justify-content: space-between; } .keylist button { min-width: 6rem; }
 .halves { display: flex; flex-wrap: wrap; gap: 0 .9rem; color: var(--soft); font-size: .8125rem; } .score .halves { display: grid; justify-items: end; } .wall > .shut .score .halves { display: none; }
 .since { margin: .4rem 0; } .since > summary { cursor: pointer; } .since > summary > * { margin-right: 1rem; }
+.tl-proof { fill: var(--c-level); pointer-events: none; } .tl-bare { fill: var(--sig); pointer-events: none; }

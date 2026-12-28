@@ -73,7 +73,7 @@ def proven(d):
     en, de = TN.now(job["en_path"]), TN.now(job["de_path"])
     for p in (en, de):
         if not os.path.isfile(p):
-            raise FileNotFoundError("Die Quellen dazu sind nicht mehr da.")
+            raise FileNotFoundError(TN.gone(p))
 
     def cut(path, rel, a, n, stretch):
         """n Sekunden ab a, in der Zeit der Referenz, 8 kHz"""
@@ -153,8 +153,8 @@ def review(path, q, say):
             hits = loud(film, d["segs"])
             try:
                 back = proven(d) if thrown(d) else []
-            except FileNotFoundError:
-                rows.append((1, f"{os.path.basename(film)}: Hier fehlt vielleicht Synchronton, die Quellen dazu sind aber nicht mehr da"))
+            except FileNotFoundError as e:
+                rows.append((1, f"{os.path.basename(film)}: Hier fehlt vielleicht Synchronton. {e}"))
                 back = []
             lost = sum(p["b"] - p["a"] for _, ps in back for p in ps)
         except (OSError, ValueError, KeyError, RuntimeError, TypeError):

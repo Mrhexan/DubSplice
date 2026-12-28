@@ -195,6 +195,58 @@ def relocate(folder, say=lambda f, t="": None):
     return out
 
 
+def missing():
+    """Quellen fertiger Filme, die nicht da sind: [dict(path, size, dur, films, drive)]"""
+    out = {}
+    for e in ST.history():
+        if e["clip"] or not e["has_project"]:
+            continue
+        try:
+            with open(e["project"], encoding="utf-8") as f:
+                d = json.load(f)
+            for n, long in (("en", d.get("E_dur")), ("de", None)):
+                x = d["sources"][n]
+                if x.get("path") and x.get("size") and not os.path.exists(TN.now(x["path"])):
+                    r = out.setdefault(os.path.normcase(x["path"]), dict(path=x["path"], size=x["size"], dur=long, films=[], drive=TN.drive(x["path"])))
+                    r["films"].append(os.path.splitext(os.path.basename(e["output"]))[0])
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return sorted(out.values(), key=lambda r: (r["drive"] or "", r["path"]))
+
+
+def refind(folder, say=lambda f, t="": None):
+    """Fehlende Quellen in einem Ordner suchen, auch umbenannte: Die Größe muss auf das Byte stimmen, und bei der Referenz die Länge. -> [(alter Name, neuer Pfad)]"""
+    want = {}
+    for r in missing():
+        want.setdefault(r["size"], []).append(r)
+    out = []
+    for n, (d, dirs, files) in enumerate(os.walk(folder)):
+        if not want:
+            break
+        dirs[:] = [x for x in dirs if not x.startswith((".", "$"))]
+        if ff.CANCEL.is_set():
+            raise ff.Cancelled()
+        if n % 20 == 0:
+            say(0.0, d)
+        for f in files:
+            p = os.path.join(d, f)
+            try:
+                size = os.path.getsize(p)
+                if size not in want or os.path.islink(p):
+                    continue
+                i = ff.probe(p)
+                r = next((r for r in want[size] if i["audio"] and (r["dur"] is None or abs(i["duration"] - r["dur"]) < 3)), None)
+            except (OSError, RuntimeError, ValueError, KeyError):
+                continue
+            if r:
+                TN.found(r["path"], p)
+                out.append((os.path.basename(r["path"]), p))
+                want[size].remove(r)
+                if not want[size]:
+                    del want[size]
+    return out
+
+
 def odd(job):
     """Was an einem neuen Auftrag auffällt, in ganzen Sätzen. Nichts davon ist verboten."""
     out = []

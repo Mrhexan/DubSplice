@@ -77,7 +77,7 @@ def main(argv=None):
         return mcp.main(argv[1:])
     if argv and argv[0] == "--profiles":
         return profiles()
-    if argv and argv[0] in ("--history", "--move-film", "--find-moved", "--needed-by", "--note"):
+    if argv and argv[0] in ("--history", "--move-film", "--find-moved", "--missing-sources", "--needed-by", "--note"):
         return shelf(argv[0], argv[1:])
     if argv and argv[0] == "--fill":
         return fill(argv[1:])
@@ -1086,11 +1086,12 @@ def profiles():
 def shelf(what, argv):
     """dubsplice --history [SUCHWORTE] (fertige Filme mit Nummer, Datum und Note) |
     --move-film NUMMER ORDNER (Film samt Bericht, Projekt und Hörproben verschieben) |
-    --find-moved ORDNER (verschobene Filme wiederfinden) |
+    --find-moved ORDNER (verschobene Filme und Quellen wiederfinden) |
+    --missing-sources (welche Quellen fertiger Filme fehlen, und welches Laufwerk dafür angeschlossen werden müsste) |
     --needed-by DATEI (welche fertigen Filme entstanden aus dieser Quelle?) |
     --note NUMMER [TEXT] (Notiz lesen oder setzen, "" löscht sie)"""
     import time
-    from . import issues as IS, shelf as SH, store as ST
+    from . import issues as IS, shelf as SH, store as ST, tidyname as TN
     line = lambda e: f"{e['id']}  {time.strftime('%d.%m.%Y', time.localtime(e['time']))}  {(e.get('grade') or {}).get('total', '–'):>3}  {'' if e['there'] else '(fehlt) '}{os.path.basename(e['output'])}"
     try:
         if what == "--history":
@@ -1099,7 +1100,9 @@ def shelf(what, argv):
         elif what == "--move-film" and len(argv) == 2:
             print("\n".join(SH.move(argv[0], argv[1])))
         elif what == "--find-moved" and len(argv) == 1 and os.path.isdir(argv[0]):
-            print("\n".join(f"{n}: {d}" for n, d in SH.relocate(argv[0])) or "Dort liegt keiner der vermissten Filme.")
+            print("\n".join([*(f"{n}: {d}" for n, d in SH.relocate(argv[0])), *(f"Quelle {n}: {p}" for n, p in SH.refind(argv[0]))]) or "Dort liegt nichts von dem, was vermisst wird.")
+        elif what == "--missing-sources" and not argv:
+            print("\n".join(TN.gone(r["path"]) + " Gebraucht für: " + ", ".join(r["films"]) for r in SH.missing()) or "Alle Quellen sind da.")
         elif what == "--needed-by" and len(argv) == 1:
             print("\n".join(line(e) for e in SH.needed_by(argv[0])) or "Kein fertiger Film im Verlauf entstand aus dieser Datei.")
         elif what == "--note" and len(argv) in (1, 2):
