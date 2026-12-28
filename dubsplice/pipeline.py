@@ -111,6 +111,15 @@ def _frame_info(job, ea, da, en_info, de_info, res):
     return fi
 
 
+def room(audio, dur, tracks, video=""):
+    """So viel Platz braucht ein Auftrag im Zielordner, in Bytes. audio: Größe der neuen Tonspuren, tracks: gelesene Tonspuren, video: Film, der übernommen wird"""
+    need = audio * 2 + 300e6 + sum((a.get("bit_rate") or 1_536_000) / 8 * dur for a in tracks if a)        # Kopien der Tonspuren: die großen Dateien werden nur einmal gelesen
+    try:
+        return need + (os.path.getsize(video) if video else 0)
+    except OSError:
+        return need
+
+
 def _disk_check(job, en_info, dur, fmt, C, SR, bitrate, log, ask, n_tracks, ea=None, da=None):
     spec = O.FORMATS[fmt]
     if spec["codec"] == "flac":
@@ -121,17 +130,7 @@ def _disk_check(job, en_info, dur, fmt, C, SR, bitrate, log, ask, n_tracks, ea=N
         br = int(str(bitrate or "640k").rstrip("k")) * 1000
         audio = br / 8 * dur
     audio *= n_tracks
-    need = audio * 2 + 300e6
-    # Kopien der beiden Tonspuren (die großen Dateien werden nur einmal gelesen)
-    for a_ in (ea, da):
-        if a_:
-            need += (a_.get("bit_rate") or 1_536_000) / 8 * dur
-    if job.mux_mkv:
-        vp = job.video_path or job.en_path
-        try:
-            need += os.path.getsize(vp)
-        except OSError:
-            pass
+    need = room(audio, dur, (ea, da), (job.video_path or job.en_path) if job.mux_mkv else "")
     os.makedirs(job.out_dir, exist_ok=True)
     free = shutil.disk_usage(job.out_dir).free
     ff.dbg(f"[Speicher] benötigt ca. {need / 1e9:.2f} GB, frei {free / 1e9:.2f} GB im Zielordner")

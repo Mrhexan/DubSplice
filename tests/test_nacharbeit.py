@@ -340,6 +340,10 @@ class Kontrolle(Fall):
         self.assertEqual(ended, [1])
         q.side_stop()
         q.side_worker.join(5)
+        q._side_start("Schnelltest", slow, yields=True)          # selbst begonnen, macht aber trotzdem Platz
+        q._side_start("Dub Doctor", lambda P: dict(ok=2))
+        q.side_worker.join(5)
+        self.assertEqual((ended, q.side["result"]), ([1, 1, 1], dict(ok=2)))
 
     def test_verdeckter_tempofehler(self):
         """Der Versatz steigt gleichmäßig und springt zurück: Das ist ein falsches Tempo, keine Folge von hundert Schnitten"""

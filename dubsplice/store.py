@@ -223,7 +223,7 @@ def add_history(job, r, secs):
         except OSError:
             return dict(path=os.path.abspath(p))
     used = [p for p in (job.en_path, job.de_path, job.de2_path, *(x[0] for x in job.de_more or ())) if p]
-    e = dict(id=secrets.token_hex(6), program=VERSION, sources=[stat(p) for p in used], bytes=stat(r["output"]).get("size"), time=time.time(), secs=round(secs), output=r["output"], report=r["report"], project=pj, light=col, why=why,
+    e = dict(id=secrets.token_hex(6), program=VERSION, sources=[stat(p) for p in used], bytes=stat(r["output"]).get("size"), time=time.time(), secs=round(secs), quick=bool(job.project_file), output=r["output"], report=r["report"], project=pj, light=col, why=why,
              ref=os.path.basename(job.en_path), adj=os.path.basename(job.de_path), ref_lang=job.ref_lang, adj_lang=job.adj_lang,
              start=float((r["res"].get("trimmed") or (0.0,))[0]), dur=r["res"]["E_dur"], grade={k: r["grade"][k] for k in ("total", "grade")} if r.get("grade") else None, segs=_merged(r["segments"]), clip=bool(job.clip), diag=[dict(x, title=ff.anon(x["title"]), cause=ff.anon(x["cause"])) for x in r["res"].get("diagnose") or []], hints=[ff.anon(w) for w in r["warnings"][:40]])
     e["since"] = _since(job, r, pj)
@@ -292,9 +292,9 @@ def save_watch(w):
     _write("ueberwachung.json", [{k: w[k] for k in ("ref", "adj", "out", "done", "settings")}] if w else [])
 
 
-def pace():
-    """Rechenzeit je Sekunde Film, Mitte der letzten Aufträge. None ohne Erfahrung."""
-    x = sorted(e["secs"] / e["dur"] for e in _read("verlauf.json")[:15] if not e.get("clip") and e.get("dur", 0) > 600 and e.get("secs", 0) > 60)
+def pace(quick=False):
+    """Rechenzeit je Sekunde Film, Mitte der letzten Aufträge. quick: nur solche aus einer Projektdatei, da entfällt die Analyse. None ohne Erfahrung."""
+    x = sorted(e["secs"] / e["dur"] for e in [e for e in _read("verlauf.json") if bool(e.get("quick")) == quick][:15] if not e.get("clip") and e.get("dur", 0) > 600 and e.get("secs", 0) > 60)
     return x[len(x) // 2] if x else None
 
 

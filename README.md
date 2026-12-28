@@ -96,8 +96,8 @@ Beim ersten Start führt DubSplice in fünf kurzen Schritten durch die Einrichtu
 
 1. **Referenz wählen:** der Film mit dem guten Bild. Er bestimmt Bild und Länge.
 2. **Anzupassende Fassung wählen:** die Datei mit dem gewünschten Ton, zum Beispiel Deutsch.
-3. **Testclip rechnen:** eine Stelle wie `12:30` angeben. Nach etwa einer halben Minute siehst und hörst du 30 Sekunden mit dem neuen Ton.
-4. **Tonspur anpassen:** Ein ganzer Film dauert meist 5 bis 10 Minuten (gemessen auf einem Apple M4 Pro).
+3. **Erst testen:** eine Stelle wie `12:30` angeben. Nach etwa einer halben Minute siehst und hörst du 30 Sekunden mit dem neuen Ton.
+4. **Film erstellen:** Ein ganzer Film dauert meist 5 bis 10 Minuten (gemessen auf einem Apple M4 Pro).
 5. **Ergebnis ansehen:** Eine Note und eine Ampel sagen, wie sicher alles liegt, und nennen die Stellen zum Nachhören.
 
 Du kommst nicht weiter? Die **Hilfe** oben rechts (Taste `?`) beantwortet „Wie mache ich …?“ und führt an die richtige Stelle. Ausführlich steht alles in der [LIESMICH.txt](LIESMICH.txt).

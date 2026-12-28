@@ -126,7 +126,7 @@ def compare(a, b, ta=0, tb=0):
         notes.append("Die Fassungen haben einen verschiedenen Farbbereich, eine wirkt flauer. Das Bild kommt unverändert aus der Referenz.")
     if va and vb:
         if vb["width"] * vb["height"] > 1.4 * va["width"] * va["height"]:
-            notes.append("Die anzupassende Fassung hat das deutlich schärfere Bild. Das Bild kommt aber aus der Referenz: Sind die Rollen vertauscht?")
+            notes.append("Die anzupassende Fassung hat das deutlich schärfere Bild. Das Bild kommt aber aus der Referenz: Sind die Dateien vertauscht?")
         elif vb["hdr"] and not va["hdr"]:
             notes.append("Nur die anzupassende Fassung hat HDR. Das Bild kommt aus der Referenz und bleibt SDR.")
         if va["fps"] and vb["fps"]:
@@ -158,3 +158,22 @@ def lines(c, na, nb):
     wide = max(len(r["a"]) for r in c["rows"] + [dict(a=na)])
     out = [f"  {'':22}{na:<{wide + 3}}{nb}"] + [f"{'  ' if r['same'] else '≠ '}{r['label']:22}{r['a']:<{wide + 3}}{r['b']}" for r in c["rows"]]
     return out + ["Hinweis: " + n for n in c["notes"]]
+
+
+def roles(a, b, adj):
+    """Zwei Dateien zugleich gewählt: Welche liefert das Bild? a, b: dict(langs, lines, tv), adj: gewünschte Sprache. -> (0 oder 1: Nummer der Referenz, Grund, sicher)"""
+    xs = (a, b)
+    has = [adj in x["langs"] for x in xs]
+    if has[0] != has[1] and all(any(x["langs"]) for x in xs):
+        return has.index(False), "Nur die andere Datei hat Ton in der gewünschten Sprache.", True
+    see = [bool(x["lines"]) for x in xs]
+    if see[0] != see[1]:
+        return see.index(True), "Nur diese Datei hat ein Bild.", True
+    known = [any(x["langs"]) for x in xs]
+    if known[0] != known[1] and not any(has):
+        return known.index(True), "Ihr Ton ist in einer anderen Sprache, der Ton der anderen Datei hat keine Angabe.", False
+    if bool(a["tv"]) != bool(b["tv"]):
+        return int(bool(a["tv"])), "Die andere Datei sieht nach einer Aufnahme vom Fernseher aus.", False
+    if all(see) and max(a["lines"], b["lines"]) >= 1.15 * min(a["lines"], b["lines"]):
+        return int(b["lines"] > a["lines"]), "Sie hat die höhere Auflösung.", False
+    return 0, "", False

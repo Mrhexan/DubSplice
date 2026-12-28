@@ -1,5 +1,59 @@
 [
  {
+  "time": 1798487862,
+  "de": [
+   "„Neuer Film“ führt jetzt in nummerierten Schritten durch: oben die Quellen, danach prüfen und einstellen, zuletzt erstellen. Nur der erste Schritt ist Pflicht.",
+   "Weitere Sprachen, eine zweite Fassung und eigene Untertitel fügst du an einer Stelle hinzu, auch in der Ansicht „Einfach“.",
+   "Behoben: Die Links zu TMDB, IMDb und OFDb fehlten manchmal, wenn mehrere Filme zugleich nachgeschlagen wurden.",
+   "Schritte werden von selbst grün, sobald du dort etwas gemacht hast. Optionales bleibt grau.",
+   "Einstellungen sind zugeklappt und zeigen, was gilt und was vom Standard abweicht. „Standard“ holt die Grundwerte zurück.",
+   "„Erst testen“ sammelt alle Proben an einer Stelle.",
+   "Behoben: Beim Durchklicken der Vorlagen blieben Einstellungen der vorigen hängen, und das Vergleichsprofil für Proben sprang zurück.",
+   "Behoben: Schon ein Klick in der Titelsuche ordnete die Dateien einem anderen Film zu. Jetzt zählt erst „Übernehmen“.",
+   "Sagt der Schnelltest „Ist das derselbe Film?“, dass die Fassungen nicht zusammenpassen, steht das auch neben „Film erstellen“. Er lässt sich abbrechen und macht Platz, sobald du etwas anderes startest.",
+   "Behoben: Nach einer Vergleichsprobe mit einem anderen Profil waren dessen Einstellungen für den nächsten Film gemerkt.",
+   "„Welches Bild ist besser?“: mit Pfeilen, Pfeiltasten oder kleinen Vorschaubildern durch die Bilder blättern.",
+   "Das Ergebnis des Schnelltests ist gegliedert: erst das Urteil, dann die Zahlen, dann was zu beachten ist.",
+   "Beide Dateien auf einmal hineinziehen: DubSplice schlägt vor, welche das Bild liefert, und sagt warum. Tauschen geht mit einem Klick.",
+   "Liegt am Ziel schon ein Film mit demselben Namen oder reicht der Platz nicht, steht das jetzt vor dem Start neben „Film erstellen“.",
+   "Die geschätzte Dauer zählt offene Kontrollen nicht mehr mit und unterscheidet Projekte, bei denen die Analyse entfällt."
+  ],
+  "en": [
+   "“New film” now guides you in numbered steps: sources at the top, then check and adjust, finally create. Only the first step is required.",
+   "More languages, a second version and your own subtitles are added in one place, also in the “Simple” view.",
+   "Fixed: the links to TMDB, IMDb and OFDb were sometimes missing when several films were looked up at once.",
+   "Steps turn green by themselves once you have done something there. Optional ones stay grey.",
+   "Settings are collapsed and show what applies and what differs from the default. “Default” brings back the basic values.",
+   "“Test first” gathers all samples in one place.",
+   "Fixed: when clicking through the templates, settings of the previous one stuck, and the comparison profile for samples jumped back.",
+   "Fixed: a mere click in the title search assigned the files to another film. Now only “Apply” counts.",
+   "If the quick test “Is this the same film?” says the versions do not match, this also appears next to “Create film”. It can be cancelled and makes way as soon as you start something else.",
+   "Fixed: after a comparison sample with another profile, its settings were remembered for the next film.",
+   "“Which picture is better?”: browse the frames with arrows, arrow keys or small previews.",
+   "The quick test result is structured: first the verdict, then the figures, then what to watch out for.",
+   "Drag in both files at once: DubSplice suggests which one provides the picture and says why. Swapping takes one click.",
+   "If a film with the same name already exists at the target or there is not enough space, this is now shown next to “Create film” before you start.",
+   "The estimated duration no longer counts open reviews and treats projects without analysis separately."
+  ],
+  "in": [
+   "look",
+   "look",
+   "collection",
+   "look",
+   "settings",
+   "look",
+   "settings",
+   "collection",
+   "look",
+   "settings",
+   "look",
+   "look",
+   "look",
+   "look",
+   "look"
+  ]
+ },
+ {
   "time": 1798477062,
   "de": [
    "Freier Editor: Das helle Feld auf der Filmleiste lässt sich anfassen und schieben wie ein Scrollbalken.",

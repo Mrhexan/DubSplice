@@ -150,6 +150,17 @@ class Spuren(Fall):
 
 
 class Technik(Fall):
+    def test_rollen_bei_zwei_dateien(self):
+        """Beide Dateien auf einmal hineingezogen: die Reihenfolge spielt keine Rolle, und ohne Anhaltspunkt sagt DubSplice das"""
+        f = lambda langs, lines=576, tv=False: dict(langs=langs, lines=lines, tv=tv)
+        for ref, adj, sure in ((f(["en"], 480), f(["de"], 1080), True),             # nur eine hat Deutsch: das entscheidet, auch bei schlechterem Bild
+                               (f([""], 480), f([""], 0), True), (f(["en"]), f([""]), False), (f([""]), f([None], tv=None) | dict(tv=True), False),
+                               (f(["en", "de"], 1080), f(["de"], 576), False)):
+            self.assertEqual((TI.roles(ref, adj, "de")[0], TI.roles(adj, ref, "de")[0]), (0, 1), (ref, adj))
+            self.assertEqual(TI.roles(ref, adj, "de")[2], sure)
+            self.assertTrue(TI.roles(ref, adj, "de")[1])
+        self.assertEqual(TI.roles(f(["de"]), f(["de"]), "de"), (0, "", False))
+
     def make(self, name, size, rate, *extra):
         ffmpeg("-f", "lavfi", "-i", f"testsrc=s={size}:d=2:r={rate}", "-f", "lavfi", "-i", "sine=d=2", "-c:v", "libx264", "-preset", "ultrafast", "-c:a",
                "ac3", "-b:a", "448k", "-pix_fmt", "yuv420p", *extra, self.path(name))

@@ -401,6 +401,33 @@ class Namen(Fall):
         self.assertEqual(TT.known(a).title, "Anderes Tal")
         self.assertIsNone(TT.known(self.path("fehlt.mkv")))
 
+    def test_nachsehen_merkt_nichts(self):
+        """Ein Klick in der Trefferliste zeigt nur Vorschläge. Gemerkt wird der Film erst mit „Übernehmen“."""
+        a, b = self.file("bild.mkv", 5), self.file("ton.avi", 7)
+        look = lambda p: dict(path=p, video=False, audio=[dict(lang="de", codec="ac3", channels=2)])
+        right, wrong = (N.Candidate("TMDB", t, y, "movie", n, {"IMDB": f"tt000000{n}"}) for t, y, n in (("Das Tal", 1990, 1), ("Der Berg", 1944, 2)))
+        q = WA.Queue.__new__(WA.Queue)
+        q.titles = dict(hits=[right, wrong], parsed=TT.guess(a, b))
+        ask = dict(en_path=a, de_path=b, i=1)
+        with mock.patch.object(WA, "inspect", look), mock.patch.object(WA.ff, "probe", look):
+            TT.remember(right, a, b)
+            self.assertIn("1944", q.name_pick(ask)["names"][0])
+            self.assertEqual((TT.known(a).title, TT.known(b).title), ("Das Tal", "Das Tal"))
+            q.name_keep(ask)
+            self.assertEqual((TT.known(a).title, TT.known(b).title), ("Der Berg", "Der Berg"))
+            self.assertRaises(WA.Problem, q.name_keep, dict(ask, i=9))
+
+    def test_probe_und_schnelltest_lassen_alles_wie_es_ist(self):
+        """Eine Vergleichsprobe mit anderem Profil ändert die eigenen Einstellungen nicht, und der Schnelltest macht Platz, sobald jemand etwas anderes startet."""
+        q = WA.Queue.__new__(WA.Queue)
+        with mock.patch.object(WA, "make_job", side_effect=WA.Problem("x")) as m:
+            for d in (dict(), dict(once=True)):
+                self.assertRaises(WA.Problem, q.add, d)
+        self.assertEqual([c.kwargs["keep"] for c in m.call_args_list], [True, False])
+        with mock.patch.object(WA, "inspect", return_value=dict(path="x", audio=[{}])), mock.patch.object(q, "_side_start") as m:
+            q.pair_start(dict())
+        self.assertTrue(m.call_args.kwargs["yields"])
+
     def test_fertige_filme_aufnehmen(self):
         """Ein Ordner mit fertigen Filmen kommt in den Verlauf, aber nur, was noch seinen Film hat, und nur einmal."""
         import json

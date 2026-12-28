@@ -37,7 +37,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Gleicht eingefügte Stellen in Lautstärke, Klangfarbe und Rauschen an ihre Umgebung an
 - Erkennt Quellen, in denen Bild und Ton um Sekunden auseinanderlaufen, und richtet sich dort nach dem Ton
 - **Erkennt den Film** an Dateiname, Ordner oder Titel in der Datei, auch mit Zusätzen und ohne IMDb-Nummer, und zeigt Cover, Laufzeit und Links
-- **Welches Bild ist besser?** Zeigt dieselben Bilder beider Fassungen nebeneinander, nennt gemessene Unterschiede und tauscht die Rollen mit einem Klick (`--compare-picture`)
+- **Welches Bild ist besser?** Zeigt dieselben Bilder beider Fassungen nebeneinander, nennt gemessene Unterschiede und tauscht die Dateien mit einem Klick (`--compare-picture`)
 - Liest Aufnahmen vom Receiver (`.ts`, `.rec`, `.trp`), solange sie nicht verschlüsselt gespeichert sind
 - Behandelt Empfangsfehler in TV-Aufnahmen: übernehmen, ersetzen oder glätten
 - Nimmt sehr kurze Einsätze des Originals zurück oder lässt sie weg
@@ -97,7 +97,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Trailer vor dem Film abschneiden
 - Liest die fertige Datei noch einmal ein und prüft Spuren, Länge, Synchronität und Zeitstempel
 - Ordner „Titel (Jahr)“, Prüfsummen, NFO und Plakat für Medienserver (`--media-files`), Manifest mit der Begründung zu jedem Stück der Spur
-- Einstellungen als Profil speichern und vergleichen (`--profiles`)
+- Einstellungen als Profil speichern und vergleichen (`--profiles`). „Standard“ holt die Grundwerte zurück, Abweichungen davon sind gekennzeichnet
 
 ## Fertige Filme
 

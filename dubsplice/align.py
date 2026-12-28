@@ -355,6 +355,9 @@ VAGUE, UNSEEN = 0.45, 0.35      # unter diesem belegten Anteil ist die Prognose 
 # Gemessen: doppelt gedrehter Film, 28 % belegt, vorhergesagt 7 %, geworden sind es 25 %
 
 
+WORTH = {"gut": "Das lohnt sich.", "mittel": "Das geht, einige Szenen bleiben aber im Original.", "schlecht": "Überlege dir das: Ein großer Teil bleibt im Original, der Ton wechselt oft."}
+
+
 def forecast_text(f, other="der anzupassenden Fassung"):
     if f is None:
         return "Wie viel davon in der neuen Sprache läuft, lässt sich vorab nicht sagen: Beide Fassungen haben zu wenig gemeinsame Geräusche."
@@ -362,7 +365,7 @@ def forecast_text(f, other="der anzupassenden Fassung"):
         lo, hi = 100 * f["share"], 100 * min(0.9, f["share"] + UNSEEN * (1 - f["seen"]))
         return (f"Prognose unsicher: Zwischen {lo:.0f} und {5 * round(hi / 5):.0f} % bleiben im Original. Beide Fassungen haben nur in {100 * f['seen']:.0f} % des Films gemeinsame Geräusche, "
                 "den Rest muss das Bild zuordnen. Genau zeigt es sich erst beim Rechnen.")
-    word = {"gut": "Das lohnt sich.", "mittel": "Das geht, einige Szenen bleiben aber im Original.", "schlecht": "Überlege dir das: Ein großer Teil bleibt im Original, der Ton wechselt oft."}[f["worth"]]
+    word = WORTH[f["worth"]]
     return (f"Prognose: Etwa {ff.fmt_time(f['orig'], ms=False)} bleiben im Original ({100 * f['share']:.0f} %), {f['cuts']} Schnitte sind anders" +
             (f", {ff.fmt_time(f['extra'], ms=False)} gibt es nur in {other}" if f["extra"] >= 20 else "") + f". {word}")
 
@@ -409,8 +412,8 @@ def check_pair(en_path, en_track, de_path, de_track, progress=None, maxshift_min
             break
     hit, n, r = best
     v = A.pair_verdict(hit, n)
-    text = {"same": "Das ist derselbe Film.", "different": "Das scheinen zwei verschiedene Filme zu sein.",
-            "unsure": "Das lässt sich im Schnelltest nicht sicher sagen."}[v] + f" {hit} von {n} geprüften Stellen passen zusammen."
+    head = {"same": "Das ist derselbe Film.", "different": "Das scheinen zwei verschiedene Filme zu sein.", "unsure": "Das lässt sich im Schnelltest nicht sicher sagen."}[v]
+    text, notes = head + f" {hit} von {n} geprüften Stellen passen zusammen.", []           # notes: was der Nutzer wissen oder tun sollte, einzeln für die Seite
     if v == "same" and r != 1:
         text += " Die Fassungen laufen verschieden schnell (PAL), das gleicht DubSplice aus."
     # Schon wenige bestätigte Stellen genügen: Mit 18 % gelang ein ganzer Film auf 40 ms genau
@@ -422,13 +425,15 @@ def check_pair(en_path, en_track, de_path, de_track, progress=None, maxshift_min
         text += f" Passung {fit['gesamt']} % (Ton {fit['ton']} %, Länge {fit['länge']} %)."
     weak = v != "different" and sound_weak(hit, n)
     if weak:
-        text += " " + (SOUND_WEAK if a["video"] and b["video"] else SOUND_ALONE)
+        notes.append(SOUND_WEAK if a["video"] and b["video"] else SOUND_ALONE)
+        text += " " + notes[-1]
     look = None
     if v == "same":
         P(0.92, "Prognose wird berechnet")
         G = CG if r == 1 else A._resample_feat(CG, r)
         look = forecast(anchors(CE, G, int(max(maxshift_min * 60, abs(CE.shape[1] - G.shape[1]) / A.FPS + 120) * A.FPS)), CE.shape[1] / A.FPS, G.shape[1] / A.FPS)
         text += " " + forecast_text(look)
+        notes += [forecast_text(look)] if look is None or look["seen"] < VAGUE else []
     # Hat das Original mehrere Tonspuren, passt eine andere vielleicht viel besser: Bei manchen Filmen wurde jede Sprache mit eigenen Geräuschen gemischt
     track = None
     more = [x for x in a["audio"] if x["rel"] != en_track and x["channels"] and not re.search(r"komment|comment|descri|beschreib", x["title"] or "", re.I) and "comment" not in x["flags"]][:3]
@@ -446,16 +451,20 @@ def check_pair(en_path, en_track, de_path, de_track, progress=None, maxshift_min
             from .translate import lang_from_tag, lang_name
             code = lang_from_tag(x["lang"])
             track = dict(rel=x["rel"], lang=code or "", name=f"Spur {x['rel'] + 1}" + (f" ({lang_name(code)})" if code else ""), hit=h2, n=n2)
-            text += f" Zum Vergleichen passt eine andere Tonspur der Referenz besser: {track['name']} stimmt an {h2} von {n2} Stellen überein, die gewählte an {hit}."
+            notes.append(f"Zum Vergleichen passt eine andere Tonspur der Referenz besser: {track['name']} stimmt an {h2} von {n2} Stellen überein, die gewählte an {hit}.")
+            text += " " + notes[-1]
     if look and look["orig"] >= 480 and look["extra"] >= 300 and look["seen"] >= VAGUE:
-        text += " Beide Fassungen wählen verschiedene Szenen aus. Bleibt danach viel im Original, hilft beim fertigen Film „Synchronton ohne Lücke“: Dann richtet sich das Bild nach dem Schnitt der Synchronfassung."
+        notes.append("Beide Fassungen wählen verschiedene Szenen aus. Bleibt danach viel im Original, hilft beim fertigen Film „Synchronton ohne Lücke“: Dann richtet sich das Bild nach dem Schnitt der Synchronfassung.")
+        text += " " + notes[-1]
     P(0.95, "Schwankt das Tempo?")
     from . import warp
     sway = warp.glance(CE, CG)
     if sway:
-        text += " Achtung: Das Tempo der Aufnahme schwankt (" + " bis ".join(f"{100 * x:.1f}" for x in sway).replace(".", ",") + " % der Referenz). Lass sie zuerst mit „Schwankt das Tempo?“ begradigen."
+        notes.append("Achtung: Das Tempo der Aufnahme schwankt (" + " bis ".join(f"{100 * x:.1f}" for x in sway).replace(".", ",") + " % der Referenz). Lass sie zuerst mit „Schwankt das Tempo?“ begradigen.")
+        text += " " + notes[-1]
     P(1.0, "Fertig")
-    return dict(verdict=v, hit=hit, n=n, text=text, tempo=round(r, 6), fit=fit, forecast=look, sway=sway, track=track, weak=weak)
+    sure = look and look["seen"] >= VAGUE
+    return dict(verdict=v, hit=hit, n=n, text=text, head=head, advice=WORTH[look["worth"]] if sure else "", sure=bool(sure), notes=notes, tempo=round(r, 6), fit=fit, length=fit["länge"], forecast=look, sway=sway, track=track, weak=weak)
 
 
 def _run_curves(R, FEf, FGf, vE, vG, cand):

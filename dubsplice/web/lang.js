@@ -67,7 +67,7 @@ function tr(t) {
   if (!memory.has(t)) { if (memory.size > 5000) memory.clear(); memory.set(t, part(t.replace(/\s+/g, m => m.includes("\n") ? "\n" : m), 0)); }
   return memory.get(t);
 }
-const KEEP_OUT = "#log, textarea, .talk dd, .raw, [data-own], script, style", ATTR = ["title", "placeholder", "aria-label", "aria-description", "alt"], done = new WeakMap();
+const KEEP_OUT = "#log, textarea, .talk dd, .raw, [data-own], script, style", ATTR = ["title", "label", "placeholder", "aria-label", "aria-description", "alt"], done = new WeakMap();
 function put(node) {
   if (node.nodeType === 3) {
     if (done.get(node) === node.data || node.parentElement?.closest(KEEP_OUT)) return;

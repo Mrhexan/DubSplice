@@ -703,6 +703,13 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** „Einfach“ blendet aus, was für den Weg von zwei Fassungen zum fertigen Film nicht nötig ist. Entfernt wird nichts. Führt die Hilfe zu etwas Ausgeblendetem, schaltet die Seite auf „Profi“ um und sagt es.
 - **Nebenwirkung:** Einstellungen aus „Profi“ gelten auch in „Einfach“. Darauf weist die Seite hin.
 
+### 116. „Neuer Film“ ist ein Weg in Schritten, kein Formular
+28.12.2026
+- **Lage:** Auf der Seite standen Quellen, Prüfungen, Einstellungen und Start gleichrangig untereinander. Was Pflicht ist und was nicht, war nicht zu sehen.
+- **Entscheidung:** Erst die Quellen (Schritte 1 und 2), danach prüfen, einstellen, erstellen. Pflicht ist nur Schritt 1. Grün heißt „hier ist etwas gemacht“, grau „kannst du überspringen“, gelb „bitte ansehen“. Einen Knopf „Fortfahren“ gibt es nicht: Er hätte keine Wirkung, und freiwillige Schritte sähen unerledigt aus.
+- **Schnelltest:** Er beginnt nur auf Knopfdruck. Von selbst zu starten war ausprobiert und wurde verworfen: Er liest beide Tonspuren und belastet den Rechner, ohne dass jemand darum gebeten hat.
+- **Profile:** Vorlagen legen nur einen Teil fest. Jede beginnt beim eigenen Stand vor dem ersten Profil, sonst hinge das Ergebnis davon ab, was man vorher angeklickt hat.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

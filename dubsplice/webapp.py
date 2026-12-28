@@ -300,6 +300,16 @@ def inspect(path, sound=True):
                        for a in info["audio"]], tracks=O.track_list(info) if v else [])
 
 
+def _roles(q):
+    """Beide Dateien wurden zusammen hineingezogen: Wer ist Referenz, wer wird angepasst?"""
+    ps = [str(q.get(k) or "") for k in ("a", "b")]
+    fs = [inspect(p, sound=False) for p in ps]
+    from .techinfo import roles
+    side = lambda f: dict(langs=[a["lang"] for a in f["audio"]], lines=int(f["video"].rsplit("×", 1)[1]) if f["video"] else 0, tv=f["tv"])
+    n, why, sure = roles(side(fs[0]), side(fs[1]), str(q.get("adj") or "de"))
+    return dict(en_path=fs[n]["path"], de_path=fs[1 - n]["path"], why=why, sure=sure)
+
+
 _stills = threading.Semaphore(4)
 
 
@@ -468,7 +478,7 @@ class Queue:
 
     # ---- Bedienung
     def add(self, d, job=None):
-        job = job or make_job(d)
+        job = job or make_job(d, keep=d.get("once") is not True)          # once: nur eine Vergleichsprobe, die eigenen Einstellungen bleiben
         self._make_room()
         with self.lock:
             if self.side and self.side["running"]:
@@ -666,6 +676,7 @@ class Queue:
                     ST.tell_progress(j["name"], p["overall"], p.get("eta_total"), self.say)
             if not self.pending and not ff.CANCEL.paused:
                 used += now - last
+                j["_used"] = used
             last = now
             if self.limit and used > self.limit * 3600:
                 self.say("Angehalten: Der Auftrag rechnet länger als die eingestellte Höchstdauer.")
@@ -845,20 +856,20 @@ class Queue:
         """Läuft gerade etwas, das DubSplice von selbst begonnen hat (Prüfsatz, Stichprobe, neue Filme), macht es Platz. Es kommt später wieder dran"""
         with self.lock:
             st, t = self.side, self.side_worker
-            if not st or not st["running"] or not st.get("auto"):
+            if not st or not st["running"] or not (st.get("auto") or st.get("yields")):
                 return
             ff.CANCEL.set()
         self.touched = time.time()
         if t is not threading.current_thread():
             t.join(30)
-        self.say(f"{st['what']} unterbrochen, weil du etwas anderes gestartet hast. Das wird später nachgeholt.")
+        self.say(f"{st['what']} unterbrochen, weil du etwas anderes gestartet hast." + (" Das wird später nachgeholt." if st.get("auto") and not st.get("yields") else ""))
 
     def _alone(self, now=None):
         """Sitzt niemand davor? Erst eine halbe Stunde nach dem letzten Klick beginnt etwas von selbst"""
         return time.time() - self.touched > 1800
 
-    def _side_start(self, what, fn, auto=False):
-        """fn(Fortschritt) im Hintergrund; der Browser fragt side_state ab. auto: von selbst begonnen, weicht allem, was jemand anklickt"""
+    def _side_start(self, what, fn, auto=False, yields=False):
+        """fn(Fortschritt) im Hintergrund; der Browser fragt side_state ab. auto: von selbst begonnen, weicht allem, was jemand anklickt. yields: weicht auch, wenn jemand es selbst begonnen hat"""
         if not auto:
             self._make_room()
         with self.lock:
@@ -867,7 +878,7 @@ class Queue:
             if self.side and self.side["running"]:
                 raise Problem(f"Es läuft schon etwas anderes ({self.side['what']}).")
             ff.CANCEL.clear()
-            self.side = st = dict(what=what, auto=auto, running=True, progress=0.0, text="", result=None, error=None)
+            self.side = st = dict(what=what, auto=auto, yields=yields, running=True, progress=0.0, text="", result=None, error=None)
             self.side_worker = threading.Thread(target=self._side, args=(fn, st), daemon=True)
             self.side_worker.start()
 
@@ -1148,7 +1159,7 @@ class Queue:
         te, td = int(q.get("en_track") or 0), int(q.get("de_track") or 0)
         if not (0 <= te < len(en["audio"]) and 0 <= td < len(de["audio"])):
             raise Problem("Diese Tonspur gibt es nicht.")
-        self._side_start("Schnelltest", lambda P: check_pair(en["path"], te, de["path"], td, P))
+        self._side_start("Schnelltest", lambda P: check_pair(en["path"], te, de["path"], td, P), yields=True)
 
     def picture_pair_start(self, q):
         """Dieselben Bilder beider Fassungen suchen und vergleichen"""
@@ -1339,6 +1350,8 @@ class Queue:
             p = TN.undo(q.get("path"), self._used()) if q.get("undo") else TN.rename(str(q.get("path") or ""), str(q.get("new") or ""), self._used(), film)
         except (TN.NameError_, TypeError) as e:
             raise Problem(str(e)) from None
+        if not q.get("undo"):
+            TT.remember(c, p)           # wer umbenennt, hat sich entschieden
         return inspect(p)
 
     def name_find(self, q):
@@ -1395,8 +1408,14 @@ class Queue:
             raise Problem("Die Folgenliste lässt sich gerade nicht laden.") from None
         return dict(best=best, episodes=[f"{e.code()} {e.title or e.title_orig}" for e in eps])
 
+    def name_keep(self, q):
+        """„Übernehmen“: Ab jetzt gelten beide Dateien überall als dieser Film. Nur nachsehen merkt nichts."""
+        c, _ = self._title(q)
+        TT.remember(c, inspect(q.get("en_path"))["path"], inspect(q.get("de_path"))["path"])
+        return dict(ok=True)
+
     def name_pick(self, q):
-        """Beide Schreibweisen für den gewählten Titel."""
+        """Beide Schreibweisen für den gewählten Titel. Merkt sich nichts, das macht name_keep."""
         c, p = self._title(q)
         try:
             ep = c.episodes[int(q["ep"])] if str(q.get("ep", "")) != "" else None
@@ -1408,7 +1427,6 @@ class Queue:
         marks = TT.tags(en["path"] if en["video"] else "", p, fmt, {"stereo": 2, "5.1": 6, "7.1": 8, "mono": 1}.get(q.get("channels"), ch), q.get("adj_lang") or "de",
                         [TR.lang_from_tag(a["lang"]) for a in en["audio"]] if q.get("keep_orig") == "true" else ())
         names = {s: TT.name(c.title, c.year, ep, s, marks) for s in TT.STYLES}
-        TT.remember(c, en["path"], de["path"])          # vom Nutzer bestimmt oder sicher erkannt: gilt ab jetzt überall
         return dict(names=[names[s][0] for s in TT.STYLES], title=names["plain"][1], ids=TT.ids(c, _keys().get("tmdb", "")))
 
     def file_start(self, path, repair):
@@ -2014,7 +2032,7 @@ class Queue:
                         self.start()        # außerhalb der Rechenzeit: Wecker stellen
                     return
                 ff.CANCEL.clear()
-                j["status"], j["_started"] = "läuft", time.time()
+                j["status"], j["_started"], j["_used"] = "läuft", time.time(), 0
             self._keep()
             self._run(j)
             if not self.closing:
@@ -2065,7 +2083,7 @@ class Queue:
                 output=os.path.basename(r["output"]), folder=os.path.dirname(r["output"]), light=col, why=why,
                 warnings=list(r["warnings"]), dur=res["E_dur"], segs=_seg_view(r["segments"]), coarse=_coarse(res)),
                 _output=r["output"], _report=r["report"])
-            ST.add_history(j["_job"], r, time.time() - j["_started"])
+            ST.add_history(j["_job"], r, min(time.time() - j["_started"], j.get("_used", 0) + 5))          # eine Stunde offene Kontrolle ist keine Rechenzeit
             self._next_language(j, r)
             if not j["_job"].clip:
                 try:
@@ -3490,7 +3508,7 @@ def config():
     from . import gputest as GT, rightclick as RC
     return dict(version=VERSION, translates=_translates(), gpu_test=GT.possible(), rightclick=RC.state() if RC.possible() else None, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], calm=SM.have(), flags=O.FLAG_NAMES, profiles=_profiles(),
-                hours=_hours(saved.get("hours")), proof_auto=saved.get("proof_auto", True) is not False, marks=DO.limits(), sync_limits=DO.tolerance(), links=_own_links(), film_info_off=[k for k in saved.get("film_info_off") or [] if k in FILM_INFO], limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), newcomers=bool(saved.get("newcomers")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
+                hours=_hours(saved.get("hours")), proof_auto=saved.get("proof_auto", True) is not False, marks=DO.limits(), sync_limits=DO.tolerance(), links=_own_links(), film_info_off=[k for k in saved.get("film_info_off") or [] if k in FILM_INFO], limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), newcomers=bool(saved.get("newcomers")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), pace_quick=ST.pace(True), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
                              audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history(), home=_home(), tell=ST.tell_rules(), mains=bool(saved.get("mains")), update_auto=bool(saved.get("update_auto")), update_new=bool(saved.get("update_new")), tidy_template=saved.get("tidy_template") or "", report_who=saved.get("report_who") or "")
 
 
@@ -3815,6 +3833,27 @@ def _odd(q):
     except (RuntimeError, OSError, ValueError) as e:       # der Bestand ist eine Zugabe
         ff.dbg(f"[Hinweise] {e}")
     return dict(notes=notes)
+
+
+def _target(q):
+    """Vor dem Start: Liegt am Ziel schon etwas unter diesem Namen, und reicht der Platz? -> dict(there: None | "film" | "source", free, need)"""
+    from .pipeline import room
+    en, de = inspect(q.get("en_path"), sound=False), inspect(q.get("de_path"), sound=False)
+    folder, name, on = os.path.abspath(os.path.expanduser(str(q.get("out_dir") or en["dir"]))), safe_name(str(q.get("out_name") or "")), lambda k: q.get(k) == "true"
+    if name and on("film_folder"):
+        folder = LI.folder_for(folder, name, "film")
+    there, p = None, os.path.join(folder, name + "." + ("mp4" if q.get("container") == "mp4" else "mkv"))
+    if name and on("mux_mkv") and os.path.isfile(p):
+        there = "source" if any(os.path.samefile(p, x["path"]) for x in (en, de)) else "film"
+    while not os.path.isdir(folder) and os.path.dirname(folder) != folder:
+        folder = os.path.dirname(folder)
+    track = lambda f, k: next(iter(ff.probe(f["path"])["audio"][int(q.get(k) or 0):]), None)
+    try:
+        free = shutil.disk_usage(folder).free
+    except OSError:
+        free = None
+    # Der neue Ton ist selten größer als FLAC in Stereo. Genau gerechnet wird beim Start
+    return dict(there=there, free=free, need=room(187_000 * en["duration"], en["duration"], (track(en, "en_track"), track(de, "de_track")), en["path"] if on("mux_mkv") else ""))
 
 
 def _needed(path):
@@ -4312,6 +4351,7 @@ ROUTES = {
     ("GET", "track_clip"): lambda s, q: (_track_clip(q), "video/mp4"),
     ("GET", "subs_look"): lambda s, q: adj_look(q.get("path")),
     ("GET", "tech"): lambda s, q: tech(q),
+    ("GET", "roles"): lambda s, q: _roles(q),
     ("GET", "origin"): lambda s, q: origin(q),
     ("GET", "better_track"): lambda s, q: better_track(q),
     ("GET", "levels"): lambda s, q: levels(q.get("path"), q.get("track")),
@@ -4404,6 +4444,7 @@ ROUTES = {
     ("POST", "sample"): lambda s, q: s.queue.sample_start(),
     ("POST", "sample_drop"): lambda s, q: _sample_drop(),
     ("POST", "odd"): lambda s, q: _odd(q),
+    ("GET", "target"): lambda s, q: _target(q),
     ("POST", "stock_hide"): lambda s, q: _shelf(lambda: AD.hide(str(q.get("path") or ""), str(q.get("state") or ""))) or {},
     ("POST", "spot"): lambda s, q: s.queue.set_spot(q),
     ("POST", "tip"): lambda s, q: s.queue.tip(q),
@@ -4497,6 +4538,7 @@ ROUTES = {
     ("GET", "rename_plan"): lambda s, q: s.queue.rename_plan(q),
     ("POST", "tidy"): lambda s, q: s.queue.tidy_start(q),
     ("POST", "tidy_do"): lambda s, q: s.queue.tidy_do(q),
+    ("POST", "name_keep"): lambda s, q: s.queue.name_keep(q),
     ("POST", "rename"): lambda s, q: s.queue.rename(q),
     ("POST", "titles"): lambda s, q: s.queue.set_titles(q),
     ("POST", "name_read"): lambda s, q: s.queue.name_read(q),

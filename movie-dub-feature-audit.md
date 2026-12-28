@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (437) | 424 | 10 | 3 | – |
+| Teil M, als Nächstes (445) | 432 | 10 | 3 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -837,6 +837,14 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Originaltext zu übersetzten Forced-Untertiteln als eigene SRT neben dem Film | Implementiert | output.py write_said; gapsubs.py, pipeline.py; Test: tests/test_langfassung.py | Wunsch eines Testers vom 28.12.2026, um selbst zu übersetzen | – |
 | Scrollbalken im freien Editor | Implementiert | web/app.js timeline | Rückmeldung aus dem Forum vom 28.12.2026. Das helle Feld auf der Filmleiste | – |
 | Windows: echtes ffmpeg statt des Zwischenprogramms von Chocolatey und Scoop starten | Implementiert | ff.py behind; Test: tests/test_begutachten.py | Nach einem Abbruch lief das echte ffmpeg manchmal weiter, und der Zwischenordner blieb liegen. Am 28.12.2026 auf Windows gemessen | – |
+| „Neuer Film“ in nummerierten Schritten, von selbst grün, sobald etwas gemacht ist | Implementiert | web/index.html; web/app.js drawStages; Test: tests/test_einstieg.py | Wunsch vom 28.12.2026. Nur Schritt 1 ist Pflicht, unberührte Schritte bleiben grau | – |
+| Einstellungen zugeklappt mit Zusammenfassung, Abweichungen vom Standard gekennzeichnet | Implementiert | web/app.js openSet, drawUsual | Für die meisten Filme passt alles, wie es ist | – |
+| Profil „Standard“, Vorlagen ohne Reste der vorigen | Implementiert | web/app.js useProfile | Vorher sammelte sich beim Durchklicken an, was eine Vorlage nicht festlegt | – |
+| Film erst mit „Übernehmen“ merken, nicht schon beim Nachsehen | Implementiert | webapp.py name_keep; Test: tests/test_namen.py | Ein Klick in der Trefferliste ordnete die Dateien sonst dem falschen Film zu | – |
+| Schnelltest abbrechen, Warnung neben „Film erstellen“ | Implementiert | web/app.js pairShow, drawStages; webapp.py pair_start; Test: tests/test_namen.py | Er beginnt nur auf Knopfdruck und weicht allem, was jemand danach startet | – |
+| Beide Fassungen auf einmal hineinziehen, Rollen werden vorgeschlagen | Implementiert | techinfo.py roles; web/app.js dropBoth; Test: tests/test_spuren.py | Sprache entscheidet vor Aufnahmeart und Auflösung. Ohne Anhaltspunkt sagt die Seite das | – |
+| Vor dem Start melden: gleicher Name am Ziel, zu wenig Platz | Implementiert | webapp.py _target; pipeline.py room; Test: tests/test_verlauf.py | Bisher fiel beides erst nach dem Start auf | – |
+| Dauer schätzen ohne Wartezeit, Projekte getrennt | Implementiert | store.py pace; Test: tests/test_verlauf.py | Eine offene Kontrolle zählte als Rechenzeit | – |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

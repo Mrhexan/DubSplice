@@ -29,53 +29,73 @@
   <section id="guide" class="note-card" aria-live="polite" hidden><h2 id="guide-title"></h2><p id="guide-text"></p><div class="row" id="guide-row"></div></section>
 
   <form id="new" class="adapt" autocomplete="off">
-    <h2 id="ask">Welcher Ton soll auf welches Bild?</h2>
-    <section class="table" aria-label="Fassungen">
+    <header class="adapt-top"><div><h2 id="ask">Film um weitere Sprachen ergänzen</h2>
+    <p id="ask-why" class="soft">Der fertige Film behält den Originalton und bekommt die neue Sprache dazu, passend zum Bild.</p></div>
+      <div class="entry" id="entry" role="group" aria-label="Anders beginnen"><button type="button" id="practice" class="quiet" title="Ein gezeichneter Film von zwei Minuten mit drei eingebauten Fehlern">Mit Beispielfilm üben</button><button type="button" id="project-open" title="Einen fertigen Film ändern, ohne ihn neu zu analysieren">Projekt öffnen</button></div></header>
+    <section class="table sources" aria-labelledby="phase-1">
+      <header class="phase"><h2 id="phase-1">Quellen</h2><p class="soft">Alles, was in den Film kommt.</p><button type="button" class="quiet" id="restart" title="Leert die Auswahl. Deine Dateien und gemerkten Einstellungen bleiben." hidden>Auswahl leeren</button></header>
+      <div class="row" id="project"></div>
+      <header class="stage-head" id="stage-1"><span class="stage-no" aria-hidden="true"></span><h3>Zwei Fassungen wählen</h3><span class="stage-need must">Pflicht</span><p class="soft">Eine liefert das Bild, die andere den Ton.</p></header>
+      <p id="roles" role="status" hidden><span></span></p>
       <div class="lane ref" id="lane-en"></div>
+      <div class="between" id="swap-row" hidden><button type="button" id="swap" title="Die obere Datei wird zur unteren und umgekehrt. Die Sprachen bleiben an ihrem Platz."><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19V5M4 9l4-4 4 4M16 5v14M12 15l4 4 4-4"/></svg><span>Dateien tauschen</span></button></div>
       <div class="lane adj" id="lane-de"></div>
       <div class="lane adj more" id="lane-de2" hidden></div>
-      <div class="ruler" id="ruler" aria-hidden="true"></div>
+      <div id="then"></div>
       <div class="findings">
-        <div id="more-box" hidden><ul id="more"></ul><div class="row"><button type="button" class="quiet" id="more-add">Noch eine Fassung hinzufügen</button><span class="soft">Füllt der Reihe nach, was dann noch fehlt.</span></div></div>
-        <div class="row" id="project"></div><input type="file" id="times-file" accept=".json,application/json" hidden>
-        <div id="facts" class="insight" hidden>
-          <section class="icard" id="film-card" aria-labelledby="film-h" hidden><h3 id="film-h">Film</h3><div id="film-known"></div><ul id="film-notes" class="notes" aria-live="polite"></ul></section>
-          <section class="icard" aria-labelledby="glance-h"><h3 id="glance-h">Auf einen Blick</h3><table id="glance"></table><p id="compare"></p><ul id="tech-notes" class="notes"></ul><ul id="tech-swap"></ul>
-            <details id="tech" class="pro" hidden><summary>Alle technischen Daten</summary><table class="vs" id="tech-table"></table></details></section>
-          <section class="icard wide" aria-labelledby="checks-h"><h3 id="checks-h">Prüfen vor dem Start</h3><p class="soft">Alles freiwillig. Du kannst auch gleich „Tonspur anpassen“ drücken.</p>
-            <ul class="checks">
-            <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4L19 6.500"/></svg><div><strong>Ist das derselbe Film?</strong><small>Vergleicht beide und sagt voraus, wie viel im Original bleiben wird. Etwa 20 Sekunden.</small></div><button type="button" id="pair">Prüfen</button><div class="out"><progress id="pair-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="pair-text" role="status"></p></div></li>
-            <li id="picture-row" class="pro"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h7v13H4zM13 5.500h7v13h-7z"/></svg><div><strong>Welches Bild ist besser?</strong><small>Dieselben Bilder nebeneinander. Mit einem Klick nimmst du das andere.</small></div><button type="button" id="which-picture">Vergleichen</button><div class="out"><progress id="picpair-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="picpair-text" role="status"></p></div><div id="picture-pair" class="picpair" hidden></div></li>
-            <li class="pro"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0"/></svg><div><strong>Schwankt das Tempo?</strong><small>Für Bänder, die mal zu schnell und mal zu langsam laufen.</small></div><button type="button" id="straighten">Messen</button><div class="out"><progress id="tempo-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="tempo-text" role="status"></p></div><div id="tempo-curve"></div></li>
-            <li id="simple-tv"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.500h16v11H4zM8.500 4L12 7.500 15.500 4"/></svg><div><strong>Ist das eine Aufnahme vom Fernseher?</strong><small>Am Dateinamen ist es nicht zu erkennen. Dann sucht DubSplice auch Empfangsfehler.</small></div><span class="seg"><button type="button" id="simple-tv-yes" aria-pressed="false">Ja</button><button type="button" id="simple-tv-no" aria-pressed="true">Nein</button></span></li>
-            <li id="times-row" class="pro"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 8v4l3 2"/></svg><div><strong>Hat jemand diese zwei Fassungen schon zugeordnet?</strong><small>Mit seiner Datei entfällt die Analyse.</small></div><button type="button" id="times-load">Zuordnung laden</button><div class="out"><progress id="times-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="times-text" role="status"></p></div></li>
-            </ul><p class="soft plain" id="plain-note" hidden>Angepasst wird mit deinen gemerkten Einstellungen. Ändern kannst du sie in der Ansicht „Profi“, oben rechts.</p></section>
-        </div>
+        <header class="stage-head" id="stage-2" hidden><span class="stage-no" aria-hidden="true"></span><h3>Noch etwas hinzufügen</h3><span class="stage-need">Optional</span><p class="soft">Weitere Sprachen, eine zweite Aufnahme derselben Sprache oder Untertitel.</p></header>
+        <section class="icard" id="adding" aria-labelledby="stage-2" hidden>
+          <div class="addrow">
+          <button type="button" id="then-add" title="Zum Beispiel Französisch zusätzlich zu Deutsch. Kommt in denselben Film."><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5.2 5 11.8 0 17M12 3.5c-5 5.2-5 11.8 0 17"/></svg><span>Weitere Sprache</span></button>
+          <button type="button" id="gap-add" title="Wenn in der anzupassenden Fassung Szenen fehlen, die eine andere Aufnahme hat."><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 8h6v8h-6zM14.500 8h6v8h-6zM12 9.500v5M9.500 12h5"/></svg><span>Zweite Fassung für Lücken</span></button>
+          <button type="button" id="adj-add" title="Zum Beispiel eine deutsche SRT, auch mehrere. Sie werden mit angepasst. Was schon in der anzupassenden Datei steckt, kommt von selbst mit."><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 5.500h17v13h-17zM6.500 12.500h5M13.500 12.500h4M6.500 15.500h3M11.500 15.500h6"/></svg><span>Eigene Untertitel</span></button></div>
+          <div id="subs-row"><ul id="adj-list"></ul><div class="row"><button type="button" id="adj-own" class="quiet" hidden></button><button type="button" id="adj-near" class="quiet" hidden></button></div><p id="adj-error" class="error" role="alert"></p></div>
+        <div id="more-box" hidden><ul id="more"></ul><div class="row"><button type="button" class="quiet" id="more-add">Noch eine Fassung hinzufügen</button><span class="soft">Füllt der Reihe nach, was dann noch fehlt.</span></div></div></section>
+        <input type="file" id="times-file" accept=".json,application/json" hidden>
       </div>
     </section>
-
-    <section class="setup pro" id="setup" aria-label="Einstellungen" hidden>
-      <div class="side">
-      <div class="list" role="tablist" aria-orientation="vertical" aria-label="Einstellungen">
-        <button type="button" role="tab" id="tab-check" aria-controls="p-check" aria-selected="true"><strong>Abgleich</strong><span id="sum-check"></span></button>
-        <button type="button" role="tab" id="tab-sound" aria-controls="p-sound" aria-selected="false" tabindex=-1><strong>Ton</strong><span id="sum-sound"></span></button>
-        <button type="button" role="tab" id="tab-speech" aria-controls="p-speech" aria-selected="false" tabindex=-1><strong>Sprache und Untertitel</strong><span id="sum-speech"></span></button>
-        <button type="button" role="tab" id="tab-tracks" aria-controls="p-tracks" aria-selected="false" tabindex=-1><strong>Spuren</strong><span id="sum-tracks"></span></button>
-        <button type="button" role="tab" id="tab-file" aria-controls="p-file" aria-selected="false" tabindex=-1><strong>Datei</strong><span id="sum-file"></span></button>
+    <section class="table sources" id="later" aria-labelledby="phase-2" hidden>
+      <header class="phase"><h2 id="phase-2">Prüfen und einstellen</h2><p class="soft">Alles optional, du kannst den Film auch gleich erstellen.</p></header>
+      <div class="findings">
+        <header class="stage-head" id="stage-3" hidden><span class="stage-no" aria-hidden="true"></span><h3>Ansehen und prüfen</h3><span class="stage-need">Optional</span><p class="soft">Stimmt der Film, und passen die zwei Fassungen zusammen?</p></header>
+        <div id="facts" class="insight icard" hidden>
+          <section id="film-card" aria-label="Erkannter Film" hidden><div id="film-known"></div><ul id="film-notes" class="notes" aria-live="polite"></ul></section>
+          <section class="versions" aria-labelledby="glance-h"><div class="fassungsblick"><h4 id="glance-h">Die zwei Fassungen im Vergleich</h4><p id="compare"></p><ul id="tech-notes"></ul><ul id="tech-swap"></ul></div>
+            <details id="tech" class="pro" hidden><summary>Alle technischen Daten</summary><table class="vs" id="tech-table"></table></details></section>
+          <section aria-labelledby="checks-h"><h4 id="checks-h">Kurze Tests und Angaben</h4>
+            <ul class="checks">
+            <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4L19 6.500"/></svg><div><strong>Ist das derselbe Film?</strong><small>Vergleicht beide Fassungen und sagt voraus, wie viel im Original bleiben wird.</small></div><button type="button" id="pair">Prüfen</button><div class="out"><progress id="pair-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><div id="pair-text" role="status"></div></div></li>
+            <li id="simple-tv"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.500h16v11H4zM8.500 4L12 7.500 15.500 4"/></svg><div><strong>Ist das eine Aufnahme vom Fernseher?</strong><small><span id="tv-hint"></span> Bei „Ja“ sucht DubSplice auch Empfangsfehler.</small></div><span class="seg"><button type="button" id="simple-tv-yes" aria-pressed="false">Ja</button><button type="button" id="simple-tv-no" aria-pressed="true">Nein</button></span></li>
+            </ul>
+            <details class="pro" id="more-tests"><summary>Weitere Tests</summary><ul class="checks">
+            <li id="picture-row"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h7v13H4zM13 5.500h7v13h-7z"/></svg><div><strong>Welches Bild ist besser?</strong><small>Dieselben Bilder nebeneinander. Mit einem Klick nimmst du das andere.</small></div><button type="button" id="which-picture">Vergleichen</button><div class="out"><progress id="picpair-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="picpair-text" role="status"></p></div><div id="picture-pair" class="picpair" hidden></div></li>
+            <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0"/></svg><div><strong>Schwankt das Tempo?</strong><small>Für Bänder, die mal zu schnell und mal zu langsam laufen.</small></div><button type="button" id="straighten">Messen</button><div class="out"><progress id="tempo-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="tempo-text" role="status"></p></div><div id="tempo-curve"></div></li>
+            <li id="times-row"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 8v4l3 2"/></svg><div><strong>Hat jemand diese zwei Fassungen schon zugeordnet?</strong><small>Mit seiner Datei entfällt die Analyse.</small></div><button type="button" id="times-load">Zuordnung laden</button><div class="out"><progress id="times-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="times-text" role="status"></p></div></li>
+            </ul></details><p class="soft plain" id="plain-note" hidden>Angepasst wird mit deinen gemerkten Einstellungen. Ändern kannst du sie in der Ansicht „Profi“, oben rechts.</p></section>
+        </div>
       </div>
-      <div class="profile" id="profile-box"><label>Profil <select id="profile"></select></label>
-        <div class="row"><button type="button" class="quiet" id="profile-save">Als Profil speichern</button>
-        <button type="button" class="quiet" id="profile-drop" hidden>Profil löschen</button>
-        <button type="button" class="quiet" id="profile-table">Profile vergleichen</button><button type="button" class="quiet" id="profile-export">Sichern</button>
-        <button type="button" class="quiet" id="profile-import">Laden</button></div><input type="file" id="profile-file" accept=".json,application/json" hidden></div>
+    <header class="stage-head pro" id="stage-4" hidden><span class="stage-no" aria-hidden="true"></span><h3>Einstellungen</h3><span class="stage-need">Optional</span><p class="soft">Für die meisten Filme passt alles, wie es ist.</p></header>
+    <section class="setup pro" id="setup" aria-label="Einstellungen" hidden>
+      <div class="set-top"><label class="profile" id="profile-box">Profil <select id="profile"></select></label>
+        <details class="drop" id="profile-menu"><summary>Profile verwalten</summary><div class="drop-list"><button type="button" class="quiet" id="profile-save">Als Profil speichern</button>
+        <button type="button" class="quiet" id="profile-drop" hidden>Profil löschen</button><button type="button" class="quiet" id="profile-table">Profile vergleichen</button>
+        <button type="button" class="quiet" id="profile-export">Profile sichern</button><button type="button" class="quiet" id="profile-import">Profile laden</button></div></details>
+        <span id="set-count" class="deviates" role="status"></span><button type="button" id="set-open" aria-controls="set-body" aria-expanded="false">Anpassen</button><input type="file" id="profile-file" accept=".json,application/json" hidden></div>
+      <dl class="set-now" id="set-now"></dl>
+      <div class="set-body" id="set-body" hidden>
+      <div class="list" role="tablist" aria-orientation="vertical" aria-label="Einstellungen">
+        <button type="button" role="tab" id="tab-check" aria-controls="p-check" aria-selected="true"><strong>Abgleich</strong><em class="deviates" id="count-check"></em><span id="sum-check"></span></button>
+        <button type="button" role="tab" id="tab-sound" aria-controls="p-sound" aria-selected="false" tabindex=-1><strong>Ton</strong><em class="deviates" id="count-sound"></em><span id="sum-sound"></span></button>
+        <button type="button" role="tab" id="tab-speech" aria-controls="p-speech" aria-selected="false" tabindex=-1><strong>Sprache und Untertitel</strong><em class="deviates" id="count-speech"></em><span id="sum-speech"></span></button>
+        <button type="button" role="tab" id="tab-tracks" aria-controls="p-tracks" aria-selected="false" tabindex=-1><strong>Spuren</strong><em class="deviates" id="count-tracks"></em><span id="sum-tracks"></span></button>
+        <button type="button" role="tab" id="tab-file" aria-controls="p-file" aria-selected="false" tabindex=-1><strong>Datei</strong><em class="deviates" id="count-file"></em><span id="sum-file"></span></button>
       </div>
       <div class="fields">
         <div class="head"><input type="search" id="seek" placeholder="Einstellung suchen" aria-label="Einstellung suchen" autocomplete="off" spellcheck="false">
           <button type="button" class="quiet" id="to-usual" hidden></button><span class="seg" role="group" aria-label="Umfang"><button type="button" id="view-few">Übliche</button><button type="button" id="view-all">Alle</button></span></div>
         <p id="seek-none" class="soft" role="status" hidden>Keine Einstellung gefunden.</p>
 <div class="fs" role="tabpanel" id="p-check" aria-labelledby="tab-check" data-title="Abgleich">
-<section class="fg" aria-labelledby="g-check-0"><h3 id="g-check-0">Die anzupassende Fassung</h3>
-<fieldset class="f tv"><legend>Ist die anzupassende Fassung eine TV-Aufnahme?</legend><span class="pair"><label><input type="radio" name="tv" value="1"> Ja</label><label><input type="radio" name="tv" value="0" checked> Nein</label></span><small id="tv-hint"></small></fieldset>
+<section class="fg" aria-labelledby="g-check-0"><h3 id="g-check-0">Vergleich</h3>
 <label class="f">Keine Schnitte: beide Fassungen sind gleich geschnitten<input type="checkbox" id="no_cuts"></label>
 <label class="f">Empfindlichkeit<select id="sensitivity"><option value="normal">Normal</option><option value="tolerant">Tolerant, für alte Filme</option></select></label>
 </section>
@@ -147,17 +167,12 @@
 <div class="f" id="subs-file"><label for="subs_file">Untertitel-Datei</label><span class="with-button"><input type="text" id="subs_file" spellcheck="false" placeholder="keine"><button type="button" id="pick-subs">Wählen</button></span></div>
 </section>
 <section class="fg" aria-labelledby="g-speech-1"><h3 id="g-speech-1">Untertitel für den ganzen Film</h3>
-<div class="f adjsubs"><strong>Untertitel der anzupassenden Fassung</strong><p class="soft">Die Untertitel dieser Datei kommen von selbst mit. Eigene Dateien kannst du beliebig viele dazunehmen, jede mit Sprache und Art.</p><ul id="adj-list"></ul>
-<div class="row"><button type="button" id="adj-add">Datei hinzufügen</button><button type="button" id="adj-own" hidden></button><button type="button" id="adj-near" class="quiet" hidden></button></div><p id="adj-error" class="error" role="alert"></p></div>
 <label class="f x">Bild-Untertitel zusätzlich als Text<input type="checkbox" id="subs_text"></label>
 <label class="f x">Synchronspur als Untertitel mitschreiben<input type="checkbox" id="dub_subs"></label>
 </section>
 <section class="fg" aria-labelledby="g-speech-2"><h3 id="g-speech-2">Spracherkennung</h3>
 <label class="f">Spracherkennung<select id="whisper_model"></select></label>
 <label class="f x">Rechnet auf<select id="whisper_device"></select></label>
-</section>
-<section class="fg" aria-labelledby="g-speech-3"><h3 id="g-speech-3">Weitere Sprachen</h3>
-<div class="f"><span>Danach noch eine Sprache in denselben Film</span><span class="with-button"><button type="button" id="then-add">Tonquelle wählen</button></span><ul id="then" class="notes"></ul></div>
 </section>
 </div>
 <div class="fs" role="tabpanel" id="p-tracks" aria-labelledby="tab-tracks" data-title="Spuren" hidden>
@@ -215,10 +230,17 @@
 </section>
 </div>
       </div>
+      </div>
     </section>
-    <div class="go" id="go" hidden><p id="will"></p><p id="form-error" class="error" role="alert"></p>
-      <div class="clip" id="clip-box"><label for="clip-at">Probe ab</label> <input id="clip-at" type="text" inputmode="numeric" placeholder="12:30" size="7" spellcheck="false" aria-describedby="clip-help"> <button type="button" id="clip">30 Sekunden testen</button> <button type="button" class="quiet" id="clip-three" title="Dreimal 30 Sekunden vom Anfang, aus der Mitte und vom Ende. Du hörst in wenigen Minuten, wie der ganze Film wird">Drei Kostproben</button> <select id="clip-with" aria-label="Zum Vergleich mit einem Profil" hidden></select><span id="clip-help" class="hush">Leer: DubSplice wählt die Stelle</span></div>
-      <button class="primary" id="start">Tonspur anpassen</button></div>
+    </section>
+    <div class="go" id="go" hidden>
+      <header class="stage-head" id="stage-5"><span class="stage-no" aria-hidden="true"></span><h3>Erstellen</h3></header>
+      <div class="final"><p id="will-name" data-own=""></p><div class="row"><dl id="will" class="filefacts"></dl><button type="button" class="quiet pro" id="will-edit">Name und Ordner ändern</button></div></div>
+      <details class="drop up" id="clip-box"><summary class="like-button">Erst testen</summary><div class="drop-list probe">
+        <div><label for="clip-at"><strong>Eine Stelle</strong><small id="clip-help">30 Sekunden ab dieser Zeit. Leer: DubSplice wählt die Stelle.</small></label><span class="row"><input id="clip-at" type="text" inputmode="numeric" placeholder="12:30" size="7" spellcheck="false" aria-describedby="clip-help"><button type="button" id="clip">30 Sekunden</button></span></div>
+        <div><span><strong>Drei Kostproben</strong><small>Je 30 Sekunden vom Anfang, aus der Mitte und vom Ende. So hörst du, wie der ganze Film wird.</small></span><button type="button" id="clip-three">3 × 30 Sekunden</button></div>
+        <div id="clip-other"><label for="clip-with"><strong>Zum Vergleich</strong><small>Schreibt jede Probe ein zweites Mal, mit einem anderen Profil.</small></label><select id="clip-with"></select></div></div></details>
+      <button class="primary" id="start">Film erstellen</button><p id="form-error" class="error" role="alert"></p><ul id="go-notes" role="status"></ul><p id="go-warn" role="status" hidden><span></span> <button type="button" class="quiet">Ansehen</button></p></div>
   </form>
 
   <section class="jobs">
@@ -318,7 +340,7 @@
           <div><label class="switch only"><input type="checkbox" id="titles-auto" aria-label="Filmdaten nachschlagen"></label></div></div>
         <div class="set"><div><h3>Filmplakate</h3><p class="soft">Zeigt unter „Fertig“ das Plakat von TMDB statt eines Standbilds. Dafür braucht es den kostenlosen TMDB-Schlüssel gleich darunter. Übertragen wird die IMDb-Nummer, das Bild bleibt danach auf diesem Rechner.</p></div>
           <div><label class="switch only"><input type="checkbox" id="titles-poster" aria-label="Filmplakate"></label></div></div>
-        <div class="set"><div><h3>TMDB-Schlüssel</h3><p class="soft">Freiwillig. Macht die Namenssuche genauer und holt Filmplakate. So bekommst du ihn: kostenloses Konto bei TMDB anlegen, dann dort unter „Einstellungen“, „API“ einen Schlüssel für private Nutzung anfordern. Der Schlüssel bleibt auf diesem Rechner.</p><p><a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">Schlüsselseite von TMDB öffnen</a></p></div>
+        <div class="set"><div><h3>TMDB-Schlüssel</h3><p class="soft">Optional. Macht die Namenssuche genauer und holt Filmplakate. So bekommst du ihn: kostenloses Konto bei TMDB anlegen, dann dort unter „Einstellungen“, „API“ einen Schlüssel für private Nutzung anfordern. Der Schlüssel bleibt auf diesem Rechner.</p><p><a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">Schlüsselseite von TMDB öffnen</a></p></div>
           <div><label class="field">Schlüssel<input type="password" id="key-tmdb" autocomplete="off"></label><div class="row"><button type="button" id="save-tmdb" disabled>Speichern</button><button type="button" id="test-tmdb" hidden>Testen</button><button type="button" class="quiet" id="drop-tmdb" hidden>Eintrag löschen</button></div><p id="said-tmdb" class="soft" role="status"></p></div></div>
         <div class="set"><div><h3>Filmliste von IMDb</h3><p class="soft">Lädt rund 760 MB, liest sie ein und frischt sie einmal im Monat auf. Danach findet DubSplice Titel ohne Internet, auch zu Kürzeln. IMDb erlaubt die Liste nur für private, nicht kommerzielle Nutzung.</p></div>
           <div><label class="switch"><input type="checkbox" id="titles-imdb"> Laden und aktuell halten</label><p id="titles-text" class="soft" role="status"></p><progress id="titles-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress></div></div>
@@ -375,9 +397,9 @@
       <div>
         <div class="set" id="serverbox"><div><h3>Medienserver</h3><p class="soft">Nach jedem fertigen Film liest der Server seine Mediathek neu ein, der Film erscheint dort von selbst. Der Schlüssel bleibt auf diesem Rechner.</p></div>
           <div><label class="field">Server <select id="sv-kind"><option value="jellyfin">Jellyfin</option><option value="emby">Emby</option><option value="plex">Plex</option></select></label><label class="field">Adresse<input type="text" id="sv-url" spellcheck="false" placeholder="http://192.168.1.10:8096"></label><label class="field">Schlüssel (API-Key)<input type="password" id="sv-token" autocomplete="off"></label><div class="row"><button type="button" id="sv-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="sv-drop" hidden>Eintrag löschen</button></div><span id="sv-text" role="status"></span></div></div>
-        <div class="set" id="keybox"><div><h3>DeepL</h3><p class="soft">Freiwillig. Übersetzt automatische Untertitel besser. Der Schlüssel bleibt auf diesem Rechner.</p></div>
+        <div class="set" id="keybox"><div><h3>DeepL</h3><p class="soft">Optional. Übersetzt automatische Untertitel besser. Der Schlüssel bleibt auf diesem Rechner.</p></div>
           <div><label class="field">Schlüssel<input type="password" id="key-deepl" autocomplete="off"></label><div class="row"><button type="button" id="save-deepl" disabled>Speichern</button><button type="button" id="test-deepl" hidden>Testen</button><button type="button" class="quiet" id="drop-deepl" hidden>Eintrag löschen</button></div><p id="said-deepl" class="soft" role="status"></p></div></div>
-        <div class="set" id="deepseekbox"><div><h3>DeepSeek</h3><p class="soft">Freiwillig, statt DeepL. Kostenpflichtig, abgerechnet wird bei DeepSeek. Der Dialogtext geht dafür an einen Anbieter in China. Filme, Ton, Titel und Dateinamen nicht.</p></div>
+        <div class="set" id="deepseekbox"><div><h3>DeepSeek</h3><p class="soft">Optional, statt DeepL. Kostenpflichtig, abgerechnet wird bei DeepSeek. Der Dialogtext geht dafür an einen Anbieter in China. Filme, Ton, Titel und Dateinamen nicht.</p></div>
           <div><label class="field">Schlüssel<input type="password" id="key-deepseek" autocomplete="off"></label><div class="row"><button type="button" id="save-deepseek" disabled>Speichern</button><button type="button" id="test-deepseek" hidden>Testen</button><button type="button" class="quiet" id="drop-deepseek" hidden>Eintrag löschen</button></div><p id="said-deepseek" class="soft" role="status"></p><div class="row" id="translate-with" hidden></div></div></div>
         <div class="set" id="hookbox"><div><h3>Eigene Adresse (Webhook)</h3><p class="soft">Für eigene Automatisierungen. Die Adresse bekommt Dateiname, Ampel und Dauer als JSON.</p></div>
           <div><label class="field">Adresse<input type="text" id="wh-url" spellcheck="false" placeholder="http://192.168.1.10:8123/api/webhook/film"></label><label class="field">Zugangsschlüssel (falls nötig)<input type="password" id="wh-token" autocomplete="off"></label><div class="row"><button type="button" id="wh-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="wh-drop" hidden>Eintrag löschen</button></div><span id="wh-text" role="status"></span></div></div>

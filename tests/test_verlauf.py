@@ -140,6 +140,28 @@ class Schlange(Daten):
         self.assertEqual([j["_job"].declip for j in q.jobs], [False, True, True])
         self.assertRaises(WA.Problem, q.use_profile, "Fremd")
 
+    def test_rechenzeit_und_ziel(self):
+        """Filme aus einer Projektdatei gehen schneller und zählen getrennt. Was am Ziel im Weg ist, fällt vor dem Rechnen auf."""
+        entry = lambda secs, **k: dict(dict(secs=secs, dur=1000.0, output=f"/x/{secs}{k}.mkv"), **k)
+        ST._write("verlauf.json", [entry(500), entry(100, quick=True), entry(500), entry(120, quick=True), entry(120, quick=True)])
+        self.assertEqual((ST.pace(), ST.pace(True)), (0.5, 0.12))
+        ST._write("verlauf.json", [entry(500)])
+        self.assertIsNone(ST.pace(True))
+        ziel = self.path("ziel")
+        os.makedirs(ziel)
+        for n in ("bild.mkv", "ton.avi", "ziel/da.mkv"):
+            with open(self.path(n), "wb") as f:
+                f.write(b"x" * 1000)
+        info = lambda p, **k: dict(path=os.path.abspath(p), dir=self.dir, duration=100.0)
+        q = dict(en_path=self.path("bild.mkv"), de_path=self.path("ton.avi"), out_dir=ziel, mux_mkv="true", container="mkv")
+        with mock.patch.object(WA, "inspect", info), mock.patch.object(WA.ff, "probe", lambda p: dict(audio=[dict(bit_rate=80_000)])):
+            look = lambda **k: WA._target(dict(q, **k))
+            self.assertEqual([look(out_name=n)["there"] for n in ("neu", "da", "")], [None, "film", None])
+            self.assertEqual((look(out_name="da", container="mp4")["there"], look(out_name="da", film_folder="true")["there"]), (None, None))
+            self.assertEqual(look(out_name="bild", out_dir=self.dir)["there"], "source")
+            self.assertEqual(look(out_name="neu", mux_mkv="false")["need"] + 1000, look(out_name="neu")["need"])
+            self.assertGreater(look(out_name="neu", out_dir=self.path("gibt", "es", "nicht"))["free"], 0)
+
     def test_fertig_um(self):
         q = self.queue()
         with mock.patch.object(ST, "pace", lambda: 1.0):
