@@ -5216,5 +5216,11 @@
 "Dafür ist jetzt die Ansicht „Profi“ an. Zurück geht es oben rechts mit „Einfach“.": "The “Advanced” view is now on for this. Go back at the top right with “Simple”.",
 "Im Editor nacharbeiten": "Rework in the editor",
 "Ohne neue Analyse. Dein Film bleibt liegen, das Ergebnis kommt daneben.": "Without a new analysis. Your film stays, the result is placed next to it.",
-"{} In Nuendo und Cubase kommt das Bild nicht von selbst mit: Hole es dort über „Datei“, „Importieren“, „Videodatei“ dazu.": "{0} Nuendo and Cubase do not bring in the picture by themselves: add it there via “File”, “Import”, “Video File”."
+"{} In Nuendo und Cubase kommt das Bild nicht von selbst mit: Hole es dort über „Datei“, „Importieren“, „Videodatei“ dazu.": "{0} Nuendo and Cubase do not bring in the picture by themselves: add it there via “File”, “Import”, “Video File”.",
+"Helles Feld unten": "Bright field below",
+"ist der Scrollbalken: schieben oder daneben klicken": "is the scroll bar: drag it or click beside it",
+" Der Originaltext mit denselben Zeiten liegt als eigene SRT daneben, falls du ihn selbst übersetzen willst.": " The original text with the same times is saved as its own SRT next to it, in case you want to translate it yourself.",
+"{} Untertitel für 1 Stelle im Original ({}). Grundlage: {}, Übersetzung: {}. Die Datei liegt neben dem Film, die meisten Player laden sie von selbst. Der Originaltext mit denselben Zeiten liegt als eigene SRT daneben, falls du ihn selbst übersetzen willst.": "{} subtitles for 1 passage in the original language ({}). Based on: {}, translation: {}. The file is next to the film, most players load it by themselves. The original text with the same times is saved as its own SRT next to it, in case you want to translate it yourself.",
+"{} Untertitel für {} Stellen im Original ({}). Grundlage: {}, Übersetzung: {}. Die Datei liegt neben dem Film, die meisten Player laden sie von selbst. Der Originaltext mit denselben Zeiten liegt als eigene SRT daneben, falls du ihn selbst übersetzen willst.": "{} subtitles for {} passages in the original language ({}). Based on: {}, translation: {}. The file is next to the film, most players load it by themselves. The original text with the same times is saved as its own SRT next to it, in case you want to translate it yourself.",
+"Der Originaltext der eingefügten Stellen ließ sich nicht speichern: {}": "The original text of the inserted passages could not be saved: {0}"
 }

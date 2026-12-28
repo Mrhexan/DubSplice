@@ -1092,6 +1092,12 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         for p_ in [final] if video_info else done:
             sha = LI.checksum(p_, lambda f: T.update(1.0, f"Prüfsumme wird berechnet ({f * 100:.0f} %)"))
             log("Prüfsumme: " + os.path.basename(sha))
+    said_ = res.pop("said", None)
+    if said_ and job.release is None and not job.clip:
+        try:
+            log("Originaltext der eingefügten Stellen, zum Nachlesen oder selbst Übersetzen: " + os.path.basename(O.write_said([(a_ + eng_off, b_ + eng_off, t_) for a_, b_, t_ in said_], os.path.join(job.out_dir, stem + ".x"), job.ref_lang)))
+        except OSError as e:
+            warns.append(f"Der Originaltext der eingefügten Stellen ließ sich nicht speichern: {e}")
     log("Fertig: " + (final if video_info else ", ".join(os.path.basename(p_) for p_ in done)))
     old_prev = os.path.join(job.out_dir, f"{stem}_Hoerproben")
     if prev_dir:

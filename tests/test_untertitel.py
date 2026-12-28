@@ -243,8 +243,9 @@ class BildUntertitel(Fall):
         from dubsplice import ocr as OC
         self.assertEqual(OC._whole("Not even you r mother.\nThen we leave ton ig ht.", "Not even your mother.\nThen we leave tonight"), "Not even your mother.\nThen we leave tonight.")
         self.assertEqual(OC._whole("Is it in side or out?", "inside, in side"), "Is it in side or out?")          # beide Wörter gibt es auch einzeln
+        self.assertEqual(OC._whole("It is ten thirty.", "-It Isten thirty. - It ten thirty."), "It is ten thirty.")
         self.assertEqual(OC._whole("No. Body here", "nobody here"), "No. Body here")
-        self.assertEqual(OC._half(np.full((5, 7), 9, np.uint8)).shape, (2, 3))
+        self.assertEqual(OC._smaller(np.full((10, 20), 9, np.uint8), 0.7).shape, (7, 14))
         x = np.full((100, 50), 255, np.uint8)
         x[10:40, 5:9] = x[60:88, 5:9] = x[92:94, 5] = 0
         self.assertEqual((OC._tall(x), OC._tall(x * 0 + 255)), (29, 0))

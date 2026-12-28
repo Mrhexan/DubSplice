@@ -493,6 +493,8 @@ def _auto_subs(job, res, segs, log, T, warns):
         ff.dbg(f"[Untertitel] {ff.fmt_time(c[0])} → {ff.fmt_time(c[1])}: {c[2]}")
     result = {}
     langs = list(job.subs_langs) or [job.adj_lang]
+    if cues and any(x != job.ref_lang for x in langs):
+        res["said"] = [(a, b, _wrap(t)) for a, b, t in cues]                # der Originaltext kommt als eigene SRT neben den Film
     for n, lang in enumerate(langs):
         T.update(0.75 + 0.25 * n / len(langs), f"Übersetzung nach {TR.lang_name(lang)}")
         try:

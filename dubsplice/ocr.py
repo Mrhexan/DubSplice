@@ -183,7 +183,7 @@ def _windows(images, lang):
         return _rows(rows)
 
     async def all_():
-        return [_whole(await one(x), await one(_half(x))) if min(x.shape) >= 40 else await one(x) for x in images]
+        return [_whole(await one(x), " ".join([await one(_smaller(x, f)) for f in (0.5, 0.7)])) if min(x.shape) >= 40 else await one(x) for x in images]
     return asyncio.run(all_())
 
 
@@ -194,10 +194,10 @@ def _tall(x):
     return int(np.median((b - a)[b - a > 3])) if (b - a > 3).any() else 0
 
 
-def _half(x):
-    """Bild halb so groß"""
-    h, w = x.shape[0] // 2 * 2, x.shape[1] // 2 * 2
-    return x[:h, :w].reshape(h // 2, 2, w // 2, 2).mean((1, 3)).astype(np.uint8)
+def _smaller(x, f):
+    """Bild verkleinert, weich gerechnet"""
+    from PIL import Image
+    return np.asarray(Image.fromarray(x).resize((max(1, round(x.shape[1] * f)), max(1, round(x.shape[0] * f))), Image.LANCZOS))
 
 
 def _whole(text, small):
@@ -208,7 +208,7 @@ def _whole(text, small):
         words, i = line.split(), 0
         while i < len(words):
             n = next((n for n in (4, 3, 2) if i + n <= len(words) and all(re.search(r"\w$", w) for w in words[i:i + n - 1]) and bare("".join(words[i:i + n])) in known
-                      and not all(bare(w) in known for w in words[i:i + n])), 1)
+                      and not any(bare(w) in known for w in words[i:i + n])), 1)
             words[i:i + n] = ["".join(words[i:i + n])]
             i += 1
         out.append(" ".join(words))

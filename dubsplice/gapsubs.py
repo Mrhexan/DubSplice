@@ -99,21 +99,22 @@ def _make(film, info, where, lang, ref, orig, deepl_key, say, log):
     cues = O.forced_cues(cues, where, 0.0)
     if not cues:
         raise ValueError("An diesen Stellen wird nicht gesprochen.")
-    service, before = "nicht nötig", [None] * len(cues)
+    service, before, said = "nicht nötig", [None] * len(cues), None
     if frm != lang:
         say(0.82, "Untertitel werden übersetzt")
         done, service = TR.translate([t.replace("\n", " ") for *_, t in cues], lang, deepl_key, log, lambda t: say(0.85, t), source=frm)
         before = [t.replace("\n", " ") for *_, t in cues]
+        said = O.write_said([(a + lead, b + lead, t) for a, b, t in cues], film, frm)
         cues = [(a, b, _wrap(t)) for (a, b, _), t in zip(cues, done)]
     out = f"{os.path.splitext(film)[0]}.{lang}.forced.srt"
     O.write_srt([(a + lead, b + lead, t) for a, b, t in cues], out)
     say(1.0, "Fertig")
-    return dict(out=out, lines=len(cues), spans=len(where), secs=sum(b - a for a, b in where), source=source, service=service, look=dict(film=film, out=out, track=orig["rel"] if orig else None, cues=[dict(a=a + lead, b=b + lead, text=t, was=w) for (a, b, t), w in zip(cues, before)]))
+    return dict(out=out, said=said, lines=len(cues), spans=len(where), secs=sum(b - a for a, b in where), source=source, service=service, look=dict(film=film, out=out, track=orig["rel"] if orig else None, cues=[dict(a=a + lead, b=b + lead, text=t, was=w) for (a, b, t), w in zip(cues, before)]))
 
 
 def told(r):
     return (f"{r['lines']} Untertitel für {r['spans']} Stelle{'n' if r['spans'] != 1 else ''} im Original ({ff.fmt_time(r['secs'], ms=False)}). Grundlage: {r['source']}, Übersetzung: {r['service']}. "
-            "Die Datei liegt neben dem Film, die meisten Player laden sie von selbst.")
+            "Die Datei liegt neben dem Film, die meisten Player laden sie von selbst." + (" Der Originaltext mit denselben Zeiten liegt als eigene SRT daneben, falls du ihn selbst übersetzen willst." if r.get("said") else ""))
 
 
 def _files(film):

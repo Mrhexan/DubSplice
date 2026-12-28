@@ -1,5 +1,20 @@
 [
  {
+  "time": 1798477062,
+  "de": [
+   "Freier Editor: Das helle Feld auf der Filmleiste lässt sich anfassen und schieben wie ein Scrollbalken.",
+   "Werden Untertitel für Originalstellen übersetzt, liegt jetzt immer der Originaltext mit denselben Zeiten als eigene SRT daneben, zum Beispiel für eine eigene Übersetzung."
+  ],
+  "en": [
+   "Free editor: the bright field on the film strip can be grabbed and moved like a scroll bar.",
+   "When subtitles for original passages are translated, the original text with the same times is now always saved next to them as its own SRT, for example for your own translation."
+  ],
+  "in": [
+   "player",
+   "cut"
+  ]
+ },
+ {
   "time": 1798469295,
   "de": [
    "Zwei Ansichten, oben rechts umschaltbar: „Einfach“ zeigt nur Film wählen, Ergebnis, Nacharbeit und Export. „Profi“ zeigt alles.",

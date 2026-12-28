@@ -2,7 +2,7 @@
 import json
 import os
 import subprocess
-from unittest import main
+from unittest import main, mock
 
 import numpy as np
 from hilfe import Fall, ffmpeg, film, SR, write
@@ -87,6 +87,25 @@ class LangeFassung(Fall):
         for at in (3, t[0] - 1, (t[0] + t[1]) / 2, t[1] + 0.5, t[2] - 1, t[3] + 0.5, 140):       # die Synchronspur läuft überall durch wie in der langen Fassung
             p, q = y[int(at * 8000):int((at + 2) * 8000)], z[int((at - 0.1) * 8000):int((at + 2.1) * 8000)]
             self.assertLess(abs(int(np.argmax(np.correlate(q, p, "valid"))) - 800), 120, at)
+
+    def test_originaltext_neben_dem_film(self):
+        """Auch wenn die Untertitel beim Anpassen entstehen, liegt der unübersetzte Text als SRT daneben"""
+        from dubsplice import pipeline as PL
+        from hilfe import film, job, movie, run
+        en, de = film(6)
+        movie(self.path("en.mkv"), en, 6)
+        movie(self.path("de.mkv"), de[:120 * SR], 6)
+
+        def subs(job, res, segs, log, T, warns):
+            res["said"] = [(131.0, 133.0, "Where have you been?")]
+            return dict(de=[(131.0, 133.0, "Wo bist du gewesen?")])
+        with mock.patch.object(PL, "_auto_subs", side_effect=subs):
+            r, log = run(job(self.path("en.mkv"), self.path("de.mkv"), self.dir, mux_mkv=True, subs_mode="auto", ref_lang="en", adj_lang="de", out_name="Film 1.5"))
+        with open(self.path("Film 1.5.en.original.srt"), encoding="utf-8") as f:
+            t = f.read()
+        self.assertIn("Where have you been?", t)
+        self.assertIn("00:02:11", t)
+        self.assertNotIn("said", r["res"])
 
     def test_bild_einpassen(self):
         """Quelle in 4:3 mit eingebrannten Balken (Inhalt 16:9), Film einmal 16:9, einmal 4:3. Ganzes Bild: nichts fehlt, die Balken stimmen. Füllen: nichts bleibt schwarz"""
@@ -223,6 +242,12 @@ class LangeFassung(Fall):
         with open(r["out"], encoding="utf-8") as f:
             self.assertIn("Übersetzt 9", f.read())
         self.assertIn("3 Untertitel für 1 Stelle", GS.told(r))
+        # Der unübersetzte Text liegt mit denselben Zeiten daneben und gilt nicht als weitere Untertitel-Datei des Films
+        with open(r["said"], encoding="utf-8") as f, open(r["out"], encoding="utf-8") as g:
+            was, now = f.read(), g.read()
+        self.assertEqual((os.path.basename(r["said"]), "Line 9" in was, [x for x in was.split("\n") if "-->" in x]), ("Film.en.original.srt", True, [x for x in now.split("\n") if "-->" in x]))
+        self.assertIn("falls du ihn selbst übersetzen willst", GS.told(r))
+        self.assertEqual(GS.look(self.path("Film.mkv"))["out"], r["out"])
         # Durchsehen und verbessern: Original daneben, leere Zeilen fallen weg, fremde Dateien bleiben unberührt
         k = r["look"]
         self.assertEqual((k["track"], [c["was"] for c in k["cues"]], k["cues"][0]["text"]), (1, ["Line 8", "Line 9", "Line 10"], "Übersetzt 8"))

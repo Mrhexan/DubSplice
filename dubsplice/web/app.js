@@ -1413,10 +1413,14 @@ function timeline(p, studio) {
   const map = el("svg", { viewBox: `0 0 ${W} 26`, preserveAspectRatio: "none", class: "tl tl-map", "aria-hidden": "true" }), mapped = el("g", {}), frame = el("rect", { y: 1, height: 24, class: "tl-window" }); let mapOf = null; map.append(mapped, frame);
   const drawMap = () => { const x = t => t / v.dur * W;
     if (mapOf !== v) { mapOf = v; mapped.replaceChildren(...v.pieces.map(s => el("rect", { x: x(s.a), width: Math.max(.7, x(s.b) - x(s.a)), y: 7, height: 14, class: `p-${s.src}` })), ...questions(p).filter(q => !decision(p, q)).map(q => el("rect", { x: x(q.t) - 1, width: 2, y: 0, height: 6, class: "tl-ask" })), ...v.pieces.filter(s => s.own).map(s => el("rect", { x: x(s.a), width: Math.max(1.5, x(s.b) - x(s.a)), y: 22, height: 4, class: "tl-own" }))); }
-    const n = Math.max(5, x(tl.b - tl.a)); frame.setAttribute("x", Math.min(W - n, x((tl.a + tl.b) / 2) - n / 2)); frame.setAttribute("width", n); };
-  const glide = e => { const r = map.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * v.dur, n = Math.min(tl.b - tl.a, tl.b - tl.a > v.dur / 2 ? 120 : v.dur); view(t - n / 2, t + n / 2); };
-  map.addEventListener("pointerdown", e => { if (e.button) return; map.setPointerCapture(e.pointerId); glide(e); }); map.addEventListener("pointermove", e => { if (e.buttons & 1) glide(e); });
-  map.addEventListener("pointerup", e => { const r = map.getBoundingClientRect(); tl.at = Math.max(0, Math.min(v.dur, (e.clientX - r.left) / r.width * v.dur)); tl.sel = null; mark(); look(); });
+    const n = Math.max(16, x(tl.b - tl.a)); frame.setAttribute("x", Math.min(W - n, x((tl.a + tl.b) / 2) - n / 2)); frame.setAttribute("width", n); };
+  // Das helle Feld ist der Ausschnitt: anfassen und schieben wie einen Scrollbalken. Ein Klick daneben springt dorthin
+  let slide = null; const mapT = e => { const r = map.getBoundingClientRect(); return (e.clientX - r.left) / r.width * v.dur; }, onFrame = e => { const r = frame.getBoundingClientRect(); return e.clientX >= r.left - 3 && e.clientX <= r.right + 3; };
+  map.addEventListener("pointerdown", e => { if (e.button) return; map.setPointerCapture(e.pointerId); const n = Math.min(tl.b - tl.a, tl.b - tl.a > v.dur / 2 ? 120 : v.dur), on = onFrame(e) && n === tl.b - tl.a;
+    slide = { off: on ? mapT(e) - tl.a : n / 2, n, x: e.clientX, on, moved: false }; if (!on) view(mapT(e) - n / 2, mapT(e) + n / 2); });
+  map.addEventListener("pointermove", e => { if (!slide) { map.style.cursor = onFrame(e) ? "grab" : "pointer"; return; } if (Math.abs(e.clientX - slide.x) > 2) slide.moved = true; if (slide.moved) { map.style.cursor = "grabbing"; view(mapT(e) - slide.off, mapT(e) - slide.off + slide.n); } });
+  map.addEventListener("pointerup", e => { if (!slide) return; const jump = !slide.moved && !slide.on; slide = null; map.style.cursor = ""; if (jump) { tl.at = Math.max(0, Math.min(v.dur, mapT(e))); tl.sel = null; mark(); look(); } });
+  map.addEventListener("pointercancel", () => { slide = null; });
   // Direkt zu einer Zeit springen: Ist gerade der ganze Film zu sehen, wird dabei auf eine Minute vergrößert
   const goto = h("input", { type: "text", size: 9, placeholder: "0:19:33", "aria-label": "Gehe zu Zeit" });
   const jump = attempt(async () => {
@@ -1507,7 +1511,7 @@ function timeline(p, studio) {
       h("div", { className: "tl-bar" }, h("div", { className: "seg", role: "group", "aria-label": "Ausschnitt" }, btn("◀", () => view(tl.a - (tl.b - tl.a) * .7, tl.b - (tl.b - tl.a) * .7), "Früher"), btn("−", () => zoom(2), "Verkleinern"), btn("Ganzer Film", () => view(0, v.dur)),
         btn("+", () => zoom(.5), "Vergrößern"), btn("▶", () => view(tl.a + (tl.b - tl.a) * .7, tl.b + (tl.b - tl.a) * .7), "Später")), range, h("div", { className: "row" }, h("label", { className: "row" }, "Gehe zu", goto), btn("Los", jump, "Zu dieser Zeit springen"), forPro(bend), forPro(proofs), bare, proofSaid)),
       v.frames.ref ? strips.ref : null, h("div", { className: "tl-wrap" }, svg, ticks, here, h("span", { className: "tl-name" }, v.ref_name), h("span", { className: "tl-name low" }, v.adj_name)), v.frames.adj ? strips.adj : null, map, bendHelp, proofHelp,
-      h("ul", { className: "tl-how" }, ...[["Klick", "wählt ein Stück"], [`${v.adj_name} ziehen`, "verschiebt den Ton im gewählten Stück"], ["Kante ziehen", "verlegt den Schnitt, rastet in Sprechpausen ein"], ["Oben ziehen", "wählt einen Bereich"], ["Mausrad", "vergrößert und verkleinert"], ["Strg oder Cmd", "beim Ziehen: auf Tausendstel genau"]].map(([a, b]) => h("li", {}, h("strong", {}, a), " ", b))), keyBox());
+      h("ul", { className: "tl-how" }, ...[["Klick", "wählt ein Stück"], [`${v.adj_name} ziehen`, "verschiebt den Ton im gewählten Stück"], ["Kante ziehen", "verlegt den Schnitt, rastet in Sprechpausen ein"], ["Oben ziehen", "wählt einen Bereich"], ["Mausrad", "vergrößert und verkleinert"], ["Helles Feld unten", "ist der Scrollbalken: schieben oder daneben klicken"], ["Strg oder Cmd", "beim Ziehen: auf Tausendstel genau"]].map(([a, b]) => h("li", {}, h("strong", {}, a), " ", b))), keyBox());
     room.classList.add("tlbox");
     earAt();
     room.busy = () => busy || !!menu;

@@ -173,6 +173,13 @@ def write_srt(cues, path):
             f.write(f"{i}\n{_ts(a)} --> {_ts(b)}\n{t}\n\n")
 
 
+def write_said(cues, film, lang):
+    """Der unübersetzte Text zu übersetzten Untertiteln, mit denselben Zeiten, neben dem Film: zum Nachlesen oder selbst Übersetzen. Player laden ihn nicht als Forced. -> Datei"""
+    p = f"{os.path.splitext(film)[0]}.{lang}.original.srt"
+    write_srt(cues, p)
+    return p
+
+
 def forced_cues(cues, inserts, shift):
     """Untertitel, die (in der Zeitachse der englischen Spur) mit eingefügten Stellen überlappen.
     shift: Zeit der Untertitel minus Zeit der englischen Tonspur."""
