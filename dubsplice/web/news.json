@@ -1,5 +1,47 @@
 [
  {
+  "time": 1798493772,
+  "de": [
+   "Werkzeugleiste im Editor in vier Gruppen: Abspielen, Hören, Bearbeiten, Zoom. Die Tasten stehen direkt an den Knöpfen.",
+   "„Ausgewähltes Stück“ neu gegliedert, mit großen Knöpfen für vorige und nächste Stelle.",
+   "Offene Fragen erklären, was los ist. Bei einem Pegelsprung gleicht ein Knopf die Lautstärke um den gemessenen Wert an.",
+   "Links bei den Spuren zeigt ein Pfeil, welche du gerade hörst. Ein Klick auf den Namen schaltet um.",
+   "Listen, Kapitel, Hinweise und Auftrag öffnen sich im Editor als Tafel neben dem Bild, die Seite scrollt nicht mehr.",
+   "Ziehst du die Abspielstelle an den Rand, läuft die Zeitleiste mit.",
+   "Behoben: Die Leertaste rollte manchmal die Seite oder drückte den zuletzt benutzten Knopf. Jetzt spielt sie immer ab oder hält an.",
+   "Zu einer genauen Zeit springen: auf die Zeitanzeige im Editor klicken oder T drücken und zum Beispiel „0:12:30“ oder „+10“ eintippen.",
+   "Lautstärke und Versatz im Editor: Der Wert steht in der Mitte und lässt sich eintippen, links weniger, rechts mehr.",
+   "Schere, Kleben, Verschieben und Fade zeigen unter dem Zeiger, was ein Klick bewirkt. Die Schere rastet an der Abspielstelle ein, Esc führt zurück zur Auswahl.",
+   "Zoom auf Tasten: − und + in Schritten, 7, 8, 9 und 0 für 10 Sekunden, 1 Minute, 10 Minuten und den ganzen Film."
+  ],
+  "en": [
+   "Editor toolbar in four groups: play, listen, edit, zoom. The keys are shown right on the buttons.",
+   "“Selected piece” reorganised, with large buttons for the previous and next place.",
+   "Open questions explain what is going on. For a level jump, one button evens out the loudness by the measured amount.",
+   "On the left, an arrow shows which track you are hearing. A click on its name switches.",
+   "Lists, chapters, notes and job open as a panel next to the picture, the page no longer scrolls.",
+   "When you drag the playhead to the edge, the timeline moves along.",
+   "Fixed: the space bar sometimes scrolled the page or pressed the last used button. Now it always plays or pauses.",
+   "Jump to an exact time: click the time display in the editor or press T, then type for example “0:12:30” or “+10”.",
+   "Volume and offset in the editor: the value is in the middle and can be typed, less on the left, more on the right.",
+   "Scissors, glue, move and fade show under the pointer what a click will do. The scissors snap to the playhead, Esc returns to the select tool.",
+   "Zoom on keys: − and + in steps, 7, 8, 9 and 0 for 10 seconds, 1 minute, 10 minutes and the whole film."
+  ],
+  "in": [
+   "cut",
+   "cut",
+   "sound",
+   "cut",
+   "cut",
+   "cut",
+   "cut",
+   "cut",
+   "sound",
+   "cut",
+   "cut"
+  ]
+ },
+ {
   "time": 1798490488,
   "de": [
    "Die Kontrolle hat einen neuen Editor nach dem Vorbild von DubSync 2.1: großes Bild, rechts das ausgewählte Stück, darunter alle Spuren im selben Zeitmaß.",

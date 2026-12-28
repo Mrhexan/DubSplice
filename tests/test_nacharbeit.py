@@ -367,6 +367,18 @@ class Kontrolle(Fall):
         self.assertEqual(CAP.step([de(0.0, 9.0)], {}, 0.0, source, turn), dict(done=1.0, rows=[], spans=0))
         self.assertEqual(CAP.from_subs([(1.5, 2.5, "a"), (9.8, 11.0, "b")], 0.5, 0.0, 9.0), [(1.0, 2.0, "a")])
 
+    def test_pegelsprung_angleichen(self):
+        """Aus einem Projekt fehlen die Pegel, der gemessene Sprung ist aber gespeichert. Angleichen erledigt die Frage, ohne sie noch einmal zu stellen"""
+        q = self.queue()
+        q.review["res"].pop("envE", None)
+        q.review["segs"][1]["level_jump"] = 14.0
+        q.edit(dict(what="gain", a=50.0, b=100.0, db=-1.0))
+        loud = lambda v: [s["why"] for s in v["spots"] if "Lautstärke" in s["why"]]
+        v = q.edit(dict(what="gain", a=50.0, b=100.0, db=-1.0))
+        self.assertEqual((v["cuts"][0]["jump"], loud(v)), (12.0, ["Die Lautstärke springt um 12 dB."]))
+        v = q.edit(dict(what="gain", a=50.0, b=100.0, db=-12.0))
+        self.assertEqual((v["cuts"][0]["jump"], loud(v)), (0.0, []))
+
     def test_schere_kleben_fades(self):
         """Teilen ist nur ein Strich, bis jemand ein Teilstück ändert. Fades hängen am Rand und wandern mit dem Schnitt"""
         q = self.queue()

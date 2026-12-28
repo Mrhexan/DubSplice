@@ -733,6 +733,15 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Rechts vom Bild** drei Gruppen: ausgewähltes Stück, Ändern, ganzer Film. Darunter die Bedienhinweise.
 - **Andere Aufträge** und fertige Filme sind im Editor ausgeblendet, ein Knopf ganz unten holt sie zurück.
 
+### 120. Handgriffe zeigen vorher, was sie tun
+28.12.2026
+- **Vorschau:** Jedes Werkzeug zeigt unter dem Zeiger die Stelle und sagt, was ein Klick bewirkt. Danach muss niemand mehr raten und zurücknehmen.
+- **Regler:** Links weniger, rechts mehr, in der Mitte der Wert zum Eintippen, für Lautstärke und Versatz gleich.
+- **Pegelsprung:** Der Knopf ändert das kürzere der beiden Stücke um den gemessenen Wert. Von selbst geschieht nichts, denn oft ist der Film so abgemischt.
+- **Leertaste** spielt immer ab oder hält an. Knöpfe bedient man mit der Eingabetaste.
+- **Kein Zucken:** Meldungen liegen über dem Bild, Knöpfe behalten ihre Breite.
+- **Nur für den Schreibtisch:** Schmale Fenster und Handys werden im Editor nicht eigens berücksichtigt.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

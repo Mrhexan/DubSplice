@@ -45,7 +45,7 @@ def step(segs, memo, at, source, translate, budget=2.0):
         got = [x for x in got if x[2]]
         new = translate([t for *_, t in got]) if got else []
         memo[(a, b)] = [dict(a=round(p, 2), b=round(max(q, p + 0.3), 2), was=t, text=n) for (p, q, t), n in zip(got, new)]
-        if time.monotonic() - t0 > budget:
+        if time.monotonic() - t0 >= budget:                 # gleich zählt mit: Unter Windows geht die Uhr in Schritten von 15 ms
             break
     long = sum(b - a for a, b in all_)
     rows = [r for p in all_ for r in memo.get(p) or []]

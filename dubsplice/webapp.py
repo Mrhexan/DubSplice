@@ -2233,8 +2233,11 @@ class Queue:
             m = R.get("moved_in") or L.get("moved_out")
             if m and m.get("de_speech"):
                 why.append("Der Wechsel liegt mitten in Sprache")
-            if R.get("level_jump") is not None:
-                why.append(f"Die Lautstärke springt um {abs(R['level_jump']):.0f} dB")
+            jump = R.get("level_jump")
+            if jump is not None and cuts[-1]["jump"] is not None:                # nach einer Änderung an der Lautstärke zählt, was jetzt zu hören ist
+                jump = cuts[-1]["jump"] if abs(cuts[-1]["jump"]) >= CK.LEVEL_JUMP_DB else None
+            if jump is not None:
+                why.append(f"Die Lautstärke springt um {abs(jump):.0f} dB")
             if R.get("video_bad") or L.get("video_bad"):
                 why.append("Das Bild passt nicht zur Referenz")
             if why:
@@ -2297,7 +2300,9 @@ class Queue:
         try:
             x = CK._jump_at(res, segs, i)
         except (KeyError, IndexError, TypeError, ValueError):
-            return None
+            x = None
+        if x is None and res.get("envE") is None and segs[i].get("level_jump") is not None and "sil" not in (segs[i - 1]["src"], segs[i]["src"]):
+            x = segs[i]["level_jump"] + segs[i].get("_db", 0.0) - segs[i - 1].get("_db", 0.0)          # aus einem Projekt: Der Sprung ist gespeichert, die Pegel dazu nicht. Was von Hand geändert ist, kommt dazu
         return None if x is None or x != x else round(float(x), 1)
 
     def _cur_review(self):
