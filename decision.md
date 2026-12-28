@@ -724,6 +724,15 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Teilen** ist zuerst nur ein Strich auf der Zeitleiste. Eine Überblendung einer Spur mit sich selbst wäre zu hören. Erst wer ein Teilstück ändert, macht daraus einen Schnitt.
 - **Fades** gehören zum Rand und wandern mit dem Schnitt. Sie laufen durch dieselbe Verstärkung wie die Lautstärkekurve, damit Vorschau und fertiger Film gleich klingen.
 
+### 119. Der Platz im Editor gehört Bild und Spuren
+28.12.2026
+- **Lage:** Auf großen Schirmen war das Bild oben und unten abgeschnitten, daneben und darüber blieb viel leer, und für die Spuren musste man rollen.
+- **Entscheidung:** Alles gehört auf einen Schirm. Bild und Regler bekommen die Höhe, die neben Werkzeugen und Spuren übrig bleibt, bei niedrigen Fenstern werden die Spuren flacher. Der Rahmen nimmt die Form des Bildes an.
+- **Kopf:** Stand, Name, Warnung, Umschalter und „Übernehmen und Film erstellen“ stehen neben dem Bild. Die Menüleiste lässt sich am Griff ausblenden.
+- **Aufteilung:** Ein Zieher zwischen Bild und Spuren, denn beim Suchen zählt das Bild, beim Schneiden zählen die Spuren.
+- **Rechts vom Bild** drei Gruppen: ausgewähltes Stück, Ändern, ganzer Film. Darunter die Bedienhinweise.
+- **Andere Aufträge** und fertige Filme sind im Editor ausgeblendet, ein Knopf ganz unten holt sie zurück.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

@@ -12,7 +12,13 @@
    "Werkzeuge im Editor: Schere zum Teilen, Kleben zum Verbinden, Verschieben und Fade. Tasten V, C, G, Y und F, auf Wunsch wie in Nuendo und Cubase auf 1 bis 5.",
    "Fades ziehst du an den oberen Ecken eines Stücks oder gibst sie rechts in Sekunden ein. Im fertigen Film klingen sie genau wie im Editor.",
    "Die Abspielstelle lässt sich oben an der Zeitskala und an den Bildern ziehen.",
-   "Behoben: „Ab hier abspielen“ ließ die selbst gezeichnete Lautstärkekurve weg."
+   "Behoben: „Ab hier abspielen“ ließ die selbst gezeichnete Lautstärkekurve weg.",
+   "Der Editor zeigt jetzt das ganze Bild. Bisher fehlte oben und unten oft ein Streifen.",
+   "Im Editor sind Bild, Regler und alle Spuren ohne Scrollen zu sehen, die Größe passt sich dem Fenster an. Andere Aufträge und fertige Filme sind dort ausgeblendet.",
+   "Behoben: Bei mehreren Sprachen nannte die Zeile neben „Film erstellen“ nur die ersten zwei, und der Fortschritt oben lag manchmal über „Hilfe“.",
+   "Im Editor lässt sich die Menüleiste am kleinen Griff ausblenden, mit einem Klick oder durch Ziehen. DubSplice merkt es sich.",
+   "Zwischen Bild und Spuren ist ein Zieher: hinunter macht das Bild größer, hinauf die Spuren höher. Ein Doppelklick stellt zurück.",
+   "Handgriffe und Tastenkürzel stehen beim „?“ links neben der Zeitskala, dort legst du auch eigene Tasten fest."
   ],
   "en": [
    "The review has a new editor modelled on DubSync 2.1: large picture, the selected piece on the right, and all tracks below on one time scale.",
@@ -25,7 +31,13 @@
    "Tools in the editor: scissors to split, glue to join, move and fade. Keys V, C, G, Y and F, or 1 to 5 as in Nuendo and Cubase.",
    "Drag fades at the upper corners of a piece or enter them in seconds on the right. They sound the same in the finished film as in the editor.",
    "You can drag the playhead at the time scale on top and at the pictures.",
-   "Fixed: “Play from here” left out the volume curve you had drawn."
+   "Fixed: “Play from here” left out the volume curve you had drawn.",
+   "The editor now shows the whole picture. Until now, a strip at the top and bottom was often missing.",
+   "In the editor, picture, controls and all tracks are visible without scrolling, sized to fit the window. Other jobs and finished films are hidden there.",
+   "Fixed: with several languages, the line next to “Create film” named only the first two, and the progress at the top sometimes covered “Help”.",
+   "In the editor you can hide the menu bar at the small handle, by clicking or dragging. DubSplice remembers it.",
+   "Between picture and tracks there is a handle: down enlarges the picture, up makes the tracks taller. A double-click resets it.",
+   "Controls and keyboard shortcuts are at the “?” to the left of the time scale, where you can also set your own keys."
   ],
   "in": [
    "cut",
@@ -38,7 +50,13 @@
    "cut",
    "sound",
    "cut",
-   "sound"
+   "sound",
+   "cut",
+   "cut",
+   "look",
+   "look",
+   "cut",
+   "cut"
   ]
  },
  {
