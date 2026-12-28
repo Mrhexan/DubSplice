@@ -882,14 +882,16 @@ def no_double(job, res, segs, SR, log):
     """Doppelte Sätze an Rücksprüngen vermeiden (control.no_repeat). Das kommt ganz am Schluss: Nachmessen und Verlegen lassen manche Sprünge erst entstehen"""
     if not res.get("voices") or (res.get("lost") or {}).get("traced") or res.get("takes"):
         return segs
-    again = CT.no_repeat(segs, *res["voices"])
+    from . import stems as SM
+    again = CT.no_repeat(segs, *res["voices"], hush=SM.have())
     if not again:
         return segs
     for i, s in enumerate(segs):
         if s.get("norepeat") and "gain" not in s:
             s["gain"] = (seg_gain(res, segs, i) if job.loudness else 0.0) + job.extra_gain_db
+    quiet = sum(bool(s.get("norepeat") and s.get("calm")) for s in segs)
     log(f"Doppelte Sätze vermieden: {len(again)} Stelle(n), an denen der Ton zurückspringt, laufen für {sum(b - a for a, b in again):.1f} s mit {RN(job)} – "
-        + ", ".join(ff.fmt_time(a, ms=False) for a, _ in again[:8]) + ". Dort spricht im Original niemand.")
+        + ", ".join(ff.fmt_time(a, ms=False) for a, _ in again[:8]) + (f". An {quiet} davon spricht auch das Original, dort läuft es ohne Stimme." if quiet else ". Dort spricht im Original niemand."))
     from .project import _to_samples
     return _to_samples(segs, SR)
 

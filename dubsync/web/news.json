@@ -1,5 +1,41 @@
 [
  {
+  "time": 1798448666,
+  "de": [
+   "Kontrolle: deutlich weniger Fragen. Gleiche Meldungen an derselben Stelle stehen zusammen, und harmlose zählen nicht mehr als offen. An einem schwierigen Film blieben 22 von 43.",
+   "Doppelte Sätze verschwinden jetzt auch, wenn an der Stelle das Original spricht: Dort läuft es für höchstens 3 Sekunden ohne Stimme. Dafür muss das Modell für „ohne Stimme“ geladen sein.",
+   "Weniger Schnitte: Versätze bis 6 Millisekunden bekommen keinen eigenen Schnitt mehr. Der Ton liegt dadurch nirgends mehr als 3 Millisekunden daneben.",
+   "Freier Editor: Lautstärkekurve zum Zeichnen, auch über mehrere Stücke hinweg.",
+   "Zum Üben: ein gezeichneter Film von zwei Minuten mit drei eingebauten Fehlern.",
+   "„Drei Kostproben“ vor dem Start: Anfang, Mitte und Schluss, bevor der ganze Film gerechnet wird.",
+   "Fertige Filme: Liste, wo die Synchronfassung fehlt, und ein Vergleich zweier Ergebnisse, der nur die Unterschiede abspielt.",
+   "Ein schon gerechneter Film öffnet sich in der Kontrolle viel schneller.",
+   "Behoben: In der Sammlung ragten lange Pfade ins Plakat daneben."
+  ],
+  "en": [
+   "Review: far fewer questions. Identical messages at the same place are shown together, and harmless ones no longer count as open. For one difficult film, 22 of 43 remained.",
+   "Repeated sentences now also disappear when the original speaks at that place: it then runs without its voice for at most 3 seconds. This needs the model for “without voice” to be downloaded.",
+   "Fewer cuts: offsets of up to 6 milliseconds no longer get a cut of their own. As a result, the sound is nowhere more than 3 milliseconds off.",
+   "Free editor: a volume curve to draw, even across several pieces.",
+   "For practice: a drawn two-minute film with three built-in mistakes.",
+   "“Three samples” before the start: beginning, middle and end, before the whole film is calculated.",
+   "Finished films: a list of where the dub is missing, and a comparison of two results that plays only the differences.",
+   "A film that has already been calculated opens much faster in the review.",
+   "Fixed: in the collection, long paths ran into the neighbouring poster."
+  ],
+  "in": [
+   "cut",
+   "cut",
+   "cut",
+   "sound",
+   "program",
+   "program",
+   "collection",
+   "program",
+   "look"
+  ]
+ },
+ {
   "time": 1798414408,
   "de": [
    "Freier Editor: ein Stück in Schleife hören (L), Schnittkanten rasten in Sprechpausen ein, und Zurückgenommenes lässt sich wiederholen.",

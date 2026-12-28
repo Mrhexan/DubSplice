@@ -65,6 +65,31 @@ def put(path, what, **arrays):
         ff.dbg(f"[Messungen] nicht gespeichert: {e}")
 
 
+def by_key(key, what):
+    """Messung zu einer selbst gebildeten Kennung"""
+    try:
+        p = os.path.join(folder(), f"{VERSION}{key}.{what}.npz")
+        with np.load(p, allow_pickle=False) as z:
+            d = {k: z[k] for k in z.files}
+        os.utime(p)
+        return d
+    except Exception:       # noqa: BLE001 – fehlt oder beschädigt: neu messen
+        return None
+
+
+def keep_key(key, what, **arrays):
+    try:
+        os.makedirs(folder(), exist_ok=True)
+        p = os.path.join(folder(), f"{VERSION}{key}.{what}.npz")
+        tmp = f"{p}.{os.getpid()}.neu"
+        with open(tmp, "wb") as f:
+            np.savez_compressed(f, **arrays)
+        os.replace(tmp, p)
+        tidy()
+    except OSError as e:
+        ff.dbg(f"[Messungen] nicht gespeichert: {e}")
+
+
 def _all():
     out = []
     try:

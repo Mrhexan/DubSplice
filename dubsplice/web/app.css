@@ -583,7 +583,7 @@ dialog.send { width: min(48rem, calc(100vw - 2rem)); } dialog.send > .row:first-
 .set .field { display: grid; gap: .3rem; font-size: .875rem; color: var(--soft); } .set .field input, .set .field select { font-size: 1rem; color: var(--ink); } .set .row { gap: .5rem .6rem; } .set .row .quiet { margin-left: .4rem; }
 .set input::placeholder { color: var(--soft); opacity: .8; }
 /* Plakatwand: Die Note sitzt als Schild oben rechts auf dem Plakat, der Titel hat darunter die ganze Breite */
-#past.wall > .shut { position: relative; } #past.wall > .shut .film, #past.wall > .shut:has(> .poster[hidden]) .film { grid-template-columns: minmax(0, 1fr); }
+#past.wall > .shut { position: relative; min-width: 0; } #past.wall > .shut .film-text { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; } #past.wall > .shut .film, #past.wall > .shut:has(> .poster[hidden]) .film { grid-template-columns: minmax(0, 1fr); }
 #past.wall > .shut .score { position: absolute; top: .5rem; right: .5rem; margin: 0; padding: .3rem .5rem .25rem; border-radius: 4px; background: rgb(16 17 18 / .86); color: #fff; } #past.wall > .shut .score strong { font-size: 1.125rem; line-height: 1; }
 .found { display: inline-block; } .found::first-letter { text-transform: uppercase; } .dr-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: .4rem 1.5rem; margin-bottom: 1rem; border-top: 1px solid var(--line); padding-top: 1.5rem; } .dr-total { margin: 0; } .dr-total .found { font-weight: 600; font-size: 1.25rem; margin-right: .5rem; }
 /* Rubriken eines fertigen Films: ein Rahmen je Gruppe, darin Zeilen mit Zeichen, Text und Knopf rechts. Die Empfehlung hebt sich ab */
@@ -680,3 +680,5 @@ section.own { margin-top: 0; } .panel > .ways { margin-bottom: 0; }
 #tl-favs[hidden], .again[hidden] { display: none; } .again { margin: 0; }
 .tl .tl-edge.snapped { stroke: var(--sig); stroke-opacity: 1; stroke-width: 2.5; }
 .asbefore { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; align-items: center; justify-content: space-between; border-left: 4px solid var(--sig); padding: .2rem 0 .2rem .9rem; } .asbefore .row { margin: 0; } .notebox textarea { width: 100%; max-width: 40rem; font: inherit; padding: .4rem .6rem; } .notebox [hidden] { display: none; }
+.placelist { list-style: none; margin: .6rem 0; padding: 0; } .placelist li { display: grid; grid-template-columns: 5rem minmax(0, 1fr) auto; gap: .2rem 1rem; align-items: baseline; padding: .4rem 0; border-top: 1px solid var(--line); } .placelist video { grid-column: 1 / -1; max-width: 34rem; } .placelist .row { margin: 0; }
+.tl .tl-curve { fill: none; stroke: var(--c-level); stroke-width: 2.5; vector-effect: non-scaling-stroke; pointer-events: none; } .tl-dot { fill: var(--c-level); stroke: #000; stroke-width: 1; vector-effect: non-scaling-stroke; cursor: move; } .tl-bar button[aria-pressed=true]:not(.seg button) { background: var(--ink); color: var(--sheet); }

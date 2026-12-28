@@ -71,6 +71,14 @@ def _bw_find(res, which, d, a0, a1):
         c = min(a1, w["t0"] + len(w["audio"]) / SP.SR16) - max(a0, w["t0"])
         if c > cov:
             best, cov = w, c
+    snd = res.get("mono8")
+    if best is None and snd:                                # grober Ton aus der Kontrolle, auf 16 kHz gebracht
+        x = snd[1 if which == "de" else 0]
+        off = d if which == "de" else 0.0
+        t0 = max(0.0, a0, -off)
+        y = x[int(round((t0 + off) * 8000)):max(0, int(round((a1 + off) * 8000)))]
+        if len(y):
+            best = dict(which=which, d=d, t0=t0, audio=np.repeat(y, 2))
     return best
 
 

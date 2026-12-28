@@ -292,6 +292,15 @@ def _no_small(job, res, segs, SR, log):
     return _to_samples(ED.tidy(segs), SR)
 
 
+def _smooth(segs, SR, log):
+    """Winzige Versatzstufen weglassen (edits.fewer_cuts)"""
+    from .edits import TINY, fewer_cuts
+    segs, n = fewer_cuts(segs)
+    if n:
+        log(f"Winzige Stufen: {n} Schnitt(e) weggelassen, an denen sich die Lage um höchstens {TINY * 1000:.0f} ms geändert hätte.")
+    return _to_samples(segs, SR)
+
+
 def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     from . import versions as VS                # erst hier: versions.py ruft für jede weitere Fassung wieder diesen Auftrag auf
     from_project = bool(job.project_file)
@@ -530,6 +539,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                 segs = _to_samples(segs, SR)
             except (ValueError, IndexError, FloatingPointError) as e:       # eine Zugabe: Dann gilt die bisherige Schnittliste
                 ff.dbg(f"[Nachmessung] nicht möglich: {e}")
+        res["smooth"] = not (lossy or taken or straight or drifting)            # sonst ist jede Stufe gewollt
+        segs = _smooth(segs, SR, log) if res["smooth"] else segs
         segs = no_double(job, res, segs, SR, log)
         if job.carry:
             segs, n_ = RF.carry(job.carry, segs, res["G_dur"])
@@ -619,13 +630,18 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     # --- Prüfen vor dem Schreiben ------------------------------------------
     if want_review:
         T.begin("review", "Übergänge werden für die Kontrolle vorbereitet")
-        _fetch_boundary_audio(job, ea, da, res, segs, SR, layout, C, T)
+        if getattr(control, "sound", None):                 # Hörproben kommen in voller Güte aus den Dateien, als Notnagel genügt der grobe Ton
+            res["mono8"] = control.sound
+        else:
+            _fetch_boundary_audio(job, ea, da, res, segs, SR, layout, C, T)
         T.update(1.0, "Warte auf Bestätigung in der Kontrolle")
         state = dict(dyn=dyn)
 
         def rebuild():
             sg, dy = build_segments(job, res, SR, lambda m: None)
-            sg = no_double(job, res, _no_small(job, res, sg, SR, lambda m: None), SR, lambda m: None)
+            sg = _no_small(job, res, sg, SR, lambda m: None)
+            sg = _smooth(sg, SR, lambda m: None) if res.get("smooth") else sg
+            sg = no_double(job, res, sg, SR, lambda m: None)
             state["dyn"] = dy
             return _to_samples(shifted(sg, job.shift_ms), SR)
         col, why = CK.traffic_light(res, segs, res.get("checks", []), _control_words(res))
@@ -859,6 +875,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         if tones and ti == 0:
             res["tone"] = "; ".join(("Stücke aus der zweiten Fassung: " if k == "alt1" else f"Stücke aus der {int(k[3:]) + 1}. Fassung: " if k.startswith("alt") else f"Fassung {AN(job)} aufgehellt: " if k == "de" else f"Stücke aus {RN(job)}: ") + t.text() for k, t in tones.items())
             log("Eingesetzte Stücke im Klang angeglichen. " + res["tone"] + ".")
+        if res.get("own_curve"):
+            curve = DY.Drawn(res["own_curve"], SR, job.shift_ms / 1000, curve)
         nx, pf = _assemble(job, ea, dx, res, sg_x, SR, layx, Cx, wcmd, prev_dir if ti == 0 else None,
                            prog_build, dl, up, alt, tones, curve, _air(job, ea, dx, res, sg_x, SR, layx, log) if ti == 0 else None)
         if ti == 0:

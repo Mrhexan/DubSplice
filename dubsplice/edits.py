@@ -89,6 +89,41 @@ def tidy(segs):
     return out
 
 
+TINY = 0.006            # s: Stücke, deren Lage sich höchstens so viel unterscheidet, laufen in einem durch
+
+
+def fewer_cuts(segs, most=TINY):
+    """Winzige Versatzstufen weglassen: Benachbarte Stücke bekommen eine gemeinsame Lage, von der keines mehr als die Hälfte von most abweicht. Das hört
+    niemand, jeder Schnitt weniger ist aber eine Überblendung weniger. Echte Schnitte, Handarbeit und Fehlerstellen bleiben. -> (Schnittliste, Anzahl)"""
+    keep = ("alt", "room", "anchor", "edited_src", "manual", "glitch", "err", "check", "keep_short", "norepeat")
+    out, run, n = [], [], 0
+
+    def close():
+        nonlocal n
+        if run:
+            d = [s["d"] for s in run]
+            out.append(dict(run[0], b=run[-1]["b"], d=(max(d) + min(d)) / 2) if len(run) > 1 else run[0])
+            if len(run) > 1:
+                out[-1].pop("moved_out", None)
+                if "moved_out" in run[-1]:
+                    out[-1]["moved_out"] = run[-1]["moved_out"]
+                n += len(run) - 1
+            run.clear()
+    for s in segs:
+        p = run[-1] if run else None
+        if p and s["src"] == "de" and abs(p["b"] - s["a"]) < 1e-3 and abs(p.get("gain", 0.0) - s.get("gain", 0.0)) < 0.01 and not any(s.get(k) or p.get(k) for k in keep) \
+                and max(x["d"] for x in (*run, s)) - min(x["d"] for x in (*run, s)) <= most:
+            run.append(s)
+            continue
+        close()
+        if s["src"] == "de":
+            run.append(s)
+        else:
+            out.append(s)
+    close()
+    return out, n
+
+
 def _cut_at(segs, t):
     """Schnittliste, in der bei t eine Grenze liegt. Winzige Reste entstehen dabei nicht."""
     out = []

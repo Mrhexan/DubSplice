@@ -101,6 +101,32 @@ def change(rms, gain):
     return float(loud(q) - loud(p))
 
 
+def clean_points(points):
+    """Punkte einer eigenen Lautstärkekurve prüfen: [[Sekunden, dB]], nach der Zeit"""
+    out = {}
+    for p in points if isinstance(points, list) else []:
+        if isinstance(p, (list, tuple)) and len(p) == 2 and all(isinstance(x, (int, float)) and x == x for x in p) and p[0] >= 0:
+            out[round(float(p[0]), 2)] = round(min(12.0, max(-60.0, float(p[1]))), 1)
+    return [[t, db] for t, db in sorted(out.items())][:2000]
+
+
+def own_gain(points, t):
+    """Faktoren zu den Zeiten t. Vor dem ersten und nach dem letzten Punkt bleibt alles, wie es ist. Bei -60 dB ist Ruhe"""
+    db = np.interp(t, [p[0] for p in points], [p[1] for p in points], 0.0, 0.0)
+    return np.where(db <= -59.9, 0.0, 10 ** (db / 20)).astype(np.float32)
+
+
+class Drawn:
+    """Eigene Lautstärkekurve, auf Wunsch zusammen mit der berechneten (Curve)"""
+
+    def __init__(self, points, sr, shift=0.0, other=None):
+        self.p, self.sr, self.shift, self.other = points, sr, shift, other
+
+    def at(self, pos, n):
+        g = own_gain(self.p, np.arange(pos, pos + n) / self.sr - self.shift)
+        return g if self.other is None else g * self.other.at(pos, n)
+
+
 class Curve:
     """Verstärkung für beliebige Stücke der neuen Spur."""
 

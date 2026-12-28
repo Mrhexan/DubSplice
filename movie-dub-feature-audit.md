@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (393) | 382 | 10 | 1 | – |
+| Teil M, als Nächstes (402) | 390 | 11 | 1 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 11 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 12 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -661,7 +661,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Paket fürs Tonstudio: Bild, Spuren und jedes Stück einzeln als Projekt für Schnittprogramme | Implementiert | studio.py, --studio | Resolve, Premiere Pro, Reaper, dazu WAV-Dateien und Marker für alles andere. Auf den Abtastwert genau | hoch |
 | Stellen als Abschnitte für LosslessCut | Implementiert | markers.py, --markers llc | Offene Stellen, Szenen im Originalton und Lesezeichen. Liegt die Datei neben dem Film, lädt LosslessCut sie von selbst | mittel |
 | Lautstärke-Kurve in der Zeitleiste: eingesetzte Originalstellen einzeln lauter oder leiser ziehen | Implementiert | web/app.js timeline drawLevels | Waagrechte Linie über jeder eingesetzten Stelle, mit der Maus zu ziehen. Mit der Tastatur geht es über Bereich und Knöpfe | – |
-| Studiopaket auch für die Programme der Dubber: Shotcut, Nuendo, Premiere CS5 und CS6, Magix Video deluxe, TMPGEnc | Teilweise | studio.py shotcut, dawproject; Test: tests/test_studio.py | Shotcut: mit dessen Rechenmaschine wiedergegeben, auf den Abtastwert genau. Nuendo und Cubase ab 14 über DAWproject, nach der Formatbeschreibung geschrieben, in Nuendo selbst nicht geöffnet. Premiere CS5 und CS6: Projekt.xml in Fassung 4 des Formats, dort nicht geöffnet. Magix Video deluxe und TMPGEnc haben keinen belegten Import für Schnittlisten, dort die gleich langen Dateien untereinander legen | hoch |
+| Studiopaket auch für die Programme der Dubber: Shotcut, Nuendo, Premiere CS5 und CS6, Magix Video deluxe, TMPGEnc | Teilweise | studio.py shotcut, dawproject; Test: tests/test_studio.py | Shotcut: mit dessen Rechenmaschine wiedergegeben, auf den Abtastwert genau. Nuendo und Cubase ab 14 über DAWproject, nach der Formatbeschreibung geschrieben. In Nuendo hat ein Nutzer den Export am 28.12.2026 bestätigt, Cubase ist noch offen. Premiere CS5 und CS6: Projekt.xml in Fassung 4 des Formats, dort nicht geöffnet. Magix Video deluxe und TMPGEnc haben keinen belegten Import für Schnittlisten, dort die gleich langen Dateien untereinander legen | hoch |
 | Dub Doctor nennt Stellen statt Urteile, und „Kein Fehler“ zählt nicht mehr mit | Implementiert | doctor.py felt, _placed, label, without; Test: tests/test_doctor.py | Rückmeldung eines Dubbers. Gewertet wird, was man merkt (ITU-R BT.1359), an fertigen Filmen verglichen | – |
 | Eigene Toleranz: ab wie vielen Millisekunden zählt ein Versatz? | Implementiert | doctor.py tolerance, --tolerance; Test: tests/test_doctor.py | Zu früh und zu spät getrennt, unter „Einstellungen“, „Qualität“ | – |
 | Aufnahmen vom Receiver mit der Endung .rec als Quelle | Implementiert | ff.py AIR, locked; Test: tests/test_lesen.py | Mit einer echten Aufnahme eines Topfield-Receivers geprüft. Videotext passt nicht in MKV und bleibt weg, DVB-Untertitel kommen mit. Verschlüsselt gespeicherte werden als solche benannt | – |
@@ -793,6 +793,15 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Kontrolle: letzte Entscheidung an allen gleichartigen Stellen wiederholen | Implementiert | web/app.js asBefore, repeatAt | Im Browser an fünf doppelten Sätzen geprüft | – |
 | Notizen an Stellen, sie gehen mit „Projekt zum Einschicken“ mit | Implementiert | web/app.js placeNote, webapp.py _notes, sharing.py clean; Test: test_nacharbeit | Dateinamen darin werden unkenntlich gemacht | – |
 | Zwischendateien verschwinden auch nach einem Abbruch unter Windows | Implementiert | ff.py workdir; Test: test_tonwerkzeuge | Gilt jetzt für alle Werkzeuge und das Paket fürs Tonstudio | – |
+| Doppelte Sätze auch lösen, wenn das Original an der Stelle spricht | Implementiert | control.py no_repeat hush; cutlist.py no_double; Test: tests/test_nacharbeit.py | Höchstens 3 s, das Original läuft ohne Stimme. An fünf Filmen verglichen: 7 Stellen mehr gelöst, keine fehlenden oder versetzten Sätze dazu | – |
+| Winzige Schnitte weglassen, die niemand hört | Implementiert | edits.py fewer_cuts; Test: tests/test_nacharbeit.py | Bis 6 ms, größter Fehler 3 ms. An fünf Filmen verglichen: 72 Schnitte weniger | – |
+| Gleiche Meldungen an einer Stelle zusammenfassen | Implementiert | control.py fewer; webapp.py; Test: tests/test_nacharbeit.py | An einem schwierigen Film 22 statt 43 Fragen | – |
+| Liste, wo die Synchronfassung fehlt, mit Dialog ja oder nein | Implementiert | resultlist.py missing, --missing; Test: tests/test_ergebnisse.py | Beim fertigen Film unter „Berichte“ | – |
+| Zwei Ergebnisse desselben Films vergleichen und nur die Unterschiede hören | Implementiert | resultlist.py, --compare-results; Test: tests/test_ergebnisse.py | – | – |
+| Übungsfilm für den ersten Versuch | Implementiert | practice.py; Test: tests/test_nacharbeit.py | Gezeichnet, zwei Minuten, drei Fehler | – |
+| Drei Kostproben vor dem Start | Implementiert | web/app.js clip-three | Bei 20, 50 und 80 Prozent des Films | – |
+| Lautstärkekurve im freien Editor | Implementiert | dynamics.py clean_points, own_gain; clearsound.py mix; Test: tests/test_nacharbeit.py | Am geschriebenen Film nachgemessen | – |
+| Nur Untertitel an einen Film anpassen, ohne Ton zu schreiben | Teilweise | subcheck.py fit_files; subsync.py align_cut | Wunsch eines Nutzers vom 28.12.2026. Geht für Textdateien am Sprechrhythmus. Es fehlt der Weg über den Vergleich beider Filme, auch für Bild-Untertitel | – |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

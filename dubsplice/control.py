@@ -29,8 +29,32 @@ SOFT, SHIFT = 0.06, 1.5     # ab diesem Sprung (s) hört man ein zerteiltes Wort
 SEARCH_Z = 9.0              # Güte, ab der ein Tonstück als wiedergefunden gilt
 
 
+_known = {}             # Kennung des Tons -> Sprachwerte, die letzten acht
+
+
 def voice(x8):
-    """Wahrscheinlichkeit für Sprache, 31,25 Werte je Sekunde, aus Ton mit 8 kHz. None ohne Spracherkennung."""
+    """Wahrscheinlichkeit für Sprache, 31,25 Werte je Sekunde, aus Ton mit 8 kHz. None ohne Spracherkennung. Dieselbe Spur wird nur einmal gehört, auch über
+    Programmstarts hinweg: Erkannt wird sie an ihrem Inhalt"""
+    if len(x8) < 8000 * 60:
+        return _voice(x8)
+    import hashlib
+
+    from . import cache as CA
+    key = hashlib.blake2b(np.ascontiguousarray(x8, np.float32).view(np.uint8), digest_size=16).hexdigest()
+    if key not in _known:
+        old = CA.by_key(key, "stimme")
+        v = old["v"].astype(np.float32) if old is not None and "v" in old else _voice(x8)
+        if v is None:
+            return None
+        if old is None and len(x8) > 8000 * 600:
+            CA.keep_key(key, "stimme", v=v.astype(np.float16))
+        while len(_known) >= 8:
+            _known.pop(next(iter(_known)))
+        _known[key] = v
+    return _known[key].copy()
+
+
+def _voice(x8):
     try:
         from faster_whisper.vad import get_vad_model
     except ImportError:
@@ -266,6 +290,40 @@ def pause_near(p, t, reach):
     return t
 
 
+def said_twice(segs, pG, a, b):
+    """Sekunden Sprache, die zwischen a und b läuft und in der Schnittliste noch ein zweites Mal vorkommt, egal wo"""
+    de, most = [s for s in segs if s["src"] == "de" and not (s.get("alt") or s.get("room"))], 0.0
+    for y in de:
+        if y["b"] <= a or y["a"] >= b:
+            continue
+        for x in de:
+            lo, hi = max(x["a"] + x["d"], max(a, y["a"]) + y["d"]), min(x["b"] + x["d"], min(b, y["b"]) + y["d"])
+            if x is not y and hi - lo > 0.3:
+                most = max(most, float((pG[max(0, int(lo * HZ)):max(0, int(hi * HZ))] > 0.5).sum()) / HZ)
+    return most
+
+
+def fewer(spots, checks, near=20.0):
+    """Gleiche Meldungen dicht hintereinander werden eine. Was in einem Prüfpunkt liegt, der dasselbe fragt, fällt weg. cut: Meldung zu einem
+    Schnitt, pic: Das Bild passt dort nicht. -> Stellen"""
+    import re
+    out = []
+    for s in sorted(spots, key=lambda s: s["t"]):
+        if s.get("pic") and any(c["kind"] == "uncertain" and c["a"] - 1 <= s["t"] <= c["b"] + 1 for c in checks):
+            continue
+        name = re.sub(r"\d+([.,]\d+)?", "#", s["why"])
+        p = next((p for p in reversed(out) if p.get("_name") == name and s["t"] - p.get("b", p["t"]) <= near), None) if s.get("cut") else None
+        if p:
+            worst = max(p, s, key=lambda x: x.get("w", 0) if name == p["_name"] else 0)
+            num = [int(n) for x in (p["why"], s["why"]) for n in re.findall(r"um (\d+) dB", x)]
+            p.update(b=s["t"], n=p.get("n", 1) + 1, w=worst.get("w", 0), minor=bool(p.get("minor") and s.get("minor")))
+            if num:
+                p["why"] = re.sub(r"um \d+ dB", f"um {max(num)} dB", p["why"])
+            continue
+        out.append(dict(s, _name=name))
+    return [{k: v for k, v in s.items() if k not in ("_name", "cut", "pic")} for s in out]
+
+
 def calm_spots(L, R, pE, pG, lo, hi, least=0.1):
     """Zeiten zwischen lo und hi, zu denen ein Schnitt zwischen L und R kein Wort trifft: [[von, bis]]. Gemeint ist, was man hört: jedes Stück aus seiner Quelle"""
     t = np.arange(max(0.0, lo), hi, 1 / HZ)
@@ -329,12 +387,14 @@ def whole_words(segs, pG, most=JUMP):
     return n
 
 
+HUSH = 3.0              # s: so lange darf das Original ohne Stimme laufen, wo beide sprechen. Länger sähe man Lippen ohne Ton
 BACK = 6.0              # s: bis zu diesem Rücksprung läuft das Original weiter, statt dass sich der Ton wiederholt
 
 
-def no_repeat(segs, pE, pG, least=0.4):
+def no_repeat(segs, pE, pG, least=0.4, hush=False):
     """Springt der Ton an einem Schnitt zurück, hört man das Stück davor noch einmal. Wird darin gesprochen und schweigt das Original dort, läuft für genau
-    diese Dauer das Original: Kein Satz kommt doppelt, und es fehlt auch keiner. Rückgabe: [(von, bis)]"""
+    diese Dauer das Original: Kein Satz kommt doppelt, und es fehlt auch keiner. hush: Spricht dort auch das Original, läuft es kurz ohne Stimme.
+    Rückgabe: [(von, bis)]"""
     out, P, Q = [], *(np.concatenate([[0.0], np.cumsum(np.asarray(p) > .5)]) for p in (pG, pE))
     for i in range(len(segs) - 1, 0, -1):
         L, R = segs[i - 1], segs[i]
@@ -342,11 +402,11 @@ def no_repeat(segs, pE, pG, least=0.4):
         if not 0.5 <= q <= BACK or not _hard(L, R) or any(s.get("check") or s.get("anchor") or s.get("edited_src") for s in (L, R)) or _spoken_between(P, t + R["d"], t + L["d"]) < least:
             continue
         spans = [(_spoken_between(Q, a, b), k, a, b) for k, (a, b) in enumerate(((t, t + q), (t - q, t))) if (b < R["b"] - 0.5 if not k else a > L["a"] + 0.5)]
-        if not spans or min(spans)[0] >= 0.15:                  # auch das Original spricht: Das entscheidet ein Mensch
+        if not spans or min(spans)[0] >= 0.15 and not (hush and q <= HUSH):                  # auch das Original spricht: Das entscheidet ein Mensch
             continue
-        _said, k, a, b = min(spans)
+        both, k, a, b = min(spans)
         L["b"], R["a"] = a, b
-        segs.insert(i, dict(src="en", a=a, b=b, key=None, xf=0.03, keep_short=True, norepeat=True))
+        segs.insert(i, dict(src="en", a=a, b=b, key=None, xf=0.03, keep_short=True, norepeat=True, **(dict(calm=True) if both >= 0.15 else {})))
         out.insert(0, (a, b))
     return out
 

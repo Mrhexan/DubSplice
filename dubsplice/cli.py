@@ -91,6 +91,8 @@ def main(argv=None):
         return other_cut(argv[0], argv[1:])
     if argv and argv[0] in ("--share-times", "--share-project", "--use-times", "--take-over", "--report-spot"):
         return times(argv[0], argv[1:])
+    if argv and argv[0] in ("--missing", "--compare-results"):
+        return result_list(argv[0], argv[1:])
     if argv and argv[0] == "--recut":
         return recut(argv[1:])
     if argv and argv[0] == "--long-cut":
@@ -1494,6 +1496,24 @@ def proof_set(argv):
             got.append(PS.check(x))
     print("\n".join(PS.tell(x) for x in got) or "Im Prüfsatz ist noch kein Film.")
     return 1 if any(PS.bad(x) for x in got) else 0
+
+
+def result_list(what, argv):
+    """dubsplice --missing FILM_ODER_PROJEKT (wo die Synchronfassung fehlt, mit Zeit, Länge und Dialog) |
+    --compare-results ALT NEU (zwei Ergebnisse desselben Films: nur die Unterschiede)"""
+    from . import resultlist as RL
+    try:
+        if what == "--missing" and len(argv) == 1:
+            print(RL.missing_text(RL.missing(RL.project_of(argv[0]))), end="")
+            return 0
+        if what == "--compare-results" and len(argv) == 2:
+            print(RL.compare_text(RL.compare(*map(RL.project_of, argv))), end="")
+            return 0
+    except RL.ResultError as e:
+        print(str(e))
+        return 1
+    print(result_list.__doc__)
+    return 2
 
 
 def times(what, argv):

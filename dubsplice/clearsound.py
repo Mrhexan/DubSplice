@@ -17,7 +17,7 @@ class Clear:
     def __init__(self, job, ratio, sound):
         self.files = dict(en=(job.en_path, job.en_track, 1.0), de=(job.de_path, job.de_track, float(ratio)))
         self.low = dict(en=sound[0], de=sound[1])
-        self.blocks, self.off, self.quiet = {}, {}, {}
+        self.blocks, self.off, self.quiet, self.drawn = {}, {}, {}, []
 
     def _rough(self, which, a, n):
         """Dasselbe Stück aus dem groben Ton"""
@@ -127,6 +127,9 @@ def mix(clear, segs, a0, a1):
             w *= np.cos(np.pi / 2 * np.clip((x - (s["b"] - xout / 2)) / xout, 0, 1))
         y = clear.calm(x[0], i1 - i0) if s["src"] == "en" and s.get("calm") else clear.take("en" if s["src"] == "en" else "de", x[0] + (s.get("d", 0.0) if s["src"] == "de" else 0.0), i1 - i0)
         out[i0:i1] += y * (w * 10 ** (s.get("gain", 0.0) / 20))[:, None]
+    if getattr(clear, "drawn", None):
+        from .dynamics import own_gain
+        out *= own_gain(clear.drawn, t)[:, None]
     return out
 
 

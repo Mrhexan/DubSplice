@@ -422,7 +422,7 @@ function drawProject() {
   const open = () => browse("project", "Projekt öffnen", $("out_dir").value || conf.last_dir, openProject);
   $("project").replaceChildren(...project ? [h("strong", {}, "Projekt"), h("span", { title: project.path }, `${project.name}, vom ${new Date(project.created.replace(" ", "T")).toLocaleString(ENGLISH ? "en-GB" : "de-DE", { dateStyle: "medium", timeStyle: "short" })}. Die Analyse wird übernommen.`),
     h("button", { type: "button", className: "quiet", onclick: () => { project = null; drawProject(); } }, "Neu analysieren")]
-    : pick.en || pick.de ? [] : [h("span", {}, "Einen fertigen Film ändern, ohne ihn neu zu analysieren:"), h("button", { type: "button", onclick: open }, "Projekt öffnen")]);
+    : pick.en || pick.de ? [] : [h("span", {}, "Einen fertigen Film ändern, ohne ihn neu zu analysieren:"), h("button", { type: "button", onclick: open }, "Projekt öffnen"), h("button", { type: "button", id: "practice", className: "quiet", title: "Ein gezeichneter Film von zwei Minuten mit drei eingebauten Fehlern", onclick: practice }, "Zum Üben: Beispielfilm")]);
   $("project").hidden = !$("project").children.length; $("times-row").hidden = !!project;
 }
 $("times-load").addEventListener("click", () => $("times-file").click());
@@ -634,8 +634,15 @@ for (const [id, which] of [["hear-before", "vorher"], ["hear-after", "nachher"]]
 });
 $("new").addEventListener("submit", ev => { ev.preventDefault(); begin(null); });
 $("clip").addEventListener("click", () => begin($("clip-at").value));
+$("clip-three").addEventListener("click", () => { const n = Math.min(pick.en?.duration || 0, pick.de?.duration || 0); begin(n > 300 ? [.2, .5, .8].map(f => clock(n * f)) : ""); });
 $("clip-at").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); begin(e.target.value); } });
 // clip: null = ganzer Film, sonst die Stelle für den Testclip
+// Übungsfilm: entsteht auf diesem Rechner, danach ist alles für den ersten Versuch eingestellt
+const practice = attempt(async e => {
+  const b = e.currentTarget, bar = h("progress", { max: 1 }), said = h("span", { className: "soft", role: "status" }); b.disabled = true; b.after(said);
+  try { const r = await side("practice", {}, bar, said); await choose("en", r.en); await choose("de", r.de); $("review").checked = true; $("review").dispatchEvent(new Event("change", { bubbles: true })); banner("Drei Fehler stecken darin. In der Synchronfassung fehlt Szene 4, und in Szene 6 bleibt die Figur stumm: Beides findet DubSplice selbst. In Szene 8 kommt ihre Stimme zu spät, Musik und Geräusche stimmen aber. So etwas gilt als Absicht der Synchronisation und wird nicht gemeldet. Such die Stelle und verschieb sie im Editor. Drück zuerst unten auf „Tonspur anpassen“.", true); }
+  finally { b.disabled = false; said.remove(); }
+});
 let then = [];
 function drawThen() {
   $("then").replaceChildren(...then.map(x => h("li", { className: "row" }, x.path.split(/[\\/]/).pop(), h("select", { "aria-label": "Sprache", onchange: e => { x.lang = e.target.value; } }, ...conf.langs.map(l => h("option", { value: l[0], selected: l[0] === x.lang }, l[1]))),
@@ -670,13 +677,15 @@ async function begin(clip) {
   if (project) d.project_file = project.path;
   d.adj_more = adjSubs.map(({ path, rel, lang, kind }) => ({ path, rel, lang, kind })); d.keep_langs = $("keep_langs").value;
   d.extra_tracks = [...extraDe]; d.shift_ms = $("shift_ms").value; d.channel_map = $("channel_map").value; d.release = release();
-  if (clip !== null) d.clip = clip;
+  const rows = Array.isArray(clip) ? clip : [clip];
+  if (clip !== null) d.clip = rows[0];
   if (clip === null && then.length) d.then = then;
-  $("start").disabled = $("clip").disabled = true;
+  $("start").disabled = $("clip").disabled = $("clip-three").disabled = true;
   try {
     const notes = clip === null && !project ? (await post("odd", d)).notes : [];
     if (notes.length && !confirm(`Bevor es losgeht:\n\n${notes.map(t => "• " + t).join("\n")}\n\nTrotzdem starten?`)) return;
     await post("add", d);
+    for (const at of rows.slice(1)) await post("add", { ...d, clip: at });
     if (clip !== null && $("clip-with").value) {        // dieselbe Stelle noch einmal mit dem anderen Profil, danach stehen beide unter „Fertig“
       const name = $("clip-with").value, v = conf.profiles[name];
       await post("add", { ...d, ...Object.fromEntries(Object.entries(v).filter(([k]) => k in d && k !== "release")), out_name: `${d.out_name || "Probe"} (${name.replace(/^Vorlage: /, "")})` });
@@ -702,7 +711,7 @@ async function begin(clip) {
     await poll();
     openMode("jobs");
   } catch (e) { $("form-error").textContent = e.message; }
-  finally { $("start").disabled = $("clip").disabled = false; }
+  finally { $("start").disabled = $("clip").disabled = $("clip-three").disabled = false; }
 }
 
 // ---------------------------------------------------------------- Namenssuche
@@ -1215,6 +1224,32 @@ function timeline(p, studio) {
       over.append(seen, grab);
     }
   };
+  // Eigene Lautstärkekurve: Doppelklick setzt einen Punkt, Ziehen ändert ihn, Doppelklick auf einen Punkt nimmt ihn weg
+  let draws = false; const VY = db => db <= -30 ? 148 : 75 - Math.max(-30, Math.min(12, db)) * (db < 0 ? 2.3 : 5.5), VD = y => y >= 146 ? -60 : Math.round(Math.max(-30, Math.min(12, (75 - y) / (y > 75 ? 2.3 : 5.5))) * 2) / 2;
+  const curveAt = (c, t) => { if (!c.length || t < c[0][0] || t > c.at(-1)[0]) return 0; const i = c.findIndex(x => x[0] >= t); if (i <= 0) return c[0][1]; const [t0, a] = c[i - 1], [t1, b] = c[i]; return a + (b - a) * (t - t0) / Math.max(1e-6, t1 - t0); };
+  const saveCurve = c => attempt(async () => { p.view = await post("curve", { points: c }); drawAttention(p, true); })();
+  const drawCurve = () => {
+    const c = v.curve || []; if (!draws && !c.length) return;
+    const pts = [[tl.a, curveAt(c, tl.a)], ...c.filter(x => x[0] > tl.a && x[0] < tl.b), [tl.b, curveAt(c, tl.b)]], line = el("polyline", { points: pts.map(([t, d]) => `${X(t)},${VY(d)}`).join(" "), class: "tl-curve" });
+    over.append(line); if (!draws) return;
+    const w = 11 * W / Math.max(300, svg.getBoundingClientRect().width || 900);
+    c.forEach((x, i) => { if (x[0] < tl.a || x[0] > tl.b) return;
+      const dot = el("rect", { x: X(x[0]) - w / 2, y: VY(x[1]) - 5.5, width: w, height: 11, class: "tl-dot" }); let now = null;
+      const put = e => { const r = svg.getBoundingClientRect(), lo = i ? c[i - 1][0] + .02 : 0, hi = i < c.length - 1 ? c[i + 1][0] - .02 : v.dur; now = [Math.max(lo, Math.min(hi, T(e))), VD((e.clientY - r.top) / r.height * 150)]; dot.setAttribute("x", X(now[0]) - w / 2); dot.setAttribute("y", VY(now[1]) - 5.5); here.textContent = `${clock(now[0], true)}: ${now[1] <= -60 ? "Ruhe" : dB(now[1])}`; };
+      dot.addEventListener("pointerdown", e => { if (e.button) return; e.stopPropagation(); now = [...x]; dot.setPointerCapture(e.pointerId); });
+      dot.addEventListener("pointermove", e => { e.stopPropagation(); if (now) put(e); });
+      dot.addEventListener("pointerup", e => { e.stopPropagation(); if (!now) return; const n = now; now = null; if (Math.abs(n[0] - x[0]) > .005 || n[1] !== x[1]) saveCurve(c.map((y, k) => k === i ? n : y)); });
+      dot.addEventListener("pointercancel", () => { now = null; mark(); });
+      dot.addEventListener("dblclick", e => { e.stopPropagation(); saveCurve(c.filter((_, k) => k !== i)); });
+      over.append(dot); });
+  };
+  // Den Doppelklick erkennt pointerup: Der erste Klick zeichnet neu, danach meldet der Browser keinen mehr
+  let tapped = [0, 0]; const bendHere = e => {
+    const c = v.curve || [], t = T(e), r = svg.getBoundingClientRect(), db = VD((e.clientY - r.top) / r.height * 150), wide = (tl.b - tl.a) / 20;
+    // Der erste Punkt weit und breit bekommt links und rechts einen Halt, damit er nur hier wirkt
+    const inside = c.length && t > c[0][0] && t < c.at(-1)[0], hold = inside ? [] : [[t - wide, 0], [t + wide, 0]].filter(x => x[0] >= 0 && x[0] <= v.dur && !c.some(y => Math.abs(y[0] - x[0]) < wide));
+    saveCurve([...c, ...hold, [t, db]].sort((a, b) => a[0] - b[0]));
+  };
   // Ton im gewählten Stück verschieben, ohne die Schnitte zu ändern
   const slipOf = () => { if (!tl.sel || !v.can_anchor) return null; const s = pieceAt(v, (tl.sel[0] + tl.sel[1]) / 2), a = Math.max(s.a, tl.sel[0]), b = Math.min(s.b, tl.sel[1]); return s.src === "de" && b - a >= .3 && b - a <= 60 ? { a, b, d: s.d } : null; };
   const slip = by => attempt(async () => { const x = slipOf(); if (!x) return; p.view = await post("anchor_set", { a: x.a, b: x.b, d: x.d - by, around: false }); drawAttention(p, true); })();
@@ -1224,9 +1259,10 @@ function timeline(p, studio) {
     for (const c of v.checks) if (c.b > tl.a && c.a < tl.b) over.append(el("rect", { x: X(c.a), width: Math.max(3, X(c.b) - X(c.a)), y: 1, height: 148, class: "tl-check" }));
     for (const k of v.anchors) if (k.b > tl.a && k.a < tl.b) over.append(el("rect", { x: X(k.a), width: Math.max(3, X(k.b) - X(k.a)), y: 145, height: 5, class: "tl-own" }));
     if (studio) drawPieces();
-    drawLevels();
+    if (!draws) drawLevels();
     if (tl.sel) over.append(el("rect", { x: X(tl.sel[0]), width: Math.max(1, X(tl.sel[1]) - X(tl.sel[0])), y: 0, height: 150, class: "tl-sel" }));
     over.append(el("line", { x1: X(tl.at), x2: X(tl.at), y1: 0, y2: 150, class: "tl-at" }));
+    if (studio) drawCurve();
     range.textContent = `Gezeigt: ${clock(tl.a, true)} bis ${clock(tl.b, true)}`;
     here.textContent = `Stelle ${clock(tl.at, true)}`;
     scale(ticks, tl.a, tl.b);
@@ -1300,6 +1336,7 @@ function timeline(p, studio) {
   svg.addEventListener("pointerup", e => { if (down === null) return; const t = T(e), click = Math.abs(X(t) - X(down)) <= 6;
     if (pull !== null) { const by = pull; pull = down = null; return Math.abs(by) < .005 ? mark() : slip(by); }
     if (e.shiftKey && studio) { down = null; return; }
+    if (click && draws) { const twice = e.timeStamp - tapped[0] < 450 && Math.abs(e.clientX - tapped[1]) < 6; tapped = twice ? [0, 0] : [e.timeStamp, e.clientX]; clearTimeout(tapped.wait); down = null; if (twice) return bendHere(e); tl.at = t; mark(); tapped.wait = setTimeout(look, 480); return; }
     tl.at = click ? t : tl.sel[0]; if (click) { const s = studio && pieceAt(v, t); tl.sel = s ? [s.a, s.b] : null; } down = null; mark(); look(); });
   svg.addEventListener("pointercancel", () => { down = pull = null; });
   svg.addEventListener("wheel", e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoom(e.deltaY > 0 ? 1.25 : .8, T(e)); }, { passive: false });
@@ -1374,6 +1411,7 @@ function timeline(p, studio) {
   if (studio) {
     if (tl.b - tl.a > 300 && !tl.seen) { const q = questions(p).find(q => !decision(p, q)), t = q ? q.t : 0; tl.at = t; tl.a = Math.max(0, Math.min(v.dur - 60, t - 30)); tl.b = Math.min(v.dur, tl.a + 60); const s = pieceAt(v, t); tl.sel = [s.a, s.b]; }
     tl.seen = true;
+    const bendHelp = h("p", { className: "soft", hidden: true }, "Doppelklick setzt einen Punkt, Ziehen macht lauter oder leiser, Doppelklick auf einen Punkt nimmt ihn weg. Ganz unten ist Ruhe. Die Kurve gilt für alles, was hier zu hören ist."), bend = btn("Lautstärkekurve", () => { draws = !draws; bend.setAttribute("aria-pressed", String(draws)); bendHelp.hidden = !draws; mark(); }); bend.setAttribute("aria-pressed", "false");
     const undo = btn("Rückgängig", attempt(async () => { p.view = await post("undo"); drawAttention(p, true); })), redo = btn("Wiederholen", attempt(async () => { p.view = await post("undo", { again: 1 }); drawAttention(p, true); })), undoAt = () => { undo.disabled = !v.undo; redo.disabled = !v.again; };
     chosen.append(h("span", {}, "Versatz"), h("div", { className: "seg", role: "group", "aria-label": "Ton verschieben" }, ...slips)); drop.hidden = true;
     const room = h("section", { className: "studio", "aria-label": "Freier Editor" },
@@ -1381,8 +1419,8 @@ function timeline(p, studio) {
         h("div", { className: "transport" }, go, btn("Vorige Stelle", () => step(-1)), btn("Nächste Stelle", () => step(1)), go ? again : null, see, hear)),
         h("section", { className: "inspect" }, h("div", { className: "transport" }, h("h3", {}, place), h("div", { className: "row" }, bookmark, undo, redo)), about, asked, empty, chosen, memo)),
       h("div", { className: "tl-bar" }, h("div", { className: "seg", role: "group", "aria-label": "Ausschnitt" }, btn("◀", () => view(tl.a - (tl.b - tl.a) * .7, tl.b - (tl.b - tl.a) * .7), "Früher"), btn("−", () => zoom(2), "Verkleinern"), btn("Ganzer Film", () => view(0, v.dur)),
-        btn("+", () => zoom(.5), "Vergrößern"), btn("▶", () => view(tl.a + (tl.b - tl.a) * .7, tl.b + (tl.b - tl.a) * .7), "Später")), range, h("div", { className: "row" }, h("label", { className: "row" }, "Gehe zu", goto), btn("Los", jump, "Zu dieser Zeit springen"))),
-      v.frames.ref ? strips.ref : null, h("div", { className: "tl-wrap" }, svg, ticks, here, h("span", { className: "tl-name" }, v.ref_name), h("span", { className: "tl-name low" }, v.adj_name)), v.frames.adj ? strips.adj : null,
+        btn("+", () => zoom(.5), "Vergrößern"), btn("▶", () => view(tl.a + (tl.b - tl.a) * .7, tl.b + (tl.b - tl.a) * .7), "Später")), range, h("div", { className: "row" }, h("label", { className: "row" }, "Gehe zu", goto), btn("Los", jump, "Zu dieser Zeit springen"), bend)),
+      v.frames.ref ? strips.ref : null, h("div", { className: "tl-wrap" }, svg, ticks, here, h("span", { className: "tl-name" }, v.ref_name), h("span", { className: "tl-name low" }, v.adj_name)), v.frames.adj ? strips.adj : null, bendHelp,
       h("p", { className: "soft" }, "Klick wählt ein Stück, Ziehen einen Bereich. Schnitte lassen sich an ihrer Kante ziehen und rasten in Sprechpausen ein, mit Alt nicht. Mit Umschalt verschiebst du den Ton. Leertaste spielt ab, L in Schleife, 1 bis 3 wählt den Ton, N und V springen zur nächsten und vorigen Stelle."));
     room.classList.add("tlbox");
     room.renew = now => { p = now; v = p.view; levels(); guesses(); undoAt(); mark(); clearTimeout(wait); attempt(load)(); if (!flow.hidden && !flow.paused) st.start(round()?.[0] ?? tl.at); else { st.stop(); look(); } };
@@ -1552,14 +1590,14 @@ document.addEventListener("keydown", e => {
 // Eine Frage nach der anderen: ansehen, anhören, antworten. Alles andere steht zugeklappt darunter
 let rv = null;
 function questions(p) {
-  const v = p.view, now = [...v.checks.map(c => ({ key: "c" + c.id, a: c.a, b: c.b, t: (c.a + c.b) / 2, title: c.title, text: c.detail, check: c, w: 60 + Math.min(40, c.b - c.a) })),
-    ...v.spots.map(s => ({ key: "s" + s.t, a: s.t, b: s.t, t: s.t, title: s.why.replace(/\.$/, ""), w: s.w || 0, sure: s.sure, habit: s.habit, minor: !!s.minor, fix: s.fix }))];
+  const v = p.view, now = [...v.checks.map(c => ({ key: "c" + c.id, a: c.a, b: c.b, t: (c.a + c.b) / 2, title: c.title, text: c.detail, check: c, minor: !!c.minor, w: 60 + Math.min(40, c.b - c.a) })),
+    ...v.spots.map(s => ({ key: "s" + s.t, a: s.t, b: s.b ?? s.t, t: s.t, title: s.why.replace(/\.$/, ""), w: s.w || 0, sure: s.sure, habit: s.habit, minor: !!s.minor, fix: s.fix }))];
   // Eine beantwortete Stelle fällt nach der Änderung oft nicht mehr auf. Sie bleibt trotzdem in der Liste, sonst ließe sich die Antwort nicht mehr ansehen
   const known = new Set(now.map(q => q.key)), kept = rv ? [...rv.said].filter(([k, x]) => !known.has(k) && x.kind !== "check").map(([key, x]) => ({ key, a: x.t, b: x.t, t: x.t, title: x.title })) : [];
   // Kurze und unsichere Stellen: Meist fehlt der Satz schon in der Synchronfassung, daran lässt sich nichts ändern. Gefragt wird nur auf Wunsch
   return [...now.filter(q => !q.minor || rv?.minor || rv?.said.has(q.key)), ...kept].sort((x, y) => x.t - y.t);
 }
-const minorOf = v => v.spots.filter(s => s.minor).length;
+const minorOf = v => v.spots.filter(s => s.minor).length + v.checks.filter(c => c.minor).length;
 // Welche Stelle kommt als Nächstes? Nach der Zeit oder das Wichtigste zuerst, Zurückgestelltes am Schluss
 function upcoming(p, all, from) {
   const open = all.map((q, i) => ({ q, i })).filter(x => !decision(p, x.q) && x.i !== from), fresh = open.filter(x => !rv.later.has(x.q.key)), pool = fresh.length ? fresh : open;
@@ -2217,7 +2255,7 @@ function tour(items, load, mark, done) {
   start.addEventListener("click", () => { start.hidden = true; box.hidden = false; i = 0; next = null; said.clear(); box.focus(); show(); });
   return h("div", {}, start, box);
 }
-const SIGNS = {"Synchronton ohne Lücke": "sound", "Klang auswählen": "tune", "Leiernden Ton glätten": "wave", "Raumklang 5.1": "speaker", "Besseres Bild verwenden": "picture", "Gestörtes Bild ersetzen": "mend", "Bildformat berichtigen": "columns", "Stellen von Hand korrigieren": "pencil", "Lange Fassung": "longer", "Kurze Fassung": "shorter", "Werbung herausschneiden": "block", "Früheren Schnittplan zurückholen": "undo", "Paket fürs Tonstudio": "layers", "Marker": "flag", "Befunde als ZIP": "box", "Vorher und nachher": "play", "Zuordnung": "clock", "Bericht": "file", "Schnittbericht": "columns", "Neu benoten": "gauge", "Mit deinem Dub vergleichen": "swap", "Prüfsatz": "repeat", "Bisherige Fassung ersetzen": "swap"};
+const SIGNS = {"Wo fehlt die Synchronfassung?": "flag", "Zwei Ergebnisse vergleichen": "columns", "Synchronton ohne Lücke": "sound", "Klang auswählen": "tune", "Leiernden Ton glätten": "wave", "Raumklang 5.1": "speaker", "Besseres Bild verwenden": "picture", "Gestörtes Bild ersetzen": "mend", "Bildformat berichtigen": "columns", "Stellen von Hand korrigieren": "pencil", "Lange Fassung": "longer", "Kurze Fassung": "shorter", "Werbung herausschneiden": "block", "Früheren Schnittplan zurückholen": "undo", "Paket fürs Tonstudio": "layers", "Marker": "flag", "Befunde als ZIP": "box", "Vorher und nachher": "play", "Zuordnung": "clock", "Bericht": "file", "Schnittbericht": "columns", "Neu benoten": "gauge", "Mit deinem Dub vergleichen": "swap", "Prüfsatz": "repeat", "Bisherige Fassung ersetzen": "swap"};
 // Eine Zeile je Möglichkeit: was sie heißt, was sie tut, und der Knopf dazu. acts: [[Beschriftung, Aufgabe], …], die Aufgabe bekommt Balken und Textzeile und gibt den Schlusssatz zurück
 function deed(name, text, acts, below) {
   const said = h("p", { className: "soft", role: "status" }), bar = h("progress", { max: 1, value: 0, hidden: true, "aria-label": "Fortschritt" });
@@ -2232,6 +2270,26 @@ function deed(name, text, acts, below) {
 // Aufgabe im Hintergrund, mit Balken in der Zeile
 const work = (path, data, end = r => r.text) => async (bar, said) => { bar.hidden = false; said.textContent = "Startet …"; return end(await side(path, data, bar, said)); };
 const beside = r => `${r.text} Gespeichert neben dem Film.`;
+const saveText = (text, name) => { const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "text/plain" })), download: name }); a.click(); URL.revokeObjectURL(a.href); };
+// Stellen eines fertigen Films als Liste mit kurzen Ausschnitten. plays: [(Knopf, Eintrag im Verlauf)]
+function placeList(rows, plays, line) {
+  const video = h("video", { controls: true, playsInline: true, hidden: true, className: "pairplay" }), said = h("p", { className: "soft", role: "status" }); let no = 0;
+  const show = (id, t) => attempt(async e => { const my = ++no, b = e.currentTarget; said.textContent = "wird geladen …"; const x = await get("history_clip", { id, t: t.toFixed(1) }).catch(err => { said.textContent = err.message; }); if (my !== no || !x) return; said.textContent = ""; URL.revokeObjectURL(video.src); video.src = URL.createObjectURL(x); video.hidden = false; b.closest("li").append(video); video.play().catch(() => {}); });
+  return h("div", {}, said, h("ul", { className: "placelist" }, ...rows.map(r => h("li", {}, h("strong", { className: "num" }, clock(r.a)), h("span", {}, line(r)), h("span", { className: "row" }, ...plays.map(([name, id]) => h("button", { type: "button", className: "quiet", onclick: show(id, r.a) }, name)))))));
+}
+function absentDeed(x) {
+  const box = h("div", {});
+  return deed("Wo fehlt die Synchronfassung?", "Alle Stellen im Original mit Zeit, Länge und ob dort gesprochen wird. Hilft beim Suchen nach einer zweiten Fassung.", [["Auflisten", work("absent", { id: x.id }, r => {
+    box.replaceChildren(placeList(r.rows, [["Ansehen", x.id]], s => { const n = Math.round(s.b - s.a); return s.said === null ? `${n} s` : s.said < .5 ? `${n} s, kein Dialog` : `${n} s, davon ${Math.round(s.said)} s Dialog`; }), h("div", { className: "row" }, h("button", { type: "button", onclick: () => saveText(r.full, "DubSplice-fehlende-Stellen.txt") }, "Als Text speichern"))); return r.text; })]], box);
+}
+function diffDeed(x) {
+  const box = h("div", {});
+  return deed("Zwei Ergebnisse vergleichen", "Derselbe Film, einmal älter und einmal neuer gerechnet: nur die Stellen, die sich unterscheiden, zum Anhören nacheinander.", [["Vergleichen", async () => {
+    const { items } = await get("results_like", { id: x.id }); if (!items.length) return "Unter „Fertig“ steht kein zweites Ergebnis aus denselben zwei Dateien. Liegt es noch auf der Platte, nimm es mit „Ordner aufnehmen“ dazu.";
+    const pick = h("select", { "aria-label": "Mit diesem Ergebnis" }, ...items.map(i => h("option", { value: i.id }, i.name))), out = h("div", {}), said = h("p", { role: "status" });
+    const run = attempt(async () => { said.textContent = "wird verglichen …"; const r = await get("result_diff", { id: x.id, other: pick.value }); said.textContent = r.text; out.replaceChildren(r.rows.length ? placeList(r.rows, [["Vorher", r.old], ["Jetzt", r.new]], s => `${Math.max(1, Math.round(s.b - s.a))} s, ${s.text}`) : "", h("div", { className: "row" }, h("button", { type: "button", onclick: () => saveText(r.full, "DubSplice-Vergleich.txt") }, "Als Text speichern"))); });
+    pick.addEventListener("change", run); box.replaceChildren(items.length > 1 ? h("label", { className: "row" }, "Mit", pick) : "", said, out); await run(); return ""; }]], box);
+}
 // Untertitel für Originalstellen durchsehen: Bild, Original und Übersetzung nebeneinander. Jede Änderung ist sofort gespeichert
 function gapList(r) {
   const said = h("p", { className: "soft", role: "status" }, "Leere Zeilen fallen weg. Änderungen sind sofort gespeichert."), seen = new IntersectionObserver(all => { for (const e of all.filter(x => x.isIntersecting)) { seen.unobserve(e.target); e.target.fetchIt(); } }, { rootMargin: "200px" });
@@ -3088,6 +3146,7 @@ async function drawPast() {
           plan ? deed("Schnittbericht", "Beide Fassungen im Vergleich: Szene für Szene mit Bild, was fehlt und was zusätzlich ist.", [["Erstellen", work("cuts", { id: x.id, texts: false, english: ENGLISH }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich. Der Bericht ist geöffnet.`)], ["Auch andere Schrift im Bild", work("cuts", { id: x.id, texts: true, english: ENGLISH }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich, ${r.texts} Stellen mit anderer Schrift. Der Bericht ist geöffnet.`)]]) : null),
         group("check", "Prüfen", whole && /\.mkv$/i.test(x.name) ? deed("Neu benoten", "Der Dub Doctor prüft den Film noch einmal, etwa eine halbe Minute lang.", [["Doctor fragen", async () => { openMode("compare"); scrollTo({ top: 0 }); doctor(x.path); }]]) : null,
           whole ? deed("Mit deinem Dub vergleichen", "Zeigt nur, wo DubSplice von deiner eigenen Fassung abweicht, und spielt beide nacheinander.", [["Dub wählen", async () => { browse("file", "Deinen eigenen Dub wählen", x.folder, async p => { openMode("compare"); $("vs-own").checked = true; await versusSet("a", p); await versusSet("b", x.path); pickPlace($("p-versus")); $("vs-go").click(); }); }]]) : null,
+          plan ? absentDeed(x) : null, plan ? diffDeed(x) : null,
           plan ? deed("Prüfsatz", "DubSplice rechnet diesen Film nach jeder Änderung am Programm nach.", [[proofButton(x.id)]]) : null))), "file"],
       ["Datei", () => page(group("file", "Wo sie liegt", h("li", { className: "deed" }, ico("folder"), h("div", {}, h("strong", { "data-own": "" }, x.name), h("small", { "data-own": "" }, x.folder), x.bytes ? h("small", {}, size(x.bytes)) : null),
           x.there ? h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(go("folder")) }, "Im Ordner zeigen"), whole ? h("button", { type: "button", className: "quiet", onclick: () => browse("dir", "Wohin verschieben?", x.folder, async p => { await post("history_move", { id: x.id, folder: p }); await drawPast(); }) }, "Verschieben") : null) : null)),
@@ -3836,12 +3895,15 @@ const HELP = [
     ["An einer Stelle passt der Ton nicht. Wie berichtige ich das?", "Unter „Aufträge“ den Film aufklappen und in der Zeitleiste auf die Stelle klicken. Unter „Genauer prüfen“ den Ton verschieben und vormerken, danach „Zusammen einbauen“.", "jobs", "past", "versatz lippen synchron verschieben daneben falsch"],
     ["Wie schließe ich alle Lücken nacheinander?", "In der Kontrolle den „Freien Editor“ wählen, dann „Lücken“. DubSplice zeigt zu jeder Lücke Vorschläge. Eingabe übernimmt, W geht weiter, V und N spielen vorher und nachher.", "jobs", "attention", "lücken füllen durchgang tastatur vorher nachher englisch"],
     ["Wie setze ich an einer Stelle den Originalton ein?", "Stelle abspielen, „Genauer prüfen“, „Ab hier Originalton“ und „Bis hier“. Danach „Zusammen einbauen“.", "jobs", "past", "original einsetzen satz fehlt lücke"],
+    ["Wo genau fehlt die Synchronfassung?", "Beim fertigen Film unter „Berichte“ auf „Wo fehlt die Synchronfassung?“ gehen. Die Liste nennt jede Stelle mit Zeit, Länge und ob dort gesprochen wird.", "jobs", "past", "liste fehlende szenen lücken deutsch fehlt zweite fassung suchen"],
     ["Viele Szenen laufen im Originalton. Was kann ich tun?", "Beim fertigen Film unter „Verbessern“ hilft „Synchronton ohne Lücke“, oder du nimmst eine zweite Synchronfassung dazu.", "jobs", "past", "original englisch lücke schnitt fehlende szenen"],
     ["Eine eingesetzte Originalstelle ist zu laut oder zu leise. Was tun?", "In der Kontrolle den „Freien Editor“ wählen und in der Zeitleiste die waagrechte Linie über der Stelle hoch oder herunter ziehen.", "jobs", "attention", "lautstärke pegel leiser lauter linie ziehen"],
     ["Wie nehme ich für ein Stück Deutsch statt Englisch?", "In der Kontrolle den „Freien Editor“ wählen und mit der rechten Maustaste auf das Stück klicken.", "jobs", "attention", "rechtsklick maustaste synchronton übernehmen original stille editor zeitleiste"],
     ["Wie spiele ich den Film ab einer bestimmten Stelle ab?", "In der Kontrolle den „Freien Editor“ wählen, in die Zeitleiste klicken und „Ab hier abspielen“ oder die Leertaste drücken.", "jobs", "attention", "abspielen durchlaufen leertaste play zeitleiste"],
+    ["Ich habe den Film neu gerechnet. Was ist jetzt anders?", "Beim fertigen Film unter „Berichte“ auf „Zwei Ergebnisse vergleichen“ gehen und das ältere Projekt wählen. Du hörst nur die Stellen, die sich unterscheiden.", "jobs", "past", "vergleichen unterschied alt neu ergebnis version neu gerechnet"],
     ["Ich habe etwas falsch geändert. Wie nehme ich es zurück?", "In der Kontrolle „Letzte Änderung zurücknehmen“. Beim fertigen Film findest du ältere Stände unter „Verbessern“, „Früheren Schnittplan zurückholen“.", "jobs", "past", "rückgängig zurück undo alter stand schnittplan"]]],
   ["Freier Editor", [
+    ["Kann ich erst einmal üben?", "Ja. Unter „Neuer Film“ auf „Zum Üben: Beispielfilm“ drücken. DubSplice zeichnet einen Film von zwei Minuten mit drei eingebauten Fehlern. Er entsteht auf deinem Rechner, geladen wird nichts.", "new", "practice", "üben ausprobieren beispiel anfänger lernen testen demo"],
     ["Wie funktioniert der freie Editor?", "In der Kontrolle „Freier Editor“ wählen. Oben läuft das Bild, daneben steht das gewählte Stück, darunter die Zeitleiste. Ein Klick wählt ein Stück, Ziehen einen Bereich. Was du änderst, hörst du sofort.", "jobs", "attention", "editor zeitleiste schnittprogramm bedienen bearbeiten"],
     ["Welche Tasten gibt es im Editor?", "Leertaste spielt ab und hält an. 1, 2 und 3 wählen Original, Synchronton oder Stille. N und V springen zur nächsten und vorigen Stelle, die Pfeile gehen ein Stück weiter, Plus und Minus zoomen. L spielt das Stück in Schleife. Strg Z nimmt zurück, Strg Y wiederholt, am Mac Cmd Z und Cmd Umschalt Z.", "jobs", "attention", "tastatur kürzel shortcuts tasten"],
     ["Ein Schnitt sitzt zu früh oder zu spät. Wie verschiebe ich ihn?", "Im freien Editor hineinzoomen, bis die weißen Linien erscheinen, und die Linie an ihre richtige Stelle ziehen. In Sprechpausen rastet sie ein, mit gedrückter Alt-Taste nicht.", "jobs", "attention", "schnitt kante grenze ziehen übergang wort abgeschnitten"],
@@ -3849,6 +3911,7 @@ const HELP = [
     ["In einer Stelle wechselt die Sprache mittendrin. Kann ich sie aufteilen?", "Ja. In „Schritt für Schritt“ auf „Nur einen Teil ändern“ drücken, über einen Abschnitt ziehen und wählen, was dort laufen soll. Danach den nächsten Abschnitt.", "jobs", "attention", "teilen aufteilen sekunden abschnitt mischen original deutsch"],
     ["Ein Satz kommt doppelt. Was hilft?", "Die Kontrolle meldet solche Stellen. „Wiederholung weglassen“ lässt dort für die Dauer des Satzes das Original laufen. Schweigt das Original an der Stelle, macht DubSplice das von selbst.", "jobs", "attention", "doppelt wiederholt zweimal wort satz echo"],
     ["DubSplice findet für einen Satz keine passende Stelle. Was nun?", "Bei „Andere Stelle suchen“ auf „Weiter weg suchen“ drücken, dann reicht die Suche zwei Minuten in beide Richtungen. Findet auch das nichts, verschiebst du den Ton mit den Knöpfen und vergleichst vorher und nachher.", "jobs", "attention", "vorschläge suchen finden zuordnen andere stelle leer"],
+    ["Wie mache ich eine Stelle lauter oder leiser, die über mehrere Stücke geht?", "Im freien Editor „Lautstärkekurve“ einschalten. Ein Doppelklick in der Zeitleiste setzt einen Punkt, Ziehen macht lauter oder leiser, ein Doppelklick auf den Punkt nimmt ihn weg. Ganz unten ist Ruhe.", "jobs", "attention", "lautstärke kurve hüllkurve ausblenden einblenden leiser lauter punkt"],
     ["Im eingesetzten Original spricht jemand eine andere Sprache. Geht es ohne Stimme?", "Ja. In der Kontrolle steht bei jeder Stelle „ohne Stimme“ zur Wahl, im freien Editor bei „Hier läuft“. Musik und Geräusche bleiben. Für alle kurzen Stücke auf einmal geht es unter „Ganze Spur“ oder vor dem Start unter „Ton“. Beim ersten Mal lädt DubSplice dafür ein Modell. Für Gespräche und Lieder eignet es sich nicht.", "jobs", "attention", "stimme entfernen trennen musik geräusche gemurmel rufe ki modell"]]],
   ["Klang und Tempo", [
     ["Der Ton rauscht, brummt oder knackst. Was hilft?", "Unter „Neuer Film“, „Ton“, „Klang verbessern“ die passende Korrektur einschalten. Beim fertigen Film vergleicht „Klang auswählen“ mehrere Bearbeitungen.", "adapt", "tab-sound", "rauschen brummen knacken dumpf klang höhen entrauschen"],

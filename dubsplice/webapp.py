@@ -30,7 +30,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, edits as ED, english as EN, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -984,6 +984,25 @@ class Queue:
             open_path(os.path.join(r["folder"], "Liesmich.txt"), reveal=True)
             return dict(text=r["text"])
         self._side_start("Paket fürs Tonstudio", run)
+
+    def practice_start(self):
+        """Übungsfilm zeichnen und vertonen, beim ersten Mal ein paar Sekunden"""
+        def run(P):
+            en, de = PRA.build(os.path.join(B.data_dir(), "uebung"), P)
+            return dict(en=en, de=de)
+        self._side_start("Übungsfilm", run)
+
+    def absent_start(self, q):
+        """Liste: Wo fehlt im fertigen Film die Synchronfassung, und wird dort gesprochen?"""
+        e = _past(q)
+
+        def run(P):
+            try:
+                r = RL2.missing(RL2.project_of(e["project"] if e["has_project"] else e["output"]), P)
+            except RL2.ResultError as x:
+                raise D.DvdError(str(x)) from None
+            return dict(r, text=RL2.missing_text(r).split("\n")[0], full=RL2.missing_text(r))
+        self._side_start("Fehlende Stellen", run)
 
     def surround_start(self, q):
         """5.1-Spur aus Original und Stereo-Synchronfassung, zu einem fertigen Film."""
@@ -2069,6 +2088,17 @@ class Queue:
         return [{k: v for k, v in s.items() if k != "orig_a"} for s in data["segs"]]
 
     @staticmethod
+    def _harmless(d, segs, heard, spots):
+        """Prüfpunkte „Doppelt verwendet“, nach denen niemand fragen muss: Es läuft nur Musik oder Geräusch doppelt, oder die Stelle steht als doppelter Satz schon da"""
+        out = set()
+        for c in d.get("checks") or []:
+            if c.get("kind") != "dup" or not heard or c["choice"] != c["default"]:
+                continue
+            if any(x.get("fix") and c["a"] - 1 <= x["t"] <= c["b"] + 1 for x in spots) or CT.said_twice(segs, heard[1], c["a"], c["b"]) < 0.4:
+                out.add(c["id"])
+        return out
+
+    @staticmethod
     def _review_view(d):
         segs, spots = d["segs"], []
         for x in d["res"].get("dialog") or []:
@@ -2108,7 +2138,7 @@ class Queue:
             if R.get("video_bad") or L.get("video_bad"):
                 why.append("Das Bild passt nicht zur Referenz")
             if why:
-                spots.append(dict(t=R["a"], why=". ".join(why) + ".", w=30 + 10 * len(why), sure="Gemessen, ob es stört, entscheidet das Ohr."))
+                spots.append(dict(t=R["a"], cut=True, pic=len(why) == 1 and bool(R.get("video_bad") or L.get("video_bad")), why=". ".join(why) + ".", w=30 + 10 * len(why), sure="Gemessen, ob es stört, entscheidet das Ohr."))
         col, why = d.get("ampel") or ("gelb", "")
         hold = d.get("control")
         for x in spots:
@@ -2116,8 +2146,13 @@ class Queue:
             if h:
                 x["habit"] = {"ok": f"Solche Stellen hast du bisher {h[1]} von {h[2]} Mal so gelassen.", "en": f"Bei solchen Stellen hast du bisher {h[1]} von {h[2]} Mal {d['rn']} genommen."}.get(h[0], "")
                 x["w"] = x.get("w", 0) * (0.5 if h[0] == "ok" else 1.5)
+        quiet = Queue._harmless(d, segs, heard, spots)
+        spots = CT.fewer(spots, d.get("checks") or [])
+        for x in spots:
+            if x.get("n"):
+                x["sure"] = f"{x['n']} Stellen dicht hintereinander, bis {ff.fmt_time(x['b'], ms=False)}. " + (x.get("sure") or "")
         d["_no"] = d.get("_no", 0) + 1            # daran erkennt ein zweites Gerät, dass sich etwas geändert hat
-        return dict(no=d["_no"], stand=d.get("_stand"), mine=Queue._mine(d), chapters=d.get("chapters") or [], songs=[[round(a, 1), round(b, 1)] for a, b in d["res"].get("songs") or []], said=d["res"].get("answers") or [], notes=d["res"].get("notes") or [], picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
+        return dict(no=d["_no"], stand=d.get("_stand"), mine=Queue._mine(d), chapters=d.get("chapters") or [], songs=[[round(a, 1), round(b, 1)] for a, b in d["res"].get("songs") or []], said=d["res"].get("answers") or [], notes=d["res"].get("notes") or [], curve=d["res"].get("own_curve") or [], picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
                     anchors=[dict(a=a, b=b, d=x) for a, b, x in d.get("_anchors") or []],
                     can_anchor=bool(getattr(hold, "sound", None) and d["frames"].get("en_video")),
                     pieces=[dict(trust=_trust(d["res"].get("plan") or [], s), src="alt" if s.get("alt") else s["src"], a=round(s["a"], 2), b=round(s["b"], 2), d=round(s["d"], 3) if s["src"] == "de" else None, gain=round(s.get("gain", 0.0), 1), own=bool(s.get("manual")), calm=bool(s.get("calm")))
@@ -2127,7 +2162,7 @@ class Queue:
                     ref_name=d["rn"], adj_name=d["an"], coarse=_coarse(d["res"]), editable=d.get("rebuild") is not None,
                     frames=dict(ref=bool(d["frames"].get("en_video")), adj=bool(d["frames"].get("de_video"))),
                     checks=[dict(id=c["id"], title=c["title"], detail=c["detail"], a=c["a"], b=c["b"], choice=c["choice"],
-                                 default=c["default"], like=c.get("like"), opts=[dict(key=o["key"], label=o["label"]) for o in c["opts"]])
+                                 default=c["default"], minor=c["id"] in quiet, like=c.get("like"), opts=[dict(key=o["key"], label=o["label"]) for o in c["opts"]])
                             for c in d.get("checks") or []])
 
     def _cur_review(self):
@@ -2215,7 +2250,7 @@ class Queue:
     @staticmethod
     def _stage(d):
         """Alles, woraus die Schnittliste entsteht"""
-        return dict(choices=[c["choice"] for c in d.get("checks") or []], _plain=d["_plain"], _moves=dict(d.get("_moves") or {}), _anchors=list(d.get("_anchors") or []), _edits=list(d.get("_edits") or []))
+        return dict(choices=[c["choice"] for c in d.get("checks") or []], _plain=d["_plain"], _moves=dict(d.get("_moves") or {}), _anchors=list(d.get("_anchors") or []), _edits=list(d.get("_edits") or []), curve=[list(x) for x in d["res"].get("own_curve") or []])
 
     def undo(self, again=False):
         """Letzte Änderung zurücknehmen, again: die zuletzt zurückgenommene wieder anbringen"""
@@ -2229,6 +2264,15 @@ class Queue:
             for c, x in zip(d.get("checks") or [], s["choices"]):
                 c["choice"] = x
             d.update({k: s[k] for k in ("_plain", "_moves", "_anchors", "_edits")})
+            d["res"]["own_curve"] = s["curve"]
+            return self._anchor_done(d)
+
+    def set_curve(self, points):
+        """Eigene Lautstärkekurve: [[Sekunden, dB]]"""
+        with self.review_lock:
+            d = self._cur_review()
+            self._remember(d)
+            d["res"]["own_curve"] = DY.clean_points(points)
             return self._anchor_done(d)
 
     @staticmethod
@@ -2537,6 +2581,7 @@ class Queue:
             return False
         if d.get("_clear") is None:
             d["_clear"] = CS.Clear(job, d["res"]["ratio"], snd)
+        d["_clear"].drawn = d["res"].get("own_curve") or []
         CS.render(d["_clear"], segs, a, b, path)
         return True
 
@@ -3794,6 +3839,38 @@ def _past(q):
     return e
 
 
+def _results_like(q):
+    """Andere fertige Ergebnisse aus denselben zwei Dateien: [dict(id, name, time)]"""
+    e = _past(q)
+    try:
+        want = RL2.load(e["project"])["job"]
+    except RL2.ResultError as x:
+        raise Problem(str(x)) from None
+    base, out = lambda p: os.path.basename(str(p).replace("\\", "/")), []
+    for x in ST.history():
+        if x["id"] == e["id"] or not x["there"] or not x["has_project"]:
+            continue
+        try:
+            job = RL2.load(x["project"])["job"]
+        except RL2.ResultError:
+            continue
+        if all(base(job.get(k)) == base(want.get(k)) for k in ("en_path", "de_path")):
+            out.append(dict(id=x["id"], name=os.path.basename(x["output"]), time=x.get("time")))
+    return dict(items=out[:20])
+
+
+def _result_diff(q):
+    """Zwei Ergebnisse desselben Films, id: dieses, other: das andere. Als vorher gilt das ältere"""
+    a, b = _past(dict(id=q.get("other"))), _past(q)
+    if (a.get("time") or 0) > (b.get("time") or 0):
+        a, b = b, a
+    try:
+        r = RL2.compare(a["project"], b["project"])
+    except RL2.ResultError as x:
+        raise Problem(str(x)) from None
+    return dict(r, rows=[dict(x, text=RL2.told(x, r["ref"], r["adj"])) for x in r["rows"]], old=a["id"], new=b["id"], text=RL2.compare_text(r).split("\n")[0], full=RL2.compare_text(r))
+
+
 def _gap_look(q):
     """Untertitel für Originalstellen durchsehen (id oder path), mit out und cues verbessert speichern"""
     film = _past(q)["output"] if q.get("id") else inspect(q.get("path"))["path"]
@@ -4154,6 +4231,11 @@ ROUTES = {
     ("POST", "refill"): lambda s, q: s.queue.refill(q),
     ("POST", "read_subs"): lambda s, q: s.queue.read_subs_start(q),
     ("POST", "straighten"): lambda s, q: s.queue.straighten_start(q),
+    ("POST", "practice"): lambda s, q: s.queue.practice_start(),
+    ("POST", "curve"): lambda s, q: s.queue.set_curve(q.get("points")),
+    ("POST", "absent"): lambda s, q: s.queue.absent_start(q),
+    ("GET", "results_like"): lambda s, q: _results_like(q),
+    ("GET", "result_diff"): lambda s, q: _result_diff(q),
     ("POST", "surround"): lambda s, q: s.queue.surround_start(q),
     ("POST", "gapsubs"): lambda s, q: s.queue.gapsubs_start(q),
     ("POST", "film_subs"): lambda s, q: s.queue.film_subs_start(q),

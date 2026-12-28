@@ -200,6 +200,86 @@ class Kontrolle(Fall):
         got = AN.suggest(None, None, None, None, 28.0, 32.0, 0.0, 34.0, near=[5.0, -3.0])
         self.assertEqual([(x["d"], x["why"]) for x in got], [(0.0, "now"), (-3.0, "near")])          # bei +5 s gibt es keinen Ton mehr
 
+    def test_lautstaerkekurve(self):
+        """Punkte werden geprüft, wirken nur zwischen dem ersten und letzten, und Rückgängig nimmt sie zurück"""
+        from dubsplice import dynamics as DY
+        self.assertEqual(DY.clean_points([[5, 3], [1, 99], ["x", 1], [2], [3, float("nan")], [-1, 0], [5, 4]]), [[1.0, 12.0], [5.0, 4.0]])
+        c = [[10.0, 0.0], [12.0, -6.0], [14.0, -60.0]]
+        g = DY.own_gain(c, np.array([5.0, 10.0, 11.0, 12.0, 14.0, 20.0]))
+        self.assertTrue(np.allclose(g, [1, 1, 10 ** (-3 / 20), 10 ** (-6 / 20), 0, 1], atol=1e-3))
+        self.assertTrue(np.allclose(DY.Drawn(c, 8000, 1.0, DY.Curve(np.full(5000, 6.0), 8000)).at(13 * 8000, 3), 10 ** (-6 / 20) * 10 ** (6 / 20), atol=2e-2))
+        q = self.queue()
+        self.assertEqual(q.set_curve(c)["curve"], c)
+        self.assertEqual(q.undo()["curve"], [])
+        self.assertEqual(q.undo(True)["curve"], c)
+
+    def test_uebungsfilm(self):
+        """Entsteht ganz auf dem Rechner und enthält die versprochenen Fehler"""
+        from dubsplice import control as CT, practice as PRA
+        a, b = PRA.build(self.path("uebung"))
+        i, j = ff.probe(a), ff.probe(b)
+        self.assertAlmostEqual(i["duration"], len(PRA.TALK) * PRA.SCENE, delta=0.2)
+        self.assertAlmostEqual(j["duration"], i["duration"] - PRA.SCENE, delta=0.2)
+        v = CT.voice(ff.read_all_mono(a, 0, 8000))
+        if v is not None:
+            said = lambda p, x, y: float((p[int(x * CT.HZ):int(y * CT.HZ)] > 0.5).mean())
+            self.assertGreater(said(v, 3.2, 5.8), 0.8)
+            self.assertLess(said(v, 6.5, 8.2), 0.2)
+        self.assertEqual(PRA.build(self.path("uebung")), (a, b))
+
+    def test_weniger_fragen(self):
+        """Gleiche Meldungen dicht hintereinander werden eine, „Doppelt verwendet“ ohne Sprache wird zurückgestellt"""
+        from dubsplice import control as CT
+        X = lambda t, why, w=30: dict(t=float(t), why=why, w=w, cut="Im Original" not in why, pic="Bild" in why)
+        L, B = "Die Lautstärke springt um {} dB.", "Das Bild passt nicht zur Referenz."
+        got = CT.fewer([X(100, L.format(12)), X(112, L.format(19), 40), X(300, L.format(9)), X(110, B), X(500, B), X(505, "Im Original wird hier gesprochen, in der neuen Spur nicht.")], [dict(kind="uncertain", a=105.0, b=115.0)])
+        self.assertEqual([(x["t"], x["why"], x.get("n"), x["w"]) for x in got], [(100.0, L.format(19), 2, 40), (300.0, L.format(9), None, 30), (500.0, B, None, 30), (505.0, "Im Original wird hier gesprochen, in der neuen Spur nicht.", None, 30)])
+        S = lambda a, b, d: dict(src="de", a=float(a), b=float(b), d=float(d))
+        segs, talk = [S(0, 20, 0), S(20, 50, -3)], np.zeros(int(100 * CT.HZ))
+        self.assertEqual(CT.said_twice(segs, talk, 20.0, 50.0), 0.0)
+        talk[int(17 * CT.HZ):int(19 * CT.HZ)] = 1
+        self.assertAlmostEqual(CT.said_twice(segs, talk, 20.0, 50.0), 2.0, delta=0.1)
+        q = self.queue()
+        q.review["control"].voices = (talk, np.zeros_like(talk))
+        q.review.update(segs=segs, checks=[dict(id=1, kind="dup", title="Doppelt verwendet", detail="", a=20.0, b=50.0, choice="base", default="base", opts=[dict(key="base", label="x")])])
+        self.assertTrue(WA.Queue._review_view(q.review)["checks"][0]["minor"])
+
+    def test_sprache_wird_nur_einmal_gehoert(self):
+        from unittest import mock
+        from dubsplice import control as CT
+        x, n = np.random.default_rng(5).normal(0, 0.1, 8000 * 61).astype(np.float32), []
+        with mock.patch.object(CT, "_voice", lambda y: n.append(1) or np.ones(10, np.float32)):
+            a = CT.voice(x)
+            a[:] = 0                                            # wer das Ergebnis ändert, ändert nicht die Vorlage
+            self.assertEqual((float(CT.voice(x).sum()), len(n)), (10.0, 1))
+            x[100] += 0.01
+            CT.voice(x)
+        self.assertEqual(len(n), 2)
+
+    def test_winzige_stufen(self):
+        """Lagen, die sich um wenige Millisekunden unterscheiden, werden eins. Keine weicht danach mehr als 3 ms ab, alles andere bleibt"""
+        from dubsplice import edits as ED
+        S = lambda a, b, d, **k: dict(src="de", a=float(a), b=float(b), d=d, **k)
+        segs = [S(0, 10, 1.000), S(10, 20, 1.004), S(20, 30, 1.0055), S(30, 40, 1.012), S(40, 50, 1.013, manual=True), dict(src="en", a=50.0, b=52.0), S(52, 60, 1.013), S(60, 70, 1.014), S(70, 80, 1.2)]
+        out, n = ED.fewer_cuts(segs)
+        self.assertEqual((n, [(s["src"], s["a"], s["b"]) for s in out]), (3, [("de", 0, 30), ("de", 30, 40), ("de", 40, 50), ("en", 50, 52), ("de", 52, 70), ("de", 70, 80)]))
+        for s in segs:
+            t = next(x for x in out if x["a"] <= s["a"] < x["b"])
+            self.assertLessEqual(abs(t.get("d", 0) - s.get("d", 0)), 0.003 + 1e-9)
+        stairs = [S(i, i + 1, i * 0.002) for i in range(40)]                              # eine lange Treppe darf nicht zu einem Stück zusammenfallen
+        self.assertGreater(len(ED.fewer_cuts(stairs)[0]), 9)
+
+    def test_doppelter_satz_ohne_stimme(self):
+        """Sprechen beide, läuft das Original kurz ohne Stimme, aber nur mit Modell und nicht länger als drei Sekunden"""
+        from dubsplice import control as CT
+        S = lambda a, b, d: dict(src="de", a=float(a), b=float(b), d=float(d))
+        talk, loud = np.zeros(int(100 * CT.HZ)), np.ones(int(100 * CT.HZ))
+        talk[int(10 * CT.HZ):int(20 * CT.HZ)] = 1
+        for jump, hush, want in ((1.5, True, True), (1.5, False, None), (4.0, True, None)):
+            segs = [S(0, 20, 0), S(20, 50, -jump)]
+            CT.no_repeat(segs, loud, talk, hush=hush)
+            self.assertEqual(next((s.get("calm") for s in segs if s["src"] == "en"), None), want)
+
     def test_notizen(self):
         """Sie werden geprüft, kommen ins Projekt und ohne Dateinamen in die Fassung zum Einschicken"""
         import json
