@@ -66,6 +66,30 @@ class Regal(Daten):
             SH.move("1", self.path("b"))
         self.assertEqual((len(os.listdir(self.path("a"))), os.listdir(self.path("b"))), (3, []))
 
+    def test_aus_der_liste_nehmen(self):
+        """Mehrere auf einmal; Auftrag und Protokoll gehen mit, Dateien und die übrigen Einträge bleiben"""
+        def film(n):
+            p = {k: self.path(n + e) for k, e in (("output", ".mkv"), ("report", "_Bericht.html"), ("project", ".dubsplice.json"))}
+            for f in p.values():
+                open(f, "wb").close()
+            return dict(p, id=n, time=1.0, ref="a", adj="b", ref_lang="en", adj_lang="de", dur=1.0)
+        rows, last = [film(n) for n in "abc"], ST._path("letzter_auftrag.json")
+        ST._write("verlauf.json", rows)
+        ST._write("letzter_auftrag.json", dict(log="geheim", files=[rows[0]["report"]]))
+        q = WA.Queue()
+        q.jobs = [dict(id=1, status="fertig", _output=rows[0]["output"]), dict(id=2, status="fertig", _output=rows[2]["output"])]
+        q.log = [(1, "geheim")]
+        self.assertEqual(q.forget(["b"]), dict(n=1, quiet=False))
+        self.assertTrue(os.path.isfile(last))                       # gehört zu einem anderen Film
+        self.assertEqual(q.forget(["a", "gibt es nicht", 5]), dict(n=1, quiet=False))
+        self.assertEqual(([x["id"] for x in ST.history()], [j["id"] for j in q.jobs], os.path.exists(last), len(q.log)), (["c"], [2], False, 1))
+        self.assertEqual(q.forget("c"), dict(n=1, quiet=True))
+        self.assertEqual((ST.history(), q.jobs, q.log), ([], [], []))
+        self.assertTrue(all(os.path.isfile(x[k]) for x in rows for k in ("output", "report", "project")))
+        self.assertEqual(q.forget(["a"]), dict(n=0, quiet=False))
+        for bad in (None, [], 5):
+            self.assertRaises(WA.Problem, q.forget, bad)
+
     def test_wiederfinden(self):
         out, *_ = self.film()
         os.makedirs(self.path("b", "Regal", "tief"))

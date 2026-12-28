@@ -155,6 +155,9 @@ def render(clear, segs, a0, a1, path):
 STEP = 4.0              # s: in solchen Stücken wird der Ton beim Abspielen nachgeliefert
 
 
+PREVIEW = 0.9           # etwas Luft beim Anhören. Die Pegelanzeige im Browser (VU_PLAY) rechnet das wieder heraus
+
+
 def play(clear, segs, video, at, start, secs):
     """Fortlaufend abspielen: Bild der Referenz ab start mit der neuen Tonspur, als MP4-Strom in kleinen Teilen. video: (Datei, Nummer der Bildspur), at: Zeit im Film -> Zeit in
     der Datei. Erzeugt wird nur so schnell, wie jemand liest"""
@@ -168,7 +171,7 @@ def play(clear, segs, video, at, start, secs):
             t, end = start, start + secs
             while t < end - 1e-6:
                 u = min(end, t + STEP)
-                p.stdin.write((mix(clear, segs, t, u) * 0.9).clip(-1, 1).astype("<f4").tobytes())
+                p.stdin.write((mix(clear, segs, t, u) * PREVIEW).clip(-1, 1).astype("<f4").tobytes())
                 t = u
         except (OSError, ValueError):                       # der Zuhörer ist weg
             pass

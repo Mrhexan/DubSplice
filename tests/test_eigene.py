@@ -1,6 +1,7 @@
 """Eigene Tonstücke aus dem Editor: dehnen, wiederholen, kopieren, dazumischen. Vorschau und fertiger Film müssen gleich klingen."""
 import json
 import os
+import re
 from unittest import main
 
 import numpy as np
@@ -232,6 +233,11 @@ class Fertig(Fall):
             return p - p.mean(0)
         self.assertGreater(same(shape(cut(now, 60.2, 2.6)), shape(cut(pre, 12.2, 2.6))), 0.85)
         self.assertLess(same(shape(cut(now, 60.2, 2.6)), shape(cut(pre, 12.7, 2.6))), 0.6)                # der Vergleich merkt eine halbe Sekunde
+
+    def test_pegelanzeige_rechnet_die_vorschau_heraus(self):
+        """Die Vorschau spielt leiser. Der Browser muss denselben Faktor kennen, sonst zeigt er den falschen Pegel"""
+        with open(os.path.join(WA.WEB, "app.js"), encoding="utf-8") as f:
+            self.assertEqual(float(re.search(r"VU_PLAY = ([\d.]+)", f.read())[1]), CS.PREVIEW)
 
 
 if __name__ == "__main__":

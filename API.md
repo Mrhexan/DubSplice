@@ -89,6 +89,7 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `POST odd` | Hinweise vor dem Start: dieselben Angaben wie bei `POST add`, Ergebnis `notes` |
 | `GET needed` | Fertige Filme, die aus der Datei `path` entstanden |
 | `POST memo` | Notiz zu einem fertigen Film (`id`, `text`) |
+| `POST history_drop` | Fertige Filme (`ids`) aus der Liste nehmen, samt Protokoll des letzten Auftrags. Alle Dateien bleiben. Antwort: `n` |
 | `POST history_move`, `POST history_find` | Film samt Zubehör nach `folder` verschieben, verschobene Filme in `folder` wiederfinden (über `GET side`) |
 | `POST use_profile`, `POST limit` | Profil `name` für alle wartenden Aufträge, Höchstdauer in Stunden (`hours`, 0 = keine) |
 | `POST refill` | Im zuletzt geprüften Film an `places` `[[von, bis], …]` den Originalton nehmen und ihn neu schreiben, ohne neue Analyse |

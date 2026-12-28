@@ -79,6 +79,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Original ohne Stimme:** eingesetzte Stücke behalten Musik und Geräusche (`--calm-inserts`)
 - **Zeitleiste:** Bilder und Ton beider Fassungen untereinander, hineinzoomen, mit der rechten Maustaste je Stück Synchronton, Original oder Stille wählen, je Bereich Quelle und Lautstärke ändern. Die Lautstärke eingesetzter Stellen lässt sich als Linie ziehen
 - **Belege:** Grün bestätigen gemeinsame Geräusche oder das Bild den Ton, gelb bleibt zum Anhören, mit einem Knopf zur nächsten Stelle. Auch beim fertigen Film und für ältere Filme (`--evidence`)
+- **Pegelanzeige** neben dem Bild: links und rechts, mit Spitzenwert, für Ergebnis, Original oder Synchronfassung
 - **Ab hier abspielen:** läuft im Editor ab jeder Stelle ohne Pausen durch, die Zeitleiste läuft mit. Die Leertaste startet und hält an
 - **Satzliste:** jeder Satz mit Zustand und Text, verschieben per Knopf. Sätze lassen sich auch von Hand zuordnen
 - Alle Übergänge nacheinander anhören, gleichartige Stellen auf einmal entscheiden, Lesezeichen setzen
@@ -111,6 +112,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Frühere Schnittpläne** ansehen und zurückholen (`--plans`, `--plan-take`)
 - Einzelne Stellen ohne neue Analyse mit Originalton füllen (`--fill`)
 - **Mehrere Sprachen** nacheinander in denselben Film, oder denselben Film mit besserer Referenz neu aufbauen (`--new-ref`)
+- **Aus der Liste entfernen**, einzeln oder mehrere per Haken. Auch das Protokoll dazu wird vergessen, die Dateien bleiben (`--forget`)
 - Verschieben samt Bericht und Projekt, verschobene wiederfinden (`--history`, `--move-film`, `--find-moved`, `--take-over`, `--note`)
 
 ## Dub Doctor und Berichte

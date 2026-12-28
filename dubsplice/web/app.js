@@ -1366,6 +1366,48 @@ function keyBox() {
   draw();
   return h("section", { className: "keybox" }, h("h3", {}, "Tastenkürzel"), h("p", { className: "soft" }, "Zum Ändern auf eine Taste klicken und die neue drücken. Grau hinterlegte sind fest."), list, said, h("div", { className: "row" }, h("button", { type: "button", onclick: () => { save({ ...Object.fromEntries(Object.entries(KEYS).map(([k, [d]]) => [k, d])), ...NUENDO }); said.textContent = "Werkzeuge liegen auf 1 bis 5, Hören auf Q, W und E."; } }, "Wie in Nuendo und Cubase"), h("button", { type: "button", className: "quiet", onclick: () => { localStorage.removeItem("keys"); said.textContent = ""; draw(); } }, "Vorgabe wiederherstellen")));
 }
+// Pegelanzeige neben dem Bild: links und rechts, schneller Anstieg, langsamer Abfall, Spitzenwert darunter. Alle teilen sich einen AudioContext, mehr als ein paar erlaubt der Browser nicht
+let vuCtx = null;
+const VU_PLAY = .9, VU_LOW = -60, vuAt = db => Math.max(0, Math.min(1, 1 - db / VU_LOW)), vuDb = x => x > 0 ? 20 * Math.log10(x) : -Infinity;
+function vuMeter(video) {
+  const c = h("canvas", { "aria-hidden": "true" }), top = h("button", { type: "button", className: "vu-top", title: "Höchster Wert seit dem Start in dB. Klick setzt zurück", "aria-label": "Spitzenwert zurücksetzen", onclick: () => { most = -Infinity; tell(); } });
+  const box = h("div", { className: "vu", title: "Pegel der Spur, die gerade zu hören ist, links und rechts. Rot heißt übersteuert" }, c, top);
+  let taps = null, most = -Infinity, run = 0, last = 0, wire = false; const now = [VU_LOW, VU_LOW], held = [VU_LOW, VU_LOW], since = [0, 0], data = new Float32Array(2048);
+  const tell = () => { top.textContent = most === -Infinity ? "–" : (most > -.05 && most < .05 ? "0,0" : most.toFixed(1).replace(".", ENGLISH ? "." : ",").replace("-", "−")); top.classList.toggle("over", most >= 0); };
+  // clearsound.PREVIEW: Zum Anhören läuft der Ton um diesen Faktor leiser, gezeigt wird der Pegel im Film
+  // Erst anschließen, wenn der Browser Ton erlaubt: Sonst bliebe der Film stumm
+  const plug = async () => {
+    if (!window.AudioContext) return box.remove();
+    vuCtx ||= new AudioContext(); if (vuCtx.state !== "running") await vuCtx.resume(); if (taps || wire || vuCtx.state !== "running") return;
+    wire = true; const from = vuCtx.createMediaElementSource(video), split = vuCtx.createChannelSplitter(2), both = vuCtx.createGain();
+    both.channelCount = 2; both.channelCountMode = "explicit"; from.connect(vuCtx.destination); from.connect(both); both.connect(split);
+    taps = [0, 1].map(i => { const a = vuCtx.createAnalyser(); a.fftSize = 2048; split.connect(a, i); return a; });
+  };
+  const draw = () => {
+    const w = c.clientWidth, H = c.clientHeight, k = devicePixelRatio || 1; if (!w || !H) return;
+    if (c.width !== Math.round(w * k) || c.height !== Math.round(H * k)) { c.width = Math.round(w * k); c.height = Math.round(H * k); }
+    const g = c.getContext("2d"), css = getComputedStyle(box), y = db => 6 + (H - 12) * (1 - vuAt(db)); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, H);
+    g.font = `500 9px ${css.fontFamily}`; g.textAlign = "right"; g.textBaseline = "middle"; g.fillStyle = css.color;
+    for (const db of H > 220 ? [0, -6, -12, -18, -24, -36, -48, -60] : [0, -12, -24, -48]) { g.fillText(String(-db), w - 21, y(db)); g.fillRect(w - 18, Math.round(y(db)), 2, 1); }
+    for (const i of [0, 1]) {
+      const x = w - 15 + i * 8; g.fillStyle = css.getPropertyValue("--idle"); g.fillRect(x, y(0), 7, y(VU_LOW) - y(0));
+      for (const [a, b, col] of [[VU_LOW, -12, "#4caf50"], [-12, -3, "#f2c230"], [-3, 0, "#d63a3a"]]) if (now[i] > a) { const t = y(Math.min(b, now[i])); g.fillStyle = col; g.fillRect(x, t, 7, y(a) - t); }
+      if (held[i] > VU_LOW) { g.fillStyle = css.getPropertyValue("--ink"); g.fillRect(x, y(Math.min(0, held[i])) - 1, 7, 2); }
+    }
+  };
+  const step = t => {
+    run = 0; if (!box.isConnected) return; const gone = Math.min(.2, (t - last) / 1000 || 0), on = taps && !video.paused; last = t;
+    for (const i of [0, 1]) {
+      let p = -Infinity; if (on) { taps[i].getFloatTimeDomainData(data); let m = 0; for (const x of data) { const v = Math.abs(x); if (v > m) m = v; } p = vuDb(m / VU_PLAY); }
+      now[i] = Math.max(VU_LOW, p, now[i] - 24 * gone); if (p >= held[i]) { held[i] = p; since[i] = t; } else if (t - since[i] > 1500) held[i] = Math.max(VU_LOW, held[i] - 24 * gone);
+      if (p > most) { most = p; tell(); }
+    }
+    draw(); if (!video.paused || now.some(x => x > VU_LOW) || held.some(x => x > VU_LOW)) run = requestAnimationFrame(step);
+  };
+  video.addEventListener("play", () => { plug().catch(() => {}); if (!run) { last = performance.now(); run = requestAnimationFrame(step); } });
+  if (window.ResizeObserver) new ResizeObserver(draw).observe(c); addEventListener("theme", draw); tell();
+  return { box, reset: () => { most = -Infinity; tell(); } };
+}
 function timeline(p, studio) {
   let v = p.view; const W = 1000, el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
   tl ||= { a: 0, b: v.dur, sel: null, at: 0 };
@@ -1742,7 +1784,8 @@ function timeline(p, studio) {
   const ears = [["new", "Ergebnis", "So wird der Film klingen"], ["ref", v.ref_name, "Die ganze Spur, ohne Schnitte"], ["adj", v.adj_name, "Die ganze Spur, so gelegt wie hier"]].map(([k, name, why]) => { const b = btn(name, () => { tl.ear = k; earAt(); if (!flow.hidden && !flow.paused) st.start(st.now() ?? tl.at); else st.stop(); }, why); b.removeAttribute("aria-label"); b.dataset.ear = k; return b; });
   // Links steht bei jeder Tonspur ihr Name. Ein Pfeil zeigt, welche zu hören ist, ein Klick schaltet um
   const laneOf = [["new", "Ergebnis", ""], ["ref", v.ref_name, "ganze Spur"], ["adj", v.adj_name, "ganze Spur"]].map(([k, name, more], i) => { const b = h("button", { type: "button", className: "lane-ear", title: "Diese Spur anhören", onclick: () => ears[i].click() }, h("span", {}, name, more ? h("small", {}, more) : null)); b.dataset.lane = k; return b; });
-  const earAt = () => { for (const x of laneOf) { const on = x.dataset.lane === (tl.ear || "new"); x.classList.toggle("heard", on); x.setAttribute("aria-pressed", String(on)); } const now = tl.ear || "new"; for (const b of ears) b.setAttribute("aria-pressed", String(now === b.dataset.ear)); svg.dataset.ear = now; };
+  const vu = studio ? vuMeter(flow) : null;
+  const earAt = () => { if (vu && svg.dataset.ear !== (tl.ear || "new")) vu.reset(); for (const x of laneOf) { const on = x.dataset.lane === (tl.ear || "new"); x.classList.toggle("heard", on); x.setAttribute("aria-pressed", String(on)); } const now = tl.ear || "new"; for (const b of ears) b.setAttribute("aria-pressed", String(now === b.dataset.ear)); svg.dataset.ear = now; };
   const hearing2 = k => { tl.ear = k; earAt(); mark(); look(); };          // Klick in eine Zeile: diese Spur hören, ab hier
   const go = v.frames.ref && canStream() ? h("button", { type: "button", className: "primary flow-go", title: "Leertaste", onclick: () => {
     until = null; if (!flow.hidden && !flow.paused) return flow.pause();
@@ -1913,7 +1956,7 @@ function timeline(p, studio) {
     halve.addEventListener("keydown", e => { const d = { ArrowUp: .1, ArrowDown: -.1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); share(nowK() + d); } });
     const room = h("section", { className: "studio", "aria-label": "Editor" },
       h("div", { className: "stage" }, h("div", { className: "player" }, h("div", { className: "screen" }, flow, film, shots, capsNow),
-        tourSaid, told),
+        go ? vu.box : null, tourSaid, told),
         h("section", { className: "inspect" }, h("header", {}, h("h3", {}, "Ausgewähltes Stück"), whichOne, bookmark), h("div", { className: "stepgo" }, ...goes), asked, facts, empty), h("div", { className: "inspect" }, h("div", { className: "headseat" }), h("section", {}, h("h3", {}, "Ändern"), chosen, clipBox), h("section", {}, h("h3", {}, "Ganzer Film"), whole2, capsOn, h("div", { className: "listseat" }),
           h("details", { className: "more" }, h("summary", {}, "Mehr"), h("div", { className: "more-body" }, h("div", { className: "bench-form" }, h("span", {}, "Bereich"), h("div", { className: "row" }, from, "bis", to)),
             h("div", { className: "row" }, other, see, hear, forPro(bend), forPro(proofs), bare, proofSaid), bendHelp, proofHelp, h("label", { className: "row" }, auto, "Änderungen gleich anspielen"), memo)))), h("div", { className: "sheetseat" })),
@@ -3682,9 +3725,46 @@ function pastView(kind) {
   const wall = kind === "wall"; $("past").classList.toggle("wall", wall);
   $("past-list").setAttribute("aria-pressed", !wall); $("past-wall").setAttribute("aria-pressed", wall);
 }
-for (const k of ["list", "wall"]) $("past-" + k).addEventListener("click", () => { localStorage.setItem("past", k); pastView(k); if (k === "wall") for (const li of $("past").querySelectorAll("li:not(.shut) .arrow")) li.click(); });
+for (const k of ["list", "wall"]) $("past-" + k).addEventListener("click", () => { localStorage.setItem("past", k); pastView(k); if (k === "wall") foldAll(); });
 pastView(localStorage.getItem("past"));
 const pastTab = new Map(), pastOpen = new Set(); let pastSeen = false;
+// Mehrere Einträge auf einmal aus der Liste nehmen. Beim Auswählen setzt ein Klick irgendwo in die Zeile den Haken
+let folding = false; const foldAll = () => { folding = true; for (const li of $("past").querySelectorAll("li:not(.shut) .arrow")) li.click(); folding = false; };
+let picking = null;                          // Menge der gewählten Nummern, sonst null
+const pickRows = () => [...$("past").querySelectorAll("li[data-id]")].filter(li => !li.hidden);
+function drawPicks() {
+  $("past").classList.toggle("picking", !!picking); $("past-picks").hidden = !picking; $("past-pick").setAttribute("aria-pressed", !!picking);
+  for (const li of $("past").querySelectorAll("li[data-id]")) {
+    let c = li.querySelector(".pick"); if (!picking) { c?.remove(); continue; }
+    if (!c) { c = h("input", { type: "checkbox", className: "pick", "aria-label": `${li.dataset.title} auswählen` }); li.querySelector(".film").prepend(c); }
+    c.checked = picking.has(li.dataset.id);
+  }
+  if (!picking) return;
+  const rows = pickRows(); $("past-drop").disabled = !picking.size; $("past-drop").textContent = picking.size ? `Aus der Liste entfernen (${picking.size})` : "Aus der Liste entfernen";
+  $("past-all").textContent = rows.length && rows.every(li => picking.has(li.dataset.id)) ? "Keinen auswählen" : "Alle auswählen";
+}
+function setPicking(on) {
+  picking = on ? new Set() : null;
+  if (on) foldAll();
+  drawPicks();
+}
+async function forgetFilms(ids) {
+  const r = await post("history_drop", { ids }); if (r.quiet) $("log").textContent = "";
+  for (const id of ids) { pastOpen.delete(id); pastTab.delete(id); }
+  await poll(); await drawPast(); return r.n;
+}
+$("past-pick").addEventListener("click", () => setPicking(!picking));
+$("past-done").addEventListener("click", () => setPicking(false));
+$("past-all").addEventListener("click", () => { const rows = pickRows(), all = rows.every(li => picking.has(li.dataset.id)); for (const li of rows) if (all) picking.delete(li.dataset.id); else picking.add(li.dataset.id); drawPicks(); });
+$("past-drop").addEventListener("click", attempt(async () => {
+  const ids = [...picking]; if (!confirm(ids.length === 1 ? "Einen Film aus der Liste entfernen? Die Dateien bleiben." : `${ids.length} Filme aus der Liste entfernen? Die Dateien bleiben.`)) return;
+  setPicking(false); const n = await forgetFilms(ids); $("past-adopted").textContent = n === 1 ? "Ein Film entfernt." : `${n} Filme entfernt.`;
+}));
+$("past").addEventListener("click", e => {
+  const li = picking && !folding && e.target.closest("li[data-id]"); if (!li) return;
+  e.stopPropagation(); if (!e.target.matches(".pick")) e.preventDefault();
+  const id = li.dataset.id; if (!picking.delete(id)) picking.add(id); setTimeout(drawPicks);
+}, true);
 async function drawPast() {
   // Beim ersten Mal steht schon da, wo gleich die Filme stehen
   if (!pastSeen && !$("past").children.length) { $("past-empty").hidden = true; $("past").replaceChildren(...Array.from({ length: 4 }, () => h("li", { className: "ghost", "aria-hidden": "true", "data-words": "" }, h("i", {}), h("i", {})))); }
@@ -3779,7 +3859,7 @@ async function drawPast() {
           x.there ? h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(go("folder")) }, "Im Ordner zeigen"), whole ? h("button", { type: "button", className: "quiet", onclick: () => browse("dir", "Wohin verschieben?", x.folder, async p => { await post("history_move", { id: x.id, folder: p }); await drawPast(); }) }, "Verschieben") : null) : null)),
         x.before ? group("sound", "Zwei Fassungen", deed("Bisherige Fassung ersetzen", "Diese Fassung bekommt den Namen der bisherigen. Die bisherige kommt samt Bericht in den Papierkorb. Höre vorher hinein.", [["Ersetzen", async () => { if (!confirm(`„${x.before}“ in den Papierkorb legen und durch diese Fassung ersetzen?`)) return ""; const r = await post("history_take", { id: x.id }); banner(`Ersetzt: ${r.name}`, true); await drawPast(); return ""; }]])) : null,
         memo ? h("section", { className: "group" }, h("h4", {}, ico("note"), "Notiz"), memo) : null,
-        h("div", { className: "row leave" }, h("button", { type: "button", className: "quiet", onclick: attempt(async () => { await post("history_drop", { id: x.id }); await drawPast(); }) }, "Aus der Liste entfernen"), h("span", { className: "soft" }, "Die Datei selbst bleibt."))), "folder"]].filter(p => p[1]);
+        h("div", { className: "row leave" }, h("button", { type: "button", className: "quiet", onclick: attempt(async () => { await forgetFilms([x.id]); }) }, "Aus der Liste entfernen"), h("span", { className: "soft" }, "Die Datei selbst bleibt."))), "folder"]].filter(p => p[1]);
     const area = h("div", { className: "area", hidden: true }), 
       // Erst die Arbeit am Film, dann abgesetzt, was hinausgeht oder ihn beschreibt
       apart = parts.findIndex(p => ["Export", "Berichte", "Datei"].includes(p[0])),
@@ -3837,13 +3917,14 @@ async function drawPast() {
     if (wait.length) li.querySelector(".key").append(h("span", { className: "you" }, "Offene Stellen"));
     if (x.there) li.querySelector(".key").append(h("span", { className: "howto" }, "Klick in die Leiste spielt ab dort"));
     if (by === "genre" || by === "decade") li.dataset.shelf = shelf(x);
-    li.dataset.title = twin ? x.name.replace(/\.(mkv|mp4)$/i, "") : name;
+    li.dataset.id = x.id; li.dataset.title = twin ? x.name.replace(/\.(mkv|mp4)$/i, "") : name;
     li.dataset.words = [...x.card?.genres || [], x.name, x.adj, x.ref, x.memo, x.grade?.grade].join(" ").toLowerCase();
     return li;
   }));
   let lastShelf = null; for (const li of [...$("past").children]) if (li.dataset.shelf && li.dataset.shelf !== lastShelf) { lastShelf = li.dataset.shelf; li.before(h("li", { className: "shelf", "data-words": "" }, h("h3", {}, lastShelf))); }
   pastSeen = true;
-  filterPast();
+  $("past-pick").hidden = !items.length || !!conf.phone; if (picking) { for (const id of [...picking]) if (!items.some(x => x.id === id)) picking.delete(id); if (!items.length) picking = null; }
+  drawPicks(); filterPast();
 }
 const TABS = [...document.querySelectorAll("[role=tab]")];
 function openTab(t) {
@@ -4565,6 +4646,7 @@ const HELP = [
     ["In einer Stelle wechselt die Sprache mittendrin. Kann ich sie aufteilen?", "Ja. In „Schritt für Schritt“ auf „Nur einen Teil ändern“ drücken, über einen Abschnitt ziehen und wählen, was dort laufen soll. Danach den nächsten Abschnitt.", "jobs", "attention", "teilen aufteilen sekunden abschnitt mischen original deutsch"],
     ["Ein Satz kommt doppelt. Was hilft?", "Die Kontrolle meldet solche Stellen. „Wiederholung weglassen“ lässt dort für die Dauer des Satzes das Original laufen. Schweigt das Original an der Stelle, macht DubSplice das von selbst.", "jobs", "attention", "doppelt wiederholt zweimal wort satz echo"],
     ["DubSplice findet für einen Satz keine passende Stelle. Was nun?", "Bei „Andere Stelle suchen“ auf „Weiter weg suchen“ drücken, dann reicht die Suche zwei Minuten in beide Richtungen. Findet auch das nichts, verschiebst du den Ton mit den Knöpfen und vergleichst vorher und nachher.", "jobs", "attention", "vorschläge suchen finden zuordnen andere stelle leer"],
+    ["Was zeigt die Pegelanzeige neben dem Bild?", "Wie laut die Spur gerade ist, die du hörst, links und rechts in dB. Gelb heißt laut, rot fast am Anschlag. Darunter steht der höchste Wert seit dem Start. Wird das Feld rot, ist der Ton übersteuert: Stell das Stück leiser. Mit 1, 2 und 3 vergleichst du Ergebnis, Original und Synchronfassung.", "jobs", "attention", "pegel pegelanzeige lautstärke aussteuerung meter vu peak spitze übersteuert clipping db dezibel"],
     ["Wie mache ich eine Stelle lauter oder leiser, die über mehrere Stücke geht?", "Im Editor unter „Mehr“ die „Lautstärkekurve“ einschalten. Ein Doppelklick in der Zeitleiste setzt einen Punkt, Ziehen macht lauter oder leiser, ein Doppelklick auf den Punkt nimmt ihn weg. Ganz unten ist Ruhe.", "jobs", "attention", "lautstärke kurve hüllkurve ausblenden einblenden leiser lauter punkt"],
     ["Im eingesetzten Original spricht jemand eine andere Sprache. Geht es ohne Stimme?", "Ja. In der Kontrolle steht bei jeder Stelle „ohne Stimme“ zur Wahl, im Editor bei „Verwenden“. Musik und Geräusche bleiben. Für alle kurzen Stücke auf einmal geht es unter „Ganze Spur“ oder vor dem Start unter „Ton“. Beim ersten Mal lädt DubSplice dafür ein Modell. Für Gespräche und Lieder eignet es sich nicht.", "jobs", "attention", "stimme entfernen trennen musik geräusche gemurmel rufe ki modell"]]],
   ["Klang und Tempo", [
@@ -4630,6 +4712,7 @@ const HELP = [
     ["Wie lege ich einen festen Zielordner fest?", "Unter „Einstellungen“, „Allgemein“.", "program", "home-out", "zielordner speicherort ausgabe"],
     ["Wie rechnet DubSplice nur nachts?", "Unter „Einstellungen“, „Rechnen“, „Nur zu bestimmten Zeiten“.", "program", "hours", "nacht zeit langsam rechner strom"],
     ["Wird meine Grafikkarte wirklich genutzt?", "Unter „Einstellungen“, „Rechnen“ auf „Grafikkarte testen“ drücken. Du siehst dann, wie schnell sie ist und ob sie richtig rechnet.", "program", "gpubox", "nvidia cuda gpu grafikkarte schnell langsam spracherkennung prüfen"],
+    ["Wie lösche ich fertige Filme aus der Liste?", "Unter „Aufträge“ bei „Fertig“ auf „Auswählen“, Haken setzen, „Aus der Liste entfernen“. Auch das Protokoll dazu wird vergessen. Filme, Berichte und Projektdateien bleiben auf der Platte.", "jobs", "past-pick", "löschen entfernen verlauf liste projekt auftrag spuren privat datenschutz leeren"],
     ["Wie mache ich am Handy oder Tablet weiter?", "„Am Handy weitermachen“ drücken und den Code mit der Kamera ansehen. Beide Geräte brauchen dasselbe WLAN.", "jobs", "past-view", "handy tablet smartphone wlan qr code sofa unterwegs"],
     ["Wie bekomme ich eine Nachricht aufs Handy?", "Unter „Einstellungen“, „Meldungen“ ein eigenes Thema für die App ntfy eintragen. Daneben wählst du, wofür und wann.", "program", "phonebox", "handy telefon nachricht benachrichtigung ntfy"],
     ["Wie bekomme ich die neueste Version?", "Unter „Einstellungen“, „Nach neuer Version suchen“.", "program", "update", "update aktualisieren version"],

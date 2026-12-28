@@ -539,6 +539,19 @@ class Queue:
             self.jobs.remove(j)
         self._keep()
 
+    def forget(self, ids):
+        """Fertige Filme aus der Liste nehmen, samt ihrem Auftrag und dem Protokoll. Dateien bleiben"""
+        if not ids or not isinstance(ids, (str, list)):
+            raise Problem("Kein Film gewählt.")
+        gone = ST.drop_history(ids)
+        out = {os.path.normcase(x.get("output") or "") for x in gone}
+        with self.lock:
+            self.jobs[:] = [j for j in self.jobs if not (j["status"] == "fertig" and os.path.normcase(j.get("_output") or "-") in out)]
+            quiet = bool(gone) and not any(j["status"] in ("läuft", "fertig", "Fehler", "abgebrochen") for j in self.jobs)
+            if quiet:                       # im Protokoll steht nur noch, was gerade vergessen wurde
+                self.log.clear()
+        return dict(n=len(gone), quiet=quiet)
+
     def use_profile(self, name):
         """Ein Profil auf alle wartenden Aufträge anwenden. Dateien, Sprachen, Name und Zielordner bleiben."""
         p = ST.offers().get(str(name or ""))
@@ -4640,7 +4653,7 @@ ROUTES = {
     ("GET", "spectrum"): lambda s, q: (_spectrum(s, q), "image/png"),
     ("POST", "markers"): lambda s, q: _markers(s, q),
     ("POST", "history_open"): lambda s, q: _history_open(q),
-    ("POST", "history_drop"): lambda s, q: ST.drop_history(q.get("id")),
+    ("POST", "history_drop"): lambda s, q: s.queue.forget(q.get("ids") or q.get("id")),
     ("GET", "project"): lambda s, q: project(q.get("path")),
     ("POST", "shift"): lambda s, q: s.queue.shift(q["job"], int(q.get("by") or 0), q.get("before")),
     ("POST", "pause"): lambda s, q: s.queue.pause(q.get("on")),

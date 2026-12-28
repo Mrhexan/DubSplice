@@ -369,8 +369,23 @@ def habit(art):
     return (best, n[best], total) if n[best] >= HABIT[0] and n[best] >= HABIT[1] * total else None
 
 
-def drop_history(hid):
-    _write("verlauf.json", [x for x in _read("verlauf.json") if x.get("id") != hid])
+def drop_history(ids):
+    """Einträge aus der Liste nehmen, ids: Nummer oder Liste davon. Gehört das aufgehobene Protokoll des letzten Auftrags dazu, geht es mit.
+    Filme, Berichte und Projektdateien bleiben. Rückgabe: die entfernten Einträge"""
+    ids, xs = {ids} if isinstance(ids, str) else {i for i in ids or () if isinstance(i, str)}, _read("verlauf.json")
+    gone = [x for x in xs if x.get("id") in ids]
+    if not gone:
+        return []
+    _write("verlauf.json", [x for x in xs if x.get("id") not in ids])
+    p, mine = _path("letzter_auftrag.json"), {os.path.normcase(f) for x in gone for f in (x.get("report"), x.get("project"), x.get("output")) if f}
+    try:
+        with open(p, encoding="utf-8") as f:
+            last = json.load(f)
+        if mine & {os.path.normcase(str(f)) for f in last.get("files") or ()}:
+            os.remove(p)
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass                                # keins da oder nicht lesbar
+    return gone
 
 
 # ---------------------------------------------------------------------------- Profile

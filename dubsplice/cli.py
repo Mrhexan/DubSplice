@@ -77,7 +77,7 @@ def main(argv=None):
         return mcp.main(argv[1:])
     if argv and argv[0] == "--profiles":
         return profiles()
-    if argv and argv[0] in ("--history", "--move-film", "--find-moved", "--missing-sources", "--needed-by", "--note"):
+    if argv and argv[0] in ("--history", "--move-film", "--find-moved", "--missing-sources", "--needed-by", "--note", "--forget"):
         return shelf(argv[0], argv[1:])
     if argv and argv[0] == "--fill":
         return fill(argv[1:])
@@ -1089,7 +1089,8 @@ def shelf(what, argv):
     --find-moved ORDNER (verschobene Filme und Quellen wiederfinden) |
     --missing-sources (welche Quellen fertiger Filme fehlen, und welches Laufwerk dafür angeschlossen werden müsste) |
     --needed-by DATEI (welche fertigen Filme entstanden aus dieser Quelle?) |
-    --note NUMMER [TEXT] (Notiz lesen oder setzen, "" löscht sie)"""
+    --note NUMMER [TEXT] (Notiz lesen oder setzen, "" löscht sie) |
+    --forget NUMMER … (fertige Filme aus der Liste nehmen, alle Dateien bleiben; „alle“ leert sie)"""
     import time
     from . import issues as IS, shelf as SH, store as ST, tidyname as TN
     line = lambda e: f"{e['id']}  {time.strftime('%d.%m.%Y', time.localtime(e['time']))}  {(e.get('grade') or {}).get('total', '–'):>3}  {'' if e['there'] else '(fehlt) '}{os.path.basename(e['output'])}"
@@ -1105,6 +1106,10 @@ def shelf(what, argv):
             print("\n".join(TN.gone(r["path"]) + " Gebraucht für: " + ", ".join(r["films"]) for r in SH.missing()) or "Alle Quellen sind da.")
         elif what == "--needed-by" and len(argv) == 1:
             print("\n".join(line(e) for e in SH.needed_by(argv[0])) or "Kein fertiger Film im Verlauf entstand aus dieser Datei.")
+        elif what == "--forget" and argv:
+            gone = ST.drop_history([e["id"] for e in ST.history()] if argv == ["alle"] else argv)
+            print("\n".join("Entfernt: " + os.path.basename(e["output"]) for e in gone) or "Nichts gefunden.")
+            return 0 if gone else 1
         elif what == "--note" and len(argv) in (1, 2):
             e = next((x for x in ST.history() if x["id"] == argv[0] and x["there"]), None)
             if e is None:

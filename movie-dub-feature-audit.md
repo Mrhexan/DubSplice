@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (453) | 440 | 10 | 3 | – |
+| Teil M, als Nächstes (455) | 442 | 10 | 3 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -502,6 +502,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Meldung aufs Handy, wenn ein Film fertig ist oder wartet | Implementiert | library.py ntfy; store.py tell_waiting; Test: tests/test_letzte.py | Über ntfy oder eine eigene Adresse, nur wenn eingerichtet. Gemeldet wird der Dateiname | – |
 | Ton um einen Schnitt in Schleife | Implementiert | web/app.js hearing | – | – |
 | Verlauf nach Titel, Note oder Datum filtern | Implementiert | web/app.js filterPast; --history | Suche auch in Quellen und Notizen | – |
+| Fertige Filme aus der Liste entfernen, auch mehrere auf einmal | Implementiert | store.py drop_history; webapp.py forget; web/app.js setPicking; --forget; Test: tests/test_verlauf.py Regal | Wunsch aus dem Forum vom 28.12.2026. Protokoll des letzten Auftrags geht mit, alle Dateien bleiben | – |
 | Zeigen, welche fertigen Filme eine Quelldatei noch brauchen | Implementiert | shelf.py needed_by; --needed-by; Test: tests/test_verlauf.py Regal | Im Browser über die Suche im Verlauf nach dem Namen der Quelle | – |
 | Stelle bildweise früher oder später schieben | Implementiert | web/app.js fillAnchor | Beim Zuordnen von Hand | – |
 | Vor ungewöhnlichen Einstellungen warnen | Implementiert | shelf.py odd; Test: tests/test_verlauf.py Regal | Eine Rückfrage vor dem Start, nur wenn etwas auffällt | – |
@@ -849,6 +850,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Untertitel im Editor: was an den Originalstellen gesagt wird, übersetzt | Implementiert | captions.py; web/app.js capsGo; Test: tests/test_nacharbeit.py | Wunsch aus dem Forum vom 28.12.2026. Nimmt Text-Untertitel der Referenz, sonst eine Mitschrift. Erst auf Knopfdruck, danach gemerkt | – |
 | Andere Wahl an einer unsicheren Stelle ändert nur diese Stelle | Implementiert | edits.py only_there; Test: tests/test_nacharbeit.py | Vorher entstand der ganze Schnittplan neu, spätere Verbesserungen gingen verloren | – |
 | Werkzeuge im Editor: Schere, Kleben, Verschieben, Fade, auf Tasten | Implementiert | edits.py with_splits, join; web/app.js TOOLS; Test: tests/test_nacharbeit.py | Rückmeldung eines Testers vom 28.12.2026, Vorbild Nuendo. Teilen ändert den Ton erst, wenn jemand ein Teilstück bearbeitet | – |
+| Pegelanzeige im Editor, links und rechts, mit Spitzenwert | Implementiert | web/app.js vuMeter; clearsound.py PREVIEW; Test: tests/test_eigene.py | Zeigt die Spur, die gerade zu hören ist. Der leisere Ton der Vorschau ist herausgerechnet, mit ffmpeg verglichen | – |
 | Fades an den Rändern einzelner Stücke | Implementiert | dynamics.py points; Test: tests/test_auftrag.py | Vorschau und fertiger Film nutzen dieselbe Kurve | – |
 | Stücke am Rand dehnen und stauchen | Implementiert | ownclips.py stretched; webapp.py _own_clip; web/app.js TOOLS; Test: tests/test_eigene.py | Halbe bis doppelte Länge, die Tonhöhe bleibt, auch bei 5.1 | – |
 | Stücke durch Wiederholen verlängern | Implementiert | ownclips.py repeat; Test: tests/test_eigene.py | Mit weichen Nähten | – |
