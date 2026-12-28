@@ -1884,6 +1884,14 @@ class Queue:
             a = (r["path"], [{k: x[k] for k in ("level", "title", "cause", "advice", "places")} for x in r["items"]])
         self._side_start("Weitergabe", lambda P: dict(name=os.path.basename(HO.pack(*a, progress=P, sources=bool(q.get("sources"))))))
 
+    def bundle_start(self, q):
+        """Sammelbericht für Leute, die beim Testen helfen"""
+        e = _past(q)
+        if not e["has_project"]:
+            raise Problem("Zu diesem Film gibt es keine Projektdatei.")
+        out = FT.fresh(os.path.join(os.path.dirname(e["output"]), "DubSplice-Sammelbericht.zip"))
+        self._side_start("Sammelbericht", lambda P: dict(name=os.path.basename(SC.bundle(e["project"], out, e["output"], e.get("diag") or [], IS.memo(e["output"])))))
+
     def _checked(self):
         r = getattr(self, "checked", None)
         if not r:
@@ -2408,8 +2416,10 @@ class Queue:
         with self.review_lock:
             d, hold, a, b = self._anchor_data(q)
             now = self._offset_at(d["segs"], (a + b) / 2)
+            job, off = d.get("job"), d["frames"].get("en_off", 0.0)
+            cues = [(x - off, y - off, t) for x, y, t in d["_subs"]] if job and self._ref_subs(d, job) == "en" else None
             r = AN.suggest(*d["_src"], hold.voices, hold.sound, a, b, now, d["res"]["G_dur"], (d["job"].ref_lang, d["job"].adj_lang) if d.get("job") else None,
-                           AN.beside(d["segs"], (a + b) / 2, now), AN.FAR if q.get("far") else AN.REACH)
+                           AN.beside(d["segs"], (a + b) / 2, now), AN.FAR if q.get("far") else AN.REACH, cues)
             src = next((s["src"] for s in d["segs"] if s["a"] <= (a + b) / 2 < s["b"]), "de")
             return dict(items=r, now_src=src)
 
@@ -2609,6 +2619,20 @@ class Queue:
                 out.append(p)
             return _side_by_side(*out) if which == "both" else _bytes(out[0])
 
+    @staticmethod
+    def _ref_subs(d, job):
+        """Text-Untertitel der Referenz einmal lesen. -> ihre Sprache"""
+        if "_subs" not in d:
+            d["_subs"], d["_subs_lang"] = [], None
+            try:
+                subs = [s for s in ff.probe(job.en_path)["subs"] if s["text"] and not s["forced"]]
+                subs.sort(key=lambda s: TR.lang_from_tag(s["lang"]) != job.ref_lang)
+                if subs:
+                    d["_subs"], d["_subs_lang"] = O.extract_sub_track(job.en_path, subs[0]["rel"], d["_dir"]), TR.lang_from_tag(subs[0]["lang"])
+            except (RuntimeError, OSError, ValueError):
+                pass
+        return d["_subs_lang"]
+
     def lines(self, t):
         """Was wird um t gesagt? Untertitel der Referenz, falls vorhanden, und eine Mitschrift beider Fassungen."""
         with self.review_lock:
@@ -2617,13 +2641,7 @@ class Queue:
             job, x = d["job"], self._offset_at(d["segs"], t)
             a, b = AN.sentence(hold.voices[0], t, d["res"]["E_dur"]) if hold.voices else (max(0.0, t - 2), min(d["res"]["E_dur"], t + 2))
             b, sound, off = min(b, a + 20), hold.sound, d["frames"].get("en_off", 0.0)
-            if "_subs" not in d:
-                try:
-                    subs = [s for s in ff.probe(job.en_path)["subs"] if s["text"] and not s["forced"]]
-                    subs.sort(key=lambda s: TR.lang_from_tag(s["lang"]) != job.ref_lang)
-                    d["_subs"] = O.extract_sub_track(job.en_path, subs[0]["rel"], d["_dir"]) if subs else []
-                except (RuntimeError, OSError, ValueError):
-                    d["_subs"] = []
+            self._ref_subs(d, job)
             subs = " ".join(re.sub(r"<[^>]+>|\{[^}]+\}", "", c[2]).replace("\n", " ") for c in d["_subs"] if c[0] - off < b and c[1] - off > a)
             memo = d.setdefault("_said", {})
         got = {}
@@ -4135,6 +4153,7 @@ ROUTES = {
     ("GET", "lane"): lambda s, q: s.queue.lane(q),
     ("POST", "issue"): lambda s, q: _issue(s, q),
     ("POST", "handoff"): lambda s, q: s.queue.handoff_start(q),
+    ("POST", "bundle"): lambda s, q: s.queue.bundle_start(q),
     ("POST", "repair"): lambda s, q: s.queue.repair(),
     ("GET", "play"): lambda s, q: (s.queue.play(q.get("t")), "video/mp4"),
     ("GET", "stock"): lambda s, q: dict(places=SO.places()),

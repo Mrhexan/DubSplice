@@ -4,7 +4,7 @@ import shutil
 
 import numpy as np
 
-from . import analysis as A, checks as CK, ff, filecheck as FC, output as O, techinfo as TI, translate as TR
+from . import analysis as A, checks as CK, dynamics as DY, ff, filecheck as FC, output as O, techinfo as TI, translate as TR
 from .align import _envelope, ENV_HZ
 from .jobs import de_pre, en_pre
 
@@ -174,6 +174,8 @@ def _verify_output(job, final, audio_files, video_info, plan, res, segs, log, P,
             else:
                 ok = idx < len(eE)
                 exp[idx[ok]] = eE[idx[ok]] + sg.get("gain", 0.0)
+        if res.get("own_curve"):                    # selbst gezeichnete Ruhe ist kein Fehler
+            exp += 20 * np.log10(np.maximum(DY.own_gain(res["own_curve"], np.arange(len(exp)) / ENV_HZ - job.shift_ms / 1000), 1e-5))
         bad = (exp > -45) & (envO < exp - 20)
         quiet = CK._runs(bad, int(2 * ENV_HZ))
         for i0, i1 in quiet[:10]:

@@ -151,9 +151,9 @@ def beside(segs, t, d, reach=90.0, n=3):
     return out
 
 
-def suggest(en, de, voices, sound, a, b, d, G_dur, langs=None, near=(), reach=REACH):
+def suggest(en, de, voices, sound, a, b, d, G_dur, langs=None, near=(), reach=REACH, cues=None):
     """Vorschläge für a..b: [dict(d, why, score)]. en, de: Source oder None; d: jetziger Versatz. langs: (Sprache der Referenz, der anderen
-    Fassung), dann wird auch verglichen, was gesagt wird."""
+    Fassung), dann wird auch verglichen, was gesagt wird. cues: englische Untertitel der Referenz, falls es welche gibt"""
     out = [dict(d=d, why="now", score=None)]
 
     def add(x, why, score):
@@ -171,7 +171,7 @@ def suggest(en, de, voices, sound, a, b, d, G_dur, langs=None, near=(), reach=RE
                     add(o, "picture", look)
     if langs and sound is not None:
         try:
-            for o, points, n in MN.find(*sound, TK.SR, a, b, d, *langs, reach=min(reach, 40.0), voices=voices, hz=CT.HZ)[:2]:
+            for o, points, n in MN.find(*sound, TK.SR, a, b, d, *langs, reach=min(reach, 40.0), voices=voices, hz=CT.HZ, cues=cues)[:3 if cues else 2]:
                 if n >= 2:
                     same = next((x for x in out if x["why"] != "now" and abs(x["d"] - o) < 0.25), None)
                     if same:                                    # zwei unabhängige Hinweise auf dieselbe Stelle

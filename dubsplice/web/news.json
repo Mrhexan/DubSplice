@@ -1,5 +1,26 @@
 [
  {
+  "time": 1798449753,
+  "de": [
+   "Untertitel für eine ganze Staffel anpassen: zwei Ordner wählen, zugeordnet wird nach der Folgennummer.",
+   "Eigene Tastenkürzel im freien Editor.",
+   "Sammelbericht für Tester: Notizen, Befunde und Projekt in einer Datei, ohne Namen, Ton und Bild.",
+   "„Andere Stelle suchen“ nutzt englische Untertitel des Originals für einen weiteren Vorschlag."
+  ],
+  "en": [
+   "Adapt subtitles for a whole season: choose two folders, matched by episode number.",
+   "Your own keyboard shortcuts in the free editor.",
+   "Combined report for testers: notes, findings and project in one file, without names, sound and picture.",
+   "“Find another passage” uses English subtitles of the original for an additional suggestion."
+  ],
+  "in": [
+   "program",
+   "cut",
+   "program",
+   "cut"
+  ]
+ },
+ {
   "time": 1798449013,
   "de": [
    "Nur Untertitel anpassen: Gehören sie zu einem anders geschnittenen Film, vergleicht DubSplice beide Filme und schreibt nur die Untertitel neu. Geht auch mit Bild-Untertiteln von DVD und Blu-ray."

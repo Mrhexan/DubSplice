@@ -72,7 +72,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Beide Bilder laufen nebeneinander mit dem neuen Ton, in Stereo und voller Güte
 - Fragt nur nach, wo es sich lohnt. Kurze und unsichere Stellen zeigt es auf Wunsch
 - **Schritt für Schritt** durch die unsicheren Stellen, auf Wunsch nur einen Teil davon ändern
-- **Freier Editor:** Bild, gewähltes Stück und Zeitleiste auf einem Schirm, Schnitte ziehen, Ton verschieben, alles mit Tasten
+- **Freier Editor:** Bild, gewähltes Stück und Zeitleiste auf einem Schirm, Schnitte ziehen, Ton verschieben, Lautstärke als Kurve zeichnen, alles mit Tasten, die du selbst festlegen kannst
 - **Original ohne Stimme:** eingesetzte Stücke behalten Musik und Geräusche (`--calm-inserts`)
 - **Zeitleiste:** Bilder und Ton beider Fassungen untereinander, hineinzoomen, mit der rechten Maustaste je Stück Synchronton, Original oder Stille wählen, je Bereich Quelle und Lautstärke ändern. Die Lautstärke eingesetzter Stellen lässt sich als Linie ziehen
 - **Ab hier abspielen:** läuft im freien Editor ab jeder Stelle ohne Pausen durch, die Zeitleiste läuft mit. Die Leertaste startet und hält an
@@ -147,7 +147,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Untertitel und Kapitel der anzupassenden Fassung auf die neue Länge übertragen
 - **Beliebig viele eigene Untertitel** zugleich mit anpassen: komplett, Forced oder SDH, in mehreren Sprachen, als SRT, ASS, VTT, SUP oder IDX mit SUB (`--adj-subs-file`, mehrfach)
 - Fremde SRT-Dateien am Sprechrhythmus ausrichten und prüfen, auch bei anderem Schnitt (`--sync-subs`)
-- **Nur Untertitel aus einer anders geschnittenen Fassung anpassen**, ohne Ton zu schreiben, auch Bild-Untertitel (`--tool submove`)
+- **Nur Untertitel aus einer anders geschnittenen Fassung anpassen**, ohne Ton zu schreiben, auch Bild-Untertitel (`--tool submove`), auf Wunsch für eine ganze Staffel (`--tool subseason`)
 - Bild-Untertitel von DVD und Blu-ray in Text umwandeln (`--read-subs`, `--subs-to-text`)
 - Übersetzte Schilder und Briefe aus dem Bild ablesen (`--sign-subs`)
 
@@ -190,6 +190,7 @@ Beim fertigen Film unter „Export“.
 - **Zwei Ergebnisse vergleichen:** nur die Unterschiede hören (`--compare-results`)
 - **Zuordnung weitergeben:** nur die Zeiten, ohne Namen und Ton. Wer dieselben zwei Fassungen hat, spart sich die Analyse (`--share-times`, `--use-times`)
 - **Projekt zum Einschicken:** ganzer Schnittplan mit Prüfpunkten und Antworten, ohne Ordner, Dateinamen, Titel und Sätze aus dem Film (`--share-project`)
+- **Sammelbericht für Tester:** Notizen, Befunde und Projekt in einer Datei, ohne Namen, Ton und Bild (`--tester-report`)
 - Befunde mit kurzen Ausschnitten als ZIP, ohne Benutzername und Ordner
 - Eine Stelle melden, nur mit Zahlen und eigenem Text (`--report-spot`)
 - Testende mit Zugangscode schicken Berichte und Wünsche aus dem Programm und sehen vorher, was verschickt wird (`--send-report`, `--wish`)

@@ -689,6 +689,7 @@ Stand 26.12.2026. Neue Argumente sind willkommen.
 | Dialog und Musik per KI trennen | Hinterlässt hörbare Reste und braucht ein großes Modell. Mit 5.1 im Original geht es ohne, siehe Entscheidung 62 |
 | Nachvertonte Dialoge erkennen, Atem und Plosive bearbeiten | Jede Synchronfassung ist nachvertont. Eingriffe in die Stimme schaden eher |
 | Hall entfernen | Klingt schnell künstlich |
+| Sätze nur mit herausgelöster Stimme vergleichen | An 18 bekannten Stellen in 3 Filmen gemessen: 9 statt 8 gefunden, gleich viele davon sicher, aber rund eine halbe Minute länger je Stelle |
 | Aufträge parallel rechnen | Siehe Entscheidung 28 |
 | Mehrere Rechner gleichzeitig | Ein Film dauert Minuten, der Aufwand lohnt sich nicht |
 | Werkzeuge zum Verpacken und Verbreiten von Releases | DubSplice ist für die eigene Sammlung gedacht |

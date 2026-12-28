@@ -23,6 +23,18 @@ class Bedeutung(TestCase):
         self.assertEqual(MN.offsets(EN, [], 15), [])
         self.assertFalse(MN.sure([(1.0, 2.5, 3), (5.0, 2.2, 3)]))              # zwei gleich gute Stellen: keine Entscheidung
 
+    def test_untertitel_nur_als_zugabe(self):
+        """Mit Untertiteln der Referenz kommt höchstens ein Vorschlag dazu, die bisherigen bleiben, wie sie sind"""
+        x, wrong = np.zeros(8000 * 200, np.float32), [(a + 40, b + 40, "Nothing in common here") for a, b, _ in EN]
+        for said in (EN, wrong):
+            with mock.patch.object(MN.SP, "whisper_available", return_value=True), mock.patch.object(MN.SP, "get_model", return_value=mock.Mock(detect_language=1)), \
+                    mock.patch.object(MN, "write_down", side_effect=lambda m, y, lang, t0: said if lang == "en" else DE):
+                go = lambda **k: MN.find(x, x, 8000, 8, 30, 0.0, "en", "de", **k)
+                old, new = go(), go(cues=EN)
+            self.assertEqual(new[:len(old[:2])], old[:2])
+            self.assertLessEqual(len(new), 3)
+            self.assertAlmostEqual(min(abs(o[0] - 4.15) for o in new), 0, delta=0.2)
+
     def test_rhythmus_legt_fein(self):
         rng = np.random.default_rng(2)
         p = np.repeat(rng.random(400) > 0.5, 20).astype(float)

@@ -1173,6 +1173,26 @@ function scale(box, a, b) {
 }
 // studio: der freie Editor. Oben Bild und gewähltes Stück, darunter die Zeitleiste. Er bleibt bei jeder Änderung stehen, nur sein Inhalt wird neu
 let studioKeys = null;
+// Eigene Tastenkürzel: gemerkt in diesem Browser. Pfeile und Strg Z bleiben fest
+const KEYS = { play: [" ", "Abspielen und anhalten"], loop: ["l", "In Schleife"], next: ["n", "Nächste Stelle"], prev: ["v", "Vorige Stelle"], ref: ["1", "Original"], dub: ["2", "Synchronton"], hush: ["3", "Stille"], in: ["+", "Vergrößern"], out: ["-", "Verkleinern"] };
+const ownKeys = () => { let o = {}; try { o = JSON.parse(localStorage.getItem("keys")) || {}; } catch { /* unlesbar: Vorgabe */ } return Object.fromEntries(Object.entries(KEYS).map(([k, [d]]) => [k, typeof o[k] === "string" && o[k].length === 1 ? o[k] : d])); };
+const keyFor = e => { const now = ownKeys(), c = e.key.length === 1 ? e.key.toLowerCase() : e.key; return Object.keys(now).find(k => now[k] === c); };
+function keyBox() {
+  const list = h("div", { className: "keylist" }), said = h("p", { className: "soft", role: "status" }); let wait = null;
+  const save = o => { localStorage.setItem("keys", JSON.stringify(o)); draw(); };
+  const draw = () => { const now = ownKeys(); wait = null; list.replaceChildren(...Object.entries(KEYS).map(([k, [, name]]) => { const b = h("button", { type: "button", "aria-label": `Taste ändern: ${name}`, onclick: () => { draw(); const me = list.querySelector(`[data-key="${k}"]`); me.textContent = "Taste drücken"; me.focus(); wait = k; said.textContent = ""; } }, now[k] === " " ? "Leertaste" : now[k].toUpperCase()); b.dataset.key = k; return h("div", { className: "row" }, h("span", {}, name), b); })); };
+  list.addEventListener("keydown", e => {
+    if (!wait || /^Tab$/.test(e.key)) return; e.preventDefault(); e.stopPropagation(); const k = wait;
+    if (e.key === "Escape") { draw(); return; }
+    if (/^(Shift|Alt|AltGraph|Control|Meta|CapsLock|Dead)$/.test(e.key)) return;
+    if (e.key.length !== 1 || e.metaKey || e.ctrlKey || e.key === "?") { said.textContent = "Es gehen Buchstaben, Ziffern, Zeichen und die Leertaste, ohne Strg und Cmd."; return; }
+    const now = ownKeys(), c = e.key.toLowerCase(), other = Object.keys(now).find(x => x !== k && now[x] === c);
+    if (other) { now[other] = now[k]; said.textContent = `Getauscht mit „${KEYS[other][1]}“.`; } now[k] = c; save(now); list.querySelector(`[data-key="${k}"]`).focus();
+  });
+  list.addEventListener("focusout", e => { if (wait && !list.contains(e.relatedTarget)) draw(); });
+  draw();
+  return h("details", { className: "keybox" }, h("summary", {}, "Tastenkürzel"), h("p", { className: "soft" }, "Klick auf eine Taste und drück die neue. Die Pfeile gehen ein Stück weiter, Strg Z nimmt zurück, Strg Y wiederholt."), list, said, h("button", { type: "button", className: "quiet", onclick: () => { localStorage.removeItem("keys"); said.textContent = ""; draw(); } }, "Vorgabe wiederherstellen"));
+}
 function timeline(p, studio) {
   let v = p.view; const W = 1000, el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
   tl ||= { a: 0, b: v.dur, sel: null, at: 0 };
@@ -1421,10 +1441,10 @@ function timeline(p, studio) {
       h("div", { className: "tl-bar" }, h("div", { className: "seg", role: "group", "aria-label": "Ausschnitt" }, btn("◀", () => view(tl.a - (tl.b - tl.a) * .7, tl.b - (tl.b - tl.a) * .7), "Früher"), btn("−", () => zoom(2), "Verkleinern"), btn("Ganzer Film", () => view(0, v.dur)),
         btn("+", () => zoom(.5), "Vergrößern"), btn("▶", () => view(tl.a + (tl.b - tl.a) * .7, tl.b + (tl.b - tl.a) * .7), "Später")), range, h("div", { className: "row" }, h("label", { className: "row" }, "Gehe zu", goto), btn("Los", jump, "Zu dieser Zeit springen"), bend)),
       v.frames.ref ? strips.ref : null, h("div", { className: "tl-wrap" }, svg, ticks, here, h("span", { className: "tl-name" }, v.ref_name), h("span", { className: "tl-name low" }, v.adj_name)), v.frames.adj ? strips.adj : null, bendHelp,
-      h("p", { className: "soft" }, "Klick wählt ein Stück, Ziehen einen Bereich. Schnitte lassen sich an ihrer Kante ziehen und rasten in Sprechpausen ein, mit Alt nicht. Mit Umschalt verschiebst du den Ton. Leertaste spielt ab, L in Schleife, 1 bis 3 wählt den Ton, N und V springen zur nächsten und vorigen Stelle."));
+      h("p", { className: "soft" }, "Klick wählt ein Stück, Ziehen einen Bereich. Schnitte lassen sich an ihrer Kante ziehen und rasten in Sprechpausen ein, mit Alt nicht. Mit Umschalt verschiebst du den Ton."), keyBox());
     room.classList.add("tlbox");
     room.renew = now => { p = now; v = p.view; levels(); guesses(); undoAt(); mark(); clearTimeout(wait); attempt(load)(); if (!flow.hidden && !flow.paused) st.start(round()?.[0] ?? tl.at); else { st.stop(); look(); } };
-    studioKeys = { room, 1: () => acts[0], 2: () => acts[1], 3: () => acts[2], n: () => step(1), v: () => step(-1), z: () => undo, y: () => redo, l: () => go ? again : null, "+": () => zoom(.5), "-": () => zoom(2), ArrowLeft: () => { tl.at = Math.max(0, tl.at - (tl.b - tl.a) / 20); mark(); look(); }, ArrowRight: () => { tl.at = Math.min(v.dur, tl.at + (tl.b - tl.a) / 20); mark(); look(); } };
+    studioKeys = { room, ref: () => acts[0], dub: () => acts[1], hush: () => acts[2], next: () => step(1), prev: () => step(-1), undo: () => undo, redo: () => redo, loop: () => go ? again : null, in: () => zoom(.5), out: () => zoom(2), ArrowLeft: () => { tl.at = Math.max(0, tl.at - (tl.b - tl.a) / 20); mark(); look(); }, ArrowRight: () => { tl.at = Math.min(v.dur, tl.at + (tl.b - tl.a) / 20); mark(); look(); } };
     if (window.ResizeObserver) new ResizeObserver(() => tl && scale(ticks, tl.a, tl.b)).observe(ticks);
     undoAt(); mark(); setTimeout(() => { attempt(load)(); look(); });
     return room;
@@ -1707,13 +1727,13 @@ document.addEventListener("play", e => { const room = e.target.closest?.("#atten
 // Freier Editor: Die Leertaste startet und hält an, wie in jedem Schnittprogramm
 document.addEventListener("keydown", e => {
   const b = document.querySelector(".flow-go");
-  if (e.key !== " " || !b || !b.offsetParent || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("input, select, textarea, button, video, summary, dialog, .tour") || document.querySelector("dialog[open]")) return;
+  if (keyFor(e) !== "play" || !b || !b.offsetParent || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("input, select, textarea, button, video, summary, dialog, .tour") || document.querySelector("dialog[open]")) return;
   e.preventDefault(); b.click();
 });
 document.addEventListener("keydown", e => {
   const k = studioKeys, fwd = (e.metaKey || e.ctrlKey) && (e.shiftKey && e.key.toLowerCase() === "z" || e.key === "y"), back = fwd || (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === "z";
-  if (!k?.room.isConnected || !k.room.offsetParent || e.altKey || (e.metaKey || e.ctrlKey) && !back || ["z", "y"].includes(e.key) && !back || e.target.closest?.("input, select, textarea, video, dialog, .tour") || anc || document.querySelector("dialog[open]")) return;
-  const f = k[fwd ? "y" : e.key]; if (!f || e.key === "room") return;
+  if (!k?.room.isConnected || !k.room.offsetParent || e.altKey || (e.metaKey || e.ctrlKey) && !back || e.target.closest?.("input, select, textarea, video, dialog, .tour") || anc || document.querySelector("dialog[open]")) return;
+  const f = k[fwd ? "redo" : back ? "undo" : /^Arrow/.test(e.key) ? e.key : keyFor(e)]; if (!f) return;
   e.preventDefault(); const b = f(); if (b?.click && !b.disabled) b.click();
 });
 // Alle Stellen, an denen etwas geändert wurde, am Stück anhören
@@ -2255,7 +2275,7 @@ function tour(items, load, mark, done) {
   start.addEventListener("click", () => { start.hidden = true; box.hidden = false; i = 0; next = null; said.clear(); box.focus(); show(); });
   return h("div", {}, start, box);
 }
-const SIGNS = {"Wo fehlt die Synchronfassung?": "flag", "Zwei Ergebnisse vergleichen": "columns", "Synchronton ohne Lücke": "sound", "Klang auswählen": "tune", "Leiernden Ton glätten": "wave", "Raumklang 5.1": "speaker", "Besseres Bild verwenden": "picture", "Gestörtes Bild ersetzen": "mend", "Bildformat berichtigen": "columns", "Stellen von Hand korrigieren": "pencil", "Lange Fassung": "longer", "Kurze Fassung": "shorter", "Werbung herausschneiden": "block", "Früheren Schnittplan zurückholen": "undo", "Paket fürs Tonstudio": "layers", "Marker": "flag", "Befunde als ZIP": "box", "Vorher und nachher": "play", "Zuordnung": "clock", "Bericht": "file", "Schnittbericht": "columns", "Neu benoten": "gauge", "Mit deinem Dub vergleichen": "swap", "Prüfsatz": "repeat", "Bisherige Fassung ersetzen": "swap"};
+const SIGNS = {"Wo fehlt die Synchronfassung?": "flag", "Zwei Ergebnisse vergleichen": "columns", "Synchronton ohne Lücke": "sound", "Klang auswählen": "tune", "Leiernden Ton glätten": "wave", "Raumklang 5.1": "speaker", "Besseres Bild verwenden": "picture", "Gestörtes Bild ersetzen": "mend", "Bildformat berichtigen": "columns", "Stellen von Hand korrigieren": "pencil", "Lange Fassung": "longer", "Kurze Fassung": "shorter", "Werbung herausschneiden": "block", "Früheren Schnittplan zurückholen": "undo", "Paket fürs Tonstudio": "layers", "Marker": "flag", "Befunde als ZIP": "box", "Sammelbericht für Tester": "box", "Vorher und nachher": "play", "Zuordnung": "clock", "Bericht": "file", "Schnittbericht": "columns", "Neu benoten": "gauge", "Mit deinem Dub vergleichen": "swap", "Prüfsatz": "repeat", "Bisherige Fassung ersetzen": "swap"};
 // Eine Zeile je Möglichkeit: was sie heißt, was sie tut, und der Knopf dazu. acts: [[Beschriftung, Aufgabe], …], die Aufgabe bekommt Balken und Textzeile und gibt den Schlusssatz zurück
 function deed(name, text, acts, below) {
   const said = h("p", { className: "soft", role: "status" }), bar = h("progress", { max: 1, value: 0, hidden: true, "aria-label": "Fortschritt" });
@@ -2460,9 +2480,9 @@ function toolField(f, t, vals, tracks, now, start, ask) {
       if (f.kind === "track") { box.hidden = true; tracks.push(() => { s.replaceChildren(...now().audio.map((a, i) => h("option", { value: i + 1 }, a.text || `Spur ${i + 1}`))); box.hidden = now().audio.length < 2; }); }
       vals[f.key] = () => s.value; return box;
     }
-    if (f.kind === "file" || f.kind === "subs") {
+    if (["file", "subs", "dir"].includes(f.kind)) {
       const name = h("p", { className: "soft" }, ""); let p = "";
-      const kind = ["cover", "scene"].includes(t.id) ? "image" : f.kind === "subs" ? "subs" : t.id === "add" ? "any" : "file", drop = h("button", { type: "button", className: "quiet", hidden: true, onclick: () => { p = ""; name.textContent = ""; drop.hidden = true; } }, "Entfernen");
+      const kind = ["cover", "scene"].includes(t.id) ? "image" : ["subs", "dir"].includes(f.kind) ? f.kind : t.id === "add" ? "any" : "file", drop = h("button", { type: "button", className: "quiet", hidden: true, onclick: () => { p = ""; name.textContent = ""; drop.hidden = true; } }, "Entfernen");
       vals[f.key] = () => p; return toolSet(f.name, h("div", { className: "row" }, h("button", { type: "button", onclick: () => browse(kind, f.name, start() || conf.last_dir, async x => { p = x; name.replaceChildren(h("span", { "data-own": "" }, base(x))); drop.hidden = false; }) }, "Wählen"), drop), name);
     }
     if (f.kind === "lines") {
@@ -2818,7 +2838,7 @@ const SHELVES = [
   { over: "Spuren", nav: "Untertitel", name: "Untertitel", parts: [["An den Film anpassen", ["p-subs", "ft-submove"]], ["Vorhandene verbessern", ["ft-pace", "ft-subclean", "ft-subconvert", "ft-fonts"]], ["Neue erstellen", ["p-forced", "ft-subforced", "ft-subtwo", "ft-subheard"]]] },
   { over: "Spuren", nav: "Spuren und Titel", name: "Spuren und Titel", parts: [["Ton und Untertitel", ["ft-add", "ft-extract", "ft-comments"]], ["Angaben zum Film", ["ft-cover"]]] },
   { over: "Dateien", nav: "Prüfen und retten", name: "Prüfen und retten", parts: [["Prüfen", ["ft-compare", "ft-device", "ft-sums"]], ["Finden", ["ft-silent", "ft-scene"]], ["Retten", ["pr-file", "ft-rescue"]]] },
-  { over: "Dateien", nav: "Ganze Ordner", name: "Ganze Ordner", parts: [["Benennen und ordnen", ["tidy", "ft-cryptic", "p-sort"]], ["Durchsehen", ["ft-scan", "ft-review"]], ["Von selbst", ["p-flows"]]] },
+  { over: "Dateien", nav: "Ganze Ordner", name: "Ganze Ordner", parts: [["Benennen und ordnen", ["tidy", "ft-cryptic", "p-sort"]], ["Untertitel", ["ft-subseason"]], ["Durchsehen", ["ft-scan", "ft-review"]], ["Von selbst", ["p-flows"]]] },
 ];
 let shelfNow = SHELVES.find(s => s.name === localStorage.getItem("shelf")) || SHELVES[0];
 const shelfOf = t => SHELVES.find(s => s.parts.some(x => x[1].includes(t.id))) || (t.id === "p-recent" ? null : SHELVES.at(-1));
@@ -3140,6 +3160,7 @@ async function drawPast() {
         group("share", "Für andere", whole ? deed("Befunde als ZIP", "Zum Zeigen oder Nachfragen: alle Befunde mit kurzen Ausschnitten, ohne den ganzen Film.", [[handoff({ id: x.id }, x.has_project)]]) : null,
           plan ? deed("Vorher und nachher", "Kurzer Clip: dieselbe Stelle erst in der Quelle, dann im fertigen Film.", [["Erstellen", work("demo", { id: x.id })]]) : null,
           plan ? deed("Zuordnung", "Nur die Zeiten, für andere mit denselben zwei Fassungen. Ohne Namen, Ordner und Ton.", [["Speichern", async () => { saveJson(await get("history_times", { id: x.id }), "DubSplice-Zuordnung.json"); return "Gespeichert. Wer beide Fassungen hat, wählt sie unter „Neuer Film“ und lädt dort diese Datei."; }]]) : null,
+          plan ? deed("Sammelbericht für Tester", "Ein Paket für den, der helfen soll: alle Befunde und Notizen zum Lesen, dazu das Projekt und Angaben zum Rechner. Ohne Namen, Ordner, Ton und Bild.", [["Erstellen", work("bundle", { id: x.id }, r => `${r.name} liegt neben dem Film.`)]]) : null,
           plan ? deed("Projekt zum Einschicken", "Wenn etwas nicht stimmt: der ganze Schnittplan mit deinen Antworten und Notizen. Ohne Ordner, Dateinamen, Titel und Sätze aus dem Film.", [["Speichern", async () => { saveJson(await get("history_times", { id: x.id, whole: 1 }), "DubSplice-Projekt-ohne-Namen.json"); return "Gespeichert. Diese Datei kannst du weitergeben."; }]]) : null))), "share"],
       ["Berichte", (x.has_report || whole) && (() => page(
         group("file", "Ansehen", x.has_report ? deed("Bericht", "Alle Befunde, Hörproben und technischen Angaben.", [["Öffnen", go("report")]]) : null,
@@ -3905,7 +3926,7 @@ const HELP = [
   ["Freier Editor", [
     ["Kann ich erst einmal üben?", "Ja. Unter „Neuer Film“ auf „Zum Üben: Beispielfilm“ drücken. DubSplice zeichnet einen Film von zwei Minuten mit drei eingebauten Fehlern. Er entsteht auf deinem Rechner, geladen wird nichts.", "new", "practice", "üben ausprobieren beispiel anfänger lernen testen demo"],
     ["Wie funktioniert der freie Editor?", "In der Kontrolle „Freier Editor“ wählen. Oben läuft das Bild, daneben steht das gewählte Stück, darunter die Zeitleiste. Ein Klick wählt ein Stück, Ziehen einen Bereich. Was du änderst, hörst du sofort.", "jobs", "attention", "editor zeitleiste schnittprogramm bedienen bearbeiten"],
-    ["Welche Tasten gibt es im Editor?", "Leertaste spielt ab und hält an. 1, 2 und 3 wählen Original, Synchronton oder Stille. N und V springen zur nächsten und vorigen Stelle, die Pfeile gehen ein Stück weiter, Plus und Minus zoomen. L spielt das Stück in Schleife. Strg Z nimmt zurück, Strg Y wiederholt, am Mac Cmd Z und Cmd Umschalt Z.", "jobs", "attention", "tastatur kürzel shortcuts tasten"],
+    ["Welche Tasten gibt es im Editor?", "Leertaste spielt ab und hält an. 1, 2 und 3 wählen Original, Synchronton oder Stille. N und V springen zur nächsten und vorigen Stelle, die Pfeile gehen ein Stück weiter, Plus und Minus zoomen. L spielt das Stück in Schleife. Strg Z nimmt zurück, Strg Y wiederholt, am Mac Cmd Z und Cmd Umschalt Z. Unter dem Editor bei „Tastenkürzel“ legst du eigene fest.", "jobs", "attention", "tastatur kürzel shortcuts tasten"],
     ["Ein Schnitt sitzt zu früh oder zu spät. Wie verschiebe ich ihn?", "Im freien Editor hineinzoomen, bis die weißen Linien erscheinen, und die Linie an ihre richtige Stelle ziehen. In Sprechpausen rastet sie ein, mit gedrückter Alt-Taste nicht.", "jobs", "attention", "schnitt kante grenze ziehen übergang wort abgeschnitten"],
     ["Nur ein Satz liegt daneben. Wie rücke ich ihn zurecht?", "Im freien Editor den Satz mit gedrückter Umschalttaste nach links oder rechts ziehen, oder rechts bei „Versatz“ auf „+0,1 s“ und die anderen Knöpfe drücken. Die Schnitte bleiben, wo sie sind.", "jobs", "attention", "satz verschieben versatz umschalt lippen"],
     ["In einer Stelle wechselt die Sprache mittendrin. Kann ich sie aufteilen?", "Ja. In „Schritt für Schritt“ auf „Nur einen Teil ändern“ drücken, über einen Abschnitt ziehen und wählen, was dort laufen soll. Danach den nächsten Abschnitt.", "jobs", "attention", "teilen aufteilen sekunden abschnitt mischen original deutsch"],
@@ -3938,6 +3959,7 @@ const HELP = [
     ["Wie sehe ich, welche Szenen in einer Fassung fehlen?", "Beim fertigen Film unter „Berichte“, „Schnittbericht“. Er zeigt Szene für Szene mit Bild, was fehlt und was zusätzlich ist.", "jobs", "past", "schnittbericht zensur fehlende szenen unterschiede uncut"]]],
   ["Untertitel und Spuren", [
     ["Kann ich nur die Untertitel an einen Film anpassen, ohne den Ton?", "Ja. Unter „Werkzeuge“, „Untertitel aus einer anderen Fassung“ wählst du deinen Film und den, zu dem die Untertitel gehören. DubSplice vergleicht beide und passt nur die Untertitel an, auch von DVD und Blu-ray. Hast du nur eine SRT-Datei, nimm „Untertitel anpassen“.", "tools", "ft-submove", "nur untertitel srt sup idx bild andere fassung schnitt ohne ton"],
+    ["Ich habe eine ganze Staffel mit Untertiteln für einen anderen Schnitt. Geht das auf einmal?", "Ja. Unter „Werkzeuge“, „Untertitel für eine ganze Staffel“ wählst du beide Ordner. Zugeordnet wird nach der Folgennummer im Namen.", "tools", "ft-subseason", "serie folgen staffel ordner untertitel alle"],
     ["Untertitel laufen zu früh oder zu spät. Was hilft?", "Unter „Werkzeuge“, „Untertitel anpassen“.", "tools", "su-add", "untertitel srt versatz"],
     ["Ein Film bleibt im Player hängen. Lässt er sich reparieren?", "Unter „Werkzeuge“, „Datei reparieren“.", "tools", "fi-go", "hängt stockt reparieren mkv kaputt"],
     ["Wie bekomme ich Untertitel für Szenen, die im Original laufen?", "Beim fertigen Film unter „Verbessern“, „Untertitel für Szenen im Original“. Vor dem Start geht es unter „Sprache und Untertitel“.", "jobs", "past", "untertitel forced übersetzen automatisch lücken englisch"],
@@ -3968,6 +3990,7 @@ const HELP = [
   ["Weitergeben", [
     ["Wie arbeite ich im Schnittprogramm weiter?", "Beim fertigen Film unter „Export“, „Paket fürs Tonstudio“. Es enthält Bild, Originalton und jedes Stück der Synchronfassung einzeln, mit Projekten für mehrere Programme.", "jobs", "past", "resolve premiere cubase nuendo reaper shotcut export studio schnittprogramm"],
     ["Jemand hat dieselben zwei Fassungen. Wie spart er sich die Analyse?", "Beim fertigen Film unter „Export“ die „Zuordnung“ speichern und weitergeben. Sie enthält nur Zeiten, keinen Ton und keine Namen. Geladen wird sie unter „Neuer Film“, „Zuordnung laden“.", "jobs", "past", "zuordnung zeiten teilen weitergeben laden"],
+    ["Ich möchte einen Fehler melden. Was schicke ich mit?", "Beim fertigen Film unter „Export“ den „Sammelbericht für Tester“ erstellen. Darin stehen deine Notizen, alle Befunde und der Schnittplan. Namen, Ton und Bild sind nicht dabei.", "jobs", "past", "fehler melden bericht tester einschicken notizen forum"],
     ["Wie zeige ich jemandem einzelne Stellen, ohne den ganzen Film?", "Beim fertigen Film unter „Export“, „Befunde als ZIP“. Darin sind alle Befunde mit kurzen Ausschnitten.", "jobs", "past", "zip ausschnitt clip zeigen fragen forum"]]],
   ["Programm und Handy", [
     ["Wie lege ich einen festen Zielordner fest?", "Unter „Einstellungen“, „Allgemein“.", "program", "home-out", "zielordner speicherort ausgabe"],

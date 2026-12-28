@@ -21,6 +21,15 @@ def _wanted(q, info):
             raise FT.ToolError(str(e)) from None
         return [(r["path"], r["rel"], r["lang"], r["kind"]) for r in rows]
     if not info["subs"]:
+        near = [p for p in AS.beside(info["path"]) if os.path.basename(p).lower().startswith(os.path.splitext(os.path.basename(info["path"]))[0].lower() + ".") and not p.lower().endswith(".sub")]
+        rows = []
+        for p in near:                              # „Folge.de.srt“ neben „Folge.mkv“
+            try:
+                rows += AS.look(p)
+            except ValueError as e:
+                ff.dbg(f"[Untertitel] {e}")
+        if rows:
+            return [(r["path"], r["rel"], r["lang"], r["kind"]) for r in rows]
         raise FT.ToolError("Der andere Film hat keine Untertitel. Wähle die Untertitel-Datei, die zu ihm gehört.")
     return [("", s["rel"], "", "forced" if s["forced"] else "") for s in info["subs"]]
 
@@ -98,6 +107,35 @@ def run(path, q, say):
     return dict(text="Untertitel angepasst, sie liegen neben dem Film." if n == 1 else f"{n} Untertitel angepasst, sie liegen neben dem Film.", lines=lines, out=r["files"][0])
 
 
+def season(path, q, say):
+    """Alle Folgen eines Ordners: Jede bekommt die Untertitel derselben Folge aus dem anderen Ordner"""
+    from . import season as SE
+    other = str(q.get("other") or "")
+    if not os.path.isdir(other):
+        raise FT.ToolError("Wähle den Ordner mit den Folgen, zu denen die Untertitel gehören.")
+    if os.path.samefile(path, other):
+        raise FT.ToolError("Das ist zweimal derselbe Ordner.")
+    pairs, alone, _ = SE.pair(path, other)
+    if not pairs:
+        raise FT.ToolError("In beiden Ordnern kommt keine gemeinsame Folge vor. Erkannt werden Namen mit S01E02, 1x02 oder Folge 2.")
+    code, lines, outs, good = (lambda k: f"S{k[0]:02d}E{k[1]:02d}"), [], [], 0
+    for n, (k, film, src) in enumerate(pairs):
+        step = lambda f, t="", n=n, k=k: say((n + f) / len(pairs), f"{code(k)}: {t}" if t else "")
+        try:
+            r = move(film, src, _wanted({}, ff.probe(src)), os.path.dirname(os.path.abspath(film)), step)
+            outs += r["files"]
+            good += bool(r["files"])
+            lines.append(f"{code(k)}: " + (", ".join(os.path.basename(p) for p in r["files"]) or " ".join(r["warns"][:1]) or "Die Untertitel passten an keiner Stelle."))
+        except ff.Cancelled:
+            raise
+        except (RuntimeError, ValueError, OSError) as e:            # eine Folge, die nicht geht, hält die anderen nicht auf
+            lines.append(f"{code(k)}: {str(e).splitlines()[0]}")
+    lines += [f"{code(SE.episode_key(p))}: Diese Folge fehlt im anderen Ordner." for p in alone]
+    return dict(text=f"{good} von {len(pairs)} Folgen haben angepasste Untertitel.", lines=lines, out=outs[0] if outs else None, outs=outs)
+
+
 F = FT.F
+FT.TOOLS["subseason"] = dict(name="Untertitel für eine ganze Staffel", group="Mehrere auf einmal", text="Zwei Ordner mit denselben Folgen, aber anderem Schnitt: Jede Folge bekommt die Untertitel ihres Gegenstücks, angepasst und als eigene Datei daneben. Zugeordnet wird nach der Folgennummer im Namen.", run=season, go="Alle anpassen", folder=True,
+                             fields=[F("other", "Ordner, zu dessen Folgen die Untertitel gehören", "dir")])
 FT.TOOLS["submove"] = dict(name="Untertitel aus einer anderen Fassung", group="Untertitel", text="Die Untertitel gehören zu einem anders geschnittenen Film? DubSplice vergleicht beide Filme und passt nur die Untertitel an, auch Bild-Untertitel von DVD und Blu-ray. Ton und Film bleiben, wie sie sind.", run=run, go="Anpassen",
                            fields=[F("other", "Film, zu dem die Untertitel gehören", "file"), F("subs", "Untertitel-Datei, leer für die Untertitel in diesem Film", "subs")])

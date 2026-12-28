@@ -309,3 +309,39 @@ def clean(project):
 
 
 CLEAN = "DubSplice-Projekt ohne Namen"
+
+
+def bundle(project, out, film="", items=(), memo=""):
+    """Alles, was jemand zum Nachvollziehen braucht, in einer ZIP: lesbarer Bericht mit Befunden und Notizen, das Projekt ohne Namen, Angaben zum Rechner"""
+    import zipfile
+    from . import bugreport as BR, issues as IS
+    d = clean(project)
+    with open(project, encoding="utf-8") as f:
+        raw = json.load(f)
+    job = raw["job"]
+    hide = BR._hider(BR.film_names([job.get("en_path"), job.get("de_path"), job.get("de2_path"), project, film], [job.get(k) for k in ("mkv_title", "track_title", "out_name") if job.get(k)]))
+    text = lambda x: re.sub("„[^“]*“", "„…“", hide(ff.anon(str(x))))
+    at = lambda t: ff.fmt_time(float(t), ms=False)
+    segs, notes = d.get("segs") or [], sorted(d.get("notes") or [], key=lambda n: n["t"])
+    L = ["Sammelbericht aus DubSplice " + VERSION, "Ohne Namen, Ordner, Ton und Bild.", "", f"Länge {at(raw.get('E_dur') or 0)}, {len(segs)} Stücke, davon {sum(x.get('src') == 'en' for x in segs)} im Original."]
+    if memo:
+        L += ["", "Notiz zum Film", text(memo)]
+    L += ["", f"Eigene Notizen ({len(notes)})"] + [f"{at(n['t'])}  {n['text']}" for n in notes]
+    items = IS.annotate(film, [dict(x) for x in items]) if film and items else []
+    L += ["", f"Befunde ({len(items)})"]
+    for x in items:
+        L.append(f"[{IS.STATES[x['state']]}] {text(x['title'])}" + (": " + ", ".join(at(a) for a, _ in x["places"][:12]) if x.get("places") else ""))
+        L += ["    " + text(t) for t in (x.get("cause"), f"Notiz: {x['note']}" if x.get("note") else "") if t]
+    ch = d.get("checks") or []
+    L += ["", f"Prüfpunkte ({len(ch)})"] + [f"{at(c['a'])} bis {at(c['b'])}  {text(c.get('title') or '')}" for c in ch if isinstance(c.get("a"), (int, float)) and isinstance(c.get("b"), (int, float))]
+    new = out + ".neu"
+    try:
+        with zipfile.ZipFile(new, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("Bericht.txt", "\n".join(L) + "\n")
+            z.writestr("Projekt.json", json.dumps(d, ensure_ascii=False))
+            z.writestr("System.txt", ff.anon(BR.system_info()))
+        os.replace(new, out)
+    finally:
+        if os.path.exists(new):
+            os.remove(new)
+    return out

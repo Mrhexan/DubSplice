@@ -284,7 +284,7 @@ class Werkzeuge(Fall):
         """Jedes Werkzeug hat Namen, Erklärung und bekannte Feldarten. Unbekanntes wird abgelehnt."""
         S = FT.spec()
         self.assertEqual(len({x["name"] for x in S}), len(S))
-        self.assertLessEqual({f["kind"] for x in S for f in x["fields"]}, {"text", "number", "flag", "choice", "track", "file", "subs", "lang", "lines"})
+        self.assertLessEqual({f["kind"] for x in S for f in x["fields"]}, {"text", "number", "flag", "choice", "track", "file", "dir", "subs", "lang", "lines"})
         with open(os.path.join(os.path.dirname(FT.__file__), "web", "en.json"), encoding="utf-8") as f:
             words = json.load(f)
         said = [y for x in S for y in (x["name"], x["group"], x["text"], x["go"], *[z for g in x["fields"] for z in (g["name"], g.get("hint") or "", *[o[1] for o in g.get("options", []) + g.get("fill", [])])])]

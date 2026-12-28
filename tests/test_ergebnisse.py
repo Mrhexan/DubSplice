@@ -76,6 +76,50 @@ class NurUntertitel(Fall):
             self.assertAlmostEqual(a, b, delta=0.06)
         self.assertRaises(FT.ToolError, FT.TOOLS["submove"]["run"], film, dict(other=other), lambda f, t="": None)          # er hat gar keine
 
+    def test_ganze_staffel(self):
+        """Zwei Ordner: Folgen finden sich an ihrer Nummer, die Untertitel liegen neben der Folge, eine fehlende hält nichts auf"""
+        import os
+        import shutil
+        from dubsplice import filetools as FT, output as O, practice as PRA
+        for d in ("a", "b", "u"):
+            os.makedirs(self.path(d))
+        film, other = PRA.build(self.path("u"))
+        shutil.copy(film, self.path("a", "Serie S01E01.mkv"))
+        shutil.copy(film, self.path("a", "Serie S01E02.mkv"))
+        shutil.copy(film, self.path("a", "Serie S01E03.mkv"))
+        shutil.copy(other, self.path("b", "Die Serie 1x01.mkv"))
+        shutil.copy(other, self.path("b", "Die Serie 1x02.mkv"))
+        O.write_srt([(59.0, 61.0, "Hallo")], self.path("b", "Die Serie 1x01.de.srt"))            # Szene 6, im anderen Film eine Szene später
+        r = FT.run("subseason", self.path("a"), dict(other=self.path("b")), lambda f, t="": None)
+        self.assertEqual(len(r["outs"]), 1, r)
+        self.assertEqual(os.path.basename(r["outs"][0]), "Serie S01E01.de.srt")
+        self.assertAlmostEqual(O.parse_srt(O.read_text_file(r["outs"][0]))[0][0], 73.0, delta=0.06)
+        self.assertEqual([x[:6] for x in r["lines"]], ["S01E01", "S01E02", "S01E03"])
+        self.assertRaises(FT.ToolError, FT.run, "subseason", self.path("a"), dict(other=self.path("u")), lambda f, t="": None)
+
+
+class Sammelbericht(Ergebnisse):
+    def test_ohne_namen(self):
+        import zipfile
+        from dubsplice import sharing as SC
+        p = self.project("Geheimer Titel", [S("de", 0, 60, d=0.0)], notes=[dict(t=12.0, text="Hier spricht Geheimer Titel zu spät")], checks=[dict(a=5.0, b=6.0, title="Pegelsprung", detail="")])
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        d["job"].update(en_path=self.path("Geheimer Titel.mkv"), de_path=self.path("Geheimer Titel dub.mkv"), out_name="Geheimer Titel")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        out = SC.bundle(p, self.path("s.zip"))
+        with zipfile.ZipFile(out) as z:
+            self.assertEqual(sorted(z.namelist()), ["Bericht.txt", "Projekt.json", "System.txt"])
+            all_ = "".join(z.read(n).decode("utf-8") for n in z.namelist())
+            text = z.read("Bericht.txt").decode("utf-8")
+        self.assertNotIn("Geheimer", all_)
+        self.assertNotIn(self.dir, all_)
+        self.assertRegex(text, r"0:00:12  Hier spricht Film \d+ zu spät")
+        self.assertIn("Pegelsprung", text)
+
+    test_fehlende_stellen = test_zwei_ergebnisse = None
+
 
 if __name__ == "__main__":
     main()

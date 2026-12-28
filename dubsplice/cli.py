@@ -89,7 +89,7 @@ def main(argv=None):
         return gap_subs(argv[1:])
     if argv and argv[0] in ("--short-cut", "--mend-picture", "--cut-ads"):
         return other_cut(argv[0], argv[1:])
-    if argv and argv[0] in ("--share-times", "--share-project", "--use-times", "--take-over", "--report-spot"):
+    if argv and argv[0] in ("--share-times", "--share-project", "--tester-report", "--use-times", "--take-over", "--report-spot"):
         return times(argv[0], argv[1:])
     if argv and argv[0] in ("--missing", "--compare-results"):
         return result_list(argv[0], argv[1:])
@@ -1519,6 +1519,7 @@ def result_list(what, argv):
 def times(what, argv):
     """dubsplice --share-times PROJEKT_ODER_FILM ZIEL.json (Zuordnung weitergeben: nur die Zeiten, ohne Namen und Ton) |
     --share-project PROJEKT_ODER_FILM ZIEL.json (ganzes Projekt zum Einschicken: mit Prüfpunkten und Antworten, ohne Ordner, Namen und Sätze aus dem Film) |
+    --tester-report PROJEKT_ODER_FILM ZIEL.zip (Sammelbericht: Befunde, Notizen und Projekt, ohne Namen, Ton und Bild) |
     --use-times ZUORDNUNG.json --en REFERENZ --de FASSUNG [--en-track N] [--de-track N] [--out ORDNER] [--plan-only] (fremde Zuordnung auf die eigenen Dateien anwenden) |
     --take-over FILM (ergänzte Fassung ersetzt die bisherige, diese kommt in den Papierkorb) |
     --report-spot PROJEKT_ODER_FILM 1:02:03 ZIEL.json ["Was stimmt dort nicht?"] (eine Stelle für einen Fehlerbericht speichern: nur Zahlen, ohne Namen und Ton)"""
@@ -1530,6 +1531,15 @@ def times(what, argv):
                 print("Zu diesem Film gibt es keine Projektdatei.")
                 return 1
             print("Gespeichert: " + SC.write(p, argv[1], what == "--share-project"))
+            return 0
+        if what == "--tester-report" and len(argv) == 2:
+            from . import issues as IS
+            p = argv[0] if PF.is_project(argv[0]) else (RF.project_of(argv[0]) or (None,))[0]
+            if not p:
+                print("Zu diesem Film gibt es keine Projektdatei.")
+                return 1
+            e = next((x for x in ST.history() if x["there"] and (SH._same(x["output"], argv[0]) or x.get("project") and SH._same(x["project"], p))), None)
+            print("Gespeichert: " + SC.bundle(p, argv[1], *((e["output"], e.get("diag") or [], IS.memo(e["output"])) if e else ())))
             return 0
         if what == "--report-spot" and len(argv) in (3, 4):
             from . import clip as CL
