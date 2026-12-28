@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (446) | 433 | 10 | 3 | – |
+| Teil M, als Nächstes (448) | 435 | 10 | 3 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -846,6 +846,8 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Vor dem Start melden: gleicher Name am Ziel, zu wenig Platz | Implementiert | webapp.py _target; pipeline.py room; Test: tests/test_verlauf.py | Bisher fiel beides erst nach dem Start auf | – |
 | Dauer schätzen ohne Wartezeit, Projekte getrennt | Implementiert | store.py pace; Test: tests/test_verlauf.py | Eine offene Kontrolle zählte als Rechenzeit | – |
 | Editor nach dem Vorbild von DubSync 2.1: Ergebnis in Farben, Sicherheit, alle Spuren untereinander, Übergänge am Stück | Implementiert | web/app.js timeline; webapp.py _loud; Test: tests/test_einstieg.py | Tester kamen mit dem bisherigen Editor nicht zurecht. Öffnet sich von selbst, „Schritt für Schritt“ bleibt wählbar | – |
+| Untertitel im Editor: was an den Originalstellen gesagt wird, übersetzt | Implementiert | captions.py; web/app.js capsGo; Test: tests/test_nacharbeit.py | Wunsch aus dem Forum vom 28.12.2026. Nimmt Text-Untertitel der Referenz, sonst eine Mitschrift. Erst auf Knopfdruck, danach gemerkt | – |
+| Andere Wahl an einer unsicheren Stelle ändert nur diese Stelle | Implementiert | edits.py only_there; Test: tests/test_nacharbeit.py | Vorher entstand der ganze Schnittplan neu, spätere Verbesserungen gingen verloren | – |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

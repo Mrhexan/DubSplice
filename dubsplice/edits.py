@@ -185,6 +185,39 @@ def _cut_at(segs, t):
     return out
 
 
+def changed_spans(old, new):
+    """Wo unterscheiden sich zwei Schnittlisten desselben Films? [(von, bis)]"""
+    kind = lambda s: (s["src"], round(s["d"], 3) if s["src"] == "de" else 0, bool(s.get("alt")), bool(s.get("calm")))
+    ts, out, i, k = sorted({t for l in (old, new) for s in l for t in (s["a"], s["b"])}), [], 0, 0
+    for a, b in zip(ts, ts[1:]):
+        if b - a < 1e-3:
+            continue
+        m = (a + b) / 2
+        while i < len(old) - 1 and old[i]["b"] <= m:
+            i += 1
+        while k < len(new) - 1 and new[k]["b"] <= m:
+            k += 1
+        if kind(old[i]) != kind(new[k]):
+            if out and a - out[-1][1] < 0.05:
+                out[-1][1] = b
+            else:
+                out.append([a, b])
+    return [tuple(x) for x in out]
+
+
+def only_there(now, old, new):
+    """Eine andere Wahl an einem Prüfpunkt führte vom Plan old zu new. Übernommen wird in die gezeigte Schnittliste now nur, was sich dadurch ändert, alles andere bleibt"""
+    out = [dict(s) for s in now]
+    for u, w in changed_spans(old, new):
+        out = _cut_at(_cut_at(out, u), w)
+        keep = [s for s in out if (s["a"] + s["b"]) / 2 < u or (s["a"] + s["b"]) / 2 > w]
+        put = [dict(s, a=max(s["a"], u), b=min(s["b"], w)) for s in new if min(s["b"], w) - max(s["a"], u) > 1e-3]
+        out = sorted(keep + put, key=lambda s: s["a"])
+        for p, n in zip(out, out[1:]):              # lückenlos, auch wenn eine Grenze um ein paar Tausendstel danebenliegt
+            p["b"] = n["a"]
+    return tidy(out)
+
+
 def _inside(segs, a, b):
     return [i for i, s in enumerate(segs) if s["a"] >= a - MIN_S and s["b"] <= b + MIN_S]
 

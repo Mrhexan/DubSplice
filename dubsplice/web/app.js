@@ -1370,7 +1370,7 @@ function timeline(p, studio) {
   // Editor: Zeile „Ergebnis“ in den Farben der Quellen, darunter, wie sicher das ist. Alle Zeilen haben dasselbe Zeitmaß
   const RH = 60, res = el("svg", { viewBox: `0 0 ${W} ${RH}`, preserveAspectRatio: "none", class: "tl tl-res", "aria-hidden": "true" }), resBack = el("g", {}), resWave = el("g", {}), resOver = el("g", {}), pins = h("div", { className: "tl-pins", "aria-hidden": "true" });
   const safe = el("svg", { viewBox: `0 0 ${W} 10`, preserveAspectRatio: "none", class: "tl tl-safe", "aria-hidden": "true" }); res.append(resBack, resWave, resOver);
-  // Grün: gemessen oder von dir gelegt. Gelb: nur geschätzt oder nach dem Bild. Rot: hier ist noch eine Frage offen
+  // Grün: gemessen oder von dir gelegt. Gelb: nur geschätzt oder nach dem Bild. Rot: hier ist noch eine Frage offen. Ampel wie bei DubSync
   const doubts = () => questions(p).filter(q => !decision(p, q)), sureOf = (s, t) => doubts().some(q => t >= q.a - .5 && t <= Math.max(q.b, q.a) + .5) ? "low" : s.src !== "de" || ["sound", "sentence", "own"].includes(s.trust) ? "high" : "mid";
   const drawResult = () => {
     const seen = v.pieces.filter(s => s.b > tl.a && s.a < tl.b), box = s => ({ x: X(Math.max(s.a, tl.a)), width: Math.max(.8, X(Math.min(s.b, tl.b)) - X(Math.max(s.a, tl.a))) });
@@ -1474,9 +1474,10 @@ function timeline(p, studio) {
     get("lane", { a, b, d: x.d }).then(r => { if (ghost !== mine) return; const w = (X(b) - X(a)) / 500; move.replaceChildren(...r.adj.map((y, i) => el("rect", { x: X(a) + i * w, width: w * .85, y: 112 - Math.max(.6, y * 33), height: Math.max(1.2, y * 66), class: "w-de" }))); }, () => {});
   };
   const mark = () => {
+    if (studio && !tl.sel) { const s = pieceAt(v, tl.at); tl.sel = [s.a, s.b]; }          // im Editor ist immer ein Stück gewählt
     over.replaceChildren();
-    for (const s of v.pieces) if (["near", "picture"].includes(s.trust) && s.b > tl.a && s.a < tl.b) over.append(el("rect", { x: X(s.a), width: Math.max(1, X(s.b) - X(s.a)), y: 72, height: s.trust === "near" ? 7 : 4, class: "tl-" + s.trust }));
-    for (const c of v.checks) if (c.b > tl.a && c.a < tl.b) over.append(el("rect", { x: X(c.a), width: Math.max(3, X(c.b) - X(c.a)), y: 1, height: 148, class: "tl-check" }));
+    if (!studio) for (const s of v.pieces) if (["near", "picture"].includes(s.trust) && s.b > tl.a && s.a < tl.b) over.append(el("rect", { x: X(s.a), width: Math.max(1, X(s.b) - X(s.a)), y: 72, height: s.trust === "near" ? 7 : 4, class: "tl-" + s.trust }));
+    if (!studio) for (const c of v.checks) if (c.b > tl.a && c.a < tl.b) over.append(el("rect", { x: X(c.a), width: Math.max(3, X(c.b) - X(c.a)), y: 1, height: 148, class: "tl-check" }));
     for (const k of v.anchors) if (k.b > tl.a && k.a < tl.b) over.append(el("rect", { x: X(k.a), width: Math.max(3, X(k.b) - X(k.a)), y: 145, height: 5, class: "tl-own" }));
     ghost = null;
     if (studio) { drawPieces(); drawMap(); }
@@ -1496,7 +1497,7 @@ function timeline(p, studio) {
     const soft = tl.sel && pieceAt(v, (tl.sel[0] + tl.sel[1]) / 2).calm;
     ["en", "de", "sil"].forEach((k, i) => acts[i].setAttribute("aria-pressed", String(now === k && !(k === "en" && soft))));
     calm.disabled = !tl.sel; calm.setAttribute("aria-pressed", String(!!soft));
-    if (studio) { drawFacts2(); if (flow.hidden || flow.paused) memoAt(); const can = !!slipOf(); for (const b of slips) b.disabled = !can; const q = openAt(); asked.hidden = !q; if (q) { asked.firstChild.textContent = q.title; } }
+    if (studio) { drawFacts2(); drawCaps(); if (flow.hidden || flow.paused) memoAt(); const can = !!slipOf(); for (const b of slips) b.disabled = !can; const q = openAt(); asked.hidden = !q; if (q && asked.dataset.q !== q.key + (q.check?.choice ?? "")) { asked.dataset.q = q.key + (q.check?.choice ?? ""); asked.firstChild.textContent = q.title; choices.replaceChildren(...(q.check?.opts || []).length > 1 ? q.check.opts.map(o => h("button", { type: "button", "aria-pressed": String(o.key === q.check.choice), title: o.key === q.check.default ? "Vorschlag von DubSplice" : "", onclick: attempt(async () => { if (o.key !== q.check.choice) p.view = await post("choose", { check: q.check.id, key: o.key }); decide(p, q, "check"); }) }, o.label)) : []); } }
   };
   const load = async () => {
     const my = ++no, r = await get("lane", { a: tl.a, b: tl.b });
@@ -1665,7 +1666,7 @@ function timeline(p, studio) {
   const step = by => { const all = stops(), t = by > 0 ? all.find(t => t > tl.at + .3) : all.reverse().find(t => t < tl.at - .3); if (t === undefined) { told.textContent = by > 0 ? "Danach kommt keine Stelle mehr." : "Davor gibt es keine Stelle."; return; }
     const s = pieceAt(v, t), n = Math.min(60, Math.max(20, tl.b - tl.a)); told.textContent = ""; tl.at = t; tl.sel = [s.a, s.b]; view(t - n / 2, t + n / 2); mark(); look(); };
   const slips = [[-.5, "−0,5 s"], [-.1, "−0,1 s"], [-.04, "−1 Bild"], [.04, "+1 Bild"], [.1, "+0,1 s"], [.5, "+0,5 s"]].map(([by, t]) => btn(t, () => slip(by), by < 0 ? "Ton früher" : "Ton später"));
-  const asked = h("div", { className: "studio-open" }, h("strong", {}, ""), h("button", { type: "button", onclick: () => { const q = openAt(); if (q) decide(p, q, "ok"); step(1); } }, "Passt so, weiter"));
+  const choices = h("div", { className: "choices" }), asked = h("div", { className: "studio-open" }, h("strong", {}, ""), h("button", { type: "button", onclick: () => { const q = openAt(); if (q) decide(p, q, "ok"); step(1); } }, "Passt so, weiter"), choices);
   // Notiz zur Stelle, an der man gerade steht
   const memo = h("div", {}), memoAt = () => { if (!memo.contains(document.activeElement)) memo.replaceChildren(placeNote(p, () => tl.at)); };
   // Alles Wichtige zum gewählten Stück, wie es früher rechts stand
@@ -1675,8 +1676,26 @@ function timeline(p, studio) {
     const name = { de: v.adj_name, alt: `${v.adj_name} aus der zweiten Fassung`, en: s.calm ? `${v.ref_name} ohne Stimme` : v.ref_name, sil: "Stille" }[s.src], loud = [["Anfang", c], ["Ende", next]].filter(([, c]) => c && Math.abs(c.jump || 0) >= 4).map(([k, c]) => `${k} ${c.jump > 0 ? "+" : "−"}${Math.abs(Math.round(c.jump))} dB`);
     const why = [q?.title, c?.why, s.trust ? TRUST[s.trust] : ""].filter(Boolean)[0] || (s.src === "en" ? `Diese Szene fehlt in der Fassung ${v.adj_name}` : "");
     facts.replaceChildren(...[["Zeit im Film", `${clock(s.a, true)} bis ${clock(s.b, true)} (${num(s.b - s.a)} s)`], ["Hier läuft", name + (s.own ? ", von dir geändert" : "")], ["Stelle in der Quelle", s.d === null ? "" : `${clock(s.a + s.d, true)} bis ${clock(s.b + s.d, true)} (Versatz ${s.d < 0 ? "−" : "+"}${Math.abs(s.d).toFixed(3).replace(".", ",")} s)`],
-      ["Grund", why], ["Sicherheit", { high: "hoch", mid: "mittel", low: "niedrig, bitte anhören" }[sureOf(s, t)]], ["Lautstärke", s.gain ? dB(s.gain) : "unverändert"], ["Pegelsprung", loud.join(", ")]].filter(x => x[1]).map(([k, x]) => h("div", {}, h("dt", {}, k), h("dd", {}, x))));
+      ["Grund", why], ["Sicherheit", { high: "hoch", mid: "mittel", low: "niedrig, bitte anhören" }[sureOf(s, t)]], ["Lautstärke", s.gain ? dB(s.gain) : "unverändert"], ["Pegelsprung", loud.join(", ")], ["Gesagt wird", s.src === "en" ? capAt(tl.at)?.was : ""], ["Übersetzt", s.src === "en" ? capAt(tl.at)?.text : ""]].filter(x => x[1]).map(([k, x]) => h("div", {}, h("dt", {}, k), h("dd", {}, x))));
   };
+  // Texte an den Stellen, die im Original laufen. Sie kommen nach und nach, die Stelle beim Zeiger zuerst
+  const caps = h("div", { className: "tl-caps" }), capsNow = h("p", { className: "caption", "aria-live": "off" }); let capsNo = 0;
+  const capAt = t => (tl.caps?.rows || []).find(r => t >= r.a - .1 && t <= r.b + .3);
+  const drawCaps = () => {
+    const c = tl.caps, now = capAt(tl.at); capsNow.textContent = now && pieceAt(v, tl.at).src === "en" ? now.text : ""; capsNow.title = now?.was || "";
+    if (!c) return caps.replaceChildren(h("button", { type: "button", className: "quiet", onclick: () => { localStorage.setItem("captions", "on"); capsGo(); } }, `Zeigen, was ${v.ref_name} gesagt wird`));
+    const wide = (caps.getBoundingClientRect().width || 900) / (tl.b - tl.a);
+    caps.replaceChildren(...c.rows.filter(r => r.b > tl.a && r.a < tl.b).map(r => h("button", { type: "button", title: `${r.text}\n${r.was}`, className: r === now ? "now" : "", style: `left:${(r.a - tl.a) / (tl.b - tl.a) * 100}%;width:${Math.max(.25, (r.b - r.a) / (tl.b - tl.a) * 100)}%`, onclick: () => { tl.at = r.a + .05; const s = pieceAt(v, tl.at); tl.sel = [s.a, s.b]; mark(); look(); } }, (r.b - r.a) * wide > 34 ? r.text : "")),
+      ...c.done < 1 ? [h("span", { className: "tl-wait" }, `Texte: ${Math.round(c.done * 100)} %`)] : !c.rows.length ? [h("span", { className: "tl-wait" }, c.spans ? `An den Stellen mit ${v.ref_name} wird nicht gesprochen.` : `${v.ref_name} läuft nirgends.`)] : []);
+  };
+  const capsGo = async () => { const my = ++capsNo; tl.caps ||= { rows: [], done: 0 }; drawCaps();
+    try { do { const r = await get("captions", { at: tl.at }); if (my !== capsNo || !svg.isConnected) return; tl.caps = r; drawCaps(); } while (tl.caps.done < 1); }
+    catch (e) { if (my === capsNo && !e.gone && svg.isConnected) { tl.caps = null; localStorage.removeItem("captions"); drawCaps(); banner(e.message); } } };
+  // Handgriffe für den ganzen Film
+  const whole2 = h("div", { className: "row whole" }), drawWhole = () => { const n = v.small.filter(x => x < 3).length; whole2.replaceChildren(...[
+    n ? btn(n === 1 ? `Ein kurzes Stück ${v.ref_name} auf ${v.adj_name}` : `${n} kurze Stücke ${v.ref_name} auf ${v.adj_name}`, () => act("edit", { what: "small", limit: 3 }), "Alles unter 3 Sekunden, soweit Ton da ist") : null,
+    v.segs.some(s => s.src === "en") ? btn("Pegel an allen Übergängen angleichen", () => act("edit", { what: "levels" })) : null,
+    btn("Ganz ohne Schnitte", () => { if (confirm(`Die ganze Spur ${v.adj_name} mit einem festen Versatz durchlaufen lassen? Das passt nur, wenn beide Fassungen gleich geschnitten sind. Fehlt irgendwo eine Szene, läuft der Ton danach versetzt.`)) act("edit", { what: "straight" }); })].filter(Boolean)); };
   // Alle Übergänge hintereinander: drei Sekunden davor bis drei danach
   const tourSaid = h("p", { className: "tour-said", role: "status" }); let tour = null; const tourGoes = btn("▶ Alle Übergänge", () => tour ? tourEnd("Beendet.") : tourStart());
   const tourStart = () => { const list = v.cuts.filter((c, i) => !i || c.t - v.cuts[i - 1].t > 1.5).map(c => c.t); if (!list.length) { tourSaid.textContent = "Es gibt keine Übergänge."; return; } const i = list.findIndex(t => t >= tl.at - 3.5); tour = { list, i: Math.max(0, i) - 1 }; tl.ear = "new"; earAt(); tourGoes.textContent = "■ Übergänge beenden"; tourGo(1); };
@@ -1694,28 +1713,29 @@ function timeline(p, studio) {
     chosen.append(h("span", {}, "Versatz"), h("div", { className: "seg", role: "group", "aria-label": "Ton verschieben" }, ...slips)); drop.hidden = true;
     const span = n => view(tl.at - n / 2, tl.at + n / 2);
     const goTo = t => { tl.at = Math.max(0, Math.min(v.dur - .5, t)); const s = pieceAt(v, tl.at); tl.sel = [s.a, s.b]; if (tl.at < tl.a || tl.at > tl.b) { const n = tl.b - tl.a; view(tl.at - n / 2, tl.at + n / 2); } mark(); look(); };
-    const row = (name, ...x) => [h("span", { className: "lane-name" }, name), h("div", { className: "lane-body" }, ...x)];
+    const TOLD = { Ergebnis: "Was im fertigen Film läuft: blau die Synchronfassung, rot das Original, gelb Stille", Untertitel: "Was an den Stellen gesagt wird, die im Original laufen, übersetzt", Sicherheit: "Wie sicher ist, dass der Ton hier richtig liegt? Grün: gemessen oder von dir festgelegt. Gelb: geschätzt oder nur nach dem Bild gelegt. Rot: noch offen, bitte anhören. Falsch muss das nicht sein", "Ganzer Film": "Das helle Feld ist der gezeigte Ausschnitt. Ziehen verschiebt ihn, ein Klick springt hin" };
+    const row = (name, ...x) => [h("span", { className: "lane-name", title: TOLD[name] || "" }, name), h("div", { className: "lane-body", title: name === "Sicherheit" ? TOLD[name] : "" }, ...x)];
     const room = h("section", { className: "studio", "aria-label": "Editor" },
-      h("div", { className: "stage" }, h("div", { className: "player" }, h("div", { className: "screen" }, flow, film, shots),
+      h("div", { className: "stage" }, h("div", { className: "player" }, h("div", { className: "screen" }, flow, film, shots, capsNow),
         h("div", { className: "transport" }, btn("|◀", () => goTo(0), "Zum Anfang"), btn("−5 s", () => goTo(tl.at - 5), "5 Sekunden zurück"), go, btn("+5 s", () => goTo(tl.at + 5), "5 Sekunden vor"), btn("▶|", () => goTo(v.dur - 5), "Zum Ende"), h("span", { className: "clockface" }, place, h("span", { className: "soft" }, ` / ${clock(v.dur)}`))),
         go ? h("div", { className: "transport" }, h("span", {}, "Zu hören"), h("div", { className: "seg", role: "group", "aria-label": "Zu hören" }, ...ears), again) : null, tourSaid, told),
         h("section", { className: "inspect" }, h("h3", {}, "Ausgewähltes Stück"), facts, asked, empty, chosen,
-          h("div", { className: "row stepper" }, btn("‹ Vorige Stelle", () => step(-1)), btn("Nächste Stelle ›", () => step(1)), bookmark),
+          h("div", { className: "row stepper" }, btn("‹ Vorige Stelle", () => step(-1)), btn("Nächste Stelle ›", () => step(1)), bookmark), whole2,
           h("details", { className: "more" }, h("summary", {}, "Mehr"), h("div", { className: "more-body" }, h("div", { className: "bench-form" }, h("span", {}, "Bereich"), h("div", { className: "row" }, from, "bis", to), h("span", {}, "Gehe zu"), h("div", { className: "row" }, goto, btn("Los", jump, "Zu dieser Zeit springen"))),
             h("div", { className: "row" }, other, see, hear, forPro(bend), forPro(proofs), bare, proofSaid), bendHelp, proofHelp, h("label", { className: "row" }, auto, "Änderungen gleich anspielen"), memo, keyBox())))),
-      h("div", { className: "lanes" }, ...row("", ticks, here), ...v.frames.ref ? row("Bilder", strips.ref) : [], ...row("Ergebnis", pins, res), h("div", { className: "lane-name two-names" }, h("span", {}, v.ref_name, h("small", {}, "ganze Spur")), h("span", {}, v.adj_name, h("small", {}, "ganze Spur"))), h("div", { className: "lane-body" }, svg),
+      h("div", { className: "lanes" }, ...row("", ticks, here), ...v.frames.ref ? row("Bilder", strips.ref) : [], ...row("Ergebnis", pins, res), ...row("Untertitel", caps), h("div", { className: "lane-name two-names" }, h("span", {}, v.ref_name, h("small", {}, "ganze Spur")), h("span", {}, v.adj_name, h("small", {}, "ganze Spur"))), h("div", { className: "lane-body" }, svg),
         ...row("Sicherheit", safe), ...row("Ganzer Film", map)),
-      h("ul", { className: "tl-key" }, key("k-de", v.adj_name), key("k-mine", `${v.adj_name}, von dir geändert`), key("k-en", v.ref_name), key("k-sil", "Stille"), key("k-cut", "Übergang"), key("k-high", "sicher"), key("k-mid", "mittel"), key("k-low", "bitte anhören")),
+      h("ul", { className: "tl-key" }, key("k-de", v.adj_name), key("k-mine", `${v.adj_name}, von dir geändert`), key("k-en", v.ref_name), key("k-sil", "Stille"), key("k-cut", "Übergang"), h("li", { className: "apart" }, "Sicherheit:"), key("k-high", "sicher"), key("k-mid", "mittel"), key("k-low", "bitte anhören")),
       h("div", { className: "tl-bar" }, h("span", { className: "soft" }, "Zoom"), h("div", { className: "seg", role: "group", "aria-label": "Zoom" }, btn("Ganzer Film", () => view(0, v.dur)), btn("10 Minuten", () => span(600)), btn("1 Minute", () => span(60)), btn("10 Sekunden", () => span(10))), go ? tourGoes : null, undo, redo),
       h("ul", { className: "tl-how" }, ...[["Klick", "wählt das Stück und die Spur zum Hören"], ["Mausrad", "zoomt"], ["Ergebnis ziehen", "schiebt den Ausschnitt"], ["Kante ziehen", "verlegt den Schnitt, rastet in Sprechpausen ein"], ["Umschalt und ziehen", "verschiebt den Ton im Stück"], ["Strg oder Cmd", "beim Ziehen: auf Tausendstel genau"], ["Rechtsklick", "Quelle wechseln"], ["Leertaste", "abspielen"]].map(([a, b]) => h("li", {}, h("strong", {}, a), " ", b))));
     room.classList.add("tlbox");
     earAt();
     room.busy = () => busy || !!menu;
     // calm: Nur die Prüfung ist neu, der Ton nicht. Dann läuft weiter, was gerade läuft
-    room.renew = (now, calm) => { p = now; v = p.view; if (proof && !calm) measureProof(); levels(); guesses(); undoAt(); mark(); if (calm) return; clearTimeout(wait); attempt(load)(); if (!flow.hidden && !flow.paused) st.start(round()?.[0] ?? tl.at); else { st.stop(); look(); } };
+    room.renew = (now, calm) => { p = now; v = p.view; if (proof && !calm) measureProof(); levels(); guesses(); undoAt(); drawWhole(); mark(); if (tl.caps && !calm) capsGo(); if (calm) return; clearTimeout(wait); attempt(load)(); if (!flow.hidden && !flow.paused) st.start(round()?.[0] ?? tl.at); else { st.stop(); look(); } };
     studioKeys = { room, ref: () => acts[0], dub: () => acts[1], hush: () => acts[2], note: () => { bookmark.click(); }, earNew: () => ears[0], earRef: () => ears[1], earAdj: () => ears[2], Escape: () => { if (tour) tourEnd("Beendet."); }, next: () => tour ? tourGo(1) : step(1), prev: () => tour ? tourGo(-1) : step(-1), undo: () => undo, redo: () => redo, slipLeft: () => slip(-.04), slipRight: () => slip(.04), loop: () => go ? again : null, in: () => zoom(.5), out: () => zoom(2), ArrowLeft: () => goTo(tl.at - 5), ArrowRight: () => goTo(tl.at + 5) };
     if (window.ResizeObserver) new ResizeObserver(() => tl && scale(ticks, tl.a, tl.b)).observe(ticks);
-    undoAt(); mark(); setTimeout(() => { attempt(load)(); look(); });
+    undoAt(); drawWhole(); mark(); setTimeout(() => { attempt(load)(); look(); if (tl.caps || localStorage.getItem("captions") === "on") capsGo(); });
     return room;
   }
   const box = h("details", { className: "spot tlbox", open: tl.open || false }, h("summary", {}, "Zeitleiste: hineinzoomen, anhören, Bereiche ändern"),
@@ -2144,7 +2164,7 @@ function drawReview(p, kept) {
     ["open", "Offene Stellen", "tasks", all.length > 0, () => [openList(p, all, marks)], left],
     ["lines", "Sätze", "words", v.can_anchor || v.anchors.length > 0, () => { if (free && sl) sl.open = true; else if (free) sl = { open: true, at: 0, odd: false, text: false, data: null }; return [v.can_anchor || v.anchors.length ? anchorBox(p) : null, v.can_anchor ? sentences(p) : null]; }],
     ["cuts", "Übergänge", "cut", v.cuts.length > 0, () => [cutTour(p), drawCuts(p)]],
-    ["track", "Ganze Spur", "tune", v.pieces.length > 1 && v.pieces.some(s => s.src === "de"), () => [quick(p)]]].filter(t => t[3]);
+    ["track", "Ganze Spur", "tune", !free && v.pieces.length > 1 && v.pieces.some(s => s.src === "de"), () => [quick(p)]]].filter(t => t[3]);
   if (!free) for (const t of tools.filter(t => !["open", "spots"].includes(t[0]))) own.append(...t[4]().filter(Boolean).reverse().sort((a, b) => (b.className === "spot" && b.tagName === "DETAILS") - (a.className === "spot" && a.tagName === "DETAILS")));
   else if (tools.length) {
     const area = h("div", { className: "tool" }), tabs = tools.map(([k, name, sign, , , n]) => h("button", { type: "button", onclick: () => open(k) }, ico(sign), h("span", {}, name), n ? h("span", { className: "count" }, String(n)) : null));

@@ -1,19 +1,28 @@
 [
  {
-  "time": 1798488973,
+  "time": 1798489718,
   "de": [
    "Die Kontrolle hat einen neuen Editor nach dem Vorbild von DubSync 2.1: großes Bild, rechts das ausgewählte Stück, darunter alle Spuren im selben Zeitmaß.",
    "Die Zeile „Ergebnis“ zeigt in Farben, was wo läuft: blau die Synchronfassung, rot das Original, gelb Stille. Darunter steht, wie sicher jede Stelle ist.",
    "„Alle Übergänge“ spielt jeden Schnitt nacheinander, drei Sekunden davor bis drei danach. N geht weiter, M merkt, Esc beendet.",
-   "Ein Klick in eine Spur schaltet um, was du hörst. Auf der Tastatur sind das 1, 2 und 3."
+   "Ein Klick in eine Spur schaltet um, was du hörst. Auf der Tastatur sind das 1, 2 und 3.",
+   "Untertitel im Editor: DubSplice schreibt mit, was an den Originalstellen gesagt wird, und übersetzt es. Die Zeilen kommen nach und nach, die Stelle beim Zeiger zuerst.",
+   "Unsichere Stellen mit mehreren Möglichkeiten entscheidest du direkt rechts beim Stück. Auch „kurze Stücke auf Deutsch“, „Pegel angleichen“ und „Ganz ohne Schnitte“ stehen dort.",
+   "Behoben: Wer an einer unsicheren Stelle anders entschied, bekam manchmal auch weit entfernt andere Schnitte. Jetzt ändert sich nur diese Stelle."
   ],
   "en": [
    "The review has a new editor modelled on DubSync 2.1: large picture, the selected piece on the right, and all tracks below on one time scale.",
    "The “Result” row shows in colours what plays where: blue the dubbed version, red the original, yellow silence. Below it you see how certain each place is.",
    "“All transitions” plays every cut in turn, from three seconds before to three after. N goes on, M marks, Esc stops.",
-   "A click in a track switches what you hear. On the keyboard that is 1, 2 and 3."
+   "A click in a track switches what you hear. On the keyboard that is 1, 2 and 3.",
+   "Subtitles in the editor: DubSplice writes down what is said where the original plays, and translates it. The lines arrive bit by bit, the place at the pointer first.",
+   "Uncertain places with several options are decided right next to the piece. “Short pieces to the dub”, “match levels” and “no cuts at all” are there too.",
+   "Fixed: deciding differently at an uncertain place sometimes changed cuts far away as well. Now only that place changes."
   ],
   "in": [
+   "cut",
+   "cut",
+   "cut",
    "cut",
    "cut",
    "cut",

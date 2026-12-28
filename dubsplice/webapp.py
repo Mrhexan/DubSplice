@@ -31,7 +31,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -399,7 +399,7 @@ class Queue:
         self.review_lock = threading.Lock()
         self.touched = 0.0          # zuletzt etwas im Browser angeklickt: So lange beginnt nichts von selbst
         self.side = None            # laufende oder letzte Nebenaufgabe: dict(what, running, progress, text, result, error)
-        self.side_worker = None
+        self.side_worker, self.caption_lock = None, threading.Lock()
         self.sample = None          # zuletzt gerechnete Hörprobe „auffrischen“: (Schlüssel, {vorher, nachher})
         self.sample_lock = threading.Lock()
         self.hours = _hours(_read_json(_data_file("browser_einstellungen.json")).get("hours"))
@@ -2171,9 +2171,10 @@ class Queue:
                 return
             self._remember(d)
             if changed:
+                before = d["rebuild"]()
                 for c, k in zip(checks, choices):
                     c["choice"] = k if k in [o["key"] for o in c["opts"]] else c["choice"]
-                d["_plain"] = d["rebuild"]()
+                d["_plain"] = ED.only_there(d["_plain"], before, d["rebuild"]())
             d["_edits"], d["_anchors"], d["res"]["own_curve"], d["resumed"] = edits, anchors, curve, len(edits) + bool(curve) + bool(changed)
             self._redo(d)
         except Exception as e:      # noqa: BLE001 – dann beginnt die Kontrolle eben von vorn
@@ -2300,9 +2301,10 @@ class Queue:
             if d.get("rebuild") is None:
                 raise Problem("Bei diesem geladenen Projekt lassen sich die Stellen nicht ändern.")
             self._remember(d)
-            old, c["choice"] = c["choice"], key
+            before, old = d["rebuild"](), c["choice"]
+            c["choice"] = key
             try:
-                d["_plain"] = d["rebuild"]()
+                d["_plain"] = ED.only_there(d["_plain"], before, d["rebuild"]())             # nur diese Stelle, der übrige Plan bleibt
                 self._redo(d)
             except Exception as e:      # noqa: BLE001
                 c["choice"] = old
@@ -2559,6 +2561,25 @@ class Queue:
         EV.sounds(segs, sound, memo, budget)
         r, all_ = EV.gather(segs, memo, shown, voices), EV.pieces(segs)
         return dict(done=round(sum(s["b"] - s["a"] for s in all_ if EV._key(s) in memo) / max(1e-6, sum(s["b"] - s["a"] for s in all_)), 3), good=r["good"], open=r["open"], share=r["share"])
+
+    def captions(self, q):
+        """Was wird an den Stellen gesagt, die im Original laufen? Je Aufruf ein Stück weiter, die Stelle at zuerst. -> dict(done, rows, spans)"""
+        with self.review_lock:
+            d = self._cur_review()
+            hold, job, at = d.get("control"), d.get("job"), self._time(d, q.get("at") or 0)
+            if not getattr(hold, "sound", None) or not job:
+                raise Problem("Dafür braucht DubSplice die Einstellung „Dialoge und eingefügte Stellen einzeln nachprüfen“.")
+            segs, memo, off = [dict(s) for s in d["segs"]], d.setdefault("_captions", {}), d["frames"].get("en_off", 0.0)
+            lang = self._ref_subs(d, job)
+            cues = d["_subs"]
+        with self.caption_lock:
+            if not cues and not SP.whisper_available():
+                raise Problem("Dafür fehlt die Spracherkennung (faster-whisper).")
+            source = (lambda a, b: CAP.from_subs(cues, off, a, b)) if cues else (lambda a, b: CAP.heard(hold.sound[0], AN.TK.SR, a, b, job.ref_lang, SP.get_model(job.whisper_model, self.say, job.whisper_device)))
+            try:
+                return CAP.step(segs, memo, at, source, CAP.translator(lang if cues and lang else job.ref_lang, job.adj_lang, _translator(), self.say))
+            except (RuntimeError, OSError, LookupError, ValueError, ImportError) as e:
+                raise Problem(f"Die Texte lassen sich gerade nicht erzeugen: {ff.anon(str(e))[:200]}") from e
 
     def anchor_find(self, q):
         with self.review_lock:
@@ -4503,6 +4524,7 @@ ROUTES = {
     ("POST", "curve"): lambda s, q: s.queue.set_curve(q.get("points")),
     ("POST", "absent"): lambda s, q: s.queue.absent_start(q),
     ("GET", "results_like"): lambda s, q: _results_like(q),
+    ("GET", "captions"): lambda s, q: s.queue.captions(q),
     ("GET", "evidence"): lambda s, q: s.queue.proof(q),
     ("GET", "result_diff"): lambda s, q: _result_diff(q),
     ("POST", "surround"): lambda s, q: s.queue.surround_start(q),

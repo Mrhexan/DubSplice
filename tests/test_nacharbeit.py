@@ -345,6 +345,42 @@ class Kontrolle(Fall):
         q.side_worker.join(5)
         self.assertEqual((ended, q.side["result"]), ([1, 1, 1], dict(ok=2)))
 
+    def test_texte_der_originalstellen(self):
+        """Die Stelle beim Zeiger kommt zuerst, Gemerktes wird nicht noch einmal gemacht, und nach einer Änderung nur das Neue"""
+        from dubsplice import captions as CAP
+        en, de = (lambda a, b: dict(src="en", a=a, b=b)), (lambda a, b: dict(src="de", a=a, b=b, d=0.0))
+        segs = [en(0.0, 10.0), de(10.0, 100.0), en(100.0, 170.0), de(170.0, 200.0), en(200.0, 200.5)]
+        self.assertEqual(CAP.parts(segs), [(0.0, 10.0), (100.0, 123.3), (123.3, 146.7), (146.7, 170.0)])          # Kurzes braucht keinen Text, Langes geht in Teilen
+        asked, memo = [], {}
+
+        def source(a, b):
+            asked.append(a)
+            return [(a + 1, a + 2, "<i>Hello</i>\nthere"), (a + 3, a + 4, " ")]
+        turn = lambda texts: [t.upper() for t in texts]
+        r = CAP.step(segs, memo, 130.0, source, turn, budget=0)
+        self.assertEqual((asked, len(r["rows"]), r["rows"][0]["was"], r["rows"][0]["text"], r["spans"]), ([123.3], 1, "Hello there", "HELLO THERE", 4))
+        self.assertLess(r["done"], 1)
+        r = CAP.step(segs, memo, 0.0, source, turn, budget=60)
+        self.assertEqual((r["done"], asked, [x["a"] for x in r["rows"]]), (1.0, [123.3, 0.0, 100.0, 146.7], [1.0, 101.0, 124.3, 147.7]))
+        CAP.step(segs[:1] + [en(10.0, 30.0)], memo, 0.0, source, turn)
+        self.assertEqual(asked[4:], [0.0])
+        self.assertEqual(CAP.step([de(0.0, 9.0)], {}, 0.0, source, turn), dict(done=1.0, rows=[], spans=0))
+        self.assertEqual(CAP.from_subs([(1.5, 2.5, "a"), (9.8, 11.0, "b")], 0.5, 0.0, 9.0), [(1.0, 2.0, "a")])
+
+    def test_andere_wahl_aendert_nur_ihre_stelle(self):
+        """Der gezeigte Plan ist nachgebessert. Wählt jemand an einer Stelle etwas anderes, bleibt der Rest, wie er ist"""
+        from dubsplice import edits as ED
+        en, de = (lambda a, b: dict(src="en", a=a, b=b)), (lambda a, b, d: dict(src="de", a=a, b=b, d=d))
+        old = [en(0.0, 10.0), de(10.0, 50.0, 1.0), de(50.0, 60.0, 1.2), de(60.0, 100.0, 1.0)]
+        new = [de(0.0, 4.0, 0.5), en(4.0, 10.0), *old[1:]]
+        now = [en(0.0, 9.98), de(9.98, 100.0, 1.0)]                              # hier war der Sprung bei 50 schon geglättet
+        self.assertEqual(ED.changed_spans(old, new), [(0.0, 4.0)])
+        got = ED.only_there(now, old, new)
+        self.assertEqual([(s["src"], s["a"], s["b"]) for s in got], [("de", 0.0, 4.0), ("en", 4.0, 9.98), ("de", 9.98, 100.0)])
+        self.assertEqual([(s["src"], s["a"], s["b"]) for s in ED.only_there(got, new, old)][-1], ("de", 9.98, 100.0))
+        self.assertEqual(len(ED.only_there(now, old, old)), 2)
+        self.assertEqual([s["a"] for s in ED.only_there(old, old, new)], [s["a"] for s in new])
+
     def test_verdeckter_tempofehler(self):
         """Der Versatz steigt gleichmäßig und springt zurück: Das ist ein falsches Tempo, keine Folge von hundert Schnitten"""
         from dubsplice import align as AL

@@ -5375,5 +5375,21 @@
 "zoomt": "zooms",
 "Alles auf einen Blick: anklicken, hören, ändern.": "Everything at a glance: click, listen, change.",
 "Listen und weitere Werkzeuge": "Lists and more tools",
-"Merken": "Mark"
+"Merken": "Mark",
+"Zeigen, was {} gesagt wird": "Show what is said in {0}",
+"Texte: {} %": "Texts: {0} %",
+"An den Stellen mit {} wird nicht gesprochen.": "Nobody speaks where {0} is used.",
+"{} läuft nirgends.": "{0} is not used anywhere.",
+"Ein kurzes Stück {} auf {}": "One short {0} piece to {1}",
+"{} kurze Stücke {} auf {}": "{0} short {1} pieces to {2}",
+"Alles unter 3 Sekunden, soweit Ton da ist": "Everything under 3 seconds, as far as there is sound",
+"Pegel an allen Übergängen angleichen": "Match levels at all transitions",
+"Was im fertigen Film läuft: blau die Synchronfassung, rot das Original, gelb Stille": "What plays in the finished film: blue the dubbed version, red the original, yellow silence",
+"Was an den Stellen gesagt wird, die im Original laufen, übersetzt": "What is said where the original plays, translated",
+"Wie sicher ist, dass der Ton hier richtig liegt? Grün: gemessen oder von dir festgelegt. Gelb: geschätzt oder nur nach dem Bild gelegt. Rot: noch offen, bitte anhören. Falsch muss das nicht sein": "How certain is it that the sound is in the right place here? Green: measured or set by you. Yellow: estimated or placed by picture only. Red: still open, please listen. It need not be wrong",
+"Das helle Feld ist der gezeigte Ausschnitt. Ziehen verschiebt ihn, ein Klick springt hin": "The light frame is the part shown. Drag to move it, click to jump there",
+"Sicherheit:": "Certainty:",
+"Gesagt wird": "Said",
+"Übersetzt": "Translated",
+"Die Texte lassen sich gerade nicht erzeugen: {}": "The texts cannot be created right now: {0}"
 }
