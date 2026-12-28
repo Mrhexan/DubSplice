@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (418) | 406 | 10 | 2 | – |
+| Teil M, als Nächstes (429) | 415 | 10 | 4 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 12 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 14 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -818,6 +818,17 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | In der Zeitleiste zeigen, wo gemeinsame Geräusche den Ton bestätigen und wo nicht | Implementiert | webapp.py proof; web/app.js drawProof; Test: tests/test_nacharbeit.py | An einem ganzen Film blieben 24 Stellen mit zusammen 12 von 94 Minuten anzuhören | hoch |
 | Fehlt der Fassung nur ein Augenblick, eine kurze Pause statt sekundenlang Original | Implementiert | cutlist.py _hold; Test: tests/test_sync.py | Bis 0,6 s. Die Pause liegt in der nächsten Sprechpause, höchstens 2,5 s neben dem Schnitt | – |
 | Ton, der innerhalb eines langen Stücks wegläuft, nachträglich aufspüren | Nicht implementiert | – | Bewusst nicht: In sechs ganzen Filmen gab es nur drei kurze Stellen. Die vorhandenen Prüfungen reichen | nein |
+| Zweiter Zeuge für die Lage: das Bild, wo nur gesprochen wird | Implementiert | evidence.py pictures; Test: tests/test_belege.py | Zählt nur, wenn es den Geräuschen anderswo zu 85 % recht gibt. An vier ganzen Filmen sind so 90 bis 96 % belegt, es bleiben 4 bis 9 Minuten zum Anhören | hoch |
+| Belege beim fertigen Film und im Bericht, für ältere Filme nachmessbar | Implementiert | evidence.py of_project; webapp.py proof_start; report.py; --evidence; Test: tests/test_belege.py | Braucht beide Quellen | hoch |
+| Die Kontrolle stellt Belegtes zurück und legt lange Stellen ohne Beleg vor | Implementiert | webapp.py _review_view; Test: tests/test_nacharbeit.py | Der Beleg muss in beiden Stücken am Schnitt liegen, nicht nur beim Nachbarn | – |
+| Belege im Sammelbericht für Tester | Implementiert | sharing.py bundle; Test: tests/test_ergebnisse.py Sammelbericht | Auch ohne die Filme zu sehen | – |
+| Sätze nach ihrer Bedeutung als weiterer Beleg | Nicht implementiert | – | Gemessen: bestätigt 7 von 24 offenen Stellen und fiel bei 72 falschen nie herein, braucht aber 3 s je Stelle. Das Bild schließt dieselben Lücken in wenigen Sekunden | nein |
+| Untertitel mit DeepSeek übersetzen, mit eigenem Schlüssel | Implementiert | translate.py _deepseek; webapp.py _translator; Test: tests/test_kleinteile.py DeepSeek | Freiwillig, sonst wird auf dem eigenen Rechner übersetzt. Hinaus geht nur der Dialogtext. Gegen eine Nachbildung geprüft, nicht mit einem echten Schlüssel | – |
+| Mitschrift und Bedeutung auch mit AMD- und Intel-Grafikkarten | Implementiert | speech.py full_model; Test: tests/test_bedeutung.py | Meldung eines Nutzers vom 28.12.2026. Rechnet dann auf dem Prozessor | hoch |
+| Nach „Lange Fassung“: Name der neuen Datei, abspielen, Schnittbericht | Implementiert | longcut.py told; webapp.py made_open; web/app.js | Wunsch desselben Nutzers | – |
+| Direkt zum Film bei OFDb | Implementiert | poster.py ofdb_number; Test: tests/test_namen.py | Die Nummer kommt aus Wikidata. Die Suchseite von OFDb ist laut deren robots.txt nichts für Programme | – |
+| Vor „Lange Fassung“ sehen, wie das Bild angepasst wird, und selbst wählen: wie der Film, ganzes Bild, Fläche füllen | Implementiert | longcut.py preview, _place; web/app.js fitBox; --long-cut --fit; Test: tests/test_langfassung.py | Wunsch eines Nutzers vom 28.12.2026. Daneben das Bild im Film davor und die Quelle | – |
+| Texterkennung unter Windows ohne tesseract | Nicht implementiert | – | Windows bringt selbst eine mit, erreichbar aber nur über PowerShell oder eine neue Abhängigkeit. PowerShell startet DubSplice nicht, weil Virenscanner das melden. Vorgemerkt | – |
 | Vergleichsmodus für Handarbeit: zeigt nur, wo der Vorschlag vom eigenen Dub abweicht, beide direkt nacheinander hören | Implementiert | compare.py own, --compare --own; web/app.js versusPlayer; Test: tests/test_rest.py | Unter „Prüfen“ und beim fertigen Film unter „Berichte“. Ohne Urteil, beide gleich laut nacheinander | – |
 | Prüfliste als Marker, die das Schnittprogramm beim Öffnen des Projekts zeigt | Implementiert | studio.py checklist; Test: tests/test_studio.py | Nummeriert, Dringendes benannt, mit Hinweis, ohne Abgehaktes. Als gültige Projektdatei geprüft, in den Programmen selbst noch nicht angesehen | – |
 | „Zu tun“, „Wenn du möchtest“ und „Datei“ nach Zweck gegliedert | Implementiert | web/app.js parts, group | Fünf Rubriken: „Zu tun“, „Verbessern“ (früher „Wenn du möchtest“), „Export“, „Berichte“, „Datei“. Am Rechner und schmal im Browser angesehen, hell und dunkel | – |

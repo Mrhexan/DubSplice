@@ -148,7 +148,7 @@ def listen(G, sr, gs, text, prior, lang, model, log=lambda m: None, progress=lam
     from faster_whisper.tokenizer import Tokenizer
 
     from . import speech as SP
-    m = SP.get_model(model, log)
+    m = SP.full_model(model, log)
     tk = Tokenizer(m.hf_tokenizer, True, task="translate", language=lang)
     seq = list(tk.sot_sequence)
     plain = [re.sub(r"<[^>]+>|\{[^}]+\}|\[[^\]]*\]|\([^)]*\)|[♪#]", "", t.replace("\n", " ")).strip() for *_, t in text]

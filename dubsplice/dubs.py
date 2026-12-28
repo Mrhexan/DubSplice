@@ -96,7 +96,7 @@ def language_map(x, voice, model="small", log=lambda m: None, progress=None, eve
     from . import speech as SP
     if voice is None or not SP.whisper_available():
         return []
-    m = SP.get_model(model, log)
+    m = SP.full_model(model, log)
     if not hasattr(m, "detect_language"):
         return []
     out, L = [], 25.0

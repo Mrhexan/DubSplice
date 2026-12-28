@@ -360,6 +360,16 @@ def get_model(name, log, device="auto", progress=None):
     return model
 
 
+def full_model(name, log, device="auto", progress=None):
+    """Modell, das ganze Sätze mit Zeiten schreibt, übersetzt und Sprachen erkennt. whisper.cpp auf AMD- und Intel-Karten liefert hier nur einzelne Wörter, dann rechnet
+    faster-whisper auf dem Prozessor: langsamer, aber es geht"""
+    m = get_model(name, log, device, progress)
+    if hasattr(m, "detect_language"):
+        return m
+    ff.dbg("[Whisper] Dafür reicht whisper.cpp nicht, es rechnet der Prozessor")
+    return get_model(name, log, "cpu", progress)
+
+
 def _prefer_vulkan():
     """Automatik: Vulkan nur, wenn keine nutzbare NVIDIA-CUDA da ist, aber eine AMD/Intel-Karte."""
     try:

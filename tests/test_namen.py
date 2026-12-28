@@ -302,6 +302,20 @@ class Namen(Fall):
         with mock.patch.object(N, "_tmdb", side_effect=OSError):
             self.assertEqual(PO._original("movie", film, "k"), "/deutsch.jpg")
 
+    def test_direkt_zum_film_bei_ofdb(self):
+        """Die Nummer kommt aus Wikidata und wird gemerkt. Ist sie dort nicht bekannt oder das Netz weg, bleibt die Suche"""
+        from dubsplice import poster as PO
+        asked = []
+
+        def web(url, *a, **k):
+            asked.append(url)
+            return dict(query=dict(search=[dict(title="Q1")])) if "list=search" in url else dict(claims=dict(P3138=[dict(mainsnak=dict(datavalue=dict(value="2239")))]))
+        with mock.patch.object(PO.N, "_get_json", web):
+            self.assertEqual((PO.ofdb_number("tt0000001"), PO.ofdb_number("tt0000001"), len(asked)), ("2239", "2239", 2))
+        with mock.patch.object(PO.N, "_get_json", side_effect=OSError):
+            self.assertIsNone(PO.ofdb_number("tt0000002"))
+        self.assertFalse(any("ofdb.de" in x for x in asked))
+
     def test_seiten_im_netz(self):
         """Links zu TMDB und IMDb. Ohne Einschalten wird nicht gefragt, und nur Nummern in der erwarteten Form werden zu Adressen."""
         from dubsplice import filmfacts as FF, poster as PO
@@ -315,10 +329,13 @@ class Namen(Fall):
         with mock.patch.object(TT, "best", return_value=None), mock.patch.object(PO, "_by_title", return_value=dict(id=7)):
             self.assertEqual(PO.pages(e, "k", True, True), dict(tmdb="https://www.themoviedb.org/movie/7", **more))
         TT.remember(N.Candidate("IMDb-Listen", "Das Tal", 1990, "movie", 1, {"IMDB": "tt0000001"}), film)
-        with mock.patch.object(FF, "details", return_value=dict(tmdb=9)):
+        with mock.patch.object(FF, "details", return_value=dict(tmdb=9)), mock.patch.object(PO, "ofdb_number", return_value="77"):
+            self.assertEqual(PO.pages(e, "k", True, True)["ofdb"], "https://www.ofdb.de/film/77")
+        with mock.patch.object(FF, "details", return_value=dict(tmdb=9)), mock.patch.object(PO, "ofdb_number", return_value=None):
             self.assertEqual(PO.pages(e, "k", True, True), dict(tmdb="https://www.themoviedb.org/movie/9", imdb="https://www.imdb.com/title/tt0000001/", **dict(more, ofdb="https://www.ofdb.de/suchergebnis/?tt0000001", tapes="https://videotapes.io/?q=tt0000001")))
         TT.remember(N.Candidate("TMDB", "Das Tal", 1990, "movie", 1, {"TMDB": "movie/7?x=1"}), film)
-        self.assertEqual(PO.pages(e, "k", True), dict(**more))
+        with mock.patch.object(PO, "ofdb_number", return_value=None):
+            self.assertEqual(PO.pages(e, "k", True), dict(**more))
         self.assertNotIn("cuts", PO.pages(dict(output=self.path("Di89Wo.avi"), project="", dur=1), "k"))        # ein Kürzel ist kein Titel
 
     def test_eigene_links(self):

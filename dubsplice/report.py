@@ -172,6 +172,9 @@ def write(path, d):
     parts = ""
     if grade and grade.get("full"):
         parts = "<section id='note'><h2>Bewertung</h2><p class='soft'>Der Dub Doctor hat den fertigen Film unabhängig nachgemessen.</p>" + PS.bars(grade["full"].get("parts") or []) + "</section>"
+    if (res.get("proof") or {}).get("share") is not None:
+        from . import evidence as EV
+        parts += f"<section id='belege'><h2>Belege</h2><p>{html.escape(EV.told(res['proof']))}</p>" + ("<p class='soft'>" + ", ".join(f"{fmt_time(a, ms=False)} bis {fmt_time(b, ms=False)}" for a, b in res["proof"]["open"][:60]) + "</p>" if res["proof"]["open"] else "") + "</section>"
 
     # --- Befunde, das Wichtigste zuerst, mit den Hörproben in ihrer Nähe
     near = lambda a, b: next((i for i in sorted(prev, key=lambda i: abs(segs[i]["n0"] / SR - a)) if a - 6 <= segs[i]["n0"] / SR <= max(b, a) + 6), None)

@@ -191,7 +191,7 @@ def language(path, rel=0, duration=None, model="small", device="auto", log=lambd
     from . import speech as SP
     if not SP.whisper_available():
         return None
-    m = SP.get_model(model, log, device)
+    m = SP.full_model(model, log, device)
     if not hasattr(m, "detect_language"):
         return None
     dur = duration or ff.probe(path)["audio"][rel]["duration"] or 0.0

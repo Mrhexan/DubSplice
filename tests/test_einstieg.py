@@ -285,6 +285,18 @@ class Namen(unittest.TestCase):
 
 
 class Knoepfe(unittest.TestCase):
+    def test_jede_adresse_nur_einmal(self):
+        """Eine doppelt vergebene Adresse verdrängte den Prüfsatz, und die Seite „Fertig“ blieb leer. Python meldet doppelte Schlüssel nicht"""
+        import ast
+        with open(WA.__file__, encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        bad = []
+        for d in ast.walk(tree):
+            if isinstance(d, ast.Dict):
+                keys = [ast.unparse(k) for k in d.keys if isinstance(k, (ast.Constant, ast.Tuple))]
+                bad += [k for k in set(keys) if keys.count(k) > 1]
+        self.assertEqual(bad, [])
+
     def test_kein_knopf_ohne_wirkung(self):
         """Beim Umbau gingen zwei Knöpfe verloren: Sie standen da, aber ein Klick tat nichts"""
         import re

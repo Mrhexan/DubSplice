@@ -6,7 +6,7 @@ import threading
 import urllib.error
 import urllib.request
 from fractions import Fraction
-from unittest import main, mock
+from unittest import TestCase, main, mock
 
 import numpy as np
 from hilfe import SR, Fall, film, rich_file
@@ -757,6 +757,61 @@ class Browser(Fall):
             self.assertEqual(code, 400)
             self.assertIn(text, r["error"])
 
+
+
+class DeepSeek(TestCase):
+    def answer(self, *replies):
+        """Nachgebildeter Dienst: liefert der Reihe nach diese Antworten und merkt sich die Anfragen"""
+        import io
+        import json
+        self.sent, left = [], list(replies)
+
+        def web(req, timeout=60):
+            self.sent.append((req.full_url, dict(req.header_items()), json.loads(req.data)))
+            say = left.pop(0)
+            asked = json.loads(self.sent[-1][2]["messages"][1]["content"])
+            return io.BytesIO(json.dumps(dict(choices=[dict(message=dict(content=say(asked)))])).encode())
+        return mock.patch("dubsplice.download.open_url", web)
+
+    def test_uebersetzt_in_paketen(self):
+        """Je 40 Zeilen, in der richtigen Reihenfolge. Fehlt eine, wird noch einmal gefragt. Der Schlüssel steht nur im Kopf der Anfrage"""
+        import json
+        from dubsplice import translate as TR
+        lines = [f"line {n}" for n in range(50)]
+        good = lambda d: json.dumps({k: v.replace("line", "Zeile") for k, v in reversed(d.items())})
+        with self.answer(lambda d: '{"1": "nur eine"}', good, good):
+            out, who = TR.translate(lines, "de", TR.DEEPSEEK + "geheim", print, source="zh")
+        self.assertEqual((out, who), ([f"Zeile {n}" for n in range(50)], "DeepSeek"))
+        self.assertEqual(len(self.sent), 3)
+        url, head, body = self.sent[0]
+        self.assertTrue(url.startswith("https://api.deepseek.com/"))
+        self.assertEqual(head["Authorization"], "Bearer geheim")
+        self.assertNotIn("geheim", json.dumps(body))
+        self.assertIn("from Chinese to German", body["messages"][0]["content"])
+
+    def test_geht_es_nicht_rechnet_der_eigene_rechner(self):
+        from dubsplice import translate as TR
+        log = []
+        with self.answer(lambda d: "kein JSON", lambda d: "{}"), mock.patch.object(TR, "_argos", return_value=["Hallo"]):
+            self.assertEqual(TR.translate(["hello"], "de", TR.DEEPSEEK + "geheim", log.append), (["Hallo"], "offline (Argos)"))
+        self.assertIn("DeepSeek nicht möglich", log[0])
+        self.assertNotIn("geheim", log[0])
+
+    def test_welcher_dienst(self):
+        """Der zuletzt eingetragene übersetzt, wechseln geht jederzeit, ein gelöschter fällt weg"""
+        from dubsplice import translate as TR, webapp as WA
+        have = {}
+        with mock.patch.object(WA, "_read_json", lambda p: dict(have)), mock.patch.object(WA, "_change", lambda **k: have.update(k)):
+            have["keys"] = {}
+            self.assertEqual(WA._translator(), "")
+            WA._keys_save(dict(kind="deepl", value="eins"))
+            self.assertEqual(WA._keys_save(dict(kind="deepseek", value="zwei"))["translates"], "deepseek")
+            self.assertEqual(WA._translator(), TR.DEEPSEEK + "zwei")
+            self.assertEqual(WA._translate_with(dict(kind="deepl"))["translates"], "deepl")
+            self.assertEqual(WA._translator(), "eins")
+            WA._keys_save(dict(kind="deepl", value=""))
+            self.assertEqual(WA._translates(), "deepseek")
+            self.assertRaises(WA.Problem, WA._translate_with, dict(kind="deepl"))
 
 if __name__ == "__main__":
     main()

@@ -30,7 +30,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -398,7 +398,7 @@ class Queue:
         self.alarm = None
         self.watch = ST.load_watch()
         self._watch_start()
-        for job in ST.load_queue("browser", deepl_key=_keys().get("deepl", "")):        # vom letzten Mal; startet erst auf Wunsch
+        for job in ST.load_queue("browser", deepl_key=_translator()):        # vom letzten Mal; startet erst auf Wunsch
             self.jobs.append(self._entry(job, "gemerkt"))
 
     def _entry(self, job, status):
@@ -922,12 +922,23 @@ class Queue:
             try:
                 if q.get("what") == "ads":
                     return dict(ads=LC.ads(e["project"], P))
+                if q.get("what") == "look":
+                    return LC.preview(e["project"], P)
                 spans = [(float(a), float(b)) for a, b in q.get("spans") or []]
-                r = LC.shorten(e["project"], say=P, spans=spans or None) if q.get("what") in ("short", "noads") else LC.mend(e["project"], say=P) if q.get("what") == "mend" else LC.build(e["project"], sure=bool(q.get("sure")), say=P, around=2.0 if q.get("scenes") else None)
+                r = LC.shorten(e["project"], say=P, spans=spans or None) if q.get("what") in ("short", "noads") else LC.mend(e["project"], say=P) if q.get("what") == "mend" else LC.build(e["project"], sure=bool(q.get("sure")), say=P, around=2.0 if q.get("scenes") else None, fit=q.get("fit") if q.get("fit") in LC.FITS else "auto")
             except ValueError as x:
                 raise D.DvdError(str(x)) from None
+            self.made = r["out"]
             return dict(name=os.path.basename(r["out"]), text=LC.told(r))
         self._side_start("Lange Fassung", run)
+
+    def made_open(self):
+        """Die zuletzt neben einen fertigen Film gelegte Datei abspielen"""
+        p = getattr(self, "made", None)
+        if not p or not os.path.isfile(p):
+            raise Problem("Diese Datei gibt es nicht mehr.")
+        open_path(p)
+        return {}
 
     def recut_start(self, q):
         """Bild nach dem Schnitt der Synchronfassung. check: nur nachsehen, wie viel aus der Referenz käme"""
@@ -1023,7 +1034,7 @@ class Queue:
 
         def run(P):
             try:
-                r = GS.build(e["project"], None, _keys().get("deepl", ""), P, self.say)
+                r = GS.build(e["project"], None, _translator(), P, self.say)
                 return dict(text=GS.told(r), look=r["look"])
             except (ValueError, LookupError) as x:
                 raise D.DvdError(str(x)) from None
@@ -1086,7 +1097,7 @@ class Queue:
 
         def run(P):
             try:
-                r = GS.from_film(p, None, _keys().get("deepl", ""), P, self.say)
+                r = GS.from_film(p, None, _translator(), P, self.say)
                 return dict(text=GS.told(r), look=r["look"])
             except (ValueError, LookupError) as x:
                 raise D.DvdError(str(x)) from None
@@ -1884,6 +1895,19 @@ class Queue:
             a = (r["path"], [{k: x[k] for k in ("level", "title", "cause", "advice", "places")} for x in r["items"]])
         self._side_start("Weitergabe", lambda P: dict(name=os.path.basename(HO.pack(*a, progress=P, sources=bool(q.get("sources"))))))
 
+    def proof_start(self, q):
+        """Belege für einen fertigen Film messen"""
+        e = _past(q)
+        if not e["has_project"]:
+            raise Problem("Zu diesem Film gibt es keine Projektdatei.")
+
+        def run(P):
+            try:
+                return dict(text=EV.told(EV.of_project(e["project"], P)))
+            except (FileNotFoundError, ValueError) as x:
+                raise D.DvdError(str(x)) from None
+        self._side_start("Belege", run)
+
     def bundle_start(self, q):
         """Sammelbericht für Leute, die beim Testen helfen"""
         e = _past(q)
@@ -2158,6 +2182,17 @@ class Queue:
                 x["habit"] = {"ok": f"Solche Stellen hast du bisher {h[1]} von {h[2]} Mal so gelassen.", "en": f"Bei solchen Stellen hast du bisher {h[1]} von {h[2]} Mal {d['rn']} genommen."}.get(h[0], "")
                 x["w"] = x.get("w", 0) * (0.5 if h[0] == "ok" else 1.5)
         quiet = Queue._harmless(d, segs, heard, spots)
+        # Belege: Was Geräusche oder Bild auf beiden Seiten bestätigen, muss niemand anhören. Dafür kommen lange Stellen dazu, die nichts bestätigt
+        ev = d["res"].get("proof")
+        if ev and segs:
+            for x in spots:
+                if x.get("cut") and EV.around(ev["good"], segs, x["t"]):
+                    x["minor"] = True
+            for c in d.get("checks") or []:
+                if c["kind"] in ("uncertain", "far", "dup") and c["choice"] == c["default"] == "base" and any(a < c["b"] and b > c["a"] for a, b, _ in ev["good"]) and not any(a < c["b"] and b > c["a"] for a, b in ev["open"]):
+                    quiet.add(c["id"])
+            for a, b in ev["open"]:
+                spots.append(dict(t=a, b=b, why="Hier bestätigt lange nichts, dass der Ton richtig liegt.", w=20 + min(30, b - a) / 2, minor=b - a < 45, sure=f"{b - a:.0f} s Dialog ohne gemeinsame Geräusche und ohne eindeutige Bewegung im Bild. Falsch muss das nicht sein."))
         spots = CT.fewer(spots, d.get("checks") or [])
         for x in spots:
             if x.get("n"):
@@ -2416,40 +2451,18 @@ class Queue:
         return dict(rows=some, first=first, total=len(rows))
 
     def proof(self, q=None, budget=1.5):
-        """Wo bestätigen gemeinsame Geräusche, dass die Synchronfassung richtig liegt? Je Aufruf ein Stück weiter, gemerkt je Stück der Schnittliste: Nach einer
+        """Wo bestätigen gemeinsame Geräusche oder das Bild, dass die Synchronfassung richtig liegt? Je Aufruf ein Stück weiter, gemerkt je Stück der Schnittliste: Nach einer
         Änderung wird nur das Geänderte neu gemessen. -> dict(done, good=[(von, bis)], open=[(von, bis)] länger ohne Beleg, obwohl gesprochen wird)"""
         with self.review_lock:
             d = self._cur_review()
             hold = d.get("control")
             if not getattr(hold, "sound", None):
                 raise Problem("Dafür braucht DubSplice die Einstellung „Dialoge und eingefügte Stellen einzeln nachprüfen“.")
-            segs = [dict(a=s["a"], b=s["b"], d=s["d"]) for s in d["segs"] if s["src"] == "de" and not (s.get("room") or s.get("alt"))]
-            memo, sound, voices = d.setdefault("_proof", {}), hold.sound, hold.voices
-        key = lambda s: (round(s["a"], 2), round(s["b"], 2), round(s["d"], 3))
-        began = time.time()
-        for s in segs:
-            if key(s) not in memo:
-                off, when = CK.clear_hits(sound, s["a"], s["b"], s["d"], when=True)
-                memo[key(s)] = [float(t) for o, t in zip(off, when) if abs(o) < 0.06]
-                if time.time() - began > budget:
-                    break
-        good, bare, ready = [], [], 0.0
-        for s in segs:
-            hits = memo.get(key(s))
-            if hits is None:
-                continue
-            ready += s["b"] - s["a"]
-            for t in hits:
-                a, b = max(s["a"], t - 1.25), min(s["b"], t + 1.25)
-                if good and a <= good[-1][1] + 0.1:
-                    good[-1][1] = b
-                else:
-                    good.append([a, b])
-            for a, b in CK.unproven([0.0] * len(hits), hits, s["a"], s["b"]):
-                talk = float((voices[1][max(0, int((a + s["d"]) * CT.HZ)):max(0, int((b + s["d"]) * CT.HZ))] > 0.5).sum() / CT.HZ) if voices else 9.0
-                if talk >= 3:
-                    bare.append([a, b])
-        return dict(done=round(ready / max(1e-6, sum(s["b"] - s["a"] for s in segs)), 3), good=[[round(x, 1) for x in g] for g in good], open=[[round(x, 1) for x in g] for g in bare])
+            segs, voices, sound = [dict(s) for s in d["segs"]], hold.voices, hold.sound
+            memo, shown = d["res"].setdefault("_proof_memo", {}), [tuple(x) for x in (d["res"].get("proof") or {}).get("shown") or []]
+        EV.sounds(segs, sound, memo, budget)
+        r, all_ = EV.gather(segs, memo, shown, voices), EV.pieces(segs)
+        return dict(done=round(sum(s["b"] - s["a"] for s in all_ if EV._key(s) in memo) / max(1e-6, sum(s["b"] - s["a"] for s in all_)), 3), good=r["good"], open=r["open"], share=r["share"])
 
     def anchor_find(self, q):
         with self.review_lock:
@@ -3063,7 +3076,7 @@ def make_job(d, keep=True):
     for k in ("track_title", "mkv_title"):
         kw[k] = str(d.get(k) or "").strip()[:200]
     kw["mkv_ids"] = _ids(d.get("mkv_ids"))
-    kw["deepl_key"] = _keys().get("deepl", "")
+    kw["deepl_key"] = _translator()
     _ref_subs(d, kw, en)
     if d.get("aspect"):
         try:
@@ -3169,20 +3182,41 @@ def _keys():
     if d is None:                   # noch nie gespeichert: was im früheren Programmfenster eingetragen war, gilt weiter
         old = _read_json(_data_file("einstellungen.json"))
         d = {"deepl": old.get("deepl_key"), "tmdb": old.get("tmdb_key")}
-    return {k: v for k, v in d.items() if k in ("deepl", "tmdb", "report") and isinstance(v, str) and v} if isinstance(d, dict) else {}
+    return {k: v for k, v in d.items() if k in ("deepl", "deepseek", "tmdb", "report") and isinstance(v, str) and v} if isinstance(d, dict) else {}
+
+
+def _translator():
+    """Schlüssel des Dienstes, der übersetzt: der gewählte, sonst der einzige vorhandene. Leer: auf dem eigenen Rechner"""
+    k, want = _keys(), _read_json(_data_file("browser_einstellungen.json")).get("translate_with")
+    if k.get("deepseek") and (want == "deepseek" or not k.get("deepl")):
+        return TR.DEEPSEEK + k["deepseek"]
+    return k.get("deepl", "")
+
+
+def _translates():
+    """Name des Dienstes für die Anzeige, "" für den eigenen Rechner"""
+    t = _translator()
+    return "deepseek" if t.startswith(TR.DEEPSEEK) else "deepl" if t else ""
+
+
+def _translate_with(q):
+    if q.get("kind") not in _keys() or q.get("kind") not in ("deepl", "deepseek"):
+        raise Problem("Es ist kein Schlüssel gespeichert.")
+    _change(translate_with=q["kind"])
+    return dict(translates=_translates())
 
 
 def _keys_save(q):
     k, v = q.get("kind"), str(q.get("value") or "").strip()
-    if k not in ("deepl", "tmdb", "report"):
+    if k not in ("deepl", "deepseek", "tmdb", "report"):
         raise Problem("Unbekannter Schlüssel.")
     if k == "report" and v:
         try:
             SEND.parse(v)
         except SEND.SendError as e:
             raise Problem(str(e)) from None
-    _change(keys={x: y for x, y in {**_keys(), k: v}.items() if y})
-    return dict(keys=sorted(_keys()))
+    _change(keys={x: y for x, y in {**_keys(), k: v}.items() if y}, **({"translate_with": k} if v and k in ("deepl", "deepseek") else {}))         # wer einen Dienst einträgt, will ihn nutzen
+    return dict(keys=sorted(_keys()), translates=_translates())
 
 
 def _report_send(s, q):
@@ -3244,7 +3278,7 @@ def _key_test(kind):
     """Funktioniert der gespeicherte Schlüssel? Fragt den Dienst einmal, ohne etwas zu suchen oder zu übersetzen. -> dict(ok, text)"""
     import urllib.error
     key = _keys().get(kind)
-    if kind not in ("deepl", "tmdb", "report") or not key:
+    if kind not in ("deepl", "deepseek", "tmdb", "report") or not key:
         raise Problem("Es ist kein Schlüssel gespeichert.")
     if kind == "report":
         try:
@@ -3252,11 +3286,14 @@ def _key_test(kind):
             return dict(ok=True, text="Der Empfänger ist zu erreichen.")
         except SEND.SendError as e:
             return dict(ok=False, text=str(e))
-    name = {"deepl": "DeepL", "tmdb": "TMDB"}[kind]
+    name = {"deepl": "DeepL", "deepseek": "DeepSeek", "tmdb": "TMDB"}[kind]
     try:
         if kind == "tmdb":
             N._tmdb(key, "/configuration")
             return dict(ok=True, text="Der Schlüssel funktioniert.")
+        if kind == "deepseek":
+            u = N._get_json("https://api.deepseek.com/user/balance", {"Authorization": f"Bearer {key}"})
+            return dict(ok=bool(u.get("is_available")), text="Der Schlüssel funktioniert." if u.get("is_available") else "Der Schlüssel stimmt, aber das Guthaben bei DeepSeek ist aufgebraucht.")
         u = N._get_json(f"https://api{'-free' if key.endswith(':fx') else ''}.deepl.com/v2/usage", {"Authorization": f"DeepL-Auth-Key {key}"})
         left = max(0, int(u.get("character_limit") or 0) - int(u.get("character_count") or 0))
         free = f"{left:,}".replace(",", ".")
@@ -3372,7 +3409,7 @@ def config():
     except RuntimeError as e:
         problem = str(e)
     from . import gputest as GT, rightclick as RC
-    return dict(version=VERSION, gpu_test=GT.possible(), rightclick=RC.state() if RC.possible() else None, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
+    return dict(version=VERSION, translates=_translates(), gpu_test=GT.possible(), rightclick=RC.state() if RC.possible() else None, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], calm=SM.have(), flags=O.FLAG_NAMES, profiles=_profiles(),
                 hours=_hours(saved.get("hours")), proof_auto=saved.get("proof_auto", True) is not False, marks=DO.limits(), sync_limits=DO.tolerance(), links=_own_links(), film_info_off=[k for k in saved.get("film_info_off") or [] if k in FILM_INFO], limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), newcomers=bool(saved.get("newcomers")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
                              audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history(), home=_home(), tell=ST.tell_rules(), mains=bool(saved.get("mains")), update_auto=bool(saved.get("update_auto")), update_new=bool(saved.get("update_new")), tidy_template=saved.get("tidy_template") or "", report_who=saved.get("report_who") or "")
@@ -3582,23 +3619,26 @@ def _findings(e):
 
 
 @functools.lru_cache(256)
-def _sides_of(project, stamp):
-    """Anpassung und Quelle aus den Teilnoten, die im Projekt stehen"""
+def _in_project(project, stamp):
+    """Was beim fertigen Film aus dem Projekt gezeigt wird: (Anpassung und Quelle, Belege)"""
     try:
         with open(project, encoding="utf-8") as f:
-            return DO.two_sides((json.load(f).get("grade") or {}).get("parts") or {})
-    except (OSError, ValueError, AttributeError, TypeError):
-        return {}
+            d = json.load(f)
+        p = d.get("proof")
+        return DO.two_sides((d.get("grade") or {}).get("parts") or {}), dict(share=p["share"], open=p["open"][:200]) if p and p.get("share") is not None else None
+    except (OSError, ValueError, AttributeError, TypeError, KeyError):
+        return {}, None
+
+
+def _seen_in(e):
+    try:
+        return _in_project(e["project"], os.path.getmtime(e["project"])) if e.get("has_project") else ({}, None)
+    except OSError:
+        return {}, None
 
 
 def _graded(e):
-    g = e.get("grade")
-    if not g or not e.get("has_project"):
-        return g
-    try:
-        return dict(g, **_sides_of(e["project"], os.path.getmtime(e["project"])))
-    except OSError:
-        return g
+    return dict(e["grade"], **_seen_in(e)[0]) if e.get("grade") else e.get("grade")
 
 
 def _history():
@@ -3607,7 +3647,7 @@ def _history():
         tips.setdefault(x["film"], []).append(dict(id=x["id"], what=TP.tell(x), reason=x["reason"], places=x["places"]))
     return dict(items=[dict({k: x[k] for k in ("id", "time", "secs", "light", "why", "ref", "adj", "dur", "segs", "there", "has_report", "has_project", "clip",
                                                "project")}, name=os.path.basename(x["output"]), label=TT.label(os.path.basename(x["output"])), before=os.path.basename(SH.before(x["output"]) or "") if x["there"] else "", bytes=x.get("bytes") or 0, path=x["output"], folder=os.path.dirname(x["output"]),
-                            since=x.get("since"), grade=_graded(x), tips=tips.get(x["id"], []), hints=x.get("hints") or [], verdict=DG.summary(_findings(x)) if x.get("diag") else "",
+                            since=x.get("since"), proof=_seen_in(x)[1], grade=_graded(x), tips=tips.get(x["id"], []), hints=x.get("hints") or [], verdict=DG.summary(_findings(x)) if x.get("diag") else "",
                             diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12), places=i["places"][:60],
                                        **{k: i[k] for k in ("id", "state", "note")}) for i in _findings(x)],
                             memo=IS.memo(x["output"]) if x["there"] else "", seen=IS.seen(x["output"]) if x["there"] else 0, pins=IS.pins(x["output"]) if x["there"] else [], card=_brief(x), program=x.get("program") or "", changed=[os.path.basename(p) for p in SH.changed(x)] if x["there"] else [],
@@ -4212,6 +4252,9 @@ ROUTES = {
     ("GET", "lane"): lambda s, q: s.queue.lane(q),
     ("POST", "issue"): lambda s, q: _issue(s, q),
     ("POST", "handoff"): lambda s, q: s.queue.handoff_start(q),
+    ("POST", "proof_film"): lambda s, q: s.queue.proof_start(q),
+    ("POST", "made_open"): lambda s, q: s.queue.made_open(),
+    ("POST", "translate_with"): lambda s, q: _translate_with(q),
     ("POST", "bundle"): lambda s, q: s.queue.bundle_start(q),
     ("POST", "repair"): lambda s, q: s.queue.repair(),
     ("GET", "play"): lambda s, q: (s.queue.play(q.get("t")), "video/mp4"),
@@ -4313,7 +4356,7 @@ ROUTES = {
     ("POST", "curve"): lambda s, q: s.queue.set_curve(q.get("points")),
     ("POST", "absent"): lambda s, q: s.queue.absent_start(q),
     ("GET", "results_like"): lambda s, q: _results_like(q),
-    ("GET", "proof"): lambda s, q: s.queue.proof(q),
+    ("GET", "evidence"): lambda s, q: s.queue.proof(q),
     ("GET", "result_diff"): lambda s, q: _result_diff(q),
     ("POST", "surround"): lambda s, q: s.queue.surround_start(q),
     ("POST", "gapsubs"): lambda s, q: s.queue.gapsubs_start(q),

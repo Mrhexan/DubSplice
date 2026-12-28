@@ -91,7 +91,7 @@ def main(argv=None):
         return other_cut(argv[0], argv[1:])
     if argv and argv[0] in ("--share-times", "--share-project", "--tester-report", "--use-times", "--take-over", "--report-spot"):
         return times(argv[0], argv[1:])
-    if argv and argv[0] in ("--missing", "--compare-results"):
+    if argv and argv[0] in ("--missing", "--compare-results", "--evidence"):
         return result_list(argv[0], argv[1:])
     if argv and argv[0] == "--recut":
         return recut(argv[1:])
@@ -235,7 +235,7 @@ def main(argv=None):
     ap.add_argument("--subs-auto", default="", help="Sprachen für automatische Untertitel, z. B. de,fr")
     ap.add_argument("--track-names", default="", choices=["", "german", "native"],
                     help="Tonspuren nach Sprache benennen: german = „Englisch“, native = „English“")
-    ap.add_argument("--deepl-key", default="", help="Schlüssel für bessere Übersetzung der Untertitel")
+    ap.add_argument("--deepl-key", default="", help="Schlüssel für bessere Übersetzung der Untertitel, für DeepSeek mit „deepseek:“ davor")
     ap.add_argument("--whisper-model", default="small", help="small, medium, large-v3-turbo oder large-v3")
     ap.add_argument("--no-speech", action="store_true", help="Übergänge nicht in Sprechpausen legen")
     ap.add_argument("--ext", type=float, default=3.0, help="so viele Sekunden dürfen Übergänge für eine Sprechpause wandern")
@@ -1188,7 +1188,7 @@ def straighten(argv):
 def gap_subs(argv):
     """dubsplice --gap-subs PROJEKT.dubsplice.json | FILM.mkv [de] – Untertitel für die Stellen, die im fertigen Film im Original laufen, als eigene Datei daneben.
     Ein Film genügt, wenn Synchronspur und Originalton darin liegen, auch wenn er nicht mit DubSplice entstand.
-    Mit der Umgebungsvariable DEEPL_KEY übersetzt DeepL, sonst der eigene Rechner."""
+    Mit der Umgebungsvariable DEEPSEEK_KEY übersetzt DeepSeek, mit DEEPL_KEY DeepL, sonst der eigene Rechner."""
     from . import gapsubs as GS
     if len(argv) not in (1, 2) or not os.path.isfile(argv[0]):
         print(gap_subs.__doc__)
@@ -1200,7 +1200,7 @@ def gap_subs(argv):
             last[0] = t
             print(f"[{f * 100:3.0f}%] {t}", flush=True)
     try:
-        r = (GS.build if argv[0].endswith(".json") else GS.from_film)(argv[0], argv[1] if len(argv) > 1 else None, os.environ.get("DEEPL_KEY", ""), say, print)
+        r = (GS.build if argv[0].endswith(".json") else GS.from_film)(argv[0], argv[1] if len(argv) > 1 else None, "deepseek:" + os.environ["DEEPSEEK_KEY"] if os.environ.get("DEEPSEEK_KEY") else os.environ.get("DEEPL_KEY", ""), say, print)
     except (RuntimeError, ValueError, KeyError, OSError, LookupError) as e:
         print(str(e).splitlines()[0])
         return 1
@@ -1279,6 +1279,7 @@ def recut(argv):
 def long_cut(argv):
     """dubsplice --long-cut PROJEKT.dubsplice.json [--sure] [--least S] [--scenes-only [--around S]] – Szenen, die es nur in der anderen Fassung gibt, samt Bild und Ton in den fertigen Film einsetzen.
     --sure: nur bildgenau verortete, --least: nur Szenen ab so vielen Sekunden.
+    --fit auto|whole|fill: Bild der Szenen wie im Film (üblich), ganz mit Balken oder die Fläche füllend.
     --scenes-only: nur die zusätzlichen Szenen als eigene Datei, mit --around Sekunden Film davor und danach. Schreibt eine neue Datei daneben."""
     from . import longcut as LC
     p = argparse.ArgumentParser(prog="dubsplice --long-cut")
@@ -1286,6 +1287,7 @@ def long_cut(argv):
     p.add_argument("--sure", action="store_true")
     p.add_argument("--least", type=float, default=LC.LEAST)
     p.add_argument("--scenes-only", action="store_true")
+    p.add_argument("--fit", default="auto", choices=LC.FITS)
     p.add_argument("--around", type=float, default=2.0)
     a = p.parse_args(argv)
     last = [""]
@@ -1295,7 +1297,7 @@ def long_cut(argv):
             last[:] = [t or last[0], int(f * 20)]
             print(f"[{f * 100:3.0f}%] {last[0]}", flush=True)
     try:
-        r = LC.build(a.project, least=max(0.5, a.least), sure=a.sure, say=say, around=min(30.0, max(0.0, a.around)) if a.scenes_only else None)
+        r = LC.build(a.project, least=max(0.5, a.least), sure=a.sure, say=say, around=min(30.0, max(0.0, a.around)) if a.scenes_only else None, fit=a.fit)
     except (RuntimeError, ValueError, KeyError, OSError) as e:
         print(str(e).splitlines()[0])
         return 1
@@ -1503,9 +1505,15 @@ def proof_set(argv):
 
 def result_list(what, argv):
     """dubsplice --missing FILM_ODER_PROJEKT (wo die Synchronfassung fehlt, mit Zeit, Länge und Dialog) |
-    --compare-results ALT NEU (zwei Ergebnisse desselben Films: nur die Unterschiede)"""
+    --compare-results ALT NEU (zwei Ergebnisse desselben Films: nur die Unterschiede) |
+    --evidence FILM_ODER_PROJEKT (wo Geräusche oder Bild die Lage der Synchronfassung bestätigen, und welche Stellen zum Anhören bleiben)"""
     from . import resultlist as RL
     try:
+        if what == "--evidence" and len(argv) == 1:
+            from . import evidence as EV, ff
+            r = EV.of_project(RL.project_of(argv[0]))
+            print("\n".join([EV.told(r), *(f"{ff.fmt_time(a, ms=False)} bis {ff.fmt_time(b, ms=False)}" for a, b in r["open"])]))
+            return 0
         if what == "--missing" and len(argv) == 1:
             print(RL.missing_text(RL.missing(RL.project_of(argv[0]))), end="")
             return 0

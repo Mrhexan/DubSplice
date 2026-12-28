@@ -110,6 +110,32 @@ def _fill(url, **have):
     return re.sub(r"\{(\w+)\}", lambda m: urllib.parse.quote_plus(str(have[m[1]])), url) if all(have.get(n) for n in need) else None
 
 
+def ofdb_number(imdb):
+    """Nummer des Films bei OFDb, aus Wikidata, einmal gefragt und gemerkt. Die Suche bei OFDb selbst ist laut deren robots.txt nichts für Programme"""
+    path = os.path.join(B.data_dir(), "ofdb.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            have = json.load(f)
+    except (OSError, ValueError):
+        have = {}
+    if imdb in have:
+        return have[imdb]
+    api = lambda **p: N._get_json("https://www.wikidata.org/w/api.php?" + urllib.parse.urlencode(dict(p, format="json", formatversion=2)))
+    try:
+        hit = api(action="query", list="search", srsearch=f"haswbstatement:P345={imdb}", srlimit=1)["query"]["search"]
+        got = api(action="wbgetclaims", entity=hit[0]["title"], property="P3138").get("claims", {}).get("P3138") if hit else None
+        n = str(got[0]["mainsnak"]["datavalue"]["value"]) if got else None
+    except (OSError, ValueError, KeyError, IndexError, TypeError, RuntimeError) as e:
+        ff.dbg(f"[OFDb] {type(e).__name__}")
+        return None
+    have[imdb] = n if n and n.isdigit() else None
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".neu", "w", encoding="utf-8") as f:
+        json.dump(have, f)
+    os.replace(path + ".neu", path)
+    return have[imdb]
+
+
 def pages(entry, key="", online=False, ask=False, own=()):
     """Seiten des Films im Netz: dict(tmdb, imdb, tapes, ofdb, dubs, cuts, own=[[Name, Adresse]]), soweit bekannt. ofdb, dubs, cuts: Suche nach dem Titel bei ofdb.de, synchronkartei.de und schnittberichte.com. Gefragt wird nur, wenn der Nutzer es eingeschaltet hat."""
     from . import filmfacts as FF
@@ -131,7 +157,8 @@ def pages(entry, key="", online=False, ask=False, own=()):
     p = TT.guess(film)
     title = c.title if c else "" if p["code"] or N.code_name(p["title"] or "") else (p["title"] or "").strip(" [(-_")
     if i or title:                              # OFDb findet auch die IMDb-Nummer, das ist genauer. Der Suchbegriff steht dort ohne Feldnamen
-        out["ofdb"] = "https://www.ofdb.de/suchergebnis/?" + urllib.parse.quote_plus(i or title)
+        n = ofdb_number(i) if i and (online or ask) else None
+        out["ofdb"] = f"https://www.ofdb.de/film/{n}" if n else "https://www.ofdb.de/suchergebnis/?" + urllib.parse.quote_plus(i or title)
     if title:
         out["dubs"] = "https://www.synchronkartei.de/suche?" + urllib.parse.urlencode(dict(q=title))
         # Welche Veröffentlichung hat welchen Ton und welche Laufzeit? Beide Seiten nennen Laufzeiten und Tonspuren jeder Ausgabe

@@ -304,6 +304,25 @@ def _smooth(segs, SR, log):
     return _to_samples(segs, SR)
 
 
+def _evidence(job, res, segs, control, T, log=None):
+    """Belege für die Lage der Synchronfassung nach res["proof"] schreiben. Nur eine Auskunft, sie darf nichts aufhalten"""
+    from . import evidence as EV
+    sound = getattr(control, "sound", None)
+    if sound is None or job.shift_ms or res.get("takes"):                   # selbst verschoben oder andere Aufnahmen: Da gibt es nichts zu belegen
+        res["proof"] = None
+        return
+    try:
+        T.update(0.99, "Belege für die Lage werden gesammelt")
+        res["proof"] = EV.measure(segs, sound, getattr(control, "voices", None), res.get("vE"), res.get("vG"), res.setdefault("_proof_memo", {}), (res.get("proof") or {}).get("shown") or ())
+        if log:
+            log(EV.told(res["proof"]))
+    except ff.Cancelled:
+        raise
+    except Exception as e:      # noqa: BLE001
+        ff.dbg(f"[Belege] nicht messbar: {e}")
+        res["proof"] = None
+
+
 def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     from . import versions as VS                # erst hier: versions.py ruft für jede weitere Fassung wieder diesen Auftrag auf
     from_project = bool(job.project_file)
@@ -566,6 +585,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             raise
         except Exception as e:      # noqa: BLE001 – eine Zusatzkontrolle darf den Auftrag nicht scheitern lassen
             ff.dbg(f"[Bedeutung] Prüfung nicht möglich: {e}")
+        _evidence(job, res, segs, control, T, log)
 
     def ins_list():
         return [s_ for s_ in segs if s_["src"] == "en" and not s_.get("glitch") and not s_.get("alt")]
@@ -670,6 +690,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             control(segs)
         ff.dbg("[Prüfung] Schnittliste nach Kontrolle übernommen: " +
                ", ".join(f"{s_['src']} {s_['a']:.3f}-{s_['b']:.3f}" for s_ in segs))
+    if control and want_review:
+        _evidence(job, res, segs, control, T)
     control = None                       # gibt den Ton im Speicher frei
     first_segs = segs
     for x_ in second:

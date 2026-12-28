@@ -121,7 +121,7 @@ def find(E, G, sr, a, b, d, lang_ref, lang_adj, reach=15.0, around=12.0, model="
     falsch. Darum nur für Vorschläge, zwischen denen ein Mensch wählt."""
     if not SP.whisper_available():
         return []
-    m = SP.get_model(model, log)
+    m = SP.full_model(model, log)
     if not hasattr(m, "detect_language"):
         return []
     cut = lambda X, u, v: (max(0.0, u), SP.resample_to_16k(X[int(max(0.0, u) * sr):int(v * sr)], sr))

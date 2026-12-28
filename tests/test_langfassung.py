@@ -88,6 +88,25 @@ class LangeFassung(Fall):
             p, q = y[int(at * 8000):int((at + 2) * 8000)], z[int((at - 0.1) * 8000):int((at + 2.1) * 8000)]
             self.assertLess(abs(int(np.argmax(np.correlate(q, p, "valid"))) - 800), 120, at)
 
+    def test_bild_einpassen(self):
+        """Quelle in 4:3 mit eingebrannten Balken (Inhalt 16:9), Film einmal 16:9, einmal 4:3. Ganzes Bild: nichts fehlt, die Balken stimmen. Füllen: nichts bleibt schwarz"""
+        ffmpeg("-f", "lavfi", "-i", "color=white:s=640x360:r=5:d=2", "-vf", "pad=640:480:0:60", "-c:v", "libx264", self.path("q.mkv"))
+        ffmpeg("-f", "lavfi", "-i", "color=gray:s=640x360:r=5:d=2", "-c:v", "libx264", self.path("breit.mkv"))
+        ffmpeg("-f", "lavfi", "-i", "color=gray:s=640x480:r=5:d=2", "-c:v", "libx264", self.path("schmal.mkv"))
+
+        def light(film, fit):
+            p = dict(adj=self.path("q.mkv"), ig=ff.probe(self.path("q.mkv")), ie=ff.probe(self.path(film)))
+            v = p["ie"]["video"][0]
+            w, h = v["width"], v["height"]
+            raw = subprocess.run([ff.FFMPEG, "-v", "error", "-i", p["adj"], "-frames:v", "1", "-vf", LC._place(p, (0, 0, 1, 1), fit, w, h), "-pix_fmt", "gray", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+            return np.frombuffer(raw, np.uint8).reshape(h, w) > 128
+        self.assertGreater(light("breit.mkv", "whole").mean(), 0.97)                    # derselbe Umriss: die Balken der Quelle fallen einfach weg
+        self.assertGreater(light("schmal.mkv", "fill").mean(), 0.97)
+        x = light("schmal.mkv", "whole")
+        self.assertAlmostEqual(x.mean(), 0.75, delta=0.03)
+        self.assertGreater(x[240].mean(), 0.97)
+        self.assertEqual((x[10].any(), x[-10].any()), (False, False))
+
     def test_kurze_fassung(self):
         """Die Stelle im Original verschwindet samt Bild, geschnitten am Kamerawechsel."""
         F, cuts = self.bilder()

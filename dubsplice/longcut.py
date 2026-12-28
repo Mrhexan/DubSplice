@@ -322,15 +322,74 @@ def reel(xs, dur, fps, around):
     return out
 
 
-def _video(p, line, xs, look, box, cols, out, say):
+FITS = ("auto", "whole", "fill")        # wie der Film, ganzes Bild mit Balken, Fläche füllen
+
+
+def _place(p, box, fit, w, h):
+    """Filter, der das Bild der anderen Fassung auf w x h bringt. auto: derselbe Ausschnitt wie im Film, an gemeinsamen Szenen gemessen. whole: das ganze Bild, wo nötig
+    mit schwarzen Balken. fill: die Mitte, so weit vergrößert, dass nichts schwarz bleibt. Eigene Balken der Quelle fallen bei whole und fill vorher weg"""
+    if fit not in ("whole", "fill"):
+        x0, y0, x1, y1 = max(0.0, box[0]), max(0.0, box[1]), min(1.0, box[0] + box[2]), min(1.0, box[1] + box[3])
+        return f"crop=iw*{x1 - x0:.5f}:ih*{y1 - y0:.5f}:iw*{x0:.5f}:ih*{y0:.5f}:exact=1,scale={w}:{h}:flags=lanczos"
+    v, r = p["ig"]["video"][0], p["ie"]["video"][0]
+    W, H = v["width"], v["height"]
+    if "bars" not in p:
+        p["bars"] = VID.detect_crop(p["adj"], v["rel"], p["ig"]["duration"]) or (W, H, 0, 0)
+    cw, ch, cx, cy = p["bars"]
+    goal, have = r["dar"] or w / h, (v["dar"] or W / H) * (cw / W) / (ch / H)               # Seitenverhältnis, wie es am Bildschirm erscheint
+    even = lambda x, most: max(2, min(most, int(round(x / 2)) * 2))
+    if fit == "whole":
+        tw, th = (w, even(h * goal / have, h)) if have > goal else (even(w * have / goal, w), h)
+        return f"crop={cw}:{ch}:{cx}:{cy},scale={tw}:{th}:flags=lanczos,pad={w}:{h}:{(w - tw) // 4 * 2}:{(h - th) // 4 * 2}"
+    nw, nh = (even(cw * goal / have, cw), ch) if have > goal else (cw, even(ch * have / goal, ch))
+    return f"crop={nw}:{nh}:{cx + (cw - nw) // 2}:{cy + (ch - nh) // 2},scale={w}:{h}:flags=lanczos"
+
+
+def _prepare(p, say, sure=False, least=LEAST):
+    """Szenen, Lesart, Ausschnitt und Bildpaare: der gemeinsame Anfang von build und preview"""
+    xs, _, _ = scenes(p, lambda f, t="": say(0.12 * f, t), least)
+    return [x for x in xs if not sure or x["sure"]], sum(1 for x in xs if sure and not x["sure"])
+
+
+def preview(project, say=lambda f, t="": None, most=2):
+    """Wie sähen eingesetzte Szenen aus? Für die längsten: das Bild im Film kurz davor, die Szene in jeder Art der Anpassung und die Quelle, als kleine JPEG-Bilder in Base64.
+    -> dict(scenes=[dict(at, before, source, auto, whole, fill)], n)"""
+    import base64
+    p = load(project)
+    xs, _ = _prepare(p, lambda f, t="": say(5 * f, t))
+    if not xs:
+        raise ValueError("Die anzupassende Fassung hat keine zusätzlichen Szenen, die sich einsetzen lassen.")
+    say(0.7, "Ausschnitt wird gemessen")
+    look = looks(p)
+    xs = refine(p, xs, look)
+    got = pairs(p, xs)
+    box = framing(got)[0] if len(got) >= 8 else (0.0, 0.0, 1.0, 1.0)
+    v, a = p["ie"]["video"][0], p["ig"]["video"][0]
+    w, h = v["width"] // 2 * 2, v["height"] // 2 * 2
+    tall = 270
+
+    def shot(path, t, flt, dar):
+        q = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{max(0.0, t):.3f}", "-i", path, "-map", "0:V:0", "-frames:v", "1", "-vf", f"{flt}scale={int(tall * dar) // 2 * 2}:{tall},setsar=1", "-q:v", "4", "-f", "mjpeg", "pipe:1"],
+                           capture_output=True, check=False, **ff._POPEN_KW)
+        return base64.b64encode(q.stdout).decode()
+    out, shape = [], v["dar"] or w / h
+    for k, x in enumerate(sorted(sorted(xs, key=lambda x: x["u"] - x["v"])[:most], key=lambda x: x["cut"])):
+        say(0.8 + 0.2 * k / most, "Bilder werden erstellt")
+        mid = (x["p0"] + x["p1"]) / 2
+        out.append(dict(at=round(x["cut"], 1), before=shot(p["ref"], x["cut"] + p["oe"] - 0.5, "yadif=deint=interlaced,", shape), source=shot(p["adj"], mid, "yadif=deint=interlaced,", a["dar"] or a["width"] / a["height"]),
+                        **{f: shot(p["adj"], mid, f"yadif=deint=interlaced,{_place(p, box, f, w, h)},", shape) for f in FITS}))
+    say(1.0, "Fertig")
+    return dict(scenes=out, n=len(xs))
+
+
+def _video(p, line, xs, look, box, cols, out, say, fit="auto"):
     fps = look["fps"]
     v = p["ie"]["video"][0]
     w, h = v["width"] // 2 * 2, v["height"] // 2 * 2
     sar = ff.run([ff.FFPROBE, "-v", "error", "-select_streams", "V:0", "-show_entries", "stream=sample_aspect_ratio", "-of", "csv=p=0", p["ref"]], check=False).stdout.strip().strip(",").replace(":", "/")
     sar = sar if re.fullmatch(r"[1-9]\d*/[1-9]\d*", sar) else "1/1"
     size, total = w * h * 3 // 2, line[-1]["n1"]
-    x0, y0 = max(0.0, box[0]), max(0.0, box[1])
-    x1, y1 = min(1.0, box[0] + box[2]), min(1.0, box[1] + box[3])
+    place = _place(p, box, fit, w, h)
 
     half = 0.4 / float(fps)
     calm = (p["ig"]["video"][0].get("height") or 0) <= 576          # Bandaufnahmen rauschen: mild beruhigen und nachschärfen, damit der Wechsel weniger auffällt
@@ -338,17 +397,15 @@ def _video(p, line, xs, look, box, cols, out, say):
     def start(s):
         """Leser für ein Stück: genau die Bilder von seinem Anfang bis vor den nächsten Schnitt"""
         if s["kind"] == "ref":
-            path, t0, t1, flt, slow, crop = p["ref"], s["a"] + p["oe"], s["b"] + p["oe"], look["ref"], 1.0, ""
+            path, t0, t1, flt, slow, crop = p["ref"], s["a"] + p["oe"], s["b"] + p["oe"], look["ref"], 1.0, f"scale={w}:{h}:flags=lanczos"
         else:
             x = xs[s["x"]]
             path, t0, t1, flt, slow = p["adj"], x["p0"], x["p1"], look["adj"], p["r"]
-            crop = f"crop=iw*{x1 - x0:.5f}:ih*{y1 - y0:.5f}:iw*{x0:.5f}:ih*{y0:.5f}:exact=1,"
-            if calm:
-                crop = "hqdn3d=2.5:2.5:5:5," + crop
+            crop = ("hqdn3d=2.5:2.5:5:5," if calm else "") + place
         lead = min(t0, 0.5)
         # Nach der Zeit verteilen, ab dem ersten Bild gerechnet: Rundungen der DVD schaden dann nicht, und fehlende Bilder verschieben nichts
         pace = f"setpts=(PTS-STARTPTS)*{slow:.8f},fps=fps={fps}:start_time=0:round=near"
-        vf = f"{flt}trim=start={max(0.0, lead - half / slow):.4f}:end={t1 - t0 + lead - half / slow:.4f},{pace},{crop}scale={w}:{h}:flags=lanczos,{'unsharp=5:5:0.5:3:3:0,' if s['kind'] != 'ref' and calm else ''}format=yuv420p"
+        vf = f"{flt}trim=start={max(0.0, lead - half / slow):.4f}:end={t1 - t0 + lead - half / slow:.4f},{pace},{crop},{'unsharp=5:5:0.5:3:3:0,' if s['kind'] != 'ref' and calm else ''}format=yuv420p"
         return ff.popen([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{t0 - lead:.4f}", "-t", f"{t1 - t0 + lead + 1:.3f}", "-i", path, "-map", "0:V:0", "-an", "-sn", "-vf", vf, "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1"],
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=size, **ff._POPEN_KW)
     enc = ff.popen([ff.FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{w}x{h}", "-r", str(fps), "-i", "pipe:0", "-vf", f"setsar={sar}", "-c:v", "libx264", "-preset", "medium",
@@ -478,14 +535,12 @@ def _moved(t, line, fps):
     return line[-1]["n1"] / fps
 
 
-def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, only=None, around=None):
-    """Lange Fassung schreiben. least: nur Szenen ab dieser Länge (s). sure: nur bildgenau verortete. only: (von, bis) der Referenz als Probe.
+def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, only=None, around=None, fit="auto"):
+    """Lange Fassung schreiben. fit: wie das Bild der Szenen angepasst wird, siehe _place. least: nur Szenen ab dieser Länge (s). sure: nur bildgenau verortete. only: (von, bis) der Referenz als Probe.
     around: statt des ganzen Films nur die zusätzlichen Szenen als eigene Datei, mit so vielen Sekunden davor und danach und einem Kapitel je Szene.
     Rückgabe: dict(out, scenes, seconds, skipped, report)"""
     p = load(project)
-    xs, _, _ = scenes(p, lambda f, t="": say(0.12 * f, t), least)
-    skipped = [x for x in xs if sure and not x["sure"]]
-    xs = [x for x in xs if not sure or x["sure"]]
+    xs, skipped = _prepare(p, say, sure, least)
     if only:
         xs = [x for x in xs if only[0] < x["at"] < only[1]]
     if not xs:
@@ -510,19 +565,19 @@ def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, 
             s.update(n0=n, n1=n + k)
             n += k
     out = out or PF.stem(project) + (" - Lange Fassung.mkv" if around is None else " - Zusätzliche Szenen.mkv")
-    _render(p, line, xs, look, box, cols, out, say, names=None if around is None else [f"Szene {k + 1}, im Film bei {ff.fmt_time(x['cut'], ms=False)}" for k, x in enumerate(xs)], extras=not only and around is None)
+    _render(p, line, xs, look, box, cols, out, say, fit=fit, names=None if around is None else [f"Szene {k + 1}, im Film bei {ff.fmt_time(x['cut'], ms=False)}" for k, x in enumerate(xs)], extras=not only and around is None)
     secs = sum((s["n1"] - s["n0"]) / fps for s in line if s["kind"] == "adj")
     where = [dict(at=_out_at(line, k, fps), secs=x["v"] - x["u"], sure=x["sure"] and x["exact"] >= 2) for k, x in enumerate(xs)]
-    return dict(out=out, reel=around is not None, scenes=len(xs), seconds=secs, skipped=len(skipped), where=where, like=like, dur=line[-1]["n1"] / fps)
+    return dict(out=out, reel=around is not None, scenes=len(xs), seconds=secs, skipped=skipped, where=where, like=like, dur=line[-1]["n1"] / fps)
 
 
-def _render(p, line, xs, look, box, cols, out, say, names=None, extras=True):
+def _render(p, line, xs, look, box, cols, out, say, names=None, extras=True, fit="auto"):
     """Bild und alle Tonspuren nach dem Ablauf line schreiben. names: ein Kapitel je Szene statt der Kapitel des Films. extras: Untertitel und Kapitel mitführen"""
     fps = float(look["fps"])
     tmp = tempfile.mkdtemp(prefix="_lang_", dir=os.path.dirname(os.path.abspath(out)))
     try:
         vid = os.path.join(tmp, "bild.mkv")
-        _video(p, line, xs, look, box, cols, vid, lambda f: say(0.2 + 0.6 * f, "Film wird geschnitten und kodiert"))
+        _video(p, line, xs, look, box, cols, vid, lambda f: say(0.2 + 0.6 * f, "Film wird geschnitten und kodiert"), fit)
         say(0.8, "Ton wird zusammengesetzt")
         da = p["ig"]["audio"][p["job"]["de_track"]]
         tempo = de_pre(SimpleNamespace(channel_map=p["job"].get("channel_map") or "", keep_pitch=p["job"].get("keep_pitch", False), de_track=p["job"]["de_track"], _de_ts="mpegts" in p["ig"]["format_name"]),
@@ -596,7 +651,7 @@ def told(r):
     if r["reel"]:
         return f"{n} zusätzliche Szene{'n' if n != 1 else ''} als eigene Datei gespeichert, zusammen {ff.fmt_time(r['seconds'], ms=False)}. Die Kapitel nennen die Stelle im Film."
     return (f"{n} Szene{'n' if n != 1 else ''} eingesetzt, zusammen {ff.fmt_time(r['seconds'], ms=False)}. Der Film ist jetzt {ff.fmt_time(r['dur'], ms=False)} lang."
-            + (f" Bei {m} davon ließ sich der Schnitt nicht auf das Bild genau bestimmen." if m else "") + (f" {r['skipped']} unsichere blieben draußen." if r["skipped"] else ""))
+            + ((f" Bei {m} davon" if m < n else " Bei ihr" if n == 1 else " Bei allen") + " kann der Übergang ein paar Bilder zu früh oder zu spät sitzen, das Bild war dort nicht eindeutig." if m else "") + (f" {r['skipped']} unsichere blieben draußen." if r["skipped"] else ""))
 
 
 def _steps(line):

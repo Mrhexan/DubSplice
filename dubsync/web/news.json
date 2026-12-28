@@ -1,5 +1,59 @@
 [
  {
+  "time": 1798462309,
+  "de": [
+   "Lange Fassung: „Bild vorher ansehen“ zeigt an echten Szenen, wie das Bild angepasst wird. Zur Wahl stehen wie der Film, ganzes Bild oder Fläche füllen."
+  ],
+  "en": [
+   "Long version: “Look at the picture first” shows on real scenes how the picture is fitted. You can choose like the film, whole picture or fill the frame."
+  ],
+  "in": [
+   "program"
+  ]
+ },
+ {
+  "time": 1798462308,
+  "de": [
+   "Behoben: Mit einer AMD- oder Intel-Grafikkarte kam bei Untertiteln für Originalstellen die Meldung „Die Mitschrift geht nur mit faster-whisper“. Auch „Andere Stelle suchen“ findet dort jetzt mehr.",
+   "Untertitel übersetzen geht jetzt auch mit DeepSeek und eigenem Schlüssel, unter „Einstellungen“, „Verbindungen“. Dafür geht der Dialogtext an einen Anbieter in China.",
+   "Nach „Lange Fassung“ nennt DubSplice die neue Datei, spielt sie ab und erstellt auf Wunsch den Schnittbericht.",
+   "Der Link zu OFDb führt direkt zum Film, wenn die Nummer bekannt ist."
+  ],
+  "en": [
+   "Fixed: with an AMD or Intel graphics card, subtitles for original passages failed with a message about faster-whisper. “Find another passage” now also finds more there.",
+   "Subtitles can now also be translated with DeepSeek and your own key, under “Settings”, “Connections”. The dialogue text is sent to a provider in China for this.",
+   "After “Long version”, DubSplice names the new file, plays it and creates the cut report if you like.",
+   "The link to OFDb leads straight to the film if its number is known."
+  ],
+  "in": [
+   "program",
+   "settings",
+   "program",
+   "collection"
+  ]
+ },
+ {
+  "time": 1798461767,
+  "de": [
+   "Belege: Jetzt bestätigt auch das Bild, wo der Ton richtig liegt. An vier ganzen Filmen waren 90 bis 96 % belegt, zum Anhören blieben 4 bis 9 Minuten.",
+   "Fertige Filme zeigen, wie viel belegt ist, mit den offenen Stellen zum Anhören. Ältere Filme misst du unter „Berichte“ nach.",
+   "Die Kontrolle stellt zurück, was belegt ist, und legt lange Stellen ohne Beleg vor.",
+   "Der Sammelbericht für Tester nennt die Belege."
+  ],
+  "en": [
+   "Evidence: the picture now also confirms where the sound is in the right place. In four complete films, 90 to 96 % was confirmed, leaving 4 to 9 minutes to listen to.",
+   "Finished films show how much is confirmed, with the open passages ready to listen to. You can measure older films under “Reports”.",
+   "The review sets aside what is confirmed and presents long passages without evidence.",
+   "The combined report for testers lists the evidence."
+  ],
+  "in": [
+   "cut",
+   "collection",
+   "cut",
+   "program"
+  ]
+ },
+ {
   "time": 1798456299,
   "de": [
    "Freier Editor: „Belege“ zeigt grün, wo gemeinsame Geräusche bestätigen, dass der Ton genau sitzt. Du hörst nur noch die gelben Stellen an, bei einem Film von 94 Minuten waren das 12.",

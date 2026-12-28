@@ -38,9 +38,7 @@ def write(path, rel, lang, model="small", log=lambda m: None, progress=None):
         raise RuntimeError("Dafür wird die Spracherkennung (faster-whisper) gebraucht.")
     x = ff.read_all_mono(path, rel, SR)
     v = CT.voice(x)
-    m = SP.get_model(model, log)
-    if not hasattr(m, "detect_language"):
-        raise RuntimeError("Die Mitschrift geht nur mit faster-whisper.")
+    m = SP.full_model(model, log)
     out, blocks = [], _blocks(v, len(x) / SR)
     for n, (a, b) in enumerate(blocks):
         if ff.CANCEL.is_set():

@@ -1275,9 +1275,9 @@ function timeline(p, studio) {
   const toBare = () => { const o = proof?.open || []; if (!o.length) return; const x = o.find(x => x[0] > tl.at + .05) || o[0]; tl.at = x[0]; tl.sel = [x[0], x[1]]; view(x[0] - 5, x[1] + 5); mark(); look(); };
   const bare = h("button", { type: "button", hidden: true, onclick: toBare }, "Nächste Stelle ohne Beleg");
   const measureProof = async () => { const my = ++proofNo; bare.hidden = true;
-    try { do { const r = await get("proof"); if (my !== proofNo || !proof || !svg.isConnected) return; proof = r; mark(); proofSaid.textContent = r.done < .999 ? `Belege werden gemessen: ${Math.round(r.done * 100)} %` : r.open.length ? "" : "Überall, wo gesprochen wird, gibt es Belege in der Nähe."; } while (proof.done < .999); bare.hidden = !proof.open.length; bare.textContent = proof.open.length === 1 ? "Eine Stelle ohne Beleg" : `Nächste von ${proof.open.length} Stellen ohne Beleg`; }
+    try { do { const r = await get("evidence"); if (my !== proofNo || !proof || !svg.isConnected) return; proof = r; mark(); proofSaid.textContent = r.done < .999 ? `Belege werden gemessen: ${Math.round(r.done * 100)} %` : r.open.length ? "" : "Überall, wo gesprochen wird, gibt es Belege in der Nähe."; } while (proof.done < .999); bare.hidden = !proof.open.length; bare.textContent = proof.open.length === 1 ? "Eine Stelle ohne Beleg" : `Nächste von ${proof.open.length} Stellen ohne Beleg`; }
     catch (e) { proofSaid.textContent = e.message; } };
-  const drawProof = () => { if (!proof) return; for (const [a, b] of proof.good) if (b > tl.a && a < tl.b) over.append(el("rect", { x: X(a), width: Math.max(1, X(b) - X(a)), y: 137, height: 6, class: "tl-proof" }));
+  const drawProof = () => { if (!proof) return; for (const x_ of proof.good) { const [a, b] = x_; if (b > tl.a && a < tl.b) over.append(el("rect", { x: X(a), width: Math.max(1, X(b) - X(a)), y: 137, height: 6, class: x_[2] === "p" ? "tl-proof seen" : "tl-proof" })); }
     for (const [a, b] of proof.open) if (b > tl.a && a < tl.b) over.append(el("rect", { x: X(a), width: Math.max(2, X(b) - X(a)), y: 137, height: 6, class: "tl-bare" })); };
   // Ton im gewählten Stück verschieben, ohne die Schnitte zu ändern
   const slipOf = () => { if (!tl.sel || !v.can_anchor) return null; const s = pieceAt(v, (tl.sel[0] + tl.sel[1]) / 2), a = Math.max(s.a, tl.sel[0]), b = Math.min(s.b, tl.sel[1]); return s.src === "de" && b - a >= .3 && b - a <= 60 ? { a, b, d: s.d } : null; };
@@ -1441,7 +1441,7 @@ function timeline(p, studio) {
     if (tl.b - tl.a > 300 && !tl.seen) { const q = questions(p).find(q => !decision(p, q)), t = q ? q.t : 0; tl.at = t; tl.a = Math.max(0, Math.min(v.dur - 60, t - 30)); tl.b = Math.min(v.dur, tl.a + 60); const s = pieceAt(v, t); tl.sel = [s.a, s.b]; }
     tl.seen = true;
     const bendHelp = h("p", { className: "soft", hidden: true }, "Doppelklick setzt einen Punkt, Ziehen macht lauter oder leiser, Doppelklick auf einen Punkt nimmt ihn weg. Ganz unten ist Ruhe. Die Kurve gilt für alles, was hier zu hören ist."), bend = btn("Lautstärkekurve", () => { draws = !draws; bend.setAttribute("aria-pressed", String(draws)); bendHelp.hidden = !draws; mark(); }); bend.setAttribute("aria-pressed", "false");
-    const proofHelp = h("p", { className: "soft", hidden: true }, "Grün: Gemeinsame Geräusche bestätigen, dass der Ton hier genau sitzt. Gelb: Hier wird gesprochen, aber über 20 Sekunden lang gibt es keinen Beleg. Falsch muss das nicht sein, solche Stellen lohnen sich beim Anhören zuerst."), proofs = btn("Belege", () => { proof = proof ? null : { good: [], open: [], done: 0 }; proofs.setAttribute("aria-pressed", String(!!proof)); proofHelp.hidden = !proof; proofSaid.textContent = ""; if (proof) measureProof(); else { proofNo++; bare.hidden = true; } mark(); }, "Zeigt, wo gemeinsame Geräusche den Ton bestätigen"); proofs.setAttribute("aria-pressed", "false");
+    const proofHelp = h("p", { className: "soft", hidden: true }, "Grün: Gemeinsame Geräusche bestätigen, dass der Ton hier genau sitzt. Hellgrün: Das Bild bestätigt es. Gelb: Hier wird gesprochen, aber über 20 Sekunden lang gibt es keinen Beleg. Falsch muss das nicht sein, solche Stellen lohnen sich beim Anhören zuerst."), proofs = btn("Belege", () => { proof = proof ? null : { good: [], open: [], done: 0 }; proofs.setAttribute("aria-pressed", String(!!proof)); proofHelp.hidden = !proof; proofSaid.textContent = ""; if (proof) measureProof(); else { proofNo++; bare.hidden = true; } mark(); }, "Zeigt, wo gemeinsame Geräusche den Ton bestätigen"); proofs.setAttribute("aria-pressed", "false");
     const undo = btn("Rückgängig", attempt(async () => { p.view = await post("undo"); drawAttention(p, true); })), redo = btn("Wiederholen", attempt(async () => { p.view = await post("undo", { again: 1 }); drawAttention(p, true); })), undoAt = () => { undo.disabled = !v.undo; redo.disabled = !v.again; };
     chosen.append(h("span", {}, "Versatz"), h("div", { className: "seg", role: "group", "aria-label": "Ton verschieben" }, ...slips)); drop.hidden = true;
     const room = h("section", { className: "studio", "aria-label": "Freier Editor" },
@@ -2285,7 +2285,7 @@ function tour(items, load, mark, done) {
   start.addEventListener("click", () => { start.hidden = true; box.hidden = false; i = 0; next = null; said.clear(); box.focus(); show(); });
   return h("div", {}, start, box);
 }
-const SIGNS = {"Wo fehlt die Synchronfassung?": "flag", "Zwei Ergebnisse vergleichen": "columns", "Synchronton ohne Lücke": "sound", "Klang auswählen": "tune", "Leiernden Ton glätten": "wave", "Raumklang 5.1": "speaker", "Besseres Bild verwenden": "picture", "Gestörtes Bild ersetzen": "mend", "Bildformat berichtigen": "columns", "Stellen von Hand korrigieren": "pencil", "Lange Fassung": "longer", "Kurze Fassung": "shorter", "Werbung herausschneiden": "block", "Früheren Schnittplan zurückholen": "undo", "Paket fürs Tonstudio": "layers", "Marker": "flag", "Befunde als ZIP": "box", "Sammelbericht für Tester": "box", "Vorher und nachher": "play", "Zuordnung": "clock", "Bericht": "file", "Schnittbericht": "columns", "Neu benoten": "gauge", "Mit deinem Dub vergleichen": "swap", "Prüfsatz": "repeat", "Bisherige Fassung ersetzen": "swap"};
+const SIGNS = {"Wo fehlt die Synchronfassung?": "flag", "Zwei Ergebnisse vergleichen": "columns", "Belege messen": "gauge", "Synchronton ohne Lücke": "sound", "Klang auswählen": "tune", "Leiernden Ton glätten": "wave", "Raumklang 5.1": "speaker", "Besseres Bild verwenden": "picture", "Gestörtes Bild ersetzen": "mend", "Bildformat berichtigen": "columns", "Stellen von Hand korrigieren": "pencil", "Lange Fassung": "longer", "Kurze Fassung": "shorter", "Werbung herausschneiden": "block", "Früheren Schnittplan zurückholen": "undo", "Paket fürs Tonstudio": "layers", "Marker": "flag", "Befunde als ZIP": "box", "Sammelbericht für Tester": "box", "Vorher und nachher": "play", "Zuordnung": "clock", "Bericht": "file", "Schnittbericht": "columns", "Neu benoten": "gauge", "Mit deinem Dub vergleichen": "swap", "Prüfsatz": "repeat", "Bisherige Fassung ersetzen": "swap"};
 // Eine Zeile je Möglichkeit: was sie heißt, was sie tut, und der Knopf dazu. acts: [[Beschriftung, Aufgabe], …], die Aufgabe bekommt Balken und Textzeile und gibt den Schlusssatz zurück
 function deed(name, text, acts, below) {
   const said = h("p", { className: "soft", role: "status" }), bar = h("progress", { max: 1, value: 0, hidden: true, "aria-label": "Fortschritt" });
@@ -2299,7 +2299,7 @@ function deed(name, text, acts, below) {
 }
 // Aufgabe im Hintergrund, mit Balken in der Zeile
 const work = (path, data, end = r => r.text) => async (bar, said) => { bar.hidden = false; said.textContent = "Startet …"; return end(await side(path, data, bar, said)); };
-const beside = r => `${r.text} Gespeichert neben dem Film.`;
+const beside = r => r.name ? `${r.text} Der neue Film heißt „${r.name}“ und liegt im selben Ordner wie der bisherige, der bleibt.` : `${r.text} Gespeichert neben dem Film.`;
 const saveText = (text, name) => { const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "text/plain" })), download: name }); a.click(); URL.revokeObjectURL(a.href); };
 // Stellen eines fertigen Films als Liste mit kurzen Ausschnitten. plays: [(Knopf, Eintrag im Verlauf)]
 function placeList(rows, plays, line) {
@@ -2318,6 +2318,29 @@ function sinceBox(x) {
   const d = h("details", { className: "since" }, h("summary", {}, h("strong", {}, "Gegenüber vorher"), ...x.since.said.map(t => h("span", {}, t))));
   d.addEventListener("toggle", () => { if (d.open && d.children.length < 2) d.append(placeList(x.since.rows, [...x.since.old ? [["Vorher", x.since.old]] : [], ["Jetzt", x.id]], s => `${Math.max(1, Math.round(s.b - s.a))} s, ${s.text}`)); });
   return d;
+}
+// Vor der langen Fassung: So sähen die eingesetzten Szenen aus, links im Film, rechts die Quelle. Gewählt wird an den Bildern
+function fitBox(r, make) {
+  const names = { auto: ["Wie der Film", "Derselbe Ausschnitt wie in den gemeinsamen Szenen."], whole: ["Ganzes Bild", "Nichts wird abgeschnitten, dafür gibt es schwarze Balken."], fill: ["Fläche füllen", "Keine Balken, an den Rändern fehlt etwas."] };
+  // Eingebettete Bilddaten lässt die Seite nicht zu, deshalb als eigene Objekte
+  const urls = new Map(), url = b64 => { if (!urls.has(b64)) urls.set(b64, URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: "image/jpeg" }))); return urls.get(b64); };
+  let fit = "auto"; const pic = (src, text) => h("figure", {}, src ? h("img", { src: url(src), alt: text }) : h("p", { className: "soft" }, "Kein Bild"), h("figcaption", {}, text));
+  const shots = h("div", { className: "fitshots" }), said = h("p", { className: "error", role: "alert" }), tell = h("p", { className: "soft" });
+  const picks = h("div", { className: "seg", role: "group", "aria-label": "Bild der eingesetzten Szenen" }, ...Object.entries(names).map(([k, [n]]) => h("button", { type: "button", onclick: () => { fit = k; draw(); } }, n)));
+  const go = h("button", { type: "button", className: "primary", onclick: async () => { go.disabled = true; said.textContent = ""; try { tell.textContent = await make(fit); } catch (e) { said.textContent = e.message; } go.disabled = false; } }, "Lange Fassung so erstellen");
+  const draw = () => { [...picks.children].forEach((b, i) => b.setAttribute("aria-pressed", String(Object.keys(names)[i] === fit))); tell.textContent = names[fit][1];
+    shots.replaceChildren(...r.scenes.flatMap(s => [pic(s.before, `Film bei ${clock(s.at)}`), pic(s[fit], "Eingesetzte Szene"), pic(s.source, "Quelle")])); };
+  draw(); return h("div", { className: "fitbox" }, picks, tell, shots, h("div", { className: "row" }, go), said);
+}
+// Belege beim fertigen Film: eine Zahl und die Stellen, die zum Anhören bleiben
+function proofBox(x) {
+  if (!x.proof || !x.there) return null; const secs = x.proof.open.reduce((n, [a, b]) => n + b - a, 0);
+  const d = h("details", { className: "since" }, h("summary", { title: "Gemeinsame Geräusche oder das Bild bestätigen dort, dass die Synchronfassung richtig liegt" }, h("strong", {}, `Zu ${Math.round(x.proof.share * 100)} % belegt`), h("span", {}, x.proof.open.length ? `${Math.max(1, Math.round(secs / 60))} min zum Anhören` : "nichts mehr anzuhören")));
+  d.addEventListener("toggle", () => { if (d.open && d.children.length < 2) d.append(x.proof.open.length ? placeList(x.proof.open.map(([a, b]) => ({ a, b })), [["Ansehen", x.id]], s => `${Math.round(s.b - s.a)} s ohne Beleg`) : h("p", { className: "soft" }, "Überall, wo gesprochen wird, gibt es einen Beleg in der Nähe.")); });
+  return d;
+}
+function proofDeed(x) {
+  return deed("Belege messen", "Prüft an beiden Quellen, wo gemeinsame Geräusche oder das Bild die Lage bestätigen. Danach steht beim Film, wie viel noch anzuhören ist.", [["Messen", work("proof_film", { id: x.id }, async r => { await drawPast(); return r.text; })]]);
 }
 function diffDeed(x) {
   const box = h("div", {});
@@ -2364,7 +2387,10 @@ function choices(x, play, gaps) {
     try { said.textContent = await work("recut", { id: x.id, keep: keep.value }, beside)(bar, said); sure.hidden = true; } catch (e) { said.textContent = e.message; said.className = "error"; }
     bar.hidden = true; write.disabled = false;
   });
-  const long = more => work("long", { id: x.id, ...more }, beside);
+  const fits = h("div", {});
+  // Nach der langen Fassung: gleich ansehen, oder im Schnittbericht nachlesen, was dazugekommen ist
+  const next = h("div", { className: "row", hidden: true }), long = more => async (bar, said) => { next.hidden = true; const t = await work("long", { id: x.id, ...more }, beside)(bar, said), tell = h("span", { className: "soft", role: "status" });
+    next.replaceChildren(h("button", { type: "button", onclick: attempt(() => post("made_open", {})) }, "Neuen Film abspielen"), more.scenes || more.what ? "" : h("button", { type: "button", onclick: attempt(async e => { const b = e.currentTarget; b.disabled = true; try { tell.textContent = await work("cuts", { id: x.id, texts: false, english: ENGLISH }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich. Der Bericht ist geöffnet.`)(bar, tell); } finally { b.disabled = false; bar.hidden = true; } }) }, "Schnittbericht erstellen"), tell); next.hidden = false; return t; };
   const best = gaps ? group("star", "Empfohlen", recut) : null; best?.classList.add("best");
   return h("div", {}, h("p", { className: "soft" }, "Alles freiwillig. Dein Film bleibt immer liegen, das Ergebnis kommt als eigene Datei daneben."), best,
     group("sound", "Ton", deed("Klang auswählen", "Dieselbe Stelle in mehreren Bearbeitungen anhören und die beste nehmen.", [["Anhören", folds(lab)]], lab),
@@ -2374,7 +2400,7 @@ function choices(x, play, gaps) {
       deed("Bildformat berichtigen", "Wenn alles zu breit oder zu schmal wirkt. Das Bild wird nicht neu kodiert.", [["4:3", work("aspect", { id: x.id, shape: "4:3" }, beside)], ["16:9", work("aspect", { id: x.id, shape: "16:9" }, beside)]]),
       deed("Gestörtes Bild ersetzen", "Sucht Bildfehler und nimmt dort das Bild der anderen Fassung.", [["Suchen", work("long", { id: x.id, what: "mend" }, beside)]])),
     group("cut", "Schnitt", deed("Stellen von Hand korrigieren", "Öffnet den Schnittplan: Sätze verschieben oder Originalton wählen, dann neu schreiben. Ohne neue Analyse.", [["Öffnen", async () => { await openProject(x.project); openMode("adapt"); }]]),
-      gaps ? null : recut, deed("Lange Fassung", "Setzt Szenen ein, die es nur in der anderen Fassung gibt, samt Bild und Ton.", [["Erstellen", long({ sure: false })], ["Nur sichere Szenen", long({ sure: true })], ["Nur die Szenen einzeln", long({ scenes: true })]]),
+      gaps ? null : recut, deed("Lange Fassung", "Setzt Szenen ein, die es nur in der anderen Fassung gibt, samt Bild und Ton.", [["Erstellen", long({ sure: false })], ["Nur sichere Szenen", long({ sure: true })], ["Nur die Szenen einzeln", long({ scenes: true })], ["Bild vorher ansehen", async (bar, said) => { const r = await work("long", { id: x.id, what: "look" }, r => r)(bar, said); fits.replaceChildren(fitBox(r, fit => long({ sure: false, fit })(bar, said))); return ""; }]], h("div", {}, fits, next)),
       deed("Kurze Fassung", "Lässt weg, was im Original läuft.", [["Erstellen", long({ what: "short" })]]),
       deed("Werbung herausschneiden", "Sucht Werbeblöcke im Bild und fragt vor dem Schneiden nach.", [["Suchen", async (bar, said) => {
       const ads = await work("long", { id: x.id, what: "ads" }, r => r.ads)(bar, said);
@@ -3187,7 +3213,7 @@ async function drawPast() {
           plan ? deed("Schnittbericht", "Beide Fassungen im Vergleich: Szene für Szene mit Bild, was fehlt und was zusätzlich ist.", [["Erstellen", work("cuts", { id: x.id, texts: false, english: ENGLISH }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich. Der Bericht ist geöffnet.`)], ["Auch andere Schrift im Bild", work("cuts", { id: x.id, texts: true, english: ENGLISH }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich, ${r.texts} Stellen mit anderer Schrift. Der Bericht ist geöffnet.`)]]) : null),
         group("check", "Prüfen", whole && /\.mkv$/i.test(x.name) ? deed("Neu benoten", "Der Dub Doctor prüft den Film noch einmal, etwa eine halbe Minute lang.", [["Doctor fragen", async () => { openMode("compare"); scrollTo({ top: 0 }); doctor(x.path); }]]) : null,
           whole ? deed("Mit deinem Dub vergleichen", "Zeigt nur, wo DubSplice von deiner eigenen Fassung abweicht, und spielt beide nacheinander.", [["Dub wählen", async () => { browse("file", "Deinen eigenen Dub wählen", x.folder, async p => { openMode("compare"); $("vs-own").checked = true; await versusSet("a", p); await versusSet("b", x.path); pickPlace($("p-versus")); $("vs-go").click(); }); }]]) : null,
-          plan ? absentDeed(x) : null, plan ? diffDeed(x) : null,
+          plan ? proofDeed(x) : null, plan ? absentDeed(x) : null, plan ? diffDeed(x) : null,
           plan ? deed("Prüfsatz", "DubSplice rechnet diesen Film nach jeder Änderung am Programm nach.", [[proofButton(x.id)]]) : null))), "file"],
       ["Datei", () => page(group("file", "Wo sie liegt", h("li", { className: "deed" }, ico("folder"), h("div", {}, h("strong", { "data-own": "" }, x.name), h("small", { "data-own": "" }, x.folder), x.bytes ? h("small", {}, size(x.bytes)) : null),
           x.there ? h("div", { className: "row" }, h("button", { type: "button", onclick: attempt(go("folder")) }, "Im Ordner zeigen"), whole ? h("button", { type: "button", className: "quiet", onclick: () => browse("dir", "Wohin verschieben?", x.folder, async p => { await post("history_move", { id: x.id, folder: p }); await drawPast(); }) }, "Verschieben") : null) : null)),
@@ -3228,7 +3254,7 @@ async function drawPast() {
     const li = h("li", {}, pic, h("div", { className: "film" }, h("div", { className: "film-text" }, h("h3", {}, bar), h("p", { className: "soft brief" }, `${clock(x.dur)}, ${[...new Set([x.adj_name, x.ref_name])].join(" und ")}`, badge),
         h("div", { className: "facts" }, h("div", { className: "about" }, about), made, links),
         x.changed.length ? h("p", { className: "light gelb" }, `Seitdem verändert: ${x.changed.join(", ")}. Neu schreiben geht damit nicht, nur neu anpassen.`) : null,
-        x.diag.length && !todo.length ? h("p", { className: "advice" }, h("strong", {}, "Fertig."), " Hier wartet nichts mehr auf dich.") : !(x.verdict || x.why) && x.light === "grün" ? null : h("p", { className: "advice " + x.light }, x.light === "grün" ? null : h("strong", {}, { gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), ` ${x.verdict || x.why}`), sinceBox(x), note, x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`),
+        x.diag.length && !todo.length ? h("p", { className: "advice" }, h("strong", {}, "Fertig."), " Hier wartet nichts mehr auf dich.") : !(x.verdict || x.why) && x.light === "grün" ? null : h("p", { className: "advice " + x.light }, x.light === "grün" ? null : h("strong", {}, { gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), ` ${x.verdict || x.why}`), sinceBox(x), proofBox(x), note, x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`),
         h("div", { className: "row deeds" }, first, film, x.there ? goOn : null, only, x.there && x.clip ? h("button", { type: "button", onclick: attempt(go("file")) }, "Im eigenen Player") : null)),
       hides("grade") ? null : x.grade ? h("p", { className: "score", title: "Note des Dub Doctors, höchstens 100" }, h("strong", {}, String(x.grade.total)), h("span", { className: "soft" }, " von 100"), sidesLine(x.grade)) : h("p", { className: "score-none" }, h("span", { className: "soft" }, "ohne Note")), h("span", { className: "arrow", "aria-hidden": "true" })),
       h("div", { className: "rest" }, walk, ...x.tips.map(t => tipBox(t, play)),
@@ -3383,8 +3409,14 @@ for (const p of Object.keys(TELL)) {
   $(p + "-save").addEventListener("click", () => { if ($(p + "-url").value.trim()) saveServer(p, $(p + "-url").value); else $(p + "-text").textContent = "Gib zuerst die Adresse ein."; });
   $(p + "-drop").addEventListener("click", () => saveServer(p, ""));
 }
+// Sind beide Dienste eingetragen, übersetzt der gewählte
+function drawTranslator() {
+  const box = $("translate-with"), names = { deepl: "DeepL", deepseek: "DeepSeek" }, both = conf.keys.includes("deepl") && conf.keys.includes("deepseek"); box.hidden = !both; if (!both) return;
+  const other = conf.translates === "deepl" ? "deepseek" : "deepl";
+  box.replaceChildren(h("span", { className: "soft" }, `Zurzeit übersetzt ${names[conf.translates]}.`), h("button", { type: "button", className: "quiet", onclick: attempt(async () => { conf.translates = (await post("translate_with", { kind: other })).translates; drawTranslator(); }) }, `Zu ${names[other]} wechseln`));
+}
 const cacheSize = attempt(async () => { $("cache-size").textContent = `Belegt: ${size((await get("cache")).bytes)}`; });
-for (const k of ["deepl", "tmdb", "report"]) {
+for (const k of ["deepl", "deepseek", "tmdb", "report"]) {
   const said = $("said-" + k), test = async () => {
     said.textContent = "Wird geprüft …"; $("test-" + k).disabled = true;
     try { const r = await post("key_test", { kind: k }); said.textContent = r.text; said.className = r.ok ? "soft" : "error"; }
@@ -3393,7 +3425,7 @@ for (const k of ["deepl", "tmdb", "report"]) {
   };
   $("test-" + k).addEventListener("click", test);
   const field = $("key-" + k), keep = value => attempt(async () => {
-    conf.keys = (await post("key", { kind: k, value: value() })).keys; drawKeys(); said.className = "soft";
+    { const r = await post("key", { kind: k, value: value() }); conf.keys = r.keys; conf.translates = r.translates; } drawKeys(); said.className = "soft";
     if (conf.keys.includes(k)) await test(); else said.textContent = "Gelöscht.";
   })();
   field.addEventListener("input", () => { $("save-" + k).disabled = !field.value.trim(); });
@@ -3401,7 +3433,7 @@ for (const k of ["deepl", "tmdb", "report"]) {
   $("save-" + k).addEventListener("click", () => keep(() => field.value));
   $("drop-" + k).addEventListener("click", () => keep(() => ""));
 }
-function drawKeys() { $("report-open").hidden = $("wish-row").hidden = !conf.keys.includes("report"); for (const k of ["deepl", "tmdb", "report"]) { $("key-" + k).value = ""; $("key-" + k).placeholder = conf.keys.includes(k) ? "Gespeichert" : "Noch nicht hinterlegt"; $("save-" + k).disabled = true; $("test-" + k).hidden = $("drop-" + k).hidden = !conf.keys.includes(k); } }
+function drawKeys() { drawTranslator(); $("report-open").hidden = $("wish-row").hidden = !conf.keys.includes("report"); for (const k of ["deepl", "deepseek", "tmdb", "report"]) { $("key-" + k).value = ""; $("key-" + k).placeholder = conf.keys.includes(k) ? "Gespeichert" : "Noch nicht hinterlegt"; $("save-" + k).disabled = true; $("test-" + k).hidden = $("drop-" + k).hidden = !conf.keys.includes(k); } }
 $("cache-clear").addEventListener("click", attempt(async () => { await post("cache_clear"); cacheSize(); }));
 $("pause").addEventListener("click", attempt(async e => { await post("pause", { on: e.currentTarget.getAttribute("aria-pressed") !== "true" }); await poll(); }));
 
@@ -3948,7 +3980,7 @@ const HELP = [
     ["Kann ich erst einmal üben?", "Ja. Unter „Neuer Film“ auf „Zum Üben: Beispielfilm“ drücken. DubSplice zeichnet einen Film von zwei Minuten mit drei eingebauten Fehlern. Er entsteht auf deinem Rechner, geladen wird nichts.", "new", "practice", "üben ausprobieren beispiel anfänger lernen testen demo"],
     ["Wie funktioniert der freie Editor?", "In der Kontrolle „Freier Editor“ wählen. Oben läuft das Bild, daneben steht das gewählte Stück, darunter die Zeitleiste. Ein Klick wählt ein Stück, Ziehen einen Bereich. Was du änderst, hörst du sofort.", "jobs", "attention", "editor zeitleiste schnittprogramm bedienen bearbeiten"],
     ["Welche Tasten gibt es im Editor?", "Leertaste spielt ab und hält an. 1, 2 und 3 wählen Original, Synchronton oder Stille. N und V springen zur nächsten und vorigen Stelle, die Pfeile gehen ein Stück weiter, Plus und Minus zoomen. L spielt das Stück in Schleife. Strg Z nimmt zurück, Strg Y wiederholt, am Mac Cmd Z und Cmd Umschalt Z. Unter dem Editor bei „Tastenkürzel“ legst du eigene fest.", "jobs", "attention", "tastatur kürzel shortcuts tasten"],
-    ["Muss ich den ganzen Film anhören, um sicher zu sein?", "Nein. Im freien Editor „Belege“ einschalten. Grün heißt: Gemeinsame Geräusche bestätigen, dass der Ton genau sitzt. Gelb sind Stellen, an denen gesprochen wird und lange nichts den Ton bestätigt. Mit „Nächste Stelle ohne Beleg“ springst du von einer zur anderen.", "jobs", "attention", "prüfen anhören sicher beleg geräusche grün gelb ganzer film"],
+    ["Muss ich den ganzen Film anhören, um sicher zu sein?", "Nein. Im freien Editor „Belege“ einschalten. Grün heißt: Gemeinsame Geräusche oder das Bild bestätigen, dass der Ton sitzt. Gelb sind Stellen, an denen gesprochen wird und lange nichts den Ton bestätigt. Mit „Nächste Stelle ohne Beleg“ springst du von einer zur anderen.", "jobs", "attention", "prüfen anhören sicher beleg geräusche grün gelb ganzer film"],
     ["Ein Schnitt sitzt zu früh oder zu spät. Wie verschiebe ich ihn?", "Im freien Editor hineinzoomen, bis die weißen Linien erscheinen, und die Linie an ihre richtige Stelle ziehen. In Sprechpausen rastet sie ein, mit gedrückter Alt-Taste nicht.", "jobs", "attention", "schnitt kante grenze ziehen übergang wort abgeschnitten"],
     ["Nur ein Satz liegt daneben. Wie rücke ich ihn zurecht?", "Im freien Editor den Satz mit gedrückter Umschalttaste nach links oder rechts ziehen, oder rechts bei „Versatz“ auf „+0,1 s“ und die anderen Knöpfe drücken. Die Schnitte bleiben, wo sie sind.", "jobs", "attention", "satz verschieben versatz umschalt lippen"],
     ["In einer Stelle wechselt die Sprache mittendrin. Kann ich sie aufteilen?", "Ja. In „Schritt für Schritt“ auf „Nur einen Teil ändern“ drücken, über einen Abschnitt ziehen und wählen, was dort laufen soll. Danach den nächsten Abschnitt.", "jobs", "attention", "teilen aufteilen sekunden abschnitt mischen original deutsch"],
@@ -4023,7 +4055,7 @@ const HELP = [
     ["Wie bekomme ich eine Nachricht aufs Handy?", "Unter „Einstellungen“, „Meldungen“ ein eigenes Thema für die App ntfy eintragen. Daneben wählst du, wofür und wann.", "program", "phonebox", "handy telefon nachricht benachrichtigung ntfy"],
     ["Wie bekomme ich die neueste Version?", "Unter „Einstellungen“, „Nach neuer Version suchen“.", "program", "update", "update aktualisieren version"],
     ["Etwas funktioniert nicht. Wie melde ich das?", "Unter „Einstellungen“ zuerst den Selbsttest starten, dann „Fehlerbericht speichern“. Er enthält keine Filmnamen.", "program", "bugreport", "fehler problem melden bericht kaputt"],
-    ["Werden meine Filme irgendwohin hochgeladen?", "Nein. Gerechnet wird auf deinem Rechner. Ins Netz gehen nur Dinge, die du selbst einschaltest, zum Beispiel Titelsuche, Plakate, Übersetzung mit DeepL oder Meldungen aufs Handy.", "program", "set-links", "datenschutz privat internet cloud hochladen offline"],
+    ["Werden meine Filme irgendwohin hochgeladen?", "Nein. Gerechnet wird auf deinem Rechner. Ins Netz gehen nur Dinge, die du selbst einschaltest, zum Beispiel Titelsuche, Plakate, Übersetzung mit DeepL oder DeepSeek und Meldungen aufs Handy.", "program", "set-links", "datenschutz privat internet cloud hochladen offline"],
     ["Wie erscheinen fertige Filme von selbst in Plex, Jellyfin oder Emby?", "Unter „Einstellungen“, „Verbindungen“ den Medienserver eintragen. Nach jedem Film liest er seine Mediathek neu ein.", "program", "serverbox", "plex jellyfin emby medienserver mediathek"],
     ["Wie wünsche ich mir eine neue Funktion?", "Unter „Einstellungen“, „Programm und Hilfe“ bei „Wünsche“. Dafür brauchst du den Zugangscode für Testende. Ohne ihn geht es über GitHub.", "program", "set-app", "wunsch idee vorschlag funktion entwickler"]]]];
 function showSpot(e, m) {                                     // Stelle zeigen. Ist sie noch verborgen, sagen, wann sie erscheint

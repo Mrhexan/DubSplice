@@ -461,13 +461,23 @@ class Kontrolle(Fall):
             return np.zeros(len(t)), t
         with mock.patch.object(CK, "clear_hits", hits):
             r = q.proof()
-            self.assertEqual((r["done"], r["open"]), (1.0, [[48.0, 100.0]]))
-            self.assertEqual(r["good"][0], [0.8, 3.2])
+            self.assertEqual((r["done"], r["open"]), (1.0, [[47.2, 100.0]]))
+            self.assertEqual(r["good"][0], [0.8, 3.2, "t"])
             q.review["segs"][2]["d"] = 2.0
             q.proof()
         self.assertEqual(seen, [0.0, 110.0, 110.0])
         talk[:] = 0
         self.assertEqual(q.proof()["open"], [])                               # niemand spricht: nichts anzuhören
+
+    def test_belegtes_fragt_niemand(self):
+        """Was auf beiden Seiten belegt ist, wird zurückgestellt. Eine lange Stelle ohne Beleg kommt dazu"""
+        q = self.queue()
+        q.review["segs"] = [dict(src="de", a=0.0, b=100.0, d=0.0), dict(src="de", a=100.0, b=200.0, d=1.0, level_jump=12.0), dict(src="en", a=200.0, b=260.0, level_jump=15.0)]
+        q.review["checks"] = [dict(id=1, kind="uncertain", title="Abschnitt passt nicht sicher", detail="", a=20.0, b=30.0, choice="base", default="base", opts=[])]
+        q.review["res"].update(chopped=[], dialog=[], silent=[], why=[], proof=dict(good=[[0, 99, "t"], [101, 130, "p"]], open=[[140.0, 199.0]], share=0.7))
+        v = WA.Queue._review_view(q.review)
+        self.assertTrue(v["checks"][0]["minor"])
+        self.assertEqual({x["t"]: bool(x.get("minor")) for x in v["spots"]}, {100.0: True, 140.0: False, 200.0: False})
 
     def test_gewicht_und_sicherheit(self):
         s = {x["t"]: x for x in WA.Queue._review_view(self.queue().review)["spots"]}

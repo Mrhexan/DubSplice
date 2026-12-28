@@ -686,3 +686,5 @@ section.own { margin-top: 0; } .panel > .ways { margin-bottom: 0; }
 .halves { display: flex; flex-wrap: wrap; gap: 0 .9rem; color: var(--soft); font-size: .8125rem; } .score .halves { display: grid; justify-items: end; } .wall > .shut .score .halves { display: none; }
 .since { margin: .4rem 0; } .since > summary { cursor: pointer; } .since > summary > * { margin-right: 1rem; }
 .tl-proof { fill: var(--c-level); pointer-events: none; } .tl-bare { fill: var(--sig); pointer-events: none; }
+.tl-proof.seen { opacity: .5; }
+.fitbox { display: grid; gap: .8rem; margin: .8rem 0; } .fitbox > p { margin: 0; } .fitshots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; align-items: start; } .fitshots figure { margin: 0; } .fitshots img { display: block; width: 100%; height: auto; border: 1px solid var(--line, var(--track)); } .fitshots figcaption { font-size: .8125rem; color: var(--soft); margin-top: .3rem; } @media (max-width: 44rem) { .fitshots { grid-template-columns: minmax(0, 1fr); } }

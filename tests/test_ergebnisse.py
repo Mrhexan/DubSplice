@@ -132,7 +132,7 @@ class Sammelbericht(Ergebnisse):
     def test_ohne_namen(self):
         import zipfile
         from dubsplice import sharing as SC
-        p = self.project("Geheimer Titel", [S("de", 0, 60, d=0.0)], notes=[dict(t=12.0, text="Hier spricht Geheimer Titel zu spät")], checks=[dict(a=5.0, b=6.0, title="Pegelsprung", detail="")])
+        p = self.project("Geheimer Titel", [S("de", 0, 60, d=0.0)], notes=[dict(t=12.0, text="Hier spricht Geheimer Titel zu spät")], checks=[dict(a=5.0, b=6.0, title="Pegelsprung", detail="")], proof=dict(good=[[0, 30, "t"]], open=[[30.0, 60.0]], share=0.5, shown=[]))
         with open(p, encoding="utf-8") as f:
             d = json.load(f)
         d["job"].update(en_path=self.path("Geheimer Titel.mkv"), de_path=self.path("Geheimer Titel dub.mkv"), out_name="Geheimer Titel")
@@ -147,6 +147,8 @@ class Sammelbericht(Ergebnisse):
         self.assertNotIn(self.dir, all_)
         self.assertRegex(text, r"0:00:12  Hier spricht Film \d+ zu spät")
         self.assertIn("Pegelsprung", text)
+        self.assertIn("Belegt sind 50 % der Synchronfassung", text)
+        self.assertIn("0:00:30 bis 0:01:00", text)
 
     test_fehlende_stellen = test_zwei_ergebnisse = None
 

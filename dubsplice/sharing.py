@@ -332,6 +332,10 @@ def bundle(project, out, film="", items=(), memo=""):
     for x in items:
         L.append(f"[{IS.STATES[x['state']]}] {text(x['title'])}" + (": " + ", ".join(at(a) for a, _ in x["places"][:12]) if x.get("places") else ""))
         L += ["    " + text(t) for t in (x.get("cause"), f"Notiz: {x['note']}" if x.get("note") else "") if t]
+    ev = raw.get("proof")
+    if ev and ev.get("share") is not None:
+        from . import evidence as EV
+        L += ["", EV.told(ev), *(f"{at(a)} bis {at(b)}" for a, b in ev["open"])]
     ch = d.get("checks") or []
     L += ["", f"Prüfpunkte ({len(ch)})"] + [f"{at(c['a'])} bis {at(c['b'])}  {text(c.get('title') or '')}" for c in ch if isinstance(c.get("a"), (int, float)) and isinstance(c.get("b"), (int, float))]
     new = out + ".neu"

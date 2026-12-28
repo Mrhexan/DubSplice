@@ -23,6 +23,21 @@ class Bedeutung(TestCase):
         self.assertEqual(MN.offsets(EN, [], 15), [])
         self.assertFalse(MN.sure([(1.0, 2.5, 3), (5.0, 2.2, 3)]))              # zwei gleich gute Stellen: keine Entscheidung
 
+    def test_mitschrift_auch_mit_amd_und_intel_karten(self):
+        """whisper.cpp kennt nur einzelne Wörter. Mitschrift und Bedeutung brauchen ganze Sätze und nehmen dann den Prozessor, statt aufzugeben"""
+        from dubsplice import speech as SP
+        card, cpu, asked = object(), mock.Mock(detect_language=1), []
+
+        def get(name, log, device="auto", progress=None):
+            asked.append(device)
+            return cpu if device == "cpu" else card
+        with mock.patch.object(SP, "get_model", get):
+            self.assertIs(SP.full_model("small", None), cpu)
+        self.assertEqual(asked, ["auto", "cpu"])
+        with mock.patch.object(SP, "get_model", return_value=cpu) as g:
+            self.assertIs(SP.full_model("small", None), cpu)
+            g.assert_called_once()
+
     def test_untertitel_nur_als_zugabe(self):
         """Mit Untertiteln der Referenz kommt höchstens ein Vorschlag dazu, die bisherigen bleiben, wie sie sind"""
         x, wrong = np.zeros(8000 * 200, np.float32), [(a + 40, b + 40, "Nothing in common here") for a, b, _ in EN]
