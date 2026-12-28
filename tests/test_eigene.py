@@ -166,6 +166,19 @@ class Kontrolle(Fall):
         self.assertEqual((c["a"], c["b"], c["x"], c["y"], c["how"]), (47.0, 50.0, 50.0, 53.0, "once"))
         self.assertRaises(WA.Problem, q.edit, dict(what="extend", t0=50.0, t=48.0, side="left"))
 
+    def test_filmanfang(self):
+        """Am Anfang beginnt der Ton der anderen Fassung oft erst kurz nach null: Kopieren geht trotzdem, und jeder Augenblick behält seinen Platz"""
+        for d, lead in ((-0.004, 0.004), (-3.0, 3.0)):
+            q = self.queue()
+            q.review["segs"] = [dict(src="de", a=0.0, b=50.0, d=d), dict(src="en", a=50.0, b=100.0)]
+            c, = q.edit(dict(what="clip", a=0.0, b=10.0, at=60.0))["clips"]
+            self.assertEqual((c["a"], c["b"], c["x"], c["y"]), (60.0 + lead, 70.0, 0.0, round(10.0 + d, 3)))
+        self.assertRaisesRegex(WA.Problem, "noch keinen Ton", q.edit, dict(what="clip", a=0.0, b=2.0, at=60.0))
+        q = self.queue()
+        q.review["segs"] = [dict(src="de", a=0.0, b=50.0, d=-0.004), dict(src="en", a=50.0, b=100.0)]
+        c, = q.edit(dict(what="stretch", t0=50.0, t=60.0, side="left"))["clips"]
+        self.assertEqual((c["a"], c["b"], c["x"]), (0.0, 60.0, 0.0))
+
     def test_original_allein_bleibt_unberuehrt(self):
         q = self.queue()
         q.edit(dict(what="clip", a=10.0, b=14.0, at=60.0))

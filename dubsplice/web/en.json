@@ -5638,5 +5638,14 @@
 "Pegel der Spur, die gerade zu hören ist, links und rechts. Rot heißt übersteuert": "Level of the track you are hearing, left and right. Red means clipping",
 "Was zeigt die Pegelanzeige neben dem Bild?": "What does the level meter next to the picture show?",
 "Wie laut die Spur gerade ist, die du hörst, links und rechts in dB. Gelb heißt laut, rot fast am Anschlag. Darunter steht der höchste Wert seit dem Start. Wird das Feld rot, ist der Ton übersteuert: Stell das Stück leiser. Mit 1, 2 und 3 vergleichst du Ergebnis, Original und Synchronfassung.": "How loud the track you are hearing is right now, left and right in dB. Yellow means loud, red nearly at the limit. Below is the highest value since start. If that field turns red, the audio is clipping: turn the piece down. With 1, 2 and 3 you compare result, original and dub.",
-"pegel pegelanzeige lautstärke aussteuerung meter vu peak spitze übersteuert clipping db dezibel": "level meter volume vu peak clipping overload db decibel"
+"pegel pegelanzeige lautstärke aussteuerung meter vu peak spitze übersteuert clipping db dezibel": "level meter volume vu peak clipping overload db decibel",
+"Noch leer. Stück wählen, „Kopieren“, dann hier einfügen.": "Still empty. Select a piece, “Copy”, then paste it here.",
+"Kopiert. „Einfügen“ oder „Dazumischen“ legt es an die Abspielstelle.": "Copied. “Paste” or “Mix in” puts it at the playhead.",
+"Hier hat diese Fassung noch keinen Ton.": "This version has no audio here yet.",
+"Was im Ergebnis läuft": "What plays in the result",
+"Hier wechselt der Ton. Klick auf die Marke spielt den Übergang": "The audio changes here. Click the mark to play the transition",
+"Von dir eingefügter, gedehnter oder wiederholter Ton": "Audio you pasted, stretched or repeated",
+"Wie sicher der Ton an der richtigen Stelle liegt": "How certain it is that the audio is in the right place",
+"ersetzt": "replaces",
+"sicher": "certain"
 }

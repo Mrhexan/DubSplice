@@ -2608,6 +2608,7 @@ class Queue:
             left = q.get("side") != "right"
             s = usable(d["segs"][i - 1 if left else i])
             (src, x), (_, y) = source(s, s["a"]), source(s, s["b"])
+            x = max(0.0, x)                                     # am Filmanfang liegt der Ton der anderen Fassung oft knapp vor null
             gain = dict(db=round(s.get("gain", 0.0), 1))
             if what == "stretch":
                 a, b = (s["a"], t) if left else (t, s["b"])
@@ -2623,7 +2624,7 @@ class Queue:
             if b - a < OWN.SHORT:
                 raise Problem("Zum Verlängern über die Kante hinausziehen.")
             n = min(s["b"] - s["a"], 10.0)                      # wiederholt wird das ganze Stück, bei langen das Ende neben der Kante
-            u = (y - n, y) if left else (x, x + n)
+            u = (max(0.0, y - n), y) if left else (x, x + n)
             c = OWN.clean([dict(base, **gain, a=a, b=b, src=src, x=u[0], y=u[1], how="loop" if b - a > n else "once")], dur)
             if not c:
                 raise Problem("So lang oder so kurz geht es nicht.")
@@ -2651,7 +2652,12 @@ class Queue:
             (src, x), (_, y) = source(s, a), source(s, b)
             if y - x > OWN.LONGEST:
                 raise Problem(f"Kopieren lassen sich Stücke bis {OWN.LONGEST:.0f} Sekunden. Teile es vorher mit der Schere.")
-            c = dict(base, a=at, b=min(dur, at + b - a), src=src, x=x, y=y, how="once", under=bool(q.get("under")), db=round(s.get("gain", 0.0), 1))
+            lead = max(0.0, -x)                                 # so viel gibt es am Filmanfang gar nicht: Der Rest behält seinen Platz
+            if y - x - lead < OWN.SHORT:
+                raise Problem("Hier hat diese Fassung noch keinen Ton.")
+            if dur - at - lead < OWN.SHORT:
+                raise Problem("Hier ist der Film zu Ende.")
+            c = dict(base, a=at + lead, b=min(dur, at + b - a), src=src, x=x + lead, y=y, how="once", under=bool(q.get("under")), db=round(s.get("gain", 0.0), 1))
         c = OWN.clean([c], dur)
         if not c:
             raise Problem("So lang oder so kurz geht es nicht.")
