@@ -4269,7 +4269,7 @@ def _film_info(q):
 
 # Was man sich in der Oberfläche einrichtet. Der Browser merkt es sich je Adresse, hier gilt es in jedem Browser und auf jedem Port
 LOOK_LOCK = threading.Lock()
-LOOK = ("keys", "lanes", "nobar", "editorplay", "captions", "review", "theme", "look", "ui", "view", "past", "favtools", "trackorder", "dots", "tidy")
+LOOK = ("keys", "lanes", "nobar", "novu", "editorplay", "captions", "review", "theme", "look", "ui", "view", "past", "favtools", "trackorder", "dots", "tidy")
 
 
 def _look(q=None):

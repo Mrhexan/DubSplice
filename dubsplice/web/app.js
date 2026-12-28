@@ -1335,14 +1335,14 @@ function checkLater(p, wait = 900) {
 // studio: der freie Editor. Oben Bild und gewähltes Stück, darunter die Zeitleiste. Er bleibt bei jeder Änderung stehen, nur sein Inhalt wird neu
 let studioKeys = null;
 // Eigene Tastenkürzel: gemerkt in diesem Browser. Pfeile und Strg Z bleiben fest
-const KEYS = { play: [" ", "Abspielen und anhalten"], loop: ["l", "In Schleife"], time: ["t", "Zeit eintippen"], back: [",", "Ein Bild zurück"], ahead: [".", "Ein Bild vor"], fit: ["z", "Auf das Stück zoomen"], near: ["7", "10 Sekunden zeigen"], mid: ["8", "1 Minute zeigen"], far: ["9", "10 Minuten zeigen"], all: ["0", "Ganzen Film zeigen"], next: ["n", "Nächste Stelle"], prev: ["p", "Vorige Stelle"], earNew: ["1", "Ergebnis hören"], earRef: ["2", "Original hören"], earAdj: ["3", "Synchronfassung hören"], dub: ["d", "Synchronton nehmen"], ref: ["o", "Original nehmen"], hush: ["s", "Stille nehmen"], toolPick: ["v", "Werkzeug: Auswahl"], toolCut: ["c", "Werkzeug: Schere"], toolGlue: ["g", "Werkzeug: Kleben"], toolSlide: ["y", "Werkzeug: Verschieben"], toolFade: ["f", "Werkzeug: Fade"], toolStretch: ["r", "Werkzeug: Dehnen"], toolExtend: ["x", "Werkzeug: Verlängern"], split: ["k", "An der Abspielstelle teilen"], note: ["m", "Stelle merken"], in: ["+", "Vergrößern"], out: ["-", "Verkleinern"] };
+const KEYS = { play: [" ", "Abspielen und anhalten"], loop: ["l", "In Schleife"], time: ["t", "Zeit eintippen"], back: [",", "Ein Bild zurück"], ahead: [".", "Ein Bild vor"], fit: ["z", "Auf das Stück zoomen"], near: ["7", "10 Sekunden zeigen"], mid: ["8", "1 Minute zeigen"], far: ["9", "10 Minuten zeigen"], all: ["0", "Ganzen Film zeigen"], next: ["n", "Nächste Stelle"], prev: ["p", "Vorige Stelle"], earNew: ["1", "Ergebnis hören"], earRef: ["2", "Original hören"], earAdj: ["3", "Synchronfassung hören"], dub: ["d", "Synchronton nehmen"], ref: ["o", "Original nehmen"], hush: ["s", "Stille nehmen"], toolPick: ["v", "Werkzeug: Auswahl"], toolCut: ["c", "Werkzeug: Schere"], toolGlue: ["g", "Werkzeug: Kleben"], toolSlide: ["y", "Werkzeug: Verschieben"], toolFade: ["f", "Werkzeug: Fade"], toolStretch: ["r", "Werkzeug: Dehnen"], toolExtend: ["x", "Werkzeug: Verlängern"], split: ["k", "An der Abspielstelle teilen"], note: ["m", "Stelle merken"], meter: ["u", "Pegelanzeige ein oder aus"], in: ["+", "Vergrößern"], out: ["-", "Verkleinern"] };
 // Wer aus Nuendo oder Cubase kommt, hat die Werkzeuge auf den Zahlen. Was zu hören ist, rückt dafür auf Q, W und E
 const NUENDO = { toolPick: "1", toolSlide: "2", toolCut: "3", toolGlue: "4", toolFade: "5", earNew: "q", earRef: "w", earAdj: "e" };
 const ownKeys = () => { let o = {}; try { o = JSON.parse(localStorage.getItem("keys")) || {}; } catch { /* unlesbar: Vorgabe */ } return Object.fromEntries(Object.entries(KEYS).map(([k, [d]]) => [k, typeof o[k] === "string" && o[k].length === 1 ? o[k] : d])); };
 const keyFor = e => { const now = ownKeys(), c = e.key.length === 1 ? e.key.toLowerCase() : e.key; return Object.keys(now).find(k => now[k] === c); };
 // Geordnet, wie man sie braucht. Dahinter die festen Tasten, die sich nicht ändern lassen
 const CMD = /Mac/.test(navigator.platform) ? "⌘" : "Strg ", SHIFT = "⇧";
-const KEYGROUPS = [["Abspielen und hören", ["play", "loop", "earNew", "earRef", "earAdj"], [["Fünf Sekunden zurück, vor", "← →"]]],
+const KEYGROUPS = [["Abspielen und hören", ["play", "loop", "earNew", "earRef", "earAdj", "meter"], [["Fünf Sekunden zurück, vor", "← →"]]],
   ["Springen", ["back", "ahead", "prev", "next", "time", "note"], [["Voriger, nächster Schnitt", "↑ ↓"]]],
   ["Zoom", ["out", "in", "near", "mid", "far", "all", "fit"], []],
   ["Werkzeuge", ["toolPick", "toolCut", "toolGlue", "toolSlide", "toolFade", "toolStretch", "toolExtend", "split"], []],
@@ -1374,6 +1374,14 @@ function vuMeter(video) {
   const box = h("div", { className: "vu", title: "Pegel der Spur, die gerade zu hören ist, links und rechts. Rot heißt übersteuert" }, c, top);
   let taps = null, most = -Infinity, run = 0, last = 0, wire = false; const now = [VU_LOW, VU_LOW], held = [VU_LOW, VU_LOW], since = [0, 0], data = new Float32Array(2048);
   const tell = () => { top.textContent = most === -Infinity ? "–" : (most > -.05 && most < .05 ? "0,0" : most.toFixed(1).replace(".", ENGLISH ? "." : ",").replace("-", "−")); top.classList.toggle("over", most >= 0); };
+  // Der Griff schiebt die Anzeige heraus oder hinein, der Platz geht an das Bild. Gemerkt für das nächste Mal
+  const pull = h("button", { type: "button", className: "vu-pull", title: "Pegelanzeige ein- oder ausblenden: klicken oder ziehen", "aria-label": "Pegelanzeige ein- oder ausblenden" }, h("i", {})), off = () => document.body.classList.contains("novu");
+  const show = on => { document.body.classList.toggle("novu", !on); pull.setAttribute("aria-expanded", String(on)); localStorage.setItem("novu", on ? "" : "1"); if (on) go(); };
+  let from = null, moved = false;
+  pull.addEventListener("pointerdown", e => { from = e.clientX; moved = false; pull.setPointerCapture(e.pointerId); });
+  pull.addEventListener("pointermove", e => { if (from === null || Math.abs(e.clientX - from) < 10) return; show(e.clientX > from); moved = true; from = e.clientX; });
+  for (const x of ["pointerup", "pointercancel"]) pull.addEventListener(x, () => { from = null; });
+  pull.addEventListener("click", () => { if (!moved) show(off()); moved = false; });
   // clearsound.PREVIEW: Zum Anhören läuft der Ton um diesen Faktor leiser, gezeigt wird der Pegel im Film
   // Erst anschließen, wenn der Browser Ton erlaubt: Sonst bliebe der Film stumm
   const plug = async () => {
@@ -1396,7 +1404,7 @@ function vuMeter(video) {
     }
   };
   const step = t => {
-    run = 0; if (!box.isConnected) return; const gone = Math.min(.2, (t - last) / 1000 || 0), on = taps && !video.paused; last = t;
+    run = 0; if (!box.isConnected || off()) return; const gone = Math.min(.2, (t - last) / 1000 || 0), on = taps && !video.paused; last = t;
     for (const i of [0, 1]) {
       let p = -Infinity; if (on) { taps[i].getFloatTimeDomainData(data); let m = 0; for (const x of data) { const v = Math.abs(x); if (v > m) m = v; } p = vuDb(m / VU_PLAY); }
       now[i] = Math.max(VU_LOW, p, now[i] - 24 * gone); if (p >= held[i]) { held[i] = p; since[i] = t; } else if (t - since[i] > 1500) held[i] = Math.max(VU_LOW, held[i] - 24 * gone);
@@ -1404,9 +1412,10 @@ function vuMeter(video) {
     }
     draw(); if (!video.paused || now.some(x => x > VU_LOW) || held.some(x => x > VU_LOW)) run = requestAnimationFrame(step);
   };
-  video.addEventListener("play", () => { plug().catch(() => {}); if (!run) { last = performance.now(); run = requestAnimationFrame(step); } });
+  const go = () => { if (off()) return; if (!video.paused) plug().catch(() => {}); if (!run) { last = performance.now(); run = requestAnimationFrame(step); } };
+  video.addEventListener("play", go); show(localStorage.getItem("novu") !== "1");
   if (window.ResizeObserver) new ResizeObserver(draw).observe(c); addEventListener("theme", draw); tell();
-  return { box, reset: () => { most = -Infinity; tell(); } };
+  return { box, pull, reset: () => { most = -Infinity; tell(); } };
 }
 function timeline(p, studio) {
   let v = p.view; const W = 1000, el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
@@ -1956,7 +1965,7 @@ function timeline(p, studio) {
     halve.addEventListener("keydown", e => { const d = { ArrowUp: .1, ArrowDown: -.1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); share(nowK() + d); } });
     const room = h("section", { className: "studio", "aria-label": "Editor" },
       h("div", { className: "stage" }, h("div", { className: "player" }, h("div", { className: "screen" }, flow, film, shots, capsNow),
-        go ? vu.box : null, tourSaid, told),
+        go ? vu.box : null, go ? vu.pull : null, tourSaid, told),
         h("section", { className: "inspect" }, h("header", {}, h("h3", {}, "Ausgewähltes Stück"), whichOne, bookmark), h("div", { className: "stepgo" }, ...goes), asked, facts, empty), h("div", { className: "inspect" }, h("div", { className: "headseat" }), h("section", {}, h("h3", {}, "Ändern"), chosen, clipBox), h("section", {}, h("h3", {}, "Ganzer Film"), whole2, capsOn, h("div", { className: "listseat" }),
           h("details", { className: "more" }, h("summary", {}, "Mehr"), h("div", { className: "more-body" }, h("div", { className: "bench-form" }, h("span", {}, "Bereich"), h("div", { className: "row" }, from, "bis", to)),
             h("div", { className: "row" }, other, see, hear, forPro(bend), forPro(proofs), bare, proofSaid), bendHelp, proofHelp, h("label", { className: "row" }, auto, "Änderungen gleich anspielen"), memo)))), h("div", { className: "sheetseat" })),
@@ -1980,7 +1989,7 @@ function timeline(p, studio) {
     room.busy = () => busy || !!menu;
     // calm: Nur die Prüfung ist neu, der Ton nicht. Dann läuft weiter, was gerade läuft
     room.renew = (now, calm) => { p = now; v = p.view; if (proof && !calm) measureProof(); levels(); guesses(); undoAt(); drawWhole(); mark(); if (tl.caps && !calm) capsGo(); if (calm) return; clearTimeout(wait); attempt(load)(); if (!flow.hidden && !flow.paused) st.start(round()?.[0] ?? tl.at); else { st.stop(); look(); } };
-    studioKeys = { room, ...Object.fromEntries(toolBtns.map(b => ["tool" + b.dataset.tool[0].toUpperCase() + b.dataset.tool.slice(1), () => b])), split: () => { splitAt(Math.round(tl.at * 1000) / 1000); }, ref: () => acts[0], dub: () => acts[1], hush: () => acts[2], note: () => { bookmark.click(); }, time: () => clockBtn, back: () => frame(-1), ahead: () => frame(1), fit: fitIt, ArrowUp: () => cutTo(-1), ArrowDown: () => cutTo(1), near: () => spanBtns[0], mid: () => spanBtns[1], far: () => spanBtns[2], all: () => allBtn, copy: copyIt, paste: () => pasteBtns[0], mix: () => pasteBtns[1], remove: () => { const c = clipNow(); if (c) dropClip(c); }, earNew: () => ears[0], earRef: () => ears[1], earAdj: () => ears[2], Escape: () => { if (tour) tourEnd("Beendet."); else if (tool() !== "pick") { setTool("pick"); aimOff(); } }, next: () => tour ? tourGo(1) : step(1), prev: () => tour ? tourGo(-1) : step(-1), undo: () => undo, redo: () => redo, slipLeft: () => slip(-.04), slipRight: () => slip(.04), loop: () => go ? again : null, in: () => zoom(.5), out: () => zoom(2), ArrowLeft: () => goTo(tl.at - 5), ArrowRight: () => goTo(tl.at + 5) };
+    studioKeys = { room, ...Object.fromEntries(toolBtns.map(b => ["tool" + b.dataset.tool[0].toUpperCase() + b.dataset.tool.slice(1), () => b])), split: () => { splitAt(Math.round(tl.at * 1000) / 1000); }, ref: () => acts[0], dub: () => acts[1], hush: () => acts[2], note: () => { bookmark.click(); }, meter: () => go ? vu.pull : null, time: () => clockBtn, back: () => frame(-1), ahead: () => frame(1), fit: fitIt, ArrowUp: () => cutTo(-1), ArrowDown: () => cutTo(1), near: () => spanBtns[0], mid: () => spanBtns[1], far: () => spanBtns[2], all: () => allBtn, copy: copyIt, paste: () => pasteBtns[0], mix: () => pasteBtns[1], remove: () => { const c = clipNow(); if (c) dropClip(c); }, earNew: () => ears[0], earRef: () => ears[1], earAdj: () => ears[2], Escape: () => { if (tour) tourEnd("Beendet."); else if (tool() !== "pick") { setTool("pick"); aimOff(); } }, next: () => tour ? tourGo(1) : step(1), prev: () => tour ? tourGo(-1) : step(-1), undo: () => undo, redo: () => redo, slipLeft: () => slip(-.04), slipRight: () => slip(.04), loop: () => go ? again : null, in: () => zoom(.5), out: () => zoom(2), ArrowLeft: () => goTo(tl.at - 5), ArrowRight: () => goTo(tl.at + 5) };
     // Bild und Regler bekommen die Höhe, die neben Werkzeugen und Spuren übrig bleibt: So ist alles ohne Rollen zu sehen
     const fit = () => { if (!room.isConnected) return; const pic = room.querySelector(".screen"), stage = room.firstElementChild, lanes = room.querySelector(".tl-key"), above = room.getBoundingClientRect().top + scrollY, below = lanes.getBoundingClientRect().bottom - stage.getBoundingClientRect().bottom + pic.parentElement.offsetHeight - pic.offsetHeight;
       room.style.setProperty("--high", `${Math.max(200, Math.floor(innerHeight - above - below - 8))}px`); }; room.fit = fit;
@@ -4648,7 +4657,7 @@ const HELP = [
     ["In einer Stelle wechselt die Sprache mittendrin. Kann ich sie aufteilen?", "Ja. In „Schritt für Schritt“ auf „Nur einen Teil ändern“ drücken, über einen Abschnitt ziehen und wählen, was dort laufen soll. Danach den nächsten Abschnitt.", "jobs", "attention", "teilen aufteilen sekunden abschnitt mischen original deutsch"],
     ["Ein Satz kommt doppelt. Was hilft?", "Die Kontrolle meldet solche Stellen. „Wiederholung weglassen“ lässt dort für die Dauer des Satzes das Original laufen. Schweigt das Original an der Stelle, macht DubSplice das von selbst.", "jobs", "attention", "doppelt wiederholt zweimal wort satz echo"],
     ["DubSplice findet für einen Satz keine passende Stelle. Was nun?", "Bei „Andere Stelle suchen“ auf „Weiter weg suchen“ drücken, dann reicht die Suche zwei Minuten in beide Richtungen. Findet auch das nichts, verschiebst du den Ton mit den Knöpfen und vergleichst vorher und nachher.", "jobs", "attention", "vorschläge suchen finden zuordnen andere stelle leer"],
-    ["Was zeigt die Pegelanzeige neben dem Bild?", "Wie laut die Spur gerade ist, die du hörst, links und rechts in dB. Gelb heißt laut, rot fast am Anschlag. Darunter steht der höchste Wert seit dem Start. Wird das Feld rot, ist der Ton übersteuert: Stell das Stück leiser. Mit 1, 2 und 3 vergleichst du Ergebnis, Original und Synchronfassung.", "jobs", "attention", "pegel pegelanzeige lautstärke aussteuerung meter vu peak spitze übersteuert clipping db dezibel"],
+    ["Was zeigt die Pegelanzeige neben dem Bild?", "Wie laut die Spur gerade ist, die du hörst, links und rechts in dB. Gelb heißt laut, rot fast am Anschlag. Darunter steht der höchste Wert seit dem Start. Wird das Feld rot, ist der Ton übersteuert: Stell das Stück leiser. Mit 1, 2 und 3 vergleichst du Ergebnis, Original und Synchronfassung. Der Griff rechts daneben oder die Taste U blendet sie aus und wieder ein.", "jobs", "attention", "pegel pegelanzeige lautstärke aussteuerung meter vu peak spitze übersteuert clipping db dezibel"],
     ["Wie mache ich eine Stelle lauter oder leiser, die über mehrere Stücke geht?", "Im Editor unter „Mehr“ die „Lautstärkekurve“ einschalten. Ein Doppelklick in der Zeitleiste setzt einen Punkt, Ziehen macht lauter oder leiser, ein Doppelklick auf den Punkt nimmt ihn weg. Ganz unten ist Ruhe.", "jobs", "attention", "lautstärke kurve hüllkurve ausblenden einblenden leiser lauter punkt"],
     ["Im eingesetzten Original spricht jemand eine andere Sprache. Geht es ohne Stimme?", "Ja. In der Kontrolle steht bei jeder Stelle „ohne Stimme“ zur Wahl, im Editor bei „Verwenden“. Musik und Geräusche bleiben. Für alle kurzen Stücke auf einmal geht es unter „Ganze Spur“ oder vor dem Start unter „Ton“. Beim ersten Mal lädt DubSplice dafür ein Modell. Für Gespräche und Lieder eignet es sich nicht.", "jobs", "attention", "stimme entfernen trennen musik geräusche gemurmel rufe ki modell"]]],
   ["Klang und Tempo", [
@@ -4912,7 +4921,7 @@ $("theme").value = document.documentElement.dataset.theme || "";
 $("theme").addEventListener("change", () => setTheme($("theme").value));
 $("ui-theme").addEventListener("click", () => setTheme((document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark" ? "light" : "dark"));
 // Tasten und Ansicht merkt sich der Browser je Adresse. Damit sie auch in einem anderen Browser und auf einem anderen Port gelten, liegen sie zusätzlich in DubSplice
-const LOOK = ["keys", "lanes", "nobar", "editorplay", "captions", "review", "theme", "look", "ui", "view", "past", "favtools", "trackorder", "dots", "tidy"];
+const LOOK = ["keys", "lanes", "nobar", "novu", "editorplay", "captions", "review", "theme", "look", "ui", "view", "past", "favtools", "trackorder", "dots", "tidy"];
 async function sameLook() {
   const { look } = await get("look"); if (!look) return false;                 // am Handy gilt die eigene Ansicht
   const here = Object.fromEntries(LOOK.map(k => [k, localStorage.getItem(k)])), more = LOOK.filter(k => here[k] !== null && !(k in look)), other = LOOK.filter(k => k in look && look[k] !== here[k]);
