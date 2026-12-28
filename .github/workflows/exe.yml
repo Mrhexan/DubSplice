@@ -1,8 +1,13 @@
 name: Windows
 
-# Stellt DubSplice für Windows zusammen (x64 und ARM64), prüft es auf einem sauberen Rechner und legt beide ZIP als Entwurf unter „Releases“ ab.
+# Stellt DubSplice für Windows zusammen (x64, auf Wunsch auch ARM64), prüft es auf einem sauberen Rechner und legt die ZIP als Entwurf unter „Releases“ ab.
 on:
   workflow_dispatch:
+    inputs:
+      arm64:
+        description: Auch für Windows auf ARM bauen
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -12,9 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { art: x64, rechner: windows-latest }
-          - { art: arm64, rechner: windows-11-arm }
+        include: ${{ fromJSON(inputs.arm64 && '[{"art":"x64","rechner":"windows-latest"},{"art":"arm64","rechner":"windows-11-arm"}]' || '[{"art":"x64","rechner":"windows-latest"}]') }}
     name: ${{ matrix.art }}
     runs-on: ${{ matrix.rechner }}
     timeout-minutes: 45
