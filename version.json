@@ -1,14 +1,14 @@
 {
-  "version": "3.7",
+  "version": "3.7.1",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2026-12-29",
-  "text": "Der Editor kann jetzt herausschneiden, dehnen, kopieren und eine zweite Tonebene dazumischen, mit Pegelanzeige und Bildzähler.",
+  "text": "Editor: Teilstücke löschen und Blöcke verschieben, Listen springen in die Zeitleiste.",
   "builds": {
     "windows-amd64": {
-      "time": 1798502533,
-      "commit": "73fae44",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.7-20261229-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "976ac03667524f508104ab68ddcf51b2f0b2b3d044dcacd57b0c79780f96c38d",
+      "time": 1798534621,
+      "commit": "340fd6c",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.7.1-20261229-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "a53762f49ab89e36baf4a2fe9da5cfe35448f2c957295ad458302ca15ceefd53",
       "mb": 117
     },
     "windows-arm64": {
@@ -19,14 +19,20 @@
       "mb": 78
     },
     "mac-arm64": {
-      "time": 1798502533,
-      "commit": "73fae44",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.7-20261229-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "b91f62c2d46887923772bdcacffc84fe29b01be2ec474e7fa57840896b59e5a9",
+      "time": 1798534621,
+      "commit": "340fd6c",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.7.1-20261229-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "af2842672c492ac2fbbe515da8eab1244e816bcf4de9a9a6913e4d0efdb1a55a",
       "mb": 81
     }
   },
   "changes": {
+    "3.7.1": [
+      "Geändert: Entf löscht im Editor nur noch den Ton eines Stücks. Bild und Ton herausschneiden: Umschalt und Entf oder der Knopf.",
+      "Neu: „Verschieben“ zieht im Ergebnis den ganzen Block, zum Beispiel in eine Lücke. Er rastet an der Kante ein.",
+      "Verbessert: Ein Klick auf einen Satz oder Übergang springt in der Zeitleiste hin und spielt die Stelle.",
+      "Behoben: Auf dem zweiten Bildschirm lief das Bild im Editor doppelt."
+    ],
     "3.7": [
       "Neu: Intro, Werbung oder Abspann im Editor ganz herausschneiden, Bild und Ton zusammen. Mehrere Blöcke auf einmal wählen.",
       "Neu: Stücke dehnen, durch Wiederholen verlängern, kopieren und als zweite Ebene dazumischen. Grundrauschen für plötzlich stille Stellen.",

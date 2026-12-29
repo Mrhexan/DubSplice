@@ -1,12 +1,12 @@
 {
-    "version": "3.7",
+    "version": "3.7.1",
     "description": "Fit a dubbed audio track to another cut of the same film",
     "homepage": "https://github.com/Mrhexan/DubSplice",
     "license": "GPL-3.0-or-later",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.7-20261229-windows-1/DubSplice-Windows-x64.zip",
-            "hash": "976ac03667524f508104ab68ddcf51b2f0b2b3d044dcacd57b0c79780f96c38d"
+            "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.7.1-20261229-windows-1/DubSplice-Windows-x64.zip",
+            "hash": "a53762f49ab89e36baf4a2fe9da5cfe35448f2c957295ad458302ca15ceefd53"
         },
         "arm64": {
             "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.5-20261228-windows-1/DubSplice-Windows-arm64.zip",
