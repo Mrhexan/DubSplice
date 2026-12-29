@@ -1,14 +1,14 @@
 {
-  "version": "3.8",
+  "version": "3.8.1",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2026-12-29",
-  "text": "Neu: direkt ins eigene Schnittprogramm. DubSplice findet die Schnitte und legt ein fertiges Projekt mit Prüfliste an.",
+  "text": "Der Editor ist übersichtlicher: nummerierte Stellen, Karten mit der passenden Lösung als Knopf, Lautstärke als Regler.",
   "builds": {
     "windows-amd64": {
-      "time": 1798541053,
-      "commit": "b0fcf11",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8-20261229-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "5ffbeb5d1951b3f4358f0e570fd0692f2f867c54553a362e258f7d6fcfef9261",
+      "time": 1798556211,
+      "commit": "438e747",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.1-20261229-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "9bbf04e39c8cbec19f78a11c7d4d305df2cf0c1f3e5ed14eb2ac99d7953b14a7",
       "mb": 117
     },
     "windows-arm64": {
@@ -19,14 +19,21 @@
       "mb": 78
     },
     "mac-arm64": {
-      "time": 1798541053,
-      "commit": "b0fcf11",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8-20261229-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "7ce91711b932e6400c800b9d35fba308ffa425f3cbe06449c78b75192ea14637",
+      "time": 1798556211,
+      "commit": "438e747",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.1-20261229-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "e93592f822145ffa8a8ca1b815b352f4902b36ae673634bd8ffd5c129706d215",
       "mb": 81
     }
   },
   "changes": {
+    "3.8.1": [
+      "Neu: Der Editor ist übersichtlicher. Nummerierte Stellen auf der Zeitleiste, Karten mit der passenden Lösung als Knopf, Lautstärke als Regler, Lesezeichen mit M.",
+      "Geändert: „Schritt für Schritt“ und die Ansicht fürs Handy sind entfallen, die Kontrolle öffnet immer den Editor.",
+      "Verbessert: Läuft das Bild ohne Schnitt durch, bleibt der Ton an einem Stück. Versetzten Dialog berichtigt DubSplice öfter selbst.",
+      "Behoben: Kapitel bleiben, wie sie im Film sind.",
+      "Behoben: Manche Meldungen zu versetztem Dialog nannten die falsche Richtung."
+    ],
     "3.8": [
       "Neu: Direkt ins eigene Schnittprogramm, ohne Kontrolle, Editor und fertigen Film. DubSplice findet die Schnitte und legt einen Ordner mit Bild, Tonstücken, Projekt und Prüfliste an.",
       "Neu: Shotcut-Projekt mit nur einer Tonspur.",
