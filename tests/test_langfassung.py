@@ -6,7 +6,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import Fall, ffmpeg, film, SR, write
-from dubsplice import ff, longcut as LC
+from dubsplice import cutreport as CR, ff, longcut as LC
 
 FPS = 25
 
@@ -270,6 +270,57 @@ class LangeFassung(Fall):
         project(segs[:1])
         with self.assertRaisesRegex(ValueError, "Untertitel braucht er nicht"):
             GS.build(p)
+
+    def test_umgestellte_szene_kommt_nicht_doppelt(self):
+        """Im Original steht eine Szene vor dem Vorspann, in der anderen Fassung danach. Vorn läuft der Originalton, eingesetzt wird sie trotzdem nicht noch einmal"""
+        F, cuts = self.bilder()
+        en, de = film(4)
+        a, b = cuts[4], cuts[8]
+        self.datei("Film.mkv", F, [de[:150 * SR], en[:150 * SR]])
+        order = np.r_[a:b, 0:a, b:len(F)]
+        s = lambda k: int(k / FPS * SR)
+        adj = self.datei("alt.mkv", F[order], [np.concatenate([de[s(a):s(b)], de[:s(a)], de[s(b):150 * SR]])])
+        ta, tb = a / FPS, b / FPS
+        segs = [dict(src="en", a=0.0, b=ta), dict(src="de", a=ta, b=tb, d=-ta), dict(src="de", a=tb, b=150.0, d=0.0)]
+        with open(self.path("Film.dubsplice.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(job=dict(en_path="weg", en_track=0, de_path=adj, de_track=0, adj_lang="de"), ratio=[1, 1], E_dur=150.0, G_dur=150.0, segs=segs), f)
+        with self.assertRaisesRegex(ValueError, "1 Szene gibt es im Film schon"):
+            LC.build(self.path("Film.dubsplice.json"))
+
+    def test_szenen_aussuchen(self):
+        """Liste mit allem, was der Schnittbericht nennt, auch ganz am Anfang. Eingesetzt wird genau die Wahl, und der Bericht nennt die Zeiten im neuen Film"""
+        F, cuts = self.bilder()
+        en, de = film(4)
+        a, b, c = cuts[2], cuts[14], cuts[17]                               # vorn und in der Mitte fehlt dem Film etwas
+        s = lambda k: int(k / FPS * SR)
+        weg = np.r_[0:a, b:c]
+        cut = lambda x: np.concatenate([x[s(a):s(b)], x[s(c):150 * SR]])
+        self.datei("Film.mkv", np.delete(F, weg, 0), [cut(de), cut(en)])
+        adj = self.datei("alt.mkv", F, [de[:150 * SR]])
+        A, B, C = a / FPS, b / FPS, c / FPS
+        E = 150.0 - A - (C - B)
+        with open(self.path("Film.dubsplice.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(job=dict(en_path=adj, en_track=0, de_path=adj, de_track=0, adj_lang="de"), ratio=[1, 1], E_dur=E, G_dur=150.0,
+                           segs=[dict(src="de", a=0.0, b=B - A, d=A), dict(src="de", a=B - A, b=E, d=A + C - B)]), f)
+        xs = LC.listed(self.path("Film.dubsplice.json"))
+        self.assertEqual([(x["edge"], x["on"], x["known"]) for x in xs], [("head", False, None), ("", True, None)])
+        self.assertAlmostEqual(xs[0]["secs"], A, delta=0.1)
+        self.assertAlmostEqual(xs[1]["at"], B - A, delta=0.1)
+        self.assertIn("vor dem ersten", LC.list_text(xs))
+        self.assertGreater(len(LC.clip(self.path("Film.dubsplice.json"), xs[1]["a"], xs[1]["b"])), 5000)
+        r = LC.build(self.path("Film.dubsplice.json"), pick=[x["id"] for x in xs])
+        self.assertAlmostEqual(r["dur"], 150.0, delta=0.1)
+        self.assertEqual(r["where"][0]["at"], 0.0)
+        self.assertAlmostEqual(r["where"][1]["at"], B, delta=2.5 / FPS)
+        t = CR.build(self.path("Film.dubsplice.json"), inserted=r["where"])["report"]
+        with open(t, encoding="utf-8") as f:
+            t = f.read()
+        self.assertEqual(t.count("In der langen Fassung enthalten."), 2)
+        self.assertIn(f"<h2>{ff.fmt_time(r['where'][1]['at'], ms=False)}</h2>", t)
+        r = LC.build(self.path("Film.dubsplice.json"), pick=[xs[1]["id"]])
+        self.assertAlmostEqual(r["dur"], 150.0 - A, delta=0.1)
+        with open(CR.build(self.path("Film.dubsplice.json"), inserted=r["where"])["report"], encoding="utf-8") as f:
+            self.assertEqual(f.read().count("Nicht eingesetzt."), 1)
 
     def test_nichts_einzusetzen(self):
         F, _ = self.bilder()

@@ -422,7 +422,7 @@ class Queue:
         self.watch = ST.load_watch()
         self._watch_start()
         for job in ST.load_queue("browser", deepl_key=_translator()):        # vom letzten Mal; startet erst auf Wunsch
-            self.jobs.append(self._entry(job, "gemerkt"))
+            self.jobs.append(dict(self._entry(job, "gemerkt"), aside=bool(job.project_file)))          # fertig analysiert, geht gleich im Editor auf
 
     def _entry(self, job, status):
         self.next_id += 1
@@ -439,7 +439,14 @@ class Queue:
         with self.lock:
             for j in self.jobs:
                 if j["status"] == "gemerkt" and jid in (None, j["id"]):
+                    if jid is not None and j.get("aside"):          # öffnet sofort und kommt deshalb vor alles, was erst rechnen muss
+                        first = next((k for k, x in enumerate(self.jobs) if x["status"] == "wartet"), None)
+                        if first is not None and first < self.jobs.index(j):
+                            self.jobs.remove(j)
+                            self.jobs.insert(first, j)
                     j.update(status="wartet", aside=False)
+                    if jid is not None:
+                        break
         self.start()
 
     # ---- Sicht für den Browser
@@ -944,7 +951,8 @@ class Queue:
             raise Problem("Zu diesem Film gibt es keine Projektdatei mehr.")
 
         def run(P):
-            r = CR.build(e["project"], progress=P, find_texts=bool(q.get("texts")))
+            longer = getattr(self, "longer", None)
+            r = CR.build(e["project"], progress=P, find_texts=bool(q.get("texts")), film=(lambda t: ST.file_time(e, t)) if e.get("gone") or e.get("start") else None, inserted=longer[1] if q.get("long") and longer and longer[0] == e["id"] else None)
             open_path(_in_english(r["report"]) if q.get("english") else r["report"])
             return dict(name=os.path.basename(r["report"]), missing=len(r["missing"]), extra=len(r["extra"]), texts=len(r["texts"]))
         self._side_start("Schnittbericht", run)
@@ -961,13 +969,35 @@ class Queue:
                     return dict(ads=LC.ads(e["project"], P))
                 if q.get("what") == "look":
                     return LC.preview(e["project"], P)
+                if q.get("what") == "list":
+                    rows = LC.listed(e["project"], lambda f, t="": P(0.8 * f, t))
+                    with open(e["project"], encoding="utf-8") as f:
+                        de = json.load(f)["job"]["de_path"]
+                    with ThreadPoolExecutor(6) as ex:
+                        for k, (x, pic) in enumerate(zip(rows, ex.map(lambda x: CR._still(de, x["a"] + min(2.0, (x["b"] - x["a"]) / 2)), rows))):
+                            x["pic"] = pic
+                            P(0.8 + 0.2 * (k + 1) / len(rows), "Standbilder werden geholt")
+                    return dict(scenes=rows)
                 spans = [(float(a), float(b)) for a, b in q.get("spans") or []]
-                r = LC.shorten(e["project"], say=P, spans=spans or None) if q.get("what") in ("short", "noads") else LC.mend(e["project"], say=P) if q.get("what") == "mend" else LC.build(e["project"], sure=bool(q.get("sure")), say=P, around=2.0 if q.get("scenes") else None, fit=q.get("fit") if q.get("fit") in LC.FITS else "auto")
+                r = LC.shorten(e["project"], say=P, spans=spans or None) if q.get("what") in ("short", "noads") else LC.mend(e["project"], say=P) if q.get("what") == "mend" else LC.build(e["project"], sure=bool(q.get("sure")), say=P, around=2.0 if q.get("scenes") else None, fit=q.get("fit") if q.get("fit") in LC.FITS else "auto", pick=[int(k) for k in q["pick"]] if isinstance(q.get("pick"), list) else None)
             except ValueError as x:
                 raise D.DvdError(str(x)) from None
             self.made = r["out"]
-            return dict(name=os.path.basename(r["out"]), text=LC.told(r))
+            if r.get("where") and not r.get("reel"):
+                self.longer = (e["id"], r["where"])                # der Schnittbericht nennt damit die Zeiten im neuen Film
+            return dict(name=os.path.basename(r["out"]), text=LC.told(r), where=[{k: w[k] for k in ("id", "at", "secs")} for w in r.get("where") or [] if "id" in w])
         self._side_start("Lange Fassung", run)
+
+    @staticmethod
+    def long_clip(q):
+        """Eine Szene der anderen Fassung ansehen, bevor sie in die lange Fassung kommt"""
+        e = _past(q)
+        if not e["has_project"]:
+            raise Problem("Zu diesem Film gibt es keine Projektdatei mehr.")
+        try:
+            return LC.clip(e["project"], _number(q.get("a"), 0, 1e6), _number(q.get("b"), 0, 1e6))
+        except ValueError as x:
+            raise Problem(str(x)) from None
 
     def made_open(self):
         """Die zuletzt neben einen fertigen Film gelegte Datei abspielen"""
@@ -1948,11 +1978,9 @@ class Queue:
             return dict(no=d["_no"])
 
     def aside(self, said=None, notes=None):
-        """Offene Kontrolle beiseitelegen: Der Stand kommt ins Projekt, der nächste Auftrag beginnt. Fortsetzen öffnet sie wieder."""
+        """Film im Editor schließen: Der Stand kommt ins Projekt, ein wartender Auftrag beginnt. „Weiter bearbeiten“ öffnet ihn wieder."""
         with self.review_lock, self.lock:
             d = self._cur_review()
-            if not any(j["status"] == "wartet" for j in self.jobs):
-                raise Problem("Es wartet kein anderer Auftrag. Du kannst die Seite einfach offen lassen.")
             d["res"]["answers"], d["res"]["notes"] = _answers(said), _notes(notes)
             self.pending["_answer"] = "aside"
             self.pending["_event"].set()
@@ -2153,7 +2181,7 @@ class Queue:
             if not j["_job"].clip and not j["_job"].cutter:
                 ST.tell_servers(r["output"], col, why, time.time() - j["_started"], self.say)
         except Aside as a:
-            self.say("Beiseitegelegt. Der Stand ist gespeichert.")
+            self.say("Geschlossen. Der Stand ist gespeichert.")
             j["_job"] = dataclasses.replace(j["_job"], project_file=a.path)
             upd = dict(status="gemerkt", aside=True)
         except ff.Cancelled:
@@ -2233,6 +2261,7 @@ class Queue:
             job, a = j["_job"], Aside()
             a.path = os.path.join(job.out_dir, j["name"] + PF.END)
             save_project(a.path, job, data["res"], shifted(data["segs"], -job.shift_ms), [])
+            self._leave(a.path, data)
             raise a
         if not ok:
             raise ff.Cancelled()
@@ -2254,13 +2283,63 @@ class Queue:
         if d.get("_key"):
             ST.keep_work(d["_key"], dict({k: v for k, v in Queue._stage(d).items() if k != "_plain"} if "_plain" in d else {}, stand=d.get("_stand")))
 
+    ZERO = ("_fades0", "_clips0", "_gone0", "_subs0")          # Ausgangswerte, auf die Queue._edits_again die eigenen Änderungen legt
+
+    @staticmethod
+    def _leave(path, d):
+        """Beim Schließen kommt alles ins Projekt, was sonst nur der offene Editor weiß: jede Änderung einzeln, Lesezeichen, Antworten"""
+        if getattr(d.get("job"), "shift_ms", 0):
+            return
+        x = dict(stand=d.get("_stand"))
+        if "_plain" in d and (d.get("_edits") or d["res"].get("own_curve")):
+            x.update({k: v for k, v in Queue._stage(d).items() if k != "choices"}, zero={k: d.get(k) for k in Queue.ZERO if k in d})
+        try:
+            with open(path, encoding="utf-8") as f:
+                pj = json.load(f)
+            pj["left"] = json.loads(json.dumps(x, default=lambda o: float(o) if hasattr(o, "__float__") else str(o)))
+            _write_json(path, pj)
+        except (OSError, ValueError, TypeError) as e:           # der Film selbst ist gespeichert, nur nicht mehr Schritt für Schritt zurückzunehmen
+            ff.dbg(f"[Schließen] Einzelne Schritte nicht gespeichert: {e}")
+
+    def _back(self, d):
+        """Geschlossener Film wird wieder geöffnet: Änderungen, Lesezeichen und Rückgängig wie vorher. True, wenn es etwas gab"""
+        p = getattr(d.get("job"), "project_file", "")
+        x = _read_json(p).get("left") if p and os.path.isfile(p) else None
+        if not isinstance(x, dict):
+            return False
+        d["_stand"] = x.get("stand")
+        if not x.get("_plain"):
+            return False
+        d["_plain"] = x["_plain"]
+        d.update({k: x["zero"][k] for k in self.ZERO if k in (x.get("zero") or {})})
+        d["_key"] = self._work_key(d)
+        later = ST.work(d["_key"]) or {}
+        if later.get("time", 0) > os.path.getmtime(p) and later.get("_edits"):          # danach ging es weiter, und das Programm endete ohne Schließen
+            x, d["_stand"] = later, later.get("stand") or d["_stand"]
+        edits, curve = [tuple(e) for e in x.get("_edits") or []], x.get("curve") or []
+        d["_undo"] = [dict(choices=[c["choice"] for c in d.get("checks") or []], _plain=d["_plain"], _edits=edits[:n], _anchors=[e[1:4] for e in edits[:n] if e[0] == "anchor"], curve=[]) for n in range(max(0, len(edits) - 100), len(edits))]
+        d["_edits"], d["_anchors"], d["res"]["own_curve"] = edits, [tuple(e) for e in x.get("_anchors") or []], curve
+        self._redo(d)
+        return True
+
     def _resume(self, d):
         try:
+            was = dict(d, res=dict(d["res"]))
+            try:
+                if self._back(d):
+                    return
+            except Exception as e:      # noqa: BLE001 – dann gilt der gespeicherte Film ohne die einzelnen Schritte
+                ff.dbg(f"[Schließen] Einzelne Schritte nicht lesbar: {e}")
+                res = d["res"]
+                d.clear()
+                d.update(was, res=res)
+                res.clear()
+                res.update(was["res"])
             d["_key"] = self._work_key(d)
             x = ST.work(d["_key"]) if d["_key"] else None
             if not x:
                 return
-            d["_stand"] = x.get("stand")
+            d["_stand"] = x.get("stand") or d.get("_stand")
             checks = d.get("checks") or []
             edits, anchors, curve = [tuple(e) for e in x.get("_edits") or []], [tuple(e) for e in x.get("_anchors") or []], x.get("curve") or []
             choices = x.get("choices") or [c["choice"] for c in checks]
@@ -4889,6 +4968,7 @@ ROUTES = {
     ("POST", "lab"): lambda s, q: s.queue.lab_start(q),
     ("GET", "lab_wav"): lambda s, q: (s.queue.lab_wav(q), "audio/wav"),
     ("POST", "lab_take"): lambda s, q: s.queue.lab_take(q),
+    ("GET", "long_clip"): lambda s, q: (s.queue.long_clip(q), "video/mp4"),
     ("GET", "history_clip"): lambda s, q: (_history_clip(q), "video/mp4"),
     ("GET", "spectrum"): lambda s, q: (_spectrum(s, q), "image/png"),
     ("POST", "markers"): lambda s, q: _markers(s, q),

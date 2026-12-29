@@ -94,7 +94,8 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Satzliste:** jeder Satz mit Zustand und Text, verschieben per Knopf. Sätze lassen sich auch von Hand zuordnen
 - Alle Übergänge nacheinander anhören, gleichartige Stellen auf einmal entscheiden, Lesezeichen setzen
 - Jede Änderung einzeln zurücknehmen. Antworten bleiben im Projekt, Gewohnheiten gelten für die nächsten Folgen
-- Eine offene Kontrolle beiseitelegen, solange der nächste Film rechnet. Kapitel benennen
+- **Schließen und weiter bearbeiten:** Ein Film im Editor lässt sich jederzeit schließen. Unter „Aufträge“ geht es genau dort weiter, mit jeder Änderung, Lesezeichen und Rückgängig. Wartet ein anderer Film, beginnt der
+- Kapitel benennen
 
 ## Ausgabe
 
@@ -149,7 +150,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 ## Bild und Schnitt umbauen
 
 - **Bild nach dem Schnitt der Synchronfassung:** Der Synchronton läuft unverändert durch, das bessere Bild wird passend dazu neu zusammengesetzt. Vorher sagt DubSplice, wie viel davon das wäre (`--recut`, mit `--check` nur nachsehen)
-- **Lange Fassung:** Szenen aus der anderen Fassung samt Bild und Ton einsetzen (`--long-cut`), oder als eigene Datei (`--scenes-only`)
+- **Lange Fassung:** Szenen aus der anderen Fassung samt Bild und Ton einsetzen, vorher jede Szene ansehen und auswählen (`--long-cut`, `--list`, `--pick`). Was der Film an anderer Stelle schon zeigt, ist nicht angehakt, oder als eigene Datei (`--scenes-only`)
 - **Kurze Fassung** ohne alles, was im Original läuft (`--short-cut`)
 - **Gestörtes Bild** durch das der anderen Fassung ersetzen (`--mend-picture`)
 

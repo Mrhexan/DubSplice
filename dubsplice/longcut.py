@@ -21,6 +21,10 @@ LEAST = 1.0             # s: Kürzeres einzusetzen lohnt nicht
 JOIN = 0.6              # s: so nah müssen Stück und Lücke aneinanderstoßen
 
 
+LONGEST = 60.0          # s: so viel einer Szene wird mit dem ganzen Film verglichen
+LEAD, SHARE = 0.15, 0.6    # so weit muss die beste Stelle vor der nächstbesten liegen, und so viel der Szene muss dort im Bild passen
+
+
 def load(project):
     """Projektdatei, fertiger Film daneben und die anzupassende Fassung: dict"""
     with open(project, encoding="utf-8") as f:
@@ -35,7 +39,7 @@ def load(project):
         raise ValueError("Beide Fassungen brauchen ein Bild.")
     if not ie["audio"] or data.get("patched"):
         raise ValueError("Mit dieser Aufnahme geht das nicht: Ihr fehlt laufend Ton.")
-    return dict(data=data, job=j, ref=film, adj=adj, ie=ie, ig=ig, r=data["ratio"][0] / data["ratio"][1], oe=ie["audio"][0]["start_time"] - ie["start_time"],
+    return dict(project=project, data=data, job=j, ref=film, adj=adj, ie=ie, ig=ig, r=data["ratio"][0] / data["ratio"][1], oe=ie["audio"][0]["start_time"] - ie["start_time"],
                 og=ig["audio"][j["de_track"]]["start_time"] - ig["start_time"])
 
 
@@ -94,7 +98,65 @@ def scenes(p, say=lambda f, t="": None, least=LEAST):
                 out.append(dict(at=float(tp), u=float(u), v=float(v), shift=local((last, True), (k, False)), sure=bool(after and before and after[1] >= 0.15 and before[1] >= 0.15), straight=k == last + 1, snapped=bool(after and after[2])))
         if b > end:
             end, last = b, k
+    # Was vor dem ersten und nach dem letzten gemeinsamen Stück liegt, ist oft nur ein anderer Vorspann, Logo oder Werbung. Es kommt nur auf Wunsch hinein
+    first = de[order[0]]
+    if first["a"] + first["d"] >= max(least, 0.5):
+        out.append(dict(at=float(first["a"]), u=0.0, v=float(first["a"] + first["d"]), shift=local((order[0], False)), sure=False, straight=False, snapped=False, edge="head"))
+    G = float(p["data"]["G_dur"])
+    if G - end >= max(least, 0.5):
+        out.append(dict(at=float(de[last]["b"]), u=float(end), v=G, shift=local((last, True)), sure=False, straight=False, snapped=False, edge="tail"))
     return sorted(out, key=lambda x: (x["at"], x["u"])), vE, vG
+
+
+def _grid(track, a, b):
+    """Bild und Bewegung von a bis b in gleichen Schritten, dazu die Bewegungsenergie"""
+    t = np.arange(a, b, 1.0 / VID.VFPS)
+    i = track.idx(t)
+    x, m = track.vec[np.maximum(i, 0)] * (i >= 0)[:, None], VID._motion(track, t)
+    return x.astype(np.float32), m, (m ** 2).sum(1)
+
+
+def known(xs, vE, vG, E_dur, say=lambda f: None):
+    """Szenen, die es in der Referenz an anderer Stelle schon gibt: Läuft dort der Originalton, ist die Szene der anderen Fassung unbenutzt, neu ist sie deshalb nicht.
+    Verglichen wird die ganze Szene mit jeder Stelle des Films, Bild und Bewegung zusammen. Schreibt x["known"] = Zeit in der Referenz oder None"""
+    if not xs:
+        return xs
+    XE, ME, nE = _grid(vE, 0.0, E_dur)
+    n = 1 << int(np.ceil(np.log2(len(XE) + int(LONGEST * VID.VFPS) + 1)))
+    FX, FM = (np.fft.rfft(x, n, axis=0).astype(np.complex64) for x in (XE, ME))
+    energy = np.concatenate([[0.0], np.cumsum(nE, dtype=np.float64)])
+    for k, x in enumerate(xs):
+        if ff.CANCEL.is_set():
+            raise ff.Cancelled()
+        x["known"], x["maybe"], long = None, None, x["v"] - x["u"]
+        cut = min(0.3, long * 0.1)                  # die Ränder sitzen nicht immer bildgenau
+        XG, MG, nG = _grid(vG, x["u"] + cut, min(x["v"] - cut, x["u"] + cut + LONGEST))
+        T, m = len(XG), len(XE) - len(XG) + 1
+        if T < 15 or m < 50:
+            continue
+        look = np.fft.irfft((FX * np.conj(np.fft.rfft(XG, n, axis=0))).sum(1), n)[:m] / T
+        move = np.fft.irfft((FM * np.conj(np.fft.rfft(MG, n, axis=0))).sum(1), n)[:m] / T
+        move /= 0.5 * (nG.mean() + (energy[T:T + m] - energy[:m]) / T) + 2e-3
+        score = look + move
+        q = int(score.argmax())
+        mid = float(np.median(score))
+        z = (float(score[q]) - mid) / (float(np.median(np.abs(score - mid))) * 1.48 + 1e-6)
+        rest = score.copy()
+        rest[max(0, q - 15):q + 16] = -9
+        lead = float(score[q] - rest.max())
+        # Wie viel der Szene passt dort? Ist nur ein Teil schon da, bleibt sie drin
+        same = (XG * XE[q:q + T]).sum(1)
+        parts = [float(np.median(same[a:a + VID.VFPS])) for a in range(0, max(1, T - 12), VID.VFPS)]
+        share = float(np.mean([v >= 0.6 for v in parts]))
+        x["proof"] = dict(z=round(z, 1), look=round(float(look[q]), 2), move=round(float(move[q]), 2), lead=round(lead, 2), share=round(share, 2), at=round(q / VID.VFPS - cut, 1))
+        there = max(0.0, q / VID.VFPS - cut)
+        if lead >= LEAD and (share >= SHARE or z > 7 and look[q] >= 0.5):
+            x["known"] = there
+        elif share >= 0.8 and look[q] >= 0.85:          # sieht genauso aus, das tut aber auch eine zweite Einstellung im selben Raum: Das entscheidet der Nutzer
+            x["maybe"] = there
+        ff.dbg(f"[Lange Fassung] Szene bei {x['at']:.1f} s, {long:.1f} s: {x['proof']}" + (" -> gibt es schon" if x["known"] is not None else " -> neu"))
+        say((k + 1) / len(xs))
+    return xs
 
 
 # ---------------------------------------------------------------------------- Bild angleichen
@@ -285,6 +347,10 @@ def refine(p, xs, look):
         t = _cut_near(p["ref"], x["at"] + p["oe"], look["ref"])
         a = _cut_near(p["adj"], f0, look["adj"], ahead=0.25, take="last")
         b = _cut_near(p["adj"], f1, look["adj"], back=0.25, take="first")
+        edge, dur = x.get("edge"), float(p["data"]["E_dur"])            # ganz außen gibt es keinen Schnitt zu suchen
+        if edge and (x["at"] + late < 0.2 or x["at"] + late > dur - 0.2):
+            t = p["oe"] + (0.0 if x["at"] + late < 0.2 else dur)
+        a, b = None if edge == "head" else a, None if edge == "tail" else b
         p0, p1 = f0 if a is None else a, f1 if b is None else b
         sound = lambda f: (f - p["og"] + late_adj) * p["r"] - x["shift"] - late               # der Ton gehört genau zu diesem Bild
         return dict(x, cut=x["at"] if t is None else t - p["oe"], p0=p0, p1=p1, u=sound(p0), v=sound(p1), exact=sum(v is not None for v in (t, a, b)))
@@ -346,10 +412,72 @@ def _place(p, box, fit, w, h):
     return f"crop={nw}:{nh}:{cx + (cw - nw) // 2}:{cy + (ch - nh) // 2},scale={w}:{h}:flags=lanczos"
 
 
-def _prepare(p, say, sure=False, least=LEAST):
-    """Szenen, Lesart, Ausschnitt und Bildpaare: der gemeinsame Anfang von build und preview"""
-    xs, _, _ = scenes(p, lambda f, t="": say(0.12 * f, t), least)
+FOUND = {}              # Projekt -> (Stand, Szenen): Nach dem Ansehen der Liste muss niemand beide Filme noch einmal lesen
+
+
+def _all(p, say, least=LEAST):
+    """Alle Szenen, die der Schnittplan nicht verwendet, mit Nummer und dem, was über sie bekannt ist"""
+    key = (p["project"], os.path.getmtime(p["project"]), os.path.getmtime(p["ref"]), least)
+    if key not in FOUND:
+        xs, vE, vG = scenes(p, lambda f, t="": say(0.09 * f, t), least)
+        known(xs, vE, vG, p["data"]["E_dur"], lambda f: say(0.09 + 0.03 * f, "Gibt es die Szenen im Film schon?"))
+        for k, x in enumerate(xs, 1):
+            x["id"] = k
+        while len(FOUND) >= 4:
+            FOUND.pop(next(iter(FOUND)))
+        FOUND[key] = xs
+    return [dict(x) for x in FOUND[key]]
+
+
+def listed(project, say=lambda f, t="": None, least=LEAST):
+    """Die Szenen zum Aussuchen: [dict(id, at, secs, a, b, known, maybe, sure, edge, on)]. a, b: Dateizeit in der anderen Fassung. on: Das käme ohne eigene Wahl hinein"""
+    p = load(project)
+    file = lambda x, t: max(0.0, (t + x["shift"]) / p["r"] + p["og"])
+    return [dict(id=x["id"], at=round(x["at"], 2), secs=round(x["v"] - x["u"], 2), a=round(file(x, x["u"]), 3), b=round(file(x, x["v"]), 3), known=x["known"], maybe=x["maybe"], sure=x["sure"], edge=x.get("edge") or "",
+                 on=x["known"] is None and not x.get("edge")) for x in _all(p, lambda f, t="": say(min(1.0, f / 0.12), t), least)]
+
+
+def list_text(xs):
+    """Die Szenen als Zeilen, * kommt ohne eigene Wahl hinein"""
+    T = lambda t: ff.fmt_time(t, ms=False)
+    why = lambda x: ", ".join(t for t in ({"head": "vor dem ersten gemeinsamen Bild", "tail": "nach dem letzten gemeinsamen Bild"}.get(x["edge"], ""), f"gibt es im Film schon bei {T(x['known'])}" if x["known"] is not None else f"vielleicht schon im Film bei {T(x['maybe'])}" if x["maybe"] is not None else "") if t)
+    return "\n".join(f"{'*' if x['on'] else ' '} {x['id']:3d}  bei {T(x['at'])}, {x['secs']:.0f} s" + (f"  ({why(x)})" if why(x) else "") for x in xs) or "Die andere Fassung hat keine zusätzlichen Szenen."
+
+
+def clip(project, a, b, most=90.0):
+    """Eine Szene der anderen Fassung als kleines Video zum Ansehen, a und b in Dateizeit"""
+    p = load(project)
+    a, b = max(0.0, a), min(b, a + most)
+    if not 0.2 <= b - a:
+        raise ValueError("Diese Szene gibt es nicht.")
+    with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+        out = os.path.join(td, "s.mp4")
+        # Bild und Ton getrennt lesen: In AVI-Dateien springt ffmpeg beim Ton sonst an eine andere Stelle, dort liest es ihn von vorn
+        pre = 0.0 if p["adj"].lower().endswith(".avi") else max(0.0, a - 5.0)
+        ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-fflags", "+genpts", *(["-ss", f"{a:.3f}"] if a else []), "-i", p["adj"], *(["-ss", f"{pre:.3f}"] if pre else []), "-i", p["adj"], "-map", "0:V:0", "-map", f"1:a:{p['job']['de_track']}",
+                "-vf", "setpts=PTS-STARTPTS,yadif=deint=interlaced,scale=640:-2,format=yuv420p", "-af", f"aresample=48000,asetpts=N/SR/TB,atrim=start={a - pre:.3f},asetpts=PTS-STARTPTS", "-t", f"{b - a:.3f}", "-c:v", "libx264", "-preset",
+                "veryfast", "-crf", "24", "-c:a", "aac", "-ac", "2", "-ar", "48000", "-b:a", "160k", "-movflags", "+faststart", out])
+        with open(out, "rb") as f:
+            return f.read()
+
+
+def _prepare(p, say, sure=False, least=LEAST, pick=None):
+    """Szenen, Lesart, Ausschnitt und Bildpaare: der gemeinsame Anfang von build und preview. pick: Nummern aus listed, dann gilt genau diese Wahl"""
+    xs = _all(p, say, least)
+    if pick is not None:
+        p["known"] = []
+        return [x for x in xs if x["id"] in set(pick)], 0
+    p["known"] = [dict(at=x["known"], secs=x["v"] - x["u"]) for x in xs if x["known"] is not None]
+    xs = [x for x in xs if x["known"] is None and not x.get("edge")]
     return [x for x in xs if not sure or x["sure"]], sum(1 for x in xs if sure and not x["sure"])
+
+
+def _there(known):
+    """Satz zu den Szenen, die draußen blieben, weil es sie schon gibt"""
+    if not known:
+        return ""
+    n, where = len(known), ", ".join(ff.fmt_time(x["at"], ms=False) for x in known[:8]) + (" …" if len(known) > 8 else "")
+    return f"{n} Szene{'n' if n != 1 else ''} gibt es im Film schon ({where}), {'sie wurden' if n != 1 else 'sie wurde'} nicht noch einmal eingesetzt."
 
 
 def preview(project, say=lambda f, t="": None, most=2):
@@ -359,7 +487,7 @@ def preview(project, say=lambda f, t="": None, most=2):
     p = load(project)
     xs, _ = _prepare(p, lambda f, t="": say(5 * f, t))
     if not xs:
-        raise ValueError("Die anzupassende Fassung hat keine zusätzlichen Szenen, die sich einsetzen lassen.")
+        raise ValueError(("Die anzupassende Fassung hat keine zusätzlichen Szenen, die sich einsetzen lassen. " + _there(p["known"])).strip())
     say(0.7, "Ausschnitt wird gemessen")
     look = looks(p)
     xs = refine(p, xs, look)
@@ -536,16 +664,16 @@ def _moved(t, line, fps):
     return line[-1]["n1"] / fps
 
 
-def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, only=None, around=None, fit="auto"):
-    """Lange Fassung schreiben. fit: wie das Bild der Szenen angepasst wird, siehe _place. least: nur Szenen ab dieser Länge (s). sure: nur bildgenau verortete. only: (von, bis) der Referenz als Probe.
+def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, only=None, around=None, fit="auto", pick=None):
+    """Lange Fassung schreiben. pick: nur diese Szenen, Nummern aus listed. fit: wie das Bild der Szenen angepasst wird, siehe _place. least: nur Szenen ab dieser Länge (s). sure: nur bildgenau verortete. only: (von, bis) der Referenz als Probe.
     around: statt des ganzen Films nur die zusätzlichen Szenen als eigene Datei, mit so vielen Sekunden davor und danach und einem Kapitel je Szene.
     Rückgabe: dict(out, scenes, seconds, skipped, report)"""
     p = load(project)
-    xs, skipped = _prepare(p, say, sure, least)
+    xs, skipped = _prepare(p, say, sure, least, pick)
     if only:
         xs = [x for x in xs if only[0] < x["at"] < only[1]]
     if not xs:
-        raise ValueError("Die anzupassende Fassung hat keine zusätzlichen Szenen, die sich einsetzen lassen.")
+        raise ValueError(("Die anzupassende Fassung hat keine zusätzlichen Szenen, die sich einsetzen lassen. " + _there(p["known"])).strip())
     say(0.13, "Schnittstellen werden auf das Bild genau gesucht")
     look = looks(p)
     xs = refine(p, xs, look)
@@ -568,8 +696,8 @@ def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, 
     out = out or PF.stem(project) + (" - Lange Fassung.mkv" if around is None else " - Zusätzliche Szenen.mkv")
     _render(p, line, xs, look, box, cols, out, say, fit=fit, names=None if around is None else [f"Szene {k + 1}, im Film bei {ff.fmt_time(x['cut'], ms=False)}" for k, x in enumerate(xs)], extras=not only and around is None)
     secs = sum((s["n1"] - s["n0"]) / fps for s in line if s["kind"] == "adj")
-    where = [dict(at=_out_at(line, k, fps), secs=x["v"] - x["u"], sure=x["sure"] and x["exact"] >= 2) for k, x in enumerate(xs)]
-    return dict(out=out, reel=around is not None, scenes=len(xs), seconds=secs, skipped=skipped, where=where, like=like, dur=line[-1]["n1"] / fps)
+    where = [dict(id=x["id"], at=_out_at(line, k, fps), ref=x["cut"], u=x["u"], v=x["v"], secs=x["v"] - x["u"], sure=x["sure"] and x["exact"] >= 2) for k, x in enumerate(xs)]
+    return dict(out=out, reel=around is not None, scenes=len(xs), seconds=secs, skipped=skipped, known=p["known"], where=where, like=like, dur=line[-1]["n1"] / fps)
 
 
 def _render(p, line, xs, look, box, cols, out, say, names=None, extras=True, fit="auto"):
@@ -650,9 +778,9 @@ def told(r):
         return f"Gestörtes Bild an {len(r['spans'])} Stelle{'n' if len(r['spans']) != 1 else ''} ersetzt, zusammen {r['seconds']:.0f} s (bei {', '.join(ff.fmt_time(a, ms=False) for a, _ in r['spans'][:8])}). Der Ton ist unverändert."
     n, m = r["scenes"], sum(not w["sure"] for w in r["where"])
     if r["reel"]:
-        return f"{n} zusätzliche Szene{'n' if n != 1 else ''} als eigene Datei gespeichert, zusammen {ff.fmt_time(r['seconds'], ms=False)}. Die Kapitel nennen die Stelle im Film."
+        return (f"{n} zusätzliche Szene{'n' if n != 1 else ''} als eigene Datei gespeichert, zusammen {ff.fmt_time(r['seconds'], ms=False)}. Die Kapitel nennen die Stelle im Film. " + _there(r.get("known"))).strip()
     return (f"{n} Szene{'n' if n != 1 else ''} eingesetzt, zusammen {ff.fmt_time(r['seconds'], ms=False)}. Der Film ist jetzt {ff.fmt_time(r['dur'], ms=False)} lang."
-            + ((f" Bei {m} davon" if m < n else " Bei ihr" if n == 1 else " Bei allen") + " kann der Übergang ein paar Bilder zu früh oder zu spät sitzen, das Bild war dort nicht eindeutig." if m else "") + (f" {r['skipped']} unsichere blieben draußen." if r["skipped"] else ""))
+            + ((f" Bei {m} davon" if m < n else " Bei ihr" if n == 1 else " Bei allen") + " kann der Übergang ein paar Bilder zu früh oder zu spät sitzen, das Bild war dort nicht eindeutig." if m else "") + (f" {r['skipped']} unsichere blieben draußen." if r["skipped"] else "") + " " + _there(r.get("known"))).strip()
 
 
 def _steps(line):

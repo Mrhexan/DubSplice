@@ -111,8 +111,9 @@ const D=document.querySelector('dialog'),I=D.querySelector('img');document.query
 """
 
 
-def build(project, out=None, progress=lambda f, t="": None, find_texts=False):
-    """Bericht (HTML) neben das Projekt legen. find_texts: auch abweichende Schrift im Bild suchen (liest beide Filme ganz). Rückgabe: dict(report, missing, extra, texts)"""
+def build(project, out=None, progress=lambda f, t="": None, find_texts=False, film=None, inserted=None):
+    """Bericht (HTML) neben das Projekt legen. find_texts: auch abweichende Schrift im Bild suchen (liest beide Filme ganz). film: Zeit der Referenz -> Zeit im fertigen Film, wenn dort etwas herausgeschnitten ist.
+    inserted: Szenen einer gerade erstellten langen Fassung [dict(at, ref, u, v, secs)], dann gelten deren Zeiten. Rückgabe: dict(report, missing, extra, texts)"""
     with open(project, encoding="utf-8") as f:
         data = json.load(f)
     j = data["job"]
@@ -171,13 +172,22 @@ def build(project, out=None, progress=lambda f, t="": None, find_texts=False):
     shot = lambda k, text, edge=False: f"<figure class='{'around' if edge else 'in'}'><img src='data:image/jpeg;base64,{pics[k]}' alt='{text}' loading='lazy'><figcaption>{text}</figcaption></figure>" if pics[k] else ""
     names = dict(fehlt=f"Fehlt in {adj}", mehr=f"Nur in {adj}", tausch="Verschieden")
 
+    if inserted:
+        film = lambda t: t + sum(w["secs"] for w in inserted if w["ref"] <= t + 0.05)
+    into = lambda x: [w for u, v in x["extra"] for w in inserted or () if min(v, w["v"]) - max(u, w["u"]) > 0.5 * min(v - u, w["v"] - w["u"])]
+
     def scene(n, x):
         a, b = x["miss"] or (x["at"], x["at"])
+        got = into(x)
+        p, q = (film(a), film(b)) if film else (a, b)
+        if got and not x["miss"]:
+            p = got[0]["at"]
+        note = " ".join(t for t in (f"Im Original {T(a)}." if film and T(a) != T(p) else "", "" if inserted is None or not x["extra"] else "In der langen Fassung enthalten." if got else "Nicht eingesetzt.") if t)
         secs = " statt ".join(long(v - u) for u, v in [*([(x["extra"][0][0], x["extra"][-1][1])] if x["kind"] == "tausch" else []), *([x["miss"]] if x["miss"] else x["extra"])])
         many = x["kind"] == "tausch" or x["kind"] == "mehr"
         rows = "".join("<div class='strip'>" + (f"<p>{e(who)}, {T(u if who == 'Referenz' else u / r + og)} bis {T(v if who == 'Referenz' else v / r + og)}{'' if who == 'Referenz' else ' in ihrer Datei'}</p>" if many else "")
                        + "<div class='shots'>" + "".join(shot(k, ("davor" if at < (u if who == "Referenz" else u / r + og) + (oe if who == "Referenz" else 0) else "danach") if edge else T(at), edge) for k, at, edge in ps) + "</div></div>" for who, u, v, ps in x["pics"])
-        return (f"<li class='scene' id='s{n}' data-k='{x['kind']}' data-s='{max([v - u for u, v in ([x["miss"]] if x["miss"] else []) + x["extra"]]):.1f}'><div><p class='no'>Szene {n}</p><h2>{T(a)}{f' bis {T(b)}' if x['miss'] else ''}</h2><p><span class='tag {x['kind']}'>{e(names[x['kind']])}</span></p><p class='soft'>{secs}</p></div><div>{rows}</div></li>")
+        return (f"<li class='scene' id='s{n}' data-k='{x['kind']}' data-s='{max([v - u for u, v in ([x["miss"]] if x["miss"] else []) + x["extra"]]):.1f}'><div><p class='no'>Szene {n}</p><h2>{T(p)}{f' bis {T(q)}' if x['miss'] else ''}</h2><p><span class='tag {x['kind']}'>{e(names[x['kind']])}</span></p>{f"<p class='soft'>{note}</p>" if note else ''}<p class='soft'>{secs}</p></div><div>{rows}</div></li>")
     listed = "".join(scene(n, x) for n, x in enumerate(items, 1))
     listed += "".join(f"<li class='scene' data-k='schrift' data-s='{t['b'] - t['a']:.1f}'><div><h2>{T(t['a'])}</h2><p><span class='tag schrift'>Andere Schrift</span></p><p class='soft'>{long(t['b'] - t['a'])}{', unten im Bild: vielleicht Untertitel' if t['where'] == 'unten' and t['kind'] == 'fehlt' else ''}</p></div>"
                       f"<div class='shots'>{''.join(shot(k, e(name)) for name, k in t['pics'])}</div></li>" for t in found)
@@ -188,7 +198,7 @@ def build(project, out=None, progress=lambda f, t="": None, find_texts=False):
         name, a, b = e(adj), total(gone), total(extra)
         miss = f"In der Fassung {name} fehlt nichts." if not gone else f"In der Fassung {name} fehlt eine Szene von {a}." if len(gone) == 1 else f"In der Fassung {name} fehlen {len(gone)} Szenen, zusammen {a}."
         more = "" if not extra else f"Eine Stelle von {b} gibt es nur dort." if len(extra) == 1 else f"{len(extra)} Stellen gibt es nur dort, zusammen {b}: zusätzliche Szenen, anderer Vorspann oder Werbung."
-        lead = f"{miss} {more}"
+        lead = f"{miss} {more}" + (" Die Zeiten gelten für die lange Fassung." if inserted else " Die Zeiten gelten für den fertigen Film." if film else "")
     kinds = [("", "Alle", len(items) + len(found)), *((k, {"fehlt": "Fehlt", "mehr": "Zusätzlich", "tausch": "Verschieden"}[k], sum(x["kind"] == k for x in items)) for k in ("fehlt", "mehr", "tausch")), ("schrift", "Andere Schrift", len(found))]
     nav = "".join(f"<button type='button' data-k='{k}' aria-pressed='{'false' if k else 'true'}'><span>{name}</span> ({n})</button>" for k, name, n in kinds if n or not k)
     if len(items) > 3:

@@ -202,7 +202,6 @@ class Weg(Daten):
         with mock.patch.object(WA.SO, "add"):
             q.add(dict(then=[dict(path=self.path("fr.flac"), lang="fr")]), j)
             self.wait(q, lambda: q.pending)
-            self.assertRaises(WA.Problem, q.aside)                    # nichts wartet, also gibt es keinen Grund
             q.add({}, dataclasses.replace(j, review=False, out_name="Zweiter", mux_mkv=False))
             said = [["s1.0", dict(kind="ok", t=1.0, title="t")]]
             q.aside(said)

@@ -1,5 +1,26 @@
 [
  {
+  "time": 1798584486,
+  "de": [
+   "Editor: „Schließen“ oben rechts legt den Film beiseite, unter „Aufträge“ öffnet „Weiter bearbeiten“ ihn wieder. Änderungen, Lesezeichen und Rückgängig bleiben, auch nach einem Neustart.",
+   "Lange Fassung: Alle zusätzlichen Szenen stehen jetzt als Liste da, mit Bild und als Video. Du wählst an und ab, was hinein soll, auch ganz vorn und hinten.",
+   "Lange Fassung: Szenen, die der Film an anderer Stelle schon zeigt, werden nicht mehr doppelt eingesetzt.",
+   "Der Schnittbericht nennt nach einer langen Fassung die Zeiten im neuen Film und sagt bei jeder Szene, ob sie enthalten ist. Nach dem Herausschneiden stimmen seine Zeiten ebenfalls."
+  ],
+  "en": [
+   "Editor: “Close” at the top right puts the film aside, “Continue editing” under “Jobs” opens it again. Changes, bookmarks and undo stay, even after a restart.",
+   "Long version: All additional scenes are now listed, with a picture and as video. You choose what goes in, including the very beginning and end.",
+   "Long version: Scenes the film already shows elsewhere are no longer inserted twice.",
+   "After a long version, the cut report gives the times in the new film and says for each scene whether it is included. Its times are also right after cutting something out."
+  ],
+  "in": [
+   "cut",
+   "cut",
+   "cut",
+   "cut"
+  ]
+ },
+ {
   "time": 1798581317,
   "de": [
    "Neu: „Hier stimmt’s nicht“ im Editor (Taste H). DubSplice misst rund um die Abspielstelle neu und schlägt bis zu drei passendere Lagen vor. Vorher und nachher hörst du direkt im Vergleich.",

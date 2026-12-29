@@ -1295,6 +1295,7 @@ def recut(argv):
 
 def long_cut(argv):
     """dubsplice --long-cut PROJEKT.dubsplice.json [--sure] [--least S] [--scenes-only [--around S]] – Szenen, die es nur in der anderen Fassung gibt, samt Bild und Ton in den fertigen Film einsetzen.
+    --list: Szenen nur auflisten, mit Nummer. --pick 1,3-5: genau diese einsetzen.
     --sure: nur bildgenau verortete, --least: nur Szenen ab so vielen Sekunden.
     --fit auto|whole|fill: Bild der Szenen wie im Film (üblich), ganz mit Balken oder die Fläche füllend.
     --scenes-only: nur die zusätzlichen Szenen als eigene Datei, mit --around Sekunden Film davor und danach. Schreibt eine neue Datei daneben."""
@@ -1306,6 +1307,8 @@ def long_cut(argv):
     p.add_argument("--scenes-only", action="store_true")
     p.add_argument("--fit", default="auto", choices=LC.FITS)
     p.add_argument("--around", type=float, default=2.0)
+    p.add_argument("--list", action="store_true")
+    p.add_argument("--pick", default="")
     a = p.parse_args(argv)
     last = [""]
 
@@ -1314,7 +1317,13 @@ def long_cut(argv):
             last[:] = [t or last[0], int(f * 20)]
             print(f"[{f * 100:3.0f}%] {last[0]}", flush=True)
     try:
-        r = LC.build(a.project, least=max(0.5, a.least), sure=a.sure, say=say, around=min(30.0, max(0.0, a.around)) if a.scenes_only else None, fit=a.fit)
+        if a.list:
+            print(LC.list_text(LC.listed(a.project, say, max(0.5, a.least))))
+            return 0
+        pick = None
+        if a.pick:
+            pick = [k for x in a.pick.split(",") for u, _, v in [x.partition("-")] for k in range(int(u), int(v or u) + 1)]
+        r = LC.build(a.project, pick=pick, least=max(0.5, a.least), sure=a.sure, say=say, around=min(30.0, max(0.0, a.around)) if a.scenes_only else None, fit=a.fit)
     except (RuntimeError, ValueError, KeyError, OSError) as e:
         print(str(e).splitlines()[0])
         return 1

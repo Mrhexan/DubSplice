@@ -60,7 +60,7 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `GET proof`, `POST proof`, `POST proof_now` | Prüfsatz: Stand, Film aufnehmen oder herausnehmen (`id`, `on`), jetzt nachrechnen |
 | `GET doctor_english`, `GET packets` | Zum zuletzt geprüften Film: Bericht auf Englisch, Datenrate und Bilddauer |
 | `POST signs`, `POST demo`, `POST with_ref` | Zu einem fertigen Film (`id`): Schilder ablesen, Vorher-Nachher-Clip, mit anderer Referenz (`ref`) neu aufbauen |
-| `POST aside` | Offene Kontrolle beiseitelegen, der nächste Auftrag beginnt |
+| `POST aside` | Film im Editor schließen, der Stand kommt ins Projekt. Ein wartender Auftrag beginnt, `POST resume` öffnet ihn wieder |
 | `GET peek` | Zehn Sekunden aus einer Datei (`path`, `track`, `t`) |
 | `GET setup`, `POST setup` | Einrichtung lesen und ändern: `lang` (gewünschte Sprache), `out` (fester Zielordner, leer löscht ihn), `auto`, `poster`, `imdb` (Filmdaten), `seen`. Nur Angegebenes ändert sich, geladen wird dabei nichts |
 | `GET history_times` | Zuordnung eines fertigen Films (`id`) ohne Namen, Ordner und Ton. `whole=1`: das ganze Projekt mit Prüfpunkten und Antworten, ebenso ohne Namen |

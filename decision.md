@@ -842,6 +842,16 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Nach jeder Änderung lief der Film los, Strg und Mausrad vergrößerte neben den Spuren die ganze Seite. Ein Tester fand beides störend. Schnittprogramme machen beides nicht.
 - **Entscheidung:** Nach einer Änderung bleibt alles stehen, auch der Zeiger. „Änderungen gleich anspielen“ gibt es weiter als Haken. Strg und Mausrad zoomt im ganzen Editor die Zeitleiste. Klingt das Original eindeutig nach einer anderen Sprache als eingestellt, gilt die gehörte.
 
+### 138. Schließen verliert nichts
+29.12.2026
+- **Lage:** „Später weitermachen“ war versteckt und erschien nur, wenn ein anderer Film wartete. Nach dem Wiederöffnen fehlten Lesezeichen und die Liste der eigenen Änderungen, sie steckten fest im Schnittplan.
+- **Entscheidung:** „Schließen“ steht immer neben „Film erstellen“, in der Liste heißt es „Weiter bearbeiten“. Ins Projekt kommen zusätzlich der Vorschlag und jede Änderung einzeln, bis der Film geschrieben ist. Wer weiter bearbeitet, kommt vor wartende Analysen, denn das Öffnen braucht keine neue.
+
+### 139. Die Lange Fassung zeigt erst, was hineinkommt
+29.12.2026
+- **Lage:** Eingesetzt wurde jede Szene, die der Schnittplan nicht verwendet. Lief an einer Stelle der Originalton, etwa weil eine Szene umgestellt ist, kam sie doppelt. Was vor dem ersten und nach dem letzten gemeinsamen Bild liegt, fehlte stillschweigend, stand aber im Schnittbericht.
+- **Entscheidung:** Jede Szene wird mit dem ganzen Film verglichen, Bild und Bewegung zusammen. An 9 Filmen: 43 von 54 nachgestellten Doppelten sicher erkannt, 4 als „vielleicht“ markiert, keine an falscher Stelle. Danach entscheidet der Nutzer an einer Liste mit Bild und Video. Doppelte und die Ränder (oft Logo, Abspann, Werbung) sind dort genannt, aber nicht angehakt. Der Schnittbericht rechnet mit den Zeiten des neuen Films.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.
