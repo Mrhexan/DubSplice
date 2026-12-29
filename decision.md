@@ -827,6 +827,11 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Steht im Original lange fast dasselbe Bild und zeigt die andere Fassung es nur kurz, wurde dieses kurze Stück bis zu zehnmal hintereinander daruntergelegt.
 - **Entscheidung:** Ab dreimal hintereinander läuft statt der Wiederholungen das Original. Verglichen an rund 30 Filmen: Es greift bei 5, je 3 bis 26 Sekunden, und nirgends sonst.
 
+### 135. Wer eine falsche Stelle hört, bekommt Vorschläge statt Regler
+29.12.2026
+- **Lage:** Versetzte Stellen sind die häufigste Rückmeldung. Die Automatik verwirft, was sie nicht sicher weiß, und von Hand war es mühsam, Versatz und Grenzen zu finden.
+- **Entscheidung:** „Hier stimmt’s nicht“ misst nur rund um die Abspielstelle und zeigt auch schwächere Treffer, denn dort entscheidet ein Mensch. Von selbst ändert sich nichts, deshalb kann kein Film schlechter werden. An 140 absichtlich verschobenen Stellen in 10 Filmen lag die richtige Lage zu 94 % unter den drei Vorschlägen, zu 85 % an erster Stelle. Die Grenzen stimmten zu 71 % auf eine Sekunde. Am schwächsten ist es bei Filmen, die fast nur über das Bild zugeordnet sind.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

@@ -1339,7 +1339,7 @@ function checkLater(p, wait = 900) {
 // studio: der freie Editor. Oben Bild und gewähltes Stück, darunter die Zeitleiste. Er bleibt bei jeder Änderung stehen, nur sein Inhalt wird neu
 let studioKeys = null;
 // Eigene Tastenkürzel: gemerkt in diesem Browser. Pfeile und Strg Z bleiben fest
-const KEYS = { play: [" ", "Abspielen und anhalten"], loop: ["l", "In Schleife"], time: ["t", "Zeit eintippen"], back: [",", "Ein Bild zurück"], ahead: [".", "Ein Bild vor"], fit: ["z", "Auf das Stück zoomen"], near: ["7", "10 Sekunden zeigen"], mid: ["8", "1 Minute zeigen"], far: ["9", "10 Minuten zeigen"], all: ["0", "Ganzen Film zeigen"], next: ["n", "Nächste Stelle"], prev: ["p", "Vorige Stelle"], earNew: ["1", "Ergebnis hören"], earRef: ["2", "Original hören"], earAdj: ["3", "Synchronfassung hören"], dub: ["d", "Synchronton nehmen"], ref: ["o", "Original nehmen"], hush: ["s", "Stille nehmen"], toolPick: ["v", "Werkzeug: Auswahl"], toolCut: ["c", "Werkzeug: Schere"], toolGlue: ["g", "Werkzeug: Kleben"], toolSlide: ["y", "Werkzeug: Verschieben"], toolFade: ["f", "Werkzeug: Fade"], toolStretch: ["r", "Werkzeug: Dehnen"], toolExtend: ["x", "Werkzeug: Verlängern"], split: ["k", "An der Abspielstelle teilen"], note: ["m", "Lesezeichen setzen oder entfernen"], meter: ["u", "Pegelanzeige ein oder aus"], in: ["+", "Vergrößern"], out: ["-", "Verkleinern"] };
+const KEYS = { play: [" ", "Abspielen und anhalten"], loop: ["l", "In Schleife"], time: ["t", "Zeit eintippen"], back: [",", "Ein Bild zurück"], ahead: [".", "Ein Bild vor"], fit: ["z", "Auf das Stück zoomen"], near: ["7", "10 Sekunden zeigen"], mid: ["8", "1 Minute zeigen"], far: ["9", "10 Minuten zeigen"], all: ["0", "Ganzen Film zeigen"], next: ["n", "Nächste Stelle"], prev: ["p", "Vorige Stelle"], earNew: ["1", "Ergebnis hören"], earRef: ["2", "Original hören"], earAdj: ["3", "Synchronfassung hören"], dub: ["d", "Synchronton nehmen"], ref: ["o", "Original nehmen"], hush: ["s", "Stille nehmen"], toolPick: ["v", "Werkzeug: Auswahl"], toolCut: ["c", "Werkzeug: Schere"], toolGlue: ["g", "Werkzeug: Kleben"], toolSlide: ["y", "Werkzeug: Verschieben"], toolFade: ["f", "Werkzeug: Fade"], toolStretch: ["r", "Werkzeug: Dehnen"], toolExtend: ["x", "Werkzeug: Verlängern"], split: ["k", "An der Abspielstelle teilen"], note: ["m", "Lesezeichen setzen oder entfernen"], wrong: ["h", "Hier stimmt’s nicht: neu messen"], meter: ["u", "Pegelanzeige ein oder aus"], in: ["+", "Vergrößern"], out: ["-", "Verkleinern"] };
 // Wer aus Nuendo oder Cubase kommt, hat die Werkzeuge auf den Zahlen. Was zu hören ist, rückt dafür auf Q, W und E
 const NUENDO = { toolPick: "1", toolSlide: "2", toolCut: "3", toolGlue: "4", toolFade: "5", earNew: "q", earRef: "w", earAdj: "e" };
 const ownKeys = () => { let o = {}; try { o = JSON.parse(localStorage.getItem("keys")) || {}; } catch { /* unlesbar: Vorgabe */ } return Object.fromEntries(Object.entries(KEYS).map(([k, [d]]) => [k, typeof o[k] === "string" && o[k].length === 1 ? o[k] : d])); };
@@ -1604,7 +1604,7 @@ function timeline(p, studio) {
     if (!pulled) here.textContent = whereNow();
     scale(ticks, tl.a, tl.b);
     from.value = tl.sel ? clock(tl.sel[0], true) : ""; to.value = tl.sel ? clock(tl.sel[1], true) : "";
-    for (const b of [...acts, other]) b.disabled = !tl.sel;
+    for (const b of studio ? acts : [...acts, other]) b.disabled = !tl.sel;
     about.textContent = pieceText(p, tl.sel ? (tl.sel[0] + tl.sel[1]) / 2 : tl.at);
     place.textContent = studio ? clockFine(tl.at) : `Stelle ${clock(tl.at, true)}`;
     if (empty) { empty.hidden = !!tl.sel; chosen.hidden = !tl.sel; }
@@ -1700,7 +1700,7 @@ function timeline(p, studio) {
   const TOOLS = { pick: ["Auswahl", "pointer", "Stück wählen, Kanten ziehen, Fades an den oberen Ecken ziehen"], cut: ["Schere", "scissors", "Klick teilt das Stück an dieser Stelle"], glue: ["Kleben", "link", "Klick auf eine Grenze verbindet die zwei Stücke wieder"], slide: ["Verschieben", "slide", "Im Ergebnis ziehen verschiebt den ganzen Block, unten in der Spur nur seinen Ton"], fade: ["Fade", "fade", "In der linken Hälfte ziehen blendet ein, in der rechten aus"], stretch: ["Dehnen", "stretch", "Kante ziehen dehnt oder staucht das Stück, die Tonhöhe bleibt"], extend: ["Verlängern", "extend", "Über die Kante hinausziehen füllt mit Wiederholungen des Stücks"] };
   const tool = () => studio ? tl.tool || "pick" : "pick", toolBtns = Object.entries(TOOLS).map(([k, [name, sign, why]]) => { const b = h("button", { type: "button", title: why, onclick: () => setTool(k) }, ico(sign), h("span", {}, name)); b.dataset.tool = k; return b; }), toolSays = h("span", { className: "soft" });
   let goes = [], zoomKeys = null;
-  const setTool = k => { tl.tool = k; aimOff(); const keys = ownKeys(); ears.forEach((b, i) => { b.dataset.key = keys[["earNew", "earRef", "earAdj"][i]].toUpperCase(); }); again.dataset.key = keys.loop.toUpperCase(); zoomKeys?.(keys); bookmark.dataset.key = keys.note.toUpperCase(); goes.forEach((b, i) => { b.dataset.key = keys[i ? "next" : "prev"].toUpperCase(); }); for (const b of toolBtns) { const on = b.dataset.tool === k; b.setAttribute("aria-pressed", String(on)); b.dataset.key = keys["tool" + b.dataset.tool[0].toUpperCase() + b.dataset.tool.slice(1)].toUpperCase(); } toolSays.textContent = TOOLS[k][2]; for (const x of [res, svg]) x.dataset.tool = k; };
+  const setTool = k => { tl.tool = k; aimOff(); const keys = ownKeys(); ears.forEach((b, i) => { b.dataset.key = keys[["earNew", "earRef", "earAdj"][i]].toUpperCase(); }); again.dataset.key = keys.loop.toUpperCase(); zoomKeys?.(keys); bookmark.dataset.key = keys.note.toUpperCase(); if (studio) other.dataset.key = keys.wrong.toUpperCase(); goes.forEach((b, i) => { b.dataset.key = keys[i ? "next" : "prev"].toUpperCase(); }); for (const b of toolBtns) { const on = b.dataset.tool === k; b.setAttribute("aria-pressed", String(on)); b.dataset.key = keys["tool" + b.dataset.tool[0].toUpperCase() + b.dataset.tool.slice(1)].toUpperCase(); } toolSays.textContent = TOOLS[k][2]; for (const x of [res, svg]) x.dataset.tool = k; };
   // Alle Grenzen, die zu sehen sind: echte Schnitte und Teilungen, an denen noch nichts geändert ist
   const edgesOf = () => [...v.cuts.map(c => c.t), ...(v.splits || []).map(x => x.t)].sort((a, b) => a - b);
   const splitAt = t => act("edit", { what: "split", t });
@@ -1846,7 +1846,9 @@ function timeline(p, studio) {
   let guess; const guesses = () => { guess = v.pieces.filter(s => s.trust === "near").reduce((l, s) => { const n = l.at(-1); if (n && s.a - n.b < 1) n.b = s.b; else l.push({ a: s.a, b: s.b }); return l; }, []).filter(s => s.b - s.a >= 1); };
   guesses();
   const nextGuess = () => { const s = guess.find(s => s.a > tl.at + .01) || guess[0]; tl.sel = null; tl.at = s.a + .01; view(s.a - 10, Math.min(Math.max(s.b, s.a + 20), s.a + 90) + 10); look(); };
-  const other = btn(studio ? "Andere Stelle suchen" : `Andere Stelle von ${v.adj_name} suchen`, attempt(() => { if (tl.sel[1] - tl.sel[0] > 60) throw new Error("Für die Suche reicht ein Satz: Wähle höchstens eine Minute."); return openAnchor(p, tl.sel[0], tl.sel[1]); }));
+  // Im Editor genügt die Abspielstelle. Hat der Nutzer selbst einen Teil eines Stücks gewählt, gilt genau dieser
+  const wrongHere = () => { const s = tl.sel && pieceAt(v, tl.at), own = s && tl.at >= tl.sel[0] - .01 && tl.at <= tl.sel[1] + .01 && (Math.abs(tl.sel[0] - s.a) > .05 || Math.abs(tl.sel[1] - s.b) > .05); return openSpot(p, tl.at, own && tl.sel[1] - tl.sel[0] <= 180 ? tl.sel : null); };
+  const other = studio ? btn("Hier stimmt’s nicht", attempt(wrongHere), "Misst rund um die Abspielstelle neu und schlägt vor, wo der Ton hingehört") : btn(`Andere Stelle von ${v.adj_name} suchen`, attempt(() => { if (tl.sel[1] - tl.sel[0] > 60) throw new Error("Für die Suche reicht ein Satz: Wähle höchstens eine Minute."); return openAnchor(p, tl.sel[0], tl.sel[1]); }));
   other.hidden = !v.can_anchor;
   const film = h("video", { controls: true, playsInline: true, hidden: true, className: "pairplay" }), told = h("p", { className: "soft", role: "status" });
   const see = v.frames.ref && v.frames.adj ? watcher(v, film, told)(studio ? "Beide Bilder" : "Beide Bilder, 6 Sekunden", () => tl.at) : null;
@@ -1877,7 +1879,7 @@ function timeline(p, studio) {
   // Schleife um das gewählte Stück, mit etwas Anlauf. Lange Stücke laufen nur bis zur zwanzigsten Sekunde
   const again = h("button", { type: "button", "aria-pressed": "false", "aria-label": "Schleife", title: "Schleife: das gewählte Stück immer wieder abspielen", onclick: () => { const on = again.getAttribute("aria-pressed") !== "true"; again.setAttribute("aria-pressed", String(on)); if (go && (on || !flow.paused)) { flow.pause(); if (on) go.click(); } } }, ico("repeat"));
   const round = () => again.getAttribute("aria-pressed") === "true" && tl.sel ? [Math.max(0, tl.sel[0] - 1), Math.min(v.dur, tl.sel[1] + 1, tl.sel[0] + 20)] : null;
-  flow.addEventListener("play", () => { go.textContent = "Anhalten"; }); flow.addEventListener("pause", () => { go.textContent = "Ab hier abspielen"; });
+  flow.addEventListener("play", () => { go.textContent = "Anhalten"; const x = document.querySelector(".spotvid"); if (x) { x.pause(); x.hidden = true; } }); flow.addEventListener("pause", () => { go.textContent = "Ab hier abspielen"; });
   flow.addEventListener("timeupdate", () => { const t = st.now(); if (t === null || flow.paused || down !== null) return; if (!flow.isConnected) { flow.pause(); return st.stop(); }
     hopOut(t); const lap = round(); if (lap) { if (t < lap[0] - .5 || t > lap[1] + 1.5) return void st.start(lap[0]); if (t >= lap[1]) { const back = st.now() - lap[0]; flow.currentTime = Math.max(0, flow.currentTime - back); return; } }
     if (until !== null && t >= until && !lap) { until = null; if (tour) return void tourGo(1); flow.pause(); }
@@ -2133,7 +2135,7 @@ null].filter(Boolean)); };
     // Aus einer Liste heraus: hinspringen, nah genug heranzoomen und genau dort abspielen
     const showIt = (a, b) => { const m = (a + b) / 2, s = pieceAt(v, m); tl.clip = tl.picks = null; tl.sel = [s.a, s.b]; tl.at = Math.max(0, a); if (tl.b - tl.a > 90 || a - 2 < tl.a || b + 2 > tl.b) { const n = Math.max(20, Math.min(60, tl.b - tl.a), b - a + 8); view(m - n / 2, m + n / 2); } else mark();
       if (!go) return look(); if (player) player.pause(); film.pause(); film.hidden = shots.hidden = true; flow.hidden = false; tl.ear = "new"; earAt(); until = Math.min(v.dur, b + 1); st.start(Math.max(0, a - 1)); };
-    studioKeys = { room, ...Object.fromEntries(toolBtns.map(b => ["tool" + b.dataset.tool[0].toUpperCase() + b.dataset.tool.slice(1), () => b])), split: () => { splitAt(Math.round(tl.at * 1000) / 1000); }, ref: () => acts[0], dub: () => acts[1], hush: () => acts[2], note: () => { bookmark.click(); }, meter: () => go ? vu.pull : null, time: () => clockBtn, back: () => frame(-1), ahead: () => frame(1), fit: fitIt, ArrowUp: () => cutTo(-1), ArrowDown: () => cutTo(1), show: showIt, near: () => spanBtns[0], mid: () => spanBtns[1], far: () => spanBtns[2], all: () => allBtn, copy: copyIt, paste: () => pasteBtns[0], mix: () => pasteBtns[1], remove: () => { const c = clipNow(); if (c) dropClip(c); else if (tl.sel) hushIt(); }, cutout: () => v.gone && tl.sel ? cutOut() : null, earNew: () => ears[0], earRef: () => ears[1], earAdj: () => ears[2], Escape: () => { if (tour) tourEnd("Beendet."); else if (tool() !== "pick") { setTool("pick"); aimOff(); } }, next: () => tour ? tourGo(1) : step(1), prev: () => tour ? tourGo(-1) : step(-1), undo: () => undo, redo: () => redo, slipLeft: () => slip(-.04), slipRight: () => slip(.04), loop: () => go ? again : null, in: () => zoom(.5), out: () => zoom(2), ArrowLeft: () => goTo(tl.at - 5), ArrowRight: () => goTo(tl.at + 5) };
+    studioKeys = { room, ...Object.fromEntries(toolBtns.map(b => ["tool" + b.dataset.tool[0].toUpperCase() + b.dataset.tool.slice(1), () => b])), split: () => { splitAt(Math.round(tl.at * 1000) / 1000); }, ref: () => acts[0], dub: () => acts[1], hush: () => acts[2], note: () => { bookmark.click(); }, wrong: () => v.can_anchor ? other : null, meter: () => go ? vu.pull : null, time: () => clockBtn, back: () => frame(-1), ahead: () => frame(1), fit: fitIt, ArrowUp: () => cutTo(-1), ArrowDown: () => cutTo(1), show: showIt, near: () => spanBtns[0], mid: () => spanBtns[1], far: () => spanBtns[2], all: () => allBtn, copy: copyIt, paste: () => pasteBtns[0], mix: () => pasteBtns[1], remove: () => { const c = clipNow(); if (c) dropClip(c); else if (tl.sel) hushIt(); }, cutout: () => v.gone && tl.sel ? cutOut() : null, earNew: () => ears[0], earRef: () => ears[1], earAdj: () => ears[2], Escape: () => { if (tour) tourEnd("Beendet."); else if (tool() !== "pick") { setTool("pick"); aimOff(); } }, next: () => tour ? tourGo(1) : step(1), prev: () => tour ? tourGo(-1) : step(-1), undo: () => undo, redo: () => redo, slipLeft: () => slip(-.04), slipRight: () => slip(.04), loop: () => go ? again : null, in: () => zoom(.5), out: () => zoom(2), ArrowLeft: () => goTo(tl.at - 5), ArrowRight: () => goTo(tl.at + 5) };
     // Bild und Regler bekommen die Höhe, die neben Werkzeugen und Spuren übrig bleibt: So ist alles ohne Rollen zu sehen
     const fit = () => { if (!room.isConnected) return; const pic = room.querySelector(".screen"), stage = room.firstElementChild, lanes = room.querySelector(".tl-key"), above = room.getBoundingClientRect().top + scrollY, below = lanes.getBoundingClientRect().bottom - stage.getBoundingClientRect().bottom + (document.body.classList.contains("popped") ? 0 : pic.parentElement.offsetHeight - pic.offsetHeight);
       // Ist das Bild schon so breit wie möglich, bleibt Höhe übrig. Die bekommen die Tonspuren
@@ -2196,15 +2198,29 @@ let around = false;
 const takeAlong = () => h("label", { className: "row", title: "Ungemessene Stücke daneben rücken um dieselbe Zeit mit, bis zur nächsten gemessenen Stelle" }, h("input", { type: "checkbox", checked: around, onchange: e => { around = e.target.checked; } }), "Ungemessene Stücke daneben mitnehmen");
 let anc = null, ancNo = 0, ancUrl = null;
 const parseClock = s => s.trim().replace(",", ".").split(":").reduce((n, x) => n * 60 + Number(x), 0);
-const WHY = { now: "Wie jetzt", speech: "Gleicher Sprechrhythmus", picture: "Gleiches Bild", meaning: "Gleiche Bedeutung", near: "Wie ein Stück in der Nähe", own: "Eigene Einstellung" };
+const WHY = { sound: "Gleiche Geräusche", now: "Wie jetzt", speech: "Gleicher Sprechrhythmus", picture: "Gleiches Bild", meaning: "Gleiche Bedeutung", near: "Wie ein Stück in der Nähe", own: "Eigene Einstellung" };
 async function openAnchor(p, t, end) {
-  anc = { ...end ? { a: t, b: end } : await get("anchor_at", { t }), items: null, sel: 0 };
+  spotOff(); anc = { ...end ? { a: t, b: end } : await get("anchor_at", { t }), items: null, sel: 0 };
   if (rv) rv.tool = rv.run ? "spots" : "lines";
   drawAttention(p, true);
   $("anchor")?.scrollIntoView({ block: "start" });
   await findAnchor(p);
 }
+// Hier stimmt's nicht: rund um die Abspielstelle messen. Jeder Vorschlag bringt mit, von wo bis wo er gilt
+const spotOff = () => { for (const x of document.querySelectorAll(".spotvid")) { x.onended = null; x.pause(); x.remove(); } };
+async function openSpot(p, t, span) {
+  document.querySelector(".studio video.flow")?.pause(); if (player) player.pause();
+  anc = { spot: true, t, span, a: span?.[0] ?? t, b: span?.[1] ?? t, items: null, sel: 0 }; if (rv) rv.tool = "here"; drawAttention(p, true); await findSpot(p);
+}
+async function findSpot(p, far) {
+  const no = ++ancNo, { t, span } = anc; anc.items = null; fillAnchor(p); let r;
+  try { r = await get("spot_find", { t, ...span ? { a: span[0], b: span[1] } : {}, ...far ? { far: 1 } : {} }); } catch (e) { if (no === ancNo && anc) { anc = null; rv.extra = false; drawAttention(p, true); } throw e; }
+  if (no !== ancNo || !anc) return;
+  const x = r.items[0] || { a: Math.max(r.piece[0], t - 3), b: Math.min(r.piece[1], t + 3) };
+  anc.items = [{ d: r.d, why: ["now"], a: x.a, b: x.b }, ...r.items]; anc.sel = r.items.length ? 1 : 0; Object.assign(anc, { far: !!far, fits: r.fits, nowSrc: r.now_src }, { a: x.a, b: x.b }); fillAnchor(p);
+}
 async function findAnchor(p, far) {
+  if (anc.spot) return findSpot(p, far);
   const no = ++ancNo;
   anc.items = null; fillAnchor(p);
   const r = await get("anchor_find", { a: anc.a, b: anc.b, ...far ? { far: 1 } : {} });
@@ -2232,12 +2248,13 @@ function fillAnchor(p) {
   const edge = (k, name) => h("label", { className: "row" }, name, h("input", { type: "text", size: 9, value: clock(anc[k], true), onchange: attempt(async e => {
     const t = parseClock(e.target.value);
     if (Number.isNaN(t)) throw new Error("Zeit bitte wie 0:19:33,5 angeben.");
-    anc[k] = t; await findAnchor(p); }) }));
+    anc[k] = t; if (!anc.spot) return findAnchor(p); if (anc.items) anc.items[anc.sel][k] = t; fillAnchor(p); }) }));
   const cur = anc.items?.[anc.sel], base = anc.items?.[0].d;
-  const video = h("video", { controls: true, playsInline: true }), run = running();
+  const big = anc.spot && studioKeys?.room.isConnected && !document.body.classList.contains("popped") ? studioKeys.room.querySelector(".screen") : null; spotOff();
+  const video = h("video", { controls: !big, playsInline: true, className: big ? "spotvid" : "" }), run = running();
   // Vorher: der jetzige Schnittplan. Nachher: mit dem gewählten Vorschlag. Beides läuft direkt nacheinander, damit man den Unterschied hört
-  const clips = anc.clips ??= new Map(), clip = d => { const k = `${anc.a} ${anc.b} ${d}`; if (!clips.has(k)) { const c = get("anchor_clip", { a: anc.a, b: anc.b, ...d === null ? {} : { d } }); clips.set(k, c); c.catch(() => clips.delete(k)); } return clips.get(k); };
-  const heard = [["old", "Vorher (V)"], ["new", "Nachher (N)"], ["both", "Beides nacheinander (B)"]].map(([k, t]) => h("button", { type: "button", "aria-pressed": "false", onclick: () => show(k) }, t));
+  const clips = anc.clips ??= new Map(), clip = d => { const k = `${anc.a} ${anc.b} ${d}`; if (!clips.has(k)) { const c = get("anchor_clip", { a: anc.a, b: anc.b, ...d === null ? {} : { d }, ...anc.spot ? { at: anc.t } : {} }); clips.set(k, c); c.catch(() => clips.delete(k)); } return clips.get(k); };
+  const heard = (anc.spot ? [["old", "Vorher"], ["new", "Nachher"], ["both", "Nacheinander"]] : [["old", "Vorher (V)"], ["new", "Nachher (N)"], ["both", "Beides nacheinander (B)"]]).map(([k, t]) => h("button", { type: "button", "aria-pressed": "false", onclick: () => show(k) }, t));
   const show = attempt(async (how = "new") => {
     const no = ++ancNo, first = how !== "new";
     heard.forEach((b, i) => b.setAttribute("aria-pressed", String(["old", "new", "both"][i] === how)));
@@ -2245,19 +2262,23 @@ function fillAnchor(p) {
     let b, after;
     try { [b, after] = await Promise.all([clip(first ? null : cur.d), how === "both" ? clip(cur.d) : null]); } catch (e) { if (no === ancNo) note.textContent = e.message; return; }
     if (no !== ancNo) return;
+    if (big) { big.append(video); video.hidden = false; }
     const start = (x, text) => { URL.revokeObjectURL(ancUrl); video.src = ancUrl = URL.createObjectURL(x); note.textContent = text; return video.play().catch(() => {}); };
     if (player) player.pause();
-    video.onended = after ? () => { video.onended = null; if (no === ancNo) start(after, "Nachher"); } : null;
+    const over = () => { if (big) video.hidden = true; };
+    video.onended = after ? () => { video.onended = over; if (no === ancNo) start(after, "Nachher"); } : over;
     await start(b, first ? "Vorher" : "Nachher");
   });
-  const pickIt = i => { anc.sel = i; fillAnchor(p); };
-  const nudge = x => { const d = cur.d + x, own = { d, why: "own", score: null };
+  const pickIt = i => { anc.sel = i; if (anc.spot) Object.assign(anc, { a: anc.items[i].a, b: anc.items[i].b }); fillAnchor(p); };
+  const nudge = x => { const d = cur.d + x, own = { d, why: "own", score: null, a: anc.a, b: anc.b };
     if (cur.why === "own") anc.items[anc.sel] = own; else anc.sel = anc.items.push(own) - 1;
     fillAnchor(p); };
   const far = d => { const x = d - base; return Math.abs(x) < .005 ? "" : `${Math.abs(x).toFixed(2).replace(".", ",")} s ${x > 0 ? "weiter hinten" : "weiter vorn"} in der anderen Fassung`; };
   const note = h("p", { className: "soft", role: "status" });
+  const moves = x => Math.abs(x.d - base) < .005 ? "" : (n => x.d > base ? `Ton ${n} früher` : `Ton ${n} später`)(`${Math.abs(x.d - base).toFixed(2).replace(".", ",")} s`);
   const settle = async (kind, ask, more = {}) => {
-    const { a, b } = anc;
+    const { a, b, spot, t } = anc;
+    if (spot) { p.view = await ask(a, b); spotOff(); anc = null; ancNo++; rv.extra = false; video.pause(); drawAttention(p, true); return void setTimeout(() => studioKeys?.show(Math.max(0, t - 3), Math.min(p.view.dur, t + 5)), 60); }
     p.view = await ask(a, b); anc = null; ancNo++; if (rv?.found || run) rv.tool = "spots";
     if (run) return nextGap(p, 1);
     const q = questions(p).find(q => !decision(p, q) && q.b >= a - 1 && q.a <= b + 1); if (q) decide(p, q, kind, { a, b, ...more }); else drawAttention(p, true); };
@@ -2266,6 +2287,19 @@ function fillAnchor(p) {
   const instead = p.view.editable && anc.items ? h("div", { className: "row" }, h("span", { className: "soft" }, "Oder ohne Suche:"), ...[["en", p.view.ref_name], ["de", p.view.adj_name]].filter(([k]) => k !== anc.nowSrc).map(([k, name]) =>
     h("button", { type: "button", onclick: attempt(() => settle(k, (a, b) => post("edit", { a, b, what: "src", src: k }), { was: anc.nowSrc })) }, `Hier ${name} nehmen`)), h("button", { type: "button", onclick: attempt(async () => { if (await calmReady(p.view, null)) await settle("calm", (a, b) => post("edit", { a, b, what: "src", src: "calm" }), { was: anc.nowSrc }); }) }, `${p.view.ref_name} ohne Stimme`)) : null;
   anc.keys = !cur ? { escape: () => endGaps(p), w: () => nextGap(p, 1, true) } : { v: () => show("old"), n: () => show("new"), b: () => show("both"), enter: take, w: () => nextGap(p, 1, true), z: () => nextGap(p, -1), escape: () => endGaps(p), ...Object.fromEntries(anc.items.slice(0, 9).map((x, i) => [i + 1, () => pickIt(i)])) };
+  const nudges = () => h("div", { className: "row" }, ...[[-1, "1 s"], [-.1, "0,1 s"], [-.04, "1 Bild"]].map(([x, t]) => h("button", { type: "button", onclick: () => nudge(-x) }, `Ton ${t} früher`)),
+    ...[[.04, "1 Bild"], [.1, "0,1 s"], [1, "1 s"]].map(([x, t]) => h("button", { type: "button", onclick: () => nudge(-x) }, `Ton ${t} später`)));
+  if (anc.spot) {
+    const more = h("details", { className: "more", open: anc.more || false }, h("summary", {}, "Genauer einstellen"), h("div", { className: "row" }, edge("a", "Von"), edge("b", "bis")), nudges(), instead || "",
+      h("div", { className: "row" }, anc.far ? null : h("button", { type: "button", className: "quiet", title: "Bis zwei Minuten davor und danach", onclick: attempt(() => findAnchor(p, true)) }, "Weiter weg suchen"), h("button", { type: "button", className: "quiet", title: "Sucht nur diesen einen Satz, auch nach der Bedeutung", onclick: attempt(() => openAnchor(p, anc.t)) }, "Nur diesen Satz suchen")));
+    more.addEventListener("toggle", () => { if (anc) anc.more = more.open; });
+    box.replaceChildren(...!anc.items ? [h("p", { className: "soft", role: "status" }, "Geräusche, Stimmen und Bild werden verglichen …")] : [h("div", { className: "spot-pick" },
+      h("ul", { className: "picks" }, ...anc.items.map((x, i) => h("li", {}, h("label", {}, h("input", { type: "radio", name: "anc", checked: i === anc.sel, onchange: () => pickIt(i) }), h("span", {}, h("strong", {}, i ? moves(x) || WHY.own : anc.nowSrc === "en" ? `${p.view.adj_name} mit dem Versatz daneben` : WHY.now),
+        i ? h("span", { className: "soft" }, `${clock(x.a, true)} bis ${clock(x.b, true)}, ${[x.why].flat().map(k => WHY[k]).join(", ")}`) : anc.fits ? h("span", { className: "soft" }, "Die Messung spricht für diese Lage") : ""))))),
+      h("div", { className: "field" }, big ? "" : video, h("div", { className: "seg", role: "group", "aria-label": "Anhören" }, ...heard), h("button", { type: "button", className: "primary", disabled: !anc.sel, onclick: take }, "Diese Stelle nehmen"), note)),
+      anc.items.length === 1 ? h("p", { className: "soft" }, anc.fits ? "Nichts Besseres gefunden. Klingt es trotzdem falsch, verschiebe den Ton unter „Genauer einstellen“." : "Nichts Passendes gefunden. Vielleicht fehlt die Stelle in dieser Fassung: Suche weiter weg oder nimm den anderen Ton.") : "", more]);
+    if (cur) show(); return;
+  }
   box.replaceChildren(run ? h("div", { className: "row" }, h("strong", {}, `Lücke ${rv.run.at + 1} von ${rv.spots.length}`), h("span", { className: "soft" }, "Tasten: 1 bis 9 wählt einen Vorschlag, Eingabe übernimmt ihn, W geht weiter"), !cur ? h("button", { type: "button", className: "quiet", onclick: () => endGaps(p) }, "Beenden (Esc)") : "") : "",
     h("div", { className: "row" }, edge("a", "Von"), edge("b", "bis")), instead || "",
     !anc.items ? h("p", { className: "soft", role: "status" }, "Passende Stellen werden gesucht …") : h("div", { className: "anchor-grid" },
@@ -2273,8 +2307,7 @@ function fillAnchor(p) {
         h("span", {}, h("strong", {}, i === 0 && anc.nowSrc === "en" ? `${p.view.adj_name} mit dem Versatz daneben` : WHY[x.why]), h("span", { className: "soft" }, " " + far(x.d))))))),
         anc.items.length === 1 ? h("p", { className: "soft" }, "Keine Vorschläge gefunden. Verschiebe den Ton mit den Knöpfen.") : null,
         anc.far ? null : h("button", { type: "button", className: "quiet", title: "Bis zwei Minuten davor und danach", onclick: attempt(() => findAnchor(p, true)) }, "Weiter weg suchen"),
-        h("div", { className: "row" }, ...[[-1, "1 s"], [-.1, "0,1 s"], [-.04, "1 Bild"]].map(([x, t]) => h("button", { type: "button", onclick: () => nudge(-x) }, `Ton ${t} früher`)),
-          ...[[.04, "1 Bild"], [.1, "0,1 s"], [1, "1 s"]].map(([x, t]) => h("button", { type: "button", onclick: () => nudge(-x) }, `Ton ${t} später`)))),
+        nudges()),
       h("div", { className: "field" }, video, h("div", { className: "row" }, h("span", { className: "seg", role: "group", "aria-label": "Anhören" }, ...heard), note), h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: take }, "Diese Stelle nehmen"),
         ...run ? [h("button", { type: "button", onclick: () => nextGap(p, 1, true) }, "Weiter ohne Änderung (W)"), rv.run.at ? h("button", { type: "button", onclick: () => nextGap(p, -1) }, "Zurück (Z)") : null].filter(Boolean) : [takeAlong()],
         h("button", { type: "button", className: "quiet", onclick: () => run ? endGaps(p) : (anc = null, ancNo++, fillAnchor(p)) }, run ? "Beenden (Esc)" : "Schließen")))));
@@ -2492,7 +2525,7 @@ function drawReview(p, kept) {
   const tools = [["spots", rv.found ? "Zu korrigieren" : "Lücken", "flag", rv.spots.length > 0, () => [spotList(p)], rv.spots.filter(x => !closed(v, x)).length],
     ["open", "Stellen", "tasks", all.length > 0, () => [openList(p, all, marks)], left],
     ["lines", "Sätze", "words", v.can_anchor || v.anchors.length > 0, () => { if (sl) sl.open = true; else sl = { open: true, at: 0, odd: true, text: false, data: null }; return [v.can_anchor || v.anchors.length ? anchorBox(p) : null, v.can_anchor ? sentences(p, true) : null].sort((a, b) => (b?.classList.contains("sent-room") || 0) - (a?.classList.contains("sent-room") || 0)); }],
-    ["cuts", "Übergänge", "cut", v.cuts.length > 0, () => [cutTable(p)]]].filter(t => t[3]);
+    ["cuts", "Übergänge", "cut", v.cuts.length > 0, () => [cutTable(p)]], ["here", "Gewählte Stelle", "flag", !!anc?.spot, () => [h("div", { id: "anchor", className: "anchor" })]]].filter(t => t[3]);
   const accept = h("button", { type: "button", className: "primary", onclick: attempt(() => send("accept", { said: answered(), notes: rv.notes, ...rv.chapters !== undefined && rv.chapters !== chapterText(v) ? { chapters: rv.chapters } : {} })()) }, "Film erstellen"); accept.title = "Übernimmt alles, was du hier siehst, und schreibt den Film";
   const name = h("p", { className: "soft", title: p.name }, p.name), head = h("h2", {}, !all.length ? "Alles eindeutig, bereit zum Erstellen" : left ? `Noch ${left === 1 ? "eine Stelle" : left + " Stellen"} zum Anhören` : "Alles angehört, bereit zum Erstellen");
   const hints = [noteList(p), v.resumed ? h("p", { className: "light gelb", role: "status" }, `Deine Arbeit vom letzten Mal ist wieder da: ${v.resumed === 1 ? "eine Änderung" : `${v.resumed} Änderungen`}. Mit „Letzte Änderung zurücknehmen“ beginnst du von vorn.`) : null,
@@ -2508,14 +2541,14 @@ function drawReview(p, kept) {
     const wide = d => { if (d) d.open = true; return d; }, mine = (v.mine || []).length + rv.marks.length + rv.notes.length;
     const all = [...tools, ["subs", "Untertitel", "subs", true, () => [subsPanel(p)], v.subs?.rows.length], ["mine", "Änderungen", "undo", mine > 0, () => [wide(changesOf(p))], mine], ["chapters", "Kapitel", "clock", true, () => [wide(chaptersOf(p))]], ["hints", "Hinweise", "help", hints.length > 0, () => hints], ["order", "Auftrag", "folder", true, () => [finish]]].filter(t => t[3]);
     const area = h("div", { className: "tool" }), box = h("section", { className: "drawer", hidden: true, "aria-label": "Tafel" }, h("header", {}, h("button", { type: "button", onclick: () => close() }, "Schließen")), area);
-    const about = { spots: `Wo ${v.ref_name} läuft, weil in ${v.adj_name} nichts passt`, open: "Was auffiel und was du dazu gesagt hast", lines: "Jeden Satz einzeln prüfen und zuordnen", cuts: "Alle Schnitte, zum Anhören", subs: "Untertitel schreiben und ändern", mine: "Was du geändert hast, einzeln zurücknehmen", chapters: "Kapitelmarken des fertigen Films", hints: "Was dem Programm am ganzen Film auffiel", order: "Später weitermachen oder abbrechen" };
+    const about = { spots: `Wo ${v.ref_name} läuft, weil in ${v.adj_name} nichts passt`, open: "Was auffiel und was du dazu gesagt hast", lines: "Jeden Satz einzeln prüfen und zuordnen", cuts: "Alle Schnitte, zum Anhören", here: "Was an dieser Stelle besser passen könnte", subs: "Untertitel schreiben und ändern", mine: "Was du geändert hast, einzeln zurücknehmen", chapters: "Kapitelmarken des fertigen Films", hints: "Was dem Programm am ganzen Film auffiel", order: "Später weitermachen oder abbrechen" };
     const tabs = all.map(([k, name, sign, , , n]) => h("button", { type: "button", "aria-expanded": "false", title: about[k], onclick: () => box.hidden || rv.tool !== k ? open(k) : close() }, ico(sign), h("span", {}, name), n ? h("span", { className: `count${k === "open" || k === "spots" && rv.found ? " todo" : ""}` }, String(n)) : null));
     const group = h("div", { className: "drawtabs", role: "group", "aria-label": "Listen und weitere Werkzeuge" }, ...tabs);      // liegt bei „Ganzer Film“, bei offener Tafel in deren Kopf
     const mark = () => tabs.forEach((b, i) => b.setAttribute("aria-expanded", String(!box.hidden && all[i][0] === rv.tool)));
     const open = rv.show = k => { const t = all.find(t => t[0] === k) || all[0]; rv.tool = t[0]; rv.extra = true; box.hidden = false; box.firstElementChild.prepend(group); area.replaceChildren(...t[4]().filter(Boolean)); mark(); if (anc) fillAnchor(p); };
-    const close = () => { rv.extra = false; box.hidden = true; if (anc || rv.run) { rv.run = anc = null; ancNo++; if (player) player.pause(); } area.replaceChildren(); document.querySelector("#attention .listseat")?.replaceChildren(group); mark(); };
+    const close = () => { rv.extra = false; box.hidden = true; if (anc || rv.run) { spotOff(); rv.run = anc = null; ancNo++; if (player) player.pause(); } area.replaceChildren(); document.querySelector("#attention .listseat")?.replaceChildren(group); mark(); };
     box.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
-    if (rv.extra || anc || rv.run || rv.found && rv.extra === undefined) open(anc && !rv.run ? "lines" : rv.tool || (left ? "open" : all[0][0]));
+    if (rv.extra || anc || rv.run || rv.found && rv.extra === undefined) open(anc && !rv.run ? anc.spot ? "here" : "lines" : rv.tool || (left ? "open" : all[0][0]));
     return box.hidden ? [group, box] : [box];
   };
   // Ohne Ton im Speicher gibt es keine Zeitleiste. Dann bleibt, was auffiel, als Liste, und der Knopf zum Erstellen
@@ -4717,6 +4750,7 @@ const HELP = [
     ["Bleiben meine Originaldateien unverändert?", "Ja. DubSplice liest sie nur und schreibt immer eine neue Datei. Das Bild der Referenz wird kopiert, nicht neu kodiert.", "adapt", "lane-en", "original überschreiben sicher verändert qualität verlust"]]],
   ["Im Editor", [
     ["Muss ich den ganzen Film anhören?", ["Nein. Die gelben Fähnchen zeigen, wo etwas auffällt. „Nächste Stelle“ oder die Taste N führt von einer zur nächsten.", "Unter „Stellen“ setzt „Wichtiges zuerst“ die deutlichsten nach oben. „Alle … so lassen“ erledigt gleiche Befunde auf einmal.", "Wer es genauer will: In der Ansicht „Profi“ zeigen unter „Mehr“ die „Belege“ grün, wo Geräusche oder Bild den Ton bestätigen."], "jobs", "attention", "anhören prüfen sicher belege fähnchen stellen gelb wichtig"],
+    ["Wie berichtige ich eine Stelle, die asynchron klingt?", "Dort anhalten und „Hier stimmt’s nicht“ oder H drücken. DubSplice misst neu und spielt den besten Vorschlag. Mit „Vorher“ und „Nachher“ vergleichen, dann „Diese Stelle nehmen“. Rückgängig geht jederzeit.", "jobs", "attention", "asynchron versetzt falsch daneben lippen zu früh zu spät neu messen vorschlag stelle"],
     ["Ein Satz liegt daneben. Wie rücke ich ihn zurecht?", "Das Stück anklicken und bei „Versatz“ auf „+0,1 s“ oder „−0,1 s“ drücken. Nur einen Satz verschiebst du mit gedrückter Umschalttaste direkt in der Wellenform. Die Schnitte bleiben, wo sie sind.", "jobs", "attention", "satz verschieben versatz asynchron lippen früher später zurechtrücken"],
     ["DubSplice findet für einen Satz keine passende Stelle. Was nun?", "Rechtsklick auf das Stück, „Andere Stelle … suchen“, dann „Weiter weg suchen“. Die Suche reicht zwei Minuten in beide Richtungen. Findet sie nichts, hilft Verschieben von Hand.", "jobs", "attention", "andere stelle suchen zuordnen satz falsch weiter weg"],
     ["Wie nehme ich für ein Stück Deutsch statt Englisch?", "Das Stück anklicken und bei „Verwenden“ wählen, was dort laufen soll: Synchronfassung, Original, Stille oder das Original ohne Stimme. Mit der rechten Maustaste geht es auch.", "jobs", "attention", "deutsch englisch original stille verwenden rechtsklick maustaste synchronton quelle ohne stimme"],

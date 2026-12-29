@@ -31,7 +31,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutout as CO, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, twin as TW, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutout as CO, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, spot as SPOT, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, twin as TW, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -2880,7 +2880,7 @@ class Queue:
         return "clip", c[0]
 
     # ---- Ankerpunkte
-    def _anchor_data(self, q=None):
+    def _anchor_data(self, q=None, most=AN.LONGEST):
         d = self._cur_review()
         hold, fi = d.get("control"), d["frames"]
         if not getattr(hold, "sound", None) or not fi.get("en_video"):
@@ -2891,8 +2891,8 @@ class Queue:
         if q is None:
             return d, hold
         a, b = self._time(d, q.get("a")), self._time(d, q.get("b"))
-        if not 0.3 <= b - a <= AN.LONGEST:
-            raise Problem(f"Die Stelle muss zwischen 0,3 und {AN.LONGEST:.0f} Sekunden lang sein.")
+        if not 0.3 <= b - a <= most:
+            raise Problem(f"Die Stelle muss zwischen 0,3 und {most:.0f} Sekunden lang sein.")
         return d, hold, round(a, 3), round(b, 3)
 
     @staticmethod
@@ -2974,6 +2974,20 @@ class Queue:
             src = next((s["src"] for s in d["segs"] if s["a"] <= (a + b) / 2 < s["b"]), "de")
             return dict(items=r, now_src=src)
 
+    def spot_find(self, q):
+        """Hier stimmt's nicht: Was passt an der Stelle t besser? Mit a und b gilt genau dieser Bereich"""
+        with self.review_lock:
+            d, hold = self._anchor_data()
+            t, res = self._time(d, q.get("t")), d["res"]
+            span = None
+            if q.get("a") is not None:
+                *_, a, b = self._anchor_data(q, SPOT.WIDE)
+                span, t = (a, b), min(max(t, a), b)
+            segs, voices, src = [dict(s) for s in d["segs"]], hold.voices, d["_src"]
+        r = SPOT.look(segs, t, hold.sound, voices, res["E_dur"], res["G_dur"], *src, span=span, far=bool(q.get("far")))
+        here = next((s for s in segs if s["a"] <= t < s["b"]), segs[-1])
+        return dict(t=round(t, 3), d=r["d"], fits=r["fits"], items=r["rows"], now_src=here["src"], piece=[here["a"], here["b"]])
+
     def _anchor_offset(self, d, a, b, x):
         try:
             x = float(x)
@@ -2985,15 +2999,18 @@ class Queue:
 
     def anchor_clip(self, q):
         with self.review_lock:
-            d, hold, a, b = self._anchor_data(q)
+            d, hold, a, b = self._anchor_data(q, SPOT.WIDE if q.get("at") is not None else AN.LONGEST)
             x = None if q.get("d") is None else self._anchor_offset(d, a, b, q["d"])            # ohne Versatz: wie es jetzt ist
             en, segs = d["_src"][0], [dict(s) for s in d["segs"]]
+            if q.get("at") is not None:                 # langer Bereich: nur um die Stelle herum, die Schnittliste enthält den Vorschlag schon
+                t = self._time(d, q["at"])
+                segs, a, b, x = AN.apply(segs, a, b, x) if x is not None else segs, max(0.0, t - 4), min(d["res"]["E_dur"], t + 7), None
             fine = lambda s, u, v, p: self._heard(d, s, u, v, p)
             return AN.clip(en, hold.sound, segs, a, b, x, fine=fine)
 
     def anchor_set(self, q):
         with self.review_lock:
-            d, hold, a, b = self._anchor_data(q)
+            d, hold, a, b = self._anchor_data(q, SPOT.WIDE)
             x = self._anchor_offset(d, a, b, q.get("d"))
             more = []
             if q.get("around"):
@@ -4819,6 +4836,7 @@ ROUTES = {
     ("GET", "sentences"): lambda s, q: s.queue.sentences(q),
     ("GET", "anchor_at"): lambda s, q: s.queue.anchor_at(q.get("t")),
     ("GET", "anchor_find"): lambda s, q: s.queue.anchor_find(q),
+    ("GET", "spot_find"): lambda s, q: s.queue.spot_find(q),
     ("GET", "anchor_clip"): lambda s, q: (s.queue.anchor_clip(q), "video/mp4"),
     ("POST", "anchor_set"): lambda s, q: s.queue.anchor_set(q),
     ("POST", "edit"): lambda s, q: s.queue.edit(q),

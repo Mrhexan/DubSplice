@@ -91,7 +91,7 @@ def main(argv=None):
         return other_cut(argv[0], argv[1:])
     if argv and argv[0] in ("--share-times", "--share-project", "--tester-report", "--use-times", "--take-over", "--report-spot"):
         return times(argv[0], argv[1:])
-    if argv and argv[0] in ("--missing", "--compare-results", "--evidence"):
+    if argv and argv[0] in ("--missing", "--compare-results", "--evidence", "--spot"):
         return result_list(argv[0], argv[1:])
     if argv and argv[0] == "--recut":
         return recut(argv[1:])
@@ -1520,12 +1520,26 @@ def proof_set(argv):
     return 1 if any(PS.bad(x) for x in got) else 0
 
 
+def _clock(x):
+    """„1:02:33“ oder „0:40,5“ in Sekunden"""
+    try:
+        return sum(float(v.replace(",", ".")) * 60 ** k for k, v in enumerate(reversed(x.strip().split(":"))))
+    except ValueError:
+        raise ValueError("Zeit bitte wie 0:19:33 angeben.") from None
+
+
 def result_list(what, argv):
     """dubsplice --missing FILM_ODER_PROJEKT (wo die Synchronfassung fehlt, mit Zeit, Länge und Dialog) |
     --compare-results ALT NEU (zwei Ergebnisse desselben Films: nur die Unterschiede) |
-    --evidence FILM_ODER_PROJEKT (wo Geräusche oder Bild die Lage der Synchronfassung bestätigen, und welche Stellen zum Anhören bleiben)"""
+    --evidence FILM_ODER_PROJEKT (wo Geräusche oder Bild die Lage der Synchronfassung bestätigen, und welche Stellen zum Anhören bleiben) |
+    --spot FILM_ODER_PROJEKT ZEIT [--far] (Stelle klingt falsch: rund um diese Zeit neu messen und zeigen, wo der Ton hingehört)"""
     from . import resultlist as RL
     try:
+        if what == "--spot" and len(argv) in (2, 3) and argv[2:] in ([], ["--far"]):
+            from . import spot as SPOT
+            t = _clock(argv[1])
+            print(SPOT.told(SPOT.of_project(RL.project_of(argv[0]), t, far=len(argv) == 3), t))
+            return 0
         if what == "--evidence" and len(argv) == 1:
             from . import evidence as EV, ff
             r = EV.of_project(RL.project_of(argv[0]))
@@ -1537,7 +1551,7 @@ def result_list(what, argv):
         if what == "--compare-results" and len(argv) == 2:
             print(RL.compare_text(RL.compare(*map(RL.project_of, argv))), end="")
             return 0
-    except RL.ResultError as e:
+    except (RL.ResultError, FileNotFoundError, ValueError) as e:
         print(str(e))
         return 1
     print(result_list.__doc__)

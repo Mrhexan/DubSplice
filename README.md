@@ -99,7 +99,7 @@ Beim ersten Start führt DubSplice in fünf kurzen Schritten durch die Einrichtu
 3. **Wie fertigstellen?** „Fertiger Film“ schreibt eine MKV. „Für mein Schnittprogramm“ legt stattdessen ein Projekt an.
 4. **Erst testen**, wenn du magst: eine Stelle wie `12:30` angeben. Nach etwa einer halben Minute siehst und hörst du 30 Sekunden mit dem neuen Ton.
 5. **Film erstellen:** Ein ganzer Film dauert meist 5 bis 10 Minuten (gemessen auf einem Apple M4 Pro).
-6. **Offene Stellen durchgehen:** Der Editor zeigt, was unsicher ist. `N` springt zur nächsten Stelle, dann anhören, eine Lösung wählen oder „Passt so“. Oben rechts schreibt „Film erstellen“ den Film.
+6. **Offene Stellen durchgehen:** Der Editor zeigt, was unsicher ist. `N` springt zur nächsten Stelle, dann anhören, eine Lösung wählen oder „Passt so“. Klingt etwas versetzt, dort `H` drücken: DubSplice misst neu und macht Vorschläge. Oben rechts schreibt „Film erstellen“ den Film.
 7. **Ergebnis ansehen:** Eine Note sagt, wie gut alles liegt, und nennt die Stellen zum Nachhören.
 
 Du kommst nicht weiter? Die **Hilfe** oben rechts (Taste `?`) beantwortet „Wie mache ich …?“ und führt an die richtige Stelle. Ausführlich steht alles in der [LIESMICH.txt](LIESMICH.txt).

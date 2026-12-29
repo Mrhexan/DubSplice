@@ -90,6 +90,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Ab hier abspielen:** läuft im Editor ab jeder Stelle ohne Pausen durch, die Zeitleiste läuft mit. Die Leertaste startet und hält an
 - **Problem melden:** packt Stelle, Beschreibung, Projekt und Protokoll in eine ZIP, ohne Ordner und Benutzernamen, auf Wunsch auch ohne Filmnamen. Verschickt wird nichts
 - **Untertitel schreiben und ändern:** beginnt mit den Stellen im Originalton, den Untertiteln des Films, einer SRT-Datei oder leer. Text in der Liste, Zeiten mit der Maus auf der Zeitleiste, mit Lesetempo. Kommt als eigene Spur in den Film, auf Wunsch auch als SRT
+- **Hier stimmt’s nicht:** Klingt eine Stelle versetzt, genügt ein Knopf oder die Taste H. DubSplice misst dort Geräusche, Sprechrhythmus und Bild neu und schlägt bis zu drei Lagen vor, jede mit Anfang und Ende. Vorher und nachher lassen sich gleich vergleichen (`--spot`)
 - **Satzliste:** jeder Satz mit Zustand und Text, verschieben per Knopf. Sätze lassen sich auch von Hand zuordnen
 - Alle Übergänge nacheinander anhören, gleichartige Stellen auf einmal entscheiden, Lesezeichen setzen
 - Jede Änderung einzeln zurücknehmen. Antworten bleiben im Projekt, Gewohnheiten gelten für die nächsten Folgen
