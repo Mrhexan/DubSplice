@@ -1,6 +1,6 @@
 [
  {
-  "time": 1798573273,
+  "time": 1798581317,
   "de": [
    "Neu: „Hier stimmt’s nicht“ im Editor (Taste H). DubSplice misst rund um die Abspielstelle neu und schlägt bis zu drei passendere Lagen vor. Vorher und nachher hörst du direkt im Vergleich.",
    "Editor: Strg und Mausrad zoomt überall nur noch die Zeitleiste, die Seite ändert ihre Größe nicht mehr.",
@@ -11,7 +11,8 @@
    "Neu: „Problem melden“ im Editor packt Stelle, Beschreibung, Projekt und Protokoll in eine Datei, ohne Ordner und Benutzernamen.",
    "Hat die Tonquelle kein Bild, sucht DubSplice daneben dieselbe Aufnahme mit Bild und bietet sie an.",
    "Behoben: Änderungen an einem geöffneten Projekt standen nach dem Schreiben im Film, aber nicht im Projekt.",
-   "Der Fortschrittsbalken zeigt jetzt auch die letzten Prüfungen der Analyse und springt nicht mehr zurück."
+   "Der Fortschrittsbalken zeigt jetzt auch die letzten Prüfungen der Analyse und springt nicht mehr zurück.",
+   "Behoben: Beim Nacharbeiten eines fertigen Films übersetzte nicht der eingetragene Dienst. Im Protokoll stand dann „DeepL nicht möglich (HTTP Error 403)“, auch wenn DeepSeek gewählt war."
   ],
   "en": [
    "New: “This is off” in the editor (key H). DubSplice measures again around the playhead and suggests up to three better positions. You hear before and after right away.",
@@ -23,7 +24,8 @@
    "New: “Report a problem” in the editor packs place, description, project and log into one file, without folders and user name.",
    "If the audio source has no picture, DubSplice looks for the same recording with picture next to it and offers it.",
    "Fixed: changes to an opened project ended up in the film but not in the project after writing.",
-   "The progress bar now also shows the last checks of the analysis and no longer jumps back."
+   "The progress bar now also shows the last checks of the analysis and no longer jumps back.",
+   "Fixed: When reworking a finished film the chosen service did not translate. The log then said “DeepL nicht möglich (HTTP Error 403)”, even with DeepSeek selected."
   ],
   "in": [
    "cut",
@@ -35,6 +37,7 @@
    "program",
    "cut",
    "cut",
+   "program",
    "program"
   ]
  },

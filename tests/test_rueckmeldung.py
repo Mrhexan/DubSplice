@@ -1,10 +1,11 @@
 """Aus Rückmeldungen: sehr kurze Stücke löschen, Sprache der Referenz erkennen."""
+import time
 import types
 import unittest
 import unittest.mock
 
 import hilfe
-from dubsplice import edits as ED, quality as QL, refine as RF, webapp as WA
+from dubsplice import edits as ED, quality as QL, refine as RF, store as ST, webapp as WA
 from hilfe import Fall
 
 
@@ -54,6 +55,34 @@ class Sprache(Fall):
     def test_klingt_wie_die_andere(self):
         """Klingt sie wie die Synchronfassung, ist eher die falsche Spur gewählt: nichts umstellen"""
         self.assertEqual(self.run_it(("de", 0.99)), ("en", 0))
+
+
+class Schluessel(Fall):
+    def test_platzhalter_ist_kein_schluessel(self):
+        """Ältere Projekte nennen statt des Schlüssels drei Sterne. Damit fragte DubSplice bei DeepL an und bekam 403"""
+        d = dict(en_path="a", de_path="b", en_track=0, de_track=0, out_dir="c", deepl_key="***")
+        self.assertEqual(ST.job_from(d).deepl_key, "")
+        self.assertEqual(ST.job_from(d, deepl_key="deepseek:x").deepl_key, "deepseek:x")
+
+    def test_nacharbeit_nimmt_den_gewaehlten_dienst(self):
+        """Auch ein nachbearbeiteter Film übersetzt mit dem eingetragenen Dienst"""
+        q, seen = WA.Queue(), []
+        job = ST.job_from(dict(en_path="a", de_path="b", en_track=0, de_track=0, out_dir=self.dir, deepl_key="***", out_name="x"))
+
+        def run(j, *a, **k):
+            seen.append(j.deepl_key)
+            raise RuntimeError("genug")
+        with unittest.mock.patch.object(WA, "_translator", return_value="deepseek:abc"), unittest.mock.patch.object(WA, "run_job", run):
+            q.add({}, job)
+            for _ in range(100):
+                if seen:
+                    break
+                time.sleep(0.05)
+            for _ in range(100):
+                if not q.busy():
+                    break
+                time.sleep(0.05)
+        self.assertEqual(seen, ["deepseek:abc"])
 
 
 if __name__ == "__main__":

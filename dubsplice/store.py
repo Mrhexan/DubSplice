@@ -49,6 +49,8 @@ def job_from(d, **more):
         if f.name in d:
             v = d[f.name]
             kw[f.name] = tuple(tuple(x) if isinstance(x, list) else x for x in v) if isinstance(f.default, tuple) and isinstance(v, list) else v
+    if kw.get("deepl_key") == "***":            # so stand der Schlüssel bis 3.8.3 in Projekten: ein Platzhalter, der sonst als Schlüssel zu DeepL ginge
+        kw["deepl_key"] = ""
     from . import tidyname as TN
     for k in ("en_path", "de_path", "video_path"):          # inzwischen umbenannt?
         if isinstance(kw.get(k), str):

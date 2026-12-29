@@ -1243,7 +1243,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     rep = os.path.join(job.out_dir, f"{stem}_Bericht.html")
     res["tech"] = tech
     jd = asdict(job)
-    jd["deepl_key"] = "***" if job.deepl_key else ""
+    jd["deepl_key"] = ""
     if not kept:
         report.write(rep, dict(before=None if job.clip else SH.last_time(job.en_path, job.de_path), job=jd, rn=RN(job), an=AN(job), ea=ff.describe_audio(ea), da=ff.describe_audio(da),
                                fmt=fmt, layout=layout, sr=SR, bitrate=bitrate, res=res, segs=segs, warns=warns,

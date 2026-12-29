@@ -2126,6 +2126,7 @@ class Queue:
         upd, stop = {}, threading.Event()
         threading.Thread(target=self._guard, args=(j, stop), daemon=True).start()
         try:
+            j["_job"].deepl_key = _translator()             # der jetzt gewählte Dienst, auch für nachbearbeitete Filme: Im Projekt steht kein Schlüssel
             self._opened(j)
             j["_job"]._season = ST.season_ratio(j["_job"])
             r = run_job(j["_job"], self.say, progress, ask=lambda q: self._wait(kind="ask", job=j["id"], text=q),
