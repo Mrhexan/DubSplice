@@ -168,6 +168,19 @@ class Englisch(Fall):
         have = texte.known()
         self.assertEqual([t for t in texte.collect() if t not in have and t not in same], [])
 
+    def test_hilfe_nennt_nur_was_es_gibt(self):
+        """Umbenannte Knöpfe fallen in der Hilfe sonst niemandem auf"""
+        import glob
+        import re
+        root = os.path.dirname(WA.__file__)
+        read = lambda f: open(f, encoding="utf-8").read()
+        js = read(os.path.join(root, "web", "app.js"))
+        i, j = js.index("const HELP = ["), js.index("let helpAt")
+        rest = js[:i] + js[j:] + read(os.path.join(root, "web", "index.html")) + "".join(map(read, glob.glob(os.path.join(root, "*.py"))))
+        names = {x for x in re.findall("„([^“]+)“", js[i:j]) if "…" not in x}
+        self.assertGreater(len(names), 60)
+        self.assertEqual(sorted(x for x in names if x not in rest), [])
+
     def test_meldungen_aus_dem_programm(self):
         """Auch Fehler, Ursachen, Empfehlungen und Schritte brauchen ihre Zeile in en.json."""
         import shutil
