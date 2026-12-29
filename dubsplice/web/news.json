@@ -6,6 +6,7 @@
    "„Ausgewähltes Stück“ zeigt den Block wie in der Zeitleiste, mit Wellenform, Nachbarn und Anzeigen für Sicherheit, Lautstärke und Versatz. Ein Klick darin springt an die Stelle.",
    "Nummerierte Fähnchen auf der Bilderzeile zeigen, wo etwas offen ist: gelb offen, dunkel die aktuelle Stelle, grau erledigt. Ein Klick springt hin.",
    "Der Kopf des Editors zeigt Filmname, Fortschritt und „Film erstellen“ in einer Zeile. Die Zusammenfassung steht unter „Hinweise“.",
+   "Rechte Seite im Editor geordnet: oben die Listen, darunter Aktionen, alle Leisten gleich breit. „Ganz ohne Schnitte“ steht jetzt unter „Mehr“.",
    "„Stellen“ zeigt auf Wunsch das Wichtige zuerst, erledigt gleiche Befunde auf einmal und merkt sich deine Antworten.",
    "Kapitel bleiben, wie sie im Film sind. Marken wie „Englisch eingefügt“ stehen nur noch im Schnittbericht.",
    "Behoben: Zwei Befunde am selben Zeitpunkt sind jetzt eine Frage. Bisher erledigte eine Antwort den zweiten ungesehen mit."
@@ -15,6 +16,7 @@
    "“Selected piece” shows the block as in the timeline, with waveform, neighbours and gauges for certainty, loudness and offset. A click in it jumps to that spot.",
    "Numbered flags on the picture row show where something is open: yellow open, dark the current passage, grey done. A click jumps there.",
    "The editor's head shows film name, progress and “Create film” in one row. The summary is under “Notes”.",
+   "Right side of the editor sorted: lists on top, actions below, all bars equally wide. “No cuts at all” is now under “More”.",
    "“Passages” can show important ones first, settles similar findings at once and remembers your answers.",
    "Chapters stay as they are in the film. Marks such as “English inserted” are now only in the cut report.",
    "Fixed: two findings at the same moment are now one question. Until now an answer settled the second one unseen."
@@ -23,6 +25,7 @@
    "cut",
    "look",
    "cut",
+   "look",
    "look",
    "cut",
    "program",
