@@ -167,10 +167,13 @@ def _ts(t):
     return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
 
 
+def srt_text(cues):
+    return "".join(f"{i}\n{_ts(a)} --> {_ts(b)}\n{t}\n\n" for i, (a, b, t) in enumerate(cues, 1))
+
+
 def write_srt(cues, path):
     with open(path, "w", encoding="utf-8") as f:
-        for i, (a, b, t) in enumerate(cues, 1):
-            f.write(f"{i}\n{_ts(a)} --> {_ts(b)}\n{t}\n\n")
+        f.write(srt_text(cues))
 
 
 def write_said(cues, film, lang):

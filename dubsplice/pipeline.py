@@ -11,7 +11,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import adjsubs as AS, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, cutout as CO, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, ownclips as OWN, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, steady as SY, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from . import adjsubs as AS, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, cutout as CO, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, steady as SY, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, _hidden_tempo, check_pair, ENV_HZ
 from .assemble import _air, _assemble, _level_plan, _own, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -854,6 +854,13 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             raise
         except Exception as e:
             warns.append(f"Untertitel konnten nicht erstellt werden: {e}")
+    own_ = OSU.clean(res.get("own_subs"), res["E_dur"])
+    if own_ and OSU.cues(own_):                     # im Editor bearbeitet: Sie treten an die Stelle der automatischen in dieser Sprache
+        lang_ = own_["lang"] or job.adj_lang
+        l3_ = TR.iso3(lang_)
+        if own_["only"]:
+            sub_sets = [x for x in sub_sets if not (x[3] is True and x[1] == l3_)]
+        sub_sets.append((OSU.cues(own_), l3_, f"{'Forced – ' if own_['only'] else ''}{TR.lang_name(lang_)} (bearbeitet)", own_["only"]))
     def read_images(path, rel, lang):
         T.update(0.0, "Bild-Untertitel werden in Text umgewandelt")
         got = OC.cues(path, rel, lang, lambda f, t="": T.update(f, t or None))

@@ -87,6 +87,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Mehrere Blöcke wählen und herausschneiden:** Cmd oder Strg und Klick nimmt Blöcke dazu. „Herausschneiden“ oder Umschalt und Entf nimmt Bild und Ton ganz aus dem Film, etwa Intro oder Werbung. Ohne Neukodieren, erst beim Schreiben, bis dahin jederzeit rückgängig (`--cut-out 0:00-0:45`)
 - **Pegelanzeige** neben dem Bild: links und rechts, mit Spitzenwert, für Ergebnis, Original oder Synchronfassung
 - **Ab hier abspielen:** läuft im Editor ab jeder Stelle ohne Pausen durch, die Zeitleiste läuft mit. Die Leertaste startet und hält an
+- **Untertitel schreiben und ändern:** beginnt mit den Stellen im Originalton, den Untertiteln des Films, einer SRT-Datei oder leer. Text in der Liste, Zeiten mit der Maus auf der Zeitleiste, mit Lesetempo. Kommt als eigene Spur in den Film, auf Wunsch auch als SRT
 - **Satzliste:** jeder Satz mit Zustand und Text, verschieben per Knopf. Sätze lassen sich auch von Hand zuordnen
 - Alle Übergänge nacheinander anhören, gleichartige Stellen auf einmal entscheiden, Lesezeichen setzen
 - Jede Änderung einzeln zurücknehmen. Antworten bleiben im Projekt, Gewohnheiten gelten für die nächsten Folgen

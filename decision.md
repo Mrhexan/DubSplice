@@ -812,6 +812,11 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Liegt der Ton davor und danach auf 0,35 s gleich, fehlt dort nichts, und die Fassung läuft in Stufen von höchstens 40 ms durch. Heben sich zwei Schnitte auf, wäre das falsch: Passt der Sprechrhythmus woanders deutlich besser, bleibt das Original. Gibt es ein Bild, entscheidet weiter das Bild.
 - **Gemessen:** 12 Filme ohne Bild zugeordnet und mit dem Ergebnis samt Bild verglichen. 1336 s Original wurden ersetzt, 1300 s davon richtig, 9 s mit falschem Versatz, bei 27 s wäre das Original richtig gewesen. Mit Bild ändert sich nichts.
 
+### 132. Untertitel bearbeiten, aber nur auf Wunsch
+29.12.2026
+- **Lage:** Nutzer wollten Untertitel im Editor ändern, vor allem an Stellen, die im Original laufen. Der Editor soll dabei nicht voller werden.
+- **Entscheidung:** Eine Liste „Untertitel“ neben den anderen. Erst wer sie öffnet und einen Anfang wählt, bekommt die Zeile zum Ziehen. Die Änderungen laufen über dasselbe Rückgängig wie alles andere, stehen aber nicht einzeln unter „Änderungen“. Decken sie nur die Stellen im Original ab, wird die Spur „Forced“ und ersetzt die automatische.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

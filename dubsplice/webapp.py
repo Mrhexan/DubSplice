@@ -31,7 +31,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutout as CO, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, ownclips as OWN, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutout as CO, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -383,6 +383,9 @@ def open_path(path, reveal=False):
 # ---------------------------------------------------------------------------- Aufträge
 def _took(s):
     return f"{s:.0f} s" if s < 90 else f"{s / 60:.0f} min"
+
+
+CUES = ("cues", "cue", "uncue")         # Änderungen an den eigenen Untertiteln, siehe ownsubs
 
 
 class Queue:
@@ -2285,7 +2288,7 @@ class Queue:
         return dict(fps=Queue._fps(d), no=d["_no"], due=bool(d.get("_due")), resumed=d.get("resumed", 0), stand=d.get("_stand"), mine=Queue._mine(d), chapters=d.get("chapters") or [], songs=[[round(a, 1), round(b, 1)] for a, b in d["res"].get("songs") or []], said=d["res"].get("answers") or [], notes=d["res"].get("notes") or [], curve=d["res"].get("own_curve") or [], picture=[f"{x['title']}. {x['cause']}" for x in d["res"].get("picture") or [] if x["level"]], can_lane=bool(getattr(hold, "sound", None)),
                     anchors=[dict(a=a, b=b, d=x) for a, b, x in d.get("_anchors") or []],
                     can_anchor=bool(getattr(hold, "sound", None) and d["frames"].get("en_video")),
-                    splits=Queue._loose_ends(segs, d.get("_splits") or []), fades=d["res"].get("own_fades") or [], clips=d["res"].get("own_clips") or [], gone=d["res"].get("own_gone") or [],
+                    splits=Queue._loose_ends(segs, d.get("_splits") or []), fades=d["res"].get("own_fades") or [], clips=d["res"].get("own_clips") or [], gone=d["res"].get("own_gone") or [], subs=d["res"].get("own_subs"),
                     pieces=[dict(trust=_trust(d["res"].get("plan") or [], s), src="alt" if s.get("alt") else s["src"], a=round(s["a"], 2), b=round(s["b"], 2), d=round(s["d"], 3) if s["src"] == "de" else None, gain=round(s.get("gain", 0.0), 1), own=bool(s.get("manual")), calm=bool(s.get("calm")))
                             for s in ED.with_splits(segs, d.get("_splits") or [])], undo=len(d.get("_undo") or []), again=len(d.get("_again") or []), small=[round(s["b"] - s["a"], 2) for i, s in enumerate(segs) if ED.is_small(segs, i, 30.0, d["res"].get("G_dur"))],
                     dur=d["res"]["E_dur"], segs=_seg_view(segs), spots=sorted((x for x in spots if not CO.inside(d["res"].get("own_gone"), x["t"])), key=lambda s: s["t"]), light=col, why=why, cuts=cuts,
@@ -2497,6 +2500,8 @@ class Queue:
                 clips.pop(x[0], None)
             elif kind == "gone":
                 gone = CO.clean([*gone, x], E)
+            elif kind in CUES:
+                continue                            # siehe _cues_again
             elif kind == "back":
                 gone = CO.without(gone, *x, E)
             elif kind == "src":
@@ -2531,12 +2536,75 @@ class Queue:
                     s["_even"] = True
         matched()
         res["own_gone"] = gone
+        Queue._cues_again(d)
         res["own_clips"] = OWN.clean(list(clips.values()), res["E_dur"])
         segs, d["_splits"], res["own_fades"] = ED.tidy(segs), sorted(splits), sorted([t, side, n] for (side, t), n in fades.items())
         for s in segs:
             if any(near(t, s["a"]) for t, _, _ in res["own_fades"]):
                 s["xf"] = 0.004                     # hier blendet jemand selbst, eine zweite Überblendung wäre als Tick zu hören
         d["segs"] = segs
+
+    @staticmethod
+    def _cues_again(d):
+        """Untertitel aus ihrem ersten Stand und den eigenen Änderungen"""
+        d["res"]["own_subs"] = OSU.again(d.setdefault("_subs0", d["res"].get("own_subs")), [e for e in d.get("_edits") or [] if e[0] in CUES], d["res"]["E_dur"])
+
+    def _own_subs(self, d, what, q):
+        """Untertitel ändern. cues: neu beginnen (start: said, film, file, empty oder off), cue: Zeile ändern oder anlegen, uncue: Zeile entfernen, uncut: Zeile bei t teilen"""
+        res, dur, job = d["res"], d["res"]["E_dur"], d.get("job")
+        have = res.get("own_subs")
+        if what == "cues":
+            start = q.get("start")
+            if start == "off":
+                return [("cues", None)]
+            off = d["frames"].get("en_off", 0.0)
+            if start == "said":
+                memo, all_ = d.get("_captions") or {}, CAP.parts(d["segs"])
+                if any(x not in memo for x in all_):
+                    raise Problem("Die Texte werden noch erstellt. Schalte „Zeigen, was gesagt wird“ ein und warte, bis sie fertig sind.")
+                s = OSU.of_cues([(r["a"], r["b"], r["text"], r["was"]) for x in all_ for r in memo[x]], job.adj_lang, dur, only=True)
+            elif start == "film":
+                lang = self._ref_subs(d, job)
+                if not d["_subs"]:
+                    raise Problem("Der Film enthält keine Untertitel als Text.")
+                s = OSU.of_cues(d["_subs"], lang or job.ref_lang, dur, off)
+            elif start == "file":
+                path = _srt(q.get("path"))
+                s = OSU.of_cues(O.parse_srt(O.read_text_file(path)), job.adj_lang, dur, off)
+                if not s or not s["rows"]:
+                    raise Problem("In dieser Datei stehen keine Untertitel.")
+            elif start == "empty":
+                s = dict(lang=job.adj_lang, only=False, rows=[])
+            else:
+                raise Problem("Unbekannte Änderung.")
+            return [("cues", s)]
+        if have is None:
+            raise Problem("Es gibt noch keine Untertitel zum Bearbeiten.")
+        old = next((r for r in have["rows"] if r["id"] == q.get("id")), None)
+        if what != "cue" and old is None or what == "cue" and q.get("id") and old is None:
+            raise Problem("Diese Zeile gibt es nicht mehr.")
+        if what == "uncue":
+            return [("uncue", old["id"])]
+        fresh = 1 + max([r["id"] for r in have["rows"]] + [e[1]["id"] for e in d.get("_edits") or [] if e[0] == "cue"], default=0)
+        if what == "uncut":
+            t, words = self._time(d, q.get("t")), old["text"].split()
+            if not old["a"] + OSU.SHORT < t < old["b"] - OSU.SHORT:
+                raise Problem("Zum Teilen muss die Abspielstelle in der Zeile stehen.")
+            k = max(1, min(len(words) - 1, round(len(words) * (t - old["a"]) / (old["b"] - old["a"])))) if len(words) > 1 else 1
+            return [("cue", dict(old, b=round(t, 3), text=" ".join(words[:k]))), ("cue", dict(old, id=fresh, a=round(t, 3), text=" ".join(words[k:])))]
+        new = OSU.row(dict(old or dict(id=fresh, text="", was=""), **{k: q[k] for k in ("a", "b", "text") if k in q}), dur)
+        if new is None:
+            raise Problem("So lang oder so kurz geht es nicht.")
+        if old is None and len(have["rows"]) >= OSU.MOST:
+            raise Problem("Mehr Zeilen passen nicht in einen Film.")
+        return [("cue", new)]
+
+    def subs_text(self):
+        """Die bearbeiteten Untertitel als SRT, in der Zeit der Videodatei"""
+        with self.review_lock:
+            d = self._cur_review()
+            s, off = d["res"].get("own_subs"), d["frames"].get("en_off", 0.0)
+            return dict(text=O.srt_text([(a + off, b + off, t) for a, b, t in OSU.cues(s)]), lang=(s or {}).get("lang") or "")
 
     @staticmethod
     def _even(res, segs):
@@ -2608,6 +2676,12 @@ class Queue:
                 new = ("levels",)
             elif what in ("clip", "stretch", "extend", "hush", "reclip", "unclip"):
                 new = self._own_clip(d, what, q)
+            elif what in ("cues", "cue", "uncue", "uncut"):         # am Ton ändert sich nichts, also ohne neue Prüfung
+                new = self._own_subs(d, what, q)
+                self._remember(d)
+                d["_edits"] = list(d.get("_edits") or []) + new
+                self._cues_again(d)
+                return self._show(d)
             else:
                 raise Problem("Unbekannte Änderung.")
             self._remember(d)
@@ -3140,6 +3214,8 @@ class Queue:
         c, out = (lambda t: ff.fmt_time(t, ms=False)), []
         name = dict(de=d["an"], en=d["rn"], sil="Stille", calm=f"{d['rn']} ohne Stimme")
         for i, (kind, *x) in enumerate(d.get("_edits") or []):
+            if kind in CUES:                    # stehen in der Liste „Untertitel“, einzeln wären es zu viele
+                continue
             out.append(dict(id=f"e{i}", text=dict(src=lambda: f"{c(x[0])} bis {c(x[1])}: {name[x[2]]}", gain=lambda: f"{c(x[0])} bis {c(x[1])}: {abs(x[2]):g} dB {'lauter' if x[2] > 0 else 'leiser'}".replace(".", ","),
                                                   anchor=lambda: f"{c(x[0])} bis {c(x[1])}: andere Stelle zugeordnet", cut=lambda: f"Schnitt bei {c(x[0])} um {abs(x[1] - x[0]):.2f} s {'später' if x[1] > x[0] else 'früher'}".replace(".", ","),
                                                   slip=lambda: f"{c(x[0])} bis {c(x[1])}: Ton um {abs(x[2]):.2f} s {'später' if x[2] > 0 else 'früher'}".replace(".", ","), move=lambda: f"{c(x[0])} bis {c(x[1])}: Block um {abs(x[2]):.2f} s nach {'rechts' if x[2] > 0 else 'links'} verschoben".replace(".", ","), small=lambda: f"Einfügungen unter {x[0]:g} s zurückgenommen".replace(".", ","),
@@ -4781,6 +4857,7 @@ ROUTES = {
     ("POST", "absent"): lambda s, q: s.queue.absent_start(q),
     ("GET", "results_like"): lambda s, q: _results_like(q),
     ("GET", "captions"): lambda s, q: s.queue.captions(q),
+    ("GET", "own_subs"): lambda s, q: s.queue.subs_text(),
     ("GET", "evidence"): lambda s, q: s.queue.proof(q),
     ("GET", "result_diff"): lambda s, q: _result_diff(q),
     ("POST", "surround"): lambda s, q: s.queue.surround_start(q),
