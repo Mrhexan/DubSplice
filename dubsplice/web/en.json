@@ -5820,7 +5820,7 @@
 "Alle Tasten zeigt das „?“ links neben der Zeitskala. Dort änderst du sie auch, oder nimmst die Belegung von Nuendo und Cubase.": "The “?” to the left of the time scale shows all keys. You can change them there too, or take the layout of Nuendo and Cubase.",
 "tasten tastatur kürzel shortcuts leertaste belegung nuendo cubase": "keys keyboard shortcuts space bar layout nuendo cubase",
 "Wie merke ich mir eine Stelle für später?": "How do I remember a passage for later?",
-"Mit dem Lesezeichen oben beim ausgewählten Stück oder der Taste M. Auf der Zeitleiste erscheint ein pinkes Band, „Nächste Stelle“ führt auch dorthin. Noch einmal drücken entfernt es.": "With the bookmark at the top of the selected piece or the M key. A pink ribbon appears on the timeline, “Next place” leads there too. Press again to remove it.",
+"Mit dem Lesezeichen neben der Zeitanzeige oder der Taste M. Auf der Zeitleiste erscheint ein pinkes Band, „Nächste Stelle“ führt auch dorthin. Noch einmal drücken entfernt es.": "With the bookmark next to the time display or the M key. A pink ribbon appears on the timeline, “Next place” leads there too. Press again to remove it.",
 "lesezeichen merken markieren später notiz band": "bookmark remember mark later note ribbon",
 "Wie laut die Spur ist, die du gerade hörst. Gelb heißt laut, rot fast am Anschlag. Wird das Feld darunter rot, ist der Ton übersteuert: Stell das Stück leiser. Die Taste U blendet sie aus und ein.": "How loud the track you are hearing is. Yellow means loud, red almost at the limit. If the field below turns red, the audio is clipping: make the piece quieter. The U key hides and shows it.",
 "pegel anzeige meter lautstärke übersteuert rot gelb": "level display meter loudness clipping red yellow",
@@ -5836,5 +5836,8 @@
 "Das gewählte Stück. Fällt dort etwas auf, steht die Frage gleich darunter": "The selected piece. If something stands out there, the question is right below",
 "Was sich ändern lässt, daneben die Listen für den ganzen Film": "What can be changed, next to it the lists for the whole film",
 "„Film erstellen“, wenn alles passt": "“Create film” when everything fits",
-"Die Zeitleiste: blau die Synchronfassung, rot das Original, gelb Stille. Fähnchen zeigen, was du anhören solltest": "The timeline: blue the dub, red the original, yellow silence. Flags show what you should listen to"
+"Die Zeitleiste: blau die Synchronfassung, rot das Original, gelb Stille. Fähnchen zeigen, was du anhören solltest": "The timeline: blue the dub, red the original, yellow silence. Flags show what you should listen to",
+"Schleife: das gewählte Stück immer wieder abspielen": "Loop: play the selected piece again and again",
+"▶ Übergänge": "▶ Transitions",
+"Alle Übergänge nacheinander anhören": "Listen to all transitions one after another"
 }
