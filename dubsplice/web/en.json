@@ -5784,7 +5784,7 @@
 "Muss ich den ganzen Film anhören?": "Do I have to listen to the whole film?",
 "Nein. Die gelben Fähnchen zeigen, wo etwas auffällt. „Nächste Stelle“ oder die Taste N führt von einer zur nächsten.": "No. The yellow flags show where something stands out. “Next place” or the N key leads from one to the next.",
 "Unter „Stellen“ setzt „Wichtiges zuerst“ die deutlichsten nach oben. „Alle … so lassen“ erledigt gleiche Befunde auf einmal.": "Under “Passages”, “Most important first” puts the clearest ones on top. “Leave all … as is” settles similar findings at once.",
-"Wer es genauer will: Unter „Mehr“ zeigen die „Belege“ grün, wo Geräusche oder Bild den Ton bestätigen.": "If you want it more exact: under “More”, “Evidence” shows in green where sounds or picture confirm the audio.",
+"Wer es genauer will: In der Ansicht „Profi“ zeigen unter „Mehr“ die „Belege“ grün, wo Geräusche oder Bild den Ton bestätigen.": "If you want it more exact: in the “Advanced” view, “Evidence” under “More” shows in green where sounds or picture confirm the audio.",
 "anhören prüfen sicher belege fähnchen stellen gelb wichtig": "listen check sure evidence flags passages yellow important",
 "Ein Satz liegt daneben. Wie rücke ich ihn zurecht?": "A sentence is off. How do I put it right?",
 "Das Stück anklicken und bei „Versatz“ auf „+0,1 s“ oder „−0,1 s“ drücken. Nur einen Satz verschiebst du mit gedrückter Umschalttaste direkt in der Wellenform. Die Schnitte bleiben, wo sie sind.": "Click the piece and press “+0.1 s” or “−0.1 s” at “Offset”. To move just one sentence, drag the waveform while holding Shift. The cuts stay where they are.",
@@ -5805,8 +5805,8 @@
 "Rechts bei „Ganzer Film“ auf „Lücken“ drücken. Zu jeder Lücke gibt es Vorschläge. Eingabe übernimmt, W geht weiter, V und N spielen vorher und nachher.": "Press “Gaps” on the right at “Whole film”. There are suggestions for every gap. Enter accepts, W goes on, V and N play before and after.",
 "lücken füllen schließen nacheinander vorschläge": "gaps fill close one after another suggestions",
 "Eine Stelle ist zu laut oder zu leise. Was tun?": "A passage is too loud or too quiet. What do I do?",
-"Ein Stück: anklicken und bei „Lautstärke“ ändern.": "One piece: click it and change it at “Loudness”.",
-"Mehrere Stücke: unter „Mehr“ die „Lautstärkekurve“ einschalten. Ein Doppelklick setzt einen Punkt, Ziehen macht lauter oder leiser.": "Several pieces: switch on the “Volume curve” under “More”. A double-click sets a point, dragging makes it louder or quieter.",
+"Ein Stück: anklicken und den Regler „Lautstärke“ ziehen.": "One piece: click it and drag the “Loudness” slider.",
+"Mehrere Stücke: in der Ansicht „Profi“ unter „Mehr“ die „Lautstärkekurve“ einschalten. Ein Doppelklick setzt einen Punkt, Ziehen macht lauter oder leiser.": "Several pieces: in the “Advanced” view switch on the “Volume curve” under “More”. A double-click sets a point, dragging makes it louder or quieter.",
 "Alle Schnitte: „Pegel an allen Übergängen angleichen“.": "All cuts: “Match levels at all transitions”.",
 "lautstärke pegel leiser lauter linie ziehen kurve angleichen": "loudness level quieter louder line drag curve match",
 "Im Original spricht jemand eine andere Sprache. Geht es ohne Stimme?": "Someone speaks another language in the original. Can it go without voice?",
@@ -5839,5 +5839,8 @@
 "Die Zeitleiste: blau die Synchronfassung, rot das Original, gelb Stille. Fähnchen zeigen, was du anhören solltest": "The timeline: blue the dub, red the original, yellow silence. Flags show what you should listen to",
 "Schleife: das gewählte Stück immer wieder abspielen": "Loop: play the selected piece again and again",
 "▶ Übergänge": "▶ Transitions",
-"Alle Übergänge nacheinander anhören": "Listen to all transitions one after another"
+"Alle Übergänge nacheinander anhören": "Listen to all transitions one after another",
+"Zuordnen": "Match",
+"Links leiser, rechts lauter. Doppelklick stellt auf 0 dB": "Left quieter, right louder. A double-click sets 0 dB",
+"Gleicht Sprünge in der Lautstärke an den Schnitten aus. Rückgängig nimmt es zurück": "Evens out loudness jumps at the cuts. Undo takes it back"
 }
