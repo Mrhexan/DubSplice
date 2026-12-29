@@ -44,7 +44,13 @@
       <div class="lane adj more" id="lane-de2" hidden></div>
       <div id="then"></div>
       <div class="findings">
-        <header class="stage-head" id="stage-2" hidden><span class="stage-no" aria-hidden="true"></span><h3>Noch etwas hinzufügen</h3><span class="stage-need">Optional</span><p class="soft">Weitere Sprachen, eine zweite Aufnahme derselben Sprache oder Untertitel.</p></header>
+        <header class="stage-head" id="stage-goal" hidden><span class="stage-no" aria-hidden="true"></span><h3>Wie fertigstellen?</h3><p class="soft">Die Wahl bleibt für den nächsten Film.</p></header>
+        <section class="icard goal" id="goal" role="group" aria-labelledby="stage-goal" hidden>
+          <button type="button" id="goal-film" class="way" aria-pressed="true"><strong>Fertiger Film</strong><small>DubSplice schreibt den Film mit der neuen Tonspur. Vorher kannst du unsichere Stellen anhören und ändern.</small></button>
+          <button type="button" id="goal-cut" class="way" aria-pressed="false"><strong>Für mein Schnittprogramm</strong><small>Ein Ordner mit Bild, Tonstücken, Projekt und Prüfliste. Geprüft und fertiggestellt wird in deinem Programm.</small></button>
+          <label id="cutter-row" hidden>Schnittprogramm <select id="cutter"></select></label>
+        </section>
+        <header class="stage-head" id="stage-2" hidden><span class="stage-no" aria-hidden="true"></span><h3>Noch etwas hinzufügen</h3><span class="stage-need">Optional</span><p class="soft" id="adding-why">Weitere Sprachen, eine zweite Aufnahme derselben Sprache oder Untertitel.</p></header>
         <section class="icard" id="adding" aria-labelledby="stage-2" hidden>
           <div class="addrow">
           <button type="button" id="then-add" title="Zum Beispiel Französisch zusätzlich zu Deutsch. Kommt in denselben Film."><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5.2 5 11.8 0 17M12 3.5c-5 5.2-5 11.8 0 17"/></svg><span>Weitere Sprache</span></button>
@@ -72,11 +78,11 @@
             <li id="picture-row"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h7v13H4zM13 5.500h7v13h-7z"/></svg><div><strong>Welches Bild ist besser?</strong><small>Dieselben Bilder nebeneinander. Mit einem Klick nimmst du das andere.</small></div><button type="button" id="which-picture">Vergleichen</button><div class="out"><progress id="picpair-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="picpair-text" role="status"></p></div><div id="picture-pair" class="picpair" hidden></div></li>
             <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0"/></svg><div><strong>Schwankt das Tempo?</strong><small>Für Bänder, die mal zu schnell und mal zu langsam laufen.</small></div><button type="button" id="straighten">Messen</button><div class="out"><progress id="tempo-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="tempo-text" role="status"></p></div><div id="tempo-curve"></div></li>
             <li id="times-row"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 8v4l3 2"/></svg><div><strong>Hat jemand diese zwei Fassungen schon zugeordnet?</strong><small>Mit seiner Datei entfällt die Analyse.</small></div><button type="button" id="times-load">Zuordnung laden</button><div class="out"><progress id="times-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress><p id="times-text" role="status"></p></div></li>
-            </ul></details><p class="soft plain" id="plain-note" hidden>Angepasst wird mit deinen gemerkten Einstellungen. Ändern kannst du sie in der Ansicht „Profi“, oben rechts.</p></section>
+            </ul></details></section>
         </div>
       </div>
-    <header class="stage-head pro" id="stage-4" hidden><span class="stage-no" aria-hidden="true"></span><h3>Einstellungen</h3><span class="stage-need">Optional</span><p class="soft">Für die meisten Filme passt alles, wie es ist.</p></header>
-    <section class="setup pro" id="setup" aria-label="Einstellungen" hidden>
+    <header class="stage-head" id="stage-4" hidden><span class="stage-no" aria-hidden="true"></span><h3>Einstellungen</h3><span class="stage-need">Optional</span><p class="soft">Für die meisten Filme passt alles, wie es ist.</p></header>
+    <section class="setup" id="setup" aria-label="Einstellungen" hidden>
       <div class="set-top"><label class="profile" id="profile-box">Profil <select id="profile"></select></label>
         <details class="drop" id="profile-menu"><summary>Profile verwalten</summary><div class="drop-list"><button type="button" class="quiet" id="profile-save">Als Profil speichern</button>
         <button type="button" class="quiet" id="profile-drop" hidden>Profil löschen</button><button type="button" class="quiet" id="profile-table">Profile vergleichen</button>
@@ -234,11 +240,10 @@
       </div>
     </section>
     </section>
-    <div class="go-mini" id="go-mini" hidden><span id="mini-name" data-own=""></span><button type="button" class="primary" id="mini-start">Film erstellen</button></div>
+    <div class="go-mini" id="go-mini" hidden><span class="stage-no" aria-hidden="true"></span><strong class="mini-head">Erstellen</strong><span class="mini-what"><span id="mini-name" data-own=""></span><span id="mini-more" class="soft"></span></span><button type="button" class="quiet" id="mini-show">Einzelheiten</button><button type="button" class="primary" id="mini-start">Film erstellen</button></div>
     <div class="go" id="go" hidden>
       <header class="stage-head" id="stage-5"><span class="stage-no" aria-hidden="true"></span><h3>Erstellen</h3></header>
-      <div class="goal" role="group" aria-label="Wie fertigstellen?"><span class="seg"><button type="button" id="goal-film" aria-pressed="true">Fertiger Film</button><button type="button" id="goal-cut" aria-pressed="false">Für mein Schnittprogramm</button></span><select id="cutter" aria-label="Schnittprogramm" hidden></select><span class="soft" id="goal-why"></span></div>
-      <div class="final"><p id="will-name" data-own=""></p><div class="row"><dl id="will" class="filefacts"></dl><button type="button" class="quiet pro" id="will-edit">Name und Ordner ändern</button></div></div>
+      <div class="final"><p id="will-name" data-own=""></p><div class="row"><dl id="will" class="filefacts"></dl><button type="button" class="quiet" id="will-edit">Name und Ordner ändern</button></div></div>
       <details class="drop up" id="clip-box"><summary class="like-button">Erst testen</summary><div class="drop-list probe">
         <div><label for="clip-at"><strong>Eine Stelle</strong><small id="clip-help">30 Sekunden ab dieser Zeit. Leer: DubSplice wählt die Stelle.</small></label><span class="row"><input id="clip-at" type="text" inputmode="numeric" placeholder="12:30" size="7" spellcheck="false" aria-describedby="clip-help"><button type="button" id="clip">30 Sekunden</button></span></div>
         <div><span><strong>Drei Kostproben</strong><small>Je 30 Sekunden vom Anfang, aus der Mitte und vom Ende. So hörst du, wie der ganze Film wird.</small></span><button type="button" id="clip-three">3 × 30 Sekunden</button></div>

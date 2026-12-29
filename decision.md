@@ -773,7 +773,7 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 ### 125. Ein direkter Weg ins Schnittprogramm
 29.12.2026
 - **Lage:** Ein Nutzer fand DubSplice zunehmend unübersichtlich. Ihm reicht, dass es die Schnitte findet, fertig macht er sie im gewohnten Programm. Dafür musste er bisher Kontrolle, fertigen Film und den Export unter „Fertig“ durchlaufen.
-- **Entscheidung:** Bei „Erstellen“ gibt es zwei Wege, „Fertiger Film“ und „Für mein Schnittprogramm“. Der zweite schreibt nur einen Ordner mit Bild, Tonstücken, genau einer Projektdatei und der Prüfliste. Die Projektdatei von DubSplice liegt mit darin, so führt ein Weg zurück in den Editor.
+- **Entscheidung:** Der Schritt „Wie fertigstellen?“ steht gleich nach den zwei Dateien und kennt zwei Wege, „Fertiger Film“ und „Für mein Schnittprogramm“. Der zweite schreibt nur einen Ordner mit Bild, Tonstücken, genau einer Projektdatei und der Prüfliste. Die Projektdatei von DubSplice liegt mit darin, so führt ein Weg zurück in den Editor.
 - **Dazu:** Die Leiste „Erstellen“ klebt nicht mehr am unteren Rand, beim Vergrößern deckte sie fast die halbe Seite zu. Es bleibt eine schmale Zeile mit Name und Knopf, solange der Abschnitt nicht zu sehen ist.
 
 ## Bewusst nicht gebaut

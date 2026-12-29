@@ -72,7 +72,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Beide Bilder laufen nebeneinander mit dem neuen Ton, in Stereo und voller Güte
 - Fragt nur nach, wo es sich lohnt. Kurze und unsichere Stellen zeigt es auf Wunsch
 - **Schritt für Schritt** durch die unsicheren Stellen, auf Wunsch nur einen Teil davon ändern
-- **Einfach oder Profi:** „Einfach“ zeigt nur Film wählen, Ergebnis, Nacharbeit und Export, „Profi“ alles. Umschalten geht jederzeit oben rechts
+- **Einfach oder Profi:** „Einfach“ zeigt nur Film wählen, Ergebnis, Nacharbeit und Export, „Profi“ alles. Die Einstellungen stehen in beiden, zugeklappt mit dem gewählten Profil. Umschalten geht jederzeit oben rechts
 - **Editor:** Bild, gewähltes Stück und alle Spuren auf einem Schirm, das Ergebnis in Farben, dazu was an den Originalstellen gesagt wird, Schere, Kleben und Fades, Schnitte ziehen, Ton verschieben, Stücke dehnen, wiederholen, kopieren und dazumischen, Grundrauschen unterlegen, Pegelsprünge um den gemessenen Wert angleichen, zu einer Zeit springen, Zoom auf Tasten, Lautstärke als Kurve zeichnen, alles mit Tasten, die du selbst festlegen kannst
 - **Mit der Maus:** Stück anklicken und seine Wellenform ziehen verschiebt den Ton, Kanten ziehen verlegt den Schnitt. Jede Änderung ist sofort zu sehen und zu hören. Der ganze Film liegt als Leiste darunter
 - **Nichts geht verloren:** Jede Änderung liegt sofort auf der Platte und ist nach einem Absturz wieder da
@@ -193,7 +193,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 
 Beim fertigen Film unter „Export“.
 
-- **Direkt ins Schnittprogramm:** Bei „Erstellen“ auf „Für mein Schnittprogramm“ stellen. DubSplice findet die Schnitte und legt einen Ordner mit Bild, Tonstücken, einem Projekt und einer Prüfliste an. Kontrolle, Editor und fertiger Film entfallen, die Wahl bleibt (`--cutter shotcut`)
+- **Direkt ins Schnittprogramm:** Bei „Wie fertigstellen?“ auf „Für mein Schnittprogramm“ stellen. DubSplice findet die Schnitte und legt einen Ordner mit Bild, Tonstücken, einem Projekt und einer Prüfliste an. Kontrolle, Editor und fertiger Film entfallen, die Wahl bleibt (`--cutter shotcut`)
 - **Paket fürs Tonstudio:** Bild, Originalton und jedes Stück der Synchronfassung einzeln, mit Projekt für DaVinci Resolve, Premiere Pro, Shotcut, Nuendo und Cubase (ab 14), Studio One, Bitwig, Reaper und Samplitude. Für Shotcut zusätzlich ein Projekt mit nur einer Tonspur, auf der alle Stücke hintereinander liegen. Für Magix Video deluxe und andere sind alle Dateien gleich lang (`--studio`)
 - **Prüfliste im Schnittprogramm:** Öffnest du das Projekt aus dem Paket, stehen die offenen Stellen nummeriert auf der Zeitleiste, mit Hinweis. Abgehaktes fehlt
 - **Marker** für Audacity, DaVinci Resolve und LosslessCut oder als Tabelle

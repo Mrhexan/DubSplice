@@ -47,7 +47,7 @@ const size = b => b >= 1e9 ? (b / 1e9).toFixed(1).replace(".", ",") + " GB" : Ma
 const left = s => s == null ? "" : s < 60 ? "noch unter 1 Minute" : `noch etwa ${Math.round(s / 60)} min`;
 
 // ---------------------------------------------------------------- Zwei Fassungen
-let conf = { langs: [], formats: [], settings: {} };
+let conf = { langs: [], formats: [], settings: {} }, cutter = "";          // cutter: Kürzel des Schnittprogramms, leer für einen fertigen Film
 const pick = { en: null, de: null, de2: null };
 // Untertitel, die mit angepasst werden: [{ path ("" = aus der Fassung selbst), rel, name, lang, kind }]
 let adjSubs = [], adjNear = [], adjFor = "";
@@ -190,9 +190,9 @@ function drawLanes() {
   if (!pick.de2) more = [];
   $("more-box").hidden = !both || !pick.de2;
   $("more").replaceChildren(...more.map((m, i) => h("li", {}, `${i + 3}. Fassung: ${m.name} `, h("button", { type: "button", className: "quiet", onclick: () => { more.splice(i, 1); drawLanes(); } }, "Entfernen"))));
-  $("lane-de2").hidden = !both || !pick.de2; $("adding").hidden = !both; $("gap-add").hidden = !!pick.de2; drawThen();
+  $("lane-de2").hidden = !both || !pick.de2; $("adding").hidden = !both || !!cutter; $("gap-add").hidden = !!pick.de2; drawThen();
   drawRefSubs();
-  $("facts").hidden = $("setup").hidden = $("go").hidden = $("plain-note").hidden = !both; for (const n of [2, 3, 4]) $("stage-" + n).hidden = !both; $("later").hidden = !both; $("restart").hidden = $("swap-row").hidden = !pick.en && !pick.de; $("lane-en").parentElement.classList.toggle("both", both);
+  $("facts").hidden = $("setup").hidden = $("go").hidden = !both; for (const n of [2, 3, 4, "goal"]) $("stage-" + n).hidden = !both; $("goal").hidden = !both; $("later").hidden = !both; $("restart").hidden = $("swap-row").hidden = !pick.en && !pick.de; $("lane-en").parentElement.classList.toggle("both", both);
   drawStages();
   drawView();
   drawProject();
@@ -299,9 +299,9 @@ function summary() {
   $("sum-sound").textContent = list($("fmt").selectedIndex ? text("fmt").replace(/ \(.*/, "") : "Format wie Quelle", $("channels").value !== "auto" && text("channels"),
     { max: "so laut wie möglich", ref: "laut wie Original", "lufs-23": "−23 LUFS" }[$("boost").value] || $("boost").value && text("boost"), $("restore").value && "aufgefrischt", $("declip").checked && "entzerrt", $("dynamics").value && "Dialoge angehoben");
   $("sum-check").textContent = list(fromTv ? "TV-Aufnahme" : "Keine TV-Aufnahme",
-    $("no_cuts").checked && "keine Schnitte", $("sensitivity").value === "tolerant" && "tolerant", shift && `${Math.abs(shift)} ms ${shift > 0 ? "später" : "früher"}`, $("review").checked ? "mit Kontrolle" : "ohne Kontrolle");
+    $("no_cuts").checked && "keine Schnitte", $("sensitivity").value === "tolerant" && "tolerant", shift && `${Math.abs(shift)} ms ${shift > 0 ? "später" : "früher"}`, !cutter && ($("review").checked ? "mit Kontrolle" : "ohne Kontrolle"));
   $("sum-speech").textContent = list({ none: adjSubs.length ? "" : "Keine Untertitel", auto: "Untertitel automatisch", track: "Untertitel der Referenz", file: "eigene Untertitel" }[$("subs_mode").value], adjSubs.length ? `${adjSubs.length} Untertitel angepasst` : "", `Spracherkennung: ${text("whisper_model").replace(/ \(.*/, "")}`);
-  $("set-now").replaceChildren(...["check", "sound", "speech", "tracks"].map(k => h("div", {}, h("dt", {}, $("tab-" + k).firstElementChild.textContent), h("dd", {}, $("sum-" + k).textContent))));
+  $("set-now").replaceChildren(...(cutter ? ["check"] : ["check", "sound", "speech", "tracks"]).map(k => h("div", {}, h("dt", {}, $("tab-" + k).firstElementChild.textContent), h("dd", {}, $("sum-" + k).textContent))));
   drawStages();
   // Vom Ordner genügt das Ende, der ganze Weg steht beim Darüberfahren
   const dir = $("out_dir").value || "…", parts = dir.split(/[\\/]/).filter(Boolean), sep = dir.includes("\\") ? "\\" : "/";
@@ -310,6 +310,7 @@ function summary() {
   const inside = !mkv ? [langName(lang.de)] : [...new Set([$("keep_orig").checked && lang.en, lang.de, ...then.map(x => x.lang)].filter(Boolean))].map(langName);
   $("will").replaceChildren(...[cutter ? ["Für", $("cutter").selectedOptions[0]?.textContent] : ["Sprachen", inside.filter(Boolean).join(", ")], ["Ordner", parts.length > 3 ? ["…", ...parts.slice(-2)].join(sep) : dir, dir], ["Dauer", needs(conf.pace_quick && project ? conf.pace_quick : conf.pace)]]
     .filter(x => x[1]).map(([k, x, all]) => h("div", {}, h("dt", {}, k), h("dd", all ? { title: all, "data-own": "" } : k === "Dauer" ? { title: "Geschätzt aus der Rechenzeit deiner letzten Filme" } : {}, x))));
+  $("mini-more").textContent = [cutter ? $("cutter").selectedOptions[0]?.textContent : "", parts.at(-1), needs(conf.pace_quick && project ? conf.pace_quick : conf.pace)].filter(Boolean).join(", ");
   lookAhead();
 }
 const needs = pace => {
@@ -318,12 +319,13 @@ const needs = pace => {
   return project && !conf.pace_quick ? `höchstens ${n} Minuten` : `etwa ${n} Minuten`;         // noch kein Vergleich, aber ohne Analyse geht es sicher schneller
 };
 // Zwei Wege: ein fertiger Film, oder nur die gefundenen Schnitte als Projekt für das eigene Schnittprogramm. Die Wahl gilt, bis jemand sie ändert
-let cutter = "";
 const goalWord = busy => busy ? "In die Warteschlange" : cutter ? "Projekt erstellen" : "Film erstellen";
 function setGoal(k) {
   cutter = k; if (k) $("cutter").value = k;
-  $("goal-film").setAttribute("aria-pressed", String(!k)); $("goal-cut").setAttribute("aria-pressed", String(!!k)); $("cutter").hidden = !k; $("clip-box").hidden = !!k;
-  $("goal-why").textContent = k ? "DubSplice findet die Schnitte und legt einen Ordner an: Bild, Tonstücke, Projekt und Prüfliste. Geprüft und fertiggestellt wird in deinem Programm." : "";
+  $("goal-film").setAttribute("aria-pressed", String(!k)); $("goal-cut").setAttribute("aria-pressed", String(!!k)); $("cutter-row").hidden = !k; $("clip-box").hidden = !!k;
+  // Weitere Sprachen, zweite Fassung und Untertitel gibt es nur im fertigen Film. Der Schritt bleibt stehen und sagt das, damit nichts verspringt
+  if (pick.en && pick.de) $("adding").hidden = !!k; $("stage-2").classList.toggle("moot", !!k);
+  $("adding-why").textContent = k ? "Weitere Sprachen, eine zweite Aufnahme und Untertitel gibt es nur im fertigen Film. Schon Gewähltes bleibt gemerkt." : "Weitere Sprachen, eine zweite Aufnahme derselben Sprache oder Untertitel."; if (conf.cutters) drawStages(); $("then").hidden = $("lane-de2").classList.toggle("off", !!k);
   $("start").textContent = $("mini-start").textContent = goalWord(jobsBusy); if (conf.cutters) summary();
 }
 let jobsBusy = false;
@@ -331,6 +333,7 @@ $("goal-film").addEventListener("click", () => setGoal(""));
 $("goal-cut").addEventListener("click", () => setGoal(cutter || localStorage.getItem("cutterprog") || "shotcut"));
 $("cutter").addEventListener("change", e => { localStorage.setItem("cutterprog", e.target.value); setGoal(e.target.value); });
 $("mini-start").addEventListener("click", () => $("start").click());
+$("mini-show").addEventListener("click", () => $("go").scrollIntoView({ block: "end", behavior: "smooth" }));
 // Solange der Abschnitt „Erstellen“ nicht zu sehen ist, bleibt unten nur eine schmale Zeile mit Name und Knopf
 const miniAt = () => { const r = $("go").getBoundingClientRect(); $("go-mini").hidden = $("go").hidden || !r.height || r.top < innerHeight - 40; };
 if (window.IntersectionObserver) new IntersectionObserver(miniAt, { rootMargin: "0px 0px -40px" }).observe($("go"));
@@ -361,7 +364,7 @@ function drawStages() {
   const mark = (n, state, text) => { const e = $("stage-" + n), t = e.querySelector(".stage-need"); e.classList.toggle("done", state === "done"); t.classList.toggle("must", state === "must"); if (t.textContent !== text) t.textContent = text; };
   mark(1, both ? "done" : "must", both ? "Erledigt" : "Pflicht");
   const added = [then.length && (then.length === 1 ? "1 Sprache" : `${then.length} Sprachen`), second && (second === 1 ? "1 Fassung" : `${second} Fassungen`), own && `${own} Untertitel`].filter(Boolean).join(", ");
-  mark(2, both && added ? "done" : "", both && added || "Optional");
+  mark(2, both && added && !cutter ? "done" : "", cutter ? "Entfällt" : both && added || "Optional");
   const said = both && pairSaid?.key === pairKey() ? pairSaid.verdict : "", warn = $("go-warn");
   warn.hidden = !said || said === "same"; warn.firstElementChild.textContent = said === "different" ? "Das scheinen zwei verschiedene Filme zu sein." : "Der Schnelltest ist nicht sicher, ob beide Fassungen zusammengehören.";
   mark(3, said === "same" ? "done" : said ? "must" : "", said === "same" ? "Geprüft" : said ? "Bitte ansehen" : "Optional");
@@ -839,7 +842,7 @@ async function begin(clip) {
     out_name: $("out_name").value, out_dir: $("out_dir").value,
     tv_recording: fromTv };
   if (tracksTouched && tracks.length) d.tracks = trackData();
-  if (pick.de2) { d.de2_path = pick.de2.path; d.de2_track = track.de2; d.de_more = more.map(m => ({ path: m.path, track: m.track })); }
+  if (pick.de2 && !cutter) { d.de2_path = pick.de2.path; d.de2_track = track.de2; d.de_more = more.map(m => ({ path: m.path, track: m.track })); }
   for (const k of SELECTS) d[k] = $(k).value;
   for (const k of BOXES) d[k] = $(k).checked;
   for (const k of NUMS) d[k] = +$(k).value;
@@ -851,7 +854,7 @@ async function begin(clip) {
   d.extra_tracks = [...extraDe]; d.shift_ms = $("shift_ms").value; d.channel_map = $("channel_map").value; d.release = release();
   const rows = Array.isArray(clip) ? clip : [clip];
   if (clip !== null) d.clip = rows[0];
-  if (clip === null && then.length) d.then = then.map(({ path, lang }) => ({ path, lang }));
+  if (clip === null && then.length && !cutter) d.then = then.map(({ path, lang }) => ({ path, lang }));
   $("start").disabled = $("clip").disabled = $("clip-three").disabled = true;
   try {
     const notes = clip === null && !project ? (await post("odd", d)).notes : [];
@@ -4808,7 +4811,7 @@ const HELP = [
     ["Wie blende ich Links oder Angaben bei den Filmen aus?", "Unter „Einstellungen“ bei „Was bei einem Film steht“ einzeln ausschalten.", "program", "film-info", "ausblenden verstecken tmdb imdb links angaben inhalt darsteller"],
     ["Wie finde ich beschädigte Dateien in meiner Sammlung?", "Unter „Prüfen“, „Ordner prüfen“ den Ordner wählen und starten. Filme werden nur gelesen.", "compare", "co-pick", "defekt kaputt prüfsumme beschädigt verschwunden"]]],
   ["Weitergeben", [
-    ["Ich arbeite lieber in meinem Schnittprogramm. Geht das direkt?", "Ja. Unten bei „Erstellen“ auf „Für mein Schnittprogramm“ und das Programm wählen. DubSplice findet die Schnitte und legt einen Ordner mit Bild, Tonstücken, Projekt und Prüfliste an. Editor und Kontrolle entfallen, die Wahl bleibt für den nächsten Film.", "adapt", "goal-cut", "schnittprogramm shotcut resolve premiere nuendo cubase reaper export direkt projekt marker prüfliste ohne editor"],
+    ["Ich arbeite lieber in meinem Schnittprogramm. Geht das direkt?", "Ja. Bei „Wie fertigstellen?“ auf „Für mein Schnittprogramm“ und das Programm wählen. DubSplice findet die Schnitte und legt einen Ordner mit Bild, Tonstücken, Projekt und Prüfliste an. Editor und Kontrolle entfallen, die Wahl bleibt für den nächsten Film.", "adapt", "goal-cut", "schnittprogramm shotcut resolve premiere nuendo cubase reaper export direkt projekt marker prüfliste ohne editor"],
     ["Wie arbeite ich im Schnittprogramm weiter?", "Beim fertigen Film unter „Export“, „Paket fürs Tonstudio“. Es enthält Bild, Originalton und jedes Stück der Synchronfassung einzeln, mit Projekten für mehrere Programme.", "jobs", "past", "resolve premiere cubase nuendo reaper shotcut export studio schnittprogramm"],
     ["Jemand hat dieselben zwei Fassungen. Wie spart er sich die Analyse?", "Beim fertigen Film unter „Export“ die „Zuordnung“ speichern und weitergeben. Sie enthält nur Zeiten, keinen Ton und keine Namen. Geladen wird sie unter „Neuer Film“, „Zuordnung laden“.", "jobs", "past", "zuordnung zeiten teilen weitergeben laden"],
     ["DubSplice findet eine Quelle nicht mehr. Was nun?", "Liegt sie auf einer externen Platte, schließ diese an, DubSplice nennt ihren Namen. Hast du die Datei verschoben oder umbenannt, geh unter „Fertig“ auf „Filme und Quellen wiederfinden“ und wähle den Ordner.", "jobs", "past-find", "quelle fehlt verschoben umbenannt platte laufwerk angeschlossen wiederfinden"],

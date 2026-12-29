@@ -5736,6 +5736,11 @@
 "Doch hier im Editor fertigstellen": "Finish it here in the editor after all",
 "Ohne neue Analyse, daraus wird ein fertiger Film": "Without a new analysis, this becomes a finished film",
 "Ich arbeite lieber in meinem Schnittprogramm. Geht das direkt?": "I prefer to work in my own editing program. Can I go there directly?",
-"Ja. Unten bei „Erstellen“ auf „Für mein Schnittprogramm“ und das Programm wählen. DubSplice findet die Schnitte und legt einen Ordner mit Bild, Tonstücken, Projekt und Prüfliste an. Editor und Kontrolle entfallen, die Wahl bleibt für den nächsten Film.": "Yes. At the bottom under “Create” choose “For my editing program” and the program. DubSplice finds the cuts and creates a folder with picture, audio pieces, project and checklist. Editor and review are skipped, the choice stays for the next film.",
-"schnittprogramm shotcut resolve premiere nuendo cubase reaper export direkt projekt marker prüfliste ohne editor": "editing program shotcut resolve premiere nuendo cubase reaper export direct project markers checklist without editor"
+"Ja. Bei „Wie fertigstellen?“ auf „Für mein Schnittprogramm“ und das Programm wählen. DubSplice findet die Schnitte und legt einen Ordner mit Bild, Tonstücken, Projekt und Prüfliste an. Editor und Kontrolle entfallen, die Wahl bleibt für den nächsten Film.": "Yes. Under “How to finish?” choose “For my editing program” and the program. DubSplice finds the cuts and creates a folder with picture, audio pieces, project and checklist. Editor and review are skipped, the choice stays for the next film.",
+"schnittprogramm shotcut resolve premiere nuendo cubase reaper export direkt projekt marker prüfliste ohne editor": "editing program shotcut resolve premiere nuendo cubase reaper export direct project markers checklist without editor",
+"Die Wahl bleibt für den nächsten Film.": "The choice stays for the next film.",
+"DubSplice schreibt den Film mit der neuen Tonspur. Vorher kannst du unsichere Stellen anhören und ändern.": "DubSplice writes the film with the new audio track. Before that you can listen to uncertain places and change them.",
+"Ein Ordner mit Bild, Tonstücken, Projekt und Prüfliste. Geprüft und fertiggestellt wird in deinem Programm.": "A folder with picture, audio pieces, project and checklist. You check and finish it in your own program.",
+"Entfällt": "Not needed",
+"Weitere Sprachen, eine zweite Aufnahme und Untertitel gibt es nur im fertigen Film. Schon Gewähltes bleibt gemerkt.": "More languages, a second recording and subtitles are only available in the finished film. What you already chose is kept."
 }
