@@ -59,15 +59,40 @@ class Bedeutung(TestCase):
         self.assertGreater(c, 0.95)
 
     def test_gegenprobe_im_auftrag(self):
-        """Eine Stelle liegt nach der Bedeutung richtig, eine 1,2 s zu spät, über die dritte weiß man nichts."""
+        """Eine Stelle liegt nach der Bedeutung richtig, eine kommt 1,2 s zu früh (sie gehört zu 3,8 s Versatz, liegt aber bei 5), über die dritte weiß man nichts."""
         spots = [dict(a=x, b=x + 10, lag=0.8, sure=False) for x in (100.0, 200.0, 300.0)]
         res, log = dict(dialog=spots), []
         found = iter(([(5.05, 6.0, 4)], [(3.8, 6.0, 4)], []))
         with mock.patch.object(MN, "find", side_effect=lambda *a, **k: next(found)), mock.patch.object(PL.SP, "whisper_available", return_value=True):
             PL._by_meaning(job("a", "b", "c"), res, [dict(src="de", a=0.0, b=900.0, d=5.0)], (0, 0), None, log.append, PL._NoTracker())
-        self.assertEqual([(x["a"], x["lag"], x["sure"]) for x in res["dialog"]], [(200.0, 1.2, True), (300.0, 0.8, False)])
+        self.assertEqual([(x["a"], x["lag"], x["sure"]) for x in res["dialog"]], [(200.0, -1.2, True), (300.0, 0.8, False)])
         self.assertIn("1 von 3", log[0])
         self.assertIn("4 Sätze", CT.text(res["dialog"][0], "Deutsch"))
+        self.assertIn("zu früh", CT.text(res["dialog"][0], "Deutsch"))
+
+    def test_gleiche_richtung_wie_der_rhythmus(self):
+        """Rhythmus und Bedeutung nennen dieselbe Richtung: Der Ton gehört zu Versatz 0 und liegt 0,8 s daneben"""
+        rng = np.random.default_rng(3)
+        p = np.convolve(np.repeat((rng.random(2000) > .55).astype(float), int(CT.HZ * .35)), np.ones(9) / 9, "same")
+        for d in (0.8, -0.8):
+            segs = [dict(src="de", a=1.0, b=len(p) / CT.HZ - 3, d=d)]
+            lag = CT.dialogs(p, p, segs)[0]["lag"]
+            res = dict(dialog=[dict(a=100.0, b=110.0, lag=lag, sure=False)])
+            with mock.patch.object(MN, "find", return_value=[(0.0, 6.0, 4)]), mock.patch.object(PL.SP, "whisper_available", return_value=True):
+                PL._by_meaning(job("a", "b", "c"), res, segs, (0, 0), None, lambda m: None, PL._NoTracker())
+            self.assertAlmostEqual(res["dialog"][0]["lag"], lag, delta=0.1)
+            self.assertEqual(lag < 0, d > 0)
+
+    def test_bleibt_nach_aenderung_und_zurueck(self):
+        """Nach einer Änderung prüft nur noch der Rhythmus. Was die Bedeutung ergab, gilt weiter, solange der Ton dort gleich liegt"""
+        from dubsplice.webapp import Queue
+        x, d = dict(a=100.0, b=110.0, lag=-0.6, sure=True, meant=4, at=5.0), {}
+        d["res"] = dict(dialog=[x])
+        seg = lambda v: [dict(src="de", a=0.0, b=900.0, d=v)]
+        Queue._meant(d)
+        other = dict(a=300.0, b=310.0, lag=0.9, sure=False)
+        self.assertEqual(Queue._meant(d, seg(5.6), [other]), [other])                       # verschoben: erledigt
+        self.assertEqual(Queue._meant(d, seg(5.0), [dict(x, sure=False), other]), [x, other])         # zurückgenommen: wieder da
 
 
 if __name__ == "__main__":

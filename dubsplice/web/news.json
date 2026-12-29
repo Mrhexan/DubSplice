@@ -12,7 +12,10 @@
    "Lesezeichen statt „Merken“: mit M setzen und entfernen, auf der Zeitleiste als pinkes Band zu sehen.",
    "„Stellen“ zeigt auf Wunsch das Wichtige zuerst, erledigt gleiche Befunde auf einmal und merkt sich deine Antworten.",
    "Kapitel bleiben, wie sie im Film sind. Marken wie „Englisch eingefügt“ stehen nur noch im Schnittbericht.",
-   "Behoben: Zwei Befunde am selben Zeitpunkt sind jetzt eine Frage. Bisher erledigte eine Antwort den zweiten ungesehen mit."
+   "Behoben: Zwei Befunde am selben Zeitpunkt sind jetzt eine Frage. Bisher erledigte eine Antwort den zweiten ungesehen mit.",
+   "Behoben: Meldungen wie „Dialog 0,6 s zu spät“ nannten die falsche Richtung, wenn sie aus der Bedeutung der Sätze stammten. Jetzt stimmt sie, und ein Knopf verschiebt den Ton passend.",
+   "Behoben: Lagen zwei Stellen dicht beieinander, bestätigte „Passt so“ die falsche.",
+   "Erledigte Stellen zeigen deine Antwort und lassen sich dort wieder öffnen. Nach der letzten geht es zur ersten offenen weiter."
   ],
   "en": [
    "The review always opens the editor. “Step by step” and the phone view are gone.",
@@ -25,7 +28,10 @@
    "Bookmarks instead of “Remember”: set and remove with M, shown as a pink ribbon on the timeline.",
    "“Passages” can show important ones first, settles similar findings at once and remembers your answers.",
    "Chapters stay as they are in the film. Marks such as “English inserted” are now only in the cut report.",
-   "Fixed: two findings at the same moment are now one question. Until now an answer settled the second one unseen."
+   "Fixed: two findings at the same moment are now one question. Until now an answer settled the second one unseen.",
+   "Fixed: messages such as “dialogue 0.6 s late” named the wrong direction when they came from the meaning of the sentences. It is now correct, and a button moves the audio accordingly.",
+   "Fixed: with two places close together, “OK as is” confirmed the wrong one.",
+   "Places you have done show your answer and can be reopened there. After the last one it continues with the first open one."
   ],
   "in": [
    "cut",
@@ -38,7 +44,10 @@
    "cut",
    "cut",
    "program",
-   "cut"
+   "cut",
+   "cut",
+   "cut",
+   "look"
   ]
  },
  {

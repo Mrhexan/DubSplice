@@ -801,6 +801,11 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** War etwas aus dem Original eingesetzt, standen zwischen den Kapiteln Marken wie „Englisch eingefügt #1“. Ein Nutzer hat sie übersehen und zwei Filme damit weitergegeben.
 - **Entscheidung:** Kapitel kommen unverändert mit. Was wo eingesetzt ist, steht im Schnittbericht. Hat der Film keine Kapitel, kommen sie wie bisher aus der anderen Fassung oder von Szenenwechseln.
 
+### 130. Eine Richtung für alle Dialogmessungen
+29.12.2026
+- **Lage:** Rhythmus und Bedeutung messen beide, wie weit ein Dialog daneben liegt. Die Prüfung nach der Bedeutung nannte die Richtung verkehrt herum. Die Meldung sagte „zu spät“, wo der Ton zu früh kam. Automatisch verschoben wurde danach nichts, wer aber der Meldung folgte, schob den Ton weiter weg.
+- **Entscheidung:** Überall gilt: positiv heißt zu spät. Ein Test vergleicht beide Messungen an derselben Stelle. Was die Bedeutung ergab, gilt nach einer Änderung weiter, solange der Ton dort gleich liegt. So kommt die Stelle nach „Rückgängig“ wieder.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

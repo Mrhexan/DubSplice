@@ -1076,10 +1076,10 @@ def _by_meaning(job, res, segs, sound, voices, log, T):
         if not MN.sure(got):
             keep.append(x)
             continue
-        off = s["d"] - got[0][0]                    # > 0: der Ton kommt zu spät
+        off = got[0][0] - s["d"]                    # > 0: der Ton kommt zu spät, wie bei control.dialogs
         ff.dbg(f"[Bedeutung] {ff.fmt_time(mid)}: vermutet {x['lag']:+.2f} s, nach der Bedeutung {off:+.2f} s ({got[0][2]} Sätze)")
         if abs(off) >= 0.35:
-            keep.append(dict(x, lag=round(off, 2), sure=True, meant=got[0][2]))
+            keep.append(dict(x, lag=round(off, 2), sure=True, meant=got[0][2], at=round(s["d"], 4)))
     if len(keep) < len(todo):
         log(f"Nach der Bedeutung geprüft: {len(todo) - len(keep)} von {len(todo)} Dialogstellen liegen doch richtig.")
     res["dialog"] = keep + (res.get("dialog") or [])[8:]

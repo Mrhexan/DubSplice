@@ -2389,8 +2389,17 @@ class Queue:
     @staticmethod
     def _check_now(d):
         if d.get("_due"):
+            Queue._meant(d)
             d["control"](d["segs"])
+            d["res"]["dialog"] = Queue._meant(d, d["segs"], d["res"].get("dialog"))
             d["_due"] = False
+
+    @staticmethod
+    def _meant(d, segs=(), found=None):
+        """Die Prüfung nach einer Änderung kennt nur Rhythmus und Geräusche. Was die Bedeutung ergab, gilt weiter, solange der Ton dort liegt wie zuvor"""
+        known = d.setdefault("_said", [x for x in d["res"].get("dialog") or [] if x.get("meant") and "at" in x])
+        here = [x for x in known if any(s["src"] == "de" and s["a"] <= (x["a"] + x["b"]) / 2 < s["b"] and abs(s["d"] - x["at"]) < 0.01 for s in segs)]
+        return sorted([y for y in found or [] if not any(y["a"] < x["b"] and y["b"] > x["a"] for x in here)] + here, key=lambda x: x["a"])
 
     def recheck(self):
         """Nach schnellen Änderungen: Sätze und Dialoge neu prüfen. Dabei bleibt alles bedienbar. Kommt inzwischen eine weitere Änderung, zählt das Ergebnis nicht"""
@@ -2399,7 +2408,9 @@ class Queue:
             if not d.get("_due"):
                 return dict(view=None)
             segs, res, state = [dict(s) for s in d["segs"]], dict(d["res"]), d["_state"]
+            self._meant(d)
         d["control"](segs, res)
+        res["dialog"] = self._meant(d, segs, res.get("dialog"))
         with self.review_lock:
             if self.review is not d or d["_state"] != state:
                 return dict(view=None)
@@ -4212,7 +4223,7 @@ def _answers(said):
     """Antworten aus der Kontrolle prüfen: [[Schlüssel, dict(kind, t, title, …)]]"""
     out = []
     for x in said if isinstance(said, list) else []:
-        if isinstance(x, list) and len(x) == 2 and isinstance(x[0], str) and isinstance(x[1], dict) and x[1].get("kind") in ("ok", "en", "de", "calm", "anchor", "check", "part"):
+        if isinstance(x, list) and len(x) == 2 and isinstance(x[0], str) and isinstance(x[1], dict) and x[1].get("kind") in ("ok", "en", "de", "calm", "sil", "anchor", "check", "part", "moved"):
             out.append([x[0][:80], {k: v for k, v in x[1].items() if k in ("kind", "t", "title", "a", "b", "was") and (isinstance(v, (int, float)) or isinstance(v, str) and len(v) < 300)}])
     return out[:500]
 
