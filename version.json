@@ -1,14 +1,14 @@
 {
-  "version": "3.8.1",
+  "version": "3.8.2",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2026-12-29",
-  "text": "Der Editor ist übersichtlicher: nummerierte Stellen, Karten mit der passenden Lösung als Knopf, Lautstärke als Regler.",
+  "text": "Das Bild auf dem zweiten Bildschirm läuft flüssig und zeigt Untertitel. Weniger unnötiges Original, wenn die Tonquelle kein Bild hat.",
   "builds": {
     "windows-amd64": {
-      "time": 1798556211,
-      "commit": "438e747",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.1-20261229-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "9bbf04e39c8cbec19f78a11c7d4d305df2cf0c1f3e5ed14eb2ac99d7953b14a7",
+      "time": 1798566992,
+      "commit": "5c1701b",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.2-20261229-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "fdbf49b83966fab5ad812edf3eddf26bd4447554384f11aa113230e08114611d",
       "mb": 117
     },
     "windows-arm64": {
@@ -27,6 +27,12 @@
     }
   },
   "changes": {
+    "3.8.2": [
+      "Verbessert: Bild auf dem zweiten Bildschirm läuft flüssig, ist schärfer und zeigt die Untertitel.",
+      "Verbessert: Hat die Tonquelle kein Bild, läuft der Synchronton durch, wo davor und danach alles gleich liegt.",
+      "Behoben: Herausgeschnittenes wird beim Abspielen immer übersprungen und ist deutlicher markiert.",
+      "Behoben: Bei wenig Höhe war die Frage zur offenen Stelle verdeckt."
+    ],
     "3.8.1": [
       "Neu: Der Editor ist übersichtlicher. Nummerierte Stellen auf der Zeitleiste, Karten mit der passenden Lösung als Knopf, Lautstärke als Regler, Lesezeichen mit M.",
       "Geändert: „Schritt für Schritt“ und die Ansicht fürs Handy sind entfallen, die Kontrolle öffnet immer den Editor.",

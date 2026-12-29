@@ -41,7 +41,7 @@ Die fertigen Fassungen sind Vorabversionen und nicht signiert, deshalb fragt das
 
 ### Windows
 
-**[Für Windows 10 und 11 herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.8.1-20261229-windows-1)** (`x64`, für normale PCs). Für Windows auf ARM gibt es vorerst [Version 3.5](https://github.com/Mrhexan/DubSplice/releases/tag/v3.5-20261228-windows-1).
+**[Für Windows 10 und 11 herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.8.2-20261229-windows-1)** (`x64`, für normale PCs). Für Windows auf ARM gibt es vorerst [Version 3.5](https://github.com/Mrhexan/DubSplice/releases/tag/v3.5-20261228-windows-1).
 
 Oder mit [Scoop](https://scoop.sh): `scoop bucket add dubsplice https://github.com/Mrhexan/DubSplice`, dann `scoop install dubsplice`.
 
