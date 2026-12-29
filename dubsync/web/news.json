@@ -5,19 +5,25 @@
    "Bild im eigenen Fenster: läuft flüssig, bis 1280 × 720, und zeigt die Untertitel.",
    "Die Vorschau im Editor behält die Bildrate des Films. Bisher ruckelten Filme mit 24 Bildern leicht.",
    "Behoben: Herausgeschnittenes wird beim Abspielen immer übersprungen, auch wenn du mitten darin oder am Filmanfang beginnst.",
-   "Tonquelle ohne Bild, etwa eine MKA oder AC3: Der Synchronton läuft jetzt durch, wenn er vor und nach einer unklaren Stelle gleich liegt. Bisher blieb dort oft unnötig das Original."
+   "Tonquelle ohne Bild, etwa eine MKA oder AC3: Der Synchronton läuft jetzt durch, wenn er vor und nach einer unklaren Stelle gleich liegt. Bisher blieb dort oft unnötig das Original.",
+   "Behoben: Bei wenig Höhe war die Frage zur offenen Stelle verdeckt. Jetzt weichen erst die Anzeigen, die Frage bleibt sichtbar.",
+   "Herausgeschnittenes ist auch auf der Bilderzeile abgedunkelt und zeigt seine Dauer."
   ],
   "en": [
    "Picture in its own window: plays smoothly, up to 1280 × 720, and shows the subtitles.",
    "The preview in the editor keeps the frame rate of the film. Films with 24 frames used to stutter slightly.",
    "Fixed: passages cut out are always skipped during playback, even if you start inside one or at the beginning of the film.",
-   "Audio source without a picture, such as an MKA or AC3: the dub now runs through when it sits the same before and after an unclear passage. Until now the original often stayed there needlessly."
+   "Audio source without a picture, such as an MKA or AC3: the dub now runs through when it sits the same before and after an unclear passage. Until now the original often stayed there needlessly.",
+   "Fixed: with little height the question for an open place was hidden. Now the gauges make way first and the question stays visible.",
+   "Passages cut out are darkened on the frames row too and show their length."
   ],
   "in": [
    "player",
    "player",
    "player",
-   "cut"
+   "cut",
+   "look",
+   "look"
   ]
  },
  {

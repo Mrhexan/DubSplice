@@ -892,6 +892,7 @@ body[data-mode=jobs]:has(section.own) :is(#fresh, #guide) { display: none; }
 .sheet-list td:last-child > .row { justify-content: flex-end; }
 @media (min-width: 64.01rem) and (max-width: 109.99rem) { .studio .inspect .bench-form > .seg:not(.step5) button { padding-inline: .1rem; } .studio .inspect .bench-form .seg > :is(.src-de, .src-en, .src-sil) { gap: .2rem; font-size: .7188rem !important; } }
 :lang(en) .outrow button[data-key="Entf"]::after { content: "Del"; }
-/* Niedriges Fenster: Solange eine Frage offen ist, geht sie den Anzeigen vor */
-@media (min-width: 64.01rem) and (max-height: 52rem) { .inspect:has(> .ask-card:not([hidden], .told)) :is(.gauges, .piece-why, .piece-jump) { display: none; } .inspect:has(> .ask-card:not([hidden], .told)) .piece-block { height: 3.6rem; } .inspect:has(> .ask-card:not([hidden], .told)) .piece-time { display: none; } }
+/* Wenig Höhe: Solange eine Frage offen ist, geht sie den Anzeigen vor, siehe snug */
+.inspect.snug :is(.gauges, .piece-why, .piece-jump) { display: none; } .inspect.tight .piece-block { grid-template-rows: auto; } .inspect.tight :is(.piece-block svg, .piece-time, .piece-at) { display: none; } .inspect.flat .piece-row { display: none; }
+.tl-lost { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; } .tl-lost i { position: absolute; top: 0; bottom: 0; min-width: 2px; background: repeating-linear-gradient(-45deg, rgb(20 22 26 / .82) 0 6px, rgb(70 74 82 / .82) 6px 12px); }
 .piece-jump span + span { margin-left: .8rem; }
