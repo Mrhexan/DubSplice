@@ -1,5 +1,20 @@
 [
  {
+  "time": 1798541174,
+  "de": [
+   "„Neuer Film“ ist aufgeräumt: zwei Felder, „Film wählen“ und „Tonquelle wählen“. Erklärungen erscheinen beim Darüberfahren und stehen in der Hilfe.",
+   "Den Beispielfilm zum Üben findest du jetzt oben in der Hilfe."
+  ],
+  "en": [
+   "“New film” is tidied up: two fields, “Choose film” and “Choose audio source”. Explanations appear on hover and are in the help.",
+   "The sample film for practising is now at the top of the help."
+  ],
+  "in": [
+   "look",
+   "program"
+  ]
+ },
+ {
   "time": 1798537621,
   "de": [
    "Direkt ins eigene Schnittprogramm: Bei „Wie fertigstellen?“ auf „Für mein Schnittprogramm“ stellen. DubSplice findet die Schnitte und legt einen Ordner mit Bild, Tonstücken, Projekt und Prüfliste an, ohne Kontrolle und Editor.",
