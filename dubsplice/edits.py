@@ -251,7 +251,7 @@ def join(segs, t):
 
 
 def _inside(segs, a, b):
-    return [i for i, s in enumerate(segs) if s["a"] >= a - MIN_S and s["b"] <= b + MIN_S]
+    return [i for i, s in enumerate(segs) if s["a"] >= a - MIN_S and s["b"] <= b + MIN_S and a < (s["a"] + s["b"]) / 2 < b]
 
 
 def set_range(segs, a, b, src, G_dur=None):

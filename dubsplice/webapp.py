@@ -2131,8 +2131,9 @@ class Queue:
             r = run_job(j["_job"], self.say, progress, ask=lambda q: self._wait(kind="ask", job=j["id"], text=q),
                         review=lambda data: self._review(j, data))
             res = r["res"]
-            if j.get("_open") and os.path.isfile(j["_open"]):      # geschrieben: Ab jetzt gilt das Projekt neben dem Film
-                os.remove(j["_open"])
+            for p in (j.get("_open"), j.pop("_open2", "")):        # geschrieben: Ab jetzt gilt das Projekt neben dem Film
+                if p and os.path.isfile(p):
+                    os.remove(p)
             col, why = r.get("ampel") or ("gelb", "")
             upd = dict(status="fertig", result=dict(
                 output=os.path.basename(r["output"]), folder=os.path.dirname(r["output"]), light=col, why=why,
@@ -2206,6 +2207,10 @@ class Queue:
             os.makedirs(os.path.dirname(p), exist_ok=True)
             save_project(p + ".neu", job, data["res"], shifted(data["segs"], -job.shift_ms), [])
             os.replace(p + ".neu", p)
+            q = ST.open_path(job)                       # hat die Analyse eine Einstellung berichtigt, findet sie auch der so gespeicherte Auftrag wieder
+            if q != p:
+                shutil.copyfile(p, q)
+                j["_open2"] = q
             ST.open_trim()
         except Exception as e:      # noqa: BLE001 – eine Zugabe, der Film entsteht auch so
             ff.dbg(f"[Offen] nicht gespeichert: {e}")
@@ -2704,8 +2709,9 @@ class Queue:
                 end = d["res"]["E_dur"]
                 spans = [(round(self._time(d, x), 3), round(self._time(d, y), 3)) for x, y in many]
                 spans = [(x, max(y, end) if end - y < 0.15 else y) for x, y in spans]             # kein hörbarer Rest am Filmende
-                if any(y - x < 0.2 for x, y in spans):
-                    raise Problem("Der Bereich ist zu kurz, nötig sind 0,2 Sekunden.")
+                least = 0.2 if what in ("gone", "back") else ED.MIN_S - 0.002           # aus dem Bild lassen sich so kurze Stellen nicht schneiden, beim Ton geht es bis zu einem Bild herunter
+                if any(y - x < least for x, y in spans):
+                    raise Problem("So kurze Stellen lassen sich nicht aus dem Film schneiden, nötig sind 0,2 Sekunden. „Ton löschen“ geht." if least == 0.2 else "Der Bereich ist zu kurz, nötig ist ein Bild (0,04 Sekunden).")
                 a, b = spans[0]
             if what == "src" and q.get("src") in ("de", "en", "sil", "calm"):
                 if q["src"] == "calm" and not SM.have():

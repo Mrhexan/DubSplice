@@ -21,7 +21,7 @@ from .jobs import (_fps_ratio, _use_copy, AN, channel_filter, de_pre, default_na
     tv_mode)
 from .listening import _bw_find, _fetch_boundary_audio, _fetch_insert_audio, render_at, set_error_action
 from .project import _to_samples, fix_edited, load_project, map_adj_cues, save_project
-from .refine import (_ask_neighbours, _check_language, _close_losses, _confirm_by_sound, _copy_offset, _detect_errors, _fill_by_picture, _fill_from_shots,
+from .refine import (_ask_neighbours, _check_language, _own_language, _close_losses, _confirm_by_sound, _copy_offset, _detect_errors, _fill_by_picture, _fill_from_shots,
     _follow_picture, _follow_sound, _keep_sentences, _known_losses, _learn_framing, _edges_by_sound, _patch_audio, _pool_sound, _vote_long, _read_sound, _segments_sec)
 from .verify import _verify_output
 
@@ -485,6 +485,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     if job.dialog_check and not from_project and not getattr(job, "_lang_ok", False):
         T.update(0.4, "Gesprochene Sprache wird erkannt")
         _check_language(job, da, log, warns, ask)
+        _own_language(job, ea, log, warns)
 
     fmt = O.resolve_format(job.fmt, da)
     spec = O.FORMATS[fmt]

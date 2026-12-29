@@ -1862,8 +1862,8 @@ function timeline(p, studio) {
   const hopOut = t => { if (!skips() || hopSoon) return; const x = (v.gone || []).find(x => t < x[1] - .3 && t > x[0] - .4); if (!x) return;
     hopSoon = setTimeout(() => { hopSoon = null; if (flow.paused) return; if (x[1] >= v.dur - .5) flow.pause(); else st.start(x[1]); }, Math.max(0, (x[0] - t) * 1000)); };
   // Nach jeder Änderung ist sie gleich zu hören: ab zwei Sekunden davor, sechs Sekunden lang
-  let until = null; const auto = h("input", { type: "checkbox", checked: localStorage.getItem("editorplay") !== "off", onchange: () => localStorage.setItem("editorplay", auto.checked ? "on" : "off") });
-  const heard = t => { tl.at = Math.max(0, t); mark(); if (!studio || !go || !auto.checked) return look(); film.pause(); film.hidden = shots.hidden = true; flow.hidden = false; until = Math.min(v.dur, t + 4); st.start(round()?.[0] ?? Math.max(0, t - 2)); };
+  let until = null; const auto = h("input", { type: "checkbox", checked: localStorage.getItem("editorplay") === "on", onchange: () => localStorage.setItem("editorplay", auto.checked ? "on" : "off") });
+  const heard = t => { if (studio && go && !auto.checked) { mark(); if (flow.hidden || flow.paused) look(); return; } tl.at = Math.max(0, t); mark(); if (!studio || !go) return look(); film.pause(); film.hidden = shots.hidden = true; flow.hidden = false; until = Math.min(v.dur, t + 4); st.start(round()?.[0] ?? Math.max(0, t - 2)); };
   const ears = [["new", "Ergebnis", "So wird der Film klingen"], ["ref", v.ref_name, "Die ganze Spur, ohne Schnitte"], ["adj", v.adj_name, "Die ganze Spur, so gelegt wie hier"]].map(([k, name, why]) => { const b = btn(name, () => { tl.ear = k; earAt(); if (!flow.hidden && !flow.paused) st.start(st.now() ?? tl.at); else st.stop(); }, why); b.removeAttribute("aria-label"); b.dataset.ear = k; return b; });
   // Links steht bei jeder Tonspur ihr Name. Ein Pfeil zeigt, welche zu hören ist, ein Klick schaltet um
   const laneOf = [["new", "Ergebnis", ""], ["ref", v.ref_name, "ganze Spur"], ["adj", v.adj_name, "ganze Spur"]].map(([k, name, more], i) => { const b = h("button", { type: "button", className: "lane-ear", title: "Diese Spur anhören", onclick: () => ears[i].click() }, h("span", {}, name, more ? h("small", {}, more) : null)); b.dataset.lane = k; return b; });
@@ -2129,6 +2129,9 @@ null].filter(Boolean)); };
     for (const x of [film, flow]) new MutationObserver(shape).observe(x, { attributeFilter: ["hidden"] });
     earAt();
     room.busy = () => busy || !!menu; room.held = () => busy;
+    // Über allen Zeilen gilt dasselbe wie über den Spuren. Sonst griffe die Seite zu und vergrößerte sich selbst
+    room.wheel = (e, over) => { e.preventDefault(); if (busy) return; if (over) return wheel(e); zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 30 : 1))) * .012), tl.at); };
+    room.querySelector(".lanes").addEventListener("wheel", e => { if (!e.defaultPrevented) room.wheel(e, true); }, { passive: false });
     // calm: Nur die Prüfung ist neu, der Ton nicht. Dann läuft weiter, was gerade läuft
     room.goto = jumpTo; room.said = () => ({ done: tl.caps?.done || 0, go: capsGo });
     room.renew = (now, calm) => { p = now; v = p.view; if (proof && !calm) measureProof(); levels(); guesses(); undoAt(); drawWhole(); mark(); if (tl.caps && !calm && !v.subs) capsGo(); if (calm) return; clearTimeout(wait); attempt(load)(); if (!flow.hidden && !flow.paused) st.start(round()?.[0] ?? tl.at); else { st.stop(); look(); } };
@@ -2278,7 +2281,7 @@ function fillAnchor(p) {
   const moves = x => Math.abs(x.d - base) < .005 ? "" : (n => x.d > base ? `Ton ${n} früher` : `Ton ${n} später`)(`${Math.abs(x.d - base).toFixed(2).replace(".", ",")} s`);
   const settle = async (kind, ask, more = {}) => {
     const { a, b, spot, t } = anc;
-    if (spot) { p.view = await ask(a, b); spotOff(); anc = null; ancNo++; rv.extra = false; video.pause(); drawAttention(p, true); return void setTimeout(() => studioKeys?.show(Math.max(0, t - 3), Math.min(p.view.dur, t + 5)), 60); }
+    if (spot) { p.view = await ask(a, b); spotOff(); anc = null; ancNo++; rv.extra = false; video.pause(); drawAttention(p, true); if (localStorage.getItem("editorplay") === "on") setTimeout(() => studioKeys?.show(Math.max(0, t - 3), Math.min(p.view.dur, t + 5)), 60); return; }
     p.view = await ask(a, b); anc = null; ancNo++; if (rv?.found || run) rv.tool = "spots";
     if (run) return nextGap(p, 1);
     const q = questions(p).find(q => !decision(p, q) && q.b >= a - 1 && q.a <= b + 1); if (q) decide(p, q, kind, { a, b, ...more }); else drawAttention(p, true); };
@@ -2313,6 +2316,8 @@ function fillAnchor(p) {
         h("button", { type: "button", className: "quiet", onclick: () => run ? endGaps(p) : (anc = null, ancNo++, fillAnchor(p)) }, run ? "Beenden (Esc)" : "Schließen")))));
   if (cur) show();
 }
+// Strg und Mausrad zoomt im Editor immer die Zeitleiste, nie die ganze Seite
+document.addEventListener("wheel", e => { const room = studioKeys?.room; if (!(e.ctrlKey || e.metaKey) || e.defaultPrevented || !room?.isConnected || !room.offsetParent || document.querySelector("dialog[open]")) return; room.wheel(e, false); }, { passive: false });
 // Alle Lücken in einem Durchgang: Nach jeder Entscheidung öffnet sich die nächste, ihre Vorschläge laufen gleich los
 const running = () => !!(rv?.run && anc);
 const closed = (v, [a, b]) => v.anchors.some(k => k.a < b && k.b > a);
@@ -4742,7 +4747,7 @@ $("wish-go").addEventListener("click", async () => {
 const HELP = [
   ["Erste Schritte", [
     ["Wie komme ich zum fertigen Film?", ["Unter „Neuer Film“ links den Film mit dem guten Bild wählen, rechts die Datei mit dem gewünschten Ton.", "„Film erstellen“ drücken. DubSplice legt den Ton passend zum Bild und öffnet danach den Editor.", "Die gelben Fähnchen durchgehen: anhören, ändern oder „Passt so“. Dann oben rechts „Film erstellen“."], "adapt", "lane-en", "anfang start einstieg anleitung erste schritte besseres bild deutscher ton tonspur wechseln"],
-    ["Wie ist der Editor aufgebaut?", "Was du änderst, hörst du sofort. Geschrieben wird erst mit „Film erstellen“, und deine Quellen bleiben unberührt.", "jobs", "attention", "editor zeitleiste übersicht skizze aufbau bereiche ergebnis spuren farben fähnchen"],
+    ["Wie ist der Editor aufgebaut?", "Was du änderst, gilt sofort, zum Anhören auf „Ab hier abspielen“. Unter „Mehr“ lässt sich einstellen, dass Änderungen gleich anspielen. Geschrieben wird erst mit „Film erstellen“, und deine Quellen bleiben unberührt.", "jobs", "attention", "editor zeitleiste übersicht skizze aufbau bereiche ergebnis spuren farben fähnchen"],
     ["Kann ich erst einmal üben?", "Ja. Oben in dieser Hilfe auf „Mit Beispielfilm üben“ drücken. DubSplice zeichnet dafür einen Film von zwei Minuten mit drei eingebauten Fehlern, geladen wird nichts.", "new", "lane-en", "üben probieren beispiel beispielfilm testen lernen anfang"],
     ["Passen die beiden Fassungen überhaupt zusammen?", "Beide wählen, dann „Ist das derselbe Film?“. Nach etwa 20 Sekunden steht da auch, wie viel im Original bleiben wird.", "adapt", "pair", "derselbe film vergleich prognose lohnt"],
     ["Wie teste ich erst ein kurzes Stück?", "Beide Filme wählen, dann unten „Erst testen“ öffnen. Dort eine Stelle wie 12:30 eintragen und „30 Sekunden“ drücken, oder drei Kostproben schreiben lassen.", "adapt", "clip-at", "probe testclip vorschau ausschnitt"],

@@ -7,7 +7,7 @@ import numpy as np
 
 from . import analysis as A, control as CT, ff, losses as LS, output as O, quality as QL, translate as TR, video as VID
 from .align import _find_steps, _quiet_cut, _run_levels, _snippet_pass, ANCHOR, ENV_HZ, SOFT_MAX
-from .jobs import _use_copy, AN, de_pre, en_pre, tv_mode
+from .jobs import _use_copy, AN, de_pre, en_pre, RN, tv_mode
 
 
 def _feature_glitches(FE, FG, t0, t1, d):
@@ -931,6 +931,27 @@ def _check_language(job, da, log, warns, ask):
     if ask is not None and not ask(msg + " Vielleicht ist die falsche Spur oder Datei gewählt.\n\nTrotzdem fortfahren?"):
         raise ff.Cancelled()
     warns.append(msg)
+
+
+def _own_language(job, ea, log, warns):
+    """Stimmt die eingestellte Sprache der Referenz? Danach richten sich Mitschrift, Übersetzung und Namen der Spuren. Klingt sie eindeutig anders, gilt die gehörte"""
+    if getattr(job, "_ref_heard", False):          # zweiter Durchgang
+        return
+    job._ref_heard = True
+    try:
+        heard = QL.language(job.en_path, ea["rel"], ea["duration"], job.whisper_model, job.whisper_device, log)
+    except ff.Cancelled:
+        raise
+    except Exception as e:      # noqa: BLE001 – nur eine Zusatzkontrolle
+        ff.dbg(f"[Sprache] Referenz nicht erkannt: {e}")
+        return
+    other = QL.other_language(heard, job.ref_lang)
+    code = {"yue": "zh", "no": "nb", "nn": "nb"}.get(heard[0], heard[0]) if heard else ""
+    if not other or code not in TR.BY_CODE or not QL.other_language(heard, job.adj_lang):          # klingt wie die andere Fassung: dann ist eher die falsche Spur gewählt
+        return
+    log(f"Die Referenz ist {other}, eingestellt war {RN(job)}. Mitschrift und Übersetzung richten sich nach {other}.")
+    warns.append(f"Die Referenz klingt nach {other}, eingestellt war {RN(job)}. DubSplice rechnet mit {other}.")
+    job.ref_lang = code
 
 
 def _patch_audio(job, de_info, tracks, tmp, log, T, warns):

@@ -291,7 +291,7 @@ class Bereiche(Fall):
         self.assertEqual([s["src"] for s in v["segs"]], ["de", "en", "de"])
         self.assertEqual((v["undo"], v["small"]), (1, [10.0]))
         self.assertIn("Standbild", v["picture"][0])
-        for bad in (dict(what="src", src="en", a=20, b=20.1), dict(what="gain", a=1, b=9, db=99), dict(what="src", src="x", a=1, b=9), dict(what="weg")):
+        for bad in (dict(what="src", src="en", a=20, b=20.01), dict(what="gone", a=20, b=20.1), dict(what="gain", a=1, b=9, db=99), dict(what="src", src="x", a=1, b=9), dict(what="weg")):
             self.assertRaises(WA.Problem, q.edit, bad)
         r = q.lane(dict(a=0, b=100))
         self.assertEqual((len(r["ref"]), len(r["adj"])), (500, 500))

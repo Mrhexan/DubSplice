@@ -3,6 +3,10 @@
   "time": 1798573273,
   "de": [
    "Neu: „Hier stimmt’s nicht“ im Editor (Taste H). DubSplice misst rund um die Abspielstelle neu und schlägt bis zu drei passendere Lagen vor. Vorher und nachher hörst du direkt im Vergleich.",
+   "Editor: Strg und Mausrad zoomt überall nur noch die Zeitleiste, die Seite ändert ihre Größe nicht mehr.",
+   "Editor: Nach einer Änderung läuft der Film nicht mehr von selbst los. Wer das möchte, setzt unter „Mehr“ den Haken bei „Änderungen gleich anspielen“.",
+   "Editor: Auch sehr kleine Stücke lassen sich löschen, bis hinunter zu einem Bild.",
+   "Ist die Sprache des Originals falsch eingestellt, hört DubSplice das jetzt und schreibt in der richtigen mit.",
    "Fades formen: Ein gelber Punkt auf der Linie bestimmt den Verlauf, zum Beispiel erst langsam und dann schnell lauter. Doppelklick macht ihn wieder gerade.",
    "Neu: „Problem melden“ im Editor packt Stelle, Beschreibung, Projekt und Protokoll in eine Datei, ohne Ordner und Benutzernamen.",
    "Hat die Tonquelle kein Bild, sucht DubSplice daneben dieselbe Aufnahme mit Bild und bietet sie an.",
@@ -11,6 +15,10 @@
   ],
   "en": [
    "New: “This is off” in the editor (key H). DubSplice measures again around the playhead and suggests up to three better positions. You hear before and after right away.",
+   "Editor: Ctrl and mouse wheel now only zooms the timeline everywhere, the page no longer changes its size.",
+   "Editor: After a change the film no longer starts playing by itself. If you want that, tick “Play changes right away” under “More”.",
+   "Editor: Very small pieces can be deleted too, down to one frame.",
+   "If the language of the original is set wrongly, DubSplice now hears that and transcribes in the right one.",
    "Shape fades: a yellow point on the line sets the curve, for example slow at first and then quickly louder. A double-click makes it straight again.",
    "New: “Report a problem” in the editor packs place, description, project and log into one file, without folders and user name.",
    "If the audio source has no picture, DubSplice looks for the same recording with picture next to it and offers it.",
@@ -19,6 +27,10 @@
   ],
   "in": [
    "cut",
+   "cut",
+   "cut",
+   "cut",
+   "program",
    "cut",
    "program",
    "cut",

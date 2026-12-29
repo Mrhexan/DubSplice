@@ -87,7 +87,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Bild auf dem zweiten Bildschirm:** im eigenen Fenster, in höherer Auflösung und mit den Untertiteln, der Platz im Editor geht an die Regler
 - **Mehrere Blöcke wählen und herausschneiden:** Cmd oder Strg und Klick nimmt Blöcke dazu. „Herausschneiden“ oder Umschalt und Entf nimmt Bild und Ton ganz aus dem Film, etwa Intro oder Werbung. Ohne Neukodieren, erst beim Schreiben, bis dahin jederzeit rückgängig (`--cut-out 0:00-0:45`)
 - **Pegelanzeige** neben dem Bild: links und rechts, mit Spitzenwert, für Ergebnis, Original oder Synchronfassung
-- **Ab hier abspielen:** läuft im Editor ab jeder Stelle ohne Pausen durch, die Zeitleiste läuft mit. Die Leertaste startet und hält an
+- **Ab hier abspielen:** läuft im Editor ab jeder Stelle ohne Pausen durch, die Zeitleiste läuft mit. Die Leertaste startet und hält an. Nach einer Änderung bleibt der Film stehen, auf Wunsch spielt er sie gleich an
 - **Problem melden:** packt Stelle, Beschreibung, Projekt und Protokoll in eine ZIP, ohne Ordner und Benutzernamen, auf Wunsch auch ohne Filmnamen. Verschickt wird nichts
 - **Untertitel schreiben und ändern:** beginnt mit den Stellen im Originalton, den Untertiteln des Films, einer SRT-Datei oder leer. Text in der Liste, Zeiten mit der Maus auf der Zeitleiste, mit Lesetempo. Kommt als eigene Spur in den Film, auf Wunsch auch als SRT
 - **Hier stimmt’s nicht:** Klingt eine Stelle versetzt, genügt ein Knopf oder die Taste H. DubSplice misst dort Geräusche, Sprechrhythmus und Bild neu und schlägt bis zu drei Lagen vor, jede mit Anfang und Ende. Vorher und nachher lassen sich gleich vergleichen (`--spot`)

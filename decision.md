@@ -837,6 +837,11 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Bei einem Film wanderten Musik und Geräusche der Synchronfassung um rund 0,25 s hin und her, während Bild und Stimmen überall passten. „Hier stimmt’s nicht“ folgte den Geräuschen und riet an 15 von 19 richtigen Stellen zu einer Verschiebung.
 - **Entscheidung:** Schwanken die Geräusche innerhalb durchgehender Stücke um mehr als 0,12 s, zählen sie nur noch ein Fünftel, und Verschiebungen unter 0,2 s werden nur vorgeschlagen, wenn ein Stück daneben genau so liegt. Ergebnis: 0 statt 15 falsche Vorschläge, verschobene Stellen dort häufiger gefunden. In 10 anderen Filmen lag die Schwankung höchstens bei 0,07 s, dort bleibt alles gleich.
 
+### 137. Der Editor spielt nichts von selbst
+29.12.2026
+- **Lage:** Nach jeder Änderung lief der Film los, Strg und Mausrad vergrößerte neben den Spuren die ganze Seite. Ein Tester fand beides störend. Schnittprogramme machen beides nicht.
+- **Entscheidung:** Nach einer Änderung bleibt alles stehen, auch der Zeiger. „Änderungen gleich anspielen“ gibt es weiter als Haken. Strg und Mausrad zoomt im ganzen Editor die Zeitleiste. Klingt das Original eindeutig nach einer anderen Sprache als eingestellt, gilt die gehörte.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

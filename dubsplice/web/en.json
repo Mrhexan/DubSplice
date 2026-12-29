@@ -441,7 +441,6 @@
 "Der Ausschnitt ließ sich nicht schneiden: {}": "The excerpt could not be cut: {}",
 "Der Beispielfilm ließ sich nicht anpassen. Der Selbsttest unter „Einstellungen“ zeigt, woran es liegt.": "The sample film could not be adapted. The self-test under “Settings” shows why.",
 "Der Beispielfilm wird erzeugt …": "Generating the sample film …",
-"Der Bereich ist zu kurz, nötig sind 0,2 Sekunden.": "The range is too short, 0.2 seconds are needed.",
 "Der Browser erlaubt keine Meldungen. Das lässt sich in den Einstellungen der Seite ändern.": "The browser does not allow notifications. You can change this in the site settings.",
 "Der Dateiname ist ungültig.": "The file name is invalid.",
 "Der Dialog wird mitgeschrieben": "Transcribing the dialogue",
@@ -5776,7 +5775,7 @@
 "Die gelben Fähnchen durchgehen: anhören, ändern oder „Passt so“. Dann oben rechts „Film erstellen“.": "Go through the yellow flags: listen, change or “Fine as it is”. Then “Create film” at the top right.",
 "anfang start einstieg anleitung erste schritte besseres bild deutscher ton tonspur wechseln": "beginning start getting started guide first steps better picture dub audio track switch",
 "Wie ist der Editor aufgebaut?": "How is the editor laid out?",
-"Was du änderst, hörst du sofort. Geschrieben wird erst mit „Film erstellen“, und deine Quellen bleiben unberührt.": "You hear every change at once. Nothing is written until “Create film”, and your sources stay untouched.",
+"Was du änderst, gilt sofort, zum Anhören auf „Ab hier abspielen“. Unter „Mehr“ lässt sich einstellen, dass Änderungen gleich anspielen. Geschrieben wird erst mit „Film erstellen“, und deine Quellen bleiben unberührt.": "What you change applies at once, press “Play from here” to listen. Under “More” you can have changes played right away. Nothing is written until “Create film”, and your sources stay untouched.",
 "editor zeitleiste übersicht skizze aufbau bereiche ergebnis spuren farben fähnchen": "editor timeline overview sketch layout areas result tracks colours flags",
 "Ja. Oben in dieser Hilfe auf „Mit Beispielfilm üben“ drücken. DubSplice zeichnet dafür einen Film von zwei Minuten mit drei eingebauten Fehlern, geladen wird nichts.": "Yes. Press “Practise with a sample film” at the top of this help. DubSplice draws a two-minute film with three built-in faults for it, nothing is downloaded.",
 "üben probieren beispiel beispielfilm testen lernen anfang": "practise try sample sample film test learn beginning",
@@ -5985,5 +5984,9 @@
 "Eingefügte Stellen werden geprüft": "Checking inserted places",
 "Geräusche und Stimmen werden nachgemessen": "Measuring background sounds and voices again",
 "Versetzter Dialog wird gesucht": "Looking for dialogue that is off",
-"Der Tonverlauf wird mit dem Bild verglichen": "Comparing the course of the sound with the picture"
+"Der Tonverlauf wird mit dem Bild verglichen": "Comparing the course of the sound with the picture",
+"Der Bereich ist zu kurz, nötig ist ein Bild (0,04 Sekunden).": "The range is too short, one frame (0.04 seconds) is needed.",
+"So kurze Stellen lassen sich nicht aus dem Film schneiden, nötig sind 0,2 Sekunden. „Ton löschen“ geht.": "Passages this short cannot be cut out of the film, 0.2 seconds are needed. “Delete audio” works.",
+"Die Referenz klingt nach {}, eingestellt war {}. DubSplice rechnet mit {}.": "The reference sounds like {}, it was set to {}. DubSplice works with {}.",
+"Die Referenz ist {}, eingestellt war {}. Mitschrift und Übersetzung richten sich nach {}.": "The reference is {}, it was set to {}. Transcript and translation follow {}."
 }
