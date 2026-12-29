@@ -3067,8 +3067,8 @@ class Queue:
 
     PLAY = 180.0            # s: so viel liefert eine Anfrage, danach holt der Browser das nächste Stück
 
-    def play(self, t, which="new"):
-        """Ab t fortlaufend abspielen: Strom aus Bild der Referenz und Ton. which: new (neue Tonspur), ref oder adj (eine Fassung ganz, die andere so gelegt wie bei t)"""
+    def play(self, t, which="new", big=False):
+        """Ab t fortlaufend abspielen: Strom aus Bild der Referenz und Ton. which: new (neue Tonspur), ref oder adj (eine Fassung ganz, die andere so gelegt wie bei t). big: größeres Bild für das eigene Fenster"""
         with self.review_lock:
             d = self._cur_review()
             t, fi = self._time(d, t), d["frames"]
@@ -3085,7 +3085,7 @@ class Queue:
             own = [dict(c) for c in d["res"].get("own_clips") or []] if which == "new" else []
             clear, drawn = CS.Clear(job, d["res"]["ratio"], snd), DY.points(d["res"]) if which == "new" else []               # eigener Vorrat: Das Abspielen läuft neben allem anderen
         clear.drawn, clear.own = drawn, CS.own_layer(clear, own)
-        return CS.play(clear, segs, (fi["en_video"], 0), fi.get("en_off", 0.0), t, secs)
+        return CS.play(clear, segs, (fi["en_video"], 0), fi.get("en_off", 0.0), t, secs, big)
 
     @staticmethod
     def _beside(segs, t0, n):
@@ -4679,7 +4679,7 @@ ROUTES = {
     ("POST", "translate_with"): lambda s, q: _translate_with(q),
     ("POST", "bundle"): lambda s, q: s.queue.bundle_start(q),
     ("POST", "repair"): lambda s, q: s.queue.repair(),
-    ("GET", "play"): lambda s, q: (s.queue.play(q.get("t"), q.get("which")), "video/mp4"),
+    ("GET", "play"): lambda s, q: (s.queue.play(q.get("t"), q.get("which"), q.get("big") == "1"), "video/mp4"),
     ("GET", "stock"): lambda s, q: dict(places=SO.places()),
     ("POST", "stock"): lambda s, q: s.queue.stock_start(q),
     ("POST", "clean"): lambda s, q: s.queue.clean_start(q),

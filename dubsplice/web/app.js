@@ -1197,13 +1197,14 @@ async function play(blob) {
 }
 // Bild in ein eigenes Fenster legen, etwa auf den zweiten Bildschirm. Bedient wird weiter hier, das Fenster zeigt nur, was gerade läuft
 // Solange es offen ist, macht das Bild im Editor Platz. Steht der Film, zeigt das Fenster das Standbild der Abspielstelle
-let screenWin = null, screenVid = null, screenPic = null, screenWait = 0;
+let screenWin = null, screenVid = null, screenPic = null, screenText = null, screenWait = 0;
 const screenOn = () => !!screenWin && !screenWin.closed;
 function screenSeat() { const on = screenOn(); document.body.classList.toggle("popped", on); if (!on) { clearInterval(screenWait); screenWait = 0; } for (const x of document.querySelectorAll(".poproom")) x.hidden = !on; dispatchEvent(new Event("resize")); }
 function screenStill(img) { if (!screenOn() || !screenPic || !img) return; const put = () => { if (img.src && screenOn()) { screenPic.src = img.src; screenPic.hidden = false; } }; if (img.src) put(); else img.addEventListener("load", put, { once: true }); }
+const screenSay = text => { if (screenOn() && screenText) { screenText.textContent = text; screenText.hidden = !text; } };
 function screenShow(v) {
-  if (!screenWin || screenWin.closed || !screenVid) return;
-  const s = v.captureStream?.() || v.mozCaptureStream?.();
+  if (!screenOn() || !screenVid || v.twin) return;                 // der Strom aus dem Editor bringt sein Bild selbst mit, siehe streamer
+  const s = v.streamed && (v.captureStream?.() || v.mozCaptureStream?.());
   if (s) { if (screenVid.srcObject !== s) screenVid.srcObject = s; } else if (screenVid.src !== v.currentSrc) { screenVid.srcObject = null; screenVid.src = v.currentSrc; }
   const go = () => { if (screenPic && !v.paused) screenPic.hidden = true; if (!s && Math.abs(screenVid.currentTime - v.currentTime) > 0.12) screenVid.currentTime = v.currentTime; if (v.paused) screenVid.pause(); else screenVid.play().catch(() => {}); };
   go(); for (const e of ["play", "pause", "seeked", "timeupdate"]) v[`on${e}`] ||= go;
@@ -1211,8 +1212,8 @@ function screenShow(v) {
 document.addEventListener("play", e => {
   const v = e.target; if (!(v instanceof HTMLVideoElement)) return;
   if (!v.nextElementSibling?.classList.contains("popbtn")) v.after(h("button", { type: "button", className: "quiet popbtn", onclick: () => {
-    if (!screenWin || screenWin.closed) { screenWin = open("", "dubsplice-bild", "popup,width=1280,height=720"); if (!screenWin) return banner("Dein Browser hat das Fenster blockiert. Erlaube es für diese Seite."); const d = screenWin.document; d.title = "DubSplice"; d.body.style.cssText = "margin:0;background:#000;display:grid;height:100vh"; screenVid = d.createElement("video"); screenVid.muted = true; screenVid.playsInline = true; screenVid.style.cssText = "width:100%;height:100vh;object-fit:contain"; d.body.style.position = "relative"; screenPic = d.createElement("img"); screenPic.hidden = true; screenPic.alt = ""; screenPic.style.cssText = "position:absolute;inset:0;width:100%;height:100vh;object-fit:contain;background:#000"; d.head.append(Object.assign(d.createElement("style"), { textContent: "[hidden]{display:none!important}" })); d.body.ondblclick = () => d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen?.(); d.body.replaceChildren(screenVid, screenPic); screenWait = setInterval(() => { if (!screenOn()) screenSeat(); }, 500); }
-    screenShow(v); screenSeat(); screenWin.focus(); } }, "Bild in eigenem Fenster"));
+    if (!screenWin || screenWin.closed) { screenWin = open("", "dubsplice-bild", "popup,width=1280,height=720"); if (!screenWin) return banner("Dein Browser hat das Fenster blockiert. Erlaube es für diese Seite."); const d = screenWin.document; d.title = "DubSplice"; d.body.style.cssText = "margin:0;background:#000;display:grid;height:100vh"; screenVid = d.createElement("video"); screenVid.muted = true; screenVid.playsInline = true; screenVid.style.cssText = "width:100%;height:100vh;object-fit:contain"; d.body.style.position = "relative"; screenPic = d.createElement("img"); screenPic.hidden = true; screenPic.alt = ""; screenPic.style.cssText = "position:absolute;inset:0;width:100%;height:100vh;object-fit:contain;background:#000"; screenText = d.createElement("p"); screenText.hidden = true; screenText.style.cssText = "position:absolute;left:6%;right:6%;bottom:5%;margin:0;text-align:center;color:#fff;font:600 4.4vh/1.35 \"Avenir Next\",\"Segoe UI\",sans-serif;text-shadow:0 0 .3em #000,0 0 .1em #000,0 .1em .2em #000;pointer-events:none"; d.head.append(Object.assign(d.createElement("style"), { textContent: "[hidden]{display:none!important}" })); d.body.ondblclick = () => d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen?.(); d.body.replaceChildren(screenVid, screenPic, screenText); screenWait = setInterval(() => { if (!screenOn()) screenSeat(); }, 500); }
+    if (!v.again?.()) screenShow(v); screenSeat(); screenWin.focus(); } }, "Bild in eigenem Fenster"));
   screenShow(v);
 }, true);
 addEventListener("pagehide", () => screenWin?.close());
@@ -1237,21 +1238,34 @@ async function listen(t, btn, how = {}) {
 }
 // Fortlaufend abspielen, ohne Pausen zum Nachladen: Der Browser bekommt Bild und Ton als Strom und holt rechtzeitig das nächste Stück
 const TYPE = 'video/mp4; codecs="avc1.4D401F, mp4a.40.2"', canStream = () => "MediaSource" in window && MediaSource.isTypeSupported(TYPE);
+// Ist das eigene Fenster offen, geht derselbe Strom ein zweites Mal dorthin. Abgefilmt würde es ruckeln, weil der Browser am verdeckten Bild Bilder spart
 function streamer(video, dur, said, which = () => "new") {
-  let run = null;
-  const stop = () => { run?.quit.abort(); run = null; };
+  let run = null, pull = 0;
+  const stop = () => { run?.quit.abort(); run = null; clearInterval(pull); video.twin = false; };
+  video.streamed = true; video.again = () => { if (!run || video.paused) return false; start(run.at + video.currentTime); return true; };
+  // Beide laufen gleich: kleine Abweichungen gleicht das Tempo aus, große ein Sprung
+  const follow = twin => { if (!screenOn()) { twin.src = ""; return stopTwin(); } const off = video.currentTime - twin.currentTime; if (video.paused !== twin.paused) video.paused ? twin.pause() : twin.play().catch(() => {});
+    if (!video.paused && screenPic) screenPic.hidden = true; if (Math.abs(off) > .3) twin.currentTime = video.currentTime; twin.playbackRate = Math.abs(off) > .3 || Math.abs(off) < .02 ? 1 : 1 + Math.max(-.06, Math.min(.06, off)); };
+  const stopTwin = () => { clearInterval(pull); video.twin = false; };
   const start = async at => {
-    stop(); const my = run = { quit: new AbortController(), at }, ms = new MediaSource(), ear = which();
+    stop(); const my = run = { quit: new AbortController(), at }, ms = new MediaSource(), ear = which(), twin = screenOn() ? screenVid : null; let other = null;
     URL.revokeObjectURL(video.src); video.src = URL.createObjectURL(ms); said("wird geladen …");
     await new Promise(ok => ms.addEventListener("sourceopen", ok, { once: true }));
-    const buf = ms.addSourceBuffer(TYPE), idle = () => buf.updating ? new Promise(ok => buf.addEventListener("updateend", ok, { once: true })) : Promise.resolve();
-    const put = async x => { for (;;) { await idle(); if (run !== my) return; try { buf.appendBuffer(x); return idle(); } catch (e) { if (e.name !== "QuotaExceededError") throw e; await new Promise(r => setTimeout(r, 1000)); } } };
+    const buf = ms.addSourceBuffer(TYPE), calm = b => b.updating ? new Promise(ok => b.addEventListener("updateend", ok, { once: true })) : Promise.resolve(), idle = () => calm(buf);
+    if (twin) try {
+      const ms2 = new MediaSource(); URL.revokeObjectURL(twin.src); twin.srcObject = null; twin.src = URL.createObjectURL(ms2);
+      await Promise.race([new Promise(ok => ms2.addEventListener("sourceopen", ok, { once: true })), new Promise((_, no) => setTimeout(no, 3000))]);
+      if (run !== my) return; other = ms2.addSourceBuffer(TYPE); video.twin = true; for (const e of ["play", "pause", "seeked"]) video.addEventListener(e, () => { if (run === my && video.twin) follow(twin); }, { signal: my.quit.signal }); pull = setInterval(() => follow(twin), 400);
+    } catch { other = null; }                                          // dann wie bisher abgefilmt
+    if (run !== my) return;
+    let line = Promise.resolve(); const also = fn => line = line.then(async () => { if (!other || run !== my || !video.twin) return; try { await calm(other); fn(other); await calm(other); } catch { other = null; stopTwin(); screenShow(video); } });          // der Reihe nach
+    const put = async x => { also(b => b.appendBuffer(x)); for (;;) { await idle(); if (run !== my) return; try { buf.appendBuffer(x); return idle(); } catch (e) { if (e.name !== "QuotaExceededError") throw e; await new Promise(r => setTimeout(r, 1000)); } } };
     video.play().catch(() => said("Der Browser hat das Abspielen angehalten. Drücke auf ▶ im Bild."));
     try {
       for (let t = at; t < dur - .5 && run === my;) {
-        const r = await fetch(`/api/play?t=${t}&which=${ear}`, { headers: { "X-DubSplice": KEY }, signal: my.quit.signal });
+        const r = await fetch(`/api/play?t=${t}&which=${ear}${other ? "&big=1" : ""}`, { headers: { "X-DubSplice": KEY }, signal: my.quit.signal });
         if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Unerwarteter Fehler.");
-        await idle(); buf.timestampOffset = t - at;
+        await idle(); buf.timestampOffset = t - at; await also(b => { b.timestampOffset = t - at; });
         const rd = r.body.getReader();
         for (;;) { const { done, value } = await rd.read(); if (done || run !== my) break; await put(value); if (t === at) said(""); }
         if (run !== my) return;
@@ -1259,7 +1273,7 @@ function streamer(video, dur, said, which = () => "new") {
         if (end < t + 1) break;
         t = end;
         while (run === my && end - at - video.currentTime > 30) await new Promise(ok => setTimeout(ok, 1000));
-        if (video.currentTime > 90) { await idle(); buf.remove(0, video.currentTime - 60); }
+        if (video.currentTime > 90) { await idle(); buf.remove(0, video.currentTime - 60); await also(b => b.remove(0, video.currentTime - 60)); }
       }
       await idle(); if (run === my && ms.readyState === "open") ms.endOfStream();
     } catch (e) { if (e.name !== "AbortError" && run === my) said(e.message); }
@@ -1969,7 +1983,7 @@ function timeline(p, studio) {
   const capsOn = h("button", { type: "button", onclick: () => { localStorage.setItem("captions", "on"); capsGo(); } }, `Zeigen, was ${v.ref_name} gesagt wird`); let capsRow = [];
   const capAt = t => (tl.caps?.rows || []).find(r => t >= r.a - .1 && t <= r.b + .3);
   const drawCaps = () => {
-    const c = tl.caps, now = capAt(tl.at); capsNow.textContent = now && pieceAt(v, tl.at).src === "en" ? now.text : ""; capsNow.title = now?.was || "";
+    const c = tl.caps, now = capAt(tl.at); capsNow.textContent = now && pieceAt(v, tl.at).src === "en" ? now.text : ""; capsNow.title = now?.was || ""; screenSay(capsNow.textContent);
     for (const x of capsRow) x.hidden = !c; capsOn.hidden = !!c || !v.segs.some(s => s.src === "en"); if (!c) return caps.replaceChildren();
     const wide = (caps.getBoundingClientRect().width || 900) / (tl.b - tl.a);
     caps.replaceChildren(...c.rows.filter(r => r.b > tl.a && r.a < tl.b).map(r => h("button", { type: "button", title: `${r.text}\n${r.was}`, className: r === now ? "now" : "", style: `left:${(r.a - tl.a) / (tl.b - tl.a) * 100}%;width:${Math.max(.25, (r.b - r.a) / (tl.b - tl.a) * 100)}%`, onclick: () => { tl.at = r.a + .05; const s = pieceAt(v, tl.at); tl.sel = [s.a, s.b]; mark(); look(); } }, (r.b - r.a) * wide > 34 ? r.text : "")),

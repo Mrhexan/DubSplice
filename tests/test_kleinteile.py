@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import subprocess
 import threading
 import urllib.error
 import urllib.request
@@ -413,7 +414,15 @@ class Saetze(Fall):
         low = x[:, 0].reshape(-1, 6).mean(1)
         job = NS(en_path=self.path("q.wav"), en_track=0, de_path=self.path("q.wav"), de_track=0)
         segs = [dict(src="en", a=0.0, b=12.0), dict(src="de", a=12.0, b=30.0, d=-3.0)]
-        play = lambda: CS.play(CS.Clear(job, 1.0, (low, low)), segs, (self.path("v.mkv"), 0), 0.0, 10.0, 6.0)
+        play = lambda **k: CS.play(CS.Clear(job, 1.0, (low, low)), segs, (self.path("v.mkv"), 0), 0.0, 10.0, 6.0, **k)
+        # Fürs eigene Fenster ein größeres Bild. Die Bildrate bleibt die des Films, sonst ruckelt es
+        ffmpeg("-f", "lavfi", "-i", "testsrc=s=1920x800:r=24000/1001:d=17", "-c:v", "libx264", "-preset", "ultrafast", self.path("gross.mkv"))
+        for big, want in ((False, (960, 400)), (True, (1280, 534))):
+            with open(self.path("g.mp4"), "wb") as f:
+                for part in CS.play(CS.Clear(job, 1.0, (low, low)), segs, (self.path("gross.mkv"), 0), 0.0, 10.0, 2.0, big):
+                    f.write(part)
+            got = subprocess.run([ff.FFPROBE, "-v", "error", "-select_streams", "v", "-show_entries", "stream=width,height,r_frame_rate", "-of", "csv=p=0", self.path("g.mp4")], capture_output=True, text=True, check=True).stdout
+            self.assertEqual(got.strip(), f"{want[0]},{want[1]},24000/1001")
         with open(self.path("s.mp4"), "wb") as f:
             for part in play():
                 f.write(part)
