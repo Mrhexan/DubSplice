@@ -1,5 +1,23 @@
 [
  {
+  "time": 1798537621,
+  "de": [
+   "Behoben: Fade-Griffe ließen sich links schlecht fassen, und das Ziehen konnte hängen bleiben.",
+   "„Kleben“ bietet nur noch Grenzen an, die sich verbinden lassen, und sagt sonst, warum es nicht geht.",
+   "Paket fürs Tonstudio: Für Shotcut liegt zusätzlich ein Projekt mit nur einer Tonspur dabei, alle Stücke hintereinander."
+  ],
+  "en": [
+   "Fixed: fade handles were hard to grab on the left, and dragging could get stuck.",
+   "“Join” only offers edges that can be joined, and otherwise says why not.",
+   "Package for the sound studio: for Shotcut there is also a project with a single audio track, all pieces one after the other."
+  ],
+  "in": [
+   "cut",
+   "cut",
+   "program"
+  ]
+ },
+ {
   "time": 1798534250,
   "de": [
    "Teilstück löschen: anklicken und Entf drücken. Nur der Ton verschwindet, Bild und Nachbarn bleiben. Bild und Ton zusammen herausschneiden: Umschalt und Entf oder der Knopf.",

@@ -1322,7 +1322,7 @@ function scale(box, a, b) {
 // Änderungen im Editor gehen der Reihe nach zum Programm und sind sofort zu sehen. Die Sätze prüft es danach, wenn gerade nichts mehr kommt
 let editLine = Promise.resolve(), checkSoon = 0;
 function edited(p, path, q) {
-  const one = editLine.then(async () => { p.view = await post(path, { ...q, fast: 1 }); if (shown !== p.id) return false; drawAttention(p, true); checkLater(p); return true; });
+  const one = editLine.then(async () => { const got = await post(path, { ...q, fast: 1 }); for (let n = 0; n < 80 && studioKeys?.room.isConnected && studioKeys.room.held(); n++) await new Promise(r => setTimeout(r, 50)); p.view = got; if (shown !== p.id) return false; drawAttention(p, true); checkLater(p); return true; });
   editLine = one.catch(() => {});
   return one.catch(e => { banner(e.message); drawAttention(p, true); return false; });
 }
@@ -1495,14 +1495,17 @@ function timeline(p, studio) {
     addEventListener("pointermove", onMove, true); addEventListener("pointerup", up, true); addEventListener("pointercancel", drop, true); mark();
   };
   // Stücke mit ihren Grenzen. Eine Grenze lässt sich ziehen, der Nachbar passt sich an
-  const drawPieces = () => {
+  const drawPieces = () => { drawEdges(); resOver.append(grips); if (blend) resOver.append(blend.shape); };
+  let splitHeld = null;                        // Teilung, die gerade gezogen wird: { t, at, hold }
+  const drawEdges = () => {
     drawResult(); drawFades();
     for (const c of v.splits || []) if (c.t > tl.a && c.t < tl.b) {
-      const seen = el("line", { x1: X(c.t), x2: X(c.t), y1: 0, y2: RH, class: "tl-split" }), grab = el("line", { x1: X(c.t), x2: X(c.t), y1: 0, y2: RH, class: "tl-hold" }); let at = null, hold = null;
-      grab.addEventListener("pointerdown", e => { if (e.button) return; e.stopPropagation(); grab.setPointerCapture(e.pointerId); at = c.t; hold = pace(e, c.t); busy = true; });
-      grab.addEventListener("pointermove", e => { e.stopPropagation(); if (at === null) { here.textContent = `Geteilt bei ${clock(c.t, true)}`; return; } at = Math.max(c.least, Math.min(c.most, hold(e))); for (const q of [seen, grab]) for (const k of ["x1", "x2"]) q.setAttribute(k, X(at)); here.textContent = `Teilung ${clock(at, true)}`; });
-      grab.addEventListener("pointerup", e => { e.stopPropagation(); if (at === null) return; const t = Math.round(at * 1000) / 1000; at = null; busy = false; if (Math.abs(t - c.t) < .01) return mark(); edited(p, "edit", { what: "join", t: c.t }).then(ok => ok && edited(p, "edit", { what: "split", t })); });
-      grab.addEventListener("pointercancel", () => { at = null; busy = false; mark(); });
+      const now = splitHeld?.t === c.t ? splitHeld.at : c.t, seen = el("line", { x1: X(now), x2: X(now), y1: 0, y2: RH, class: "tl-split" }), grab = el("line", { x1: X(now), x2: X(now), y1: 0, y2: RH, class: "tl-hold" });
+      grab.addEventListener("pointerdown", e => { if (e.button) return; e.stopPropagation(); const me = splitHeld = { t: c.t, at: c.t, hold: pace(e, c.t) }; busy = true;
+        const move = e => { me.at = Math.max(c.least, Math.min(c.most, me.hold(e))); drawPieces(); here.textContent = `Teilung ${clock(me.at, true)}`; };
+        const end = keep => e => { e.stopPropagation(); removeEventListener("pointermove", move, true); removeEventListener("pointerup", up, true); removeEventListener("pointercancel", off, true); splitHeld = null; busy = false; const t = Math.round(me.at * 1000) / 1000; if (!keep || Math.abs(t - c.t) < .01) return mark(); edited(p, "edit", { what: "join", t: c.t }).then(ok => ok && edited(p, "edit", { what: "split", t })); };
+        const up = end(true), off = end(false); addEventListener("pointermove", move, true); addEventListener("pointerup", up, true); addEventListener("pointercancel", off, true); });
+      grab.addEventListener("pointermove", () => { if (!busy) here.textContent = `Geteilt bei ${clock(c.t, true)}`; });
       resOver.append(seen, grab);
     }
     if (tl.b - tl.a > 900) return;
@@ -1686,23 +1689,25 @@ function timeline(p, studio) {
   // Alle Grenzen, die zu sehen sind: echte Schnitte und Teilungen, an denen noch nichts geändert ist
   const edgesOf = () => [...v.cuts.map(c => c.t), ...(v.splits || []).map(x => x.t)].sort((a, b) => a - b);
   const splitAt = t => act("edit", { what: "split", t });
-  const joinAt = t => { const all = edgesOf(), n = all.length ? all.reduce((a, b) => Math.abs(b - t) < Math.abs(a - t) ? b : a) : null; if (n === null || Math.abs(X(n) - X(t)) > 25) { here.textContent = "Klick auf eine Grenze zwischen zwei Stücken"; return; } act("edit", { what: "join", t: n }); };
+  // Verbinden geht nur, wo dieselbe Aufnahme ohne Sprung weiterläuft
+  const gluesOf = () => [...v.cuts.filter(c => c.glue).map(c => c.t), ...(v.splits || []).map(x => x.t)].sort((a, b) => a - b), nearest = (all, t) => { const n = all.length ? all.reduce((a, b) => Math.abs(b - t) < Math.abs(a - t) ? b : a) : null; return n !== null && Math.abs(X(n) - X(t)) <= 25 ? n : null; };
+  const noGlue = t => { const c = v.cuts.find(c => c.t === nearest(edgesOf(), t)); return !c ? "Klick auf eine Grenze zwischen zwei Stücken" : c.left !== c.right ? "Hier wechselt die Quelle, verbinden geht nicht" : "Hier springt der Ton, verbinden geht nicht"; };
+  const joinAt = t => { const n = nearest(gluesOf(), t); if (n === null) { here.textContent = noGlue(t); return; } act("edit", { what: "join", t: n }); };
   const fadeOf = (s, side) => (v.fades || []).find(f => f[1] === side && Math.abs(f[0] - (side === "in" ? s.a : s.b)) < .02)?.[2] || 0;
   const fadeSecs = (s, side, t) => Math.max(0, Math.min(s.b - s.a, side === "in" ? t - s.a : s.b - t));
   const fadeShape = (s, side, n) => { const e = side === "in" ? s.a : s.b, m = side === "in" ? e + n : e - n; return `${X(e)},0 ${X(m)},0 ${X(e)},${RH}`; };
   const fadeSay = (side, n) => { here.textContent = n < .02 ? (side === "in" ? "Nicht einblenden" : "Nicht ausblenden") : `${side === "in" ? "Einblenden" : "Ausblenden"} ${n.toFixed(2).replace(".", ",")} s`; };
   const setFade = (s, side, n) => act("edit", { what: "fade", t: side === "in" ? s.a : s.b, side, secs: n < .02 ? 0 : n }, side === "in" ? s.a : Math.max(s.a, s.b - Math.max(1, n)));
-  const drawFades = () => { for (const s of v.pieces) if (s.b > tl.a && s.a < tl.b) for (const side of ["in", "out"]) {
-    const n = fadeOf(s, side), mine = tl.sel && Math.abs(tl.sel[0] - s.a) < .02 && Math.abs(tl.sel[1] - s.b) < .02, wide = X(s.b) - X(s.a) > 26; if (!n && !(mine && wide)) continue;
-    const shape = el("polygon", { points: fadeShape(s, side, n), class: "tl-fade" }); resOver.append(shape); if (!mine || !wide || tool() !== "pick") continue;
-    // Griff an der oberen Ecke, wie in einem Tonstudio
-    const w = 10 * W / Math.max(300, res.getBoundingClientRect().width || 900), at = m => X(side === "in" ? s.a + m : s.b - m) - (side === "in" ? 0 : w), grip = el("rect", { x: at(n), y: 0, width: w, height: 12, class: "tl-grip" }); let now = null;
-    grip.addEventListener("pointerdown", e => { if (e.button) return; e.stopPropagation(); grip.setPointerCapture(e.pointerId); now = n; busy = true; fadeSay(side, n); });
-    grip.addEventListener("pointermove", e => { e.stopPropagation(); if (now === null) { here.textContent = side === "in" ? "Einblenden: nach rechts ziehen" : "Ausblenden: nach links ziehen"; return; } now = fadeSecs(s, side, T(e)); shape.setAttribute("points", fadeShape(s, side, now)); grip.setAttribute("x", at(now)); fadeSay(side, now); });
-    grip.addEventListener("pointerup", e => { e.stopPropagation(); if (now === null) return; const m = now; now = null; busy = false; if (Math.abs(m - n) > .01) setFade(s, side, m); else mark(); });
-    grip.addEventListener("pointercancel", () => { now = null; busy = false; mark(); }); resOver.append(grip); } };
+  let blend = null; const grips = el("g", {});
+  const drawFades = () => { grips.replaceChildren(); for (const s of v.pieces) if (s.b > tl.a && s.a < tl.b) for (const side of ["in", "out"]) {
+    const n = fadeOf(s, side), mine = tl.sel && Math.abs(tl.sel[0] - s.a) < .02 && Math.abs(tl.sel[1] - s.b) < .02, wide = X(s.b) - X(s.a) > 26; if (!n && !(mine && wide) || blend && blend.side === side && Math.abs(blend.s.a - s.a) < .02) continue;
+    if (n) resOver.append(el("polygon", { points: fadeShape(s, side, n), class: "tl-fade" })); if (!mine || !wide || tool() !== "pick") continue;
+    // Griff an der oberen Ecke, wie in einem Tonstudio. Er liegt über der Schnittkante, darunter lässt sich die Kante weiter fassen.
+    // Die Maus hält die ganze Zeile fest: Zeichnet sich inzwischen etwas neu, geht das Ziehen trotzdem weiter
+    const w = 13 * W / Math.max(300, res.getBoundingClientRect().width || 900), grip = el("rect", { x: X(side === "in" ? s.a + n : s.b - n) - (side === "in" ? 0 : w), y: 0, width: w, height: 16, class: "tl-grip" });
+    grip.addEventListener("pointerdown", e => { if (e.button) return; e.stopPropagation(); res.setPointerCapture(e.pointerId); blend = { s, side, n, was: n, shape: el("polygon", { class: "tl-fade", points: fadeShape(s, side, n) }) }; busy = true; aimOff(); mark(); fadeSay(side, n); });
+    grip.addEventListener("pointermove", e => { if (blend || busy) return; e.stopPropagation(); here.textContent = side === "in" ? "Einblenden: nach rechts ziehen" : "Ausblenden: nach links ziehen"; }); grips.append(grip); } };
   // Klick und Ziehen mit einem Werkzeug. Rückgabe: true, wenn es sich darum kümmert
-  let blend = null;
   // Vorschau unter dem Zeiger: wo die Schere schneidet, welche Grenze das Kleben trifft, welches Stück gemeint ist
   const aim = el("g", { class: "tool-aim" });
   const cutPoint = t => Math.abs(X(tl.at) - X(t)) < W * 8 / Math.max(300, res.getBoundingClientRect().width) ? tl.at : t;          // rastet an der Abspielstelle ein
@@ -1710,7 +1715,7 @@ function timeline(p, studio) {
   const aimAt = e => { const k = tool(), t = T(e), s = pieceAt(v, t), line = (x, c) => el("line", { x1: X(x), x2: X(x), y1: 0, y2: RH, class: c }), box = (a, b) => el("rect", { x: X(Math.max(a, tl.a)), width: Math.max(1, X(Math.min(b, tl.b)) - X(Math.max(a, tl.a))), y: 0, height: RH, class: "aim-box" });
     if (blend || tug || carry) return; if (k === "pick" || pull !== null || busy) return aimOff(); res.append(aim); const say = (x, t) => { aimSay.hidden = false; aimSay.textContent = t; aimSay.style.left = `${Math.max(4, Math.min(96, X(x) / W * 100))}%`; if (aimSay.parentNode !== res.parentElement) res.parentElement.append(aimSay); };
     if (k === "cut") { const x = cutPoint(t); aim.replaceChildren(line(x, "aim-back"), line(x, "aim-cut")); say(x, x === tl.at ? "An der Abspielstelle teilen" : `Teilen bei ${clock(x, true)}`); }
-    else if (k === "glue") { const all = edgesOf(), n = all.length ? all.reduce((a, b) => Math.abs(b - t) < Math.abs(a - t) ? b : a) : null, hit = n !== null && Math.abs(X(n) - X(t)) <= 25; aim.replaceChildren(...hit ? [line(n, "aim-glue")] : []); say(hit ? n : t, hit ? `Verbinden bei ${clock(n, true)}` : "Klick auf eine Grenze zwischen zwei Stücken"); }
+    else if (k === "glue") { const n = nearest(gluesOf(), t); aim.replaceChildren(...n !== null ? [line(n, "aim-glue")] : []); say(n ?? t, n !== null ? `Verbinden bei ${clock(n, true)}` : noGlue(t)); }
     else if (k === "stretch" || k === "extend") { const x = edgeNear(t); aim.replaceChildren(...x ? [box(x.s.a, x.s.b), line(x.c.t, "aim-glue")] : []); say(x ? x.c.t : t, x ? k === "stretch" ? "Kante ziehen dehnt dieses Stück" : "Kante hinausziehen verlängert dieses Stück" : "Näher an eine Kante gehen"); }
     else if (k === "slide") { aim.replaceChildren(...s.src === "de" ? [box(s.a, s.b)] : []); say(t, s.src === "de" ? e.currentTarget === res ? "Ziehen verschiebt diesen Block" : "Ziehen verschiebt nur den Ton im Block" : `Hier läuft nicht ${v.adj_name}, da gibt es nichts zu verschieben`); }
     else { const m = (s.a + s.b) / 2, first = t < m; aim.replaceChildren(first ? box(s.a, m) : box(m, s.b)); say(t, first ? "Ziehen blendet ein" : "Ziehen blendet aus"); } };
@@ -1740,7 +1745,7 @@ function timeline(p, studio) {
   const tugDraw = () => { const { k, s, c, left, t } = tug, [a, b] = k === "stretch" ? left ? [s.a, t] : [t, s.b] : left ? [c.t, Math.max(c.t, t)] : [Math.min(c.t, t), c.t], u = Math.max(tl.a, a), w = Math.min(tl.b, b); res.append(aim);
     aim.replaceChildren(el("rect", { x: X(u), width: Math.max(1, X(w) - X(u)), y: 0, height: RH, class: "aim-box" })); aimSay.hidden = false; aimSay.textContent = tugSay(); aimSay.style.left = `${Math.max(4, Math.min(96, X(t) / W * 100))}%`; if (aimSay.parentNode !== res.parentElement) res.parentElement.append(aimSay); };
   const toolMove = e => { if (carry) { carry.by = carryBy(e); carryDraw(); return true; } if (tug) { tug.t = Math.max(0, Math.min(v.dur, tug.move(e))); tugDraw(); return true; } if (!blend) return false; blend.n = fadeSecs(blend.s, blend.side, T(e)); blend.shape.setAttribute("points", fadeShape(blend.s, blend.side, blend.n)); fadeSay(blend.side, blend.n); return true; };
-  const toolUp = () => { if (carry) { const { s, by } = carry; carry = null; busy = false; aimOff(); if (Math.abs(by) >= .02) { tl.sel = [s.a + by, s.b + by]; tl.picks = null; act("edit", { what: "move", t: (s.a + s.b) / 2, by: Math.round(by * 1000) / 1000 }, Math.max(0, s.a + by)); } else mark(); return true; } if (tug) { const { k, c, left, t } = tug; tug = null; busy = false; aimOff(); if (Math.abs(t - c.t) >= .05) act("edit", { what: k, t0: c.t, t: Math.round(t * 1000) / 1000, side: left ? "left" : "right" }, Math.min(c.t, t)); else mark(); return true; } if (!blend) return false; const { s, side, n } = blend; blend = null; busy = false; setFade(s, side, n); return true; };
+  const toolUp = () => { if (carry) { const { s, by } = carry; carry = null; busy = false; aimOff(); if (Math.abs(by) >= .02) { tl.sel = [s.a + by, s.b + by]; tl.picks = null; act("edit", { what: "move", t: (s.a + s.b) / 2, by: Math.round(by * 1000) / 1000 }, Math.max(0, s.a + by)); } else mark(); return true; } if (tug) { const { k, c, left, t } = tug; tug = null; busy = false; aimOff(); if (Math.abs(t - c.t) >= .05) act("edit", { what: k, t0: c.t, t: Math.round(t * 1000) / 1000, side: left ? "left" : "right" }, Math.min(c.t, t)); else mark(); return true; } if (!blend) return false; const { s, side, n, was } = blend; blend = null; busy = false; if (was !== undefined && Math.abs(n - was) < .01) mark(); else setFade(s, side, n); return true; };
   let pan = null; const wheel = e => svg.dispatchEvent(new WheelEvent("wheel", e));
   res.addEventListener("pointerdown", e => { if (e.button) return; const t = T(e); res.setPointerCapture(e.pointerId); if (toolDown(e)) return; const s = pieceAt(v, t);
     if (e.shiftKey) { tl.sel = [s.a, s.b]; mark(); if (slipOf()) { down = t; pull = 0; held = pace(e, 0); busy = true; } else here.textContent = `Hier läuft nicht ${v.adj_name}, da gibt es nichts zu verschieben`; return; }
@@ -2026,7 +2031,7 @@ function timeline(p, studio) {
     for (const x of ["load", "loadedmetadata"]) room.querySelector(".screen").addEventListener(x, shape, true);
     for (const x of [film, flow]) new MutationObserver(shape).observe(x, { attributeFilter: ["hidden"] });
     earAt();
-    room.busy = () => busy || !!menu;
+    room.busy = () => busy || !!menu; room.held = () => busy;
     // calm: Nur die Prüfung ist neu, der Ton nicht. Dann läuft weiter, was gerade läuft
     room.renew = (now, calm) => { p = now; v = p.view; if (proof && !calm) measureProof(); levels(); guesses(); undoAt(); drawWhole(); mark(); if (tl.caps && !calm) capsGo(); if (calm) return; clearTimeout(wait); attempt(load)(); if (!flow.hidden && !flow.paused) st.start(round()?.[0] ?? tl.at); else { st.stop(); look(); } };
     // Aus einer Liste heraus: hinspringen, nah genug heranzoomen und genau dort abspielen

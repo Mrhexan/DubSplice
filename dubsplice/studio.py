@@ -203,13 +203,13 @@ def shotcut(title, fps, end, tracks, marks, size):
     top, lists, rows, mix = [], [], ['<track producer="background"/>'], []
     for n, t in enumerate(tracks, 1):
         at, items = 0, []
-        for k, (a, b, db, name) in enumerate(t["clips"]):
+        for k, (a, b, db, name, *own) in enumerate(t["clips"]):              # own: Datei dieses Stücks, wenn sie nicht für die ganze Spur gilt
             i, o, me = max(at, F(a)), min(total, max(F(a) + 1, F(b))), f"c{n}_{k}"
             if o <= i:
                 continue
             gain = f"<filter>{prop('level', f'{db:.2f}')}{prop('mlt_service', 'volume')}{prop('shotcut:filter', 'audioGain')}</filter>" if abs(db) > 0.05 and not t.get("video") else ""
             only = prop("audio_index", -1) if t.get("video") else prop("video_index", -1)
-            top.append(f'<chain id="{me}" out="{total - 1}">{prop("length", total)}{prop("eof", "pause")}{prop("resource", t["file"])}{prop("mlt_service", "avformat-novalidate")}{only}{prop("shotcut:caption", name)}{gain}</chain>')
+            top.append(f'<chain id="{me}" out="{total - 1}">{prop("length", total)}{prop("eof", "pause")}{prop("resource", own[0] if own else t["file"])}{prop("mlt_service", "avformat-novalidate")}{only}{prop("shotcut:caption", name)}{gain}</chain>')
             items.append((f'<blank length="{i - at}"/>' if i > at else "") + f'<entry producer="{me}" in="{i}" out="{o - 1}"/>')
             at = o
         lists.append(f'<playlist id="playlist{n}">{prop("shotcut:video" if t.get("video") else "shotcut:audio", 1)}{prop("shotcut:name", t["name"])}{"".join(items)}</playlist>')
@@ -224,6 +224,13 @@ def shotcut(title, fps, end, tracks, marks, size):
             f'<playlist id="main_bin">{prop("xml_retain", 1)}</playlist><producer id="black" in="0" out="{total - 1}">{prop("length", total)}{prop("eof", "pause")}{prop("resource", 0)}{prop("aspect_ratio", 1)}{prop("mlt_service", "color")}{prop("mlt_image_format", "rgba")}{prop("set.test_audio", 0)}</producer>'
             f'<playlist id="background"><entry producer="black" in="0" out="{total - 1}"/></playlist>{"".join(top)}{"".join(lists)}<tractor id="tractor0" in="0" out="{total - 1}">{prop("shotcut", 1)}{prop("shotcut:projectAudioChannels", ch)}{prop("shotcut:projectFolder", 0)}'
             + (f'<properties name="shotcut:markers">{mk}</properties>' if mk else "") + f'{"".join(rows)}{"".join(mix)}</tractor></mlt>\n')
+
+
+def one_track(tracks, name="Tonstücke"):
+    """Bild und eine einzige Tonspur: alle hörbaren Stücke der Reihe nach. Sie stoßen aneinander, Überstand gibt es nur in den Dateien, dort lassen sie sich weiter aufziehen"""
+    pic, on = [t for t in tracks if t.get("video")], [t for t in tracks if t["on"] and not t.get("video")]
+    rows = sorted((a, b, db, n, t["file"]) for t in on for a, b, db, n in t["clips"])
+    return pic + ([dict(name=name, file=on[0]["file"], ch=max(t["ch"] for t in on), on=True, clips=rows)] if rows else [])
 
 
 def dawproject(title, tracks, marks):
@@ -250,7 +257,7 @@ def dawproject(title, tracks, marks):
             head + f"<MetaData><Title>{x_(title)}</Title><Comment>DubSplice, {end:.0f} s</Comment></MetaData>\n")
 
 
-HELP = ("Projekt.xml: für DaVinci Resolve und Premiere Pro (auch CS5 und CS6), dort importieren. Fragt das Programm nach den Dateien, diesen Ordner wählen.", "Projekt.mlt: für Shotcut, einfach öffnen.", "Projekt.dawproject: für Nuendo und Cubase ab Version 14, Studio One und Bitwig. Importieren unter Datei, Importieren, DAWproject, die WAV-Dateien müssen im selben Ordner bleiben. Das Bild kommt in Nuendo und Cubase nicht von selbst mit: Danach Datei, Importieren, Videodatei wählen, Bild.mp4 nehmen, „Audio aus Video extrahieren“ auslassen und das Bild an den Anfang legen.",
+HELP = ("Projekt.xml: für DaVinci Resolve und Premiere Pro (auch CS5 und CS6), dort importieren. Fragt das Programm nach den Dateien, diesen Ordner wählen.", "Projekt.mlt: für Shotcut, einfach öffnen.", "Projekt 1 Spur.mlt: ebenfalls für Shotcut. Dort liegen nur das Bild und eine Tonspur, auf der alle Stücke hintereinander stehen.", "Projekt.dawproject: für Nuendo und Cubase ab Version 14, Studio One und Bitwig. Importieren unter Datei, Importieren, DAWproject, die WAV-Dateien müssen im selben Ordner bleiben. Das Bild kommt in Nuendo und Cubase nicht von selbst mit: Danach Datei, Importieren, Videodatei wählen, Bild.mp4 nehmen, „Audio aus Video extrahieren“ auslassen und das Bild an den Anfang legen.",
         "Projekt.rpp: für Reaper, einfach öffnen.", "Projekt.edl: Schnittliste für Samplitude und Sequoia, dort in ein leeres Projekt importieren. Das Bild danach von Hand an den Anfang legen.",
         "Magix Video deluxe, TMPGEnc, Pro Tools und andere: alle WAV-Dateien und das Bild an den Anfang der Zeitleiste legen, sie sind gleich lang. Die Marker stehen in Marker.csv.", "",
         "Die Marker sind deine Prüfliste: offene Stellen mit Nummer, Dringendes mit „Zuerst ansehen“, dazu Szenen im Originalton und Lesezeichen. Was du in DubSplice abgehakt hast, fehlt hier.", "Die Stücke der Synchronfassung liegen abwechselnd auf A und B, mit bis zu 2 Sekunden Überstand an jedem Ende.", "Ihr Ton ist unbearbeitet, nur das Tempo ist angeglichen.", "Die fertige Mischung ist im Projekt stumm geschaltet.", "Alle WAV-Dateien: 48 kHz, 24 Bit.")
@@ -357,6 +364,7 @@ def build(project, film="", out=None, diag=(), pins=(), start=0.0, say=lambda f,
         put("Projekt.edl", samplitude(name, tr))
         put("Projekt.rpp", reaper(tr, marks, fps))
         put("Projekt.mlt", shotcut(name, fps, end, tr, marks, size))
+        put("Projekt 1 Spur.mlt", shotcut(name, fps, end, one_track(tr), marks, size))
         with zipfile.ZipFile(os.path.join(folder, "Projekt.dawproject"), "w", zipfile.ZIP_DEFLATED) as z:
             for f, t in zip(("project.xml", "metadata.xml"), dawproject(name, [dict(t, secs=end) for t in tr], marks)):
                 z.writestr(f, t)

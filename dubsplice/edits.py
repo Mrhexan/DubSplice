@@ -231,6 +231,11 @@ def with_splits(segs, splits):
     return out
 
 
+def fits(L, R):
+    """Läuft in R dieselbe Aufnahme ohne Sprung weiter? Nur dann lassen sich die zwei Stücke verbinden"""
+    return L["src"] == R["src"] and (L["src"] != "de" or abs(L["d"] - R["d"]) <= 0.0005) and all(bool(L.get(x)) == bool(R.get(x)) for x in ("alt", "calm"))
+
+
 def join(segs, t):
     """Die Stücke links und rechts von t wieder verbinden"""
     k = min(range(1, len(segs)), key=lambda i: abs(segs[i]["a"] - t), default=0)
@@ -238,7 +243,7 @@ def join(segs, t):
         raise ValueError("Hier gibt es nichts zu verbinden.")
     out = [dict(s) for s in segs]
     L, R = out[k - 1], out[k]
-    if L["src"] != R["src"] or L["src"] == "de" and abs(L["d"] - R["d"]) > 0.0005 or any(bool(L.get(x)) != bool(R.get(x)) for x in ("alt", "calm")):
+    if not fits(L, R):
         raise ValueError("Diese zwei Stücke lassen sich nicht verbinden, sie stammen aus verschiedenen Quellen oder Stellen. Zieh stattdessen den Schnitt, bis eines davon verschwindet.")
     L["b"], L["manual"] = R["b"], True              # die Lautstärke des linken Stücks gilt weiter
     out.pop(k)

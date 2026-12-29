@@ -5706,5 +5706,8 @@
 "Wie lösche ich ein Teilstück und schiebe das nächste heran?": "How do I delete a piece and pull the next one closer?",
 "Im Editor mit der Schere (C) teilen, das Stück anklicken und Entf drücken: Sein Ton ist weg, alles andere bleibt. Dann mit „Verschieben“ (Y) das Stück daneben im Ergebnis in die Lücke ziehen, es rastet an der Kante ein. Was übrig bleibt, anklicken und auf Original stellen (O).": "Split with the scissors (C) in the editor, click the piece and press Delete: its audio is gone, everything else stays. Then use “Move” (Y) to drag the piece next to it into the gap in the result, it snaps to the edge. Click what is left over and set it to the original (O).",
 "teilstück löschen entfernen lücke schließen verschieben heranziehen nach links block stück rücken": "piece delete remove gap close move pull left block shift",
-"Klick auf einen Satz springt in der Zeitleiste hin und spielt ihn. Kleine Unterschiede sind normal, eine Übersetzung ist selten gleich lang.": "A click on a sentence jumps there in the timeline and plays it. Small differences are normal, a translation is rarely the same length."
+"Klick auf einen Satz springt in der Zeitleiste hin und spielt ihn. Kleine Unterschiede sind normal, eine Übersetzung ist selten gleich lang.": "A click on a sentence jumps there in the timeline and plays it. Small differences are normal, a translation is rarely the same length.",
+"Hier wechselt die Quelle, verbinden geht nicht": "The source changes here, joining is not possible",
+"Hier springt der Ton, verbinden geht nicht": "The audio jumps here, joining is not possible",
+"Projekt 1 Spur.mlt: ebenfalls für Shotcut. Dort liegen nur das Bild und eine Tonspur, auf der alle Stücke hintereinander stehen.": "Projekt 1 Spur.mlt: also for Shotcut. It only has the picture and one audio track with all pieces one after the other."
 }

@@ -40,7 +40,7 @@ class Studio(Fall):
             json.dump(dict(job=dict(en_path=en, de_path=de, en_track=0, de_track=0, ref_lang="en", adj_lang="de"), ratio=[1, 1], E_dur=12.0, G_dur=12.1, segs=segs), f)
         got = SD.build(pj, "", self.path(""), [dict(level=1, title="Hier <hören>", cause="", advice="", places=[[6.0, 7.0]])], [dict(t=7.5, note="Tür")])
         files = sorted(os.listdir(got["folder"]))
-        self.assertEqual(files, ["Bild.mp4", "Liesmich.txt", "Marker.csv", "Original Englisch.wav", "Projekt.dawproject", "Projekt.edl", "Projekt.mlt", "Projekt.rpp", "Projekt.xml", "Readme.txt", "Synchron Deutsch A.wav", "Synchron Deutsch B.wav"])
+        self.assertEqual(files, ["Bild.mp4", "Liesmich.txt", "Marker.csv", "Original Englisch.wav", "Projekt 1 Spur.mlt", "Projekt.dawproject", "Projekt.edl", "Projekt.mlt", "Projekt.rpp", "Projekt.xml", "Readme.txt", "Synchron Deutsch A.wav", "Synchron Deutsch B.wav"])
         wav = {k: ff.read_all_mono(os.path.join(got["folder"], f"Synchron Deutsch {k}.wav"), 0, 48000) for k in "AB"}
         self.assertEqual({len(w) for w in wav.values()}, {576000})
         for k, a, b, shift in (("A", 0, 3.0, 0), ("B", 5.0, 8.0, 0), ("A", 8.1, 11.8, 4800)):
@@ -77,6 +77,15 @@ class Studio(Fall):
                     self.assertEqual(int(x.get("in")), at)
                     at = int(x.get("out")) + 1
         self.assertEqual([t.get("hide") for t in mlt.findall("tractor/track")][-1], "both")       # das ganze Original ist stumm
+        # Dasselbe mit nur einer Tonspur: alle Stücke lückenlos hintereinander, jedes aus seiner eigenen Datei
+        one = ET.parse(os.path.join(got["folder"], "Projekt 1 Spur.mlt")).getroot()
+        tracks, src = one.findall("tractor/track"), {c.get("id"): c.find("property[@name='resource']").text for c in one.findall("chain")}
+        self.assertEqual(len(tracks), 3)                        # Hintergrund, Bild und die eine Tonspur
+        row = one.find(f"playlist[@id='{tracks[-1].get('producer')}']")
+        self.assertEqual([(src[x.get("producer")], int(x.get("in")), int(x.get("out")) + 1) for x in row.findall("entry")],
+                         [("Synchron Deutsch A.wav", 0, 75), ("Original Englisch.wav", 75, 125), ("Synchron Deutsch B.wav", 125, 200), ("Synchron Deutsch A.wav", 200, 300)])
+        self.assertIsNone(row.find("blank"))
+        self.assertEqual((tracks[-1].get("hide"), SD.one_track([])), ("video", []))
         # Nuendo und Cubase: dieselben Clips in Sekunden, die Dateien liegen daneben
         with zipfile.ZipFile(os.path.join(got["folder"], "Projekt.dawproject")) as z:
             self.assertEqual(sorted(z.namelist()), ["metadata.xml", "project.xml"])

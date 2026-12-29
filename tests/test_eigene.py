@@ -189,6 +189,21 @@ class Kontrolle(Fall):
         self.assertRaisesRegex(WA.Problem, "nur Blöcke", self.queue().edit, dict(what="move", t=70.0, by=1.0))
         self.assertRaisesRegex(WA.Problem, "nicht weiter", self.queue().edit, dict(what="move", t=5.0, by=-1.0))
 
+    def test_kleben_nur_wo_es_geht(self):
+        """Der Browser bekommt je Schnitt gesagt, ob er sich verbinden lässt, und das stimmt mit dem überein, was wirklich geht"""
+        q = self.queue()
+        q.review["segs"] = [dict(src="de", a=0.0, b=20.0, d=0.0), dict(src="de", a=20.0, b=40.0, d=0.0, gain=2.0), dict(src="de", a=40.0, b=50.0, d=0.5), dict(src="en", a=50.0, b=70.0), dict(src="en", a=70.0, b=100.0, calm=True)]
+        v = q.edit(dict(what="gain", a=1.0, b=2.0, db=1.0))
+        told = {c["t"]: c["glue"] for c in v["cuts"]}
+        self.assertEqual({t: g for t, g in told.items() if t >= 20}, {20.0: True, 40.0: False, 50.0: False, 70.0: False})
+        for t, ok in told.items():
+            q2 = self.queue()
+            q2.review["segs"] = [dict(s) for s in q.review["segs"]]
+            if ok:
+                self.assertNotIn(t, [c["t"] for c in q2.edit(dict(what="join", t=t))["cuts"]])
+            else:
+                self.assertRaises(WA.Problem, q2.edit, dict(what="join", t=t))
+
     def test_filmanfang(self):
         """Am Anfang beginnt der Ton der anderen Fassung oft erst kurz nach null: Kopieren geht trotzdem, und jeder Augenblick behält seinen Platz"""
         for d, lead in ((-0.004, 0.004), (-3.0, 3.0)):
