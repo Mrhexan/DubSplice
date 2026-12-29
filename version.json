@@ -1,32 +1,38 @@
 {
-  "version": "3.8.4",
+  "version": "3.8.5",
   "url": "https://github.com/Mrhexan/DubSplice",
-  "date": "2026-12-29",
-  "text": "„Hier stimmt’s nicht“: falsche Stelle zeigen, Vorschläge bekommen. Ruhigerer Editor nach euren Rückmeldungen.",
+  "date": "2026-12-30",
+  "text": "Lange Fassung: Szenen ansehen und auswählen. Filme im Editor schließen und später weiter bearbeiten.",
   "builds": {
     "windows-amd64": {
-      "time": 1798582002,
-      "commit": "6de4296",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.4-20261229-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "2e00575c2447cb157b1661944b202aac1a9b7af52f521718f32d4460d7f97608",
+      "time": 1798586269,
+      "commit": "a95af81",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.5-20261230-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "5c5567602d8b18f38d101d7bf3e34b752b59bdb879f4e18061444cce7f1c10e1",
       "mb": 117
     },
     "windows-arm64": {
-      "time": 1798582002,
-      "commit": "6de4296",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.4-20261229-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "f7ea4c7987c80646e5b6d6f030c2da2ff59b56985643c94ffb0acbbd18f2986b",
+      "time": 1798586269,
+      "commit": "a95af81",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.5-20261230-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "0ed73d6dd7bb3a9a300e290be0264ed5129f1f0f3d62e6c286f267de635835f1",
       "mb": 79
     },
     "mac-arm64": {
-      "time": 1798582002,
-      "commit": "6de4296",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.4-20261229-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "781dd58540c4e779084ad47fa280d4705409b47c1e4d9b9de562b3063640e8cd",
+      "time": 1798586269,
+      "commit": "a95af81",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.5-20261230-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "5754ab36bb42188c43ba77bb369ccbcac14275762c33105a1f157afaab07dd4b",
       "mb": 81
     }
   },
   "changes": {
+    "3.8.5": [
+      "Neu: Lange Fassung mit Auswahl: zusätzliche Szenen als Bild und Video ansehen, an- oder abwählen.",
+      "Neu: „Schließen“ im Editor und „Weiter bearbeiten“ in der Liste, Änderungen und Lesezeichen bleiben.",
+      "Behoben: In der langen Fassung kamen manche Szenen doppelt, andere fehlten stillschweigend.",
+      "Behoben: Der Schnittbericht nennt nach einer langen Fassung die Zeiten im neuen Film."
+    ],
     "3.8.4": [
       "Neu: „Hier stimmt’s nicht“ (H) misst eine versetzte Stelle neu und schlägt passendere Lagen vor.",
       "Neu: Fades formen und „Problem melden“ im Editor.",
