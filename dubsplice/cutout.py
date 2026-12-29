@@ -100,16 +100,12 @@ def _last(path, b):
 
 
 def _measure(p, info):
-    """So weit reicht ein Stück, damit das nächste ohne Loch und ohne Überlappung anschließt"""
-    n, ends = ff.probe(p)["duration"], []
+    """So lange dauert ein Stück vom Beginn der Datei bis zum letzten Bild und Ton. Danach darf das nächste anfangen, früher würden sie sich überlappen"""
+    i, ends = ff.probe(p), []
     for k in ("V:0", *(["a:0"] if info["audio"] else [])):
-        def read(part):
-            r = ff.run([ff.FFPROBE, "-v", "error", "-select_streams", k, "-read_intervals", part, "-show_entries", "packet=pts_time,duration_time", "-of", "csv=p=0", p]).stdout
-            return [(float(t), float(d) if d[:1].isdigit() else 0.0) for t, d in ((x + ",").split(",")[:2] for x in r.split()) if t[:1].isdigit()]
-        head, tail = read("%+2"), read(f"{max(0.0, n - 4):.2f}%")
-        if head and tail:
-            ends.append(max(t + d for t, d in tail) - min(t for t, _ in head))
-    return max(ends, default=n)
+        r = ff.run([ff.FFPROBE, "-v", "error", "-select_streams", k, "-read_intervals", f"{max(0.0, i['duration'] - 4):.2f}%", "-show_entries", "packet=pts_time,duration_time", "-of", "csv=p=0", p]).stdout
+        ends += [float(t) + (float(d) if d[:1].isdigit() else 0.0) for t, d in ((x + ",").split(",")[:2] for x in r.split()) if t[:1].isdigit()]
+    return max(ends) - i["start_time"] if ends else i["duration"]
 
 
 def _parts(path, info, spans, td, say):
