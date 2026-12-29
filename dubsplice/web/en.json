@@ -5734,5 +5734,9 @@
 "{}. Vorschlag von DubSplice": "{0}. Suggested by DubSplice",
 ". Vorschlag von DubSplice": ". Suggested by DubSplice",
 "Stellen {} bis {}": "Passages {0} to {1}",
-"Hier ist etwas aufgefallen. Gelb: offen. Dunkel: die gezeigte Stelle. Grau mit Haken: erledigt. Ein Klick springt hin": "Something was noticed here. Yellow: open. Dark: the passage shown. Grey with a tick: done. A click jumps there"
+"Hier ist etwas aufgefallen. Gelb: offen. Dunkel: die gezeigte Stelle. Grau mit Haken: erledigt. Ein Klick springt hin": "Something was noticed here. Yellow: open. Dark: the passage shown. Grey with a tick: done. A click jumps there",
+"Alles erledigt": "All done",
+"Alles eindeutig": "Everything clear",
+"Übernimmt alles, was du hier siehst, und schreibt den Film": "Takes over everything you see here and writes the film",
+"Die Zeile „Ergebnis“ zeigt, was im fertigen Film läuft: blau die Synchronfassung, rot das Original, wo eine Szene fehlt. Gelbe Fähnchen zeigen, was du anhören solltest. Dann „Film erstellen“.": "The row “Result” shows what plays in the finished film: blue the dub, red the original where a scene is missing. Yellow flags show what you should listen to. Then “Create film”."
 }
