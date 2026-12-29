@@ -8,9 +8,9 @@ DubSplice findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt 
 
 **[Windows](#windows)** · **[Mac](#mac)** · **[Server und NAS](#server-und-nas)** · [Der erste Film](#der-erste-film) · [Alle Funktionen](FUNKTIONEN.md) · [Website](https://mrhexan.github.io/DubSplice/)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="website/karte_dunkel.jpg"><img src="website/karte.jpg" width="820" alt="Ein fertiger Film in DubSplice: Plakat, Angaben zum Film und zur Datei, Note 100, darunter die Zeitleiste mit einer Stelle im Originalton"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="website/editor_dunkel.jpg"><img src="website/editor.jpg" width="820" alt="Der Editor von DubSplice: links das Bild, daneben das gewählte Stück mit einer offenen Frage und die Regler, darunter die Zeitleiste mit Synchronton in Blau und eingesetztem Originalton in Rot"></picture>
 
-<sub>Bild: „Tears of Steel“, © [Blender Foundation](https://studio.blender.org/films/), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/deed.de). Die alte Fassung mit der fehlenden Szene ist nachgestellt.</sub>
+<sub>Bild: „Sintel“, © [Blender Foundation](https://studio.blender.org/films/), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/deed.de). Die alte Fassung mit der fehlenden Szene ist nachgestellt.</sub>
 
 **English:** DubSplice puts the dubbed audio track of one version onto another cut of the same film. The whole browser interface is available in English: choose **EN** at the top right.
 
@@ -22,7 +22,7 @@ Begonnen hat DubSplice im Dezember 2026 auf der Grundlage von [DubSync 2.1 Beta 
 |---|---|
 | **eine andere Schnittfassung synchronisieren** | findet fehlende, zusätzliche und umgestellte Szenen an Ton und Bild und gleicht PAL-Tempo aus |
 | **eine alte Aufnahme retten** | füllt Aussetzer, mindert Rauschen, Brummen und Knackser, hellt dumpfe Bänder auf und glättet leiernden Ton. Vorher hörst du die Varianten im Vergleich |
-| **selbst entscheiden** | öffnet den Editor mit Bild, allen Spuren und einer Liste der unsicheren Stellen. Ein Klick springt hin, eine Antwort genügt |
+| **selbst entscheiden** | öffnet den Editor mit Bild und allen Spuren. Nummerierte Fähnchen zeigen, wo etwas auffällt, eine Taste springt hin, eine Antwort genügt |
 | **klein anfangen** | zeigt in der Ansicht „Einfach“ nur Film wählen, Ergebnis, Nacharbeit und Export, „Profi“ zeigt alles |
 | **wissen, ob es gut geworden ist** | benotet jeden fertigen Film, auch aus anderen Programmen, spielt Problemstellen ab und behebt Versatz |
 | **mehr aus zwei Fassungen machen** | setzt Szenen der langen Fassung ein, schneidet das bessere Bild nach der Synchronfassung oder baut 5.1 aus Stereo |
@@ -94,11 +94,13 @@ Im Protokoll steht die Adresse mit dem Schlüssel. Die Verbindung ist nicht vers
 
 Beim ersten Start führt DubSplice in fünf kurzen Schritten durch die Einrichtung. Ein künstlicher Beispielfilm von einer Minute zeigt dir danach alles in etwa zwei Minuten.
 
-1. **Referenz wählen:** der Film mit dem guten Bild. Er bestimmt Bild und Länge.
-2. **Anzupassende Fassung wählen:** die Datei mit dem gewünschten Ton, zum Beispiel Deutsch.
-3. **Erst testen:** eine Stelle wie `12:30` angeben. Nach etwa einer halben Minute siehst und hörst du 30 Sekunden mit dem neuen Ton.
-4. **Film erstellen:** Ein ganzer Film dauert meist 5 bis 10 Minuten (gemessen auf einem Apple M4 Pro).
-5. **Ergebnis ansehen:** Eine Note und eine Ampel sagen, wie sicher alles liegt, und nennen die Stellen zum Nachhören.
+1. **Film wählen:** die Datei mit dem guten Bild. Sie bestimmt Bild und Länge.
+2. **Tonquelle wählen:** die Datei mit dem gewünschten Ton, zum Beispiel Deutsch.
+3. **Wie fertigstellen?** „Fertiger Film“ schreibt eine MKV. „Für mein Schnittprogramm“ legt stattdessen ein Projekt an.
+4. **Erst testen**, wenn du magst: eine Stelle wie `12:30` angeben. Nach etwa einer halben Minute siehst und hörst du 30 Sekunden mit dem neuen Ton.
+5. **Film erstellen:** Ein ganzer Film dauert meist 5 bis 10 Minuten (gemessen auf einem Apple M4 Pro).
+6. **Offene Stellen durchgehen:** Der Editor zeigt, was unsicher ist. `N` springt zur nächsten Stelle, dann anhören, eine Lösung wählen oder „Passt so“. Oben rechts schreibt „Film erstellen“ den Film.
+7. **Ergebnis ansehen:** Eine Note sagt, wie gut alles liegt, und nennt die Stellen zum Nachhören.
 
 Du kommst nicht weiter? Die **Hilfe** oben rechts (Taste `?`) beantwortet „Wie mache ich …?“ und führt an die richtige Stelle. Ausführlich steht alles in der [LIESMICH.txt](LIESMICH.txt).
 

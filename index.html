@@ -75,7 +75,7 @@ section { padding: clamp(3rem, 7vw, 5.5rem) var(--side); display: grid; gap: 2re
 
 /* Aufnahmen der echten Oberfläche */
 .screen { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--sheet); box-shadow: 0 18px 50px rgb(0 0 0 / .14); }
-.screen img, .screen video { display: block; width: 100%; height: auto; }
+.screen img { display: block; width: 100%; height: auto; }
 .stage { display: grid; gap: 2rem; } .stage > div:first-child { display: grid; gap: 1rem; }
 .note { display: flex; justify-content: space-between; align-items: end; gap: 1rem; } .note .num { font-size: 4.5rem; line-height: .8; }
 .marks { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 1.4rem; margin-top: 1.8rem; }
@@ -99,7 +99,7 @@ footer { padding: 2rem var(--side) 3rem; border-top: 1px solid var(--line); disp
 </style>
 </head>
 <body>
-<header class="top"><a class="brand" href="./"><picture><source media="(prefers-color-scheme: dark)" srcset="dubsplice/res/logo_dunkel.svg"><img src="dubsplice/res/logo_hell.svg" width="196" height="42" alt="DubSplice"></picture></a><a href="#installieren">Installieren</a><a href="#liste">Funktionen</a><a href="https://github.com/Mrhexan/DubSplice">GitHub</a></header>
+<header class="top"><a class="brand" href="./"><picture><source media="(prefers-color-scheme: dark)" srcset="dubsplice/res/logo_dunkel.svg"><img src="dubsplice/res/logo_hell.svg" width="196" height="42" alt="DubSplice"></picture></a><a href="#installieren">Installieren</a><a href="#editor">Editor</a><a href="#liste">Funktionen</a><a href="https://github.com/Mrhexan/DubSplice">GitHub</a></header>
 
 <main>
 <div class="intro">
@@ -120,18 +120,23 @@ footer { padding: 2rem var(--side) 3rem; border-top: 1px solid var(--line); disp
   <ol class="three">
     <li><h3>Vergleichen</h3><p>DubSplice hört Musik und Geräusche, die in beiden Fassungen gleich sind, und vergleicht die Bilder. So findet es, welche Szene wohin gehört.</p></li>
     <li><h3>Zuschneiden</h3><p>Fehlt etwas, bleibt dort der Originalton. Schnitte liegen möglichst in Sprechpausen, und eingesetzte Stücke klingen wie ihre Umgebung.</p></li>
-    <li><h3>Kontrollieren</h3><p>Unsichere Stellen zeigt es dir vorher, mit Bild und Ton. Danach liest es die fertige Datei noch einmal und prüft sie.</p></li>
+    <li><h3>Kontrollieren</h3><p>Unsichere Stellen zeigt es dir vorher im Editor, mit Bild und Ton. Danach liest es die fertige Datei noch einmal und prüft sie.</p></li>
   </ol>
 </section>
 
-<section>
+<section id="editor">
   <div class="stage">
     <div>
-      <h2>Du siehst, was gerade geschieht</h2>
-      <p>DubSplice bedienst du im Browser, gerechnet wird auf deinem Rechner. Kein Konto, nichts wird hochgeladen, die Originaldateien bleiben unverändert.</p>
-      <p>Ein ganzer Film dauert auf einem aktuellen Mac meist fünf bis zehn Minuten. Wer es lieber automatisiert, nimmt die Kommandozeile: Sie kennt dieselben Einstellungen.</p>
+      <h2>Unsicher? Du entscheidest im Editor</h2>
+      <p>Bild, Synchronton und Originalton liegen auf einem Schirm. Nummerierte Fähnchen zeigen, wo etwas auffällt. Eine Karte sagt, was los ist, und bietet oft gleich die Lösung als Knopf.</p>
+      <p>Wer nur entscheiden will, springt mit einer Taste von Stelle zu Stelle. Wer mehr will, schneidet, verschiebt und blendet wie in einem Schnittprogramm. Jede Änderung ist sofort zu hören und lässt sich zurücknehmen.</p>
     </div>
-    <div class="screen"><video data-name="auftrag" width="1280" height="800" muted loop playsinline preload="none" aria-label="Aufnahme der Oberfläche: Zwei Fassungen werden gewählt, DubSplice erkennt den Film, arbeitet den Auftrag ab und zeigt den fertigen Film mit Cover und Note"></video></div>
+    <div class="screen"><picture><source media="(prefers-color-scheme: dark)" srcset="website/editor_dunkel.jpg"><img src="website/editor.jpg" width="1926" height="1084" alt="Der Editor: links das Bild, daneben das gewählte Stück mit einer offenen Frage und die Regler, darunter die Zeitleiste mit Synchronton in Blau und eingesetztem Originalton in Rot" loading="lazy"></picture></div>
+    <ul class="three">
+      <li><h3>Im Browser, ohne Upload</h3><p>Gerechnet wird auf deinem Rechner. Kein Konto, nichts wird hochgeladen, die Originaldateien bleiben unverändert.</p></li>
+      <li><h3>Meist in 5 bis 10 Minuten</h3><p>So lange dauert ein ganzer Film auf einem aktuellen Mac. Für Automatisierung gibt es die Kommandozeile mit denselben Einstellungen.</p></li>
+      <li><h3>Oder ins eigene Schnittprogramm</h3><p>DubSplice findet die Schnitte und legt ein Projekt an, etwa für DaVinci Resolve, Premiere Pro, Shotcut, Cubase oder Reaper.</p></li>
+    </ul>
   </div>
 </section>
 
@@ -223,7 +228,7 @@ footer { padding: 2rem var(--side) 3rem; border-top: 1px solid var(--line); disp
 
 <footer>
   <p>DubSplice ist freie Software unter der <a href="https://github.com/Mrhexan/DubSplice/blob/macos/LICENSE">GNU GPL v3</a>. Es baut auf <a href="https://github.com/xXMoMoHXx/DubSync">DubSync von xXMoMoHXx</a> auf.</p>
-  <p class="soft">Bilder: „Tears of Steel“ und „Sintel“, © <a href="https://studio.blender.org/films/">Blender Foundation</a>, <a href="https://creativecommons.org/licenses/by/3.0/deed.de">CC BY 3.0</a>, Ausschnitte. Die alte Fassung mit der fehlenden Szene ist für die Vorführung nachgestellt.</p>
+  <p class="soft">Bilder: „Tears of Steel“ und „Sintel“, © <a href="https://studio.blender.org/films/">Blender Foundation</a>, <a href="https://creativecommons.org/licenses/by/3.0/deed.de">CC BY 3.0</a>, Ausschnitte. Die alten Fassungen mit der fehlenden Szene sind für die Vorführung nachgestellt.</p>
   <p class="soft">Fehler gefunden? <a href="https://github.com/Mrhexan/DubSplice/issues">Auf GitHub melden</a></p>
 </footer>
 
@@ -262,13 +267,6 @@ let touched = false;
 for (const b of bench.querySelectorAll("button")) b.addEventListener("click", () => { touched = true; show(b.dataset.to); });
 show(calm ? "cut" : "over");
 if (!calm) once(bench, .6, () => setTimeout(() => touched || show("cut"), 1800));
-// Aufnahmen: passend zu Hell oder Dunkel, nur solange sie zu sehen sind. Wer wenig Bewegung will, bekommt das Standbild und startet selbst
-const night = matchMedia("(prefers-color-scheme: dark)");
-for (const v of document.querySelectorAll("video[data-name]")) {
-  const load = () => { const n = `website/${v.dataset.name}${night.matches ? "_dunkel" : ""}`; v.poster = n + ".jpg"; v.src = n + ".mp4"; };
-  load(); night.addEventListener("change", load);
-  if (calm) v.controls = true; else new IntersectionObserver(x => x[0].isIntersecting ? v.play().catch(() => {}) : v.pause(), { threshold: .4 }).observe(v);
-}
 </script>
 </body>
 </html>

@@ -1,5 +1,5 @@
-DubSplice – Version 3.0 Beta
-=====================================
+DubSplice
+=========
 Tonspuren automatisch an andere Schnittfassungen von Filmen und Serien anpassen.
 
 
@@ -107,8 +107,8 @@ hochgeladen, andere Geräte kommen nicht darauf. Beenden: "Einstellungen", "DubS
 Ist die Seite zu und nichts zu tun, endet es nach zwei Stunden von selbst.
 
 NEUER FILM
-Oben wählst du den Film mit dem guten Bild (die Referenz), darunter die Fassung mit dem
-gewünschten Ton. Beide lassen sich auch hineinziehen. Eine weitere Fassung füllt Szenen,
+"Film wählen" nimmt den Film mit dem guten Bild (die Referenz), "Tonquelle wählen" die
+Fassung mit dem gewünschten Ton. Beide lassen sich auch hineinziehen. Eine weitere Fassung füllt Szenen,
 die in der ersten fehlen. DVD-Ordner, DVD-Abbilder (ISO) und Blu-ray-Ordner gehen auch,
 soweit sie nicht kopiergeschützt sind.
 
@@ -127,8 +127,11 @@ Einstellung, und darunter steht, was sie tut. Einige davon:
 - Profile merken sich alles, was nicht vom einzelnen Film abhängt. Sie gelten auch für
   die Kommandozeile.
 
-"30 Sekunden testen" rechnet nur einen Ausschnitt mit allen Einstellungen. "Tonspur
-anpassen" startet den ganzen Film.
+"Wie fertigstellen?": "Fertiger Film" schreibt den Film mit der neuen Spur. "Für mein
+Schnittprogramm" legt einen Ordner mit Bild, Tonstücken, Projekt und Prüfliste an.
+
+"Erst testen" rechnet nur einen Ausschnitt mit allen Einstellungen. "Film erstellen"
+startet den ganzen Film.
 
 AUFTRÄGE
 Zeigt, was auf dich wartet, was läuft (mit allen Schritten) und was fertig ist. Beendest
@@ -137,19 +140,21 @@ Dub Doctor. "Neu schreiben" nimmt die gespeicherte Analyse, etwa für ein andere
 Tonformat.
 
 KONTROLLE VOR DEM SCHREIBEN
-Ist sie eingeschaltet, hält DubSplice vor dem Schreiben an:
-- Unsichere Stellen: Bild beider Fassungen, Hörprobe und Auswahl.
-- Ganze Spur: kurze Einfügungen des Originals auf einmal zurücknehmen, Lautstärke der
-  eingesetzten Stücke angleichen, ganz ohne Schnitte.
-- Übergänge nacheinander anhören: M = merken, N = noch einmal, Z = zurück, W = weiter,
-  Esc = beenden.
-- Zeitleiste: Klicken setzt die Stelle, Ziehen wählt einen Bereich, Strg (Mac: Cmd) und
-  Mausrad zoomen. Im Bereich gilt dann das Original, die angepasste Fassung oder Stille,
-  lauter oder leiser.
-- Von Hand zuordnen: Liegt ein Satz falsch, schlägt DubSplice Stellen der anderen Fassung
-  vor, nach Bild, Sprechrhythmus und Bedeutung.
-- Jeden Schnitt um bis zu 4 Sekunden verschieben.
-"Letzte Änderung zurücknehmen" geht für alles.
+Ist sie eingeschaltet, öffnet DubSplice vor dem Schreiben den Editor: Bild, gewähltes
+Stück und alle Spuren auf einem Schirm.
+- Offene Stellen: Nummerierte Fähnchen zeigen, wo etwas auffällt. N springt zur nächsten,
+  P zur vorigen. Die Karte sagt, was los ist, und bietet oft die Lösung als Knopf. "Passt
+  so" lässt alles, wie es ist, und geht weiter.
+- Verwenden: je Stück Synchronton, Original, Stille oder Original ohne Stimme.
+- Lautstärke, Versatz und Fades je Stück, dazu Schere, Kleben, Verschieben und Dehnen.
+  Entf löscht den Ton eines Stücks, Umschalt und Entf schneidet Bild und Ton heraus.
+- Kanten ziehen verlegt einen Schnitt. Das Mausrad zoomt, die Leertaste spielt ab.
+- "Andere Stelle suchen": Liegt ein Satz falsch, schlägt DubSplice Stellen der anderen
+  Fassung vor, nach Bild, Sprechrhythmus und Bedeutung.
+- "Übergänge" spielt alle Schnitte nacheinander. M setzt ein Lesezeichen.
+- "Film erstellen" oben rechts schreibt den Film.
+Strg und Z (Mac: Cmd und Z) nimmt jede Änderung zurück. Alle Tasten zeigt das "?" links
+über den Spuren.
 
 PRÜFEN
 - Dub Doctor: benotet jeden Film mit zwei Tonspuren, auch fremde, und nennt zu jedem
