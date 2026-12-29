@@ -606,6 +606,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             if v_[0] is not None and v_[1] is not None:
                 res["voices"] = v_
                 base = CT.settle(base, *v_, log)
+                if not CK.Ctx(res).video:
+                    base = CT.through(base, *v_, log)
         checks = [] if taken or straight else CK.find_checks(job, res, base, log, AN(job), RN(job), sound)
         for c in checks:                    # Vor- und Abspann sind in einer Staffel gleich
             key, ref = ST.season_choices(job).get(c["kind"], (None, "")) if c["kind"] in ("head", "tail") else (None, "")

@@ -398,6 +398,21 @@ class Saetze(Fall):
         same(segs(0.0), en, de)
         same(segs(8.0, check=3), en, de)                                                     # von dir entschieden
 
+    def test_laeuft_ohne_bild_durch(self):
+        """Quelle ohne Bild: Liegt der Ton vor und nach einer Lücke gleich, läuft sie durch, in kleinen Stufen. Hoben sich zwei Schnitte auf, verrät es der Sprechrhythmus"""
+        rng = np.random.default_rng(5)
+        p = np.convolve(np.repeat((rng.random(900) > .5).astype(float), int(CT.HZ * .4)), np.ones(9) / 9, "same")
+        segs = lambda d1: [dict(src="de", a=0.0, b=100.0, d=5.0), dict(src="en", a=100.0, b=180.0), dict(src="de", a=180.0, b=300.0, d=d1)]
+        dub = lambda late: np.concatenate([np.zeros(int(5 * CT.HZ)), p[:int(100 * CT.HZ)], np.zeros(int(late * CT.HZ)), p[int(100 * CT.HZ):]])
+        got = CT.through(segs(4.8), p, dub(0))
+        self.assertEqual({s["src"] for s in got}, {"de"})
+        self.assertTrue(all(abs(x["b"] - y["a"]) < 1e-9 and abs(x["d"] - y["d"]) <= .041 for x, y in zip(got, got[1:])))
+        self.assertEqual(sum("guess" in s for s in got), 1)                                       # eine Frage, nicht eine je Stufe
+        src = lambda x, e, g: [s["src"] for s in CT.through(x, e, g)]
+        self.assertEqual(src(segs(5.0), p, dub(2)), ["de", "en", "de"])                           # dort liegt der Ton in Wahrheit 2 s später
+        self.assertEqual(src(segs(3.0), p, dub(0)), ["de", "en", "de"])                           # davor und danach verschieden: Dort fehlt etwas
+        self.assertEqual(src(segs(5.0), 0 * p, 0 * dub(0)), ["de", "de", "de"])                   # niemand spricht: Die gleiche Lage genügt
+
     def test_fortlaufend_abspielen(self):
         """Bild und neuer Ton als Strom. Wer aufhört zuzuhören, lässt nichts weiterlaufen"""
         import subprocess

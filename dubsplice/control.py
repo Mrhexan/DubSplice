@@ -610,6 +610,62 @@ def settle(segs, pE, pG, log=lambda m: None):
     return out
 
 
+# Gemessen an Filmen, die ohne Bild zugeordnet und mit dem Ergebnis samt Bild verglichen wurden: Liegt der Ton vor und nach einer Lücke gleich, läuft die Fassung
+# dort durch. Falsch war das nur, wo sich zwei Schnitte aufhoben. Dort passte der Sprechrhythmus woanders viel besser
+SAME, STEADY_STEP, AWAY = 0.35, 0.04, 0.1       # s Unterschied im Versatz davor und danach, s je Stufe, so viel besser darf es woanders passen
+
+
+def rhythm(pE, pG, a, b, d0, d1, win=20.0):
+    """Sprechrhythmus in a..b, wenn der Versatz von d0 nach d1 läuft: (Übereinstimmung dort, beste anderswo bis 3 s daneben) oder None, wenn kaum jemand spricht"""
+    near, far, ks = [], [], np.arange(-int(3 * HZ), int(3 * HZ) + 1)
+    for u in np.arange(a, max(a + 0.1, b - win / 2), win / 2):
+        v = min(b, u + win)
+        e, d = pE[int(u * HZ):int(v * HZ)].astype(float), d0 + (d1 - d0) * ((u + v) / 2 - a) / (b - a)
+        if (e > .5).sum() / HZ < 2 or e.std() < 1e-3:
+            continue
+        c = np.zeros(len(ks))
+        for i, k in enumerate(ks):
+            at = int((u + d) * HZ) + k
+            g = pG[max(0, at):max(0, at + len(e))].astype(float)
+            if at >= 0 and len(g) == len(e) and g.std() > 1e-3:
+                c[i] = np.corrcoef(e, g)[0, 1]
+        near.append(c[abs(ks) <= .25 * HZ].max())
+        far.append(c[abs(ks) > .4 * HZ].max())
+    return (float(np.mean(near)), float(np.mean(far))) if near else None
+
+
+def through(segs, pE, pG, log=lambda m: None):
+    """Quelle ohne Bild: Liegt der Ton vor und nach einer Lücke gleich, fehlt dort nichts, auch wenn die Geräusche es nicht bestätigen (schlechte Aufnahme, Band leiert).
+    Dann läuft die Fassung durch, kleine Unterschiede verteilen sich in Stufen. Es sei denn, der Sprechrhythmus passt anderswo deutlich besser"""
+    out, n, sec, i = [dict(s) for s in segs], 0, 0.0, 1
+    while i < len(out) - 1:
+        L, s, R = out[i - 1:i + 2]
+        a, b = s["a"], s["b"]
+        if s["src"] != "en" or s.get("glitch") or s.get("check") or s.get("edited_src") or any(x["src"] != "de" or x.get("alt") or x.get("room") for x in (L, R)) \
+                or b - a < 0.02 or abs(R["d"] - L["d"]) > SAME:
+            i += 1
+            continue
+        r = rhythm(pE, pG, a, b, L["d"], R["d"])
+        if r and r[0] < r[1] - AWAY:
+            ff.dbg(f"[Lücken] {fmt_time(a)}–{fmt_time(b)}: gleicher Versatz davor und danach, aber der Sprechrhythmus passt anderswo besser ({r[0]:.2f} gegen {r[1]:.2f})")
+            i += 1
+            continue
+        plain = {k: v for k, v in s.items() if k not in ("bridge", "check", "moved_in", "moved_out", "gain", "run", "err")}
+        k = min(max(1, int(np.ceil(abs(R["d"] - L["d"]) / STEADY_STEP - 1e-9))), max(1, int((b - a) / 0.5)))
+        at = np.linspace(a, b, k + 1)
+        new = [dict(plain, src="de", a=float(at[j]), b=float(at[j + 1]), d=float(L["d"] + (R["d"] - L["d"]) * (j + .5) / k), found=True, xf=0.03) for j in range(k)]
+        new[0]["a"], new[-1]["b"] = a, b
+        if b - a >= 3:                          # eine Frage je Stelle, nicht je Stufe
+            new[k // 2]["guess"] = round(r[0], 2) if r else 0.7
+        out[i:i + 1] = new
+        n, sec = n + 1, sec + b - a
+        ff.dbg(f"[Lücken] {fmt_time(a)}–{fmt_time(b)}: läuft durch, Versatz {L['d']:+.3f} -> {R['d']:+.3f} s, Rhythmus {r}")
+        i += len(new)
+    if n:
+        log(f"Lücken geschlossen: {n} Stelle(n), zusammen {sec:.1f} s. Davor und danach liegt der Ton gleich, dort fehlt also nichts.")
+    return out
+
+
 def reasons(res, segs, sound, pE, pG, an):
     """Warum steht hier Referenz-Ton? [dict(a, b, why, open, talk)] – open: bitte nachhören, es könnte passendes Material geben."""
     out = []

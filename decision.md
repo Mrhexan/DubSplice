@@ -806,6 +806,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Rhythmus und Bedeutung messen beide, wie weit ein Dialog daneben liegt. Die Prüfung nach der Bedeutung nannte die Richtung verkehrt herum. Die Meldung sagte „zu spät“, wo der Ton zu früh kam. Automatisch verschoben wurde danach nichts, wer aber der Meldung folgte, schob den Ton weiter weg.
 - **Entscheidung:** Überall gilt: positiv heißt zu spät. Ein Test vergleicht beide Messungen an derselben Stelle. Was die Bedeutung ergab, gilt nach einer Änderung weiter, solange der Ton dort gleich liegt. So kommt die Stelle nach „Rückgängig“ wieder.
 
+### 131. Ohne Bild gilt die Lage davor und danach
+29.12.2026
+- **Lage:** Ist die Tonquelle eine reine Tondatei, blieb in Lücken über 3 Sekunden meist das Original, wenn die Geräusche nichts bestätigten. Bei einer VHS-Aufnahme waren das rund zehn Blöcke, obwohl der Synchronton dort vorhanden war und saß.
+- **Entscheidung:** Liegt der Ton davor und danach auf 0,35 s gleich, fehlt dort nichts, und die Fassung läuft in Stufen von höchstens 40 ms durch. Heben sich zwei Schnitte auf, wäre das falsch: Passt der Sprechrhythmus woanders deutlich besser, bleibt das Original. Gibt es ein Bild, entscheidet weiter das Bild.
+- **Gemessen:** 12 Filme ohne Bild zugeordnet und mit dem Ergebnis samt Bild verglichen. 1336 s Original wurden ersetzt, 1300 s davon richtig, 9 s mit falschem Versatz, bei 27 s wäre das Original richtig gewesen. Mit Bild ändert sich nichts.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

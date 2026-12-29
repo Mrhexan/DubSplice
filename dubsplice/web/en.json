@@ -5869,5 +5869,6 @@
 "Alle Übergänge angehört. Gemerkte stehen unter „Änderungen“.": "All transitions heard. Marked ones are listed under “Changes”.",
 "Mit dem Lesezeichen neben der Zeitanzeige oder der Taste M. Auf der Zeitleiste erscheint ein pinkes Band, ein Klick darauf springt hin. Alle Lesezeichen stehen unter „Änderungen“. Noch einmal drücken entfernt es.": "With the bookmark next to the time display or the M key. A pink ribbon appears on the timeline, click it to jump there. All bookmarks are listed under “Changes”. Press again to remove it.",
 "Pegelsprung am Anfang {} dB": "Level jump at the start {0} dB",
-"Pegelsprung am Ende {} dB": "Level jump at the end {0} dB"
+"Pegelsprung am Ende {} dB": "Level jump at the end {0} dB",
+"Ab hier ist alles herausgeschnitten.": "Everything from here on is cut out."
 }

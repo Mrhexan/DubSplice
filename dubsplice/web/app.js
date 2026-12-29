@@ -1830,9 +1830,12 @@ function timeline(p, studio) {
   const see = v.frames.ref && v.frames.adj ? watcher(v, film, told)(studio ? "Beide Bilder" : "Beide Bilder, 6 Sekunden", () => tl.at) : null;
   // Ab hier laufen lassen: großes Bild der Referenz mit der neuen Tonspur, die Linie auf der Zeitleiste läuft mit
   const flow = h("video", { controls: !studio, playsInline: true, hidden: true, className: "flow", onclick: () => { if (studio) go.click(); } }), st = streamer(flow, v.dur, t => { told.textContent = t; }, () => tl?.ear || "new");
-  let outFrom = 0, hopSoon = null; const started = st.start; st.start = t => { outFrom = t; clearTimeout(hopSoon); hopSoon = null; return started(t); };
-  // Über Herausgeschnittenes springt das Abspielen hinweg, außer jemand beginnt mitten darin
-  const hopOut = t => { if ((tl.ear || "new") !== "new" || hopSoon) return; const x = (v.gone || []).find(x => t < x[1] - .3 && t > x[0] - .4 && !(outFrom >= x[0] && outFrom < x[1] - .3)); if (!x) return;
+  // „Ergebnis“ klingt wie der fertige Film: Über Herausgeschnittenes springt das Abspielen hinweg, auch wenn man mitten darin beginnt. Wer es noch einmal hören will, stellt auf eine der beiden Fassungen oder wiederholt das Stück
+  const skips = () => (tl.ear || "new") === "new" && !(round() && goneAt((tl.sel[0] + tl.sel[1]) / 2));
+  let hopSoon = null; const started = st.start; st.start = t => { clearTimeout(hopSoon); hopSoon = null; const x = skips() && (v.gone || []).find(x => t > x[0] - .4 && t < x[1] - .05); if (!x) return started(t);
+    if (x[1] >= v.dur - .5) { st.stop(); told.textContent = "Ab hier ist alles herausgeschnitten."; setTimeout(() => { if (flow.paused) told.textContent = ""; }, 3000); return look(); }
+    if (until !== null) until = Math.max(until, x[1] + 4); tl.at = x[1]; mark(); return started(x[1]); };
+  const hopOut = t => { if (!skips() || hopSoon) return; const x = (v.gone || []).find(x => t < x[1] - .3 && t > x[0] - .4); if (!x) return;
     hopSoon = setTimeout(() => { hopSoon = null; if (flow.paused) return; if (x[1] >= v.dur - .5) flow.pause(); else st.start(x[1]); }, Math.max(0, (x[0] - t) * 1000)); };
   // Nach jeder Änderung ist sie gleich zu hören: ab zwei Sekunden davor, sechs Sekunden lang
   let until = null; const auto = h("input", { type: "checkbox", checked: localStorage.getItem("editorplay") !== "off", onchange: () => localStorage.setItem("editorplay", auto.checked ? "on" : "off") });

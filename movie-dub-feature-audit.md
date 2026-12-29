@@ -54,7 +54,7 @@ Bis auf 14 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte
 | Idee | Status | Beleg im Code | Was fehlt / Hinweis | Nutzen |
 |---|---|---|---|---|
 | Segmentweise Komposition aus mehreren Quellen | Implementiert | pipeline.py _second_source, _splice_second | Höchstens zwei anzupassende Fassungen | – |
-| Fehlende Abschnitte finden und füllen | Implementiert | control.py refill, losses.py fill_holes | – | – |
+| Fehlende Abschnitte finden und füllen | Implementiert | control.py refill, settle, through, losses.py fill_holes; Test: tests/test_kleinteile.py | – | – |
 | Übergänge prüfen, überblenden, markieren | Implementiert | pipeline.py _transition_check, checks.py level_jumps | – | – |
 | Freigabe vor dem Einsetzen | Implementiert | webapp.py _review, edits.py, web/app.js | – | – |
 | Originalton als Backup | Implementiert | output.py plan_tracks | – | – |
