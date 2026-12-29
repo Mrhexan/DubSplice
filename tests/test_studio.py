@@ -40,7 +40,7 @@ class Studio(Fall):
             json.dump(dict(job=dict(en_path=en, de_path=de, en_track=0, de_track=0, ref_lang="en", adj_lang="de"), ratio=[1, 1], E_dur=12.0, G_dur=12.1, segs=segs), f)
         got = SD.build(pj, "", self.path(""), [dict(level=1, title="Hier <hören>", cause="", advice="", places=[[6.0, 7.0]])], [dict(t=7.5, note="Tür")])
         files = sorted(os.listdir(got["folder"]))
-        self.assertEqual(files, ["Bild.mp4", "Liesmich.txt", "Marker.csv", "Original Englisch.wav", "Projekt 1 Spur.mlt", "Projekt.dawproject", "Projekt.edl", "Projekt.mlt", "Projekt.rpp", "Projekt.xml", "Readme.txt", "Synchron Deutsch A.wav", "Synchron Deutsch B.wav"])
+        self.assertEqual(files, ["Bild.mp4", "Liesmich.txt", "Marker.csv", "Original Englisch.wav", "Projekt 1 Spur.mlt", "Projekt.dawproject", "Projekt.edl", "Projekt.mlt", "Projekt.rpp", "Projekt.xml", "Prüfliste.html", "Readme.txt", "Synchron Deutsch A.wav", "Synchron Deutsch B.wav"])
         wav = {k: ff.read_all_mono(os.path.join(got["folder"], f"Synchron Deutsch {k}.wav"), 0, 48000) for k in "AB"}
         self.assertEqual({len(w) for w in wav.values()}, {576000})
         for k, a, b, shift in (("A", 0, 3.0, 0), ("B", 5.0, 8.0, 0), ("A", 8.1, 11.8, 4800)):

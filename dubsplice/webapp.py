@@ -53,7 +53,7 @@ CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": 
            "sample_rate": (0, 44100, 48000, 96000), "err_mode": ("keep", "bridge", "smooth"), "whisper_model": tuple(SP.MODELS.values()), "whisper_device": tuple(SP.DEVICES.values()),
            "track_names": ("", "german", "native"), "boost": ("", "ref", "lufs-23", "max", "3", "6", "9"),
            "restore": ("", "light", "strong"), "dynamics": ("", "speech", "night"),
-           "fmt": tuple(O.FORMAT_NAMES), "container": ("mkv", "mp4"),
+           "cutter": ("", *SD.PROGRAMS), "fmt": tuple(O.FORMAT_NAMES), "container": ("mkv", "mp4"),
            "ref_lang": tuple(TR.BY_CODE), "adj_lang": tuple(TR.BY_CODE)}
 SWITCHES = ("no_cuts", "grade", "keep_better", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "fix_hum", "fix_clicks", "fix_balance", "clearer", "air", "de2_better", "film_folder", "checksum", "manifest", "media_files", "trim", "gentle", "dub_subs", "subs_text", "azimuth",
             "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "debug")
@@ -2097,15 +2097,16 @@ class Queue:
                 warnings=list(r["warnings"]), dur=res["E_dur"], segs=_seg_view(r["segments"]), coarse=_coarse(res)),
                 _output=r["output"], _report=r["report"])
             ST.add_history(j["_job"], r, min(time.time() - j["_started"], j.get("_used", 0) + 5))          # eine Stunde offene Kontrolle ist keine Rechenzeit
-            self._next_language(j, r)
-            if not j["_job"].clip:
+            if not j["_job"].cutter:
+                self._next_language(j, r)
+            if not j["_job"].clip and not j["_job"].cutter:
                 try:
                     SO.add(r["output"])             # der Filmbestand kennt fertige Filme sofort
                 except Exception as e:      # noqa: BLE001 – Zugabe
                     ff.dbg(f"[Bestand] {e}")
             if r.get("grade"):              # „Doctor fragen“ zeigt dieselbe Prüfung, ohne noch einmal zu rechnen
                 self.graded = dict(path=r["output"], stamp=_stamp(r["output"]), full=r["grade"]["full"])
-            if not j["_job"].clip:
+            if not j["_job"].clip and not j["_job"].cutter:
                 ST.tell_servers(r["output"], col, why, time.time() - j["_started"], self.say)
         except Aside as a:
             self.say("Beiseitegelegt. Der Stand ist gespeichert.")
@@ -3480,7 +3481,7 @@ def make_job(d, keep=True):
     if "mux_mkv" in d:
         data["mux_mkv"] = bool(d["mux_mkv"])
     if keep and os.path.normcase(en["dir"]) != os.path.normcase(_data_file("Beispiel")):        # der Beispielfilm soll keine Vorlieben ändern
-        _change(**{k: v for k, v in data.items() if k in KEEP or k in ("last_dir", "release", "release_on")})
+        _change(**{k: v for k, v in data.items() if (k in KEEP or k in ("last_dir", "release", "release_on")) and not (k == "cutter" and d.get("project_file"))})          # ein geöffnetes Projekt ändert den gewohnten Weg nicht
     job = Job(en_path=en["path"], en_track=te, de_path=de["path"], de_track=td, out_dir=out, out_name=name, **kw)
     if d.get("clip") is not None:
         if not en["video"]:
@@ -3765,7 +3766,7 @@ def config():
     except RuntimeError as e:
         problem = str(e)
     from . import gputest as GT, rightclick as RC
-    return dict(version=VERSION, translates=_translates(), gpu_test=GT.possible(), rightclick=RC.state() if RC.possible() else None, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
+    return dict(cutters=[[k, v[0]] for k, v in SD.PROGRAMS.items()], version=VERSION, translates=_translates(), gpu_test=GT.possible(), rightclick=RC.state() if RC.possible() else None, usual={k: dflt[k] for k in KEEP}, settings=st, last_dir=saved.get("last_dir", ""), formats=O.FORMAT_NAMES, bitrates={k: v.get("choices") or [] for k, v in O.FORMATS.items()}, models=list(SP.MODELS.items()), devices=list(SP.DEVICES.items()), keys=sorted(_keys()),
                 langs=[[l[1], l[0]] for l in TR.LANGS], calm=SM.have(), flags=O.FLAG_NAMES, profiles=_profiles(),
                 hours=_hours(saved.get("hours")), proof_auto=saved.get("proof_auto", True) is not False, marks=DO.limits(), sync_limits=DO.tolerance(), links=_own_links(), film_info_off=[k for k in saved.get("film_info_off") or [] if k in FILM_INFO], limit=saved.get("limit") or 0, titles=dict(IM.state(), imdb=bool(saved.get("titles_imdb")), auto=bool(saved.get("titles_auto")), poster=bool(saved.get("titles_poster"))), spot=bool(saved.get("spot")), newcomers=bool(saved.get("newcomers")), spot_bad=saved.get("spot_bad") or [], pace=ST.pace(), pace_quick=ST.pace(True), servers=[dict(kind=x["kind"], url=x["url"]) for x in ST.servers()], release=dict(on=bool(saved.get("release_on")), template=RL.TEMPLATE, saved=saved.get("release") or {}, video=RL.VIDEO_SOURCES,
                              audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history(), home=_home(), tell=ST.tell_rules(), mains=bool(saved.get("mains")), update_auto=bool(saved.get("update_auto")), update_new=bool(saved.get("update_new")), tidy_template=saved.get("tidy_template") or "", report_who=saved.get("report_who") or "")
@@ -3966,6 +3967,8 @@ def _history_open(q):
         OR.refresh(e)
         RE.pins(e["report"], IS.pins(e["output"]))
         return open_path(_in_english(e["report"]) if q.get("english") else e["report"])
+    if what == "list":                      # Prüfliste neben dem Projekt für das Schnittprogramm
+        return open_path(os.path.join(os.path.dirname(e["output"]), "Prüfliste.html"))
     open_path(e["output"], reveal=what == "folder")
 
 
@@ -4019,7 +4022,7 @@ def _history():
     for x in TP.pending():
         tips.setdefault(x["film"], []).append(dict(id=x["id"], what=TP.tell(x), reason=x["reason"], places=x["places"]))
     return dict(items=[dict({k: x[k] for k in ("id", "time", "secs", "light", "why", "ref", "adj", "dur", "segs", "there", "has_report", "has_project", "clip",
-                                               "project", "editable")}, gone=x.get("gone") or [], long=x["dur"] - CO.seconds(x.get("gone")), name=os.path.basename(x["output"]), label=TT.label(os.path.basename(x["output"])), before=os.path.basename(SH.before(x["output"]) or "") if x["there"] else "", bytes=x.get("bytes") or 0, path=x["output"], folder=os.path.dirname(x["output"]),
+                                               "project", "editable")}, gone=x.get("gone") or [], cutter=x.get("cutter") or "", long=x["dur"] - CO.seconds(x.get("gone")), name=os.path.basename(x["output"]), label=TT.label(os.path.basename(os.path.dirname(x["output"])).rsplit(" - ", 1)[0] if x.get("cutter") else os.path.basename(x["output"])), before=os.path.basename(SH.before(x["output"]) or "") if x["there"] else "", bytes=x.get("bytes") or 0, path=x["output"], folder=os.path.dirname(x["output"]),
                             since=x.get("since"), proof=_seen_in(x)[1], grade=_graded(x), tips=tips.get(x["id"], []), hints=x.get("hints") or [], verdict=DG.summary(_findings(x)) if x.get("diag") else "",
                             diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12), places=i["places"][:60],
                                        **{k: i[k] for k in ("id", "state", "note")}) for i in _findings(x)],

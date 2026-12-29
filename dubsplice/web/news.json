@@ -2,16 +2,22 @@
  {
   "time": 1798537621,
   "de": [
+   "Direkt ins eigene Schnittprogramm: Bei „Erstellen“ auf „Für mein Schnittprogramm“ stellen. DubSplice findet die Schnitte und legt einen Ordner mit Bild, Tonstücken, Projekt und Prüfliste an, ohne Kontrolle und Editor.",
+   "Die Leiste „Erstellen“ deckt beim Vergrößern nicht mehr die halbe Seite zu.",
    "Behoben: Fade-Griffe ließen sich links schlecht fassen, und das Ziehen konnte hängen bleiben.",
    "„Kleben“ bietet nur noch Grenzen an, die sich verbinden lassen, und sagt sonst, warum es nicht geht.",
    "Paket fürs Tonstudio: Für Shotcut liegt zusätzlich ein Projekt mit nur einer Tonspur dabei, alle Stücke hintereinander."
   ],
   "en": [
+   "Straight into your own editing program: under “Create” choose “For my editing program”. DubSplice finds the cuts and creates a folder with picture, audio pieces, project and checklist, without review and editor.",
+   "The “Create” bar no longer covers half the page when zoomed in.",
    "Fixed: fade handles were hard to grab on the left, and dragging could get stuck.",
    "“Join” only offers edges that can be joined, and otherwise says why not.",
    "Package for the sound studio: for Shotcut there is also a project with a single audio track, all pieces one after the other."
   ],
   "in": [
+   "program",
+   "look",
    "cut",
    "cut",
    "program"

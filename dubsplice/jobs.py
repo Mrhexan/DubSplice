@@ -42,6 +42,7 @@ class Job:
     mux_mkv: bool = True
     container: str = "mkv"       # mkv | mp4 (ohne Neukodieren umgepackt; MP4 nimmt nicht alles auf)
     film_folder: bool = False    # im Zielordner einen eigenen Ordner „Titel (Jahr)“ anlegen
+    cutter: str = ""             # statt eines Films nur das Projekt für dieses Schnittprogramm schreiben, siehe studio.PROGRAMS
     cut_out: tuple = ()          # ((von, bis), …) in s: beim Schreiben ganz aus dem Film nehmen, Bild und Ton
     trim: bool = False           # fremden Anfang und Schluss der Referenz (Trailer, Hinweise) abschneiden
     checksum: bool = False       # SHA-256-Prüfsumme neben die fertige Datei schreiben
@@ -218,8 +219,9 @@ STEP_NAMES = {
     "mux": "MKV erstellen",
     "review": "Kontrolle vor dem Schreiben",
     "doctor": "Fertigen Film benoten (Dub Doctor)",
+    "handover": "Projekt für dein Schnittprogramm schreiben",
 }
-STEP_WEIGHTS = {"doctor": 14, "check": 6, "verify": 6, "vid": 14, "review": 3, "probe": 1, "en": 8, "de": 10, "offs": 10, "fine": 8, "errs": 5, "speech": 8, "subs": 12,
+STEP_WEIGHTS = {"handover": 25, "doctor": 14, "check": 6, "verify": 6, "vid": 14, "review": 3, "probe": 1, "en": 8, "de": 10, "offs": 10, "fine": 8, "errs": 5, "speech": 8, "subs": 12,
                 "second": 90, "build": 38, "mux": 5}
 
 

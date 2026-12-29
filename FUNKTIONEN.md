@@ -193,6 +193,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 
 Beim fertigen Film unter „Export“.
 
+- **Direkt ins Schnittprogramm:** Bei „Erstellen“ auf „Für mein Schnittprogramm“ stellen. DubSplice findet die Schnitte und legt einen Ordner mit Bild, Tonstücken, einem Projekt und einer Prüfliste an. Kontrolle, Editor und fertiger Film entfallen, die Wahl bleibt (`--cutter shotcut`)
 - **Paket fürs Tonstudio:** Bild, Originalton und jedes Stück der Synchronfassung einzeln, mit Projekt für DaVinci Resolve, Premiere Pro, Shotcut, Nuendo und Cubase (ab 14), Studio One, Bitwig, Reaper und Samplitude. Für Shotcut zusätzlich ein Projekt mit nur einer Tonspur, auf der alle Stücke hintereinander liegen. Für Magix Video deluxe und andere sind alle Dateien gleich lang (`--studio`)
 - **Prüfliste im Schnittprogramm:** Öffnest du das Projekt aus dem Paket, stehen die offenen Stellen nummeriert auf der Zeitleiste, mit Hinweis. Abgehaktes fehlt
 - **Marker** für Audacity, DaVinci Resolve und LosslessCut oder als Tabelle

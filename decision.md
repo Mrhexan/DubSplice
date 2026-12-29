@@ -770,6 +770,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Entf leert das Stück, das Bild und die Nachbarn bleiben. Herausschneiden liegt auf dem Knopf und auf Umschalt und Entf. „Verschieben“ zieht im Ergebnis den ganzen Block, wo er lag, bleibt es still. Er rastet zuerst an Kanten ein, sonst bliebe neben der Abspielstelle eine winzige Lücke. Nur Blöcke der Synchronfassung lassen sich verschieben, das Original gehört zum Bild.
 - **Listen:** Sätze und Übergänge spielten Ausschnitte ab, ohne dass die Zeitleiste folgte. Im Editor springt jetzt jede Zeile dorthin, und eigene kleine Zeitleisten in der Liste entfallen.
 
+### 125. Ein direkter Weg ins Schnittprogramm
+29.12.2026
+- **Lage:** Ein Nutzer fand DubSplice zunehmend unübersichtlich. Ihm reicht, dass es die Schnitte findet, fertig macht er sie im gewohnten Programm. Dafür musste er bisher Kontrolle, fertigen Film und den Export unter „Fertig“ durchlaufen.
+- **Entscheidung:** Bei „Erstellen“ gibt es zwei Wege, „Fertiger Film“ und „Für mein Schnittprogramm“. Der zweite schreibt nur einen Ordner mit Bild, Tonstücken, genau einer Projektdatei und der Prüfliste. Die Projektdatei von DubSplice liegt mit darin, so führt ein Weg zurück in den Editor.
+- **Dazu:** Die Leiste „Erstellen“ klebt nicht mehr am unteren Rand, beim Vergrößern deckte sie fast die halbe Seite zu. Es bleibt eine schmale Zeile mit Name und Knopf, solange der Abschnitt nicht zu sehen ist.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

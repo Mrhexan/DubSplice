@@ -40,6 +40,7 @@ def run_job(job: Job, log, progress, debug=None, ask=None, review=None):
     ff.set_gentle(job.gentle)
     try:
         if job.clip:
+            job.cutter = ""                     # eine Kostprobe ist immer ein kurzer Film
             from . import clip
             with ff.awake():
                 return clip.run(job, log, progress, dbg_lines, t_start, ask)
@@ -186,6 +187,35 @@ def _turned(job, res, segs):
             if s["src"] == "de" and (y := min(gb - s["d"], s["b"])) - (x := max(ga - s["d"], s["a"])) > 0.3:
                 out.append([round(x, 2), round(y, 2)])
     return sorted(out)
+
+
+def _hand_over(job, res, segs, first_segs, second, from_project, stem, tmp, warns, T, log, SR):
+    """Statt eines Films ein Ordner für das eigene Schnittprogramm: Bild, Tonstücke, Projekt und Prüfliste. Die Projektdatei von DubSplice liegt mit darin, damit später auch noch ein fertiger Film daraus wird"""
+    from . import studio as SD
+    T.begin("handover", "Bild und Tonstücke werden geschrieben")
+    if second:
+        warns.append("Was aus einer weiteren Fassung stammt, läuft im Projekt für das Schnittprogramm im Original.")
+    res["diagnose"] = DG.findings(job, res, segs, warns, RN(job), AN(job))
+    pj = os.path.join(tmp, stem + PF.END)
+    save_project(pj, job, res, shifted(first_segs, -job.shift_ms), warns)
+    try:
+        r = SD.build(pj, "", job.out_dir, res["diagnose"], (), 0.0, lambda f, t="": T.update(f, t or None), only=job.cutter, segs=segs)
+    except SD.StudioError as e:
+        raise RuntimeError(str(e)) from None
+    kept = os.path.join(r["folder"], stem + PF.END)
+    shutil.copyfile(pj, kept)
+    loose = PF.beside(os.path.join(job.out_dir, stem))             # die eben neben dem Ziel gespeicherte wäre doppelt
+    if not from_project and os.path.isfile(loose):
+        os.remove(loose)
+    ff.remove_tree(tmp)
+    res["ampel"] = DG.light(res["diagnose"])
+    log(f"Projekt für {SD.PROGRAMS[job.cutter][0]}: {r['text']}")
+    log("Fertig: " + r["folder"])
+    for x_ in DG.lines(res["diagnose"]):
+        log(x_)
+    for k_ in ("FE16", "FG16", "vE", "vG", "bw2", "masks"):
+        res.pop(k_, None)
+    return dict(output=r["main"], report="", project=kept, folder=r["folder"], warnings=warns, segments=segs, res=res, SR=SR, ampel=res["ampel"], grade=None, kept=None)
 
 
 def _cut_out(job, final, path, gone, late, res, T, log, warns):
@@ -370,7 +400,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         job.video_match = job.allow_reorder = False
     want_speech = bool(job.speech_cuts) and not from_project and not straight
     want_subs = job.subs_mode == "auto"
-    want_review = bool(job.review and review)
+    want_review = bool(job.review and review) and not job.cutter              # dort wird im eigenen Schnittprogramm geprüft
     second = ["second"] if VS.listed(job) else []
     job._ask = ask
     if abs(job.shift_ms) > 2000:
@@ -383,7 +413,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             ([] if straight else ["errs", "check"]) + \
             (["speech"] if want_speech else []) + second + (["subs"] if want_subs else []) + \
             (["review"] if want_review else []) + ["build"] + (["mux"] if job.mux_mkv else []) + ["verify"]
-    if job.grade and job.mux_mkv and job.keep_orig and not job.clip:
+    if job.cutter:
+        keys = [k for k in keys if k not in ("build", "mux", "verify", "subs")] + ["handover"]
+    elif job.grade and job.mux_mkv and job.keep_orig and not job.clip:
         keys.append("doctor")
     T = Tracker(progress, keys, {"en": f"Referenz-Spur ({RN(job)}) einlesen",
                                  "de": f"Anzupassende Spur ({AN(job)}) einlesen, Tempo prüfen"})
@@ -765,6 +797,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             log(f"Analyse gespeichert: {os.path.basename(pj)} (über „Projekt laden“ wiederverwendbar)")
         except Exception as e:
             ff.dbg(f"[Projekt] Speichern fehlgeschlagen: {e}")
+
+    if job.cutter:
+        return _hand_over(job, res, segs, first_segs, second, from_project, stem, tmp, warns, T, log, SR)
 
     # --- Untertitel -----------------------------------------------------------
     image_subs = []

@@ -24,6 +24,12 @@ COPY = {"h264", "hevc"}                     # solches Bild passt unverändert in
 RED, YELLOW, GREY, BLUE = "#d93025", "#f6be1b", "#8a9097", "#3b7dd8"
 
 
+# Schnittprogramme und ihre Projektdatei. Kürzel wie in jobs.Job.cutter. other: alles dabei, für jedes andere Programm
+PROGRAMS = {"shotcut": ("Shotcut", "Projekt.mlt"), "shotcut1": ("Shotcut, alles auf einer Tonspur", "Projekt 1 Spur.mlt"), "resolve": ("DaVinci Resolve", "Projekt.xml"), "premiere": ("Premiere Pro", "Projekt.xml"),
+            "nuendo": ("Nuendo oder Cubase, ab Version 14", "Projekt.dawproject"), "studioone": ("Studio One oder Bitwig", "Projekt.dawproject"), "reaper": ("Reaper", "Projekt.rpp"), "samplitude": ("Samplitude oder Sequoia", "Projekt.edl"),
+            "other": ("Anderes Programm", "")}
+
+
 def checklist(diag, pins=(), en=(), shift=0.0, off=0.0):
     """Prüfliste für die Zeitleiste: offene Befunde nummeriert, das Dringende rot und so benannt, der Hinweis als Kommentar. Dazu Szenen im Original und Lesezeichen.
     diag: Befunde, abgehakte (state) fallen weg. shift, off: so viel später liegen Film und Referenz auf der Zeitleiste. -> [dict(a, b, name, note, color)]"""
@@ -263,8 +269,17 @@ HELP = ("Projekt.xml: für DaVinci Resolve und Premiere Pro (auch CS5 und CS6), 
         "Die Marker sind deine Prüfliste: offene Stellen mit Nummer, Dringendes mit „Zuerst ansehen“, dazu Szenen im Originalton und Lesezeichen. Was du in DubSplice abgehakt hast, fehlt hier.", "Die Stücke der Synchronfassung liegen abwechselnd auf A und B, mit bis zu 2 Sekunden Überstand an jedem Ende.", "Ihr Ton ist unbearbeitet, nur das Tempo ist angeglichen.", "Die fertige Mischung ist im Projekt stumm geschaltet.", "Alle WAV-Dateien: 48 kHz, 24 Bit.")
 
 
-def build(project, film="", out=None, diag=(), pins=(), start=0.0, say=lambda f, t="": None):
-    """Paket schreiben. film: der fertige Film, für die Mischung. start: so viel fehlt ihm am Anfang der Referenz. -> dict(folder, clips, original, size, text)"""
+def paper(name, marks):
+    """Prüfliste zum Ansehen, Ausdrucken und Abhaken: dieselben Stellen wie die Marker im Projekt"""
+    rows = "".join(f'<tr><td class="b"></td><td>{ff.fmt_time(m["a"], ms=False)}</td><td>{x_(m["name"])}</td><td>{x_(m["note"])}</td></tr>' for m in marks)
+    return ('<!DOCTYPE html>\n<html lang="de"><meta charset="utf-8"><title>' + x_(name) + '</title><style>body{font:14px/1.4 system-ui,sans-serif;margin:2em;color:#111}h1{font-size:1.4em}table{border-collapse:collapse;width:100%}'
+            'th,td{text-align:left;vertical-align:top;padding:.4em .6em;border-bottom:1px solid #ccc}td:nth-child(2){white-space:nowrap;font-weight:600}.b{width:1em}.b::before{content:"";display:block;width:.9em;height:.9em;border:1.5px solid #111;margin-top:.2em}tr{break-inside:avoid}</style>'
+            f"<h1>{x_(name)}</h1><p>Prüfliste, {len(marks)} Stellen. Dieselben Zeiten stehen als Marker im Projekt.</p><table><tr><th></th><th>Zeit</th><th>Was</th><th>Hinweis</th></tr>{rows}</table></html>\n")
+
+
+def build(project, film="", out=None, diag=(), pins=(), start=0.0, say=lambda f, t="": None, only="", segs=None):
+    """Paket schreiben. film: der fertige Film, für die Mischung. start: so viel fehlt ihm am Anfang der Referenz. only: nur für dieses Programm, siehe PROGRAMS.
+    segs: Schnittliste, sonst die der Projektdatei. -> dict(folder, main, clips, original, size, text)"""
     with open(project, encoding="utf-8") as f:
         pj = json.load(f)
     try:
@@ -294,14 +309,17 @@ def build(project, film="", out=None, diag=(), pins=(), start=0.0, say=lambda f,
         k = DO.tracks(fi)[0]
         mix = (fi, k, min(fi["audio"][k]["channels"], 8))
     base = out or os.path.dirname(os.path.abspath(film or project))
-    folder, k = os.path.join(base, name + " - Tonstudio"), 1
+    kind = PROGRAMS[only][0].split(",")[0].split(" oder ")[0] if only and only != "other" else "Schnittprojekt" if only else "Tonstudio"
+    folder, k = os.path.join(base, f"{name} - {kind}"), 1
     while os.path.exists(folder):
         k += 1
-        folder = os.path.join(base, f"{name} - Tonstudio {k}")
+        folder = os.path.join(base, f"{name} - {kind} {k}")
     need = n * 3 * (ce + 2 * cg + (mix[2] if mix else 0)) + n * 4 * max(ce, cg) + (os.path.getsize(pic) if v else 0)
     if shutil.disk_usage(base).free < need * 1.05 + 1e9:
         raise StudioError(f"Dafür braucht es etwa {need / 1e9:.0f} GB freien Platz. Wähle einen anderen Ordner oder räume auf.")
-    de_, en_, alt = clips(pj["segs"])
+    de_, en_, alt = clips(pj["segs"] if segs is None else segs)
+    if alt and not mix:                     # Ohne fertigen Film gibt es dafür keine Tondatei: Dort läuft das Original
+        en_ = sorted([*en_, *([a, b, 0.0] for a, b in alt)])
     AB = lanes(de_, pj["E_dur"])
     ref, adj = TR.lang_name(j.get("ref_lang", "en")), TR.lang_name(j.get("adj_lang", "de"))
     names = dict(pic="Bild.mp4", ref=f"Original {ref}.wav", a=f"Synchron {adj} A.wav", b=f"Synchron {adj} B.wav", mix="Fertige Mischung.wav")
@@ -360,14 +378,17 @@ def build(project, film="", out=None, diag=(), pins=(), start=0.0, say=lambda f,
         def put(f, t):
             with open(os.path.join(folder, f), "w", encoding="utf-8", newline="") as g:
                 g.write(t)
-        put("Projekt.xml", xmeml(name, fps, end, tr, marks, size))
-        put("Projekt.edl", samplitude(name, tr))
-        put("Projekt.rpp", reaper(tr, marks, fps))
-        put("Projekt.mlt", shotcut(name, fps, end, tr, marks, size))
-        put("Projekt 1 Spur.mlt", shotcut(name, fps, end, one_track(tr), marks, size))
-        with zipfile.ZipFile(os.path.join(folder, "Projekt.dawproject"), "w", zipfile.ZIP_DEFLATED) as z:
-            for f, t in zip(("project.xml", "metadata.xml"), dawproject(name, [dict(t, secs=end) for t in tr], marks)):
-                z.writestr(f, t)
+        main = PROGRAMS[only][1] if only else ""
+        want = lambda f: not main or f == main
+        for f, make in (("Projekt.xml", lambda: xmeml(name, fps, end, tr, marks, size)), ("Projekt.edl", lambda: samplitude(name, tr)), ("Projekt.rpp", lambda: reaper(tr, marks, fps)),
+                        ("Projekt.mlt", lambda: shotcut(name, fps, end, tr, marks, size)), ("Projekt 1 Spur.mlt", lambda: shotcut(name, fps, end, one_track(tr), marks, size))):
+            if want(f):
+                put(f, make())
+        put("Prüfliste.html", paper(name, marks))
+        if want("Projekt.dawproject"):
+            with zipfile.ZipFile(os.path.join(folder, "Projekt.dawproject"), "w", zipfile.ZIP_DEFLATED) as z:
+                for f, t in zip(("project.xml", "metadata.xml"), dawproject(name, [dict(t, secs=end) for t in tr], marks)):
+                    z.writestr(f, t)
         tc = lambda t: (lambda k: f"{k // (3600 * round(fps)):02d}:{k // (60 * round(fps)) % 60:02d}:{k // round(fps) % 60:02d}:{k % round(fps):02d}")(int(round(t * float(fps))))
         cell = lambda t: '"' + t.replace('"', "'").replace("\n", " ") + '"'
         put("Marker.csv", "\ufeffZeit;Timecode;Text;Hinweis\r\n" + "".join(f"{ff.fmt_time(m['a'])};{tc(m['a'])};{cell(m['name'])};{cell(m['note'])}\r\n" for m in marks))
@@ -375,11 +396,11 @@ def build(project, film="", out=None, diag=(), pins=(), start=0.0, say=lambda f,
         from .wording import english
         there = [(names[k], t) for k, t in what.items() if os.path.exists(os.path.join(folder, names[k]))]
         for f, tell in (("Liesmich.txt", str), ("Readme.txt", english)):
-            put(f, "\r\n".join([name, "", *(tell(t) if t else "" for t in HELP), "", *(f"{n}: {tell(t)}" for n, t in there), "", "DubSplice", ""]))
+            put(f, "\r\n".join([name, "", *(tell(t) if t else "" for t in HELP if not main or not t.startswith("Projekt") and not t.startswith("Magix") and "fertige Mischung" not in t or t.startswith(main + ":")), "", *(f"{n}: {tell(t)}" for n, t in there), "", "DubSplice", ""]))
         made = True
     finally:
         if not made:
             ff.remove_tree(folder)
     total = sum(os.path.getsize(os.path.join(folder, f)) for f in os.listdir(folder))
     say(1.0, "Fertig")
-    return dict(folder=folder, clips=len(de_), original=len(en_), marks=len(marks), size=total, text=f"{len(de_)} Stücke der Synchronfassung, {len(en_)} im Original, {len(marks)} Marker, {total / 1e9:.1f} GB".replace(".", ","))
+    return dict(folder=folder, main=os.path.join(folder, main or "Liesmich.txt"), clips=len(de_), original=len(en_), marks=len(marks), size=total, text=f"{len(de_)} Stücke der Synchronfassung, {len(en_)} im Original, {len(marks)} Marker, {total / 1e9:.1f} GB".replace(".", ","))

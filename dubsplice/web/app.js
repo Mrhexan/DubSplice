@@ -305,9 +305,10 @@ function summary() {
   drawStages();
   // Vom Ordner genügt das Ende, der ganze Weg steht beim Darüberfahren
   const dir = $("out_dir").value || "…", parts = dir.split(/[\\/]/).filter(Boolean), sep = dir.includes("\\") ? "\\" : "/";
-  $("will-name").replaceChildren(...breakable(($("out_name").value || "die neue Datei") + (mkv ? "." + $("container").value : "")));
+  $("will-name").replaceChildren(...breakable(($("out_name").value || "die neue Datei") + (cutter ? "" : mkv ? "." + $("container").value : "")));
+  $("mini-name").textContent = $("will-name").textContent; miniAt();
   const inside = !mkv ? [langName(lang.de)] : [...new Set([$("keep_orig").checked && lang.en, lang.de, ...then.map(x => x.lang)].filter(Boolean))].map(langName);
-  $("will").replaceChildren(...[["Sprachen", inside.filter(Boolean).join(", ")], ["Ordner", parts.length > 3 ? ["…", ...parts.slice(-2)].join(sep) : dir, dir], ["Dauer", needs(conf.pace_quick && project ? conf.pace_quick : conf.pace)]]
+  $("will").replaceChildren(...[cutter ? ["Für", $("cutter").selectedOptions[0]?.textContent] : ["Sprachen", inside.filter(Boolean).join(", ")], ["Ordner", parts.length > 3 ? ["…", ...parts.slice(-2)].join(sep) : dir, dir], ["Dauer", needs(conf.pace_quick && project ? conf.pace_quick : conf.pace)]]
     .filter(x => x[1]).map(([k, x, all]) => h("div", {}, h("dt", {}, k), h("dd", all ? { title: all, "data-own": "" } : k === "Dauer" ? { title: "Geschätzt aus der Rechenzeit deiner letzten Filme" } : {}, x))));
   lookAhead();
 }
@@ -316,14 +317,32 @@ const needs = pace => {
   const n = Math.max(1, Math.round(pick.en.duration * pace / 60));
   return project && !conf.pace_quick ? `höchstens ${n} Minuten` : `etwa ${n} Minuten`;         // noch kein Vergleich, aber ohne Analyse geht es sicher schneller
 };
+// Zwei Wege: ein fertiger Film, oder nur die gefundenen Schnitte als Projekt für das eigene Schnittprogramm. Die Wahl gilt, bis jemand sie ändert
+let cutter = "";
+const goalWord = busy => busy ? "In die Warteschlange" : cutter ? "Projekt erstellen" : "Film erstellen";
+function setGoal(k) {
+  cutter = k; if (k) $("cutter").value = k;
+  $("goal-film").setAttribute("aria-pressed", String(!k)); $("goal-cut").setAttribute("aria-pressed", String(!!k)); $("cutter").hidden = !k; $("clip-box").hidden = !!k;
+  $("goal-why").textContent = k ? "DubSplice findet die Schnitte und legt einen Ordner an: Bild, Tonstücke, Projekt und Prüfliste. Geprüft und fertiggestellt wird in deinem Programm." : "";
+  $("start").textContent = $("mini-start").textContent = goalWord(jobsBusy); if (conf.cutters) summary();
+}
+let jobsBusy = false;
+$("goal-film").addEventListener("click", () => setGoal(""));
+$("goal-cut").addEventListener("click", () => setGoal(cutter || localStorage.getItem("cutterprog") || "shotcut"));
+$("cutter").addEventListener("change", e => { localStorage.setItem("cutterprog", e.target.value); setGoal(e.target.value); });
+$("mini-start").addEventListener("click", () => $("start").click());
+// Solange der Abschnitt „Erstellen“ nicht zu sehen ist, bleibt unten nur eine schmale Zeile mit Name und Knopf
+const miniAt = () => { const r = $("go").getBoundingClientRect(); $("go-mini").hidden = $("go").hidden || !r.height || r.top < innerHeight - 40; };
+if (window.IntersectionObserver) new IntersectionObserver(miniAt, { rootMargin: "0px 0px -40px" }).observe($("go"));
+addEventListener("resize", miniAt);
 // Was am Ziel im Weg ist, soll vor dem Rechnen auffallen und nicht danach
 let aheadTimer = null, aheadNo = 0;
 function lookAhead() {
   clearTimeout(aheadTimer);
-  if (!pick.en || !pick.de) return $("go-notes").replaceChildren();
+  if (!pick.en || !pick.de || cutter) return $("go-notes").replaceChildren();
   aheadTimer = setTimeout(async () => {
     const no = ++aheadNo, box = $("go-notes"), gb = n => (n / 1e9).toFixed(1).replace(".", ",");
-    if (!pick.en || !pick.de) return;
+    if (!pick.en || !pick.de || cutter) return;
     const r = await get("target", { en_path: pick.en.path, de_path: pick.de.path, en_track: track.en, de_track: track.de, out_dir: $("out_dir").value, out_name: $("out_name").value, container: $("container").value, mux_mkv: $("mux_mkv").checked, film_folder: $("film_folder").checked }).catch(() => null);
     if (!r || no !== aheadNo) return;
     const other = h("button", { type: "button", className: "quiet", onclick: () => $("will-edit").click() }, "Anderer Name");
@@ -530,6 +549,7 @@ $("times-file").addEventListener("change", attempt(async e => {
     await openProject(r.project); banner(r.text, true);
   } catch (x) { text.textContent = x.message; bar.hidden = true; }
 }));
+let goalWas = "";
 async function openProject(path) {
   const p = await get("project", { path });
   project = null;
@@ -541,7 +561,7 @@ async function openProject(path) {
   fromTv = !!p.tv_recording;
   $("out_dir").value = p.out_dir; dirTouched = true;
   $("out_name").value = p.out_name; nameTouched = true;
-  project = p; setBase = null;
+  project = p; setBase = null; setGoal("");          // ein Projekt öffnet man, um im Editor weiterzuarbeiten
   drawLanes();
 }
 // Vom Befund an die Stelle: Der Schnittplan öffnet sich ohne neue Analyse, die Lücke ist gewählt und die Vorschläge stehen schon da
@@ -803,7 +823,7 @@ function clearNew() {
   $("shift_ms").value = 0; $("channel_map").value = "";
   for (const k of ONCE) $(k).value = "";
   then = []; drawThen();
-  mkvIds = []; $("no_cuts").checked = false;
+  mkvIds = []; $("no_cuts").checked = false; if (conf.cutters) setGoal(goalWas);
   if (["track", "file"].includes($("subs_mode").value)) $("subs_mode").value = "none";
   for (const k of RULES) if (!["group", "template"].includes(k)) $("r-" + k).value = "";
   nameTouched = dirTouched = false;
@@ -824,7 +844,7 @@ async function begin(clip) {
   for (const k of BOXES) d[k] = $(k).checked;
   for (const k of NUMS) d[k] = +$(k).value;
   for (const k of ONCE) d[k] = $(k).value.trim();
-  d.no_cuts = $("no_cuts").checked;
+  d.no_cuts = $("no_cuts").checked; d.cutter = clip === null ? cutter : "";
   d.subs_track = $("subs_track").value; d.mkv_ids = mkvIds;
   if (project) d.project_file = project.path;
   d.adj_more = adjSubs.map(({ path, rel, lang, kind }) => ({ path, rel, lang, kind })); d.keep_langs = $("keep_langs").value;
@@ -836,6 +856,7 @@ async function begin(clip) {
   try {
     const notes = clip === null && !project ? (await post("odd", d)).notes : [];
     if (notes.length && !confirm(`Bevor es losgeht:\n\n${notes.map(t => "• " + t).join("\n")}\n\nTrotzdem starten?`)) return;
+    if (clip === null && !project) goalWas = cutter;
     await post("add", d);
     for (const at of rows.slice(1)) await post("add", { ...d, clip: at });
     if (clip !== null && $("clip-with").value) {        // dieselbe Stelle noch einmal mit dem anderen Profil, danach stehen beide unter „Fertig“
@@ -3797,6 +3818,17 @@ function pastView(kind) {
 }
 for (const k of ["list", "wall"]) $("past-" + k).addEventListener("click", () => { localStorage.setItem("past", k); pastView(k); if (k === "wall") foldAll(); });
 pastView(localStorage.getItem("past"));
+// Ein Projekt für das eigene Schnittprogramm: Hier gibt es nichts abzuspielen, nur den Ordner und, wenn jemand doch will, den Editor
+function cutterCard(x) {
+  const todo = x.diag.filter(d => d.level !== "Gut zu wissen").length, name = conf.cutters.find(c => c[0] === x.cutter)?.[1] || "", go = what => attempt(() => post("history_open", { id: x.id, what })), known = x.cutter !== "other";
+  const li = h("li", { className: "handed" }, h("div", { className: "film" }, h("div", { className: "film-text" }, h("h3", { "data-own": "" }, x.label[0], x.label[1] ? h("span", { className: "year" }, ` ${x.label[1]}`) : null),
+    h("p", { className: "soft" }, x.there ? `Projekt für ${name}, ${new Date(x.time * 1000).toLocaleString(ENGLISH ? "en-GB" : "de-DE", { dateStyle: "medium", timeStyle: "short" })}` : "Der Ordner ist nicht mehr da."),
+    x.there ? h("p", {}, todo ? `${todo === 1 ? "Ein Punkt steht" : `${todo} Punkte stehen`} als Marker im Projekt und in der Prüfliste.` : "Nichts Auffälliges gefunden.") : null,
+    h("div", { className: "row" }, x.there && known ? h("button", { type: "button", className: "primary", onclick: go("file") }, "Projekt öffnen") : null, x.there ? h("button", { type: "button", className: known ? "" : "primary", onclick: go("folder") }, "Ordner zeigen") : null, x.there ? h("button", { type: "button", onclick: go("list") }, "Prüfliste") : null,
+      x.editable ? h("button", { type: "button", className: "quiet", title: "Ohne neue Analyse, daraus wird ein fertiger Film", onclick: attempt(async () => { localStorage.setItem("review", "free"); await openProject(x.project); openMode("adapt"); }) }, "Doch hier im Editor fertigstellen") : null,
+      h("button", { type: "button", className: "quiet", onclick: attempt(async () => { await forgetFilms([x.id]); }) }, "Aus der Liste entfernen")))));
+  li.dataset.id = x.id; li.dataset.title = x.label[0]; li.dataset.words = [x.name, x.adj, x.ref, ...x.label].join(" ").toLowerCase(); return li;
+}
 const pastTab = new Map(), pastOpen = new Set(); let pastSeen = false;
 // Mehrere Einträge auf einmal aus der Liste nehmen. Beim Auswählen setzt ein Klick irgendwo in die Zeile den Haken
 let folding = false; const foldAll = () => { folding = true; for (const li of $("past").querySelectorAll("li:not(.shut) .arrow")) li.click(); folding = false; };
@@ -3855,6 +3887,7 @@ async function drawPast() {
   $("past-empty").hidden = items.length > 0;
   const open = items.filter(x => x.there && waits(x)).length; $("past-sum").textContent = !items.length ? "" : `${items.length === 1 ? "1 Film" : items.length + " Filme"}${open ? `, bei ${open} wartet noch etwas auf dich` : ", nichts offen"}`;
   $("past").replaceChildren(...items.map(x => {
+    if (x.cutter) return cutterCard(x);
     const day = new Date(x.time * 1000).toLocaleString(ENGLISH ? "en-GB" : "de-DE", { dateStyle: "medium", timeStyle: "short" });
     // Befunde auf der Spur: Ein Klick auf Marke oder Zeit spielt die Stelle im fertigen Film
     const spots = x.there ? x.diag.filter(d => d.level !== "Gut zu wissen").flatMap(d => (d.places || []).map(([a, b]) => ({ a, b: Math.max(b, a + 1), title: d.title }))) : [];
@@ -4628,7 +4661,7 @@ async function refresh() {
     tipCount = s.tips;
   }
   if (tour1) drawGuide(s);
-  $("start").textContent = s.busy ? "In die Warteschlange" : "Film erstellen";
+  jobsBusy = s.busy; $("start").textContent = $("mini-start").textContent = goalWord(s.busy);
   if (s.pending?.kind === "review" && s.pending.id === shown) followReview(s.pending);
   drawAttention(s.pending);
 }
@@ -4775,6 +4808,7 @@ const HELP = [
     ["Wie blende ich Links oder Angaben bei den Filmen aus?", "Unter „Einstellungen“ bei „Was bei einem Film steht“ einzeln ausschalten.", "program", "film-info", "ausblenden verstecken tmdb imdb links angaben inhalt darsteller"],
     ["Wie finde ich beschädigte Dateien in meiner Sammlung?", "Unter „Prüfen“, „Ordner prüfen“ den Ordner wählen und starten. Filme werden nur gelesen.", "compare", "co-pick", "defekt kaputt prüfsumme beschädigt verschwunden"]]],
   ["Weitergeben", [
+    ["Ich arbeite lieber in meinem Schnittprogramm. Geht das direkt?", "Ja. Unten bei „Erstellen“ auf „Für mein Schnittprogramm“ und das Programm wählen. DubSplice findet die Schnitte und legt einen Ordner mit Bild, Tonstücken, Projekt und Prüfliste an. Editor und Kontrolle entfallen, die Wahl bleibt für den nächsten Film.", "adapt", "goal-cut", "schnittprogramm shotcut resolve premiere nuendo cubase reaper export direkt projekt marker prüfliste ohne editor"],
     ["Wie arbeite ich im Schnittprogramm weiter?", "Beim fertigen Film unter „Export“, „Paket fürs Tonstudio“. Es enthält Bild, Originalton und jedes Stück der Synchronfassung einzeln, mit Projekten für mehrere Programme.", "jobs", "past", "resolve premiere cubase nuendo reaper shotcut export studio schnittprogramm"],
     ["Jemand hat dieselben zwei Fassungen. Wie spart er sich die Analyse?", "Beim fertigen Film unter „Export“ die „Zuordnung“ speichern und weitergeben. Sie enthält nur Zeiten, keinen Ton und keine Namen. Geladen wird sie unter „Neuer Film“, „Zuordnung laden“.", "jobs", "past", "zuordnung zeiten teilen weitergeben laden"],
     ["DubSplice findet eine Quelle nicht mehr. Was nun?", "Liegt sie auf einer externen Platte, schließ diese an, DubSplice nennt ihren Namen. Hast du die Datei verschoben oder umbenannt, geh unter „Fertig“ auf „Filme und Quellen wiederfinden“ und wähle den Ordner.", "jobs", "past-find", "quelle fehlt verschoben umbenannt platte laufwerk angeschlossen wiederfinden"],
@@ -5012,6 +5046,7 @@ async function sameLook() {
   drawView();
   for (const k of [...SELECTS, ...NUMS]) $(k).value = conf.settings[k];
   for (const k of BOXES) $(k).checked = conf.settings[k];
+  $("cutter").replaceChildren(...conf.cutters.map(([k, n]) => h("option", { value: k }, n))); goalWas = conf.settings.cutter || ""; setGoal(goalWas);
   drawKeys();
   drawCuda();
   if (conf.news.new.length) { const n = newsList(conf.news.new).length; $("fresh-text").textContent = n === 1 ? "Eine Neuerung in DubSplice" : `${n} Neuerungen in DubSplice`; $("fresh").hidden = false; }

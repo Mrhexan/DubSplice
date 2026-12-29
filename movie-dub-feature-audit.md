@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (460) | 446 | 10 | 4 | – |
+| Teil M, als Nächstes (461) | 447 | 10 | 4 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -855,6 +855,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Im Editor ein Teilstück löschen und Blöcke an eine andere Stelle ziehen | Implementiert | webapp.py edit move; web/app.js carryDraw, hushIt; Test: tests/test_eigene.py | Rückmeldung eines Testers vom 29.12.2026. Lautstärke und Blenden ziehen mit | – |
 | Bild auf dem zweiten Bildschirm, ohne dass es im Editor doppelt läuft | Implementiert | web/app.js screenSeat, screenStill | Angehalten zeigt das Fenster das Standbild der Abspielstelle | – |
 | Shotcut-Projekt mit einer einzigen Tonspur | Implementiert | studio.py one_track; Test: tests/test_studio.py | Wunsch eines Nutzers vom 29.12.2026. Liegt immer mit im Paket fürs Tonstudio | – |
+| Statt eines Films gleich ein Projekt für das eigene Schnittprogramm, mit Prüfliste | Implementiert | pipeline.py _hand_over; studio.py PROGRAMS, paper; web/app.js setGoal, cutterCard; --cutter; Test: tests/test_schnittweg.py | Wunsch eines Nutzers vom 29.12.2026 | – |
 | Fade mit eigenen Punkten auf der Kurve | Nicht implementiert | – | Wunsch eines Testers vom 29.12.2026, laut ihm nicht eilig | – |
 | Fades an den Rändern einzelner Stücke | Implementiert | dynamics.py points; Test: tests/test_auftrag.py | Vorschau und fertiger Film nutzen dieselbe Kurve | – |
 | Stücke am Rand dehnen und stauchen | Implementiert | ownclips.py stretched; webapp.py _own_clip; web/app.js TOOLS; Test: tests/test_eigene.py | Halbe bis doppelte Länge, die Tonhöhe bleibt, auch bei 5.1 | – |
