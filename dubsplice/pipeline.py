@@ -400,7 +400,8 @@ def _evidence(job, res, segs, control, T, log=None):
 
 def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     from . import versions as VS                # erst hier: versions.py ruft für jede weitere Fassung wieder diesen Auftrag auf
-    from_project = bool(job.project_file)
+    again = getattr(job, "_open", "")              # fertige Analyse eines Films, der noch nicht geschrieben ist, siehe Queue._opened
+    from_project = bool(job.project_file or again)
     steady = None if from_project or job.no_cuts else getattr(job, "_steady", None)            # siehe steady.py: Das Bild läuft ohne Schnitt durch
     straight = (job.no_cuts or bool(steady)) and not from_project
     if straight and not steady:                # Bild, umgestellte Szenen und Schnittstellen spielen keine Rolle
@@ -521,7 +522,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
 
     # --- Analyse ---------------------------------------------------------
     if from_project:
-        res, segs = load_project(job.project_file, job, log, warns)
+        res, segs = load_project(job.project_file or again, job, log, warns)
         _to_samples(segs, SR)
         ff.prepare(job.de_path, da["rel"], de_pre(job, res["ratio"], da), SR, os.path.join(tmp, "tempo.flac"))
     else:
@@ -600,6 +601,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             LS.room_tone(base, res["lost"])
         elif not taken and not straight:
             base = _prefer_de(job, res, base, log)
+        if not lossy and not taken and not straight:
+            base = CT.stutter(base, log)
         if job.dialog_check and not lossy and not taken and not straight and not getattr(job, "_deaf", False):
             base = CT.refill(res, base, sound, log, CK.Ctx(res).video_sim)
             v_ = res.get("voices") or (CT.voice(sound[0]), CT.voice(sound[1]))
@@ -810,7 +813,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     for a_, b_ in res.get("silent") or []:
         warns.append(f"{ff.fmt_time(a_, ms=False)}–{ff.fmt_time(b_, ms=False)}: Im Original wird hier gesprochen, in der neuen "
                      "Spur nicht – bitte anhören.")
-    if job.save_project and not from_project:
+    if job.save_project and not job.project_file:
         try:
             job._guard = BT.watch(job, stem)
             pj = os.path.join(job.out_dir, stem + PF.END)
@@ -1205,7 +1208,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     res["picture"] = PIC.job_findings(job, pics, en_info, de_info, segs, res["ratio"], (eng_off, da["start_time"] - de_info["start_time"]))
     res["diagnose"] = CO.left_over(DG.findings(job, res, segs, warns, RN(job), AN(job)), res.get("gone"))
     res["grade"] = _grade(job, final, new_rel, res, log, T) if video_info and "doctor" in T.keys else None
-    if res["grade"] and job.save_project and not from_project:
+    if res["grade"] and job.save_project and not job.project_file:
         PN.graded(PF.beside(os.path.join(job.out_dir, stem)), res["grade"])
     kept = guard.settle((res["grade"] or {}).get("full"), lambda f, t="": T.update(f, "Bisherige Fassung wird zum Vergleich benotet"), log) if guard else None
     if kept:

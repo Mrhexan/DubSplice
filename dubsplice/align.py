@@ -17,8 +17,9 @@ def _other_film(job, hit, n, log):
            f"{'keine' if not hit else 'nur eine'} zusammen.")
     log("Achtung: " + msg)
     ask = getattr(job, "_ask", None)
-    if ask is not None and not ask(msg + "\n\nTrotzdem weitermachen? Die ganze Analyse dauert mehrere Minuten."):
+    if ask is not None and not ask(msg + "\nHäufig ist es der falsche Titel einer DVD oder eine Verwechslung der Dateien.\n\nTrotzdem weitermachen? Das Ergebnis wäre vermutlich unbrauchbar."):
         raise ff.Cancelled()
+    job._doubt = True
 
 
 def _tempo_by_picture(fpE, fpG, job, E_dur, G_raw, now, hint=None):
@@ -227,6 +228,8 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
     T.update(0.98, "Schnittstellen werden bestimmt")
     good = sum(1 for c in chunks if c[1] is not None and c[2] >= A.THR)
     log(f"{good} von {len(chunks)} Abschnitten zugeordnet, {len(runs)} zusammenhängende Bereiche.")
+    if getattr(job, "_doubt", False) and vE is None and good < 0.2 * len(chunks):      # So viel passt auch bei zwei fremden Filmen zufällig. Die Prüfrunde rechnete daran über eine Stunde
+        raise RuntimeError("Das sind zwei verschiedene Filme: Weder Ton noch Bild passen zusammen. Bitte prüfe beide Dateien. Bei einer DVD mit mehreren Filmen wähle den anderen Titel.")
 
     def _vsim(x0, x1, d):
         tE = np.arange(x0, x1) / A.FPS + A.FRAME_T0

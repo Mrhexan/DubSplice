@@ -1,13 +1,28 @@
 [
  {
-  "time": 1798567355,
+  "time": 1798571894,
   "de": [
-   "Neu: Untertitel im Editor schreiben und ändern. Rechts „Untertitel“ öffnen, mit den Stellen im Originalton, den Untertiteln des Films, einer SRT-Datei oder leer beginnen. Zeiten ziehst du auf der Zeitleiste."
+   "Neu: Untertitel im Editor schreiben und ändern. Rechts „Untertitel“ öffnen, mit den Stellen im Originalton, den Untertiteln des Films, einer SRT-Datei oder leer beginnen. Zeiten ziehst du auf der Zeitleiste.",
+   "Neu: Die Analyse wird sofort gespeichert. Nach Abbruch, Absturz oder Neustart geht ein Film ohne Wartezeit wieder im Editor auf, mit deinen Änderungen.",
+   "Neu: Liegen auf einer DVD mehrere lange Filme, zeigt DubSplice von jedem ein Bild und fragt, welcher es ist.",
+   "Behoben: Nach dem Benutzen eines Reglers reagierte der Editor nicht mehr auf Tasten wie Strg+C und Strg+V. Beim Einfügen in eine Lücke endet das Stück jetzt mit ihr.",
+   "Behoben: Bei langen, fast unbewegten Einstellungen lief derselbe kurze Ton manchmal mehrmals hintereinander.",
+   "Passen zwei Dateien gar nicht zusammen, hält DubSplice an, statt lange weiterzurechnen."
   ],
   "en": [
-   "New: write and edit subtitles in the editor. Open “Subtitles” on the right and start with the passages in the original audio, the film's subtitles, an SRT file or empty. Drag the times on the timeline."
+   "New: write and edit subtitles in the editor. Open “Subtitles” on the right and start with the passages in the original audio, the film's subtitles, an SRT file or empty. Drag the times on the timeline.",
+   "New: the analysis is saved right away. After cancelling, a crash or a restart a film reopens in the editor without waiting, with your changes.",
+   "New: if a DVD holds several long films, DubSplice shows a picture of each and asks which one you want.",
+   "Fixed: after using a slider the editor no longer reacted to keys such as Ctrl+C and Ctrl+V. When pasting into a gap, the piece now ends with it.",
+   "Fixed: in long, almost motionless shots the same short piece of audio sometimes played several times in a row.",
+   "If two files do not match at all, DubSplice stops instead of computing for a long time."
   ],
   "in": [
+   "cut",
+   "cut",
+   "collection",
+   "cut",
+   "sound",
    "cut"
   ]
  },

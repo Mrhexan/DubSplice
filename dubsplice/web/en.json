@@ -5909,5 +5909,15 @@
 "Eine Zeile anklicken und den Text ändern. Die Eingabetaste geht zur nächsten, mit Umschalt gibt es einen Umbruch.": "Click a line and change the text. Enter goes to the next one, with Shift it adds a line break.",
 "Zeiten in der Zeile „Untertitel“ ziehen: in der Mitte verschieben, am Rand kürzen oder verlängern. Eine rote Zahl heißt: zu viel Text für die Zeit.": "Drag times in the “Subtitles” row: move in the middle, shorten or extend at the edge. A red number means too much text for the time.",
 "Alles kommt als eigene Spur in den fertigen Film. „Als SRT speichern“ schreibt zusätzlich eine Datei.": "Everything goes into the finished film as its own track. “Save as SRT” also writes a file.",
-"untertitel bearbeiten schreiben srt text zeile subtitle edit": "edit write subtitles srt text line subtitle edit"
+"untertitel bearbeiten schreiben srt text zeile subtitle edit": "edit write subtitles srt text line subtitle edit",
+"Auf dieser DVD liegen {} lange Filme. Welcher ist es?": "This DVD holds {0} long films. Which one is it?",
+"DVD: Titel {}, langer Film": "DVD: title {0}, long film",
+"Trotzdem weitermachen": "Continue anyway",
+"Auf die Lücke gekürzt: {} s": "Shortened to the gap: {0} s",
+"Von diesem Titel gibt es kein Bild.": "There is no picture of this title.",
+"Häufig ist es der falsche Titel einer DVD oder eine Verwechslung der Dateien.": "Often it is the wrong title of a DVD or the files were mixed up.",
+"Trotzdem weitermachen? Das Ergebnis wäre vermutlich unbrauchbar.": "Continue anyway? The result would probably be unusable.",
+"Trotzdem weitermachen?": "Continue anyway?",
+"Das sind zwei verschiedene Filme: Weder Ton noch Bild passen zusammen. Bitte prüfe beide Dateien. Bei einer DVD mit mehreren Filmen wähle den anderen Titel.": "These are two different films: neither audio nor picture match. Please check both files. On a DVD with several films, choose the other title.",
+"{} Häufig ist es der falsche Titel einer DVD oder eine Verwechslung der Dateien. Trotzdem weitermachen? Das Ergebnis wäre vermutlich unbrauchbar.": "{0} Often it is the wrong title of a DVD or the files were mixed up. Continue anyway? The result would probably be unusable."
 }

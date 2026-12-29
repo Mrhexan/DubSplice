@@ -817,6 +817,16 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Nutzer wollten Untertitel im Editor ändern, vor allem an Stellen, die im Original laufen. Der Editor soll dabei nicht voller werden.
 - **Entscheidung:** Eine Liste „Untertitel“ neben den anderen. Erst wer sie öffnet und einen Anfang wählt, bekommt die Zeile zum Ziehen. Die Änderungen laufen über dasselbe Rückgängig wie alles andere, stehen aber nicht einzeln unter „Änderungen“. Decken sie nur die Stellen im Original ab, wird die Spur „Forced“ und ersetzt die automatische.
 
+### 133. Die Analyse liegt sofort auf der Platte
+29.12.2026
+- **Lage:** Wer den Editor schloss oder das Programm neu startete, wartete auf eine neue Analyse, obwohl sich nichts geändert hatte.
+- **Entscheidung:** Vor der Kontrolle kommt die fertige Analyse in den Datenordner, höchstens zehn. Sie gilt für dieselben Dateien, Einstellungen und Programmversion. Ist der Film geschrieben, verschwindet sie, ab dann gilt das Projekt neben dem Film.
+
+### 134. Stotternder Ton wird Original
+29.12.2026
+- **Lage:** Steht im Original lange fast dasselbe Bild und zeigt die andere Fassung es nur kurz, wurde dieses kurze Stück bis zu zehnmal hintereinander daruntergelegt.
+- **Entscheidung:** Ab dreimal hintereinander läuft statt der Wiederholungen das Original. Verglichen an rund 30 Filmen: Es greift bei 5, je 3 bis 26 Sekunden, und nirgends sonst.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

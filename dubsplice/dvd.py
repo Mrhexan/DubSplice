@@ -187,15 +187,40 @@ def titles(folder):
     return out
 
 
+def films(ts):
+    """Nummern der Titel (ab 0), die ein ganzer Film sein können. Mehrere heißt: Auf der DVD liegen vermutlich verschiedene Filme"""
+    top = max((t["duration"] for t in ts), default=0)
+    return [i for i, t in enumerate(ts) if t["duration"] >= max(2400.0, 0.75 * top)]
+
+
+def still(path, no, part=0.25):
+    """Ein Bild (JPEG) aus Titel no, nach einem Viertel der Länge, oder None"""
+    folder = video_ts(path) if not BR.root(path) else None
+    ts = titles(folder) if folder else []
+    if not 1 <= no <= len(ts):
+        return None
+    t = ts[no - 1]
+    vobs, want = _Vobs(folder, t["vts"]), int(part * sum(c[1] - c[0] + 1 for c in t["cells"]))
+    for a, b, *_ in t["cells"]:
+        if want <= b - a:
+            break
+        want -= b - a + 1
+    a = min(a + want, b)
+    p = subprocess.run([ff.FFMPEG, "-v", "error", "-f", "mpeg", "-i", "pipe:0", "-an", "-sn", "-vf", "yadif=deint=interlaced,scale='trunc(oh*dar/2)*2':180", "-frames:v", "1", "-q:v", "4", "-f", "image2pipe", "-c:v", "mjpeg", "pipe:1"],
+                       input=b"".join(vobs.read(a, min(b, a + 2000))), capture_output=True, check=False, timeout=30, **ff._POPEN_KW)
+    return p.stdout or None
+
+
 def describe(path):
     """Titel zur Auswahl, in der Reihenfolge der DVD: [dict(no, duration, chapters, audio, subs, main)]"""
     if BR.root(path):
         return BR.describe(path)
     ts = titles(video_ts(path))
     top = max((t["duration"] for t in ts), default=0)
+    many = films(ts)
     names = lambda xs: [TR.lang_name(x["lang"]) if x["lang"] in TR.BY_CODE else (x["lang"] or "unbekannt") for x in xs]
     first = next((i for i, t in enumerate(ts) if t["duration"] == top), 0)
-    return [dict(no=i + 1, duration=t["duration"], chapters=sum(c[3] for c in t["cells"]), main=i == first,
+    return [dict(no=i + 1, duration=t["duration"], chapters=sum(c[3] for c in t["cells"]), main=i == first, long=len(many) > 1 and i in many,
                  audio=[f"{n} ({AUDIO_NAME[a['kind']]})" + (", Kommentar" if a["extra"] in (3, 4) else "")
                         for n, a in zip(names(t["audio"]), t["audio"])], subs=names(t["subs"])) for i, t in enumerate(ts)]
 
@@ -356,6 +381,8 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None):
     if not ts:
         raise DvdError("Auf dieser DVD wurde kein Film gefunden.")
     t = max(ts, key=lambda t: t["duration"])
+    if not title and len(films(ts)) > 1:
+        log(f"Achtung: Auf dieser DVD liegen {len(films(ts))} lange Filme (Titel {', '.join(str(i + 1) for i in films(ts))}). Genommen wird der längste. Ist das der falsche, wähle den Titel selbst.")
     if title:
         if not 1 <= title <= len(ts):
             raise DvdError(f"Titel {title} gibt es auf dieser DVD nicht (vorhanden: 1 bis {len(ts)}).")

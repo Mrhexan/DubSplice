@@ -1012,13 +1012,16 @@ async function list(path) {
   $("places").replaceChildren(...r.places.map(p => h("button", { type: "button", onclick: () => list(p.path) }, p.label)));
   const files = browseKind === "file" ? r.files : browseKind === "project" ? r.projects : browseKind === "text" ? r.texts : browseKind === "subs" ? r.subs : browseKind === "any" ? [...r.files, ...r.subs] : browseKind === "image" ? r.images : [];
   $("entries").replaceChildren(
-    ...(r.dvd && browseKind === "file" ? [...r.dvd].sort((a, b) => b.main - a.main).map(t =>
-      row("dvd", t.main ? "DVD: Hauptfilm nehmen" : `DVD: Titel ${t.no} nehmen`, clock(t.duration), () => takeDvd(r.path, t.no),
+    ...(r.dvd && browseKind === "file" && r.dvd.some(t => t.long) ? [note(`Auf dieser DVD liegen ${r.dvd.filter(t => t.long).length} lange Filme. Welcher ist es?`)] : []),
+    ...(r.dvd && browseKind === "file" ? [...r.dvd].sort((a, b) => (b.long || false) - (a.long || false) || (a.long ? a.no - b.no : b.main - a.main)).map(t =>
+      row("dvd" + (t.long ? " film" : ""), t.long ? `DVD: Titel ${t.no}, langer Film` : t.main ? "DVD: Hauptfilm nehmen" : `DVD: Titel ${t.no} nehmen`, clock(t.duration), () => takeDvd(r.path, t.no),
         [`${t.chapters} Kapitel`, "Ton: " + (t.audio.join(", ") || "keiner"), t.subs.length ? "Untertitel: " + t.subs.join(", ") : ""].filter(Boolean).join(". "))) : []),
     ...(r.up ? [row("dir", "Übergeordneter Ordner", "", () => list(r.up))] : []),
     ...r.dirs.map(d => row("dir", d.name, "Ordner", () => list(d.path))),
     ...files.map(f => row("", f.name, size(f.size), () => take(f.path))),
     ...(browseKind === "file" && !files.length && !r.dvd ? [note("In diesem Ordner liegen keine Filme oder Tonspuren.")] : ["text", "subs"].includes(browseKind) && !files.length ? [note("In diesem Ordner liegen keine SRT-Dateien.")] : browseKind === "project" && !files.length ? [note("In diesem Ordner liegen keine Projekte. Sie enden auf .dubsplice.json und liegen neben dem fertigen Film.")] : []));
+  // Bei mehreren Filmen auf einer DVD sagt ein Bild mehr als die Länge
+  if (r.dvd && browseKind === "file") r.dvd.filter(t => t.long).sort((a, b) => a.no - b.no).forEach((t, i) => { const b = $("entries").querySelectorAll("button.film")[i]; get("dvd_still", { path: r.path, title: t.no }).then(x => { if (b?.isConnected) b.prepend(h("img", { alt: "", src: URL.createObjectURL(x) })); }, () => {}); });
   $("entries").scrollTop = 0;
   return true;
 }
@@ -1317,7 +1320,7 @@ let editLine = Promise.resolve(), checkSoon = 0;
 function edited(p, path, q) {
   const one = editLine.then(async () => { const got = await post(path, { ...q, fast: 1 }); for (let n = 0; n < 80 && studioKeys?.room.isConnected && studioKeys.room.held(); n++) await new Promise(r => setTimeout(r, 50)); p.view = got; if (shown !== p.id) return false; drawAttention(p, true); checkLater(p); return true; });
   editLine = one.catch(() => {});
-  return one.catch(e => { banner(e.message); drawAttention(p, true); return false; });
+  return one.catch(e => { banner(e.message); scrollTo({ top: 0 }); drawAttention(p, true); return false; });
 }
 function checkLater(p, wait = 900) {
   clearTimeout(checkSoon);
@@ -1985,7 +1988,9 @@ function timeline(p, studio) {
       h("div", { className: "clip-form" }, h("div", { className: "seg", role: "group", "aria-label": "Art" }, ...[[false, "Ersetzt"], [true, "Dazu"]].map(([k, t]) => { const b = btn(t, () => reclip(c, { under: k }, c.a), k ? "Läuft zusätzlich zur neuen Spur" : "Läuft anstelle der neuen Spur"); b.setAttribute("aria-pressed", String(c.under === k)); return b; })), num("Lautstärke", c.db, "dB", n => reclip(c, { db: n }, c.a)), num("Ein", c.fi, "s", n => reclip(c, { fi: Math.max(0, n) }, c.a)), num("Aus", c.fo, "s", n => reclip(c, { fo: Math.max(0, n) }, Math.max(c.a, c.b - 2)))));
   };
   const copyIt = () => { tl.copied = [...tl.sel]; drawOwn(); pasteBtns.forEach(b => { b.disabled = false; }); here.textContent = `Kopiert: ${(tl.sel[1] - tl.sel[0]).toFixed(1).replace(".", ",")} s`; };
-  const pasteIt = under => { if (tl.copied) act("edit", { what: "clip", a: tl.copied[0], b: tl.copied[1], at: tl.at, under }, tl.at); };
+  // Liegt die Abspielstelle in einer Lücke, füllt das Kopierte sie und endet mit ihr. Sonst deckte ein langes Stück auch den guten Ton dahinter zu
+  const pasteIt = under => { if (!tl.copied) return; const [a, b] = tl.copied, s = pieceAt(v, tl.at + .01), room = !under && s && s.src !== "de" && s.src !== "alt" ? s.b - tl.at : Infinity, end = Math.min(b, a + room);
+    act("edit", { what: "clip", a, b: end, at: tl.at, under }, tl.at).then(() => { if (end < b - .05) here.textContent = `Auf die Lücke gekürzt: ${(end - a).toFixed(1).replace(".", ",")} s`; }); };
   const pasteBtns = [btn("Einfügen", () => pasteIt(false), "An der Abspielstelle, ersetzt dort den Ton"), btn("Dazumischen", () => pasteIt(true), "An der Abspielstelle, zusätzlich zum Ton, etwa für Atmo")];
   // Die Zeile gibt es erst, wenn jemand die Untertitel einschaltet
   const capsOn = h("button", { type: "button", onclick: () => { localStorage.setItem("captions", "on"); capsGo(); } }, `Zeigen, was ${v.ref_name} gesagt wird`); let capsRow = [];
@@ -2398,15 +2403,19 @@ const playKey = e => { const b = document.querySelector(".flow-go"), typing = e.
   return keyFor(e) === "play" && b?.offsetParent && !e.metaKey && !e.ctrlKey && !e.altKey && !typing && !document.querySelector("dialog[open]") ? b : null; };
 document.addEventListener("keydown", e => { const b = playKey(e); if (!b) return; e.preventDefault(); e.stopPropagation(); if (!e.repeat) b.click(); }, true);
 document.addEventListener("keyup", e => { if (playKey(e)) { e.preventDefault(); e.stopPropagation(); } }, true);          // sonst drückt die Leertaste beim Loslassen noch den Knopf, der gerade den Fokus hat
-// Kopieren und Einfügen wie überall. Ist Text markiert, gehört die Taste dem Browser
+// In diesen Feldern wird getippt. Ein Regler oder Knopf behält nach dem Klick zwar den Fokus, die Tasten gehören trotzdem dem Editor
+const TYPING = "input:not([type=range], [type=checkbox], [type=radio], [type=button]), select, textarea, dialog";
+// Markierter Text zählt nur, wo man ihn lesen und mitnehmen will: in den Listen
+const marked = () => { const s = getSelection(); return !!String(s) && !!s.anchorNode?.parentElement?.closest(".drawer, .piece-why, blockquote, .notes"); };
+// Kopieren und Einfügen wie überall. Ist in einer Liste Text markiert, gehört die Taste dem Browser
 document.addEventListener("keydown", e => {
-  const k = studioKeys, c = e.key.toLowerCase(); if (!k?.room.isConnected || !k.room.offsetParent || e.altKey || anc || e.target.closest?.("input, select, textarea, dialog") || document.querySelector("dialog[open]")) return;
-  const f = e.metaKey || e.ctrlKey ? c === "c" && !e.shiftKey && !String(getSelection()) ? k.copy : c === "v" ? e.shiftKey ? k.mix : k.paste : null : /^(Delete|Backspace)$/.test(e.key) ? e.shiftKey ? k.cutout : k.remove : null;
+  const k = studioKeys, c = e.key.toLowerCase(); if (!k?.room.isConnected || !k.room.offsetParent || e.altKey || anc || e.target.closest?.(TYPING) || document.querySelector("dialog[open]")) return;
+  const f = e.metaKey || e.ctrlKey ? c === "c" && !e.shiftKey && !marked() ? k.copy : c === "v" ? e.shiftKey ? k.mix : k.paste : null : /^(Delete|Backspace)$/.test(e.key) ? e.shiftKey ? k.cutout : k.remove : null;
   if (!f) return; e.preventDefault(); const b = f(); if (b?.click && !b.disabled) b.click();
 });
 document.addEventListener("keydown", e => {
   const k = studioKeys, fwd = (e.metaKey || e.ctrlKey) && (e.shiftKey && e.key.toLowerCase() === "z" || e.key === "y"), back = fwd || (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === "z";
-  if (!k?.room.isConnected || !k.room.offsetParent || e.altKey || (e.metaKey || e.ctrlKey) && !back || e.target.closest?.("input, select, textarea, video, dialog, .tour") || anc || document.querySelector("dialog[open]")) return;
+  if (!k?.room.isConnected || !k.room.offsetParent || e.altKey || (e.metaKey || e.ctrlKey) && !back || e.target.closest?.(`${TYPING}, video, .tour`) || e.target.type === "range" && /^(Arrow|Home|End|Page)/.test(e.key) || anc || document.querySelector("dialog[open]")) return;
   const f = k[fwd ? "redo" : back ? "undo" : e.shiftKey && /^Arrow(Left|Right)$/.test(e.key) ? "slip" + e.key.slice(5) : /^(Arrow|Escape)/.test(e.key) ? e.key : keyFor(e)]; if (!f) return;
   e.preventDefault(); const b = f(); if (b?.click && !b.disabled) b.click();
 });
@@ -2641,7 +2650,7 @@ function drawAttention(p, force) {
     const yes = v => attempt(async () => { await post("answer", { id: p.id, value: v }); await poll(); });
     box.replaceChildren(h("div", { className: "panel" }, h("h2", {}, "DubSplice braucht eine Entscheidung"),
       ...p.text.split("\n").filter(Boolean).map(t => h("p", {}, t)),
-      h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: yes(true) }, "Ja, weitermachen"), h("button", { type: "button", onclick: yes(false) }, "Nein"))));
+      h("div", { className: "row" }, ...p.text.includes("Trotzdem weitermachen?") ? [h("button", { type: "button", className: "primary", onclick: yes(false) }, "Abbrechen"), h("button", { type: "button", onclick: yes(true) }, "Trotzdem weitermachen")] : [h("button", { type: "button", className: "primary", onclick: yes(true) }, "Ja, weitermachen"), h("button", { type: "button", onclick: yes(false) }, "Nein")])));
   }
   // Wer gerade den nächsten Film vorbereitet, wird nicht weggerissen; oben leuchtet „Bitte prüfen“
   if (!force && document.body.dataset.mode === "adapt" && !pick.en && !pick.de) openMode("jobs");

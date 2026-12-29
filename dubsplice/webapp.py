@@ -183,6 +183,15 @@ def _dvd_titles(path):
         return None
 
 
+def _dvd_still(q):
+    """Ein Bild aus einem Titel, damit man bei mehreren Filmen auf einer DVD den richtigen erkennt"""
+    n = str(q.get("title") or "")
+    got = D.still(str(q.get("path") or ""), int(n)) if n.isdigit() else None
+    if not got:
+        raise Problem("Von diesem Titel gibt es kein Bild.")
+    return got
+
+
 def is_project(name):
     return PF.is_project(name)
 
@@ -2090,10 +2099,13 @@ class Queue:
         upd, stop = {}, threading.Event()
         threading.Thread(target=self._guard, args=(j, stop), daemon=True).start()
         try:
+            self._opened(j)
             j["_job"]._season = ST.season_ratio(j["_job"])
             r = run_job(j["_job"], self.say, progress, ask=lambda q: self._wait(kind="ask", job=j["id"], text=q),
                         review=lambda data: self._review(j, data))
             res = r["res"]
+            if j.get("_open") and os.path.isfile(j["_open"]):      # geschrieben: Ab jetzt gilt das Projekt neben dem Film
+                os.remove(j["_open"])
             col, why = r.get("ampel") or ("gelb", "")
             upd = dict(status="fertig", result=dict(
                 output=os.path.basename(r["output"]), folder=os.path.dirname(r["output"]), light=col, why=why,
@@ -2136,8 +2148,44 @@ class Queue:
                 j.update(upd, progress=None)
             self._remember_log(j)
 
+    def _opened(self, j):
+        """Ist dieser Film schon analysiert und nur noch nicht geschrieben, geht es dort weiter. Was die Analyse an den Einstellungen geändert hat, gilt mit"""
+        job = j["_job"]
+        job._open = j["_open"] = ""
+        if not job.review or job.project_file or job.clip or job.cutter:
+            return
+        try:
+            j["_open"] = p = ST.open_path(job)
+            if not os.path.isfile(p):
+                return
+            old = _read_json(p).get("job") or {}
+            new = dataclasses.asdict(ST.job_from(old)) if old else {}
+            for k in ("keep_pitch", "no_cuts", "video_match", "allow_reorder", "adj_lang", "ref_lang", "tempo_auto"):
+                if k in new:
+                    setattr(job, k, new[k])
+            job._open = p
+            self.say("Diesen Film hat DubSplice schon analysiert, es geht direkt im Editor weiter. Neu analysieren: Auftrag abbrechen und eine Einstellung ändern.")
+        except (OSError, ValueError, TypeError, AttributeError) as e:
+            ff.dbg(f"[Offen] {e}")
+            job._open = ""
+
+    @staticmethod
+    def _keep_open(j, data):
+        """Die fertige Analyse sofort ablegen: Nach Abbruch, Absturz oder Neustart geht der Film gleich wieder im Editor auf"""
+        p, job = j.get("_open"), j["_job"]
+        if not p or getattr(job, "_open", "") or data.get("res") is None:
+            return
+        try:
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            save_project(p + ".neu", job, data["res"], shifted(data["segs"], -job.shift_ms), [])
+            os.replace(p + ".neu", p)
+            ST.open_trim()
+        except Exception as e:      # noqa: BLE001 – eine Zugabe, der Film entsteht auch so
+            ff.dbg(f"[Offen] nicht gespeichert: {e}")
+
     # ---- Kontrolle vor dem Schreiben
     def _review(self, j, data):
+        self._keep_open(j, data)
         with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
             data["_dir"] = td
             with self.review_lock:
@@ -4727,6 +4775,7 @@ ROUTES = {
     ("GET", "both"): lambda s, q: (s.queue.both(q.get("t")), "video/mp4"),
     ("POST", "drop_edit"): lambda s, q: s.queue.drop_edit(q.get("id")),
     ("GET", "frame"): lambda s, q: (s.queue.frame(q.get("t"), q.get("side")), "image/jpeg"),
+    ("GET", "dvd_still"): lambda s, q: (_dvd_still(q), "image/jpeg"),
     ("GET", "side"): lambda s, q: s.queue.side_state(),
     ("POST", "side_stop"): lambda s, q: s.queue.side_stop(),
     ("POST", "dvd"): lambda s, q: s.queue.dvd_start(q.get("path"), q.get("title")),

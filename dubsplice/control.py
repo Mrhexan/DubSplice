@@ -525,6 +525,29 @@ def _find(sound, G_dur, segs, a, b, picture=None):
     return best[1:] if best else None
 
 
+def stutter(segs, log=lambda m: None):
+    """Steht im Original lange dasselbe Bild und zeigt die andere Fassung es nur kurz, passt dieses kurze Stück überall ein wenig und wird immer wieder daruntergelegt: Der Ton
+    stottert. Ab dem dritten Mal hintereinander ist das kein Zufall. Das erste bleibt, statt der Wiederholungen läuft das Original"""
+    out, n, sec, i = [dict(s) for s in segs], 0, 0.0, 0
+    while i < len(out):
+        j = i
+        while j + 1 < len(out) and out[j]["src"] == out[j + 1]["src"] == "de":
+            x, y = out[j], out[j + 1]
+            ln = min(y["b"] - y["a"], x["b"] - x["a"])
+            if y["b"] - y["a"] >= 4 or x["b"] + x["d"] - y["a"] - y["d"] <= 0.5 * ln or y["a"] - x["b"] > 0.1:
+                break
+            j += 1
+        if j - i >= 2:
+            a, b = out[i + 1]["a"], out[j]["b"]
+            ff.dbg(f"[Stottern] {fmt_time(a)}–{fmt_time(b)}: derselbe Ton {j - i + 1}-mal hintereinander")
+            out[i + 1:j + 1] = [dict(src="en", a=a, b=b)]
+            n, sec = n + 1, sec + b - a
+        i += 1
+    if n:
+        log(f"Wiederholungen entfernt: {n} Stelle(n), zusammen {sec:.1f} s. Dort lief derselbe kurze Ton mehrmals hintereinander, jetzt läuft das Original.")
+    return out
+
+
 def refill(res, segs, sound, log, picture=None):
     """Referenz-Stellen durch wiedergefundenen Ton der anzupassenden Fassung ersetzen (nur bei eindeutigem Treffer)."""
     out, n, sec = [dict(s) for s in segs], 0, 0.0

@@ -3,6 +3,7 @@
 Beides liegt als JSON im Einstellungsordner, nur für den eigenen Benutzer lesbar. Fenster und Browser haben je eine eigene
 Warteschlange (sonst würde ein Auftrag doppelt laufen), der Verlauf ist gemeinsam."""
 import dataclasses
+import hashlib
 import json
 import os
 import secrets
@@ -260,6 +261,27 @@ def adopt(folder):
 
 
 WORK = "kontrollen.json"         # angefangene Handarbeit der letzten Kontrollen
+
+
+OPEN, OPEN_MOST = "offen", 10        # fertige Analysen, deren Film noch nicht geschrieben ist
+
+
+def open_path(job):
+    """Wo die Analyse dieses Auftrags liegt, solange der Film nicht geschrieben ist. Gilt für dieselben Dateien, Einstellungen und Programmversion, nicht für Name und Zielordner"""
+    skip = ("out_dir", "out_name", "deepl_key", "film_folder", "cut_out")
+    st = [(os.stat(p).st_size, int(os.stat(p).st_mtime)) for p in (job.en_path, job.de_path)]
+    key = json.dumps([VERSION, st, {k: v for k, v in dataclasses.asdict(job).items() if k not in skip}], sort_keys=True, default=str)
+    return os.path.join(_path(OPEN), hashlib.sha256(key.encode("utf-8", "replace")).hexdigest()[:32] + ".json")
+
+
+def open_trim():
+    """Nur die letzten behalten"""
+    try:
+        xs = sorted((os.path.join(_path(OPEN), n) for n in os.listdir(_path(OPEN)) if n.endswith(".json")), key=os.path.getmtime, reverse=True)
+        for p in xs[OPEN_MOST:]:
+            os.remove(p)
+    except OSError:
+        pass
 
 
 def keep_work(key, x):
