@@ -15,7 +15,7 @@ from . import adjsubs as AS, aspect as AP, avsync as AV, azimuth as AZ, better a
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, _hidden_tempo, check_pair, ENV_HZ
 from .assemble import _air, _assemble, _level_plan, _own, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
-from .cutlist import (_auto_subs, _better_tempo, _by_meaning, _control, _control_words, _foreign_ends, _loose, _NoTracker, _prefer_de, _soft_cuts,
+from .cutlist import (_auto_subs, _better_tempo, _by_meaning, _control, _control_words, _only_sound, _foreign_ends, _loose, _NoTracker, _prefer_de, _soft_cuts,
     _speech_masks, build_segments, no_double)
 from .jobs import (_fps_ratio, _use_copy, AN, channel_filter, de_pre, default_name, en_pre, guess_tv, Job, orig_names, RN, safe_name, track_title, Tracker, TS_FIX,
     tv_mode)
@@ -673,6 +673,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     if job.cut_out:
         res["own_gone"] = CO.clean([*(res.get("own_gone") or []), *map(list, job.cut_out)], res["E_dur"])
     control = _control(job, ea, da, res, None if from_project else sound, T, log) if job.dialog_check else None
+    if control is None and want_review:         # ohne geprüfte Dialoge braucht der Editor trotzdem den Ton für seine Zeitleiste
+        control = _only_sound(job, ea, da, res, None if from_project else sound)
     if not from_project:
         del sound
     if control:
@@ -1064,9 +1066,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                 made = []
         if res.get("own_chapters"):
             made = []
-        if job.chapters and (inserts or moved and len(own) <= 1 or made) or res.get("own_chapters"):
-            chs = [(c["start"] - video_info["start_time"], c["title"] or f"Kapitel {i + 1}")
-                   for i, c in enumerate(video_info["chapters"])]
+        # Hat der Film Kapitel, kommen sie unverändert mit. Was wo eingesetzt ist, steht im Schnittbericht und gehört nicht in die Kapitel
+        if moved and len(own) <= 1 or made or res.get("own_chapters"):
+            chs = []
             if len(own) <= 1 and moved:
                 chs = [(t_ + eng_off, n_ or f"Kapitel {i + 1}") for i, (t_, n_) in enumerate(moved)]
             if made:
@@ -1074,12 +1076,6 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             if res.get("own_chapters"):
                 chs = [(t_ + (eng_off if t_ else 0.0), n_) for t_, n_ in res["own_chapters"]]
                 log(f"Kapitel: {len(chs)} nach deinen Angaben.")
-            if not chs:
-                chs.append((0.0, "Anfang"))
-            for n, s_ in enumerate(inserts if not res.get("own_chapters") else [], 1):
-                chs.append((s_["a"] + eng_off, f"{RN(job)} eingefügt #{n} ({(s_['b'] - s_['a']):.1f} s)"))
-                if s_["b"] < res["E_dur"] - 1:
-                    chs.append((s_["b"] + eng_off, f"{AN(job)} weiter (nach #{n})"))
             chap = os.path.join(tmp, "chapters.txt")
             O.write_chapters(chap, chs, video_info["duration"])
         final = os.path.join(tmp, "fertig", f"{stem}.mkv")

@@ -271,7 +271,7 @@ def main(argv=None):
     ap.add_argument("--no-tempo", action="store_true", help="Tempo nicht angleichen")
     ap.add_argument("--keep-pitch", action="store_true", help="beim Angleichen des Tempos die Tonhöhe lassen, wie sie ist")
     ap.add_argument("--only-new", action="store_true", help="Originalton und Untertitel der Referenz nicht übernehmen")
-    ap.add_argument("--no-chapters", action="store_true", help="keine Kapitelmarken an eingefügten Stellen")
+    ap.add_argument("--no-chapters", action="store_true", help="keine Kapitel ergänzen, wenn der Film keine hat")
     ap.add_argument("--no-previews", action="store_true", help="keine Hörproben und keinen Bericht")
     ap.add_argument("--crossfade", type=float, default=20.0, metavar="MS", help="Überblendung an Schnitten")
     ap.add_argument("--no-grade", action="store_true", help="fertigen Film nicht mit dem Dub Doctor benoten (spart etwa eine Minute)")

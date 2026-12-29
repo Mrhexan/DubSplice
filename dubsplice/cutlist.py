@@ -938,16 +938,34 @@ def no_double(job, res, segs, SR, log):
     return _to_samples(segs, SR)
 
 
+def _both(job, ea, da, res):
+    """Beide Tonspuren, mono und klein, im selben Tempo"""
+    from . import track as TK
+    with ThreadPoolExecutor(2) as ex:
+        a = ex.submit(ff.read_all_mono, job.en_path, ea["rel"], TK.SR, en_pre(job))
+        b = ex.submit(ff.read_all_mono, job.de_path, da["rel"], TK.SR, de_pre(job, res["ratio"], da))
+        return a.result(), b.result()
+
+
+def _only_sound(job, ea, da, res, sound):
+    """Wie _control, prüft aber nichts: Ist die Dialogprüfung aus oder gescheitert, hat der Editor so trotzdem seine Zeitleiste"""
+    def run(segs, res=res):
+        res.setdefault("dialog", []), res.setdefault("silent", []), res.setdefault("chopped", []), res.setdefault("why", [])
+    try:
+        run.sound, run.voices = sound or _both(job, ea, da, res), None
+    except ff.Cancelled:
+        raise
+    except Exception as e:      # noqa: BLE001 – dann bleibt die Liste ohne Zeitleiste
+        ff.dbg(f"[Editor] kein Ton für die Zeitleiste: {e}")
+        return None
+    return run
+
+
 def _control(job, ea, da, res, sound, T, log):
     """Kontrolle aus Sicht des Zuschauers (control.py). Gibt eine Funktion zurück, die eine Schnittliste prüft und das
     Ergebnis in res ablegt – nach jeder Änderung in der Kontrolle schnell wiederholbar."""
-    from . import track as TK
     try:
-        if sound is None:
-            with ThreadPoolExecutor(2) as ex:
-                a = ex.submit(ff.read_all_mono, job.en_path, ea["rel"], TK.SR, en_pre(job))
-                b = ex.submit(ff.read_all_mono, job.de_path, da["rel"], TK.SR, de_pre(job, res["ratio"], da))
-                sound = (a.result(), b.result())
+        sound = sound or _both(job, ea, da, res)
         pE, pG = res.get("voices") or (CT.voice(sound[0]), CT.voice(sound[1]))
     except ff.Cancelled:
         raise

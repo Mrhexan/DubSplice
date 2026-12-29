@@ -22,7 +22,7 @@ Begonnen hat DubSplice im Dezember 2026 auf der Grundlage von [DubSync 2.1 Beta 
 |---|---|
 | **eine andere Schnittfassung synchronisieren** | findet fehlende, zusätzliche und umgestellte Szenen an Ton und Bild und gleicht PAL-Tempo aus |
 | **eine alte Aufnahme retten** | füllt Aussetzer, mindert Rauschen, Brummen und Knackser, hellt dumpfe Bänder auf und glättet leiernden Ton. Vorher hörst du die Varianten im Vergleich |
-| **selbst entscheiden** | zeigt unsichere Stellen mit beiden Bildern nebeneinander, Schritt für Schritt oder frei auf der Zeitleiste, auf Wunsch am Handy weiter |
+| **selbst entscheiden** | öffnet den Editor mit Bild, allen Spuren und einer Liste der unsicheren Stellen. Ein Klick springt hin, eine Antwort genügt |
 | **klein anfangen** | zeigt in der Ansicht „Einfach“ nur Film wählen, Ergebnis, Nacharbeit und Export, „Profi“ zeigt alles |
 | **wissen, ob es gut geworden ist** | benotet jeden fertigen Film, auch aus anderen Programmen, spielt Problemstellen ab und behebt Versatz |
 | **mehr aus zwei Fassungen machen** | setzt Szenen der langen Fassung ein, schneidet das bessere Bild nach der Synchronfassung oder baut 5.1 aus Stereo |

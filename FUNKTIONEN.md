@@ -70,10 +70,9 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 
 ## Kontrolle vor dem Schreiben
 
-- **Zwei Wege:** Schritt für Schritt durch die unsicheren Stellen oder frei auf der Zeitleiste
+- **Alles im Editor:** Die Liste „Offene Stellen“ führt durch das, was unsicher ist, auf Wunsch das Wichtige zuerst und gleiche Befunde auf einmal
 - Beide Bilder laufen nebeneinander mit dem neuen Ton, in Stereo und voller Güte
 - Fragt nur nach, wo es sich lohnt. Kurze und unsichere Stellen zeigt es auf Wunsch
-- **Schritt für Schritt** durch die unsicheren Stellen, auf Wunsch nur einen Teil davon ändern
 - **Einfach oder Profi:** „Einfach“ zeigt nur Film wählen, Ergebnis, Nacharbeit und Export, „Profi“ alles. Die Einstellungen stehen in beiden, zugeklappt mit dem gewählten Profil. Umschalten geht jederzeit oben rechts
 - **Editor:** Bild, gewähltes Stück und alle Spuren auf einem Schirm, das Ergebnis in Farben, dazu was an den Originalstellen gesagt wird, Schere, Kleben und Fades, Schnitte ziehen, Ton verschieben, Stücke dehnen, wiederholen, kopieren und dazumischen, Grundrauschen unterlegen, Pegelsprünge um den gemessenen Wert angleichen, zu einer Zeit springen, Zoom auf Tasten, Lautstärke als Kurve zeichnen, alles mit Tasten, die du selbst festlegen kannst
 - **Mit der Maus:** Stück anklicken und seine Wellenform ziehen verschiebt den Ton, Kanten ziehen verlegt den Schnitt. Jede Änderung ist sofort zu sehen und zu hören. Der ganze Film liegt als Leiste darunter
@@ -90,7 +89,6 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Satzliste:** jeder Satz mit Zustand und Text, verschieben per Knopf. Sätze lassen sich auch von Hand zuordnen
 - Alle Übergänge nacheinander anhören, gleichartige Stellen auf einmal entscheiden, Lesezeichen setzen
 - Jede Änderung einzeln zurücknehmen. Antworten bleiben im Projekt, Gewohnheiten gelten für die nächsten Folgen
-- **Am Handy oder Tablet weitermachen:** QR-Code ansehen, im eigenen WLAN anhören und entscheiden. Der Zugang ist aus, bis du ihn einschaltest, hat jedes Mal einen neuen Schlüssel und erlaubt weder Ordner noch Einstellungen (`--phone` beim Start)
 - Eine offene Kontrolle beiseitelegen, solange der nächste Film rechnet. Kapitel benennen
 
 ## Ausgabe

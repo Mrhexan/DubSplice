@@ -790,6 +790,17 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Vorsicht:** Sitzen die Dialoge schon, wird gar nicht erst gefragt. Ein einziger echter Schnitt im Bild genügt, und es bleibt beim bisherigen Weg.
 - **Note:** Der Dub Doctor wertet abweichende Musik dann nicht als Fehler, solange der Ton an einem Stück läuft.
 
+### 128. Eine Kontrolle statt drei
+29.12.2026
+- **Lage:** Neben dem Editor gab es „Schritt für Schritt“ mit eigenen Antworten und eine verkleinerte Ansicht fürs Handy. Tester fanden den geführten Weg umständlich, den Editor dagegen genau und schnell.
+- **Entscheidung:** Es bleibt der Editor. Die Liste „Offene Stellen“ übernimmt, was gefehlt hat: Wichtiges zuerst, gleiche Befunde auf einmal, die eigenen Antworten mit „Wieder öffnen“. Auch ohne Dialogprüfung gibt es jetzt eine Zeitleiste.
+- **Handy:** Der Zugang im WLAN entfällt. Gearbeitet wird am PC, und ein Zugang weniger ins Netz ist auch sicherer. Meldungen aufs Handy bleiben.
+
+### 129. Kapitel gehören dem Film
+29.12.2026
+- **Lage:** War etwas aus dem Original eingesetzt, standen zwischen den Kapiteln Marken wie „Englisch eingefügt #1“. Ein Nutzer hat sie übersehen und zwei Filme damit weitergegeben.
+- **Entscheidung:** Kapitel kommen unverändert mit. Was wo eingesetzt ist, steht im Schnittbericht. Hat der Film keine Kapitel, kommen sie wie bisher aus der anderen Fassung oder von Szenenwechseln.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

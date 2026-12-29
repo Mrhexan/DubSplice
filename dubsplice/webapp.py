@@ -1895,7 +1895,7 @@ class Queue:
         return dict(id=self.add(None, job=job), name=job.out_name)
 
     def stand(self, q):
-        """Antworten, Zurückgestelltes und Lesezeichen einer Kontrolle teilen: Am Handy und am Rechner gilt derselbe Stand"""
+        """Antworten, Zurückgestelltes und Lesezeichen einer Kontrolle merken, sie gelten auch nach dem Neuladen und in einem zweiten Fenster"""
         with self.review_lock, self.lock:
             d = self._cur_review()
             if not self.pending or self.pending["kind"] != "review" or self.pending["id"] != q.get("id"):
@@ -3775,13 +3775,6 @@ def config():
                              audio=RL.AUDIO_SOURCES, dub=RL.DUB_TYPES), problem=problem, get_ffmpeg=GF.offer(), get_cuda=GG.offer(), news=_news(saved), update_note=UPDATE_NOTE[0], fresh=not ST.history(), home=_home(), tell=ST.tell_rules(), mains=bool(saved.get("mains")), update_auto=bool(saved.get("update_auto")), update_new=bool(saved.get("update_new")), tidy_template=saved.get("tidy_template") or "", report_who=saved.get("report_who") or "")
 
 
-def _phone_config():
-    """Fürs Handy ohne Ordner, Zugänge und Profile"""
-    c = config()
-    return dict(c, phone=True, last_dir="", keys=[], servers=[], profiles={}, links=[], news=dict(c["news"], new=[]), update_note=None, update_new=False, fresh=False,
-                get_ffmpeg=None, get_cuda=None, home=dict(c["home"], out="", there=False), report_who="", spot_bad=[])
-
-
 # ---------------------------------------------------------------------------- Server
 class Handler(BaseHTTPRequestHandler):
     server_version, sys_version = "DubSplice", ""
@@ -3856,8 +3849,6 @@ class Handler(BaseHTTPRequestHandler):
         srv.asked = time.monotonic()
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         fn = ROUTES.get((method, u.path[5:]))
-        if fn is not None and srv.only is not None and u.path[5:] not in srv.only:
-            return self._send(403, dict(error="Das geht nur am Rechner."))
         if fn is None:
             return self._send(404, dict(error="Nicht gefunden."))
         try:
@@ -3881,8 +3872,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._stream(*r)
         if isinstance(r, tuple):
             return self._send(200, r[0], r[1])
-        if srv.only is not None:
-            r = _no_folders(r)
         return self._send(200, r if r is not None else dict(ok=True))
 
     def _guard(self, method):
@@ -4625,13 +4614,11 @@ def _quit(srv, q):
 
 
 ROUTES = {
-    ("GET", "look"): lambda s, q: _look() if s.only is None else dict(look=None),
+    ("GET", "look"): lambda s, q: _look(),
     ("POST", "look"): lambda s, q: _look(q),
-    ("GET", "config"): lambda s, q: dict(config(), want=_take_want()) if s.only is None else _phone_config(),
+    ("GET", "config"): lambda s, q: dict(config(), want=_take_want()),
     ("POST", "want"): lambda s, q: _want(q.get("path")),
     ("POST", "rightclick"): lambda s, q: _rightclick(q),
-    ("GET", "phone"): lambda s, q: _phone(s),
-    ("POST", "phone"): lambda s, q: _phone(s, q),
     ("GET", "state"): lambda s, q: s.queue.state(int(q.get("since", 0))),
     ("GET", "browse"): lambda s, q: browse(q.get("path")),
     ("GET", "search"): lambda s, q: search(q.get("path"), q.get("q"), q.get("kind") or "file"),
@@ -4858,12 +4845,11 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = os.name != "nt"       # unter Windows hieße das: Port mit anderen teilen
 
-    names, only = ("127.0.0.1", "localhost"), None
+    names = ("127.0.0.1", "localhost")
     known_as = ()                               # unter diesen Namen ist ein Server im Netz erreichbar, der Port davor kann ein anderer sein
 
     def __init__(self, port, bind="127.0.0.1"):
         super().__init__((bind, port), Handler)
-        self.phone = None                       # Zugang fürs Handy, solange er eingeschaltet ist
         self.key = secrets.token_urlsafe(24)
         self.queue = Queue()
         self.queue.touched = time.time()          # gerade geöffnet: Da sitzt jemand davor
@@ -4886,76 +4872,6 @@ class Server(ThreadingHTTPServer):
     @property
     def url(self):
         return f"http://127.0.0.1:{self.server_port}/#{self.key}"
-
-
-# Was am Handy geht: den Stand sehen, ansehen, anhören, entscheiden. Dateien, Einstellungen, Zugänge und neue Aufträge gehören nicht dazu
-ON_PHONE = frozenset("""config state english frame sound lines both side wave lane sentences spectrum anchor_at anchor_find anchor_clip anchor_set anchor_drop
-    edit undo drop_edit move choose stand accept answer marks resume pause shift cancel remove issue seen pins memo proof history history_clip history_still history_lines picture film_card""".split())
-PHONE_IDLE = 4 * 3600.0         # s: so lange ohne Anfrage, dann schaltet sich der Zugang ab
-
-
-def _no_folders(x):
-    """Ganze Pfade auf den Dateinamen kürzen, überall in einer Antwort"""
-    if isinstance(x, dict):
-        return {k: _no_folders(v) for k, v in x.items()}
-    if isinstance(x, (list, tuple)):
-        return [_no_folders(v) for v in x]
-    return re.split(r"[\\/]", x)[-1] if isinstance(x, str) and re.match(r"/[^/ ]+/|[A-Za-z]:[\\/]|\\\\", x) else x
-
-
-class Phone(ThreadingHTTPServer):
-    """Zweiter, kleinerer Zugang im eigenen WLAN: eigener Schlüssel, nur die Kontrolle, bis man ihn ausschaltet"""
-    daemon_threads = True
-    allow_reuse_address = Server.allow_reuse_address
-    only, known_as = ON_PHONE, ()
-
-    def __init__(self, main, ip, port):
-        super().__init__((ip, port), Handler)
-        self.main, self.names, self.key, self._asked = main, (ip,), secrets.token_urlsafe(18), time.monotonic()
-        threading.Thread(target=self.serve_forever, daemon=True).start()
-
-    queue = property(lambda self: self.main.queue)
-    url = property(lambda self: f"http://{self.names[0]}:{self.server_port}/#{self.key}")
-
-    @property
-    def asked(self):
-        return self._asked
-
-    @asked.setter
-    def asked(self, t):
-        self._asked = self.main.asked = t
-
-    def service_actions(self):
-        if time.monotonic() - self._asked > PHONE_IDLE and self.main.phone is self:
-            self.main.phone = None
-            threading.Thread(target=self.end, daemon=True).start()
-
-    def end(self):
-        self.shutdown()
-        self.server_close()
-
-
-def _phone(srv, q=None):
-    """Zugang fürs Handy ein- oder ausschalten (on), ohne q nur der Stand"""
-    from . import phone as PH
-    if q is not None:
-        old, srv.phone = srv.phone, None
-        if old:
-            old.end()
-        if q.get("on"):
-            ip = PH.address()
-            if not ip:
-                raise Problem("Dieser Rechner ist gerade in keinem eigenen Netz. Verbinde ihn mit dem WLAN, in dem auch das Handy ist.")
-            for p in [*range(srv.server_port + 20, srv.server_port + 30), 0]:
-                try:
-                    srv.phone = Phone(srv, ip, p)
-                    break
-                except OSError:
-                    continue
-            else:
-                raise Problem("Der Zugang ließ sich nicht öffnen.")
-    x = srv.phone
-    return dict(on=bool(x), url=x.url if x else "", code=PH.code(x.url) if x else [])
 
 
 def net_server(argv):
@@ -5059,11 +4975,6 @@ def main(argv=()):
     print(f"DubSplice läuft im Browser:\n  {srv.url}\n\nZum Beenden dieses Fenster schließen oder Strg+C drücken.", flush=True)
     if srv.known_as:
         print(f"Im Netz:\n  http://{srv.known_as[0]}:{PORT}/#{srv.key}\nWer diese Adresse kennt, kann alles bedienen. Die Verbindung ist nicht verschlüsselt: nur im eigenen Netz verwenden.", flush=True)
-    if "--phone" in argv:
-        try:
-            print(f"\nFürs Handy im selben WLAN:\n  {_phone(srv, dict(on=True))['url']}", flush=True)
-        except Problem as e:
-            print(e, flush=True)
     if show:
         webbrowser.open(srv.url)
     if "--idle-end" in argv:

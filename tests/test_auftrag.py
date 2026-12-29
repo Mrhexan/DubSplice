@@ -61,6 +61,16 @@ class Auftrag(Fall):
         self.alt_heil()
         self.assertEqual(os.path.basename(r["output"]), "x (neu).mkv")
 
+    def test_kapitel_bleiben_wie_im_film(self):
+        """Was wo eingesetzt wurde, gehört in den Schnittbericht und nicht zwischen die Kapitel"""
+        with open(self.path("k.txt"), "w", encoding="utf-8") as f:
+            f.write(";FFMETADATA1\n" + "".join(f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={a}\nEND={b}\ntitle={n}\n" for a, b, n in ((0, 20000, "Auftakt"), (20000, 50000, "Mitte"), (50000, 70000, "Ende"))))
+        ffmpeg("-i", self.en, "-i", self.path("k.txt"), "-map", "0", "-map_chapters", "1", "-c", "copy", self.path("mit.mkv"))
+        for src, want in ((self.path("mit.mkv"), [("Auftakt", 0), ("Mitte", 20), ("Ende", 50)]), (self.en, [])):
+            r, _ = run(self.job(en_path=src))
+            self.assertTrue(any(s["src"] == "en" for s in json.load(open(os.path.join(self.out, "x.dubsplice.json"), encoding="utf-8"))["segs"]))
+            self.assertEqual([(c["title"], round(c["start"])) for c in ff.probe(r["output"])["chapters"]], want)
+
     def test_name_wie_quelle(self):
         with self.assertRaisesRegex(RuntimeError, "derselbe"):
             run(self.job(project_file=self.plan, out_dir=self.dir, out_name="film"))
