@@ -322,6 +322,26 @@ class LangeFassung(Fall):
         with open(CR.build(self.path("Film.dubsplice.json"), inserted=r["where"])["report"], encoding="utf-8") as f:
             self.assertEqual(f.read().count("Nicht eingesetzt."), 1)
 
+    def test_anfang_einer_avi(self):
+        """Den ersten Bildern einer AVI fehlen die Zeiten, wenn ffmpeg dorthin springt. Eine Szene ganz vorn kommt trotzdem vollständig, ebenso die Vorschau"""
+        F, cuts = self.bilder()
+        en, de = film(4)
+        a = cuts[2]
+        s = int(a / FPS * SR)
+        self.datei("Film.mkv", F[a:], [de[s:150 * SR], en[s:150 * SR]])
+        self.datei("alt.mkv", F, [de[:150 * SR]])
+        ffmpeg("-i", self.path("alt.mkv"), "-map", "0:v", "-map", "0:a", "-c:v", "libx264", "-preset", "medium", "-crf", "14", "-c:a", "ac3", "-ac", "2", self.path("alt.avi"))
+        A = a / FPS
+        with open(self.path("Film.dubsplice.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(job=dict(en_path=self.path("alt.avi"), en_track=0, de_path=self.path("alt.avi"), de_track=0, adj_lang="de"), ratio=[1, 1], E_dur=150.0 - A, G_dur=150.0, segs=[dict(src="de", a=0.0, b=150.0 - A, d=A)]), f)
+        r = LC.build(self.path("Film.dubsplice.json"), pick=[1])
+        self.assertAlmostEqual(r["dur"], 150.0, delta=0.15)
+        got, want = self.lesen(r["out"]), self.lesen(self.path("alt.mkv"))
+        self.assertLess(np.abs(got[5:a - 5] - want[5:a - 5]).mean(), 12)
+        with open(self.path("c.mp4"), "wb") as f:
+            f.write(LC.clip(self.path("Film.dubsplice.json"), 0.0, A))
+        self.assertAlmostEqual(ff.probe(self.path("c.mp4"))["video"][0]["duration"], A, delta=0.1)
+
     def test_nichts_einzusetzen(self):
         F, _ = self.bilder()
         en, de = film(4)

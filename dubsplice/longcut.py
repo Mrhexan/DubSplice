@@ -454,8 +454,8 @@ def clip(project, a, b, most=90.0):
         out = os.path.join(td, "s.mp4")
         # Bild und Ton getrennt lesen: In AVI-Dateien springt ffmpeg beim Ton sonst an eine andere Stelle, dort liest es ihn von vorn
         pre = 0.0 if p["adj"].lower().endswith(".avi") else max(0.0, a - 5.0)
-        ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-fflags", "+genpts", *(["-ss", f"{a:.3f}"] if a else []), "-i", p["adj"], *(["-ss", f"{pre:.3f}"] if pre else []), "-i", p["adj"], "-map", "0:V:0", "-map", f"1:a:{p['job']['de_track']}",
-                "-vf", "setpts=PTS-STARTPTS,yadif=deint=interlaced,scale=640:-2,format=yuv420p", "-af", f"aresample=48000,asetpts=N/SR/TB,atrim=start={a - pre:.3f},asetpts=PTS-STARTPTS", "-t", f"{b - a:.3f}", "-c:v", "libx264", "-preset",
+        ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", *(["-ss", f"{a:.3f}"] if a >= 1 else []), "-i", p["adj"], *(["-ss", f"{pre:.3f}"] if pre else []), "-i", p["adj"], "-map", "0:V:0", "-map", f"1:a:{p['job']['de_track']}",
+                "-vf", (f"trim=start={a:.3f}," if 0 < a < 1 else "") + "setpts=PTS-STARTPTS,yadif=deint=interlaced,scale=640:-2,format=yuv420p", "-af", f"aresample=48000,asetpts=N/SR/TB,atrim=start={a - pre:.3f},asetpts=PTS-STARTPTS", "-t", f"{b - a:.3f}", "-c:v", "libx264", "-preset",
                 "veryfast", "-crf", "24", "-c:a", "aac", "-ac", "2", "-ar", "48000", "-b:a", "160k", "-movflags", "+faststart", out])
         with open(out, "rb") as f:
             return f.read()
@@ -531,11 +531,11 @@ def _video(p, line, xs, look, box, cols, out, say, fit="auto"):
             x = xs[s["x"]]
             path, t0, t1, flt, slow = p["adj"], x["p0"], x["p1"], look["adj"], p["r"]
             crop = ("hqdn3d=2.5:2.5:5:5," if calm else "") + place
-        lead = min(t0, 0.5)
+        lead = t0 if t0 < 1 else 0.5            # ganz vorn nicht springen: In AVI-Dateien fehlen den ersten Bildern sonst die Zeiten, und sie fallen weg
         # Nach der Zeit verteilen, ab dem ersten Bild gerechnet: Rundungen der DVD schaden dann nicht, und fehlende Bilder verschieben nichts
         pace = f"setpts=(PTS-STARTPTS)*{slow:.8f},fps=fps={fps}:start_time=0:round=near"
         vf = f"{flt}trim=start={max(0.0, lead - half / slow):.4f}:end={t1 - t0 + lead - half / slow:.4f},{pace},{crop},{'unsharp=5:5:0.5:3:3:0,' if s['kind'] != 'ref' and calm else ''}format=yuv420p"
-        return ff.popen([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{t0 - lead:.4f}", "-t", f"{t1 - t0 + lead + 1:.3f}", "-i", path, "-map", "0:V:0", "-an", "-sn", "-vf", vf, "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1"],
+        return ff.popen([ff.FFMPEG, "-v", "error", "-nostdin", *(["-ss", f"{t0 - lead:.4f}"] if t0 > lead else []), "-t", f"{t1 - t0 + lead + 1:.3f}", "-i", path, "-map", "0:V:0", "-an", "-sn", "-vf", vf, "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1"],
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=size, **ff._POPEN_KW)
     enc = ff.popen([ff.FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{w}x{h}", "-r", str(fps), "-i", "pipe:0", "-vf", f"setsar={sar}", "-c:v", "libx264", "-preset", "medium",
                             "-crf", str(CRF), "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE, stderr=subprocess.PIPE, **ff._POPEN_KW)
