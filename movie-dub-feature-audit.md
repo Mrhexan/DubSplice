@@ -18,12 +18,12 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (456) | 443 | 10 | 3 | – |
+| Teil M, als Nächstes (459) | 445 | 10 | 4 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
 
-Bis auf 13 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
+Bis auf 14 Punkte in Teil M ist der Katalog abgearbeitet (26.12.2026). 15 Punkte bleiben bewusst weg, der Grund steht jeweils dabei. Was weitergeht:
 
 1. **Neue Funktionen an echten Filmen erproben:** Tempo begradigen, Schilder ablesen, neue Referenz, mehrere Sprachen.
 2. **Mit weiteren echten Filmen prüfen.** Fast jeder neue Film hat bisher einen Mangel gezeigt.
@@ -852,6 +852,9 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Werkzeuge im Editor: Schere, Kleben, Verschieben, Fade, auf Tasten | Implementiert | edits.py with_splits, join; web/app.js TOOLS; Test: tests/test_nacharbeit.py | Rückmeldung eines Testers vom 28.12.2026, Vorbild Nuendo. Teilen ändert den Ton erst, wenn jemand ein Teilstück bearbeitet | – |
 | Pegelanzeige im Editor, links und rechts, mit Spitzenwert | Implementiert | web/app.js vuMeter; clearsound.py PREVIEW; Test: tests/test_eigene.py | Zeigt die Spur, die gerade zu hören ist. Der leisere Ton der Vorschau ist herausgerechnet, mit ffmpeg verglichen | – |
 | Im Editor mehrere Blöcke wählen und ganz aus dem Film schneiden, Bild und Ton (Intro, Werbung) | Implementiert | cutout.py; webapp.py _take_out; web/app.js cutOut, pickMore; pipeline.py _cut_out; --cut-out; Test: tests/test_ausschnitt.py | Ohne Neukodieren, das Ende rückt auf ein Schlüsselbild. Untertitel und Kapitel gehen mit | – |
+| Im Editor ein Teilstück löschen und Blöcke an eine andere Stelle ziehen | Implementiert | webapp.py edit move; web/app.js carryDraw, hushIt; Test: tests/test_eigene.py | Rückmeldung eines Testers vom 29.12.2026. Lautstärke und Blenden ziehen mit | – |
+| Bild auf dem zweiten Bildschirm, ohne dass es im Editor doppelt läuft | Implementiert | web/app.js screenSeat, screenStill | Angehalten zeigt das Fenster das Standbild der Abspielstelle | – |
+| Fade mit eigenen Punkten auf der Kurve | Nicht implementiert | – | Wunsch eines Testers vom 29.12.2026, laut ihm nicht eilig | – |
 | Fades an den Rändern einzelner Stücke | Implementiert | dynamics.py points; Test: tests/test_auftrag.py | Vorschau und fertiger Film nutzen dieselbe Kurve | – |
 | Stücke am Rand dehnen und stauchen | Implementiert | ownclips.py stretched; webapp.py _own_clip; web/app.js TOOLS; Test: tests/test_eigene.py | Halbe bis doppelte Länge, die Tonhöhe bleibt, auch bei 5.1 | – |
 | Stücke durch Wiederholen verlängern | Implementiert | ownclips.py repeat; Test: tests/test_eigene.py | Mit weichen Nähten | – |

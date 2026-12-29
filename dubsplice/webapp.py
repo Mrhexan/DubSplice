@@ -2496,6 +2496,14 @@ class Queue:
                 fades = {(side, x[1] if near(t, x[0]) else t): n for (side, t), n in fades.items()}          # die Blende gehört zum Rand und wandert mit
             elif kind == "slip":
                 segs = ED.tidy(ED.slip(segs, *x, G_dur=G))
+            elif kind == "move":                        # Block als Ganzes: wo er lag, bleibt es still, was am Ziel lief, weicht
+                a, b, by, off = x
+                was, segs = segs, AN.apply(ED.set_range(segs, a, b, "sil"), a + by, b + by, off - by)
+                for s in was:
+                    if s.get("_db") and s["src"] == "de" and min(b, s["b"]) - max(a, s["a"]) > ED.MIN_S:
+                        segs = ED.add_gain(segs, max(a, s["a"]) + by, min(b, s["b"]) + by, s["_db"])
+                splits = [t for t in splits if not (a - 0.02 < t < b + 0.02 or a + by - 0.02 < t < b + by + 0.02)]
+                fades = {k: n for k, n in fades.items() if not (k[0] == "in" and near(k[1], a) or k[0] == "out" and near(k[1], b))} | {(k[0], round(k[1] + by, 3)): n for k, n in fades.items() if k[0] == "in" and near(k[1], a) or k[0] == "out" and near(k[1], b)}
             elif kind == "calm":
                 segs = ED.calm_small(segs, x[0])[0]
             elif kind == "small":
@@ -2548,6 +2556,15 @@ class Queue:
                 new = [("src", x, y, q["src"]) for x, y in spans]
             elif what == "slip":
                 new = ("slip", a, b, round(_number(q.get("by"), -600, 600), 4))
+            elif what == "move":
+                t, by = self._time(d, q.get("t")), round(_number(q.get("by"), -36000, 36000), 3)
+                s = next((s for s in ED.with_splits(d["segs"], d.get("_splits") or []) if s["a"] <= t < s["b"]), None)
+                if s is None or s["src"] != "de" or s.get("alt"):
+                    raise Problem(f"Verschieben lassen sich nur Blöcke mit {d['an']}. {d['rn']} passt schon zum Bild.")
+                by = round(min(max(by, -s["a"]), d["res"]["E_dur"] - s["b"]), 3)
+                if abs(by) < 0.02:
+                    raise Problem("Hier geht es nicht weiter.")
+                new = ("move", round(s["a"], 3), round(s["b"], 3), by, s["d"])
             elif what == "gain":
                 new = [("gain", x, y, _number(q.get("db"), -24, 24)) for x, y in spans]
             elif what == "back":
@@ -3110,7 +3127,7 @@ class Queue:
         for i, (kind, *x) in enumerate(d.get("_edits") or []):
             out.append(dict(id=f"e{i}", text=dict(src=lambda: f"{c(x[0])} bis {c(x[1])}: {name[x[2]]}", gain=lambda: f"{c(x[0])} bis {c(x[1])}: {abs(x[2]):g} dB {'lauter' if x[2] > 0 else 'leiser'}".replace(".", ","),
                                                   anchor=lambda: f"{c(x[0])} bis {c(x[1])}: andere Stelle zugeordnet", cut=lambda: f"Schnitt bei {c(x[0])} um {abs(x[1] - x[0]):.2f} s {'später' if x[1] > x[0] else 'früher'}".replace(".", ","),
-                                                  slip=lambda: f"{c(x[0])} bis {c(x[1])}: Ton um {abs(x[2]):.2f} s {'später' if x[2] > 0 else 'früher'}".replace(".", ","), small=lambda: f"Einfügungen unter {x[0]:g} s zurückgenommen".replace(".", ","),
+                                                  slip=lambda: f"{c(x[0])} bis {c(x[1])}: Ton um {abs(x[2]):.2f} s {'später' if x[2] > 0 else 'früher'}".replace(".", ","), move=lambda: f"{c(x[0])} bis {c(x[1])}: Block um {abs(x[2]):.2f} s nach {'rechts' if x[2] > 0 else 'links'} verschoben".replace(".", ","), small=lambda: f"Einfügungen unter {x[0]:g} s zurückgenommen".replace(".", ","),
                                                   calm=lambda: f"Einfügungen unter {x[0]:g} s ohne Stimme".replace(".", ","), split=lambda: f"Geteilt bei {c(x[0])}", join=lambda: f"Verbunden bei {c(x[0])}", fade=lambda: f"{c(x[0])}: {'Einblenden' if x[1] == 'in' else 'Ausblenden'} " + (f"{x[2]:g} s".replace(".", ",") if x[2] else "entfernt"),
                                                   straight=lambda: "Ganze Spur ohne Schnitte", gone=lambda: f"{c(x[0])} bis {c(x[1])}: herausgeschnitten", back=lambda: f"{c(x[0])} bis {c(x[1])}: zurückgeholt", levels=lambda: "Lautstärke angeglichen", clip=lambda: Queue._clip_text(x[0], c, name),
                                                   reclip=lambda: "Eigenes Tonstück geändert", unclip=lambda: "Eigenes Tonstück entfernt")[kind]()))

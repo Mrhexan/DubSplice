@@ -1,5 +1,26 @@
 [
  {
+  "time": 1798534250,
+  "de": [
+   "Teilstück löschen: anklicken und Entf drücken. Nur der Ton verschwindet, Bild und Nachbarn bleiben. Bild und Ton zusammen herausschneiden: Umschalt und Entf oder der Knopf.",
+   "„Verschieben“ (Y) zieht im Ergebnis den ganzen Block, zum Beispiel in eine Lücke. Er rastet an der Kante ein.",
+   "Sätze und Übergänge: Ein Klick springt in der Zeitleiste hin und spielt die Stelle. Anfangs stehen dort nur die auffälligen.",
+   "Läuft das Bild in einem eigenen Fenster, etwa auf dem zweiten Bildschirm, ist es im Editor nicht mehr doppelt zu sehen. Die Regler bekommen den Platz."
+  ],
+  "en": [
+   "Delete a piece: click it and press Delete. Only the audio disappears, the picture and its neighbours stay. To cut out picture and audio together: Shift and Delete, or the button.",
+   "“Move” (Y) drags the whole block in the result, for example into a gap. It snaps to the edge.",
+   "Sentences and transitions: a click jumps there in the timeline and plays the place. At first only the conspicuous ones are listed.",
+   "When the picture runs in its own window, for example on a second screen, it no longer shows twice in the editor. The controls get the space."
+  ],
+  "in": [
+   "cut",
+   "cut",
+   "cut",
+   "look"
+  ]
+ },
+ {
   "time": 1798496506,
   "de": [
    "Bild für Bild mit Komma und Punkt, von Schnitt zu Schnitt mit Pfeil hoch und runter, Z zoomt auf das gewählte Stück und zurück. Die Zeit steht auf Hundertstel genau.",

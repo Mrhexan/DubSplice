@@ -764,6 +764,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Ton und Bild:** An acht echten Filmen mit je vier Stücken lagen beide nach dem Schnitt auf 0,0 ms so zueinander wie vorher, gemessen an den Zeitstempeln wiedererkannter Pakete. Vor einer Naht hört das Bild an einer abgeschlossenen Gruppe auf, das sind bis zu 0,1 s früher als der Ton.
 - **Nicht möglich:** Werkzeuge, die am fertigen Film nach der Zeit der Projektdatei arbeiten, sind bei geschnittenen Filmen aus. Der Editor geht.
 
+### 124. Löschen nimmt nur den Ton, Verschieben bewegt den Block
+29.12.2026
+- **Lage:** Ein Tester suchte in 3.6 vergeblich, wie man ein Teilstück löscht und das nächste heranzieht. „Verschieben“ bewegte nur den Ton im Stück, zu sehen war das allein in der unteren Spur. In 3.7 schnitt Entf dagegen Bild und Ton heraus.
+- **Entscheidung:** Entf leert das Stück, das Bild und die Nachbarn bleiben. Herausschneiden liegt auf dem Knopf und auf Umschalt und Entf. „Verschieben“ zieht im Ergebnis den ganzen Block, wo er lag, bleibt es still. Er rastet zuerst an Kanten ein, sonst bliebe neben der Abspielstelle eine winzige Lücke. Nur Blöcke der Synchronfassung lassen sich verschieben, das Original gehört zum Bild.
+- **Listen:** Sätze und Übergänge spielten Ausschnitte ab, ohne dass die Zeitleiste folgte. Im Editor springt jetzt jede Zeile dorthin, und eigene kleine Zeitleisten in der Liste entfallen.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

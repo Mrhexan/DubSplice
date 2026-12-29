@@ -166,6 +166,29 @@ class Kontrolle(Fall):
         self.assertEqual((c["a"], c["b"], c["x"], c["y"], c["how"]), (47.0, 50.0, 50.0, 53.0, "once"))
         self.assertRaises(WA.Problem, q.edit, dict(what="extend", t0=50.0, t=48.0, side="left"))
 
+    def test_block_verschieben(self):
+        """Teilstück löschen, den Nachbarn in die Lücke ziehen, den Rest mit dem Original füllen: der Ton zieht mit, Lautstärke und Blende auch"""
+        q = self.queue()
+        for t in (10.0, 20.0, 30.0):
+            q.edit(dict(what="split", t=t))
+        q.edit(dict(what="gain", a=20.0, b=30.0, db=-3.0))
+        q.edit(dict(what="fade", t=20.0, side="in", secs=1.0))
+        v = q.edit(dict(what="src", a=10.0, b=20.0, src="sil"))
+        self.assertEqual([(p["src"], p["a"], p["b"]) for p in v["pieces"]][:4], [("de", 0.0, 10.0), ("sil", 10.0, 20.0), ("de", 20.0, 30.0), ("de", 30.0, 50.0)])
+        v = q.edit(dict(what="move", t=25.0, by=-10.0))
+        self.assertEqual([(p["src"], p["a"], p["b"], p["d"], p["gain"]) for p in v["pieces"]][:4], [("de", 0.0, 10.0, 0.0, 0.0), ("de", 10.0, 20.0, 10.0, -3.0), ("sil", 20.0, 30.0, None, 0.0), ("de", 30.0, 50.0, 0.0, 0.0)])
+        self.assertEqual(v["fades"], [[10.0, "in", 1.0]])
+        self.assertIn("nach links", v["mine"][-1]["text"])
+        v = q.edit(dict(what="src", a=20.0, b=30.0, src="en"))
+        self.assertEqual((self.heard(q, 15.0), self.heard(q, 25.0)), (500, 300))
+        self.assertEqual([p["src"] for p in q.undo()["pieces"]][2], "sil")
+        # Über den Nachbarn hinweg: Er weicht. Am Rand des Films ist Schluss, das Original bleibt beim Bild
+        v = q.edit(dict(what="move", t=15.0, by=3.0))
+        self.assertEqual([(p["src"], p["a"], p["b"]) for p in v["pieces"]][:4], [("de", 0.0, 10.0), ("sil", 10.0, 13.0), ("de", 13.0, 23.0), ("sil", 23.0, 30.0)])
+        self.assertEqual(q.edit(dict(what="move", t=5.0, by=100.0))["pieces"][-1]["src"], "de")
+        self.assertRaisesRegex(WA.Problem, "nur Blöcke", self.queue().edit, dict(what="move", t=70.0, by=1.0))
+        self.assertRaisesRegex(WA.Problem, "nicht weiter", self.queue().edit, dict(what="move", t=5.0, by=-1.0))
+
     def test_filmanfang(self):
         """Am Anfang beginnt der Ton der anderen Fassung oft erst kurz nach null: Kopieren geht trotzdem, und jeder Augenblick behält seinen Platz"""
         for d, lead in ((-0.004, 0.004), (-3.0, 3.0)):
