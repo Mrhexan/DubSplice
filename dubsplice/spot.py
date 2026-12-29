@@ -16,6 +16,8 @@ HALVES = ((3.0, 1.0), (6.0, 0.85), (12.0, 0.6))     # s und Gewicht: kurze Fenst
 CLOSE, WAY = 0.3, 0.012         # Gleichstand: für den Versatz eines Stücks daneben spricht mehr, gegen jede Sekunde Entfernung etwas
 ENOUGH = 0.45                   # so viel muss für einen Vorschlag sprechen
 CUT = 6.0                       # so viel Gewinn darf ein vorhandener Schnitt als Grenze kosten
+WANDER, SPREAD = 1200.0, 0.12   # s: so weit im Umkreis wird geprüft, ob Musik und Geräusche für sich laufen, und so stark müssen sie schwanken
+APART, LITTLE = 0.6, 0.2        # s und Gewicht: Bestätigt das Bild die jetzige Lage, zählen Geräusche für kleine Verschiebungen nur so viel
 RIGHT = 1.2                     # ab hier spricht so viel für die jetzige Lage, dass wir es sagen
 
 
@@ -155,17 +157,29 @@ def _whole(segs, sound, t):
     return mid if len(got) >= 4 and abs(mid) > 0.01 and np.mean(np.abs(np.array(got) - mid) < 0.02) >= 0.6 else 0.0
 
 
+def _loose(segs, sound, t):
+    """Wandern Musik und Geräusche innerhalb eines durchgehenden Stücks? Dann hat das Studio sie eigens angelegt, und sie sagen nichts über die Lage der Stimmen"""
+    spots = [(m, s["d"]) for s in segs if s["src"] == "de" and not s.get("alt") and s["b"] - s["a"] >= 90 for m in np.arange(s["a"] + 5, s["b"] - 5, 20.0) if abs(m - t) < WANDER]
+    got = []
+    for m in TK.measure(*sound, [(x - 4, x + 4, d) for x, d in spots], reach=0.4) if spots else ():
+        k = m[1].argmax(1)[m[1].max(1) >= TK.STRONG] if m is not None else ()
+        if len(k) >= 2 and np.ptp(k) <= 30:             # die Fenster sind sich einig, sonst war es Zufall
+            got.append(float(np.median(k)) / 1000)
+    return len(got) >= 8 and float(np.subtract(*np.percentile(got, [85, 15]))) > SPREAD
+
+
 def look(segs, t, sound, *a, **k):
     """Siehe _look. Gerechnet wird in der Zeit der Geräusche, heraus kommen Versätze, die zum Schnittplan passen"""
-    by = _whole(segs, sound, t)
-    r = _look([dict(s, d=s["d"] + by) if s["src"] == "de" else s for s in segs], t, sound, *a, **k)
+    loose = _loose(segs, sound, t)
+    by = 0.0 if loose else _whole(segs, sound, t)
+    r = _look([dict(s, d=s["d"] + by) if s["src"] == "de" else s for s in segs], t, sound, *a, loose=loose, **k)
     r["d"] = round(r["d"] - by, 3)
     for x in r["rows"]:
         x["d"] = round(x["d"] - by, 3)
     return r
 
 
-def _look(segs, t, sound, voices, E_dur, G_dur, en=None, de=None, span=None, far=False, near_too=True):
+def _look(segs, t, sound, voices, E_dur, G_dur, en=None, de=None, span=None, far=False, near_too=True, loose=False):
     """Was könnte an der Stelle t richtig sein? span: (a, b), wenn der Nutzer den Bereich selbst gewählt hat. en, de: anchor.Source mit Bild oder None.
     -> dict(d, now=wie viel für die jetzige Lage spricht, fits=jetzige Lage ist gut belegt, rows=[dict(a, b, d, why=[...], score, measured)])"""
     reach = FAR if far else REACH
@@ -199,17 +213,27 @@ def _look(segs, t, sound, voices, E_dur, G_dur, en=None, de=None, span=None, far
 
     def rated(d):
         z, r, v = _height(curves, d), near.talk(*wide, d), max((x for o, x in look_of.items() if abs(o - d) < 0.2), default=0.0)
-        parts = dict(sound=float(np.log2(max(z, 4.0) / 4)), speech=float(np.clip(((r or 0.0) - 0.25) / 0.45, 0, 1)), picture=v)
+        parts = dict(sound=(LITTLE if loose else 1.0) * float(np.log2(max(z, 4.0) / 4)), speech=float(np.clip(((r or 0.0) - 0.25) / 0.45, 0, 1)), picture=v)
         return parts, 1.2 * parts["sound"] + 0.8 * parts["speech"] + 0.7 * parts["picture"]
-    now = rated(d0)[1] + CLOSE + 0.3 * AN.refine(sound, a, b, d0)[1] if runs else 0.0         # gleiche Maßstäbe wie für die Vorschläge
+    # Musik und Geräusche legt ein Studio manchmal neu an, dann wandern sie gegen Bild und Stimmen. Die Lage entscheiden Bild und Stimmen
+    seen = runs and max((x for o, x in look_of.items() if abs(o - d0) < 0.06), default=0.0) >= 0.6
+    said = near.talk(*wide, d0)
+
+    def beds(d):
+        r = near.talk(*wide, d)
+        return not loose and seen and 0.04 <= abs(d - d0) < APART and not any(x >= 0.6 for o, x in look_of.items() if abs(o - d) < 0.06 and abs(o - d0) >= 0.06) and (r is None or said is None or r < said + 0.1)
+    now = rated(d0)[1] + CLOSE + 0.3 * (not loose and AN.refine(sound, a, b, d0)[1]) if runs else 0.0         # gleiche Maßstäbe wie für die Vorschläge
     rows = []
     for d, _ in found:
-        d, sure = fine.setdefault(round(d, 2), AN.refine(sound, a, b, d))
+        d, sure = (d, False) if loose else fine.setdefault(round(d, 2), AN.refine(sound, a, b, d))
         d = min((x for x in beside if abs(x - d) < 0.08), key=lambda x: abs(x - d), default=d)          # wie das Stück daneben, das schon genau liegt
-        if a + d < 0 or b + d > G_dur or runs and abs(d - d0) < 0.04:
+        if a + d < 0 or b + d > G_dur or runs and abs(d - d0) < (0.2 if loose and d not in beside else 0.04):          # feiner lassen sich Bild und Sprechpausen allein nicht messen
             continue
         parts, score = rated(d)
         score += 0.3 * sure + CLOSE * (d in beside) - WAY * abs(d - d0)
+        if beds(d):
+            score -= (1 - LITTLE) * 1.2 * parts["sound"] + 0.3 * sure
+            parts["sound"] = 0.0
         same = next((x for x in rows if abs(x["d"] - d) < SAME), None)
         if same is None:
             rows.append(dict(d=d, score=score, why=[k for k, x in parts.items() if x > 0.25]))

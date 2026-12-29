@@ -832,6 +832,11 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Versetzte Stellen sind die häufigste Rückmeldung. Die Automatik verwirft, was sie nicht sicher weiß, und von Hand war es mühsam, Versatz und Grenzen zu finden.
 - **Entscheidung:** „Hier stimmt’s nicht“ misst nur rund um die Abspielstelle und zeigt auch schwächere Treffer, denn dort entscheidet ein Mensch. Von selbst ändert sich nichts, deshalb kann kein Film schlechter werden. An 140 absichtlich verschobenen Stellen in 10 Filmen lag die richtige Lage zu 94 % unter den drei Vorschlägen, zu 85 % an erster Stelle. Die Grenzen stimmten zu 71 % auf eine Sekunde. Am schwächsten ist es bei Filmen, die fast nur über das Bild zugeordnet sind.
 
+### 136. Eigens angelegte Musik entscheidet nicht über die Lage
+29.12.2026
+- **Lage:** Bei einem Film wanderten Musik und Geräusche der Synchronfassung um rund 0,25 s hin und her, während Bild und Stimmen überall passten. „Hier stimmt’s nicht“ folgte den Geräuschen und riet an 15 von 19 richtigen Stellen zu einer Verschiebung.
+- **Entscheidung:** Schwanken die Geräusche innerhalb durchgehender Stücke um mehr als 0,12 s, zählen sie nur noch ein Fünftel, und Verschiebungen unter 0,2 s werden nur vorgeschlagen, wenn ein Stück daneben genau so liegt. Ergebnis: 0 statt 15 falsche Vorschläge, verschobene Stellen dort häufiger gefunden. In 10 anderen Filmen lag die Schwankung höchstens bei 0,07 s, dort bleibt alles gleich.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

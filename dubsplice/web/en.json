@@ -5978,5 +5978,12 @@
 "Geräusche, Stimmen und Bild werden verglichen …": "Comparing background sounds, voices and picture …",
 "Die Messung spricht für diese Lage": "The measurement supports this position",
 "Nichts Besseres gefunden. Klingt es trotzdem falsch, verschiebe den Ton unter „Genauer einstellen“.": "Nothing better found. If it still sounds wrong, move the sound under “Fine-tune”.",
-"Was an dieser Stelle besser passen könnte": "What might fit better here"
+"Was an dieser Stelle besser passen könnte": "What might fit better here",
+"Dialoge und Übergänge nachprüfen": "Re-check dialogue and transitions",
+"Stellen werden mit dem Bild verglichen": "Comparing places with the picture",
+"Stellen werden mit den Geräuschen verglichen": "Comparing places with the background sounds",
+"Eingefügte Stellen werden geprüft": "Checking inserted places",
+"Geräusche und Stimmen werden nachgemessen": "Measuring background sounds and voices again",
+"Versetzter Dialog wird gesucht": "Looking for dialogue that is off",
+"Der Tonverlauf wird mit dem Bild verglichen": "Comparing the course of the sound with the picture"
 }

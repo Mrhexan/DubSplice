@@ -6,21 +6,24 @@
    "Fades formen: Ein gelber Punkt auf der Linie bestimmt den Verlauf, zum Beispiel erst langsam und dann schnell lauter. Doppelklick macht ihn wieder gerade.",
    "Neu: „Problem melden“ im Editor packt Stelle, Beschreibung, Projekt und Protokoll in eine Datei, ohne Ordner und Benutzernamen.",
    "Hat die Tonquelle kein Bild, sucht DubSplice daneben dieselbe Aufnahme mit Bild und bietet sie an.",
-   "Behoben: Änderungen an einem geöffneten Projekt standen nach dem Schreiben im Film, aber nicht im Projekt."
+   "Behoben: Änderungen an einem geöffneten Projekt standen nach dem Schreiben im Film, aber nicht im Projekt.",
+   "Der Fortschrittsbalken zeigt jetzt auch die letzten Prüfungen der Analyse und springt nicht mehr zurück."
   ],
   "en": [
    "New: “This is off” in the editor (key H). DubSplice measures again around the playhead and suggests up to three better positions. You hear before and after right away.",
    "Shape fades: a yellow point on the line sets the curve, for example slow at first and then quickly louder. A double-click makes it straight again.",
    "New: “Report a problem” in the editor packs place, description, project and log into one file, without folders and user name.",
    "If the audio source has no picture, DubSplice looks for the same recording with picture next to it and offers it.",
-   "Fixed: changes to an opened project ended up in the film but not in the project after writing."
+   "Fixed: changes to an opened project ended up in the film but not in the project after writing.",
+   "The progress bar now also shows the last checks of the analysis and no longer jumps back."
   ],
   "in": [
    "cut",
    "cut",
    "program",
    "cut",
-   "cut"
+   "cut",
+   "program"
   ]
  },
  {

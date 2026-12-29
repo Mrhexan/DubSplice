@@ -211,6 +211,7 @@ STEP_NAMES = {
     "fine": "Feinabgleich auf die Millisekunde",
     "errs": "Versatzsprünge und Empfangsfehler prüfen",
     "check": "Prüfrunde (Ton und Bild gegenprüfen)",
+    "again": "Dialoge und Übergänge nachprüfen",
     "verify": "Fertige Datei kontrollieren",
     "speech": "Sprechpausen an den Übergängen erkennen",
     "subs": "Untertitel erstellen",
@@ -221,14 +222,16 @@ STEP_NAMES = {
     "doctor": "Fertigen Film benoten (Dub Doctor)",
     "handover": "Projekt für dein Schnittprogramm schreiben",
 }
-STEP_WEIGHTS = {"handover": 25, "doctor": 14, "check": 6, "verify": 6, "vid": 14, "review": 3, "probe": 1, "en": 8, "de": 10, "offs": 10, "fine": 8, "errs": 5, "speech": 8, "subs": 12,
+STEP_WEIGHTS = {"handover": 25, "doctor": 14, "check": 6, "again": 6, "verify": 6, "vid": 14, "review": 3, "probe": 1, "en": 8, "de": 10, "offs": 10, "fine": 8, "errs": 5, "speech": 8, "subs": 12,
                 "second": 90, "build": 38, "mux": 5}
 
 
 class Tracker:
     """Fortschritt: aktueller Schritt + gesamt, jeweils mit Restzeit."""
 
-    def __init__(self, cb, keys, names=None):
+    def __init__(self, cb, keys, names=None, start=0.0):
+        """start: So weit war der Balken schon, wenn die Analyse von vorn beginnt. Er läuft von dort weiter und nie zurück"""
+        self.start = min(0.9, max(0.0, start))
         self.cb, self.keys = cb, list(keys)
         self.names = dict(STEP_NAMES, **(names or {}))
         self.total_w = sum(STEP_WEIGHTS[k] for k in self.keys)
@@ -255,6 +258,8 @@ class Tracker:
             self.times[self.key] = self.times.get(self.key, 0.0) + now - self.ts
             ff.dbg(f"[Schritt] „{self.names[self.key]}“ fertig nach {now - self.ts:.1f} s")
         ff.dbg(f"[Schritt] ▶ {self.names[key]}" + (f" – {detail}" if detail else ""))
+        if self.key and self.keys.index(key) < self.keys.index(self.key):          # noch einmal von vorn, etwa mit berichtigtem Tempo: vom jetzigen Stand aus weiter
+            self.start, self.last, self.t0 = min(0.9, self.shown()), 0.0, now
         self.key, self.ts, self.detail = key, now, detail
         self.update(0.0, detail)
 
@@ -271,8 +276,12 @@ class Tracker:
         es, et = now - self.ts, now - self.t0
         eta_s = es * (1 - f) / f if f > 0.03 and es > 2 else None
         eta_t = et * (1 - overall) / overall if overall > 0.03 and et > 5 else None
-        self.cb(dict(overall=overall, step_no=i + 1, n_steps=len(self.keys), step=self.names[self.key],
+        self.cb(dict(overall=self.shown(), step_no=i + 1, n_steps=len(self.keys), step=self.names[self.key],
                      step_frac=f, detail=self.detail, eta_step=eta_s, eta_total=eta_t, steps=self.steps()))
+
+    def shown(self):
+        """Was der Balken zeigt, 0 bis 1"""
+        return self.start + (1 - self.start) * self.last
 
     def steps(self):
         """Alle Schritte dieses Auftrags: [(Name, fertig | läuft | offen | entfällt, Sekunden)]. Was übersprungen wurde, entfällt."""

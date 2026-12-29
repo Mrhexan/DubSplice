@@ -418,15 +418,16 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             ["build"] + (["mux"] if job.mux_mkv else []) + ["verify"]
     else:
         keys = ["probe", "en", "de"] + (["vid"] if job.video_match else []) + ["offs", "fine"] + \
-            ([] if straight else ["errs", "check"]) + \
-            (["speech"] if want_speech else []) + second + (["subs"] if want_subs else []) + \
+            ([] if straight else ["errs"]) + ["check"] + \
+            (["speech"] if want_speech else []) + ["again"] + second + (["subs"] if want_subs else []) + \
             (["review"] if want_review else []) + ["build"] + (["mux"] if job.mux_mkv else []) + ["verify"]
     if job.cutter:
         keys = [k for k in keys if k not in ("build", "mux", "verify", "subs")] + ["handover"]
     elif job.grade and job.mux_mkv and job.keep_orig and not job.clip:
         keys.append("doctor")
     T = Tracker(progress, keys, {"en": f"Referenz-Spur ({RN(job)}) einlesen",
-                                 "de": f"Anzupassende Spur ({AN(job)}) einlesen, Tempo prüfen"})
+                                 "de": f"Anzupassende Spur ({AN(job)}) einlesen, Tempo prüfen"}, getattr(job, "_bar", 0.0))
+    job._bar = 0.0
     T.begin("probe", "Dateien werden untersucht")
     ff.dbg(f"[Auftrag] {asdict(job) | {'deepl_key': '***' if job.deepl_key else ''}}")
     ff.dbg(f"[System] ffmpeg: {ff.FFMPEG}, soxr: {ff.has_soxr()}, CPU-Threads: {os.cpu_count()}")
@@ -554,6 +555,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         sound = _read_sound(job, ea, da, res, T)
         if _pitch(job, res, sound, log, warns, ask):
             ff.AUDIO_CACHE.clear()
+            job._bar = T.shown()
             return _run_job(job, log, progress, dbg_lines, t_start, ask, review)
         if holes:
             res["lost"] = _known_losses(job, res, sound, holes)
@@ -561,14 +563,17 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         drifting = straight or lossy or _follow_sound(res, sound, log, T)
         if not straight and _sawtooth(job, res, log):
             ff.AUDIO_CACHE.clear()
+            job._bar = T.shown()
             return _run_job(job, log, progress, dbg_lines, t_start, ask, review)
         if not lossy and not straight:
             _detect_errors(job, ea, da, res, SR, layout, C, log, T, warns)
+        T.begin("check", "Stellen werden mit dem Bild verglichen")
         if not drifting:
             _follow_picture(res, log)
             _fill_from_shots(res, sound, log)
             if _learn_framing(job, res, log):
                 _fill_by_picture(res, log)
+            T.update(0.15, "Stellen werden mit den Geräuschen verglichen")
             _confirm_by_sound(res, sound, log)
             _ask_neighbours(res, sound, log)
             for _ in range(3):                              # nach dem Berichtigen zeigen sich manchmal weitere Stellen
@@ -579,7 +584,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         taken = False
         if job.dialog_check and not lossy and not straight and SP.whisper_available():
             try:
-                taken = TA.rebuild(job, ea, res, sound, 8000, log, tmp, lambda f, t="": T.update(f, t or None))
+                taken = TA.rebuild(job, ea, res, sound, 8000, log, tmp, lambda f, t="": T.update(0.3 + 0.2 * f, t or None))
             except ff.Cancelled:
                 raise
             except Exception as e:      # noqa: BLE001 – dann bleibt die bisherige Zuordnung
@@ -596,7 +601,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         if straight:
             _tell_straight(job, res, log, warns)
         else:
-            T.begin("check", "Ton und Bild werden gegengeprüft")
+            T.update(0.55, "Ton und Bild werden gegengeprüft")
         if lossy:
             LS.room_tone(base, res["lost"])
         elif not taken and not straight:
@@ -604,6 +609,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         if not lossy and not taken and not straight:
             base = CT.stutter(base, log)
         if job.dialog_check and not lossy and not taken and not straight and not getattr(job, "_deaf", False):
+            T.update(0.7, "Eingefügte Stellen werden geprüft")
             base = CT.refill(res, base, sound, log, CK.Ctx(res).video_sim)
             v_ = res.get("voices") or (CT.voice(sound[0]), CT.voice(sound[1]))
             if v_[0] is not None and v_[1] is not None:
@@ -629,6 +635,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         if want_speech and not lossy and not taken:
             _speech_masks(job, res, log, T, warns)
     if not from_project:
+        T.begin("again", "Geräusche und Stimmen werden nachgemessen")
         if job.dialog_check:
             v_ = [CT.voice(x_) for x_ in sound]
             res["voices"] = tuple(v_) if all(x_ is not None for x_ in v_) else None
@@ -648,6 +655,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                 segs, moved_ = RM.run(segs, sound, res["E_dur"], res["G_dur"], log)
                 if job.dialog_check:
                     segs, moved_ = RM.take_back(before_, segs, moved_, sound, res.get("voices"), log)
+                    T.update(0.3, "Versetzter Dialog wird gesucht")
                     segs, more_ = RM.by_dialog(segs, sound, res.get("voices"), res["E_dur"], res["G_dur"], log)
                     moved_ = sorted([*moved_, *more_])
                 res["remeasured"] = [[round(float(z_[0]), 2), round(float(z_[1]), 2)] for z_ in moved_]
@@ -655,12 +663,14 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             except (ValueError, IndexError, FloatingPointError) as e:       # eine Zugabe: Dann gilt die bisherige Schnittliste
                 ff.dbg(f"[Nachmessung] nicht möglich: {e}")
         if not (lossy or taken or straight or holes) and job.dialog_check and job._vid_ok and not getattr(job, "_own", None) and not getattr(job, "_steady", None):
+            T.update(0.5, "Der Tonverlauf wird mit dem Bild verglichen")
             found_ = SY.find(res, segs, sound)
             if found_:
                 log(f"Das Bild läuft in beiden Fassungen ohne Schnitt durch, die Musik der Fassung {AN(job)} ist nur anders angelegt. Die Analyse beginnt neu, ohne Schnitte und mit Tempofaktor {float(found_['ratio']):.6f}. "
                     f"Versetzter Dialog: {found_['now']} statt {found_['was']} s.")
                 job._steady, job._ratio, job._tempo_fixed = found_, found_["ratio"], True
                 ff.AUDIO_CACHE.clear()
+                job._bar = T.shown()
                 return _run_job(job, log, progress, dbg_lines, t_start, ask, review)
         res["smooth"] = not (lossy or taken or straight or drifting)            # sonst ist jede Stufe gewollt
         segs = _smooth(segs, SR, log) if res["smooth"] else segs
@@ -677,6 +687,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         log(f"Ganze Spur um {abs(job.shift_ms):.0f} ms {'später' if job.shift_ms > 0 else 'früher'} gelegt.")
     if job.cut_out:
         res["own_gone"] = CO.clean([*(res.get("own_gone") or []), *map(list, job.cut_out)], res["E_dur"])
+    if not from_project:
+        T.update(0.65, "Dialoge werden geprüft")
     control = _control(job, ea, da, res, None if from_project else sound, T, log) if job.dialog_check else None
     if control is None and want_review:         # ohne geprüfte Dialoge braucht der Editor trotzdem den Ton für seine Zeitleiste
         control = _only_sound(job, ea, da, res, None if from_project else sound)

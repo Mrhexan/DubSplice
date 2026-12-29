@@ -69,6 +69,18 @@ class Stelle(Fall):
         r = self.look([self.de(0, 20, 10.06), self.de(20, 50, 10.06), self.de(50, 80, 11.2), self.de(80, 100, 10.06), self.de(100, 120, 10.06), dict(src="en", a=120, b=124), self.de(124, 160, 6.06), self.de(160, E, 6.06)], 65.0)
         self.assertAlmostEqual(r["rows"][0]["d"], 10.06, delta=0.02)
 
+    def test_eigens_angelegte_musik(self):
+        """Wandern Musik und Geräusche innerhalb eines Stücks hin und her, sagen sie nichts über die Lage: kein Rat, ihnen zu folgen"""
+        t = np.arange(int(E * SR)) / SR
+        saw = 0.3 * ((t % 60) / 60 - 0.5)
+        adj = np.interp(t + saw, t, self.ref).astype(np.float32)
+        segs = [self.de(0, E, 0.0)]
+        self.assertTrue(SP._loose(segs, (self.ref, adj), 100.0))
+        self.assertFalse(SP._loose([self.de(0, 120, 10.0), dict(src="en", a=120, b=124), self.de(124, E, 6.0)], (self.ref, self.adj), 100.0))
+        for x in (55.0, 100.0, 170.0):
+            r = SP.look(segs, x, (self.ref, adj), None, E, E)
+            self.assertFalse([w for w in r["rows"] if abs(w["d"]) < 0.2], x)
+
     def test_eigene_entscheidungen_bleiben(self):
         """Was von Hand festgelegt ist, rührt ein Vorschlag nicht an"""
         r = self.look([self.de(0, 50, 10.0), self.de(50, 60, 12.0, manual=True), self.de(60, 90, 11.2), self.de(90, 120, 10.0), dict(src="en", a=120, b=124), self.de(124, E, 6.0)], 70.0)

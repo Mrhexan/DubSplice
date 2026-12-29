@@ -153,6 +153,36 @@ class Auftrag(Fall):
                 self.assertEqual(r["ampel"][0], "rot")
 
 
+class Balken(Fall):
+    """Der Balken läuft nie zurück, auch wenn die Analyse von vorn beginnt"""
+
+    def test_zweiter_durchgang(self):
+        from dubsplice.jobs import Tracker
+        seen = []
+        T = Tracker(lambda d: seen.append(d["overall"]), ["probe", "en", "de", "again", "build"])
+        for k in ("probe", "en", "de", "again"):
+            T.begin(k)
+            T.update(1.0)
+        T = Tracker(lambda d: seen.append(d["overall"]), ["probe", "en", "de", "again", "build"], start=T.shown())
+        for k in ("probe", "en", "de", "again", "build"):
+            T.begin(k)
+            T.update(1.0)
+        self.assertEqual(seen, sorted(seen))
+        self.assertAlmostEqual(seen[-1], 1.0)
+
+    def test_schritt_zurueck(self):
+        """Beginnt sie mittendrin neu, bewegt sich der Balken trotzdem weiter"""
+        from dubsplice.jobs import Tracker
+        seen = []
+        T = Tracker(lambda d: seen.append(d["overall"]), ["en", "de", "offs", "fine", "build"])
+        for k in ("en", "de", "offs", "en", "offs", "fine", "build"):
+            T.begin(k)
+            T.update(1.0)
+        self.assertEqual(seen, sorted(seen))
+        self.assertGreater(seen[7], seen[5] + 0.01)
+        self.assertAlmostEqual(seen[-1], 1.0)
+
+
 class Note(Fall):
     def test_note(self):
         """Der fertige Film bekommt eine Note. Ist sie schlecht, steht das bei den Befunden, und ein Fehler dabei schadet dem Film nicht."""
