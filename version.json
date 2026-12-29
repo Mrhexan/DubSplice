@@ -1,32 +1,39 @@
 {
-  "version": "3.8.3",
+  "version": "3.8.4",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2026-12-29",
-  "text": "Untertitel im Editor schreiben und ändern. Filme gehen ohne neue Analyse wieder auf, DVD-Auswahl mit Bild.",
+  "text": "„Hier stimmt’s nicht“: falsche Stelle zeigen, Vorschläge bekommen. Ruhigerer Editor nach euren Rückmeldungen.",
   "builds": {
     "windows-amd64": {
-      "time": 1798573333,
-      "commit": "d2fcc08",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.3-20261229-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "4379703059fde3991771eb86651abb350a1badfe08b427fbaf7bc0c9be09853a",
+      "time": 1798582002,
+      "commit": "6de4296",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.4-20261229-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "2e00575c2447cb157b1661944b202aac1a9b7af52f521718f32d4460d7f97608",
       "mb": 117
     },
     "windows-arm64": {
-      "time": 1798573333,
-      "commit": "d2fcc08",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.3-20261229-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "03848129506669b4b81bbbb23e851ce3a42dd78064575c97789aaad565098b78",
+      "time": 1798582002,
+      "commit": "6de4296",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.4-20261229-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "f7ea4c7987c80646e5b6d6f030c2da2ff59b56985643c94ffb0acbbd18f2986b",
       "mb": 79
     },
     "mac-arm64": {
-      "time": 1798573333,
-      "commit": "d2fcc08",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.3-20261229-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "3e3e77a8dd7980812a006e135a111b721b2e6229afed32c9400cb63c3266e1e0",
+      "time": 1798582002,
+      "commit": "6de4296",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.4-20261229-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "781dd58540c4e779084ad47fa280d4705409b47c1e4d9b9de562b3063640e8cd",
       "mb": 81
     }
   },
   "changes": {
+    "3.8.4": [
+      "Neu: „Hier stimmt’s nicht“ (H) misst eine versetzte Stelle neu und schlägt passendere Lagen vor.",
+      "Neu: Fades formen und „Problem melden“ im Editor.",
+      "Geändert: Nach einer Änderung läuft der Film nicht mehr von selbst los, Strg und Mausrad zoomt nur die Zeitleiste.",
+      "Behoben: Beim Nacharbeiten übersetzte nicht der eingetragene Dienst (DeepL, HTTP Error 403).",
+      "Behoben: Ist die Sprache des Originals falsch eingestellt, schreibt DubSplice trotzdem in der richtigen mit."
+    ],
     "3.8.3": [
       "Neu: Untertitel im Editor schreiben und ändern, als eigene Spur im Film und als SRT.",
       "Neu: Filme gehen nach Abbruch oder Neustart ohne neue Analyse wieder im Editor auf.",
