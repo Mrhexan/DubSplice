@@ -5732,5 +5732,7 @@
 "Den Übergang: drei Sekunden davor bis drei danach": "The transition: three seconds before to three after",
 "Die Stelle: drei Sekunden davor bis drei danach": "The passage: three seconds before to three after",
 "{}. Vorschlag von DubSplice": "{0}. Suggested by DubSplice",
-". Vorschlag von DubSplice": ". Suggested by DubSplice"
+". Vorschlag von DubSplice": ". Suggested by DubSplice",
+"Stellen {} bis {}": "Passages {0} to {1}",
+"Hier ist etwas aufgefallen. Gelb: offen. Dunkel: die gezeigte Stelle. Grau mit Haken: erledigt. Ein Klick springt hin": "Something was noticed here. Yellow: open. Dark: the passage shown. Grey with a tick: done. A click jumps there"
 }

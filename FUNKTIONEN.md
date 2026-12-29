@@ -70,7 +70,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 
 ## Kontrolle vor dem Schreiben
 
-- **Alles im Editor:** Die Liste „Offene Stellen“ führt durch das, was unsicher ist, auf Wunsch das Wichtige zuerst und gleiche Befunde auf einmal
+- **Alles im Editor:** Die Liste „Stellen“ führt durch das, was unsicher ist, auf Wunsch das Wichtige zuerst und gleiche Befunde auf einmal
 - Beide Bilder laufen nebeneinander mit dem neuen Ton, in Stereo und voller Güte
 - Fragt nur nach, wo es sich lohnt. Kurze und unsichere Stellen zeigt es auf Wunsch
 - **Einfach oder Profi:** „Einfach“ zeigt nur Film wählen, Ergebnis, Nacharbeit und Export, „Profi“ alles. Die Einstellungen stehen in beiden, zugeklappt mit dem gewählten Profil. Umschalten geht jederzeit oben rechts
