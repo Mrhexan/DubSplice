@@ -1,32 +1,39 @@
 {
-  "version": "3.8.2",
+  "version": "3.8.3",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2026-12-29",
-  "text": "Das Bild auf dem zweiten Bildschirm läuft flüssig und zeigt Untertitel. Weniger unnötiges Original, wenn die Tonquelle kein Bild hat.",
+  "text": "Untertitel im Editor schreiben und ändern. Filme gehen ohne neue Analyse wieder auf, DVD-Auswahl mit Bild.",
   "builds": {
     "windows-amd64": {
-      "time": 1798566992,
-      "commit": "5c1701b",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.2-20261229-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "fdbf49b83966fab5ad812edf3eddf26bd4447554384f11aa113230e08114611d",
+      "time": 1798573333,
+      "commit": "d2fcc08",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.3-20261229-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "4379703059fde3991771eb86651abb350a1badfe08b427fbaf7bc0c9be09853a",
       "mb": 117
     },
     "windows-arm64": {
-      "time": 1798485912,
-      "commit": "60ecb02",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.5-20261228-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "d6597988acd121268b1dc1ae7d468b03fb4ec16fa3cbae936329be1eb8cd463e",
-      "mb": 78
+      "time": 1798573333,
+      "commit": "d2fcc08",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.3-20261229-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "03848129506669b4b81bbbb23e851ce3a42dd78064575c97789aaad565098b78",
+      "mb": 79
     },
     "mac-arm64": {
-      "time": 1798556211,
-      "commit": "438e747",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.1-20261229-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "e93592f822145ffa8a8ca1b815b352f4902b36ae673634bd8ffd5c129706d215",
+      "time": 1798573333,
+      "commit": "d2fcc08",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.3-20261229-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "3e3e77a8dd7980812a006e135a111b721b2e6229afed32c9400cb63c3266e1e0",
       "mb": 81
     }
   },
   "changes": {
+    "3.8.3": [
+      "Neu: Untertitel im Editor schreiben und ändern, als eigene Spur im Film und als SRT.",
+      "Neu: Filme gehen nach Abbruch oder Neustart ohne neue Analyse wieder im Editor auf.",
+      "Neu: Liegen auf einer DVD mehrere Filme, zeigt DubSplice von jedem ein Bild und fragt.",
+      "Behoben: Strg+C und Strg+V gingen nach dem Benutzen eines Reglers nicht mehr.",
+      "Behoben: Bei fast unbewegten Bildern lief derselbe kurze Ton manchmal mehrmals hintereinander."
+    ],
     "3.8.2": [
       "Verbessert: Bild auf dem zweiten Bildschirm läuft flüssig, ist schärfer und zeigt die Untertitel.",
       "Verbessert: Hat die Tonquelle kein Bild, läuft der Synchronton durch, wo davor und danach alles gleich liegt.",
