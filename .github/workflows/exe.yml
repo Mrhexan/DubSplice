@@ -55,9 +55,9 @@ jobs:
           python tools/probe_app.py "probe mit Leerzeichen/DubSplice/DubSplice.bat"
       - name: Neue Version einspielen
         run: python tools/probe_update.py "probe mit Leerzeichen/DubSplice"
-      - name: Von der ersten veröffentlichten Fassung auf diese aktualisieren
+      - name: Von einer alten veröffentlichten Fassung auf diese aktualisieren (v3.5 deshalb nicht löschen)
         run: |
-          curl -fsSL -o alt.zip "https://github.com/Mrhexan/DubSplice/releases/download/v3.0-beta-20261226-windows-3/$ZIP"
+          curl -fsSL -o alt.zip "https://github.com/Mrhexan/DubSplice/releases/download/v3.5-20261228-windows-1/$ZIP"
           python -c "import zipfile; zipfile.ZipFile('alt.zip').extractall('alte Fassung'); zipfile.ZipFile('$ZIP').extractall('frisch')"
           python tools/probe_update.py "alte Fassung/DubSplice" "frisch/DubSplice"
       - name: Mit dem Windows Defender durchsuchen (nur die Dateien, Verhalten beim Ausführen sieht er so nicht)
