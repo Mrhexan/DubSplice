@@ -1,14 +1,14 @@
 {
-  "version": "3.7.1",
+  "version": "3.8",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2026-12-29",
-  "text": "Editor: Teilstücke löschen und Blöcke verschieben, Listen springen in die Zeitleiste.",
+  "text": "Neu: direkt ins eigene Schnittprogramm. DubSplice findet die Schnitte und legt ein fertiges Projekt mit Prüfliste an.",
   "builds": {
     "windows-amd64": {
-      "time": 1798534621,
-      "commit": "340fd6c",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.7.1-20261229-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "a53762f49ab89e36baf4a2fe9da5cfe35448f2c957295ad458302ca15ceefd53",
+      "time": 1798541053,
+      "commit": "b0fcf11",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8-20261229-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "5ffbeb5d1951b3f4358f0e570fd0692f2f867c54553a362e258f7d6fcfef9261",
       "mb": 117
     },
     "windows-arm64": {
@@ -19,14 +19,21 @@
       "mb": 78
     },
     "mac-arm64": {
-      "time": 1798534621,
-      "commit": "340fd6c",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.7.1-20261229-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "af2842672c492ac2fbbe515da8eab1244e816bcf4de9a9a6913e4d0efdb1a55a",
+      "time": 1798541053,
+      "commit": "b0fcf11",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8-20261229-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "7ce91711b932e6400c800b9d35fba308ffa425f3cbe06449c78b75192ea14637",
       "mb": 81
     }
   },
   "changes": {
+    "3.8": [
+      "Neu: Direkt ins eigene Schnittprogramm, ohne Kontrolle, Editor und fertigen Film. DubSplice findet die Schnitte und legt einen Ordner mit Bild, Tonstücken, Projekt und Prüfliste an.",
+      "Neu: Shotcut-Projekt mit nur einer Tonspur.",
+      "Behoben: Fade-Griffe ließen sich links schlecht fassen, und das Ziehen konnte hängen bleiben.",
+      "Verbessert: „Kleben“ bietet nur noch Grenzen an, die sich verbinden lassen.",
+      "Behoben: Die Leiste „Erstellen“ deckte beim Vergrößern fast die halbe Seite zu."
+    ],
     "3.7.1": [
       "Geändert: Entf löscht im Editor nur noch den Ton eines Stücks. Bild und Ton herausschneiden: Umschalt und Entf oder der Knopf.",
       "Neu: „Verschieben“ zieht im Ergebnis den ganzen Block, zum Beispiel in eine Lücke. Er rastet an der Kante ein.",
