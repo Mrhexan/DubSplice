@@ -813,7 +813,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     for a_, b_ in res.get("silent") or []:
         warns.append(f"{ff.fmt_time(a_, ms=False)}–{ff.fmt_time(b_, ms=False)}: Im Original wird hier gesprochen, in der neuen "
                      "Spur nicht – bitte anhören.")
-    if job.save_project and not job.project_file:
+    if job.save_project and (not job.project_file or want_review):          # im Editor kann sich auch an einem geöffneten Projekt etwas geändert haben. Der Stand davor bleibt gesichert
         try:
             job._guard = BT.watch(job, stem)
             pj = os.path.join(job.out_dir, stem + PF.END)

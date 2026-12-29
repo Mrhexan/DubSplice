@@ -403,6 +403,8 @@ class Kontrolle(Fall):
         v = q.edit(dict(what="fade", t=48.0, side="out", secs=0))
         self.assertEqual((v["fades"], v["mine"][-1]["text"]), ([[48.0, "in", 2.0]], "0:00:48: Ausblenden entfernt"))
         self.assertRaises(WA.Problem, q.edit, dict(what="fade", t=48.0, side="oben", secs=1))
+        self.assertEqual(q.edit(dict(what="fade", t=48.0, side="in", secs=2.0, bend=[.5, .2]))["fades"], [[48.0, "in", 2.0, [.5, .2]]])
+        self.assertEqual(q.edit(dict(what="fade", t=48.0, side="in", secs=2.0, bend=None))["fades"], [[48.0, "in", 2.0]])
 
     def test_kurve_und_fades_zusammen(self):
         from dubsplice import dynamics as DY
@@ -412,6 +414,21 @@ class Kontrolle(Fall):
         for t, want in ((5.0, -6), (12.0, -12), (14.5, -6), (20.0, -6), (29.0, -12), (30.5, -6)):
             self.assertAlmostEqual(g(t, **both), want, delta=0.3, msg=t)
         self.assertLess(g(10.0, **both), -55)
+
+    def test_fade_mit_zwischenpunkt(self):
+        """Der Verlauf geht glatt durch den Punkt, steigt immer und ist am Rand still. Auf der Geraden bleibt es der alte Fade"""
+        from dubsplice import dynamics as DY, project as PJ
+        for b in ((.5, .2), (.5, .9), (.05, .98), (.95, .02), (.2, .6)):
+            y = DY.bow(np.linspace(0, 1, 300), b)
+            self.assertTrue((np.diff(y) >= -1e-9).all() and abs(y[0]) < 1e-9 and abs(y[-1] - 1) < 1e-9, b)
+            self.assertAlmostEqual(float(DY.bow([b[0]], b)[0]), b[1], delta=1e-6)
+        g = lambda t, *f: float(DY.own_gain(DY.points(dict(own_fades=[list(f)])), np.array([t]))[0])
+        self.assertAlmostEqual(g(12.0, 10.0, "in", 4.0, [.5, .2]), .2, delta=.01)
+        self.assertAlmostEqual(g(28.0, 30.0, "out", 4.0, [.5, .2]), .2, delta=.01)
+        self.assertAlmostEqual(g(12.0, 10.0, "in", 4.0), .5, delta=.01)
+        self.assertEqual((g(10.0, 10.0, "in", 4.0, [.5, .2]), g(20.0, 10.0, "in", 4.0, [.5, .2])), (0.0, 1.0))
+        self.assertEqual([DY.bend(x) for x in (None, "x", [1], [.5, .5], [.5, "a"], [True, .2])], [None] * 6)
+        self.assertEqual(PJ._fades([[1, "in", 2, [.5, .2]], [1, "in", 2, "kaputt"], [3, "out", 1]]), [[1.0, "in", 2.0, [.5, .2]], [1.0, "in", 2.0], [3.0, "out", 1.0]])
 
     def test_andere_wahl_aendert_nur_ihre_stelle(self):
         """Der gezeigte Plan ist nachgebessert. Wählt jemand an einer Stelle etwas anderes, bleibt der Rest, wie er ist"""

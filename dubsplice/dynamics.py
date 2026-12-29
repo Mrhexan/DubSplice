@@ -119,15 +119,46 @@ def own_gain(points, t):
 FADE = [(0.0, -60.0), (0.05, -26.0), (0.1, -20.0), (0.2, -14.0), (0.35, -9.1), (0.5, -6.0), (0.75, -2.5), (1.0, 0.0)]          # gleichmäßig lauter: Anteil der Blende -> dB
 
 
+def bend(b):
+    """Zwischenpunkt eines Fades: (Anteil der Länge ab dem leisen Rand, Pegel dort als Anteil) oder None für den geraden Verlauf"""
+    if not isinstance(b, (list, tuple)) or len(b) != 2 or not all(isinstance(x, (int, float)) and not isinstance(x, bool) and x == x for x in b):
+        return None
+    u, l = (round(min(0.98, max(0.02, float(x))), 3) for x in b)
+    return None if abs(u - l) < 0.02 else (u, l)
+
+
+def bow(u, b):
+    """Pegel (0 bis 1) an der Stelle u (0 leise, 1 laut) auf einer glatten Linie durch den Zwischenpunkt, ohne Überschwingen. Der Editor zeichnet dieselbe (app.js bow)"""
+    p, l = b
+    h1, h2 = p, 1 - p
+    d1, d2 = l / h1, (1 - l) / h2
+    w1, w2 = 2 * h2 + h1, h2 + 2 * h1
+    m = (w1 + w2) / (w1 / d1 + w2 / d2)
+    end = lambda ha, hb, da, db: min(3 * da, max(0.0, ((2 * ha + hb) * da - ha * db) / (ha + hb)))
+    m0, m2 = end(h1, h2, d1, d2), end(h2, h1, d2, d1)
+    u = np.asarray(u, float)
+    s, t = u / h1, (u - p) / h2
+    herm = lambda x, a, b_, ma, mb, h: (2 * x**3 - 3 * x**2 + 1) * a + (x**3 - 2 * x**2 + x) * h * ma + (3 * x**2 - 2 * x**3) * b_ + (x**3 - x**2) * h * mb
+    return np.clip(np.where(u <= p, herm(s, 0.0, l, m0, m, h1), herm(t, l, 1.0, m, m2, h2)), 0.0, 1.0)
+
+
+def shape(b):
+    """Verlauf als [(Anteil, dB)]"""
+    if b is None:
+        return FADE
+    us = sorted({0.0, 0.02, 0.05, 0.1, *(k / 20 for k in range(3, 21)), b[0]})
+    return [(u, float(max(-60.0, 20 * np.log10(max(1e-3, l))))) for u, l in zip(us, bow(us, b))]
+
+
 def points(res):
-    """Alles, was jemand selbst an der Lautstärke gezeichnet hat, als eine Kurve: die Lautstärkekurve und die Fades an den Rändern der Stücke. own_fades: [[Rand, in oder out, Sekunden]]"""
+    """Alles, was jemand selbst an der Lautstärke gezeichnet hat, als eine Kurve: die Lautstärkekurve und die Fades an den Rändern der Stücke. own_fades: [[Rand, in oder out, Sekunden, Zwischenpunkt oder nichts]]"""
     curve, fades = res.get("own_curve") or [], [f for f in res.get("own_fades") or [] if f[2] > 0]
     if not fades:
         return curve
     lines = [curve] if curve else []
-    for t, side, n in fades:
+    for t, side, n, *b in fades:
         at = (lambda u, t=t, n=n: t + u * n) if side == "in" else (lambda u, t=t, n=n: t - u * n)
-        p = sorted([at(u), db] for u, db in FADE)
+        p = sorted([at(u), db] for u, db in shape(bend(b[0]) if b else None))
         # Außerhalb der Blende gilt nichts davon: am leisen Ende ein harter Rand
         lines.append([[p[0][0] - 0.001, 0.0], *p] if side == "in" else [*p, [p[-1][0] + 0.001, 0.0]])
     ts = sorted({round(p[0], 4) for l in lines for p in l if p[0] >= 0})

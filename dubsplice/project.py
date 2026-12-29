@@ -5,7 +5,7 @@ import time
 from dataclasses import asdict
 from fractions import Fraction
 
-from . import checks as CK, cutout as CO, ff, ownclips as OC, ownsubs as OSU
+from . import checks as CK, cutout as CO, dynamics as DY, ff, ownclips as OC, ownsubs as OSU
 from .cutlist import _loud_diffs, seg_gain
 from .edits import tidy
 
@@ -79,7 +79,7 @@ def load_project(path, job, log, warns):
 
 def _fades(xs):
     """Fades aus einer Projektdatei, nur was die richtige Form hat"""
-    return [[float(t), side, float(n)] for x in xs if isinstance(xs, list) and isinstance(x, (list, tuple)) and len(x) == 3 for t, side, n in [x]
+    return [[float(t), side, float(n), *([list(b)] if (b := DY.bend(x[3] if len(x) == 4 else None)) else [])] for x in xs if isinstance(xs, list) and isinstance(x, (list, tuple)) and len(x) in (3, 4) for t, side, n in [x[:3]]
             if side in ("in", "out") and all(isinstance(v, (int, float)) and 0 <= v < 1e6 for v in (t, n))] if isinstance(xs, list) else []
 
 

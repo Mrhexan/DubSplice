@@ -74,6 +74,33 @@ def _hider(names):
     return hide
 
 
+def no_folders(x):
+    """Aus allen Pfaden in Angaben wie einer Projektdatei nur den Dateinamen lassen: Im Ordner steht oft, wer da sitzt"""
+    if isinstance(x, dict):
+        return {k: "" if k == "out_dir" else no_folders(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [no_folders(v) for v in x]
+    if isinstance(x, str) and re.match(r"(?:[A-Za-z]:[\\/]|[\\/]|~[\\/])", x) and "\n" not in x:
+        return re.split(r"[\\/]", x.rstrip("\\/"))[-1]
+    return x
+
+
+def problem_zip(path, told, project, log_text, names=()):
+    """Meldung aus dem Editor: Beschreibung, Projekt mit den eigenen Änderungen und Protokoll. Ohne Ordner, Benutzername und Schlüssel, mit names auch ohne Filmnamen"""
+    hide = _hider(names) if names else (lambda t: t)
+    with open(project, encoding="utf-8") as f:
+        p = no_folders(json.load(f))
+    p.get("job", {}).pop("deepl_key", None)
+    folders = re.compile(r"(?:[A-Za-z]:)?(?:[\\/][^\\/\n\"„“:*?<>|]+)+[\\/](?=[^\\/\n]+)")          # im Protokoll: Ordner vor einem Dateinamen
+    plain = lambda t: hide(ff.anon(t or ""))
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("meldung.txt", plain(told))
+        z.writestr("projekt.dubsplice.json", plain(json.dumps(p, ensure_ascii=False, indent=1)))
+        z.writestr("protokoll.txt", plain(folders.sub("", log_text or "")))
+        z.writestr("system.txt", ff.anon(system_info()))
+    return path
+
+
 def make_zip(path, log_text, settings=None, files=(), names=()):
     """Erstellt die ZIP. Textdateien werden anonymisiert, Schlüssel und Filmnamen (names) entfernt."""
     hide = _hider(names)

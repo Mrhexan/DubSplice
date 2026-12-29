@@ -31,7 +31,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutout as CO, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutout as CO, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, twin as TW, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -1540,6 +1540,33 @@ class Queue:
         except (OSError, ValueError, TypeError) as e:
             ff.dbg(f"[Protokoll] nicht aufgehoben: {e}")
 
+    PROBLEMS = {"early": "Ton kommt zu früh", "late": "Ton kommt zu spät", "wrong": "Falscher Satz oder falsche Szene", "gone": "Hier fehlt etwas", "bad": "Klingt schlecht", "tool": "Der Editor macht nicht, was er soll", "wish": "Vorschlag oder Wunsch"}
+
+    def problem(self, q):
+        """„Problem melden“ im Editor: Stelle, Art und Notiz mit dem Projekt samt eigenen Änderungen in einer ZIP. Verschickt wird nichts"""
+        with self.review_lock:
+            d = self._cur_review()
+            job, segs, res = d.get("job"), d["segs"], d["res"]
+            if job is None:
+                raise Problem("Für diesen Film gibt es noch kein Projekt.")
+            t, kind, note = self._time(d, q.get("t") or 0), self.PROBLEMS.get(q.get("kind")), str(q.get("note") or "").strip()[:3000]
+            if not kind:
+                raise Problem("Wähle, was nicht stimmt.")
+            at = lambda x: ff.fmt_time(x, ms=False)
+            word = lambda s: {"de": d["an"], "en": d["rn"], "sil": "Stille"}[s["src"]] + (f", Versatz {s['d']:+.3f} s" if s["src"] == "de" else "")
+            near = [f"  {ff.fmt_time(s['a'])} bis {ff.fmt_time(s['b'])}: {word(s)}" for s in segs if s["b"] > t - 30 and s["a"] < t + 30]
+            marks = [f"  {at(float(x))}" for x in q.get("marks") or [] if isinstance(x, (int, float))][:200]
+            notes = [f"  {at(n['t'])}: {n['text']}" for n in _notes(q.get("notes"))]
+            told = "\n".join([f"Film: {job.out_name or os.path.basename(job.en_path)}", f"Stelle: {at(t)}", f"Was: {kind}", "", note or "(keine Beschreibung)", "", "Schnitte in der Nähe:", *near,
+                              *(["", "Lesezeichen:", *marks] if marks else []), *(["", "Notizen:", *notes] if notes else []), "", "Eigene Änderungen:", *([f"  {x['text']}" for x in self._mine(d)] or ["  keine"])]) + "\n"
+            names = [] if q.get("names") else BR.film_names([job.en_path, job.de_path, job.video_path], [job.out_name])
+            with tempfile.TemporaryDirectory(prefix="dubsplice_") as tmp:
+                p = os.path.join(tmp, "p.json")
+                save_project(p, job, dict(res, notes=_notes(q.get("notes"))), shifted(segs, -job.shift_ms), [])
+                with self.lock:
+                    log = "\n".join(x for _, x in self.log)[-300000:]
+                return _bytes(BR.problem_zip(os.path.join(tmp, "x.zip"), told, p, log, names))
+
     def bugreport(self, job=None):
         """ZIP mit Protokoll, Technik und den Berichten eines Auftrags (sonst des letzten), ohne Benutzername, Ordner, Filmnamen und Schlüssel"""
         from . import learn
@@ -2524,7 +2551,7 @@ class Queue:
                 if s.get("_db") and min(b, s["b"]) - max(a, s["a"]) > ED.MIN_S:
                     new = ED.add_gain(new, max(a, s["a"]), min(b, s["b"]), s["_db"])
             return new
-        splits, fades = [], {(side, t): n for t, side, n in d.setdefault("_fades0", [list(f) for f in res.get("own_fades") or []])}
+        splits, fades = [], {(side, t): (n, *b) for t, side, n, *b in d.setdefault("_fades0", [list(f) for f in res.get("own_fades") or []])}
         near = lambda t, u: abs(t - u) < 0.02
         clips = {c["id"]: dict(c) for c in d.setdefault("_clips0", OWN.clean(res.get("own_clips"), res["E_dur"]))}
         gone, E = d.setdefault("_gone0", CO.clean(res.get("own_gone"), res["E_dur"])), res["E_dur"]
@@ -2539,7 +2566,7 @@ class Queue:
                 segs = ED.join(segs, x[0])
                 fades = {k: n for k, n in fades.items() if not near(k[1], x[0])}
             elif kind == "fade":
-                fades = {k: n for k, n in fades.items() if not (k[0] == x[1] and near(k[1], x[0]))} | ({(x[1], x[0]): x[2]} if x[2] > 0 else {})
+                fades = {k: n for k, n in fades.items() if not (k[0] == x[1] and near(k[1], x[0]))} | ({(x[1], x[0]): tuple(x[2:])} if x[2] > 0 else {})
             elif kind == "clip":
                 clips[x[0]["id"]] = dict(x[0])
             elif kind == "reclip" and x[0] in clips:
@@ -2586,9 +2613,9 @@ class Queue:
         res["own_gone"] = gone
         Queue._cues_again(d)
         res["own_clips"] = OWN.clean(list(clips.values()), res["E_dur"])
-        segs, d["_splits"], res["own_fades"] = ED.tidy(segs), sorted(splits), sorted([t, side, n] for (side, t), n in fades.items())
+        segs, d["_splits"], res["own_fades"] = ED.tidy(segs), sorted(splits), sorted(([t, side, *n] for (side, t), n in fades.items()), key=lambda f: f[:2])
         for s in segs:
-            if any(near(t, s["a"]) for t, _, _ in res["own_fades"]):
+            if any(near(t, s["a"]) for t, *_ in res["own_fades"]):
                 s["xf"] = 0.004                     # hier blendet jemand selbst, eine zweite Überblendung wäre als Tick zu hören
         d["segs"] = segs
 
@@ -2707,7 +2734,7 @@ class Queue:
                     raise Problem("So dicht an einem Schnitt lässt sich nicht teilen.")
                 if what == "fade" and q.get("side") not in ("in", "out"):
                     raise Problem("Unbekannte Änderung.")
-                new = ("fade", t, q["side"], round(_number(q.get("secs"), 0, 60), 2)) if what == "fade" else (what, t)
+                new = ("fade", t, q["side"], round(_number(q.get("secs"), 0, 60), 2), *([list(b)] if (b := DY.bend(q.get("bend"))) else [])) if what == "fade" else (what, t)
             elif what == "calm":
                 if not SM.have():
                     raise Problem("Für das Original ohne Stimme fehlt noch das Modell.")
@@ -4775,6 +4802,7 @@ ROUTES = {
     ("GET", "both"): lambda s, q: (s.queue.both(q.get("t")), "video/mp4"),
     ("POST", "drop_edit"): lambda s, q: s.queue.drop_edit(q.get("id")),
     ("GET", "frame"): lambda s, q: (s.queue.frame(q.get("t"), q.get("side")), "image/jpeg"),
+    ("GET", "with_picture"): lambda s, q: dict(found=TW.find(str(q.get("path") or ""), int(q["track"]) if str(q.get("track") or "").isdigit() else 0)),
     ("GET", "dvd_still"): lambda s, q: (_dvd_still(q), "image/jpeg"),
     ("GET", "side"): lambda s, q: s.queue.side_state(),
     ("POST", "side_stop"): lambda s, q: s.queue.side_stop(),
@@ -4893,6 +4921,7 @@ ROUTES = {
     ("POST", "demo"): lambda s, q: s.queue.demo_start(q),
     ("POST", "with_ref"): lambda s, q: s.queue.with_ref(q),
     ("POST", "stand"): lambda s, q: s.queue.stand(q),
+    ("POST", "problem"): lambda s, q: (s.queue.problem(q), "application/zip"),
     ("POST", "aside"): lambda s, q: s.queue.aside(q.get("said"), q.get("notes")),
     ("POST", "tolerance"): lambda s, q: _tolerance(q),
     ("POST", "film_info"): lambda s, q: _film_info(q),

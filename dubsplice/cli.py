@@ -294,6 +294,11 @@ def main(argv=None):
         a.de2 = dvd.resolve(a.de2, print)
     except dvd.DvdError as e:
         ap.exit(2, f"{e}\n")
+    if a.de and os.path.isfile(a.de) and not ff.probe(a.de)["video"]:
+        from . import twin
+        near = twin.find(a.de, a.de_track or 0)
+        print(f"Hinweis: Die Tonquelle hat kein Bild. Daneben liegt dieselbe Aufnahme mit Bild, damit wird die Zuordnung genauer: --de \"{near['path']}\" --de-track {near['track']}" if near
+              else "Hinweis: Die Tonquelle hat kein Bild, die Zuordnung ist dann unsicherer. Hast du die Aufnahme auch mit Bild, nimm diese.")
     tracks = ()
     if a.tracks:
         try:

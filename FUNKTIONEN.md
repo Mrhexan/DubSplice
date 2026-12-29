@@ -7,6 +7,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 ## Vorher prüfen
 
 - **Ist das derselbe Film?** Antwort in etwa 20 Sekunden, mit Passung in Prozent. Sagt auch, wie viel im Original bleiben wird, welche Tonspur des Originals sich zum Vergleichen besser eignet und wann der Ton kaum trägt (`--check-pair`)
+- **Tonquelle ohne Bild:** sucht daneben dieselbe Aufnahme mit Bild, verglichen am Ton, und bietet sie an
 - **Tonspuren bewerten:** etwa 10 Sekunden je Spur, mit Warnung bei falsch angegebener Sprache (`--rate`)
 - **Laufzeit und Originalsprache:** Ist eine Fassung gekürzt, hat die Referenz den Originalton? (`--film-facts`)
 - **Quelle am Bild vermuten:** VHS, DVD oder Fernsehen, im Zweifel ohne Vermutung (`--guess-source`)
@@ -75,7 +76,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Beide Bilder laufen nebeneinander mit dem neuen Ton, in Stereo und voller Güte
 - Fragt nur nach, wo es sich lohnt. Kurze und unsichere Stellen zeigt es auf Wunsch
 - **Einfach oder Profi:** „Einfach“ zeigt nur Film wählen, Ergebnis, Nacharbeit und Export, „Profi“ alles. Die Einstellungen stehen in beiden, zugeklappt mit dem gewählten Profil. Umschalten geht jederzeit oben rechts
-- **Editor:** Bild, gewähltes Stück mit Wellenform und Anzeigen und alle Spuren auf einem Schirm, das Ergebnis in Farben, dazu was an den Originalstellen gesagt wird, Schere, Kleben und Fades, Schnitte ziehen, Ton verschieben, Stücke dehnen, wiederholen, kopieren und dazumischen, Grundrauschen unterlegen, Pegelsprünge um den gemessenen Wert angleichen, zu einer Zeit springen, Zoom auf Tasten, Lautstärke als Kurve zeichnen, alles mit Tasten, die du selbst festlegen kannst
+- **Editor:** Bild, gewähltes Stück mit Wellenform und Anzeigen und alle Spuren auf einem Schirm, das Ergebnis in Farben, dazu was an den Originalstellen gesagt wird, Schere, Kleben und Fades mit formbarem Verlauf, Schnitte ziehen, Ton verschieben, Stücke dehnen, wiederholen, kopieren und dazumischen, Grundrauschen unterlegen, Pegelsprünge um den gemessenen Wert angleichen, zu einer Zeit springen, Zoom auf Tasten, Lautstärke als Kurve zeichnen, alles mit Tasten, die du selbst festlegen kannst
 - **Mit der Maus:** Stück anklicken und seine Wellenform ziehen verschiebt den Ton, Kanten ziehen verlegt den Schnitt. Jede Änderung ist sofort zu sehen und zu hören. Der ganze Film liegt als Leiste darunter
 - **Nichts geht verloren:** Analyse und jede Änderung liegen sofort auf der Platte. Nach Abbruch, Absturz oder Neustart geht der Film ohne Wartezeit wieder im Editor auf
 - **Original ohne Stimme:** eingesetzte Stücke behalten Musik und Geräusche (`--calm-inserts`)
@@ -87,6 +88,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Mehrere Blöcke wählen und herausschneiden:** Cmd oder Strg und Klick nimmt Blöcke dazu. „Herausschneiden“ oder Umschalt und Entf nimmt Bild und Ton ganz aus dem Film, etwa Intro oder Werbung. Ohne Neukodieren, erst beim Schreiben, bis dahin jederzeit rückgängig (`--cut-out 0:00-0:45`)
 - **Pegelanzeige** neben dem Bild: links und rechts, mit Spitzenwert, für Ergebnis, Original oder Synchronfassung
 - **Ab hier abspielen:** läuft im Editor ab jeder Stelle ohne Pausen durch, die Zeitleiste läuft mit. Die Leertaste startet und hält an
+- **Problem melden:** packt Stelle, Beschreibung, Projekt und Protokoll in eine ZIP, ohne Ordner und Benutzernamen, auf Wunsch auch ohne Filmnamen. Verschickt wird nichts
 - **Untertitel schreiben und ändern:** beginnt mit den Stellen im Originalton, den Untertiteln des Films, einer SRT-Datei oder leer. Text in der Liste, Zeiten mit der Maus auf der Zeitleiste, mit Lesetempo. Kommt als eigene Spur in den Film, auf Wunsch auch als SRT
 - **Satzliste:** jeder Satz mit Zustand und Text, verschieben per Knopf. Sätze lassen sich auch von Hand zuordnen
 - Alle Übergänge nacheinander anhören, gleichartige Stellen auf einmal entscheiden, Lesezeichen setzen
