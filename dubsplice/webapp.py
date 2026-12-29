@@ -2547,7 +2547,9 @@ class Queue:
                 many = q.get("spans") if what != "slip" and isinstance(q.get("spans"), list) else [[q.get("a"), q.get("b")]]
                 if not 0 < len(many) <= 500 or any(not isinstance(x, (list, tuple)) or len(x) != 2 for x in many):
                     raise Problem("Kein Bereich gewählt.")
+                end = d["res"]["E_dur"]
                 spans = [(round(self._time(d, x), 3), round(self._time(d, y), 3)) for x, y in many]
+                spans = [(x, max(y, end) if end - y < 0.15 else y) for x, y in spans]             # kein hörbarer Rest am Filmende
                 if any(y - x < 0.2 for x, y in spans):
                     raise Problem("Der Bereich ist zu kurz, nötig sind 0,2 Sekunden.")
                 a, b = spans[0]
@@ -2976,9 +2978,10 @@ class Queue:
             t = float(t)
         except (TypeError, ValueError):
             raise Problem("Ungültige Zeitangabe.") from None
-        if not 0 <= t <= d["res"]["E_dur"]:
+        end = d["res"]["E_dur"]
+        if not 0 <= t <= end + 0.01:             # der Browser kennt die Zeiten auf Tausendstel gerundet, das Filmende kann damit knapp dahinter liegen
             raise Problem("Ungültige Zeitangabe.")
-        return t
+        return min(t, end)
 
     def _heard(self, d, segs, a, b, path, new=True):
         """Neue Tonspur zwischen a und b in voller Güte. False, wenn der grobe Ton dafür fehlt oder eine zweite Fassung mitspielt"""

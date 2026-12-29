@@ -5770,5 +5770,19 @@
 "Dort läuft die Tonquelle weiter. 0 behält alle.": "The audio source keeps running there. 0 keeps all.",
 "Sie muss genauso lang sein wie der Film.": "It must be exactly as long as the film.",
 "Film nicht erkannt.": "Film not recognised.",
-"Die Tonquelle ist {} {} als der Film.": "The audio source is {0} {1} than the film."
+"Die Tonquelle ist {} {} als der Film.": "The audio source is {0} {1} than the film.",
+"Hier läuft gar kein Ton": "No sound plays here",
+"Stimmen und Geräusche zeigen dort denselben Versatz.": "Voices and sounds show the same offset there.",
+"Im Editor die Stelle wählen und den Block verschieben, oder „Andere Stelle suchen“.": "Select the passage in the editor and move the block, or use “Find another passage”.",
+"{} Stelle(n) wieder wie vorher, dort passte der Dialog danach schlechter: {}.": "{0} place(s) back to how they were, the dialogue fitted worse there afterwards: {1}.",
+"Nach Dialog und Geräuschen berichtigt: {} Stelle(n) – {}.": "Corrected by dialogue and sounds: {0} place(s) – {1}.",
+"{} liegt der Dialog daneben, {}{}": "{0} the dialogue is off, {1}{2}",
+"An einer Stelle liegt der Dialog daneben, um {} s": "Dialogue is out of sync at one passage, by {0} s",
+"An {} Stellen liegt der Dialog daneben, bis zu {} s": "Dialogue is out of sync at {0} passages, by up to {1} s",
+"{} liegen Musik oder Geräusche anders als im Original": "{0} music or sounds are laid differently than in the original",
+"An einer Stelle liegen Musik oder Geräusche anders als im Original": "Music or sounds are laid differently than in the original at one passage",
+"An {} Stellen liegen Musik oder Geräusche anders als im Original": "Music or sounds are laid differently than in the original at {0} passages",
+"So wurde diese Synchronfassung gemischt. Das Bild läuft ohne Schnitt durch, und die Dialoge passen dazu.": "This dub was mixed that way. The picture runs through without a cut, and the dialogue fits it.",
+"Die ganze Spur läuft an einem Stück mit einem Versatz von {} s.": "The whole track runs in one piece with an offset of {0} s.",
+"Das Bild läuft in beiden Fassungen ohne Schnitt durch, die Musik der Fassung {} ist nur anders angelegt. Die Analyse beginnt neu, ohne Schnitte und mit Tempofaktor {}. Versetzter Dialog: {} statt {} s.": "The picture runs through both versions without a cut, only the music of the {0} version is laid differently. The analysis starts again, without cuts and with speed factor {1}. Out-of-sync dialogue: {2} instead of {3} s."
 }

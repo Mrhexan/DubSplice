@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (461) | 447 | 10 | 4 | – |
+| Teil M, als Nächstes (462) | 448 | 10 | 4 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -641,6 +641,8 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Bei mehreren Synchronfassungen für jede Szene die am besten klingende Spur wählen | Implementiert | versions.py _take_better; Test: tests/test_dynamik.py | Mit „Auch besser klingende Stellen nehmen“: Jede weitere Fassung wird mit der gerade gewählten verglichen und ersetzt sie nur, wenn sie klar besser klingt. An künstlichen Spuren geprüft, einen Film mit drei Synchronfassungen gab es zum Testen nicht | – |
 | Hörprobe vorher und nachher für jede einzelne Tonkorrektur | Implementiert | soundlab.py | Brummen, Knackser und Balance einzeln unter „Klang auswählen“ | Mittel |
 | Restzeit und Fortschritt aufs Handy schicken | Implementiert | store.py tell_progress; webapp.py _guard | Alle 25 %, nur wenn gewünscht und der Auftrag länger als fünf Minuten rechnet | Mittel |
+| Erkennen, dass das Bild ohne Schnitt durchläuft und nur die Musik anders angelegt ist | Implementiert | steady.py; pipeline.py; tests/test_gerade.py | An einem echten Film sank der versetzte Dialog von 246 auf 0 s, aus 67 Schnitten wurde keiner | Hoch |
+| Versetzten Dialog von selbst berichtigen, wenn Sprechrhythmus und Geräusche dasselbe zeigen | Implementiert | remeasure.py by_dialog, take_back; doctor.py _off_words; tests/test_nachmessen.py | An 16 Filmen verglichen: im Bestand eine Stelle geändert, von künstlichen Fehlern bleiben 8 % weniger übrig. Wo Geräusche fehlen, bleibt es bei der Meldung | Hoch |
 | Nachmessen, wenn die Schnittliste steht: falsch gelegte Stellen umlegen, unnötigen Originalton zurückholen | Implementiert | remeasure.py; tests/test_nachmessen.py | Zwei unabhängige Messungen müssen übereinstimmen. An einem schwierigen Film stieg die Synchronität von 60 auf 96 Punkte, gut eine Minute Originalton entfiel | Hoch |
 | Beim Neuberechnen nie schlechter werden: bisherige und neue Fassung benoten, die bessere behalten | Implementiert | better.py; tests/test_besser.py | Beide werden mit demselben Stand des Dub Doctors benotet. Der verworfene Schnittplan bleibt abrufbar | Hoch |
 | Prüfsatz unterscheidet „anders“ von „schlechter“ | Implementiert | golden.py _fits; proofset.py; remeasure.py score | Weicht die Schnittliste ab, entscheiden die gemeinsamen Geräusche | Hoch |

@@ -25,6 +25,8 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Nennt, wenn beide Quellen verschieden synchron sind oder verschieden gedreht wurden
 - Betriebsart „Keine Schnitte“ für gleich geschnittene Fassungen, etwa dreimal so schnell
 - **Schwankendes Tempo begradigen:** Läuft eine Aufnahme mal zu schnell und mal zu langsam, schreibt DubSplice sie gleichmäßig neu (`--straighten`)
+- Erkennt, wenn das Bild ohne Schnitt durchläuft und nur die Musik anders angelegt ist, und lässt den Ton dann an einem Stück
+- Berichtigt versetzten Dialog von selbst, wenn Sprechrhythmus und Geräusche denselben Versatz zeigen
 - Verschiebt auf Wunsch die ganze Spur um einen festen Wert
 
 ## Lücken und Übergänge

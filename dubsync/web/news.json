@@ -1,5 +1,32 @@
 [
  {
+  "time": 1798545782,
+  "de": [
+   "Läuft das Bild in beiden Fassungen ohne Schnitt durch und ist nur die Musik anders angelegt, bleibt der Ton jetzt an einem Stück und passt zum Bild.",
+   "Zeigen Dialog und Geräusche denselben Versatz, berichtigt DubSplice die Stelle jetzt selbst.",
+   "Der Dub Doctor bewertet bestätigt versetzten Dialog strenger.",
+   "„Filmende passt nicht“ und andere Prüfpunkte lassen sich mit „Stille“ beantworten.",
+   "Behoben: Bei manchen Filmen ließ sich das letzte Stück nicht ändern.",
+   "Behoben: Liegt das Bild im eigenen Fenster, läuft der Film im Editor nicht mehr zusätzlich."
+  ],
+  "en": [
+   "If the picture runs through both versions without a cut and only the music was laid differently, the audio now stays in one piece and fits the picture.",
+   "If dialogue and sounds show the same offset, DubSplice now corrects the passage itself.",
+   "The Dub Doctor is stricter about confirmed out-of-sync dialogue.",
+   "“End of film does not match” and other check points can be answered with “Silence”.",
+   "Fixed: with some films the last piece could not be changed.",
+   "Fixed: when the picture is in its own window, the film no longer also plays in the editor."
+  ],
+  "in": [
+   "cut",
+   "cut",
+   "program",
+   "cut",
+   "cut",
+   "player"
+  ]
+ },
+ {
   "time": 1798541174,
   "de": [
    "„Neuer Film“ ist aufgeräumt: zwei Felder, „Film wählen“ und „Tonquelle wählen“. Erklärungen erscheinen beim Darüberfahren und stehen in der Hilfe.",

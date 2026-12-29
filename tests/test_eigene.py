@@ -166,6 +166,15 @@ class Kontrolle(Fall):
         self.assertEqual((c["a"], c["b"], c["x"], c["y"], c["how"]), (47.0, 50.0, 50.0, 53.0, "once"))
         self.assertRaises(WA.Problem, q.edit, dict(what="extend", t0=50.0, t=48.0, side="left"))
 
+    def test_letztes_stueck(self):
+        """Der Browser rundet auf Tausendstel und kann damit knapp hinter dem Filmende landen"""
+        q = self.queue()
+        q.review["res"]["E_dur"] = q.review["segs"][-1]["b"] = 99.9996
+        self.assertEqual([p["src"] for p in q.edit(dict(what="src", a=50.0, b=100.0, src="sil"))["pieces"]], ["de", "sil"])
+        q.undo()
+        self.assertEqual([p["src"] for p in q.edit(dict(what="src", a=60.0, b=99.9, src="sil"))["pieces"]], ["de", "en", "sil"])
+        self.assertRaises(WA.Problem, q.edit, dict(what="src", a=60.0, b=100.5, src="sil"))
+
     def test_block_verschieben(self):
         """Teilstück löschen, den Nachbarn in die Lücke ziehen, den Rest mit dem Original füllen: der Ton zieht mit, Lautstärke und Blende auch"""
         q = self.queue()

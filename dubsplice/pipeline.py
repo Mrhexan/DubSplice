@@ -11,7 +11,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import adjsubs as AS, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, cutout as CO, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, ownclips as OWN, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from . import adjsubs as AS, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, cutout as CO, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, ownclips as OWN, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, steady as SY, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, _hidden_tempo, check_pair, ENV_HZ
 from .assemble import _air, _assemble, _level_plan, _own, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -336,6 +336,9 @@ def _sawtooth(job, res, log):
 
 def _one_piece(job, res, slope):
     """Betriebsart „Keine Schnitte“: Zuordnung auf ein einziges Stück bringen. Rückgabe: Resttempo (Versatz in s je s)"""
+    if getattr(job, "_steady", None):
+        res["plan"], res["steady"] = SY.plan(res["plan"], job._steady["d"], res["E_dur"], res["G_dur"]), {k: job._steady[k] for k in ("was", "now", "share", "cuts")}
+        return 0.0
     r = ED.straight(res["plan"], res["E_dur"], res["G_dur"])
     if r is None:
         raise RuntimeError("Beide Fassungen passen nirgends zusammen. „Keine Schnitte“ geht nur, wenn es derselbe Film ist.")
@@ -345,6 +348,9 @@ def _one_piece(job, res, slope):
 
 
 def _tell_straight(job, res, log, warns):
+    if res.get("steady"):
+        log(f"Die ganze Spur läuft an einem Stück mit einem Versatz von {res['plan'][0]['d']:+.3f} s.")
+        return
     fit, off = res["straight_fit"], res["straight_off"]
     log(f"Keine Schnitte: Die ganze Spur läuft mit einem Versatz von {res['plan'][0]['d']:+.3f} s durch. {fit * 100:.0f} % der Messpunkte liegen auf 0,1 s richtig.")
     if fit < 0.9 and off:
@@ -395,8 +401,9 @@ def _evidence(job, res, segs, control, T, log=None):
 def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     from . import versions as VS                # erst hier: versions.py ruft für jede weitere Fassung wieder diesen Auftrag auf
     from_project = bool(job.project_file)
-    straight = job.no_cuts and not from_project
-    if straight:                # Bild, umgestellte Szenen und Schnittstellen spielen keine Rolle
+    steady = None if from_project or job.no_cuts else getattr(job, "_steady", None)            # siehe steady.py: Das Bild läuft ohne Schnitt durch
+    straight = (job.no_cuts or bool(steady)) and not from_project
+    if straight and not steady:                # Bild, umgestellte Szenen und Schnittstellen spielen keine Rolle
         job.video_match = job.allow_reorder = False
     want_speech = bool(job.speech_cuts) and not from_project and not straight
     want_subs = job.subs_mode == "auto"
@@ -632,11 +639,24 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         segs = _no_small(job, res, segs, SR, log)
         if not (lossy or taken or straight):
             try:
+                before_ = segs
                 segs, moved_ = RM.run(segs, sound, res["E_dur"], res["G_dur"], log)
+                if job.dialog_check:
+                    segs, moved_ = RM.take_back(before_, segs, moved_, sound, res.get("voices"), log)
+                    segs, more_ = RM.by_dialog(segs, sound, res.get("voices"), res["E_dur"], res["G_dur"], log)
+                    moved_ = sorted([*moved_, *more_])
                 res["remeasured"] = [[round(float(z_[0]), 2), round(float(z_[1]), 2)] for z_ in moved_]
                 segs = _to_samples(segs, SR)
             except (ValueError, IndexError, FloatingPointError) as e:       # eine Zugabe: Dann gilt die bisherige Schnittliste
                 ff.dbg(f"[Nachmessung] nicht möglich: {e}")
+        if not (lossy or taken or straight or holes) and job.dialog_check and job._vid_ok and not getattr(job, "_own", None) and not getattr(job, "_steady", None):
+            found_ = SY.find(res, segs, sound)
+            if found_:
+                log(f"Das Bild läuft in beiden Fassungen ohne Schnitt durch, die Musik der Fassung {AN(job)} ist nur anders angelegt. Die Analyse beginnt neu, ohne Schnitte und mit Tempofaktor {float(found_['ratio']):.6f}. "
+                    f"Versetzter Dialog: {found_['now']} statt {found_['was']} s.")
+                job._steady, job._ratio, job._tempo_fixed = found_, found_["ratio"], True
+                ff.AUDIO_CACHE.clear()
+                return _run_job(job, log, progress, dbg_lines, t_start, ask, review)
         res["smooth"] = not (lossy or taken or straight or drifting)            # sonst ist jede Stufe gewollt
         segs = _smooth(segs, SR, log) if res["smooth"] else segs
         segs = no_double(job, res, segs, SR, log)

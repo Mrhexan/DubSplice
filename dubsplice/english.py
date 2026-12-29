@@ -40,6 +40,8 @@ RULES = [
     (rf"{AT} ist schon in der anderen Fassung der Originalton zu hören, zusammen (\d+) s", "The dub itself uses the original audio in {n} place(s), {1} s in total (songs, credits)"),
     (rf"{AT} fehlen Stimmen", "Missing voices in {n} place(s)"),
     (rf"{AT} wird (.+) gesprochen", "{1} is spoken in {n} place(s)"),
+    (rf"{AT} liegen Musik oder Geräusche anders als im Original", "Music or sounds are laid differently than in the original in {n} place(s)"),
+    (rf"{AT} liegt der Dialog daneben, (?:um|bis zu) (.+)", "Dialogue is out of sync in {n} place(s), by up to {1}"),
     (rf"{AT} setzt der Dialog zu anderen Zeiten ein als im Original", "Dialogue starts at different times than in the original in {n} place(s)"),
     (rf"{AT} läuft andere Musik als im Original", "Different music than in the original in {n} place(s)"),
     (rf"{N} stellen? (?:ist|sind) bis zu (\d+) dB (leiser|lauter) als der übrige Film", "{n} place(s) up to {1} dB {2} than the rest of the film"),

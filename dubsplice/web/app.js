@@ -1212,7 +1212,7 @@ document.addEventListener("play", e => {
   const v = e.target; if (!(v instanceof HTMLVideoElement)) return;
   if (!v.nextElementSibling?.classList.contains("popbtn")) v.after(h("button", { type: "button", className: "quiet popbtn", onclick: () => {
     if (!screenWin || screenWin.closed) { screenWin = open("", "dubsplice-bild", "popup,width=1280,height=720"); if (!screenWin) return banner("Dein Browser hat das Fenster blockiert. Erlaube es für diese Seite."); const d = screenWin.document; d.title = "DubSplice"; d.body.style.cssText = "margin:0;background:#000;display:grid;height:100vh"; screenVid = d.createElement("video"); screenVid.muted = true; screenVid.playsInline = true; screenVid.style.cssText = "width:100%;height:100vh;object-fit:contain"; d.body.style.position = "relative"; screenPic = d.createElement("img"); screenPic.hidden = true; screenPic.alt = ""; screenPic.style.cssText = "position:absolute;inset:0;width:100%;height:100vh;object-fit:contain;background:#000"; d.head.append(Object.assign(d.createElement("style"), { textContent: "[hidden]{display:none!important}" })); d.body.ondblclick = () => d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen?.(); d.body.replaceChildren(screenVid, screenPic); screenWait = setInterval(() => { if (!screenOn()) screenSeat(); }, 500); }
-    screenShow(v); if (v.classList.contains("flow")) screenSeat(); screenWin.focus(); } }, "Bild in eigenem Fenster"));
+    screenShow(v); screenSeat(); screenWin.focus(); } }, "Bild in eigenem Fenster"));
   screenShow(v);
 }, true);
 addEventListener("pagehide", () => screenWin?.close());
@@ -2288,6 +2288,7 @@ function decision(p, q) {
   if (!x) return null;
   if (x.kind === "part") return "Selbst eingeteilt";
   if (x.kind === "calm") return pieceAt(v, (x.a + x.b) / 2)?.calm ? `${v.ref_name} ohne Stimme` : null;
+  if (x.kind === "sil") return srcAt(v, (x.a + x.b) / 2) === "sil" ? "Stille" : null;
   if (x.kind === "en" || x.kind === "de") return srcAt(v, x.a === undefined ? x.t : (x.a + x.b) / 2) === x.kind ? `${x.kind === "en" ? v.ref_name : v.adj_name} genommen` : null;
   if (x.kind === "anchor") return x.kept || v.anchors.some(k => k.a < x.b && k.b > x.a) ? "Andere Stelle gewählt" : null;
   if (q.check) return q.check.opts.find(o => o.key === q.check.choice)?.label || null;
@@ -2408,10 +2409,10 @@ function ask(p) {
   const go = i => { rv.closed = false; rv.part = null; rv.at = Math.max(0, Math.min(all.length - 1, i)); if (player) player.pause(); drawAttention(p, true); document.querySelector(".ask")?.focus(); };
   if (rv.closed) return h("section", { className: "said" }, h("h3", {}, "Deine Entscheidungen"), h("ol", {}, ...all.map((q, i) => h("li", {}, h("span", { className: "num" }, clock(q.t)), h("span", {}, q.title), h("strong", {}, decision(p, q) || "Offen"),
     h("button", { type: "button", className: "quiet", "aria-label": `Stelle ${i + 1} ändern`, onclick: () => go(i) }, "Ändern")))),
-    ((c = all.filter(q => { const x = rv.said.get(q.key); return q.check ? q.check.choice !== q.check.default : x && ["en", "de", "calm", "anchor"].includes(x.kind) && decision(p, q); })) => c.length ? playAll(c) : null)());
+    ((c = all.filter(q => { const x = rv.said.get(q.key); return q.check ? q.check.choice !== q.check.default : x && ["en", "de", "calm", "sil", "anchor"].includes(x.kind) && decision(p, q); })) => c.length ? playAll(c) : null)());
   const at = Math.min(rv.at, all.length - 1), q = all[at], has = decision(p, q), x = has ? rv.said.get(q.key) : null;
   const answer = (label, note, fn, on) => h("button", { type: "button", className: "answer", "aria-pressed": on === undefined ? null : String(on), onclick: attempt(fn) }, h("strong", {}, label), note ? h("span", {}, note) : null);
-  const taken = ["en", "de", "calm"].includes(x?.kind), at0 = srcAt(v, q.t), named = { en: v.ref_name, de: v.adj_name };
+  const taken = ["en", "de", "calm", "sil"].includes(x?.kind), at0 = srcAt(v, q.t), named = { en: v.ref_name, de: v.adj_name };
   // Beide Sprachen stehen zur Wahl, sobald die andere gerade läuft
   const take = src => answer(`Hier ${named[src]} nehmen`, "Nur für diesen Satz", async () => {
     if (x?.kind === src) return decide(p, q, src, x);
@@ -2426,6 +2427,10 @@ function ask(p) {
     const s = at0 === "en" && here && here.b - here.a >= .3 ? { a: here.a, b: here.b } : v.can_anchor ? await get("anchor_at", { t: q.t }) : { a: Math.max(0, q.t - 1.5), b: Math.min(v.dur, q.t + 1.5) };
     p.view = await post("edit", { a: s.a, b: s.b, what: "src", src: "calm" }); decide(p, q, "calm", { a: s.a, b: s.b, was: at0 });
   }, x ? x.kind === "calm" : undefined) : null;
+  const hush = q.check && v.editable ? answer("Stille", "Hier läuft gar kein Ton", async () => {
+    if (x?.kind === "sil") return decide(p, q, "sil", x);
+    p.view = await post("edit", { a: q.a, b: q.b, what: "src", src: "sil" }); decide(p, q, "sil", { a: q.a, b: q.b, was: at0 });
+  }, x ? x.kind === "sil" : undefined) : null;
   const elsewhere = v.can_anchor ? answer("Andere Stelle suchen", "DubSplice macht Vorschläge", () => { rv.own = true; rv.asked = q; return openAnchor(p, q.t); }, x ? x.kind === "anchor" : undefined) : null;
   const back = taken ? ["de", "en", "sil"].includes(x.was) ? answer(x.was === "sil" ? "Zurück zur Stille" : `Zurück zu ${named[x.was]}`, "Wie von DubSplice vorgeschlagen", async () => {
       p.view = await post("edit", { a: x.a, b: x.b, what: "src", src: x.was }); decide(p, q, "ok");
@@ -2433,7 +2438,7 @@ function ask(p) {
   const answers = q.check ? [back, ...q.check.opts.map(o => answer(o.label, o.key === q.check.default ? "Vorschlag von DubSplice" : "", async () => {
     if (o.key !== q.check.choice) p.view = await post("choose", { check: q.check.id, key: o.key });
     decide(p, q, "check");
-  }, o.key === q.check.choice && !taken)), quiet, elsewhere] : [
+  }, o.key === q.check.choice && !taken)), hush, quiet, elsewhere] : [
     taken ? back : answer("Passt so", "Nichts ändern", async () => decide(p, q, "ok"), x ? x.kind === "ok" : undefined),
     q.fix && v.editable && !taken ? answer("Wiederholung weglassen", q.fix.still ? "Im Original spricht dort niemand" : `Dort läuft ${v.ref_name}`, async () => {
       p.view = await post("edit", { a: q.fix.a, b: q.fix.b, what: "src", src: "en" }); decide(p, q, "en", { a: q.fix.a, b: q.fix.b, was: "de", skip: true });

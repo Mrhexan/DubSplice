@@ -25,10 +25,10 @@ class Doctor(Fall):
                self.path(name + ".mka"))
         return self.path(name + ".mka")
 
-    def check(self, path, talk=lambda t: True, **k):
+    def check(self, path, talk=lambda t: True, late=(), **k):
         """Die künstlichen Stimmen erkennt keine Spracherkennung: talk(t) sagt, wo gesprochen wird."""
         v = lambda x: np.array([float(talk(i / HZ)) for i in range(int(len(x) / 8000 * HZ))], np.float32)
-        with mock.patch.object(CT, "voice", v), mock.patch.object(CT, "dialogs", return_value=[]):
+        with mock.patch.object(CT, "voice", v), mock.patch.object(CT, "dialogs", return_value=list(late)), mock.patch.object(DO, "_meant", lambda late, *a: late):
             return DO.check(path, **k)
 
     def test_stimmen_bleiben_klar(self):
@@ -47,6 +47,18 @@ class Doctor(Fall):
         self.assertIn("nichts zum Nachhören", DO.lines(r)[0])
         with open(DO.write_report(r), encoding="utf-8") as f:
             self.assertIn("Synchronität", f.read())
+
+    def test_versetzter_dialog(self):
+        """Was auch die Geräusche bestätigen, wiegt schwer. Nur vom Sprechrhythmus vermuteter Versatz kann eine freiere Übersetzung sein"""
+        en, de = pair()
+        path = self.movie("dialog", de, en)
+        at = lambda n, sure: [dict(a=10.0 + 25 * i, b=30.0 + 25 * i, lag=0.6, sure=sure) for i in range(n)]
+        maybe, one, many = (self.check(path, late=x) for x in (at(3, False), at(1, True), at(3, True)))
+        self.assertGreaterEqual(maybe["total"], 95)
+        self.assertLess(one["total"], maybe["total"])
+        self.assertGreater(one["total"], 70)
+        self.assertLessEqual(many["total"], 70)
+        self.assertIn("An 3 Stellen liegt der Dialog daneben, bis zu 0,6 s", [x["title"] for x in many["items"]])
 
     def test_lied_in_beiden_fassungen(self):
         """Läuft auch in der Synchronfassung selbst der Originalton, etwa bei einem Lied, kostet das keine Punkte. Ohne Projektdatei lässt sich das nicht wissen."""

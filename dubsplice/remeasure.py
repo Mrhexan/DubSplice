@@ -198,3 +198,130 @@ def run(segs, sound, E_dur, G_dur, log=lambda m: None):
     log(f"Nachgemessen an gemeinsamen Geräuschen: {len(places)} Stelle(n) genauer gelegt" + (f", an {back} davon läuft jetzt die Synchronfassung statt des Originaltons" if back else "") + " – "
         + ", ".join(ff.fmt_time(z[0], ms=False) for z in places[:12]) + (" …" if len(places) > 12 else "") + ".")
     return apply(segs, places), places
+
+
+# ---------------------------------------------------------------------------- Dialoge entscheiden mit
+AGREE = 0.15                    # s: so nah müssen Stimmen und Geräusche beieinander liegen
+WIDE = 1.6                      # s: so weit reicht die Feinmessung
+PEAK, AHEAD = 0.9, 1.25         # mittlere Übereinstimmung am neuen Versatz, und so viel klarer als an jedem anderen
+WORTH, LESS, SNAP = 10.0, 4.0, 3.0      # Mindestgewinn. s: um so viel muss der versetzte Dialog weniger werden, und so nah gilt ein vorhandener Schnitt als die Grenze
+EVEN = 0.03                     # s: bis hierhin gilt ein Bereich als ein Stück
+ROUNDS = 3
+VOTES, VOTE = 3, 4.0           # so viele einzelne Fenster müssen für sich klar übereinstimmen, sonst war der Gipfel Zufall
+DULL = 0.5                      # was ein Fenster mindestens gewinnen muss, damit es zum Bereich gehört
+
+
+def _late(voices, segs, sound):
+    from . import control as CT
+    return CT.dialogs(*voices, segs, sound)
+
+
+def _weight(late):
+    """Wie viel versetzter Dialog steht noch in der Liste? Sekunden, unsichere Stellen zählen halb"""
+    return sum((x["b"] - x["a"]) * (1.0 if x["sure"] else 0.5) for x in late)
+
+
+def take_back(before, segs, places, sound, voices, log=lambda m: None):
+    """Umgelegte Stellen zurücknehmen, an denen der Dialog erst seit dem Umlegen versetzt ist. Rückgabe: (Schnittliste, übrige Stellen)"""
+    if not places or voices is None or any(v is None for v in voices):
+        return segs, places
+    was, now = _late(voices, before, sound), _late(voices, segs, sound)
+    over = lambda x, z: min(x["b"], z[1]) - max(x["a"], z[0])
+    bad = [z for z in places if any(over(x, z) > 4 for x in now) and not any(over(x, z) > 4 for x in was)]
+    if not bad:
+        return segs, places
+    rest = [z for z in places if z not in bad]
+    new = apply(before, rest) if rest else before
+    if _weight(_late(voices, new, sound)) >= _weight(now):
+        return segs, places
+    log(f"{len(bad)} Stelle(n) wieder wie vorher, dort passte der Dialog danach schlechter: " + ", ".join(ff.fmt_time(z[0], ms=False) for z in bad[:8]) + ".")
+    return new, rest
+
+
+def by_dialog(segs, sound, voices, E_dur, G_dur, log=lambda m: None):
+    """Stellen berichtigen, an denen Sprechrhythmus und Geräusche unabhängig voneinander denselben Versatz zeigen. Jede Änderung muss den versetzten Dialog
+    weniger machen, sonst bleibt alles, wie es war. Rückgabe: (Schnittliste, Stellen)"""
+    if voices is None or any(v is None for v in voices):
+        return segs, []
+    late, done, tried = _late(voices, segs, sound), [], set()
+    for _ in range(ROUNDS):
+        change = False
+        for x in list(late):
+            key = (round(x["a"]), round(x["lag"], 1))
+            if key in tried:
+                continue
+            tried.add(key)
+            z = _place(segs, sound, x, E_dur, G_dur)
+            if z is None:
+                continue
+            new = apply(segs, [z])
+            after = _late(voices, new, sound)
+            if _weight(after) > _weight(late) - LESS:
+                continue
+            ff.dbg(f"[Dialoge] {ff.fmt_time(z[0])}–{ff.fmt_time(z[1])}: Versatz auf {z[2]:+.3f} s berichtigt")
+            segs, late, change = new, after, True
+            done.append(z)
+        if not change:
+            break
+    if done:
+        log(f"Nach Dialog und Geräuschen berichtigt: {len(done)} Stelle(n) – " + ", ".join(ff.fmt_time(z[0], ms=False) for z in sorted(done)[:12]) + (" …" if len(done) > 12 else "") + ".")
+    return segs, sorted(done)
+
+
+def _place(segs, sound, x, E_dur, G_dur):
+    """Bereich und Versatz zu einer versetzten Dialogstelle: (von, bis, Versatz, Gewinn, False) oder None. Der Sprechrhythmus sagt, wo ungefähr zu suchen ist,
+    die Geräusche müssen dort klarer übereinstimmen als überall sonst im Umkreis"""
+    own = [s for s in segs if s["src"] == "de" and not s.get("alt") and s["b"] > x["a"] and s["a"] < x["b"]]
+    if not own or abs(x["lag"]) > WIDE - 0.2:
+        return None
+    d0 = max(own, key=lambda s: min(s["b"], x["b"]) - max(s["a"], x["a"]))["d"]
+    a, b = max(0.0, x["a"] - REACH), min(E_dur - TK.WIN - 0.1, x["b"] + REACH)
+    ts = np.arange(a, b, TK.HOP)
+    if len(ts) < 6:
+        return None
+    C = np.clip(TK._curves(sound[0], sound[1], ts, d0, WIDE) - TK.FLOOR, 0, TK.TOP)
+    mid, n = ts + TK.WIN / 2, C.shape[1]
+    zero = (n - 1) // 2
+    at = [next((s for s in segs if s["a"] <= t < s["b"]), None) for t in mid]
+    here = np.array([s is not None and s["src"] == "de" and abs(s["d"] - d0) <= EVEN and x["a"] <= t < x["b"] for s, t in zip(at, mid)])
+    if here.sum() < 4:
+        return None
+    total = np.convolve(C[here].mean(0), np.ones(3) / 3, "same")
+    lo, hi = zero + int((x["lag"] - AGREE) * 1000), zero + int((x["lag"] + AGREE) * 1000) + 1
+    k = lo + int(total[lo:hi].argmax())
+    rest = total.copy()
+    rest[min(lo, k - 15):max(hi, k + 16)] = 0            # dicht daneben liegen oft Nachbarstücke, die um wenige Hundertstel anders sitzen
+    if total[k] < PEAK or total[k] < AHEAD * rest.max():
+        return None
+    near = lambda c, j: c[max(0, j - 4):j + 5].max() if 0 <= j < n else 0.0
+    if sum(near(c, k) >= VOTE for c in C[here]) < VOTES:
+        return None
+    d = d0 + (k - zero) / 1000
+    gain = np.array([-TK.TOP if s is None or s["src"] != "de" or s.get("alt") or s.get("manual") else near(c, k) - near(c, zero + int(round((s["d"] - d0) * 1000))) - DULL for s, c in zip(at, C)])
+    c = np.concatenate([[0.0], np.cumsum(gain)])
+    j = int((c - np.minimum.accumulate(c)).argmax())
+    i = int(c[:j + 1].argmin())
+    if j <= i:
+        return None
+    u, v = _border(segs, sound, float(mid[i] - TK.HOP / 2), d), _border(segs, sound, float(mid[j - 1] + TK.HOP / 2), d)
+    if min(v, x["b"]) - max(u, x["a"]) < min(6.0, 0.5 * (x["b"] - x["a"])) or c[j] - c[i] < WORTH or u + d < 0 or v + d > G_dur or _taken(segs, u, v, d) > 0.3:
+        return None
+    return u, v, d, float(c[j] - c[i]), False
+
+
+def _border(segs, sound, t, d):
+    """Grenze einer berichtigten Stelle: ein vorhandener Schnitt in der Nähe, sonst die leiseste Stelle im Umkreis"""
+    e = min((s["a"] for s in segs[1:]), key=lambda q: abs(q - t), default=None)
+    if e is not None and abs(e - t) <= SNAP:
+        return float(e)
+    was = next((s["d"] for s in segs if s["src"] == "de" and s["a"] <= t < s["b"]), d)
+    best = None
+    for q in np.arange(t - 0.8, t + 0.81, 0.05):
+        loud = 0.0
+        for o in (d, was):
+            i = int((q + o) * SR)
+            g = sound[1][max(0, i - 400):max(0, i + 400)]
+            loud = max(loud, float(np.abs(g).mean()) if len(g) else 0.0)
+        if best is None or loud < best[0]:
+            best = (loud, float(q))
+    return best[1]

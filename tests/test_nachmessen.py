@@ -85,5 +85,55 @@ class Nachmessen(TestCase):
         self.assertEqual(RM.run([en(0, 1)], (np.zeros(10, np.float32),) * 2, 1.0, 1.0)[1], [])
 
 
+
+class Dialoge(TestCase):
+    """Sprechrhythmus und Geräusche entscheiden gemeinsam"""
+    @classmethod
+    def setUpClass(cls):
+        cls.E, g = world(400)
+        cls.G = np.concatenate([np.zeros(2 * SR, np.float32), g])
+        from dubsplice import control as CT
+        r, v = np.random.default_rng(4), np.zeros(int(400 * CT.HZ), np.float32)
+        t = 0.0
+        while t < 396:
+            n = r.uniform(0.6, 3.0)
+            v[int(t * CT.HZ):int((t + n) * CT.HZ)] = 1
+            t += n + r.uniform(0.4, 2.5)
+        cls.voices = (v, np.concatenate([np.zeros(int(2 * CT.HZ), np.float32), v]))
+
+    covered = Nachmessen.covered
+
+    def fix(self, segs, voices=None):
+        return RM.by_dialog(segs, (self.E, self.G), voices or self.voices, 400.0, 402.0)
+
+    def test_berichtigt(self):
+        segs, places = self.fix([de(0, 150, 2.0), de(150, 210, 2.8), de(210, 400, 2.0)])
+        self.assertEqual(len(places), 1)
+        self.assertLess(sum(s["b"] - s["a"] for s in segs if abs(s["d"] - 2.0) > 0.05), 3.0)
+        self.covered(segs)
+
+    def test_richtiges_und_eigenes_bleibt(self):
+        for segs in ([de(0, 180, 2.0), de(180, 400, 2.0)], [de(0, 150, 2.0), de(150, 210, 2.8, manual=True), de(210, 400, 2.0)]):
+            self.assertEqual(self.fix(segs), (segs, []))
+
+    def test_nur_die_stimmen_reichen_nicht(self):
+        """Freier übersetzt: Die Stimmen setzen anders ein, die Geräusche liegen richtig"""
+        from dubsplice import control as CT
+        a, b = self.voices
+        late = np.concatenate([b[:int(152 * CT.HZ)], np.zeros(int(0.8 * CT.HZ), np.float32), b[int(152 * CT.HZ):-int(0.8 * CT.HZ)]])
+        segs = [de(0, 400, 2.0)]
+        self.assertEqual(self.fix(segs, (a, late)), (segs, []))
+
+    def test_zuruecknehmen(self):
+        good = [de(0, 400, 2.0)]
+        z = (150.0, 210.0, 2.8, 50.0, False)
+        segs, rest = RM.take_back(good, RM.apply(good, [z]), [z], (self.E, self.G), self.voices)
+        self.assertEqual((segs, rest), (good, []))
+        bad = [de(0, 150, 2.0), de(150, 210, 2.8), de(210, 400, 2.0)]
+        z = (150.0, 210.0, 2.0, 50.0, False)                    # eine richtige Verlegung bleibt
+        new = RM.apply(bad, [z])
+        self.assertEqual(RM.take_back(bad, new, [z], (self.E, self.G), self.voices), (new, [z]))
+
+
 if __name__ == "__main__":
     main()

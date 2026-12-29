@@ -68,6 +68,17 @@ In 26 fertigen Filmen wurden je bis zu sechs Stücke von drei Minuten absichtlic
 
 Gefunden heißt: Die Stelle wird genannt, aber nicht immer in ganzer Länge. Bei Filmen mit wenig gemeinsamen Geräuschen bleibt mehr unentdeckt.
 
+## Berichtigt DubSplice falsch gelegte Stellen selbst?
+
+In 16 Filmen wurden je bis zu acht Stücke absichtlich um 0,4 bis 1,1 Sekunden verschoben, zusammen 8735 Sekunden.
+
+| | Danach noch falsch |
+|---|---|
+| Nur Nachmessung an Geräuschen (bis 3.8) | 3390 s |
+| Dazu Dialog und Geräusche gemeinsam (ab 3.8.1) | 3112 s |
+
+Ohne künstliche Fehler änderte sich in diesen Filmen eine einzige Stelle. Was übrig bleibt, hat meist zu wenig gemeinsame Geräusche. Solche Stellen meldet DubSplice, wenn der Dialog versetzt wirkt.
+
 ## Geprüfte Formate
 
 | | An echten Filmen | Nur im automatischen Test | Ungeprüft |

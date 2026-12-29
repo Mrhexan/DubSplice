@@ -776,6 +776,20 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Der Schritt „Wie fertigstellen?“ steht gleich nach den zwei Dateien und kennt zwei Wege, „Fertiger Film“ und „Für mein Schnittprogramm“. Der zweite schreibt nur einen Ordner mit Bild, Tonstücken, genau einer Projektdatei und der Prüfliste. Die Projektdatei von DubSplice liegt mit darin, so führt ein Weg zurück in den Editor.
 - **Dazu:** Die Leiste „Erstellen“ klebt nicht mehr am unteren Rand, beim Vergrößern deckte sie fast die halbe Seite zu. Es bleibt eine schmale Zeile mit Name und Knopf, solange der Abschnitt nicht zu sehen ist.
 
+### 126. Dialog und Geräusche berichtigen gemeinsam
+29.12.2026
+- **Lage:** Bei einem Film mit vielen kleinen Sprüngen meldete DubSplice acht versetzte Dialogstellen, an denen auch die Geräusche den Versatz bestätigten. Berichtigt wurden sie nicht, und die Note war trotzdem 89.
+- **Entscheidung:** Zeigen Sprechrhythmus und Geräusche denselben Versatz, wird die Stelle umgelegt. Mindestens drei einzelne Messungen müssen klar sein, und danach muss weniger Dialog versetzt sein als vorher. Handarbeit bleibt unberührt. Verlegt die Nachmessung etwas und passt der Dialog erst danach schlechter, wird das zurückgenommen.
+- **Gemessen:** An 16 Filmen änderte sich im Bestand nur eine Stelle, dort war der Dialog vorher versetzt. Mit absichtlich verschobenen Stücken blieben 3112 statt 3390 Sekunden falsch.
+- **Note:** Bestätigter Versatz kostet 6 Punkte je Stelle und mehr, je länger er dauert. Ab drei Stellen ist die Gesamtnote auf 70 begrenzt.
+
+### 127. Läuft das Bild ohne Schnitt durch, gilt das Bild
+29.12.2026
+- **Lage:** Dieselbe Synchronfassung von zwei DVDs nachgerechnet. Das Bild ist in beiden gleich, vom Anfang bis zum Ende, bei gleichem Tempo. Die Musik der Synchronfassung liegt aber Szene für Szene etwas anders als im Original. DubSplice folgte der Musik, weil sie am klarsten zu messen ist, las daraus ein falsches Tempo, machte 67 Schnitte und schob dabei Dialoge um bis zu eine Sekunde vom Bild weg.
+- **Entscheidung:** Wirken mindestens 40 Sekunden Dialog versetzt, wird das Bild über den ganzen Film geprüft. Liegt es auf einer einzigen Geraden und sind die Stimmen dort klar besser, beginnt die Analyse neu, mit dem Tempo des Bildes und ohne Schnitte. An diesem Film sank der versetzte Dialog von 246 auf 0 Sekunden.
+- **Vorsicht:** Sitzen die Dialoge schon, wird gar nicht erst gefragt. Ein einziger echter Schnitt im Bild genügt, und es bleibt beim bisherigen Weg.
+- **Note:** Der Dub Doctor wertet abweichende Musik dann nicht als Fehler, solange der Ton an einem Stück läuft.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

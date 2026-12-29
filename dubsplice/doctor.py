@@ -18,6 +18,7 @@ from .ff import fmt_time
 
 SR, FINE = 8000, 24000
 PARTS = ("Synchronität", "Vollständigkeit", "Klang", "Übergänge", "Lautstärke")
+OFF_MANY = 3                    # ab so vielen sicher versetzten Dialogstellen ist der Film nicht mehr „gut“
 WEIGHT = (0.35, 0.25, 0.15, 0.1, 0.15)
 
 
@@ -369,6 +370,24 @@ def _from_dub(path, dur):
         return []
 
 
+def _one_line(path, dur):
+    """Hat DubSplice diesen Film ohne Schnitte angelegt, weil Bild und Stimmen durchgehend passen (siehe steady.py)?"""
+    from . import refill, steady
+    try:
+        p, start = refill.project_of(path) or ("", 0.0)
+        with open(p, encoding="utf-8") as f:
+            return not start and steady.whole(json.load(f), dur)
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def _by_picture(x):
+    """Befund zur Lage der Geräusche, wenn Bild und Stimmen durchgehend passen: Dann ist nur die Musik anders angelegt, und das ist kein Fehler"""
+    n = len(DG._join(x["places"], 1.0))
+    return dict(x, level=DG.INFO, cost=0, title=DG._n(n, "An einer Stelle", "An {} Stellen") + " liegen Musik oder Geräusche anders als im Original",
+                cause="So wurde diese Synchronfassung gemischt. Das Bild läuft ohne Schnitt durch, und die Dialoge passen dazu.", advice="")
+
+
 def _in_source(places, O, src, say=lambda f: None):
     """Welche Stellen laufen auch in der Quelle der Synchronfassung im Original? Für Filme ohne Projektdatei. Rückgabe: [(von, bis)]"""
     info = ff.probe(src)
@@ -435,6 +454,14 @@ def _meant(late, O, D, pO, pD, whole, lang_o, lang_d, log):
         elif abs(got[0][0] - whole) >= 0.35:
             out.append(dict(x, lag=round(got[0][0] - whole, 2), meant=got[0][2]))
     return out + late[8:]
+
+
+def _off_words(off):
+    """Befund zu Dialogen, deren Versatz auch die Geräusche zeigen. Drei solche Stellen kann niemand überhören, dann ist die Note begrenzt"""
+    secs = sum(x["b"] - x["a"] for x in off)
+    return (DG.ACT if len(off) >= OFF_MANY else DG.LISTEN, "Synchronität", min(60, 6 * len(off) + secs / 10),
+            DG._n(len(off), "An einer Stelle", "An {} Stellen") + " liegt der Dialog daneben, " + ("um " if len(off) == 1 else "bis zu ") + DG._num(max(abs(x["lag"]) for x in off), "s"),
+            "Stimmen und Geräusche zeigen dort denselben Versatz.", "Im Editor die Stelle wählen und den Block verschieben, oder „Andere Stelle suchen“.", [(x["a"], x["b"]) for x in off])
 
 
 def _picture(path, info, full):
@@ -623,6 +650,9 @@ def _judge(side, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX,
             text["Synchronität"] = "Nicht messbar: zu wenig gemeinsame Geräusche"
         else:
             whole, found, text["Synchronität"] = _placed(good)
+            if _one_line(path, sec):
+                whole, wide = 0.0, []               # der mittlere Versatz stammt von der Musik und sagt hier nichts über die Spur
+                found = [_by_picture(x) for x in found if x["places"]]
             text["Synchronität"] += f". Messbar waren {100 * seen:.0f} % des Films"
             for x in found:
                 add(x["level"], "Synchronität", x["cost"], x["title"], x["cause"], x["advice"], x["places"])
@@ -677,6 +707,9 @@ def _judge(side, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX,
             if tongue:
                 add(DG.LISTEN, "Vollständigkeit", min(30, 6 * len(tongue)), n_(len(tongue), "An einer Stelle", "An {} Stellen") + f" wird {' und '.join(sorted({TR.lang_name(c) for *_, c in tongue}))} gesprochen",
                     f"Die Spur soll {TR.lang_name(code(dub))} sein. Das kann zum Film gehören, etwa in einer fremdsprachigen Szene.", "Kurz anhören.", [(u, w) for u, w, _ in tongue])
+            off, late = [x for x in late if x["sure"]], [x for x in late if not x["sure"]]
+            if off:                                 # zwei Messungen sagen dasselbe: Das ist keine freiere Übersetzung mehr
+                add(*_off_words(off))
             if late:
                 add(DG.LISTEN, "Synchronität", min(20, sum(4 if x.get("meant") else 1 for x in late)), n_(len(late), "An einer Stelle", "An {} Stellen") + " setzt der Dialog zu anderen Zeiten ein als im Original",
                     "Was gesagt wird, passt dort ebenfalls erst mit diesem Versatz." if any(x.get("meant") for x in late) else "Das kann ein Versatz sein oder nur eine freiere Übersetzung.",
