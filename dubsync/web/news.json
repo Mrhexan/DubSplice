@@ -1,5 +1,26 @@
 [
  {
+  "time": 1798662193,
+  "de": [
+   "Fertiger Film: Laufen Szenen im Original, steht das jetzt dabei, und mit einem Klick entstehen übersetzte Untertitel dafür.",
+   "Langfassung als Projekt: Für DaVinci Resolve, Premiere Pro und Shotcut. Alle Szenen liegen schon an ihrem Platz, beide Filme sind ganz dabei, den Rest schneidest du selbst.",
+   "Untertitel für Szenen im Original: Auch Dialoge unter lauter Musik und in Kampfszenen werden jetzt gefunden.",
+   "Werkzeuge: Das Dateifenster schließt sofort, statt offen zu bleiben, bis die Aufgabe fertig ist."
+  ],
+  "en": [
+   "Finished film: If scenes are in the original language, this is now shown, and one click creates translated subtitles for them.",
+   "Long version as a project: For DaVinci Resolve, Premiere Pro and Shotcut. All scenes are already in place, both films are included in full, and you do the rest of the editing.",
+   "Subtitles for scenes in the original language: Dialogue under loud music and in fight scenes is now found, too.",
+   "Tools: The file window closes right away instead of staying open until the task is finished."
+  ],
+  "in": [
+   "player",
+   "player",
+   "player",
+   "program"
+  ]
+ },
+ {
   "time": 1798650142,
   "de": [
    "Genauer synchron: Enthält der Film weitere Originalsprachen, helfen deren Geräusche jetzt beim Nachmessen. Bei schwierigen Filmen sitzt der Ton dadurch deutlich öfter genau.",

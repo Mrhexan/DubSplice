@@ -1039,8 +1039,11 @@ async function list(path) {
 }
 async function take(path) {
   if (browseKind === "file" && /\.(iso|img)"?$/i.test(path)) return list(path.replaceAll('"', ""));      // Abbild: erst den Titel wählen
-  try { await browseDone(path); $("files").close(); }
-  catch (e) { $("files-error").textContent = e.message; }
+  // Was gleich scheitert, steht im Fenster. Rechnet die Aufgabe länger, geht es zu: Sie läuft weiter, und ihr Fortschritt steht dahinter
+  let shut = false; const close = () => { if (!shut) { shut = true; $("files").close(); } }, slow = setTimeout(close, 700);
+  try { await browseDone(path); close(); }
+  catch (e) { if (shut) banner(e.message); else $("files-error").textContent = e.message; }
+  finally { clearTimeout(slow); }
 }
 let dvdBusy = false;
 // Nebenaufgabe starten und bis zum Ende verfolgen
@@ -3145,8 +3148,11 @@ function sceneBox(x, scenes, make, brief) {
   const list = h("ul", { className: "scenelist" }, ...scenes.map(row)), all = on => () => { for (const t of ticks) t.checked = on; count(); };
   const go = h("button", { type: "button", className: "primary", onclick: async () => { go.disabled = true; said.textContent = tell.textContent = ""; for (const a of after) a.textContent = "";
     try { tell.textContent = await make({ ...chosen(), done: r => { for (const w of r.where || []) { const i = scenes.findIndex(s => s.id === w.id); if (i >= 0) after[i].textContent = `Im neuen Film bei ${clock(w.at)}`; } } }); } catch (e) { said.textContent = e.message; } count(); } }, what === "ads" ? "Ohne Werbung erstellen" : brief ? "Kurzfassung erstellen" : "Langfassung erstellen");
+  // Wer lieber selbst schneidet, bekommt dieselbe Auswahl als Projekt
+  const cutIt = what !== "long" ? null : h("button", { type: "button", title: "Für DaVinci Resolve, Premiere Pro und Shotcut. Die Szenen liegen schon an ihrem Platz, beide Filme sind ganz dabei, jede Kante lässt sich ziehen", onclick: async () => { cutIt.disabled = go.disabled = true; said.textContent = tell.textContent = "";
+    try { tell.textContent = await make({ ...chosen(), what: "project" }); } catch (e) { said.textContent = e.message; } cutIt.disabled = false; count(); } }, "Als Projekt fürs Schnittprogramm");
   if (!scenes.length) return h("p", {}, what === "ads" ? "Keine Werbung gefunden." : brief ? "Der Film läuft schon überall in der neuen Sprache, es gibt nichts zu kürzen." : "Die andere Fassung hat keine zusätzlichen Szenen.");
-  count(); return h("div", { className: "fitbox" }, h("div", { className: "row" }, h("button", { type: "button", onclick: all(true) }, "Alle"), h("button", { type: "button", onclick: all(false) }, "Keine"), sum), list, h("div", { className: "row" }, go), tell, said);
+  count(); return h("div", { className: "fitbox" }, h("div", { className: "row" }, h("button", { type: "button", onclick: all(true) }, "Alle"), h("button", { type: "button", onclick: all(false) }, "Keine"), sum), list, h("div", { className: "row" }, go, cutIt), tell, said);
 }
 // Vor der langen Fassung: So sähen die eingesetzten Szenen aus, links im Film, rechts die Quelle. Gewählt wird an den Bildern
 function fitBox(r, make) {
@@ -3165,12 +3171,16 @@ function fitBox(r, make) {
 function usedBox(x) {
   if (!x.there || !x.has_project || x.cutter) return null;
   const line = h("p", { className: "used", hidden: true }), box = h("div", {}), bar = h("progress", { max: 1, hidden: true, "aria-label": "Fortschritt" }), said = h("span", { className: "soft", role: "status" });
-  get("dub_used", { id: x.id }).then(r => { if (r.share === undefined) return; const n = r.scenes, pct = Math.min(100, Math.floor(r.share * 100)), left = n || r.edges >= 1.5;
+  // Szenen im Original brauchen Untertitel. Die Funktion dafür fanden viele nicht, hier steht sie dort, wo man sie braucht
+  const words = h("p", { className: "used", hidden: true }), wbar = h("progress", { max: 1, hidden: true, "aria-label": "Fortschritt" }), wsaid = h("span", { className: "soft", role: "status" }), wbox = h("div", {});
+  const offer = w => { words.replaceChildren(h("strong", {}, w.n === 1 ? "Eine Szene läuft im Original" : `${w.n} Szenen laufen im Original`), ` (${clock(w.secs)}). `, h("button", { type: "button", className: "quiet", title: "Erkennt den Dialog dort und übersetzt ihn. Danach kannst du jeden Satz ansehen und verbessern", onclick: async e => { const b = e.currentTarget; b.disabled = true;
+    try { const t = await work("gapsubs", { id: x.id }, r => { wbox.replaceChildren(gapList(r.look)); return r.text; })(wbar, wsaid); words.hidden = true; wsaid.textContent = t; } catch (e) { wsaid.textContent = e.message; } wbar.hidden = true; b.disabled = false; } }, "Untertitel dafür erstellen")); words.hidden = false; };
+  get("dub_used", { id: x.id }).then(r => { if (r.words) offer(r.words); if (r.share === undefined) return; const n = r.scenes, pct = Math.min(100, Math.floor(r.share * 100)), left = n || r.edges >= 1.5;
     line.replaceChildren(h("strong", {}, left ? `Synchronton zu ${pct} % verwendet.` : "Synchronton vollständig verwendet."), " ",
       n === 1 ? `Eine Szene (${clock(r.secs)}) ist nicht im Film. ` : n ? `${n} Szenen (zusammen ${clock(r.secs)}) sind nicht im Film. ` : r.edges >= 1.5 ? `Übrig sind nur Anfang und Ende (${clock(r.edges)}), meist Logo oder Abspann. ` : "",
       left ? h("button", { type: "button", className: "quiet", onclick: async e => { const b = e.currentTarget; b.disabled = true; try { const r = await work("long", { id: x.id, what: "list" }, r => r)(bar, said); said.textContent = ""; box.replaceChildren(sceneBox(x, r.scenes, async ({ done, ...more }) => { const t = await work("long", { id: x.id, ...more }, r => { done?.(r); return beside(r); })(bar, said); bar.hidden = true; said.textContent = ""; return t; })); } catch (e) { said.textContent = e.message; } bar.hidden = true; b.disabled = false; } }, "Ansehen") : "");
     line.hidden = false; }, () => {});
-  return h("div", { className: "usedbox" }, line, bar, said, box);
+  return h("div", { className: "usedbox" }, line, bar, said, box, words, wbar, wsaid, wbox);
 }
 // Belege beim fertigen Film: eine Zahl und die Stellen, die zum Anhören bleiben
 function proofBox(x) {
@@ -3230,7 +3240,7 @@ function choices(x, play, gaps) {
   });
   const fits = h("div", {}), cuts2 = h("div", {}), cuts3 = h("div", {});
   // Nach der langen Fassung: gleich ansehen, oder im Schnittbericht nachlesen, was dazugekommen ist
-  const next = h("div", { className: "row", hidden: true }), long = ({ done, ...more }) => async (bar, said) => { next.hidden = true; const t = await work("long", { id: x.id, ...more }, r => { done?.(r); return beside(r); })(bar, said), tell = h("span", { className: "soft", role: "status" });
+  const next = h("div", { className: "row", hidden: true }), long = ({ done, ...more }) => async (bar, said) => { next.hidden = true; const t = await work("long", { id: x.id, ...more }, r => { done?.(r); return beside(r); })(bar, said), tell = h("span", { className: "soft", role: "status" }); if (more.what === "project") return t;          // da gibt es noch keinen Film zum Abspielen
     next.replaceChildren(h("button", { type: "button", onclick: attempt(() => post("made_open", {})) }, "Neuen Film abspielen"), more.scenes || more.what ? "" : h("button", { type: "button", onclick: attempt(async e => { const b = e.currentTarget; b.disabled = true; try { tell.textContent = await work("cuts", { id: x.id, texts: false, long: true, english: ENGLISH }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich. Der Bericht ist geöffnet.`)(bar, tell); } finally { b.disabled = false; bar.hidden = true; } }) }, "Schnittbericht erstellen"), tell); next.hidden = false; return t; };
   const best = gaps ? group("star", "Empfohlen", recut) : null; best?.classList.add("best");
   return h("div", {}, h("p", { className: "soft" }, "Alles freiwillig. Dein Film bleibt immer liegen, das Ergebnis kommt als eigene Datei daneben."), best,

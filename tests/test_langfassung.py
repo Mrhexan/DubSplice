@@ -1,5 +1,6 @@
 """Lange Fassung: Szenen aus der anderen Fassung samt Bild und Ton einsetzen."""
 import contextlib
+from fractions import Fraction
 import io
 import json
 import os
@@ -424,6 +425,81 @@ class LangeFassung(Fall):
         self.assertAlmostEqual(r["share"], 80 / 110, delta=0.001)
         self.assertEqual(CR.used(dict(G_dur=50.0, segs=[de(0, 50, 0.0)])), dict(share=1.0, scenes=0, secs=0, edges=0))
         self.assertIsNone(CR.used(dict(G_dur=50.0, segs=[dict(src="en", a=0, b=50)])))
+
+    def test_als_projekt_fuers_schnittprogramm(self):
+        """Beide Projekte legen jedes Stück an dieselbe Stelle wie die fertige Langfassung, holen es an der richtigen Stelle aus den Dateien und nennen keinen Ordner"""
+        import xml.etree.ElementTree as ET
+        from dubsplice import longproject as LP
+        F, cuts = self.bilder()
+        en, de = film(4)
+        A, B = cuts[2] / FPS, cuts[4] / FPS                                 # diese Szene fehlt dem Film
+        lang = np.concatenate([de[:150 * SR]])
+        self.datei("alt.mkv", F, [lang])
+        k = np.r_[0:cuts[2], cuts[4]:len(F)]
+        s = np.concatenate([de[:int(A * SR)], de[int(B * SR):150 * SR]])
+        self.datei("Film.mkv", F[k], [s, s])
+        E = 150.0 - (B - A)
+        with open(self.path("Film.dubsplice.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(job=dict(en_path="weg", en_track=0, de_path=self.path("alt.mkv"), de_track=0, adj_lang="de", ref_lang="en"), ratio=[1, 1], E_dur=E, G_dur=150.0,
+                           segs=[dict(src="de", a=0.0, b=A, d=0.0), dict(src="de", a=A, b=E, d=B - A)]), f)
+        r = LP.build(self.path("Film.dubsplice.json"))
+        self.assertEqual(r["scenes"], 1)
+        fps = Fraction(FPS)
+        want = [(0, round(A * FPS), 0), (round(B * FPS), round(150 * FPS), round(A * FPS))], [(round(A * FPS), round(B * FPS), round(A * FPS))]
+        x = ET.parse(os.path.join(r["folder"], "Projekt.xml")).getroot()
+        got = [[tuple(int(c.find(k).text) for k in ("start", "end", "in")) for c in t.findall("clipitem")] for t in x.findall(".//video/track")]
+        for a, b in zip(got, want):
+            for c, d in zip(a, b):
+                for u, w in zip(c, d):
+                    self.assertAlmostEqual(u, w, delta=2)
+        m = ET.parse(os.path.join(r["folder"], "Projekt.mlt")).getroot()
+        for n, b in enumerate(want, 1):
+            e = m.findall(f"./playlist[@id='playlist{n}']/entry")
+            self.assertEqual(len(e), len(b))
+            for q, (u, w, i) in zip(e, b):
+                self.assertAlmostEqual(int(q.get("in")), i, delta=2)
+                self.assertAlmostEqual(int(q.get("out")) - int(q.get("in")) + 1, w - u, delta=3)
+        for f in ("Projekt.xml", "Projekt.mlt", "Liesmich.txt"):
+            with open(os.path.join(r["folder"], f), encoding="utf-8") as g:
+                self.assertNotIn(self.path("")[:-1], g.read())
+        for f in ("Film.mp4", "Andere Fassung.mp4"):
+            self.assertEqual(Fraction(ff.probe(os.path.join(r["folder"], f))["video"][0]["fps"]), fps)
+
+    def test_dialog_unter_laerm_wird_nachgelesen(self):
+        """Wo der erste Durchgang nichts fand, wird noch einmal gelesen. Unsicheres, Wiederholungen und typische Erfindungen bleiben draußen"""
+        from types import SimpleNamespace as NS
+        from dubsplice import transcript as TS
+        asked = []
+        seg = lambda a, b, t, p=-0.3, n=0.1, c=1.2: NS(start=a, end=b, text=t, avg_logprob=p, no_speech_prob=n, compression_ratio=c)
+
+        class Modell:
+            def transcribe(self, y, **k):
+                asked.append((round(len(y) / 16000, 1), k["vad_filter"]))
+                return [seg(0.5, 2.0, " Get him down!"), seg(2.1, 3.0, "Get him down!"), seg(3.0, 4.0, "Thank you."), seg(4.0, 5.0, "Mumble mumble", p=-1.1), seg(5.0, 6.0, "[Music]"), seg(6.0, 6.3, "one two three four five")], None
+        laut = lambda a, b: np.full(int((b - a) * 16000), 0.1, np.float32)
+        with mock.patch.object(TS.SP, "full_model", lambda *a: Modell()):
+            got = TS.missed(laut, "en", [(100.0, 104.0, "schon da")], 100.0, 112.0)
+            self.assertEqual([t for *_, t in got], ["Get him down!"])
+            self.assertAlmostEqual(got[0][0], 104.2, delta=0.05)
+            self.assertEqual(asked, [(8.6, False)])
+            self.assertEqual(TS.missed(lambda a, b: laut(a, b) * 0, "en", [], 0.0, 20.0), [])              # Stille wird nicht gelesen
+            self.assertEqual(TS.missed(laut, "en", [(0.0, 9.5, "x")], 0.0, 10.0), [])                      # keine Lücke
+
+    def test_untertitel_anbieten(self):
+        """Laufen Szenen im Original, werden Untertitel angeboten. Nicht bei Kleinigkeiten, gleich gesungenen Liedern oder wenn es sie schon gibt"""
+        from dubsplice import gapsubs as GS
+        F, _ = self.bilder()
+        en, de = film(4)
+        f = self.datei("Film.mkv", F, [de[:150 * SR], en[:150 * SR]])
+        data = lambda *en_: dict(job=dict(adj_lang="de"), segs=[dict(src="de", a=0.0, b=40.0, d=0.0), *(dict(src="en", a=a, b=b) for a, b in en_), dict(src="de", a=100.0, b=150.0, d=0.0)])
+        self.assertEqual(GS.wanted(data((40.0, 48.0), (60.0, 72.0)), f), dict(n=2, secs=20.0))
+        self.assertIsNone(GS.wanted(data((40.0, 41.5), (60.0, 63.0)), f))
+        self.assertIsNone(GS.wanted(dict(data((40.0, 48.0)), songs=[[39.0, 50.0]]), f))
+        self.assertIsNone(GS.wanted(data((40.0, 48.0)), self.path("weg.mkv")))
+        self.assertIsNone(GS.wanted(dict(job=dict(adj_lang="de"), segs=[dict(src="en", a=0.0, b=9.0), dict(src="de", a=9.0, b=150.0, d=0.0)]), f))          # nur das Logo
+        with open(self.path("Film.de.forced.srt"), "w", encoding="utf-8") as g:
+            g.write("1\n00:00:41,000 --> 00:00:43,000\nHallo\n")
+        self.assertIsNone(GS.wanted(data((40.0, 48.0)), f))
 
     def test_kurzfassung_mit_auswahl(self):
         F, _ = self.bilder()

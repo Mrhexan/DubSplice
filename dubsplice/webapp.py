@@ -30,7 +30,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutout as CO, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, spot as SPOT, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, twin as TW, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutout as CO, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, longproject as LP, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, spot as SPOT, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, twin as TW, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -994,6 +994,10 @@ class Queue:
                     return dict(scenes=rows)
                 spans = [(float(a), float(b)) for a, b in q.get("spans") or []]
                 trim = {int(k): [int(_number(n, -100000, 100000)) for n in v][:3] for k, v in (q.get("trim") or {}).items()}          # von Hand nachgestellte Übergänge
+                if q.get("what") == "project":                  # nichts fertig schneiden, sondern alles fürs Schnittprogramm vorbereiten
+                    r = LP.build(e["project"], [int(k) for k in q["pick"]] if isinstance(q.get("pick"), list) else None, trim, None, P)
+                    open_path(os.path.join(r["folder"], "Liesmich.txt"), reveal=True)
+                    return dict(name="", text=r["text"], where=[])
                 r = LC.shorten(e["project"], say=P, spans=spans or None, trim=trim, pick=[int(k) for k in q["pick"]] if isinstance(q.get("pick"), list) else None) if q.get("what") in ("short", "noads") else LC.mend(e["project"], say=P) if q.get("what") == "mend" else LC.build(e["project"], sure=bool(q.get("sure")), say=P, around=2.0 if q.get("scenes") else None, fit=q.get("fit") if q.get("fit") in LC.FITS else "auto", trim=trim, pick=[int(k) for k in q["pick"]] if isinstance(q.get("pick"), list) else None)
             except ValueError as x:
                 raise D.DvdError(str(x)) from None
@@ -1010,7 +1014,13 @@ class Queue:
         if not e["has_project"]:
             raise Problem("Zu diesem Film gibt es keine Projektdatei mehr.")
         with open(e["project"], encoding="utf-8") as f:
-            return CR.used(json.load(f)) or {}
+            data = json.load(f)
+        got = CR.used(data) or {}
+        try:
+            got["words"] = GS.wanted(data, e["output"])          # laufen Szenen im Original, für die es noch keine Untertitel gibt?
+        except (RuntimeError, OSError, KeyError, ValueError) as x:
+            ff.dbg(f"[Untertitel] nicht feststellbar: {x}")
+        return got
 
     @staticmethod
     def long_seam(q):

@@ -156,12 +156,14 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Ist aller Synchronton im Film?** Eine Zeile beim fertigen Film sagt es und führt zu den Szenen, die übrig sind
 - **Langfassung (Composite):** Szenen aus der anderen Fassung samt Bild und Ton einsetzen, vorher jede Szene ansehen und auswählen (`--long-cut`, `--list`, `--pick`). Was der Film schon zeigt, auch spiegelverkehrt oder nur mit anderem Ton, ist nicht angehakt, oder als eigene Datei (`--scenes-only`)
 - **Kurzfassung** ohne das, was im Original läuft. Jede Stelle lässt sich vorher ansehen und abwählen (`--short-cut`, `--list`, `--pick`)
+- **Langfassung als Projekt** für DaVinci Resolve, Premiere Pro und Shotcut: Szenen an ihrem Platz, beide Filme ganz dabei (`--long-cut --project`)
 - **Übergänge einstellen:** Bei Langfassung, Kurzfassung und Werbung zeigt „Übergang einstellen“ die letzten Bilder davor und die ersten danach. Verschoben wird bildweise, der Übergang lässt sich gleich abspielen (`--shift`, bei Werbung `--exact`)
 - **Gestörtes Bild** durch das der anderen Fassung ersetzen (`--mend-picture`)
 
 ## Untertitel
 
 - Für Stellen, die im Original laufen, auch nachträglich, auf Wunsch übersetzt, offline oder mit DeepL oder DeepSeek und eigenem Schlüssel (`--gap-subs`)
+- **Direkt beim fertigen Film angeboten:** Laufen Szenen im Original, steht es dort, ein Klick erstellt die Untertitel
 - Für jeden fertigen Dub, auch von Hand gemacht: findet die Stellen mit Originalton und schreibt dafür übersetzte Untertitel (`--gap-subs FILM`)
 - Durchsehen und verbessern: Bild, Originalsatz und Übersetzung nebeneinander, das Original zum Anhören. In der Kommandozeile öffnest du die SRT-Datei in jedem Texteditor
 - Aus der Synchronspur mitschreiben

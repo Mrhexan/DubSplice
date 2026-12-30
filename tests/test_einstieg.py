@@ -161,6 +161,12 @@ class Beispiel(Fall):
 
 
 class Englisch(Fall):
+    def test_dateifenster_schliesst_bei_langen_aufgaben(self):
+        """Früher blieb das Fenster offen, bis die ganze Aufgabe fertig war"""
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dubsplice", "web", "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertIn("setTimeout(close, 700)", js[js.index("async function take(path)"):][:900])
+
     def test_fertiger_film_oeffnet_den_editor(self):
         """„Im Editor öffnen“ startet den Film auch. Nur das Formular auszufüllen ließ Leute unter „Neuer Film“ stehen"""
         with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dubsplice", "web", "app.js"), encoding="utf-8") as f:

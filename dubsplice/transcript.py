@@ -54,6 +54,47 @@ def write(path, rel, lang, model="small", log=lambda m: None, progress=None):
     return out
 
 
+# Was die Erkennung bei Musik und Lärm gern erfindet
+MADE_UP = re.compile(r"^\W*(thank you( so much| very much)?( for watching)?|thanks for watching|please subscribe|bye( bye)?|you|okay|music|applause|the end|vielen dank( fürs zuschauen)?|das war.s|"
+                     r"sous-titr\w*.*|merci( d.avoir regardé.*)?|gracias( por ver.*)?|untertitel\w*.*|subtitles? by.*|.*amara\.org.*)\W*$", re.I)
+EMPTY, CHUNK2 = 1.0, 24.0               # s: so lange Lücken werden noch einmal gelesen, in Stücken bis zu dieser Länge
+SURE, SPOKEN = -0.75, 0.5               # so sicher muss sich die Erkennung dort sein, und so unwahrscheinlich darf reiner Lärm sein
+
+
+def missed(read, lang, have, lo, hi, model="small", log=lambda m: None):
+    """Dialog in lo..hi, zu dem in have noch nichts steht: [(von, bis, Text)]. Bei lauter Musik und in Kampfszenen hält der Vorfilter Stimmen für Lärm und
+    lässt sie aus. Hier wird alles gelesen, was nicht still ist, dafür gilt nur, was die Erkennung sicher versteht. read(a, b) -> Ton mit 16 kHz"""
+    gaps, pos, out = [], lo, []
+    for a, b, *_ in sorted(have):
+        if min(a, hi) - pos >= EMPTY:
+            gaps.append((pos, min(a, hi)))
+        pos = max(pos, b)
+    if hi - pos >= EMPTY:
+        gaps.append((pos, hi))
+    for g0, g1 in gaps:
+        t = g0
+        while t < g1 - 0.4:
+            if ff.CANCEL.is_set():
+                raise ff.Cancelled()
+            e = min(g1, t + CHUNK2)
+            a0 = max(0.0, t - 0.3)
+            y = read(a0, e + 0.3)
+            t = e
+            if len(y) < SP.SR16 // 2 or float(np.sqrt((y ** 2).mean())) < 2e-3:
+                continue
+            segs, _ = SP.full_model(model, log).transcribe((y / (np.abs(y).max() + 1e-6) * 0.9).astype(np.float32), language=lang, beam_size=5, vad_filter=False, condition_on_previous_text=False, temperature=0.0)
+            for s in segs:
+                text, u, w = s.text.strip(), a0 + float(s.start), min(e + 0.3, a0 + float(s.end))
+                n = len(text.split())
+                if not text or text[0] in "[(♪*" or MADE_UP.match(text) or w - u < 0.2 or n / (w - u) > 7 or n == 1 and w - u > 2:
+                    continue
+                if out and out[-1][2].lower() == text.lower() and u - out[-1][1] < 5:            # in Schleifen gerät sie nur, wo nichts zu verstehen ist
+                    continue
+                if s.avg_logprob > SURE and s.no_speech_prob < SPOKEN and s.compression_ratio < 2.0:
+                    out.append((u, w, text))
+    return out
+
+
 def pair(A, B, near=2.5):
     """Mitschriften nebeneinander: [(Zeit, Text aus A, Text aus B)]. Zusammen gehört, was sich zeitlich überlappt; übrige Zeilen stehen allein."""
     rows, used = [], set()

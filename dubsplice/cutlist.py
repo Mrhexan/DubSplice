@@ -6,7 +6,7 @@ from fractions import Fraction
 
 import numpy as np
 
-from . import checks as CK, control as CT, ff, losses as LS, speech as SP, translate as TR
+from . import checks as CK, control as CT, ff, losses as LS, speech as SP, transcript as TS, translate as TR
 from .align import _quiet_cut, _video_verify, ENV_HZ, SOFT_MAX
 from .jobs import AN, de_pre, en_pre, RN
 
@@ -487,7 +487,12 @@ def _auto_subs(job, res, segs, log, T, warns):
         words = SP.transcribe_words(model, audio, job.ref_lang,
                                     progress=lambda f, n=n: T.update(0.2 + 0.55 * (n + f) / max(1, len(ins))))
         words = [(a0 + ws, a0 + we, w) for ws, we, w, p in words if s["a"] - 0.05 <= a0 + (ws + we) / 2 <= s["b"]]
-        cues += _make_cues(words)
+        rows = _make_cues(words)
+        try:                                # Dialog unter Musik und Lärm überhört der erste Durchgang oft
+            rows += [list(c) for c in TS.missed(lambda a, b: _gather_en(win, a, b)[0], job.ref_lang, rows, s["a"], s["b"], job.whisper_model, log)]
+        except (RuntimeError, OSError, ValueError, AttributeError) as e:
+            ff.dbg(f"[Untertitel] nachlesen nicht möglich: {e}")
+        cues += sorted(rows)
     log(f"Spracherkennung: {len(cues)} Untertitel-Zeilen für die eingefügten Stellen ({RN(job)}).")
     for c in cues:
         ff.dbg(f"[Untertitel] {ff.fmt_time(c[0])} → {ff.fmt_time(c[1])}: {c[2]}")

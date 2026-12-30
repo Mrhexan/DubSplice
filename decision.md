@@ -903,6 +903,16 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Eingesetzte Stücke bekommen das Bandrauschen ihrer Umgebung. Bei einer DVD galten leise Szenen als Rauschen, und dem Original wurde Rauschen beigemischt, das es nirgends gab.
 - **Entscheidung:** Rauschen kann nicht lauter sein als die ruhigsten Stellen der Fassung.
 
+### 150. Untertitel: Was überhört wurde, wird nachgelesen
+30.12.2026
+- **Lage:** Ein Tester vermisste Dialoge. Der Vorfilter hält Stimmen unter Musik und Lärm für Geräusche, solche Abschnitte las die Erkennung nie.
+- **Entscheidung:** Wo nach dem ersten Durchgang nichts steht und es nicht still ist, wird ohne Vorfilter gelesen. Dafür gilt nur, was die Erkennung sicher versteht, typische Erfindungen und Wiederholungen fallen weg. Verglichen mit echten Untertiteln an je 15 Minuten aus sieben Filmen haben 79 bis 98 % der Zeilen Text, vorher 52 bis 97 %.
+
+### 151. Die Langfassung gibt es auch als Projekt
+30.12.2026
+- **Lage:** Für ein wirklich sauberes Composite wollen Tester ein Schnittprogramm. Ein eigener Video-Editor wäre ein zweites Programm im Programm.
+- **Entscheidung:** Dieselbe Szenenauswahl legt auf Wunsch ein Projekt für DaVinci Resolve, Premiere Pro und Shotcut an. Die andere Fassung liegt dort schon in Tempo, Bildrate und Ausschnitt des Films, beide Filme sind ganz dabei, damit sich jede Kante ziehen lässt.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

@@ -1335,6 +1335,7 @@ def long_cut(argv):
     --shift 3:2,-1,0: Szene 3 von Hand nachstellen, Anfang 2 Bilder später, Ende 1 früher, Einsatzstelle gleich. Auch mehrmals.
     --sure: nur bildgenau verortete, --least: nur Szenen ab so vielen Sekunden.
     --fit auto|whole|fill: Bild der Szenen wie im Film (üblich), ganz mit Balken oder die Fläche füllend.
+    --project: nichts fertig schneiden, sondern ein Projekt für DaVinci Resolve, Premiere Pro und Shotcut anlegen, mit beiden Filmen und den Szenen an ihrem Platz.
     --scenes-only: nur die zusätzlichen Szenen als eigene Datei, mit --around Sekunden Film davor und danach. Schreibt eine neue Datei daneben."""
     from . import longcut as LC
     p = argparse.ArgumentParser(prog="dubsplice --long-cut")
@@ -1346,6 +1347,7 @@ def long_cut(argv):
     p.add_argument("--around", type=float, default=2.0)
     p.add_argument("--list", action="store_true")
     p.add_argument("--pick", default="")
+    p.add_argument("--project", action="store_true", dest="nle")
     p.add_argument("--shift", action="append", default=[], metavar="NR:ANFANG,ENDE[,STELLE]")
     a = p.parse_args(argv)
     last = [""]
@@ -1359,6 +1361,11 @@ def long_cut(argv):
             print(LC.list_text(LC.listed(a.project, say, max(0.5, a.least))))
             return 0
         pick = _numbers(a.pick) if a.pick else None
+        if a.nle:
+            from . import longproject as LP
+            r = LP.build(a.project, pick, _shifts(a.shift), None, say)
+            print(r["text"] + "\n" + r["folder"])
+            return 0
         r = LC.build(a.project, pick=pick, least=max(0.5, a.least), sure=a.sure, say=say, trim=_shifts(a.shift), around=min(30.0, max(0.0, a.around)) if a.scenes_only else None, fit=a.fit)
     except (RuntimeError, ValueError, KeyError, OSError) as e:
         print(str(e).splitlines()[0])

@@ -139,7 +139,8 @@ def _rate(v):
 
 
 def xmeml(title, fps, end, tracks, marks, size):
-    """Projekt im Austauschformat von Final Cut Pro 7, das Premiere Pro und DaVinci Resolve öffnen. tracks: [dict(name, file, ch, on, video, clips=[(a, b, dB, Name)])], Zeiten in s"""
+    """Projekt im Austauschformat von Final Cut Pro 7, das Premiere Pro und DaVinci Resolve öffnen. tracks: [dict(name, file, ch, on, video, clips=[(a, b, dB, Name)])], Zeiten in s.
+    Ohne weitere Angabe liegt jeder Clip auf der Zeitleiste dort, wo er in seiner Datei steht. starts: wo die Clips in der Datei beginnen, secs: Länge der Datei"""
     base, ntsc = round(fps), "FALSE" if fps.denominator == 1 else "TRUE"
     rate, F, total = f"<rate><timebase>{base}</timebase><ntsc>{ntsc}</ntsc></rate>", lambda t: int(round(t * float(fps))), int(round(end * float(fps)))
     seen, ids = set(), {}
@@ -150,18 +151,20 @@ def xmeml(title, fps, end, tracks, marks, size):
             return f'<file id="{k}"/>'
         seen.add(k)
         media = f"<video><samplecharacteristics>{rate}<width>{size[0]}</width><height>{size[1]}</height></samplecharacteristics></video>" if t.get("video") else f"<audio><samplecharacteristics><depth>24</depth><samplerate>{SR}</samplerate></samplecharacteristics><channelcount>{t['ch']}</channelcount></audio>"
-        return f'<file id="{k}"><name>{x_(t["file"])}</name><pathurl>{x_(t["file"])}</pathurl>{rate}<duration>{total}</duration><media>{media}</media></file>'
+        return f'<file id="{k}"><name>{x_(t["file"])}</name><pathurl>{x_(t["file"])}</pathurl>{rate}<duration>{F(t["secs"]) if t.get("secs") else total}</duration><media>{media}</media></file>'
     n = [0]
 
-    def clip(t, a, b, db, name, ch=1):
+    def clip(t, k, a, b, db, name, ch=1):
         n[0] += 1
         i, o = F(a), max(F(a) + 1, F(b))
+        s = F(t["starts"][k]) if t.get("starts") else i
+        whole = F(t["secs"]) if t.get("secs") else total
         level = f"<filter><effect><name>Audio Levels</name><effectid>audiolevels</effectid><effectcategory>audiolevels</effectcategory><effecttype>audiolevels</effecttype><mediatype>audio</mediatype><parameter><parameterid>level</parameterid><name>Level</name><valuemin>0</valuemin><valuemax>3.98109</valuemax><value>{min(3.98, 10 ** (db / 20)):.4f}</value></parameter></effect></filter>" if abs(db) > 0.05 and not t.get("video") else ""
         track = "" if t.get("video") else f"<sourcetrack><mediatype>audio</mediatype><trackindex>{ch}</trackindex></sourcetrack>"
-        return (f'<clipitem id="clip-{n[0]}"><name>{x_(name)}</name><enabled>{"TRUE" if t["on"] else "FALSE"}</enabled><duration>{total}</duration>{rate}<start>{i}</start><end>{o}</end><in>{i}</in><out>{o}</out>{file(t)}{track}{level}</clipitem>')
-    video = "".join(f"<track>{''.join(clip(t, *c) for c in t['clips'])}</track>" for t in tracks if t.get("video"))
+        return (f'<clipitem id="clip-{n[0]}"><name>{x_(name)}</name><enabled>{"TRUE" if t["on"] else "FALSE"}</enabled><duration>{whole}</duration>{rate}<start>{i}</start><end>{o}</end><in>{s}</in><out>{s + o - i}</out>{file(t)}{track}{level}</clipitem>')
+    video = "".join(f"<track>{''.join(clip(t, q, *c) for q, c in enumerate(t['clips']))}</track>" for t in tracks if t.get("video"))
     # Jeder Kanal einer Datei ist hier eine eigene Spur, so verlangt es das Format
-    audio = "".join(f"<track>{''.join(clip(t, *c, ch=k + 1) for c in t['clips'])}<enabled>{'TRUE' if t['on'] else 'FALSE'}</enabled></track>" for t in tracks if not t.get("video") for k in range(t["ch"]))
+    audio = "".join(f"<track>{''.join(clip(t, q, *c, ch=k + 1) for q, c in enumerate(t['clips']))}<enabled>{'TRUE' if t['on'] else 'FALSE'}</enabled></track>" for t in tracks if not t.get("video") for k in range(t["ch"]))
     mk = "".join(f"<marker><name>{x_(m['name'])}</name><comment>{x_(m['note'])}</comment><in>{F(m['a'])}</in><out>{F(m['b']) if m['b'] > m['a'] else -1}</out></marker>" for m in marks)
     return (f'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n<xmeml version="4"><sequence id="sequence-1"><name>{x_(title)}</name><duration>{total}</duration>{rate}<timecode>{rate}<string>00:00:00:00</string><frame>0</frame><displayformat>NDF</displayformat></timecode>'
             f"<media><video><format><samplecharacteristics>{rate}<width>{size[0]}</width><height>{size[1]}</height></samplecharacteristics></format>{video}</video><audio><format><samplecharacteristics><depth>24</depth><samplerate>{SR}</samplerate></samplecharacteristics></format>{audio}</audio></media>{mk}</sequence></xmeml>\n")
@@ -214,9 +217,11 @@ def shotcut(title, fps, end, tracks, marks, size):
             if o <= i:
                 continue
             gain = f"<filter>{prop('level', f'{db:.2f}')}{prop('mlt_service', 'volume')}{prop('shotcut:filter', 'audioGain')}</filter>" if abs(db) > 0.05 and not t.get("video") else ""
+            whole = max(1, F(t["secs"])) if t.get("secs") else total
+            s = min(F(t["starts"][k]), whole - 1) if t.get("starts") else i
             only = prop("audio_index", -1) if t.get("video") else prop("video_index", -1)
-            top.append(f'<chain id="{me}" out="{total - 1}">{prop("length", total)}{prop("eof", "pause")}{prop("resource", own[0] if own else t["file"])}{prop("mlt_service", "avformat-novalidate")}{only}{prop("shotcut:caption", name)}{gain}</chain>')
-            items.append((f'<blank length="{i - at}"/>' if i > at else "") + f'<entry producer="{me}" in="{i}" out="{o - 1}"/>')
+            top.append(f'<chain id="{me}" out="{whole - 1}">{prop("length", whole)}{prop("eof", "pause")}{prop("resource", own[0] if own else t["file"])}{prop("mlt_service", "avformat-novalidate")}{only}{prop("shotcut:caption", name)}{gain}</chain>')
+            items.append((f'<blank length="{i - at}"/>' if i > at else "") + f'<entry producer="{me}" in="{s}" out="{min(whole, s + o - i) - 1}"/>')
             at = o
         lists.append(f'<playlist id="playlist{n}">{prop("shotcut:video" if t.get("video") else "shotcut:audio", 1)}{prop("shotcut:name", t["name"])}{"".join(items)}</playlist>')
         rows.append(f'<track producer="playlist{n}"' + ("/>" if t.get("video") else f' hide="{"video" if t["on"] else "both"}"/>'))
