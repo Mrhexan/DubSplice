@@ -1,32 +1,39 @@
 {
-  "version": "3.8.6",
+  "version": "3.8.7",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2026-12-30",
-  "text": "Behoben: Abbruch mit der Meldung „key“ bei manchen Filmen.",
+  "text": "Splitscreen im Editor, flüssigere Zeitleiste, Bedienung im eigenen Fenster.",
   "builds": {
     "windows-amd64": {
-      "time": 1798618938,
-      "commit": "e927047",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.6-20261230-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "9a91130fc796630f838296450db8af9c320ef5f6103385f84fd62d4907e01d68",
+      "time": 1798625759,
+      "commit": "5022b44",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.7-20261230-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "eb3d36ea1f3b39f624caaa12b03bc4b3a9083f0b08ed7752f6361d7818e6ba60",
       "mb": 117
     },
     "windows-arm64": {
-      "time": 1798618938,
-      "commit": "e927047",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.6-20261230-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "db093ba6542efa8023b48a36f2141d318a8546c56b3027a6346fcf9fc945ae1e",
+      "time": 1798625759,
+      "commit": "5022b44",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.7-20261230-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "800aadb0d7bbf3e21a9562cfc22c5269e88eb24ea52131afb7f4f07f786a6745",
       "mb": 79
     },
     "mac-arm64": {
-      "time": 1798618938,
-      "commit": "e927047",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.6-20261230-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "ae976a8c6bd26b68b9e7c46c682524ad5c21984fa96f5a75178d73ee8c52cffa",
+      "time": 1798625759,
+      "commit": "5022b44",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.7-20261230-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "cc1b45bc73c45a486367686169650490032c350754ad483dc91021160e6dd3ef",
       "mb": 81
     }
   },
   "changes": {
+    "3.8.7": [
+      "Editor: Splitscreen zeigt beide Fassungen nebeneinander (Taste B).",
+      "Editor: Die Zeitleiste läuft beim Ziehen und Schieben flüssig mit.",
+      "Eigenes Fenster und Vollbild haben jetzt eine Bedienleiste.",
+      "Fertiger Film: Eine Zeile sagt, ob aller Synchronton verwendet wurde.",
+      "„Langfassung (Composite)“ und „Kurzfassung“: neue Namen, bei beiden wählst du jede Stelle selbst aus."
+    ],
     "3.8.6": [
       "Behoben: Bei manchen Filmen brach die Analyse mit der Meldung „key“ ab (3.8.3 bis 3.8.5). Starte den Auftrag einfach noch einmal."
     ],
