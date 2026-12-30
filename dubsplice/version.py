@@ -4,5 +4,5 @@
 
 „version“, „text“ und „changes“ dort lesen ältere Fassungen."""
 
-VERSION = "3.8.6"
+VERSION = "3.8.7"
 UPDATE_URL = "https://raw.githubusercontent.com/Mrhexan/DubSplice/macos/version.json"
