@@ -872,6 +872,17 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Das eigene Fenster und sein Vollbild zeigten nur das Bild. Zum Anhalten musste man zurück in den Editor.
 - **Entscheidung:** Dort erscheint mit der Maus eine Leiste und verschwindet nach drei Sekunden. Sie steuert den Editor, damit beide Fenster nie Verschiedenes zeigen, und reicht alle Tasten weiter. Im Editor selbst kommt keine zweite Leiste unter das Bild: Dieselben Knöpfe stehen direkt darunter.
 
+### 144. Die Kanten einer eingesetzten Szene gehören zusammen
+30.12.2026
+- **Lage:** Ein Tester meldete kleine Dopplungen in der Langfassung. Anfang, Ende und Einsatzstelle rückten einzeln auf den nächsten Kameraschnitt. Rückte nur eines, liefen Bilder doppelt oder fehlten. Außerdem galt als neu, was im Film nur mit anderem Ton läuft.
+- **Entscheidung:** Alle drei werden gemeinsam am Bild bestimmt. An 131 nachgestellten Kanten aus 17 Filmen sind 114 statt 42 bildgenau, in keinem Film weniger als vorher. Zeigt der Film neben der Einsatzstelle weiter dasselbe Bild, zählt das Bild und nicht der Ton. Sehen beide Fassungen zu verschieden aus, rücken Anfang und Ende gemeinsam mit der Stelle.
+- **Gespiegelt:** Szenen werden auch spiegelverkehrt gesucht. Von 60 umgedrehten Stücken aus drei Filmen fanden sich 51, keines an falscher Stelle. Sehen beide Fassungen sehr verschieden aus, sind es deutlich weniger.
+
+### 145. Laufwerke nicht ansprechen, nur zählen
+30.12.2026
+- **Lage:** Unter Windows prüfte jedes Öffnen eines Ordners alle Buchstaben von A bis Z. Schlafende Platten und getrennte Netzlaufwerke hielten es auf.
+- **Entscheidung:** Windows nennt die vergebenen Buchstaben, ohne die Laufwerke zu wecken.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

@@ -152,7 +152,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 
 - **Bild nach dem Schnitt der Synchronfassung:** Der Synchronton läuft unverändert durch, das bessere Bild wird passend dazu neu zusammengesetzt. Vorher sagt DubSplice, wie viel davon das wäre (`--recut`, mit `--check` nur nachsehen)
 - **Ist aller Synchronton im Film?** Eine Zeile beim fertigen Film sagt es und führt zu den Szenen, die übrig sind
-- **Langfassung (Composite):** Szenen aus der anderen Fassung samt Bild und Ton einsetzen, vorher jede Szene ansehen und auswählen (`--long-cut`, `--list`, `--pick`). Was der Film an anderer Stelle schon zeigt, ist nicht angehakt, oder als eigene Datei (`--scenes-only`)
+- **Langfassung (Composite):** Szenen aus der anderen Fassung samt Bild und Ton einsetzen, vorher jede Szene ansehen und auswählen (`--long-cut`, `--list`, `--pick`). Was der Film schon zeigt, auch spiegelverkehrt oder nur mit anderem Ton, ist nicht angehakt, oder als eigene Datei (`--scenes-only`)
 - **Kurzfassung** ohne das, was im Original läuft. Jede Stelle lässt sich vorher ansehen und abwählen (`--short-cut`, `--list`, `--pick`)
 - **Gestörtes Bild** durch das der anderen Fassung ersetzen (`--mend-picture`)
 

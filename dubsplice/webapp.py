@@ -14,7 +14,6 @@ import os
 import re
 import secrets
 import shutil
-import string
 import subprocess
 import sys
 import tempfile
@@ -153,6 +152,19 @@ def _hours(v):
     return (a, b) if a != b and 0 <= a < 24 and 0 <= b < 24 else None
 
 
+def _drives():
+    """Vergebene Laufwerke unter Windows, ohne sie anzusprechen: ["C:\\\\", …]"""
+    try:
+        return os.listdrives()
+    except AttributeError:                                  # Python vor 3.12
+        import ctypes
+        import string
+        bits = ctypes.windll.kernel32.GetLogicalDrives()
+        return [f"{c}:\\" for k, c in enumerate(string.ascii_uppercase) if bits >> k & 1]
+    except OSError:
+        return []
+
+
 def places():
     home = os.path.expanduser("~")
     out = [("Benutzerordner", home)]
@@ -162,7 +174,8 @@ def places():
         if p:
             out.append((label, p))
     if os.name == "nt":
-        out += [(f"Laufwerk {c}:", f"{c}:\\") for c in string.ascii_uppercase if os.path.exists(f"{c}:\\")]
+        # Nur nachsehen, welche Buchstaben vergeben sind. Jedes Laufwerk anzusprechen weckt schlafende Platten und wartet auf getrennte Netzlaufwerke, und das bei jedem Ordner
+        out += [(f"Laufwerk {d[0]}:", d) for d in _drives()]
     elif M.MAC:
         try:
             out += [(n, os.path.join("/Volumes", n)) for n in sorted(os.listdir("/Volumes"))

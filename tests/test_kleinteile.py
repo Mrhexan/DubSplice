@@ -413,6 +413,16 @@ class Saetze(Fall):
         self.assertEqual(src(segs(3.0), p, dub(0)), ["de", "en", "de"])                           # davor und danach verschieden: Dort fehlt etwas
         self.assertEqual(src(segs(5.0), 0 * p, 0 * dub(0)), ["de", "de", "de"])                   # niemand spricht: Die gleiche Lage genügt
 
+    def test_laufwerke_ohne_sie_anzusprechen(self):
+        """Windows: Beim Öffnen eines Ordners darf kein schlafendes oder getrenntes Laufwerk geweckt werden"""
+        from unittest import mock
+        from dubsplice import webapp as WA
+        real, asked = os.path.exists, []
+        with mock.patch.object(os, "name", "nt"), mock.patch.object(os, "listdrives", lambda: ["C:\\", "Z:\\"], create=True), mock.patch.object(os.path, "exists", lambda p: asked.append(str(p)) or real(p)):
+            got = [p["path"] for p in WA.places()]
+        self.assertEqual(got[-2:], ["C:\\", "Z:\\"])
+        self.assertFalse([p for p in asked if p[1:2] == ":"])
+
     def test_splitscreen(self):
         """Rechts läuft das Bild der anderen Fassung an der richtigen Stelle, auch nach einem Sprung, bei anderem Tempo und bevor sie anfängt"""
         import subprocess

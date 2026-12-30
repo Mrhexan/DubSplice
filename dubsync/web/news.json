@@ -1,5 +1,23 @@
 [
  {
+  "time": 1798629668,
+  "de": [
+   "Langfassung: Doppelte Bilder an den Übergängen sind weitgehend behoben. Anfang, Ende und Einsatzstelle werden jetzt gemeinsam am Bild bestimmt.",
+   "Langfassung: Szenen, die der Film schon zeigt, nur mit anderem Ton oder spiegelverkehrt, werden erkannt und nicht noch einmal eingesetzt.",
+   "Windows: Ordner öffnen schneller. DubSplice spricht nicht mehr bei jedem Ordner alle Laufwerke an."
+  ],
+  "en": [
+   "Long version: Duplicate frames at the transitions are largely fixed. Start, end and insertion point are now determined together from the picture.",
+   "Long version: Scenes the film already shows, only with different audio or mirrored, are recognised and not inserted again.",
+   "Windows: Folders open faster. DubSplice no longer contacts every drive each time a folder is opened."
+  ],
+  "in": [
+   "player",
+   "player",
+   "program"
+  ]
+ },
+ {
   "time": 1798624580,
   "de": [
    "Editor: Die Zeitleiste läuft beim Ziehen und Schieben flüssig mit, Wellenformen und Bilder hängen nicht mehr nach.",

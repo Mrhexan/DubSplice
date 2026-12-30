@@ -1008,9 +1008,10 @@ $("find").addEventListener("keydown", ev => {
 });
 async function list(path) {
   clearTimeout(findTimer); findNo++;
-  let r;
+  let r, late = false; const slow = setTimeout(() => { late = true; $("entries").replaceChildren(note("Ordner wird gelesen …")); }, 400);          // schlafende Platten brauchen ein paar Sekunden
   try { r = await get("browse", { path: path || "" }); }
-  catch (e) { $("files-error").textContent = e.message; return false; }
+  catch (e) { if (late) $("entries").replaceChildren(); $("files-error").textContent = e.message; return false; }
+  finally { clearTimeout(slow); }
   $("files-error").textContent = "";
   here = r.path; $("path").value = r.path; $("find").value = "";
   $("places").replaceChildren(...r.places.map(p => h("button", { type: "button", onclick: () => list(p.path) }, p.label)));

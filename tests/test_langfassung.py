@@ -324,6 +324,60 @@ class LangeFassung(Fall):
         with open(CR.build(self.path("Film.dubsplice.json"), inserted=r["where"])["report"], encoding="utf-8") as f:
             self.assertEqual(f.read().count("Nicht eingesetzt."), 1)
 
+    @staticmethod
+    def bewegt(n, seed):
+        """n Bilder, in denen sich etwas bewegt, float[n, 48, 64]"""
+        r = np.random.default_rng(seed)
+        big = np.kron(r.uniform(20, 235, (20, 60)), np.ones((6, 6)))
+        return np.stack([big[20:68, 2 * k % 200:2 * k % 200 + 64] for k in range(n)]).astype(np.float32)
+
+    def test_kanten_gemeinsam_am_bild(self):
+        """Stelle, Anfang und Ende passen auf das Bild genau zusammen, auch bei falschem Startwert, anderem Tempo und mitten in einer Einstellung"""
+        for r in (1.0, 25 / 24):
+            dub = self.bewegt(75, 1), self.bewegt(100, 2), self.bewegt(75, 3)          # gemeinsam, nur in der anderen Fassung, gemeinsam
+            G, tg = np.concatenate(dub), np.arange(250) / 25
+            V, tv = np.concatenate([dub[0], dub[2]]), np.arange(150) / 25 * r
+            for off in (0.0, 0.3, -0.45):
+                at = 3.0 * r + off
+                t, a, b = LC.seam(V, tv, (G, tg), (G, tg), r, at, 3.0 + off / r + 0.05, 7.0 + off / r - 0.04, None)
+                self.assertAlmostEqual(t, 3.0 * r, delta=0.03)
+                self.assertAlmostEqual(a, 3.0, delta=0.03)
+                self.assertAlmostEqual(b, 7.0, delta=0.03)
+        self.assertIsNone(LC.seam(self.bewegt(150, 8), tv, (G, tg), (G, tg), r, 3.1, 3.0, 7.0, None))          # zeigt etwas ganz anderes: lieber nach dem Ton
+
+    def test_nur_der_ton_ist_anders(self):
+        """Läuft im Film der Originalton, das Bild ist aber dasselbe, steht die Szene nicht doppelt da"""
+        dub = self.bewegt(75, 1), self.bewegt(50, 2), self.bewegt(75, 3)
+        G, tg, own = np.concatenate(dub), np.arange(200) / 25, self.bewegt(50, 4)
+        for ref, want in (([dub[0], dub[1], dub[2]], (0.0,)), ([dub[0], own, dub[2]], (3.0, 5.0, 3.0, 5.0))):
+            V = np.concatenate(ref)
+            t, u, a, b = LC.stretch(V, np.arange(200) / 25, (G, tg), (G, tg), 1.0, 3.1, 4.9, 3.1, 4.9, None)
+            if len(want) == 1:
+                self.assertAlmostEqual(b - a, u - t, delta=0.05)
+                self.assertAlmostEqual(b - a, 0.0, delta=0.05)
+            else:
+                for x, y in zip((t, u, a, b), want):
+                    self.assertAlmostEqual(x, y, delta=0.05)
+
+    def test_gespiegelte_szene_ist_nicht_neu(self):
+        """Zeigt die andere Fassung eine Szene spiegelverkehrt, die der Film schon hat, wird sie erkannt"""
+        from dubsplice import video as VID
+        r = np.random.default_rng(5)
+        n, shots = 60 * VID.VFPS, []
+        for _ in range(n // 50 + 1):
+            big = np.kron(r.uniform(20, 235, (VID.H // 8 + 1, VID.W // 4 + 40)), np.ones((8, 8)))[:VID.H]
+            shots += [big[:, 2 * k:2 * k + VID.W] for k in range(50)]
+        E = np.stack(shots[:n]).astype(np.uint8)
+        fp = lambda x: dict(frames=x, times=np.arange(n) / VID.VFPS)
+        G = E.copy()
+        G[500:750] = E[1000:1250, :, ::-1]                                          # 20 bis 30 s zeigt gespiegelt, was der Film bei 40 s hat
+        vE, vG, vM = (VID.VideoTrack(fp(x), 0.0, 1.0) for x in (E, G, G[:, :, ::-1]))
+        xs = [dict(at=20.0, u=500 / VID.VFPS, v=750 / VID.VFPS)]
+        self.assertIsNone(LC.known([dict(xs[0])], vE, vG, n / VID.VFPS)[0]["known"])
+        got = LC.known(xs, vE, vG, n / VID.VFPS, vM=vM)[0]
+        self.assertAlmostEqual(got["known"], 1000 / VID.VFPS, delta=0.2)
+        self.assertTrue(got["turned"])
+
     def test_anfang_einer_avi(self):
         """Den ersten Bildern einer AVI fehlen die Zeiten, wenn ffmpeg dorthin springt. Eine Szene ganz vorn kommt trotzdem vollständig, ebenso die Vorschau"""
         F, cuts = self.bilder()

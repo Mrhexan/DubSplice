@@ -60,6 +60,9 @@ def scenes(p, say=lambda f, t="": None, least=LEAST):
         if c > 0.3:
             off.append(d - s["d"])
     shift = float(np.median(off)) if len(off) >= 3 else 0.0
+    vM = VID.VideoTrack(dict(fg, frames=fg["frames"][:, :, ::-1]), p["og"], p["r"])
+    vM.shift(-shift)
+    p["mirror"] = vM
     vG.shift(-shift)                                        # ab hier gilt der Versatz des Tons auch für das Bild
 
     def local(*ks):
@@ -95,16 +98,16 @@ def scenes(p, say=lambda f, t="": None, least=LEAST):
             tp, tn = after[0] if after else P["b"], before[0] if before else s["a"]
             u, v = tp + P["d"], tn + s["d"]
             if v - u >= least:
-                out.append(dict(at=float(tp), u=float(u), v=float(v), shift=local((last, True), (k, False)), sure=bool(after and before and after[1] >= 0.15 and before[1] >= 0.15), straight=k == last + 1, snapped=bool(after and after[2])))
+                out.append(dict(at=float(tp), u=float(u), v=float(v), shift=local((last, True), (k, False)), sure=bool(after and before and after[1] >= 0.15 and before[1] >= 0.15), back=float(tn), joined=k == last + 1 and after is not None))
         if b > end:
             end, last = b, k
     # Was vor dem ersten und nach dem letzten gemeinsamen Stück liegt, ist oft nur ein anderer Vorspann, Logo oder Werbung. Es kommt nur auf Wunsch hinein
     first = de[order[0]]
     if first["a"] + first["d"] >= max(least, 0.5):
-        out.append(dict(at=float(first["a"]), u=0.0, v=float(first["a"] + first["d"]), shift=local((order[0], False)), sure=False, straight=False, snapped=False, edge="head"))
+        out.append(dict(at=float(first["a"]), u=0.0, v=float(first["a"] + first["d"]), shift=local((order[0], False)), sure=False, back=float(first["a"]), joined=False, edge="head"))
     G = float(p["data"]["G_dur"])
     if G - end >= max(least, 0.5):
-        out.append(dict(at=float(de[last]["b"]), u=float(end), v=G, shift=local((last, True)), sure=False, straight=False, snapped=False, edge="tail"))
+        out.append(dict(at=float(de[last]["b"]), u=float(end), v=G, shift=local((last, True)), sure=False, back=float(de[last]["b"]), joined=False, edge="tail"))
     return sorted(out, key=lambda x: (x["at"], x["u"])), vE, vG
 
 
@@ -116,9 +119,9 @@ def _grid(track, a, b):
     return x.astype(np.float32), m, (m ** 2).sum(1)
 
 
-def known(xs, vE, vG, E_dur, say=lambda f: None):
+def known(xs, vE, vG, E_dur, say=lambda f: None, vM=None):
     """Szenen, die es in der Referenz an anderer Stelle schon gibt: Läuft dort der Originalton, ist die Szene der anderen Fassung unbenutzt, neu ist sie deshalb nicht.
-    Verglichen wird die ganze Szene mit jeder Stelle des Films, Bild und Bewegung zusammen. Schreibt x["known"] = Zeit in der Referenz oder None"""
+    Verglichen wird die ganze Szene mit jeder Stelle des Films, Bild und Bewegung zusammen. vM: die andere Fassung spiegelverkehrt. Schreibt x["known"] = Zeit in der Referenz oder None"""
     if not xs:
         return xs
     XE, ME, nE = _grid(vE, 0.0, E_dur)
@@ -128,33 +131,38 @@ def known(xs, vE, vG, E_dur, say=lambda f: None):
     for k, x in enumerate(xs):
         if ff.CANCEL.is_set():
             raise ff.Cancelled()
-        x["known"], x["maybe"], long = None, None, x["v"] - x["u"]
+        x["known"], x["maybe"], x["turned"], long = None, None, False, x["v"] - x["u"]
         cut = min(0.3, long * 0.1)                  # die Ränder sitzen nicht immer bildgenau
-        XG, MG, nG = _grid(vG, x["u"] + cut, min(x["v"] - cut, x["u"] + cut + LONGEST))
-        T, m = len(XG), len(XE) - len(XG) + 1
-        if T < 15 or m < 50:
-            continue
-        look = np.fft.irfft((FX * np.conj(np.fft.rfft(XG, n, axis=0))).sum(1), n)[:m] / T
-        move = np.fft.irfft((FM * np.conj(np.fft.rfft(MG, n, axis=0))).sum(1), n)[:m] / T
-        move /= 0.5 * (nG.mean() + (energy[T:T + m] - energy[:m]) / T) + 2e-3
-        score = look + move
-        q = int(score.argmax())
-        mid = float(np.median(score))
-        z = (float(score[q]) - mid) / (float(np.median(np.abs(score - mid))) * 1.48 + 1e-6)
-        rest = score.copy()
-        rest[max(0, q - 15):q + 16] = -9
-        lead = float(score[q] - rest.max())
-        # Wie viel der Szene passt dort? Ist nur ein Teil schon da, bleibt sie drin
-        same = (XG * XE[q:q + T]).sum(1)
-        parts = [float(np.median(same[a:a + VID.VFPS])) for a in range(0, max(1, T - 12), VID.VFPS)]
-        share = float(np.mean([v >= 0.6 for v in parts]))
-        x["proof"] = dict(z=round(z, 1), look=round(float(look[q]), 2), move=round(float(move[q]), 2), lead=round(lead, 2), share=round(share, 2), at=round(q / VID.VFPS - cut, 1))
-        there = max(0.0, q / VID.VFPS - cut)
-        if lead >= LEAD and (share >= SHARE or z > 7 and look[q] >= 0.5):
-            x["known"] = there
-        elif share >= 0.8 and look[q] >= 0.85:          # sieht genauso aus, das tut aber auch eine zweite Einstellung im selben Raum: Das entscheidet der Nutzer
-            x["maybe"] = there
-        ff.dbg(f"[Lange Fassung] Szene bei {x['at']:.1f} s, {long:.1f} s: {x['proof']}" + (" -> gibt es schon" if x["known"] is not None else " -> neu"))
+        for turned, track in ((False, vG), (True, vM)):               # manche Fassungen zeigen einzelne Szenen spiegelverkehrt
+            if track is None or x["known"] is not None:
+                continue
+            XG, MG, nG = _grid(track, x["u"] + cut, min(x["v"] - cut, x["u"] + cut + LONGEST))
+            T, m = len(XG), len(XE) - len(XG) + 1
+            if T < 15 or m < 50:
+                continue
+            look = np.fft.irfft((FX * np.conj(np.fft.rfft(XG, n, axis=0))).sum(1), n)[:m] / T
+            move = np.fft.irfft((FM * np.conj(np.fft.rfft(MG, n, axis=0))).sum(1), n)[:m] / T
+            move /= 0.5 * (nG.mean() + (energy[T:T + m] - energy[:m]) / T) + 2e-3
+            score = look + move
+            q = int(score.argmax())
+            mid = float(np.median(score))
+            z = (float(score[q]) - mid) / (float(np.median(np.abs(score - mid))) * 1.48 + 1e-6)
+            rest = score.copy()
+            rest[max(0, q - 15):q + 16] = -9
+            lead = float(score[q] - rest.max())
+            # Wie viel der Szene passt dort? Ist nur ein Teil schon da, bleibt sie drin
+            same = (XG * XE[q:q + T]).sum(1)
+            parts = [float(np.median(same[a:a + VID.VFPS])) for a in range(0, max(1, T - 12), VID.VFPS)]
+            share = float(np.mean([v >= 0.6 for v in parts]))
+            proof = dict(z=round(z, 1), look=round(float(look[q]), 2), move=round(float(move[q]), 2), lead=round(lead, 2), share=round(share, 2), at=round(q / VID.VFPS - cut, 1))
+            if not turned:
+                x["proof"] = proof
+            there = max(0.0, q / VID.VFPS - cut)
+            if lead >= LEAD and (share >= SHARE and look[q] >= 0.75 if turned else share >= SHARE or z > 7 and look[q] >= 0.5):          # gespiegelt nur, wenn es eindeutig ist
+                x["known"], x["turned"], x["proof"] = there, turned, proof
+            elif not turned and share >= 0.8 and look[q] >= 0.85:          # sieht genauso aus, das tut aber auch eine zweite Einstellung im selben Raum: Das entscheidet der Nutzer
+                x["maybe"] = there
+        ff.dbg(f"[Langfassung] Szene bei {x['at']:.1f} s, {long:.1f} s: {x.get('proof')}{' gespiegelt' if x['turned'] else ''}" + (" -> gibt es schon" if x["known"] is not None else " -> neu"))
         say((k + 1) / len(xs))
     return xs
 
@@ -337,25 +345,188 @@ def _cut_near(path, t, flt, back=0.17, ahead=0.17, take="best"):
     return float(at[{"best": max(ok, key=lambda i: d[i]), "first": ok[0], "last": ok[-1]}[take]])
 
 
-def refine(p, xs, look):
-    """Einsatzstelle, Anfang und Ende jeder Szene auf das Bild genau: ergänzt cut (Referenz), p0 und p1 (Dateizeit der anderen Fassung)"""
+SEAM = (64, 48)          # so klein werden die Bilder an einer Kante verglichen
+NUDGE = np.arange(-0.16, 0.1601, 0.01)      # s: so weit darf das Bild vom Ton abweichen
+REACH, AROUND = 0.8, 2.0    # s: so weit neben der vermuteten Stelle wird gesucht, und so viel Film ringsum verglichen
+OWN = 30.0              # s: so lange eigene Stücke der Referenz werden Bild für Bild verglichen
+ALIKE = 0.6             # so ähnlich müssen sich beide Fassungen neben der Kante sein, sonst ist auf den Vergleich kein Verlass
+
+
+def _near(path, a, b, flt):
+    """Alle Bilder von a bis b (Dateizeit) klein und grau, dazu ihre Zeiten"""
+    a = max(0.0, a)
+    p = subprocess.run([ff.FFMPEG, "-v", "info", "-nostdin", "-ss", f"{a:.4f}", "-t", f"{max(0.1, b - a):.3f}", "-i", path, "-map", "0:V:0", "-vf", f"{flt}scale={SEAM[0]}:{SEAM[1]}:flags=area,format=gray,showinfo",
+                        "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1"], capture_output=True, check=False, **ff._POPEN_KW)
+    x = np.frombuffer(p.stdout, np.uint8)
+    x = x[:len(x) // (SEAM[0] * SEAM[1]) * SEAM[0] * SEAM[1]].reshape(-1, SEAM[1], SEAM[0]).astype(np.float32)
+    at = np.array([float(v) for v in re.findall(r"pts_time:(-?[\d.]+)", p.stderr.decode("utf-8", "replace"))]) + a
+    n = min(len(x), len(at))
+    return x[:n], at[:n]
+
+
+def _blocks(x, box=None):
+    x = x if box is None else _warp(x, box)
+    with np.errstate(all="ignore"):
+        return x[:, 3:45, 4:60].reshape(-1, 14, 3, 14, 4).mean((2, 4)).reshape(len(x), -1)          # Blöcke ohne Bild bleiben NaN
+
+
+def _matches(V, tv, G, tg, r, d, box):
+    """Wie ähnlich ist jedes Bild der Referenz dem Bild der anderen Fassung zur Zeit t / r + d + NUDGE? float[NUDGE, Bilder]"""
+    A, B = _blocks(V), _blocks(G, box)
+    ok = np.isfinite(B).all(0)
+    A, B = (x[:, ok] - x[:, ok].mean(1, keepdims=True) for x in (A, B))
+    A, B = (x / (np.linalg.norm(x, axis=1, keepdims=True) + 5 * x.shape[1] ** 0.25) for x in (A, B))
+    S, out = A @ B.T, np.zeros((len(NUDGE), len(tv)))
+    for k, o in enumerate(NUDGE):
+        want = tv / r + d + o
+        j = np.clip(np.searchsorted(tg, want), 1, len(tg) - 1)
+        j = j - (want - tg[j - 1] < tg[j] - want)
+        out[k] = np.where(np.abs(tg[j] - want) > 0.08, 0.0, S[np.arange(len(tv)), j])
+    return out
+
+
+def _pick(score, ts, at, jump):
+    """Die beste Stelle. Gleich gut sind bei ruhigem Bild oft mehrere: dann der Kameraschnitt, sonst die nächste an der vermuteten"""
+    score = np.where(np.abs(ts - at) <= REACH, score, -1e9)
+    same = np.flatnonzero(score >= score.max() - 0.12)
+    hard = [i for i in same if jump[i] > 3 and jump[i] > 3 * (np.median(jump) + 0.5)]
+    return max(hard, key=lambda i: jump[i]) if hard else min(same, key=lambda i: (round(score.max() - score[i], 2), abs(ts[i] - at)))
+
+
+def seam(V, tv, before, after, r, at, f0, f1, box):
+    """Einsatzstelle, Anfang und Ende einer Szene gemeinsam am Bild bestimmen. Einzeln auf den nächsten Kameraschnitt gerückt passen sie nicht mehr zueinander, dann laufen Bilder doppelt oder fehlen.
+    V, tv: Bilder der Referenz um die Stelle. before, after: (Bilder, Zeiten) der anderen Fassung um Anfang und Ende. at, f0, f1: die vermuteten Zeiten in den Dateien.
+    Gilt, wo die Referenz an der Stelle ohne eigenes Bild weiterläuft. Sonst wird jede Seite für sich gesucht, siehe side. -> (Stelle, Anfang, Ende) oder None"""
+    w = np.abs(tv - at) < AROUND
+    V, tv = V[w], tv[w]
+    if len(V) < 20 or min(len(before[1]), len(after[1])) < 20:
+        return None
+    L, R = _matches(V, tv, *before, r, f0 - at / r, box), _matches(V, tv, *after, r, f1 - at / r, box)
+    few = 0.02 * np.abs(NUDGE)[:, None] * len(tv) / 4           # ohne Grund nicht vom Ton abweichen
+    none = np.zeros((len(NUDGE), 1))
+    jump = np.concatenate([[0], np.abs(np.diff(V, axis=0)).mean((1, 2)), [0]])
+    ts = np.append(tv, tv[-1] + np.median(np.diff(tv)))
+    a, b = np.concatenate([none, np.cumsum(L, 1)], 1) - few, np.concatenate([np.cumsum(R[:, ::-1], 1)[:, ::-1], none], 1) - few
+    c = _pick(a.max(0) + b.max(0), ts, at, jump)
+    x, y = int(a[:, c].argmax()), int(b[:, c].argmax())
+    n = max(1, int(round(1.0 / np.median(np.diff(tv)))))
+    if c < 5 or len(tv) - c < 5 or min(np.median(L[x, max(0, c - n):c]), np.median(R[y, c:c + n])) < ALIKE:
+        return None
+    t = float(ts[c])
+    return t, t / r + f0 - at / r + NUDGE[x], t / r + f1 - at / r + NUDGE[y]
+
+
+def stretch(V, tv, before, after, r, at, back, f0, f1, box):
+    """Wie seam, wenn zwischen at und back in der Referenz der Originalton läuft. Oft ist dort nur der Ton anders, das Bild aber dasselbe: Dann stünde es im neuen Film doppelt.
+    Deshalb gilt, bis wohin beide wirklich dasselbe zeigen, und ab wo wieder. -> (Stelle, Rückkehr, Anfang, Ende) oder None"""
+    w = (tv > at - AROUND) & (tv < back + AROUND)
+    V, tv = V[w], tv[w]
+    if len(V) < 20 or min(len(before[1]), len(after[1])) < 20:
+        return None
+    L, R = _matches(V, tv, *before, r, f0 - at / r, box), _matches(V, tv, *after, r, f1 - back / r, box)
+    first, last = tv < at - REACH, tv > back + REACH
+    if not first.any() or not last.any():
+        return None
+    level = min(float(np.percentile(L[:, first].max(0), 60)), float(np.percentile(R[:, last].max(0), 60)))
+    if level < ALIKE:
+        return None
+    own = max(0.45, level - 0.15)                               # so viel zählt ein Bild, das nur die Referenz hat
+    few, none = 0.02 * np.abs(NUDGE)[:, None], np.zeros((len(NUDGE), 1))
+    A = np.concatenate([none, np.cumsum(L - own, 1)], 1) - few * 2
+    B = np.concatenate([np.cumsum((R - own)[:, ::-1], 1)[:, ::-1], none], 1) - few * 2
+    ts, jump = np.append(tv, tv[-1] + np.median(np.diff(tv))), np.concatenate([[0], np.abs(np.diff(V, axis=0)).mean((1, 2)), [0]])
+    hard = (jump > 3) & (jump > 3 * (np.median(jump) + 0.5))
+    a = np.where((ts >= at - REACH) & (ts <= back + REACH), A.max(0), -1e9) + 0.1 * hard        # im Zweifel am Kameraschnitt
+    b = np.where((ts >= at - REACH) & (ts <= back + REACH), B.max(0), -1e9) + 0.1 * hard
+    best = np.maximum.accumulate(a)
+    y = int((best + b).argmax())
+    x = int(np.flatnonzero(a[:y + 1] >= best[y] - 1e-9)[0])
+    t, u = float(ts[x]), float(ts[y])
+    return t, u, t / r + f0 - at / r + NUDGE[int(A[:, x].argmax())], u / r + f1 - back / r + NUDGE[int(B[:, y].argmax())]
+
+
+def side(V, tv, other, r, at, f, box, left):
+    """Wie weit zeigen beide Fassungen dasselbe? left: vor der Stelle, danach hat die Referenz eigenes Bild; sonst umgekehrt. -> (Stelle, Zeit in der anderen Fassung) oder None"""
+    w = np.abs(tv - at) < AROUND
+    V, tv = V[w], tv[w]
+    if len(V) < 20 or len(other[1]) < 20:
+        return None
+    S, ts = _matches(V, tv, *other, r, f - at / r, box), np.append(tv, tv[-1] + np.median(np.diff(tv)))
+    jump = np.concatenate([[0], np.abs(np.diff(V, axis=0)).mean((1, 2)), [0]])
+    far = tv < at - REACH if left else tv > at + REACH
+    if not far.any():
+        return None
+    level = float(np.percentile(S[:, far].max(0), 60))
+    if level < ALIKE:
+        return None
+    if not left:
+        S, ts, jump = S[:, ::-1], ts[::-1], jump[::-1]
+    P = np.concatenate([np.zeros((len(NUDGE), 1)), np.cumsum(S - max(0.45, level - 0.15), 1)], 1) - 0.02 * np.abs(NUDGE)[:, None] * len(tv) / 4
+    c = _pick(P.max(0), ts, at, jump)
+    t = float(ts[c])
+    return t, t / r + f - at / r + NUDGE[int(P[:, c].argmax())]
+
+
+def refine(p, xs, look, box=None, say=lambda f: None):
+    """Einsatzstelle, Anfang und Ende jeder Szene auf das Bild genau: ergänzt cut (Referenz), p0 und p1 (Dateizeit der anderen Fassung).
+    exact: 3 = alles am Bild bestimmt, 2 = nur eine Seite, 0 = nach dem Ton"""
     late, late_adj = (max(0.0, (i["video"][0].get("start_time") or i["start_time"]) - i["start_time"]) for i in (p["ie"], p["ig"]))
+    dur, r = float(p["data"]["E_dur"]), p["r"]
+    box = box if box and box != (0.0, 0.0, 1.0, 1.0) else None
 
     def one(x):
+        edge, back = x.get("edge"), x.get("back", x["at"])
         x = dict(x, at=x["at"] - late, u=x["u"] - late, v=x["v"] - late)
-        f0, f1 = ((x[k] + x["shift"] + late) / p["r"] + p["og"] - late_adj for k in ("u", "v"))
-        t = _cut_near(p["ref"], x["at"] + p["oe"], look["ref"])
-        a = _cut_near(p["adj"], f0, look["adj"], ahead=0.25, take="last")
-        b = _cut_near(p["adj"], f1, look["adj"], back=0.25, take="first")
-        edge, dur = x.get("edge"), float(p["data"]["E_dur"])            # ganz außen gibt es keinen Schnitt zu suchen
-        if edge and (x["at"] + late < 0.2 or x["at"] + late > dur - 0.2):
+        f0, f1 = ((x[k] + x["shift"] + late) / r + p["og"] - late_adj for k in ("u", "v"))
+        at, back = x["at"] + p["oe"], back - late + p["oe"]
+        rim = edge and (x["at"] + late < 0.2 or x["at"] + late > dur - 0.2)         # ganz außen gibt es keinen Schnitt zu suchen
+        ref = lambda t, more=0.0: _near(p["ref"], t - AROUND - 0.1, t + more + AROUND + 0.1, look["ref"])
+        adj = lambda t, more=0.0, less=0.0: _near(p["adj"], t - (less + AROUND + REACH) / r - 0.3, t + (more + AROUND + REACH) / r + 0.3, look["adj"])
+        t, p0, p1, exact = at, f0, f1, 0
+        if rim:
             t = p["oe"] + (0.0 if x["at"] + late < 0.2 else dur)
-        a, b = None if edge == "head" else a, None if edge == "tail" else b
-        p0, p1 = f0 if a is None else a, f1 if b is None else b
-        sound = lambda f: (f - p["og"] + late_adj) * p["r"] - x["shift"] - late               # der Ton gehört genau zu diesem Bild
-        return dict(x, cut=x["at"] if t is None else t - p["oe"], p0=p0, p1=p1, u=sound(p0), v=sound(p1), exact=sum(v is not None for v in (t, a, b)))
-    with ThreadPoolExecutor(6) as ex:
-        return list(ex.map(one, xs))
+        elif not edge and x.get("joined"):
+            got = seam(*ref(at), adj(f0), adj(f1), r, at, f0, f1, box)
+            if got:
+                (t, p0, p1), exact = got, 3
+        elif not edge and 0 <= back - at <= OWN:
+            got = stretch(*ref(at, back - at), adj(f0, more=back - at), adj(f1, less=back - at), r, at, back, f0, f1, box)
+            if got:
+                (t, back, p0, p1), exact = got, 3
+        else:
+            a = side(*ref(at), adj(f0), r, at, f0, box, True) if edge != "head" else None
+            b = side(*ref(back), adj(f1), r, back, f1, box, False) if edge != "tail" else None
+            if a:
+                t, p0 = a
+            elif b and edge == "head":
+                t = b[0]
+            if b:
+                p1 = b[1]
+            exact = 3 if a and b or edge and (a or b) else 2 if a or b else 0
+        if not exact and not rim:
+            # Beide Fassungen sehen hier zu verschieden aus: Anfang und Ende rücken mit der Stelle zum Kameraschnitt, damit sie zueinander passen
+            c = _cut_near(p["ref"], at, look["ref"])
+            if c is not None:
+                t, p0, p1 = c, f0 + (c - at) / r if edge != "head" else f0, f1 + (c - at) / r if x.get("joined") else f1
+        # Bleibt nichts übrig, zeigt die Referenz hier dasselbe, nur mit anderem Ton. Wer die Szene trotzdem will, bekommt sie nach dem Ton
+        gone = exact == 3 and (p1 - p0) * r < 0.5
+        if gone or p1 - p0 < 0.2:
+            t, back, p0, p1 = at, x.get("back", x["at"] + late) - late + p["oe"], f0, f1
+        ff.dbg(f"[Langfassung] Szene bei {x['at']:.2f} s: Stelle {t - at:+.3f}, Anfang {p0 - f0:+.3f}, Ende {p1 - f1:+.3f} s, Stufe {exact}")
+        sound = lambda f: (f - p["og"] + late_adj) * r - x["shift"] - late               # der Ton gehört genau zu diesem Bild
+        return dict(x, cut=t - p["oe"], resume=back - p["oe"], p0=p0, p1=p1, u=sound(p0), v=sound(p1), exact=0 if gone else exact, gone=gone)
+    out = []
+    with ThreadPoolExecutor(4) as ex:
+        for x in ex.map(one, xs):
+            out.append(x)
+            say(len(out) / len(xs))
+    return out
+
+
+def _fitted(p, xs):
+    """Die gewählten Szenen mit ihren Kanten in der Reihenfolge des Films, dazu Bildpaare für die Farben, Ausschnitt und Ähnlichkeit"""
+    xs = sorted((dict(x["fine"], id=x["id"]) for x in xs), key=lambda x: (x["cut"], x["u"]))
+    return xs, pairs(p, xs), p["box"], p["like"]
 
 
 def timeline(xs, dur, fps):
@@ -420,20 +591,26 @@ def _all(p, say, least=LEAST):
     key = (p["project"], os.path.getmtime(p["project"]), os.path.getmtime(p["ref"]), least)
     if key not in FOUND:
         xs, vE, vG = scenes(p, lambda f, t="": say(0.09 * f, t), least)
-        known(xs, vE, vG, p["data"]["E_dur"], lambda f: say(0.09 + 0.03 * f, "Gibt es die Szenen im Film schon?"))
-        for k, x in enumerate(xs, 1):
-            x["id"] = k
+        known(xs, vE, vG, p["data"]["E_dur"], lambda f: say(0.09 + 0.01 * f, "Gibt es die Szenen im Film schon?"), p.pop("mirror", None))
+        say(0.1, "Schnittstellen werden auf das Bild genau gesucht")
+        got = pairs(p, xs)                                  # erst wenn beide Bilder deckungsgleich liegen, lassen sich die Kanten vergleichen
+        box, like = framing(got) if len(got) >= 8 else ((0.0, 0.0, 1.0, 1.0), 0.0)
+        for k, (x, fine) in enumerate(zip(xs, refine(p, xs, looks(p), box, lambda f: say(0.1 + 0.02 * f, ""))), 1):
+            x.update(id=k, fine=fine, box=box, like=like)
+            if fine["gone"]:
+                x["known"], x["maybe"] = max(0.0, fine["cut"]), None
         while len(FOUND) >= 4:
             FOUND.pop(next(iter(FOUND)))
         FOUND[key] = xs
+    if FOUND[key]:
+        p.update(box=FOUND[key][0]["box"], like=FOUND[key][0]["like"])
     return [dict(x) for x in FOUND[key]]
 
 
 def listed(project, say=lambda f, t="": None, least=LEAST):
     """Die Szenen zum Aussuchen: [dict(id, at, secs, a, b, known, maybe, sure, edge, on)]. a, b: Dateizeit in der anderen Fassung. on: Das käme ohne eigene Wahl hinein"""
     p = load(project)
-    file = lambda x, t: max(0.0, (t + x["shift"]) / p["r"] + p["og"])
-    return [dict(id=x["id"], at=round(x["at"], 2), secs=round(x["v"] - x["u"], 2), a=round(file(x, x["u"]), 3), b=round(file(x, x["v"]), 3), known=x["known"], maybe=x["maybe"], sure=x["sure"], edge=x.get("edge") or "",
+    return [dict(id=x["id"], at=round(x["fine"]["cut"], 2), secs=round(x["fine"]["v"] - x["fine"]["u"], 2), a=round(max(0.0, x["fine"]["p0"]), 3), b=round(max(0.0, x["fine"]["p1"]), 3), known=x["known"], maybe=x["maybe"], sure=x["sure"], edge=x.get("edge") or "",
                  on=x["known"] is None and not x.get("edge")) for x in _all(p, lambda f, t="": say(min(1.0, f / 0.12), t), least)]
 
 
@@ -492,9 +669,7 @@ def preview(project, say=lambda f, t="": None, most=2):
         raise ValueError(("Die anzupassende Fassung hat keine zusätzlichen Szenen, die sich einsetzen lassen. " + _there(p["known"])).strip())
     say(0.7, "Ausschnitt wird gemessen")
     look = looks(p)
-    xs = refine(p, xs, look)
-    got = pairs(p, xs)
-    box = framing(got)[0] if len(got) >= 8 else (0.0, 0.0, 1.0, 1.0)
+    xs, _, box, _ = _fitted(p, xs)
     v, a = p["ie"]["video"][0], p["ig"]["video"][0]
     w, h = v["width"] // 2 * 2, v["height"] // 2 * 2
     tall = 270
@@ -676,13 +851,9 @@ def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, 
         xs = [x for x in xs if only[0] < x["at"] < only[1]]
     if not xs:
         raise ValueError(("Die anzupassende Fassung hat keine zusätzlichen Szenen, die sich einsetzen lassen. " + _there(p["known"])).strip())
-    say(0.13, "Schnittstellen werden auf das Bild genau gesucht")
     look = looks(p)
-    xs = refine(p, xs, look)
-    xs.sort(key=lambda x: (x["cut"], x["u"]))
-    say(0.17, "Ausschnitt und Farben werden angeglichen")
-    got = pairs(p, xs)
-    box, like = framing(got) if len(got) >= 8 else ((0.0, 0.0, 1.0, 1.0), 0.0)
+    xs, got, box, like = _fitted(p, xs)
+    say(0.17, "Farben werden angeglichen")
     cols = colours(got, box, len(xs)) if got else [np.hstack([np.eye(3), np.zeros((3, 1))])] * len(xs)
     fps = float(look["fps"])
     line = timeline(xs, p["data"]["E_dur"], look["fps"]) if around is None else reel(xs, p["data"]["E_dur"], look["fps"], around)
