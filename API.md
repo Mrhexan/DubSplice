@@ -45,6 +45,7 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `GET sound` | Hörprobe um `t`. `which`: `new`, `ref`, `adj` oder `both` (links Original, rechts neu). `cut`, `at`: so, als läge dieser Schnitt dort |
 | `GET lines` | Was um `t` gesagt wird: `subs` (Untertitel der Referenz), `ref`, `adj` (Mitschrift) |
 | `GET play` | Ab `t` fortlaufend abspielen (MP4-Strom). `which`: new, ref oder adj, `split=1`: beide Fassungen nebeneinander |
+| `GET long_seam` | Ein Übergang der Lang- oder Kurzfassung (`what`: long, short oder ads, `scene`, `edge`: start oder end, `s`, `e`, `p` in Bildern): die Bilder davor und danach, mit `play=1` als MP4 |
 | `GET both` | Beide Bilder nebeneinander, sechs Sekunden (MP4) |
 | `POST drop_edit` | Eine eigene Änderung zurücknehmen (`id` aus `mine`) |
 | `POST stock` mit `what: advice` | Auswertung des Bestands: `kind` = `missing`, `series`, `second`, `again` oder `check`, Ergebnis `lines` über `GET side` |
@@ -109,7 +110,7 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `POST refresh` | Eine Tonspur ohne Anpassen verbessern (`path`, `track`, `hum`, `whistle`, `clicks`, `clip`, `noise` leer, `light` oder `strong`, `tones` in Hz, `spans` wie `0:10:00-0:12:30`). Mit `trial` und `t` nur eine Hörprobe. Ergebnis über `GET side` |
 | `GET fresh_wav` | Hörprobe dazu: `which` ist `vorher`, `nachher` oder `entfernt` |
 | `GET gapsubs_look`, `POST gapsubs_save` | Diese Untertitel durchsehen (`id` oder `path`) und verbessert speichern (dazu `out` und `cues` mit `a`, `b`, `text`) |
-| `POST long` | Langfassung zu einem fertigen Film (`id`, `sure`: nur bildgenau verortete Szenen, `what`: list oder shortlist nennt die Szenen für Lang- und Kurzfassung mit Nummer, short oder mend für Kurzfassung und Bild ausbessern, `pick`: nur diese Nummern). Ergebnis über `GET side` |
+| `POST long` | Langfassung zu einem fertigen Film (`id`, `sure`: nur bildgenau verortete Szenen, `what`: list oder shortlist nennt die Szenen für Lang- und Kurzfassung mit Nummer, short oder mend für Kurzfassung und Bild ausbessern, `adlist` vermutete Werbung, `pick`: nur diese Nummern, `trim`: von Hand nachgestellt, {Nummer: [Anfang, Ende, Stelle]} in Bildern). Ergebnis über `GET side` |
 | `POST cuts` | Schnittbericht zu einem fertigen Film (`id`, `texts`) |
 | `POST repair` | Den zuletzt geprüften Film als Auftrag zum Reparieren einreihen |
 | `POST collection` | Werkzeuge für Ordner (`what`: archive, catalog, doctor, same, matrix, find; `folder`, `folder2`, `text`) |

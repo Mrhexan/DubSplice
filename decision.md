@@ -883,6 +883,11 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Unter Windows prüfte jedes Öffnen eines Ordners alle Buchstaben von A bis Z. Schlafende Platten und getrennte Netzlaufwerke hielten es auf.
 - **Entscheidung:** Windows nennt die vergebenen Buchstaben, ohne die Laufwerke zu wecken.
 
+### 146. Übergänge von Hand einstellen, ohne zweiten Editor
+30.12.2026
+- **Lage:** Sehen beide Fassungen sehr verschieden aus, trifft keine Automatik jeden Übergang. Tester wünschten sich dafür einen Editor.
+- **Entscheidung:** In der Szenenauswahl zeigt jede Szene auf Wunsch die letzten fünf Bilder vor und die ersten fünf nach dem Übergang. Doppelte sieht man so sofort, vier Knöpfe verschieben bildweise. Dasselbe gilt für Kurzfassung und Werbung. Die Vorschau liest die Bilder mit demselben Filter wie das Schreiben.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

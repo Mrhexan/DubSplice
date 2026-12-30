@@ -3097,20 +3097,48 @@ function sinceBox(x) {
   return d;
 }
 // Szenen für die lange Fassung aussuchen: Standbild, auf Klick als Video, Haken davor. Nach dem Erstellen steht bei jeder, wo sie im neuen Film liegt
+// Einen Übergang von Hand nachstellen: links die letzten Bilder davor, rechts die ersten danach. Doppelte oder fehlende sieht man sofort, verschoben wird bildweise
+// what: long, short oder ads. by: [Anfang, Ende, Einsatzstelle] in Bildern
+function seamBox(x, s, what, by, changed) {
+  const url = b64 => URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: "image/jpeg" })), brief = what !== "long";
+  const ask = edge => ({ id: x.id, what, scene: s.id, edge, s: by[0], e: by[1], p: by[2], ...s.raw ? { a: s.raw[0], b: s.raw[1] } : {} });
+  const parts = (brief ? [["start", "Übergang", "Film davor", "Film danach"]] : [["start", "Übergang in die Szene", "Film", "Szene"], ["end", "Übergang zurück in den Film", "Szene", "Film"]]).map(([edge, title, left, right]) => {
+    const pics = h("div", { className: "seampics" }), said = h("p", { className: "error", role: "alert" }), play = h("button", { type: "button" }, ico("play"), "Abspielen"); let no = 0, soon = 0;
+    const side = (b64, name) => h("figure", {}, b64 ? h("img", { src: url(b64), alt: name }) : h("p", { className: "soft" }, "Hier beginnt oder endet der Film"), h("figcaption", {}, name));
+    const draw = () => { clearTimeout(soon); const my = ++no; pics.classList.add("old"); soon = setTimeout(async () => { try { const r = await get("long_seam", ask(edge)); if (my !== no) return; said.textContent = ""; pics.replaceChildren(side(r.before, left), side(r.after, right)); } catch (e) { if (my === no) said.textContent = e.message; } if (my === no) pics.classList.remove("old"); }, 180); };
+    play.addEventListener("click", attempt(async () => { play.disabled = true; try { const v = h("video", { controls: true, playsInline: true, autoplay: true, src: URL.createObjectURL(await get("long_seam", { ...ask(edge), play: 1 })) }); film.replaceChildren(v); } finally { play.disabled = false; } }));
+    const film = h("div", { className: "seamfilm" }), lines = h("div", { className: "seamlines" });
+    return { draw, lines, clear: () => film.replaceChildren(), box: h("section", {}, h("div", { className: "row" }, h("h4", {}, title), play), pics, h("div", { className: "seamwork" }, lines, film), said) };
+  });
+  const outs = [], frames = n => n ? `${n > 0 ? "+" : "−"}${Math.abs(n)} ${Math.abs(n) === 1 ? "Bild" : "Bilder"}` : "unverändert";
+  const show = () => { outs.forEach((o, i) => { o.textContent = frames(by[i]); }); back.disabled = !by.some(Boolean); };
+  const move = (i, n) => { by[i] += n; show(); for (const [k, p] of parts.entries()) if (brief || i === 2 || i === k) { p.clear(); p.draw(); } changed(); };
+  const line = (name, i, why) => h("div", { className: "seamline", title: why }, h("span", {}, name), h("div", { className: "seg", role: "group", "aria-label": name }, ...[[-5, "−5"], [-1, "−1"], [1, "+1"], [5, "+5"]].map(([n, t]) => h("button", { type: "button", "aria-label": `${name}: ${t} ${Math.abs(n) === 1 ? "Bild" : "Bilder"}`, onclick: () => move(i, n) }, t))), outs[i] = h("output", {}));
+  const lines = brief ? [line("Film läuft bis", 0, "Minus hört früher auf, Plus später"), line("Film geht weiter ab", 1, "Minus setzt früher wieder ein, Plus später")]
+    : [line("Szene beginnt", 0, "Minus zeigt mehr vom Anfang, Plus weniger"), line("Szene endet", 1, "Minus hört früher auf, Plus später"), line("Stelle im Film", 2, "Wo der Film für die Szene unterbrochen wird")];
+  const back = h("button", { type: "button", className: "quiet", onclick: () => { by.fill(0); show(); for (const p of parts) { p.clear(); p.draw(); } changed(); } }, "Zurücksetzen");
+  if (brief) parts[0].lines.append(...lines); else { parts[0].lines.append(lines[0]); parts[1].lines.append(lines[1]); }          // jeder Regler steht bei dem Übergang, den er ändert
+  show(); for (const p of parts) p.draw();
+  return h("div", { className: "seambox" }, ...parts.map(p => p.box), h("div", { className: "seamlines" }, brief ? null : lines[2], h("div", { className: "row" }, back)));
+}
 function sceneBox(x, scenes, make, brief) {
+  const what = brief === "ads" ? "ads" : brief ? "short" : "long", moved = scenes.map(() => [0, 0, 0]), secsOf = (s, i) => Math.max(0, s.secs + (moved[i][1] - moved[i][0]) / (s.fps || 25));
   const says = s => brief ? s.edge === "head" ? "ganz am Anfang" : s.edge === "tail" ? "ganz am Ende" : "" : [s.edge === "head" ? "vor dem ersten gemeinsamen Bild, oft Logo oder Werbung" : s.edge === "tail" ? "nach dem letzten gemeinsamen Bild, oft Abspann oder Werbung" : "", s.known !== null ? `gibt es im Film schon bei ${clock(s.known)}` : s.maybe !== null ? `vielleicht schon im Film bei ${clock(s.maybe)}` : "", !s.edge && !s.sure ? "Übergang vielleicht nicht bildgenau" : ""].filter(Boolean).join(", ");
   const url = b64 => URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: "image/jpeg" }));
   const sum = h("span", { role: "status" }), said = h("p", { className: "error", role: "alert" }), tell = h("p", { className: "soft", role: "status" }), ticks = [], after = [];
-  const count = () => { const on = scenes.filter((s, i) => ticks[i].checked), n = on.reduce((t, s) => t + s.secs, 0); sum.textContent = on.length ? `${on.length} von ${scenes.length} gewählt, zusammen ${clock(n)}` : "Keine Szene gewählt"; go.disabled = !on.length; };
+  const count = () => { const on = scenes.filter((s, i) => ticks[i].checked), n = scenes.reduce((t, s, i) => t + (ticks[i].checked ? secsOf(s, i) : 0), 0); sum.textContent = on.length ? `${on.length} von ${scenes.length} gewählt, zusammen ${clock(n)}` : "Keine Szene gewählt"; go.disabled = !on.length; };
   const row = (s, i) => {
-    const long = s.secs < 90 ? `${Math.max(1, Math.round(s.secs))} s` : clock(s.secs), tick = ticks[i] = h("input", { type: "checkbox", checked: s.on, onchange: count, "aria-label": brief ? `Szene ${i + 1} weglassen` : `Szene ${i + 1} einsetzen` }), pic = h("button", { type: "button", className: "scenepic", title: "Szene ansehen" }, s.pic ? h("img", { src: url(s.pic), alt: "" }) : null, ico("play")), at = after[i] = h("span", { className: "soft" });
+    const long = s.secs < 90 ? `${Math.max(1, Math.round(s.secs))} s` : clock(s.secs), tick = ticks[i] = h("input", { type: "checkbox", checked: s.on, onchange: count, "aria-label": brief ? `Szene ${i + 1} weglassen` : `Szene ${i + 1} einsetzen` }), pic = h("button", { type: "button", className: "scenepic", title: "Szene ansehen" }, s.pic ? h("img", { src: url(s.pic), alt: "" }) : null, ico("play")), at = after[i] = h("span", { className: "soft" }), hand = h("span", { className: "soft" }); let box = null;
+    const fine = h("button", { type: "button", className: "quiet", "aria-expanded": "false", title: "Bild für Bild nachstellen, wo der Übergang sitzt", onclick: () => { const open = !box; if (open) li.append(box = seamBox(x, s, what, moved[i], () => { hand.textContent = moved[i].some(Boolean) ? "von Hand nachgestellt" : ""; count(); })); else { box.remove(); box = null; } li.classList.toggle("open", open); fine.setAttribute("aria-expanded", String(open)); } }, "Übergang einstellen");
     pic.addEventListener("click", attempt(async () => { pic.disabled = true; try { const v = h("video", { controls: true, playsInline: true, autoplay: true, className: "scenepic", src: URL.createObjectURL(await get("long_clip", { id: x.id, a: s.a, b: s.b, ...brief ? { film: 1 } : {} })) }); pic.replaceWith(v); } finally { pic.disabled = false; } }));
-    return h("li", {}, pic, h("label", {}, tick, h("span", {}, h("strong", {}, `Bei ${clock(s.at)}`, `, ${long}`), says(s) ? h("span", { className: "soft" }, says(s)) : null, at)));
+    const li = h("li", {}, pic, h("div", {}, h("label", {}, tick, h("span", {}, h("strong", {}, `Bei ${clock(s.at)}`, `, ${long}`), says(s) ? h("span", { className: "soft" }, says(s)) : null, hand, at)), fine)); return li;
   };
+  // Bei Werbung zählt die Reihenfolge der gewählten Stellen, sonst die Nummer
+  const chosen = () => { const on = scenes.map((s, i) => [s, moved[i]]).filter((s, i) => ticks[i].checked), trim = Object.fromEntries(on.map(([s, by], k) => [what === "ads" ? k + 1 : s.id, by]).filter(([, by]) => by.some(Boolean))); return what === "ads" ? { spans: on.map(([s]) => s.raw), trim } : { pick: on.map(([s]) => s.id), trim }; };
   const list = h("ul", { className: "scenelist" }, ...scenes.map(row)), all = on => () => { for (const t of ticks) t.checked = on; count(); };
   const go = h("button", { type: "button", className: "primary", onclick: async () => { go.disabled = true; said.textContent = tell.textContent = ""; for (const a of after) a.textContent = "";
-    try { tell.textContent = await make({ pick: scenes.filter((s, i) => ticks[i].checked).map(s => s.id), done: r => { for (const w of r.where || []) { const i = scenes.findIndex(s => s.id === w.id); if (i >= 0) after[i].textContent = `Im neuen Film bei ${clock(w.at)}`; } } }); } catch (e) { said.textContent = e.message; } count(); } }, brief ? "Kurzfassung erstellen" : "Langfassung erstellen");
-  if (!scenes.length) return h("p", {}, brief ? "Der Film läuft schon überall in der neuen Sprache, es gibt nichts zu kürzen." : "Die andere Fassung hat keine zusätzlichen Szenen.");
+    try { tell.textContent = await make({ ...chosen(), done: r => { for (const w of r.where || []) { const i = scenes.findIndex(s => s.id === w.id); if (i >= 0) after[i].textContent = `Im neuen Film bei ${clock(w.at)}`; } } }); } catch (e) { said.textContent = e.message; } count(); } }, what === "ads" ? "Ohne Werbung erstellen" : brief ? "Kurzfassung erstellen" : "Langfassung erstellen");
+  if (!scenes.length) return h("p", {}, what === "ads" ? "Keine Werbung gefunden." : brief ? "Der Film läuft schon überall in der neuen Sprache, es gibt nichts zu kürzen." : "Die andere Fassung hat keine zusätzlichen Szenen.");
   count(); return h("div", { className: "fitbox" }, h("div", { className: "row" }, h("button", { type: "button", onclick: all(true) }, "Alle"), h("button", { type: "button", onclick: all(false) }, "Keine"), sum), list, h("div", { className: "row" }, go), tell, said);
 }
 // Vor der langen Fassung: So sähen die eingesetzten Szenen aus, links im Film, rechts die Quelle. Gewählt wird an den Bildern
@@ -3193,7 +3221,7 @@ function choices(x, play, gaps) {
     try { said.textContent = await work("recut", { id: x.id, keep: keep.value }, beside)(bar, said); sure.hidden = true; } catch (e) { said.textContent = e.message; said.className = "error"; }
     bar.hidden = true; write.disabled = false;
   });
-  const fits = h("div", {}), cuts2 = h("div", {});
+  const fits = h("div", {}), cuts2 = h("div", {}), cuts3 = h("div", {});
   // Nach der langen Fassung: gleich ansehen, oder im Schnittbericht nachlesen, was dazugekommen ist
   const next = h("div", { className: "row", hidden: true }), long = ({ done, ...more }) => async (bar, said) => { next.hidden = true; const t = await work("long", { id: x.id, ...more }, r => { done?.(r); return beside(r); })(bar, said), tell = h("span", { className: "soft", role: "status" });
     next.replaceChildren(h("button", { type: "button", onclick: attempt(() => post("made_open", {})) }, "Neuen Film abspielen"), more.scenes || more.what ? "" : h("button", { type: "button", onclick: attempt(async e => { const b = e.currentTarget; b.disabled = true; try { tell.textContent = await work("cuts", { id: x.id, texts: false, long: true, english: ENGLISH }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich. Der Bericht ist geöffnet.`)(bar, tell); } finally { b.disabled = false; bar.hidden = true; } }) }, "Schnittbericht erstellen"), tell); next.hidden = false; return t; };
@@ -3208,12 +3236,10 @@ function choices(x, play, gaps) {
     group("cut", "Schnitt", deed("Stellen von Hand korrigieren", "Öffnet den Schnittplan: Sätze verschieben oder Originalton wählen, dann neu schreiben. Ohne neue Analyse.", [["Öffnen", async () => { await openProject(x.project); openMode("adapt"); }]]),
       gaps ? null : recut, deed("Langfassung (Composite)", "Setzt Szenen ein, die es nur in der anderen Fassung gibt, samt Bild und Ton. Vorher siehst du jede Szene und wählst aus.", [["Szenen ansehen und auswählen", async (bar, said) => { const r = await work("long", { id: x.id, what: "list" }, r => r)(bar, said); fits.replaceChildren(sceneBox(x, r.scenes, more => long(more)(bar, said))); return ""; }], ["Alle neuen einsetzen", long({ sure: false })], ["Nur die Szenen einzeln", long({ scenes: true })], ["Bild vorher ansehen", async (bar, said) => { const r = await work("long", { id: x.id, what: "look" }, r => r)(bar, said); fits.replaceChildren(fitBox(r, fit => long({ sure: false, fit })(bar, said))); return ""; }]], h("div", {}, fits, next)),
       deed("Kurzfassung", "Lässt Stellen weg, die im Original laufen. Vorher siehst du jede und wählst aus.", [["Stellen ansehen und auswählen", async (bar, said) => { const r = await work("long", { id: x.id, what: "shortlist" }, r => r)(bar, said); cuts2.replaceChildren(sceneBox(x, r.scenes, more => long({ ...more, what: "short" })(bar, said), true)); return ""; }], ["Alle weglassen", long({ what: "short" })]], cuts2),
-      deed("Werbung herausschneiden", "Sucht Werbeblöcke im Bild und fragt vor dem Schneiden nach.", [["Suchen", async (bar, said) => {
-      const ads = await work("long", { id: x.id, what: "ads" }, r => r.ads)(bar, said);
-      if (!ads.length) return "Keine Werbung gefunden.";
-      if (!confirm(`Verdacht auf Werbung im Bild:\n\n${ads.map(a => `${clock(a.a)} bis ${clock(a.b)}, ${Math.round(a.b - a.a)} s`).join("\n")}\n\nHast du nachgesehen, dass dort keine Szene des Films läuft? Dann werden diese Stellen in einer neuen Datei herausgeschnitten.`)) return "Nichts geändert.";
-      return work("long", { id: x.id, what: "noads", spans: ads.map(a => [a.a, a.b]) }, beside)(bar, said);
-    }]]),
+      deed("Werbung herausschneiden", "Sucht Werbeblöcke im Bild. Vorher siehst du jede Stelle und wählst aus.", [["Suchen", async (bar, said) => {
+      const r = await work("long", { id: x.id, what: "adlist" }, r => r)(bar, said); if (!r.scenes.length) return "Keine Werbung gefunden.";
+      cuts3.replaceChildren(h("p", { className: "soft" }, "Nur ein Verdacht. Sieh nach, dass dort keine Szene des Films läuft."), sceneBox(x, r.scenes, more => long({ ...more, what: "noads" })(bar, said), "ads")); return "";
+    }]], cuts3),
       deed("Früheren Schnittplan zurückholen", "Nach jedem neuen Anpassen bleibt der vorige Stand erhalten.", [["Ansehen", folds(plans)]], plans)),
     group("words", "Untertitel", deed("Untertitel für Szenen im Original", "Erkennt den Dialog dort und übersetzt ihn.", [["Erstellen", work("gapsubs", { id: x.id }, r => { gapBox.replaceChildren(gapList(r.look)); return r.text; })], ["Ansehen und verbessern", async () => { gapBox.replaceChildren(gapList(await get("gapsubs_look", { id: x.id }))); return ""; }]], gapBox),
       deed("Untertitel für Schilder und Briefe", "Liest ab, was nur die Synchronfassung übersetzt im Bild zeigt.", [["Erstellen", work("signs", { id: x.id })]])));

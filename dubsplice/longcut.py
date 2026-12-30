@@ -309,8 +309,20 @@ def _nature(path, dur, v):
     return rate, n[0] + n[1] > 0.05 * max(1, sum(n))
 
 
+LOOKS = {}              # Dateien -> Lesart: Bei der Feineinstellung wird sie für jeden Klick gebraucht
+
+
 def looks(p):
     """Wie das Bild beider Fassungen zu lesen ist: dict(fps, ref, adj = Filter)"""
+    key = tuple((f, os.path.getmtime(f), os.path.getsize(f)) for f in (p["ref"], p["adj"]))
+    if key not in LOOKS:
+        while len(LOOKS) >= 8:
+            LOOKS.pop(next(iter(LOOKS)))
+        LOOKS[key] = _looks(p)
+    return dict(LOOKS[key])
+
+
+def _looks(p):
     v = p["ie"]["video"][0]
     rate, woven = _nature(p["ref"], p["ie"]["duration"], v)
     fps = min((Fraction(24000, 1001), Fraction(24), Fraction(25), Fraction(30000, 1001), Fraction(30), Fraction(50), Fraction(60000, 1001)), key=lambda x: abs(float(x) - rate))
@@ -523,9 +535,20 @@ def refine(p, xs, look, box=None, say=lambda f: None):
     return out
 
 
-def _fitted(p, xs):
-    """Die gewählten Szenen mit ihren Kanten in der Reihenfolge des Films, dazu Bildpaare für die Farben, Ausschnitt und Ähnlichkeit"""
-    xs = sorted((dict(x["fine"], id=x["id"]) for x in xs), key=lambda x: (x["cut"], x["u"]))
+def shifted(x, by, fps, r, dur):
+    """Eine Szene von Hand nachgestellt. by: (Anfang, Ende, Einsatzstelle) in Bildern, + ist später"""
+    a, b, c = ([int(v) for v in by] + [0, 0, 0])[:3]
+    fps = float(fps)
+    x = dict(x, p0=max(0.0, x["p0"] + a / fps / r), u=x["u"] + a / fps, p1=x["p1"] + b / fps / r, v=x["v"] + b / fps, cut=min(dur, max(0.0, x["cut"] + c / fps)))
+    if (x["p1"] - x["p0"]) * r < 3 / fps:
+        raise ValueError("Von dieser Szene bliebe nichts übrig.")
+    return x
+
+
+def _fitted(p, xs, trim=None):
+    """Die gewählten Szenen mit ihren Kanten in der Reihenfolge des Films, dazu Bildpaare für die Farben, Ausschnitt und Ähnlichkeit. trim: von Hand nachgestellt, {Nummer: siehe shifted}"""
+    trim, fps, dur = trim or {}, looks(p)["fps"], float(p["data"]["E_dur"])
+    xs = sorted((shifted(dict(x["fine"], id=x["id"]), trim.get(x["id"], ()), fps, p["r"], dur) for x in xs), key=lambda x: (x["cut"], x["u"]))
     return xs, pairs(p, xs), p["box"], p["like"]
 
 
@@ -610,7 +633,8 @@ def _all(p, say, least=LEAST):
 def listed(project, say=lambda f, t="": None, least=LEAST):
     """Die Szenen zum Aussuchen: [dict(id, at, secs, a, b, known, maybe, sure, edge, on)]. a, b: Dateizeit in der anderen Fassung. on: Das käme ohne eigene Wahl hinein"""
     p = load(project)
-    return [dict(id=x["id"], at=round(x["fine"]["cut"], 2), secs=round(x["fine"]["v"] - x["fine"]["u"], 2), a=round(max(0.0, x["fine"]["p0"]), 3), b=round(max(0.0, x["fine"]["p1"]), 3), known=x["known"], maybe=x["maybe"], sure=x["sure"], edge=x.get("edge") or "",
+    fps = float(looks(p)["fps"])
+    return [dict(id=x["id"], at=round(x["fine"]["cut"], 2), secs=round(x["fine"]["v"] - x["fine"]["u"], 2), a=round(max(0.0, x["fine"]["p0"]), 3), b=round(max(0.0, x["fine"]["p1"]), 3), known=x["known"], maybe=x["maybe"], sure=x["sure"], edge=x.get("edge") or "", fps=fps,
                  on=x["known"] is None and not x.get("edge")) for x in _all(p, lambda f, t="": say(min(1.0, f / 0.12), t), least)]
 
 
@@ -841,8 +865,8 @@ def _moved(t, line, fps):
     return line[-1]["n1"] / fps
 
 
-def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, only=None, around=None, fit="auto", pick=None):
-    """Lange Fassung schreiben. pick: nur diese Szenen, Nummern aus listed. fit: wie das Bild der Szenen angepasst wird, siehe _place. least: nur Szenen ab dieser Länge (s). sure: nur bildgenau verortete. only: (von, bis) der Referenz als Probe.
+def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, only=None, around=None, fit="auto", pick=None, trim=None):
+    """Langfassung schreiben. pick: nur diese Szenen, Nummern aus listed. trim: von Hand nachgestellte Kanten, {Nummer: (Anfang, Ende, Einsatzstelle)} in Bildern. fit: wie das Bild der Szenen angepasst wird, siehe _place. least: nur Szenen ab dieser Länge (s). sure: nur bildgenau verortete. only: (von, bis) der Referenz als Probe.
     around: statt des ganzen Films nur die zusätzlichen Szenen als eigene Datei, mit so vielen Sekunden davor und danach und einem Kapitel je Szene.
     Rückgabe: dict(out, scenes, seconds, skipped, report)"""
     p = load(project)
@@ -852,7 +876,7 @@ def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, 
     if not xs:
         raise ValueError(("Die anzupassende Fassung hat keine zusätzlichen Szenen, die sich einsetzen lassen. " + _there(p["known"])).strip())
     look = looks(p)
-    xs, got, box, like = _fitted(p, xs)
+    xs, got, box, like = _fitted(p, xs, trim)
     say(0.17, "Farben werden angeglichen")
     cols = colours(got, box, len(xs)) if got else [np.hstack([np.eye(3), np.zeros((3, 1))])] * len(xs)
     fps = float(look["fps"])
@@ -1014,26 +1038,139 @@ def originals(data, least=LEAST):
 def short_list(project, least=LEAST):
     """Was in der Kurzfassung wegfallen kann, zum Aussuchen: wie listed. a, b: Zeit im fertigen Film"""
     p = load(project)
-    dur = float(p["data"]["E_dur"])
-    return [dict(id=k, at=round(a, 2), secs=round(b - a, 2), a=round(a + p["oe"], 3), b=round(b + p["oe"], 3), known=None, maybe=None, sure=True, edge="head" if a < 0.5 else "tail" if b > dur - 0.5 else "", on=True) for k, (a, b) in enumerate(originals(p["data"], least), 1)]
+    return _rows(p, _snapped(p, originals(p["data"], least)))
 
 
-def shorten(project, out=None, least=LEAST, say=lambda f, t="": None, spans=None, pick=None):
-    """Kurzfassung: weglassen, was im Original läuft. Übrig bleibt der Film so, wie ihn die Synchronfassung kennt. pick: nur diese Stellen, Nummern aus short_list. spans: Werbung.
-    Rückgabe: dict(out, cut, seconds, dur)"""
+def ad_list(project, say=lambda f, t="": None):
+    """Vermutete Werbung zum Aussuchen: wie short_list, dazu raw = die Stelle, wie shorten sie als spans braucht"""
+    got = [(x["a"], x["b"]) for x in ads(project, say)]
     p = load(project)
-    gone = [tuple(x) for x in spans if x[1] - x[0] >= least] if spans is not None else [x for k, x in enumerate(originals(p["data"], least), 1) if pick is None or k in set(pick)]
-    if not gone:
-        raise ValueError("Der Film läuft schon überall in der neuen Sprache, es gibt nichts zu kürzen.")
-    say(0.02, "Schnittstellen werden auf das Bild genau gesucht")
-    look, dur = looks(p), p["data"]["E_dur"]
+    return [dict(x, raw=list(raw)) for x, raw in zip(_rows(p, _snapped(p, got)), got)]
+
+
+def _rows(p, spans):
+    dur, fps = float(p["data"]["E_dur"]), float(looks(p)["fps"])
+    return [dict(id=k, fps=fps, at=round(a, 2), secs=round(b - a, 2), a=round(a + p["oe"], 3), b=round(b + p["oe"], 3), known=None, maybe=None, sure=True, edge="head" if a < 0.5 else "tail" if b > dur - 0.5 else "", on=True) for k, (a, b) in enumerate(spans, 1)]
+
+
+def _snapped(p, spans):
+    """Beide Enden jeder Stelle auf den nächsten Kameraschnitt gerückt. Derselbe Film ergibt immer dasselbe, darauf baut das Nachstellen von Hand auf"""
+    look, dur = looks(p), float(p["data"]["E_dur"])
 
     def near(t):
         c = _cut_near(p["ref"], t + p["oe"], look["ref"], back=0.6, ahead=0.6) if 1 < t < dur - 1 else None
         return t if c is None else c - p["oe"]
     with ThreadPoolExecutor(6) as ex:
-        ends = list(ex.map(near, [t for g in gone for t in g]))
-    gone = [(a, b) for a, b in zip(ends[::2], ends[1::2]) if b - a >= least]
+        ends = list(ex.map(near, [t for g in spans for t in g]))
+    return [(a, b) if b > a else g for a, b, g in zip(ends[::2], ends[1::2], spans)]
+
+
+def _dropped(span, by, fps, dur):
+    """Eine wegfallende Stelle von Hand nachgestellt. by: (Film bis, weiter ab) in Bildern, + ist später"""
+    a, b = ([int(v) for v in by] + [0, 0])[:2]
+    a, b = max(0.0, span[0] + a / float(fps)), min(dur, span[1] + b / float(fps))
+    if b - a < 1 / float(fps):
+        raise ValueError("Hier bliebe nichts zum Weglassen übrig.")
+    return a, b
+
+
+STRIP = 5               # so viele Bilder vor und nach einem Übergang zeigt die Feineinstellung
+
+
+def _sides(p, scene, edge, by, spans=None, brief=False):
+    """Was trifft an einem Übergang aufeinander? -> [(Quelle, Zeit in der Datei)] für davor und danach, None = der Film fängt hier an oder hört auf"""
+    fps, dur = looks(p)["fps"], float(p["data"]["E_dur"])
+    rim = lambda t: None if t < 0.05 or t > dur - 0.05 else ("ref", t + p["oe"])
+    if brief:
+        got = _snapped(p, spans) if spans else _snapped(p, originals(p["data"]))
+        if not 1 <= scene <= len(got):
+            raise ValueError("Diese Szene gibt es nicht.")
+        return [rim(t) for t in _dropped(got[scene - 1], by, fps, dur)]
+    x = next((x for x in _all(p, lambda f, t="": None) if x["id"] == scene), None)
+    if x is None:
+        raise ValueError("Diese Szene gibt es nicht.")
+    x = shifted(dict(x["fine"]), by, fps, p["r"], dur)
+    return [rim(x["cut"]), ("adj", x["p0"])] if edge == "start" else [("adj", x["p1"]), rim(x["cut"])]
+
+
+def _piece_filter(p, kind, t0, secs, w, h):
+    """Dieselben Bilder wie beim Schreiben (siehe _video), nur klein: (Argumente vor -i, Datei, Filter)"""
+    look, slow = looks(p), 1.0 if kind == "ref" else p["r"]
+    half, secs = 0.4 / float(look["fps"]), secs / slow
+    lead = t0 if t0 < 1 else 0.5
+    size = f"scale={w}:{h}" if kind == "ref" else _place(p, p.get("box", (0.0, 0.0, 1.0, 1.0)), "auto", w, h)
+    return (["-ss", f"{t0 - lead:.4f}"] if t0 > lead else []) + ["-t", f"{secs + lead + 1:.3f}"], p[kind], (
+        f"{look[kind]}trim=start={max(0.0, lead - half / slow):.4f}:end={secs + lead - half / slow:.4f},setpts=(PTS-STARTPTS)*{slow:.8f},fps=fps={look['fps']}:start_time=0:round=near,{size},setsar=1,format=yuv420p")
+
+
+def seam_look(project, scene, edge="start", by=(), spans=None, brief=False):
+    """Die letzten Bilder vor und die ersten nach einem Übergang, wie sie im neuen Film stehen: dict(before, after) als JPEG in Base64 oder None. Doppelte sieht man so sofort"""
+    import base64
+    p = load(project)
+    sides, fps = _sides(p, scene, edge, by, spans, brief), float(looks(p)["fps"])
+    v = p["ie"]["video"][0]
+    h = 108
+    w = int(h * min(2.6, max(1.0, v["dar"] or v["width"] / v["height"])) / 2) * 2
+
+    def strip(k):
+        if sides[k] is None:
+            return None
+        kind, t = sides[k]
+        slow = p["r"] if kind == "adj" else 1.0
+        n = STRIP if k else min(STRIP, max(1, int(t * slow * fps)))
+        pre, path, vf = _piece_filter(p, kind, t if k else max(0.0, t - n / fps / slow), n / fps, w, h)
+        q = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", *pre, "-i", path, "-map", "0:V:0", "-an", "-vf", f"{vf},tile={n}x1:padding=3:color=black", "-frames:v", "1", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4", "pipe:1"],
+                           capture_output=True, check=False, timeout=60, **ff._POPEN_KW)
+        return base64.b64encode(q.stdout).decode() if q.stdout else None
+    with ThreadPoolExecutor(2) as ex:
+        before, after = ex.map(strip, (0, 1))
+    return dict(before=before, after=after)
+
+
+def seam_clip(project, scene, edge="start", by=(), spans=None, brief=False, secs=2.0):
+    """Einen Übergang abspielen, zwei Sekunden davor bis zwei danach (MP4)"""
+    p = load(project)
+    v = p["ie"]["video"][0]
+    h = 360
+    w = int(h * min(2.6, max(1.0, v["dar"] or v["width"] / v["height"])) / 2) * 2
+    args, flt, n = [], [], 0
+    for k, s in enumerate(_sides(p, scene, edge, by, spans, brief)):
+        if s is None:
+            continue
+        kind, t = s
+        slow = p["r"] if kind == "adj" else 1.0
+        long = secs if k else min(secs, t * slow)
+        if long < 0.1:
+            continue
+        a = t if k else max(0.0, t - long / slow)
+        pre, path, vf = _piece_filter(p, kind, a, long, w, h)
+        lead = 0.0 if path.lower().endswith(".avi") else max(0.0, a - 5.0)          # siehe clip
+        args += [*pre, "-i", path, *(["-ss", f"{lead:.3f}"] if lead else []), "-i", path]
+        flt.append(f"[{2 * n}:V:0]{vf}[v{n}];[{2 * n + 1}:a:{p['job']['de_track'] if kind == 'adj' else 0}]aresample=48000,asetpts=N/SR/TB,atrim=start={a - lead:.4f}:duration={long / slow:.4f},asetpts=PTS-STARTPTS,"
+                   + (f"atempo={1 / slow:.6f}," if abs(slow - 1) > 1e-4 else "") + f"aformat=channel_layouts=stereo[a{n}]")
+        n += 1
+    if not n:
+        raise ValueError("Hier gibt es keinen Übergang.")
+    with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+        out = os.path.join(td, "s.mp4")
+        ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", *args, "-filter_complex", ";".join(flt) + ";" + "".join(f"[v{k}][a{k}]" for k in range(n)) + f"concat=n={n}:v=1:a=1[v][a]", "-map", "[v]", "-map", "[a]",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out])
+        with open(out, "rb") as f:
+            return f.read()
+
+
+def shorten(project, out=None, least=LEAST, say=lambda f, t="": None, spans=None, pick=None, trim=None, exact=False):
+    """Kurzfassung: weglassen, was im Original läuft. Übrig bleibt der Film so, wie ihn die Synchronfassung kennt. pick: nur diese Stellen, Nummern aus short_list. spans: Werbung.
+    trim: von Hand nachgestellt, {Nummer: (Film bis, weiter ab)} in Bildern, bei spans zählt die Reihenfolge. exact: spans gelten so, wie sie sind.
+    Rückgabe: dict(out, cut, seconds, dur)"""
+    p = load(project)
+    gone = [(k, tuple(x)) for k, x in enumerate(spans, 1) if x[1] - x[0] >= least] if spans is not None else [(k, x) for k, x in enumerate(originals(p["data"], least), 1) if pick is None or k in set(pick)]
+    if not gone:
+        raise ValueError("Der Film läuft schon überall in der neuen Sprache, es gibt nichts zu kürzen.")
+    say(0.02, "Schnittstellen werden auf das Bild genau gesucht")
+    look, dur, trim = looks(p), float(p["data"]["E_dur"]), trim or {}
+    ends = [x for _, x in gone] if exact else _snapped(p, [x for _, x in gone])
+    gone = sorted(_dropped(x, trim.get(k, ()), look["fps"], dur) for (k, _), x in zip(gone, ends))
     line, pos, n, fps = [], 0.0, 0, look["fps"]
     for a, b in [*gone, (dur, dur)]:
         k = int(round((a - pos) * float(fps)))

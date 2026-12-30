@@ -154,6 +154,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Ist aller Synchronton im Film?** Eine Zeile beim fertigen Film sagt es und führt zu den Szenen, die übrig sind
 - **Langfassung (Composite):** Szenen aus der anderen Fassung samt Bild und Ton einsetzen, vorher jede Szene ansehen und auswählen (`--long-cut`, `--list`, `--pick`). Was der Film schon zeigt, auch spiegelverkehrt oder nur mit anderem Ton, ist nicht angehakt, oder als eigene Datei (`--scenes-only`)
 - **Kurzfassung** ohne das, was im Original läuft. Jede Stelle lässt sich vorher ansehen und abwählen (`--short-cut`, `--list`, `--pick`)
+- **Übergänge einstellen:** Bei Langfassung, Kurzfassung und Werbung zeigt „Übergang einstellen“ die letzten Bilder davor und die ersten danach. Verschoben wird bildweise, der Übergang lässt sich gleich abspielen (`--shift`, bei Werbung `--exact`)
 - **Gestörtes Bild** durch das der anderen Fassung ersetzen (`--mend-picture`)
 
 ## Untertitel

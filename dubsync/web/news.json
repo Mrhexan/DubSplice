@@ -1,17 +1,20 @@
 [
  {
-  "time": 1798629668,
+  "time": 1798631444,
   "de": [
    "Langfassung: Doppelte Bilder an den Übergängen sind weitgehend behoben. Anfang, Ende und Einsatzstelle werden jetzt gemeinsam am Bild bestimmt.",
+   "Langfassung, Kurzfassung und Werbung: „Übergang einstellen“ zeigt die Bilder davor und danach. Bildweise verschieben, abspielen, dann erst erstellen.",
    "Langfassung: Szenen, die der Film schon zeigt, nur mit anderem Ton oder spiegelverkehrt, werden erkannt und nicht noch einmal eingesetzt.",
    "Windows: Ordner öffnen schneller. DubSplice spricht nicht mehr bei jedem Ordner alle Laufwerke an."
   ],
   "en": [
    "Long version: Duplicate frames at the transitions are largely fixed. Start, end and insertion point are now determined together from the picture.",
+   "Long version, short version and ads: “Adjust transition” shows the frames before and after. Move frame by frame, play it, and only then create the film.",
    "Long version: Scenes the film already shows, only with different audio or mirrored, are recognised and not inserted again.",
    "Windows: Folders open faster. DubSplice no longer contacts every drive each time a folder is opened."
   ],
   "in": [
+   "player",
    "player",
    "player",
    "program"

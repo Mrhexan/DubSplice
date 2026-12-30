@@ -171,6 +171,13 @@ class LangeFassung(Fall):
         with mock.patch.object(LC, "AD_LEAST", 20.0):
             got = LC.ads(self.path("Film.dubsplice.json"))
         self.assertEqual([(x["a"], x["b"]) for x in got], [(60.0, 90.0)])
+        project = self.path("Film.dubsplice.json")
+        with mock.patch.object(LC, "AD_LEAST", 20.0):
+            row, = LC.ad_list(project)
+        self.assertEqual((row["id"], row["raw"], row["secs"]), (1, [60.0, 90.0], 30.0))
+        self.assertTrue(LC.seam_look(project, 1, spans=[row["raw"]], brief=True)["after"])
+        self.assertAlmostEqual(LC.shorten(project, spans=[row["raw"]], trim={1: [25, 0]})["dur"], 211, delta=0.2)
+        self.assertAlmostEqual(LC.shorten(project, spans=[(60.3, 90.0)], exact=True)["dur"], 210.3, delta=0.1)
         r = LC.shorten(self.path("Film.dubsplice.json"), spans=[(60.0, 90.0)])
         self.assertTrue(r["out"].endswith("ohne Werbung.mkv"))
         self.assertAlmostEqual(r["dur"], 210, delta=0.2)
@@ -314,6 +321,17 @@ class LangeFassung(Fall):
         self.assertAlmostEqual(r["dur"], 150.0, delta=0.1)
         self.assertEqual(r["where"][0]["at"], 0.0)
         self.assertAlmostEqual(r["where"][1]["at"], B, delta=2.5 / FPS)
+        # Von Hand: 6 Bilder später hinein, 4 früher heraus
+        x, p = xs[1], self.path("Film.dubsplice.json")
+        h = LC.build(p, pick=[y["id"] for y in xs], trim={x["id"]: [6, -4, 0]})
+        self.assertAlmostEqual(h["dur"], 150.0 - 10 / FPS, delta=1.6 / FPS)
+        for edge in ("start", "end"):
+            a, b = LC.seam_look(p, x["id"], edge), LC.seam_look(p, x["id"], edge, by=(30, -30, 0))
+            self.assertTrue(a["before"] and a["after"])
+            self.assertEqual([a[k] == b[k] for k in ("before", "after")], [edge == "start", edge == "end"])
+            self.assertGreater(len(LC.seam_clip(p, x["id"], edge)), 5000)
+        with self.assertRaisesRegex(ValueError, "bliebe nichts"):
+            LC.build(p, pick=[x["id"]], trim={x["id"]: [100000, 0]})
         t = CR.build(self.path("Film.dubsplice.json"), inserted=r["where"])["report"]
         with open(t, encoding="utf-8") as f:
             t = f.read()
@@ -420,7 +438,18 @@ class LangeFassung(Fall):
         self.assertEqual(r["cut"], 1)
         self.assertAlmostEqual(r["dur"], 130.0, delta=1.5)
         self.assertGreater(len(LC.clip(self.path("Film.dubsplice.json"), xs[1]["a"], xs[1]["b"], film=True)), 5000)
-        project, before = self.path("Film.dubsplice.json"), sorted(os.listdir(self.path("")))
+        # Von Hand nachgestellt: Der Film läuft 10 Bilder länger und setzt 5 früher wieder ein. Die Feineinstellung zeigt genau diesen Übergang
+        project = self.path("Film.dubsplice.json")
+        self.assertAlmostEqual(LC.shorten(project, pick=[2], trim={2: [10, -5]})["dur"], r["dur"] + 15 / FPS, delta=1.1 / FPS)
+        a, b = LC.seam_look(project, 2, brief=True), LC.seam_look(project, 2, by=(25, 0), brief=True)
+        self.assertTrue(a["before"] and a["after"])
+        self.assertNotEqual(a["before"], b["before"])
+        self.assertEqual(a["after"], b["after"])
+        self.assertIsNone(LC.seam_look(project, 1, brief=True)["before"])                  # ganz am Anfang gibt es kein Davor
+        self.assertGreater(len(LC.seam_clip(project, 2, by=(3, 0), brief=True)), 5000)
+        with self.assertRaisesRegex(ValueError, "nichts zum Weglassen"):
+            LC.shorten(project, pick=[2], trim={2: [10000, 0]})
+        before = sorted(os.listdir(self.path("")))
         for args, code, words in ((["--list"], 0, "2  bei 0:01:00, 20 s"), (["--pick", "7"], 1, "gibt es nicht: 7"), (["--pick"], 2, "--short-cut")):
             with contextlib.redirect_stdout(io.StringIO()) as said:
                 self.assertEqual(cli.other_cut("--short-cut", [project, *args]), code)
