@@ -174,7 +174,8 @@ class LangeFassung(Fall):
             X = np.frombuffer(raw.stdout, np.uint8).reshape(-1, 90, 160)
             got = ((X[:, 2:8, :120].reshape(len(X), 6, 12, 10).mean((1, 3)) > 120) << np.arange(12)).sum(1)
             self.assertEqual(got.tolist(), want.tolist(), name)
-            self.assertLess(np.abs((X.astype(float) - F[want]).mean((1, 2))).max(), 0.7, name)              # die neuen Teile sind so hell wie der Film
+            film_ = np.frombuffer(subprocess.run([ff.FFMPEG, "-v", "error", "-i", self.path(f"{name}.mkv"), "-map", "0:V", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True).stdout, np.uint8).reshape(-1, 90, 160)
+            self.assertLess(np.abs((X.astype(float) - film_[want]).mean((1, 2))).max(), 0.7, name)          # die neuen Teile sind so hell wie der Film: 0,2 Stufen daneben, 1,1 wären es, wenn ffmpeg die Farben umrechnet
             a, b = md5(self.path(f"{name}.mkv")), md5(r["out"])
             same = np.mean([a[k] == b[i] for i, k in enumerate(want)])
             self.assertGreater(same, 1 - most / 30, name)
