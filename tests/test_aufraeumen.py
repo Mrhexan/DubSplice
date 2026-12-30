@@ -35,12 +35,12 @@ class Aufraeumen(Fall):
     def test_was_noch_gebraucht_wird(self):
         """Quellen, wartende Dateien und weitere Fassungen bleiben. In den Papierkorb kommt nur Freies, und nur aus der letzten Suche."""
         a, b, free, wait = (self.datei("Quellen", n) for n in ("a.mkv", "b.avi", "frei.mkv", "wartet.mkv"))
-        out, more = self.datei("Fertig", "Film (1990)", "Film (1990).mkv"), self.datei("Fertig", "Film (1990)", "Film - Lange Fassung.mkv")
+        out, more = self.datei("Fertig", "Film (1990)", "Film (1990).mkv"), self.datei("Fertig", "Film (1990)", "Film - Langfassung.mkv")
         own = self.datei("Fertig", "Film (1990)", "Eigener Schnitt.mkv")
         os.symlink(self.path("fehlt.mkv"), self.path("F", "Quellen", "tot.mkv"))
         self.fertig(out, a, b)
         got = CU.scan(self.path("F"), busy=[wait])
-        self.assertEqual({os.path.basename(x["path"]): x["kind"] for x in got}, {"a.mkv": "used", "b.avi": "used", "wartet.mkv": "used", "Film - Lange Fassung.mkv": "used", "Eigener Schnitt.mkv": "used", "frei.mkv": "free"})
+        self.assertEqual({os.path.basename(x["path"]): x["kind"] for x in got}, {"a.mkv": "used", "b.avi": "used", "wartet.mkv": "used", "Film - Langfassung.mkv": "used", "Eigener Schnitt.mkv": "used", "frei.mkv": "free"})
         n, size, bad = CU.drop([free, a, more, own, self.path("fremd.mkv")], got)
         self.assertEqual((n, size, len(bad), self.binned), (1, 100, 4, [free]))
         self.assertRaises(CU.CleanError, CU.scan, self.path("gibt es nicht"))

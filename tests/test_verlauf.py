@@ -37,12 +37,12 @@ class Daten(Fall):
 class Regal(Daten):
     def test_verschieben_samt_zubehoer(self):
         out, en, de = self.film()
-        self.put("a", "Film (1990) - Lange Fassung.mkv")
+        self.put("a", "Film (1990) - Langfassung.mkv")
         IS.memo(out, "Mit Oma geschaut")
         os.makedirs(self.path("a", "Film (1990)_Hoerproben"))
         SH.move("1", self.path("b"))
         self.assertEqual(sorted(os.listdir(self.path("b"))), ["Film (1990).dubsplice.json", "Film (1990).mkv", "Film (1990)_Bericht.html", "Film (1990)_Hoerproben"])
-        self.assertEqual(os.listdir(self.path("a")), ["Film (1990) - Lange Fassung.mkv"])                   # eine eigene Fassung, kein Zubehör
+        self.assertEqual(os.listdir(self.path("a")), ["Film (1990) - Langfassung.mkv"])                   # eine eigene Fassung, kein Zubehör
         e, = ST.history()
         self.assertTrue(e["there"] and e["has_report"] and e["has_project"])
         self.assertEqual(IS.memo(e["output"]), "Mit Oma geschaut")

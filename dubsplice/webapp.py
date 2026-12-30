@@ -969,24 +969,34 @@ class Queue:
                     return dict(ads=LC.ads(e["project"], P))
                 if q.get("what") == "look":
                     return LC.preview(e["project"], P)
-                if q.get("what") == "list":
-                    rows = LC.listed(e["project"], lambda f, t="": P(0.8 * f, t))
+                if q.get("what") in ("list", "shortlist"):
+                    brief = q["what"] == "shortlist"
+                    rows = LC.short_list(e["project"]) if brief else LC.listed(e["project"], lambda f, t="": P(0.8 * f, t))
                     with open(e["project"], encoding="utf-8") as f:
-                        de = json.load(f)["job"]["de_path"]
+                        de = e["output"] if brief else json.load(f)["job"]["de_path"]
                     with ThreadPoolExecutor(6) as ex:
                         for k, (x, pic) in enumerate(zip(rows, ex.map(lambda x: CR._still(de, x["a"] + min(2.0, (x["b"] - x["a"]) / 2)), rows))):
                             x["pic"] = pic
                             P(0.8 + 0.2 * (k + 1) / len(rows), "Standbilder werden geholt")
                     return dict(scenes=rows)
                 spans = [(float(a), float(b)) for a, b in q.get("spans") or []]
-                r = LC.shorten(e["project"], say=P, spans=spans or None) if q.get("what") in ("short", "noads") else LC.mend(e["project"], say=P) if q.get("what") == "mend" else LC.build(e["project"], sure=bool(q.get("sure")), say=P, around=2.0 if q.get("scenes") else None, fit=q.get("fit") if q.get("fit") in LC.FITS else "auto", pick=[int(k) for k in q["pick"]] if isinstance(q.get("pick"), list) else None)
+                r = LC.shorten(e["project"], say=P, spans=spans or None, pick=[int(k) for k in q["pick"]] if isinstance(q.get("pick"), list) else None) if q.get("what") in ("short", "noads") else LC.mend(e["project"], say=P) if q.get("what") == "mend" else LC.build(e["project"], sure=bool(q.get("sure")), say=P, around=2.0 if q.get("scenes") else None, fit=q.get("fit") if q.get("fit") in LC.FITS else "auto", pick=[int(k) for k in q["pick"]] if isinstance(q.get("pick"), list) else None)
             except ValueError as x:
                 raise D.DvdError(str(x)) from None
             self.made = r["out"]
             if r.get("where") and not r.get("reel"):
                 self.longer = (e["id"], r["where"])                # der Schnittbericht nennt damit die Zeiten im neuen Film
             return dict(name=os.path.basename(r["out"]), text=LC.told(r), where=[{k: w[k] for k in ("id", "at", "secs")} for w in r.get("where") or [] if "id" in w])
-        self._side_start("Lange Fassung", run)
+        self._side_start("Langfassung", run)
+
+    @staticmethod
+    def dub_used(q):
+        """Wie viel der Synchronfassung steckt im fertigen Film?"""
+        e = _past(q)
+        if not e["has_project"]:
+            raise Problem("Zu diesem Film gibt es keine Projektdatei mehr.")
+        with open(e["project"], encoding="utf-8") as f:
+            return CR.used(json.load(f)) or {}
 
     @staticmethod
     def long_clip(q):
@@ -995,7 +1005,7 @@ class Queue:
         if not e["has_project"]:
             raise Problem("Zu diesem Film gibt es keine Projektdatei mehr.")
         try:
-            return LC.clip(e["project"], _number(q.get("a"), 0, 1e6), _number(q.get("b"), 0, 1e6))
+            return LC.clip(e["project"], _number(q.get("a"), 0, 1e6), _number(q.get("b"), 0, 1e6), film=bool(q.get("film")))
         except ValueError as x:
             raise Problem(str(x)) from None
 
@@ -3110,7 +3120,7 @@ class Queue:
             return self._anchor_done(d)
 
     def lane(self, q):
-        """Lautstärke beider Fassungen im Bereich a bis b, die anzupassende dort, wo die Schnittliste sie hinlegt: je 500 Werte von 0 bis 1."""
+        """Lautstärke beider Fassungen im Bereich a bis b, die anzupassende dort, wo die Schnittliste sie hinlegt: je n (üblich 500) Werte von 0 bis 1."""
         with self.review_lock:
             d = self._cur_review()
             snd = getattr(d.get("control"), "sound", None)
@@ -3118,7 +3128,7 @@ class Queue:
             if not snd or b - a < 0.5:
                 raise Problem("Dafür braucht DubSplice die Einstellung „Dialoge und eingefügte Stellen einzeln nachprüfen“.")
             segs = [dict(s) for s in d["segs"]]
-        SR, n, np = AN.TK.SR, 500, AN.np
+        SR, n, np = AN.TK.SR, int(_number(q.get("n") or 500, 50, 1600)), AN.np
         t = a + (b - a) * np.arange(n + 1) / n
         off = np.zeros(n) if q.get("d") is None else np.full(n, _number(q["d"], -1e5, 1e5))       # mit d: die ganze Fassung mit diesem Versatz
         if q.get("d") is not None:
@@ -4968,6 +4978,7 @@ ROUTES = {
     ("POST", "lab"): lambda s, q: s.queue.lab_start(q),
     ("GET", "lab_wav"): lambda s, q: (s.queue.lab_wav(q), "audio/wav"),
     ("POST", "lab_take"): lambda s, q: s.queue.lab_take(q),
+    ("GET", "dub_used"): lambda s, q: s.queue.dub_used(q),
     ("GET", "long_clip"): lambda s, q: (s.queue.long_clip(q), "video/mp4"),
     ("GET", "history_clip"): lambda s, q: (_history_clip(q), "video/mp4"),
     ("GET", "spectrum"): lambda s, q: (_spectrum(s, q), "image/png"),

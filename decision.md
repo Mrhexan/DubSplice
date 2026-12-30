@@ -852,6 +852,16 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Eingesetzt wurde jede Szene, die der Schnittplan nicht verwendet. Lief an einer Stelle der Originalton, etwa weil eine Szene umgestellt ist, kam sie doppelt. Was vor dem ersten und nach dem letzten gemeinsamen Bild liegt, fehlte stillschweigend, stand aber im Schnittbericht.
 - **Entscheidung:** Jede Szene wird mit dem ganzen Film verglichen, Bild und Bewegung zusammen. An 9 Filmen: 43 von 54 nachgestellten Doppelten sicher erkannt, 4 als „vielleicht“ markiert, keine an falscher Stelle. Danach entscheidet der Nutzer an einer Liste mit Bild und Video. Doppelte und die Ränder (oft Logo, Abspann, Werbung) sind dort genannt, aber nicht angehakt. Der Schnittbericht rechnet mit den Zeiten des neuen Films.
 
+### 140. Eine Zeile sagt, ob noch Synchronton übrig ist
+30.12.2026
+- **Lage:** Ob eine Langfassung lohnt, ließ sich nur aus dem Bericht ableiten. Ein Tester wünschte sich eine einfache Antwort und klarere Namen.
+- **Entscheidung:** Beim fertigen Film steht der Anteil des verwendeten Synchrontons. Szenen mittendrin zählen einzeln, Anfang und Ende getrennt, denn dort ist es meist Logo oder Abspann. „Ansehen“ öffnet die Szenenauswahl. Aus „Lange“ und „Kurze Fassung“ werden „Langfassung (Composite)“ und „Kurzfassung“, beide mit derselben Auswahl.
+
+### 141. Die Zeitleiste zeichnet auf Vorrat
+30.12.2026
+- **Lage:** Beim Schieben wanderten die Blöcke sofort, Wellen und Bilder erst mit der nächsten Antwort des Programms. In 60 von 60 Bildern standen sie still.
+- **Entscheidung:** Geladen wird je ein Ausschnitt mehr nach links und rechts, beim Schieben wandert das Gezeichnete mit. Wellen sind je Farbe ein einziger Pfad statt Tausender Rechtecke, das halbiert die Zeit je Bild.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

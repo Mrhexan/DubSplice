@@ -117,7 +117,7 @@ class Teilen(Fall):
 class Ersetzen(Fall):
     def test_ersetzen(self):
         """Die bisherige kommt in den Papierkorb, die neue bekommt samt Projekt ihren Namen. Verschieden lange bleiben beide."""
-        names = ["Film.mkv", "Film.dubsplice.json", "Film_Bericht.html", "Film (ergänzt).mkv", "Film (ergänzt).dubsplice.json", "Film (ergänzt) 2.mkv", "Film - Lange Fassung.mkv"]
+        names = ["Film.mkv", "Film.dubsplice.json", "Film_Bericht.html", "Film (ergänzt).mkv", "Film (ergänzt).dubsplice.json", "Film (ergänzt) 2.mkv", "Film - Langfassung.mkv"]
         for n in names:
             with open(self.path(n), "w") as f:
                 f.write(n)
@@ -142,7 +142,7 @@ class Ersetzen(Fall):
         with open(self.path("Film.mkv")) as f:
             self.assertEqual(f.read(), "Film (ergänzt).mkv")
         self.assertEqual([(x["id"], os.path.basename(x["output"]), os.path.basename(x["project"])) for x in box[0]], [("neu", "Film.mkv", "Film.dubsplice.json")])
-        self.assertTrue(os.path.exists(self.path("Film (ergänzt) 2.mkv")) and os.path.exists(self.path("Film - Lange Fassung.mkv")))
+        self.assertTrue(os.path.exists(self.path("Film (ergänzt) 2.mkv")) and os.path.exists(self.path("Film - Langfassung.mkv")))
 
 
 class Englisch(Fall):

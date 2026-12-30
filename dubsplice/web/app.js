@@ -1315,7 +1315,9 @@ function scale(box, a, b) {
   const out = [];
   for (let k = Math.ceil(a / step - 1e-6); k * step <= b + 1e-6; k++) {
     const t = k * step, x = (t - a) / (b - a) * 100;
-    out.push(h("span", { style: `left:${x}%`, className: x > 93 ? "end" : "" }, clock(t, step < 1)));
+    // Am rechten Rand steht die Zeit links vom Strich, wenn sie rechts keinen Platz hat. Passt sie auch dort nicht, bleibt der Strich allein
+    const end = wide * (1 - x / 100) < 76, tight = end && out.length && wide * step / (b - a) < 160;
+    out.push(h("span", { style: `left:${x}%`, className: end && !tight ? "end" : "" }, tight ? "" : clock(t, step < 1)));
   }
   box.replaceChildren(...out);
 }
@@ -1491,7 +1493,7 @@ function timeline(p, studio) {
     const onMove = e => { me.raw = move(e); me.x = e.clientX; me.alt = e.altKey || e.ctrlKey || e.metaKey; me.moved = true; place(); };
     const run = setInterval(() => { const now = performance.now(), dt = Math.min(.2, (now - me.t) / 1000), out = outside(me.x), n = tl.b - tl.a; me.t = now; if (!svg.isConnected) return done(false);
       if (!out || !me.moved || me.at <= c.least && out < 0 || me.at >= c.most && out > 0) return; const a = Math.max(0, Math.min(v.dur - n, tl.a + speed(out) * n * dt)); if (a === tl.a) return;
-      me.raw += a - tl.a; tl.a = a; tl.b = a + n; mark(); place(); if (now - me.loaded > 350) { me.loaded = now; attempt(load)(); } }, 33);
+      me.raw += a - tl.a; tl.a = a; tl.b = a + n; mark(); place(); want(); }, 33);
     const done = keep => { clearInterval(run); removeEventListener("pointermove", onMove, true); removeEventListener("pointerup", up, true); removeEventListener("pointercancel", drop, true); const t = me.at; pulled = null; busy = false;
       if (!keep || Math.abs(t - c.t) < .002) { tl.at = Math.max(tl.a, Math.min(tl.b, c.t)); mark(); return look(); } tl.sel = null; act("move", { cut: c.i, at: c.t, t }, t); };
     const up = e => { e.stopPropagation(); done(true); }, drop = () => done(false);
@@ -1584,7 +1586,7 @@ function timeline(p, studio) {
   const lift = x => {
     const clip = `c${Math.random().toString(36).slice(2)}`, g = el("g", { class: "tl-lift" }), move = el("g", {}), u = Math.max(tl.a, x.a), w = Math.min(tl.b, x.b), box = el("clipPath", { id: clip });
     box.append(el("rect", { x: X(u), width: Math.max(1, X(w) - X(u)), y: 76, height: 62 })); g.setAttribute("clip-path", `url(#${clip})`); g.append(el("rect", { x: X(u), width: Math.max(1, X(w) - X(u)), y: 76, height: 62, class: "tl-lifted" }), move);
-    for (const r of waves.querySelectorAll(".w-de")) move.append(r.cloneNode());
+    const still = el("g", { transform: waves.getAttribute("transform") || "matrix(1 0 0 1 0 0)" }); still.append(...[...waves.querySelectorAll(".w-de")].map(r => r.cloneNode())); move.append(still);
     over.append(box, g); ghost = { move, g }; const mine = ghost, half = (tl.b - tl.a) / 2, a = Math.max(0, tl.a - half), b = Math.min(v.dur, tl.b + half);
     get("lane", { a, b, d: x.d }).then(r => { if (ghost !== mine) return; const w = (X(b) - X(a)) / 500; move.replaceChildren(...r.adj.map((y, i) => el("rect", { x: X(a) + i * w, width: w * .85, y: 112 - Math.max(.6, y * 33), height: Math.max(1.2, y * 66), class: "w-de" }))); }, () => {});
   };
@@ -1594,7 +1596,7 @@ function timeline(p, studio) {
     if (!studio) for (const s of v.pieces) if (["near", "picture"].includes(s.trust) && s.b > tl.a && s.a < tl.b) over.append(el("rect", { x: X(s.a), width: Math.max(1, X(s.b) - X(s.a)), y: 72, height: s.trust === "near" ? 7 : 4, class: "tl-" + s.trust }));
     if (!studio) for (const c of v.checks) if (c.b > tl.a && c.a < tl.b) over.append(el("rect", { x: X(c.a), width: Math.max(3, X(c.b) - X(c.a)), y: 1, height: 148, class: "tl-check" }));
     for (const k of v.anchors) if (k.b > tl.a && k.a < tl.b) over.append(el("rect", { x: X(k.a), width: Math.max(3, X(k.b) - X(k.a)), y: 145, height: 5, class: "tl-own" }));
-    ghost = null;
+    ghost = null; ride();
     if (studio) { drawPieces(); drawMap(); }
     if (!draws) drawLevels();
     if (tl.sel) over.append(el("rect", { x: X(tl.sel[0]), width: Math.max(1, X(tl.sel[1]) - X(tl.sel[0])), y: 0, height: 150, class: "tl-sel" }));
@@ -1614,35 +1616,45 @@ function timeline(p, studio) {
     calm.disabled = !tl.sel; calm.setAttribute("aria-pressed", String(!!soft));
     if (studio) { for (const [side, i] of [["in", fadeIn], ["out", fadeOut]]) if (document.activeElement !== i) { const s = pieceAt(v, (tl.sel[0] + tl.sel[1]) / 2), n = fadeOf(s, side); i.value = n ? String(n).replace(".", ",") : ""; } const box = ticks.closest(".lanes"); if (box) { const x = (tl.at - tl.a) / (tl.b - tl.a) * 100; box.style.setProperty("--at", x + "%"); box.classList.toggle("away", x < 0 || x > 100); box.style.setProperty("--whole", tl.at / v.dur * 100 + "%"); } drawOwn(); drawFacts2(); drawCaps(); if (flow.hidden || flow.paused) memoAt(); const can = !!slipOf(); for (const b of [...slips, slipIn]) b.disabled = !can; if ((outBtn.firstChild.data = outNow() ? "Zurückholen" : "Herausschneiden", outBtn.setAttribute("aria-label", outNow() ? "Die Stelle kommt wieder in den Film" : "Nimmt Bild und Ton ganz aus dem Film, zum Beispiel ein Intro oder Werbung"), gainIn.disabled = fadeIn.disabled = fadeOut.disabled = picked().length > 1, tl.sel) && document.activeElement !== gainIn) { gainIn.value = dB(gainNow()); gainIn.removeAttribute("aria-invalid"); if (document.activeElement !== volume || !volume.matches(":active")) volume.value = gainNow(); volume.disabled = now === "sil"; } const q = openAt(), past = q ? null : near(true), was = past && `told ${past.key} ${decision(p, past)}`; asked.hidden = !q && !past; asked.classList.toggle("told", !!past); if (past && asked.dataset.q !== was) { asked.dataset.q = was; drawTold(past); } const askKey = q && [q.key, q.title, q.check?.choice, v.cuts.find(c => Math.abs(c.t - q.t) < .05)?.jump, rv.last?.key, questions(p).filter(x => !decision(p, x)).length].join(); if (q && asked.dataset.q !== askKey) { asked.dataset.q = askKey; fillChoices(q); drawAsk(q); snug(); } }
   };
+  // Wellen und Bilder sind je einen Ausschnitt weiter nach links und rechts gezeichnet, als zu sehen ist. Beim Schieben wandern sie sofort mit, der Server muss dafür nichts liefern
+  let laid = null, pics = null, inflight = false;
+  const ride = () => { const n = tl.b - tl.a;
+    if (laid) for (const g of [waves, resWave]) g.setAttribute("transform", `matrix(${(laid.b - laid.a) / n} 0 0 1 ${(laid.a - tl.a) / n * W} 0)`);
+    if (pics) for (const k of ["ref", "adj"]) { const e = strips[k].firstChild; if (e) { e.style.left = `${(pics.a - tl.a) / n * 100}%`; e.style.width = `${(pics.b - pics.a) / n * 100}%`; } } };
+  const short = () => { const n = tl.b - tl.a; return !laid || Math.abs(laid.n / n - 1) > .02 || laid.a > 0 && tl.a < laid.a + n * .3 || laid.b < v.dur && tl.b > laid.b - n * .3; };
+  // Balken einer Welle als ein einziger Pfad: Tausende einzelne Rechtecke machten jedes Verschieben schwer
+  const bars = (rows, cls) => { const by = new Map(); for (const [x, w, y, h_, c] of rows) by.set(c, (by.get(c) || "") + `M${x.toFixed(2)} ${y.toFixed(2)}h${w.toFixed(2)}v${h_.toFixed(2)}h-${w.toFixed(2)}z`); return [...by].map(([c, d]) => el("path", { d, class: cls + c })); };
   const load = async () => {
-    const my = ++no, r = await get("lane", { a: tl.a, b: tl.b });
+    const n = tl.b - tl.a, a = Math.max(0, tl.a - n), b = Math.min(v.dur, tl.b + n), my = ++no; let r;
+    inflight = true; try { r = await get("lane", { a, b, n: Math.max(100, Math.round(500 * (b - a) / n)) }); } finally { if (my === no) inflight = false; }
     if (my !== no) return;
-    waves.replaceChildren();
     // kräftig ist, was zu hören sein wird
-    const used = v.segs.filter(s => s.b > tl.a && s.a < tl.b), src = t => (used.find(s => s.a <= t && t < s.b) || {}).src;
-    for (const [k, y, mid] of [["ref", "en", 38], ["adj", "de", 112]]) r[k].forEach((x, i) => {
-      const s = src(tl.a + (i + .5) / 500 * (tl.b - tl.a));
-      const up = s === y && k === "ref" ? Math.min(36, x * 33 * level(tl.a + (i + .5) / 500 * (tl.b - tl.a))) : x * 33;
-      waves.append(el("rect", { x: i * 2, width: 1.7, y: mid - Math.max(.6, up), height: Math.max(1.2, up * 2), class: `w-${y}` + (s === y || y === "de" && s === "alt" ? "" : " off") }));
-    });
-    if (studio) resWave.replaceChildren(...tl.b - tl.a > 600 ? [] : r.ref.map((x, i) => { const s = src(tl.a + (i + .5) / 500 * (tl.b - tl.a)), n = s === "en" ? x : s === "de" || s === "alt" ? r.adj[i] : 0; return el("rect", { x: i * 2, width: 1.7, y: RH / 2 - Math.max(.4, n * 24), height: Math.max(.8, n * 48), class: "tl-loud" }); }));
-    mark(); reel(my);
+    const N = r.ref.length, used = v.segs.filter(s => s.b > a && s.a < b), step = W / N, wide = step * .85; let at = 0;
+    const src = [...Array(N)].map((_, i) => { const t = a + (i + .5) / N * (b - a); while (at < used.length - 1 && used[at].b <= t) at++; const s = used[at]; return s && s.a <= t && t < s.b ? s.src : undefined; }), rows = [];
+    for (const [k, y, mid] of [["ref", "en", 38], ["adj", "de", 112]]) r[k].forEach((x, i) => { const s = src[i], up = s === y && k === "ref" ? Math.min(36, x * 33 * level(a + (i + .5) / N * (b - a))) : x * 33;
+      rows.push([i * step, wide, mid - Math.max(.6, up), Math.max(1.2, up * 2), `w-${y}` + (s === y || y === "de" && s === "alt" ? "" : " off")]); });
+    waves.replaceChildren(...bars(rows, ""));
+    if (studio) resWave.replaceChildren(...n > 600 ? [] : bars(r.ref.map((x, i) => { const s = src[i], q = s === "en" ? x : s === "de" || s === "alt" ? r.adj[i] : 0; return [i * step, wide, RH / 2 - Math.max(.4, q * 24), Math.max(.8, q * 48), "tl-loud"]; }), ""));
+    laid = { a, b, n }; mark(); reel(my);
+    if (short()) want();
   };
-  // Bilder beider Fassungen über und unter ihrem Ton, im selben Zeitmaß
+  // Neues holen, sobald der Vorrat knapp wird. Während eine Antwort unterwegs ist, wartet der nächste Wunsch: Sonst käme beim zügigen Schieben nie eine an
+  const want = () => { if (!short() || inflight) return; attempt(load)(); };
+  // Bilder beider Fassungen über und unter ihrem Ton, im selben Zeitmaß. Sie liegen auf einem festen Raster, damit beim Schieben dieselben wieder passen
   const strips = { ref: h("div", { className: "tl-pics", "aria-hidden": "true" }), adj: h("div", { className: "tl-pics", "aria-hidden": "true" }) };
   const reel = async my => {
-    const n = Math.max(5, Math.min(18, Math.floor((svg.getBoundingClientRect().width || 900) / 104))), at = [...Array(n)].map((_, i) => tl.a + (i + .5) / n * (tl.b - tl.a));
-    for (const side of ["ref", "adj"]) if (v.frames[side]) strips[side].replaceChildren(...at.map(() => h("span", {})));
-    const one = async (side, i) => {
-      const t = Math.round(at[i] * 5) / 5, k = side + t; if (!shotCache.has(k)) shotCache.set(k, get("frame", { side, t }).then(b => URL.createObjectURL(b)));
-      const u = await shotCache.get(k).catch(() => null); if (my === no && u) strips[side].children[i]?.replaceChildren(h("img", { src: u, alt: "" })); };
-    // von der Mitte nach außen, drei zugleich
-    const todo = at.map((_, i) => i).sort((x, y) => Math.abs(x - n / 2) - Math.abs(y - n / 2)).flatMap(i => ["ref", "adj"].filter(s => v.frames[s]).map(s => [s, i]));
+    const n = Math.max(5, Math.min(18, Math.floor((svg.getBoundingClientRect().width || 900) / 104))), step = (tl.b - tl.a) / n, i0 = Math.floor(laid.a / step), i1 = Math.ceil(laid.b / step), sides = ["ref", "adj"].filter(k => v.frames[k]);
+    const key = (side, i) => side + Math.round(Math.min(v.dur - .1, (i + .5) * step) * 5) / 5, cells = {}, all = [...Array(i1 - i0)].map((_, k) => i0 + k), put = (side, i, u) => cells[side][i - i0].replaceChildren(h("img", { src: u, alt: "" }));
+    for (const side of sides) { cells[side] = all.map(() => h("span", {})); for (const i of all) { const u = shotCache.get(key(side, i))?.url; if (u) put(side, i, u); } strips[side].replaceChildren(h("div", {}, ...cells[side])); }
+    pics = { a: i0 * step, b: i1 * step }; ride();
+    const one = async (side, i) => { const k = key(side, i); let q = shotCache.get(k); if (q?.url) { if (my === no && !cells[side][i - i0].firstChild) put(side, i, q.url); return; } if (!q) { q = get("frame", { side, t: k.slice(3) }).then(b => URL.createObjectURL(b)); shotCache.set(k, q); const mine = q; q.then(u => { mine.url = u; }, () => { if (shotCache.get(k) === mine) shotCache.delete(k); }); } const u = await q.catch(() => null); if (u) q.url = u; if (my === no && u) put(side, i, u); };
+    // erst was zu sehen ist, von der Mitte nach außen, dann der Vorrat daneben. Drei zugleich
+    const mid = (tl.a + tl.b) / 2 / step - .5, todo = [...all].sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid)).flatMap(i => sides.map(s => [s, i]));
     await Promise.all([0, 1, 2].map(async () => { while (todo.length && my === no && svg.isConnected) await one(...todo.shift()); }));
   };
   const view = (a, b) => {
-    const n = Math.max(studio ? 1.5 : 4, Math.min(v.dur, b - a)), x = Math.max(0, Math.min(v.dur - n, a));
-    tl.a = x; tl.b = x + n; mark(); clearTimeout(wait); wait = setTimeout(attempt(load), 120);
+    const n = Math.max(studio ? 1.5 : 4, Math.min(v.dur, b - a)), x = Math.max(0, Math.min(v.dur - n, a)), same = laid && Math.abs(laid.n / n - 1) <= .02;
+    tl.a = x; tl.b = x + n; mark(); clearTimeout(wait); if (same) want(); else wait = setTimeout(want, 120);
   };
   const zoom = (f, t = tl.sel ? (tl.sel[0] + tl.sel[1]) / 2 : tl.at >= tl.a && tl.at <= tl.b ? tl.at : (tl.a + tl.b) / 2) => { const n = (tl.b - tl.a) * f; view(t - (t - tl.a) * f, t - (t - tl.a) * f + n); };
   const look = () => { shots.hidden = !film.hidden || !flow.hidden && !flow.paused; if (!flow.hidden && !flow.paused) return st.start(tl.at); flow.hidden = true; st.stop(); shots.hidden = false; shots.replaceChildren(...[v.frames.ref ? shot("ref", tl.at, v.ref_name) : null, v.frames.adj && !(studio && v.frames.ref) ? shot("adj", tl.at, v.adj_name) : null].filter(Boolean)); if (studio) screenStill(shots.querySelector("img")); };
@@ -1683,14 +1695,14 @@ function timeline(p, studio) {
   svg.addEventListener("pointercancel", () => { down = pull = null; busy = false; mark(); });
   // Oben an der Zeitskala oder an den Bildern ziehen bewegt die Abspielstelle, wie in jedem Schnittprogramm. Das Bild läuft mit
   // Am linken und rechten Rand läuft die Zeitleiste mit, je weiter hinaus, desto schneller
-  let scrub = null, peekAt = 0, loadAt = 0;
+  let scrub = null, peekAt = 0;
   const scrubTo = last => { const r = ticks.getBoundingClientRect(); tl.at = Math.max(tl.a, Math.min(tl.b, v.dur - .1, tl.a + (scrub.x - r.left) / r.width * (tl.b - tl.a))); const s = pieceAt(v, tl.at); tl.sel = [s.a, s.b]; mark();
     if (last || performance.now() - peekAt > 140) { peekAt = performance.now(); look(); } };
   const glide = () => { const now = performance.now(), dt = Math.min(.2, (now - scrub.t) / 1000), out = outside(scrub.x), n = tl.b - tl.a; scrub.t = now;
     if (!svg.isConnected) return clearInterval(scrub.run);
     if (!out || !scrub.moved) return;
     const a = Math.max(0, Math.min(v.dur - n, tl.a + speed(out) * n * dt)); if (a === tl.a) return;
-    tl.a = a; tl.b = a + n; scrubTo(); if (now - loadAt > 350) { loadAt = now; attempt(load)(); } };
+    tl.a = a; tl.b = a + n; scrubTo(); want(); };
   if (studio) for (const box of [ticks, strips.ref]) {
     box.addEventListener("pointerdown", e => { if (e.button) return; e.preventDefault(); box.setPointerCapture(e.pointerId); busy = true; if (!flow.paused) flow.pause(); scrub = { x: e.clientX, from: e.clientX, moved: false, t: performance.now(), run: setInterval(glide, 33) }; scrubTo(); });
     box.addEventListener("pointermove", e => { if (!scrub) return; scrub.x = e.clientX; scrub.moved ||= Math.abs(e.clientX - scrub.from) > 5; scrubTo(); });
@@ -1759,8 +1771,8 @@ function timeline(p, studio) {
   let carry = null;
   const carryBy = e => { const { s, move } = carry; let by = Math.max(-s.a, Math.min(v.dur - s.b, move(e))); if (!e.ctrlKey && !e.metaKey) for (const all of [[0, v.dur, ...edgesOf()], flow.paused ? [tl.at] : []]) {          // Kanten zuerst: Neben der Abspielstelle bliebe sonst eine winzige Lücke
     let best = 9, snap = 0; for (const x of all) for (const y of [s.a, s.b]) { const far = Math.abs(X(x) - X(y + by)); if (x !== y && far < best) { best = far; snap = x - y; } } if (best < 9) return snap; } return by; };
-  const carryDraw = () => { const { s, by } = carry, a = Math.max(tl.a, s.a + by), b = Math.min(tl.b, s.b + by); res.append(aim); const waves2 = el("g", {}), dx = X(tl.a + by) - X(tl.a);
-    for (const r of resWave.children) { const x = +r.getAttribute("x"); if (x >= X(s.a) && x <= X(s.b)) { const c = r.cloneNode(); c.setAttribute("x", x + dx); waves2.append(c); } }
+  const carryDraw = () => { const { s, by } = carry, a = Math.max(tl.a, s.a + by), b = Math.min(tl.b, s.b + by); res.append(aim); const dx = X(tl.a + by) - X(tl.a), clip = el("clipPath", { id: "carry-clip" }), waves2 = el("g", { "clip-path": "url(#carry-clip)" }), moved = el("g", { transform: `translate(${dx} 0) ${resWave.getAttribute("transform") || ""}` });
+    clip.append(el("rect", { x: X(a), width: Math.max(1, X(b) - X(a)), y: 0, height: RH })); moved.append(...[...resWave.children].map(r => r.cloneNode())); waves2.append(clip, moved);
     aim.replaceChildren(el("rect", { x: X(Math.max(tl.a, s.a)), width: Math.max(0, X(Math.min(tl.b, s.b)) - X(Math.max(tl.a, s.a))), y: 0, height: RH, class: "carry-gap" }), el("rect", { x: X(a), width: Math.max(1, X(b) - X(a)), y: 0, height: RH, class: "carry-box" }), waves2);
     aimSay.hidden = false; aimSay.textContent = by ? `${by > 0 ? "+" : "−"}${Math.abs(by).toFixed(2).replace(".", ",")} s, ab ${clock(s.a + by, true)}` : "Nach links oder rechts ziehen"; aimSay.style.left = `${Math.max(4, Math.min(96, X((a + b) / 2) / W * 100))}%`; if (aimSay.parentNode !== res.parentElement) res.parentElement.append(aimSay); };
   // Dehnen und Verlängern fassen die Kante des Stücks, über dem der Zeiger steht
@@ -2994,7 +3006,7 @@ function tour(items, load, mark, done) {
   start.addEventListener("click", () => { start.hidden = true; box.hidden = false; i = 0; next = null; said.clear(); box.focus(); show(); });
   return h("div", {}, start, box);
 }
-const SIGNS = {"Wo fehlt die Synchronfassung?": "flag", "Zwei Ergebnisse vergleichen": "columns", "Belege messen": "gauge", "Synchronton ohne Lücke": "sound", "Klang auswählen": "tune", "Leiernden Ton glätten": "wave", "Raumklang 5.1": "speaker", "Besseres Bild verwenden": "picture", "Gestörtes Bild ersetzen": "mend", "Bildformat berichtigen": "columns", "Stellen von Hand korrigieren": "pencil", "Lange Fassung": "longer", "Kurze Fassung": "shorter", "Werbung herausschneiden": "block", "Früheren Schnittplan zurückholen": "undo", "Paket fürs Tonstudio": "layers", "Marker": "flag", "Befunde als ZIP": "box", "Sammelbericht für Tester": "box", "Vorher und nachher": "play", "Zuordnung": "clock", "Bericht": "file", "Schnittbericht": "columns", "Neu benoten": "gauge", "Mit deinem Dub vergleichen": "swap", "Prüfsatz": "repeat", "Bisherige Fassung ersetzen": "swap"};
+const SIGNS = {"Wo fehlt die Synchronfassung?": "flag", "Zwei Ergebnisse vergleichen": "columns", "Belege messen": "gauge", "Synchronton ohne Lücke": "sound", "Klang auswählen": "tune", "Leiernden Ton glätten": "wave", "Raumklang 5.1": "speaker", "Besseres Bild verwenden": "picture", "Gestörtes Bild ersetzen": "mend", "Bildformat berichtigen": "columns", "Stellen von Hand korrigieren": "pencil", "Langfassung (Composite)": "longer", "Kurzfassung": "shorter", "Werbung herausschneiden": "block", "Früheren Schnittplan zurückholen": "undo", "Paket fürs Tonstudio": "layers", "Marker": "flag", "Befunde als ZIP": "box", "Sammelbericht für Tester": "box", "Vorher und nachher": "play", "Zuordnung": "clock", "Bericht": "file", "Schnittbericht": "columns", "Neu benoten": "gauge", "Mit deinem Dub vergleichen": "swap", "Prüfsatz": "repeat", "Bisherige Fassung ersetzen": "swap"};
 // Eine Zeile je Möglichkeit: was sie heißt, was sie tut, und der Knopf dazu. acts: [[Beschriftung, Aufgabe], …], die Aufgabe bekommt Balken und Textzeile und gibt den Schlusssatz zurück
 function deed(name, text, acts, below) {
   const said = h("p", { className: "soft", role: "status" }), bar = h("progress", { max: 1, value: 0, hidden: true, "aria-label": "Fortschritt" });
@@ -3029,20 +3041,20 @@ function sinceBox(x) {
   return d;
 }
 // Szenen für die lange Fassung aussuchen: Standbild, auf Klick als Video, Haken davor. Nach dem Erstellen steht bei jeder, wo sie im neuen Film liegt
-function sceneBox(x, scenes, make) {
-  const says = s => [s.edge === "head" ? "vor dem ersten gemeinsamen Bild, oft Logo oder Werbung" : s.edge === "tail" ? "nach dem letzten gemeinsamen Bild, oft Abspann oder Werbung" : "", s.known !== null ? `gibt es im Film schon bei ${clock(s.known)}` : s.maybe !== null ? `vielleicht schon im Film bei ${clock(s.maybe)}` : "", !s.edge && !s.sure ? "Übergang vielleicht nicht bildgenau" : ""].filter(Boolean).join(", ");
+function sceneBox(x, scenes, make, brief) {
+  const says = s => brief ? s.edge === "head" ? "ganz am Anfang" : s.edge === "tail" ? "ganz am Ende" : "" : [s.edge === "head" ? "vor dem ersten gemeinsamen Bild, oft Logo oder Werbung" : s.edge === "tail" ? "nach dem letzten gemeinsamen Bild, oft Abspann oder Werbung" : "", s.known !== null ? `gibt es im Film schon bei ${clock(s.known)}` : s.maybe !== null ? `vielleicht schon im Film bei ${clock(s.maybe)}` : "", !s.edge && !s.sure ? "Übergang vielleicht nicht bildgenau" : ""].filter(Boolean).join(", ");
   const url = b64 => URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: "image/jpeg" }));
   const sum = h("span", { role: "status" }), said = h("p", { className: "error", role: "alert" }), tell = h("p", { className: "soft", role: "status" }), ticks = [], after = [];
   const count = () => { const on = scenes.filter((s, i) => ticks[i].checked), n = on.reduce((t, s) => t + s.secs, 0); sum.textContent = on.length ? `${on.length} von ${scenes.length} gewählt, zusammen ${clock(n)}` : "Keine Szene gewählt"; go.disabled = !on.length; };
   const row = (s, i) => {
-    const long = s.secs < 90 ? `${Math.max(1, Math.round(s.secs))} s` : clock(s.secs), tick = ticks[i] = h("input", { type: "checkbox", checked: s.on, onchange: count, "aria-label": `Szene ${i + 1} einsetzen` }), pic = h("button", { type: "button", className: "scenepic", title: "Szene ansehen" }, s.pic ? h("img", { src: url(s.pic), alt: "" }) : null, ico("play")), at = after[i] = h("span", { className: "soft" });
-    pic.addEventListener("click", attempt(async () => { pic.disabled = true; try { const v = h("video", { controls: true, playsInline: true, autoplay: true, className: "scenepic", src: URL.createObjectURL(await get("long_clip", { id: x.id, a: s.a, b: s.b })) }); pic.replaceWith(v); } finally { pic.disabled = false; } }));
-    return h("li", {}, pic, h("label", {}, tick, h("span", {}, h("strong", {}, `Bei ${clock(s.at)}, ${long}`), says(s) ? h("span", { className: "soft" }, says(s)) : null, at)));
+    const long = s.secs < 90 ? `${Math.max(1, Math.round(s.secs))} s` : clock(s.secs), tick = ticks[i] = h("input", { type: "checkbox", checked: s.on, onchange: count, "aria-label": brief ? `Szene ${i + 1} weglassen` : `Szene ${i + 1} einsetzen` }), pic = h("button", { type: "button", className: "scenepic", title: "Szene ansehen" }, s.pic ? h("img", { src: url(s.pic), alt: "" }) : null, ico("play")), at = after[i] = h("span", { className: "soft" });
+    pic.addEventListener("click", attempt(async () => { pic.disabled = true; try { const v = h("video", { controls: true, playsInline: true, autoplay: true, className: "scenepic", src: URL.createObjectURL(await get("long_clip", { id: x.id, a: s.a, b: s.b, ...brief ? { film: 1 } : {} })) }); pic.replaceWith(v); } finally { pic.disabled = false; } }));
+    return h("li", {}, pic, h("label", {}, tick, h("span", {}, h("strong", {}, `Bei ${clock(s.at)}`, `, ${long}`), says(s) ? h("span", { className: "soft" }, says(s)) : null, at)));
   };
   const list = h("ul", { className: "scenelist" }, ...scenes.map(row)), all = on => () => { for (const t of ticks) t.checked = on; count(); };
   const go = h("button", { type: "button", className: "primary", onclick: async () => { go.disabled = true; said.textContent = tell.textContent = ""; for (const a of after) a.textContent = "";
-    try { tell.textContent = await make({ pick: scenes.filter((s, i) => ticks[i].checked).map(s => s.id), done: r => { for (const w of r.where || []) { const i = scenes.findIndex(s => s.id === w.id); if (i >= 0) after[i].textContent = `Im neuen Film bei ${clock(w.at)}`; } } }); } catch (e) { said.textContent = e.message; } count(); } }, "Lange Fassung erstellen");
-  if (!scenes.length) return h("p", {}, "Die andere Fassung hat keine zusätzlichen Szenen.");
+    try { tell.textContent = await make({ pick: scenes.filter((s, i) => ticks[i].checked).map(s => s.id), done: r => { for (const w of r.where || []) { const i = scenes.findIndex(s => s.id === w.id); if (i >= 0) after[i].textContent = `Im neuen Film bei ${clock(w.at)}`; } } }); } catch (e) { said.textContent = e.message; } count(); } }, brief ? "Kurzfassung erstellen" : "Langfassung erstellen");
+  if (!scenes.length) return h("p", {}, brief ? "Der Film läuft schon überall in der neuen Sprache, es gibt nichts zu kürzen." : "Die andere Fassung hat keine zusätzlichen Szenen.");
   count(); return h("div", { className: "fitbox" }, h("div", { className: "row" }, h("button", { type: "button", onclick: all(true) }, "Alle"), h("button", { type: "button", onclick: all(false) }, "Keine"), sum), list, h("div", { className: "row" }, go), tell, said);
 }
 // Vor der langen Fassung: So sähen die eingesetzten Szenen aus, links im Film, rechts die Quelle. Gewählt wird an den Bildern
@@ -3053,10 +3065,21 @@ function fitBox(r, make) {
   let fit = "auto"; const pic = (src, text) => h("figure", {}, src ? h("img", { src: url(src), alt: text }) : h("p", { className: "soft" }, "Kein Bild"), h("figcaption", {}, text));
   const shots = h("div", { className: "fitshots" }), said = h("p", { className: "error", role: "alert" }), tell = h("p", { className: "soft" });
   const picks = h("div", { className: "seg", role: "group", "aria-label": "Bild der eingesetzten Szenen" }, ...Object.entries(names).map(([k, [n]]) => h("button", { type: "button", onclick: () => { fit = k; draw(); } }, n)));
-  const go = h("button", { type: "button", className: "primary", onclick: async () => { go.disabled = true; said.textContent = ""; try { tell.textContent = await make(fit); } catch (e) { said.textContent = e.message; } go.disabled = false; } }, "Lange Fassung so erstellen");
+  const go = h("button", { type: "button", className: "primary", onclick: async () => { go.disabled = true; said.textContent = ""; try { tell.textContent = await make(fit); } catch (e) { said.textContent = e.message; } go.disabled = false; } }, "Langfassung so erstellen");
   const draw = () => { [...picks.children].forEach((b, i) => b.setAttribute("aria-pressed", String(Object.keys(names)[i] === fit))); tell.textContent = names[fit][1];
     shots.replaceChildren(...r.scenes.flatMap(s => [pic(s.before, `Film bei ${clock(s.at)}`), pic(s[fit], "Eingesetzte Szene"), pic(s.source, "Quelle")])); };
   draw(); return h("div", { className: "fitbox" }, picks, tell, shots, h("div", { className: "row" }, go), said);
+}
+// Ist aller Synchronton im Film? Eine Zeile sagt es. Was übrig ist, lässt sich ansehen und einsetzen, ohne lange zu suchen
+function usedBox(x) {
+  if (!x.there || !x.has_project || x.cutter) return null;
+  const line = h("p", { className: "used", hidden: true }), box = h("div", {}), bar = h("progress", { max: 1, hidden: true, "aria-label": "Fortschritt" }), said = h("span", { className: "soft", role: "status" });
+  get("dub_used", { id: x.id }).then(r => { if (r.share === undefined) return; const n = r.scenes, pct = Math.min(100, Math.floor(r.share * 100)), left = n || r.edges >= 1.5;
+    line.replaceChildren(h("strong", {}, left ? `Synchronton zu ${pct} % verwendet.` : "Synchronton vollständig verwendet."), " ",
+      n === 1 ? `Eine Szene (${clock(r.secs)}) ist nicht im Film. ` : n ? `${n} Szenen (zusammen ${clock(r.secs)}) sind nicht im Film. ` : r.edges >= 1.5 ? `Übrig sind nur Anfang und Ende (${clock(r.edges)}), meist Logo oder Abspann. ` : "",
+      left ? h("button", { type: "button", className: "quiet", onclick: async e => { const b = e.currentTarget; b.disabled = true; try { const r = await work("long", { id: x.id, what: "list" }, r => r)(bar, said); said.textContent = ""; box.replaceChildren(sceneBox(x, r.scenes, async ({ done, ...more }) => { const t = await work("long", { id: x.id, ...more }, r => { done?.(r); return beside(r); })(bar, said); bar.hidden = true; said.textContent = ""; return t; })); } catch (e) { said.textContent = e.message; } bar.hidden = true; b.disabled = false; } }, "Ansehen") : "");
+    line.hidden = false; }, () => {});
+  return h("div", { className: "usedbox" }, line, bar, said, box);
 }
 // Belege beim fertigen Film: eine Zahl und die Stellen, die zum Anhören bleiben
 function proofBox(x) {
@@ -3114,7 +3137,7 @@ function choices(x, play, gaps) {
     try { said.textContent = await work("recut", { id: x.id, keep: keep.value }, beside)(bar, said); sure.hidden = true; } catch (e) { said.textContent = e.message; said.className = "error"; }
     bar.hidden = true; write.disabled = false;
   });
-  const fits = h("div", {});
+  const fits = h("div", {}), cuts2 = h("div", {});
   // Nach der langen Fassung: gleich ansehen, oder im Schnittbericht nachlesen, was dazugekommen ist
   const next = h("div", { className: "row", hidden: true }), long = ({ done, ...more }) => async (bar, said) => { next.hidden = true; const t = await work("long", { id: x.id, ...more }, r => { done?.(r); return beside(r); })(bar, said), tell = h("span", { className: "soft", role: "status" });
     next.replaceChildren(h("button", { type: "button", onclick: attempt(() => post("made_open", {})) }, "Neuen Film abspielen"), more.scenes || more.what ? "" : h("button", { type: "button", onclick: attempt(async e => { const b = e.currentTarget; b.disabled = true; try { tell.textContent = await work("cuts", { id: x.id, texts: false, long: true, english: ENGLISH }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich. Der Bericht ist geöffnet.`)(bar, tell); } finally { b.disabled = false; bar.hidden = true; } }) }, "Schnittbericht erstellen"), tell); next.hidden = false; return t; };
@@ -3127,8 +3150,8 @@ function choices(x, play, gaps) {
       deed("Bildformat berichtigen", "Wenn alles zu breit oder zu schmal wirkt. Das Bild wird nicht neu kodiert.", [["4:3", work("aspect", { id: x.id, shape: "4:3" }, beside)], ["16:9", work("aspect", { id: x.id, shape: "16:9" }, beside)]]),
       deed("Gestörtes Bild ersetzen", "Sucht Bildfehler und nimmt dort das Bild der anderen Fassung.", [["Suchen", work("long", { id: x.id, what: "mend" }, beside)]])),
     group("cut", "Schnitt", deed("Stellen von Hand korrigieren", "Öffnet den Schnittplan: Sätze verschieben oder Originalton wählen, dann neu schreiben. Ohne neue Analyse.", [["Öffnen", async () => { await openProject(x.project); openMode("adapt"); }]]),
-      gaps ? null : recut, deed("Lange Fassung", "Setzt Szenen ein, die es nur in der anderen Fassung gibt, samt Bild und Ton. Vorher siehst du jede Szene und wählst aus.", [["Szenen ansehen und auswählen", async (bar, said) => { const r = await work("long", { id: x.id, what: "list" }, r => r)(bar, said); fits.replaceChildren(sceneBox(x, r.scenes, more => long(more)(bar, said))); return ""; }], ["Alle neuen einsetzen", long({ sure: false })], ["Nur die Szenen einzeln", long({ scenes: true })], ["Bild vorher ansehen", async (bar, said) => { const r = await work("long", { id: x.id, what: "look" }, r => r)(bar, said); fits.replaceChildren(fitBox(r, fit => long({ sure: false, fit })(bar, said))); return ""; }]], h("div", {}, fits, next)),
-      deed("Kurze Fassung", "Lässt weg, was im Original läuft.", [["Erstellen", long({ what: "short" })]]),
+      gaps ? null : recut, deed("Langfassung (Composite)", "Setzt Szenen ein, die es nur in der anderen Fassung gibt, samt Bild und Ton. Vorher siehst du jede Szene und wählst aus.", [["Szenen ansehen und auswählen", async (bar, said) => { const r = await work("long", { id: x.id, what: "list" }, r => r)(bar, said); fits.replaceChildren(sceneBox(x, r.scenes, more => long(more)(bar, said))); return ""; }], ["Alle neuen einsetzen", long({ sure: false })], ["Nur die Szenen einzeln", long({ scenes: true })], ["Bild vorher ansehen", async (bar, said) => { const r = await work("long", { id: x.id, what: "look" }, r => r)(bar, said); fits.replaceChildren(fitBox(r, fit => long({ sure: false, fit })(bar, said))); return ""; }]], h("div", {}, fits, next)),
+      deed("Kurzfassung", "Lässt Stellen weg, die im Original laufen. Vorher siehst du jede und wählst aus.", [["Stellen ansehen und auswählen", async (bar, said) => { const r = await work("long", { id: x.id, what: "shortlist" }, r => r)(bar, said); cuts2.replaceChildren(sceneBox(x, r.scenes, more => long({ ...more, what: "short" })(bar, said), true)); return ""; }], ["Alle weglassen", long({ what: "short" })]], cuts2),
       deed("Werbung herausschneiden", "Sucht Werbeblöcke im Bild und fragt vor dem Schneiden nach.", [["Suchen", async (bar, said) => {
       const ads = await work("long", { id: x.id, what: "ads" }, r => r.ads)(bar, said);
       if (!ads.length) return "Keine Werbung gefunden.";
@@ -4045,7 +4068,7 @@ async function drawPast() {
     const li = h("li", {}, pic, h("div", { className: "film" }, h("div", { className: "film-text" }, h("h3", {}, bar), h("p", { className: "soft brief" }, `${clock(x.long)}, ${[...new Set([x.adj_name, x.ref_name])].join(" und ")}`, badge),
         h("div", { className: "facts" }, h("div", { className: "about" }, about), made, links),
         x.changed.length ? h("p", { className: "light gelb" }, `Seitdem verändert: ${x.changed.join(", ")}. Neu schreiben geht damit nicht, nur neu anpassen.`) : null,
-        x.diag.length && !todo.length ? h("p", { className: "advice" }, h("strong", {}, "Fertig."), " Hier wartet nichts mehr auf dich.") : !(x.verdict || x.why) && x.light === "grün" ? null : h("p", { className: "advice " + x.light }, x.light === "grün" ? null : h("strong", {}, { gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), ` ${x.verdict || x.why}`), sinceBox(x), proofBox(x), note, x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`),
+        x.diag.length && !todo.length ? h("p", { className: "advice" }, h("strong", {}, "Fertig."), " Hier wartet nichts mehr auf dich.") : !(x.verdict || x.why) && x.light === "grün" ? null : h("p", { className: "advice " + x.light }, x.light === "grün" ? null : h("strong", {}, { gelb: "Bitte prüfen", rot: "Unsicher" }[x.light] || x.light), ` ${x.verdict || x.why}`), sinceBox(x), usedBox(x), proofBox(x), note, x.there ? null : h("p", { className: "soft" }, `Die Datei liegt nicht mehr in ${x.folder}.`),
         h("div", { className: "row deeds" }, first, film, x.there ? goOn : null, only, x.there && x.clip ? h("button", { type: "button", onclick: attempt(go("file")) }, "Im eigenen Player") : null)),
       hides("grade") ? null : x.grade ? h("p", { className: "score", title: "Note des Dub Doctors, höchstens 100" }, h("strong", {}, String(x.grade.total)), h("span", { className: "soft" }, " von 100"), sidesLine(x.grade)) : h("p", { className: "score-none" }, h("span", { className: "soft" }, "ohne Note")), h("span", { className: "arrow", "aria-hidden": "true" })),
       h("div", { className: "rest" }, walk, ...x.tips.map(t => tipBox(t, play)),
@@ -4802,7 +4825,7 @@ const HELP = [
     ["Lohnt es sich, ältere Filme neu zu rechnen?", "Unter „Werkzeuge“ „Fertige Filme nachprüfen“ öffnen und den Ordner wählen. DubSplice nennt Filme, in denen eine frühere Version etwas falsch gemacht hat. Mit „Gleich daneben neu schreiben“ entsteht die bessere Fassung ohne neue Analyse, der alte Film bleibt.", "tools", "ft-review", "alte filme neu rechnen verbessern nachprüfen version update"],
     ["Wie nehme ich für einen fertigen Film ein besseres Bild?", "Beim fertigen Film unter „Verbessern“, „Besseres Bild verwenden“. Deine Änderungen wandern mit.", "jobs", "past", "neue referenz bluray besseres bild austauschen"],
     ["Das Bild ist zu breit oder zu schmal. Was hilft?", "Beim fertigen Film unter „Verbessern“, „Bildformat berichtigen“ 4:3 oder 16:9 wählen. Das Bild wird nicht neu kodiert.", "jobs", "past", "seitenverhältnis verzerrt gestreckt 4:3 16:9 format"],
-    ["Wie baue ich eine lange Fassung aus beiden?", "Beim fertigen Film unter „Verbessern“, „Lange Fassung“, „Szenen ansehen und auswählen“. Jede Szene, die es nur in der anderen Fassung gibt, lässt sich ansehen und an- oder abwählen. „Kurze Fassung“ lässt weg, was im Original läuft.", "jobs", "past", "uncut extended zusätzliche szenen langfassung kurzfassung"],
+    ["Wie baue ich eine Langfassung (Composite) aus beiden?", "Beim fertigen Film unter „Verbessern“, „Langfassung“, „Szenen ansehen und auswählen“. Jede Szene, die es nur in der anderen Fassung gibt, lässt sich ansehen und an- oder abwählen. „Kurzfassung“ lässt weg, was im Original läuft.", "jobs", "past", "uncut extended zusätzliche szenen langfassung kurzfassung"],
     ["Wie entferne ich Werbung aus einer Aufnahme?", "Beim fertigen Film unter „Verbessern“, „Werbung herausschneiden“. Vor dem Schneiden siehst du die Stellen und bestätigst sie.", "jobs", "past", "werbeblock werbepause tv herausschneiden"],
     ["Wie bekomme ich 5.1 für eine Stereo-Synchronfassung?", "Beim fertigen Film unter „Verbessern“, „Raumklang 5.1“. Das Original muss selbst 5.1 haben: Von dort kommen Musik und Geräusche, die Stimmen aus der Synchronfassung.", "jobs", "past", "surround raumklang 5.1 stereo mehrkanal"],
     ["Wie bekomme ich Untertitel für Szenen, die im Original laufen?", "Beim fertigen Film unter „Verbessern“, „Untertitel für Szenen im Original“. Vor dem Start geht es unter „Sprache und Untertitel“.", "jobs", "past", "untertitel forced übersetzen automatisch lücken englisch"],

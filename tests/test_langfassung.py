@@ -1,4 +1,6 @@
 """Lange Fassung: Szenen aus der anderen Fassung samt Bild und Ton einsetzen."""
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -6,7 +8,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import Fall, ffmpeg, film, SR, write
-from dubsplice import cutreport as CR, ff, longcut as LC
+from dubsplice import cli, cutreport as CR, ff, longcut as LC
 
 FPS = 25
 
@@ -315,7 +317,7 @@ class LangeFassung(Fall):
         t = CR.build(self.path("Film.dubsplice.json"), inserted=r["where"])["report"]
         with open(t, encoding="utf-8") as f:
             t = f.read()
-        self.assertEqual(t.count("In der langen Fassung enthalten."), 2)
+        self.assertEqual(t.count("In der Langfassung enthalten."), 2)
         self.assertIn(f"<h2>{ff.fmt_time(r['where'][1]['at'], ms=False)}</h2>", t)
         r = LC.build(self.path("Film.dubsplice.json"), pick=[xs[1]["id"]])
         self.assertAlmostEqual(r["dur"], 150.0 - A, delta=0.1)
@@ -341,6 +343,35 @@ class LangeFassung(Fall):
         with open(self.path("c.mp4"), "wb") as f:
             f.write(LC.clip(self.path("Film.dubsplice.json"), 0.0, A))
         self.assertAlmostEqual(ff.probe(self.path("c.mp4"))["video"][0]["duration"], A, delta=0.1)
+
+    def test_wie_viel_verwendet(self):
+        """Szenen mittendrin zählen einzeln, Anfang und Ende getrennt. Doppelt benutzter Ton zählt einmal"""
+        de = lambda a, b, d: dict(src="de", a=a, b=b, d=d)
+        r = CR.used(dict(G_dur=110.0, segs=[de(0, 40, 5.0), de(40, 60, 13.0), dict(src="en", a=60, b=70), de(70, 90, 13.0), de(90, 92, 5.0)]))
+        self.assertEqual((r["scenes"], r["secs"], r["edges"]), (2, 18.0, 12.0))
+        self.assertAlmostEqual(r["share"], 80 / 110, delta=0.001)
+        self.assertEqual(CR.used(dict(G_dur=50.0, segs=[de(0, 50, 0.0)])), dict(share=1.0, scenes=0, secs=0, edges=0))
+        self.assertIsNone(CR.used(dict(G_dur=50.0, segs=[dict(src="en", a=0, b=50)])))
+
+    def test_kurzfassung_mit_auswahl(self):
+        F, _ = self.bilder()
+        en, de = film(4)
+        self.datei("Film.mkv", F, [de[:150 * SR], en[:150 * SR]])
+        with open(self.path("Film.dubsplice.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(job=dict(en_path="weg", en_track=0, de_path=self.path("Film.mkv"), de_track=0, adj_lang="de"), ratio=[1, 1], E_dur=150.0, G_dur=150.0,
+                           segs=[dict(src="en", a=0.0, b=12.0), dict(src="de", a=12.0, b=60.0, d=0.0), dict(src="en", a=60.0, b=80.0), dict(src="de", a=80.0, b=150.0, d=0.0)]), f)
+        xs = LC.short_list(self.path("Film.dubsplice.json"))
+        self.assertEqual([(x["id"], x["edge"], x["secs"], x["on"]) for x in xs], [(1, "head", 12.0, True), (2, "", 20.0, True)])
+        r = LC.shorten(self.path("Film.dubsplice.json"), pick=[2])
+        self.assertEqual(r["cut"], 1)
+        self.assertAlmostEqual(r["dur"], 130.0, delta=1.5)
+        self.assertGreater(len(LC.clip(self.path("Film.dubsplice.json"), xs[1]["a"], xs[1]["b"], film=True)), 5000)
+        project, before = self.path("Film.dubsplice.json"), sorted(os.listdir(self.path("")))
+        for args, code, words in ((["--list"], 0, "2  bei 0:01:00, 20 s"), (["--pick", "7"], 1, "gibt es nicht: 7"), (["--pick"], 2, "--short-cut")):
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                self.assertEqual(cli.other_cut("--short-cut", [project, *args]), code)
+            self.assertIn(words, said.getvalue())
+        self.assertEqual(sorted(os.listdir(self.path(""))), before)
 
     def test_nichts_einzusetzen(self):
         F, _ = self.bilder()

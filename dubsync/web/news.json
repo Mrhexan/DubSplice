@@ -1,5 +1,23 @@
 [
  {
+  "time": 1798622950,
+  "de": [
+   "Editor: Die Zeitleiste läuft beim Ziehen und Schieben flüssig mit, Wellenformen und Bilder hängen nicht mehr nach.",
+   "Fertiger Film: Eine Zeile sagt, ob aller Synchronton verwendet wurde. Was übrig ist, lässt sich gleich ansehen und einsetzen.",
+   "„Lange Fassung“ heißt jetzt „Langfassung (Composite)“, „Kurze Fassung“ heißt „Kurzfassung“. Auch dort siehst du vorher jede Stelle und wählst aus."
+  ],
+  "en": [
+   "Editor: The timeline moves smoothly while dragging and panning, waveforms and pictures no longer lag behind.",
+   "Finished film: One line tells whether all dubbed audio was used. What is left can be watched and inserted right away.",
+   "The long version is now called “Long version (composite)”. For the short version, too, you see every passage first and choose."
+  ],
+  "in": [
+   "cut",
+   "player",
+   "cut"
+  ]
+ },
+ {
   "time": 1798617857,
   "de": [
    "Behoben: Bei manchen Filmen brach die Analyse mit der Meldung „key“ ab. Das betraf Filme, in denen DubSplice stotternden Ton durch das Original ersetzt."

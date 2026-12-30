@@ -1225,12 +1225,18 @@ def gap_subs(argv):
     return 0
 
 
+def _numbers(t):
+    """1,3-5 -> [1, 3, 4, 5]"""
+    return [k for x in t.split(",") for u, _, v in [x.partition("-")] for k in range(int(u), int(v or u) + 1)]
+
+
 def other_cut(what, argv):
-    """dubsplice --short-cut PROJEKT.dubsplice.json (Film ohne die Stellen, die im Original laufen) |
+    """dubsplice --short-cut PROJEKT.dubsplice.json [--list | --pick 1,3-5] (Kurzfassung: Film ohne die Stellen, die im Original laufen. --list nennt sie mit Nummer, --pick lässt nur diese weg) |
     --mend-picture PROJEKT.dubsplice.json [VON-BIS …] (gestörtes Bild durch das der anderen Fassung ersetzen, Zeiten wie 0:32:24-0:32:36, ohne Angabe sucht DubSplice) |
     --cut-ads PROJEKT.dubsplice.json [VON-BIS …] (Werbeblöcke im Bild der Referenz: ohne Zeiten nur nennen, mit Zeiten herausschneiden).
     Beides schreibt eine neue Datei neben den Film und kodiert das Bild neu."""
     from . import longcut as LC
+    names, pick = what == "--short-cut" and "--list" in argv, None
 
     def secs(t):
         v = 0.0
@@ -1238,6 +1244,13 @@ def other_cut(what, argv):
             v = v * 60 + float(x.replace(",", "."))
         return v
     try:
+        if what == "--short-cut":
+            argv = [x for x in argv if x != "--list"]
+            if "--pick" in argv:
+                k = argv.index("--pick")
+                pick, argv = _numbers(argv[k + 1]) if k + 1 < len(argv) else [], argv[:k] + argv[k + 2:]
+                if not pick:
+                    raise ValueError(what)
         spans = [tuple(secs(t) for t in x.split("-")) for x in argv[1:]]
         ok = argv and os.path.isfile(argv[0]) and all(len(x) == 2 for x in spans) and (not spans or what != "--short-cut")
     except ValueError:
@@ -1252,6 +1265,15 @@ def other_cut(what, argv):
             last[0] = t
             print(f"[{f * 100:3.0f}%] {t}", flush=True)
     try:
+        if what == "--short-cut":
+            xs = LC.short_list(argv[0])
+            if names:
+                print("\n".join(f"{x['id']:3d}  bei {ff.fmt_time(x['at'], ms=False)}, {x['secs']:.0f} s" for x in xs) or "Der Film läuft schon überall in der neuen Sprache, es gibt nichts zu kürzen.")
+                return 0
+            wrong = [k for k in pick or [] if k not in {x["id"] for x in xs}]
+            if wrong:
+                print(f"Diese Nummern gibt es nicht: {', '.join(map(str, wrong))}. --list nennt alle.")
+                return 1
         if what == "--cut-ads" and not spans:
             got = LC.ads(argv[0], say)
             t = lambda x: ff.fmt_time(x, ms=False)
@@ -1259,7 +1281,7 @@ def other_cut(what, argv):
             if got:
                 print("Sieh dir die Stellen an. Herausschneiden: dieselbe Zeile mit den Zeiten dahinter.")
             return 0
-        r = LC.shorten(argv[0], say=say, spans=sorted(spans) or None) if what != "--mend-picture" else LC.mend(argv[0], spans or None, say=say)
+        r = LC.shorten(argv[0], say=say, spans=sorted(spans) or None, pick=pick) if what != "--mend-picture" else LC.mend(argv[0], spans or None, say=say)
     except (RuntimeError, ValueError, KeyError, OSError) as e:
         print(str(e).splitlines()[0])
         return 1
@@ -1320,9 +1342,7 @@ def long_cut(argv):
         if a.list:
             print(LC.list_text(LC.listed(a.project, say, max(0.5, a.least))))
             return 0
-        pick = None
-        if a.pick:
-            pick = [k for x in a.pick.split(",") for u, _, v in [x.partition("-")] for k in range(int(u), int(v or u) + 1)]
+        pick = _numbers(a.pick) if a.pick else None
         r = LC.build(a.project, pick=pick, least=max(0.5, a.least), sure=a.sure, say=say, around=min(30.0, max(0.0, a.around)) if a.scenes_only else None, fit=a.fit)
     except (RuntimeError, ValueError, KeyError, OSError) as e:
         print(str(e).splitlines()[0])
@@ -1478,6 +1498,10 @@ def cut_report(argv):
         print(str(e).splitlines()[0])
         return 1
     print(f"{len(r['missing'])} Szenen fehlen, {len(r['extra'])} sind zusätzlich" + (f", {len(r['texts'])} Stellen mit anderer Schrift" if "--texts" in argv else "") + f": {r['report']}")
+    with open(ps[0], encoding="utf-8") as f:
+        u = CR.used(json.load(f))
+    if u:
+        print(f"Synchronton zu {u['share'] * 100:.0f} % verwendet, {u['scenes']} Szenen übrig ({ff.fmt_time(u['secs'], ms=False)})")
     return 0
 
 

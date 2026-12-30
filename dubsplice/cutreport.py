@@ -44,6 +44,21 @@ def pieces(data):
     return [(a, b) for a, b in gone if b - a >= LEAST], extra
 
 
+def used(data):
+    """Wie viel der Synchronfassung steckt im Film? dict(share, scenes, secs, edges): Anteil, nicht verwendete Szenen mittendrin mit ihrer Länge, und Sekunden ganz vorn und hinten"""
+    G = float(data["G_dur"])
+    mine = sorted((s["a"] + s["d"], s["b"] + s["d"]) for s in data["segs"] if s["src"] == "de" and not s.get("room"))
+    if not mine or G <= 0:
+        return None
+    first, last, total, pos = mine[0][0], max(b for _, b in mine), 0.0, 0.0
+    for a, b in mine:
+        total += max(0.0, b - max(a, pos))
+        pos = max(pos, b)
+    left = [(a, b) for a, b in pieces(data)[1]]
+    mid = [b - a for a, b in left if a > first and b < last]
+    return dict(share=round(min(1.0, total / G), 4), scenes=len(mid), secs=round(sum(mid), 1), edges=round(sum(b - a for a, b in left) - sum(mid), 1))
+
+
 def where_in_ref(data, g):
     """Zu welcher Zeit der Referenz gehört eine zusätzliche Szene ungefähr?"""
     before = [s for s in data["segs"] if s["src"] == "de" and s["b"] + s["d"] <= g + 0.6]
@@ -182,7 +197,7 @@ def build(project, out=None, progress=lambda f, t="": None, find_texts=False, fi
         p, q = (film(a), film(b)) if film else (a, b)
         if got and not x["miss"]:
             p = got[0]["at"]
-        note = " ".join(t for t in (f"Im Original {T(a)}." if film and T(a) != T(p) else "", "" if inserted is None or not x["extra"] else "In der langen Fassung enthalten." if got else "Nicht eingesetzt.") if t)
+        note = " ".join(t for t in (f"Im Original {T(a)}." if film and T(a) != T(p) else "", "" if inserted is None or not x["extra"] else "In der Langfassung enthalten." if got else "Nicht eingesetzt.") if t)
         secs = " statt ".join(long(v - u) for u, v in [*([(x["extra"][0][0], x["extra"][-1][1])] if x["kind"] == "tausch" else []), *([x["miss"]] if x["miss"] else x["extra"])])
         many = x["kind"] == "tausch" or x["kind"] == "mehr"
         rows = "".join("<div class='strip'>" + (f"<p>{e(who)}, {T(u if who == 'Referenz' else u / r + og)} bis {T(v if who == 'Referenz' else v / r + og)}{'' if who == 'Referenz' else ' in ihrer Datei'}</p>" if many else "")
@@ -198,7 +213,7 @@ def build(project, out=None, progress=lambda f, t="": None, find_texts=False, fi
         name, a, b = e(adj), total(gone), total(extra)
         miss = f"In der Fassung {name} fehlt nichts." if not gone else f"In der Fassung {name} fehlt eine Szene von {a}." if len(gone) == 1 else f"In der Fassung {name} fehlen {len(gone)} Szenen, zusammen {a}."
         more = "" if not extra else f"Eine Stelle von {b} gibt es nur dort." if len(extra) == 1 else f"{len(extra)} Stellen gibt es nur dort, zusammen {b}: zusätzliche Szenen, anderer Vorspann oder Werbung."
-        lead = f"{miss} {more}" + (" Die Zeiten gelten für die lange Fassung." if inserted else " Die Zeiten gelten für den fertigen Film." if film else "")
+        lead = f"{miss} {more}" + (" Die Zeiten gelten für die Langfassung." if inserted else " Die Zeiten gelten für den fertigen Film." if film else "")
     kinds = [("", "Alle", len(items) + len(found)), *((k, {"fehlt": "Fehlt", "mehr": "Zusätzlich", "tausch": "Verschieden"}[k], sum(x["kind"] == k for x in items)) for k in ("fehlt", "mehr", "tausch")), ("schrift", "Andere Schrift", len(found))]
     nav = "".join(f"<button type='button' data-k='{k}' aria-pressed='{'false' if k else 'true'}'><span>{name}</span> ({n})</button>" for k, name, n in kinds if n or not k)
     if len(items) > 3:

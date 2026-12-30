@@ -628,7 +628,7 @@ def versions(say=lambda f, t: None):
             best[sound["sign"]].append("bester Ton")
         tips = []
         if longest is not sharp and best[longest["sign"]] and any("längsten" in b for b in best[longest["sign"]]):
-            tips.append("Die längste Fassung hat nicht das beste Bild. Mit „Lange Fassung“ lassen sich ihre zusätzlichen Szenen einsetzen.")
+            tips.append("Die längste Fassung hat nicht das beste Bild. Mit „Langfassung“ lassen sich ihre zusätzlichen Szenen einsetzen.")
         for x in g:
             if (x["note"] or "").startswith(DAMAGED):
                 tips.append(f"{os.path.basename(x['path'])} ist {x['note']}." + (f" Besser: {sharp['path']}" if sharp is not x else ""))

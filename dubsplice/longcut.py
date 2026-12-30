@@ -444,9 +444,11 @@ def list_text(xs):
     return "\n".join(f"{'*' if x['on'] else ' '} {x['id']:3d}  bei {T(x['at'])}, {x['secs']:.0f} s" + (f"  ({why(x)})" if why(x) else "") for x in xs) or "Die andere Fassung hat keine zusätzlichen Szenen."
 
 
-def clip(project, a, b, most=90.0):
-    """Eine Szene der anderen Fassung als kleines Video zum Ansehen, a und b in Dateizeit"""
+def clip(project, a, b, most=90.0, film=False):
+    """Eine Szene der anderen Fassung als kleines Video zum Ansehen, a und b in Dateizeit. film: aus dem fertigen Film"""
     p = load(project)
+    if film:
+        p.update(adj=p["ref"], job=dict(p["job"], de_track=0))
     a, b = max(0.0, a), min(b, a + most)
     if not 0.2 <= b - a:
         raise ValueError("Diese Szene gibt es nicht.")
@@ -693,7 +695,7 @@ def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, 
             k = int(round((s["b"] - s["a"]) * fps))
             s.update(n0=n, n1=n + k)
             n += k
-    out = out or PF.stem(project) + (" - Lange Fassung.mkv" if around is None else " - Zusätzliche Szenen.mkv")
+    out = out or PF.stem(project) + (" - Langfassung.mkv" if around is None else " - Zusätzliche Szenen.mkv")
     _render(p, line, xs, look, box, cols, out, say, fit=fit, names=None if around is None else [f"Szene {k + 1}, im Film bei {ff.fmt_time(x['cut'], ms=False)}" for k, x in enumerate(xs)], extras=not only and around is None)
     secs = sum((s["n1"] - s["n0"]) / fps for s in line if s["kind"] == "adj")
     where = [dict(id=x["id"], at=_out_at(line, k, fps), ref=x["cut"], u=x["u"], v=x["v"], secs=x["v"] - x["u"], sure=x["sure"] and x["exact"] >= 2) for k, x in enumerate(xs)]
@@ -826,18 +828,30 @@ def ads(project, say=lambda f, t="": None):
     return out
 
 
-def shorten(project, out=None, least=LEAST, say=lambda f, t="": None, spans=None):
-    """Kurze Fassung: alles weglassen, was im Original läuft. Übrig bleibt der Film so, wie ihn die Synchronfassung kennt. spans: nur diese Stellen (Werbung).
+def originals(data, least=LEAST):
+    """Stellen, die im Original laufen: [(von, bis)] in Zeit der Referenz"""
+    out = []
+    for s in data["segs"]:
+        if s["src"] == "en" and not s.get("glitch"):
+            if out and s["a"] - out[-1][1] < 0.3:
+                out[-1][1] = s["b"]
+            else:
+                out.append([s["a"], s["b"]])
+    return [(a, b) for a, b in out if b - a >= least]
+
+
+def short_list(project, least=LEAST):
+    """Was in der Kurzfassung wegfallen kann, zum Aussuchen: wie listed. a, b: Zeit im fertigen Film"""
+    p = load(project)
+    dur = float(p["data"]["E_dur"])
+    return [dict(id=k, at=round(a, 2), secs=round(b - a, 2), a=round(a + p["oe"], 3), b=round(b + p["oe"], 3), known=None, maybe=None, sure=True, edge="head" if a < 0.5 else "tail" if b > dur - 0.5 else "", on=True) for k, (a, b) in enumerate(originals(p["data"], least), 1)]
+
+
+def shorten(project, out=None, least=LEAST, say=lambda f, t="": None, spans=None, pick=None):
+    """Kurzfassung: weglassen, was im Original läuft. Übrig bleibt der Film so, wie ihn die Synchronfassung kennt. pick: nur diese Stellen, Nummern aus short_list. spans: Werbung.
     Rückgabe: dict(out, cut, seconds, dur)"""
     p = load(project)
-    gone = [list(x) for x in spans or ()]
-    for s in p["data"]["segs"] if spans is None else ():
-        if s["src"] == "en" and not s.get("glitch"):
-            if gone and s["a"] - gone[-1][1] < 0.3:
-                gone[-1][1] = s["b"]
-            else:
-                gone.append([s["a"], s["b"]])
-    gone = [(a, b) for a, b in gone if b - a >= least]
+    gone = [tuple(x) for x in spans if x[1] - x[0] >= least] if spans is not None else [x for k, x in enumerate(originals(p["data"], least), 1) if pick is None or k in set(pick)]
     if not gone:
         raise ValueError("Der Film läuft schon überall in der neuen Sprache, es gibt nichts zu kürzen.")
     say(0.02, "Schnittstellen werden auf das Bild genau gesucht")
@@ -858,7 +872,7 @@ def shorten(project, out=None, least=LEAST, say=lambda f, t="": None, spans=None
         pos = max(pos, b)
     if not line:
         raise ValueError("Von diesem Film bliebe nichts übrig.")
-    out = out or PF.stem(project) + (" - Kurze Fassung.mkv" if spans is None else " - ohne Werbung.mkv")
+    out = out or PF.stem(project) + (" - Kurzfassung.mkv" if spans is None else " - ohne Werbung.mkv")
     _render(p, line, [], look, (0.0, 0.0, 1.0, 1.0), [], out, say)
     return dict(out=out, cut=len(gone), seconds=sum(b - a for a, b in gone), dur=line[-1]["n1"] / float(fps))
 

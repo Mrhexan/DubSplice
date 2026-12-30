@@ -123,7 +123,7 @@ class Bestand(Fall):
         self.assertEqual(set(by), {scharf, lang, kaputt} if scharf in by else {os.path.realpath(self.path("b", "Kopie (1990).mkv")), lang, kaputt})
         self.assertIn("bestes Bild", next(x for p, x in by.items() if p not in (lang, kaputt))["best"])
         self.assertTrue(by[lang]["best"][0].startswith("am längsten"))
-        self.assertTrue(any("Lange Fassung" in t for t in g["tips"]))
+        self.assertTrue(any("Langfassung" in t for t in g["tips"]))
         self.assertTrue(any("defekt" in t and "Besser" in t for t in g["tips"]))
         self.assertIn("Dieselbe Datei noch einmal", S.tell_versions(g))
         self.assertEqual(S.versions(), [g])                             # beim zweiten Mal aus dem Gedächtnis
