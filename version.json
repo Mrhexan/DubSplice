@@ -1,32 +1,39 @@
 {
-  "version": "3.8.10",
+  "version": "3.8.11",
   "url": "https://github.com/Mrhexan/DubSplice",
-  "date": "2026-12-30",
-  "text": "Genauer synchron bei schwierigen Filmen, weniger halbe Wörter, kein falsches Rauschen.",
+  "date": "2026-12-31",
+  "text": "Langfassung und Kurzfassung ohne Qualitätsverlust, Projekt fürs Schnittprogramm, mehr Dialoge in den Untertiteln.",
   "builds": {
     "windows-amd64": {
-      "time": 1798659495,
-      "commit": "65b4bbc",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.10-20261230-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "a42bd79aac91c28f84ee5e6ee0d22ddd7e4ba413b56aa391faf23783571bf2c8",
+      "time": 1798667281,
+      "commit": "685c005",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.11-20261231-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "13e550f051dc53bb3b2faea26a8ca4f2494557486676c6e297f2b76efd00175f",
       "mb": 118
     },
     "windows-arm64": {
-      "time": 1798659495,
-      "commit": "65b4bbc",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.10-20261230-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "65efbd3d9f2c2116700e9c1f09f9bb33482352ed3e1a8e970799d5e092e7ee9e",
+      "time": 1798667281,
+      "commit": "685c005",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.11-20261231-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "c702beae76506456cef672745080e1e256773803a1524544db09ba63849eb065",
       "mb": 79
     },
     "mac-arm64": {
-      "time": 1798659495,
-      "commit": "65b4bbc",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.10-20261230-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "514084b9e820c83cb80e27060b32ae4045912ed5f37cfd4601f781bb21210997",
+      "time": 1798667281,
+      "commit": "685c005",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.11-20261231-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "bcab27ad27ba69c3fdd67d773f2c7a9aa2653e59186eb2cea9a95a7a3d3ca822",
       "mb": 81
     }
   },
   "changes": {
+    "3.8.11": [
+      "Langfassung, Kurzfassung und Werbung: Das Bild bleibt unverändert, neu kodiert werden nur Szenen und Schnittstellen.",
+      "Langfassung als Projekt für DaVinci Resolve, Premiere Pro und Shotcut.",
+      "Untertitel: Auch Dialoge unter lauter Musik werden gefunden.",
+      "Fertiger Film: Untertitel für Szenen im Original mit einem Klick.",
+      "Behoben: Das Dateifenster der Werkzeuge schließt sofort."
+    ],
     "3.8.10": [
       "Genauer synchron: Weitere Originalsprachen der Datei helfen beim Nachmessen.",
       "Genauer synchron: Längere Strecken, die neben dem Bild liegen, werden erkannt und umgelegt.",

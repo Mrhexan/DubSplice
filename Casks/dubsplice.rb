@@ -1,9 +1,9 @@
 # brew tap mrhexan/dubsplice https://github.com/Mrhexan/DubSplice && brew install --cask dubsplice
 cask "dubsplice" do
-  version "3.8.10"
-  sha256 "514084b9e820c83cb80e27060b32ae4045912ed5f37cfd4601f781bb21210997"
+  version "3.8.11"
+  sha256 "bcab27ad27ba69c3fdd67d773f2c7a9aa2653e59186eb2cea9a95a7a3d3ca822"
 
-  url "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.10-20261230-mac-1/DubSplice-macOS-arm64.zip"
+  url "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.11-20261231-mac-1/DubSplice-macOS-arm64.zip"
   name "DubSplice"
   desc "Fit a dubbed audio track to another cut of the same film"
   homepage "https://github.com/Mrhexan/DubSplice"
