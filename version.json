@@ -1,32 +1,35 @@
 {
-  "version": "3.8.8",
+  "version": "3.8.9",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2026-12-30",
-  "text": "Langfassung mit genaueren Übergängen und Feineinstellung, Ordner öffnen unter Windows schneller.",
+  "text": "Behoben: Fertige Filme öffnen sich mit einem Klick im Editor.",
   "builds": {
     "windows-amd64": {
-      "time": 1798632699,
-      "commit": "bf81a61",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.8-20261230-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "77f8ea44d9a9640508b9a1bb3f1253c2c31d6b86d7ca957662b8bdcaa6023892",
-      "mb": 117
+      "time": 1798642035,
+      "commit": "67b7070",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.9-20261230-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "6400a574c76e03cc0e14bdeb180691cdaa024779929d9a8ba9ee744e98d11e3e",
+      "mb": 118
     },
     "windows-arm64": {
-      "time": 1798632699,
-      "commit": "bf81a61",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.8-20261230-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "12f7b60f817d9d95fcd87ba0a10d460ae00ead7ada48c10580a7831a9b62088e",
+      "time": 1798642035,
+      "commit": "67b7070",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.9-20261230-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "f278f66321ba7aeed47360ead5c606e1892f23ade764063f598ad52ae2347377",
       "mb": 79
     },
     "mac-arm64": {
-      "time": 1798632699,
-      "commit": "bf81a61",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.8-20261230-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "058e749d4312b3fed831f12f99ed43acb61b273992c27d2582acd7c5e2cdf276",
+      "time": 1798642035,
+      "commit": "67b7070",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.9-20261230-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "1e75c46f21ab27c3c5477594d3a14a2ffca70fefd6bd568ccba48af935af8028",
       "mb": 81
     }
   },
   "changes": {
+    "3.8.9": [
+      "Behoben: „Stellen von Hand korrigieren“ und „Im Editor nacharbeiten“ öffnen fertige Filme jetzt direkt im Editor."
+    ],
     "3.8.8": [
       "Langfassung: Übergänge sitzen viel genauer, doppelte Bilder und Szenen sind weitgehend behoben.",
       "Langfassung, Kurzfassung und Werbung: „Übergang einstellen“ verschiebt Anfang und Ende bildweise.",
