@@ -41,7 +41,7 @@ Die fertigen Fassungen sind Vorabversionen und nicht signiert, deshalb fragt das
 
 ### Windows
 
-**[Für Windows 10 und 11 herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.8.9-20261230-windows-1)** (`x64` für normale PCs, `arm64` für Windows auf ARM, zum Beispiel mit Snapdragon).
+**[Für Windows 10 und 11 herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.8.10-20261230-windows-1)** (`x64` für normale PCs, `arm64` für Windows auf ARM, zum Beispiel mit Snapdragon).
 
 Oder mit [Scoop](https://scoop.sh): `scoop bucket add dubsplice https://github.com/Mrhexan/DubSplice`, dann `scoop install dubsplice`.
 
@@ -59,7 +59,7 @@ Meldet sich dein Virenschutz, lass die Meldung bitte nicht zu und [schreib uns](
 
 ### Mac
 
-**[Für Apple-Prozessoren herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.8.9-20261230-mac-1)** (Version 3.8.9, ab macOS 14).
+**[Für Apple-Prozessoren herunterladen](https://github.com/Mrhexan/DubSplice/releases/tag/v3.8.10-20261230-mac-1)** (Version 3.8.10, ab macOS 14).
 
 Oder mit [Homebrew](https://brew.sh): `brew tap mrhexan/dubsplice https://github.com/Mrhexan/DubSplice`, dann `brew install --cask dubsplice`.
 

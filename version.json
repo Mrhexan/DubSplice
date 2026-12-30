@@ -1,32 +1,39 @@
 {
-  "version": "3.8.9",
+  "version": "3.8.10",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2026-12-30",
-  "text": "Behoben: Fertige Filme öffnen sich mit einem Klick im Editor.",
+  "text": "Genauer synchron bei schwierigen Filmen, weniger halbe Wörter, kein falsches Rauschen.",
   "builds": {
     "windows-amd64": {
-      "time": 1798642035,
-      "commit": "67b7070",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.9-20261230-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "6400a574c76e03cc0e14bdeb180691cdaa024779929d9a8ba9ee744e98d11e3e",
+      "time": 1798659495,
+      "commit": "65b4bbc",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.10-20261230-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "a42bd79aac91c28f84ee5e6ee0d22ddd7e4ba413b56aa391faf23783571bf2c8",
       "mb": 118
     },
     "windows-arm64": {
-      "time": 1798642035,
-      "commit": "67b7070",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.9-20261230-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "f278f66321ba7aeed47360ead5c606e1892f23ade764063f598ad52ae2347377",
+      "time": 1798659495,
+      "commit": "65b4bbc",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.10-20261230-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "65efbd3d9f2c2116700e9c1f09f9bb33482352ed3e1a8e970799d5e092e7ee9e",
       "mb": 79
     },
     "mac-arm64": {
-      "time": 1798642035,
-      "commit": "67b7070",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.9-20261230-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "1e75c46f21ab27c3c5477594d3a14a2ffca70fefd6bd568ccba48af935af8028",
+      "time": 1798659495,
+      "commit": "65b4bbc",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.10-20261230-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "514084b9e820c83cb80e27060b32ae4045912ed5f37cfd4601f781bb21210997",
       "mb": 81
     }
   },
   "changes": {
+    "3.8.10": [
+      "Genauer synchron: Weitere Originalsprachen der Datei helfen beim Nachmessen.",
+      "Genauer synchron: Längere Strecken, die neben dem Bild liegen, werden erkannt und umgelegt.",
+      "Weniger halbe Wörter an Schnitten.",
+      "Behoben: Rauschen in eingefügten Originalstellen.",
+      "Damit es wirkt, den Film neu analysieren."
+    ],
     "3.8.9": [
       "Behoben: „Stellen von Hand korrigieren“ und „Im Editor nacharbeiten“ öffnen fertige Filme jetzt direkt im Editor."
     ],
