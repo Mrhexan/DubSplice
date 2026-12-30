@@ -1,32 +1,35 @@
 {
-  "version": "3.8.5",
+  "version": "3.8.6",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2026-12-30",
-  "text": "Lange Fassung: Szenen ansehen und auswählen. Filme im Editor schließen und später weiter bearbeiten.",
+  "text": "Behoben: Abbruch mit der Meldung „key“ bei manchen Filmen.",
   "builds": {
     "windows-amd64": {
-      "time": 1798586269,
-      "commit": "a95af81",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.5-20261230-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "5c5567602d8b18f38d101d7bf3e34b752b59bdb879f4e18061444cce7f1c10e1",
+      "time": 1798618938,
+      "commit": "e927047",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.6-20261230-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "9a91130fc796630f838296450db8af9c320ef5f6103385f84fd62d4907e01d68",
       "mb": 117
     },
     "windows-arm64": {
-      "time": 1798586269,
-      "commit": "a95af81",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.5-20261230-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "0ed73d6dd7bb3a9a300e290be0264ed5129f1f0f3d62e6c286f267de635835f1",
+      "time": 1798618938,
+      "commit": "e927047",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.6-20261230-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "db093ba6542efa8023b48a36f2141d318a8546c56b3027a6346fcf9fc945ae1e",
       "mb": 79
     },
     "mac-arm64": {
-      "time": 1798586269,
-      "commit": "a95af81",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.5-20261230-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "5754ab36bb42188c43ba77bb369ccbcac14275762c33105a1f157afaab07dd4b",
+      "time": 1798618938,
+      "commit": "e927047",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.6-20261230-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "ae976a8c6bd26b68b9e7c46c682524ad5c21984fa96f5a75178d73ee8c52cffa",
       "mb": 81
     }
   },
   "changes": {
+    "3.8.6": [
+      "Behoben: Bei manchen Filmen brach die Analyse mit der Meldung „key“ ab (3.8.3 bis 3.8.5). Starte den Auftrag einfach noch einmal."
+    ],
     "3.8.5": [
       "Neu: Lange Fassung mit Auswahl: zusätzliche Szenen als Bild und Video ansehen, an- oder abwählen.",
       "Neu: „Schließen“ im Editor und „Weiter bearbeiten“ in der Liste, Änderungen und Lesezeichen bleiben.",
