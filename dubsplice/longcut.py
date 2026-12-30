@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from . import cutout as CO, ff, projectfile as PF, translate as TR, video as VID
+from . import cutout as CO, ff, projectfile as PF, smartcut as SC, translate as TR, video as VID
 from .jobs import de_pre
 
 LEAST = 1.0             # s: Kürzeres einzusetzen lohnt nicht
@@ -712,7 +712,8 @@ def preview(project, say=lambda f, t="": None, most=2):
     return dict(scenes=out, n=len(xs))
 
 
-def _video(p, line, xs, look, box, cols, out, say, fit="auto"):
+def _video(p, line, xs, look, box, cols, out, say, fit="auto", codec=()):
+    """Die Stücke von line kodieren. codec: weitere Angaben für den Kodierer, siehe smartcut"""
     fps = look["fps"]
     v = p["ie"]["video"][0]
     w, h = v["width"] // 2 * 2, v["height"] // 2 * 2
@@ -739,7 +740,7 @@ def _video(p, line, xs, look, box, cols, out, say, fit="auto"):
         return ff.popen([ff.FFMPEG, "-v", "error", "-nostdin", *(["-ss", f"{t0 - lead:.4f}"] if t0 > lead else []), "-t", f"{t1 - t0 + lead + 1:.3f}", "-i", path, "-map", "0:V:0", "-an", "-sn", "-vf", vf, "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1"],
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=size, **ff._POPEN_KW)
     enc = ff.popen([ff.FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{w}x{h}", "-r", str(fps), "-i", "pipe:0", "-vf", f"setsar={sar}", "-c:v", "libx264", "-preset", "medium",
-                            "-crf", str(CRF), "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE, stderr=subprocess.PIPE, **ff._POPEN_KW)
+                            "-crf", str(CRF), "-pix_fmt", "yuv420p", *codec, out], stdin=subprocess.PIPE, stderr=subprocess.PIPE, **ff._POPEN_KW)
     ahead, done, off = [], 0, 0
     try:
         for k, s in enumerate(line):
@@ -865,8 +866,8 @@ def _moved(t, line, fps):
     return line[-1]["n1"] / fps
 
 
-def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, only=None, around=None, fit="auto", pick=None, trim=None):
-    """Langfassung schreiben. pick: nur diese Szenen, Nummern aus listed. trim: von Hand nachgestellte Kanten, {Nummer: (Anfang, Ende, Einsatzstelle)} in Bildern. fit: wie das Bild der Szenen angepasst wird, siehe _place. least: nur Szenen ab dieser Länge (s). sure: nur bildgenau verortete. only: (von, bis) der Referenz als Probe.
+def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, only=None, around=None, fit="auto", pick=None, trim=None, whole=False):
+    """Langfassung schreiben. whole: das ganze Bild neu kodieren, siehe smartcut. pick: nur diese Szenen, Nummern aus listed. trim: von Hand nachgestellte Kanten, {Nummer: (Anfang, Ende, Einsatzstelle)} in Bildern. fit: wie das Bild der Szenen angepasst wird, siehe _place. least: nur Szenen ab dieser Länge (s). sure: nur bildgenau verortete. only: (von, bis) der Referenz als Probe.
     around: statt des ganzen Films nur die zusätzlichen Szenen als eigene Datei, mit so vielen Sekunden davor und danach und einem Kapitel je Szene.
     Rückgabe: dict(out, scenes, seconds, skipped, report)"""
     p = load(project)
@@ -891,19 +892,31 @@ def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, 
             s.update(n0=n, n1=n + k)
             n += k
     out = out or PF.stem(project) + (" - Langfassung.mkv" if around is None else " - Zusätzliche Szenen.mkv")
-    _render(p, line, xs, look, box, cols, out, say, fit=fit, names=None if around is None else [f"Szene {k + 1}, im Film bei {ff.fmt_time(x['cut'], ms=False)}" for k, x in enumerate(xs)], extras=not only and around is None)
+    fresh = _render(p, line, xs, look, box, cols, out, say, whole=whole or bool(only), fit=fit, names=None if around is None else [f"Szene {k + 1}, im Film bei {ff.fmt_time(x['cut'], ms=False)}" for k, x in enumerate(xs)], extras=not only and around is None)
     secs = sum((s["n1"] - s["n0"]) / fps for s in line if s["kind"] == "adj")
     where = [dict(id=x["id"], at=_out_at(line, k, fps), ref=x["cut"], u=x["u"], v=x["v"], secs=x["v"] - x["u"], sure=x["sure"] and x["exact"] >= 2) for k, x in enumerate(xs)]
-    return dict(out=out, reel=around is not None, scenes=len(xs), seconds=secs, skipped=skipped, known=p["known"], where=where, like=like, dur=line[-1]["n1"] / fps)
+    return dict(out=out, reel=around is not None, scenes=len(xs), seconds=secs, skipped=skipped, known=p["known"], where=where, like=like, dur=line[-1]["n1"] / fps, fresh=fresh)
 
 
-def _render(p, line, xs, look, box, cols, out, say, names=None, extras=True, fit="auto"):
-    """Bild und alle Tonspuren nach dem Ablauf line schreiben. names: ein Kapitel je Szene statt der Kapitel des Films. extras: Untertitel und Kapitel mitführen"""
+def _render(p, line, xs, look, box, cols, out, say, names=None, extras=True, fit="auto", whole=False):
+    """Bild und alle Tonspuren nach dem Ablauf line schreiben. whole: das ganze Bild neu kodieren, auch wo es unverändert bliebe. Rückgabe: neu kodierte Sekunden oder None = alles. names: ein Kapitel je Szene statt der Kapitel des Films. extras: Untertitel und Kapitel mitführen"""
     fps = float(look["fps"])
     tmp = tempfile.mkdtemp(prefix="_lang_", dir=os.path.dirname(os.path.abspath(out)))
     try:
         vid = os.path.join(tmp, "bild.mkv")
-        _video(p, line, xs, look, box, cols, vid, lambda f: say(0.2 + 0.6 * f, "Film wird geschnitten und kodiert"), fit)
+        fresh, plan = None, [dict(s) for s in line]
+        codec = None if whole or names else SC.possible(p["ref"], look)
+        if codec:
+            try:
+                n = SC.write(dict(p, fps=look["fps"]), line, codec, lambda ss, f, c, tell: _video(p, ss, xs, look, box, cols, f, tell, fit, c), vid, tmp, lambda f: say(0.2 + 0.6 * f, "Film wird geschnitten, das meiste bleibt unverändert"))
+                fresh = n / fps
+            except (RuntimeError, OSError, IndexError, ValueError) as e:          # dann eben wie früher
+                ff.dbg(f"[Schneiden] ohne Neukodieren nicht möglich: {e}")
+                for s, o in zip(line, plan):
+                    s.update(o)
+                codec = None
+        if not codec:
+            _video(p, line, xs, look, box, cols, vid, lambda f: say(0.2 + 0.6 * f, "Film wird geschnitten und kodiert"), fit)
         say(0.8, "Ton wird zusammengesetzt")
         da = p["ig"]["audio"][p["job"]["de_track"]]
         tempo = de_pre(SimpleNamespace(channel_map=p["job"].get("channel_map") or "", keep_pitch=p["job"].get("keep_pitch", False), de_track=p["job"]["de_track"], _de_ts="mpegts" in p["ig"]["format_name"]),
@@ -965,19 +978,24 @@ def _render(p, line, xs, look, box, cols, out, say, names=None, extras=True, fit
         gc.collect()
         ff.remove_tree(tmp)
     say(1.0, "Fertig")
+    return fresh
+
+
+def _kept(r):
+    return f"Neu kodiert sind nur {ff.fmt_time(r['fresh'], ms=False)} davon, das übrige Bild ist unverändert." if r.get("fresh") is not None and r["fresh"] < 0.5 * r["dur"] else ""
 
 
 def told(r):
     """Das Ergebnis in einem Satz"""
     if "cut" in r:
-        return f"{r['cut']} Stelle{'n' if r['cut'] != 1 else ''} herausgenommen, zusammen {ff.fmt_time(r['seconds'], ms=False)}. Der Film ist jetzt {ff.fmt_time(r['dur'], ms=False)} lang."
+        return (f"{r['cut']} Stelle{'n' if r['cut'] != 1 else ''} herausgenommen, zusammen {ff.fmt_time(r['seconds'], ms=False)}. Der Film ist jetzt {ff.fmt_time(r['dur'], ms=False)} lang. " + _kept(r)).strip()
     if "spans" in r:
         return f"Gestörtes Bild an {len(r['spans'])} Stelle{'n' if len(r['spans']) != 1 else ''} ersetzt, zusammen {r['seconds']:.0f} s (bei {', '.join(ff.fmt_time(a, ms=False) for a, _ in r['spans'][:8])}). Der Ton ist unverändert."
     n, m = r["scenes"], sum(not w["sure"] for w in r["where"])
     if r["reel"]:
         return (f"{n} zusätzliche Szene{'n' if n != 1 else ''} als eigene Datei gespeichert, zusammen {ff.fmt_time(r['seconds'], ms=False)}. Die Kapitel nennen die Stelle im Film. " + _there(r.get("known"))).strip()
     return (f"{n} Szene{'n' if n != 1 else ''} eingesetzt, zusammen {ff.fmt_time(r['seconds'], ms=False)}. Der Film ist jetzt {ff.fmt_time(r['dur'], ms=False)} lang."
-            + ((f" Bei {m} davon" if m < n else " Bei ihr" if n == 1 else " Bei allen") + " kann der Übergang ein paar Bilder zu früh oder zu spät sitzen, das Bild war dort nicht eindeutig." if m else "") + (f" {r['skipped']} unsichere blieben draußen." if r["skipped"] else "") + " " + _there(r.get("known"))).strip()
+            + ((f" Bei {m} davon" if m < n else " Bei ihr" if n == 1 else " Bei allen") + " kann der Übergang ein paar Bilder zu früh oder zu spät sitzen, das Bild war dort nicht eindeutig." if m else "") + (f" {r['skipped']} unsichere blieben draußen." if r["skipped"] else "") + " " + _kept(r) + " " + _there(r.get("known"))).replace("  ", " ").strip()
 
 
 def _steps(line):
@@ -1159,7 +1177,7 @@ def seam_clip(project, scene, edge="start", by=(), spans=None, brief=False, secs
             return f.read()
 
 
-def shorten(project, out=None, least=LEAST, say=lambda f, t="": None, spans=None, pick=None, trim=None, exact=False):
+def shorten(project, out=None, least=LEAST, say=lambda f, t="": None, spans=None, pick=None, trim=None, exact=False, whole=False):
     """Kurzfassung: weglassen, was im Original läuft. Übrig bleibt der Film so, wie ihn die Synchronfassung kennt. pick: nur diese Stellen, Nummern aus short_list. spans: Werbung.
     trim: von Hand nachgestellt, {Nummer: (Film bis, weiter ab)} in Bildern, bei spans zählt die Reihenfolge. exact: spans gelten so, wie sie sind.
     Rückgabe: dict(out, cut, seconds, dur)"""
@@ -1181,8 +1199,8 @@ def shorten(project, out=None, least=LEAST, say=lambda f, t="": None, spans=None
     if not line:
         raise ValueError("Von diesem Film bliebe nichts übrig.")
     out = out or PF.stem(project) + (" - Kurzfassung.mkv" if spans is None else " - ohne Werbung.mkv")
-    _render(p, line, [], look, (0.0, 0.0, 1.0, 1.0), [], out, say)
-    return dict(out=out, cut=len(gone), seconds=sum(b - a for a, b in gone), dur=line[-1]["n1"] / float(fps))
+    fresh = _render(p, line, [], look, (0.0, 0.0, 1.0, 1.0), [], out, say, whole=whole)
+    return dict(out=out, cut=len(gone), seconds=sum(b - a for a, b in gone), dur=line[-1]["n1"] / float(fps), fresh=fresh)
 
 
 # ---------------------------------------------------------------------------- Defektes Bild ersetzen

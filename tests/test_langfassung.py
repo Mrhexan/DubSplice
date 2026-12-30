@@ -149,6 +149,40 @@ class LangeFassung(Fall):
         at, src = 100, 100 + (b - a) / FPS
         self.assertLess(abs(int(np.argmax(np.correlate(z[int((src - 0.1) * 8000):int((src + 2.1) * 8000)], y[at * 8000:(at + 2) * 8000], "valid"))) - 800), 80)            # 10 ms: je nach ffmpeg-Fassung weicht der Ton um bis zu 5,4 ms ab
 
+    def test_bild_bleibt_unveraendert(self):
+        """Ohne ganzes Neukodieren: jedes Bild an seinem Platz, weit weg vom Schnitt Bit für Bit wie im Film, auch bei offenen Bildgruppen."""
+        n = 40 * FPS
+        x, y = np.meshgrid(np.arange(160), np.arange(90))
+        F = np.stack([(110 + 60 * np.sin((x + 3 * i) / 11) + 30 * np.sin((y - i) / 7)).round().astype(np.uint8) for i in range(n)])          # jedes Bild ist anders
+        F[:, :10, :120] = np.kron((np.arange(n)[:, None] >> np.arange(12)) & 1, np.ones((1, 10)))[:, None, :] * 200 + 25                      # Bildnummer als Balken
+        en, _ = film(4)
+        gone, md5 = [(8.52, 15.0), (24.2, 27.88)], lambda p: [z.split(",")[-1].strip() for z in ff.run([ff.FFMPEG, "-v", "error", "-i", p, "-map", "0:V", "-f", "framemd5", "-"]).stdout.splitlines() if z[:1] != "#"]
+        for name, extra, most in (("offen", "open-gop=1:keyint=48:min-keyint=48:scenecut=0:bframes=3", 23), ("zu", "keyint=60:bframes=2", 11)):          # offene Gruppen fangen nirgends neu an: hinter dem ersten Schnitt wird alles kodiert
+            q = subprocess.run([ff.FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", "160x90", "-r", str(FPS), "-i", "pipe:0", "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", "-x264-params", extra + ":colorprim=bt709:transfer=bt709:colormatrix=bt709:range=tv", self.path("bild.mkv")], input=F.tobytes())
+            self.assertEqual(q.returncode, 0)
+            ton = write(self.path("ton.flac"), en[:40 * SR])
+            ff.run([ff.FFMPEG, "-v", "error", "-y", "-i", self.path("bild.mkv"), "-i", ton, "-c:v", "copy", "-c:a", "copy", self.path(f"{name}.mkv")])
+            with open(self.path(f"{name}.dubsplice.json"), "w", encoding="utf-8") as f:
+                json.dump(dict(job=dict(en_path="weg", en_track=0, de_path=self.path(f"{name}.mkv"), de_track=0, adj_lang="de"), ratio=[1, 1], E_dur=40.0, G_dur=40.0, segs=[dict(src="de", a=0.0, b=40.0, d=0.0)]), f)
+            r = LC.shorten(self.path(f"{name}.dubsplice.json"), spans=gone, exact=True)
+            self.assertIsNotNone(r["fresh"], name)
+            self.assertLess(r["fresh"], most)
+            self.assertEqual("Neu kodiert sind nur" in LC.told(r), name == "zu")
+            want = np.delete(np.arange(n), np.concatenate([np.arange(round(a * FPS), round(b * FPS)) for a, b in gone]))
+            raw = subprocess.run([ff.FFMPEG, "-v", "error", "-i", r["out"], "-map", "0:V", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True)
+            self.assertEqual(raw.stderr, b"")
+            X = np.frombuffer(raw.stdout, np.uint8).reshape(-1, 90, 160)
+            got = ((X[:, 2:8, :120].reshape(len(X), 6, 12, 10).mean((1, 3)) > 120) << np.arange(12)).sum(1)
+            self.assertEqual(got.tolist(), want.tolist(), name)
+            self.assertLess(np.abs((X.astype(float) - F[want]).mean((1, 2))).max(), 0.7, name)              # die neuen Teile sind so hell wie der Film
+            a, b = md5(self.path(f"{name}.mkv")), md5(r["out"])
+            same = np.mean([a[k] == b[i] for i, k in enumerate(want)])
+            self.assertGreater(same, 1 - most / 30, name)
+        w = LC.shorten(self.path("zu.dubsplice.json"), out=self.path("ganz.mkv"), spans=gone, exact=True, whole=True)
+        self.assertIsNone(w["fresh"])
+        self.assertNotIn("Neu kodiert", LC.told(w))
+        self.assertEqual(len(md5(w["out"])), len(want))
+
     def test_werbung_im_bild(self):
         """Ein Block mit schnellen Schnitten, der der Synchronfassung fehlt, ist verdächtig. Eine ruhige fehlende Szene ist es nicht."""
         from unittest import mock

@@ -1243,9 +1243,10 @@ def other_cut(what, argv):
     """dubsplice --short-cut PROJEKT.dubsplice.json [--list | --pick 1,3-5] (Kurzfassung: Film ohne die Stellen, die im Original laufen. --list nennt sie mit Nummer, --pick lässt nur diese weg, --shift 2:3,-1 stellt Stelle 2 nach: Film 3 Bilder länger, weiter 1 Bild früher) |
     --mend-picture PROJEKT.dubsplice.json [VON-BIS …] (gestörtes Bild durch das der anderen Fassung ersetzen, Zeiten wie 0:32:24-0:32:36, ohne Angabe sucht DubSplice) |
     --cut-ads PROJEKT.dubsplice.json [VON-BIS …] (Werbeblöcke im Bild der Referenz: ohne Zeiten nur nennen, mit Zeiten herausschneiden, mit --exact genau dort statt am nächsten Kameraschnitt).
-    Beides schreibt eine neue Datei neben den Film und kodiert das Bild neu."""
+    Geschrieben wird eine neue Datei neben dem Film. Bei --short-cut und --cut-ads bleibt das Bild unverändert, neu kodiert werden nur wenige Bilder an den Schnitten. --full kodiert alles neu."""
     from . import longcut as LC
     names, pick, moved, exact = what == "--short-cut" and "--list" in argv, None, {}, what == "--cut-ads" and "--exact" in argv
+    full = "--full" in argv
 
     def secs(t):
         v = 0.0
@@ -1264,7 +1265,7 @@ def other_cut(what, argv):
                 pick, argv = _numbers(argv[k + 1]) if k + 1 < len(argv) else [], argv[:k] + argv[k + 2:]
                 if not pick:
                     raise ValueError(what)
-        argv = [x for x in argv if not (exact and x == "--exact")]
+        argv = [x for x in argv if x != "--full" and not (exact and x == "--exact")]
         spans = [tuple(secs(t) for t in x.split("-")) for x in argv[1:]]
         ok = argv and os.path.isfile(argv[0]) and all(len(x) == 2 for x in spans) and (not spans or what != "--short-cut")
     except ValueError:
@@ -1295,7 +1296,7 @@ def other_cut(what, argv):
             if got:
                 print("Sieh dir die Stellen an. Herausschneiden: dieselbe Zeile mit den Zeiten dahinter.")
             return 0
-        r = LC.shorten(argv[0], say=say, spans=sorted(spans) or None, pick=pick, trim=moved, exact=exact) if what != "--mend-picture" else LC.mend(argv[0], spans or None, say=say)
+        r = LC.shorten(argv[0], say=say, spans=sorted(spans) or None, pick=pick, trim=moved, exact=exact, whole=full) if what != "--mend-picture" else LC.mend(argv[0], spans or None, say=say)
     except (RuntimeError, ValueError, KeyError, OSError) as e:
         print(str(e).splitlines()[0])
         return 1
@@ -1336,6 +1337,7 @@ def long_cut(argv):
     --sure: nur bildgenau verortete, --least: nur Szenen ab so vielen Sekunden.
     --fit auto|whole|fill: Bild der Szenen wie im Film (üblich), ganz mit Balken oder die Fläche füllend.
     --project: nichts fertig schneiden, sondern ein Projekt für DaVinci Resolve, Premiere Pro und Shotcut anlegen, mit beiden Filmen und den Szenen an ihrem Platz.
+    --full: das ganze Bild neu kodieren. Üblich ist das nur bei den Szenen und an den Schnitten, der übrige Film bleibt unverändert.
     --scenes-only: nur die zusätzlichen Szenen als eigene Datei, mit --around Sekunden Film davor und danach. Schreibt eine neue Datei daneben."""
     from . import longcut as LC
     p = argparse.ArgumentParser(prog="dubsplice --long-cut")
@@ -1348,6 +1350,7 @@ def long_cut(argv):
     p.add_argument("--list", action="store_true")
     p.add_argument("--pick", default="")
     p.add_argument("--project", action="store_true", dest="nle")
+    p.add_argument("--full", action="store_true")
     p.add_argument("--shift", action="append", default=[], metavar="NR:ANFANG,ENDE[,STELLE]")
     a = p.parse_args(argv)
     last = [""]
@@ -1366,7 +1369,7 @@ def long_cut(argv):
             r = LP.build(a.project, pick, _shifts(a.shift), None, say)
             print(r["text"] + "\n" + r["folder"])
             return 0
-        r = LC.build(a.project, pick=pick, least=max(0.5, a.least), sure=a.sure, say=say, trim=_shifts(a.shift), around=min(30.0, max(0.0, a.around)) if a.scenes_only else None, fit=a.fit)
+        r = LC.build(a.project, pick=pick, least=max(0.5, a.least), sure=a.sure, say=say, trim=_shifts(a.shift), around=min(30.0, max(0.0, a.around)) if a.scenes_only else None, fit=a.fit, whole=a.full)
     except (RuntimeError, ValueError, KeyError, OSError) as e:
         print(str(e).splitlines()[0])
         return 1

@@ -913,6 +913,13 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Für ein wirklich sauberes Composite wollen Tester ein Schnittprogramm. Ein eigener Video-Editor wäre ein zweites Programm im Programm.
 - **Entscheidung:** Dieselbe Szenenauswahl legt auf Wunsch ein Projekt für DaVinci Resolve, Premiere Pro und Shotcut an. Die andere Fassung liegt dort schon in Tempo, Bildrate und Ausschnitt des Films, beide Filme sind ganz dabei, damit sich jede Kante ziehen lässt.
 
+### 152. Das Bild wird nur dort neu kodiert, wo es sein muss
+30.12.2026
+- **Lage:** Lang- und Kurzfassung kodierten den ganzen Film neu. Das kostete etwas Qualität und bei einer Langfassung 19 Minuten. Tester kennen von anderen Programmen, dass es auch ohne geht.
+- **Entscheidung:** Der Film wandert in Stücken von Schlüsselbild zu Schlüsselbild unverändert in die neue Datei. Neu entstehen eingesetzte Szenen und die Bilder zwischen Schnitt und Schlüsselbild, mit eigener Kennung im Bildstrom. Ein übernommenes Stück beginnt nur dort, wo der Film wirklich neu ansetzt (IDR): Bei offenen Bildgruppen sieht ffmpeg über Verweise auf fehlende Bilder hinweg, andere Geräte vielleicht nicht.
+- **Gemessen:** Eine ganze Langfassung mit 22 Szenen dauert 6 statt 19 Minuten, alle 141 974 Bilder des Films liegen an ihrem Platz. Eine Kurzfassung mit 88 Minuten Film dauert etwa eine Minute.
+- **Grenze:** Nur H.264, progressiv, 8 Bit, feste Bildrate. Alles andere geht den bisherigen Weg. Ein Haken schaltet das Verfahren ab, falls ein Fernseher an den Nahtstellen stockt.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

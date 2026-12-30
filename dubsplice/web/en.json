@@ -6092,5 +6092,11 @@
 "Übergang ansehen": "Check transition",
 "Die Farben der eingesetzten Szenen sind nicht angeglichen, das macht nur die fertige Langfassung von DubSplice.": "The colours of the inserted scenes are not matched, only the finished long version from DubSplice does that.",
 "Eine Tondatei ließ sich nicht schreiben.": "An audio file could not be written.",
-"Film {}, zum Vergleich": "Film {}, for comparison"
+"Film {}, zum Vergleich": "Film {}, for comparison",
+"Bild möglichst unverändert lassen": "Keep the picture unchanged where possible",
+"Neu kodiert werden nur die eingesetzten Szenen und wenige Bilder an den Schnitten, der übrige Film bleibt unverändert. Das geht schneller und kostet keine Qualität. Lässt es ein Film nicht zu, wird er ganz neu kodiert. Haken entfernen, falls dein Fernseher an einem Schnitt stockt": "Only the inserted scenes and a few frames at the cuts are re-encoded, the rest of the film stays unchanged. That is faster and costs no quality. If a film does not allow it, it is re-encoded completely. Untick this if your TV stutters at a cut",
+"Film wird geschnitten, das meiste bleibt unverändert": "Cutting the film, most of it stays unchanged",
+"Neu kodiert sind nur {} davon, das übrige Bild ist unverändert.": "Only {} of it is re-encoded, the rest of the picture is unchanged.",
+"{} Stellen herausgenommen, zusammen {}.": "{} passages removed, {} in total.",
+"1 Stelle herausgenommen, zusammen {}.": "1 passage removed, {} in total."
 }

@@ -108,8 +108,8 @@ def _measure(p, info):
     return max(ends) - i["start_time"] if ends else i["duration"]
 
 
-def _parts(path, info, spans, td, say):
-    """Jedes bleibende Stück als eigene Datei"""
+def _parts(path, info, spans, td, say, only_video=False):
+    """Jedes bleibende Stück als eigene Datei. only_video: ohne Ton und Untertitel"""
     out, total, done = [], sum(b - a for a, b in spans), 0.0
     for i, (a, b) in enumerate(spans):
         p, late, n0 = os.path.join(td, f"teil{i}.mkv"), 0.14 if a > 0.01 else 0.0, done         # ffmpeg springt bei B-Bildern 0,13 s zu früh
@@ -119,7 +119,7 @@ def _parts(path, info, spans, td, say):
         stop = ["-bsf:v", f"noise=drop='{'+'.join(drop)}'"] if drop else []
         # Bild und Ton einzeln gelesen: Aus einem gemeinsamen Lauf käme Ton von kurz vor dem Schnitt mit
         take = [*(["-ss", f"{a + late:.3f}"] if late else []), "-t", f"{b - a - late:.3f}", "-i", path]
-        cmd = lambda more, take=take, p=p: [ff.FFMPEG, "-v", "error", "-y", "-nostdin", *take, *take, "-map", "0:V", "-map", "1:a?", "-map", "1:s?", "-c", "copy", *more,
+        cmd = lambda more, take=take, p=p: [ff.FFMPEG, "-v", "error", "-y", "-nostdin", *take, *([] if only_video else take), "-map", "0:V", *([] if only_video else ["-map", "1:a?", "-map", "1:s?"]), "-c", "copy", *more,
                             "-map_chapters", "-1", "-avoid_negative_ts", "make_zero", p]
         tell = lambda f, n0=n0, n=b - a: say(0.6 * (n0 + f * n) / total)
         try:

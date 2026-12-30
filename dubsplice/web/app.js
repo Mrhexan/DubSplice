@@ -3145,14 +3145,16 @@ function sceneBox(x, scenes, make, brief) {
   };
   // Bei Werbung zählt die Reihenfolge der gewählten Stellen, sonst die Nummer
   const chosen = () => { const on = scenes.map((s, i) => [s, moved[i]]).filter((s, i) => ticks[i].checked), trim = Object.fromEntries(on.map(([s, by], k) => [what === "ads" ? k + 1 : s.id, by]).filter(([, by]) => by.some(Boolean))); return what === "ads" ? { spans: on.map(([s]) => s.raw), trim } : { pick: on.map(([s]) => s.id), trim }; };
+  // Üblich bleibt das Bild des Films unverändert, wo nichts eingesetzt oder geschnitten wird. Ältere Fernseher können sich an den Nahtstellen stören
+  const light = h("input", { type: "checkbox", checked: true }), lightly = h("label", { className: "light", title: "Neu kodiert werden nur die eingesetzten Szenen und wenige Bilder an den Schnitten, der übrige Film bleibt unverändert. Das geht schneller und kostet keine Qualität. Lässt es ein Film nicht zu, wird er ganz neu kodiert. Haken entfernen, falls dein Fernseher an einem Schnitt stockt" }, light, " Bild möglichst unverändert lassen");
   const list = h("ul", { className: "scenelist" }, ...scenes.map(row)), all = on => () => { for (const t of ticks) t.checked = on; count(); };
   const go = h("button", { type: "button", className: "primary", onclick: async () => { go.disabled = true; said.textContent = tell.textContent = ""; for (const a of after) a.textContent = "";
-    try { tell.textContent = await make({ ...chosen(), done: r => { for (const w of r.where || []) { const i = scenes.findIndex(s => s.id === w.id); if (i >= 0) after[i].textContent = `Im neuen Film bei ${clock(w.at)}`; } } }); } catch (e) { said.textContent = e.message; } count(); } }, what === "ads" ? "Ohne Werbung erstellen" : brief ? "Kurzfassung erstellen" : "Langfassung erstellen");
+    try { tell.textContent = await make({ ...chosen(), whole: !light.checked, done: r => { for (const w of r.where || []) { const i = scenes.findIndex(s => s.id === w.id); if (i >= 0) after[i].textContent = `Im neuen Film bei ${clock(w.at)}`; } } }); } catch (e) { said.textContent = e.message; } count(); } }, what === "ads" ? "Ohne Werbung erstellen" : brief ? "Kurzfassung erstellen" : "Langfassung erstellen");
   // Wer lieber selbst schneidet, bekommt dieselbe Auswahl als Projekt
   const cutIt = what !== "long" ? null : h("button", { type: "button", title: "Für DaVinci Resolve, Premiere Pro und Shotcut. Die Szenen liegen schon an ihrem Platz, beide Filme sind ganz dabei, jede Kante lässt sich ziehen", onclick: async () => { cutIt.disabled = go.disabled = true; said.textContent = tell.textContent = "";
     try { tell.textContent = await make({ ...chosen(), what: "project" }); } catch (e) { said.textContent = e.message; } cutIt.disabled = false; count(); } }, "Als Projekt fürs Schnittprogramm");
   if (!scenes.length) return h("p", {}, what === "ads" ? "Keine Werbung gefunden." : brief ? "Der Film läuft schon überall in der neuen Sprache, es gibt nichts zu kürzen." : "Die andere Fassung hat keine zusätzlichen Szenen.");
-  count(); return h("div", { className: "fitbox" }, h("div", { className: "row" }, h("button", { type: "button", onclick: all(true) }, "Alle"), h("button", { type: "button", onclick: all(false) }, "Keine"), sum), list, h("div", { className: "row" }, go, cutIt), tell, said);
+  count(); return h("div", { className: "fitbox" }, h("div", { className: "row" }, h("button", { type: "button", onclick: all(true) }, "Alle"), h("button", { type: "button", onclick: all(false) }, "Keine"), sum), list, h("div", { className: "row" }, go, cutIt, lightly), tell, said);
 }
 // Vor der langen Fassung: So sähen die eingesetzten Szenen aus, links im Film, rechts die Quelle. Gewählt wird an den Bildern
 function fitBox(r, make) {

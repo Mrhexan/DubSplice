@@ -88,7 +88,7 @@ Ohne künstliche Fehler änderte sich in diesen Filmen eine einzige Stelle. Was 
 | Ton lesen | AC3, E-AC3, AAC, MP2, MP3, bis 5.1 | FLAC, DTS (Kern), Opus, WAV, bis 7.1 | DTS-HD, TrueHD, Atmos |
 | Ton schreiben | AC3, E-AC3 | FLAC, AAC, Opus, MP3, WAV, DTS (Kern) | |
 
-Beim Anpassen wird das Bild nur kopiert. Neu kodiert wird es nur bei eigenen Werkzeugen: Langfassung und Kurzfassung, Bild ausbessern, Werbung herausschneiden.
+Beim Anpassen wird das Bild nur kopiert. Neu kodiert wird es nur bei eigenen Werkzeugen: Langfassung und Kurzfassung, Bild ausbessern, Werbung herausschneiden. Bei H.264 betrifft das außer beim Ausbessern nur die eingesetzten Szenen und wenige Bilder an den Schnitten.
 
 ## Automatische Tests
 

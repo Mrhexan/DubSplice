@@ -998,7 +998,7 @@ class Queue:
                     r = LP.build(e["project"], [int(k) for k in q["pick"]] if isinstance(q.get("pick"), list) else None, trim, None, P)
                     open_path(os.path.join(r["folder"], "Liesmich.txt"), reveal=True)
                     return dict(name="", text=r["text"], where=[])
-                r = LC.shorten(e["project"], say=P, spans=spans or None, trim=trim, pick=[int(k) for k in q["pick"]] if isinstance(q.get("pick"), list) else None) if q.get("what") in ("short", "noads") else LC.mend(e["project"], say=P) if q.get("what") == "mend" else LC.build(e["project"], sure=bool(q.get("sure")), say=P, around=2.0 if q.get("scenes") else None, fit=q.get("fit") if q.get("fit") in LC.FITS else "auto", trim=trim, pick=[int(k) for k in q["pick"]] if isinstance(q.get("pick"), list) else None)
+                r = LC.shorten(e["project"], say=P, spans=spans or None, whole=bool(q.get("whole")), trim=trim, pick=[int(k) for k in q["pick"]] if isinstance(q.get("pick"), list) else None) if q.get("what") in ("short", "noads") else LC.mend(e["project"], say=P) if q.get("what") == "mend" else LC.build(e["project"], sure=bool(q.get("sure")), say=P, around=2.0 if q.get("scenes") else None, fit=q.get("fit") if q.get("fit") in LC.FITS else "auto", whole=bool(q.get("whole")), trim=trim, pick=[int(k) for k in q["pick"]] if isinstance(q.get("pick"), list) else None)
             except ValueError as x:
                 raise D.DvdError(str(x)) from None
             self.made = r["out"]
