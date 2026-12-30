@@ -413,6 +413,44 @@ class Saetze(Fall):
         self.assertEqual(src(segs(3.0), p, dub(0)), ["de", "en", "de"])                           # davor und danach verschieden: Dort fehlt etwas
         self.assertEqual(src(segs(5.0), 0 * p, 0 * dub(0)), ["de", "de", "de"])                   # niemand spricht: Die gleiche Lage genügt
 
+    def test_splitscreen(self):
+        """Rechts läuft das Bild der anderen Fassung an der richtigen Stelle, auch nach einem Sprung, bei anderem Tempo und bevor sie anfängt"""
+        import subprocess
+        import wave
+        from types import SimpleNamespace as NS
+        from hilfe import ffmpeg
+        from dubsplice import clearsound as CS, ff
+        with wave.open(self.path("q.wav"), "wb") as f:
+            f.setnchannels(2), f.setsampwidth(2), f.setframerate(48000)
+            f.writeframes(np.zeros((40 * 48000, 2), "<i2").tobytes())
+        # Die Helligkeit sagt, welche Sekunde der Datei zu sehen ist
+        ffmpeg("-f", "lavfi", "-i", "color=black:s=64x36:r=25:d=40,format=yuv420p,geq=lum='20+T*5':cb=128:cr=128", "-c:v", "libx264", "-qp", "4", "-g", "25", self.path("links.mkv"))
+        ffmpeg("-f", "lavfi", "-i", "color=black:s=64x48:r=25:d=40,format=yuv420p,geq=lum='20+T*5':cb=128:cr=128", "-c:v", "libx264", "-qp", "4", "-g", "25", self.path("rechts.mkv"))
+        job, low = NS(en_path=self.path("q.wav"), en_track=0, de_path=self.path("q.wav"), de_track=0), np.zeros(40 * 8000, np.float32)
+        box = CS.split_box(16 / 9)
+        self.assertEqual(box, (640, 360))
+        self.assertEqual(CS.split_box(None), box)
+
+        def light(data, kind):
+            """(links, rechts, ganz rechts) je Bild als Sekunde der Datei"""
+            out = subprocess.run([ff.FFMPEG, "-v", "error", *kind, "-i", "pipe:0", "-f", "rawvideo", "-pix_fmt", "gray", "pipe:1"], input=data, capture_output=True).stdout
+            x = np.frombuffer(out, np.uint8).reshape(-1, box[1], 2 * box[0]).astype(float)
+            return [(x[:, 180, c] * 219 / 255 - 4) / 5 for c in (320, 960, 1270)]
+        segs = [dict(src="de", a=0.0, b=8.0, d=-4.0), dict(src="de", a=8.0, b=40.0, d=6.0)]
+        for ratio in (1.0, 25 / 24):
+            parts = [(2.0, 8.0, -4.0), (8.0, 14.0, 6.0)]
+            data = b"".join(CS.play(CS.Clear(job, 1.0, (low, low)), segs, (self.path("links.mkv"), 0), 0.0, 2.0, 12.0, False, dict(path=self.path("rechts.mkv"), off=0.0, ratio=ratio, parts=parts, box=box)))
+            left, right, edge = light(data, ["-f", "mp4"])
+            self.assertAlmostEqual(len(left), 300, delta=3)
+            for t, want in ((0.5, -0.8), (1.5, -0.8), (3.0, 1 / ratio), (5.0, 3 / ratio), (6.5, 14.5 / ratio), (11.0, 19 / ratio)):
+                self.assertAlmostEqual(left[int(t * 25)], 2 + t, delta=0.35)
+                self.assertAlmostEqual(right[int(t * 25)], want, delta=0.35, msg=f"{ratio} bei {t}")
+            self.assertLess(edge.max(), 0)                                          # 4:3 neben 16:9: schwarzer Rand statt verzerrt
+        for at, want in ((12.0, 12.0), (-3.0, -0.8), (90.0, -0.8)):                 # davor und dahinter gibt es kein Bild
+            left, right, _ = light(CS.split_still((self.path("links.mkv"), 5.0), (self.path("rechts.mkv"), at), box), ["-f", "image2pipe", "-c:v", "mjpeg"])
+            self.assertAlmostEqual(left[0], 5.0, delta=0.8)
+            self.assertAlmostEqual(right[0], want, delta=0.8)
+
     def test_fortlaufend_abspielen(self):
         """Bild und neuer Ton als Strom. Wer aufhört zuzuhören, lässt nichts weiterlaufen"""
         import subprocess

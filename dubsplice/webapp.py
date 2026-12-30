@@ -3329,8 +3329,18 @@ class Queue:
 
     PLAY = 180.0            # s: so viel liefert eine Anfrage, danach holt der Browser das nächste Stück
 
-    def play(self, t, which="new", big=False):
-        """Ab t fortlaufend abspielen: Strom aus Bild der Referenz und Ton. which: new (neue Tonspur), ref oder adj (eine Fassung ganz, die andere so gelegt wie bei t). big: größeres Bild für das eigene Fenster"""
+    SPLITS = 6              # so viele Sprünge der anderen Fassung stecken höchstens in einer Anfrage, jeder öffnet die Datei noch einmal
+
+    def _split_box(self, d):
+        if "_box" not in d:
+            try:
+                d["_box"] = CS.split_box(ff.probe(d["frames"]["en_video"])["video"][0].get("dar"))
+            except (RuntimeError, OSError, LookupError):
+                d["_box"] = CS.split_box(None)
+        return d["_box"]
+
+    def play(self, t, which="new", big=False, split=False):
+        """Ab t fortlaufend abspielen: Strom aus Bild der Referenz und Ton. which: new (neue Tonspur), ref oder adj (eine Fassung ganz, die andere so gelegt wie bei t). big: größeres Bild für das eigene Fenster. split: daneben das Bild der anderen Fassung"""
         with self.review_lock:
             d = self._cur_review()
             t, fi = self._time(d, t), d["frames"]
@@ -3344,10 +3354,18 @@ class Queue:
             secs = min(self.PLAY, d["res"]["E_dur"] - t)
             if secs < 0.5:
                 raise Problem("Hier ist der Film zu Ende.")
+            beside = None
+            if split:
+                if not fi.get("de_video"):
+                    raise Problem("Dafür brauchen beide Fassungen ein Bild.")
+                parts = self._beside(segs if which == "adj" else d["segs"], t, secs)
+                k = next((k for k in range(self.SPLITS, len(parts)) if parts[k][0] - t >= 4), len(parts))
+                parts, secs = parts[:k], parts[k][0] - t if k < len(parts) else secs
+                beside = dict(path=fi["de_video"], off=fi.get("de_off", 0.0), ratio=float(fi.get("ratio") or 1.0), parts=parts, box=self._split_box(d))
             own = [dict(c) for c in d["res"].get("own_clips") or []] if which == "new" else []
             clear, drawn = CS.Clear(job, d["res"]["ratio"], snd), DY.points(d["res"]) if which == "new" else []               # eigener Vorrat: Das Abspielen läuft neben allem anderen
         clear.drawn, clear.own = drawn, CS.own_layer(clear, own)
-        return CS.play(clear, segs, (fi["en_video"], 0), fi.get("en_off", 0.0), t, secs, big)
+        return CS.play(clear, segs, (fi["en_video"], 0), fi.get("en_off", 0.0), t, secs, big, beside)
 
     @staticmethod
     def _beside(segs, t0, n):
@@ -3462,15 +3480,24 @@ class Queue:
         with self.review_lock:
             d = self._cur_review()
             t, fi = self._time(d, t), d["frames"]
-            if side == "ref":
-                path, at = fi.get("en_video"), t + fi.get("en_off", 0.0)
+            if side == "pair" and fi.get("en_video") and fi.get("de_video"):
+                right = (t + self._beside(d["segs"], t, 0.05)[0][2]) / float(fi.get("ratio") or 1.0) + fi.get("de_off", 0.0)
+                pair = (fi["en_video"], t + fi.get("en_off", 0.0)), (fi["de_video"], right), self._split_box(d)
+            elif side == "ref":
+                pair, path, at = None, fi.get("en_video"), t + fi.get("en_off", 0.0)
             else:
+                pair = None
                 # Zeigt, was die anzupassende Fassung hier hätte – auch wenn gerade der Ton der Referenz gewählt ist
                 pool = [s for s in list(d["segs"]) + list(d["res"].get("base") or []) if s["src"] == "de"]
                 s = next((s for s in pool if s["a"] <= t < s["b"]), None) or \
                     min(pool, key=lambda s: min(abs(s["a"] - t), abs(s["b"] - t)), default=None)
                 path = fi.get("de_video") if s else None
                 at = (t + s["d"]) / (fi.get("ratio") or 1.0) + fi.get("de_off", 0.0) if s else 0.0
+        if pair:
+            got = CS.split_still(*pair)
+            if not got:
+                raise Problem("An dieser Stelle gibt es kein Bild.")
+            return got
         if not path or at < 0:
             raise Problem("An dieser Stelle gibt es kein Bild.")
         p = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{at:.3f}", "-i", path, "-map", "0:V:0",
@@ -4590,7 +4617,7 @@ def _film_info(q):
 
 # Was man sich in der Oberfläche einrichtet. Der Browser merkt es sich je Adresse, hier gilt es in jedem Browser und auf jedem Port
 LOOK_LOCK = threading.Lock()
-LOOK = ("keys", "lanes", "nobar", "novu", "editorplay", "captions", "review", "theme", "look", "ui", "view", "past", "favtools", "trackorder", "dots", "tidy")
+LOOK = ("keys", "lanes", "nobar", "split", "novu", "editorplay", "captions", "review", "theme", "look", "ui", "view", "past", "favtools", "trackorder", "dots", "tidy")
 
 
 def _look(q=None):
@@ -4946,7 +4973,7 @@ ROUTES = {
     ("POST", "translate_with"): lambda s, q: _translate_with(q),
     ("POST", "bundle"): lambda s, q: s.queue.bundle_start(q),
     ("POST", "repair"): lambda s, q: s.queue.repair(),
-    ("GET", "play"): lambda s, q: (s.queue.play(q.get("t"), q.get("which"), q.get("big") == "1"), "video/mp4"),
+    ("GET", "play"): lambda s, q: (s.queue.play(q.get("t"), q.get("which"), q.get("big") == "1", q.get("split") == "1"), "video/mp4"),
     ("GET", "stock"): lambda s, q: dict(places=SO.places()),
     ("POST", "stock"): lambda s, q: s.queue.stock_start(q),
     ("POST", "clean"): lambda s, q: s.queue.clean_start(q),

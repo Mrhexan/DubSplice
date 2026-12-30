@@ -1,17 +1,20 @@
 [
  {
-  "time": 1798622950,
+  "time": 1798623835,
   "de": [
    "Editor: Die Zeitleiste läuft beim Ziehen und Schieben flüssig mit, Wellenformen und Bilder hängen nicht mehr nach.",
+   "Editor: Splitscreen zeigt beide Fassungen nebeneinander, auch beim Abspielen. Knopf in der Leiste oder Taste B.",
    "Fertiger Film: Eine Zeile sagt, ob aller Synchronton verwendet wurde. Was übrig ist, lässt sich gleich ansehen und einsetzen.",
    "„Lange Fassung“ heißt jetzt „Langfassung (Composite)“, „Kurze Fassung“ heißt „Kurzfassung“. Auch dort siehst du vorher jede Stelle und wählst aus."
   ],
   "en": [
    "Editor: The timeline moves smoothly while dragging and panning, waveforms and pictures no longer lag behind.",
+   "Editor: Split screen shows both versions side by side, also during playback. Button in the toolbar or the B key.",
    "Finished film: One line tells whether all dubbed audio was used. What is left can be watched and inserted right away.",
    "The long version is now called “Long version (composite)”. For the short version, too, you see every passage first and choose."
   ],
   "in": [
+   "cut",
    "cut",
    "player",
    "cut"

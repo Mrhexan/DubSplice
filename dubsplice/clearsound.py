@@ -158,13 +158,52 @@ STEP = 4.0              # s: in solchen Stücken wird der Ton beim Abspielen nac
 PREVIEW = 0.9           # etwas Luft beim Anhören. Die Pegelanzeige im Browser (VU_PLAY) rechnet das wieder heraus
 
 
-def play(clear, segs, video, at, start, secs, big=False):
+SPLIT = 640             # Breite je Bild im Splitscreen. Beide zusammen bleiben in dem, was der Browser als Strom annimmt
+
+
+def split_box(dar):
+    """Größe je Bild im Splitscreen, in der Form der Referenz"""
+    return SPLIT, int(SPLIT / min(3.0, max(1.0, dar or 16 / 9)) / 2) * 2
+
+
+def _split(box, rights, fps=""):
+    """Filter: links die Referenz (Eingang 0), rechts die andere Fassung. rights: [(Eingang, Tempo, ab, Dauer)]. Was dort fehlt, bleibt schwarz"""
+    w, h = box
+    fit = f"yadif=deint=interlaced,scale=w='trunc(min({w},{h}*dar)/2)*2':h='trunc(min({h},{w}/dar)/2)*2',setsar=1"
+    out = [f"[0:V:0]{fit}{fps},pad={2 * w}:{h}:({w}-iw)/2:({h}-ih)/2[s0]"]
+    for k, (i, r, a, n) in enumerate(rights):
+        out.append(f"[{i}:V:0]setpts=PTS*{r:.6f},trim=duration={n:.3f},{fit},setpts=PTS+{a:.3f}/TB[p{k}]")
+        out.append(f"[s{k}][p{k}]overlay=x={w}+({w}-w)/2:y=({h}-h)/2:eof_action=pass[s{k + 1}]")
+    return ";".join(out) + f";[s{len(rights)}]format=yuv420p[v]"
+
+
+def split_still(left, right, box):
+    """Standbild beider Fassungen nebeneinander (JPEG). left, right: (Datei, Zeit in der Datei)"""
+    pair = [x for x in (left, right) if x is left or x[1] >= 0]
+    p = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", *[y for f, t in pair for y in ("-ss", f"{max(0.0, t):.3f}", "-t", "1", "-i", f)], "-filter_complex", _split(box, [(1, 1.0, 0.0, 1.0)] if len(pair) > 1 else []),
+                        "-map", "[v]", "-frames:v", "1", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4", "pipe:1"], capture_output=True, check=False, timeout=60, **ff._POPEN_KW)
+    return p.stdout
+
+
+def play(clear, segs, video, at, start, secs, big=False, beside=None):
     """Fortlaufend abspielen: Bild der Referenz ab start mit der neuen Tonspur, als MP4-Strom in kleinen Teilen. video: (Datei, Nummer der Bildspur), at: Zeit im Film -> Zeit in
-    der Datei. Erzeugt wird nur so schnell, wie jemand liest. Die Bildrate bleibt die des Films, höchstens 30: Umgerechnet auf 25 ruckelt ein Film mit 24 Bildern"""
+    der Datei. Erzeugt wird nur so schnell, wie jemand liest. Die Bildrate bleibt die des Films, höchstens 30: Umgerechnet auf 25 ruckelt ein Film mit 24 Bildern.
+    beside: Splitscreen, dict(path, off, ratio, parts, box). parts: [(von, bis, Versatz)], womit das Bild der anderen Fassung jeweils passt"""
     wide, high, crf = (1280, 720, "20") if big else (960, 720, "23")
     cmd = [ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{max(0.0, start + at):.3f}", "-t", f"{secs:.3f}", "-i", video[0], "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "pipe:0", "-map", f"0:V:{video[1]}", "-map", "1:a",
            "-vf", f"yadif=deint=interlaced,scale='min({wide},iw)':'min({high},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,fps='min(source_fps,30)',format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", crf, "-profile:v", "main", "-level", "3.1", "-g", "25", "-bf", "0",
            "-c:a", "aac", "-b:a", "192k", "-t", f"{secs:.3f}", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "pipe:1"]
+    if beside:
+        more, rights, r = [], [], beside["ratio"]
+        for k, (a, b, d) in enumerate(beside["parts"]):
+            pos = (a + d) / r + beside["off"]
+            late = max(0.0, -pos) * r                       # dort hat die andere Fassung noch nicht angefangen
+            more += ["-ss", f"{max(0.0, pos):.3f}", "-t", f"{(b - a) / r + 1:.3f}", "-i", beside["path"]]
+            rights.append((k + 2, r, a - start + late, max(0.04, b - a - late + 0.1)))
+        k = cmd.index("-map")
+        cmd[k:k + 2] = [*more, "-filter_complex", _split(beside["box"], rights, ",fps='min(source_fps,30)'"), "-map", "[v]"]
+        k = cmd.index("-vf")
+        del cmd[k:k + 2]
     p = subprocess.Popen([x for x in cmd if x != "-nostdin"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
 
     def feed():

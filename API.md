@@ -44,6 +44,7 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `POST join` | Teile einer Aufnahme verbinden (`path`). Ergebnis über `GET side` |
 | `GET sound` | Hörprobe um `t`. `which`: `new`, `ref`, `adj` oder `both` (links Original, rechts neu). `cut`, `at`: so, als läge dieser Schnitt dort |
 | `GET lines` | Was um `t` gesagt wird: `subs` (Untertitel der Referenz), `ref`, `adj` (Mitschrift) |
+| `GET play` | Ab `t` fortlaufend abspielen (MP4-Strom). `which`: new, ref oder adj, `split=1`: beide Fassungen nebeneinander |
 | `GET both` | Beide Bilder nebeneinander, sechs Sekunden (MP4) |
 | `POST drop_edit` | Eine eigene Änderung zurücknehmen (`id` aus `mine`) |
 | `POST stock` mit `what: advice` | Auswertung des Bestands: `kind` = `missing`, `series`, `second`, `again` oder `check`, Ergebnis `lines` über `GET side` |

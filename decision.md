@@ -862,6 +862,11 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Beim Schieben wanderten die Blöcke sofort, Wellen und Bilder erst mit der nächsten Antwort des Programms. In 60 von 60 Bildern standen sie still.
 - **Entscheidung:** Geladen wird je ein Ausschnitt mehr nach links und rechts, beim Schieben wandert das Gezeichnete mit. Wellen sind je Farbe ein einziger Pfad statt Tausender Rechtecke, das halbiert die Zeit je Bild.
 
+### 142. Der Splitscreen ist ein einziges Bild
+30.12.2026
+- **Lage:** Beide Fassungen nebeneinander gab es nur beim fertigen Film und im Editor als Ausschnitt von sechs Sekunden.
+- **Entscheidung:** Das Programm setzt beide Bilder zusammen und schickt sie als einen Strom. Zwei Videos im Browser liefen auseinander, und Springen, Schleife und eigenes Fenster bräuchten alles doppelt. Rechts springt das Bild mit dem Ton. Was die andere Fassung nicht hat, bleibt schwarz. Der Ausschnitt entfällt, wo der Splitscreen geht.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.
