@@ -3476,7 +3476,7 @@ class Queue:
             y = snd[1 if s["src"] == "de" else 0][int(round((t0 + x) * SR)):int(round((b + 0.5 + x) * SR))]
             d["res"].setdefault("bw2", []).append(dict(which=s["src"], d=x, t0=t0, audio=AN.np.repeat(y, 2)))
 
-    def frame(self, t, side):
+    def frame(self, t, side, big=False):
         with self.review_lock:
             d = self._cur_review()
             t, fi = self._time(d, t), d["frames"]
@@ -3501,7 +3501,7 @@ class Queue:
         if not path or at < 0:
             raise Problem("An dieser Stelle gibt es kein Bild.")
         p = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{at:.3f}", "-i", path, "-map", "0:V:0",
-                            "-frames:v", "1", "-vf", "scale=480:-2", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4",
+                            "-frames:v", "1", "-vf", "scale='min(1280,iw)':-2" if big else "scale=480:-2", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4",
                             "pipe:1"], capture_output=True, check=False, timeout=60, **ff._POPEN_KW)
         if not p.stdout:
             raise Problem("An dieser Stelle gibt es kein Bild.")
@@ -4941,7 +4941,7 @@ ROUTES = {
     ("GET", "lines"): lambda s, q: s.queue.lines(q.get("t")),
     ("GET", "both"): lambda s, q: (s.queue.both(q.get("t")), "video/mp4"),
     ("POST", "drop_edit"): lambda s, q: s.queue.drop_edit(q.get("id")),
-    ("GET", "frame"): lambda s, q: (s.queue.frame(q.get("t"), q.get("side")), "image/jpeg"),
+    ("GET", "frame"): lambda s, q: (s.queue.frame(q.get("t"), q.get("side"), q.get("big") == "1"), "image/jpeg"),
     ("GET", "with_picture"): lambda s, q: dict(found=TW.find(str(q.get("path") or ""), int(q["track"]) if str(q.get("track") or "").isdigit() else 0)),
     ("GET", "dvd_still"): lambda s, q: (_dvd_still(q), "image/jpeg"),
     ("GET", "side"): lambda s, q: s.queue.side_state(),

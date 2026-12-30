@@ -167,12 +167,13 @@ def split_box(dar):
 
 
 def _split(box, rights, fps=""):
-    """Filter: links die Referenz (Eingang 0), rechts die andere Fassung. rights: [(Eingang, Tempo, ab, Dauer)]. Was dort fehlt, bleibt schwarz"""
+    """Filter: links die Referenz (Eingang 0), rechts die andere Fassung. rights: [(Eingang, Tempo, ab, Dauer)]. Was dort fehlt, bleibt schwarz.
+    Das erste Bild gilt ab sofort: Es liegt oft einen Bruchteil später als das linke, sonst bliebe der Anfang schwarz"""
     w, h = box
     fit = f"yadif=deint=interlaced,scale=w='trunc(min({w},{h}*dar)/2)*2':h='trunc(min({h},{w}/dar)/2)*2',setsar=1"
     out = [f"[0:V:0]{fit}{fps},pad={2 * w}:{h}:({w}-iw)/2:({h}-ih)/2[s0]"]
     for k, (i, r, a, n) in enumerate(rights):
-        out.append(f"[{i}:V:0]setpts=PTS*{r:.6f},trim=duration={n:.3f},{fit},setpts=PTS+{a:.3f}/TB[p{k}]")
+        out.append(f"[{i}:V:0]setpts='if(eq(N,0),0,PTS*{r:.6f})',trim=duration={n:.3f},{fit},setpts=PTS+{a:.3f}/TB[p{k}]")
         out.append(f"[s{k}][p{k}]overlay=x={w}+({w}-w)/2:y=({h}-h)/2:eof_action=pass[s{k + 1}]")
     return ";".join(out) + f";[s{len(rights)}]format=yuv420p[v]"
 

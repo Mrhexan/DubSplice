@@ -85,7 +85,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Belege:** Grün bestätigen gemeinsame Geräusche oder das Bild den Ton, gelb bleibt zum Anhören, mit einem Knopf zur nächsten Stelle. Auch beim fertigen Film und für ältere Filme (`--evidence`)
 - **Teilstück löschen und Blöcke verschieben:** Entf nimmt nur den Ton eines Stücks weg. „Verschieben“ zieht einen Block im Ergebnis an eine andere Stelle, er rastet an Kanten ein und behält Lautstärke und Blenden
 - **Sätze und Übergänge als Listen,** anfangs nur die auffälligen. Ein Klick springt in der Zeitleiste hin und spielt die Stelle
-- **Bild auf dem zweiten Bildschirm:** im eigenen Fenster, in höherer Auflösung und mit den Untertiteln, der Platz im Editor geht an die Regler
+- **Bild auf dem zweiten Bildschirm:** im eigenen Fenster, in höherer Auflösung, mit den Untertiteln und eigener Bedienleiste, auch im Vollbild (Doppelklick). Alle Tasten des Editors gelten dort, der Platz im Editor geht an die Regler
 - **Mehrere Blöcke wählen und herausschneiden:** Cmd oder Strg und Klick nimmt Blöcke dazu. „Herausschneiden“ oder Umschalt und Entf nimmt Bild und Ton ganz aus dem Film, etwa Intro oder Werbung. Ohne Neukodieren, erst beim Schreiben, bis dahin jederzeit rückgängig (`--cut-out 0:00-0:45`)
 - **Pegelanzeige** neben dem Bild: links und rechts, mit Spitzenwert, für Ergebnis, Original oder Synchronfassung
 - **Ab hier abspielen:** läuft im Editor ab jeder Stelle ohne Pausen durch, die Zeitleiste läuft mit. Die Leertaste startet und hält an. Nach einer Änderung bleibt der Film stehen, auf Wunsch spielt er sie gleich an

@@ -1210,16 +1210,64 @@ function screenSeat() { const on = screenOn(); document.body.classList.toggle("p
 function screenStill(img) { if (!screenOn() || !screenPic || !img) return; const put = () => { if (img.src && screenOn()) { screenPic.src = img.src; screenPic.hidden = false; } }; if (img.src) put(); else img.addEventListener("load", put, { once: true }); }
 const screenSay = text => { if (screenOn() && screenText) { screenText.textContent = text; screenText.hidden = !text; } };
 function screenShow(v) {
+  screenOf = v;
   if (!screenOn() || !screenVid || v.twin) return;                 // der Strom aus dem Editor bringt sein Bild selbst mit, siehe streamer
   const s = v.streamed && (v.captureStream?.() || v.mozCaptureStream?.());
   if (s) { if (screenVid.srcObject !== s) screenVid.srcObject = s; } else if (screenVid.src !== v.currentSrc) { screenVid.srcObject = null; screenVid.src = v.currentSrc; }
   const go = () => { if (screenPic && !v.paused) screenPic.hidden = true; if (!s && Math.abs(screenVid.currentTime - v.currentTime) > 0.12) screenVid.currentTime = v.currentTime; if (v.paused) screenVid.pause(); else screenVid.play().catch(() => {}); };
   go(); for (const e of ["play", "pause", "seeked", "timeupdate"]) v[`on${e}`] ||= go;
 }
+// Bedienleiste im eigenen Fenster und im Vollbild. Sie kommt mit der Maus und geht nach drei Sekunden wieder. Alle Tasten des Editors gelten auch dort
+let screenOf = null;
+const SCREENCSS = `[hidden]{display:none!important} html,body{overflow:hidden} body.idle{cursor:none} .bar{position:absolute;left:0;right:0;bottom:0;padding:2.6rem 1.2rem .9rem;display:grid;gap:.6rem;color:#fff;background:linear-gradient(transparent,rgb(0 0 0/.82));font:500 .95rem/1.2 "Avenir Next","Segoe UI",sans-serif;transition:opacity .18s} .idle .bar,.idle .names{opacity:0;pointer-events:none}
+  body:not(.idle) .cap{bottom:7.2rem!important} .row{display:flex;align-items:center;gap:.5rem;white-space:nowrap} .row .gap{flex:1} button{font:inherit;color:inherit;background:rgb(255 255 255/.12);border:0;border-radius:5px;min-height:2.3rem;min-width:2.3rem;padding:0 .7rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center} button:hover{background:rgb(255 255 255/.26)} button[aria-pressed=true]{background:#fff;color:#111}
+  button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px} svg{width:1.25rem;height:1.25rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round} .play{min-width:3.2rem} .play svg{fill:currentColor} .seg{display:flex;gap:2px} .time{font-variant-numeric:tabular-nums;margin:0 .5rem} input{width:100%;margin:0;accent-color:#fff;cursor:pointer}
+  .names{position:absolute;inset:0 0 auto;display:grid;grid-template-columns:1fr 1fr;pointer-events:none;color:#fff;font:600 1rem/1.2 "Avenir Next","Segoe UI",sans-serif;transition:opacity .18s} @media(max-width:58rem){.bar{font-size:.85rem;padding-inline:.8rem} .row{gap:.3rem} button{padding:0 .45rem} .time{margin:0 .2rem}} .names span{justify-self:start;margin:.8rem;padding:.25rem .7rem;border-radius:5px;background:rgb(0 0 0/.6)}`;
+// Was die Leiste steuert: den Editor, sonst das Video, das zuletzt lief
+const screenCtl = () => {
+  const v = screenOf, room = studioKeys?.room; if (room?.isConnected && room.remote && (!v?.isConnected || room.contains(v) && !v.matches(".spotvid"))) return room.remote;
+  return v?.isConnected ? { playing: () => !v.paused, play: () => v.paused ? v.play().catch(() => {}) : v.pause(), now: () => v.currentTime, dur: () => v.duration || 0, goTo: t => { v.currentTime = Math.max(0, Math.min(v.duration || 0, t)); } } : null;
+};
+function screenBar(win) {
+  const d = win.document, SIGNS = { go: "M7 4.500v15l12-7.500z", stop: "M7 5h3.500v14H7zM13.500 5H17v14h-3.500z", both: ICONS.split, full: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" };
+  const sign = k => { const s = d.createElementNS("http://www.w3.org/2000/svg", "svg"), p = d.createElementNS("http://www.w3.org/2000/svg", "path"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", SIGNS[k]); s.append(p); return s; };
+  const make = (tag, cls, ...kids) => { const e = d.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+  // Nach einem Mausklick gehört die Tastatur wieder dem Film
+  const knob = (what, title, fn, cls) => { const b = make("button", cls, what); b.type = "button"; b.title = tr(title); b.setAttribute("aria-label", tr(title)); b.onclick = e => { const c = screenCtl(); if (e.detail) b.blur(); if (c) fn(c); paint(); }; return b; };
+  const play = knob(sign("go"), "Abspielen und anhalten", c => c.play(), "play"), hop = (text, title, by) => knob(text, title, c => c.goTo((c.now() ?? 0) + by));
+  const line = make("input"), time = make("span", "time"), ears = make("div", "seg"), split = knob(sign("both"), "Splitscreen: beide Fassungen nebeneinander", c => c.split?.click()), names = make("div", "names", make("span"), make("span"));
+  const wide = knob(sign("full"), "Vollbild ein oder aus", () => {}), full = () => d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen?.().catch(() => {}); wide.addEventListener("click", full);
+  Object.assign(line, { type: "range", min: 0, step: .1 }); line.setAttribute("aria-label", tr("Abspielstelle"));
+  let drag = false, soon = 0, seen = 0;
+  // Steht der Film, läuft das Standbild beim Ziehen mit. Läuft er, springt er beim Loslassen
+  line.oninput = () => { drag = true; const c = screenCtl(); if (c && !c.playing() && performance.now() - soon > 150) { soon = performance.now(); c.goTo(+line.value); } paint(); };
+  line.onchange = () => { drag = false; screenCtl()?.goTo(+line.value); line.blur(); paint(); };
+  const step = c => c.frame ? [knob("‹", "Ein Bild zurück", c => c.frame(-1)), knob("›", "Ein Bild vor", c => c.frame(1))] : [];
+  const frames = make("div", "seg");
+  let had;
+  const paint = () => { const c = screenCtl(); bar.hidden = !c; if (!c) { names.hidden = true; return; }
+    if (had !== c) { had = c; frames.replaceChildren(...step(c)); ears.replaceChildren(...(c.ears || []).map(b => { const x = knob(tr(b.textContent), b.title || b.textContent, () => b.click()); x.of = b; return x; })); }
+    const on = c.playing(), k = on ? "stop" : "go"; if (play.dataset.k !== k) { play.dataset.k = k; play.replaceChildren(sign(k)); }
+    line.max = c.dur(); if (!drag) line.value = c.now() ?? 0; time.textContent = `${clock(+line.value)} / ${clock(c.dur())}`; line.setAttribute("aria-valuetext", clock(+line.value));
+    for (const x of ears.children) x.setAttribute("aria-pressed", x.of.getAttribute("aria-pressed")); split.hidden = !c.split; const two = !!c.split && c.split.getAttribute("aria-pressed") === "true"; split.setAttribute("aria-pressed", String(two)); names.hidden = !two; if (two) c.names.forEach((n, i) => { names.children[i].textContent = tr(n); });
+    d.body.classList.toggle("idle", !drag && performance.now() - seen > 3000 && !bar.querySelector(":focus-visible")); };
+  const wake = () => { seen = performance.now(); d.body.classList.remove("idle"); };
+  const bar = make("div", "bar", line, make("div", "row", play, hop("−5 s", "5 Sekunden zurück", -5), hop("+5 s", "5 Sekunden vor", 5), frames, time, make("span", "gap"), ears, split, wide));
+  for (const e of ["pointermove", "pointerdown", "keydown"]) d.addEventListener(e, wake); wake();
+  // Ein Klick ins Bild hält an oder spielt weiter, ein Doppelklick schaltet das Vollbild
+  let tap = 0; d.body.onclick = e => { if (e.target.closest(".bar")) return; clearTimeout(tap); if (e.detail === 1) tap = win.setTimeout(() => { screenCtl()?.play(); paint(); }, 260); }; d.body.ondblclick = e => { if (e.target.closest(".bar")) return; win.clearTimeout(tap); full(); };
+  // Tasten gehen an den Editor. Nur was die Leiste selbst braucht, bleibt hier
+  d.addEventListener("keydown", e => { const t = e.target; if (/^(Escape|Tab)$/.test(e.key) || t.closest?.("button") && /^( |Enter)$/.test(e.key) || t === line && /^(Arrow|Home|End|Page)/.test(e.key)) return; const c = screenCtl(); if (!c) return;
+    if (!c.ears) { const by = { ArrowLeft: -5, ArrowRight: 5 }[e.key]; if (e.key === " ") { e.preventDefault(); if (!e.repeat) c.play(); } else if (by) { e.preventDefault(); c.goTo(c.now() + by); } return paint(); }
+    const x = new KeyboardEvent("keydown", { key: e.key, code: e.code, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, repeat: e.repeat, bubbles: true, cancelable: true }); document.body.dispatchEvent(x); if (x.defaultPrevented) e.preventDefault(); paint(); });
+  win.setInterval(paint, 200); paint();
+  return [names, bar];
+}
 document.addEventListener("play", e => {
   const v = e.target; if (!(v instanceof HTMLVideoElement)) return;
   if (!v.nextElementSibling?.classList.contains("popbtn")) v.after(h("button", { type: "button", className: "quiet popbtn", onclick: () => {
-    if (!screenWin || screenWin.closed) { screenWin = open("", "dubsplice-bild", "popup,width=1280,height=720"); if (!screenWin) return banner("Dein Browser hat das Fenster blockiert. Erlaube es für diese Seite."); const d = screenWin.document; d.title = "DubSplice"; d.body.style.cssText = "margin:0;background:#000;display:grid;height:100vh"; screenVid = d.createElement("video"); screenVid.muted = true; screenVid.playsInline = true; screenVid.style.cssText = "width:100%;height:100vh;object-fit:contain"; d.body.style.position = "relative"; screenPic = d.createElement("img"); screenPic.hidden = true; screenPic.alt = ""; screenPic.style.cssText = "position:absolute;inset:0;width:100%;height:100vh;object-fit:contain;background:#000"; screenText = d.createElement("p"); screenText.hidden = true; screenText.style.cssText = "position:absolute;left:6%;right:6%;bottom:5%;margin:0;text-align:center;color:#fff;font:600 4.4vh/1.35 \"Avenir Next\",\"Segoe UI\",sans-serif;text-shadow:0 0 .3em #000,0 0 .1em #000,0 .1em .2em #000;pointer-events:none"; d.head.append(Object.assign(d.createElement("style"), { textContent: "[hidden]{display:none!important}" })); d.body.ondblclick = () => d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen?.(); d.body.replaceChildren(screenVid, screenPic, screenText); screenWait = setInterval(() => { if (!screenOn()) screenSeat(); }, 500); }
+    if (!screenWin || screenWin.closed) { screenWin = open("", "dubsplice-bild", "popup,width=1280,height=720"); if (!screenWin) return banner("Dein Browser hat das Fenster blockiert. Erlaube es für diese Seite."); const d = screenWin.document; d.title = "DubSplice"; d.body.style.cssText = "margin:0;background:#000;display:grid;height:100vh"; screenVid = d.createElement("video"); screenVid.muted = true; screenVid.playsInline = true; screenVid.style.cssText = "width:100%;height:100vh;object-fit:contain"; d.body.style.position = "relative"; screenPic = d.createElement("img"); screenPic.hidden = true; screenPic.alt = ""; screenPic.style.cssText = "position:absolute;inset:0;width:100%;height:100vh;object-fit:contain;background:#000"; screenText = d.createElement("p"); screenText.hidden = true; screenText.style.cssText = "position:absolute;left:6%;right:6%;bottom:5%;margin:0;text-align:center;color:#fff;font:600 4.4vh/1.35 \"Avenir Next\",\"Segoe UI\",sans-serif;text-shadow:0 0 .3em #000,0 0 .1em #000,0 .1em .2em #000;pointer-events:none"; const css = new screenWin.CSSStyleSheet(); css.replaceSync(SCREENCSS); d.adoptedStyleSheets = [css];          // ein <style> sperrt die Sicherheitsregel der Seite
+ screenText.className = "cap"; screenOf = v; d.body.replaceChildren(screenVid, screenPic, screenText, ...screenBar(screenWin)); screenWait = setInterval(() => { if (!screenOn()) screenSeat(); }, 500); }
     if (!v.again?.()) screenShow(v); screenSeat(); screenWin.focus(); } }, "Bild in eigenem Fenster"));
   screenShow(v);
 }, true);
@@ -1290,8 +1338,8 @@ function streamer(video, dur, said, which = () => "new", more = () => "") {
 const sound = (label, t, how) => h("button", { type: "button", onclick: attempt(e => listen(t, e.currentTarget, how)) }, label);
 const shotCache = new Map();
 function shot(side, t, name) {
-  const img = h("img", { alt: `Bild der Fassung ${name} bei ${clock(t)}` }), cap = h("figcaption", {}, name), k = side + t;
-  if (!shotCache.has(k)) shotCache.set(k, get("frame", { side, t }).then(b => URL.createObjectURL(b)));
+  const img = h("img", { alt: `Bild der Fassung ${name} bei ${clock(t)}` }), cap = h("figcaption", {}, name), k = side + t + (screenOn() ? "big" : "");          // im eigenen Fenster schärfer
+  if (!shotCache.has(k)) shotCache.set(k, get("frame", { side, t, ...screenOn() ? { big: 1 } : {} }).then(b => URL.createObjectURL(b)));
   shotCache.get(k).then(u => { img.src = u; }, () => { img.hidden = true; cap.textContent = `${name}: hier gibt es kein Bild`; });
   return h("figure", {}, img, cap);
 }
@@ -2123,7 +2171,7 @@ null].filter(Boolean)); };
     halve.addEventListener("keydown", e => { const d = { ArrowUp: .1, ArrowDown: -.1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); share(nowK() + d); } });
     const room = h("section", { className: "studio", "aria-label": "Editor" },
       h("div", { className: "stage" }, h("div", { className: "player" }, h("div", { className: "screen" }, flow, film, shots, splitNames, capsNow),
-        h("div", { className: "poproom", hidden: !screenOn() }, h("p", { className: "soft" }, "Das Bild läuft im eigenen Fenster. Doppelklick darin: Vollbild."), h("button", { type: "button", onclick: () => { screenWin?.close(); screenSeat(); } }, "Bild zurückholen")), go ? vu.box : null, go ? vu.pull : null, tourSaid, told),
+        h("div", { className: "poproom", hidden: !screenOn() }, h("p", { className: "soft" }, "Das Bild läuft im eigenen Fenster. Dort erscheint mit der Maus eine Bedienleiste, ein Doppelklick schaltet das Vollbild."), h("button", { type: "button", onclick: () => { screenWin?.close(); screenSeat(); } }, "Bild zurückholen")), go ? vu.box : null, go ? vu.pull : null, tourSaid, told),
         h("section", { className: "inspect" }, h("header", {}, h("h3", {}, "Ausgewähltes Stück"), whichOne), h("div", { className: "stepgo" }, ...goes), facts, asked, empty), h("div", { className: "inspect" }, h("div", { className: "headseat" }), h("section", {}, h("h3", {}, "Ändern"), chosen, clipBox), h("section", {}, h("h3", {}, "Ganzer Film"), h("div", { className: "listseat" }), whole2, capsOn, h("button", { type: "button", title: "Etwas ist asynchron, klingt falsch oder klemmt? Packt alles Nötige in eine Datei", onclick: () => tellProblem(p) }, "Problem melden"),
           h("details", { className: "more" }, h("summary", {}, "Mehr"), h("div", { className: "more-body" }, h("div", { className: "bench-form" }, h("span", {}, "Bereich"), h("div", { className: "range-in" }, from, h("span", {}, "bis"), to),
             h("span", {}, "Anhören"), h("div", { className: "seg", role: "group", "aria-label": "Anhören" }, see, hear), forPro(h("span", {}, "Zeigen")), forPro(h("div", { className: "seg", role: "group", "aria-label": "Zeigen" }, bend, proofs)), h("span", {}, "Notiz"), memo),
@@ -2139,6 +2187,8 @@ null].filter(Boolean)); };
       h("ul", { className: "tl-key" }, ...[["Ton", "Was im Ergebnis läuft", [["k-de", v.adj_name], ["k-mine", "von dir geändert"], ["k-en", v.ref_name], ["k-sil", "Stille"]]], ["Schnitt", "Hier wechselt der Ton. Klick auf die Marke spielt den Übergang", [["k-cut", "Übergang"], ["k-out", "herausgeschnitten"]]],
         ["Eigene Stücke", "Von dir eingefügter, gedehnter oder wiederholter Ton", [["k-put", "ersetzt"], ["k-mix", "dazugemischt"]]], ["Sicherheit", "Wie sicher der Ton an der richtigen Stelle liegt", [["k-high", "sicher"], ["k-mid", "mittel"], ["k-low", "bitte anhören"]]]]
         .map(([name, why, all]) => h("li", { className: "keyset", title: why }, h("b", {}, name), ...all.map(([cls, text]) => h("span", {}, h("i", { className: cls }), text))))));
+    // Dasselbe für die Leiste im eigenen Fenster
+    if (go) room.remote = { playing: () => !flow.hidden && !flow.paused, play: () => go.click(), now: () => !flow.hidden && !flow.paused ? st.now() ?? tl.at : tl.at, dur: () => v.dur, goTo, frame, ears, split: canSplit ? splitBtn : null, names: [v.ref_name, v.adj_name] };
     room.classList.add("tlbox"); room.classList.toggle("split", split()); room.style.setProperty("--k", nowK());
     // Der Rahmen nimmt die Form des Bildes an: nichts wird abgeschnitten, und daneben bleibt Platz
     const shape = () => { const x = [film, flow].find(x => !x.hidden && x.videoWidth) || shots.querySelector("img"), w = x?.naturalWidth || x?.videoWidth, n = x?.naturalHeight || x?.videoHeight; if (w && n) room.style.setProperty("--ar", Math.max(1, Math.min(split() ? 5 : 3.6, w / n)).toFixed(2)); };

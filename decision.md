@@ -867,6 +867,11 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Beide Fassungen nebeneinander gab es nur beim fertigen Film und im Editor als Ausschnitt von sechs Sekunden.
 - **Entscheidung:** Das Programm setzt beide Bilder zusammen und schickt sie als einen Strom. Zwei Videos im Browser liefen auseinander, und Springen, Schleife und eigenes Fenster bräuchten alles doppelt. Rechts springt das Bild mit dem Ton. Was die andere Fassung nicht hat, bleibt schwarz. Der Ausschnitt entfällt, wo der Splitscreen geht.
 
+### 143. Bedienung im eigenen Fenster, aber nicht unter dem Bild im Editor
+30.12.2026
+- **Lage:** Das eigene Fenster und sein Vollbild zeigten nur das Bild. Zum Anhalten musste man zurück in den Editor.
+- **Entscheidung:** Dort erscheint mit der Maus eine Leiste und verschwindet nach drei Sekunden. Sie steuert den Editor, damit beide Fenster nie Verschiedenes zeigen, und reicht alle Tasten weiter. Im Editor selbst kommt keine zweite Leiste unter das Bild: Dieselben Knöpfe stehen direkt darunter.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

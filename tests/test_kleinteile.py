@@ -445,9 +445,13 @@ class Saetze(Fall):
             for t, want in ((0.5, -0.8), (1.5, -0.8), (3.0, 1 / ratio), (5.0, 3 / ratio), (6.5, 14.5 / ratio), (11.0, 19 / ratio)):
                 self.assertAlmostEqual(left[int(t * 25)], 2 + t, delta=0.35)
                 self.assertAlmostEqual(right[int(t * 25)], want, delta=0.35, msg=f"{ratio} bei {t}")
+            self.assertAlmostEqual(right[-1], 20 / ratio, delta=0.35)
             self.assertLess(edge.max(), 0)                                          # 4:3 neben 16:9: schwarzer Rand statt verzerrt
-        for at, want in ((12.0, 12.0), (-3.0, -0.8), (90.0, -0.8)):                 # davor und dahinter gibt es kein Bild
-            left, right, _ = light(CS.split_still((self.path("links.mkv"), 5.0), (self.path("rechts.mkv"), at), box), ["-f", "image2pipe", "-c:v", "mjpeg"])
+        # Beide liegen nie genau auf demselben Raster: Trotzdem ist das rechte Bild vom ersten Augenblick an da
+        data = b"".join(CS.play(CS.Clear(job, 1.0, (low, low)), segs, (self.path("links.mkv"), 0), 0.0, 10.0, 2.0, False, dict(path=self.path("rechts.mkv"), off=0.013, ratio=1.0, parts=[(10.0, 12.0, 6.0)], box=box)))
+        self.assertAlmostEqual(light(data, ["-f", "mp4"])[1][0], 16.0, delta=0.35)
+        for at, want in ((12.0, 12.0), (12.013, 12.0), (12.027, 12.0), (-3.0, -0.8), (90.0, -0.8)):                 # davor und dahinter gibt es kein Bild
+            left, right, _ = light(CS.split_still((self.path("links.mkv"), 5.0 if at != 12.027 else 5.04), (self.path("rechts.mkv"), at), box), ["-f", "image2pipe", "-c:v", "mjpeg"])
             self.assertAlmostEqual(left[0], 5.0, delta=0.8)
             self.assertAlmostEqual(right[0], want, delta=0.8)
 
