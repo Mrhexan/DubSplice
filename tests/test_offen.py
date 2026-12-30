@@ -8,7 +8,7 @@ from fractions import Fraction
 from unittest import main, mock
 
 import numpy as np
-from hilfe import SR, Fall, ff, ffmpeg, film, job, write
+from hilfe import SR, Fall, ff, ffmpeg, film, job, movie, run, write
 from dubsplice import branding as B, control as CT, dvd as D, store as ST, twin as TW, webapp as WA
 from dubsplice.pipeline import run_job
 
@@ -162,6 +162,26 @@ class Stottern(Fall):
         self.assertEqual(CT.stutter(chain(1)), chain(1))
         drift = [dict(src="de", a=2.0 * k, b=2.0 * k + 2, d=-.03 * k) for k in range(9)]
         self.assertEqual(CT.stutter(drift), drift)
+
+    def test_durch_den_ganzen_auftrag(self):
+        """Mit Spracherkennung an den Übergängen: Dem eingesetzten Original fehlte die Kennung, und der Auftrag brach mit „key“ ab"""
+        en, de = film(6)
+        real, made = CT.stutter, []
+
+        def chained(base, log=lambda m: None):
+            k = max((k for k, s in enumerate(base) if s["src"] == "de"), key=lambda k: base[k]["b"] - base[k]["a"])
+            s, m = base[k], (base[k]["a"] + base[k]["b"]) / 2
+            bits = [dict(s, a=m + 1.5 * n, b=m + 1.5 * (n + 1), d=s["d"] - 1.5 * (n + 1)) for n in range(4)]
+            out = real([*base[:k], dict(s, b=m), *bits, dict(s, a=m + 6.0), *base[k + 1:]], log)
+            made.extend(x for x in out if x["src"] == "en" and abs(x["b"] - m - 6.0) < 0.01)
+            return out
+        j = job(movie(self.path("a.mkv"), en, 6), movie(self.path("b.mkv"), de, 6), self.path("o"), speech_cuts=True, dialog_check=True, out_name="x")
+        # Meist findet die Nachsuche für so eine Stelle doch noch Synchronton. Hier nicht, dann bleibt das Original stehen
+        with mock.patch.object(CT, "stutter", chained), mock.patch.object(CT, "refill", lambda res, segs, *a, **k: segs):
+            r, log = run(j)
+        self.assertTrue(made)
+        self.assertTrue(os.path.isfile(r["output"]), log[-5:])
+        self.assertTrue(any("Wiederholungen entfernt" in t for t in log))
 
 
 if __name__ == "__main__":

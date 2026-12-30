@@ -1,5 +1,17 @@
 [
  {
+  "time": 1798617857,
+  "de": [
+   "Behoben: Bei manchen Filmen brach die Analyse mit der Meldung „key“ ab. Das betraf Filme, in denen DubSplice stotternden Ton durch das Original ersetzt."
+  ],
+  "en": [
+   "Fixed: With some films the analysis stopped with the message “key”. This affected films in which DubSplice replaces stuttering audio with the original."
+  ],
+  "in": [
+   "program"
+  ]
+ },
+ {
   "time": 1798585924,
   "de": [
    "Editor: „Schließen“ oben rechts legt den Film beiseite, unter „Aufträge“ öffnet „Weiter bearbeiten“ ihn wieder. Änderungen, Lesezeichen und Rückgängig bleiben, auch nach einem Neustart.",

@@ -540,7 +540,7 @@ def stutter(segs, log=lambda m: None):
         if j - i >= 2:
             a, b = out[i + 1]["a"], out[j]["b"]
             ff.dbg(f"[Stottern] {fmt_time(a)}–{fmt_time(b)}: derselbe Ton {j - i + 1}-mal hintereinander")
-            out[i + 1:j + 1] = [dict(src="en", a=a, b=b)]
+            out[i + 1:j + 1] = [dict(src="en", a=a, b=b, key=f"st{a:.3f}", xf=0.03)]
             n, sec = n + 1, sec + b - a
         i += 1
     if n:

@@ -328,7 +328,7 @@ def _speech_transitions(job, res, segs, log, T, warns):
         nxt = segs[i + 1] if i + 1 < len(segs) else None
         if s["src"] == "en" and (not s.get("glitch") or (res.get("edit_mode") and s["b"] - s["a"] > 0.25)):
             # ohne TV-Aufnahme auch echte Lücken (fehlende Stücke) in Sprechpausen legen – nie mitten im Satz
-            key = s["key"]
+            key = s.get("key")                  # ohne Kennung gibt es kein Hörfenster dazu, dann bleibt die Grenze, wo sie ist
             if prev is not None and nxt is not None and prev["src"] == nxt["src"] == "de" and not s.get("check"):
                 A_, B_ = masks.get(("deA", key)), masks.get(("deB", key))
                 full = s["b"] - s["a"]

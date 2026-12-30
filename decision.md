@@ -825,7 +825,7 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 ### 134. Stotternder Ton wird Original
 29.12.2026
 - **Lage:** Steht im Original lange fast dasselbe Bild und zeigt die andere Fassung es nur kurz, wurde dieses kurze Stück bis zu zehnmal hintereinander daruntergelegt.
-- **Entscheidung:** Ab dreimal hintereinander läuft statt der Wiederholungen das Original. Verglichen an rund 30 Filmen: Es greift bei 5, je 3 bis 26 Sekunden, und nirgends sonst.
+- **Entscheidung:** Ab dreimal hintereinander läuft statt der Wiederholungen das Original. Verglichen an rund 30 Filmen: Es greift bei 5, je 3 bis 26 Sekunden, und nirgends sonst. Nachtrag 30.12.2026: Verglichen war nur die Schnittliste, nicht der ganze Auftrag. Fand sich für die Stelle kein anderer Synchronton, brach die Analyse ab (3.8.3 bis 3.8.5). Seitdem läuft ein Test durch den ganzen Auftrag.
 
 ### 135. Wer eine falsche Stelle hört, bekommt Vorschläge statt Regler
 29.12.2026
