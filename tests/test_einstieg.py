@@ -161,6 +161,14 @@ class Beispiel(Fall):
 
 
 class Englisch(Fall):
+    def test_fertiger_film_oeffnet_den_editor(self):
+        """„Im Editor öffnen“ startet den Film auch. Nur das Formular auszufüllen ließ Leute unter „Neuer Film“ stehen"""
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dubsplice", "web", "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertNotIn('openProject(x.project); openMode("adapt")', js)
+        self.assertEqual(js.count("intoEditor(x.project)"), 3)
+        self.assertIn("await begin(null)", js[js.index("async function intoEditor"):][:500])
+
     def test_jeder_text_hat_eine_uebersetzung(self):
         """Neue Texte der Oberfläche brauchen eine Zeile in dubsplice/web/en.json. Was fehlt, zeigt: python tools/texte.py --offen"""
         import texte

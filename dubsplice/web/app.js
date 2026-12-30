@@ -574,10 +574,17 @@ async function openProject(path) {
 // Vom Befund an die Stelle: Der Schnittplan öffnet sich ohne neue Analyse, die Lücke ist gewählt und die Vorschläge stehen schon da
 let fixAt = null;
 async function fixSpots(project, places, shift = 0) {
-  await openProject(project); openMode("adapt");
-  $("review").checked = true; fixAt = places.map(([a, b]) => [a + shift, Math.max(b, a + .5) + shift]);
+  fixAt = places.map(([a, b]) => [a + shift, Math.max(b, a + .5) + shift]);
+  if (!await intoEditor(project)) fixAt = null;
+}
+// Ein fertiger Film geht mit einem Klick im Editor auf. Früher füllte sich nur das Formular, und niemand wusste, dass er dort noch starten muss
+let loadNote = false;
+async function intoEditor(project) {
+  const before = (await get("state")).jobs.find(j => j.status === "läuft")?.name; await openProject(project); openMode("adapt"); $("review").checked = true;
   await begin(null);
-  if ($("form-error").textContent) fixAt = null; else openMode("jobs");
+  if ($("form-error").textContent) return false;
+  openMode("jobs"); scrollTo({ top: 0 }); banner(before ? `Der Film öffnet sich im Editor, sobald „${before}“ fertig oder geschlossen ist.` : "Der Film wird für den Editor geladen. Das dauert meist unter einer Minute.", true); loadNote = true;
+  return true;
 }
 const fixButton = (project, places, shift) => h("button", { type: "button", className: "quiet", title: "Öffnet den Schnittplan an dieser Stelle, ohne neue Analyse", onclick: attempt(() => fixSpots(project, places, shift)) }, places.length === 1 ? "Stelle korrigieren" : "Stellen korrigieren");
 async function choose(w, path) {
@@ -2774,7 +2781,7 @@ function besideRoom(p, room) {
 }
 function drawAttention(p, force) {
   if (!force && (p?.id || null) === shown) return;      // nicht neu zeichnen, während jemand auswählt
-  if ((p?.id || null) !== shown) { for (const s of shotCache.values()) s.then(URL.revokeObjectURL, () => {}); shotCache.clear(); }
+  if ((p?.id || null) !== shown) { if (p && loadNote) { loadNote = false; banner(""); } for (const s of shotCache.values()) s.then(URL.revokeObjectURL, () => {}); shotCache.clear(); }
   if ((p?.id || null) !== shown) anc = tl = sl = null;
   shown = p?.id || null;
   document.title = p ? "Bitte prüfen: DubSplice" : "DubSplice";
@@ -3233,7 +3240,7 @@ function choices(x, play, gaps) {
     group("picture", "Bild", deed("Besseres Bild verwenden", "Der fertige Ton kommt auf eine andere Bilddatei, deine Änderungen wandern mit.", [["Datei wählen", async () => browse("file", "Neue Referenz wählen (Bild und Originalton)", conf.last_dir, async p => { await post("with_ref", { id: x.id, ref: p }); await poll(); scrollTo({ top: 0 }); })]]),
       deed("Bildformat berichtigen", "Wenn alles zu breit oder zu schmal wirkt. Das Bild wird nicht neu kodiert.", [["4:3", work("aspect", { id: x.id, shape: "4:3" }, beside)], ["16:9", work("aspect", { id: x.id, shape: "16:9" }, beside)]]),
       deed("Gestörtes Bild ersetzen", "Sucht Bildfehler und nimmt dort das Bild der anderen Fassung.", [["Suchen", work("long", { id: x.id, what: "mend" }, beside)]])),
-    group("cut", "Schnitt", deed("Stellen von Hand korrigieren", "Öffnet den Schnittplan: Sätze verschieben oder Originalton wählen, dann neu schreiben. Ohne neue Analyse.", [["Öffnen", async () => { await openProject(x.project); openMode("adapt"); }]]),
+    group("cut", "Schnitt", deed("Stellen von Hand korrigieren", "Öffnet den Film im Editor: Sätze verschieben oder Originalton wählen, dann neu schreiben. Ohne neue Analyse.", [["Im Editor öffnen", async () => { await intoEditor(x.project); return ""; }]]),
       gaps ? null : recut, deed("Langfassung (Composite)", "Setzt Szenen ein, die es nur in der anderen Fassung gibt, samt Bild und Ton. Vorher siehst du jede Szene und wählst aus.", [["Szenen ansehen und auswählen", async (bar, said) => { const r = await work("long", { id: x.id, what: "list" }, r => r)(bar, said); fits.replaceChildren(sceneBox(x, r.scenes, more => long(more)(bar, said))); return ""; }], ["Alle neuen einsetzen", long({ sure: false })], ["Nur die Szenen einzeln", long({ scenes: true })], ["Bild vorher ansehen", async (bar, said) => { const r = await work("long", { id: x.id, what: "look" }, r => r)(bar, said); fits.replaceChildren(fitBox(r, fit => long({ sure: false, fit })(bar, said))); return ""; }]], h("div", {}, fits, next)),
       deed("Kurzfassung", "Lässt Stellen weg, die im Original laufen. Vorher siehst du jede und wählst aus.", [["Stellen ansehen und auswählen", async (bar, said) => { const r = await work("long", { id: x.id, what: "shortlist" }, r => r)(bar, said); cuts2.replaceChildren(sceneBox(x, r.scenes, more => long({ ...more, what: "short" })(bar, said), true)); return ""; }], ["Alle weglassen", long({ what: "short" })]], cuts2),
       deed("Werbung herausschneiden", "Sucht Werbeblöcke im Bild. Vorher siehst du jede Stelle und wählst aus.", [["Suchen", async (bar, said) => {
@@ -3978,7 +3985,7 @@ function cutterCard(x) {
     h("p", { className: "soft" }, x.there ? `Projekt für ${name}, ${new Date(x.time * 1000).toLocaleString(ENGLISH ? "en-GB" : "de-DE", { dateStyle: "medium", timeStyle: "short" })}` : "Der Ordner ist nicht mehr da."),
     x.there ? h("p", {}, todo ? `${todo === 1 ? "Ein Punkt steht" : `${todo} Punkte stehen`} als Marker im Projekt und in der Prüfliste.` : "Nichts Auffälliges gefunden.") : null,
     h("div", { className: "row" }, x.there && known ? h("button", { type: "button", className: "primary", onclick: go("file") }, "Projekt öffnen") : null, x.there ? h("button", { type: "button", className: known ? "" : "primary", onclick: go("folder") }, "Ordner zeigen") : null, x.there ? h("button", { type: "button", onclick: go("list") }, "Prüfliste") : null,
-      x.editable ? h("button", { type: "button", className: "quiet", title: "Ohne neue Analyse, daraus wird ein fertiger Film", onclick: attempt(async () => { await openProject(x.project); openMode("adapt"); }) }, "Doch hier im Editor fertigstellen") : null,
+      x.editable ? h("button", { type: "button", className: "quiet", title: "Ohne neue Analyse, daraus wird ein fertiger Film", onclick: attempt(async () => { await intoEditor(x.project); }) }, "Doch hier im Editor fertigstellen") : null,
       h("button", { type: "button", className: "quiet", onclick: attempt(async () => { await forgetFilms([x.id]); }) }, "Aus der Liste entfernen")))));
   li.dataset.id = x.id; li.dataset.title = x.label[0]; li.dataset.words = [x.name, x.adj, x.ref, ...x.label].join(" ").toLowerCase(); return li;
 }
@@ -4093,7 +4100,7 @@ async function drawPast() {
     const orig = x.segs.reduce((n, q) => n + (q.src === "en" ? q.b - q.a : 0), 0) / Math.max(1, x.dur);
     const page = (...xs) => { xs = xs.filter(Boolean); return xs.length ? h("div", {}, ...xs) : null; };
     // In „Einfach“ steht das Nacharbeiten gleich hier, in „Profi“ unter „Verbessern“
-    const again = whole && x.editable ? h("div", { className: "row plain" }, h("button", { type: "button", className: "primary", onclick: attempt(async () => { await openProject(x.project); openMode("adapt"); }) }, "Im Editor nacharbeiten"), h("span", { className: "soft" }, "Ohne neue Analyse. Dein Film bleibt liegen, das Ergebnis kommt daneben.")) : null;
+    const again = whole && x.editable ? h("div", { className: "row plain" }, h("button", { type: "button", className: "primary", onclick: attempt(async () => { await intoEditor(x.project); }) }, "Im Editor nacharbeiten"), h("span", { className: "soft" }, "Ohne neue Analyse. Dein Film bleibt liegen, das Ergebnis kommt daneben.")) : null;
     const parts = [["Zu tun", (facts || again) && (() => page(again, facts)), "tasks"],
       ["Verbessern", plan && (() => choices(x, play, orig > .08)), "tune", "pro"],
       ["Export", whole && (() => page(

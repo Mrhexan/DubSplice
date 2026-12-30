@@ -1,5 +1,17 @@
 [
  {
+  "time": 1798640985,
+  "de": [
+   "Fertiger Film: „Stellen von Hand korrigieren“ und „Im Editor nacharbeiten“ öffnen jetzt direkt den Editor. Bisher landete man unter „Neuer Film“ und musste dort noch einmal starten."
+  ],
+  "en": [
+   "Finished film: “Correct passages by hand” and “Rework in the editor” now open the editor directly. Before, you ended up under “New film” and had to start again there."
+  ],
+  "in": [
+   "cut"
+  ]
+ },
+ {
   "time": 1798631444,
   "de": [
    "Langfassung: Doppelte Bilder an den Übergängen sind weitgehend behoben. Anfang, Ende und Einsatzstelle werden jetzt gemeinsam am Bild bestimmt.",

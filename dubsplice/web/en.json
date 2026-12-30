@@ -6069,5 +6069,9 @@
 "Nur ein Verdacht. Sieh nach, dass dort keine Szene des Films läuft.": "Only a suspicion. Check that no scene of the film is running there.",
 "Von dieser Szene bliebe nichts übrig.": "Nothing would be left of this scene.",
 "Hier bliebe nichts zum Weglassen übrig.": "Nothing would be left to drop here.",
-"Hier gibt es keinen Übergang.": "There is no transition here."
+"Hier gibt es keinen Übergang.": "There is no transition here.",
+"Im Editor öffnen": "Open in the editor",
+"Öffnet den Film im Editor: Sätze verschieben oder Originalton wählen, dann neu schreiben. Ohne neue Analyse.": "Opens the film in the editor: move lines or choose the original audio, then write it again. No new analysis.",
+"Der Film öffnet sich im Editor, sobald „{}“ fertig oder geschlossen ist.": "The film opens in the editor as soon as “{}” is finished or closed.",
+"Der Film wird für den Editor geladen. Das dauert meist unter einer Minute.": "The film is being loaded for the editor. This usually takes less than a minute."
 }
