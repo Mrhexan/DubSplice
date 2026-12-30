@@ -11,7 +11,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import adjsubs as AS, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, cutout as CO, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, picture as PIC, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, steady as SY, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from . import adjsubs as AS, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, cutout as CO, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, picture as PIC, picturemove as PM, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, steady as SY, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, _hidden_tempo, check_pair, ENV_HZ
 from .assemble import _air, _assemble, _level_plan, _own, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -398,6 +398,19 @@ def _evidence(job, res, segs, control, T, log=None):
         res["proof"] = None
 
 
+def _witnesses(job, most=3):
+    """Die übrigen Tonspuren der Referenz, 8 kHz mono: Oft hat eine andere Sprache dieselben Geräusche wie die Synchronfassung"""
+    out = []
+    for a in ff.probe(job.en_path)["audio"]:
+        dub = a["rel"] == job.de_track and os.path.exists(job.de_path) and os.path.samefile(job.en_path, job.de_path)          # die Synchronspur selbst sagt nichts
+        if a["rel"] != job.en_track and not dub and len(out) < most:
+            try:
+                out.append(ff.read_all_mono(job.en_path, a["rel"], RM.SR, en_pre(job)))
+            except (RuntimeError, OSError) as e:
+                ff.dbg(f"[Zeuge] Spur {a['rel']} nicht lesbar: {e}")
+    return out
+
+
 def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     from . import versions as VS                # erst hier: versions.py ruft für jede weitere Fassung wieder diesen Auftrag auf
     again = getattr(job, "_open", "")              # fertige Analyse eines Films, der noch nicht geschrieben ist, siehe Queue._opened
@@ -659,6 +672,16 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                     T.update(0.3, "Versetzter Dialog wird gesucht")
                     segs, more_ = RM.by_dialog(segs, sound, res.get("voices"), res["E_dur"], res["G_dur"], log)
                     moved_ = sorted([*moved_, *more_])
+                if job._vid_ok:
+                    segs, seen_ = PM.run(segs, res, sound, log)
+                    moved_ = sorted([*[tuple(z_[:2]) for z_ in moved_], *[(z_["a"], z_["b"]) for z_ in seen_]])
+                T.update(0.45, "Weitere Originalspuren werden verglichen")
+                segs, more_ = RM.settle(segs, sound, res.get("voices"), res["E_dur"], res["G_dur"], _witnesses(job), log)
+                moved_ = sorted([*[tuple(z_[:2]) for z_ in moved_], *[tuple(z_[:2]) for z_ in more_]])
+                if moved_ and res.get("voices") and not (res.get("lost") or {}).get("traced"):
+                    segs = [dict(s_) for s_ in segs]
+                    n_ = CT.whole_words(segs, res["voices"][1])             # beim Umlegen entstehen neue Schnitte, auch sie gehören in eine Sprechpause
+                    ff.dbg(f"[Wort] nach dem Nachmessen {n_} Schnitt(e) in eine Sprechpause verlegt")
                 res["remeasured"] = [[round(float(z_[0]), 2), round(float(z_[1]), 2)] for z_ in moved_]
                 segs = _to_samples(segs, SR)
             except (ValueError, IndexError, FloatingPointError) as e:       # eine Zugabe: Dann gilt die bisherige Schnittliste

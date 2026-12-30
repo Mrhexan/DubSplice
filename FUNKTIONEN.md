@@ -28,6 +28,8 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Schwankendes Tempo begradigen:** Läuft eine Aufnahme mal zu schnell und mal zu langsam, schreibt DubSplice sie gleichmäßig neu (`--straighten`)
 - Erkennt, wenn das Bild ohne Schnitt durchläuft und nur die Musik anders angelegt ist, und lässt den Ton dann an einem Stück
 - Berichtigt versetzten Dialog von selbst, wenn Sprechrhythmus und Geräusche denselben Versatz zeigen
+- Nutzt alle Originalsprachen der Datei als Zeugen: Sind die Geräusche in der gewählten Spur schwach, hilft eine andere beim Nachmessen
+- Legt längere Strecken um, deren Bild klar an eine andere Stelle gehört, solange die Geräusche nicht dagegen sprechen
 - Verschiebt auf Wunsch die ganze Spur um einen festen Wert
 
 ## Lücken und Übergänge

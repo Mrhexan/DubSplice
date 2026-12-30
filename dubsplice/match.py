@@ -11,6 +11,7 @@ N = 2048
 TAPS = 1025                     # Länge des Filters (ungerade: genau in der Mitte, dadurch kein Zeitversatz)
 WINDOWS, SECS = 110, 3.0        # so viele Stellen werden verglichen
 CUT, LIFT = 12.0, 6.0           # dB: so stark wird höchstens abgesenkt / angehoben
+FLOOR, STEADY = 10, 2.0         # Prozent der ruhigsten Stellen und dB: So viel lauter als dort kann Rauschen höchstens sein
 AUDIBLE = 2.5                   # dB: darunter hört man den Unterschied nicht, dann bleibt das Stück unangetastet
 BANDS = np.array([50, 80, 125, 200, 315, 500, 800, 1250, 2000, 3150, 5000, 8000, 11000, 14000, 17000, 20000], float)
 
@@ -84,6 +85,10 @@ def learn(read_dub, read_src, places, SR):
     if calm.sum() >= 40:
         nD, nS = band(D[calm]), band(S[calm]) + tone + (bD[ref].mean() - bS[ref].mean())
         high = (use_a >= 1900) & (use_a <= 8500)
+        # Bandrauschen ist immer da und überall gleich laut. Leise Szenen mit Regen, Straße oder Raumton sind es nicht: Es gilt nur, was auch an den ruhigsten Stellen noch da ist
+        quiet = [band(D[(spot == k) & (eD <= np.percentile(eD[spot == k], 25))]) for k in np.unique(spot) if (spot == k).sum() >= 12]
+        if len(quiet) >= 6:
+            nD = np.minimum(nD, np.percentile(quiet, FLOOR, axis=0) + STEADY)
         if (nD - nS)[high].min() > 2.5:                                         # die Synchronfassung rauscht deutlich stärker
             hiss = np.where(nD > nS + 1, 10 * np.log10(np.maximum(10 ** (nD / 10) - 10 ** (nS / 10), 1e-20)), -200.0)
             hiss[use_a < 250] = -200.0                                          # tief unten ist es Brummen oder Film, kein Rauschen

@@ -14,7 +14,7 @@ FILE = "pruefsatz.json"
 WORSE = 0.5                     # Prozentpunkte: ab hier ist ein Film anders als am Anfang
 FIT = 0.985                     # so viel der bisherigen Güte muss eine andere Schnittliste mindestens haben
 MOST = 30
-PARTS = ("align", "analysis", "anchor", "assemble", "checks", "control", "cutlist", "edits", "ff", "jobs", "losses", "meaning", "pipeline", "refine", "remeasure", "takes", "track", "transitions", "video")
+PARTS = ("align", "analysis", "anchor", "assemble", "checks", "control", "cutlist", "edits", "ff", "jobs", "losses", "meaning", "picturemove", "pipeline", "refine", "remeasure", "takes", "track", "transitions", "video")
 
 
 def stamp():

@@ -888,6 +888,21 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Sehen beide Fassungen sehr verschieden aus, trifft keine Automatik jeden Übergang. Tester wünschten sich dafür einen Editor.
 - **Entscheidung:** In der Szenenauswahl zeigt jede Szene auf Wunsch die letzten fünf Bilder vor und die ersten fünf nach dem Übergang. Doppelte sieht man so sofort, vier Knöpfe verschieben bildweise. Dasselbe gilt für Kurzfassung und Werbung. Die Vorschau liest die Bilder mit demselben Filter wie das Schreiben.
 
+### 147. Das Bild darf eine Strecke umlegen, der Ton hat das letzte Wort
+30.12.2026
+- **Lage:** Ein Tester fand eine halbe Minute, in der der Ton drei Sekunden neben dem Bild lag. Die Schlusskontrolle vergleicht jedes Stück nur im Mittel: Von 69 Sekunden passten 42, das ergab 79 % und galt als gut.
+- **Entscheidung:** Verglichen wird Sekunde für Sekunde. Umgelegt wird eine Strecke ab acht Sekunden, wenn das Bild jetzt klar nicht und anderswo sehr gut passt, die Geräusche nicht an der jetzigen Lage festhalten und danach nichts doppelt läuft. An 29 Schnittplänen fertiger Filme bleiben 26 unverändert. Wo die Geräusche die jetzige Lage stützen, ragen sie mindestens viermal aus dem Zufall, an den umgelegten Strecken höchstens 2,7-mal.
+
+### 148. Andere Originalspuren sind Zeugen
+30.12.2026
+- **Lage:** Gemessen wurde nur gegen die gewählte Originalspur. Hat sie andere oder schwache Geräusche, etwa weil sie selbst eine Synchronfassung ist, bleibt vieles ungenau.
+- **Entscheidung:** Enthält die Datei weitere Sprachen mit denselben Geräuschen, helfen sie beim Nachmessen. Ein leichter Versatz zwischen den Spuren wird vorher herausgerechnet, und wo die gewählte Spur deutlich ist, gilt sie. Nachgemessen wird, bis sich nichts mehr bewegt. Am schwierigsten Testfilm liegen 89 statt 68 % der messbaren Stellen auf 0,1 s genau. An 29 Schnittplänen wird der versetzte Dialog nirgends mehr, an drei deutlich weniger. Neue Schnitte wandern danach in Sprechpausen: Dort sind 23 statt 44 mitten im Wort.
+
+### 149. Rauschen ist nur, was immer da ist
+30.12.2026
+- **Lage:** Eingesetzte Stücke bekommen das Bandrauschen ihrer Umgebung. Bei einer DVD galten leise Szenen als Rauschen, und dem Original wurde Rauschen beigemischt, das es nirgends gab.
+- **Entscheidung:** Rauschen kann nicht lauter sein als die ruhigsten Stellen der Fassung.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

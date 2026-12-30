@@ -1,5 +1,26 @@
 [
  {
+  "time": 1798650142,
+  "de": [
+   "Genauer synchron: Enthält der Film weitere Originalsprachen, helfen deren Geräusche jetzt beim Nachmessen. Bei schwierigen Filmen sitzt der Ton dadurch deutlich öfter genau.",
+   "Genauer synchron: Liegt der Ton über längere Zeit neben dem Bild, merkt DubSplice das und legt die Strecke um, solange die Geräusche nicht dagegen sprechen.",
+   "Weniger halbe Wörter: Schnitte, die beim Nachmessen entstehen, liegen jetzt in Sprechpausen.",
+   "Behoben: Eingefügten Originalstellen wurde manchmal Rauschen beigemischt, das es in der Synchronfassung gar nicht gab."
+  ],
+  "en": [
+   "More accurate sync: If the film contains further original languages, their background sounds now help with re-measuring. Difficult films are in sync noticeably more often.",
+   "More accurate sync: If the audio is off the picture for a longer stretch, DubSplice notices and moves it, as long as the background sounds do not disagree.",
+   "Fewer cut-off words: Cuts created while re-measuring are now placed in speech pauses.",
+   "Fixed: Hiss that did not exist in the dub was sometimes added to inserted original passages."
+  ],
+  "in": [
+   "program",
+   "program",
+   "program",
+   "program"
+  ]
+ },
+ {
   "time": 1798640985,
   "de": [
    "Fertiger Film: „Stellen von Hand korrigieren“ und „Im Editor nacharbeiten“ öffnen jetzt direkt den Editor. Bisher landete man unter „Neuer Film“ und musste dort noch einmal starten."

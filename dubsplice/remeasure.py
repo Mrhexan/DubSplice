@@ -325,3 +325,85 @@ def _border(segs, sound, t, d):
         if best is None or loud < best[0]:
             best = (loud, float(q))
     return best[1]
+
+
+# ---------------------------------------------------------------------------- Andere Originalspuren als Zeugen
+AGREED, PACE, FEW = 7.0, 6.0, 20         # so klar müssen beide Originalspuren gleich laufen, s zwischen zwei Messungen, und so viele braucht es
+APART = 0.4                              # s: weiter auseinander sind sie nicht dieselbe Tonmischung
+AGAIN = 3                                # so oft wird nachgemessen: Nach dem Umlegen zeigen sich manchmal weitere Stellen
+
+
+def between(first, other):
+    """Um wie viel liegt eine zweite Originalspur gegen die gewählte versetzt? -> Funktion Zeit -> s, oder None, wenn sie nicht dieselben Geräusche enthält"""
+    A, B = flux(np.asarray(first, np.float32)), flux(np.asarray(other, np.float32))
+    n, r, got = int(5 * HZ), int(2 * HZ), []
+    T = np.arange(10, min(len(A), len(B)) / HZ - 10, PACE)
+    for t in T:
+        i = int(t * HZ)
+        f, g = A[i - n:i + n], B[i - n - r:i + n + r]
+        N = 1 << int(np.ceil(np.log2(len(g) + len(f))))
+        c = np.fft.irfft((np.fft.rfft(g - g.mean(0), N, axis=0) * np.conj(np.fft.rfft(f - f.mean(0), N, axis=0))).sum(1), N)[:2 * r]
+        z = (c - np.median(c)) / (np.median(np.abs(c - np.median(c))) * 1.48 + 1e-9)
+        q = int(z.argmax())
+        if z[q] >= AGREED and abs(q - r) / HZ <= APART:
+            got.append((t, (q - r) / HZ))
+    if len(got) < max(FEW, 0.25 * len(T)):
+        return None
+    t, d = np.array(got).T
+    d = np.array([np.median(d[max(0, k - 2):k + 3]) for k in range(len(d))])          # einzelne Ausreißer glätten
+    return lambda x: float(np.interp(x, t, d))
+
+
+def _filled(before, new, sound):
+    """Wo bisher das Original lief und die Synchronfassung an der neuen Lage stumm ist, bleibt das Original: Dort füllt es einen Aussetzer"""
+    loud = lambda x, a, b: float(np.sqrt(np.mean(np.square(x[max(0, int(a * SR)):max(0, int(b * SR))], dtype=np.float64)))) if b * SR <= len(x) and b - a > 0.05 else 0.0
+    for o in before:
+        if o["src"] != "en" or o["b"] - o["a"] < 0.2:
+            continue
+        back = any(s["src"] == "de" and (lo := max(o["a"], s["a"])) < (hi := min(o["b"], s["b"])) - 0.2 and loud(sound[1], lo + s["d"], hi + s["d"]) < 1e-4 for s in new)
+        if back:
+            new = ED._cut_at(ED._cut_at(new, o["a"]), o["b"])
+            for i in ED._inside(new, o["a"], o["b"]):
+                new[i] = dict(o, a=new[i]["a"], b=new[i]["b"])
+    return new
+
+
+def settle(segs, sound, voices, E_dur, G_dur, others=(), log=lambda m: None):
+    """So lange nachmessen, bis sich nichts mehr bewegt. others: weitere Originalspuren (8 kHz mono). Viele Filme bringen mehrere Sprachen mit, und oft hat eine davon
+    dieselben Geräusche wie die Synchronfassung, während sie in der gewählten schwach sind. Rückgabe: (Schnittliste, Stellen)"""
+    moved = []
+
+    def rounds(segs, snd):
+        total = []
+        for _ in range(AGAIN):
+            places = find(segs, snd, E_dur, G_dur)
+            if not places:
+                break
+            new, places = take_back(segs, _filled(segs, apply(segs, places), sound), places, sound, voices)
+            if not places:
+                break
+            segs, total = new, total + places
+        return segs, total
+    segs, more = rounds(segs, sound)
+    moved += more
+    for k, x in enumerate(others):
+        shift = between(sound[0], x)
+        ff.dbg(f"[Zeuge] weitere Originalspur {k + 1}: " + ("andere Geräusche" if shift is None else "dieselben Geräusche"))
+        if shift is None:
+            continue
+        # Den Zeugen auf die Zeit der gewählten Spur bringen: Was dort schon richtig liegt, bleibt dann unberührt
+        at = np.arange(0, len(sound[0]) + SR, SR // 10) / SR
+        late = np.array([shift(t) for t in at])
+        n = np.arange(len(sound[0]), dtype=np.float64)
+        x = np.interp(n + np.interp(n / SR, at, late) * SR, np.arange(len(x)), x, left=0.0, right=0.0).astype(np.float32)
+        before = segs
+        segs, more = rounds(segs, (x, sound[1]))
+        # Nur wenn die Stimmen der gewählten Spur danach nicht schlechter passen
+        if more and voices is not None and all(v is not None for v in voices) and _weight(_late(voices, segs, sound)) > _weight(_late(voices, before, sound)) + 2:
+            segs, more = before, []
+        if more:
+            segs, last = rounds(segs, sound)            # wo die gewählte Spur selbst deutlich ist, hat sie das letzte Wort
+            more += last
+            log(f"Eine weitere Originalspur half beim Nachmessen: {len(more)} Stelle(n) genauer gelegt – " + ", ".join(ff.fmt_time(z[0], ms=False) for z in sorted(more)[:12]) + (" …" if len(more) > 12 else "") + ".")
+            moved += more
+    return segs, moved

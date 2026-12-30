@@ -44,6 +44,34 @@ class Nachmessen(TestCase):
         for p, q in zip(segs, segs[1:]):
             self.assertAlmostEqual(p["b"], q["a"], delta=1e-6)
 
+    def test_andere_originalspur_als_zeuge(self):
+        """Hat die gewählte Originalspur kaum gemeinsame Geräusche, hilft eine andere Sprache derselben Datei. Läuft sie leicht versetzt, wird das herausgerechnet"""
+        zeit = np.arange(400 * SR) / SR
+        leise = np.where((zeit > 120) & (zeit < 260), 0.0, 1.0).astype(np.float32)          # hier fehlen der gewählten Spur die Geräusche
+        eigen = 0.12 * np.random.default_rng(77).standard_normal(400 * SR).astype(np.float32)
+        main_, zeuge = self.E * leise + eigen, np.roll(self.E, int(0.15 * SR))
+        segs = [de(0, 150, 2.0), de(150, 230, 3.1), de(230, 400, 2.0)]
+        wrong = lambda x: sum(s["b"] - s["a"] for s in x if s["src"] != "de" or abs(s["d"] - 2.0) > 0.06)
+        allein, _ = RM.settle(segs, (main_, self.G), None, 400.0, 402.0)
+        self.assertGreater(wrong(allein), 50)
+        new, places = RM.settle(segs, (main_, self.G), None, 400.0, 402.0, [zeuge])
+        self.assertTrue(places)
+        self.assertLess(wrong(new), 3.0)
+        self.covered(new)
+        fremd = world(400, seed=9)[0]                                                       # andere Geräusche, zum Beispiel ein Kommentar: zählt nicht
+        self.assertIsNone(RM.between(self.E, fremd))
+        self.assertEqual(RM.settle(segs, (main_, self.G), None, 400.0, 402.0, [fremd])[0], allein)
+
+    def test_gefuellter_aussetzer_bleibt(self):
+        """Ist die Synchronfassung stumm, wird das Original dort nicht wieder durch Stille ersetzt, auch wenn ein Zeuge ringsum alles bestätigt"""
+        G = self.G.copy()
+        G[int(202 * SR):int(205 * SR)] = 0
+        segs = [de(0, 200, 2.0), en(200, 203), de(203, 400, 2.0)]
+        new, _ = RM.settle(segs, (self.E, G), None, 400.0, 402.0, [self.E])
+        self.assertTrue(any(s["src"] == "en" and s["a"] < 200.3 and s["b"] > 202.7 for s in new))
+        self.covered(new)
+        self.assertEqual(RM._filled(segs, [de(0, 400, 2.0)], (self.E, G))[1]["src"], "en")
+
     def test_richtiges_bleibt(self):
         segs = [de(0, 180, 2.0), de(180, 400, 2.0)]
         self.assertEqual(self.go(segs), (segs, []))
