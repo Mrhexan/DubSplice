@@ -198,6 +198,17 @@ class Kontrolle(Fall):
         self.assertRaisesRegex(WA.Problem, "nur Blöcke", self.queue().edit, dict(what="move", t=70.0, by=1.0))
         self.assertRaisesRegex(WA.Problem, "nicht weiter", self.queue().edit, dict(what="move", t=5.0, by=-1.0))
 
+    def test_nach_ton_oder_bild(self):
+        """Widersprechen sich Ton und Bild, richtet ein Klick das Stück nach dem einen oder dem anderen, ein zweiter nimmt es zurück"""
+        q = self.queue()
+        q.review["res"]["apart"] = [dict(a=0.0, b=50.0, sound=0.0, picture=0.52, heard=True)]
+        d = lambda v: [p["d"] for p in v["pieces"] if p["src"] == "de"]
+        v = q.edit(dict(what="follow", to="picture", spans=[[0.0, 50.0]]))
+        self.assertEqual((d(v), v["apart"][0]["picture"]), ([0.52], 0.52))
+        self.assertRaisesRegex(WA.Problem, "schon alles so", q.edit, dict(what="follow", to="picture"))
+        self.assertEqual(d(q.edit(dict(what="follow", to="sound"))), [0.0])
+        self.assertRaises(WA.Problem, q.edit, dict(what="follow", to="x"))
+
     def test_welle_zeigt_das_eigene_stueck(self):
         """Gedehntes und Wiederholtes steht in der Zeitleiste so, wie es klingt, egal in welche Richtung gezogen wurde"""
         q = self.queue()

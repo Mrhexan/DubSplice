@@ -365,7 +365,7 @@ function lookAhead() {
 const pairKey = () => JSON.stringify([pick.en.path, track.en, pick.de.path, track.de]);
 let pairSaid = null;             // Ergebnis von „Ist das derselbe Film?“, gilt nur für genau diese Dateien und Tonspuren
 let setBase = null;
-const setNow = () => JSON.stringify([profileNow(), $("no_cuts").checked, $("shift_ms").value, $("channel_map").value]);
+const setNow = () => JSON.stringify([profileNow(), $("no_cuts").checked, $("follow_picture").checked, $("shift_ms").value, $("channel_map").value]);
 function drawStages() {
   const both = !!(pick.en && pick.de), own = both ? adjSubs.filter(x => x.path).length : 0, second = both ? !!pick.de2 + more.length : 0;        // Untertitel aus der Datei selbst kommen von allein mit und zählen nicht
   const mark = (n, state, text) => { const e = $("stage-" + n), t = e.querySelector(".stage-need"); e.classList.toggle("done", state === "done"); t.classList.toggle("must", state === "must"); if (t.textContent !== text) t.textContent = text; };
@@ -840,7 +840,7 @@ function clearNew() {
   $("shift_ms").value = 0; $("channel_map").value = "";
   for (const k of ONCE) $(k).value = "";
   then = []; drawThen();
-  mkvIds = []; $("no_cuts").checked = false; if (conf.cutters) setGoal(goalWas);
+  mkvIds = []; $("no_cuts").checked = $("follow_picture").checked = false; if (conf.cutters) setGoal(goalWas);
   if (["track", "file"].includes($("subs_mode").value)) $("subs_mode").value = "none";
   for (const k of RULES) if (!["group", "template"].includes(k)) $("r-" + k).value = "";
   nameTouched = dirTouched = false;
@@ -861,7 +861,7 @@ async function begin(clip) {
   for (const k of BOXES) d[k] = $(k).checked;
   for (const k of NUMS) d[k] = +$(k).value;
   for (const k of ONCE) d[k] = $(k).value.trim();
-  d.no_cuts = $("no_cuts").checked; d.cutter = clip === null ? cutter : "";
+  d.no_cuts = $("no_cuts").checked; d.follow_picture = $("follow_picture").checked; d.cutter = clip === null ? cutter : "";
   d.subs_track = $("subs_track").value; d.mkv_ids = mkvIds;
   if (project) d.project_file = project.path;
   d.adj_more = adjSubs.map(({ path, rel, lang, kind }) => ({ path, rel, lang, kind })); d.keep_langs = $("keep_langs").value;
@@ -1509,7 +1509,7 @@ function timeline(p, studio) {
   const drawResult = () => {
     const seen = v.pieces.filter(s => s.b > tl.a && s.a < tl.b), box = s => ({ x: X(Math.max(s.a, tl.a)), width: Math.max(.8, X(Math.min(s.b, tl.b)) - X(Math.max(s.a, tl.a))) });
     resBack.replaceChildren(...seen.map(s => el("rect", { ...box(s), y: 0, height: RH, class: `tl-part p-${s.src}${s.own ? " mine" : ""}` })));
-    resOver.replaceChildren(); safe.replaceChildren(...seen.map(s => el("rect", { ...box(s), y: 0, height: 10, class: "safe-" + sureOf(s, -9) })), ...doubts().filter(q => q.b > tl.a && q.a < tl.b).map(q => el("rect", { x: X(Math.max(q.a, tl.a)), width: Math.max(3, X(Math.min(Math.max(q.b, q.a), tl.b)) - X(Math.max(q.a, tl.a))), y: 0, height: 10, class: "safe-low" })));
+    resOver.replaceChildren(); safe.replaceChildren(...seen.map(s => el("rect", { ...box(s), y: 0, height: 10, class: "safe-" + sureOf(s, -9) })), ...doubts().filter(q => q.b > tl.a && q.a < tl.b).map(q => el("rect", { x: X(Math.max(q.a, tl.a)), width: Math.max(3, X(Math.min(Math.max(q.b, q.a), tl.b)) - X(Math.max(q.a, tl.a))), y: 0, height: 10, class: "safe-low" })), ...(v.apart || []).filter(q => q.b > tl.a && q.a < tl.b).map(q => el("rect", { x: X(Math.max(q.a, tl.a)), width: Math.max(3, X(Math.min(q.b, tl.b)) - X(Math.max(q.a, tl.a))), y: 6.5, height: 3.5, class: "safe-apart" })));
     for (const x of picked()) resOver.append(el("rect", { x: X(x[0]), width: Math.max(1, X(x[1]) - X(x[0])), y: 1.2, height: RH - 2.4, class: "tl-frame" }));
     outs.replaceChildren(...(v.gone || []).filter(x => x[1] > tl.a && x[0] < tl.b).map(([a, b]) => { const u = Math.max(a, tl.a), w = Math.min(b, tl.b), n = (w - u) / (tl.b - tl.a) * 100; return h("i", { style: `left:${(u - tl.a) / (tl.b - tl.a) * 100}%;width:${n}%` }, n > 14 ? h("b", {}, `${secs(b - a)} herausgeschnitten`) : n > 5 ? h("b", {}, secs(b - a)) : null); }));
     lost.replaceChildren(...[...outs.children].map(x => h("i", { style: x.getAttribute("style") })));
@@ -2041,6 +2041,14 @@ function timeline(p, studio) {
     shapes.set(k, null); if (shapes.size > 60) shapes.delete(shapes.keys().next().value);
     get("lane", { a: s.a, b: s.b }).then(r => { const x = r[s.src === "en" ? "ref" : "adj"], n = 100, one = x.length / n; shapes.set(k, [...Array(n)].map((_, i) => { const y = Math.max(.6, Math.max(...x.slice(Math.floor(i * one), Math.ceil((i + 1) * one))) * 19); return `M${i * 2 + .3} ${20 - y}h1.4v${2 * y}h-1.4z`; }).join("")); if (facts.isConnected) drawFacts2(); }).catch(() => {});
     return null; };
+  // Wo sich Ton und Bild widersprechen, entscheidet der Mensch: In einer der beiden Dateien laufen sie dort nicht zusammen
+  const apartAt = s => s.src === "de" ? (v.apart || []).find(x => { const m = (s.a + s.b) / 2; return x.a <= m && m < x.b; }) : null;
+  const apartBox = pieces => { const all = pieces.map(s => [s, apartAt(s)]).filter(x => x[1]); if (!all.length) return null;
+    const on = k => all.every(([s, x]) => Math.abs(s.d - x[k]) < .02), one = all[0][1], far = Math.abs(one.picture - one.sound).toFixed(2).replace(".", ","), spans = all.map(([s]) => [s.a, s.b]);
+    const pick = (k, name, title) => h("button", { type: "button", "aria-pressed": String(on(k)), title, onclick: () => { if (!on(k)) act("edit", { what: "follow", to: k, spans }, tl.at); } }, name);
+    return h("div", { className: "apart", title: "In einer der beiden Dateien laufen Bild und Ton hier nicht zusammen. Welche recht hat, sieht man nur: Achte auf Lippen und Schläge" },
+      h("strong", {}, all.length > 1 ? `Ton und Bild widersprechen sich in ${all.length} Blöcken` : `Ton und Bild widersprechen sich um ${far} s`), all.length === 1 && !one.heard ? h("span", { className: "soft" }, "Am Ton ist hier wenig zu messen") : null,
+      h("div", { className: "seg", role: "group", "aria-label": "Wonach richten?" }, pick("sound", "Nach dem Ton", `Liegt genau auf den Geräuschen von ${v.ref_name}`), pick("picture", "Nach dem Bild", `Liegt zum Bild wie in der Datei mit ${v.adj_name}`))); };
   const tone = x => x ? `t-${x.src === "alt" ? "de" : x.src}${x.own && x.src !== "en" && x.src !== "sil" ? " mine" : ""}` : "t-none";
   const pieceBlock = (s, name, long) => { const i = v.pieces.indexOf(s), wave = el("svg", { viewBox: "0 0 200 40", preserveAspectRatio: "none", "aria-hidden": "true" }), d = shapeOf(s), pos = (tl.at - s.a) / (s.b - s.a) * 100; if (d) wave.append(el("path", { d })); 
     const block = h("div", { className: `piece-block ${tone(s)}`, title: "Klick springt an diese Stelle" }, h("div", { className: "piece-name" }, h("strong", {}, name), s.own ? h("span", {}, "von dir geändert") : null, h("b", {}, long)), wave, h("div", { className: "piece-time" }, h("span", {}, clock(s.a, true)), h("span", {}, clock(s.b, true))), pos >= 0 && pos <= 100 ? h("i", { className: "piece-at", style: `left:${pos}%` }) : null);
@@ -2056,13 +2064,13 @@ function timeline(p, studio) {
     // Oben der Block wie in der Zeitleiste, nur größer. Darunter drei Anzeigen, zuletzt Herkunft, Grund und Text
     const out = goneAt(t), many = picked();
     if (many.length > 1) return void facts.replaceChildren(h("div", { className: "piece-top" }, h("strong", { className: "piece-src is-many" }, `${many.length} Blöcke gewählt`), h("span", { className: "piece-long" }, `${num(many.reduce((n, x) => n + x[1] - x[0], 0))} s`)), h("dl", {}, h("div", { className: "wide" }, h("dt", {}, "Zeit im Film"), h("dd", {}, `${clock(many[0][0], true)} – ${clock(many.at(-1)[1], true)}`))),
-      h("p", { className: "soft" }, `Quelle, Lautstärke, Versatz und Herausschneiden gelten für alle, „Verschieben“ bewegt sie zusammen. ${CMD === "⌘" ? "⌘" : "Strg"} und Klick nimmt einen dazu oder weg.`));
+      h("p", { className: "soft" }, `Quelle, Lautstärke, Versatz und Herausschneiden gelten für alle, „Verschieben“ bewegt sie zusammen. ${CMD === "⌘" ? "⌘" : "Strg"} und Klick nimmt einen dazu oder weg.`), ...[apartBox(many.map(([a, b]) => pieceAt(v, (a + b) / 2)))].filter(Boolean));
     facts.replaceChildren(...[out ? h("p", { className: "piece-out" }, `Herausgeschnitten: ${clock(out[0], true)} bis ${clock(out[1], true)}. Im fertigen Film fehlt diese Stelle.`) : null, pieceBlock(s, name, secs(s.b - s.a)),
       h("div", { className: "gauges" },
         gauge({ high: "hoch", mid: "mittel", low: "anhören" }[sure], "Sicherheit", h("i", { className: `sure3 ${sure}` }, h("b", {}), h("b", {}), h("b", {})), { high: "Geräusche oder Bild bestätigen, dass der Ton hier sitzt", mid: "Nicht gemessen, von Nachbarstellen übernommen", low: "Hier ist noch eine Stelle offen" }[sure]),
         gauge(s.gain ? dB(s.gain) : "0 dB", "Lautstärke", offCentre(s.gain || 0, 12), s.gain ? "Gegenüber der Aufnahme, ausgeglichen oder von dir geändert" : "Unverändert"),
         gauge(s.d === null ? s.src === "sil" ? "–" : "0 s" : `${s.d < 0 ? "−" : "+"}${Math.abs(s.d).toFixed(2).replace(".", ",")} s`, "Versatz", offCentre(step0, 1), s.d === null ? s.src === "sil" ? "Hier läuft kein Ton" : `${v.ref_name} gehört zum Bild` : `Genau ${s.d.toFixed(3).replace(".", ",").replace("-", "−")} s, in der Quelle ab ${clock(s.a + s.d, true)}.${step0 ? ` Gegenüber dem Stück davor ${step0 > 0 ? "+" : "−"}${Math.abs(step0).toFixed(3).replace(".", ",")} s, das zeigt der Balken` : ""}`)),
-      loud.length && !/^Die Lautstärke springt/.test(q?.title || "") ? h("p", { className: "piece-jump" }, ...loud) : null,
+      apartBox([s]), loud.length && !/^Die Lautstärke springt/.test(q?.title || "") ? h("p", { className: "piece-jump" }, ...loud) : null,
       reason ? h("p", { className: `piece-why${easy(v, reason, q?.text)[1] ? "" : " plain"}`, title: reason }, h("strong", {}, noMs(easy(v, reason, q?.text)[0])), " ", noMs(easy(v, reason, q?.text)[1])) : null, said?.was ? h("blockquote", {}, h("p", {}, said.text || said.was), said.text && said.text !== said.was ? h("p", { className: "soft" }, said.was) : null) : null].filter(Boolean));
   };
   // Texte an den Stellen, die im Original laufen. Sie kommen nach und nach, die Stelle beim Zeiger zuerst
@@ -2146,7 +2154,7 @@ null].filter(Boolean)); };
     chosen.append(h("span", {}, "Versatz"), h("div", { className: "seg step5", role: "group", "aria-label": "Ton verschieben" }, slips[0], slips[1], slipIn, slips[2], slips[3]), line(), h("span", {}, "Fades"), h("div", { className: "row fades" }, h("label", { className: "row" }, "Ein", fadeIn, "s"), h("label", { className: "row" }, "Aus", fadeOut, "s"))); chosen.append(h("span", {}, "Kopieren"), h("div", { className: "seg", role: "group", "aria-label": "Kopieren" }, btn("Kopieren", copyIt, "Das gewählte Stück merken"), ...pasteBtns), h("span", {}, "Raumton"), h("div", { className: "row" }, btn("Grundrauschen hierher", () => act("edit", { what: "hush", a: tl.sel[0], b: tl.sel[1] }, tl.sel[0]), "Legt ruhigen Ton aus der Nähe unter das gewählte Stück, zum Beispiel wo es plötzlich still ist"))); drop.hidden = true;
     const span = n => view(tl.at - n / 2, tl.at + n / 2);
     const goTo = t => { tl.at = Math.max(0, Math.min(v.dur - .5, t)); const s = pieceAt(v, tl.at); tl.sel = [s.a, s.b]; if (tl.at < tl.a || tl.at > tl.b) { const n = tl.b - tl.a; view(tl.at - n / 2, tl.at + n / 2); } mark(); look(); };
-    const TOLD = { Ergebnis: "Was im fertigen Film läuft: blau die Synchronfassung, rot das Original, gelb Stille", Untertitel: "Was an den Stellen gesagt wird, die im Original laufen, übersetzt", Stellen: "Hier ist etwas aufgefallen. Gelb: offen. Dunkel: die gezeigte Stelle. Grau mit Haken: erledigt. Ein Klick springt hin", Sicherheit: "Wie sicher ist, dass der Ton hier richtig liegt? Grün: gemessen oder von dir festgelegt. Gelb: geschätzt oder nur nach dem Bild gelegt. Rot: noch offen, bitte anhören. Falsch muss das nicht sein", "Ganzer Film": "Das helle Feld ist der gezeigte Ausschnitt. Ziehen verschiebt ihn, ein Klick springt hin" };
+    const TOLD = { Ergebnis: "Was im fertigen Film läuft: blau die Synchronfassung, rot das Original, gelb Stille", Untertitel: "Was an den Stellen gesagt wird, die im Original laufen, übersetzt", Stellen: "Hier ist etwas aufgefallen. Gelb: offen. Dunkel: die gezeigte Stelle. Grau mit Haken: erledigt. Ein Klick springt hin", Sicherheit: "Wie sicher ist, dass der Ton hier richtig liegt? Grün: gemessen oder von dir festgelegt. Gelb: geschätzt oder nur nach dem Bild gelegt. Dunkel unterstrichen: Ton und Bild widersprechen sich. Rot: noch offen, bitte anhören. Falsch muss das nicht sein", "Ganzer Film": "Das helle Feld ist der gezeigte Ausschnitt. Ziehen verschiebt ihn, ein Klick springt hin" };
     const row = (name, ...x) => [h("span", { className: "lane-name", title: TOLD[name] || "" }, name), h("div", { className: "lane-body", title: name === "Sicherheit" ? TOLD[name] : "" }, ...x)];
     capsRow = row("Untertitel", caps);
     ownRow = row("Eigene Stücke", ownLane);
@@ -2202,7 +2210,7 @@ null].filter(Boolean)); };
       h("div", { className: "lanes" }, h("div", { className: "howto" }, askHow, how), row("", ticks, here)[1], ...v.frames.ref ? row("Bilder", strips.ref, flags, lost) : questions(p).length ? row("Stellen", flags) : [], h("div", { className: "lane-name", title: TOLD.Ergebnis }, laneOf[0]), row("Ergebnis", pins, res, outs)[1], ...ownRow, ...capsRow, h("div", { className: "lane-name two-names" }, laneOf[1], laneOf[2]), h("div", { className: "lane-body" }, svg),
         ...row("Sicherheit", safe), ...row("Ganzer Film", map)),
       h("ul", { className: "tl-key" }, ...[["Ton", "Was im Ergebnis läuft", [["k-de", v.adj_name], ["k-mine", "von dir geändert"], ["k-en", v.ref_name], ["k-sil", "Stille"]]], ["Schnitt", "Hier wechselt der Ton. Klick auf die Marke spielt den Übergang", [["k-cut", "Übergang"], ["k-out", "herausgeschnitten"]]],
-        ["Eigene Stücke", "Von dir eingefügter, gedehnter oder wiederholter Ton", [["k-put", "ersetzt"], ["k-mix", "dazugemischt"]]], ["Sicherheit", "Wie sicher der Ton an der richtigen Stelle liegt", [["k-high", "sicher"], ["k-mid", "mittel"], ["k-low", "bitte anhören"]]]]
+        ["Eigene Stücke", "Von dir eingefügter, gedehnter oder wiederholter Ton", [["k-put", "ersetzt"], ["k-mix", "dazugemischt"]]], ["Sicherheit", "Wie sicher der Ton an der richtigen Stelle liegt", [["k-high", "sicher"], ["k-mid", "mittel"], ["k-low", "bitte anhören"], ...v.apart?.length ? [["k-apart", "Ton und Bild widersprechen sich"]] : []]]]
         .map(([name, why, all]) => h("li", { className: "keyset", title: why }, h("b", {}, name), ...all.map(([cls, text]) => h("span", {}, h("i", { className: cls }), text))))));
     // Dasselbe für die Leiste im eigenen Fenster
     if (go) room.remote = { playing: () => !flow.hidden && !flow.paused, play: () => go.click(), now: () => !flow.hidden && !flow.paused ? st.now() ?? tl.at : tl.at, dur: () => v.dur, goTo, frame, ears, split: canSplit ? splitBtn : null, names: [v.ref_name, v.adj_name] };
@@ -2622,6 +2630,8 @@ function drawReview(p, kept) {
   const hints = [noteList(p), v.resumed ? h("p", { className: "light gelb", role: "status" }, `Deine Arbeit vom letzten Mal ist wieder da: ${v.resumed === 1 ? "eine Änderung" : `${v.resumed} Änderungen`}. Mit „Letzte Änderung zurücknehmen“ beginnst du von vorn.`) : null,
     v.songs?.length ? h("p", { className: "soft" }, `In beiden Fassungen gleich gesungen oder gesprochen, meist Lieder: ${v.songs.slice(0, 6).map(([a, b]) => `${clock(a)} bis ${clock(b)}`).join(", ")}${v.songs.length > 6 ? ` und ${v.songs.length - 6} weitere` : ""}. Dazu gibt es keine Fragen.`) : null,
     ...(v.picture || []).map(t => h("p", { className: "light gelb" }, t)),
+    v.apart?.length ? h("div", { className: "apart" }, h("strong", {}, v.apart.length === 1 ? "Ton und Bild widersprechen sich an einer Stelle" : `Ton und Bild widersprechen sich an ${v.apart.length} Stellen`), h("span", { className: "soft" }, "In einer der beiden Dateien laufen sie dort nicht zusammen. In der Zeile „Sicherheit“ sind die Stellen dunkel unterstrichen."),
+      h("div", { className: "row" }, ...[["sound", "Alle nach dem Ton"], ["picture", "Alle nach dem Bild"]].map(([to, name]) => h("button", { type: "button", onclick: () => edited(p, "edit", { what: "follow", to }) }, name)))) : null,
     v.second && v.segs.some(s => s.src === "en") ? h("p", {}, `Stellen mit ${v.ref_name} werden beim Schreiben noch aus der zweiten Fassung gefüllt, soweit sie dort vorkommen.`) : null].filter(Boolean), finish = h("div", { className: "row finish" }, room ? null : accept,
       room ? null : shut,
       h("button", { type: "button", disabled: !v.undo, onclick: attempt(async () => { p.view = await post("undo"); drawAttention(p, true); }) }, "Letzte Änderung zurücknehmen"),
@@ -4266,6 +4276,7 @@ for (const [id, t] of Object.entries({
   channel_map: "Gilt nur für diesen Film.", media_files: "Damit zeigen Kodi, Jellyfin, Emby und Plex sofort den richtigen Titel und das richtige Bild. Plakate kommen von TMDB, wenn du sie eingeschaltet hast.", manifest: "Eine JSON-Datei mit Quellen, Einstellungen, jedem Stück der Spur und allen Änderungen. Ohne Ordnernamen.",
   checksum: "Damit lässt sich später prüfen, ob die Datei noch unverändert ist.", film_folder: "Legt im Zielordner einen Unterordner mit Titel und Jahr an.",
   container: "MP4 nimmt nicht alles auf, zum Beispiel keine Bild-Untertitel.", review: "Hält vor dem Schreiben an und zeigt Stellen, bei denen DubSplice unsicher ist.",
+  follow_picture: "Gilt nur für diesen Film, und nur wo Ton und Bild klar Verschiedenes sagen. Hilft, wenn der Ton des Films selbst nicht zu seinem Bild passt. Sonst lieber im Editor je Stelle entscheiden.",
   no_cuts: "Gleicht nur Tempo und Beginn an, setzt nichts ein und ist etwa dreimal so schnell. Bei Videobändern liegt der Ton dafür bis zu einer Zehntelsekunde daneben. Fehlt irgendwo eine Szene, läuft er danach versetzt.", min_insert_s: "Dort läuft die Tonquelle weiter. 0 behält alle.",
   keep_better: "Liegt am Zielort schon eine Fassung aus denselben Dateien, benotet DubSplice beide und behält die bessere. Eigene Entscheidungen in der Kontrolle gehen vor.",
   grade: "Dauert etwa eine Minute. Die Note steht danach bei den fertigen Filmen.",

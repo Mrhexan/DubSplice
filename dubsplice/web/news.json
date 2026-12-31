@@ -1,5 +1,17 @@
 [
  {
+  "time": 1798733717,
+  "de": [
+   "Editor: Läuft in einer der Quellen der Ton neben ihrem eigenen Bild, zeigt DubSplice jetzt, wo und um wie viel. Mit „Nach dem Ton“ und „Nach dem Bild“ entscheidest du, wonach sich die neue Spur dort richtet."
+  ],
+  "en": [
+   "Editor: If the sound of one of the sources is off from its own picture, DubSplice now shows where and by how much. With “Follow the sound” and “Follow the picture” you decide what the new track follows there."
+  ],
+  "in": [
+   "cut"
+  ]
+ },
+ {
   "time": 1798732846,
   "de": [
    "Weitere Tonspuren: Jede Spur einer DVD wird jetzt einzeln ausgerichtet. Bisher machte die englische die kleinen Schnitte der deutschen mit und lag dann stellenweise daneben.",

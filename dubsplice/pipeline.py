@@ -11,7 +11,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import adjsubs as AS, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, cutout as CO, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, picture as PIC, picturemove as PM, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, steady as SY, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from . import adjsubs as AS, apart as APA, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, cutout as CO, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, picture as PIC, picturemove as PM, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, steady as SY, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, _hidden_tempo, check_pair, ENV_HZ
 from .assemble import _air, _assemble, _level_plan, _own, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -411,6 +411,10 @@ def _evidence(job, res, segs, control, T, log=None):
     try:
         T.update(0.99, "Belege für die Lage werden gesammelt")
         res["proof"] = EV.measure(segs, sound, getattr(control, "voices", None), res.get("vE"), res.get("vG"), res.setdefault("_proof_memo", {}), (res.get("proof") or {}).get("shown") or ())
+        if "apart" not in res:
+            res["apart"] = APA.find(segs, res.get("vE"), res.get("vG"), sound)
+            if res["apart"] and log:
+                log(APA.told(res["apart"]))
         if log:
             log(EV.told(res["proof"]))
     except ff.Cancelled:
@@ -752,6 +756,12 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         except Exception as e:      # noqa: BLE001 – eine Zusatzkontrolle darf den Auftrag nicht scheitern lassen
             ff.dbg(f"[Bedeutung] Prüfung nicht möglich: {e}")
         _evidence(job, res, segs, control, T, log)
+        if job.follow_picture and res.get("apart"):
+            way = APA.moves(res["apart"], segs, [(0.0, res["E_dur"])], "picture")
+            for a_, b_, by_ in way:
+                segs = ED.slip(segs, a_, b_, by_, res["G_dur"])
+            segs = _to_samples(segs, SR)
+            log(f"Nach dem Bild gerichtet: {len(way)} Stelle(n).")
 
     def ins_list():
         return [s_ for s_ in segs if s_["src"] == "en" and not s_.get("glitch") and not s_.get("alt")]

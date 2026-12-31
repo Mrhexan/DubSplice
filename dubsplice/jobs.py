@@ -57,6 +57,7 @@ class Job:
     keep_orig: bool = True
     tracks: tuple = ()           # Track Manager: gewünschte Spuren in Reihenfolge (siehe output.plan_tracks), leer = keep_orig
     keep_langs: str = ""         # nur Original-Spuren in diesen Sprachen übernehmen, z. B. "de,en" ("" = alle)
+    follow_picture: bool = False # wo sich Ton und Bild widersprechen, nach dem Bild richten (apart.py)
     gentle: bool = False         # andere Programme vorlassen: niedrige Priorität, halbe Kerne
     default_audio: int = 0       # 0 = neue Spur, n = n-te Original-Tonspur
     out_name: str = ""           # "" = <englischer Name>.DE-angepasst

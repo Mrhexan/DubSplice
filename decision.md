@@ -938,6 +938,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Meldungen gehen beim nächsten Klick. Die Schere darf bis auf ein Bild an einen Schnitt heran. Gewählte Blöcke rücken zusammen. Die Spuren der Quellen bleiben stehen, wenn sich anderswo etwas ändert, und ihre Höhe hängt nicht mehr am Ausschnitt. Gedehnter und wiederholter Ton ist in der Zeitleiste zu sehen.
 - **Bleibt:** Wer den Ton eines Stücks verschiebt, sieht ihn auch in der Quellspur wandern. Nur so lässt er sich nach Augenmaß unter das Original legen.
 
+### 156. Widersprechen sich Ton und Bild, entscheidet der Mensch
+31.12.2026
+- **Lage:** Ein Film lag trotz Bildabgleich immer wieder daneben. Der Synchronton saß auf Millisekunden genau am Ton der Referenz, das Bild wollte aber bis zu 0,8 s woandershin. An einer Explosion war zu sehen: Der Ton der Referenz kommt dort eine halbe Sekunde zu spät. An einer anderen Stelle sieht es umgekehrt aus. Keine der beiden Dateien ist durchgehend richtig, eine Regel für den ganzen Film hülfe also nicht.
+- **Entscheidung:** DubSplice misst je Stück, wohin die Bewegung im Bild den Ton legen würde. Ab 0,15 s Unterschied steht es im Editor, und ein Klick richtet das Stück nach dem Ton oder nach dem Bild, auch für mehrere oder alle (`--follow-picture`). Von selbst ändert sich nichts.
+- **Grenze:** Welche Datei recht hat, sagt DubSplice nicht. Das zeigen nur Lippen und Schläge.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

@@ -3,8 +3,8 @@ import time
 from unittest import TestCase, main, mock
 
 import numpy as np
-from hilfe import Fall, ffmpeg
-from dubsplice import diagnose as DG, ff, ownsync as OS, picture as PI, sharper as SHP, pipeline as PL, video as VID
+from hilfe import Fall, ffmpeg, film
+from dubsplice import apart as AP, diagnose as DG, edits as ED, ff, ownsync as OS, picture as PI, sharper as SHP, pipeline as PL, video as VID
 
 
 def scenes(n, seed=0):
@@ -218,6 +218,28 @@ class Spiegel(Fall):
             r.stop()
             with self.assertRaises(ff.Cancelled):
                 r.wait()
+
+
+class Widerspruch(TestCase):
+    def test_ton_und_bild_widersprechen_sich(self):
+        """Ab 60 s läuft in einer der Dateien das Bild eine halbe Sekunde neben ihrem Ton. Nur diese Stücke werden genannt, und die Wahl rückt sie hin und zurück"""
+        F, (en, de) = scenes(3750), film(4)
+        x = np.arange(3750)
+        vE = VID.VideoTrack(dict(frames=F, times=x / VID.VFPS), 0.0)
+        vG = VID.VideoTrack(dict(frames=F[np.where(x < 1500, x, np.maximum(x - 12, 0))], times=x / VID.VFPS), 0.0)
+        segs = [dict(src="de", a=a, b=b, d=0.0) for a, b in ((0.0, 30.0), (30.0, 59.0), (61.0, 100.0))] + [dict(src="en", a=100.0, b=110.0), dict(src="de", a=110.0, b=150.0, d=0.0)]
+        got = AP.find(segs, vE, vG, (en[::6], de[::6]))
+        self.assertEqual([(q["a"], q["b"], q["heard"]) for q in got], [(61.0, 100.0, True), (110.0, 150.0, True)])
+        self.assertTrue(all(abs(q["picture"] - 0.48) < 0.03 for q in got), got)
+        self.assertIn("an 2 Stellen", AP.told(got))
+        self.assertEqual(AP.moves(got, segs, [(0, 150)], "sound"), [])
+        way = AP.moves(got, segs, [(105, 150)], "picture")
+        self.assertEqual([(a, b) for a, b, _ in way], [(110.0, 150.0)])
+        new = ED.slip(segs, *way[0], 151.0)
+        self.assertAlmostEqual(new[-1]["d"], got[1]["picture"], places=3)
+        self.assertEqual([round(by, 3) for *_, by in AP.moves(got, new, [(0, 150)], "sound")], [round(got[1]["picture"], 3)])
+        self.assertEqual(AP.find(segs, vE, vE, (en[::6], de[::6])), [])                     # gleiche Bilder: kein Widerspruch
+        self.assertEqual(AP.find(segs, None, None, None), [])
 
 
 class Quelle(TestCase):
