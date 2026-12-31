@@ -56,6 +56,9 @@ def run_job(job: Job, log, progress, debug=None, ask=None, review=None):
     finally:
         if getattr(job, "_guard", None):
             job._guard.leave()
+        if getattr(job, "_reading", None):          # abgebrochen, bevor die Bilder dran waren
+            job._reading.stop()
+            job._reading = None
         for f_ in list(ff.AUDIO_CACHE.values()):   # Kopien gehören zu diesem Auftrag (auch bei Abbruch löschen)
             try:
                 if os.path.exists(f_):
@@ -461,6 +464,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             log("TV-Aufnahme (MPEG-TS) erkannt: Lücken im Datenstrom werden anhand der Zeitstempel "
                 "in der richtigen Länge aufgefüllt.")
     job._vid_ok = False
+    if getattr(job, "_reading", None):
+        job._reading.stop()
+    job._reading = None
     job._vfp, job._own_done = None, False           # auch wenn die Analyse neu beginnt: Sonst fehlt danach das berichtigte Bild
     if job.video_match and not from_project:
         vref_info = en_info if en_info["video"] else (ff.probe(job.video_path) if job.video_path else None)
@@ -625,7 +631,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         if job.dialog_check and not lossy and not taken and not straight and not getattr(job, "_deaf", False):
             T.update(0.7, "Eingefügte Stellen werden geprüft")
             base = CT.refill(res, base, sound, log, CK.Ctx(res).video_sim)
-            v_ = res.get("voices") or (CT.voice(sound[0]), CT.voice(sound[1]))
+            v_ = res.get("voices") or CT.voices(*sound)
             if v_[0] is not None and v_[1] is not None:
                 res["voices"] = v_
                 base = CT.settle(base, *v_, log)
@@ -651,7 +657,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     if not from_project:
         T.begin("again", "Geräusche und Stimmen werden nachgemessen")
         if job.dialog_check:
-            v_ = [CT.voice(x_) for x_ in sound]
+            v_ = CT.voices(*sound)
             res["voices"] = tuple(v_) if all(x_ is not None for x_ in v_) else None
         if not (lossy or drifting or taken or straight):
             try:

@@ -6098,5 +6098,6 @@
 "Film wird geschnitten, das meiste bleibt unverändert": "Cutting the film, most of it stays unchanged",
 "Neu kodiert sind nur {} davon, das übrige Bild ist unverändert.": "Only {} of it is re-encoded, the rest of the picture is unchanged.",
 "{} Stellen herausgenommen, zusammen {}.": "{} passages removed, {} in total.",
-"1 Stelle herausgenommen, zusammen {}.": "1 passage removed, {} in total."
+"1 Stelle herausgenommen, zusammen {}.": "1 passage removed, {} in total.",
+"Tonverlauf wird gelesen": "Reading the audio over time"
 }

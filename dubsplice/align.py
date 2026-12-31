@@ -43,7 +43,13 @@ def _tempo_by_picture(fpE, fpG, job, E_dur, G_raw, now, hint=None):
     return (r, hit, n) if hit >= 3 and hit >= 3 * rest and A.pair_verdict(hit, n) == "same" else None
 
 
+def _read_pictures(job):
+    return VID.Reading([(job._vref_path, job._vref_info), (job.de_path, job._de_info)], job.video_hw)
+
+
 def _analyze(job, ea, da, log, T, forced_ratio=None):
+    if getattr(job, "_vid_ok", False) and getattr(job, "_vfp", None) is None and not getattr(job, "_reading", None) and not job.gentle:
+        job._reading = _read_pictures(job)              # nebenher, der Ton braucht kaum Rechenleistung
     T.begin("en", "Ton wird dekodiert und analysiert")
     tmp = getattr(job, "_tmp", None)
     xe = ff.read_all_mono(job.en_path, ea["rel"], A.AN_SR, pre_filters=en_pre(job), expected_dur=ea["duration"],
@@ -114,28 +120,9 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
         try:
             if getattr(job, "_vfp", None) is None:
                 T.begin("vid", "Beide Videos werden gelesen")
-                import threading
-                got, pr = {}, [0.0, 0.0]
-                Pv = T.part(0, 1, "Beide Videos werden gelesen")
-
-                def rd(i, path, info):
-                    def pg(x):
-                        pr[i] = x
-                        Pv(min(pr))
-                    try:
-                        got[i] = VID.fingerprints(path, info, pg, job.video_hw)
-                    except BaseException as e_:
-                        got[i] = e_
-                ths = [threading.Thread(target=rd, args=(0, job._vref_path, job._vref_info), daemon=True),
-                       threading.Thread(target=rd, args=(1, job.de_path, job._de_info), daemon=True)]
-                for th in ths:
-                    th.start()
-                for th in ths:
-                    th.join()
-                for i in (0, 1):
-                    if isinstance(got[i], BaseException):
-                        raise got[i]
-                fpE, fpG = got[0], got[1]
+                # meist liest es schon, seit die Tonspuren dran waren
+                fpE, fpG = (getattr(job, "_reading", None) or _read_pictures(job)).wait(T.part(0, 1, "Beide Videos werden gelesen"))
+                job._reading = None
                 fpG, job._turned = VID.unmirror(fpE, fpG)
                 if job._turned:
                     log(f"{len(job._turned)} Einstellungen sind in der anzupassenden Fassung spiegelverkehrt, zusammen {sum(b - a for a, b in job._turned):.0f} s. Für den Bildvergleich werden sie umgedreht.")

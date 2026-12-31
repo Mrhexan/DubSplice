@@ -8,9 +8,9 @@
   beim Verkleinern zusammengemittelt.
 """
 import collections
-from concurrent.futures import ThreadPoolExecutor
 import re
 import subprocess
+import threading
 import time
 
 import numpy as np
@@ -70,7 +70,7 @@ def hw_pays(path, v, dur):
     return _FASTER[key]
 
 
-def fingerprints(path, info, progress=None, hw=True):
+def fingerprints(path, info, progress=None, hw=True, quit=None):
     """Liest das erste Video der Datei. Rückgabe dict(times=Sekunden (Dateizeit ab 0), frames=uint8[N,H,W])."""
     v = info["video"][0]
     old = CA.get(path, f"bild{v['rel']}")
@@ -92,13 +92,12 @@ def fingerprints(path, info, progress=None, hw=True):
     ff.dbg(f"[Bild] {ff.cmd_str(cmd)}")
     p = ff.popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **ff._POPEN_KW)
     err = []
-    import threading
     threading.Thread(target=lambda: err.extend(l.decode("utf-8", "replace") for l in p.stderr), daemon=True).start()
     fs = W * H
     chunks, n = [], 0
     expect = int((dur or 0) * VFPS) or None
     while True:
-        if ff.CANCEL.is_set():
+        if ff.CANCEL.is_set() or quit is not None and quit.is_set():
             ff.kill(p)
             raise ff.Cancelled()
         b = p.stdout.read(fs * 500)
@@ -113,7 +112,7 @@ def fingerprints(path, info, progress=None, hw=True):
     if n == 0:
         if hw:   # ohne Hardware-Dekodierung erneut versuchen
             ff.dbg("[Bild] Hardware-Dekodierung lieferte nichts – erneut per Prozessor")
-            return fingerprints(path, info, progress, hw=False)
+            return fingerprints(path, info, progress, hw=False, quit=quit)
         raise RuntimeError("Video konnte nicht gelesen werden:\n" + "".join(err)[-800:])
     frames = np.concatenate(chunks)
     # Zeit des ersten Bildes relativ zum Dateianfang
@@ -124,6 +123,37 @@ def fingerprints(path, info, progress=None, hw=True):
     if n / VFPS > 600:                          # kurze Stücke (Testclip) lohnen nicht
         CA.put(path, f"bild{v['rel']}", times=times, frames=frames, crop=np.array(crop or (), int), faulty=np.array(len(err)))
     return dict(times=times, frames=frames, crop=crop, faulty=len(err))
+
+
+class Reading:
+    """Die Bilder beider Filme lesen, während anderes läuft. wait() liefert sie, stop() bricht ab, wenn sie niemand mehr braucht"""
+
+    def __init__(self, files, hw=True):
+        self.got, self.share, self.quit = {}, [0.0] * len(files), threading.Event()
+
+        def read(i, path, info):
+            def tell(x):
+                self.share[i] = x
+            try:
+                self.got[i] = fingerprints(path, info, tell, hw, self.quit)
+            except BaseException as e:          # noqa: BLE001 – wait() wirft ihn weiter
+                self.got[i] = e
+        self.threads = [threading.Thread(target=read, args=(i, *f), daemon=True) for i, f in enumerate(files)]
+        for t in self.threads:
+            t.start()
+
+    def wait(self, tell=lambda f: None):
+        for t in self.threads:
+            while t.is_alive():
+                t.join(0.2)
+                tell(min(self.share))
+        for i in range(len(self.threads)):
+            if isinstance(self.got[i], BaseException):
+                raise self.got[i]
+        return [self.got[i] for i in range(len(self.threads))]
+
+    def stop(self):
+        self.quit.set()
 
 
 def block_vectors(frames):
@@ -167,6 +197,7 @@ def shot_cuts(vec, times):
 
 
 MIRROR = (0.90, 0.12)   # so gut muss eine Einstellung gespiegelt passen, und so viel besser als ungespiegelt
+SURE = 0.93             # so gut passt eine Einstellung nur an ihrem eigenen Platz
 DRIFT = 120.0           # s: so weit darf ihr Platz von dem der Nachbarn abweichen
 
 
@@ -182,31 +213,38 @@ def mirrored(fE, fG, longest=4.0):
     edges = [0, *np.searchsorted(fG["times"], shot_cuts(vG, fG["times"])).tolist(), len(G)]
     shots = [(a, b) for a, b in zip(edges, edges[1:]) if b - a >= 0.6 * VFPS]
     vE = vE[::2]                                # jedes zweite Bild genügt zum Suchen
-    n = len(vE)
+    n, reach = len(vE), int(DRIFT * VFPS / 2)
 
-    def one(ab):
-        a, b = ab
+    def find(v, k, lo=0, hi=n):
+        """Wo in den Bildern lo bis hi passen die Bilder k am besten? -> (Ähnlichkeit, Bild)"""
+        c, m = vE[lo:hi] @ v[k].T, hi - lo
+        sc = np.zeros(m, np.float32)
+        for q, i in enumerate(k):
+            j = (i - k[0]) // 2
+            sc[:m - j] += c[j:, q]
+            sc[m - j:] -= 9
+        best = int(sc.argmax())
+        return float(sc[best]) / len(k), (best + lo) * 2
+
+    got, last = [], None                        # last: so liegt die vorige sichere Einstellung. Fast immer liegt die nächste gleich
+    for a, b in shots:
         # sehr gleichförmige Bilder (schwarz, Himmel) sagen nichts aus
         if G[a:b].std((1, 2)).mean() < 8:
-            return None
+            got.append(None)
+            continue
         k = np.unique(np.linspace(0, (min(b - 2, a + int(longest * VFPS)) - a - 1) // 2, 10).astype(int)) * 2 + a + 1
-        out = []
-        for v in (vG, vM):
-            sc = np.zeros(n, np.float32)
-            for i in k:
-                c = vE @ v[i]
-                j = (i - k[0]) // 2
-                sc[:n - j] += c[j:] if j else c
-                sc[n - j:] -= 9
-            m = int(sc.argmax())
-            out.append((float(sc[m]) / len(k), m * 2))
-            if v is vG and out[0][0] >= MIRROR[0]:              # passt schon so, wie es ist
-                return [*out, (0.0, 0)], 0.0
-        return out, float((vG[k] * vM[k]).sum(1).mean())
-    with ThreadPoolExecutor(4) as ex:
-        got = list(ex.map(one, shots))
+        plain = None
+        if last is not None:
+            at = (int(k[0]) + last) // 2
+            lo, hi = max(0, at - reach), min(n, at + reach + int(longest * VFPS / 2))
+            plain = find(vG, k, lo, hi) if hi - lo > 4 * VFPS else None
+        if plain is None or plain[0] < SURE:
+            plain = find(vG, k)                 # nicht dort, wo die Nachbarn liegen: im ganzen Film
+        if plain[0] >= SURE:
+            last = plain[1] - int(k[0])
+        got.append(([plain, (0.0, 0)], 0.0) if plain[0] >= MIRROR[0] else ([plain, find(vM, k)], float((vG[k] * vM[k]).sum(1).mean())))
     where = lambda m, ab: fE["times"][m] - fG["times"][ab[0]]
-    sure = [(ab[0], where(g[0][0][1], ab)) for g, ab in zip(got, shots) if g and g[0][0][0] >= 0.93]
+    sure = [(ab[0], where(g[0][0][1], ab)) for g, ab in zip(got, shots) if g and g[0][0][0] >= SURE]
     out = []
     for g, ab in zip(got, shots):
         if not g:

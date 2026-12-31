@@ -208,9 +208,18 @@ SOUND_FAR = 40.0       # s: so weit gilt eine Linie über ihre letzte sichere Me
 def _read_sound(job, ea, da, res, T):
     """Beide Tonspuren (mono, klein) für die Verfolgung des Versatzes."""
     from . import track as TK
-    return (ff.read_all_mono(job.en_path, ea["rel"], TK.SR, en_pre(job), progress=T.part(0.9, 0.93, "Tonverlauf: Referenz")),
-            ff.read_all_mono(job.de_path, da["rel"], TK.SR, de_pre(job, res["ratio"], da),
-                             progress=T.part(0.93, 0.96, "Tonverlauf: anzupassende Spur")))
+    share, tell = [0.0, 0.0], T.part(0.9, 0.96, "Tonverlauf wird gelesen")
+
+    def read(i, path, rel, pre):
+        def part(f, *_):
+            share[i] = f
+            tell(sum(share) / 2)
+        return ff.read_all_mono(path, rel, TK.SR, pre, progress=part)
+    files = (0, job.en_path, ea["rel"], en_pre(job)), (1, job.de_path, da["rel"], de_pre(job, res["ratio"], da))
+    if job.gentle:
+        return tuple(read(*f) for f in files)
+    with ThreadPoolExecutor(2) as ex:
+        return tuple(ex.map(lambda f: read(*f), files))
 
 
 SHOT_SIDE = 25.0       # s: so weit wird links und rechts eines Schnitts Einstellung für Einstellung geprüft
@@ -985,7 +994,7 @@ def _known_losses(job, res, sound, holes):
     for a, b in sp:                       # eingesetzte Stille ist kein ruhiger Ton
         level[max(0, int(a * 100) - 2):int(b * 100) + 3] = 1.0
     return dict(steps=len(sp), total=sum(n for _, n in holes["runs"]) * holes["step"] * r, spans=sp, level=level, hop=1 / CT.HZ,
-                voice=CT.voice(sound[0]) if job.dialog_check else None)
+                voice=CT.voices(*sound)[0] if job.dialog_check else None)          # die zweite kommt gleich danach dran
 
 
 def _close_losses(job, res, sound, log, T, warns):

@@ -971,7 +971,7 @@ def _control(job, ea, da, res, sound, T, log):
     Ergebnis in res ablegt – nach jeder Änderung in der Kontrolle schnell wiederholbar."""
     try:
         sound = sound or _both(job, ea, da, res)
-        pE, pG = res.get("voices") or (CT.voice(sound[0]), CT.voice(sound[1]))
+        pE, pG = res.get("voices") or CT.voices(*sound)
     except ff.Cancelled:
         raise
     except Exception as e:      # noqa: BLE001 – eine Zusatzkontrolle darf den Auftrag nicht scheitern lassen

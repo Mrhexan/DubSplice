@@ -1,5 +1,6 @@
 """Bildstörungen: eingebaute Fehler müssen gefunden werden, ein sauberer Film bleibt ohne Befund."""
-from unittest import TestCase, main
+import time
+from unittest import TestCase, main, mock
 
 import numpy as np
 from hilfe import Fall, ffmpeg
@@ -195,6 +196,28 @@ class Spiegel(Fall):
         """Zwei verschiedene Filme: Zufällige Ähnlichkeit dreht nichts um"""
         fp = lambda xs: dict(frames=np.concatenate(xs), times=np.arange(sum(map(len, xs))) / VID.VFPS)
         self.assertEqual(VID.unmirror(fp(self.film(range(30))), fp(self.film(range(100, 130))))[1], [])
+
+    def test_bilder_nebenher(self):
+        """Das Lesen läuft neben der Tonanalyse: Bilder kommen in der richtigen Reihenfolge, Fehler und Abbruch kommen an."""
+        def read(path, info, tell, hw, quit):
+            for k in range(200):
+                if quit.is_set():
+                    raise ff.Cancelled()
+                tell(k / 200)
+                time.sleep(info)
+            if path == "kaputt":
+                raise RuntimeError("nicht lesbar")
+            return path
+        told = []
+        with mock.patch.object(VID, "fingerprints", read):
+            self.assertEqual(VID.Reading([("a", 0.003), ("b", 0.0)]).wait(told.append), ["a", "b"])
+            self.assertTrue(told and all(0 <= x <= 1 for x in told))
+            with self.assertRaisesRegex(RuntimeError, "nicht lesbar"):
+                VID.Reading([("a", 0.0), ("kaputt", 0.0)]).wait()
+            r = VID.Reading([("a", 0.05), ("b", 0.05)])
+            r.stop()
+            with self.assertRaises(ff.Cancelled):
+                r.wait()
 
 
 class Quelle(TestCase):

@@ -920,6 +920,13 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Gemessen:** Eine ganze Langfassung mit 22 Szenen dauert 6 statt 19 Minuten, alle 141 974 Bilder des Films liegen an ihrem Platz. Eine Kurzfassung mit 88 Minuten Film dauert etwa eine Minute.
 - **Grenze:** Nur H.264, progressiv, 8 Bit, feste Bildrate. Alles andere geht den bisherigen Weg. Ein Haken schaltet das Verfahren ab, falls ein Fernseher an den Nahtstellen stockt.
 
+### 153. Schneller, ohne am Ergebnis zu drehen
+31.12.2026
+- **Lage:** Eine Analyse von 90 Minuten Film dauerte auf einem M4 Pro gut drei Minuten. Gemessen wurde, worauf der Ablauf wartet.
+- **Entscheidung:** Die Bilder werden schon gelesen, während die Tonspuren dran sind. Stimmen und Tonverlauf beider Fassungen entstehen gleichzeitig. Die Suche nach gespiegelten Einstellungen schaut zuerst dort nach, wo die Nachbarn liegen, und nur sonst im ganzen Film. Bei „Andere Programme vorlassen“ läuft weiter alles nacheinander.
+- **Gemessen:** Drei Filme ohne Zwischenspeicher brauchen bis zum Editor 148, 168 und 183 statt 189, 209 und 236 Sekunden. An 14 ganzen Filmen sind die Schnittpläne gleich, an 28 auch die gefundenen gespiegelten Einstellungen.
+- **Verworfen:** Filme in Abschnitten zugleich lesen bringt kaum etwas, und bei 1080p kamen andere Bilder heraus. Weniger Bilder zu lesen ginge auf Kosten der Genauigkeit.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

@@ -54,6 +54,14 @@ def voice(x8):
     return _known[key].copy()
 
 
+def voices(a, b):
+    """Beide Spuren zugleich, die Erkennung nutzt je nur einen Kern"""
+    if ff.GENTLE:
+        return voice(a), voice(b)
+    with ThreadPoolExecutor(2) as ex:
+        return tuple(ex.map(voice, (a, b)))
+
+
 def _voice(x8):
     try:
         from faster_whisper.vad import get_vad_model
