@@ -9,6 +9,7 @@ Diese Seite nennt gemessene Werte, keine Versprechen. Stand: Dezember 2026.
 | Tonspur auf eine andere Schnittfassung legen | zuverlässig | über 20 echte Filme, Messreihe unten, automatische Tests |
 | Bild und Länge der Referenz unverändert übernehmen | zuverlässig | jede fertige Datei wird nachgemessen |
 | Tempo (PAL, NTSC, leicht abweichend) | zuverlässig | Tests und echte Filme |
+| Ungewöhnliches Tempo, am Bild gemessen | neu | ein echter Film mit 3,4 %, dazu 23 Filme als Gegenprobe |
 | Fertige Filme prüfen und benoten (Dub Doctor) | zuverlässig, wo es etwas zu messen gibt | wird bei jedem Film ausgeführt und nennt den messbaren Anteil |
 | Ton finden, der um viele Sekunden falsch liegt | gut, aber nicht vollständig | Messreihe unten |
 | Beschädigte oder unvollständige Quellen | gut, noch jung | zwei echte defekte Dateien, neue Tests |
@@ -83,7 +84,7 @@ Ohne künstliche Fehler änderte sich in diesen Filmen eine einzige Stelle. Was 
 
 | | An echten Filmen | Nur im automatischen Test | Ungeprüft |
 |---|---|---|---|
-| Datei | MKV, MP4, AVI, MPG, TS, DVD-Ordner (PAL und NTSC), DVD-ISO (eine angepasst) | | Blu-ray-Ordner, Blu-ray-ISO |
+| Datei | MKV, MP4, AVI, MPG, TS, kurze Beispiele von WMV, ASF, MXF, EVO, DV und RealMedia, DVD-Ordner (PAL und NTSC), DVD-ISO (eine angepasst) | | Blu-ray-Ordner, Blu-ray-ISO |
 | Bild | H.264, HEVC, MPEG-2, XviD, bis 1080p, auch 1080i | HDR10 in Lang- und Kurzfassung | 4K, HLG, Dolby Vision |
 | Ton lesen | AC3, E-AC3, AAC, MP2, MP3, bis 5.1 | FLAC, DTS (Kern), Opus, WAV, bis 7.1 | DTS-HD, TrueHD, Atmos |
 | Ton schreiben | AC3, E-AC3 | FLAC, AAC, Opus, MP3, WAV, DTS (Kern) | |

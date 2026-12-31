@@ -42,7 +42,7 @@ def system_info():
     return "\n".join(lines)
 
 
-MEDIA = "mkv|mp4|m4v|avi|mov|ts|m2ts|mpg|mpeg|vob|webm|wmv|mka|mp3|m4a|aac|ac3|eac3|dts|flac|wav|ogg|opus|thd|srt|ass|sup|iso"
+MEDIA = "mkv|mk3d|mks|qt|asf|mxf|divx|evo|rmvb|rm|dv|dvr-ms|mp4|m4v|avi|mov|ts|m2ts|mpg|mpeg|vob|webm|wmv|mka|mp3|m4a|aac|ac3|eac3|dts|flac|wav|ogg|opus|thd|srt|ass|sup|iso"
 
 
 def film_names(paths, titles=()):

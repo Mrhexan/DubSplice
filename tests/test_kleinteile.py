@@ -159,10 +159,13 @@ class Gleichstand(Fall):
 class Tonformat(Fall):
     def test_passend_zum_geraet_und_zur_quelle(self):
         from dubsplice import output as O
-        q = lambda c, n=2: dict(codec=c, channels=n)
+        q = lambda c, n=2, p="": dict(codec=c, channels=n, profile=p)
         self.assertEqual([O.FORMATS[O.resolve_format(d, q("mp2"))]["codec"] for d in O.DEVICES], ["ac3", "flac", "aac"])
         auto = lambda *a: O.FORMATS[O.resolve_format(O.SAME_AS_GERMAN, q(*a))]["codec"]
         self.assertEqual([auto("mp2"), auto("wmav2"), auto("truehd", 8), auto("eac3", 6), auto("pcm_s16le")], ["ac3", "ac3", "flac", "eac3", "pcm_s24le"])
+        self.assertEqual([auto("dts", 6, p) for p in ("DTS-HD MA", "DTS-HD MA + DTS:X", "DTS", "")], ["flac", "flac", "dca", "dca"])      # verlustfrei bleibt verlustfrei
+        self.assertEqual({auto(c) for c in ("tta", "ape", "wavpack", "alac", "wmalossless")}, {"flac"})
+        self.assertTrue({".mk3d", ".mxf", ".asf", ".qt", ".divx", ".evo", ".rmvb", ".dv", ".dvr-ms"} <= WA.MEDIA)
         self.assertTrue(set(O.DEVICES) <= set(WA.CHOICES["fmt"]))
 
 

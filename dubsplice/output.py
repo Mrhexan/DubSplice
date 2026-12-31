@@ -51,8 +51,10 @@ def resolve_format(name, de_stream):
         c = de_stream["codec"]
         if c.startswith("pcm"):
             return "WAV (PCM 24 Bit)"
+        if c == "dts" and "HD" in (de_stream.get("profile") or ""):     # DTS-HD MA ist verlustfrei, davon bliebe nur der Kern
+            return "FLAC (verlustfrei, empfohlen)"
         # Formate, die DubSplice nicht schreibt (MP2 vom Band, WMA, Vorbis): Dolby Digital spielt jedes Gerät ab, FLAC bleibt auf manchem Fernseher stumm
-        return _CODEC_MAP.get(c, "AC3 (Dolby Digital)" if de_stream.get("channels", 2) <= 6 and c not in ("truehd", "mlp", "alac") else "FLAC (verlustfrei, empfohlen)")
+        return _CODEC_MAP.get(c, "AC3 (Dolby Digital)" if de_stream.get("channels", 2) <= 6 and c not in ("truehd", "mlp", "alac", "tta", "ape", "wavpack", "wmalossless", "shorten", "tak", "mp4als") else "FLAC (verlustfrei, empfohlen)")
     return name
 
 

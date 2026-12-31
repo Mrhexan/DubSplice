@@ -44,7 +44,7 @@ IDLE_END = 7200     # s: Ohne offene Seite und ohne Arbeit beendet sich ein unsi
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/lang.js": ("lang.js", "text/javascript"), "/theme.js": ("theme.js", "text/javascript"),
           "/app.css": ("app.css", "text/css"), "/icon.png": (B.res("icon_256.png"), "image/png"), "/icon.svg": (B.res("icon.svg"), "image/svg+xml")}
-MEDIA = set(".mkv .mp4 .m4v .avi .mov .ts .m2ts .mts .m2t .trp .tp .rec .vob .mpg .mpeg .wmv .webm .flv .ogm .ogv .3gp .ac3 .eac3 .ec3 "
+MEDIA = set(".mkv .mk3d .mp4 .m4v .avi .asf .mxf .mov .qt .divx .evo .rm .rmvb .dv .dvr-ms .ts .m2ts .mts .m2t .trp .tp .rec .vob .mpg .mpeg .wmv .webm .flv .ogm .ogv .3gp .ac3 .eac3 .ec3 "
             ".dts .dtshd .thd .truehd .mlp .mka .mp3 .mp2 .aac .m4a .flac .wav .w64 .opus .ogg .wma .aiff .aif .ape "
             ".wv .tta .mpa .iso .img".split())
 # Vom Browser einstellbar: Feld -> erlaubte Werte bzw. Typ. Alles andere behält die Vorgabe von Job.

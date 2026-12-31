@@ -77,12 +77,50 @@ def from_film(film, lang=None, deepl_key="", say=lambda f, t="": None, log=lambd
     return _make(film, info, where, lang, ref, b, deepl_key, lambda f, t="": say(0.3 + 0.7 * f, t), log)
 
 
+def _marked(film, info, lang):
+    """Forced-Untertitel in dieser Sprache, die der Film schon hat: [(Datei, Spur)], in ihm selbst und daneben"""
+    out = [(film, s) for s in info["subs"] if TR.lang_from_tag(s["lang"]) == lang and (s["forced"] or "forced" in s["title"].lower())]
+    base = os.path.splitext(film)[0]
+    for ext in (".sup", ".idx", ".mks"):
+        x = f"{base}.{lang}.forced{ext}"
+        if os.path.isfile(x):
+            out += [(x, s) for s in ff.probe(x)["subs"][:1]]
+    return out
+
+
+def _times(path, s):
+    """Wann die Untertitel einer Spur beginnen (s), ohne sie zu lesen"""
+    r = ff.run([ff.FFPROBE, "-v", "error", "-select_streams", f"s:{s['rel']}", "-show_entries", "packet=pts_time,size", "-of", "csv=p=0", path])
+    lead = ff.probe(path)["start_time"] or 0.0 if not path.lower().endswith((".sup", ".idx")) else 0.0
+    rows = [x.split(",") for x in (r if isinstance(r, str) else r.stdout).split()]
+    return [float(x[0]) - lead for x in rows if len(x) > 1 and x[0] != "N/A" and (s["text"] or int(x[1] or 0) > 40)]          # kleinere Pakete löschen nur das Bild
+
+
+def _there(film, info, lang, td, say, log):
+    """Vorhandene Forced-Untertitel als Text: ([(von, bis, Text)], waren es Bilder?). Bilder liest die Texterkennung"""
+    from . import ocr as OCR
+    for path, s in _marked(film, info, lang):
+        try:
+            if s["text"]:
+                got, seen = O.extract_sub_track(path, s["rel"], td), False
+            else:
+                got, seen = OCR.cues(path, s["rel"], lang, lambda f, t="": say(0.1 * f, "Vorhandene Forced-Untertitel werden gelesen"))["cues"], True
+        except (ValueError, RuntimeError, OSError) as e:
+            log(f"Hinweis: Die vorhandenen Forced-Untertitel ließen sich nicht lesen ({str(e).splitlines()[0]}). Die neuen Zeilen stehen allein in ihrer Datei.")
+            continue
+        if got:
+            return [tuple(x[:3]) for x in got], seen
+    return [], False
+
+
 def _make(film, info, where, lang, ref, orig, deepl_key, say, log):
     """Untertitel für die Stellen where schreiben"""
     code = lambda x: TR.lang_from_tag(x["lang"])
     lead = (info["audio"][0]["start_time"] if info["audio"] else 0.0) - info["start_time"]          # Beginn des Tons in der Datei
     cues, source, frm = None, "", ref
     with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
+        old, seen = _there(film, info, lang, td, say, log)
+        old = [(a - lead, b - lead, t) for a, b, t in old]
         texts = [s for s in info["subs"] if s["text"] and not s["forced"] and "forced" not in s["title"].lower()]
         for want, what in ((lang, "vorhandene Untertitel"), (ref, "Untertitel des Originals")):
             for s in (s for s in texts if code(s) == want):
@@ -103,9 +141,9 @@ def _make(film, info, where, lang, ref, orig, deepl_key, say, log):
             say(0.8 + 0.02 * n / len(where), "Leiser und lauter Dialog wird nachgelesen")
             more += TS.missed(read, ref, cues, a, b, "small", log)
         cues = sorted([*cues, *more])
-    cues = O.forced_cues(cues, where, 0.0)
+    cues = [c for c in O.forced_cues(cues, where, 0.0) if not any(min(c[1], b) - max(c[0], a) > 0.3 * (c[1] - c[0]) for a, b, _ in old)]       # wo schon eine Zeile steht, bleibt sie
     if not cues:
-        raise ValueError("An diesen Stellen wird nicht gesprochen.")
+        raise ValueError("Die vorhandenen Forced-Untertitel decken diese Stellen schon ab." if old else "An diesen Stellen wird nicht gesprochen.")
     service, before, said = "nicht nötig", [None] * len(cues), None
     if frm != lang:
         say(0.82, "Untertitel werden übersetzt")
@@ -113,15 +151,22 @@ def _make(film, info, where, lang, ref, orig, deepl_key, say, log):
         before = [t.replace("\n", " ") for *_, t in cues]
         said = O.write_said([(a + lead, b + lead, t) for a, b, t in cues], film, frm)
         cues = [(a, b, _wrap(t)) for (a, b, _), t in zip(cues, done)]
+    fresh, rows = len(cues), sorted([*((*c, w) for c, w in zip(cues, before)), *((*c, None) for c in old)], key=lambda x: x[0])
+    cues, before = [r[:3] for r in rows], [r[3] for r in rows]
     out = f"{os.path.splitext(film)[0]}.{lang}.forced.srt"
     O.write_srt([(a + lead, b + lead, t) for a, b, t in cues], out)
     say(1.0, "Fertig")
-    return dict(out=out, said=said, lines=len(cues), spans=len(where), secs=sum(b - a for a, b in where), source=source, service=service, look=dict(film=film, out=out, track=orig["rel"] if orig else None, cues=[dict(a=a + lead, b=b + lead, text=t, was=w) for (a, b, t), w in zip(cues, before)]))
+    return dict(out=out, said=said, lines=fresh, kept=len(old), seen=seen, spans=len(where), secs=sum(b - a for a, b in where), source=source, service=service, look=dict(film=film, out=out, track=orig["rel"] if orig else None, cues=[dict(a=a + lead, b=b + lead, text=t, was=w) for (a, b, t), w in zip(cues, before)]))
 
 
 def told(r):
-    return (f"{r['lines']} Untertitel für {r['spans']} Stelle{'n' if r['spans'] != 1 else ''} im Original ({ff.fmt_time(r['secs'], ms=False)}). Grundlage: {r['source']}, Übersetzung: {r['service']}. "
+    text = (f"{r['lines']} Untertitel für {r['spans']} Stelle{'n' if r['spans'] != 1 else ''} im Original ({ff.fmt_time(r['secs'], ms=False)}). Grundlage: {r['source']}, Übersetzung: {r['service']}. "
             "Die Datei liegt neben dem Film, die meisten Player laden sie von selbst." + (" Der Originaltext mit denselben Zeiten liegt als eigene SRT daneben, falls du ihn selbst übersetzen willst." if r.get("said") else ""))
+    if r.get("kept"):
+        text += f" {r['kept']} vorhandene Forced-Untertitel stehen mit in der Datei."
+    if r.get("kept") and r["seen"]:
+        text += " Sie sind aus Bildern gelesen, einzelne Buchstaben können falsch sein."
+    return text
 
 
 def _files(film):
@@ -158,9 +203,18 @@ def wanted(data, film):
     if secs < WORTH or not os.path.isfile(film) or _files(film):
         return None
     lang = data["job"].get("adj_lang") or "de"
-    if any(TR.lang_from_tag(s["lang"]) == lang and (s["forced"] or "forced" in s["title"].lower()) for s in ff.probe(film)["subs"]):
-        return None
-    return dict(n=len(where), secs=round(secs, 1))
+    info = ff.probe(film)
+    old = _marked(film, info, lang)
+    if old:                                                 # Decken sie die Originalstellen schon ab, ist nichts zu tun
+        try:
+            t = sorted(x for p, s in old for x in _times(p, s))
+        except (RuntimeError, OSError, ValueError):
+            return None
+        where = [(a, b) for a, b in where if not any(a - 1 <= x < b for x in t)]
+        secs = sum(b - a for a, b in where)
+        if secs < WORTH:
+            return None
+    return dict(n=len(where), secs=round(secs, 1), **({"more": True} if old else {}))
 
 
 def save(film, out, cues):

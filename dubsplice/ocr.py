@@ -316,7 +316,12 @@ def cues(path, rel=None, lang=None, say=lambda f, t="": None):
     lang = TR.lang_from_tag(lang) or lang if lang else None
     if not engine():
         read([], "en")
-    pics = pictures(path, s["rel"], lambda f: say(0.3 * f, "Untertitel-Bilder werden gelesen"))
+    try:
+        pics = pictures(path, s["rel"], lambda f: say(0.3 * f, "Untertitel-Bilder werden gelesen"))
+    except (OSError, ValueError) as e:
+        if not type(e).__module__.startswith("av"):
+            raise
+        raise ValueError("Diese Untertitel-Datei lässt sich nicht lesen. Vielleicht ist sie beschädigt oder stammt von einer HD-DVD.") from None
     if not pics:
         raise ValueError("In dieser Spur stehen keine Untertitel.")
     if lang is None:                        # Probe lesen, am Text erkennen

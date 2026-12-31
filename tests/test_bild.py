@@ -1,10 +1,11 @@
 """Bildstörungen: eingebaute Fehler müssen gefunden werden, ein sauberer Film bleibt ohne Befund."""
 import time
+from fractions import Fraction
 from unittest import TestCase, main, mock
 
 import numpy as np
-from hilfe import Fall, ffmpeg, film
-from dubsplice import apart as AP, diagnose as DG, edits as ED, ff, ownsync as OS, picture as PI, sharper as SHP, pipeline as PL, video as VID
+from hilfe import Fall, ffmpeg, film, job, movie, run, write
+from dubsplice import align as AL, apart as AP, diagnose as DG, edits as ED, ff, oddtempo as OT, ownsync as OS, picture as PI, sharper as SHP, pipeline as PL, video as VID
 
 
 def scenes(n, seed=0):
@@ -273,6 +274,43 @@ class Widerspruch(TestCase):
         bad, seen, far = run(lambda t: np.where(t > 280, 10, 0))
         self.assertTrue(3 <= bad <= 5 and seen >= 12 and abs(far - 0.4) < 0.05, (bad, seen, far))
         self.assertEqual(AP.glance(i, 0, i, 0, 1.0, [], sound), (0, 0, 0.0))
+
+
+class UngewoehnlichesTempo(Fall):
+    def pair(self, r, seed=3, other=None):
+        """Bilder eines Films und seiner Fassung, die um r schneller läuft. Dazwischen fehlt etwas, anderes ist zusätzlich"""
+        F = scenes(18000, seed)
+        G = scenes(18000, other) if other is not None else F
+        k = np.concatenate([np.arange(0, 5000, r), np.arange(6200, 12000, r), np.arange(900, 1700, r), np.arange(12000, 17900, r)]).astype(int)
+        fp = lambda x: dict(frames=x, times=np.arange(len(x)) / VID.VFPS)
+        return fp(F), fp(G[k])
+
+    def test_am_bild_gemessen(self):
+        """Tempi, die keine bekannte Stufe sind, auf ein Zehntausendstel. Bekannte kommen genau heraus, ein fremder Film ergibt nichts"""
+        for r in (30 / 29, 0.97):
+            got = OT.find(*self.pair(r))
+            self.assertAlmostEqual(float(got[0]), r, delta=1e-4)
+        self.assertEqual(OT.find(*self.pair(1.0))[0], 1)
+        self.assertEqual(OT.find(*self.pair(25 / 24))[0], Fraction(25, 24))
+        self.assertIsNone(OT.find(*self.pair(30 / 29, other=8)))
+
+    def test_ganzer_auftrag(self):
+        """3,45 % schneller: Der Schnelltest erkennt den Film, und die neue Spur liegt am Ende so wie das Original"""
+        en, de = film(4)
+        r, SR = 30 / 29, 48000
+        a = movie(self.path("a.mkv"), en, 3)
+        w = write(self.path("t.flac"), np.interp(np.arange(0, len(de) - 1, r), np.arange(len(de)), de))
+        ffmpeg("-i", a, "-i", w, "-filter:v", f"setpts=PTS/{r}", "-r", "25", "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "copy", self.path("b.mkv"))
+        x = AL.check_pair(a, 0, self.path("b.mkv"), 0)
+        self.assertEqual((x["verdict"], x["sway"]), ("same", None), x["text"])
+        self.assertRegex(x["text"], r"verschieden schnell \(3,[45] % schneller\)")
+        res, _ = run(job(a, self.path("b.mkv"), self.path("o")))
+        self.assertAlmostEqual(float(res["res"]["ratio"]), r, delta=2e-4)         # auf 150 s höchstens 30 ms, den Rest zieht der Feinabgleich nach
+        y = ff.read_all_mono(res["output"], 0, 8000)
+        z = np.asarray(de, np.float32)[::6]
+        for t in (20, 75, 130):
+            c = np.correlate(y[(t - 1) * 8000:(t + 5) * 8000], z[t * 8000:(t + 4) * 8000], "valid")
+            self.assertLess(abs(int(c.argmax()) / 8000 - 1), 0.02)
 
 
 class Quelle(TestCase):

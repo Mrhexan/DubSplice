@@ -20,7 +20,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 
 - Findet fehlende, zusätzliche und umgestellte Szenen, auch Werbeblöcke. Läuft danach ein Stück Film noch einmal, wird es übersprungen
 - Vergleicht Ton und Bild. Andere Auflösung, schwarze Balken und Senderlogos stören nicht, spiegelverkehrte Einstellungen werden erkannt
-- Gleicht PAL (4 % schneller), NTSC mit 3:2-Pulldown und variable Bildraten aus
+- Gleicht PAL (4 % schneller), NTSC mit 3:2-Pulldown und variable Bildraten aus. Läuft eine Fassung in einem ungewöhnlichen Tempo, wird es am Bild gemessen
 - Misst den Versatz auf Bruchteile einer Millisekunde, führt ihn über den ganzen Film nach und misst danach ein zweites Mal
 - Setzt verlorenen Ton an seinen Platz. AVI-Dateien verraten die Stellen meist selbst, sonst wird der Verlauf gemessen
 - Ordnet Sätze auf Wunsch nach ihrer Bedeutung zu: Beide Fassungen werden mitgeschrieben und übersetzt, alles auf dem eigenen Rechner
@@ -169,6 +169,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 
 ## Untertitel
 
+- **Forced-Untertitel ergänzen:** Hat der fertige Film schon welche, auch als Bilder (PGS, VobSub), bleiben ihre Zeilen, und nur die fehlenden für Stellen im Original kommen dazu. Das Ergebnis ist eine SRT neben dem Film (`--gap-subs`)
 - Für Stellen, die im Original laufen, auch nachträglich, auf Wunsch übersetzt, offline oder mit DeepL oder DeepSeek und eigenem Schlüssel (`--gap-subs`)
 - **Direkt beim fertigen Film angeboten:** Laufen Szenen im Original, steht es dort, ein Klick erstellt die Untertitel
 - Für jeden fertigen Dub, auch von Hand gemacht: findet die Stellen mit Originalton und schreibt dafür übersetzte Untertitel (`--gap-subs FILM`)

@@ -3,7 +3,7 @@ import os
 import re
 import xml.etree.ElementTree as ET
 
-FILMS = (".mkv", ".mp4", ".avi", ".ts", ".rec", ".m4v", ".mpg", ".mpeg", ".mov", ".wmv", ".vob", ".m2ts")
+FILMS = (".mkv", ".mk3d", ".divx", ".evo", ".rmvb", ".mp4", ".avi", ".asf", ".mxf", ".qt", ".ts", ".rec", ".m4v", ".mpg", ".mpeg", ".mov", ".wmv", ".vob", ".m2ts")
 
 
 def beside(path):

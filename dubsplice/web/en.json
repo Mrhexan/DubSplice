@@ -6180,5 +6180,22 @@
 "In diesem Stück gibt es keinen deutlichen Schlag. Achte beim Abspielen auf die Lippen.": "There is no clear hit in this piece. Watch the lips while playing.",
 "In diesem Stück gibt es keinen deutlichen Schlag.": "There is no clear hit in this piece.",
 "Achte beim Abspielen auf die Lippen.": "Watch the lips while playing.",
-"Die Bilder ließen sich nicht lesen.": "The pictures could not be read."
+"Die Bilder ließen sich nicht lesen.": "The pictures could not be read.",
+"Das Bild wird verglichen, das dauert etwas länger": "The picture is being compared, this takes a little longer",
+"{}, wird ausgeglichen": "{}, will be compensated",
+"Die Fassungen laufen verschieden schnell ({}), das gleicht DubSplice aus.": "The versions run at different speeds ({}), DubSplice compensates for that.",
+"{} % schneller": "{} % faster",
+"{} % langsamer": "{} % slower",
+"{} % {}: {}, läuft verschieden schnell": "{} % {}: {}, runs at a different speed",
+"Forced-Untertitel ergänzen": "Extend forced subtitles",
+"Die vorhandenen Forced-Untertitel haben dafür keine Zeilen.": "The existing forced subtitles have no lines for them.",
+"Die vorhandenen Forced-Untertitel decken diese Stellen schon ab.": "The existing forced subtitles already cover these places.",
+"Vorhandene Forced-Untertitel werden gelesen": "Reading existing forced subtitles",
+"Hinweis: Die vorhandenen Forced-Untertitel ließen sich nicht lesen ({}).": "Note: The existing forced subtitles could not be read ({}).",
+"Die neuen Zeilen stehen allein in ihrer Datei.": "The new lines are alone in their file.",
+"{} vorhandene Forced-Untertitel stehen mit in der Datei.": "{} existing forced subtitles are included in the file.",
+"Sie sind aus Bildern gelesen, einzelne Buchstaben können falsch sein.": "They were read from pictures, single letters may be wrong.",
+"Diese Untertitel-Datei lässt sich nicht lesen.": "This subtitle file cannot be read.",
+"Vielleicht ist sie beschädigt oder stammt von einer HD-DVD.": "It may be damaged or come from an HD DVD.",
+"Diese Untertitel-Datei lässt sich nicht lesen. Vielleicht ist sie beschädigt oder stammt von einer HD-DVD.": "This subtitle file cannot be read. It may be damaged or come from an HD DVD."
 }

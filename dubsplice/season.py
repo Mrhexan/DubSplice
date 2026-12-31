@@ -2,7 +2,7 @@
 import os
 import re
 
-MEDIA_EXT = {".mkv", ".mp4", ".m4v", ".avi", ".mov", ".ts", ".m2ts", ".mts", ".m2t", ".trp", ".tp", ".rec", ".vob", ".mpg", ".mpeg", ".wmv",
+MEDIA_EXT = {".mkv", ".mk3d", ".mp4", ".m4v", ".avi", ".asf", ".mxf", ".mov", ".qt", ".divx", ".evo", ".rm", ".rmvb", ".dv", ".dvr-ms", ".ts", ".m2ts", ".mts", ".m2t", ".trp", ".tp", ".rec", ".vob", ".mpg", ".mpeg", ".wmv",
              ".webm", ".flv", ".ogm", ".ac3", ".eac3", ".ec3", ".dts", ".thd", ".mka", ".mp3", ".aac", ".m4a",
              ".flac", ".wav", ".opus", ".ogg", ".wma"}
 PATTERNS = [

@@ -43,6 +43,24 @@ def _tempo_by_picture(fpE, fpG, job, E_dur, G_raw, now, hint=None):
     return (r, hit, n) if hit >= 3 and hit >= 3 * rest and A.pair_verdict(hit, n) == "same" else None
 
 
+def _faster(r):
+    """So viel schneller oder langsamer läuft die anzupassende Fassung, in Worten"""
+    return f"{abs(float(r) - 1) * 100:.1f} % {'schneller' if r > 1 else 'langsamer'}".replace(".", ",")
+
+
+def _odd_tempo(fpE, fpG, job, E_dur, G_raw):
+    """Kein bekanntes Tempo passt: am Bild messen und mit derselben Probe bestätigen. Rückgabe wie _tempo_by_picture"""
+    from . import oddtempo as OT
+    got = OT.find(fpE, fpG)
+    if got is None:
+        return None
+    r, d = got[0], G_raw * float(got[0])
+    E, G = (A.norm_rows(VID.VideoTrack(f, o, q).coarse(int(x * A.FPS), A.FPS, A.FRAME_T0)) for f, o, q, x in ((fpE, job._ea_off, 1, E_dur), (fpG, job._da_off, r, d)))
+    hit, n = A.pair_score(E, G, int(max(job.maxshift_min * 60, abs(E_dur - d) + 120) * A.FPS))
+    ff.dbg(f"[Tempo] am Bild gemessen, Faktor {float(r):.6f}: {hit} von {n} Stellen bestätigt")
+    return (r, hit, n) if A.pair_verdict(hit, n) == "same" else None
+
+
 def _read_pictures(job):
     return VID.Reading([(job._vref_path, job._vref_info), (job.de_path, job._de_info)], job.video_hw)
 
@@ -138,6 +156,10 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
             if by_eye:
                 T.begin("vid", "Tempo wird am Bild geprüft")
                 seen = _tempo_by_picture(fpE, fpG, job, E_dur, G_dur / float(r), r, getattr(job, "_fps_hint", None))
+                if job.tempo_auto:                      # Bilder ändern sich langsam: Auch bei 0,7 % falschem Tempo passte ein Fünftel der Stellen. Es gilt, was mehr davon bestätigt
+                    odd = _odd_tempo(fpE, fpG, job, E_dur, G_dur / float(r))
+                    if odd and (seen is None or abs(float(odd[0] / seen[0]) - 1) > 0.002 and odd[1] > 1.3 * seen[1]):
+                        seen = odd
                 if seen is None:
                     if verdict == "different":
                         _other_film(job, hit, n_, log)
@@ -145,7 +167,7 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
                     job._same_film = True
                     log(f"Am Ton passen {by_eye} zusammen, am Bild {seen[1]} von {seen[2]}: Es ist derselbe Film.")
                     if seen[0] != r and job.tempo_auto:
-                        r, tname = seen[0], next(n for c, n in A.TEMPO_CANDIDATES if c == seen[0]) + ", am Bild erkannt"
+                        r, tname = seen[0], next((n for c, n in A.TEMPO_CANDIDATES if c == seen[0]), "ungewöhnlich, " + _faster(seen[0])) + ", am Bild erkannt"
                         log(f"Tempo am Bild erkannt: {tname} (Faktor {float(r):.6f})")
                         CG, FGf, G_dur = load_de(r, T.part(0.5, 1, "Spur wird mit Tempokorrektur neu gelesen"))
                         maxshift = int(max(job.maxshift_min * 60, abs(E_dur - G_dur) + 120) * A.FPS)
@@ -402,11 +424,26 @@ def check_pair(en_path, en_track, de_path, de_track, progress=None, maxshift_min
         if n and hit / n >= 0.15:
             break
     hit, n, r = best
-    v = A.pair_verdict(hit, n)
+    v, odd, got = A.pair_verdict(hit, n), False, None
+    if v != "same" and a["video"] and b["video"]:       # Der Ton sagt nichts oder läuft in einem Tempo, das hier nicht dabei war: Das Bild weiß mehr
+        from . import oddtempo as OT
+        P(0.88, "Das Bild wird verglichen, das dauert etwas länger")
+        try:
+            got = OT.find(*VID.Reading([(en_path, a), (de_path, b)]).wait(lambda f: P(0.88 + 0.03 * f, "Das Bild wird verglichen, das dauert etwas länger")))
+        except ff.Cancelled:
+            raise
+        except Exception as e:      # noqa: BLE001 – ohne Bild bleibt es beim Urteil des Tons
+            ff.dbg(f"[Schnelltest] Bild nicht vergleichbar: {e}")
+            got = None
+        if got:
+            v, r = "same", float(got[0])
+            odd = all(abs(r - c) > 0.002 for c in cands)
+            G = CG if r == 1 else A._resample_feat(CG, r)
+            hit, n = A.pair_score(CE, G, int(max(maxshift_min * 60, abs(CE.shape[1] - G.shape[1]) / A.FPS + 120) * A.FPS))
     head = {"same": "Das ist derselbe Film.", "different": "Das scheinen zwei verschiedene Filme zu sein.", "unsure": "Das lässt sich im Schnelltest nicht sicher sagen."}[v]
     text, notes = head + f" {hit} von {n} geprüften Stellen passen zusammen.", []           # notes: was der Nutzer wissen oder tun sollte, einzeln für die Seite
     if v == "same" and r != 1:
-        text += " Die Fassungen laufen verschieden schnell (PAL), das gleicht DubSplice aus."
+        text += f" Die Fassungen laufen verschieden schnell ({_faster(r)}), das gleicht DubSplice aus." if odd else " Die Fassungen laufen verschieden schnell (PAL), das gleicht DubSplice aus."
     # Schon wenige bestätigte Stellen genügen: Mit 18 % gelang ein ganzer Film auf 40 ms genau
     sound = 100 * (1 - np.exp(-(hit / n) / 0.15)) if n else 0.0
     da_, db_ = a["audio"][en_track]["duration"] or a["duration"], (b["audio"][de_track]["duration"] or b["duration"]) * r
@@ -464,13 +501,13 @@ def check_pair(en_path, en_track, de_path, de_track, progress=None, maxshift_min
             ff.dbg(f"[Schnelltest] Ton gegen Bild nicht messbar: {e}")
     P(0.95, "Schwankt das Tempo?")
     from . import warp
-    sway = warp.glance(CE, CG)
+    sway = None if got else warp.glance(CE, CG)         # am Bild gemessen, überall gleich schnell
     if sway:
         notes.append("Achtung: Das Tempo der Aufnahme schwankt (" + " bis ".join(f"{100 * x:.1f}" for x in sway).replace(".", ",") + " % der Referenz). Lass sie zuerst mit „Schwankt das Tempo?“ begradigen.")
         text += " " + notes[-1]
     P(1.0, "Fertig")
     sure = look and look["seen"] >= VAGUE
-    return dict(verdict=v, hit=hit, n=n, text=text, head=head, advice=WORTH[look["worth"]] if sure else "", sure=bool(sure), notes=notes, tempo=round(r, 6), fit=fit, length=fit["länge"], forecast=look, sway=sway, track=track, weak=weak)
+    return dict(verdict=v, hit=hit, n=n, text=text, head=head, advice=WORTH[look["worth"]] if sure else "", sure=bool(sure), notes=notes, tempo=round(r, 6), odd=_faster(r) if odd else "", fit=fit, length=fit["länge"], forecast=look, sway=sway, track=track, weak=weak)
 
 
 def _run_curves(R, FEf, FGf, vE, vG, cand):

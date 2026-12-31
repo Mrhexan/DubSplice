@@ -1,5 +1,35 @@
 [
  {
+  "time": 1798751764,
+  "de": [
+   "Forced-Untertitel ergänzen: Hat ein Film schon welche, kommen nur noch die fehlenden Zeilen für Szenen im Original dazu. Auch Bild-Untertitel werden dafür gelesen.",
+   "Mehr Dateiarten: MK3D, MXF, ASF, DivX, EVO, RealMedia und DV erscheinen jetzt in der Auswahl."
+  ],
+  "en": [
+   "Extend forced subtitles: If a film already has some, only the missing lines for scenes in the original are added. Picture subtitles are read for this, too.",
+   "More file types: MK3D, MXF, ASF, DivX, EVO, RealMedia and DV now show up in the selection."
+  ],
+  "in": [
+   "collection",
+   "program"
+  ]
+ },
+ {
+  "time": 1798751275,
+  "de": [
+   "Läuft eine Fassung in einem ungewöhnlichen Tempo, misst DubSplice es am Bild. Bisher hieß es dann „zwei verschiedene Filme“.",
+   "Tonformat „automatisch“: Aus DTS-HD wird jetzt FLAC und bleibt damit verlustfrei."
+  ],
+  "en": [
+   "If a version runs at an unusual speed, DubSplice measures it from the picture. Until now it said “two different films”.",
+   "Audio format “automatic”: DTS-HD now becomes FLAC and stays lossless."
+  ],
+  "in": [
+   "cut",
+   "sound"
+  ]
+ },
+ {
   "time": 1798747399,
   "de": [
    "Editor: Halte A gedrückt, und die Stelle klingt wie vor deiner letzten Änderung. So hörst du Vorher und Nachher direkt im Wechsel.",

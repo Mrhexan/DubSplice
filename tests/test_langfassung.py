@@ -351,6 +351,45 @@ class LangeFassung(Fall):
         with self.assertRaisesRegex(ValueError, "Untertitel braucht er nicht"):
             GS.build(p)
 
+    def test_vorhandene_forced_untertitel_ergaenzen(self):
+        """Hat der Film schon Forced-Untertitel, bleiben ihre Zeilen stehen, und nur die fehlenden kommen dazu. Bilder liest die Texterkennung"""
+        from unittest import mock
+        from dubsplice import gapsubs as GS
+        en, de = film(4)
+        w = [write(self.path(n), x) for n, x in (("d.flac", de), ("e.flac", en))]
+        stamp = lambda s: f"00:0{s // 60}:{s % 60:02d},000"
+        for name, rows in (("voll.srt", [(k * 5, f"Line {k}") for k in range(1, 29)]), ("kurz.srt", [(10, "Schild am Tor"), (45, "Schon da")])):
+            with open(self.path(name), "w", encoding="utf-8") as f:
+                f.write("\n".join(f"{n}\n{stamp(a)} --> {stamp(a + 2)}\n{t}\n" for n, (a, t) in enumerate(rows, 1)))
+        f = self.path("Film.mkv")
+        ffmpeg("-i", w[0], "-i", w[1], "-i", self.path("voll.srt"), "-i", self.path("kurz.srt"), "-f", "lavfi", "-t", "150", "-i", "color=s=64x36:r=5", "-map", "4:v", "-map", "0:a", "-map", "1:a", "-map", "2:s", "-map", "3:s", "-c:v", "libx264", "-c:a", "flac",
+               "-c:s", "srt", "-metadata:s:a:0", "language=ger", "-metadata:s:a:1", "language=eng", "-metadata:s:s:0", "language=eng", "-metadata:s:s:1", "language=ger", "-disposition:s:1", "forced", f)
+        data = dict(job=dict(ref_lang="en", adj_lang="de"), segs=[dict(src="de", a=0.0, b=40.0, d=0.0), dict(src="en", a=40.0, b=51.0), dict(src="de", a=51.0, b=60.0, d=0.0), dict(src="en", a=60.0, b=71.0), dict(src="de", a=71.0, b=150.0, d=0.0)])
+        p = self.path("Film.dubsplice.json")
+        with open(p, "w", encoding="utf-8") as g:
+            json.dump(data, g)
+        self.assertEqual(GS.wanted(data, f), dict(n=1, secs=11.0, more=True))              # die erste Stelle ist schon abgedeckt
+        self.assertIsNone(GS.wanted(dict(data, segs=data["segs"][:3]), f))
+        there = GS._marked(f, GS.ff.probe(f), "de")
+        self.assertEqual([s["rel"] for _, s in there], [1])
+        with mock.patch.object(GS.TR, "translate", side_effect=lambda x, *a, **k: ([y.replace("Line", "Zeile") for y in x], "Probe")):
+            r = GS.build(p)
+            rows = lambda: [(round(a), t) for a, _, t in GS.O.parse_srt(GS.O.read_text_file(r["out"]))]
+            self.assertEqual(rows(), [(10, "Schild am Tor"), (40, "Zeile 8"), (45, "Schon da"), (50, "Zeile 10"), (60, "Zeile 12"), (65, "Zeile 13"), (70, "Zeile 14")])
+            self.assertEqual((r["lines"], r["kept"], r["seen"]), (5, 2, False))
+            self.assertIn("2 vorhandene Forced-Untertitel stehen mit in der Datei", GS.told(r))
+            # Als Bilder in der Datei: Der Text kommt aus der Texterkennung. Klappt sie nicht, stehen die neuen Zeilen allein da
+            real = GS._marked
+            with mock.patch.object(GS, "_marked", side_effect=lambda *a: [(x, dict(s, text=False)) for x, s in real(*a)]):
+                from dubsplice import ocr as OCR
+                with mock.patch.object(OCR, "cues", return_value=dict(cues=[(45.0, 47.0, "Schon da")])):
+                    r = GS.build(p)
+                self.assertEqual((r["kept"], r["seen"], len(rows())), (1, True, 6))
+                self.assertIn("aus Bildern gelesen", GS.told(r))
+                with mock.patch.object(OCR, "cues", side_effect=ValueError("keine Texterkennung")):
+                    r = GS.build(p)
+                self.assertEqual((r["kept"], len(rows())), (0, 6))
+
     def test_umgestellte_szene_kommt_nicht_doppelt(self):
         """Im Original steht eine Szene vor dem Vorspann, in der anderen Fassung danach. Vorn läuft der Originalton, eingesetzt wird sie trotzdem nicht noch einmal"""
         F, cuts = self.bilder()

@@ -137,7 +137,7 @@ def matrix(refs, adjs, test, say=lambda t: None, most=40):
             out.append(f"    –    {os.path.basename(r)}: nicht vergleichbar ({ff.anon(str(e)).splitlines()[0][:100]})")
             continue
         out.append(f"  {x['fit']['gesamt']:3d} %  {os.path.basename(r)}: " + {"same": "derselbe Film", "different": "ein anderer Film", "unsure": "unsicher"}[x["verdict"]]
-                   + (", läuft verschieden schnell (PAL)" if x["verdict"] == "same" and x["tempo"] != 1 else ""))
+                   + ((", läuft verschieden schnell" if x.get("odd") else ", läuft verschieden schnell (PAL)") if x["verdict"] == "same" and x["tempo"] != 1 else ""))
     return out
 
 

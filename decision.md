@@ -979,6 +979,26 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Gemessen:** An 21 fertigen Filmen keine Warnung, an einem Film mit bekanntem Fehler 5 von 14 Stellen, um bis zu 0,5 s. Zählte der gleichmäßige Abstand mit, warnte es bei 8 Filmen zu Unrecht. Die Probe dauert 4 bis 12 s.
 - **Grenze:** Nur ein Film mit einem solchen Fehler lag vor. Kurze versetzte Abschnitte fallen durch die Stichprobe. Die findet erst die Analyse.
 
+### 163. Ungewöhnliches Tempo am Bild messen
+31.12.2026
+- **Lage:** Eine deutsche Fassung lief 3,4 % schneller statt der üblichen 4,3 %. Der Ton passte bei keiner bekannten Stufe, und der Schnelltest hielt beide Dateien für verschiedene Filme.
+- **Verworfen:** Am Ton alle Tempi durchzuprobieren dauerte 40 s und ergab nur 4 Treffer von 20, bei mehreren Tempi gleich viele.
+- **Entscheidung:** Passt keine Stufe, sucht DubSplice dieselben Einstellungen in beiden Bildern. Zwischen zwei Treffern ohne Schnitt dazwischen ist der Anstieg überall gleich, das ist das Tempo. Danach muss die übliche Probe es bestätigen, und zwar an deutlich mehr Stellen als bei jeder bekannten Stufe: Mit 24 zu 25 passte hier zufällig ein Fünftel, mit dem gemessenen Tempo drei Viertel.
+- **Gemessen:** Am betroffenen Film 1981 einige Bildpaare, beim nächstbesten Tempo 74. An 23 weiteren Filmen kam 21-mal das bekannte Tempo heraus, zweimal nichts. An 21 falschen Paaren kam nie ein Tempo heraus.
+- **Grenze:** Der Schnelltest liest dafür beide Bilder. Bei verschiedenen Filmen oder ganz neu gemischtem Ton dauert er deshalb bis zu einer Minute.
+
+### 164. DTS-HD wird bei „automatisch“ zu FLAC
+31.12.2026
+- **Lage:** DubSplice kann nur den verlustbehafteten DTS-Kern schreiben. Aus einer verlustfreien Tonspur wurde bei „automatisch“ so eine schlechtere.
+- **Entscheidung:** DTS-HD wird zu FLAC, gewöhnliches DTS bleibt DTS.
+
+### 165. Vorhandene Forced-Untertitel werden ergänzt, nicht ersetzt
+31.12.2026
+- **Lage:** Hatte der Film schon Forced-Untertitel, bot DubSplice für die Szenen im Original gar keine an. Lagen sie als Bilder vor, hätten zwei Spuren nebeneinander gestanden, und Player zeigen nur eine.
+- **Entscheidung:** Die vorhandenen Zeilen kommen mit in die SRT neben dem Film, Bilder liest die Texterkennung. Wo schon eine Zeile steht, kommt keine zweite dazu. Angeboten wird es nur, wenn für mindestens 5 s Original Zeilen fehlen.
+- **Verworfen:** Neue Zeilen als Bilder in die PGS-Spur zu schreiben. Das bräuchte einen eigenen Encoder, und verbessern ließe sich der Text danach nicht mehr.
+- **Grenze:** Schrift, Farbe und Lage der Bilder gehen in der SRT verloren. Die Spur im Film bleibt, wie sie ist.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

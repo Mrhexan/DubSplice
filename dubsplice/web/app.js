@@ -723,7 +723,7 @@ function pairShow(key, r, text) {
       h("dl", {}, ...[r.verdict !== "different" && fact("Passung", `${r.fit.gesamt} %`, `Ton ${r.fit.ton} %, Länge ${r.length} %`),
         r.sure && fact("Bleibt im Original", clock(f.orig), f.share < .005 ? "Unter 1 % des Films" : `${Math.round(100 * f.share)} % des Films`),
         r.sure && fact("Andere Schnitte", String(f.cuts), f.extra >= 20 ? `${clock(f.extra)} nur in der Tonquelle` : ""),
-        r.verdict === "same" && r.tempo !== 1 && fact("Tempo", "Verschieden", "PAL, wird ausgeglichen"),
+        r.verdict === "same" && r.tempo !== 1 && fact("Tempo", "Verschieden", r.odd ? `${r.odd}, wird ausgeglichen` : "PAL, wird ausgeglichen"),
         fact("Stichproben", `${r.hit} von ${r.n}`, "Stellen passen zusammen")].filter(Boolean)),
       r.notes.length ? h("ul", { className: "notes" }, ...r.notes.map(t => h("li", {}, t))) : "");
   }
@@ -3215,8 +3215,8 @@ function usedBox(x) {
   const line = h("p", { className: "used", hidden: true }), box = h("div", {}), bar = h("progress", { max: 1, hidden: true, "aria-label": "Fortschritt" }), said = h("span", { className: "soft", role: "status" });
   // Szenen im Original brauchen Untertitel. Die Funktion dafür fanden viele nicht, hier steht sie dort, wo man sie braucht
   const words = h("p", { className: "used", hidden: true }), wbar = h("progress", { max: 1, hidden: true, "aria-label": "Fortschritt" }), wsaid = h("span", { className: "soft", role: "status" }), wbox = h("div", {});
-  const offer = w => { words.replaceChildren(h("strong", {}, w.n === 1 ? "Eine Szene läuft im Original" : `${w.n} Szenen laufen im Original`), ` (${clock(w.secs)}). `, h("button", { type: "button", className: "quiet", title: "Erkennt den Dialog dort und übersetzt ihn. Danach kannst du jeden Satz ansehen und verbessern", onclick: async e => { const b = e.currentTarget; b.disabled = true;
-    try { const t = await work("gapsubs", { id: x.id }, r => { wbox.replaceChildren(gapList(r.look)); return r.text; })(wbar, wsaid); words.hidden = true; wsaid.textContent = t; } catch (e) { wsaid.textContent = e.message; } wbar.hidden = true; b.disabled = false; } }, "Untertitel dafür erstellen")); words.hidden = false; };
+  const offer = w => { words.replaceChildren(h("strong", {}, w.n === 1 ? "Eine Szene läuft im Original" : `${w.n} Szenen laufen im Original`), ` (${clock(w.secs)}). `, w.more ? "Die vorhandenen Forced-Untertitel haben dafür keine Zeilen. " : null, h("button", { type: "button", className: "quiet", title: "Erkennt den Dialog dort und übersetzt ihn. Danach kannst du jeden Satz ansehen und verbessern", onclick: async e => { const b = e.currentTarget; b.disabled = true;
+    try { const t = await work("gapsubs", { id: x.id }, r => { wbox.replaceChildren(gapList(r.look)); return r.text; })(wbar, wsaid); words.hidden = true; wsaid.textContent = t; } catch (e) { wsaid.textContent = e.message; } wbar.hidden = true; b.disabled = false; } }, w.more ? "Forced-Untertitel ergänzen" : "Untertitel dafür erstellen")); words.hidden = false; };
   get("dub_used", { id: x.id }).then(r => { if (r.words) offer(r.words); if (r.share === undefined) return; const n = r.scenes, pct = Math.min(100, Math.floor(r.share * 100)), left = n || r.edges >= 1.5;
     line.replaceChildren(h("strong", {}, left ? `Synchronton zu ${pct} % verwendet.` : "Synchronton vollständig verwendet."), " ",
       n === 1 ? `Eine Szene (${clock(r.secs)}) ist nicht im Film. ` : n ? `${n} Szenen (zusammen ${clock(r.secs)}) sind nicht im Film. ` : r.edges >= 1.5 ? `Übrig sind nur Anfang und Ende (${clock(r.edges)}), meist Logo oder Abspann. ` : "",
