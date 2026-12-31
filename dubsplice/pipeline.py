@@ -192,23 +192,22 @@ def _turned(job, res, segs):
     return sorted(out)
 
 
-def _own_cuts(job, ea, dx, segs, res, SR, first, shifted_, n, log, T):
-    """Schnittliste einer weiteren Tonspur, siehe extratrack.py"""
+def _own_cuts(job, da, dx, segs, res, SR, n, log, T):
+    """Schnittliste einer weiteren Tonspur: die der ersten samt aller Handarbeit, nachgerückt nur um das, was die Spuren in der Datei auseinanderliegen"""
     from . import extratrack as XT
     try:
-        T.update(0.0, f"Spur {n} wird nachgemessen")
-        x = ff.read_all_mono(job.de_path, dx["rel"], 8000, de_pre(job, res["ratio"], dx))
-        others = [ff.read_all_mono(job.en_path, ea["rel"], 8000, en_pre(job))] + ([] if shifted_ or job.shift_ms else [ff.read_all_mono(first, 0, 8000)])
-        new, moved, far = XT.fit(shifted(segs, -job.shift_ms), x, others)          # gewollt verschoben wird erst danach wieder
+        T.update(0.0, f"Spur {n} wird mit der ersten verglichen")
+        read = lambda t: ff.read_all_mono(job.de_path, t["rel"], 8000, de_pre(job, res["ratio"], t))
+        new, moved, far = XT.fit(segs, XT.lines(read(dx), read(da)))
     except ff.Cancelled:
         raise
-    except Exception as e:      # noqa: BLE001 – dann wie bisher mit den Schnitten der ersten Spur
-        ff.dbg(f"[Weitere Spur] Nachmessen nicht möglich: {e}")
+    except Exception as e:      # noqa: BLE001 – dann genau wie die erste Spur
+        ff.dbg(f"[Weitere Spur] Vergleich nicht möglich: {e}")
         return segs
     if not moved:
         return segs
     log(XT.told(n, dx.get("title") or TR.lang_name(TR.lang_from_tag(dx["lang"]) or "") or dx["lang"], moved, far))
-    return _to_samples(shifted(XT.joined(new), job.shift_ms), SR)
+    return _to_samples(XT.joined(new), SR)
 
 
 def _hand_over(job, res, segs, first_segs, second, from_project, stem, tmp, warns, T, log, SR):
@@ -1033,9 +1032,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     b0 = 0.45 if job.restore else 0.0
     leads = {}
     for ti, (dx, title, lang3) in enumerate(tracks):
-        # weitere Spuren gibt es in der zweiten Fassung nicht, und jede liegt vielleicht etwas anders als die erste
-        sg_x = segs if ti == 0 else _own_cuts(job, ea, dx, first_segs, res, SR, audio_files[0][0], bool(leads.get(0)), ti + 1, log, T)
-        d_copy = _copy_offset(job, dx, sg_x, res, SR) if video_info and not holes and not (ti == 0 and (DY.points(res) or res.get("own_clips"))) else None
+        # Weitere Spuren gibt es in der zweiten Fassung nicht. Sonst gilt für sie alles, was für die erste gilt, auch eigene Stücke aus dem Editor
+        sg_x = segs if ti == 0 else _own_cuts(job, da, dx, first_segs, res, SR, ti + 1, log, T)
+        d_copy = _copy_offset(job, dx, sg_x, res, SR) if video_info and not holes and not DY.points(res) and not res.get("own_clips") else None
         if d_copy is not None:
             out_x = os.path.join(tmp, f"{stem}.kopie{ti + 1}.{dx['codec']}")
             T.update(b0 + (1 - b0) * ti / len(tracks), "Tonspur wird unverändert übernommen")
@@ -1094,7 +1093,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             curve = DY.Drawn(DY.points(res), SR, job.shift_ms / 1000, curve)
         nx, pf = _assemble(job, ea, dx, res, sg_x, SR, layx, Cx, wcmd, prev_dir if ti == 0 else None,
                            prog_build, dl, up, alt, tones, curve, _air(job, ea, dx, res, sg_x, SR, layx, log) if ti == 0 else None,
-                           _own(job, ea, dx, res, SR, layx, Cx) if ti == 0 else None)
+                           _own(job, ea, dx, res, SR, layx, Cx))
         if ti == 0:
             n_out, prev_files = nx, pf
         audio_files.append((out_x, lang3, title))

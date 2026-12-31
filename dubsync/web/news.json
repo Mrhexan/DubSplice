@@ -1,5 +1,17 @@
 [
  {
+  "time": 1798739137,
+  "de": [
+   "Behoben: Eingefügte, kopierte und gedehnte Stücke aus dem Editor stehen jetzt auf allen Tonspuren, nicht nur auf der ersten. Auch ein von Hand gesetzter Versatz gilt für alle."
+  ],
+  "en": [
+   "Fixed: Inserted, copied and stretched pieces from the editor are now on all audio tracks, not just the first one. An offset set by hand also applies to all of them."
+  ],
+  "in": [
+   "sound"
+  ]
+ },
+ {
   "time": 1798733717,
   "de": [
    "Editor: Läuft in einer der Quellen der Ton neben ihrem eigenen Bild, zeigt DubSplice jetzt, wo und um wie viel. Mit „Nach dem Ton“ und „Nach dem Bild“ entscheidest du, wonach sich die neue Spur dort richtet."

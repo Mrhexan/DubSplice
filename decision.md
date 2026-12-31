@@ -944,6 +944,11 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** DubSplice misst je Stück, wohin die Bewegung im Bild den Ton legen würde. Ab 0,15 s Unterschied steht es im Editor, und ein Klick richtet das Stück nach dem Ton oder nach dem Bild, auch für mehrere oder alle (`--follow-picture`). Von selbst ändert sich nichts.
 - **Grenze:** Welche Datei recht hat, sagt DubSplice nicht. Das zeigen nur Lippen und Schläge.
 
+### 157. Handarbeit gilt für alle Tonspuren
+31.12.2026
+- **Lage:** Derselbe Tester stellte klar, was er erwartet: Was er an der ersten Spur ändert, soll auf allen genauso ankommen. Eingefügte, kopierte und gedehnte Stücke landeten aber nur auf der ersten. Und das Nachmessen aus Entscheidung 154 konnte einen von Hand gesetzten Versatz bei den übrigen Spuren überstimmen.
+- **Entscheidung:** Jede weitere Spur bekommt den fertigen Schnittplan der ersten samt aller eigenen Stücke, mit ihrem eigenen Ton. Gemessen wird nur noch, wie weit die Spuren in der Datei selbst auseinanderliegen, und nur um diesen Unterschied rückt eine nach. Das ersetzt die Messung am fertigen Film aus Entscheidung 154.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.
