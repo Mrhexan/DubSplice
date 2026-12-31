@@ -6146,5 +6146,14 @@
 "{}: {} ({} {})": "{}: {} ({} {})",
 "Dieser Film hat Dolby Vision ohne HDR10 darunter. Neu kodierte Stellen hätten falsche Farben, deshalb geht das hier nicht.": "This film has Dolby Vision without HDR10 underneath. Re-encoded parts would have wrong colours, so this is not possible here.",
 "Der Anfang eines Stücks ließ sich nicht lesen.": "The beginning of a part could not be read.",
-"Dolby Vision fällt dabei weg, HDR10 bleibt.": "Dolby Vision is dropped, HDR10 stays."
+"Dolby Vision fällt dabei weg, HDR10 bleibt.": "Dolby Vision is dropped, HDR10 stays.",
+"Damit lässt sich der Fehler nachstellen, ohne dass du den ganzen Film schicken musst": "This lets the problem be reproduced without you sending the whole film",
+"Kurzen Ausschnitt beilegen": "Include a short excerpt",
+"Du bekommst eine ZIP-Datei mit Projekt, Protokoll und dieser Beschreibung{}. {} Verschickt wird nichts, die Datei gibst du selbst weiter.": "You get a ZIP file with the project, the log and this description{}. {} Nothing is sent, you pass the file on yourself.",
+"Dabei sind auch rund eine Minute Bild und Ton des Films und eineinhalb der anderen Fassung, meist 10 bis 40 MB. Ordner und Benutzername sind nicht dabei.": "It also contains about one minute of picture and sound of the film and one and a half of the other version, usually 10 to 40 MB. Folders and user name are not included.",
+"Ordner, Benutzername, Bild und Ton sind nicht dabei.": "Folders, user name, picture and sound are not included.",
+"Der Ausschnitt ließ sich nicht schneiden. {}": "The excerpt could not be cut. {}",
+"Für einen Ausschnitt müssen beide Dateien noch an ihrem Platz liegen.": "For an excerpt, both files must still be in their place.",
+"Hier gibt es nichts auszuschneiden.": "There is nothing to cut out here.",
+"Im Editor an die Stelle gehen und rechts unter „Ganzer Film“ auf „Problem melden“ drücken. Kurz beschreiben und speichern. Die ZIP-Datei enthält Projekt und Protokoll, aber keine Ordner und keinen Benutzernamen. Mit dem Haken „Kurzen Ausschnitt beilegen“ kommt rund eine Minute Bild und Ton dazu, sonst ist vom Film nichts dabei.": "In the editor, go to the place and press “Report a problem” on the right under “Whole film”. Describe it briefly and save. The ZIP file contains the project and the log, but no folders and no user name. With “Include a short excerpt” ticked, about one minute of picture and sound is added, otherwise nothing of the film is included."
 }

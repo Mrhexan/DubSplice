@@ -85,8 +85,8 @@ def no_folders(x):
     return x
 
 
-def problem_zip(path, told, project, log_text, names=()):
-    """Meldung aus dem Editor: Beschreibung, Projekt mit den eigenen Änderungen und Protokoll. Ohne Ordner, Benutzername und Schlüssel, mit names auch ohne Filmnamen"""
+def problem_zip(path, told, project, log_text, names=(), clips=()):
+    """Meldung aus dem Editor: Beschreibung, Projekt mit den eigenen Änderungen und Protokoll. Ohne Ordner, Benutzername und Schlüssel, mit names auch ohne Filmnamen. clips: Ausschnitte, siehe sample.py"""
     hide = _hider(names) if names else (lambda t: t)
     with open(project, encoding="utf-8") as f:
         p = no_folders(json.load(f))
@@ -98,6 +98,8 @@ def problem_zip(path, told, project, log_text, names=()):
         z.writestr("projekt.dubsplice.json", plain(json.dumps(p, ensure_ascii=False, indent=1)))
         z.writestr("protokoll.txt", plain(folders.sub("", log_text or "")))
         z.writestr("system.txt", ff.anon(system_info()))
+        for f in clips:
+            z.write(f, "ausschnitt/" + os.path.basename(f), zipfile.ZIP_DEFLATED if f.endswith(".json") else zipfile.ZIP_STORED)
     return path
 
 

@@ -30,7 +30,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, apart as APA, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutout as CO, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, longproject as LP, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, spot as SPOT, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, twin as TW, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, apart as APA, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutout as CO, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, longproject as LP, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, sample as SMP, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, spot as SPOT, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, twin as TW, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -1638,12 +1638,19 @@ class Queue:
             told = "\n".join([f"Film: {job.out_name or os.path.basename(job.en_path)}", f"Stelle: {at(t)}", f"Was: {kind}", "", note or "(keine Beschreibung)", "", "Schnitte in der Nähe:", *near,
                               *(["", "Lesezeichen:", *marks] if marks else []), *(["", "Notizen:", *notes] if notes else []), "", "Eigene Änderungen:", *([f"  {x['text']}" for x in self._mine(d)] or ["  keine"])]) + "\n"
             names = [] if q.get("names") else BR.film_names([job.en_path, job.de_path, job.video_path], [job.out_name])
-            with tempfile.TemporaryDirectory(prefix="dubsplice_") as tmp:
-                p = os.path.join(tmp, "p.json")
-                save_project(p, job, dict(res, notes=_notes(q.get("notes"))), shifted(segs, -job.shift_ms), [])
-                with self.lock:
-                    log = "\n".join(x for _, x in self.log)[-300000:]
-                return _bytes(BR.problem_zip(os.path.join(tmp, "x.zip"), told, p, log, names))
+            tmp = tempfile.mkdtemp(prefix="dubsplice_")
+            p = os.path.join(tmp, "p.json")
+            save_project(p, job, dict(res, notes=_notes(q.get("notes"))), shifted(segs, -job.shift_ms), [])
+        try:                                                # ab hier ohne Sperre: Der Ausschnitt braucht ein paar Sekunden
+            try:
+                clips = SMP.cut(p, t, tmp) if q.get("clip") else []
+            except (ValueError, RuntimeError, OSError) as e:
+                raise Problem(f"Der Ausschnitt ließ sich nicht schneiden. {str(e).splitlines()[0][:200]}") from None
+            with self.lock:
+                log = "\n".join(x for _, x in self.log)[-300000:]
+            return _bytes(BR.problem_zip(os.path.join(tmp, "x.zip"), told, p, log, names, clips))
+        finally:
+            ff.remove_tree(tmp)
 
     def bugreport(self, job=None):
         """ZIP mit Protokoll, Technik und den Berichten eines Auftrags (sonst des letzten), ohne Benutzername, Ordner, Filmnamen und Schlüssel"""

@@ -1,5 +1,17 @@
 [
  {
+  "time": 1798745792,
+  "de": [
+   "„Problem melden“ im Editor: Auf Wunsch kommt ein kurzer Ausschnitt aus beiden Dateien mit in die ZIP. So lässt sich ein Fehler nachstellen, ohne dass du den ganzen Film schicken musst."
+  ],
+  "en": [
+   "“Report a problem” in the editor: If you like, a short excerpt from both files is added to the ZIP. A problem can then be reproduced without you sending the whole film."
+  ],
+  "in": [
+   "cut"
+  ]
+ },
+ {
   "time": 1798745109,
   "de": [
    "Langfassung und Kurzfassung: HDR und 10 Bit bleiben erhalten. Bisher wurde daraus ein blasses Bild. Szenen aus einer SDR-Fassung passen sich an.",

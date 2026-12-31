@@ -961,6 +961,11 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Gemessen:** Aus einem Film entstand ein HDR10-Gegenstück, bei dem das richtige Ergebnis bekannt ist. Die eingesetzte SDR-Szene weicht im Mittel um 2 von 1023 Stufen davon ab, der übrige Film ist unverändert. ffmpeg, mpv und der Hardware-Dekoder des Macs lesen die Schnitte ohne Fehler.
 - **Grenze:** Geprüft an umgerechnetem Material, nicht an gekauften HDR-Filmen oder 4K. Dolby Vision fällt weg, HDR10 darunter bleibt. Ohne HDR10 darunter lehnt DubSplice ab.
 
+### 160. Zur Meldung gehört auf Wunsch ein kurzer Ausschnitt
+31.12.2026
+- **Lage:** Zwei gemeldete Fehler blieben ungeklärt, weil der Film fehlte. Ganze Filme zu verschicken ist mühsam.
+- **Entscheidung:** „Problem melden“ legt auf Wunsch eine Minute des Films und eineinhalb der anderen Fassung bei, mit allen ihren Tonspuren und einem Schnittplan, der dazu passt (`--sample-spot`). Der Haken ist von Anfang an aus, denn sonst sind Bild und Ton nie dabei. Titel und Namen stehen nicht darin, verschickt wird weiterhin nichts von selbst.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.
