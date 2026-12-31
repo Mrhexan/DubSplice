@@ -1017,6 +1017,7 @@ class Queue:
         with open(e["project"], encoding="utf-8") as f:
             data = json.load(f)
         got = CR.used(data) or {}
+        got["absent"] = [x for x in data.get("absent") or [] if isinstance(x, list) and len(x) == 2]
         try:
             got["words"] = GS.wanted(data, e["output"])          # laufen Szenen im Original, für die es noch keine Untertitel gibt?
         except (RuntimeError, OSError, KeyError, ValueError) as x:

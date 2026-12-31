@@ -6197,5 +6197,17 @@
 "Sie sind aus Bildern gelesen, einzelne Buchstaben können falsch sein.": "They were read from pictures, single letters may be wrong.",
 "Diese Untertitel-Datei lässt sich nicht lesen.": "This subtitle file cannot be read.",
 "Vielleicht ist sie beschädigt oder stammt von einer HD-DVD.": "It may be damaged or come from an HD DVD.",
-"Diese Untertitel-Datei lässt sich nicht lesen. Vielleicht ist sie beschädigt oder stammt von einer HD-DVD.": "This subtitle file cannot be read. It may be damaged or come from an HD DVD."
+"Diese Untertitel-Datei lässt sich nicht lesen. Vielleicht ist sie beschädigt oder stammt von einer HD-DVD.": "This subtitle file cannot be read. It may be damaged or come from an HD DVD.",
+"vermutlich nur der Abspann, er läuft hier langsamer": "probably just the end credits, they run slower here",
+"vermutlich nur der Abspann": "probably just the end credits",
+"Deinem Film fehlt eine Szene, {} lang": "Your film lacks a scene, {} long",
+"Deinem Film fehlen {} Szenen, zusammen {}": "Your film lacks {} scenes, {} in total",
+"Deinem Film fehlt eine Szene ({} bei {}).": "Your film lacks a scene ({} at {}).",
+"Deinem Film fehlen {} Szenen (zusammen {}).": "Your film lacks {} scenes ({} in total).",
+"Es gibt sie nur in der Fassung {}. War das eine Fernsehaufnahme, kann auch Werbung darunter sein.": "Only the {} version has them. If that was a TV recording, commercials may be among them.",
+"Es gibt sie nur in der Fassung {}.": "Only the {} version has them.",
+"War das eine Fernsehaufnahme, kann auch Werbung darunter sein.": "If that was a TV recording, commercials may be among them.",
+"Beim fertigen Film auf „Ansehen“ klicken. Dort siehst du jede Szene und kannst sie in eine Langfassung einsetzen.": "Click “View” on the finished film. There you see each scene and can insert it into a long version.",
+"Beim fertigen Film auf „Ansehen“ klicken.": "Click “View” on the finished film.",
+"Dort siehst du jede Szene und kannst sie in eine Langfassung einsetzen.": "There you see each scene and can insert it into a long version."
 }

@@ -108,7 +108,46 @@ def scenes(p, say=lambda f, t="": None, least=LEAST):
     G = float(p["data"]["G_dur"])
     if G - end >= max(least, 0.5):
         out.append(dict(at=float(de[last]["b"]), u=float(end), v=G, shift=local((last, True)), sure=False, back=float(de[last]["b"]), joined=False, edge="tail"))
-    return sorted(out, key=lambda x: (x["at"], x["u"])), vE, vG
+    return credits(sorted(out, key=lambda x: (x["at"], x["u"])), fe, fg, vE, vG, float(p["data"]["E_dur"])), vE, vG
+
+
+CREDITS, DARK, NIGHT = 420.0, 0.8, (45, 30)     # s vor dem Ende, Anteil dunkler Bilder in beiden Fassungen, und so dunkel ist eines (Mittel, Median)
+
+
+def _night(fp, track, a, b):
+    """Wie viel von a bis b ist schwarz mit etwas Schrift?"""
+    i = track.idx(np.arange(a, b, 0.5))
+    x = fp["frames"][i[i >= 0]]
+    if len(x) < 4:
+        return 0.0
+    x = x.reshape(len(x), -1)
+    return float(np.mean((x.mean(1) < NIGHT[0]) & (np.median(x, axis=1) < NIGHT[1])))
+
+
+def credits(xs, fE, fG, vE, vG, E_dur):
+    """Läuft der Abspann in einer Fassung langsamer, bleibt ein Stück davon übrig und sieht aus wie eine zusätzliche Szene. Erkannt an schwarzem Bild in beiden
+    Fassungen kurz vor dem Ende. An 22 Filmen verglichen: beide solchen Stellen, keine echte Szene. Schreibt x["credits"]"""
+    for x in xs:
+        x["credits"] = not x.get("edge") and E_dur - x["at"] <= min(CREDITS, 0.1 * E_dur) and _night(fG, vG, x["u"] + 0.3, x["v"] - 0.3) >= DARK and _night(fE, vE, max(0.0, x["at"] - 5), min(E_dur, x["at"] + 60)) >= DARK
+    return xs
+
+
+WHOLE = 20.0            # s: ab dieser Länge fehlt dem Film etwas Nennenswertes
+
+
+def absent(segs, spans, fE, fG, vE, vG, E_dur, G_dur):
+    """Welche ganzen Szenen der anderen Fassung fehlen dem Film? spans: ihre nicht verwendeten Teile. Ohne Vorspann und Abspann und ohne das, was der Film an anderer Stelle
+    schon zeigt. -> [[Zeit im Film, Länge]]"""
+    de = [s for s in segs if s["src"] == "de" and not s.get("alt")]
+    if not de or vE is None or vG is None:
+        return []
+    lo, hi, xs = min(s["a"] + s["d"] for s in de), max(s["b"] + s["d"] for s in de), []
+    for u, v in spans:
+        before = [s for s in de if s["b"] + s["d"] <= u + 0.6]
+        if v - u >= WHOLE and u > lo and v < hi and before:
+            xs.append(dict(at=float(max(before, key=lambda s: s["b"] + s["d"])["b"]), u=float(u), v=float(v)))
+    credits(known(xs, vE, vG, E_dur), fE, fG, vE, vG, E_dur)
+    return sorted([round(x["at"], 2), round(x["v"] - x["u"], 1)] for x in xs if x["known"] is None and not x["credits"])
 
 
 def _grid(track, a, b):
@@ -645,13 +684,13 @@ def listed(project, say=lambda f, t="": None, least=LEAST):
     p = load(project)
     fps = float(looks(p)["fps"])
     return [dict(id=x["id"], at=round(x["fine"]["cut"], 2), secs=round(x["fine"]["v"] - x["fine"]["u"], 2), a=round(max(0.0, x["fine"]["p0"]), 3), b=round(max(0.0, x["fine"]["p1"]), 3), known=x["known"], maybe=x["maybe"], sure=x["sure"], edge=x.get("edge") or "", fps=fps,
-                 on=x["known"] is None and not x.get("edge")) for x in _all(p, lambda f, t="": say(min(1.0, f / 0.12), t), least)]
+                 credits=x["credits"], on=x["known"] is None and not x.get("edge") and not x["credits"]) for x in _all(p, lambda f, t="": say(min(1.0, f / 0.12), t), least)]
 
 
 def list_text(xs):
     """Die Szenen als Zeilen, * kommt ohne eigene Wahl hinein"""
     T = lambda t: ff.fmt_time(t, ms=False)
-    why = lambda x: ", ".join(t for t in ({"head": "vor dem ersten gemeinsamen Bild", "tail": "nach dem letzten gemeinsamen Bild"}.get(x["edge"], ""), f"gibt es im Film schon bei {T(x['known'])}" if x["known"] is not None else f"vielleicht schon im Film bei {T(x['maybe'])}" if x["maybe"] is not None else "") if t)
+    why = lambda x: ", ".join(t for t in ({"head": "vor dem ersten gemeinsamen Bild", "tail": "nach dem letzten gemeinsamen Bild"}.get(x["edge"], ""), f"gibt es im Film schon bei {T(x['known'])}" if x["known"] is not None else f"vielleicht schon im Film bei {T(x['maybe'])}" if x["maybe"] is not None else "", "vermutlich nur der Abspann" if x["credits"] else "") if t)
     return "\n".join(f"{'*' if x['on'] else ' '} {x['id']:3d}  bei {T(x['at'])}, {x['secs']:.0f} s" + (f"  ({why(x)})" if why(x) else "") for x in xs) or "Die andere Fassung hat keine zusätzlichen Szenen."
 
 
@@ -681,7 +720,7 @@ def _prepare(p, say, sure=False, least=LEAST, pick=None):
         p["known"] = []
         return [x for x in xs if x["id"] in set(pick)], 0
     p["known"] = [dict(at=x["known"], secs=x["v"] - x["u"]) for x in xs if x["known"] is not None]
-    xs = [x for x in xs if x["known"] is None and not x.get("edge")]
+    xs = [x for x in xs if x["known"] is None and not x.get("edge") and not x["credits"]]
     return [x for x in xs if not sure or x["sure"]], sum(1 for x in xs if sure and not x["sure"])
 
 

@@ -499,13 +499,25 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
         items.append(dict(level=level, part=part, cost=round(float(cost), 1), title=title, cause=cause, advice=advice, places=DG._join(places, 1.0)))
     n_ = DG._n
     TX = SK.tracks(info)
+    # Der Vergleich aller Sprachen braucht nichts von den übrigen Messungen und dauert am längsten: Er läuft von Anfang an nebenher
+    more = ThreadPoolExecutor(1)
+    all_ = more.submit(matrix, path, orig) if orig is not None and len(info["audio"]) > 2 else None
+    side = ThreadPoolExecutor(7)
+    try:
+        return _check(side, all_, path, info, dub, orig, a, scan, picture, source, items, notes, pts, text, add, n_, TX, P, log)
+    finally:
+        more.shutdown(wait=True, cancel_futures=True)
+        side.shutdown(wait=True, cancel_futures=True)
+
+
+def _check(side, all_, path, info, dub, orig, a, scan, picture, source, items, notes, pts, text, add, n_, TX, P, log):
+    """Erster Teil von check: alles lesen"""
     with tempfile.TemporaryDirectory(prefix="dubsplice_") as td, ThreadPoolExecutor(5) as ex:
         pic = ex.submit(_picture, path, info, picture)
         texts = ex.submit(SK.extract, path, TX, td)
         jobs = [ex.submit(scan, 0, dub)] + ([ex.submit(scan, 1, orig)] if orig is not None else [])
-        q = ex.submit(QL.measure, path, dub)
+        q = side.submit(QL.measure, path, dub)               # gebraucht wird sie erst beim Klang
         (D, lD, cD), *rest = [j.result() for j in jobs]
-        q = q.result()
         if picture:
             P(0.31, "Bilder werden geprüft")
         try:
@@ -522,14 +534,10 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
     sec = len(D) / SR
     P(0.32, "Stimmen werden gesucht")
     # Was voneinander nichts wissen muss, wird gleichzeitig gemessen. Verwendet werden die Werte unten in derselben Reihenfolge wie immer
-    side = ThreadPoolExecutor(6)
-    try:
-        return _judge(side, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX, items, notes, pts, text, add, n_, P, a, source, log)
-    finally:
-        side.shutdown(wait=True, cancel_futures=True)
+    return _judge(side, all_, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX, items, notes, pts, text, add, n_, P, a, source, log)
 
 
-def _judge(side, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX, items, notes, pts, text, add, n_, P, a, source, log):
+def _judge(side, all_, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX, items, notes, pts, text, add, n_, P, a, source, log):
     """Zweiter Teil von check: aus den gelesenen Spuren die Befunde und Noten bilden"""
     first = [side.submit(CT.voice, x) for x in (D, O) if x is not None]
     raw_ = side.submit(_offsets, D, O, min(sec, len(O) / SR), lambda f: None) if O is not None else None
@@ -547,6 +555,7 @@ def _judge(side, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX,
         sD, sO = fd.result(), fo.result() if fo else None
 
     # --- Klang
+    q = q.result()
     v = QL.judge(q)
     pts["Klang"] = v["points"]
     for cost, what, why in v["minus"]:
@@ -728,9 +737,9 @@ def _judge(side, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX,
         notes.append("Bild-Untertitel lassen sich nicht auf ihren Inhalt prüfen.")
     items += [dict(x, part="Datei") for x in TRR.check(info)] if len(info["audio"]) > 1 else []
     more = []
-    if orig is not None and len(info["audio"]) > 2:
+    if all_:
         P(0.95, "Alle Sprachen der Datei werden verglichen")
-        more = matrix(path, orig)
+        more = all_.result()
         notes += ["Alle Spuren verglichen mit dem Original:"] + matrix_lines(more)
     raw = dict(pts)
     for p in PARTS:
@@ -757,12 +766,12 @@ def matrix(path, orig, progress=None):
     with ThreadPoolExecutor(3) as ex:
         xs = list(ex.map(lambda a: ff.read_all_mono(path, a["rel"], SR), au))
     P(0.5)
-    vs = [CT.voice(x) for x in xs]
-    O, pO, out = xs[orig], vs[orig], []
-    for k, a in enumerate(au):
-        if k == orig or pO is None:
-            continue
-        P(0.5 + 0.5 * k / len(au))
+    with ThreadPoolExecutor(3) as ex:
+        vs = list(ex.map(CT.voice, xs))
+    O, pO = xs[orig], vs[orig]
+
+    def one(k):
+        a = au[k]
         good = _agree(_offsets(xs[k], O, min(len(xs[k]), len(O)) / SR, lambda f: None))
         n = sum(g[3] for g in good)
         off = float(np.median(np.repeat([g[2] for g in good], [g[3] for g in good]))) if n >= 12 else None
@@ -774,9 +783,10 @@ def matrix(path, orig, progress=None):
         m = min(len(O), len(xs[k])) // 800
         mute = sum(b - a for a, b in _runs((lev(xs[k])[:m] < -65) & (lev(O)[:m] > -45), 10)) / 10
         level = 10 * np.log10(float(np.mean(np.square(xs[k], dtype=np.float64))) + 1e-12)
-        out.append(dict(rel=k, name=_name(info, k), channels=a["channels"], kind=what, off=None if off is None else int(round(off * 1000)), missing=len(gone), places=gone[:40], mute=round(mute, 1),
-                        share=t["near"] if t else None, level=round(level - 10 * np.log10(float(np.mean(np.square(O, dtype=np.float64))) + 1e-12), 1)))
-    return out
+        return dict(rel=k, name=_name(info, k), channels=a["channels"], kind=what, off=None if off is None else int(round(off * 1000)), missing=len(gone), places=gone[:40], mute=round(mute, 1),
+                        share=t["near"] if t else None, level=round(level - 10 * np.log10(float(np.mean(np.square(O, dtype=np.float64))) + 1e-12), 1))
+    with ThreadPoolExecutor(3) as ex:
+        return list(ex.map(one, [k for k in range(len(au)) if k != orig and pO is not None]))
 
 
 def matrix_lines(rows):

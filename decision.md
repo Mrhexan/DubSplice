@@ -999,6 +999,19 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Verworfen:** Neue Zeilen als Bilder in die PGS-Spur zu schreiben. Das bräuchte einen eigenen Encoder, und verbessern ließe sich der Text danach nicht mehr.
 - **Grenze:** Schrift, Farbe und Lage der Bilder gehen in der SRT verloren. Die Spur im Film bleibt, wie sie ist.
 
+### 166. Fehlende Szenen beim Namen nennen, den Abspann nicht
+31.12.2026
+- **Lage:** Dass einem Film fast zwei Minuten fehlten, stand nur als „216 s werden nicht gebraucht“ im Bericht. In derselben Zahl steckte ein Abspann, der in der anderen Fassung langsamer läuft. Den schlug die Langfassung als Szene vor.
+- **Entscheidung:** Ab 20 s nennt DubSplice Länge und Stelle jeder Szene, die der Film nirgends zeigt. Als Abspann gilt, was in den letzten 7 Minuten liegt und in beiden Fassungen zu mindestens 80 % fast schwarz ist. Er bleibt wählbar, ist aber nicht vorausgewählt.
+- **Gemessen:** Unter allen zusätzlichen Stellen ab 10 s in 22 Filmen trifft die Regel zwei Abspänne und keine Szene. Der Vergleich dauert wenige Sekunden.
+- **Grenze:** Werbung in Fernsehaufnahmen lässt sich so nicht sicher von einer Szene unterscheiden.
+
+### 167. Benoten: gleichzeitig statt nacheinander
+31.12.2026
+- **Lage:** Das Benoten am Schluss war oft der längste einzelne Schritt. Der Vergleich aller Sprachen begann erst, wenn alles andere fertig war, und alles wartete auf die Klangmessung, die erst später gebraucht wird.
+- **Entscheidung:** Beides läuft von Anfang an nebenher. An den Rechnungen selbst ist nichts geändert.
+- **Gemessen:** An 14 fertigen Filmen sind alle Werte gleich. An 13 davon zusammen gemessen dauerte es 549 statt 728 s, also 25 % weniger, bei einem Film mit drei Tonspuren 69 statt 117 s.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

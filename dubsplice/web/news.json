@@ -1,5 +1,23 @@
 [
  {
+  "time": 1798754803,
+  "de": [
+   "Fehlt deinem Film eine ganze Szene, die die andere Fassung hat, steht das jetzt mit Länge und Stelle da.",
+   "Langfassung: Ein langsamer laufender Abspann wird nicht mehr als Szene vorgeschlagen.",
+   "Das Benoten am Schluss geht schneller, vor allem bei Filmen mit mehreren Tonspuren. Die Noten bleiben gleich."
+  ],
+  "en": [
+   "If your film lacks a whole scene that the other version has, this is now shown with length and place.",
+   "Long version: End credits that run slower are no longer suggested as a scene.",
+   "Grading at the end is faster, especially for films with several audio tracks. The grades stay the same."
+  ],
+  "in": [
+   "collection",
+   "player",
+   "program"
+  ]
+ },
+ {
   "time": 1798751764,
   "de": [
    "Forced-Untertitel ergänzen: Hat ein Film schon welche, kommen nur noch die fehlenden Zeilen für Szenen im Original dazu. Auch Bild-Untertitel werden dafür gelesen.",

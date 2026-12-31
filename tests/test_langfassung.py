@@ -351,6 +351,39 @@ class LangeFassung(Fall):
         with self.assertRaisesRegex(ValueError, "Untertitel braucht er nicht"):
             GS.build(p)
 
+    def test_abspann_ist_keine_szene(self):
+        """Ein langsamer laufender Abspann und eine echte Szene: Als fehlend gilt nur die Szene. Dunkel mitten im Film bleibt eine Szene"""
+        from dubsplice import longcut as LC, video as VID
+        rng = np.random.default_rng(5)
+        n = VID.VFPS
+
+        def shots(secs, seed):
+            g, out = np.random.default_rng(seed), []
+            while len(out) < secs * n:
+                a, b = (g.uniform(60, 200, (VID.H, VID.W)) for _ in range(2))
+                k = int(g.integers(50, 150))
+                out += [a + (b - a) * i / k for i in range(k)]
+            return np.array(out[:secs * n])
+
+        def titles(secs, seed):
+            x = np.full((secs * n, VID.H, VID.W), 8.0)
+            g = np.random.default_rng(seed)
+            for i in range(0, len(x), 40):
+                x[i:i + 40, g.integers(0, VID.H, 6), g.integers(0, VID.W, 6)] = g.uniform(60, 160)
+            return x
+        body, extra, night, end = shots(600, 1), shots(40, 2), titles(30, 3), titles(60, 4)
+        film_, other = np.concatenate([body, end]), np.concatenate([body[:300 * n], extra, body[300 * n:400 * n], night, body[400 * n:], titles(50, 6), end])
+        fp = lambda x: dict(frames=(x + rng.normal(0, 1, x.shape)).clip(0, 255).astype(np.uint8), times=np.arange(len(x)) / n)
+        fE, fG = fp(film_), fp(other)
+        vE, vG = VID.VideoTrack(fE, 0.0), VID.VideoTrack(fG, 0.0)
+        segs = [dict(src="de", a=0.0, b=300.0, d=0.0), dict(src="de", a=300.0, b=400.0, d=40.0), dict(src="de", a=400.0, b=600.0, d=70.0), dict(src="de", a=600.0, b=660.0, d=120.0)]
+        spans = [(300.0, 340.0), (440.0, 470.0), (670.0, 720.0)]
+        self.assertEqual(LC.absent(segs, spans, fE, fG, vE, vG, 660.0, 780.0), [[300.0, 40.0], [400.0, 30.0]])
+        self.assertEqual(LC.absent(segs, spans, fE, fG, None, None, 660.0, 780.0), [])
+        xs = LC.credits([dict(at=600.0, u=670.0, v=720.0), dict(at=400.0, u=440.0, v=470.0), dict(at=300.0, u=300.0, v=340.0)], fE, fG, vE, vG, 660.0)
+        self.assertEqual([x["credits"] for x in xs], [True, False, False])
+        self.assertIn("vermutlich nur der Abspann", LC.list_text([dict(id=1, at=600.0, secs=50.0, known=None, maybe=None, edge="", credits=True, on=False)]))
+
     def test_vorhandene_forced_untertitel_ergaenzen(self):
         """Hat der Film schon Forced-Untertitel, bleiben ihre Zeilen stehen, und nur die fehlenden kommen dazu. Bilder liest die Texterkennung"""
         from unittest import mock

@@ -241,6 +241,11 @@ def findings(job, res, segs, warns, rn, an):
     kind = _edition(alone, ends, res)
     if kind:
         add(INFO, kind, "Geschlossen aus fehlenden und zusätzlichen Szenen.", "")
+    gone = res.get("absent") or []
+    if gone:
+        secs = fmt_time(sum(n for _, n in gone), ms=False)
+        add(INFO, f"Deinem Film fehlt eine Szene, {secs} lang" if len(gone) == 1 else f"Deinem Film fehlen {len(gone)} Szenen, zusammen {secs}", f"Es gibt sie nur in der Fassung {an}. War das eine Fernsehaufnahme, kann auch Werbung darunter sein.",
+            "Beim fertigen Film auf „Ansehen“ klicken. Dort siehst du jede Szene und kannst sie in eine Langfassung einsetzen.", [(t, t) for t, _ in gone])
     un = res.get("unused_de") or []
     if un:
         r = float(res["ratio"])

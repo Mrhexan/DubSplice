@@ -883,6 +883,14 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     for a_, b_ in res.get("silent") or []:
         warns.append(f"{ff.fmt_time(a_, ms=False)}–{ff.fmt_time(b_, ms=False)}: Im Original wird hier gesprochen, in der neuen "
                      "Spur nicht – bitte anhören.")
+    if res.get("vE") is not None and res.get("vG") is not None and getattr(job, "_vfp", None):
+        try:
+            from . import longcut as LC
+            res["absent"] = LC.absent(segs, CK.unused_de(segs, res["G_dur"], LC.WHOLE), *job._vfp, res["vE"], res["vG"], res["E_dur"], res["G_dur"])
+        except ff.Cancelled:
+            raise
+        except Exception as e:      # noqa: BLE001 – nur ein zusätzlicher Hinweis
+            ff.dbg(f"[Szenen] Vergleich nicht möglich: {e}")
     if job.save_project and (not job.project_file or want_review):          # im Editor kann sich auch an einem geöffneten Projekt etwas geändert haben. Der Stand davor bleibt gesichert
         try:
             job._guard = BT.watch(job, stem)

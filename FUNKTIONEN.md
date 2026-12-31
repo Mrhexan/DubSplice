@@ -150,6 +150,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Dein eigener Dub gegen den Vorschlag:** zeigt nur, wo beide abweichen, und spielt sie nacheinander vor, ohne Urteil (`--compare --own`)
 - **Rechtsklick im Finder oder Explorer:** „Mit DubSplice prüfen“, einzuschalten unter „Einstellungen“, „Allgemein“ (`--context-menu on`)
 - **Bericht** mit Ergebnis, Note und Hörprobe am Befund, auch auf Englisch (`--english-report`). Übersicht aller Filme auf einer Seite (`--overview`)
+- **Fehlende Szenen:** Hat die andere Fassung ganze Szenen, die deinem Film fehlen, steht das mit Länge und Stelle beim fertigen Film. „Ansehen“ zeigt jede mit Bild, von dort geht es zur Langfassung
 - **Schnittbericht** mit Standbildern: Was fehlt, was ist zusätzlich? (`--cut-report`)
 - **Mitschrift** von Original und Synchronfassung nebeneinander (`--transcript`)
 - Die Datei von innen: Datenrate, Bilddauer, Verpackung (`--inside`). Hängende MKV reparieren
