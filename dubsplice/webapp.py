@@ -14,6 +14,7 @@ import os
 import re
 import secrets
 import shutil
+import base64
 import subprocess
 import sys
 import tempfile
@@ -2654,6 +2655,65 @@ class Queue:
         """Alles, woraus die Schnittliste entsteht"""
         return dict(choices=[c["choice"] for c in d.get("checks") or []], _plain=d["_plain"], _anchors=list(d.get("_anchors") or []), _edits=list(d.get("_edits") or []), curve=[list(x) for x in d["res"].get("own_curve") or []])
 
+    def strike(self, q):
+        """Ein deutliches Geräusch in einem Stück, bei dem sich Ton und Bild widersprechen, und die Bilder beider Dateien um genau diesen Moment"""
+        with self.review_lock:
+            d = self._cur_review()
+            x, fi = APA.at(d["res"].get("apart"), self._time(d, q.get("t"))), d["frames"]
+            snd = getattr(d.get("control"), "sound", None)
+            if x is None or snd is None or not fi.get("en_video") or not fi.get("de_video"):
+                raise Problem("Dafür brauchen beide Fassungen ein Bild.")
+        found = APA.strikes(snd, x["a"], x["b"], x["sound"])
+        if not found:
+            raise Problem("In diesem Stück gibt es keinen deutlichen Schlag. Achte beim Abspielen auf die Lippen.")
+        t, far = found[int(_number(q.get("n") or 0, 0, 1e6)) % len(found)], abs(x["picture"] - x["sound"])
+        step, side = 0.08 if far <= 0.45 else 0.12, 6
+
+        def row(path, at):
+            p = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{max(0.0, at - side * step):.3f}", "-i", path, "-map", "0:V:0", "-an", "-sn", "-t", f"{(2 * side + 2) * step:.3f}",
+                                "-vf", f"yadif=deint=interlaced,fps=1/{step}:start_time=0:round=near,scale=-2:96,tile={2 * side + 1}x1", "-frames:v", "1", "-q:v", "4", "-f", "mjpeg", "pipe:1"], capture_output=True, check=False, **ff._POPEN_KW)
+            return base64.b64encode(p.stdout).decode()
+        with ThreadPoolExecutor(2) as ex:
+            ref, adj = ex.map(lambda z: row(*z), ((fi["en_video"], t + fi.get("en_off", 0.0)), (fi["de_video"], (t + x["sound"]) / float(fi.get("ratio") or 1.0) + fi.get("de_off", 0.0))))
+        if not ref or not adj:
+            raise Problem("Die Bilder ließen sich nicht lesen.")
+        return dict(t=t, n=len(found), ref=ref, adj=adj, frames=2 * side + 1, step=step)
+
+    @staticmethod
+    def _place(e):
+        """Wo im Film wirkt diese Änderung? (von, bis) oder None, wenn sie den ganzen Film betrifft"""
+        kind, *x = e
+        if kind in ("slip", "src", "gain", "anchor", "gone", "back"):
+            return x[0], x[1]
+        if kind == "move":
+            return min(x[0], x[0] + x[2]), max(x[1], x[1] + x[2])
+        if kind == "cut":
+            return min(x[:2]) - 1, max(x[:2]) + 1
+        if kind in ("split", "join", "fade"):
+            return x[0] - 1, x[0] + 1
+        return (x[0]["a"], x[0]["b"]) if kind == "clip" else None
+
+    @staticmethod
+    def _before(d):
+        """Der Stand vor der letzten Änderung, zum Vergleichen. Wer ein Stück in mehreren Schritten zurechtrückt, hört den Stand vor dem ersten davon"""
+        old = d.get("_undo") or []
+        if not old:
+            raise Problem("Noch ist nichts geändert, es gibt kein Vorher.")
+        now, k = list(d.get("_edits") or []), len(old) - 1
+        fresh = lambda a, b: b[len(a):] if b[:len(a)] == a else [("anders",)]
+        last = [Queue._place(e) for e in fresh(old[k]["_edits"], now)]
+        while k > 0 and last and all(last):
+            more = [Queue._place(e) for e in fresh(old[k - 1]["_edits"], old[k]["_edits"])]
+            if not more or not all(more) or not all(any(a < w and b > u for u, w in last) for a, b in more):
+                break
+            last += more
+            k -= 1
+        s = old[k]
+        x = dict(d, res={n: list(w) if isinstance(w, list) else w for n, w in d["res"].items()}, segs=[dict(q) for q in s["_plain"]], _edits=list(s["_edits"]), _anchors=list(s["_anchors"]))
+        x["res"]["own_curve"] = s["curve"]
+        Queue._edits_again(x)
+        return x
+
     def undo(self, again=False, fast=False):
         """Letzte Änderung zurücknehmen, again: die zuletzt zurückgenommene wieder anbringen"""
         with self.review_lock:
@@ -3346,6 +3406,8 @@ class Queue:
         with self.review_lock:
             d = self._cur_review()
             t = self._time(d, t)
+            if which == "old":                              # wie vor der letzten Änderung
+                d, which = self._before(d), "new"
             segs = [dict(s) for s in d["segs"]]
             if cut is not None:
                 i = self._cut(d, cut)
@@ -3417,6 +3479,8 @@ class Queue:
         """Ab t fortlaufend abspielen: Strom aus Bild der Referenz und Ton. which: new (neue Tonspur), ref oder adj (eine Fassung ganz, die andere so gelegt wie bei t). big: größeres Bild für das eigene Fenster. split: daneben das Bild der anderen Fassung"""
         with self.review_lock:
             d = self._cur_review()
+            if which == "old":                              # wie vor der letzten Änderung
+                d, which = self._before(d), "new"
             t, fi = self._time(d, t), d["frames"]
             snd, job = getattr(d.get("control"), "sound", None), d.get("job")
             if not fi.get("en_video") or not snd or not job or not d["res"].get("ratio"):
@@ -5011,6 +5075,7 @@ ROUTES = {
     ("POST", "pair"): lambda s, q: s.queue.pair_start(q),
     ("POST", "picture_pair"): lambda s, q: s.queue.picture_pair_start(q),
     ("GET", "frame_at"): lambda s, q: (SHP.picture(inspect(q.get("path"), sound=False)["path"], float(q.get("t") or 0), 900), "image/jpeg"),
+    ("GET", "strike"): lambda s, q: s.queue.strike(q),
     ("GET", "sound"): lambda s, q: (s.queue.sound(q.get("t"), q.get("which") or "new", q.get("cut"), q.get("at")), "audio/wav"),
     ("GET", "lines"): lambda s, q: s.queue.lines(q.get("t")),
     ("GET", "both"): lambda s, q: (s.queue.both(q.get("t")), "video/mp4"),

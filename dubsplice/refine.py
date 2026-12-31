@@ -326,7 +326,7 @@ GAP_MIN, GAP_REACH = 8.0, 120.0     # s: ab dieser Länge wird eine Lücke ganz 
 GAP_GOOD = 0.80
 
 
-def _learn_framing(job, res, log):
+def _learn_framing(job, res, log, step=0.4):
     """Andere Bildausschnitte ausgleichen: Aus den schon zugeordneten Bildern lernen, wie ein Bild der einen Fassung in der anderen aussieht.
 
     Jeder Block des Referenzbilds wird als Mischung aller Blöcke des anderen geschätzt. Das gleicht Zuschnitt, Streckung und feste
@@ -341,7 +341,7 @@ def _learn_framing(job, res, log):
     half = []
     long = [p for p in res["plan"] if p["end"] - p["start"] > 1.5]
     for k in (0, 1):
-        ts = [np.arange(p["start"] + 0.3, p["end"] - 0.3, 0.4) for p in long[k::2]]
+        ts = [np.arange(p["start"] + 0.3, p["end"] - 0.3, step) for p in long[k::2]]
         if not ts:
             return False
         t, d = np.concatenate(ts), np.repeat([p["d_fine"] for p in long[k::2]], [len(x) for x in ts])

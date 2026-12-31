@@ -3,6 +3,10 @@
 Der Schnittplan legt den Synchronton auf den Ton der Referenz: Geräusche haben beide gemeinsam, und das stimmt fast immer auf die Millisekunde. Ist der Ton der
 Referenz dort aber selbst versetzt, übernimmt die neue Spur den Fehler. Dann hilft das Bild: Es zeigt, wo der Synchronton in seiner eigenen Datei hingehört.
 Welche Datei recht hat, lässt sich nicht messen, nur ansehen. Hier steht deshalb nur, wo und um wie viel, entschieden wird im Editor."""
+from concurrent.futures import ThreadPoolExecutor
+import subprocess
+from types import SimpleNamespace
+
 import numpy as np
 
 from . import ff, track as TK, video as VID
@@ -82,6 +86,79 @@ def moves(places, segs, spans, to):
         if abs(by) >= 0.002:
             out.append((round(s["a"], 3), round(s["b"], 3), round(by, 4)))
     return out
+
+
+def strikes(sound, a, b, d, most=5):
+    """Deutliche Geräusche zwischen a und b, die in beiden Spuren zugleich einsetzen, das stärkste zuerst: [Zeit in der Referenz]. d: Versatz nach dem Ton"""
+    def rise(x, t):
+        y = np.abs(x[max(0, int(t * TK.SR)):max(0, int((t + b - a) * TK.SR))])
+        m = len(y) // 80                                        # je 10 ms
+        c = np.concatenate([[0.0], np.cumsum(np.log(y[:m * 80].reshape(m, 80).mean(1) + 1e-4))]) if m else np.zeros(1)
+        out, i = np.full(m, -9.0), np.arange(6, max(6, m - 6))
+        out[i] = (c[i + 3] - c[i]) / 3 - (c[i] - c[i - 6]) / 6
+        return out
+    x, y = rise(sound[0], a), rise(sound[1], a + d)
+    z = np.minimum(x[:min(len(x), len(y))], y[:min(len(x), len(y))])
+    out = []
+    for i in np.argsort(-z):
+        t = a + i / 100
+        if z[i] < 0.8 or len(out) >= most:
+            break
+        if a + 0.7 < t < b - 0.7 and all(abs(t - o) > 1.5 for o in out):
+            out.append(round(float(t), 2))
+    return out
+
+
+WIN, PLACES = 24.0, 14          # s je Stichprobe, und so viele höchstens
+
+
+def _strip(path, v, starts):
+    """Bild der Stichproben, klein wie in video.fingerprints: dict(times, frames, crop)"""
+    crop = VID.detect_crop(path, v["rel"], v.get("duration") or max(starts) + WIN)
+    flt = f"fps={VID.VFPS}:start_time=0," + (f"crop={crop[0]}:{crop[1]}:{crop[2]}:{crop[3]}," if crop and crop[0] > 16 and crop[1] > 16 else "") + f"scale={VID.W}:{VID.H}:flags=area,format=gray"
+
+    def read(t):
+        p = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-skip_loop_filter", "all", "-ss", f"{t:.3f}", "-i", path, "-t", f"{WIN:.2f}", "-map", f"0:V:{v['rel']}", "-an", "-sn", "-dn", "-vf", flt, "-f", "rawvideo", "pipe:1"],
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, check=False, **ff._POPEN_KW)
+        return np.frombuffer(p.stdout, np.uint8)[:len(p.stdout) // (VID.W * VID.H) * VID.W * VID.H].reshape(-1, VID.H, VID.W)
+    with ThreadPoolExecutor(4) as ex:
+        got = list(ex.map(read, starts))
+    return dict(times=np.concatenate([t + np.arange(len(x)) / VID.VFPS for t, x in zip(starts, got)]), frames=np.concatenate(got), crop=crop)
+
+
+def glance(ie, en_track, ig, de_track, r, places, sound):
+    """Stichprobe vor dem Auftrag. places: [(Zeit in der Referenz, Versatz)] aus dem Tonvergleich, sound: beide Tonspuren im Tempo der Referenz.
+    -> (Stellen mit Widerspruch, geprüfte Stellen, größter Abstand in s)"""
+    from . import refine as RF
+    oe = ie["audio"][en_track]["start_time"] - ie["start_time"]
+    og = ig["audio"][de_track]["start_time"] - ig["start_time"]
+    secs, use = [len(x) / TK.SR for x in sound], []
+    for t, d in sorted(places):
+        a = t - WIN / 2
+        if a > 1 and a + d > 1 and a + WIN < secs[0] - 1 and a + d + WIN < secs[1] - 1 and (not use or a > use[-1][0] + WIN + 2):
+            use.append((a, d))
+    use = [use[i] for i in np.unique(np.linspace(0, len(use) - 1, PLACES).astype(int))] if use else []
+    segs = []
+    for a, d in use:                                            # der Tonvergleich ist nur auf Hundertstel genau
+        m = TK.measure(sound[0], sound[1], [(a + 1.5, a + WIN - 1.5, d)], reach=0.3)[0]
+        c = m[1].mean(0) if m is not None else np.zeros(601)
+        segs.append(dict(src="de", a=a + 1.5, b=a + WIN - 1.5, d=d + (int(c.argmax()) - 300) / 1000))
+    if len(segs) < 4:
+        return 0, 0, 0.0
+    fE = _strip(ie["path"], ie["video"][0], [a + oe for a, _ in use])
+    fG = _strip(ig["path"], ig["video"][0], sorted((a + d) / r + og for a, d in use))
+    vE, vG = VID.VideoTrack(fE, oe, 1), VID.VideoTrack(fG, og, r)
+    plain, gone = vG.vec, [0.0] * len(segs)
+    for _ in range(2):                                          # anderer Bildausschnitt: beim zweiten Mal an den Bildern gelernt, die wirklich zusammengehören
+        vG.vec = plain
+        if not RF._learn_framing(SimpleNamespace(_vfp=(fE, fG)), dict(vE=vE, vG=vG, plan=[dict(start=s["a"], end=s["b"], d_fine=s["d"] + o) for s, o in zip(segs, gone)]), lambda m: None, step=0.12):
+            break
+        gone = [_picture(vE, vG, s["a"], s["b"], s["d"]) or 0.0 for s in segs]
+    use = [k for k, s in enumerate(segs) if _heard(sound, s["a"], s["b"], s["d"])]
+    off = [_picture(vE, vG, segs[k]["a"], segs[k]["b"], segs[k]["d"]) or 0.0 for k in use]
+    base = float(np.median(off)) if off else 0.0                # überall gleich weit daneben: Das gleicht die Analyse aus
+    bad = [abs(o) for o in off if min(abs(o), abs(o - base)) >= APART - 0.001]
+    return len(bad), len(use), float(max(bad, default=0.0))
 
 
 def told(places):

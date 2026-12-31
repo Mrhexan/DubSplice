@@ -7,6 +7,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 ## Vorher prüfen
 
 - **Ist das derselbe Film?** Antwort in etwa 20 Sekunden, mit Passung in Prozent. Sagt auch, wie viel im Original bleiben wird, welche Tonspur des Originals sich zum Vergleichen besser eignet und wann der Ton kaum trägt (`--check-pair`)
+- **Quelle in sich versetzt?** Vergleicht an bis zu 14 Stellen Ton und Bild und warnt, bevor du anfängst, wenn in einer der beiden Dateien der Ton nicht zum eigenen Bild passt (gehört zu `--check-pair`)
 - **Tonquelle ohne Bild:** sucht daneben dieselbe Aufnahme mit Bild, verglichen am Ton, und bietet sie an
 - **Tonspuren bewerten:** etwa 10 Sekunden je Spur, mit Warnung bei falsch angegebener Sprache (`--rate`)
 - **Laufzeit und Originalsprache:** Ist eine Fassung gekürzt, hat die Referenz den Originalton? (`--film-facts`)
@@ -89,9 +90,10 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Sätze und Übergänge als Listen,** anfangs nur die auffälligen. Ein Klick springt in der Zeitleiste hin und spielt die Stelle
 - **Bild auf dem zweiten Bildschirm:** im eigenen Fenster, in höherer Auflösung, mit den Untertiteln und eigener Bedienleiste, auch im Vollbild (Doppelklick). Alle Tasten des Editors gelten dort, der Platz im Editor geht an die Regler
 - **Lücken schließen:** Kante bis ans andere Ende der Lücke ziehen, sie rastet dort ein, oder an der Lücke „Davor verlängern“ und „Danach früher beginnen“
-- **Nach dem Ton oder nach dem Bild:** Läuft in einer der Quellen der Ton neben ihrem eigenen Bild, zeigt der Editor die Stellen. Ein Klick entscheidet, wonach sich die neue Spur dort richtet (`--follow-picture` für alle)
+- **Nach dem Ton oder nach dem Bild:** Läuft in einer der Quellen der Ton neben ihrem eigenen Bild, zeigt der Editor die Stellen. Ein Klick entscheidet, wonach sich die neue Spur dort richtet (`--follow-picture` für alle). „Wer hat recht? Ansehen“ zeigt dazu die Bilder beider Dateien um einen deutlichen Schlag
 - **Mehrere Blöcke zusammen verschieben:** mit Cmd oder Strg wählen, dann mit „Verschieben“ ziehen oder unter „Versatz“ gemeinsam rücken
 - **Mehrere Blöcke wählen und herausschneiden:** Cmd oder Strg und Klick nimmt Blöcke dazu. „Herausschneiden“ oder Umschalt und Entf nimmt Bild und Ton ganz aus dem Film, etwa Intro oder Werbung. Ohne Neukodieren, erst beim Schreiben, bis dahin jederzeit rückgängig (`--cut-out 0:00-0:45`)
+- **Vorher und nachher:** Taste A gedrückt halten, und dieselbe Stelle klingt wie vor der letzten Änderung. Loslassen führt zurück
 - **Pegelanzeige** neben dem Bild: links und rechts, mit Spitzenwert, für Ergebnis, Original oder Synchronfassung
 - **Ab hier abspielen:** läuft im Editor ab jeder Stelle ohne Pausen durch, die Zeitleiste läuft mit. Die Leertaste startet und hält an. Nach einer Änderung bleibt der Film stehen, auf Wunsch spielt er sie gleich an
 - **Problem melden:** packt Stelle, Beschreibung, Projekt und Protokoll in eine ZIP, ohne Ordner und Benutzernamen, auf Wunsch auch ohne Filmnamen. Verschickt wird nichts

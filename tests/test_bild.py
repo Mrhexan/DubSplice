@@ -241,6 +241,39 @@ class Widerspruch(TestCase):
         self.assertEqual(AP.find(segs, vE, vE, (en[::6], de[::6])), [])                     # gleiche Bilder: kein Widerspruch
         self.assertEqual(AP.find(segs, None, None, None), [])
 
+    def test_schlag_in_beiden_spuren(self):
+        """Gezeigt wird nur, was in beiden Spuren zugleich einsetzt, das Lauteste zuerst"""
+        rng = np.random.default_rng(1)
+        x, y = (rng.normal(0, 0.003, 60 * 8000).astype(np.float32) for _ in range(2))
+        for t, amp, both in ((10.0, 0.2, True), (20.0, 0.6, True), (30.0, 0.9, False)):
+            hit = (rng.normal(0, amp, 4000) * np.exp(-np.arange(4000) / 1500)).astype(np.float32)
+            x[int(t * 8000):][:4000] += hit
+            if both:
+                y[int((t + 1.5) * 8000):][:4000] += hit
+        got = AP.strikes((x, y), 5.0, 50.0, 1.5)
+        self.assertEqual([round(t, 1) for t in got], [20.0, 10.0])
+        self.assertEqual(AP.strikes((x, y), 35.0, 50.0, 1.5), [])
+
+    def test_stichprobe_vor_dem_auftrag(self):
+        """Nur wechselnder Abstand zählt. Liegt der Ton überall gleich weit neben dem Bild, gleicht das die Analyse aus"""
+        F, (en, de) = scenes(11000), film(8)
+        n = 440 * 8000
+        sound = tuple(np.resize(x[::6], n) for x in (en, de))
+        i = dict(path="", video=[dict(rel=0)], audio=[dict(start_time=0.0)], start_time=0.0)
+
+        def run(late):
+            def strip(path, v, starts):
+                t = np.concatenate([a + np.arange(int(AP.WIN * VID.VFPS)) / VID.VFPS for a in starts])
+                k = np.round(t * VID.VFPS).astype(int)
+                return dict(times=t, frames=F[np.clip(k - (late(t) if path == "b" else 0 * k), 0, len(F) - 1)], crop=None)
+            with mock.patch.object(AP, "_strip", strip), mock.patch.object(AP, "_heard", lambda *a: True):
+                return AP.glance(dict(i, path="a"), 0, dict(i, path="b"), 0, 1.0, [(t, 0.0) for t in range(20, 420, 30)], sound)
+        self.assertEqual(run(lambda t: 0 * t.astype(int))[0], 0)
+        self.assertEqual(run(lambda t: np.full(len(t), 6))[0], 0)
+        bad, seen, far = run(lambda t: np.where(t > 280, 10, 0))
+        self.assertTrue(3 <= bad <= 5 and seen >= 12 and abs(far - 0.4) < 0.05, (bad, seen, far))
+        self.assertEqual(AP.glance(i, 0, i, 0, 1.0, [], sound), (0, 0, 0.0))
+
 
 class Quelle(TestCase):
     """Woher eine Aufnahme stammt: an gebauten Bildern mit genau den Merkmalen, die ein Videoband und ein Sender hinterlassen"""

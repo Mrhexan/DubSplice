@@ -198,6 +198,29 @@ class Kontrolle(Fall):
         self.assertRaisesRegex(WA.Problem, "nur Blöcke", self.queue().edit, dict(what="move", t=70.0, by=1.0))
         self.assertRaisesRegex(WA.Problem, "nicht weiter", self.queue().edit, dict(what="move", t=5.0, by=-1.0))
 
+    def test_vorher_anhoeren(self):
+        """„Vorher“ ist der Stand vor der letzten Änderung. Mehrere kleine Schritte am selben Stück zählen als eine, an anderer Stelle nicht"""
+        q = self.queue()
+        self.assertRaisesRegex(WA.Problem, "Noch ist nichts", q.sound, 10.0, "old")
+        q.edit(dict(what="src", a=0.0, b=20.0, src="en"))
+        for by in (0.1, 0.1, 0.2):
+            q.edit(dict(what="slip", a=30.0, b=40.0, by=by))
+        d = lambda x, t: next((s["src"], round(s.get("d") or 0, 2)) for s in x["segs"] if s["a"] <= t < s["b"])
+        old = q._before(q.review)
+        self.assertEqual((d(old, 35.0), d(q.review, 35.0), d(old, 10.0)), (("de", 0.0), ("de", -0.4), ("en", 0.0)))
+        self.assertEqual(self.heard(q, 10.0), 300)
+        q.edit(dict(what="src", a=5.0, b=15.0, src="de"))
+        before = [dict(s) for s in q.review["segs"]]
+        import io
+        import wave
+        with wave.open(io.BytesIO(q.sound(10.0, "old"))) as f:
+            x = np.frombuffer(f.readframes(f.getnframes()), "<i2").reshape(-1, f.getnchannels())
+            sr = f.getframerate()
+        self.assertEqual((round(pitch(x[len(x) // 2 - sr // 4:len(x) // 2 + sr // 4], sr), -1), self.heard(q, 10.0)), (300, 500))
+        self.assertEqual(q.review["segs"], before)                      # das Anhören ändert nichts
+        q.edit(dict(what="clip", a=30.0, b=34.0, at=60.0, under=False))
+        self.assertEqual((len(q._before(q.review)["res"].get("own_clips") or []), len(q.review["res"]["own_clips"])), (0, 1))
+
     def test_luecke_schliessen(self):
         """Nach dem Verschieben bleibt eine Lücke. Eine Kante bis an ihr anderes Ende gezogen schließt sie, von links wie von rechts"""
         look = lambda v: [(p["src"], p["a"], p["b"], p["d"]) for p in v["pieces"]][:4]
@@ -222,6 +245,23 @@ class Kontrolle(Fall):
         self.assertRaisesRegex(WA.Problem, "schon alles so", q.edit, dict(what="follow", to="picture"))
         self.assertEqual(d(q.edit(dict(what="follow", to="sound"))), [0.0])
         self.assertRaises(WA.Problem, q.edit, dict(what="follow", to="x"))
+
+    def test_wer_hat_recht_zeigt_beide_bilder(self):
+        """Zu einem Schlag gibt es je einen Bildstreifen aus beiden Dateien. Ohne Schlag oder ohne Bild steht da, warum nicht"""
+        import base64
+        q = self.queue()
+        for n in "ab":
+            ffmpeg("-f", "lavfi", "-i", "testsrc=s=160x90:r=25:d=40", self.path(n + ".mkv"))
+        q.review["res"]["apart"] = [dict(a=0.0, b=30.0, sound=0.0, picture=0.4, heard=True)]
+        self.assertRaisesRegex(WA.Problem, "brauchen beide", q.strike, dict(t=10))
+        q.review["frames"] = dict(en_video=self.path("a.mkv"), de_video=self.path("b.mkv"), ratio=1.0)
+        q.review["control"].sound = tuple(x * 0.001 for x in q.review["control"].sound)
+        self.assertRaisesRegex(WA.Problem, "keinen deutlichen", q.strike, dict(t=10))
+        for x in q.review["control"].sound:
+            x[12 * HZ:12 * HZ + HZ // 2] *= 900
+        r = q.strike(dict(t=10))
+        self.assertEqual((round(r["t"]), r["n"], r["frames"], r["step"]), (12, 1, 13, 0.08))
+        self.assertTrue(all(base64.b64decode(r[k])[:2] == b"\xff\xd8" for k in ("ref", "adj")))
 
     def test_welle_zeigt_das_eigene_stueck(self):
         """Gedehntes und Wiederholtes steht in der Zeitleiste so, wie es klingt, egal in welche Richtung gezogen wurde"""

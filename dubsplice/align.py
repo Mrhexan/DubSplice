@@ -377,13 +377,14 @@ def check_pair(en_path, en_track, de_path, de_track, progress=None, maxshift_min
     P = progress or (lambda f, t="": None)
     a, b = ff.probe(en_path), ff.probe(de_path)
     P(0.02, "Beide Tonspuren werden gelesen")
-    done = [0.0, 0.0]
+    done, raw = [0.0, 0.0], [None, None]
 
     def rd(i, path, rel, dur):
         def pg(f):
             done[i] = f
             P(0.02 + 0.68 * min(done), "Beide Tonspuren werden gelesen")
-        return A.coarse_feat(A.features(ff.read_all_mono(path, rel, A.AN_SR, expected_dur=dur, progress=pg)))
+        raw[i] = ff.read_all_mono(path, rel, A.AN_SR, expected_dur=dur, progress=pg)
+        return A.coarse_feat(A.features(raw[i]))
     with ThreadPoolExecutor(2) as ex:
         fs = [ex.submit(rd, i, p, r, x["audio"][r]["duration"]) for i, (p, r, x) in enumerate(((en_path, en_track, a), (de_path, de_track, b)))]
         CE, CG = fs[0].result(), fs[1].result()
@@ -421,7 +422,8 @@ def check_pair(en_path, en_track, de_path, de_track, progress=None, maxshift_min
     if v == "same":
         P(0.92, "Prognose wird berechnet")
         G = CG if r == 1 else A._resample_feat(CG, r)
-        look = forecast(anchors(CE, G, int(max(maxshift_min * 60, abs(CE.shape[1] - G.shape[1]) / A.FPS + 120) * A.FPS)), CE.shape[1] / A.FPS, G.shape[1] / A.FPS)
+        spots = anchors(CE, G, int(max(maxshift_min * 60, abs(CE.shape[1] - G.shape[1]) / A.FPS + 120) * A.FPS))
+        look = forecast(spots, CE.shape[1] / A.FPS, G.shape[1] / A.FPS)
         text += " " + forecast_text(look)
         notes += [forecast_text(look)] if look is None or look["seen"] < VAGUE else []
     # Hat das Original mehrere Tonspuren, passt eine andere vielleicht viel besser: Bei manchen Filmen wurde jede Sprache mit eigenen Geräuschen gemischt
@@ -446,6 +448,20 @@ def check_pair(en_path, en_track, de_path, de_track, progress=None, maxshift_min
     if look and look["orig"] >= 480 and look["extra"] >= 300 and look["seen"] >= VAGUE:
         notes.append("Beide Fassungen wählen verschiedene Szenen aus. Bleibt danach viel im Original, hilft beim fertigen Film „Synchronton ohne Lücke“: Dann richtet sich das Bild nach dem Schnitt der Synchronfassung.")
         text += " " + notes[-1]
+    if v == "same" and a["video"] and b["video"] and look:
+        P(0.94, "Passen Bild und Ton in beiden Dateien zusammen?")
+        from . import apart as APA
+        try:
+            x = raw[1] if r == 1 else np.interp(np.arange(int(len(raw[1]) * r)) / r, np.arange(len(raw[1])), raw[1]).astype(np.float32)
+            bad, seen, far = APA.glance(a, en_track, b, de_track, r, spots, (raw[0], x))
+            if bad >= 3 and bad >= 0.2 * seen:
+                notes.append(f"Achtung: An {bad} von {seen} geprüften Stellen widersprechen sich Ton und Bild, um bis zu {far:.1f} s. ".replace(f"{far:.1f}", f"{far:.1f}".replace(".", ",")) +
+                             "In einer der beiden Dateien passt der Ton nicht zu ihrem eigenen Bild. Hast du eine andere Quelle, versuch lieber die. Sonst entscheidest du im Editor je Stelle.")
+                text += " " + notes[-1]
+        except ff.Cancelled:
+            raise
+        except Exception as e:      # noqa: BLE001 – nur eine zusätzliche Warnung
+            ff.dbg(f"[Schnelltest] Ton gegen Bild nicht messbar: {e}")
     P(0.95, "Schwankt das Tempo?")
     from . import warp
     sway = warp.glance(CE, CG)

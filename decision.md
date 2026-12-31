@@ -966,6 +966,19 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Zwei gemeldete Fehler blieben ungeklärt, weil der Film fehlte. Ganze Filme zu verschicken ist mühsam.
 - **Entscheidung:** „Problem melden“ legt auf Wunsch eine Minute des Films und eineinhalb der anderen Fassung bei, mit allen ihren Tonspuren und einem Schnittplan, der dazu passt (`--sample-spot`). Der Haken ist von Anfang an aus, denn sonst sind Bild und Ton nie dabei. Titel und Namen stehen nicht darin, verschickt wird weiterhin nichts von selbst.
 
+### 161. Ob Ton oder Bild recht hat, zeigt DubSplice, statt zu raten
+31.12.2026
+- **Lage:** Widersprechen sich Ton und Bild, liegt in einer der beiden Dateien der Ton neben dem eigenen Bild. Eine Empfehlung, in welcher, wäre bequem.
+- **Gemessen:** Verglichen wurde an bekannten Verschiebungen, ob Geräusche mit Bewegung oder Schnitten im Bild zusammenfallen. Die Treffer lagen bei 29 bis 49 %, Raten allein ergibt 33 %.
+- **Entscheidung:** Keine Empfehlung. „Wer hat recht? Ansehen“ sucht einen Schlag, der in beiden Spuren zugleich einsetzt, und zeigt aus beiden Dateien die Bilder darum herum. Das erkennt ein Mensch auf einen Blick.
+
+### 162. Warnung vor dem Auftrag, wenn eine Quelle in sich versetzt ist
+31.12.2026
+- **Lage:** Dass Ton und Bild einer Quelle auseinanderlaufen, stand erst nach der ganzen Analyse da.
+- **Entscheidung:** Der Schnelltest prüft bis zu 14 Stellen von je 24 s. Er warnt ab drei Widersprüchen, wenn das mindestens ein Fünftel der Stellen ist. Ein überall gleicher Abstand zählt nicht mit, den gleicht die Analyse aus.
+- **Gemessen:** An 21 fertigen Filmen keine Warnung, an einem Film mit bekanntem Fehler 5 von 14 Stellen, um bis zu 0,5 s. Zählte der gleichmäßige Abstand mit, warnte es bei 8 Filmen zu Unrecht. Die Probe dauert 4 bis 12 s.
+- **Grenze:** Nur ein Film mit einem solchen Fehler lag vor. Kurze versetzte Abschnitte fallen durch die Stichprobe. Die findet erst die Analyse.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

@@ -1,5 +1,23 @@
 [
  {
+  "time": 1798747399,
+  "de": [
+   "Editor: Halte A gedrückt, und die Stelle klingt wie vor deiner letzten Änderung. So hörst du Vorher und Nachher direkt im Wechsel.",
+   "Editor: Widersprechen sich Ton und Bild, zeigt „Wer hat recht? Ansehen“ die Bilder beider Dateien um einen deutlichen Schlag.",
+   "„Ist das derselbe Film?“ warnt jetzt vorher, wenn in einer der beiden Dateien der Ton nicht zum eigenen Bild passt."
+  ],
+  "en": [
+   "Editor: Hold A and the place sounds as it did before your last change. That way you hear before and after in direct comparison.",
+   "Editor: If sound and picture disagree, “Which one is right? Take a look” shows the pictures of both files around a clear hit.",
+   "“Is this the same film?” now warns you beforehand if the sound in one of the two files does not match its own picture."
+  ],
+  "in": [
+   "cut",
+   "cut",
+   "program"
+  ]
+ },
+ {
   "time": 1798745792,
   "de": [
    "„Problem melden“ im Editor: Auf Wunsch kommt ein kurzer Ausschnitt aus beiden Dateien mit in die ZIP. So lässt sich ein Fehler nachstellen, ohne dass du den ganzen Film schicken musst."
