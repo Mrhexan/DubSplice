@@ -1,5 +1,20 @@
 [
  {
+  "time": 1798745109,
+  "de": [
+   "Langfassung und Kurzfassung: HDR und 10 Bit bleiben erhalten. Bisher wurde daraus ein blasses Bild. Szenen aus einer SDR-Fassung passen sich an.",
+   "Langfassung und Kurzfassung: Auch bei H.265 werden nur noch die Szenen und die Schnitte neu kodiert, der übrige Film bleibt unverändert."
+  ],
+  "en": [
+   "Long and short version: HDR and 10 bit are kept. Until now the picture turned pale. Scenes from an SDR version are adjusted.",
+   "Long and short version: With H.265, too, only the scenes and the cuts are re-encoded, the rest of the film stays unchanged."
+  ],
+  "in": [
+   "player",
+   "player"
+  ]
+ },
+ {
   "time": 1798739702,
   "de": [
    "Editor: Lücken schließen. Zieh die Kante eines Stücks bis ans Ende der Lücke, sie rastet dort ein. Oder klick auf die Lücke und dann auf „Davor verlängern“ oder „Danach früher beginnen“.",

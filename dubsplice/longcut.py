@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from . import cutout as CO, ff, projectfile as PF, smartcut as SC, translate as TR, video as VID
+from . import cutout as CO, depth as DE, ff, projectfile as PF, smartcut as SC, translate as TR, video as VID
 from .jobs import de_pre
 
 LEAST = 1.0             # s: Kürzeres einzusetzen lohnt nicht
@@ -171,9 +171,9 @@ def known(xs, vE, vG, E_dur, say=lambda f: None, vM=None):
 SMALL = (96, 72)
 
 
-def _frame(path, t, w, h, deint=True):
+def _frame(path, t, w, h, deint=True, pre=""):
     """Ein Bild als YUV 4:4:4, float32[3, h, w], oder None"""
-    p = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{max(0.0, t):.3f}", "-i", path, "-map", "0:V:0", "-frames:v", "1", "-vf", ("yadif=deint=interlaced," if deint else "") +
+    p = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-ss", f"{max(0.0, t):.3f}", "-i", path, "-map", "0:V:0", "-frames:v", "1", "-vf", ("yadif=deint=interlaced," if deint else "") + pre +
                         f"scale={w}:{h}:flags=area,format=yuv444p", "-f", "rawvideo", "pipe:1"], capture_output=True, check=False, **ff._POPEN_KW)
     x = np.frombuffer(p.stdout, np.uint8)
     return x.reshape(3, h, w).astype(np.float32) if len(x) == 3 * w * h else None
@@ -182,14 +182,14 @@ def _frame(path, t, w, h, deint=True):
 def pairs(p, xs, near=6):
     """Bildpaare (Referenz, andere Fassung) rund um jede Einsatzstelle, dort wo beide dasselbe zeigen: [(Nummer der Stelle, a, b)]"""
     de = [s for s in p["data"]["segs"] if s["src"] == "de" and s["b"] - s["a"] > 1.5]
-    want = []
+    want, lift = [], looks(p)["lift"]
     for n, x in enumerate(xs):
         ts = [(abs(t - x["at"]), t, s["d"] + x["shift"]) for s in de if s["a"] < x["at"] + 40 and s["b"] > x["at"] - 40 for t in np.arange(s["a"] + 0.6, s["b"] - 0.6, 1.7)]
         want += [(n, t, d) for _, t, d in sorted(ts)[:near]]
 
     def get(w):
         n, t, d = w
-        a, b = _frame(p["ref"], t + p["oe"], *SMALL), _frame(p["adj"], (t + d) / p["r"] + p["og"], *SMALL)
+        a, b = _frame(p["ref"], t + p["oe"], *SMALL), _frame(p["adj"], (t + d) / p["r"] + p["og"], *SMALL, pre=lift)
         return None if a is None or b is None else (n, a, b)
     with ThreadPoolExecutor(8) as ex:
         return [x for x in ex.map(get, want) if x]
@@ -274,8 +274,14 @@ def colours(got, box, n):
     return [fit(*sums[k], whole) if k in sums and sums[k][2] >= 2 else whole for k in range(n)]
 
 
-def _paint(b, w, h, C):
-    """Bild (yuv420p, Bytes) umfärben"""
+def _paint(b, w, h, C, deep=False):
+    """Bild (yuv420p, Bytes) umfärben. deep: 10 Bit, je Wert zwei Bytes"""
+    if deep:
+        x, q = np.frombuffer(b, np.uint16), w * h // 4
+        y, u, v = x[:w * h], x[w * h:w * h + q].astype(np.float32) - 512, x[w * h + q:].astype(np.float32) - 512
+        lut = np.clip(np.arange(1024) * C[0, 0] + 200 * C[0, 3], 64, 940).round().astype(np.uint16)
+        f = lambda c: np.clip(u * C[c, 1] + v * C[c, 2] + 200 * C[c, 3] + 512, 64, 960).round().astype(np.uint16).tobytes()
+        return lut[np.minimum(y, 1023)].tobytes() + f(1) + f(2)
     x = np.frombuffer(b, np.uint8)
     q = w * h // 4
     y, u, v = x[:w * h], x[w * h:w * h + q].astype(np.float32) - 128, x[w * h + q:].astype(np.float32) - 128
@@ -335,7 +341,11 @@ def _looks(p):
         ref = "bwdif=mode=send_frame:deint=interlaced,"
     adj = "fieldmatch=order=auto:combmatch=full,yadif=deint=interlaced," if _nature(p["adj"], p["ig"]["duration"], p["ig"]["video"][0])[1] else ""
     ff.dbg(f"[Lange Fassung] Referenz {rate:.3f} Bilder/s, {'verkämmt' if woven else 'Vollbilder'}, Ausgabe {float(fps):.3f}; andere Fassung {'verkämmt' if adj else 'Vollbilder'}")
-    return dict(fps=fps, ref=ref, adj=adj)
+    a, b = DE.kind(p["ref"]), DE.kind(p["adj"])
+    if a["vision"] == 5 or a["vision"] and not a["hdr"]:
+        raise ValueError("Dieser Film hat Dolby Vision ohne HDR10 darunter. Neu kodierte Stellen hätten falsche Farben, deshalb geht das hier nicht.")
+    # kind: so ist das Bild des Films. lift: bringt die andere Fassung auf seinen Kontrastumfang. show: bringt HDR für die Vorschau im Browser auf SDR
+    return dict(fps=fps, ref=ref, adj=adj, kind=a, lift=DE.bridge(b, a), show=dict(ref=DE.bridge(a, DE.SDR), adj=DE.bridge(b, DE.SDR)))
 
 
 def _cut_near(path, t, flt, back=0.17, ahead=0.17, take="best"):
@@ -706,20 +716,22 @@ def preview(project, say=lambda f, t="": None, most=2):
     for k, x in enumerate(sorted(sorted(xs, key=lambda x: x["u"] - x["v"])[:most], key=lambda x: x["cut"])):
         say(0.8 + 0.2 * k / most, "Bilder werden erstellt")
         mid = (x["p0"] + x["p1"]) / 2
-        out.append(dict(at=round(x["cut"], 1), before=shot(p["ref"], x["cut"] + p["oe"] - 0.5, "yadif=deint=interlaced,", shape), source=shot(p["adj"], mid, "yadif=deint=interlaced,", a["dar"] or a["width"] / a["height"]),
-                        **{f: shot(p["adj"], mid, f"yadif=deint=interlaced,{_place(p, box, f, w, h)},", shape) for f in FITS}))
+        out.append(dict(at=round(x["cut"], 1), before=shot(p["ref"], x["cut"] + p["oe"] - 0.5, "yadif=deint=interlaced," + look["show"]["ref"], shape), source=shot(p["adj"], mid, "yadif=deint=interlaced," + look["show"]["adj"], a["dar"] or a["width"] / a["height"]),
+                        **{f: shot(p["adj"], mid, f"yadif=deint=interlaced,{_place(p, box, f, w, h)},{look['show']['adj']}", shape) for f in FITS}))
     say(1.0, "Fertig")
     return dict(scenes=out, n=len(xs))
 
 
-def _video(p, line, xs, look, box, cols, out, say, fit="auto", codec=()):
+def _video(p, line, xs, look, box, cols, out, say, fit="auto", codec=None):
     """Die Stücke von line kodieren. codec: weitere Angaben für den Kodierer, siehe smartcut"""
     fps = look["fps"]
     v = p["ie"]["video"][0]
     w, h = v["width"] // 2 * 2, v["height"] // 2 * 2
     sar = ff.run([ff.FFPROBE, "-v", "error", "-select_streams", "V:0", "-show_entries", "stream=sample_aspect_ratio", "-of", "csv=p=0", p["ref"]], check=False).stdout.strip().strip(",").replace(":", "/")
     sar = sar if re.fullmatch(r"[1-9]\d*/[1-9]\d*", sar) else "1/1"
-    size, total = w * h * 3 // 2, line[-1]["n1"]
+    like, deep = look["kind"], look["kind"]["deep"]
+    fmt = "yuv420p10le" if deep else "yuv420p"
+    size, total = w * h * 3 // 2 * (2 if deep else 1), line[-1]["n1"]
     place = _place(p, box, fit, w, h)
 
     half = 0.4 / float(fps)
@@ -732,15 +744,14 @@ def _video(p, line, xs, look, box, cols, out, say, fit="auto", codec=()):
         else:
             x = xs[s["x"]]
             path, t0, t1, flt, slow = p["adj"], x["p0"], x["p1"], look["adj"], p["r"]
-            crop = ("hqdn3d=2.5:2.5:5:5," if calm else "") + place
+            crop = ("hqdn3d=2.5:2.5:5:5," if calm else "") + place + ("," + look["lift"].rstrip(",") if look["lift"] else "")
         lead = t0 if t0 < 1 else 0.5            # ganz vorn nicht springen: In AVI-Dateien fehlen den ersten Bildern sonst die Zeiten, und sie fallen weg
         # Nach der Zeit verteilen, ab dem ersten Bild gerechnet: Rundungen der DVD schaden dann nicht, und fehlende Bilder verschieben nichts
         pace = f"setpts=(PTS-STARTPTS)*{slow:.8f},fps=fps={fps}:start_time=0:round=near"
-        vf = f"{flt}trim=start={max(0.0, lead - half / slow):.4f}:end={t1 - t0 + lead - half / slow:.4f},{pace},{crop},{'unsharp=5:5:0.5:3:3:0,' if s['kind'] != 'ref' and calm else ''}format=yuv420p"
+        vf = f"{flt}trim=start={max(0.0, lead - half / slow):.4f}:end={t1 - t0 + lead - half / slow:.4f},{pace},{crop},{'unsharp=5:5:0.5:3:3:0,' if s['kind'] != 'ref' and calm else ''}format={fmt}"
         return ff.popen([ff.FFMPEG, "-v", "error", "-nostdin", *(["-ss", f"{t0 - lead:.4f}"] if t0 > lead else []), "-t", f"{t1 - t0 + lead + 1:.3f}", "-i", path, "-map", "0:V:0", "-an", "-sn", "-vf", vf, "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1"],
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=size, **ff._POPEN_KW)
-    enc = ff.popen([ff.FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{w}x{h}", "-r", str(fps), "-i", "pipe:0", "-vf", f"setsar={sar}", "-c:v", "libx264", "-preset", "medium",
-                            "-crf", str(CRF), "-pix_fmt", "yuv420p", *codec, out], stdin=subprocess.PIPE, stderr=subprocess.PIPE, **ff._POPEN_KW)
+    enc = ff.popen([ff.FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", fmt, "-s", f"{w}x{h}", "-r", str(fps), "-i", "pipe:0", "-vf", f"setsar={sar}", *DE.encoder(like, CRF, codec), out], stdin=subprocess.PIPE, stderr=subprocess.PIPE, **ff._POPEN_KW)
     ahead, done, off = [], 0, 0
     try:
         for k, s in enumerate(line):
@@ -748,7 +759,7 @@ def _video(p, line, xs, look, box, cols, out, say, fit="auto", codec=()):
                 ahead.append(start(line[k + len(ahead)]))
             q, n = ahead[0], 0
             while len(b := q.stdout.read(size)) == size:
-                enc.stdin.write(_paint(b, w, h, cols[s["x"]]) if s["kind"] != "ref" else b)
+                enc.stdin.write(_paint(b, w, h, cols[s["x"]], deep) if s["kind"] != "ref" else b)
                 n += 1
                 if n % 48 == 0:
                     if ff.CANCEL.is_set():
@@ -895,7 +906,7 @@ def build(project, out=None, least=LEAST, sure=False, say=lambda f, t="": None, 
     fresh = _render(p, line, xs, look, box, cols, out, say, whole=whole or bool(only), fit=fit, names=None if around is None else [f"Szene {k + 1}, im Film bei {ff.fmt_time(x['cut'], ms=False)}" for k, x in enumerate(xs)], extras=not only and around is None)
     secs = sum((s["n1"] - s["n0"]) / fps for s in line if s["kind"] == "adj")
     where = [dict(id=x["id"], at=_out_at(line, k, fps), ref=x["cut"], u=x["u"], v=x["v"], secs=x["v"] - x["u"], sure=x["sure"] and x["exact"] >= 2) for k, x in enumerate(xs)]
-    return dict(out=out, reel=around is not None, scenes=len(xs), seconds=secs, skipped=skipped, known=p["known"], where=where, like=like, dur=line[-1]["n1"] / fps, fresh=fresh)
+    return dict(out=out, reel=around is not None, scenes=len(xs), seconds=secs, skipped=skipped, known=p["known"], where=where, like=like, dur=line[-1]["n1"] / fps, fresh=fresh, vision=look["kind"]["vision"])
 
 
 def _render(p, line, xs, look, box, cols, out, say, names=None, extras=True, fit="auto", whole=False):
@@ -982,7 +993,7 @@ def _render(p, line, xs, look, box, cols, out, say, names=None, extras=True, fit
 
 
 def _kept(r):
-    return f"Neu kodiert sind nur {ff.fmt_time(r['fresh'], ms=False)} davon, das übrige Bild ist unverändert." if r.get("fresh") is not None and r["fresh"] < 0.5 * r["dur"] else ""
+    return ("Dolby Vision fällt dabei weg, HDR10 bleibt. " if r.get("vision") else "") + (f"Neu kodiert sind nur {ff.fmt_time(r['fresh'], ms=False)} davon, das übrige Bild ist unverändert." if r.get("fresh") is not None and r["fresh"] < 0.5 * r["dur"] else "")
 
 
 def told(r):
@@ -1118,7 +1129,7 @@ def _piece_filter(p, kind, t0, secs, w, h):
     lead = t0 if t0 < 1 else 0.5
     size = f"scale={w}:{h}" if kind == "ref" else _place(p, p.get("box", (0.0, 0.0, 1.0, 1.0)), "auto", w, h)
     return (["-ss", f"{t0 - lead:.4f}"] if t0 > lead else []) + ["-t", f"{secs + lead + 1:.3f}"], p[kind], (
-        f"{look[kind]}trim=start={max(0.0, lead - half / slow):.4f}:end={secs + lead - half / slow:.4f},setpts=(PTS-STARTPTS)*{slow:.8f},fps=fps={look['fps']}:start_time=0:round=near,{size},setsar=1,format=yuv420p")
+        f"{look[kind]}trim=start={max(0.0, lead - half / slow):.4f}:end={secs + lead - half / slow:.4f},setpts=(PTS-STARTPTS)*{slow:.8f},fps=fps={look['fps']}:start_time=0:round=near,{size},setsar=1,{look['show'][kind]}format=yuv420p")
 
 
 def seam_look(project, scene, edge="start", by=(), spans=None, brief=False):
@@ -1200,7 +1211,7 @@ def shorten(project, out=None, least=LEAST, say=lambda f, t="": None, spans=None
         raise ValueError("Von diesem Film bliebe nichts übrig.")
     out = out or PF.stem(project) + (" - Kurzfassung.mkv" if spans is None else " - ohne Werbung.mkv")
     fresh = _render(p, line, [], look, (0.0, 0.0, 1.0, 1.0), [], out, say, whole=whole)
-    return dict(out=out, cut=len(gone), seconds=sum(b - a for a, b in gone), dur=line[-1]["n1"] / float(fps), fresh=fresh)
+    return dict(out=out, cut=len(gone), seconds=sum(b - a for a, b in gone), dur=line[-1]["n1"] / float(fps), fresh=fresh, vision=look["kind"]["vision"])
 
 
 # ---------------------------------------------------------------------------- Defektes Bild ersetzen

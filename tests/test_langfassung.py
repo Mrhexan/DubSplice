@@ -9,7 +9,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import Fall, ffmpeg, film, SR, write
-from dubsplice import cli, cutreport as CR, ff, longcut as LC
+from dubsplice import cli, cutreport as CR, depth as DE, ff, longcut as LC
 
 FPS = 25
 
@@ -157,8 +157,9 @@ class LangeFassung(Fall):
         F[:, :10, :120] = np.kron((np.arange(n)[:, None] >> np.arange(12)) & 1, np.ones((1, 10)))[:, None, :] * 200 + 25                      # Bildnummer als Balken
         en, _ = film(4)
         gone, md5 = [(8.52, 15.0), (24.2, 27.88)], lambda p: [z.split(",")[-1].strip() for z in ff.run([ff.FFMPEG, "-v", "error", "-i", p, "-map", "0:V", "-f", "framemd5", "-"]).stdout.splitlines() if z[:1] != "#"]
-        for name, extra, most in (("offen", "open-gop=1:keyint=48:min-keyint=48:scenecut=0:bframes=3", 23), ("zu", "keyint=60:bframes=2", 11)):          # offene Gruppen fangen nirgends neu an: hinter dem ersten Schnitt wird alles kodiert
-            q = subprocess.run([ff.FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", "160x90", "-r", str(FPS), "-i", "pipe:0", "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", "-x264-params", extra + ":colorprim=bt709:transfer=bt709:colormatrix=bt709:range=tv", self.path("bild.mkv")], input=F.tobytes())
+        for name, extra, most, codec, pix in (("offen", "open-gop=1:keyint=48:min-keyint=48:scenecut=0:bframes=3", 23, "x264", "yuv420p"), ("zu", "keyint=60:bframes=2", 11, "x264", "yuv420p"),
+                                              ("h265", "open-gop=1:keyint=48:min-keyint=48:scenecut=0:bframes=3", 11, "x265", "yuv420p"), ("h265tief", "open-gop=1:keyint=60:bframes=4", 14, "x265", "yuv420p10le")):          # offene Gruppen fangen nirgends neu an: hinter dem ersten Schnitt wird alles kodiert
+            q = subprocess.run([ff.FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", "160x90", "-r", str(FPS), "-i", "pipe:0", "-c:v", "lib" + codec, "-crf", "12", "-pix_fmt", pix, f"-{codec}-params", extra + ":colorprim=bt709:transfer=bt709:colormatrix=bt709:range=" + ("tv" if codec == "x264" else "limited:log-level=error"), self.path("bild.mkv")], input=F.tobytes())
             self.assertEqual(q.returncode, 0)
             ton = write(self.path("ton.flac"), en[:40 * SR])
             ff.run([ff.FFMPEG, "-v", "error", "-y", "-i", self.path("bild.mkv"), "-i", ton, "-c:v", "copy", "-c:a", "copy", self.path(f"{name}.mkv")])
@@ -167,7 +168,7 @@ class LangeFassung(Fall):
             r = LC.shorten(self.path(f"{name}.dubsplice.json"), spans=gone, exact=True)
             self.assertIsNotNone(r["fresh"], name)
             self.assertLess(r["fresh"], most)
-            self.assertEqual("Neu kodiert sind nur" in LC.told(r), name == "zu")
+            self.assertEqual("Neu kodiert sind nur" in LC.told(r), name != "offen")
             want = np.delete(np.arange(n), np.concatenate([np.arange(round(a * FPS), round(b * FPS)) for a, b in gone]))
             raw = subprocess.run([ff.FFMPEG, "-v", "error", "-i", r["out"], "-map", "0:V", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True)
             self.assertEqual(raw.stderr, b"")
@@ -179,10 +180,44 @@ class LangeFassung(Fall):
             a, b = md5(self.path(f"{name}.mkv")), md5(r["out"])
             same = np.mean([a[k] == b[i] for i, k in enumerate(want)])
             self.assertGreater(same, 1 - most / 30, name)
+        self.assertEqual((DE.kind(LC.shorten(self.path("h265tief.dubsplice.json"), spans=gone, exact=True, whole=True)["out"])["codec"], DE.kind(self.path("h265tief - ohne Werbung.mkv"))["deep"]), ("hevc", True))
         w = LC.shorten(self.path("zu.dubsplice.json"), out=self.path("ganz.mkv"), spans=gone, exact=True, whole=True)
         self.assertIsNone(w["fresh"])
         self.assertNotIn("Neu kodiert", LC.told(w))
         self.assertEqual(len(md5(w["out"])), len(want))
+
+    def test_hdr_bleibt_hdr(self):
+        """Ein Film in HDR10 bekommt eine Szene aus einer SDR-Fassung: Farbangaben und 10 Bit bleiben, und die Szene sieht aus wie der Film ringsum."""
+        F, cuts = self.bilder()
+        en, de = film(4)
+        a, b = cuts[12], cuts[14]
+        adj = self.datei("alt.mkv", F, [de[:150 * SR]])
+        sdr, pq = dict(hdr=None, deep=False, matrix="smpte170m"), dict(hdr="pq", deep=True, matrix="bt2020nc")
+        up = DE.bridge(sdr, pq)
+        x265 = ["-c:v", "libx265", "-crf", "12", "-preset", "ultrafast", "-pix_fmt", "yuv420p10le", "-x265-params", "log-level=error:keyint=50:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:range=limited:hdr10=1:repeat-headers=1:"
+                "master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,50):max-cll=1000,400"]
+        wav = write(self.path("t.flac"), np.delete(de[:150 * SR], np.r_[a * SR // FPS:b * SR // FPS]))
+        raw = ["-f", "rawvideo", "-pix_fmt", "gray", "-s", "160x90", "-r", str(FPS), "-i", "pipe:0"]
+        ffmpeg(*raw, "-i", wav, "-map", "0:v", "-map", "1:a", "-vf", "format=yuv420p," + up.rstrip(","), *x265, "-c:a", "copy", self.path("Film.mkv"), data=np.delete(F, np.r_[a:b], 0).tobytes())
+        ffmpeg(*raw, "-vf", "format=yuv420p," + up.rstrip(","), *x265, self.path("ziel.mkv"), data=F.tobytes())
+        ga, gap = a / FPS, (b - a) / FPS
+        with open(self.path("Film.dubsplice.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(job=dict(en_path="weg", en_track=0, de_path=adj, de_track=0, adj_lang="de"), ratio=[1, 1], E_dur=150.0 - gap, G_dur=150.0,
+                           segs=[dict(src="de", a=0.0, b=ga, d=0.0), dict(src="de", a=ga, b=150.0 - gap, d=gap)]), f)
+        look = lambda p: np.frombuffer(subprocess.run([ff.FFMPEG, "-v", "error", "-i", p, "-map", "0:V", "-vf", "scale=16:9:flags=area,format=yuv444p10le", "-fps_mode", "passthrough", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout, np.uint16).reshape(-1, 3, 144).astype(float)
+        want = look(self.path("ziel.mkv"))
+        for whole in (False, True):
+            r = LC.build(self.path("Film.dubsplice.json"), whole=whole)
+            self.assertEqual((r["scenes"], r["fresh"] is None), (1, whole))
+            k, k0 = DE.kind(r["out"]), DE.kind(self.path("Film.mkv"))
+            self.assertEqual({x: k[x] for x in ("codec", "deep", "hdr", "screen", "light", "marks")}, {x: k0[x] for x in ("codec", "deep", "hdr", "screen", "light", "marks")})
+            self.assertEqual((k["hdr"], bool(k["screen"]), k["light"]), ("pq", True, "1000,400"))
+            got = look(r["out"])
+            self.assertEqual(len(got), len(want))
+            self.assertLess(np.quantile(np.abs(got - want).mean((1, 2)), 0.98), 12)                 # von 1023
+        # umgekehrt, von HDR nach SDR und zurück: Mitteltöne bleiben, wie sie waren
+        ffmpeg("-i", self.path("ziel.mkv"), "-vf", DE.bridge(pq, sdr).rstrip(","), "-c:v", "libx264", "-crf", "10", self.path("zurueck.mkv"))
+        self.assertLess(np.quantile(np.abs(self.lesen(self.path("zurueck.mkv")) - self.lesen(adj)).mean(1), 0.9), 8)
 
     def test_werbung_im_bild(self):
         """Ein Block mit schnellen Schnitten, der der Synchronfassung fehlt, ist verdächtig. Eine ruhige fehlende Szene ist es nicht."""

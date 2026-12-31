@@ -1,8 +1,11 @@
 """Bild schneiden, ohne den ganzen Film neu zu kodieren: Neu entstehen nur eingesetzte Szenen und die Bilder zwischen einem Schnitt und dem nächsten Schlüsselbild.
 
-Ein H.264-Film lässt sich nur an Schlüsselbildern auftrennen. Liegt ein Schnitt daneben, wird das Stück bis dorthin neu kodiert, alles andere wandert unverändert
+Ein Film in H.264 oder H.265 lässt sich nur an Schlüsselbildern auftrennen. Liegt ein Schnitt daneben, wird das Stück bis dorthin neu kodiert, alles andere wandert unverändert
 in die neue Datei. Neue Teile tragen eine eigene Kennung (sps-id), damit ihre Angaben die des Films nicht überschreiben. Geht es nicht sicher, sagt possible nein,
-und der Film wird wie früher ganz neu kodiert."""
+und der Film wird wie früher ganz neu kodiert.
+
+H.265 kennt keine eigene Kennung je Teil, dort stehen die Angaben des Kodierers vor jedem Schlüsselbild. Viele dieser Filme haben offene Bildgruppen, deren
+Schlüsselbilder (CRA) noch zu früheren Bildern gehören. Beginnt ein Stück mit so einem, wird es zu einem Neubeginn erklärt (BLA), wie es die Norm fürs Schneiden vorsieht."""
 import os
 import subprocess
 from fractions import Fraction
@@ -11,31 +14,31 @@ from . import cutout as CO, ff, filetools as FT
 
 LEAST = 4.0             # s: Kürzeres unverändert zu übernehmen lohnt keine zwei Nahtstellen
 PROFILES = {"High": "high", "Main": "main", "Constrained Baseline": "baseline", "Baseline": "baseline"}
-PRIM = ("bt709", "bt470m", "bt470bg", "smpte170m", "smpte240m", "film", "bt2020")       # Farbangaben, die ffprobe und x264 kennen
-CURVE = ("bt709", "gamma22", "gamma28", "smpte170m", "smpte240m", "linear", "iec61966-2-4", "iec61966-2-1", "bt2020-10")
-MATRIX = ("bt709", "fcc", "bt470bg", "smpte170m", "smpte240m", "bt2020nc")
-NAMES = {"gamma22": "bt470m", "gamma28": "bt470bg"}
 REACH = 40.0            # s: so weit wird nach einem Schlüsselbild gesucht
 
 
 def possible(path, look):
-    """Lässt sich dieser Film so schneiden? -> Angaben für den Kodierer oder None"""
+    """Lässt sich dieser Film so schneiden? -> Angaben für den Kodierer (siehe depth.encoder) oder None"""
     try:
-        r = ff.run([ff.FFPROBE, "-v", "error", "-select_streams", "V:0", "-show_entries", "stream=codec_name,profile,level,pix_fmt,width,height,r_frame_rate,avg_frame_rate,field_order,color_range,color_space,color_transfer,color_primaries",
-                    "-of", "default=nw=1", path]).stdout
+        r = ff.run([ff.FFPROBE, "-v", "error", "-select_streams", "V:0", "-show_entries", "stream=codec_name,profile,level,pix_fmt,width,height,r_frame_rate,avg_frame_rate,field_order", "-of", "default=nw=1", path]).stdout
         v = dict(x.split("=", 1) for x in r.splitlines() if "=" in x)
         fps = look["fps"]
         even = all(int(v[k]) % 2 == 0 for k in ("width", "height"))
         steady = all(abs(float(Fraction(v[k])) - float(fps)) < 0.002 * float(fps) for k in ("r_frame_rate", "avg_frame_rate"))
-        if v["codec_name"] != "h264" or v["profile"] not in PROFILES or v["pix_fmt"] != "yuv420p" or v.get("field_order", "progressive") not in ("progressive", "unknown") or look["ref"] or not even or not steady:
+        if v.get("field_order", "progressive") not in ("progressive", "unknown") or look["ref"] or not even or not steady:
+            return None
+        if v["codec_name"] == "hevc" and (v["profile"], v["pix_fmt"]) in (("Main", "yuv420p"), ("Main 10", "yuv420p10le")):
+            level = int(v["level"]) if v.get("level", "").isdigit() and 30 <= int(v["level"]) <= 186 else 0
+            # high-tier=0 ließe große Bilder nicht so viele Daten wie der Film selbst
+            return dict(codec="hevc", params="open-gop=0:aud=1" + (f":level-idc={level / 30:.1f}" if level else ""))
+        if v["codec_name"] != "h264" or v["profile"] not in PROFILES or v["pix_fmt"] != "yuv420p":
             return None
     except (KeyError, ValueError, ZeroDivisionError, RuntimeError):
         return None
-    # Über x264 und nicht über -colorspace und Co.: Dort rechnet ffmpeg das Bild um, und die neuen Teile wären zwei Stufen dunkler
-    marks = "".join(f":{o}={NAMES.get(v[k], v[k])}" for k, o, ok in (("color_primaries", "colorprim", PRIM), ("color_transfer", "transfer", CURVE), ("color_space", "colormatrix", MATRIX), ("color_range", "range", ("tv", "pc"))) if v.get(k) in ok)
     level = int(v["level"]) if v.get("level", "").isdigit() and 10 <= int(v["level"]) <= 62 else 41
     b = [] if PROFILES[v["profile"]] == "baseline" else ["-bf", "2"]
-    return ["-profile:v", PROFILES[v["profile"]], *b, "-x264-params", f"open-gop=0:level={level / 10}:sps-id=5:aud=1{marks}"]
+    # Farbangaben setzt depth.encoder über x264 und nicht über -colorspace und Co.: Dort rechnet ffmpeg das Bild um, und die neuen Teile wären zwei Stufen dunkler
+    return dict(codec="h264", args=["-profile:v", PROFILES[v["profile"]], *b], params=f"open-gop=0:level={level / 10}:sps-id=5:aud=1")
 
 
 def _count(path):
@@ -43,20 +46,46 @@ def _count(path):
     return int(r.strip().strip(",") or 0)
 
 
-def _fresh_start(path, t):
-    """Beginnt der Film bei diesem Schlüsselbild wirklich neu (IDR)? Bei offenen Bildgruppen greifen Bilder dahinter noch auf frühere zurück, und neue Angaben
-    dürfen dort nicht gelten: ffmpeg sähe darüber hinweg, manches Gerät nicht"""
+def _fresh_start(path, t, codec="h264"):
+    """Lässt sich der Film bei diesem Schlüsselbild neu beginnen? Bei H.264 nur, wenn er dort wirklich neu ansetzt (IDR): Bei offenen Bildgruppen greifen Bilder
+    dahinter noch auf frühere zurück, und neue Angaben dürfen dort nicht gelten. ffmpeg sähe darüber hinweg, manches Gerät nicht. Bei H.265 geht es auch dort, siehe _reborn"""
     # 0,14 s zu weit gesprungen landet ffmpeg bei Filmen mit B-Bildern genau auf dem Schlüsselbild, siehe cutout._parts
-    r = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", *(["-ss", f"{t + 0.14:.3f}"] if t > 0.01 else []), "-i", path, "-map", "0:V", "-c", "copy", "-frames:v", "1", "-bsf:v", "h264_mp4toannexb", "-f", "h264", "pipe:1"],
+    r = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", *(["-ss", f"{t + 0.14:.3f}"] if t > 0.01 else []), "-i", path, "-map", "0:V", "-c", "copy", "-frames:v", "1", "-bsf:v", f"{codec}_mp4toannexb", "-f", codec, "pipe:1"],
                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, **ff._POPEN_KW)
-    return any(len(x) > 0 and x[0] & 31 == 5 for x in r.stdout.split(b"\0\0\1")[1:])
+    units = [x for x in r.stdout.split(b"\0\0\1")[1:] if x]
+    return any(16 <= x[0] >> 1 & 63 <= 21 for x in units) if codec == "hevc" else any(x[0] & 31 == 5 for x in units)
 
 
-def _split(path, a, b, dur, fps):
+def _reborn(path, tmp):
+    """Ein übernommenes Stück H.265 so herrichten, dass es für sich steht: Angaben des Kodierers vor jedes Schlüsselbild, und ein offenes Schlüsselbild (CRA) am Anfang
+    wird zu einem Neubeginn ohne Vorläufer (BLA_N_LP). Beide sind gleich aufgebaut, nur die Kennung ist eine andere. Die Zusatzdaten von Dolby Vision (62) fallen weg: Neue Teile haben keine, und halb und halb flackert es. -> neue Datei"""
+    out = path[:-4] + "_neu.mkv"
+    ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-i", path, "-map", "0:V", "-c", "copy", "-bsf:v", "filter_units=remove_types=62,hevc_mp4toannexb", "-write_crc32", "0", out])
+    size, pos = [int(x) for x in ff.run([ff.FFPROBE, "-v", "error", "-select_streams", "V:0", "-read_intervals", "%+#1", "-show_entries", "packet=size,pos", "-of", "default=nw=1:nk=1", out]).stdout.split()[:2]]
+    with open(out, "r+b") as f:
+        f.seek(pos)
+        b = f.read(size + 64)
+        for start in range(64):                                 # davor steht der Kopf des Behälters
+            at, units = start, []
+            while at < start + size and at + 4 <= len(b):
+                units.append(at + 4)
+                at += 4 + int.from_bytes(b[at:at + 4], "big")
+            if at == start + size:
+                break
+        else:
+            raise RuntimeError("Der Anfang eines Stücks ließ sich nicht lesen.")
+        for u in units:
+            if b[u] >> 1 & 63 == 21:
+                f.seek(pos + u)
+                f.write(bytes([b[u] & 0x81 | 18 << 1]))
+    return out
+
+
+def _split(path, a, b, dur, fps, codec="h264"):
     """Was sich zwischen a und b (Dateizeit) unverändert übernehmen lässt: (von, bis, letztes Bild) oder None. b am Ende des Films braucht kein Schlüsselbild"""
     tiny = 0.4 / fps
     k = [x for x in FT.keyframes(path, max(0.0, a - 1), min(dur, a + REACH)) if x >= a - tiny]
-    k = next(([x] for x in k if x < 0.01 or _fresh_start(path, x)), None)
+    k = next(([x] for x in k if x < 0.01 or _fresh_start(path, x, codec)), None)
     if not k:
         return None
     if b >= dur - 1.5 / fps:
@@ -92,7 +121,7 @@ def write(p, line, codec, encode, out, tmp, say=lambda f: None):
         return n
     for s in line:
         n = 0
-        keep = _split(path, s["a"] + p["oe"], s["b"] + p["oe"], dur, q) if s["kind"] == "ref" else None
+        keep = _split(path, s["a"] + p["oe"], s["b"] + p["oe"], dur, q, codec["codec"]) if s["kind"] == "ref" else None
         if keep is None:
             n = coded(s)
         else:
@@ -104,6 +133,7 @@ def write(p, line, codec, encode, out, tmp, say=lambda f: None):
             sub = os.path.join(tmp, f"teil{len(parts)}")
             os.makedirs(sub)
             f = CO._parts(path, video, [(k0, k1)], sub, lambda g: None, only_video=True)[0]
+            f = _reborn(f, sub) if codec["codec"] == "hevc" else f
             m = _count(f)
             parts.append((f, m))
             n += m
@@ -116,7 +146,7 @@ def write(p, line, codec, encode, out, tmp, say=lambda f: None):
     with open(lst, "w", encoding="utf-8") as f:
         f.write("ffconcat version 1.0\n" + "".join("file '" + x.replace("\\", "/").replace("'", "'\\''") + f"'\nduration {n / q:.6f}\n" for x, n in parts))
     # Jedes Schlüsselbild bekommt die Angaben seines Kodierers mit, sonst gälten überall die des ersten Stücks
-    ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-map", "0:V", "-c", "copy", "-bsf:v", "h264_mp4toannexb,dump_extra=freq=keyframe", out])
+    ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-map", "0:V", "-c", "copy", *([] if codec["codec"] == "hevc" else ["-bsf:v", "h264_mp4toannexb,dump_extra=freq=keyframe"]), out])
     if _count(out) != line[-1]["n1"]:
         raise RuntimeError("Beim Zusammensetzen fehlen Bilder.")
     return fresh

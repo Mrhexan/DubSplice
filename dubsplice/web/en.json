@@ -6143,5 +6143,8 @@
 "Legt das Gemerkte an die Abspielstelle": "Puts it at the playhead",
 "verlegt den Schnitt, rastet in Sprechpausen und am Ende einer Lücke ein": "moves the cut, snaps to pauses in speech and to the end of a gap",
 "wechselt die Quelle, kopiert, fügt ein, schließt Lücken": "switches the source, copies, pastes, closes gaps",
-"{}: {} ({} {})": "{}: {} ({} {})"
+"{}: {} ({} {})": "{}: {} ({} {})",
+"Dieser Film hat Dolby Vision ohne HDR10 darunter. Neu kodierte Stellen hätten falsche Farben, deshalb geht das hier nicht.": "This film has Dolby Vision without HDR10 underneath. Re-encoded parts would have wrong colours, so this is not possible here.",
+"Der Anfang eines Stücks ließ sich nicht lesen.": "The beginning of a part could not be read.",
+"Dolby Vision fällt dabei weg, HDR10 bleibt.": "Dolby Vision is dropped, HDR10 stays."
 }

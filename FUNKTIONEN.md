@@ -160,7 +160,8 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Langfassung (Composite):** Szenen aus der anderen Fassung samt Bild und Ton einsetzen, vorher jede Szene ansehen und auswählen (`--long-cut`, `--list`, `--pick`). Was der Film schon zeigt, auch spiegelverkehrt oder nur mit anderem Ton, ist nicht angehakt, oder als eigene Datei (`--scenes-only`)
 - **Kurzfassung** ohne das, was im Original läuft. Jede Stelle lässt sich vorher ansehen und abwählen (`--short-cut`, `--list`, `--pick`)
 - **Langfassung als Projekt** für DaVinci Resolve, Premiere Pro und Shotcut: Szenen an ihrem Platz, beide Filme ganz dabei (`--long-cut --project`)
-- **Bild bleibt unverändert:** Bei Langfassung, Kurzfassung und Werbung werden nur die eingesetzten Szenen und wenige Bilder an den Schnitten neu kodiert, der übrige Film wird übernommen. Das geht bei H.264 mit fester Bildrate, sonst wird wie bisher alles neu kodiert (`--full` erzwingt das)
+- **Bild bleibt unverändert:** Bei Langfassung, Kurzfassung und Werbung werden nur die eingesetzten Szenen und wenige Bilder an den Schnitten neu kodiert, der übrige Film wird übernommen. Das geht bei H.264 und H.265 mit fester Bildrate, sonst wird wie bisher alles neu kodiert (`--full` erzwingt das)
+- **HDR und 10 Bit bleiben:** Lang- und Kurzfassung behalten Farbtiefe, Farbangaben und HDR10. Szenen aus einer SDR-Fassung werden auf den Kontrastumfang des Films umgerechnet, und umgekehrt
 - **Übergänge einstellen:** Bei Langfassung, Kurzfassung und Werbung zeigt „Übergang einstellen“ die letzten Bilder davor und die ersten danach. Verschoben wird bildweise, der Übergang lässt sich gleich abspielen (`--shift`, bei Werbung `--exact`)
 - **Gestörtes Bild** durch das der anderen Fassung ersetzen (`--mend-picture`)
 

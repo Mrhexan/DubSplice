@@ -954,6 +954,13 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Nach dem Verschieben eines Blocks war das Auffüllen der Lücke mühsam. Kopieren und Einfügen gab es längst, zwei Tester fanden es nicht.
 - **Entscheidung:** Die Kante rastet am anderen Ende der Lücke ein und lässt sich auch mit dem Werkzeug „Verschieben“ ziehen. An der Lücke stehen zwei Knöpfe, die dasselbe mit einem Klick tun. Kopieren und Einfügen stehen in der Leiste neben „Rückgängig“ und im Rechtsklick-Menü.
 
+### 159. H.265, 10 Bit und HDR in Lang- und Kurzfassung
+31.12.2026
+- **Lage:** Neu kodiertes Bild war immer 8 Bit in H.264 ohne Farbangaben. Aus einem HDR-Film wurde so ein blasser Film, den jedes Gerät falsch zeigt.
+- **Entscheidung:** Filme mit 10 Bit werden H.265 mit 10 Bit und behalten Farbangaben und HDR10-Werte. Szenen aus einer Fassung mit anderem Kontrastumfang gehen vorher durch eine Farbtabelle (SDR-Weiß bei 203 cd/m² nach BT.2408), danach gleicht DubSplice die Farben wie bisher an. Auch H.265 wird nur an den Schnitten neu kodiert. Ein offenes Schlüsselbild am Anfang eines Stücks wird dafür zu einem Neubeginn (BLA), wie es die Norm fürs Schneiden vorsieht.
+- **Gemessen:** Aus einem Film entstand ein HDR10-Gegenstück, bei dem das richtige Ergebnis bekannt ist. Die eingesetzte SDR-Szene weicht im Mittel um 2 von 1023 Stufen davon ab, der übrige Film ist unverändert. ffmpeg, mpv und der Hardware-Dekoder des Macs lesen die Schnitte ohne Fehler.
+- **Grenze:** Geprüft an umgerechnetem Material, nicht an gekauften HDR-Filmen oder 4K. Dolby Vision fällt weg, HDR10 darunter bleibt. Ohne HDR10 darunter lehnt DubSplice ab.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.
