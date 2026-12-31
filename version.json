@@ -1,32 +1,37 @@
 {
-  "version": "3.8.12",
+  "version": "3.8.13",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2026-12-31",
-  "text": "Jede Tonspur einzeln ausgerichtet, viele Verbesserungen im Editor, Analyse rund ein Fünftel schneller.",
+  "text": "Handarbeit im Editor gilt für alle Tonspuren, Lücken schließen mit der Maus, Kopieren und Einfügen sichtbar.",
   "builds": {
     "windows-amd64": {
-      "time": 1798735662,
-      "commit": "9dfa7ea",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.12-20261231-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "e05cb4527c4cecc22b3a80f53375bcc05f8b1b49ea918e7e6ae83ea1a417d2e5",
+      "time": 1798740611,
+      "commit": "35657ab",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.13-20261231-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "ef26b5f7e3c09e2edc12396ff31d892a1ea55518b2e8c8139fc34346cad7ee56",
       "mb": 118
     },
     "windows-arm64": {
-      "time": 1798735662,
-      "commit": "9dfa7ea",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.12-20261231-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "50eb9099b05cd039362d4618198a48d362df15de071be5607f2efa28aebcd002",
+      "time": 1798740611,
+      "commit": "35657ab",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.13-20261231-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "924c9897941ebefbd3bac3c9ede486ddb02392d351b07e10de40ad1a2ae056d0",
       "mb": 79
     },
     "mac-arm64": {
-      "time": 1798735662,
-      "commit": "9dfa7ea",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.12-20261231-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "c822df7d8086a1919876571c4b764ddc8a095215dc8eaafe3bc639f34549fb83",
+      "time": 1798740611,
+      "commit": "35657ab",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.13-20261231-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "e6e8d3aeb5aa2a2efdd6080250d08b9e7717e8294a273678c9f3ad444d32bbb9",
       "mb": 81
     }
   },
   "changes": {
+    "3.8.13": [
+      "Mehrere Tonspuren: Was du im Editor änderst, gilt jetzt auf allen Spuren.",
+      "Editor: Lücken mit der Maus oder einem Klick schließen.",
+      "Editor: Kopieren und Einfügen neben „Rückgängig“ und im Rechtsklick-Menü."
+    ],
     "3.8.12": [
       "Mehrere Tonspuren: Jede Spur einer DVD wird einzeln ausgerichtet.",
       "Editor: Widersprechen sich Ton und Bild, wählst du „Nach dem Ton“ oder „Nach dem Bild“.",
