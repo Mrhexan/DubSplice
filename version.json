@@ -1,32 +1,37 @@
 {
-  "version": "3.8.13",
+  "version": "3.8.14",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2026-12-31",
-  "text": "Handarbeit im Editor gilt für alle Tonspuren, Lücken schließen mit der Maus, Kopieren und Einfügen sichtbar.",
+  "text": "Warnung vor versetzten Quellen, Vorher und Nachher auf einer Taste, HDR und H.265 in Lang- und Kurzfassung.",
   "builds": {
     "windows-amd64": {
-      "time": 1798740611,
-      "commit": "35657ab",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.13-20261231-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "ef26b5f7e3c09e2edc12396ff31d892a1ea55518b2e8c8139fc34346cad7ee56",
+      "time": 1798751124,
+      "commit": "f2d09c4",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.14-20261231-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "dc5b8c5d58965ca1cf4c4076b0d156d0a79861b9b2843f8e1c630f079038bd04",
       "mb": 118
     },
     "windows-arm64": {
-      "time": 1798740611,
-      "commit": "35657ab",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.13-20261231-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "924c9897941ebefbd3bac3c9ede486ddb02392d351b07e10de40ad1a2ae056d0",
+      "time": 1798751124,
+      "commit": "f2d09c4",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.14-20261231-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "11b7da9d7d77e7ef30a700f77e7def8b09376773096ac310c5e88257d62d66b1",
       "mb": 79
     },
     "mac-arm64": {
-      "time": 1798740611,
-      "commit": "35657ab",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.13-20261231-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "e6e8d3aeb5aa2a2efdd6080250d08b9e7717e8294a273678c9f3ad444d32bbb9",
+      "time": 1798751124,
+      "commit": "f2d09c4",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.14-20261231-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "593a7a6e1ded248f55f27b9f697accb6675871ad79906b704cfc0a9a17e64a82",
       "mb": 81
     }
   },
   "changes": {
+    "3.8.14": [
+      "„Ist das derselbe Film?“ warnt, wenn in einer der beiden Dateien der Ton nicht zum eigenen Bild passt.",
+      "Editor: Taste A gedrückt halten und hören, wie es vor der letzten Änderung klang.",
+      "Langfassung und Kurzfassung: HDR und 10 Bit bleiben erhalten, H.265 wird nur an den Schnitten neu kodiert."
+    ],
     "3.8.13": [
       "Mehrere Tonspuren: Was du im Editor änderst, gilt jetzt auf allen Spuren.",
       "Editor: Lücken mit der Maus oder einem Klick schließen.",
