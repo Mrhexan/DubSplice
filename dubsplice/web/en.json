@@ -6099,5 +6099,10 @@
 "Neu kodiert sind nur {} davon, das übrige Bild ist unverändert.": "Only {} of it is re-encoded, the rest of the picture is unchanged.",
 "{} Stellen herausgenommen, zusammen {}.": "{} passages removed, {} in total.",
 "1 Stelle herausgenommen, zusammen {}.": "1 passage removed, {} in total.",
-"Tonverlauf wird gelesen": "Reading the audio over time"
+"Tonverlauf wird gelesen": "Reading the audio over time",
+"Hier ist schon ein Schnitt. Bis zum nächsten muss mindestens ein Bild Platz sein.": "There is already a cut here. At least one frame has to fit before the next one.",
+"Im Ergebnis ziehen verschiebt den ganzen Block, unten in der Spur nur seinen Ton. Mit {} fein und ohne Einrasten": "Dragging in the result moves the whole block, below in the track only its sound. With {} finely and without snapping",
+"Quelle, Lautstärke, Versatz und Herausschneiden gelten für alle, „Verschieben“ bewegt sie zusammen. {} und Klick nimmt einen dazu oder weg.": "Source, volume, offset and cutting out apply to all, “Move” moves them together. {} and click adds or removes one.",
+"Spur {} ({}) hat andere kleine Sprünge als die erste und wurde einzeln ausgerichtet: {} hätten sonst bis zu {} ms danebengelegen.": "Track {} ({}) has different small jumps than the first one and was aligned separately: {} would otherwise have been off by up to {} ms.",
+"Spur {} wird nachgemessen": "Re-measuring track {}"
 }

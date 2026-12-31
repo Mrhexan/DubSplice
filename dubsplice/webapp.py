@@ -2831,7 +2831,7 @@ class Queue:
             what, a, b = q.get("what"), None, None
             spans, told = [], {}
             if what in ("src", "gain", "slip", "gone", "back"):
-                many = q.get("spans") if what != "slip" and isinstance(q.get("spans"), list) else [[q.get("a"), q.get("b")]]
+                many = q.get("spans") if isinstance(q.get("spans"), list) else [[q.get("a"), q.get("b")]]
                 if not 0 < len(many) <= 500 or any(not isinstance(x, (list, tuple)) or len(x) != 2 for x in many):
                     raise Problem("Kein Bereich gewählt.")
                 end = d["res"]["E_dur"]
@@ -2846,16 +2846,18 @@ class Queue:
                     raise Problem("Für das Original ohne Stimme fehlt noch das Modell.")
                 new = [("src", x, y, q["src"]) for x, y in spans]
             elif what == "slip":
-                new = ("slip", a, b, round(_number(q.get("by"), -600, 600), 4))
+                new = [("slip", x, y, round(_number(q.get("by"), -600, 600), 4)) for x, y in spans]
             elif what == "move":
-                t, by = self._time(d, q.get("t")), round(_number(q.get("by"), -36000, 36000), 3)
-                s = next((s for s in ED.with_splits(d["segs"], d.get("_splits") or []) if s["a"] <= t < s["b"]), None)
-                if s is None or s["src"] != "de" or s.get("alt"):
+                ts = [self._time(d, x) for x in q["at"]][:500] if isinstance(q.get("at"), list) else [self._time(d, q.get("t"))]          # at: in jedem gewählten Block eine Zeit
+                by, all_ = round(_number(q.get("by"), -36000, 36000), 3), ED.with_splits(d["segs"], d.get("_splits") or [])
+                blocks = [next((s for s in all_ if s["a"] <= t < s["b"]), None) for t in sorted(ts)]
+                if not blocks or any(s is None or s["src"] != "de" or s.get("alt") for s in blocks):
                     raise Problem(f"Verschieben lassen sich nur Blöcke mit {d['an']}. {d['rn']} passt schon zum Bild.")
-                by = round(min(max(by, -s["a"]), d["res"]["E_dur"] - s["b"]), 3)
+                by = round(min(max(by, -blocks[0]["a"]), d["res"]["E_dur"] - blocks[-1]["b"]), 3)
                 if abs(by) < 0.02:
                     raise Problem("Hier geht es nicht weiter.")
-                new = ("move", round(s["a"], 3), round(s["b"], 3), by, s["d"])
+                # der vorderste in Zugrichtung zuerst: Keiner landet auf einem, der noch an seinem alten Platz liegt
+                new = [("move", round(s["a"], 3), round(s["b"], 3), by, s["d"]) for s in (blocks[::-1] if by > 0 else blocks)]
             elif what == "gain":
                 new = [("gain", x, y, _number(q.get("db"), -24, 24)) for x, y in spans]
             elif what == "back":
@@ -2865,7 +2867,7 @@ class Queue:
             elif what in ("split", "join", "fade"):
                 t = round(self._time(d, q.get("t")), 3)
                 if what == "split" and not ED.split_free(d["segs"], d.get("_splits") or [], t):
-                    raise Problem("So dicht an einem Schnitt lässt sich nicht teilen.")
+                    raise Problem("Hier ist schon ein Schnitt. Bis zum nächsten muss mindestens ein Bild Platz sein.")
                 if what == "fade" and q.get("side") not in ("in", "out"):
                     raise Problem("Unbekannte Änderung.")
                 new = ("fade", t, q["side"], round(_number(q.get("secs"), 0, 60), 2), *([list(b)] if (b := DY.bend(q.get("bend"))) else [])) if what == "fade" else (what, t)
@@ -3158,30 +3160,48 @@ class Queue:
             return self._anchor_done(d)
 
     def lane(self, q):
-        """Lautstärke beider Fassungen im Bereich a bis b, die anzupassende dort, wo die Schnittliste sie hinlegt: je n (üblich 500) Werte von 0 bis 1."""
+        """Lautstärke beider Fassungen im Bereich a bis b, die anzupassende dort, wo die Schnittliste sie hinlegt: je n (üblich 500) Werte von 0 bis 1. Beide
+        bleiben stehen, wenn sich anderswo etwas ändert: Die Höhe gilt für den ganzen Film, und wo die Fassung nicht läuft, liegt sie wie nach der Analyse"""
         with self.review_lock:
             d = self._cur_review()
             snd = getattr(d.get("control"), "sound", None)
             a, b = self._time(d, q.get("a")), self._time(d, q.get("b"))
             if not snd or b - a < 0.5:
                 raise Problem("Dafür braucht DubSplice die Einstellung „Dialoge und eingefügte Stellen einzeln nachprüfen“.")
-            segs = [dict(s) for s in d["segs"]]
+            segs, base = [dict(s) for s in d["segs"]], [dict(s) for s in d["res"].get("base") or d["segs"]]
+            if d.get("_full", (None,))[0] is not snd:
+                d["_full"] = snd, [max(0.02, float(AN.np.percentile(AN.np.abs(x[::7]), 99.95))) if len(x) else 1.0 for x in snd]
+            full, clips = d["_full"][1], [dict(c) for c in d["res"].get("own_clips") or [] if not c.get("under") and c["b"] > a and c["a"] < b]
         SR, n, np = AN.TK.SR, int(_number(q.get("n") or 500, 50, 1600)), AN.np
         t = a + (b - a) * np.arange(n + 1) / n
         off = np.zeros(n) if q.get("d") is None else np.full(n, _number(q["d"], -1e5, 1e5))       # mit d: die ganze Fassung mit diesem Versatz
         if q.get("d") is not None:
-            segs = []
-        last = next((s["d"] for s in segs if s["src"] == "de"), 0.0)
-        for s in segs:
+            segs = base = clips = []
+        last = next((s["d"] for s in base if s["src"] == "de"), 0.0)
+        for s in base:
             last = s["d"] if s["src"] == "de" else last
             off[(t[:-1] >= s["a"]) & (t[:-1] < s["b"])] = last
+        for s in segs:
+            if s["src"] == "de":
+                off[(t[:-1] >= s["a"]) & (t[:-1] < s["b"])] = s["d"]
 
-        def peaks(x, o):
+        def peaks(x, o, top):
             i, j = ((t[:-1] + o) * SR).astype(int), ((t[1:] + o) * SR).astype(int)
             step = max(1, int((b - a) * SR / n) // 400)
             v = np.array([float(np.abs(x[max(0, u):max(0, w):step]).max()) if w > 0 and u < len(x) and w > max(0, u) else 0.0 for u, w in zip(i, j)])
-            return [round(float(z), 3) for z in np.sqrt(v / max(float(v.max()), 0.02))]
-        return dict(a=a, b=b, ref=peaks(snd[0], 0.0), adj=peaks(snd[1], off))
+            return [round(float(z), 3) for z in np.sqrt(np.minimum(v / top, 1.0))]
+        out = dict(a=a, b=b, ref=peaks(snd[0], 0.0, full[0]), adj=peaks(snd[1], off, full[1]))
+        for c in clips:                                         # eigene Stücke, wie sie zu hören sind: gedehnt, wiederholt oder von anderswo
+            own = out.setdefault("own", [None] * n)
+            k = np.flatnonzero((t[:-1] >= c["a"]) & (t[:-1] < c["b"]))
+            u, long = t[k] - c["a"], c["y"] - c["x"]
+            at = c["x"] + (u * long / (c["b"] - c["a"]) if c["how"] == "stretch" else u % long if c["how"] == "loop" else u)
+            o = np.zeros(n)
+            o[k] = at - t[k]
+            wave = peaks(snd[c["src"] == "de"], o, full[c["src"] == "de"])
+            for i in k:
+                own[i] = wave[i]
+        return out
 
     def anchor_drop(self, a):
         with self.review_lock:

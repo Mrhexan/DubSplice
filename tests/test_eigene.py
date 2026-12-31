@@ -198,6 +198,36 @@ class Kontrolle(Fall):
         self.assertRaisesRegex(WA.Problem, "nur Blöcke", self.queue().edit, dict(what="move", t=70.0, by=1.0))
         self.assertRaisesRegex(WA.Problem, "nicht weiter", self.queue().edit, dict(what="move", t=5.0, by=-1.0))
 
+    def test_welle_zeigt_das_eigene_stueck(self):
+        """Gedehntes und Wiederholtes steht in der Zeitleiste so, wie es klingt, egal in welche Richtung gezogen wurde"""
+        q = self.queue()
+        q.review["control"].sound[1][:int(40 * HZ)] *= 0.2                       # vor 40 s leise, danach laut
+        for t in (30.0, 45.0):
+            q.edit(dict(what="split", t=t))
+        self.assertNotIn("own", q.lane(dict(a=0, b=100)))
+        q.edit(dict(what="src", a=20.0, b=30.0, src="sil"))
+        q.edit(dict(what="split", t=45.0)) if len(q.review.get("_splits") or []) < 1 else None
+        q.edit(dict(what="src", a=45.0, b=50.0, src="sil"))
+        q.edit(dict(what="stretch", t0=30.0, t=22.5, side="right"))              # 30 bis 45 s, von rechts nach links auf das Anderthalbfache
+        own = q.lane(dict(a=0, b=100))["own"]                                    # laut wird es jetzt nach zwei Dritteln: bei 37,5 s
+        self.assertEqual([own[int(t * 5)] is None for t in (20, 23, 44, 46)], [True, False, False, True])
+        self.assertLess(max(own[int(24 * 5):int(37 * 5)]), 0.6)
+        self.assertGreater(min(own[int(38 * 5):int(44 * 5)]), 0.8)
+
+    def test_mehrere_bloecke_zusammen(self):
+        """Gewählte Blöcke rücken zusammen, nach links wie nach rechts, und behalten ihren Ton. Der Versatz gilt ebenso für alle"""
+        q = self.queue()
+        for t in (10.0, 20.0, 30.0):
+            q.edit(dict(what="split", t=t))
+        look = lambda v: [(p["src"], p["a"], p["b"], p["d"]) for p in v["pieces"]]
+        self.assertEqual(look(q.edit(dict(what="move", at=[15.0, 25.0], by=5.0)))[:4], [("de", 0.0, 10.0, 0.0), ("sil", 10.0, 15.0, None), ("de", 15.0, 35.0, -5.0), ("de", 35.0, 50.0, 0.0)])
+        q.undo()
+        self.assertEqual(look(q.edit(dict(what="move", at=[15.0, 25.0], by=-5.0)))[:4], [("de", 0.0, 5.0, 0.0), ("de", 5.0, 25.0, 5.0), ("sil", 25.0, 30.0, None), ("de", 30.0, 50.0, 0.0)])
+        q.undo()
+        self.assertRaisesRegex(WA.Problem, "nur Blöcke", q.edit, dict(what="move", at=[15.0, 70.0], by=1.0))
+        v = q.edit(dict(what="slip", spans=[[0.0, 10.0], [20.0, 30.0]], by=-0.5))
+        self.assertEqual([p["d"] for p in v["pieces"] if p["src"] == "de"], [0.5, 0.0, 0.5, 0.0])
+
     def test_kleben_nur_wo_es_geht(self):
         """Der Browser bekommt je Schnitt gesagt, ob er sich verbinden lässt, und das stimmt mit dem überein, was wirklich geht"""
         q = self.queue()

@@ -385,7 +385,9 @@ class Kontrolle(Fall):
         see = lambda v: [(s["src"], s["a"], s["b"]) for s in v["pieces"]]
         v = q.edit(dict(what="split", t=20.0))
         self.assertEqual((see(v), len(q.review["segs"]), v["splits"][0]["least"]), ([("de", 0, 20), ("de", 20, 50), ("en", 50, 100)], 2, 0.1))
-        self.assertRaises(WA.Problem, q.edit, dict(what="split", t=20.05))
+        self.assertRaises(WA.Problem, q.edit, dict(what="split", t=20.03))                 # ein Bild muss dazwischen passen, mehr nicht
+        self.assertEqual(len(q.edit(dict(what="split", t=20.05))["splits"]), 2)
+        q.undo()
         q.edit(dict(what="split", t=30.0))
         v = q.edit(dict(what="slip", a=20.0, b=30.0, by=0.5))                      # nur das mittlere Stück
         self.assertEqual([(s["a"], s["b"], s["d"]) for s in v["pieces"][:3]], [(0, 20, 0.0), (20, 30, -0.5), (30, 50, 0.0)])

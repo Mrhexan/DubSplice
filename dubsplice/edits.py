@@ -220,7 +220,7 @@ def only_there(now, old, new):
 
 def split_free(segs, splits, t):
     """Darf bei t geteilt werden? Zu dicht an einer Grenze entstünde ein Stück, das niemand mehr trifft"""
-    return all(abs(t - x) >= 0.1 for x in [s["a"] for s in segs] + [segs[-1]["b"], *splits])
+    return all(abs(t - x) >= MIN_S - 0.002 for x in [s["a"] for s in segs] + [segs[-1]["b"], *splits])
 
 
 def with_splits(segs, splits):

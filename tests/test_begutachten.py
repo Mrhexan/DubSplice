@@ -297,6 +297,10 @@ class Bereiche(Fall):
         self.assertEqual((len(r["ref"]), len(r["adj"])), (500, 500))
         self.assertGreater(min(r["ref"][:240]), 0.8)
         self.assertEqual(max(r["ref"][260:]), 0.0)
+        # Die Quellspuren stehen still: Was anderswo geändert wird, bewegt sie nicht, und die Höhe hängt nicht am Ausschnitt
+        q.edit(dict(what="slip", a=30, b=60, by=3.0))
+        self.assertEqual(q.lane(dict(a=0, b=30)), dict(a=0, b=30, ref=q.lane(dict(a=0, b=30))["ref"], adj=q.lane(dict(a=0, b=30, d=0.0))["adj"]))
+        q.undo()
         self.assertEqual(q.sound(10.0)[:4], b"RIFF")                       # auch weit weg von jedem Schnitt
         w = np.frombuffer(q.sound(10.0)[44:], "<i2")
         self.assertGreater(np.abs(w).max(), 5000)

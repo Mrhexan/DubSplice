@@ -927,6 +927,17 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Gemessen:** Drei Filme ohne Zwischenspeicher brauchen bis zum Editor 148, 168 und 183 statt 189, 209 und 236 Sekunden. An 14 ganzen Filmen sind die Schnittpläne gleich, an 28 auch die gefundenen gespiegelten Einstellungen.
 - **Verworfen:** Filme in Abschnitten zugleich lesen bringt kaum etwas, und bei 1080p kamen andere Bilder heraus. Weniger Bilder zu lesen ginge auf Kosten der Genauigkeit.
 
+### 154. Jede weitere Tonspur bekommt ihren eigenen Versatz
+31.12.2026
+- **Lage:** Ein Tester passte eine DVD mit mehreren Spuren an. Deutsch saß, Englisch lag stellenweise daneben, obwohl auf der DVD alles zusammenpasst. Alle weiteren Spuren bekamen die Schnitte der ersten, auch die, die nur deren kleine Lücken ausgleichen.
+- **Entscheidung:** Jede weitere Spur wird für sich an der Referenz und an der fertigen neuen Spur gemessen. Weicht sie über mindestens zwei Sekunden um mehr als 20 ms ab, bekommt sie eigene Schnitte. Passt sie, oder lässt sie sich nicht sicher messen, bleibt alles wie bisher.
+- **Grenze:** Geprüft an künstlichen Filmen. Die DVD des Testers lag nicht vor.
+
+### 155. Der Editor nach der Rückmeldung vom 31.12.
+31.12.2026
+- **Entscheidung:** Meldungen gehen beim nächsten Klick. Die Schere darf bis auf ein Bild an einen Schnitt heran. Gewählte Blöcke rücken zusammen. Die Spuren der Quellen bleiben stehen, wenn sich anderswo etwas ändert, und ihre Höhe hängt nicht mehr am Ausschnitt. Gedehnter und wiederholter Ton ist in der Zeitleiste zu sehen.
+- **Bleibt:** Wer den Ton eines Stücks verschiebt, sieht ihn auch in der Quellspur wandern. Nur so lässt er sich nach Augenmaß unter das Original legen.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

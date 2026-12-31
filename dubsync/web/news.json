@@ -1,5 +1,26 @@
 [
  {
+  "time": 1798732846,
+  "de": [
+   "Weitere Tonspuren: Jede Spur einer DVD wird jetzt einzeln ausgerichtet. Bisher machte die englische die kleinen Schnitte der deutschen mit und lag dann stellenweise daneben.",
+   "Editor: Mehrere gewählte Blöcke lassen sich zusammen verschieben, auch nur ihr Ton.",
+   "Editor: Gedehnter und wiederholter Ton ist jetzt in der Zeitleiste zu sehen.",
+   "Editor: Die Quellspuren bleiben ruhig stehen, die Schere darf bis auf ein Bild an einen Schnitt heran, und Meldungen verschwinden beim nächsten Klick."
+  ],
+  "en": [
+   "Additional audio tracks: Each track of a DVD is now aligned separately. Until now the English one took over the small cuts of the German one and was then off in places.",
+   "Editor: Several selected blocks can be moved together, or just their sound.",
+   "Editor: Stretched and repeated sound is now shown in the timeline.",
+   "Editor: The source tracks stay still, the scissors can get within one frame of a cut, and messages disappear with the next click."
+  ],
+  "in": [
+   "sound",
+   "cut",
+   "cut",
+   "cut"
+  ]
+ },
+ {
   "time": 1798725099,
   "de": [
    "Schneller: Die Analyse braucht rund ein Fünftel weniger Zeit. Die Bilder werden schon gelesen, während die Tonspuren dran sind. Am Ergebnis ändert sich nichts."
