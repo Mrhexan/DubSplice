@@ -198,6 +198,20 @@ class Kontrolle(Fall):
         self.assertRaisesRegex(WA.Problem, "nur Blöcke", self.queue().edit, dict(what="move", t=70.0, by=1.0))
         self.assertRaisesRegex(WA.Problem, "nicht weiter", self.queue().edit, dict(what="move", t=5.0, by=-1.0))
 
+    def test_luecke_schliessen(self):
+        """Nach dem Verschieben bleibt eine Lücke. Eine Kante bis an ihr anderes Ende gezogen schließt sie, von links wie von rechts"""
+        look = lambda v: [(p["src"], p["a"], p["b"], p["d"]) for p in v["pieces"]][:4]
+        for side, want in ((0, [("de", 0.0, 15.0, 0.0), ("de", 15.0, 35.0, -5.0)]), (1, [("de", 0.0, 10.0, 0.0), ("de", 10.0, 35.0, -5.0)])):
+            q = self.queue()
+            for t in (10.0, 30.0):
+                q.edit(dict(what="split", t=t))
+            v = q.edit(dict(what="move", t=20.0, by=5.0))
+            self.assertEqual(look(v)[1], ("sil", 10.0, 15.0, None))
+            cut = v["cuts"][side]
+            self.assertLessEqual(cut["least"], 10.0)
+            self.assertGreaterEqual(cut["most"], 15.0)
+            self.assertEqual(look(q.move(cut["i"], 15.0 if side == 0 else 10.0, True, cut["t"]))[:2], want)
+
     def test_nach_ton_oder_bild(self):
         """Widersprechen sich Ton und Bild, richtet ein Klick das Stück nach dem einen oder dem anderen, ein zweiter nimmt es zurück"""
         q = self.queue()

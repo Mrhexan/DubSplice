@@ -949,6 +949,11 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Lage:** Derselbe Tester stellte klar, was er erwartet: Was er an der ersten Spur ändert, soll auf allen genauso ankommen. Eingefügte, kopierte und gedehnte Stücke landeten aber nur auf der ersten. Und das Nachmessen aus Entscheidung 154 konnte einen von Hand gesetzten Versatz bei den übrigen Spuren überstimmen.
 - **Entscheidung:** Jede weitere Spur bekommt den fertigen Schnittplan der ersten samt aller eigenen Stücke, mit ihrem eigenen Ton. Gemessen wird nur noch, wie weit die Spuren in der Datei selbst auseinanderliegen, und nur um diesen Unterschied rückt eine nach. Das ersetzt die Messung am fertigen Film aus Entscheidung 154.
 
+### 158. Lücken schließen, Kopieren und Einfügen dort, wo man sie sucht
+31.12.2026
+- **Lage:** Nach dem Verschieben eines Blocks war das Auffüllen der Lücke mühsam. Kopieren und Einfügen gab es längst, zwei Tester fanden es nicht.
+- **Entscheidung:** Die Kante rastet am anderen Ende der Lücke ein und lässt sich auch mit dem Werkzeug „Verschieben“ ziehen. An der Lücke stehen zwei Knöpfe, die dasselbe mit einem Klick tun. Kopieren und Einfügen stehen in der Leiste neben „Rückgängig“ und im Rechtsklick-Menü.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

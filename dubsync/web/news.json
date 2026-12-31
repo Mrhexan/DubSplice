@@ -1,5 +1,20 @@
 [
  {
+  "time": 1798739702,
+  "de": [
+   "Editor: Lücken schließen. Zieh die Kante eines Stücks bis ans Ende der Lücke, sie rastet dort ein. Oder klick auf die Lücke und dann auf „Davor verlängern“ oder „Danach früher beginnen“.",
+   "Editor: Kopieren und Einfügen stehen jetzt oben neben „Rückgängig“ und im Menü der rechten Maustaste."
+  ],
+  "en": [
+   "Editor: Close gaps. Drag the edge of a piece to the end of the gap, it snaps there. Or click the gap and then “Extend the one before” or “Start the next one earlier”.",
+   "Editor: Copy and paste are now at the top next to “Undo” and in the right-click menu."
+  ],
+  "in": [
+   "cut",
+   "cut"
+  ]
+ },
+ {
   "time": 1798739137,
   "de": [
    "Behoben: Eingefügte, kopierte und gedehnte Stücke aus dem Editor stehen jetzt auf allen Tonspuren, nicht nur auf der ersten. Auch ein von Hand gesetzter Versatz gilt für alle."

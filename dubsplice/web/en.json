@@ -6129,5 +6129,19 @@
 "Wie sicher ist, dass der Ton hier richtig liegt? Grün: gemessen oder von dir festgelegt. Gelb: geschätzt oder nur nach dem Bild gelegt. Dunkel unterstrichen: Ton und Bild widersprechen sich. Rot: noch offen, bitte anhören. Falsch muss das nicht sein": "How certain is it that the sound is right here? Green: measured or set by you. Yellow: estimated or placed only by the picture. Underlined in dark: sound and picture disagree. Red: still open, please listen. It does not have to be wrong",
 "Trotzdem fortfahren?": "Continue anyway?",
 "Bei Widerspruch nach dem Bild richten": "Follow the picture where it disagrees with the sound",
-"Gilt nur für diesen Film, und nur wo Ton und Bild klar Verschiedenes sagen. Hilft, wenn der Ton des Films selbst nicht zu seinem Bild passt. Sonst lieber im Editor je Stelle entscheiden.": "Applies to this film only, and only where sound and picture clearly disagree. Helps when the film's own sound does not match its picture. Otherwise it is better to decide for each place in the editor."
+"Gilt nur für diesen Film, und nur wo Ton und Bild klar Verschiedenes sagen. Hilft, wenn der Ton des Films selbst nicht zu seinem Bild passt. Sonst lieber im Editor je Stelle entscheiden.": "Applies to this film only, and only where sound and picture clearly disagree. Helps when the film's own sound does not match its picture. Otherwise it is better to decide for each place in the editor.",
+"Lücke geschlossen": "Gap closed",
+"Lücke schließen": "Close the gap",
+"Davor verlängern": "Extend the one before",
+"Danach früher beginnen": "Start the next one earlier",
+"Das Stück davor läuft weiter, bis die Lücke zu ist": "The piece before continues until the gap is closed",
+"Das Stück danach beginnt schon am Anfang der Lücke": "The next piece starts at the beginning of the gap",
+"Lücke: {}": "Gap: {}",
+"Hier einfügen": "Paste here",
+"Hier dazumischen": "Mix in here",
+"Merkt sich das gewählte Stück": "Remembers the selected piece",
+"Legt das Gemerkte an die Abspielstelle": "Puts it at the playhead",
+"verlegt den Schnitt, rastet in Sprechpausen und am Ende einer Lücke ein": "moves the cut, snaps to pauses in speech and to the end of a gap",
+"wechselt die Quelle, kopiert, fügt ein, schließt Lücken": "switches the source, copies, pastes, closes gaps",
+"{}: {} ({} {})": "{}: {} ({} {})"
 }
