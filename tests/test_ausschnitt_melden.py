@@ -43,7 +43,7 @@ class Ausschnitt(Fall):
             if s["src"] == "de":
                 t = s["a"] + 3
                 u, w = E[int(t * 8000):int((t + 6) * 8000)], G[int((t + s["d"] - 0.2) * 8000):int((t + s["d"] + 6.2) * 8000)]
-                self.assertLess(abs(int(np.argmax(np.correlate(w, u, "valid"))) / 8 - 200), 12)
+                self.assertLess(abs(int(np.argmax(np.correlate(w, u, "valid"))) / 8 - 200), 4)
 
 
 if __name__ == "__main__":

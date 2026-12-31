@@ -18,7 +18,8 @@ def _cut(src, at, secs, out, tracks):
         cmd += ["-map", "0:V:0", "-c:v", "libx264", "-preset", "veryfast", "-crf", "25", "-pix_fmt", "yuv420p", "-vf", "scale='trunc(min(854,iw)/2)*2':-2"]
     for k in tracks:
         cmd += ["-map", f"0:a:{k}"]
-    ff.run(cmd + ["-c:a", "flac", "-ac", "2", "-ar", "48000", "-sn", "-dn", "-map_metadata", "-1", "-map_metadata:s:v", "-1", "-map_metadata:s:a", "-1", "-map_chapters", "-1", out])
+    # Der Ton beginnt genau beim Schnitt: Manche Fassungen von ffmpeg lassen vorn sonst einige Millisekunden weg, und der Schnittplan läge daneben
+    ff.run(cmd + ["-af", "aresample=async=1:first_pts=0", "-c:a", "flac", "-ac", "2", "-ar", "48000", "-sn", "-dn", "-map_metadata", "-1", "-map_metadata:s:v", "-1", "-map_metadata:s:a", "-1", "-map_chapters", "-1", out])
     return info
 
 
