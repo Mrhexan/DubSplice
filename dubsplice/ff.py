@@ -579,6 +579,46 @@ def read_note(path, a_rel):
     return " und ".join(out)
 
 
+LATER = {}          # (Pfad, Spur) -> Auftrag, der diese Spur gerade herrichtet: Wer sie liest, wartet darauf
+
+
+def damaged(path, a_rel):
+    """Fiel beim Lesen dieser Spur etwas auf?"""
+    k = _cache_key(path, a_rel)
+    return k in GAPS or k in READ_NOTES
+
+
+def _settled(path, a_rel):
+    """Warten, bis eine Spur hergerichtet ist. Wer sie herrichtet, wartet nicht auf sich selbst"""
+    job = LATER.get(_cache_key(path, a_rel))
+    if job is None or getattr(_MINE, "on", False):
+        return
+    while not job.done():
+        if CANCEL.is_set():
+            raise Cancelled()
+        time.sleep(0.02)
+    job.result()
+
+
+_MINE = threading.local()
+
+
+@contextlib.contextmanager
+def settling(quit=None):
+    """In diesem Faden wird eine Spur hergerichtet. quit: Ereignis, das ihn abbricht"""
+    _MINE.on, _MINE.quit = True, quit
+    try:
+        yield
+    finally:
+        _MINE.on, _MINE.quit = False, None
+
+
+def stopped():
+    """Soll dieser Faden aufhören?"""
+    q = getattr(_MINE, "quit", None)
+    return CANCEL.is_set() or q is not None and q.is_set()
+
+
 def _cache_key(path, a_rel):
     return (os.path.normcase(os.path.abspath(path)), int(a_rel))
 
@@ -609,6 +649,7 @@ def aac_in_ts(path, a_rel):
 
 def cached_audio(path, a_rel):
     """(Pfad, Spur) der kleinen Kopie, falls vorhanden – sonst das Original."""
+    _settled(path, a_rel)
     c = AUDIO_CACHE.get(_cache_key(path, a_rel))
     if c and os.path.exists(c):
         return c, 0
@@ -681,6 +722,8 @@ def sound_at(path, t, length):
 def decode_cmd(path, a_rel, sr, layout=None, mono=False, pre_filters=(), copy_to=None):
     """ffmpeg-Befehl zum Dekodieren. copy_to: im selben Durchgang die Tonspur unverändert in diese
     (kleine) Datei kopieren – danach liest DubSplice nur noch die Kopie."""
+    if copy_to is None:
+        _settled(path, a_rel)
     pre = gap_filter(path, a_rel, pre_filters) + list(pre_filters)
     adts = copy_to is not None and aac_in_ts(path, a_rel)
     if copy_to is None:
@@ -705,10 +748,10 @@ def decode_cmd(path, a_rel, sr, layout=None, mono=False, pre_filters=(), copy_to
     return cmd + ["-map", f"0:a:{a_rel}", "-vn", "-sn", "-dn", "-af", ",".join(filters), "-f", "f32le", "pipe:1"]
 
 
-def prepare(path, a_rel, pre_filters, sr, out, later=False):
+def prepare(path, a_rel, pre_filters, sr, out, later=False, quit=None):
     """Die Tempo-Umrechnung kostet je Durchgang bis zu einer Minute und wird für jeden Arbeitsschritt gebraucht. Hier läuft sie einmal, danach
     lesen alle die fertige Datei (FLAC, 24 Bit, mit 6 dB Abstand, damit nichts übersteuert). later: noch nicht freigeben, nur schreiben. Sonst hinge es vom
-    Zufall ab, ob ein Schritt, der gerade liest, schon die fertige Datei bekommt. Rückgabe: gab es etwas zu schreiben, und hat es geklappt?"""
+    Zufall ab, ob ein Schritt, der gerade liest, schon die fertige Datei bekommt. quit: Ereignis, das abbricht. Rückgabe: gab es etwas zu schreiben, und hat es geklappt?"""
     pre = list(pre_filters)
     if not any(f.startswith(("asetrate", "atempo")) for f in pre):
         return False
@@ -718,8 +761,16 @@ def prepare(path, a_rel, pre_filters, sr, out, later=False):
         if shutil.disk_usage(os.path.dirname(out)).free < 6e9:
             return False
         src, rel = cached_audio(path, a_rel)
-        run([FFMPEG, "-v", "error", "-nostdin", "-y", *inp(src), "-map", f"0:a:{rel}", "-vn", "-sn", "-dn", "-af", ",".join(gap_filter(path, a_rel, pre) + pre + [resample_filter(sr), "volume=0.5:precision=double", "aformat=sample_fmts=s32"]),
-             "-c:a", "flac", "-compression_level", "0", out])
+        p = popen([FFMPEG, "-v", "error", "-nostdin", "-y", *inp(src), "-map", f"0:a:{rel}", "-vn", "-sn", "-dn", "-af", ",".join(gap_filter(path, a_rel, pre) + pre + [resample_filter(sr), "volume=0.5:precision=double", "aformat=sample_fmts=s32"]),
+             "-c:a", "flac", "-compression_level", "0", out], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **_POPEN_KW)
+        while p.poll() is None:
+            if CANCEL.is_set() or quit is not None and quit.is_set():
+                kill(p)
+                p.wait()
+                return False
+            time.sleep(0.05)
+        if p.returncode:
+            raise RuntimeError(f"ffmpeg endete mit {p.returncode}")
         if not later:
             release(path, a_rel, pre, out)
         return True

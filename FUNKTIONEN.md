@@ -219,7 +219,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Nur nachts, nur am Strom oder mit halber Kraft rechnen
 - **Grafikkarte testen:** Rechnet sie wirklich, wie schnell und richtig? (`--gpu-test`)
 - Meldungen im Browser, auf dem Handy (ntfy) oder an eine eigene Adresse. Jellyfin, Emby und Plex lesen neu ein
-- Merkt sich Messungen und unfertige Aufträge, wiederholt nach kurzen Störungen des Netzlaufwerks
+- Merkt sich Messungen und unfertige Aufträge, öffnet gespeicherte Filme dadurch in wenigen Sekunden, wiederholt nach kurzen Störungen des Netzlaufwerks
 - Auf Server und NAS mit Docker, siehe [Installation](README.md#server-und-nas)
 
 ## Weitergeben

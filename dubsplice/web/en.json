@@ -767,7 +767,7 @@
 "DubSplice braucht eine Entscheidung": "DubSplice needs a decision",
 "DubSplice braucht ffmpeg zum Lesen und Schreiben der Filme.": "DubSplice needs ffmpeg to read and write films.",
 "DubSplice gleicht es aus, aber Wörter können abgeschnitten sein.": "DubSplice compensates for it, but words may be cut off.",
-"DubSplice hebt Messwerte bereits gelesener Filme auf, damit ein zweiter Lauf schneller geht. Kein Ton, kein Bild, keine Namen. Das Älteste wird von selbst gelöscht.": "DubSplice keeps measurements of films it has already read so that a second run is faster. No audio, no picture, no names. The oldest are deleted automatically.",
+"DubSplice hebt Messwerte bereits gelesener Filme auf, damit ein zweiter Lauf schneller geht und gespeicherte Filme sofort aufgehen. Dazu den Ton in Telefonqualität, an dem geprüft wird, höchstens 2 GB. Kein Bild, keine Namen. Das Älteste wird von selbst gelöscht.": "DubSplice keeps measurements of films it has already read, so a second run is faster and saved films open right away. It also keeps the telephone-quality audio used for checking, at most 2 GB. No picture, no names. The oldest is deleted automatically.",
 "DubSplice ist beendet. Du kannst diese Seite schließen.": "DubSplice has quit. You can close this page.",
 "DubSplice läuft nicht mehr. Starte es neu, dann geht es hier weiter.": "DubSplice is no longer running. Start it again and it will continue here.",
 "DubSplice macht Vorschläge": "DubSplice makes suggestions",
@@ -6290,5 +6290,6 @@
 "Findet Titel und Einblendungen, die nur die Synchronfassung übersetzt zeigt. Du siehst beide Bilder und wählst aus.": "Finds titles and captions that only the dubbed version shows translated. You see both pictures and choose.",
 "Keine andere Schrift gefunden.": "No different lettering found.",
 "{} von {} gewählt": "{} of {} chosen",
-"Hier steht jetzt das Bild der Synchronfassung, zusammen {} s: {}. Der Ton ist unverändert.": "The picture of the dubbed version is now here, {} s in total: {}. The audio is unchanged."
+"Hier steht jetzt das Bild der Synchronfassung, zusammen {} s: {}. Der Ton ist unverändert.": "The picture of the dubbed version is now here, {} s in total: {}. The audio is unchanged.",
+"ffmpeg endete mit {}": "ffmpeg ended with {}"
 }

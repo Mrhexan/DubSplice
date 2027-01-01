@@ -1,6 +1,7 @@
 """Vorausarbeit: Schritte, die voneinander nichts brauchen, laufen nebeneinander. Am Ergebnis ändert das nichts, nur an der Wartezeit.
 
 Der Ablauf holt jedes Ergebnis erst dort ab, wo er es braucht. Was er nie abholt, etwa weil das Tempo doch ein anderes war, wird verworfen."""
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -9,7 +10,7 @@ MOST = 3                # so viel läuft höchstens nebenher
 
 class Ahead:
     def __init__(self):
-        self.ex, self.jobs = ThreadPoolExecutor(MOST, thread_name_prefix="voraus"), {}
+        self.ex, self.jobs, self.quit = ThreadPoolExecutor(MOST, thread_name_prefix="voraus"), {}, threading.Event()
 
     def start(self, name, fn):
         """fn(melden) beginnt jetzt. Gibt es unter dem Namen schon etwas, bleibt es dabei"""
@@ -51,6 +52,7 @@ class Ahead:
             job[0].cancel()
 
     def stop(self):
+        self.quit.set()
         for name in list(self.jobs):
             self.drop(name)
         self.ex.shutdown(wait=True, cancel_futures=True)

@@ -85,7 +85,7 @@ class _Sound:
 
 
 def _stop():
-    if ff.CANCEL.is_set():
+    if ff.stopped():
         raise ff.Cancelled()
 
 

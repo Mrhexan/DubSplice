@@ -62,6 +62,21 @@ def voice(x8):
     return v.copy()
 
 
+def mark(a, b):
+    """Kennung zweier Tonspuren nach ihrem Inhalt"""
+    import hashlib
+    h = hashlib.blake2b(digest_size=16)
+    for x in (a, b):
+        h.update(np.ascontiguousarray(x, np.float32).view(np.uint8))
+    return h.hexdigest()
+
+
+def mark_of(sound, what):
+    """Kennung für ein Ergebnis aus diesen Tonspuren und weiteren Angaben"""
+    import hashlib
+    return hashlib.blake2b(f"{sound}|{what!r}".encode(), digest_size=16).hexdigest()
+
+
 def voices(a, b):
     """Beide Spuren zugleich, die Erkennung nutzt je nur einen Kern"""
     if ff.GENTLE:

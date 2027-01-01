@@ -1068,6 +1068,13 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Gemessen:** An 24 Filmen wurden Kopien künstlich entrauscht. 21 davon fielen auf, aber auch eine von 46 echten Spuren. Eine saubere neue Aufnahme hat ebenso stille Pausen.
 - **Entscheidung:** Der Hinweis erscheint nur, wenn eine zweite Spur desselben Films in derselben Sprache deutlich mehr Hintergrund hat.
 
+### 177. Gespeicherte Filme öffnen sich sofort
+01.01.2027
+- **Lage:** „Weiter bearbeiten“ brauchte 23 bis 63 Sekunden. Beide Tonspuren wurden neu gelesen, Tonlücken gefüllt, das Tempo umgerechnet und alles noch einmal geprüft.
+- **Entscheidung:** Der Ton, an dem geprüft wird (mono, 8 kHz), wird nach der Analyse aufgehoben, auf den Wert genau. Er hat eine eigene Grenze von 2 GB, und unter 15 GB freiem Platz wird nichts angelegt. Lieder und Geräusch-Belege kommen aus dem Speicher, solange Ton und Schnittliste dieselben sind. Lücken und Tempo werden hergerichtet, während der Editor schon offen ist. Wer die Spur vorher liest, wartet darauf.
+- **Ausnahme:** Fiel beim Lesen einer Spur etwas auf, wird sie jedes Mal neu gelesen, damit die Warnung nicht verloren geht.
+- **Gemessen:** Sechs Filme öffnen sich in 2,8 bis 4,1 statt 23 bis 67 Sekunden. Schnittliste und alle Prüfergebnisse sind gleich, und der daraus geschriebene Ton hat dieselbe Prüfsumme.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

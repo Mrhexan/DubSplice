@@ -1,12 +1,13 @@
 """Schnittliste: Übergänge in Sprechpausen legen, Pegel angleichen, prüfen, was ein Zuschauer bemerken würde.
 
 Dazu Untertitel für eingefügte Stellen."""
+import json
 from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 
 import numpy as np
 
-from . import checks as CK, control as CT, ff, losses as LS, speech as SP, steps as STP, transcript as TS, translate as TR
+from . import cache as CA, checks as CK, control as CT, ff, losses as LS, speech as SP, steps as STP, transcript as TS, translate as TR
 from .align import _quiet_cut, _video_verify, ENV_HZ, SOFT_MAX
 from .jobs import AN, de_pre, en_pre, RN
 
@@ -946,10 +947,21 @@ def no_double(job, res, segs, SR, log):
 def _both(job, ea, da, res):
     """Beide Tonspuren, mono und klein, im selben Tempo"""
     from . import track as TK
+    def one(path, rel, pre, patched):
+        x = CA.sound(path, rel, pre, TK.SR, patched)
+        if x is None:
+            x = ff.read_all_mono(path, rel, TK.SR, pre)
+            CA.keep_sound(x, path, rel, pre, TK.SR, patched)
+        return x
     with ThreadPoolExecutor(2) as ex:
-        a = ex.submit(ff.read_all_mono, job.en_path, ea["rel"], TK.SR, en_pre(job))
-        b = ex.submit(ff.read_all_mono, job.de_path, da["rel"], TK.SR, de_pre(job, res["ratio"], da))
-        return a.result(), b.result()
+        return tuple(ex.map(lambda q: one(*q), ((job.en_path, ea["rel"], en_pre(job), False), (job.de_path, da["rel"], de_pre(job, res["ratio"], da), getattr(job, "_patched", False)))))
+
+
+def keep_sound(job, ea, da, res, sound):
+    """Den Prüfton einer Analyse aufheben, damit sich der Film später sofort öffnet"""
+    from . import track as TK
+    for x, *q in ((sound[0], job.en_path, ea["rel"], en_pre(job), TK.SR, False), (sound[1], job.de_path, da["rel"], de_pre(job, res["ratio"], da), TK.SR, getattr(job, "_patched", False))):
+        CA.keep_sound(x, *q)
 
 
 def _only_sound(job, ea, da, res, sound):
@@ -978,13 +990,36 @@ def _control(job, ea, da, res, sound, T, log):
         ff.dbg(f"[Dialoge] Kontrolle nicht möglich: {e}")
         return None
 
-    levels = []                     # Lautstärke beider Spuren, einmal gemessen
+    levels, mark = [], []           # Lautstärke beider Spuren und ihre Kennung, einmal gemessen
+
+    def known(what, segs, make):
+        """Ergebnisse, die nur an Ton und Schnittliste hängen, vom letzten Mal"""
+        if not mark:
+            mark.append(CT.mark(*sound))
+        return CA.worked_out(CT.mark_of(mark[0], [(s["src"], s["a"], s["b"], s.get("d"), s.get("alt")) for s in segs]), what, make)
+
+    def heard(segs, memo):
+        """Geräusch-Belege je Stück (evidence.sounds): Was vom letzten Mal bekannt ist, kommt nach memo, das übrige wird gemessen"""
+        from . import evidence as EV
+        if not mark:
+            mark.append(CT.mark(*sound))
+        key = CT.mark_of(mark[0], "belege")
+        old = CA.by_key(key, "belege")
+        seen = {tuple(k): v for k, v in json.loads(str(old["json"]))} if old is not None and "json" in old else {}
+        for s in EV.pieces(segs):
+            k = EV._key(s)
+            if k in seen:
+                memo.setdefault(k, seen[k])
+        EV.sounds(segs, sound, memo)
+        now = {EV._key(s): memo[EV._key(s)] for s in EV.pieces(segs) if EV._key(s) in memo}
+        if set(now) - set(seen):
+            CA.keep_key(key, "belege", json=np.array(json.dumps([[list(k), v] for k, v in now.items()])))
 
     def run(segs, res=res):
         ok = pE is not None and pG is not None
         res["dialog"] = CT.dialogs(pE, pG, segs, sound) if ok else []
         if ok and "songs" not in res:
-            res["songs"] = CT.shared(pE, segs, sound)
+            res["songs"] = [tuple(x) for x in known("lieder", segs, lambda: [(float(a), float(b)) for a, b in CT.shared(pE, segs, sound)])]
             if res["songs"]:
                 log(f"In beiden Fassungen gleich gesungen oder gesprochen, meist Lieder: {len(res['songs'])} Stelle(n), zusammen {sum(b - a for a, b in res['songs']):.0f} s – "
                     + ", ".join(ff.fmt_time(a, ms=False) for a, _ in res["songs"][:8]) + ". Dort wird nicht gefragt.")
@@ -1004,6 +1039,7 @@ def _control(job, ea, da, res, sound, T, log):
         log("Dialoge nachgeprüft: " + (f"{n} Stelle(n) wirken versetzt – " + ", ".join(
             ff.fmt_time(x["a"], ms=False) for x in res["dialog"][:8]) if n else "alle passen zum Original.") if ok else
             "Dialoge nicht nachgeprüft: Dafür wird die Spracherkennung (faster-whisper) gebraucht.")
+    run.heard = heard
     run.sound, run.voices = sound, (pE, pG) if pE is not None and pG is not None else None      # für Ankerpunkte
     return run
 

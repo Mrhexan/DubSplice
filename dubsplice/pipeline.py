@@ -3,11 +3,13 @@
 Die Schritte stehen in eigenen Dateien und hängen nur in eine Richtung voneinander ab: jobs, align, refine, cutlist, project;
 assemble, listening und verify benutzen dieselben Grundlagen. Was von außen gebraucht wird, ist hier weiter unter dem alten Namen zu finden."""
 import contextlib
+import json
 import os
 import shutil
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -16,7 +18,7 @@ from . import styled as SDS
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, _hidden_tempo, _read_pictures, _read_ref, check_pair, ENV_HZ
 from .assemble import _air, _assemble, _level_plan, _own, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
-from .cutlist import (_auto_subs, _better_tempo, _by_meaning, _control, _control_words, _only_sound, _foreign_ends, _loose, _NoTracker, _prefer_de, _soft_cuts,
+from .cutlist import (keep_sound, _auto_subs, _better_tempo, _by_meaning, _control, _control_words, _only_sound, _foreign_ends, _loose, _NoTracker, _prefer_de, _soft_cuts,
     _speech_masks, build_segments, no_double)
 from .jobs import (_fps_ratio, _use_copy, AN, channel_filter, de_pre, default_name, en_pre, guess_tv, Job, orig_names, RN, safe_name, track_title, Tracker, TS_FIX,
     tv_mode)
@@ -70,6 +72,7 @@ def run_job(job: Job, log, progress, debug=None, ask=None, review=None):
             except OSError as e:
                 ff.dbg(f"[Aufräumen] {os.path.basename(f_)} nicht gelöscht: {e}")
         ff.AUDIO_CACHE.clear()
+        ff.LATER.clear()
         if getattr(job, "_tmp", None):             # auch nach Abbruch oder Fehler bleibt nichts Unfertiges liegen
             ff.remove_tree(job._tmp)
         ff.set_debug(None)
@@ -425,6 +428,8 @@ def _evidence(job, res, segs, control, T, log=None):
         return
     try:
         T.update(0.99, "Belege für die Lage werden gesammelt")
+        if getattr(control, "heard", None):
+            control.heard(segs, res.setdefault("_proof_memo", {}))
         res["proof"] = EV.measure(segs, sound, getattr(control, "voices", None), res.get("vE"), res.get("vG"), res.setdefault("_proof_memo", {}), (res.get("proof") or {}).get("shown") or ())
         if "apart" not in res:
             res["apart"] = APA.find(segs, res.get("vE"), res.get("vG"), sound)
@@ -455,7 +460,7 @@ def _witnesses(job, most=3):
 def _tempo_soon(job, da, r, SR, out):
     """Das Tempo steht fest: Die Spur schon umrechnen, während die Bilder verglichen werden"""
     if job._ahead:
-        job._ahead.start("tempo", lambda tell: (ff.prepare(job.de_path, da["rel"], de_pre(job, r, da), SR, out, later=True), r, out))
+        job._ahead.start("tempo", lambda tell: (ff.prepare(job.de_path, da["rel"], de_pre(job, r, da), SR, out, later=True, quit=job._ahead.quit), r, out))
 
 
 def _tempo_ready(job, da, r, SR, out):
@@ -464,6 +469,23 @@ def _tempo_ready(job, da, r, SR, out):
         if done and at == r:
             ff.release(job.de_path, da["rel"], de_pre(job, r, da), ready)
     ff.prepare(job.de_path, da["rel"], de_pre(job, r, da), SR, out)          # schon fertig, außer das Bild fand ein anderes Tempo
+
+
+def _ready_later(job, de_info, da, extra, res, SR, tmp, warns, log):
+    """Geöffnetes Projekt: Tonlücken füllen und ins richtige Tempo bringen, während der Editor schon aufgeht. Wer die Spur vorher liest, wartet darauf (ff.LATER)"""
+    with open(job.project_file or job._open, encoding="utf-8") as f:
+        job._patched = bool(json.load(f).get("patched"))
+    quiet = SimpleNamespace(part=lambda *a: lambda f, *x: None)
+
+    def work(tell):
+        with ff.settling(job._ahead.quit):
+            found = []
+            _patch_audio(job, de_info, [da] + extra, tmp, log, quiet, found)
+            warns.extend(x for x in found if x not in warns)                # meist steht es schon in den Hinweisen des Projekts
+            ff.prepare(job.de_path, da["rel"], de_pre(job, res["ratio"], da), SR, os.path.join(tmp, "tempo.flac"), quit=job._ahead.quit)
+    job._ahead.start("ready", work)
+    for x in [da] + extra:
+        ff.LATER[ff._cache_key(job.de_path, x["rel"])] = job._ahead.jobs["ready"][0]
 
 
 def _sound_soon(job, ea, da, res):
@@ -612,13 +634,20 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     job._tmp = tmp
     if job._ahead and not from_project:
         job._ahead.start("ref", lambda tell: _read_ref(job, ea, tell))
-    holes = _patch_audio(job, de_info, [da] + extra, tmp, log, T, warns)
+    if from_project and job._ahead:
+        holes = None                            # dauert, und der Editor braucht es nicht gleich: siehe _ready_later
+    else:
+        holes = _patch_audio(job, de_info, [da] + extra, tmp, log, T, warns)
+        job._patched = bool(holes)
 
     # --- Analyse ---------------------------------------------------------
     if from_project:
         res, segs = load_project(job.project_file or again, job, log, warns)
         _to_samples(segs, SR)
-        ff.prepare(job.de_path, da["rel"], de_pre(job, res["ratio"], da), SR, os.path.join(tmp, "tempo.flac"))
+        if job._ahead:
+            _ready_later(job, de_info, da, extra, res, SR, tmp, warns, log)
+        else:
+            ff.prepare(job.de_path, da["rel"], de_pre(job, res["ratio"], da), SR, os.path.join(tmp, "tempo.flac"))
     else:
         job._soon = lambda r: _tempo_soon(job, da, r, SR, os.path.join(tmp, "tempo_voraus.flac"))
         res = _analyze(job, ea, da, log, T, forced_ratio=getattr(job, "_ratio", None))
@@ -802,6 +831,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     if control is None and want_review:         # ohne geprüfte Dialoge braucht der Editor trotzdem den Ton für seine Zeitleiste
         control = _only_sound(job, ea, da, res, None if from_project else sound)
     if not from_project:
+        if job._ahead and not job.clip:
+            job._ahead.start("keep", lambda tell, s=sound: keep_sound(job, ea, da, res, s))
         del sound
     if control:
         control(segs)

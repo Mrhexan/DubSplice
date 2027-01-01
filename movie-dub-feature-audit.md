@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (518) | 504 | 10 | 4 | – |
+| Teil M, als Nächstes (519) | 505 | 10 | 4 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -905,6 +905,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Technischer Vergleich nennt, womit das Bild kodiert wurde, und lässt sich als Text kopieren | Implementiert | techinfo.py made_with; web/app.js; Test: tests/test_techinfo.py | x264 und x265 mit Einstellung, Xvid und DivX nur dem Namen nach | – |
 | Liegengebliebene Zwischendateien nach einem Absturz beim Start wegräumen | Implementiert | ff.py sweep; Test: tests/test_kleinteile.py | Nur eigene, an denen sich seit sieben Tagen nichts tat | – |
 | Unabhängige Schritte laufen nebeneinander | Implementiert | ahead.py; pipeline.py; doctor.py; Test: tests/test_ahead.py | Schnittplan, Protokoll und Note bleiben gleich | – |
+| Gespeicherte Filme sofort im Editor öffnen | Implementiert | cache.py sound, worked_out; pipeline.py _ready_later; Test: tests/test_oeffnen.py | Ab dem zweiten Öffnen, oder gleich nach einer neuen Analyse. Hebt höchstens 2 GB Prüfton auf | – |
 | Weitere Tonspuren der anzupassenden Datei: gleicher Schnitt samt Handarbeit, nachgerückt nur, wo sie in der Datei anders liegen | Implementiert | extratrack.py; pipeline.py _own_cuts, _own; Test: tests/test_weiterespuren.py | An echten DVDs mit solchen Sprüngen noch nicht geprüft | – |
 | Zur Meldung aus dem Editor auf Wunsch einen kurzen Ausschnitt beider Dateien samt passendem Schnittplan | Implementiert | sample.py; webapp.py problem; --sample-spot; Test: tests/test_ausschnitt_melden.py | Ohne Titel und Namen, nur auf Wunsch | – |
 | Im Editor Lücken mit der Maus oder einem Klick schließen | Implementiert | web/app.js pullCut, gapWays; webapp.py move; Test: tests/test_eigene.py test_luecke_schliessen | – | – |
