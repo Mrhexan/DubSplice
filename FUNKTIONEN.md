@@ -110,6 +110,7 @@ Er öffnet sich vor dem Schreiben und später beim fertigen Film.
 ## Fertige Filme
 
 - Liste oder Plakatwand mit Suche, Notizen und Filmkarte: Plakat, Note, Darsteller, Inhalt und Links zu Filmseiten
+- **Staffeln als eine Karte:** alle Folgen mit Note und offenen Stellen auf einen Blick, „Nächste offene Folge“ führt durch
 - **Player** mit Zeitleiste: springt zu offenen Stellen oder zu denen im Originalton. Schleife, Zeitlupe, einzelne Kanäle, Spektrogramm, Lesezeichen
 - **Im Editor nacharbeiten,** ohne neue Analyse. Einzelne Stellen mit Originalton füllen (`--fill`), Lautstärke ans Original angleichen (`--match-level`)
 - **Nie schlechter:** Rechnest du neu, bleibt die bessere Fassung (abschaltbar, `--always-new`). Frühere Schnittpläne lassen sich zurückholen (`--plans`, `--plan-take`)

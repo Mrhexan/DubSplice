@@ -4069,7 +4069,10 @@ $("past-find").addEventListener("click", () => browse("dir", "Wo soll gesucht we
 }));
 function filterPast() {
   const q = $("past-q").value.trim().toLowerCase(); let n = 0;
-  for (const li of $("past").children) { if (li.classList.contains("shelf")) { li.hidden = !!q; continue; } li.hidden = !!q && !q.split(/\s+/).every(w => li.dataset.words.includes(w)); n += !li.hidden; }
+  for (const li of $("past").children) {
+    if (li.matches(".shelf, .season")) { li.hidden = !!q || !!picking && li.matches(".season"); continue; }
+    li.hidden = q ? !q.split(/\s+/).every(w => li.dataset.words.includes(w)) : !!li.dataset.part && !picking && !seasonShown.has(li.dataset.id); n += !li.hidden;
+  }
   if (q) $("past-text").textContent = n ? `${n} gefunden` : "Nichts gefunden."; else if (/gefunden|found/.test($("past-text").textContent)) $("past-text").textContent = "";
 }
 // Vorschlag eines KI-Programms: Was geschieht, sagt DubSplice, die Begründung stammt von der KI
@@ -4151,7 +4154,28 @@ function cutterCard(x) {
       h("button", { type: "button", className: "quiet", onclick: attempt(async () => { await forgetFilms([x.id]); }) }, "Aus der Liste entfernen")))));
   li.dataset.id = x.id; li.dataset.title = x.label[0]; li.dataset.words = [x.name, x.adj, x.ref, ...x.label].join(" ").toLowerCase(); return li;
 }
-const pastTab = new Map(), pastOpen = new Set(); let pastSeen = false;
+const pastTab = new Map(), pastOpen = new Set(), seasonOpen = new Set(), seasonShown = new Set();          // aufgeklappte Staffeln, und welche ihrer Folgen gerade darunter stehen
+// Die Folgen einer Staffel stehen als eine Karte in der Liste. Ein Klick auf eine Folge zeigt ihre eigene Karte darunter
+function seasonCards(items, waits) {
+  const groups = new Map(); for (const x of items) if (x.season) groups.set(x.season.key, [...groups.get(x.season.key) || [], x]);
+  const row = new Map([...$("past").children].map(li => [li.dataset.id, li]));
+  for (const [key, xs] of groups) {
+    if (xs.length < 3) continue;
+    const eps = [...xs].sort((a, b) => a.season.no - b.season.no), first = row.get(xs[0].id), { show, season } = eps[0].season, open = eps.filter(x => x.there && waits(x)), marks = eps.filter(x => x.grade).map(x => x.grade.total), secs = eps.reduce((n, x) => n + x.long, 0);
+    const pic = h("img", { className: "poster", alt: "", hidden: true }), bar = h("button", { type: "button", className: "toggle", "aria-expanded": "false" }, h("span", { "data-own": "" }, show), h("span", { className: "year" }, `, Staffel ${season}`)), tiles = new Map();
+    const draw = () => { for (const x of eps) { const on = seasonShown.has(x.id); row.get(x.id).hidden = !on; tiles.get(x.id).setAttribute("aria-pressed", on); } };
+    const showOne = (x, only) => { const on = only || !seasonShown.has(x.id); for (const y of eps) seasonShown.delete(y.id); if (on) seasonShown.add(x.id); draw(); const li = row.get(x.id); if (on) { if (li.classList.contains("shut")) li.querySelector(".arrow").click(); li.scrollIntoView({ block: "nearest" }); } };
+    const next = open.length ? h("button", { type: "button", className: "primary", onclick: () => { const at = open.findIndex(x => seasonShown.has(x.id)); showOne(open[(at + 1) % open.length], true); } }, "Nächste offene Folge") : null;
+    const grid = h("div", { className: "episodes" }, ...eps.map(x => { const n = x.there ? waits(x) : 0, b = h("button", { type: "button", "aria-pressed": "false", title: x.there ? x.verdict || "" : "Datei fehlt", onclick: () => showOne(x) }, h("span", { className: "num" }, String(x.season.no)), h("span", { className: "name", "data-own": "" }, x.season.title || x.season.code), !x.there ? h("small", {}, "Datei fehlt") : n ? h("small", {}, `${n} offen`) : null, hides("grade") ? null : h("strong", { className: "num" }, x.grade ? String(x.grade.total) : "–")); tiles.set(x.id, b); return b; }));
+    const li = h("li", { className: "season" }, pic, h("div", { className: "film" }, h("div", { className: "film-text" }, h("h3", {}, bar), h("p", { className: "soft brief" }, `${eps.length} Folgen, ${clock(secs)}`, open.length ? h("span", { className: "tag" }, `${open.length} mit offenen Stellen`) : null)),
+      hides("grade") || !marks.length ? null : h("p", { className: "score", title: "Schwächste und beste Note" }, h("strong", {}, Math.min(...marks) === Math.max(...marks) ? String(marks[0]) : `${Math.min(...marks)}–${Math.max(...marks)}`)), h("span", { className: "arrow", "aria-hidden": "true" })), h("div", { className: "rest" }, next ? h("div", { className: "row" }, next) : null, grid));
+    const wide = on => { li.classList.toggle("shut", !on); bar.setAttribute("aria-expanded", on); seasonOpen[on ? "add" : "delete"](key); if (!on) { for (const x of eps) seasonShown.delete(x.id); } draw(); };
+    li.querySelector(".film").addEventListener("click", () => wide(li.classList.contains("shut")));
+    li.dataset.season = key; li.dataset.words = ""; if (first.dataset.shelf) li.dataset.shelf = first.dataset.shelf;
+    first.before(li); li.after(...eps.map(x => { const r = row.get(x.id); r.dataset.part = key; if (li.dataset.shelf) r.dataset.shelf = li.dataset.shelf; return r; })); wide(seasonOpen.has(key));
+    const face = eps.find(x => x.there); if (face) new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); pictureOf(face.id).then(u => { pic.src = u; pic.hidden = false; }).catch(() => {}); } }, { rootMargin: "300px" }).observe(li);
+  }
+} let pastSeen = false;
 // Mehrere Einträge auf einmal aus der Liste nehmen. Beim Auswählen setzt ein Klick irgendwo in die Zeile den Haken
 let folding = false; const foldAll = () => { folding = true; for (const li of $("past").querySelectorAll("li:not(.shut) .arrow")) li.click(); folding = false; };
 let picking = null;                          // Menge der gewählten Nummern, sonst null
@@ -4170,7 +4194,7 @@ function drawPicks() {
 function setPicking(on) {
   picking = on ? new Set() : null;
   if (on) foldAll();
-  drawPicks();
+  filterPast(); drawPicks();
 }
 async function forgetFilms(ids) {
   const r = await post("history_drop", { ids }); if (r.quiet) $("log").textContent = "";
@@ -4189,6 +4213,7 @@ $("past").addEventListener("click", e => {
   e.stopPropagation(); if (!e.target.matches(".pick")) e.preventDefault();
   const id = li.dataset.id; if (!picking.delete(id)) picking.add(id); setTimeout(drawPicks);
 }, true);
+const amount = items => { const e = items.filter(x => x.season).length, f = items.length - e; return [f || !e ? f === 1 ? "1 Film" : `${f} Filme` : "", e ? e === 1 ? "1 Folge" : `${e} Folgen` : ""].filter(Boolean).join(" und "); };
 async function drawPast() {
   // Beim ersten Mal steht schon da, wo gleich die Filme stehen
   if (!pastSeen && !$("past").children.length) { $("past-empty").hidden = true; $("past").replaceChildren(...Array.from({ length: 4 }, () => h("li", { className: "ghost", "aria-hidden": "true", "data-words": "" }, h("i", {}), h("i", {})))); }
@@ -4207,7 +4232,7 @@ async function drawPast() {
   if (by === "low" || by === "high") items.sort((a, b) => (pts(a) === undefined) - (pts(b) === undefined) || (by === "low" ? pts(a) - pts(b) : pts(b) - pts(a)) || 0);
   $("past-tools").hidden = $("past-view").hidden = items.length < 2; $("past-find").hidden = !items.length;
   $("past-empty").hidden = items.length > 0;
-  const open = items.filter(x => x.there && waits(x)).length; $("past-sum").textContent = !items.length ? "" : `${items.length === 1 ? "1 Film" : items.length + " Filme"}${open ? `, bei ${open} wartet noch etwas auf dich` : ", nichts offen"}`;
+  const open = items.filter(x => x.there && waits(x)).length; $("past-sum").textContent = !items.length ? "" : `${amount(items)}${open ? `, bei ${open} wartet noch etwas auf dich` : ", nichts offen"}`;
   $("past").replaceChildren(...items.map(x => {
     if (x.cutter) return cutterCard(x);
     const day = new Date(x.time * 1000).toLocaleString(ENGLISH ? "en-GB" : "de-DE", { dateStyle: "medium", timeStyle: "short" });
@@ -4333,7 +4358,7 @@ async function drawPast() {
     li.querySelector(".cut").append(needle);
     if (x.there) seekable(li.querySelector(".cut"), li.querySelector(".cut + .ticks"), x.dur, x.segs, [x.adj_name, x.ref_name], spots, (t, on) => play(t, null, null, on && !x.clip), whole && x.name.match(/\.(mkv|mp4)$/i) ? t => get("history_still", { id: x.id, t }) : null, () => x.pins.map(p => ({ a: p.t, b: p.t, title: p.note || "Lesezeichen" })));
     drawPins(); drawGoOn();
-    if (!pastSeen && x === items[0] && localStorage.getItem("past") !== "wall") pastOpen.add(x.id);
+    if (!pastSeen && x === items[0] && !x.season && localStorage.getItem("past") !== "wall") pastOpen.add(x.id);
     wide(pastOpen.has(x.id));
     const last = parts.findIndex(p => p[0] === (pastTab.get(x.id) || (todo.some(d => d.level === "Bitte handeln") ? "Zu tun" : "")));
     if (last >= 0) open(last, true);
@@ -4346,6 +4371,7 @@ async function drawPast() {
     li.dataset.words = [...x.card?.genres || [], x.name, x.adj, x.ref, x.memo, x.grade?.grade].join(" ").toLowerCase();
     return li;
   }));
+  seasonCards(items, waits);
   let lastShelf = null; for (const li of [...$("past").children]) if (li.dataset.shelf && li.dataset.shelf !== lastShelf) { lastShelf = li.dataset.shelf; li.before(h("li", { className: "shelf", "data-words": "" }, h("h3", {}, lastShelf))); }
   pastSeen = true;
   $("past-pick").hidden = !items.length; if (picking) { for (const id of [...picking]) if (!items.some(x => x.id === id)) picking.delete(id); if (!items.length) picking = null; }

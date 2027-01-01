@@ -26,6 +26,10 @@ def of(path, top=""):
     return p if p["title"] else None
 
 
+def code(p):
+    return N.ep_code("S", p["season"], p["episode"], p["episode2"])
+
+
 def key(p):
     return IM.norm(p["title"]), p["year"]
 
@@ -66,10 +70,10 @@ def title_of(show, p):
 
 def build(show, p, marks=(), dots=True, group="", ext=".mkv"):
     """Der neue Dateiname"""
-    code, ep = N.ep_code("S", p["season"], p["episode"], p["episode2"]), title_of(show, p) or ""
+    mark, ep = code(p), title_of(show, p) or ""
     if dots:
-        return N.build_name(show.title, None, code, ep, marks, group=group, sep=".", year_brackets=False) + ext
-    head = " - ".join(t for t in (N.clean_part(show.title, " ", False), code, N.clean_part(ep, " ", False)) if t)
+        return N.build_name(show.title, None, mark, ep, marks, group=group, sep=".", year_brackets=False) + ext
+    head = " - ".join(t for t in (N.clean_part(show.title, " ", False), mark, N.clean_part(ep, " ", False)) if t)
     return " ".join([head, *N.order_tags(list(marks))]) + (f"-{group}" if group else "") + ext
 
 

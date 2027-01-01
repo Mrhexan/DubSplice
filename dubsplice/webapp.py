@@ -4571,13 +4571,21 @@ def _graded(e):
     return dict(e["grade"], **_seen_in(e)[0]) if e.get("grade") else e.get("grade")
 
 
+def _season(x):
+    """Zu welcher Staffel ein fertiger Film gehört: dict(key, show, season, no, code, title) oder None. Zusammen gehört, was im selben Ordner liegt und gleich heißt"""
+    from . import imdb, seriesname as SN
+    p = None if x["clip"] or x.get("cutter") else SN.of(x["output"])
+    return dict(key="|".join((os.path.normcase(os.path.dirname(x["output"])), imdb.norm(p["title"]), str(p["season"]))), show=p["title"], season=p["season"], no=p["episode"],
+                code=SN.code(p), title=p["ep_title"]) if p else None
+
+
 def _history():
     tips = {}
     for x in TP.pending():
         tips.setdefault(x["film"], []).append(dict(id=x["id"], what=TP.tell(x), reason=x["reason"], places=x["places"]))
     return dict(items=[dict({k: x[k] for k in ("id", "time", "secs", "light", "why", "ref", "adj", "dur", "segs", "there", "has_report", "has_project", "clip",
                                                "project", "editable")}, gone=x.get("gone") or [], cutter=x.get("cutter") or "", long=x["dur"] - CO.seconds(x.get("gone")), name=os.path.basename(x["output"]), label=TT.label(os.path.basename(os.path.dirname(x["output"])).rsplit(" - ", 1)[0] if x.get("cutter") else os.path.basename(x["output"])), before=os.path.basename(SH.before(x["output"]) or "") if x["there"] else "", bytes=x.get("bytes") or 0, path=x["output"], folder=os.path.dirname(x["output"]),
-                            since=x.get("since"), proof=_seen_in(x)[1], grade=_graded(x), tips=tips.get(x["id"], []), hints=x.get("hints") or [], verdict=DG.summary(_findings(x)) if x.get("diag") else "",
+                            season=_season(x), since=x.get("since"), proof=_seen_in(x)[1], grade=_graded(x), tips=tips.get(x["id"], []), hints=x.get("hints") or [], verdict=DG.summary(_findings(x)) if x.get("diag") else "",
                             diag=[dict(level=DG.NAMES[i["level"]], title=i["title"], cause=i["cause"], advice=i["advice"], where=DG.where(i["places"], 12), places=i["places"][:60],
                                        **{k: i[k] for k in ("id", "state", "note")}) for i in _findings(x)],
                             memo=IS.memo(x["output"]) if x["there"] else "", seen=IS.seen(x["output"]) if x["there"] else 0, pins=IS.pins(x["output"]) if x["there"] else [], card=_brief(x), program=x.get("program") or "", changed=[os.path.basename(p) for p in SH.changed(x)] if x["there"] else [],

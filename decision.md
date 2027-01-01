@@ -1121,6 +1121,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Suche:** Das Suchfeld unter „Werkzeuge“ findet alles aus allen Rubriken, damit niemand die Regel kennen muss.
 - **Weniger Text:** In den Listen steht ein Satz je Werkzeug, der Rest im Werkzeug selbst. Begrüßung und Neuerungen stehen nur noch auf der ersten Seite.
 
+### 185. Eine Staffel ist ein Eintrag
+01.01.2027
+- **Lage:** 22 Folgen wären 22 Einträge unter „Fertig“, dazwischen die Filme.
+- **Entscheidung:** Ab drei Folgen derselben Staffel im selben Ordner steht dort eine Karte mit allen Noten. Ein Klick auf eine Folge zeigt ihre gewohnte Karte darunter. Die Suche findet weiter einzelne Folgen.
+- **Nebenbei:** Zugeklappte Filme sind wieder eine Zeile, Hinweise stehen in der aufgeklappten Karte.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

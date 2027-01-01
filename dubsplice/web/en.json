@@ -6451,5 +6451,12 @@
 "Folgen benennen und in Staffelordner legen": "Name episodes and put them in season folders",
 "wird": "becomes",
 "Folgentitel werden nachgeschlagen": "Looking up episode titles",
-"{}: {}. Die Folgen behalten deshalb ihren Namen.": "{}: {}. The episodes therefore keep their names."
+"{}: {}. Die Folgen behalten deshalb ihren Namen.": "{}: {}. The episodes therefore keep their names.",
+", Staffel {}": ", season {}",
+"Nächste offene Folge": "Next episode with open points",
+"{} Folgen, {}": "{} episodes, {}",
+"{} mit offenen Stellen": "{} with open points",
+"Schwächste und beste Note": "Lowest and highest grade",
+"1 Folge": "1 episode",
+"{} Folgen": "{} episodes"
 }
