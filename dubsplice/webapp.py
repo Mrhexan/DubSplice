@@ -31,7 +31,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, apart as APA, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutout as CO, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, longproject as LP, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, saidwhere as SW, sample as SMP, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, spot as SPOT, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, twin as TW, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, apart as APA, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutout as CO, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, longproject as LP, mac as M, markers as MK, moretools as MT, namesearch as N, offload as OFF, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, saidwhere as SW, sample as SMP, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, spot as SPOT, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, twin as TW, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -1855,19 +1855,22 @@ class Queue:
             return [p for j in self.jobs if j["status"] in ("wartet", "läuft", "gemerkt") for p in (j["_job"].en_path, j["_job"].de_path, j["_job"].de2_path, *(x[0] for x in j["_job"].de_more or ()))]
 
     def clean_start(self, q):
-        """what: scan (was wird noch gebraucht?), plan (Ordner je Titel vorschlagen) sort (einsortieren) oder group (Projekt, Bericht und Hörproben je Film in den Unterordner)"""
+        """what: scan (was wird noch gebraucht?), plan (Ordner je Titel vorschlagen) sort (einsortieren) group (Projekt, Bericht und Hörproben je Film in den Unterordner)
+        oder offload (gebrauchte Quellen nach to auf eine andere Platte)"""
         what, folder = q.get("what"), str(q.get("folder") or "")
 
         def run(P):
             try:
                 if what == "scan":
-                    self.found = CU.scan(folder, self._busy_files(), P)
+                    self.found, self.found_in = CU.scan(folder, self._busy_files(), P), folder
                     return dict(rows=self.found[:1000], space=CU.space(folder, self.found))
                 if what == "plan":
                     self.sorting = (folder, CU.sort_plan(folder, self._busy_files(), P))
                     return dict(rows=self.sorting[1][:1000])
                 if what == "group":
                     return CU.group(folder)
+                if what == "offload":
+                    return OFF.run(getattr(self, "found_in", ""), q.get("to"), [str(p) for p in q.get("paths") or []], getattr(self, "found", []), lambda: [*self._busy_files(), *self._used()], P)
                 if what == "sort":
                     want = set(q.get("paths") or [])
                     n, bad = CU.sort_do(self.sorting[0], [x for x in self.sorting[1] if x["path"] in want], self._busy_files(), P)

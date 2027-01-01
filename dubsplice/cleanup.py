@@ -140,8 +140,14 @@ def _sources(folders):
     return by_path, by_look
 
 
+def _single(p):
+    """Eine einzelne Datei, die sich auslagern lässt"""
+    return os.path.isfile(p) and not os.path.islink(p)
+
+
 def scan(folder, busy=(), say=lambda f, t="": None):
-    """Was wird in diesem Ordner noch gebraucht? [dict(path, size, kind, why)], kind: free (kein fertiger Film braucht es), dvd (vollständig ausgelesen) oder used"""
+    """Was wird in diesem Ordner noch gebraucht? [dict(path, size, kind, why)], kind: free (kein fertiger Film braucht es), dvd (vollständig ausgelesen) oder used
+    move: Quelle, die sich mit offload auf eine andere Platte auslagern lässt"""
     folder = os.path.abspath(os.path.expanduser(str(folder or "")))
     if not os.path.isdir(folder):
         raise CleanError("Diesen Ordner gibt es nicht.")
@@ -171,13 +177,13 @@ def scan(folder, busy=(), say=lambda f, t="": None):
         if k in waits:
             out.append(dict(x, kind="used", why="Ein Auftrag wartet darauf."))
         elif k in used:
-            out.append(dict(x, kind="used", why="Quelle von: " + ", ".join(dict.fromkeys(used[k]))))
+            out.append(dict(x, kind="used", why="Quelle von: " + ", ".join(dict.fromkeys(used[k])), move=_single(p)))
         elif rip in used:
             out.append(dict(x, kind="used", why="Quelle von: " + ", ".join(dict.fromkeys(used[rip])) + ". Die ausgelesene Datei ist nicht mehr da."))
         elif os.path.dirname(k) in homes or any(n.endswith(PF.END) and os.path.splitext(os.path.basename(p))[0].startswith(PF.stem(n)) for n in PF.near(os.path.dirname(p))):
             out.append(dict(x, kind="used", why="Liegt bei einem fertigen Film, zum Beispiel als weitere Fassung."))
         elif not mkv and (home := _finished_beside(os.path.dirname(p), shelves)):
-            out.append(dict(x, kind="used", why=f"Zu diesem Film gibt es schon einen fertigen im Ordner „{os.path.basename(home)}“. Vermutlich ist das seine Quelle."))
+            out.append(dict(x, kind="used", why=f"Zu diesem Film gibt es schon einen fertigen im Ordner „{os.path.basename(home)}“. Vermutlich ist das seine Quelle.", move=_single(p)))
         elif mkv:
             out.append(dict(x, kind="dvd", why=f"Vollständig ausgelesen in {os.path.basename(mkv)}"))
         else:

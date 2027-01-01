@@ -1087,6 +1087,13 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Sie liegen im Unterordner „DubSplice“ neben dem Film. Film und Untertitel bleiben, wo der Player sie sucht. Wo etwas liegt, weiß nur `projectfile.py`. Verschieben, Umbenennen und Aufräumen nehmen den Unterordner mit.
 - **Ältere Filme** gehen unverändert auf. „Gruppieren“ unter „Aufräumen“ oder `--group-folder` räumt sie um, ohne etwas zu überschreiben. Verlauf und wartende Aufträge finden die Dateien danach.
 
+### 180. Quellen auf eine andere Platte auslagern
+01.01.2027
+- **Lage:** Quellen fertiger Filme belegen viel Platz. Löschen geht nicht, ohne sie lässt sich ein Film nicht neu schreiben.
+- **Entscheidung:** Unter „Aufräumen“ oder mit `--offload` ziehen sie auf eine andere Platte um. Jede Kopie wird zurückgelesen und verglichen. Erst wenn sie stimmt und der neue Platz im Protokoll steht, verschwindet das Original. Nach Abbruch oder Fehler liegt alles wie vorher.
+- **Projekte bleiben unverändert.** Sie finden die Quelle über dasselbe Protokoll wie nach dem Umbenennen. Ist die Platte nicht angeschlossen, nennt DubSplice ihren Namen.
+- **Grenze:** DVD-Ordner lassen sich so noch nicht auslagern, nur einzelne Dateien.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

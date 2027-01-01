@@ -70,7 +70,7 @@ def main(argv=None):
         return 0
     if argv and argv[0] == "--setup":
         return setup(argv[1:])
-    if argv and argv[0] in ("--unneeded", "--sort-folder", "--group-folder", "--wishlist"):
+    if argv and argv[0] in ("--unneeded", "--sort-folder", "--group-folder", "--offload", "--wishlist"):
         return clean(argv[0], argv[1:])
     if argv and argv[0] == "--mcp":
         from . import mcp
@@ -967,6 +967,7 @@ def clean(what, argv):
     """dubsplice --unneeded ORDNER [--trash DATEI …] (Quellen, die kein fertiger Film mehr braucht, und ausgelesene DVD-Ordner; --trash legt genannte in den Papierkorb) |
     --sort-folder ORDNER [--do] (lose Filme in Ordner je Titel legen, ohne --do nur zeigen) |
     --group-folder ORDNER (Projekt, Bericht und Hörproben fertiger Filme je in einen Unterordner „DubSplice“ räumen) |
+    --offload ORDNER ZIEL [DATEI …] (Quellen fertiger Filme auf eine andere Platte verschieben, ohne Dateien alle; Projekte finden sie dort) |
     --wishlist [de] (Suchliste als CSV: welche Tonquelle fehlt noch?)"""
     from . import advice as AD, cleanup as CU
     size = lambda n: f"{n / 1e9:.1f} GB"
@@ -991,6 +992,19 @@ def clean(what, argv):
         elif what == "--group-folder" and len(argv) == 1:
             r = CU.group(argv[0])
             print(f"{r['n']} verschoben, {r['films']} Filme" if r["n"] else "Hier ist schon alles gruppiert.")
+        elif what == "--offload" and len(argv) > 1:
+            from . import offload as OFF
+            found, last = CU.scan(argv[0]), [""]
+
+            def say(f, t=""):
+                name = t.split(", noch etwa")[0]
+                if name != last[0]:
+                    last[0] = name
+                    print(f"[{f * 100:3.0f}%] {name}", flush=True)
+            want = [os.path.abspath(os.path.expanduser(p)) for p in argv[2:]] or [x["path"] for x in found if x.get("move")]
+            r = OFF.run(argv[0], argv[1], want, found, say=say)
+            print("\n".join([f"{r['n']} ausgelagert, {size(r['bytes'])} frei geworden", *r["bad"]]))
+            return 1 if r["bad"] else 0
         elif what == "--sort-folder" and argv and argv[1:] in ([], ["--do"]):
             rows = CU.sort_plan(argv[0])
             if len(argv) == 1:

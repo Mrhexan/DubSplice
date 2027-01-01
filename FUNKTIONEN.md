@@ -211,6 +211,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Satz oder Tonstück in der ganzen Sammlung finden (`--find-text`, `--find-sound`), dieselbe Synchronfassung oder denselben Film wiedererkennen (`--same-dub`, `--same-films`)
 - Beschädigte, veränderte und doppelte Dateien melden (`--archive`, `--spot-check`), auch ohne Laufwerk durchsuchen (`--catalog`)
 - **Aufräumen:** zeigen, wofür der Platz draufgeht, nicht mehr gebrauchte Quellen und überholte Fassungen nennen, Filme in Ordner legen, Suchliste fehlender Tonquellen (`--unneeded`, `--needed-by`, `--sort-folder`, `--wishlist`). Immer in den Papierkorb, nie endgültig
+- **Quellen auslagern:** gebrauchte Quellen auf eine andere Platte verschieben, jede Kopie wird vorher geprüft. Projekte finden sie dort weiter (`--offload`)
 
 ## Aufträge und Automatik
 

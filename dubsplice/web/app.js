@@ -4481,7 +4481,7 @@ function showNews(xs) {
   $("whatsnew").showModal(); $("whatsnew-body").scrollTop = 0;
 }
 const newsSeen = async () => { $("fresh").hidden = true; await post("news_seen", {}); };
-$("news").addEventListener("click", () => showNews(conf.news.all));
+$("news").addEventListener("click", () => showNews(conf.news.all)); $("ver").addEventListener("click", () => $("news").click());
 $("fresh-show").addEventListener("click", attempt(async () => { showNews(conf.news.new); await newsSeen(); }));
 $("fresh-ok").addEventListener("click", attempt(newsSeen));
 $("whatsnew-close").addEventListener("click", () => $("whatsnew").close());
@@ -4699,20 +4699,34 @@ function roomBox(s) {
     h("ul", {}, ...s.parts.map(x => h("li", {}, h("i", { className: "r-" + x.kind, "aria-hidden": "true" }), h("span", {}, ROOM[x.kind]), h("span", { className: "num" }, size(x.size))))),
     h("p", { className: "soft" }, `Dazu kommen Zwischenstände (${size(s.cache)}) und Sprachmodelle (${size(s.models)}) von DubSplice selbst.`));
 }
+// Gebrauchte Quellen auf eine andere Platte: ankreuzen, Ziel wählen, verschieben
+function offloadBox(xs, head) {
+  const on = new Map(xs.filter(x => x.move).map(x => [x.path, h("input", { type: "checkbox", onchange: () => count() })])), sum = h("span", { className: "soft", role: "status" }), all = h("button", { type: "button", className: "quiet", onclick: () => { const v = ![...on.values()].every(c => c.checked); for (const c of on.values()) c.checked = v; count(); } });
+  const to = h("input", { type: "text", spellcheck: false, value: localStorage.getItem("offload") || "", oninput: () => count() }), go = h("button", { type: "button", className: "primary" }, "Auslagern"), picked = () => xs.filter(x => on.get(x.path)?.checked);
+  const count = () => { const ys = picked(); go.disabled = !ys.length || !to.value.trim(); all.textContent = ys.length === on.size ? "Keine" : "Alle"; sum.textContent = ys.length ? `${ys.length} ausgewählt, ${size(ys.reduce((n, x) => n + x.size, 0))}` : ""; };
+  go.addEventListener("click", async () => {
+    const d = await clean("offload", { paths: picked().map(x => x.path), to: to.value }); if (!d) return; localStorage.setItem("offload", to.value);
+    $("cl-result").replaceChildren(h("p", {}, `${d.n === 1 ? "Eine Quelle liegt" : `${d.n} Quellen liegen`} jetzt auf der anderen Platte, ${size(d.bytes)} sind hier frei geworden.${d.stopped ? " Den Rest hast du abgebrochen, er liegt noch hier." : ""}`), ...d.bad.map(t => h("p", { className: "error" }, t)));
+  });
+  count();
+  return h("details", { open: true, className: "clean" }, head, on.size ? h("div", { className: "offload" }, all, h("label", {}, "Auslagern nach", h("span", { className: "with-button" }, to, h("button", { type: "button", onclick: () => browse("dir", "Ordner wählen", to.value || conf.last_dir, p => { to.value = p; count(); }) }, "Wählen"))), go, sum,
+      h("p", { className: "soft" }, "Deine Projekte finden die Quellen dort, solange die Platte angeschlossen ist. Gelöscht wird hier erst, wenn die Kopie geprüft ist.")) : null,
+    h("ul", {}, ...xs.map(x => h("li", {}, h("label", {}, on.get(x.path), h("span", {}, h("span", { "data-own": "" }, x.name), h("small", {}, x.why)), h("span", { className: "num" }, size(x.size)))))));
+}
 $("cl-group").addEventListener("click", async () => { const d = await clean("group"); if (d) $("cl-text").textContent = d.n ? `Zu ${d.films} Filmen gruppiert, ${d.n} Dateien und Ordner verschoben.` : "Hier ist schon alles gruppiert."; });
 $("cl-scan").addEventListener("click", async () => {
   const box = $("cl-result"); box.replaceChildren(); const r = await clean("scan"); if (!r) return;
   if (!r.rows.length) { box.replaceChildren(roomBox(r.space), h("p", {}, "Hier liegen keine Quellen.")); return; }
   const on = new Map(), go = h("button", { type: "button", className: "primary", disabled: true }, "In den Papierkorb"), sum = h("span", { className: "soft", role: "status" });
   const count = () => { const xs = r.rows.filter(x => on.get(x.path)?.checked); go.disabled = !xs.length; sum.textContent = xs.length ? `${xs.length} ausgewählt, ${size(xs.reduce((n, x) => n + x.size, 0))}` : ""; };
-  const part = k => { const xs = r.rows.filter(x => x.kind === k); return xs.length ? h("details", { open: k !== "used", className: "clean" }, h("summary", {}, h("strong", {}, `${CLEAN[k][0]} (${xs.length}, ${size(xs.reduce((n, x) => n + x.size, 0))})`), h("span", { className: "soft" }, ` ${CLEAN[k][1]}`)),
-    h("ul", {}, ...xs.map(x => { const c = k === "used" ? null : h("input", { type: "checkbox", onchange: count }); if (c) on.set(x.path, c); return h("li", {}, h("label", {}, c, h("span", {}, h("span", { "data-own": "" }, x.name), h("small", {}, x.why)), h("span", { className: "num" }, size(x.size)))); }))) : null; };
+  const part = k => { const xs = r.rows.filter(x => x.kind === k), head = h("summary", {}, h("strong", {}, `${CLEAN[k][0]} (${xs.length}, ${size(xs.reduce((n, x) => n + x.size, 0))})`), h("span", { className: "soft" }, ` ${CLEAN[k][1]}`)); return !xs.length ? null : k === "used" ? offloadBox(xs, head) : h("details", { open: true, className: "clean" }, head,
+    h("ul", {}, ...xs.map(x => { const c = h("input", { type: "checkbox", onchange: count }); on.set(x.path, c); return h("li", {}, h("label", {}, c, h("span", {}, h("span", { "data-own": "" }, x.name), h("small", {}, x.why)), h("span", { className: "num" }, size(x.size)))); }))); };
   go.addEventListener("click", attempt(async () => {
     const xs = r.rows.filter(x => on.get(x.path)?.checked);
     if (!confirm(`${xs.length === 1 ? "Diese Datei" : `Diese ${xs.length} Dateien`} in den Papierkorb legen?\n\n${xs.slice(0, 12).map(x => x.name).join("\n")}${xs.length > 12 ? `\nund ${xs.length - 12} weitere` : ""}`)) return;
     const d = await post("clean_drop", { paths: xs.map(x => x.path) }); box.replaceChildren(h("p", {}, `${d.n === 1 ? "Eine Datei liegt" : `${d.n} Dateien liegen`} im Papierkorb, ${size(d.bytes)}. Der Platz wird frei, wenn du ihn leerst.`), ...d.bad.map(t => h("p", { className: "error" }, t)));
   }));
-  box.replaceChildren(roomBox(r.space), ...["old", "dvd", "free", "used"].map(part).filter(Boolean), h("div", { className: "row" }, go, sum));
+  box.replaceChildren(roomBox(r.space), ...["old", "dvd", "free"].map(part).filter(Boolean), on.size ? h("div", { className: "row" }, go, sum) : "", part("used") || "");
 });
 $("cl-plan").addEventListener("click", async () => {
   const box = $("cl-result"); box.replaceChildren(); const r = await clean("plan"); if (!r) return;
@@ -5059,6 +5073,7 @@ const HELP = [
   ["Sammlung", [
     ["Welche Fassungen in meiner Sammlung passen zusammen?", "Unter „Sammlung“, „Ordner und Suche“ den Ordner einlesen, dann unter „Passende Fassungen“ Paare vorschlagen lassen.", "collection", "sk-pairs", "bestand paare finden festplatte"],
     ["Welche Quellen kann ich löschen?", "Unter „Sammlung“, „Aufräumen“, „Was wird noch gebraucht?“.", "collection", "cl-folder", "platz speicher löschen papierkorb quellen"],
+    ["Wie bekomme ich Quellen auf eine externe Platte, ohne sie zu verlieren?", "Unter „Sammlung“, „Aufräumen“ auf „Was wird noch gebraucht?“. Bei „Noch gebraucht“ ankreuzen, Ziel wählen, „Auslagern“. Die Filme lassen sich weiter bearbeiten, solange die Platte angeschlossen ist.", "collection", "cl-folder", "auslagern verschieben platz extern festplatte nas"],
     ["Wie entferne ich Sprachen oder Untertitel aus vielen Filmen?", "Unter „Werkzeuge“, „Spuren ordnen“ den Ordner wählen. Du siehst zuerst für jede Datei, was wegfällt.", "tools", "ts-folder", "tonspuren untertitel entfernen löschen mkv stapel sprache benennen atmos forced standard"],
     ["Wie benenne ich Dateien sauber?", "Unter „Werkzeuge“, „Dateinamen“. Ein Knopf nimmt alles zurück.", "tools", "ti-folder", "umbenennen name kürzel titel"],
     ["Wie sehe ich meine fertigen Filme als Plakate?", "Bei „Fertig“ von „Liste“ auf „Plakate“ umschalten. Ein Klick auf ein Plakat öffnet den Film.", "jobs", "past-view", "plakatwand ansicht raster cover kacheln"],
@@ -5289,7 +5304,7 @@ async function sameLook() {
   await startEnglish(() => get("english")).catch(() => {});
   try { conf = await get("config"); }
   catch (e) { $("new").hidden = true; return banner(e.message); }
-  $("version").textContent = "Version " + conf.version;
+  $("version").textContent = "Version " + conf.version; $("ver").textContent = conf.version; $("ver").hidden = false;
   $("rightclick-box").hidden = conf.rightclick === null || conf.rightclick === undefined; $("rightclick").checked = !!conf.rightclick;
   if (conf.want) { openMode("compare"); $("dr-go").scrollIntoView({ block: "center" }); doctor(conf.want); }
   $("fmt").replaceChildren(...conf.formats.map(f => h("option", { value: f }, f)));

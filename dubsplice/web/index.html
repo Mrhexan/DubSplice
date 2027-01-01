@@ -11,7 +11,7 @@
 <body data-mode="adapt">
 <header class="top">
   <img src="/icon.svg" alt="" width="30" height="30">
-  <h1>DubSplice</h1>
+  <h1>DubSplice</h1><button type="button" id="ver" class="num" title="Installierte Version. Ein Klick zeigt, was neu ist." hidden></button>
   <nav class="main" aria-label="Ansicht"><button type="button" id="mode-adapt" aria-current="page">Neuer Film</button><button type="button" id="mode-jobs">Aufträge<span id="jobs-state"></span></button><button type="button" id="mode-compare" class="pro">Prüfen</button><button type="button" id="mode-tools" class="pro">Werkzeuge</button><button type="button" id="mode-collection" class="pro">Sammlung</button></nav>
   <button type="button" id="live" hidden><span id="live-name"></span><progress id="live-bar" max="1" value="0" aria-label="Fortschritt"></progress><span id="live-text" class="num"></span></button>
   <nav class="aside" aria-label="Hilfe"><button type="button" id="ask-help" title="Wie mache ich …? (Taste ?)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.600 2.200c-.8.400-1.100.9-1.100 1.800M12 16.500v.01"/></svg><span>Hilfe</span></button></nav>
@@ -314,9 +314,9 @@
         <div id="fo-busy" role="status" hidden><p id="fo-text"></p><progress id="fo-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="fo-stop" hidden>Abbrechen</button></div>
       <div id="fo-result"></div>
     </section>
-    <section class="place" id="clean" data-group="Ordner bearbeiten" aria-labelledby="h-clean"><header><h2 id="h-clean">Aufräumen</h2><p class="soft">Es passiert nur, was du ankreuzt. Weggeräumtes kommt in den Papierkorb, nie endgültig gelöscht.</p></header>
+    <section class="place" id="clean" data-group="Ordner bearbeiten" aria-labelledby="h-clean"><header><h2 id="h-clean">Aufräumen</h2><p class="soft">Es passiert nur, was du ankreuzt. Weggeräumtes kommt in den Papierkorb, Ausgelagertes auf die andere Platte.</p></header>
       <label class="wide">Ordner <span class="with-button"><input type="text" id="cl-folder" spellcheck="false"><button type="button" data-pick="cl-folder">Wählen</button></span></label>
-      <div class="set"><div><h3>Nicht mehr gebrauchte Dateien</h3><p class="soft">Zeigt, wofür der Platz draufgeht, welche Quellen kein fertiger Film mehr braucht und welche Fassungen überholt sind.</p></div><div><button type="button" class="primary" id="cl-scan">Was wird noch gebraucht?</button></div></div>
+      <div class="set"><div><h3>Nicht mehr gebrauchte Dateien</h3><p class="soft">Zeigt, wofür der Platz draufgeht, welche Quellen kein fertiger Film mehr braucht und welche Fassungen überholt sind. Gebrauchte Quellen lassen sich dort auf eine andere Platte auslagern.</p></div><div><button type="button" class="primary" id="cl-scan">Was wird noch gebraucht?</button></div></div>
       <div class="set"><div><h3>Lose Filme einsortieren</h3><p class="soft">Ein Ordner je Film, zum Beispiel „Titel (Jahr)“.</p></div><div><button type="button" id="cl-plan">In Ordner je Titel legen</button></div></div>
       <div class="set"><div><h3>Projekte und Berichte gruppieren</h3><p class="soft">Neben dem Film steht dann nur noch ein Unterordner „DubSplice“ mit Projekt, Bericht und Hörproben. Neue Filme machen das von selbst.</p></div><div><button type="button" id="cl-group">Gruppieren</button></div></div>
         <p id="cl-error" class="error" role="alert"></p>

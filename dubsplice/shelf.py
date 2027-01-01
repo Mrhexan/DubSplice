@@ -212,7 +212,7 @@ def missing():
             for n, long in (("en", d.get("E_dur")), ("de", None)):
                 x = d["sources"][n]
                 if x.get("path") and x.get("size") and not os.path.exists(TN.now(x["path"])):
-                    r = out.setdefault(os.path.normcase(x["path"]), dict(path=x["path"], size=x["size"], dur=long, films=[], drive=TN.drive(x["path"])))
+                    r = out.setdefault(os.path.normcase(x["path"]), dict(path=x["path"], size=x["size"], dur=long, films=[], drive=TN.drive(TN.last(x["path"]))))
                     r["films"].append(os.path.splitext(os.path.basename(e["output"]))[0])
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue

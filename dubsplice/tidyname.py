@@ -225,6 +225,8 @@ def undo(path, busy=()):
         raise NameError_("Zu dieser Datei gibt es keine Umbenennung, die sich zurücknehmen lässt.")
     if any(p and os.path.exists(p) and os.path.samefile(p, path) for p in busy):
         raise NameError_("Ein Auftrag benutzt diese Datei noch. Benenne sie um, wenn er fertig ist.")
+    if x.get("disk"):
+        raise NameError_("Diese Quelle wurde auf eine andere Platte ausgelagert. Zurück kommt sie auf demselben Weg, unter „Aufräumen“.")
     todo = [(os.path.join(_place(x), b), os.path.join(x["folder"], a)) for a, b in x["files"] if os.path.exists(os.path.join(_place(x), b))]
     if any(os.path.exists(b) and not os.path.samefile(a, b) for a, b in todo):
         raise NameError_("Unter dem alten Namen gibt es inzwischen eine andere Datei.")
@@ -368,6 +370,7 @@ def drive(path):
 
 def gone(path):
     """Warum eine Quelle fehlt, als Satz"""
+    path = last(path)
     d = drive(path)
     return f"Das Laufwerk „{d}“ ist nicht angeschlossen, darauf liegt {os.path.basename(path)}." if d else f"Diese Quelle ist nicht mehr da, wo sie war: {os.path.basename(path)}. „Filme und Quellen wiederfinden“ sucht sie."
 
@@ -376,13 +379,27 @@ def now(path):
     """Wie heißt die Datei heute, und wo liegt sie? Für Projekte, die noch den alten Namen kennen."""
     if not path or os.path.exists(path):
         return path
-    p = os.path.abspath(path)
-    there = _found().get(p)
-    if there and os.path.exists(there):
-        return there
-    for r in entries():                         # der Reihe nach, eine Datei kann mehrmals umbenannt worden sein
-        for a, b in r["files"]:
-            if os.path.join(r["folder"], a) == p:
-                p = os.path.join(_place(r), b)
-                break
+    p = last(path)
     return p if os.path.exists(p) else path
+
+
+def last(path):
+    """Der letzte bekannte Platz, auch wenn die Platte gerade nicht angeschlossen ist"""
+    if not path or os.path.exists(path):
+        return path
+    p = os.path.abspath(path)
+    there, rows, ends = _found().get(p), entries(), []
+    for q in (there, p):
+        if not q:
+            continue
+        for r in rows:                          # der Reihe nach, eine Datei kann mehrmals umbenannt worden sein
+            if os.path.exists(q) and q != p:
+                break
+            for a, b in r["files"]:
+                if os.path.join(r["folder"], a) == q:
+                    q = os.path.join(_place(r), b)
+                    break
+        if os.path.exists(q):
+            return q
+        ends.append(q)
+    return next((q for q in ends if q not in (p, there)), there or path)
