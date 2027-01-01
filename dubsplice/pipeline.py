@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from . import adjsubs as AS, ahead as AH, apart as APA, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, cutout as CO, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, picture as PIC, picturemove as PM, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, steady as SY, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from . import adjsubs as AS, ahead as AH, apart as APA, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, cutout as CO, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, pace as PC, picture as PIC, picturemove as PM, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, steady as SY, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from . import styled as SDS
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, _hidden_tempo, _read_pictures, _read_ref, check_pair, ENV_HZ
@@ -786,6 +786,11 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         res["sound8"] = sound if not tv_mode(job) and job.detect_errors and not res.get("takes") else None
         segs, dyn = build_segments(job, res, SR, log)
         segs = _no_small(job, res, segs, SR, log)
+        if not (lossy or taken or straight):
+            try:
+                res["pace"] = PC.suspect(job, segs, res["E_dur"], log)
+            except (ValueError, IndexError, FloatingPointError) as e:
+                ff.dbg(f"[Tempo am Bild] nicht messbar: {e}")
         if not (lossy or taken or straight):
             try:
                 before_ = segs

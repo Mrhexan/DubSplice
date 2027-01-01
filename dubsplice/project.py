@@ -42,7 +42,7 @@ def save_project(path, job, res, segs, warns):
                         if ff._cache_key(p, r) in ff.GAPS],
                 base=[{k: s_[k] for k in SEG_KEYS if k in s_} for s_ in (res.get("base") or [])] or None,
                 checks=res.get("checks", []), answers=res.get("answers") or [], notes=res.get("notes") or [], own_curve=res.get("own_curve") or [], own_fades=res.get("own_fades") or [], own_clips=OC.clean(res.get("own_clips"), res["E_dur"]), own_gone=CO.clean(res.get("own_gone"), res["E_dur"]), own_subs=OSU.clean(res.get("own_subs"), res["E_dur"]), songs=res.get("songs") or [], proof=res.get("proof"), apart=res.get("apart") or [], absent=res.get("absent") or [], edit_mode=bool(res.get("edit_mode")),
-                ampel=res.get("ampel"), turned=res.get("turned") or [], different=res.get("different") or [], alien=res.get("alien"), steady=res.get("steady"), avsync=res.get("avsync"), patched=bool((res.get("lost") or {}).get("spans")),
+                ampel=res.get("ampel"), turned=res.get("turned") or [], different=res.get("different") or [], alien=res.get("alien"), steady=res.get("steady"), pace=res.get("pace"), avsync=res.get("avsync"), patched=bool((res.get("lost") or {}).get("spans")),
                 lost={k: res["lost"][k] for k in ("steps", "total")} if res.get("lost") else None)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1, default=float)
@@ -64,7 +64,7 @@ def load_project(path, job, log, warns):
                E_dur=data["E_dur"], G_dur=data["G_dur"], match_frac=data.get("match_frac", 1.0),
                errors=data.get("errors", []), transitions=data.get("transitions", []), speech_win={}, chunks=[],
                base=data.get("base"), checks=data.get("checks") or [], answers=data.get("answers") or [], notes=data.get("notes") or [], own_curve=data.get("own_curve") or [], own_fades=_fades(data.get("own_fades")), own_clips=OC.clean(data.get("own_clips"), data["E_dur"]), own_gone=CO.clean(data.get("own_gone"), data["E_dur"]), own_subs=OSU.clean(data.get("own_subs"), data["E_dur"]), proof=data.get("proof"), apart=data.get("apart") or [], absent=data.get("absent") or [], edit_mode=data.get("edit_mode", False),
-               different=data.get("different") or [], turned=data.get("turned") or [], alien=data.get("alien"), steady=data.get("steady"), avsync=data.get("avsync"))
+               different=data.get("different") or [], turned=data.get("turned") or [], alien=data.get("alien"), steady=data.get("steady"), pace=data.get("pace"), avsync=data.get("avsync"))
     for n, r, secs in data.get("filled") or []:                 # die Zeiten dieser Analyse gelten für den gefüllten Ton
         ff.GAPS[ff._cache_key(job.en_path if n == "en" else job.de_path, r)] = secs
     if data.get("lost"):

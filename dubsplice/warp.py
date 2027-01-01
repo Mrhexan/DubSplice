@@ -220,26 +220,105 @@ def _formula(t, w, off):
 
 
 def straighten(ref, ref_track, dub, dub_track, out=None, say=lambda f, t="": None):
-    """Aufnahme begradigen. Rückgabe: dict(out, low, high, share = Anteil mit sicherer Messung) – out ist None, wenn das Tempo gleichmäßig genug ist"""
+    """Aufnahme begradigen. Rückgabe: dict(out, low, high, share = Anteil mit sicherer Messung, how = „Ton“ oder „Bild“) – out ist None, wenn das Tempo gleichmäßig genug ist"""
     ie, ig = ff.probe(ref), ff.probe(dub)
     say(0.02, "Beide Tonspuren werden gelesen")
     with ThreadPoolExecutor(2) as ex:
         a, b = (ex.submit(lambda p, r, i: A.coarse_feat(A.features(ff.read_all_mono(p, r, A.AN_SR, expected_dur=i["audio"][r]["duration"]))), *x) for x in ((ref, ref_track, ie), (dub, dub_track, ig)))
         CE, CG = a.result(), b.result()
-    pts = measure(CE, CG, lambda f: say(0.1 + 0.55 * f, "Tempo wird Stück für Stück gemessen"))
+    pts = measure(CE, CG, lambda f: say(0.1 + 0.3 * f, "Tempo wird Stück für Stück gemessen"))
     dur = CG.shape[1] / A.FPS
     got = curve(pts, dur)
-    if got is None:
+    steady, r = None, None
+    if got is not None:
+        t, w, v = got
+        share = min(1.0, len(pts) * max(HOP / 2, min(12.0, dur / 400)) / dur)
+        lo, hi = float(np.percentile(v, 6)), float(np.percentile(v, 94))
+        line = [round(100 * float(x), 2) for x in v[::max(1, len(v) // 200)]]              # für die Kurve in der Oberfläche
+        steady = _steady(pts)
+        if steady and hi - lo >= EVEN:                      # viele kleine Schnitte sehen in der Kurve wie Schwankungen aus
+            lo, hi = steady
+        r = dict(out=None, low=lo, high=hi, share=share, line=line, dur=dur, how="Ton")
+        if hi - lo >= EVEN and not steady:
+            return dict(r, out=_write(ig, dub, dub_track, out, t, w, dur, say))
+    # Der Ton sagt „gleichmäßig“ oder gar nichts. Wechselt es von Szene zu Szene, verrät es das Bild
+    step = by_picture(ref, ie, dub, ig, lambda f: say(0.4 + 0.25 * f, "Tempo wird am Bild gemessen"))
+    if step:
+        mid = np.arange(2.0, dur, 5.0)
+        v = step["tempi"][np.clip(np.searchsorted(step["t"], mid, "right") - 1, 0, len(step["tempi"]) - 1)]
+        return dict(out=_write(ig, dub, dub_track, out, step["t"], step["w"], dur, say, step["tempi"]), low=min(step["levels"]), high=max(step["levels"]), share=step["share"],
+                    line=[round(100 * float(x), 2) for x in v[::max(1, len(v) // 200)]], dur=dur, how="Bild", turns=step["knots"])
+    if r is None:
         raise ValueError("Beide Fassungen haben zu wenig gemeinsame Geräusche, das Tempo lässt sich nicht verfolgen.")
-    t, w, v = got
-    share = min(1.0, len(pts) * max(HOP / 2, min(12.0, dur / 400)) / dur)
-    lo, hi = float(np.percentile(v, 6)), float(np.percentile(v, 94))
-    line = [round(100 * float(x), 2) for x in v[::max(1, len(v) // 200)]]              # für die Kurve in der Oberfläche
-    steady = _steady(pts)
-    if steady and hi - lo >= EVEN:                      # viele kleine Schnitte sehen in der Kurve wie Schwankungen aus
-        lo, hi = steady
-    if hi - lo < EVEN or steady:
-        return dict(out=None, low=lo, high=hi, share=share, line=line, dur=dur)
+    return r
+
+
+def by_picture(ref, ie, dub, ig, say=lambda f: None):
+    """Tempo am Bild, siehe pace.measure. None, wenn eine Datei kein Bild hat oder das Tempo überall gleich ist"""
+    from . import pace as PC, video as VID
+    if not ie["video"] or not ig["video"]:
+        return None
+    try:
+        fE, fG = VID.Reading([(ref, ie), (dub, ig)]).wait(lambda f: say(0.6 * f))
+        return PC.measure(fE, fG, lambda f: say(0.6 + 0.4 * f))
+    except ff.Cancelled:
+        raise
+    except (RuntimeError, ValueError, OSError) as e:
+        ff.dbg(f"[Begradigen] Bild nicht vergleichbar: {e}")
+        return None
+
+
+NATURAL = (1.0, 25025 / 24000, 24000 / 25025)              # Dabei stimmt die Tonhöhe: gleiches Tempo, PAL gegen Film und umgekehrt
+SLACK, LOOK, BLEND = 0.012, 0.014, 0.010                   # s: so weit darf der Ton abweichen, so weit wird eine gute Nahtstelle gesucht, so lang ist die Blende
+
+
+def _stretched(raw, ch, natural, t, w, total):
+    """Ton in gleicher Höhe schneller oder langsamer: Blöcke aus raw (int16, schon im natürlichen Tempo), lückenlos aneinander. Wo das Tempo natürlich ist, bleibt er unberührt"""
+    X = np.memmap(raw, np.int16, "r").reshape(-1, ch)
+    slack, look, blend = (int(k * SR) for k in (SLACK, LOOK, BLEND))
+    want = lambda n: float(np.interp(n / SR, w, t)) * natural * SR                         # Ausgabe -> Stelle in raw
+    fade = np.linspace(0, 1, blend, dtype=np.float32)[:, None]
+    hop, pos, at = int(0.02 * SR), 0, want(0)
+    at, tail = int(at), None
+    while pos < total:
+        n = hop                                             # so lange weiterlaufen, wie der Ton nah genug an seiner Stelle liegt
+        while pos + n < total and n < 10 * SR and abs(want(pos + n) - (at + n)) <= slack:
+            n += hop
+        n = min(n, total - pos)
+        y = np.zeros((n, ch), np.float32)
+        a, b = max(0, at), min(len(X), at + n)
+        if b > a:
+            y[a - at:b - at] = X[a:b] / 32768.0
+        if tail is not None:
+            k = min(blend, n)
+            y[:k] = tail[:k] * (1 - fade[:k]) + y[:k] * fade[:k]
+        yield y
+        pos, at = pos + n, at + n
+        if pos >= total:
+            return
+        # Nahtstelle: dort weiter, wo der Ton dem am ähnlichsten ist, was jetzt käme
+        goal = int(want(pos + hop) - hop)
+        cur = np.zeros((blend, ch), np.float32)
+        a, b = max(0, at), min(len(X), at + blend)
+        if b > a:
+            cur[a - at:b - at] = X[a:b] / 32768.0
+        if abs(goal - at) <= slack // 4:
+            tail = None
+            continue
+        lo = goal - look
+        near = np.zeros((2 * look + blend, ch), np.float32)
+        a, b = max(0, lo), min(len(X), lo + len(near))
+        if b > a:
+            near[a - lo:b - lo] = X[a:b] / 32768.0
+        m, c = near.mean(1)[::4], cur.mean(1)[::4]
+        q = np.correlate(m, c, "valid")
+        e = np.cumsum(np.r_[0.0, m.astype(np.float64) ** 2])
+        q = q / (np.sqrt(np.maximum(e[len(c):] - e[:-len(c)], 0)) + 1e-3)
+        tail, at = cur, lo + 4 * int(q.argmax())
+
+
+def _write(ig, dub, dub_track, out, t, w, dur, say, tempi=None):
+    """Die Aufnahme nach der Kurve t -> w neu schreiben. tempi: Tempostufen, dann bleibt die Tonhöhe, wie sie im natürlichen Tempo ist. Rückgabe: Pfad"""
     if out is None:
         base, n = os.path.splitext(dub)[0] + " (Tempo begradigt", 1
         while os.path.exists(out := f"{base}{f' {n}' if n > 1 else ''}).mkv"):
@@ -250,10 +329,11 @@ def straighten(ref, ref_track, dub, dub_track, out=None, say=lambda f, t="": Non
     say(0.66, "Ton wird begradigt")
     with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
         snd = os.path.join(td, "ton.flac")
+        natural = None if tempi is None else min(NATURAL, key=lambda f: np.abs(tempi - f).min())
         src = ff.PCMStream(ff.decode_cmd(dub, dub_track, SR, layout=layout), ch, SR)
-        enc = ff.popen([ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", str(ch), "-i", "pipe:0", "-c:a", "flac", "-sample_fmt", "s16", snd], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
+        enc = ff.popen([ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", str(ch), "-i", "pipe:0", "-c:a", "flac", "-sample_fmt", "s16", snd] if natural is None else [ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", str(ch), "-i", "pipe:0", "-f", "s16le", snd + ".roh"], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
         grid = np.arange(0, dur + 1, 0.05)
-        new = np.interp(grid, t, w) + np.maximum(0, grid - t[-1])
+        new = np.interp(grid, t, w) + np.maximum(0, grid - t[-1]) if natural is None else grid * natural
         total, pos, buf, base = int(new[-1] * SR), 0, np.zeros((0, ch), np.float32), 0
         try:
             while pos < total:
@@ -274,12 +354,26 @@ def straighten(ref, ref_track, dub, dub_track, out=None, say=lambda f, t="": Non
                 pos += n
                 cut = max(0, int(x[-1]) - 8 - base)
                 buf, base = buf[cut:], base + cut
-                say(0.66 + 0.24 * pos / total, "Ton wird begradigt")
+                say(0.66 + (0.24 if natural is None else 0.14) * pos / total, "Ton wird begradigt")
         finally:
             src.close()
             enc.stdin.close()
         if enc.wait():
             raise RuntimeError("Der begradigte Ton ließ sich nicht schreiben.")
+        if natural is not None:
+            enc = ff.popen([ff.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", str(ch), "-i", "pipe:0", "-c:a", "flac", "-sample_fmt", "s16", snd], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, **ff._POPEN_KW)
+            total, pos = int(float(np.interp(dur, t, w)) * SR), 0
+            try:
+                for y in _stretched(snd + ".roh", ch, natural, t, w, total):
+                    if ff.CANCEL.is_set():
+                        raise ff.Cancelled()
+                    enc.stdin.write(np.clip(y, -1, 1).astype("<f4").tobytes())
+                    pos += len(y)
+                    say(0.8 + 0.1 * pos / total, "Ton wird begradigt")
+            finally:
+                enc.stdin.close()
+            if enc.wait():
+                raise RuntimeError("Der begradigte Ton ließ sich nicht schreiben.")
         cmd = [ff.FFMPEG, "-v", "error", "-nostdin", "-y"]
         if ig["video"]:
             expr = _formula(t, w, off)
@@ -292,11 +386,13 @@ def straighten(ref, ref_track, dub, dub_track, out=None, say=lambda f, t="": Non
         say(0.92, "Datei wird geschrieben")
         ff.run(cmd + (["-metadata:s:a:0", f"language={lang}"] if lang else []) + [out])
     say(1.0, "Fertig")
-    return dict(out=out, low=lo, high=hi, share=share, line=line, dur=dur)
+    return out
 
 
 def told(r):
     span = f"zwischen {100 * r['low']:.1f} und {100 * r['high']:.1f} %".replace(".", ",")
     if r["out"] is None:
         return f"Das Tempo ist gleichmäßig ({span} der Referenz). Begradigen ist nicht nötig, passe den Film normal an."
+    if r.get("how") == "Bild":
+        return f"Das Tempo wechselte {r['turns']}-mal von Szene zu Szene, {span}, gemessen am Bild. Die begradigte Aufnahme läuft durchgehend wie die Referenz, die Stimmen behalten ihre Höhe. Jetzt lässt sie sich normal anpassen."
     return f"Das Tempo schwankte {span}. Die begradigte Aufnahme läuft durchgehend wie die Referenz und lässt sich jetzt normal anpassen." + ("" if r["share"] > 0.4 else " Der gemeinsame Ton war nur stellenweise messbar, prüfe das Ergebnis genau.")

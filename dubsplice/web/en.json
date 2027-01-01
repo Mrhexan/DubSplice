@@ -2919,7 +2919,7 @@
 "Wie füge ich eine zweite Synchronfassung hinzu?": "How do I add a second dubbed version?",
 "Unter „Neuer Film“ auf „Weitere Fassung hinzufügen“. Sie füllt, was in der ersten fehlt.": "Under “New film”, click “Add another version”. It fills what is missing in the first.",
 "Was mache ich, wenn das Tempo schwankt oder leiert?": "What if the speed wavers?",
-"Vor dem Start „Schwankt das Tempo?“ drücken. Beim fertigen Film hilft „Leiernden Ton glätten“ unter „Verbessern“.": "Press “Does the speed vary?” before starting. For a finished film, “Smooth wavering audio” under “Improve” helps.",
+"Vor dem Start „Schwankt das Tempo?“ drücken. Beim fertigen Film hilft „Leiernden Ton glätten“ unter „Verbessern“.": "Press “Does the speed drift?” before starting. For a finished film, “Smooth wavering audio” under “Improve” helps.",
 "Der Ton rauscht, brummt oder knackst. Was hilft?": "The audio hisses, hums or crackles. What helps?",
 "Unter „Neuer Film“, „Ton“, „Klang verbessern“ die passende Korrektur einschalten. Beim fertigen Film vergleicht „Klang auswählen“ mehrere Bearbeitungen.": "Under “New film”, “Audio”, “Improve sound”, switch on the matching correction. For a finished film, “Choose sound” compares several treatments.",
 "Dialoge sind zu leise. Was hilft?": "Dialogue is too quiet. What helps?",
@@ -6458,5 +6458,12 @@
 "{} mit offenen Stellen": "{} with open points",
 "Schwächste und beste Note": "Lowest and highest grade",
 "1 Folge": "1 episode",
-"{} Folgen": "{} episodes"
+"{} Folgen": "{} episodes",
+"Für Bänder, die mal zu schnell und mal zu langsam laufen, und für Filme, in denen einzelne Szenen beschleunigt wurden.": "For tapes that run too fast at times and too slow at others, and for films in which single scenes were sped up.",
+"Tempo wird am Bild gemessen": "Measuring the speed from the picture",
+"Das Tempo wechselt von Szene zu Szene": "The speed changes from scene to scene",
+"Gemessen am Bild: Manche Szenen laufen mit {} %, andere mit {} % der Referenz. Manche Sender und Anbieter kürzen Filme so, ohne zu schneiden. Mit einem festen Tempo entstehen dabei viele kleine Stücke.": "Measured from the picture: some scenes run at {} %, others at {} % of the reference. Some broadcasters and providers shorten films this way without cutting. With one fixed speed this results in many small pieces.",
+"Unter „Neuer Film“ beide Dateien wählen und bei „Schwankt das Tempo?“ messen lassen. Die begradigte Aufnahme wird gleich ausgewählt, damit passt der Film viel besser.": "Under “New film” choose both files and have “Does the speed drift?” measured. The evened-out recording is selected right away, the film then fits much better.",
+"Das Tempo wechselte {}-mal von Szene zu Szene, {}, gemessen am Bild. Die begradigte Aufnahme läuft durchgehend wie die Referenz, die Stimmen behalten ihre Höhe. Jetzt lässt sie sich normal anpassen.": "The speed changed {} times from scene to scene, {}, measured from the picture. The evened-out recording runs like the reference throughout, the voices keep their pitch. Now it can be fitted as usual.",
+"Achtung: Das Tempo wechselt {}-mal von Szene zu Szene, zwischen {} und {} %. Mit „Schwankt das Tempo?“ zuerst begradigen, dann passt es viel besser.": "Note: the speed changes {} times from scene to scene, between {} and {} %. Even it out first with “Does the speed drift?”, then it fits much better."
 }

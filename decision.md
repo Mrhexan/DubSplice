@@ -1127,6 +1127,14 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Ab drei Folgen derselben Staffel im selben Ordner steht dort eine Karte mit allen Noten. Ein Klick auf eine Folge zeigt ihre gewohnte Karte darunter. Die Suche findet weiter einzelne Folgen.
 - **Nebenbei:** Zugeklappte Filme sind wieder eine Zeile, Hinweise stehen in der aufgeklappten Karte.
 
+### 186. Wechselndes Tempo am Bild messen
+01.01.2027
+- **Lage:** In einem Film liefen einzelne Szenen 11 % schneller als der Rest, mit über hundert Wechseln. So kürzen manche Sender und Anbieter, ohne zu schneiden. DubSplice rechnet mit einem festen Tempo und zerlegte den Film in über 500 Stücke. Am Ton ließ sich nichts messen, beide Fassungen hatten zu wenig gemeinsame Geräusche.
+- **Entscheidung:** Zu jedem Bild der Referenz wird das passende der Aufnahme gesucht, der Anstieg dieser Linie ist das Tempo. Die Aufnahme wird danach begradigt, wie es für leiernde Bänder schon ging. Beschleunigte Szenen werden ohne Änderung der Tonhöhe gestreckt oder gekürzt, im natürlichen Tempo bleibt der Ton unberührt.
+- **Gemessen:** Note 88 statt 66, zum Nachhören bleiben 2,4 statt 15,7 Minuten.
+- **Vorsicht:** Begradigt wird nur, wenn zwei Stufen klar getrennt sind, jede längere Strecken trägt und fast der ganze Film messbar ist. Mit lockereren Regeln gab es an 27 normalen Filmpaaren 7 Fehlalarme, jetzt keinen.
+- **Von selbst** schreibt DubSplice nichts um. Zerfällt ein Film in auffällig viele Stücke, sieht es nach und rät zum Begradigen.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

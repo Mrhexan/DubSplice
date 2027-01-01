@@ -129,6 +129,11 @@ def findings(job, res, segs, warns, rn, an):
     if far := [x for x in res.get("own") or [] if abs(x[2]) >= 0.6]:
         add(INFO, f"In der Fassung {an} laufen Bild und Ton auseinander, um bis zu {max(abs(x[2]) for x in far):.1f} s".replace(".", ","), "Gemessen am Ton, den beide Fassungen gemeinsam haben. Wer die Datei selbst abspielt, hört ab " + fmt_time(far[0][0], ms=False) + " den falschen Satz zum Bild.",
             "Nichts zu tun: Zugeordnet ist nach dem Ton, das Bild dieser Fassung wurde dafür zurechtgerückt.")
+    pace = res.get("pace")
+    if pace:
+        add(ACT, "Das Tempo wechselt von Szene zu Szene",
+            "Gemessen am Bild: Manche Szenen laufen mit " + f"{100 * pace[0]:.1f}".replace(".", ",") + " %, andere mit " + f"{100 * pace[1]:.1f}".replace(".", ",") + " % der Referenz. Manche Sender und Anbieter kürzen Filme so, ohne zu schneiden. Mit einem festen Tempo entstehen dabei viele kleine Stücke.",
+            "Unter „Neuer Film“ beide Dateien wählen und bei „Schwankt das Tempo?“ messen lassen. Die begradigte Aufnahme wird gleich ausgewählt, damit passt der Film viel besser.")
     av = res.get("avsync")
     if av:
         late = an if av["apart"] > 0 else rn          # Diese Fassung hat den späteren Ton

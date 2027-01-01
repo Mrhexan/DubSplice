@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (527) | 513 | 10 | 4 | – |
+| Teil M, als Nächstes (528) | 514 | 10 | 4 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -909,6 +909,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Projektdatei, Bericht und Hörproben je Film im Unterordner „DubSplice“, ältere Filme auf Knopfdruck umräumen | Implementiert | projectfile.py; cleanup.py group; --group-folder; Test: tests/test_unterordner.py | Untertitel bleiben beim Film, sonst fände der Player sie nicht | – |
 | Folgen einer Serie benennen: Folgentitel, auf Wunsch Ordner „Serie (Jahr)/Season 01“, fertige Folgen samt Projekt | Implementiert | seriesname.py; tidyname.py _episode, rename; --tidy-folder --seasons; Test: tests/test_serienname.py | TMDB auf Deutsch mit Schlüssel, sonst TVmaze, Wikipedia | – |
 | Viele DVDs und Blu-rays auf einmal: Titel mit Bild, Laufzeit, Größe und Spuren zeigen, gewählte mit den gewünschten Ton- und Untertitelsprachen als MKV auslesen | Implementiert | discread.py; webapp.py discs_start; --discs; Test: tests/test_scheiben.py | Nur ohne Kopierschutz. An fünf DVDs geprüft, an Blu-ray noch nicht | – |
+| Tempo, das von Szene zu Szene wechselt: am Bild messen, begradigen, Tonhöhe halten, Hinweis im fertigen Film | Implementiert | pace.py; warp.py by_picture, _stretched; diagnose.py; Test: tests/test_pace.py | Nur bei klar getrennten Stufen. An einem echten Film erprobt | – |
 | Fertige Folgen einer Staffel als eine Karte mit allen Noten, von einer offenen Folge zur nächsten | Implementiert | webapp.py _season; web/app.js seasonCards; Test: tests/test_staffelkarte.py | Ab drei Folgen im selben Ordner | – |
 | Ganze Staffel gleich benennen und in Staffelordner legen | Implementiert | series.py named, home; --season --names; Test: tests/test_staffel.py Benennen | Folgentitel aus dem Internet, nur wenn angekreuzt | – |
 | Ganze Staffel von DVD, Blu-ray oder aus Dateien: Folgen am Ton zuordnen, in einem Zug auslesen, einreihen | Implementiert | series.py; webapp.py season_start; --season; Test: tests/test_staffel.py | An 22 Folgen auf 4 DVDs geprüft, an Blu-ray noch nicht. Folgen am Stück in einem einzigen Titel gehen nicht | – |
