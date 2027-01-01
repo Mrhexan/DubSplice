@@ -140,7 +140,7 @@ class Gestaltet(Fall):
         s = self.ass("u.ass", [(30, 32, "Rede", "Eins"), (80, 83, "Schild", "{\\pos(9,9)}Zwei")])
         with open(self.path("Eigene.ttf"), "wb") as f:
             f.write(b"keine echte Schrift" * 40)
-        ffmpeg("-i", b, "-i", s, "-map", "0", "-map", "1", "-c", "copy", "-attach", self.path("Eigene.ttf"), "-metadata:s:t", "mimetype=application/x-truetype-font", "-metadata:s:s:0", "language=ger", self.path("de.mkv"))
+        ffmpeg("-i", b, "-i", s, "-map", "0", "-map", "1", "-c", "copy", "-attach", self.path("Eigene.ttf"), "-metadata:s:t", "mimetype=application/x-truetype-font", "-metadata:s:t", "filename=Eigene.ttf", "-metadata:s:s:0", "language=ger", self.path("de.mkv"))
         for plain, codec in ((False, "ass"), (True, "subrip")):
             r, log = run(job(a, self.path("de.mkv"), self.path("o"), mux_mkv=True, video_match=False, adj_subs_more=(("", 0, "de", ""),), plain_subs=plain, save_project=False, out_name=codec))
             x, = ff.probe(r["output"])["subs"]
