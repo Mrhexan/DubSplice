@@ -1,32 +1,37 @@
 {
-  "version": "3.8.18",
+  "version": "3.8.19",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2027-01-01",
-  "text": "Ganze Staffeln von DVD, gespeicherte Filme öffnen in Sekunden, Quellen auslagern, Aufräumen berichtigt.",
+  "text": "Filme mit wechselndem Tempo begradigen, DVDs auslesen, Folgen benennen, Rubriken neu geordnet.",
   "builds": {
     "windows-amd64": {
-      "time": 1798818568,
-      "commit": "6527df4",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.18-20270101-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "37d91094ff5a395e307688b0ed2add7ba6c347ea6a726c48ee4ffe923e0e633a",
+      "time": 1798838284,
+      "commit": "e4d2278",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.19-20270101-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "c2240e794798250e569b3027c8bd6acb9f0f97ca614b649d92c9324626ed9977",
       "mb": 118
     },
     "windows-arm64": {
-      "time": 1798818568,
-      "commit": "6527df4",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.18-20270101-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "b5bbaab466ed3628c62ee8ba60f3a4dd85a3cc0fa336dad9519765076468f5ce",
+      "time": 1798838284,
+      "commit": "e4d2278",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.19-20270101-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "d79b11734da3cf8b925940e297c432ba9674cbc158f09130c0fa0b917233560f",
       "mb": 79
     },
     "mac-arm64": {
-      "time": 1798818568,
-      "commit": "6527df4",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.18-20270101-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "2d550a7b02389fd66f946418456228cc9f004aae912703023ff634b60c573590",
+      "time": 1798838284,
+      "commit": "e4d2278",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.19-20270101-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "ac354272050869a12f8d165158c5285de7c3941abc17b2ddf9b3fc02c069c3cf",
       "mb": 81
     }
   },
   "changes": {
+    "3.8.19": [
+      "Filme, in denen einzelne Szenen schneller laufen, lassen sich begradigen: „Schwankt das Tempo?“ misst jetzt auch am Bild.",
+      "DVDs auslesen mit Bild, Laufzeit und Spurwahl. Folgen bekommen ihren Titel, fertige Staffeln stehen als eine Karte in der Liste.",
+      "Rubriken neu geordnet, die Suche unter „Werkzeuge“ findet alles."
+    ],
     "3.8.18": [
       "Ganze Staffeln von DVD auf einmal anpassen: Welche Folge es ist, erkennt DubSplice am Ton.",
       "Aufräumen hält gebrauchte Quellen nicht mehr für frei. Quellen lassen sich auf eine andere Platte auslagern.",
