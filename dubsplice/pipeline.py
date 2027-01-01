@@ -80,7 +80,7 @@ def run_job(job: Job, log, progress, debug=None, ask=None, review=None):
             try:
                 stem = safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path)
                 os.makedirs(job.out_dir, exist_ok=True)
-                with open(os.path.join(job.out_dir, f"{stem}_Debug.log"), "w", encoding="utf-8") as f:
+                with open(PF.place(os.path.join(job.out_dir, stem), "_Debug.log"), "w", encoding="utf-8") as f:
                     f.write(ff.anon("\n".join(dbg_lines)))
             except Exception:
                 pass
@@ -235,6 +235,7 @@ def _hand_over(job, res, segs, first_segs, second, from_project, stem, tmp, warn
     loose = PF.beside(os.path.join(job.out_dir, stem))             # die eben neben dem Ziel gespeicherte wäre doppelt
     if not from_project and os.path.isfile(loose):
         os.remove(loose)
+        PF.emptied(job.out_dir)
     ff.remove_tree(tmp)
     res["ampel"] = DG.light(res["diagnose"])
     log(f"Projekt für {SD.PROGRAMS[job.cutter][0]}: {r['text']}")
@@ -990,7 +991,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     if job.save_project and (not job.project_file or want_review):          # im Editor kann sich auch an einem geöffneten Projekt etwas geändert haben. Der Stand davor bleibt gesichert
         try:
             job._guard = BT.watch(job, stem)
-            pj = os.path.join(job.out_dir, stem + PF.END)
+            pj = PF.place(os.path.join(job.out_dir, stem), PF.END)
             res["older"] = PN.keep(PF.beside(os.path.join(job.out_dir, stem)))
             res["turned"] = _turned(job, res, segs)
             save_project(pj, job, res, shifted(first_segs, -job.shift_ms), warns)     # der Versatz gilt nur für diese Ausgabe
@@ -1400,8 +1401,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         except OSError as e:
             warns.append(f"Der Originaltext der eingefügten Stellen ließ sich nicht speichern: {e}")
     log("Fertig: " + (final if video_info else ", ".join(os.path.basename(p_) for p_ in done)))
-    old_prev = os.path.join(job.out_dir, f"{stem}_Hoerproben")
+    old_prev = PF.place(os.path.join(job.out_dir, stem), "_Hoerproben")
     if prev_dir:
+        PF.outdated(os.path.join(job.out_dir, stem), "_Hoerproben")
         shutil.rmtree(old_prev, ignore_errors=True)
         if os.path.isdir(prev_dir):
             shutil.copytree(prev_dir, old_prev, dirs_exist_ok=True)
@@ -1434,7 +1436,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             log("Manifest: " + os.path.basename(MF.write(final, MF.build(job, final, res, segs, warns, video_info, sum_))))
         except (OSError, RuntimeError, ValueError, KeyError) as e:
             warns.append(f"Das Manifest ließ sich nicht schreiben: {e}")
-    rep = os.path.join(job.out_dir, f"{stem}_Bericht.html")
+    rep = PF.place(os.path.join(job.out_dir, stem), "_Bericht.html")
+    if not kept:
+        PF.outdated(os.path.join(job.out_dir, stem), "_Bericht.html")
     res["tech"] = tech
     jd = asdict(job)
     jd["deepl_key"] = ""

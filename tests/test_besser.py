@@ -4,7 +4,7 @@ import os
 from unittest import main, mock
 
 from hilfe import Fall, job
-from dubsplice import better as BT, plans as PN, proofset as PS
+from dubsplice import better as BT, plans as PN, proofset as PS, projectfile as PF
 
 
 def note(total, sync=90, full=90):
@@ -32,15 +32,16 @@ class Besser(Fall):
             f.write(text)
 
     def read(self, end):
-        with open(self.base + end, encoding="utf-8") as f:
+        with open(PF.find(self.base, end), encoding="utf-8") as f:
             return f.read()
 
     def redo(self):
         g = BT.watch(self.job, "Film")
-        self.put(self.base + ".dubsplice.json", self.plan("neu"))
+        self.put(PF.place(self.base, PF.END), self.plan("neu"))          # die alte Fassung lag noch ganz neben dem Film
+        PF.written(PF.place(self.base, PF.END))
         g.aside(self.base + ".mkv")
         self.put(self.base + ".mkv", "neu")
-        self.put(self.base + "_Bericht.html", "neuer Bericht")
+        self.put(PF.place(self.base, "_Bericht.html"), "neuer Bericht")
         return g
 
     def test_die_alte_ist_besser(self):
@@ -50,7 +51,7 @@ class Besser(Fall):
         self.assertTrue(c.call_args[0][0].endswith(".mkv.vorher"))
         self.assertEqual((self.read(".mkv"), self.read("_Bericht.html"), json.loads(self.read(".dubsplice.json"))["tag"]), ("alt", "alter Bericht", "alt"))
         self.assertEqual([n for n in os.listdir(self.dir) if "vorher" in n], [])
-        self.assertEqual(PN.fetch(self.base + ".dubsplice.json", PN.listing(self.base + ".dubsplice.json")[1]["id"])["tag"], "neu")        # der neue Plan ist nicht verloren
+        self.assertEqual(PN.fetch(PF.beside(self.base), PN.listing(PF.beside(self.base))[1]["id"])["tag"], "neu")        # der neue Plan ist nicht verloren
 
     def test_die_neue_ist_besser_oder_gleich(self):
         for new in (note(95), note(90), note(88)):

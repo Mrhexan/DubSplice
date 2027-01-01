@@ -768,7 +768,7 @@ class Browser(Fall):
         """Projektdateien und Merkzettel von früher werden gefunden, neue bekommen den neuen Namen."""
         from dubsplice import projectfile as PF
         base = self.path("Film")
-        self.assertEqual(PF.beside(base), base + ".dubsplice.json")
+        self.assertEqual(PF.beside(base), os.path.join(os.path.dirname(base), "DubSplice", os.path.basename(base) + ".dubsplice.json"))
         for p in (base + PF.OLD, self.path("dubsync-noten.json")):
             open(p, "w").close()
         self.assertEqual((PF.beside(base), PF.stem(base + PF.OLD), PF.stem(base + PF.END), PF.stem(base + ".mkv")), (base + PF.OLD, base, base, base + ".mkv"))

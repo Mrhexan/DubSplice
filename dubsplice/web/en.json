@@ -6291,5 +6291,10 @@
 "Keine andere Schrift gefunden.": "No different lettering found.",
 "{} von {} gewählt": "{} of {} chosen",
 "Hier steht jetzt das Bild der Synchronfassung, zusammen {} s: {}. Der Ton ist unverändert.": "The picture of the dubbed version is now here, {} s in total: {}. The audio is unchanged.",
-"ffmpeg endete mit {}": "ffmpeg ended with {}"
+"ffmpeg endete mit {}": "ffmpeg ended with {}",
+"Projekte und Berichte gruppieren": "Group projects and reports",
+"Neben dem Film steht dann nur noch ein Unterordner „DubSplice“ mit Projekt, Bericht und Hörproben. Neue Filme machen das von selbst.": "Next to the film there is then just one subfolder “DubSplice” with project, report and audio samples. New films do this by themselves.",
+"Gruppieren": "Group",
+"Zu {} Filmen gruppiert, {} Dateien und Ordner verschoben.": "Grouped for {} films, {} files and folders moved.",
+"Hier ist schon alles gruppiert.": "Everything is already grouped here."
 }

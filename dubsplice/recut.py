@@ -312,7 +312,7 @@ def plan(project, keep=(), say=lambda f, t="": None):
     box, like = LC.framing(got) if len(got) >= 8 else ((0.0, 0.0, 1.0, 1.0), 0.0)
     if like < 0.5:
         raise ValueError("Die Bilder beider Fassungen lassen sich nicht aufeinander legen.")
-    with ff.workdir("_schnitt_", os.path.dirname(os.path.abspath(project))) as td:
+    with ff.workdir("_schnitt_", PF.home(project)) as td:
         part = [0.0, 0.0]
 
         def both(k):

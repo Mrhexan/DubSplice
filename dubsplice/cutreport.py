@@ -220,7 +220,7 @@ def build(project, out=None, progress=lambda f, t="": None, find_texts=False, fi
         nav += (f"<label><input type='checkbox' id='small'{' checked' if len(items) > 40 else ''}> Nur ab 5 Sekunden</label><label>Ordnen <select id='by'><option value='time'>Wie im Film</option><option value='long'>Längste zuerst</option></select></label>")
     title, year = TT.label(os.path.basename(PF.stem(project)) + ".mkv")
     note = "<p class='soft' style='margin:.2rem 0 1rem'>Gelesen wird die Schrift nicht, einzelne Fehlalarme sind möglich.</p>" if found else "<p class='soft' style='margin:.2rem 0 1rem'>Keine abweichende Schrift im Bild gefunden.</p>" if find_texts else ""
-    out = out or PF.stem(project) + "_Schnittbericht.html"
+    out = out or PF.place(PF.stem(project), "_Schnittbericht.html")
     with open(out, "w", encoding="utf-8") as f:
         f.write(f"<!DOCTYPE html><html lang='de'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Schnittbericht: {e(title)}</title><style>{CSS}</style></head><body><main>"
                 f"<h1>{e(title)}{f' <span>{year}</span>' if year else ''}</h1><p class='lead'>{lead}</p>"

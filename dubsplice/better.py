@@ -52,7 +52,7 @@ class Guard:
         if not os.path.isfile(film):
             return
         self.film = film
-        for p in (film, self.base + "_Bericht.html", self.base + "_Hoerproben"):
+        for p in (film, PF.find(self.base, "_Bericht.html"), PF.find(self.base, "_Hoerproben")):
             if os.path.lexists(p):
                 self._drop(p + ASIDE)
                 try:
@@ -74,6 +74,8 @@ class Guard:
         for p in self.moved:
             if os.path.lexists(p + ASIDE):
                 self._drop(p)
+                if p.startswith(self.base + "_"):           # lag noch neben dem Film: Was die neue Fassung im Unterordner anlegte, gilt nicht
+                    self._drop(PF.place(self.base, p[len(self.base):]))
                 os.rename(p + ASIDE, p)
         self.moved = []
 
@@ -135,4 +137,4 @@ def watch(job, stem):
     name = lambda x: os.path.basename(str(x or ""))
     if any(name(old.get(k)) != name(getattr(job, k)) for k in ("en_path", "de_path")) or any(int(old.get(k) or 0) != getattr(job, k) for k in ("en_track", "de_track")):
         return None                                 # andere Quellen oder Spuren: ein anderer Film, nicht eine bessere Fassung
-    return Guard(base, base + PF.END, raw)
+    return Guard(base, PF.place(base, PF.END), raw)

@@ -384,7 +384,7 @@ def project(path):
         j[k] = TN.now(j.get(k))                   # inzwischen umbenannt oder verschoben?
         if not os.path.isfile(j.get(k) or ""):
             raise Problem(f"Die {who} dieses Projekts liegt nicht mehr am alten Ort: {j.get(k)}")
-    return dict(path=path, name=os.path.basename(path), created=d.get("created", ""), out_dir=os.path.dirname(path),
+    return dict(path=path, name=os.path.basename(path), created=d.get("created", ""), out_dir=PF.home(path),
                 out_name=PF.stem(os.path.basename(path)),
                 **{k: j.get(k) for k in ("en_path", "de_path", "en_track", "de_track", "ref_lang", "adj_lang", "tv_recording")})
 
@@ -1632,7 +1632,7 @@ class Queue:
     def _traces(job):
         """Protokoll, Bericht und Projekt eines Auftrags, soweit es sie gibt"""
         stem = os.path.join(job.out_dir, safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path))
-        return [stem + "_Debug.log", stem + "_Bericht.html", PF.beside(stem)]
+        return [PF.find(stem, "_Debug.log"), PF.find(stem, "_Bericht.html"), PF.beside(stem)]
 
     def _remember_log(self, j):
         """Protokoll des letzten Auftrags aufheben, damit ein Fehlerbericht auch nach einem Neustart noch etwas aussagt"""
@@ -1855,7 +1855,7 @@ class Queue:
             return [p for j in self.jobs if j["status"] in ("wartet", "läuft", "gemerkt") for p in (j["_job"].en_path, j["_job"].de_path, j["_job"].de2_path, *(x[0] for x in j["_job"].de_more or ()))]
 
     def clean_start(self, q):
-        """what: scan (was wird noch gebraucht?), plan (Ordner je Titel vorschlagen) oder sort (einsortieren)"""
+        """what: scan (was wird noch gebraucht?), plan (Ordner je Titel vorschlagen) sort (einsortieren) oder group (Projekt, Bericht und Hörproben je Film in den Unterordner)"""
         what, folder = q.get("what"), str(q.get("folder") or "")
 
         def run(P):
@@ -1866,6 +1866,8 @@ class Queue:
                 if what == "plan":
                     self.sorting = (folder, CU.sort_plan(folder, self._busy_files(), P))
                     return dict(rows=self.sorting[1][:1000])
+                if what == "group":
+                    return CU.group(folder)
                 if what == "sort":
                     want = set(q.get("paths") or [])
                     n, bad = CU.sort_do(self.sorting[0], [x for x in self.sorting[1] if x["path"] in want], self._busy_files(), P)
@@ -2340,8 +2342,9 @@ class Queue:
                     self.review = None
         if ok == "aside":
             job, a = j["_job"], Aside()
-            a.path = os.path.join(job.out_dir, j["name"] + PF.END)
+            a.path = PF.place(os.path.join(job.out_dir, j["name"]), PF.END)
             save_project(a.path, job, data["res"], shifted(data["segs"], -job.shift_ms), [])
+            PF.written(a.path)
             self._leave(a.path, data)
             raise a
         if not ok:

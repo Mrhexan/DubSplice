@@ -5,7 +5,7 @@ import os
 import subprocess
 import zipfile
 
-from . import doctor as DO, ff, issues as IS, markers as MK
+from . import doctor as DO, ff, issues as IS, markers as MK, projectfile as PF
 
 CLIPS, SIDE = 8, 10.0
 
@@ -50,7 +50,7 @@ def pack(film, items, report="", project="", start=0.0, progress=lambda f, t="":
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("Befunde.txt", ff.anon("\n".join(text)))
             z.writestr("Befunde.json", ff.anon(json.dumps(dict(film=os.path.basename(film), findings=items), ensure_ascii=False, indent=1, default=float)))
-            for p in (report, base + ".manifest.json"):
+            for p in (report, PF.find(base, ".manifest.json")):
                 if p and os.path.isfile(p):
                     with open(p, encoding="utf-8") as f:
                         z.writestr(os.path.basename(p), ff.anon(f.read()))

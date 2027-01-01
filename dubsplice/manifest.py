@@ -8,7 +8,7 @@ import subprocess
 import time
 from dataclasses import asdict
 
-from . import ff, translate as TR
+from . import ff, projectfile as PF, translate as TR
 from .version import VERSION
 
 SKIP = ("deepl_key", "out_dir", "project_file", "en_path", "de_path", "de2_path", "video_path", "subs_file", "adj_subs_file", "adj_subs_more", "de_more")
@@ -120,7 +120,7 @@ def build(job, final, res, segs, warns, video_info=None, checksum=""):
 
 
 def write(final, data):
-    out = os.path.splitext(final)[0] + ".manifest.json"
+    out = PF.place(os.path.splitext(final)[0], ".manifest.json")
     with open(out, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1, default=str)
     return out

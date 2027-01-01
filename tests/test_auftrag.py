@@ -1,6 +1,7 @@
 """Ganze Aufträge mit Bild: Abbruch, Fehler, Mängel und die Schlusskontrolle."""
 import json
 import os
+import shutil
 from unittest import main, mock
 
 import numpy as np
@@ -26,9 +27,9 @@ class Auftrag(Fall):
         os.makedirs(self.out)
         run(self.job(out_name="plan"))              # einmal analysieren, danach nur noch schreiben
         self.plan = self.path("plan.dubsplice.json")
-        os.replace(os.path.join(self.out, "plan.dubsplice.json"), self.plan)
-        for n in os.listdir(self.out):
-            os.remove(os.path.join(self.out, n))
+        os.replace(os.path.join(self.out, "DubSplice", "plan.dubsplice.json"), self.plan)
+        shutil.rmtree(self.out)
+        os.makedirs(self.out)
         self.old = os.path.join(self.out, "x.mkv")
         with open(self.old, "w", encoding="utf-8") as f:
             f.write("alt")
@@ -68,7 +69,7 @@ class Auftrag(Fall):
         ffmpeg("-i", self.en, "-i", self.path("k.txt"), "-map", "0", "-map_chapters", "1", "-c", "copy", self.path("mit.mkv"))
         for src, want in ((self.path("mit.mkv"), [("Auftakt", 0), ("Mitte", 20), ("Ende", 50)]), (self.en, [])):
             r, _ = run(self.job(en_path=src))
-            self.assertTrue(any(s["src"] == "en" for s in json.load(open(os.path.join(self.out, "x.dubsplice.json"), encoding="utf-8"))["segs"]))
+            self.assertTrue(any(s["src"] == "en" for s in json.load(open(os.path.join(self.out, "DubSplice", "x.dubsplice.json"), encoding="utf-8"))["segs"]))
             self.assertEqual([(c["title"], round(c["start"])) for c in ff.probe(r["output"])["chapters"]], want)
 
     def test_name_wie_quelle(self):

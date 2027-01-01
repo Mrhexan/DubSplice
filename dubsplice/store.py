@@ -55,6 +55,9 @@ def job_from(d, **more):
     for k in ("en_path", "de_path", "video_path"):          # inzwischen umbenannt?
         if isinstance(kw.get(k), str):
             kw[k] = TN.now(kw[k])
+    for k in ("project_file", "carry"):                     # liegt jetzt im Unterordner?
+        if isinstance(kw.get(k), str):
+            kw[k] = PF.now(kw[k])
     return Job(**dict(kw, **more))
 
 
@@ -217,7 +220,7 @@ def add_history(job, r, secs):
         return
     col, why = r.get("ampel") or ("gelb", "")
     pj = r.get("project") or job.project_file
-    for p in (PF.beside(os.path.splitext(r["report"])[0].removesuffix("_Bericht")),):
+    for p in (PF.beside(PF.up(os.path.splitext(r["report"])[0].removesuffix("_Bericht"))),):
         if r["report"] and os.path.isfile(p):
             pj = p
     def stat(p):
@@ -241,17 +244,18 @@ def adopt(folder):
         for n in sorted(names):
             if not PF.is_project(n) or n.startswith("._"):
                 continue
-            stem, pj = PF.stem(n), os.path.join(d, n)
-            films = [x for x in names if x.lower().endswith((".mkv", ".mp4")) and not x.startswith("._")]
+            pj = os.path.join(d, n)
+            at, stem = os.path.split(PF.stem(pj))
+            films = [x for x in (names if at == d else os.listdir(at)) if x.lower().endswith((".mkv", ".mp4")) and not x.startswith("._")]
             film = next((x for x in films if os.path.splitext(x)[0] == stem), None) or next((x for x in films if x.startswith(stem) and sum(y.startswith(stem) for y in films) == 1), None)
-            if not film or os.path.normcase(os.path.join(d, film)) in have:
+            if not film or os.path.normcase(os.path.join(at, film)) in have:
                 continue
             try:
                 with open(pj, encoding="utf-8") as f:
                     p = json.load(f)
-                j, film = p["job"], os.path.join(d, film)
+                j, film = p["job"], os.path.join(at, film)
                 light, why = p.get("ampel") or ("grün", "")
-                g, rep = p.get("grade"), os.path.join(d, stem + "_Bericht.html")
+                g, rep = p.get("grade"), PF.find(os.path.join(at, stem), "_Bericht.html")
                 new.append(dict(id=secrets.token_hex(6), program=p.get("program") or "", sources=[], bytes=os.path.getsize(film), time=os.path.getmtime(film), secs=0, output=film, report=rep if os.path.isfile(rep) else "", project=pj,
                                 light=light, why=why, ref=os.path.basename(j["en_path"]), adj=os.path.basename(j["de_path"]), ref_lang=j.get("ref_lang") or "", adj_lang=j.get("adj_lang") or "", start=0.0, dur=float(p["E_dur"]),
                                 grade={k: g[k] for k in ("total", "grade")} if isinstance(g, dict) and g.get("grade") else None, segs=_merged(p["segs"]), clip=False, diag=[], hints=[ff.anon(str(w)) for w in (p.get("warns") or [])[:40]]))
@@ -313,8 +317,9 @@ def filed(e, items):
 
 def history():
     """Einträge, neueste zuerst; dazu, was davon noch da ist."""
+    xs = [dict(x, report=PF.now(x.get("report")), project=PF.now(x.get("project"))) for x in _read("verlauf.json") if x.get("id") and x.get("output")]
     return [dict(x, clip=bool(x.get("clip")), there=os.path.isfile(x["output"]), has_report=os.path.isfile(x.get("report") or ""),
-                 has_project=os.path.isfile(x.get("project") or "") and not x.get("gone") and not x.get("cutter"), editable=os.path.isfile(x.get("project") or "")) for x in _read("verlauf.json") if x.get("id") and x.get("output")]
+                 has_project=os.path.isfile(x.get("project") or "") and not x.get("gone") and not x.get("cutter"), editable=os.path.isfile(x.get("project") or "")) for x in xs]
 
 
 def load_watch():

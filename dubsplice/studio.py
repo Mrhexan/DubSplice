@@ -13,7 +13,7 @@ from xml.sax.saxutils import escape as x_
 
 import numpy as np
 
-from . import cutout as CO, diagnose as DG, doctor as DO, ff, issues as IS, losses as LS, tidyname as TN, titles as TT, translate as TR
+from . import cutout as CO, diagnose as DG, doctor as DO, ff, issues as IS, losses as LS, projectfile as PF, tidyname as TN, titles as TT, translate as TR
 from .jobs import Job, de_pre, safe_name
 
 SR = 48000
@@ -313,7 +313,7 @@ def build(project, film="", out=None, diag=(), pins=(), start=0.0, say=lambda f,
         fi = ff.probe(film)
         k = DO.tracks(fi)[0]
         mix = (fi, k, min(fi["audio"][k]["channels"], 8))
-    base = out or os.path.dirname(os.path.abspath(film or project))
+    base = out or (os.path.dirname(os.path.abspath(film)) if film else PF.home(project))
     kind = PROGRAMS[only][0].split(",")[0].split(" oder ")[0] if only and only != "other" else "Schnittprojekt" if only else "Tonstudio"
     folder, k = os.path.join(base, f"{name} - {kind}"), 1
     while os.path.exists(folder):

@@ -1081,6 +1081,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Ernüchterung:** Am ganzen Auftrag ändert das fast nichts. Die meiste Zeit liest DubSplice nebenher die Filmbilder, und die nutzen schon alle Kerne.
 - **Verworfen:** Fourier-Rechnungen gebündelt (bitgleich, aber nicht schneller). Übergänge und Note zugleich rechnen (beides wurde langsamer).
 
+### 179. Je Film ein Unterordner für alles, was man nicht abspielt
+01.01.2027
+- **Lage:** Neben jedem Film lagen Projektdatei, Bericht und Hörproben. In einem Ordner mit mehreren Filmen wurde das unübersichtlich.
+- **Entscheidung:** Sie liegen im Unterordner „DubSplice“ neben dem Film. Film und Untertitel bleiben, wo der Player sie sucht. Wo etwas liegt, weiß nur `projectfile.py`. Verschieben, Umbenennen und Aufräumen nehmen den Unterordner mit.
+- **Ältere Filme** gehen unverändert auf. „Gruppieren“ unter „Aufräumen“ oder `--group-folder` räumt sie um, ohne etwas zu überschreiben. Verlauf und wartende Aufträge finden die Dateien danach.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

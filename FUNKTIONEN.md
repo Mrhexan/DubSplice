@@ -220,6 +220,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Grafikkarte testen:** Rechnet sie wirklich, wie schnell und richtig? (`--gpu-test`)
 - Meldungen im Browser, auf dem Handy (ntfy) oder an eine eigene Adresse. Jellyfin, Emby und Plex lesen neu ein
 - Merkt sich Messungen und unfertige Aufträge, öffnet gespeicherte Filme dadurch in wenigen Sekunden, wiederholt nach kurzen Störungen des Netzlaufwerks
+- Hält die Filmordner übersichtlich: Projektdatei, Bericht und Hörproben liegen im Unterordner „DubSplice“, ältere Filme räumt „Gruppieren“ um (`--group-folder`)
 - Auf Server und NAS mit Docker, siehe [Installation](README.md#server-und-nas)
 
 ## Weitergeben

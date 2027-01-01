@@ -79,7 +79,7 @@ class Auftrag(Fall):
         en, de = film(3)
         a, b = write(self.path("en.flac"), en), write(self.path("de.flac"), de)
         r = run(job(a, b, self.dir, ref_lang="en", adj_lang="de", save_project=True))
-        p = next(self.path(n) for n in os.listdir(self.dir) if n.endswith(".dubsplice.json"))
+        p = next(self.path("DubSplice", n) for n in os.listdir(self.path("DubSplice")) if n.endswith(".dubsplice.json"))
         with open(p, encoding="utf-8") as f:
             x = json.load(f)
         self.assertIsNone(x["own_subs"])

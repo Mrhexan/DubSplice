@@ -41,7 +41,7 @@ class Schliessen(Fall):
             again.undo(again=True)
             again.accept()
             self.wait(again, lambda: again.jobs[0]["status"] == "fertig")
-        with open(self.path("o", "Film.dubsplice.json"), encoding="utf-8") as f:
+        with open(self.path("o", "DubSplice", "Film.dubsplice.json"), encoding="utf-8") as f:
             pj = json.load(f)
         self.assertNotIn("left", pj)
         self.assertIn("sil", [s["src"] for s in pj["segs"]])

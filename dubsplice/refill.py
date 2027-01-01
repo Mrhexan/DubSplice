@@ -54,7 +54,7 @@ def with_ref(project, ref):
         raise ValueError("Die neue Referenz braucht Bild und Ton.")
     k = next((a["rel"] for a in info["audio"] if TR.lang_from_tag(a["lang"]) == j.get("ref_lang", "en")), 0)
     stem = PF.stem(os.path.basename(project))
-    return ST.job_from(j, en_path=os.path.abspath(ref), en_track=k, video_path="", project_file="", carry=os.path.abspath(project), out_dir=os.path.dirname(os.path.abspath(project)), out_name=stem + " (neue Referenz)", tracks=(), subs_mode="none", film_folder=False)
+    return ST.job_from(j, en_path=os.path.abspath(ref), en_track=k, video_path="", project_file="", carry=os.path.abspath(project), out_dir=PF.home(project), out_name=stem + " (neue Referenz)", tracks=(), subs_mode="none", film_folder=False)
 
 
 def scene_of(segs, t):
@@ -116,6 +116,6 @@ def job(path, places, changes=None, shifts=()):
     while os.path.exists((stem := f"{new}{f' {n}' if n > 1 else ''}") + os.path.splitext(path)[1]):
         n += 1
     d["segs"] = segs
-    with open(stem + PF.END, "w", encoding="utf-8") as f:
+    with open(PF.place(stem, PF.END), "w", encoding="utf-8") as f:
         json.dump(d, f, ensure_ascii=False, indent=1, default=float)
-    return ST.job_from(d["job"], project_file=stem + PF.END, out_dir=os.path.dirname(os.path.abspath(path)), out_name=os.path.basename(stem), film_folder=False, review=False, **(changes or {}))
+    return ST.job_from(d["job"], project_file=PF.beside(stem), out_dir=os.path.dirname(os.path.abspath(path)), out_name=os.path.basename(stem), film_folder=False, review=False, **(changes or {}))

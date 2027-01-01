@@ -4685,10 +4685,10 @@ $("sk-wish").addEventListener("click", attempt(async () => {
 const CLEAN = { old: ["Überholte Fassungen", "Aus denselben Quellen gibt es eine bessere oder neuere. Projekt, Bericht und Hörproben gehen mit."], dvd: ["Ausgelesene DVD-Ordner", "Die MKV daneben ist vollständig und so lang wie der Hauptfilm."], free: ["Von keinem fertigen Film gebraucht", "Soweit DubSplice weiß. Sieh nach, ob du sie noch anpassen willst."], used: ["Noch gebraucht", "Ohne diese Dateien lassen sich die Filme nicht neu schreiben."] };
 $("cl-stop").addEventListener("click", attempt(() => post("side_stop")));
 async function clean(what, extra = {}) {
-  $("cl-error").textContent = ""; $("cl-text").textContent = "Startet …"; $("cl-busy").hidden = $("cl-stop").hidden = false; $("cl-scan").disabled = $("cl-plan").disabled = true;
+  $("cl-error").textContent = ""; $("cl-text").textContent = "Startet …"; $("cl-busy").hidden = $("cl-stop").hidden = false; for (const k of ["cl-scan", "cl-plan", "cl-group"]) $(k).disabled = true;
   try { return await side("clean", { what, folder: $("cl-folder").value, ...extra }, $("cl-bar"), $("cl-text")); }
   catch (e) { $("cl-error").textContent = e.message; return null; }
-  finally { $("cl-busy").hidden = $("cl-stop").hidden = true; $("cl-scan").disabled = $("cl-plan").disabled = false; }
+  finally { $("cl-busy").hidden = $("cl-stop").hidden = true; for (const k of ["cl-scan", "cl-plan", "cl-group"]) $(k).disabled = false; }
 }
 const ROOM = { done: "Fertige Filme", used: "Noch gebraucht", remake: "Tonstudio-Pakete und Hörproben, neu erzeugbar", old: "Überholte Fassungen", dvd: "Ausgelesene DVD-Ordner", free: "Von keinem fertigen Film gebraucht", rest: "Übriges" };
 // Wofür der Platz draufgeht: ein Balken, darunter die Zahlen
@@ -4699,6 +4699,7 @@ function roomBox(s) {
     h("ul", {}, ...s.parts.map(x => h("li", {}, h("i", { className: "r-" + x.kind, "aria-hidden": "true" }), h("span", {}, ROOM[x.kind]), h("span", { className: "num" }, size(x.size))))),
     h("p", { className: "soft" }, `Dazu kommen Zwischenstände (${size(s.cache)}) und Sprachmodelle (${size(s.models)}) von DubSplice selbst.`));
 }
+$("cl-group").addEventListener("click", async () => { const d = await clean("group"); if (d) $("cl-text").textContent = d.n ? `Zu ${d.films} Filmen gruppiert, ${d.n} Dateien und Ordner verschoben.` : "Hier ist schon alles gruppiert."; });
 $("cl-scan").addEventListener("click", async () => {
   const box = $("cl-result"); box.replaceChildren(); const r = await clean("scan"); if (!r) return;
   if (!r.rows.length) { box.replaceChildren(roomBox(r.space), h("p", {}, "Hier liegen keine Quellen.")); return; }

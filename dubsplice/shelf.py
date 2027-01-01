@@ -5,7 +5,7 @@ import re
 import shutil
 import time
 
-from . import ff, issues as IS, store as ST, tidyname as TN
+from . import ff, issues as IS, projectfile as PF, store as ST, tidyname as TN
 
 ENDS = (".", "_")                   # so geht der Name bei Bericht, Projekt, Hörproben und Untertiteln weiter
 
@@ -61,11 +61,14 @@ def last_time(*paths):
 def family(output):
     """Der Film und alles, was zu ihm gehört: Bericht, Projekt, Hörproben, Untertitel. Andere Fassungen („Film - Lange Fassung“) bleiben."""
     folder, stem = os.path.dirname(output), os.path.splitext(os.path.basename(output))[0]
-    try:
-        names = os.listdir(folder)
-    except OSError:
-        return []
-    return [os.path.join(folder, n) for n in sorted(names) if n == os.path.basename(output) or n.startswith(stem) and n[len(stem):].startswith(ENDS)]
+    out = []
+    for d in (folder, os.path.join(folder, PF.SUB)):
+        try:
+            names = os.listdir(d)
+        except OSError:
+            continue
+        out += [os.path.join(d, n) for n in sorted(names) if d == folder and n == os.path.basename(output) or n.startswith(stem) and n[len(stem):].startswith(ENDS)]
+    return out
 
 
 def _size(p):
@@ -80,8 +83,8 @@ def _repoint(hid, folder):
             continue
         old = os.path.dirname(x["output"])
         for k in ("report", "project", "output"):
-            if x.get(k) and _same(os.path.dirname(x[k]), old):
-                new = os.path.join(folder, os.path.basename(x[k]))
+            if x.get(k) and any(_same(os.path.dirname(x[k]), d) for d in (old, os.path.join(old, PF.SUB))):
+                new = PF.now(os.path.join(folder, os.path.relpath(x[k], old)))
                 if k == "output" or os.path.exists(new):
                     x[k] = new
     ST._write("verlauf.json", xs)
@@ -98,7 +101,7 @@ def move(hid, folder):
     old, files = os.path.dirname(e["output"]), family(e["output"])
     if _same(old, folder):
         raise ValueError("Der Film liegt schon in diesem Ordner.")
-    new = [os.path.join(folder, os.path.basename(p)) for p in files]
+    new = [os.path.join(folder, os.path.relpath(p, old)) for p in files]
     there = [os.path.basename(p) for p in new if os.path.exists(p)]
     if there:
         raise ValueError("Im Zielordner gibt es schon: " + ", ".join(there[:3]))
@@ -107,12 +110,14 @@ def move(hid, folder):
     done = []
     try:
         for p, q in zip(files, new):
+            os.makedirs(os.path.dirname(q), exist_ok=True)
             shutil.move(p, q)
             done.append((p, q))
     except OSError as x:
         for p, q in done:                               # lieber alles am alten Platz als halb und halb
             shutil.move(q, p)
         raise ValueError(f"Das Verschieben ging nicht: {x.strerror or x}") from None
+    PF.emptied(old)
     _repoint(hid, folder)                               # Notizen hängen an Name und Größe, sie wandern von selbst mit
     return new
 
@@ -150,7 +155,7 @@ def take_over(hid):
     folder, done = os.path.dirname(new), []
     try:
         for p in news:
-            q = os.path.join(folder, now + os.path.basename(p)[len(was):])
+            q = os.path.join(os.path.dirname(p), now + os.path.basename(p)[len(was):])
             os.rename(p, q)
             done.append((p, q))
     except OSError as x:

@@ -153,7 +153,7 @@ class Sync(Fall):
         for b in lost:                                              # nirgends ein Loch
             self.assertGreater(level[int(b * 3.2) + 1:int(b * 3.2) + 3].max(), 1e-4, f"Loch bei {b * 0.032:.2f} s")
         # gespeicherte Analyse: gleiche Spur ohne neue Analyse
-        p = next(self.path("out", f) for f in os.listdir(self.path("out")) if f.endswith(".dubsplice.json"))
+        p = next(self.path("out", "DubSplice", f) for f in os.listdir(self.path("out", "DubSplice")) if f.endswith(".dubsplice.json"))
         r2, _ = run(job(a, self.path("b.avi"), self.path("out2"), project_file=p))
         y = ff.read_all_mono(r2["output"], 0, 8000)
         np.testing.assert_allclose(x, y, atol=2e-3)

@@ -205,10 +205,11 @@ Das Ergebnis steht im Protokoll und im Bericht.
 ERGEBNIS (im Zielordner)
 ------------------------
    <Name>.mkv                 oder nur die Tondatei, wenn ohne Bild
-   <Name>_Bericht.html        Schnittliste, Hinweise, Hörproben
-   <Name>_Hoerproben          WAV-Dateien der Übergänge
-   <Name>.dubsplice.json        gespeicherte Analyse (Projekt)
-   <Name>_Debug.log           nur mit "Ausführliches Protokoll"
+   DubSplice/                 Unterordner mit allem, was man nicht abspielt:
+     <Name>_Bericht.html      Schnittliste, Hinweise, Hörproben
+     <Name>_Hoerproben        WAV-Dateien der Übergänge
+     <Name>.dubsplice.json    gespeicherte Analyse (Projekt)
+     <Name>_Debug.log         nur mit "Ausführliches Protokoll"
 
 
 BEKANNTE GRENZEN

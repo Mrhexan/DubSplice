@@ -140,7 +140,8 @@ class Filme(Fall):
             FT.run("review", self.path("F"), dict(fix=True))
         self.assertEqual((seen["name"], seen["segs"][1]["gain_manual"]), ("Film neu", True))
         self.assertLess(seen["segs"][1]["gain"], 6)
-        self.assertEqual(sorted(os.listdir(self.path("F"))), ["Film neu.dubsplice.json", "Film.dubsplice.json", "Film.mkv"])
+        self.assertEqual(sorted(os.listdir(self.path("F"))), ["DubSplice", "Film.dubsplice.json", "Film.mkv"])
+        self.assertEqual(os.listdir(self.path("F", "DubSplice")), ["Film neu.dubsplice.json"])
         segs[1]["gain_manual"] = True                                                # selbst eingestellt: bleibt
         self.assertEqual(MT.loud(self.path("F", "Film.mkv"), segs), [])
 
@@ -204,7 +205,7 @@ class GleichLaut(Fall):
         a = movie(self.path("a.mkv"), en, 3)
         b = write(self.path("b.flac"), de * 0.1)
         r, _ = run(job(a, b, self.path("F"), mux_mkv=True, out_name="Film"))
-        p = self.path("F", "Film.dubsplice.json")
+        p = self.path("F", "DubSplice", "Film.dubsplice.json")
         size = os.path.getsize(r["output"])
         x = MT.level(p)
         self.assertEqual((os.path.basename(x["out"]), os.path.getsize(r["output"])), ("Film - gleich laut.mkv", size))

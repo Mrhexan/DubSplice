@@ -983,7 +983,7 @@ def write_report(r, out=None):
     title, year = TT.label(r["name"])
     lead = f"<span>Geprüft: {e(r['dub_name'])}" + (f", verglichen mit {e(r['orig_name'])}" if r["orig_name"] else "") + f".</span> <span class='soft'>{fmt_time(r['dur'], ms=False)}</span>"
     notes = "".join(f"<p class='soft'>{e(n)}</p>" for n in r["notes"])
-    out = out or os.path.splitext(r["path"])[0] + "_Doctor.html"
+    out = out or PF.place(os.path.splitext(r["path"])[0], "_Doctor.html")
     with open(out, "w", encoding="utf-8") as f:
         f.write(PS.page("Dub Doctor: " + title, PS.head(title, lead + f" <span class='soft'>{e(r['grade'][0].upper() + r['grade'][1:])}</span>", year, r["total"] if shown() and not r.get("own") else None, "von 100") + f"<section style='margin-top:1.5rem'><h2>Befunde</h2>{finds(r['items'])}</section><section><h2>Messwerte</h2>{PS.bars(r['parts'], not r.get('own'))}<div class='said'>{notes}</div></section>{_strip(r)}",
                         css=".run{display:block;width:100%;height:5rem}.run rect{fill:var(--track)}.run .low{fill:var(--sig)}.said{margin-top:1rem}"))

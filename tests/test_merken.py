@@ -88,7 +88,7 @@ class Merken(Fall):
         d = dict(speech_cuts=False, save_project=True, out_name="Film")
         for _ in range(2):
             run_job(job(en, de, self.dir, **d), lambda m: None, lambda d: None, ask=lambda q: True)
-        got = PN.listing(self.path("Film.dubsplice.json"))
+        got = PN.listing(self.path("DubSplice", "Film.dubsplice.json"))
         self.assertEqual(([x["now"] for x in got], got[1]["places"]), ([True, False], []))
 
     def test_pruefsatz_auch_ohne_verlauf(self):

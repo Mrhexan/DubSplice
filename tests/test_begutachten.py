@@ -143,7 +143,7 @@ class Kanaele(Fall):
         l, rr = (ff.read_all_mono(self.path("t.wav"), 0, 8000, [f"pan=mono|c0=c{c}"]) for c in (0, 1))
         self.assertLess(np.abs(l).max(), 0.01)
         self.assertGreater(np.abs(rr).max(), 0.05)
-        with open(self.path("out", "x.manifest.json"), encoding="utf-8") as f:
+        with open(self.path("out", "DubSplice", "x.manifest.json"), encoding="utf-8") as f:
             text = f.read()
         m = json.loads(text)
         self.assertNotIn(self.dir, text)
@@ -197,7 +197,7 @@ class Nachrechnen(Daten):
         self.assertIn("100.00 %  x", t)
         self.assertRegex(t, r": 100\.0 % von")
         self.assertEqual(sorted(n for n in os.listdir(self.path("out")) if "tmp" in n), [])
-        p = self.path("out", "x.dubsplice.json")
+        p = self.path("out", "DubSplice", "x.dubsplice.json")
         with open(p, encoding="utf-8") as f:
             d = json.load(f)
         d["segs"][0]["d"] = 0.3                       # so, als hätte eine frühere Fassung etwas anderes gefunden

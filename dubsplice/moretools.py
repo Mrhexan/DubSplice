@@ -140,7 +140,7 @@ def restore(d, found=None):
 
 def review(path, q, say):
     """Projekte neben fertigen Filmen durchsehen. fix: Pegel im Projekt berichtigen und den Film daneben neu schreiben, ohne neue Analyse"""
-    found = [os.path.join(d, n) for d, dirs, names in os.walk(path) if not dirs.sort() for n in sorted(names) if PF.is_project(n) and os.path.isfile(os.path.join(d, PF.stem(n) + ".mkv"))]
+    found = [os.path.join(d, n) for d, dirs, names in os.walk(path) if not dirs.sort() for n in sorted(names) if PF.is_project(n) and os.path.isfile(PF.stem(os.path.join(d, n)) + ".mkv")]
     rows, outs = [], []
     for k, p in enumerate(found):
         if ff.CANCEL.is_set():
@@ -170,7 +170,7 @@ def review(path, q, say):
                 d["segs"][i].update(gain=new, gain_manual=True)
             restore(d, back)
             base = os.path.basename(PF.stem(p)) + " neu"
-            if os.path.exists(os.path.join(os.path.dirname(p), base + ".mkv")):
+            if os.path.exists(os.path.join(PF.home(p), base + ".mkv")):
                 rows.append((0, f"{base}.mkv gibt es schon"))
                 continue
             try:
@@ -186,12 +186,12 @@ def review(path, q, say):
 def _again(project, data, name, progress):
     """Film mit geändertem Projekt neu schreiben: Die Analyse wird übernommen, deshalb dauert es nur wenige Minuten"""
     from .pipeline import run_job
-    new = os.path.join(os.path.dirname(project), name + ".vorlage" + PF.END)
+    new = PF.place(os.path.join(PF.home(project), name), ".vorlage" + PF.END)
     with open(new, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)
     try:
-        out = run_job(ST.job_from(data["job"], project_file=new, review=False, out_name=name, out_dir=os.path.dirname(project)), lambda t: None, progress)["output"]
-        own = os.path.join(os.path.dirname(project), name + PF.END)
+        out = run_job(ST.job_from(data["job"], project_file=new, review=False, out_name=name, out_dir=PF.home(project)), lambda t: None, progress)["output"]
+        own = PF.beside(os.path.join(PF.home(project), name))
         if not os.path.exists(own):             # auch der neue Film soll sich später wieder ändern lassen
             os.replace(new, own)
         return out

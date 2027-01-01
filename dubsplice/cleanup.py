@@ -69,7 +69,7 @@ def outdated(folder):
     for d, dirs, names in os.walk(folder):
         dirs[:] = [x for x in dirs if not x.startswith((".", "_", "$")) and not x.endswith("_Hoerproben")]
         for n in names:
-            film = os.path.join(d, PF.stem(n) + ".mkv") if PF.is_project(n) else ""
+            film = PF.stem(os.path.join(d, n)) + ".mkv" if PF.is_project(n) else ""
             if not film or not os.path.isfile(film):
                 continue
             try:
@@ -92,7 +92,7 @@ def outdated(folder):
             if x is keep:
                 continue
             base = os.path.splitext(x["path"])[0]
-            more = [base + e for e in BESIDE if os.path.exists(base + e)]
+            more = [q for e in BESIDE if os.path.exists(q := PF.find(base, e))]
             why = f"Aus denselben Quellen gibt es „{os.path.basename(keep['path'])}“" + (f" mit der Note {keep['note']} statt {x['note']}" if None not in (keep["note"], x["note"]) and keep["note"] != x["note"] else ", neuer" if keep["time"] > x["time"] else "")
             why += ", aus einer anderen Tonspur" if keep["track"] != x["track"] else ""
             out.append(dict(path=x["path"], name=os.path.relpath(x["path"], folder), size=SH._size(x["path"]), kind="old", why=why + ". Der bleibt.", more=more, keep=keep["path"]))
@@ -139,7 +139,7 @@ def scan(folder, busy=(), say=lambda f, t="": None):
             out.append(dict(x, kind="used", why="Quelle von: " + ", ".join(dict.fromkeys(used[k]))))
         elif rip in used:
             out.append(dict(x, kind="used", why="Quelle von: " + ", ".join(dict.fromkeys(used[rip])) + ". Die ausgelesene Datei ist nicht mehr da."))
-        elif os.path.dirname(k) in homes or any(n.endswith(PF.END) and os.path.splitext(os.path.basename(p))[0].startswith(PF.stem(n)) for n in os.listdir(os.path.dirname(p))):
+        elif os.path.dirname(k) in homes or any(n.endswith(PF.END) and os.path.splitext(os.path.basename(p))[0].startswith(PF.stem(n)) for n in PF.near(os.path.dirname(p))):
             out.append(dict(x, kind="used", why="Liegt bei einem fertigen Film, zum Beispiel als weitere Fassung."))
         elif not mkv and (home := _finished_beside(os.path.dirname(p), shelves)):
             out.append(dict(x, kind="used", why=f"Zu diesem Film gibt es schon einen fertigen im Ordner „{os.path.basename(home)}“. Vermutlich ist das seine Quelle."))
@@ -284,6 +284,18 @@ def sort_plan(folder, busy=(), say=lambda f, t="": None):
             continue
         out.append(dict(path=p, name=os.path.basename(p), to=os.path.basename(to), id=own.get(_norm(p))))
     return out
+
+
+def group(folder):
+    """Projekt, Bericht und Hörproben fertiger Filme in den Unterordner räumen. Rückgabe: dict(n=verschobene, films=Filme)"""
+    folder = os.path.abspath(os.path.expanduser(str(folder or "")))
+    if not os.path.isdir(folder):
+        raise CleanError("Diesen Ordner gibt es nicht.")
+    try:
+        done = PF.gather(folder)
+    except OSError as e:
+        raise CleanError(f"Das Verschieben ging nicht: {e.strerror or e}") from None
+    return dict(n=len(done), films=len({PF.stem(b) if PF.is_project(b) else os.path.dirname(b) for _, b in done if PF.is_project(b)} or {os.path.dirname(b) for _, b in done}))
 
 
 def sort_do(folder, rows, busy=(), say=lambda f, t="": None):

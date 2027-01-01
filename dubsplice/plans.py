@@ -126,9 +126,9 @@ def job(film, project, pid):
     stem, n = os.path.splitext(film)[0] + " (früherer Schnitt", 1
     while os.path.exists((new := stem + (f" {n}" if n > 1 else "") + ")") + os.path.splitext(film)[1]):
         n += 1
-    with open(new + PF.END, "w", encoding="utf-8") as f:
+    with open(PF.place(new, PF.END), "w", encoding="utf-8") as f:
         json.dump(d, f, ensure_ascii=False, indent=1)
-    return ST.job_from(d["job"], project_file=new + PF.END, out_dir=os.path.dirname(os.path.abspath(film)), out_name=os.path.basename(new), film_folder=False, review=False)
+    return ST.job_from(d["job"], project_file=PF.beside(new), out_dir=os.path.dirname(os.path.abspath(film)), out_name=os.path.basename(new), film_folder=False, review=False)
 
 
 def words(x):

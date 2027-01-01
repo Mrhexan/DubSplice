@@ -107,7 +107,7 @@ class Nachher(Fall):
             d["res"]["answers"] = [["s1.0", dict(kind="ok", t=1.0, title="t")]]
             return d["segs"]
         r = run_job(job(a, b, self.path("out"), mux_mkv=True, review=True, out_name="Film"), lambda m: None, lambda d: None, ask=lambda q: True, review=review)
-        with open(self.path("out", "Film.dubsplice.json"), encoding="utf-8") as f:
+        with open(self.path("out", "DubSplice", "Film.dubsplice.json"), encoding="utf-8") as f:
             self.assertEqual(json.load(f)["answers"][0][0], "s1.0")
         log = []
         r = run_job(RF.job(r["output"], [(60.0, 62.0)]), log.append, lambda d: None)

@@ -86,7 +86,7 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `POST update_auto` | `on`: einmal in der Woche nach einer neuen Version sehen |
 | `GET film_card` | Kurzinfos zu einem Film (`id` oder `path`): Regie, Darsteller, Genre, Inhalt |
 | `GET film_posters`, `GET film_poster`, `POST film_poster` | Alle Plakate nennen, eines ansehen, eines nehmen (`path`) |
-| `POST clean`, `POST clean_drop` | Aufräumen: `what` = `scan` (was wird noch gebraucht?), `plan`, `sort` (Ordner je Titel), `folder`, `paths`. `clean_drop` legt Genanntes in den Papierkorb, nur was `scan` als frei gemeldet hat |
+| `POST clean`, `POST clean_drop` | Aufräumen: `what` = `scan` (was wird noch gebraucht?), `plan`, `sort` (Ordner je Titel), `group` (Projekt, Bericht und Hörproben je Film in den Unterordner), `folder`, `paths`. `clean_drop` legt Genanntes in den Papierkorb, nur was `scan` als frei gemeldet hat |
 | `GET wishlist` | Suchliste fehlender Tonquellen als CSV (`lang`) |
 | `POST marks` | Ab wann eine Note gut (`good`) und schwach (`weak`) ist |
 | `POST odd` | Hinweise vor dem Start: dieselben Angaben wie bei `POST add`, Ergebnis `notes` |

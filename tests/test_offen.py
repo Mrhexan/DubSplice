@@ -55,7 +55,7 @@ class Offen(Fall):
             self.until(lambda: j["status"] in ("fertig", "Fehler"))
         self.assertEqual(j["status"], "fertig", j.get("error"))
         self.assertEqual(os.listdir(ST._path(ST.OPEN)), [])
-        self.assertTrue(os.path.isfile(self.path("aus", "film.dubsplice.json")))
+        self.assertTrue(os.path.isfile(self.path("aus", "DubSplice", "film.dubsplice.json")))
 
     def test_geoeffnetes_projekt_behaelt_neue_aenderungen(self):
         """Projekt öffnen, ändern, Film neu schreiben: Beim nächsten Öffnen ist die Änderung noch da"""
@@ -64,7 +64,7 @@ class Offen(Fall):
         q, out = WA.Queue(), self.path("aus")
         os.makedirs(out)
         q.say = lambda t: None
-        p = os.path.join(out, "film.dubsplice.json")
+        p = os.path.join(out, "DubSplice", "film.dubsplice.json")
         for n, k in enumerate((dict(), dict(project_file=p)), 1):
             j = dict(id=n, _job=job(a, b, out, ref_lang="en", adj_lang="de", review=True, dialog_check=True, out_name="film", **k), name="film", status="wartet", ref="", adj="", error=None, result=None, progress=None)
             with q.lock:

@@ -158,7 +158,7 @@ class Fertig(Fall):
             w, v = x[int(t * HZ):int((t + 1.5) * HZ)], y[int((at - 0.05) * HZ):int((at + 1.6) * HZ)]
             k = np.correlate(v, w, "valid")
             self.assertAlmostEqual(k.argmax() / HZ - 0.05, 0.0, delta=0.06)
-        with open(os.path.join(out, "kurz.dubsplice.json"), encoding="utf-8") as f:
+        with open(os.path.join(out, "DubSplice", "kurz.dubsplice.json"), encoding="utf-8") as f:
             pj = json.load(f)
         self.assertEqual((pj["own_gone"], list(pj["job"]["cut_out"])), ([[0.0, 10.0], [50.0, 55.0]], []))
         self.assertTrue(any("Herausgeschnitten: 2 Stellen" in w for w in r["warnings"]), r["warnings"])

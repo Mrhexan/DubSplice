@@ -353,7 +353,7 @@ class Fertig(Fall):
         out = self.path("ziel")
         os.makedirs(out)
         run(job(a, b, out, mux_mkv=True, out_name="plan"))
-        plan, done = os.path.join(out, "plan.dubsplice.json"), os.path.join(out, "plan.mkv")
+        plan, done = os.path.join(out, "DubSplice", "plan.dubsplice.json"), os.path.join(out, "plan.mkv")
         plain = ff.read_all_mono(done, 0, HZ)
         with open(plan, encoding="utf-8") as f:
             d = json.load(f)
