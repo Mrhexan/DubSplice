@@ -1,32 +1,36 @@
 {
-  "version": "3.8.19",
+  "version": "3.8.20",
   "url": "https://github.com/Mrhexan/DubSplice",
-  "date": "2027-01-01",
-  "text": "Filme mit wechselndem Tempo begradigen, DVDs auslesen, Folgen benennen, Rubriken neu geordnet.",
+  "date": "2027-01-02",
+  "text": "Blu-ray-Ordner lassen sich wieder auslesen, Begradigen und neu anpassen mit einem Knopf.",
   "builds": {
     "windows-amd64": {
-      "time": 1798838284,
-      "commit": "e4d2278",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.19-20270101-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "c2240e794798250e569b3027c8bd6acb9f0f97ca614b649d92c9324626ed9977",
+      "time": 1798842802,
+      "commit": "45f485c",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.20-20270102-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "d788b1a574bc259daf1a639d8f83e01b3b316167f56feaeff9ea3e6c3d4dc3d5",
       "mb": 118
     },
     "windows-arm64": {
-      "time": 1798838284,
-      "commit": "e4d2278",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.19-20270101-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "d79b11734da3cf8b925940e297c432ba9674cbc158f09130c0fa0b917233560f",
+      "time": 1798842802,
+      "commit": "45f485c",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.20-20270102-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "6bc81c5771b0b3464bf563cb808a3aaae83b78f4af11e2a2b150eeddb08f2c3d",
       "mb": 79
     },
     "mac-arm64": {
-      "time": 1798838284,
-      "commit": "e4d2278",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.19-20270101-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "ac354272050869a12f8d165158c5285de7c3941abc17b2ddf9b3fc02c069c3cf",
+      "time": 1798842802,
+      "commit": "45f485c",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.20-20270102-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "184c0a8b9487235d4cc840be79b27bcfc6759c0335c3aefee90184a4dd34718a",
       "mb": 81
     }
   },
   "changes": {
+    "3.8.20": [
+      "Blu-ray-Ordner lassen sich wieder auslesen. Bisher meldete DubSplice bei großen Dateien fälschlich einen Kopierschutz.",
+      "Wechselt das Tempo im Film, genügt ein Klick: „Begradigen und neu anpassen“ im Editor und beim fertigen Film."
+    ],
     "3.8.19": [
       "Filme, in denen einzelne Szenen schneller laufen, lassen sich begradigen: „Schwankt das Tempo?“ misst jetzt auch am Bild.",
       "DVDs auslesen mit Bild, Laufzeit und Spurwahl. Folgen bekommen ihren Titel, fertige Staffeln stehen als eine Karte in der Liste.",
