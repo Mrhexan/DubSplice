@@ -54,6 +54,23 @@ class Pruefton(Fall):
         self.assertEqual([CA.worked_out("k" * 32, "probe", make) for _ in range(3)], [[[1.25, 2.5]]] * 3)
         self.assertEqual(len(n), 1)
 
+    def test_je_datei(self):
+        """Was nur an der Datei hängt, wird einmal gemessen. Was JSON verändern würde, wird nicht aufgehoben"""
+        p, n = write(self.path("c.flac"), film(2)[0]), []
+        self.assertEqual([CA.of_file(p, "probe", lambda: n.append(1) or dict(a=1.5, b=None)) for _ in range(2)], [dict(a=1.5, b=None)] * 2)
+        self.assertEqual([CA.of_file(p, "paar", lambda: n.append(1) or dict(a=(1, 2))) for _ in range(2)], [dict(a=(1, 2))] * 2)
+        self.assertEqual(len(n), 3)
+
+    def test_bild_wird_wirklich_angesehen(self):
+        from dubsplice import picture as PI
+        from hilfe import ffmpeg
+        ffmpeg("-f", "lavfi", "-i", "testsrc2=s=320x240:r=25:d=6", "-c:v", "libx264", self.path("v.mkv"))
+        i = ff.probe(self.path("v.mkv"))
+        for _ in range(2):
+            out, th = PI.look_both(i, i)
+            th.join(60)
+            self.assertEqual((out[0]["height"], out[0] == out[1]), (240, True))
+
 
 class Spaeter(Fall):
     def test_leser_wartet(self):

@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from . import ff, video as VID
+from . import cache as CA, ff, video as VID
 
 BLACK, STILL, ROLL = 2.0, 3.0, 0.8      # ab dieser Dauer (s) zählt ein Befund
 SPOTS = 40                              # so viele Stellen im Film werden in voller Größe angesehen
@@ -222,8 +222,8 @@ def look_both(en_info, de_info):
         for i, x in enumerate((en_info, de_info)):
             try:
                 if x["video"]:
-                    out[i] = look(x["path"], x)
-                    out[i]["lost"] = zero_frames(x["path"], x)
+                    r = CA.of_file(x["path"], "angesehen", lambda x=x: (lambda r: dict(r, shapes=[list(s) for s in r["shapes"]], lost=zero_frames(x["path"], x)))(look(x["path"], x)))
+                    out[i] = dict(r, shapes=[tuple(s) for s in r["shapes"]])
             except Exception as e:      # noqa: BLE001 – eine Zugabe, daran scheitert kein Auftrag
                 ff.dbg(f"[Bildprüfung] {e}")
     th = threading.Thread(target=run, daemon=True)

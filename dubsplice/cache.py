@@ -146,6 +146,21 @@ def worked_out(key, what, make):
     return new
 
 
+def of_file(path, what, make):
+    """Wie worked_out, aber für Ergebnisse, die nur an der Datei hängen. Aufgehoben wird nur, was als JSON genau dasselbe bleibt"""
+    old = get(path, what)
+    if old is not None and "json" in old:
+        return json.loads(str(old["json"]))
+    new = make()
+    try:
+        text = json.dumps(new)
+        if json.loads(text) == new:
+            put(path, what, json=np.array(text))
+    except (TypeError, ValueError):
+        pass
+    return new
+
+
 def _all():
     out = []
     try:
