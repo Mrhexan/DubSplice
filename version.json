@@ -1,32 +1,37 @@
 {
-  "version": "3.8.17",
+  "version": "3.8.18",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2027-01-01",
-  "text": "Schneller fertig, DVD-Bild bleibt bei der Langfassung unverändert, Titel der Synchronfassung übernehmen, Wortsuche im Editor.",
+  "text": "Ganze Staffeln von DVD, gespeicherte Filme öffnen in Sekunden, Quellen auslagern, Aufräumen berichtigt.",
   "builds": {
     "windows-amd64": {
-      "time": 1798797946,
-      "commit": "f60c66e",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.17-20270101-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "34738a9950fe5b09f0ae02e1c7f853fdb39368e5241dc2b5aa2424dc106d3473",
+      "time": 1798818568,
+      "commit": "6527df4",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.18-20270101-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "37d91094ff5a395e307688b0ed2add7ba6c347ea6a726c48ee4ffe923e0e633a",
       "mb": 118
     },
     "windows-arm64": {
-      "time": 1798797946,
-      "commit": "f60c66e",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.17-20270101-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "e5c61c16093e971026f4cf92301f214f06319b2022e5184f2b6a8d598e4a39ed",
+      "time": 1798818568,
+      "commit": "6527df4",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.18-20270101-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "b5bbaab466ed3628c62ee8ba60f3a4dd85a3cc0fa336dad9519765076468f5ce",
       "mb": 79
     },
     "mac-arm64": {
-      "time": 1798797946,
-      "commit": "f60c66e",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.17-20270101-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "05963f930435b334116ca569d742a6b2be11a64d18b4926bfc1cd667e783cb28",
+      "time": 1798818568,
+      "commit": "6527df4",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.18-20270101-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "2d550a7b02389fd66f946418456228cc9f004aae912703023ff634b60c573590",
       "mb": 81
     }
   },
   "changes": {
+    "3.8.18": [
+      "Ganze Staffeln von DVD auf einmal anpassen: Welche Folge es ist, erkennt DubSplice am Ton.",
+      "Aufräumen hält gebrauchte Quellen nicht mehr für frei. Quellen lassen sich auf eine andere Platte auslagern.",
+      "Gespeicherte Filme öffnen in wenigen Sekunden. Projekt, Bericht und Hörproben liegen im Unterordner „DubSplice“."
+    ],
     "3.8.17": [
       "Filme sind 13 bis 22 % früher fertig, mit demselben Ergebnis.",
       "Langfassung bei DVDs: Nur die eingesetzten Szenen werden neu kodiert. Titel der Synchronfassung lassen sich übernehmen.",
