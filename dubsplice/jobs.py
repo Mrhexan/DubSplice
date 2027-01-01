@@ -60,6 +60,8 @@ class Job:
     follow_picture: bool = False # wo sich Ton und Bild widersprechen, nach dem Bild richten (apart.py)
     gentle: bool = False         # andere Programme vorlassen: niedrige Priorität, halbe Kerne
     default_audio: int = 0       # 0 = neue Spur, n = n-te Original-Tonspur
+    plain_subs: bool = False     # gestaltete Untertitel (ASS) der anderen Fassung als einfachen Text übernehmen
+    no_default: bool = False     # keine Spur als Standard markieren, dann gilt die Einstellung des Players
     out_name: str = ""           # "" = <englischer Name>.DE-angepasst
     track_title: str = ""         # "" = "<Sprache> (angepasst)"
     track_names: str = ""         # Tonspuren nach Sprache benennen: "" = nein | german („Englisch“) | native („English“)

@@ -9,7 +9,7 @@ import re
 from . import cleanup as CU, ff, translate as TR
 
 FILES = (".mkv", ".mp4", ".m4v")
-DEFAULTS = dict(audio=[], subs=[], subs_mode="all", first="", unknown="", video="", names=True, comments=True, doubles=True, clean=False)
+DEFAULTS = dict(audio=[], subs=[], subs_mode="all", first="", unknown="", video="", names=True, comments=True, doubles=True, clean=False, nodefault=False)
 ADDED = " - Spuren"
 SDH = re.compile(r"\b(sdh|cc|hoh|hörgeschädigt\w*|hearing impaired)\b", re.I)
 TALK = re.compile(r"\b(kommentar\w*|commentary|audiokommentar\w*)\b", re.I)
@@ -36,7 +36,7 @@ def options(q):
         if o[k] and o[k] not in known:
             raise SortError(f"Diese Sprache kennt DubSplice nicht: {o[k]}")
     o["subs_mode"] = q.get("subs_mode") if q.get("subs_mode") in ("all", "forced", "none") else "all"
-    for k in ("names", "comments", "doubles", "clean"):
+    for k in ("names", "comments", "doubles", "clean", "nodefault"):
         o[k] = bool(q.get(k, DEFAULTS[k]))
     return o
 
@@ -127,11 +127,11 @@ def plan(path, o):
     heard = [x for x in A if x["keep"]]
     lead = next((x for x in heard if o["first"] and x["lang"] == o["first"] and not x["role"]), None) or next((x for x in heard if x["old_default"] and not x["role"]), None) or next((x for x in heard if not x["role"]), None) or (heard[0] if heard else None)
     for x in A:
-        x["default"] = x is lead
+        x["default"] = x is lead and not o["nodefault"]
         x["name"] = " ".join(filter(None, (say(x["lang"]), x["role"], x["form"]))) if o["names"] else x["was"]
     shown = next((s for s in S if s["keep"] and s["forced"] and lead and s["lang"] == lead["lang"]), None)
     for s in S:
-        s["default"] = s is shown if o["first"] or shown else s["old_default"]
+        s["default"] = False if o["nodefault"] else s is shown if o["first"] or shown else s["old_default"]
         s["name"] = " ".join(filter(None, (say(s["lang"]), "Forced" if s["forced"] else "", s["role"]))) or s["was"] if o["names"] else s["was"]
         if s.get("guess") and s["keep"]:
             notes.append(f"„{s['was'] or say(s['lang']) or 'Untertitel ' + str(s['i'] + 1)}“ hat nur {s['count']} Zeilen und gilt deshalb als Forced.")
@@ -145,7 +145,7 @@ def plan(path, o):
     ks = [(x["kind"], x["i"]) for x in rows]
     same = not v and not dirt and not info["covers"] and ks == sorted(ks) and all(x["keep"] and x["name"] == x["was"] and x["default"] == x["old_default"] and (TR.lang_from_tag(x["tag"]) or "und") == x["lang"] and x.get("forced") == x.get("old_forced") for x in rows)
     gone = [k for k in rows if not k["keep"]]
-    return dict(path=path, name=os.path.basename(path), rows=[{k: x.get(k) for k in ("kind", "i", "was", "name", "lang", "keep", "why", "default", "forced", "role", "codec")} for x in rows], notes=notes, same=same, gone=len(gone), video=o["video"], clean=[k.lower() for k in dirt], size=info["size"], dur=info["duration"])
+    return dict(path=path, name=os.path.basename(path), rows=[{k: x.get(k) for k in ("kind", "i", "was", "name", "lang", "keep", "why", "default", "forced", "role", "codec", "flags")} for x in rows], notes=notes, same=same, gone=len(gone), video=o["video"], clean=[k.lower() for k in dirt], size=info["size"], dur=info["duration"])
 
 
 def _identical(path, a, b):
@@ -204,7 +204,7 @@ def write(p, replace=False, say=lambda f, t="": None):
         cmd += [z for k in p["clean"] for z in ("-metadata", k + "=")]
     for k, xs in (("a", A), ("s", S)):
         for n, x in enumerate(xs):
-            flags = [f for f, on in (("default", x["default"]), ("forced", x["forced"]), ("comment", x["role"] == "Kommentar"), ("visual_impaired", x["role"] == "Hörfassung"), ("hearing_impaired", x["role"] == "SDH")) if on]
+            flags = [f for f, on in (("default", x["default"]), ("forced", x["forced"]), ("comment", x["role"] == "Kommentar"), ("original", "original" in (x.get("flags") or ())), ("visual_impaired", x["role"] == "Hörfassung"), ("hearing_impaired", x["role"] == "SDH")) if on]
             cmd += [f"-metadata:s:{k}:{n}", f"language={TR.iso3(x['lang'])}", f"-metadata:s:{k}:{n}", f"title={x['name']}", f"-disposition:{k}:{n}", "+".join(flags) or "0"]
             if x["codec"] == "mov_text":
                 cmd += [f"-c:s:{n}", "srt"]

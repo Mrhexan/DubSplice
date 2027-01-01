@@ -154,7 +154,7 @@ def cut(path, out, xs, late=0.0, say=lambda f: None, end=None):
         marks = [y for k, m in n for i in range(m) for y in (f"-map_metadata:s:{k}:{i}", f"1:s:{k}:{i}")]
         flags = [y for k, xs_ in (("a", info["audio"]), ("s", info["subs"])) for i, s in enumerate(xs_) for y in (f"-disposition:{k}:{i}", "+".join(w for w in ("default", "forced") if s.get(w)) or "0")]
         ff.run_progress([ff.FFMPEG, "-v", "error", "-y", "-nostdin", "-f", "concat", "-safe", "0", "-i", lst, "-i", path, *(["-i", chap] if chs else []), "-map", "0:V", "-map", "0:a?", "-map", "0:s?", "-map", "1:t?", "-c", "copy",
-                         "-map_metadata", "1", *marks, *flags, "-map_chapters", "2" if chs else "-1", "-default_mode", "infer_no_subs", "-max_interleave_delta", "0", out], want, lambda f: say(0.6 + 0.4 * f))
+                         "-map_metadata", "1", *marks, *flags, "-map_chapters", "2" if chs else "-1", "-default_mode", "passthrough", "-max_interleave_delta", "0", out], want, lambda f: say(0.6 + 0.4 * f))
     got = ff.probe(out)
     if abs(got["duration"] - want) > 1.0 or any(len(got[k]) != len(info[k]) for k in ("video", "audio", "subs")):
         os.remove(out)

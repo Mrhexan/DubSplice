@@ -5,7 +5,7 @@ from unittest import main, mock
 
 import numpy as np
 
-from hilfe import SR, Fall, ffmpeg, write
+from hilfe import SR, Fall, ffmpeg, film, job, movie, run, write
 from dubsplice import dvd as D, ff, filetools as FT, moretools as MT, soundtools as TO, store as ST, subtools as SU, translate as TR
 from test_tonwerkzeuge import speech, two
 
@@ -195,6 +195,28 @@ class Filme(Fall):
         MT.learn(("Zwei A.mkv", "Zwei B.mkv"), [row(1, "A liegt 0,08 s früher"), row(3, "Nur in A ist Sprache")], 5000)
         self.assertEqual(MT.habits(), ["In 2 von 2 deiner Dubs, zusammen 2 Mal (10 s): A liegt … s früher"])
         self.assertNotIn("Geheim", json.dumps(ST._read(MT.LEARN)))
+
+
+class GleichLaut(Fall):
+    def test_neue_spur_so_laut_wie_das_original(self):
+        """Die Synchronfassung ist viel leiser. Ein Klick schreibt den Film daneben neu, der bisherige bleibt, und danach sind beide gleich laut"""
+        en, de = film(4)
+        a = movie(self.path("a.mkv"), en, 3)
+        b = write(self.path("b.flac"), de * 0.1)
+        r, _ = run(job(a, b, self.path("F"), mux_mkv=True, out_name="Film"))
+        p = self.path("F", "Film.dubsplice.json")
+        size = os.path.getsize(r["output"])
+        x = MT.level(p)
+        self.assertEqual((os.path.basename(x["out"]), os.path.getsize(r["output"])), ("Film - gleich laut.mkv", size))
+        self.assertLess(x["was"], -10)
+        self.assertLess(abs(x["now"]), 1.5, x)
+        self.assertRegex(MT.told_level(x), r"war die neue Spur \d+ dB leiser, jetzt ist sie")
+        with self.assertRaisesRegex(ValueError, "gibt es schon"):
+            MT.level(p)
+        os.remove(b)
+        os.remove(x["out"])
+        with self.assertRaisesRegex(ValueError, "b.flac liegt nicht mehr"):
+            MT.level(p)
 
 
 if __name__ == "__main__":

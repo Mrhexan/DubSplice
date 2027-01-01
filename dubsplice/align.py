@@ -319,6 +319,15 @@ def anchors(CE, CG, maxshift, step=8.0):
     return out
 
 
+WHOLE_SEEN, STEADY = 0.6, 0.2   # für so viel des Films muss es belegt sein, und so viel (s) darf der Versatz höchstens schwanken
+
+
+def _one_shift(d):
+    """Der eine Versatz des ganzen Films oder None, wenn er in kleinen Schritten wandert"""
+    lo, mid, hi = np.quantile(d, (0.05, 0.5, 0.95))
+    return float(mid) if hi - lo <= STEADY else None
+
+
 def forecast(points, E_dur, G_dur):
     """Prognose aus den Versatzsprüngen: Springt der Versatz zurück, hat die Referenz dort mehr, und das bleibt im Original.
     Rückgabe: dict(orig = Sekunden im Original, extra = nicht gebrauchte Sekunden, cuts = Zahl der Wechsel, seen = Anteil des Films, für den das belegt ist, worth) oder None"""
@@ -360,7 +369,15 @@ def forecast(points, E_dur, G_dur):
     seen = len({int(x // 60) for x in t}) / max(1, int(np.ceil(E_dur / 60)))
     share = orig / E_dur
     worth = "gut" if share < 0.05 else "mittel" if share < 0.2 else "schlecht"
-    return dict(orig=float(orig), extra=float(extra), cuts=cuts, seen=float(seen), share=float(share), worth=worth)
+    return dict(orig=float(orig), extra=float(extra), cuts=cuts, seen=float(seen), share=float(share), worth=worth, shift=_one_shift([x for _, x in points]) if not cuts and seen >= WHOLE_SEEN else None)
+
+
+def fits(f):
+    """Beide gleich geschnitten? Das ist die häufigste Frage überhaupt, und die Antwort soll niemand aus Zahlen herauslesen müssen"""
+    x = f and f.get("shift")
+    if x is None:
+        return ""
+    return "Passt ohne Schnitt und ohne Versatz." if abs(x) < 0.04 else f"Passt ohne Schnitt, der Ton liegt {abs(x):.2f} s {'später' if x > 0 else 'früher'}.".replace(".", ",", 1)
 
 
 VAGUE, UNSEEN = 0.45, 0.35      # unter diesem belegten Anteil ist die Prognose unsicher; so viel vom Rest kann im schlechten Fall im Original bleiben
@@ -461,7 +478,7 @@ def check_pair(en_path, en_track, de_path, de_track, progress=None, maxshift_min
         G = CG if r == 1 else A._resample_feat(CG, r)
         spots = anchors(CE, G, int(max(maxshift_min * 60, abs(CE.shape[1] - G.shape[1]) / A.FPS + 120) * A.FPS))
         look = forecast(spots, CE.shape[1] / A.FPS, G.shape[1] / A.FPS)
-        text += " " + forecast_text(look)
+        text += " " + " ".join(x for x in (fits(look), forecast_text(look)) if x)
         notes += [forecast_text(look)] if look is None or look["seen"] < VAGUE else []
     # Hat das Original mehrere Tonspuren, passt eine andere vielleicht viel besser: Bei manchen Filmen wurde jede Sprache mit eigenen Geräuschen gemischt
     track = None
@@ -507,7 +524,7 @@ def check_pair(en_path, en_track, de_path, de_track, progress=None, maxshift_min
         text += " " + notes[-1]
     P(1.0, "Fertig")
     sure = look and look["seen"] >= VAGUE
-    return dict(verdict=v, hit=hit, n=n, text=text, head=head, advice=WORTH[look["worth"]] if sure else "", sure=bool(sure), notes=notes, tempo=round(r, 6), odd=_faster(r) if odd else "", fit=fit, length=fit["länge"], forecast=look, sway=sway, track=track, weak=weak)
+    return dict(verdict=v, hit=hit, n=n, text=text, head=head, advice=(fits(look) or WORTH[look["worth"]]) if sure else "", sure=bool(sure), notes=notes, tempo=round(r, 6), odd=_faster(r) if odd else "", fit=fit, length=fit["länge"], forecast=look, sway=sway, track=track, weak=weak)
 
 
 def _run_curves(R, FEf, FGf, vE, vG, cand):

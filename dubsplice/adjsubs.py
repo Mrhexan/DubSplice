@@ -4,7 +4,7 @@ Alle wandern mit derselben Schnittliste wie der Ton. Text wird zu Zeilen, Bild-U
 import os
 import re
 
-from . import control as CT, ff, output as O, subcheck as SK, subsync as SS, translate as TR
+from . import control as CT, ff, output as O, styled as SD, subcheck as SK, subsync as SS, translate as TR
 from .project import map_adj_cues
 
 ENDS = (".srt", ".ass", ".ssa", ".vtt", ".sup", ".idx", ".mks")
@@ -96,7 +96,7 @@ def carry(job, item, n, de_info, segs, ratio, de_off, voices, tmp, log, own_name
     lang3 = TR.iso3(lang) if lang else s["lang"] if s and s["lang"] != "und" else TR.iso3(job.adj_lang)
     title = own_name if old else TR.lang_name(TR.lang_from_tag(lang3) or lang3) + (f" ({KINDS[kind]})" if kind else "")
     flag = kind or False
-    cues = None
+    cues = shaped = None
     if s and s["codec"] in SS.IMAGE:
         if not picture:
             return [], [], ["Bild-Untertitel lassen sich nur in eine Filmdatei übernehmen, nicht einzeln speichern."]
@@ -111,6 +111,8 @@ def carry(job, item, n, de_info, segs, ratio, de_off, voices, tmp, log, own_name
             warns.append(f"Die Untertitel {name} passten an keiner Stelle.")
     elif srt:
         cues = O.parse_srt(O.read_text_file(path))
+    elif s["codec"] in ("ass", "ssa") and not job.plain_subs and (shaped := SD.read(src, rel, tmp)):
+        cues = shaped
     else:
         cues = O.extract_sub_track(src, rel, tmp)
     if not own and cues and not images and voices is not None and kind != "forced" and len(cues) >= 30:         # eine fremde Datei passt oft nicht zum Film
@@ -122,10 +124,10 @@ def carry(job, item, n, de_info, segs, ratio, de_off, voices, tmp, log, own_name
         elif fit and not fit["sure"]:
             warns.append(f"Die Untertitel-Datei {name} passt nicht erkennbar zur anzupassenden Fassung – bitte prüfen.")
     if cues is not None:
-        moved = map_adj_cues(cues, segs, ratio, de_off)
+        moved = SD.moved(cues, segs, ratio, de_off) if shaped else map_adj_cues(cues, segs, ratio, de_off)
         if moved:
             texts.append((moved, lang3, title, flag))
-            log(f"Untertitel {name} übertragen: {len(moved)} von {len(cues)} Zeilen.")
+            log(f"Untertitel {name} übertragen: {len(moved)} von {len(cues)} Zeilen" + (", mit Gestaltung." if shaped else "."))
         else:
             warns.append(f"Die Untertitel {name} passten an keiner Stelle.")
     return texts, images, warns

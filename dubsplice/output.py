@@ -217,7 +217,15 @@ def write_chapters(path, chapters, total):
 # ---------------------------------------------------------------------------
 # MKV
 # ---------------------------------------------------------------------------
-COPY_CODECS = {"ac3": "ac3", "eac3": "eac3", "dts": "dts"}     # jedes Paket für sich lesbar, ohne Vorlauf: lässt sich an Paketgrenzen kürzen
+COPY_CODECS = {"ac3": "ac3", "eac3": "eac3", "dts": "dts", "truehd": "truehd"}     # jedes Paket für sich lesbar, ohne Vorlauf: lässt sich an Paketgrenzen kürzen
+
+
+def _entry(whole, first, d, step, room):
+    """TrueHD lässt sich nur ab einem Einstiegspunkt lesen, etwa alle 0,1 s kommt einer. Gesucht ist der letzte, der noch vor den Beginn passt, sonst der nächste danach"""
+    r = subprocess.run([ff.FFPROBE, "-v", "error", "-select_streams", "a:0", "-read_intervals", f"%+#{first + 400}", "-show_entries", "packet=flags", "-of", "csv=p=0", whole], capture_output=True, text=True, check=True, **ff._POPEN_KW)
+    keys = [k for k, x in enumerate(r.stdout.split()) if "K" in x]
+    before = [k for k in keys if k <= first and k * step - d >= -room]
+    return before[-1] if before else next(k for k in keys if k >= first)
 
 
 def _skipped(path, a_rel, whole):
@@ -260,11 +268,13 @@ def copy_packets(path, a_rel, codec, d, dur, room, out):
         first = max(0, math.floor(d / step + 1e-6))
         if first * step - d < -room:
             first += 1
+        if codec == "truehd":
+            first = _entry(whole, first, d, step, room)
         last = math.ceil((dur + d) / step - 1e-6)
         subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-i", whole, "-c", "copy", "-bsf:a", f"noise=drop='lt(n,{first})+gte(n,{last})'",
                         "-f", COPY_CODECS[codec], out], capture_output=True, check=True, **ff._POPEN_KW)
         return first * step - d
-    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as e:
+    except (OSError, ValueError, KeyError, StopIteration, subprocess.CalledProcessError) as e:
         ff.dbg(f"[Kopie] nicht möglich, es wird neu kodiert: {e}")
         return None
     finally:
@@ -321,7 +331,7 @@ def _flags(stream, default):
     return [x for x in stream.get("flags", ()) if x not in ("default", "attached_pic")] + (["default"] if default else [])
 
 
-FLAG_NAMES = {"comment": "Kommentar", "forced": "Forced", "hearing_impaired": "Hörgeschädigte", "visual_impaired": "Audiodeskription"}
+FLAG_NAMES = {"original": "Originalsprache", "comment": "Kommentar", "forced": "Forced", "hearing_impaired": "Hörgeschädigte", "visual_impaired": "Audiodeskription"}
 
 
 def clean_tracks(raw, info):
@@ -347,7 +357,7 @@ def clean_tracks(raw, info):
         if t.get("flags") is not None:
             if any(f not in FLAG_NAMES for f in t["flags"]):
                 raise ValueError("Unbekanntes Kennzeichen.")
-            # was hier nicht einstellbar ist (z. B. „Originalsprache“), bleibt erhalten
+            # was hier nicht einstellbar ist (z. B. „Übersetzung“), bleibt erhalten
             old = info["audio" if kind == "audio" else "subs"][rel]["flags"] if kind != "new" else []
             x["flags"] = [f for f in old if f not in FLAG_NAMES and f not in ("default", "attached_pic")] + list(dict.fromkeys(t["flags"]))
         out.append(x)
@@ -440,6 +450,11 @@ def only_langs(plan, video_info, langs):
     return (A2, S2), len(A) + len(S) - len(A2) - len(S2)
 
 
+def without_default(plan):
+    """Keine Spur als Standard: Viele Player beachten sonst die eigene Einstellung zur Sprache nicht. Forced bleibt Forced"""
+    return tuple([dict(x, flags=[f for f in x["flags"] if f != "default"]) for x in xs] for xs in plan)
+
+
 def _mux(video_info, audios, offset, out_path, plan, subs, chapters_path, P, side, meta=None, leads={}):
     # AVI (DivX/Xvid mit B-Bildern) hat Bilder ohne Zeitstempel – die nimmt das MKV-Format nicht an
     if not video_info.get("lead"):
@@ -472,7 +487,17 @@ def _mux(video_info, audios, offset, out_path, plan, subs, chapters_path, P, sid
         cmd += ["-map", f"0:a:{x['rel']}" if x["new"] is None else f"{a0 + x['new']}:a"]
     for x in S:
         cmd += ["-map", f"{side_idx}:s:{own.index(x['rel'])}" if x["new"] is None else f"{s0 + x['new']}:s"]
-    cmd += ["-map", "0:t?", "-c", "copy"]
+    cmd += ["-map", "0:t?"]
+    have = set(ff.attached(video_info["path"])) if video_info.get("fonts") else set()
+    for f in video_info.get("fonts") or ():
+        new = [(k, n) for k, n in enumerate(ff.attached(f)) if n not in have]
+        have |= {n for _, n in new}
+        cmd += [z for k, _ in new for z in ("-map", f"{n_in}:t:{k}")]
+        if new:
+            at = len(cmd) - 1 - cmd[::-1].index("-i") + 2          # die Eingabe gehört vor alle Zuordnungen
+            cmd[at:at] = ["-i", f]
+            n_in += 1
+    cmd += ["-c", "copy"]
     for n, x in enumerate(A):
         if x["new"] is None and ff.aac_in_ts(video_info["path"], x["rel"]):
             cmd += [f"-bsf:a:{n}", "aac_adtstoasc"]
@@ -490,5 +515,6 @@ def _mux(video_info, audios, offset, out_path, plan, subs, chapters_path, P, sid
     for k, v in (meta or {}).items():
         if v:
             cmd += ["-metadata", f"{k}={v}"]
-    cmd += ["-default_mode", "infer_no_subs", out_path]     # sonst erklärt ffmpeg eine Forced-Spur zum Standard
+    # sonst erklärt ffmpeg eine Forced-Spur zum Standard, und ohne Standard von sich aus die erste Tonspur
+    cmd += ["-default_mode", "infer_no_subs" if any("default" in x["flags"] for x in A) or not A else "passthrough", out_path]
     ff.run_progress(cmd, video_info["duration"], P)

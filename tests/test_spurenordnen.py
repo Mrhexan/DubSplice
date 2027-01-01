@@ -28,6 +28,18 @@ class Spuren(Fall):
         with self.assertRaises(TS.SortError):
             TS.options(dict(audio="klingonisch"))
 
+    def test_keine_standardspur(self):
+        """Dann entscheidet der Player. In der neuen Datei ist wirklich keine Spur Standard, „Originalsprache“ und Forced bleiben"""
+        src = self.film()
+        ffmpeg("-i", src, "-map", "0", "-c", "copy", "-disposition:a:0", "default+original", self.path("Neu.mkv"))
+        os.replace(self.path("Neu.mkv"), src)
+        o = TS.options(dict(first="de", nodefault=True))
+        r = TS.run([TS.plan(src, o)])
+        self.assertEqual(r["bad"], [])
+        i = ff.probe(self.path("Film - Spuren.mkv"))
+        self.assertFalse(any(x["default"] for x in i["audio"] + i["subs"]))
+        self.assertEqual((["original" in x["flags"] for x in i["audio"]].count(True), sum(s["forced"] for s in i["subs"])), (1, 1))
+
     def test_nie_ohne_ton(self):
         p = TS.plan(self.film(), TS.options(dict(audio="fr", comments=False, subs_mode="none")))
         self.assertEqual([x["keep"] for x in p["rows"]], [True, True, False, False, False])

@@ -120,6 +120,16 @@ class Spuren(Fall):
         self.assertEqual(tracks(z), [("eng", "Audiokommentar", ["comment", "default"]), ("ger", "Synchro", [])])
         self.assertEqual(tracks(z, "subs"), [("ger", "", ["default", "forced"])])
 
+    def test_keine_spur_als_standard(self):
+        """Auch die erste Tonspur nicht, die ffmpeg sonst von sich aus dazu erklärt. „Originalsprache“ lässt sich setzen"""
+        from dubsplice import cli
+        t = O.clean_tracks(cli.parse_tracks("neu,a0!"), self.info)
+        plan = O.without_default(O.plan_tracks(self.info, self.new, tracks=t))
+        O.mux_mkv(self.info, self.new, 0.0, self.path("k.mkv"), plan)
+        i = ff.probe(self.path("k.mkv"))
+        self.assertFalse(any(x["default"] for x in i["audio"]))
+        self.assertEqual(["original" in x["flags"] for x in i["audio"]], [False] * len(self.new) + [True])
+
     def test_auswahl_ohne_neue_spur_behaelt_sie(self):
         A, S = O.plan_tracks(self.info, self.new, tracks=(dict(kind="audio", rel=0), dict(kind="audio", rel=0), dict(kind="sub", rel=9)))
         self.assertEqual([(x["new"], x["rel"]) for x in A], [(0, None), (None, 0)])       # doppelte und falsche Angaben fallen weg

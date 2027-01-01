@@ -87,6 +87,8 @@ def main(argv=None):
         return straighten(argv[1:])
     if argv and argv[0] == "--gap-subs":
         return gap_subs(argv[1:])
+    if argv and argv[0] == "--match-level":
+        return match_level(argv[1:])
     if argv and argv[0] in ("--short-cut", "--mend-picture", "--cut-ads"):
         return other_cut(argv[0], argv[1:])
     if argv and argv[0] in ("--share-times", "--share-project", "--tester-report", "--use-times", "--take-over", "--report-spot", "--sample-spot"):
@@ -231,7 +233,7 @@ def main(argv=None):
     ap.add_argument("--no-mkv", action="store_true", help="nur die Tonspur schreiben")
     ap.add_argument("--tracks", default="", metavar="LISTE",
                     help="nur diese Spuren, in dieser Reihenfolge: neu = neue Tonspur, a0 a1 … Originalton, s0 s1 … Untertitel "
-                         "(Nummern: --list-tracks DATEI). Stern = Standard, =Name umbenennen. Beispiel: neu*,a0=Englisch,s2")
+                         "(Nummern: --list-tracks DATEI). Stern = Standard, ! = Originalsprache, =Name umbenennen. Beispiel: neu*,a0=Englisch,s2")
     ap.add_argument("--subs-file", default="", help="SRT-Datei für eingefügte Stellen")
     ap.add_argument("--subs-track", type=int, default=None, help="Untertitelspur der Referenz für eingefügte Stellen, ab 0")
     ap.add_argument("--subs-auto", default="", help="Sprachen für automatische Untertitel, z. B. de,fr")
@@ -264,6 +266,8 @@ def main(argv=None):
     ap.add_argument("--title-tag", default="", metavar="TITEL", help="Titel, der in der Datei steht")
     ap.add_argument("--id", action="append", default=[], metavar="IMDB=tt…", help="Kennung in die Datei schreiben: IMDB, TMDB oder TVDB, mehrfach möglich")
     ap.add_argument("--track-title", default="", metavar="NAME", help="Name der neuen Tonspur")
+    ap.add_argument("--plain-subs", action="store_true", help="gestaltete Untertitel (ASS) der anderen Fassung als einfachen Text übernehmen")
+    ap.add_argument("--no-default", action="store_true", help="keine Spur als Standard markieren, dann gilt die Einstellung des Players")
     ap.add_argument("--default-audio", type=int, default=0, metavar="N", help="Standardspur im Player: 0 = neue Spur, N = N-te Originalspur")
     ap.add_argument("--sample-rate", type=int, default=0, choices=[0, 44100, 48000, 96000], help="Abtastrate, 0 = automatisch")
     ap.add_argument("--insert-gain", type=float, default=0.0, metavar="DB", help="eingefügte Stellen zusätzlich lauter oder leiser")
@@ -332,7 +336,7 @@ def main(argv=None):
               video_match=not a.no_video, video_hw=not a.no_video_hw, tv_recording=not a.not_tv,
               sensitivity="tolerant" if a.tolerant else "normal",
               extra_tracks=tuple(int(x) for x in a.extra_tracks.split(",") if x.strip()),
-              aspect=a.aspect, video_path=a.video, mkv_title=a.title_tag, mkv_ids=_ids(a.id, ap), track_title=a.track_title, default_audio=a.default_audio, sample_rate=a.sample_rate, calm_inserts=a.calm_inserts, extra_gain_db=a.insert_gain,
+              aspect=a.aspect, video_path=a.video, mkv_title=a.title_tag, mkv_ids=_ids(a.id, ap), track_title=a.track_title, default_audio=a.default_audio, no_default=a.no_default, plain_subs=a.plain_subs, sample_rate=a.sample_rate, calm_inserts=a.calm_inserts, extra_gain_db=a.insert_gain,
               loudness=not a.no_loudness, tempo_auto=not a.no_tempo, keep_pitch=a.keep_pitch, keep_orig=not a.only_new, chapters=not a.no_chapters, previews=not a.no_previews,
               grade=not a.no_grade, keep_better=not a.always_new, no_cuts=a.no_cuts, min_insert_s=a.min_insert, xfade_ms=a.crossfade, maxshift_min=a.max_shift, whisper_device=a.whisper_device)
     if a.profile:
@@ -801,15 +805,15 @@ def file_tool(argv):
 
 def sort_tracks(argv):
     """dubsplice --sort-tracks ORDNER_ODER_DATEI [--audio de,en] [--subs de] [--subs-mode all|forced|none] [--first de] [--unknown de] [--video en] [--no-names] [--no-comments]
-    [--keep-doubles] [--clean] [--do] [--replace] – Spuren vieler Filme ordnen: Sprachen weglassen, Namen und Kennzeichen einheitlich setzen, --first stellt eine Sprache nach vorn, --unknown
-    gilt für Spuren ohne Angabe, --clean leert Werbetexte. Ohne --do nur zeigen. Geschrieben werden neue Dateien daneben, mit --replace kommt das Original in den Papierkorb."""
+    [--keep-doubles] [--clean] [--no-default] [--do] [--replace] – Spuren vieler Filme ordnen: Sprachen weglassen, Namen und Kennzeichen einheitlich setzen, --first stellt eine Sprache nach vorn, --unknown
+    gilt für Spuren ohne Angabe, --clean leert Werbetexte, --no-default markiert keine Spur als Standard. Ohne --do nur zeigen. Geschrieben werden neue Dateien daneben, mit --replace kommt das Original in den Papierkorb."""
     from . import tracksort as TSO
     ap = argparse.ArgumentParser(add_help=False)
     ap.add_argument("folder")
     for k in ("audio", "subs", "first", "unknown", "video"):
         ap.add_argument("--" + k, default="")
     ap.add_argument("--subs-mode", default="all", choices=["all", "forced", "none"])
-    for k in ("no-names", "no-comments", "keep-doubles", "clean", "do", "replace"):
+    for k in ("no-names", "no-comments", "keep-doubles", "clean", "no-default", "do", "replace"):
         ap.add_argument("--" + k, action="store_true")
     try:
         a = ap.parse_args(argv)
@@ -817,7 +821,7 @@ def sort_tracks(argv):
         print(sort_tracks.__doc__)
         return 2
     try:
-        o = TSO.options(dict(audio=a.audio, subs=a.subs, subs_mode=a.subs_mode, first=a.first, unknown=a.unknown, video=a.video, names=not a.no_names, comments=not a.no_comments, doubles=not a.keep_doubles, clean=a.clean))
+        o = TSO.options(dict(audio=a.audio, subs=a.subs, subs_mode=a.subs_mode, first=a.first, unknown=a.unknown, video=a.video, names=not a.no_names, comments=not a.no_comments, doubles=not a.keep_doubles, clean=a.clean, nodefault=a.no_default))
         plans = TSO.scan(a.folder, o)
         for p in plans:
             print("\n".join(TSO.told(p)))
@@ -1200,6 +1204,27 @@ def straighten(argv):
         print(str(e).splitlines()[0])
         return 1
     print(W.told(r) + ("\n" + r["out"] if r["out"] else ""))
+    return 0
+
+
+def match_level(argv):
+    """dubsplice --match-level PROJEKT.dubsplice.json – die neue Tonspur so laut wie den Originalton machen. Schreibt den Film neu daneben, ohne neue Analyse."""
+    from . import moretools as MT
+    if len(argv) != 1 or not os.path.isfile(argv[0]):
+        print(match_level.__doc__)
+        return 2
+    last = [""]
+
+    def say(f, t=""):
+        if t and t != last[0]:
+            last[0] = t
+            print(f"[{f * 100:3.0f}%] {t}", flush=True)
+    try:
+        r = MT.level(argv[0], say)
+    except (RuntimeError, ValueError, KeyError, OSError) as e:
+        print(str(e).splitlines()[0])
+        return 1
+    print(MT.told_level(r) + "\n" + r["out"])
     return 0
 
 
@@ -1908,10 +1933,10 @@ def check_pair(argv):
 def parse_tracks(text):
     out = []
     for part in text.split(","):
-        m = re.fullmatch(r"(?:(neu)|([as])(\d+))(\*?)(?:=(.*))?", part.strip())
+        m = re.fullmatch(r"(?:(neu)|([as])(\d+))(\*?)(!?)(?:=(.*))?", part.strip())
         if not m:
-            raise ValueError(f"„{part.strip()}“ verstehe ich nicht (erlaubt: neu, a0, s0, mit * und =Name).")
-        out.append(dict(kind="new" if m[1] else "audio" if m[2] == "a" else "sub", rel=int(m[3] or 0), default=bool(m[4]), title=m[5]))
+            raise ValueError(f"„{part.strip()}“ verstehe ich nicht (erlaubt: neu, a0, s0, mit *, ! und =Name).")
+        out.append(dict(kind="new" if m[1] else "audio" if m[2] == "a" else "sub", rel=int(m[3] or 0), default=bool(m[4]), title=m[6], **({"flags": ["original"]} if m[5] else {})))
     return out
 
 

@@ -1,5 +1,65 @@
 [
  {
+  "time": 1798762410,
+  "de": [
+   "Ist die neue Spur viel leiser oder lauter als das Original, steht beim fertigen Film jetzt „Jetzt angleichen“. Ein Klick genügt, ohne neue Analyse."
+  ],
+  "en": [
+   "If the new track is much quieter or louder than the original, the finished film now offers “Match now”. One click is enough, without a new analysis."
+  ],
+  "in": [
+   "sound"
+  ]
+ },
+ {
+  "time": 1798761694,
+  "de": [
+   "Editor: Mit J läuft der Film in halbem Tempo. So siehst du leichter, ob Lippen und Ton zusammenpassen.",
+   "Editor: I holt den nächstgelegenen Schnitt genau an die Abspielstelle.",
+   "TrueHD kommt unverändert in den Film, wenn nichts zu schneiden ist."
+  ],
+  "en": [
+   "Editor: Press J to play at half speed. That makes it easier to see whether lips and sound match.",
+   "Editor: I brings the nearest cut exactly to the playhead.",
+   "TrueHD goes into the film unchanged if nothing has to be cut."
+  ],
+  "in": [
+   "cut",
+   "cut",
+   "sound"
+  ]
+ },
+ {
+  "time": 1798761403,
+  "de": [
+   "Gestaltete Untertitel (ASS) der anderen Fassung behalten Farben, Plätze und Schriften. Unter „Untertitel“ lässt sich stattdessen einfacher Text wählen."
+  ],
+  "en": [
+   "Styled subtitles (ASS) of the other version keep their colours, positions and fonts. Under “Subtitles” you can choose plain text instead."
+  ],
+  "in": [
+   "collection"
+  ]
+ },
+ {
+  "time": 1798761104,
+  "de": [
+   "„Ist das derselbe Film?“ sagt jetzt zuerst, wenn beide gleich geschnitten sind: „Passt ohne Schnitt, der Ton liegt 1,20 s später.“",
+   "Unter „Spuren“ lässt sich wählen, dass keine Spur Standard ist. Dann gilt, was in deinem Player eingestellt ist. Eine Tonspur lässt sich als Originalsprache kennzeichnen.",
+   "Tonspuren bewerten: Kommt bei 5.1 aus allen Boxen dasselbe, steht jetzt da, dass es in Wahrheit Mono ist."
+  ],
+  "en": [
+   "“Is this the same film?” now says first if both are cut the same: “Fits without cuts, the sound is 1.20 s later.”",
+   "Under “Tracks” you can choose that no track is the default. Your player's own setting then applies. An audio track can be marked as original language.",
+   "Rating audio tracks: If a 5.1 track plays the same from all speakers, it now says that it is really mono."
+  ],
+  "in": [
+   "program",
+   "collection",
+   "sound"
+  ]
+ },
+ {
   "time": 1798754803,
   "de": [
    "Fehlt deinem Film eine ganze Szene, die die andere Fassung hat, steht das jetzt mit Länge und Stelle da.",

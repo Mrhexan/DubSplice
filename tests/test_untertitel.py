@@ -6,7 +6,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import Fall, ffmpeg, film, job, movie, run, write
-from dubsplice import adjsubs as AS, control as CT, ff, output as O, subsync as SS
+from dubsplice import adjsubs as AS, control as CT, ff, output as O, subsync as SS, styled as SD
 
 
 def words_sup(path, cues):
@@ -106,6 +106,48 @@ class Bilder(Fall):
         self.assertEqual([round(t) for t, s in times(r["output"], bild) if s >= 80], [28, 78])
         self.assertEqual([round(t) for t, _ in times(r["output"], text)], [28, 78])
         self.assertEqual([(round(c["start"]), c["title"]) for c in i["chapters"]][:2], [(0, "Anfang"), (60, "Mitte")])
+
+
+class Gestaltet(Fall):
+    HEAD = "[Script Info]\nPlayResX: 640\nPlayResY: 360\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour\nStyle: Rede,Eigene Schrift,20,&H00FFFFFF\nStyle: Schild,Eigene Schrift,30,&H0000FFFF\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+
+    def ass(self, name, rows):
+        with open(self.path(name), "w", encoding="utf-8") as f:
+            f.write(self.HEAD + "".join(f"Dialogue: 0,{SD._time(a)},{SD._time(b)},{s},,0,0,0,,{t}\n" for a, b, s, t in rows))
+        return self.path(name)
+
+    def test_zeiten_und_aussehen(self):
+        """Stile, Plätze und Zeilen von einem Bild Dauer bleiben. Fehlt der Anfang einer Zeile, fällt nur ihre Bewegung weg, denn die zählt ab Beginn"""
+        p = self.ass("a.ass", [(10, 12, "Rede", "Hallo, du\\Nda"), (20, 24, "Schild", "{\\pos(100,50)\\k40}Bar"), (30, 30.04, "Schild", "{\\pos(1,2)}x"), (50, 52, "Rede", "weg"), (60, 61, "Schild", "{\\p1}m 0 0 l 9 9")])
+        c = SD.read(p, 0, self.dir)
+        self.assertEqual([str(t) for *_, t in c], ["Hallo, du\nda", "Bar", "x", "weg", ""])
+        segs = [dict(src="de", a=0.0, b=18.0, d=2.0), dict(src="de", a=19.5, b=40.0, d=2.0), dict(src="de", a=45.0, b=80.0, d=10.0)]
+        got = SD.moved(c, segs, 1.0, 0.0)
+        self.assertEqual([(round(a, 2), round(b, 2)) for a, b, _ in got], [(8.0, 10.0), (19.5, 22.0), (28.0, 28.04), (50.0, 51.0)])
+        self.assertEqual(got[1][2].fields["Text"], "{\\pos(100,50)}Bar")
+        SD.write(got, self.path("b.ass"))
+        with open(self.path("b.ass"), encoding="utf-8") as f:
+            t = f.read()
+        self.assertIn("Style: Schild,Eigene Schrift,30,&H0000FFFF", t)
+        self.assertIn("Dialogue: 0,0:00:28.00,0:00:28.04,Schild,,0,0,0,,{\\pos(1,2)}x", t)
+        self.assertEqual([x[:2] for x in SD.parse(t)], [(round(a, 2), round(b, 2)) for a, b, _ in got])
+        self.assertEqual(SD.read(self.ass("c.ass", [(k, k + 1, "Rede", "Text") for k in range(20)]), 0, self.dir), [])          # nichts zu gestalten: einfacher Text wie bisher
+
+    def test_im_auftrag_mit_schrift(self):
+        """Die gestaltete Spur der anderen Fassung kommt als ASS in den Film, mit ihrer Schrift. Auf Wunsch als einfacher Text"""
+        en, de = film(4)
+        a, b = movie(self.path("en.mkv"), en, 3), movie(self.path("de0.mkv"), np.concatenate([np.zeros(2 * 48000, np.float32), de])[:len(de)], 3)
+        s = self.ass("u.ass", [(30, 32, "Rede", "Eins"), (80, 83, "Schild", "{\\pos(9,9)}Zwei")])
+        with open(self.path("Eigene.ttf"), "wb") as f:
+            f.write(b"keine echte Schrift" * 40)
+        ffmpeg("-i", b, "-i", s, "-map", "0", "-map", "1", "-c", "copy", "-attach", self.path("Eigene.ttf"), "-metadata:s:t", "mimetype=application/x-truetype-font", "-metadata:s:s:0", "language=ger", self.path("de.mkv"))
+        for plain, codec in ((False, "ass"), (True, "subrip")):
+            r, log = run(job(a, self.path("de.mkv"), self.path("o"), mux_mkv=True, video_match=False, adj_subs_more=(("", 0, "de", ""),), plain_subs=plain, save_project=False, out_name=codec))
+            x, = ff.probe(r["output"])["subs"]
+            self.assertEqual((x["codec"], [round(t) for t, _ in times(r["output"])], ff.attached(r["output"])), (codec, [28, 78], [] if plain else ["Eigene.ttf"]), log[-20:])
+        ffmpeg("-i", self.path("o", "ass.mkv"), "-map", "0:s", "-c", "copy", self.path("n.ass"))
+        with open(self.path("n.ass"), encoding="utf-8") as f:
+            self.assertIn("{\\pos(9,9)}Zwei", f.read())
 
 
 class Mehrere(Fall):

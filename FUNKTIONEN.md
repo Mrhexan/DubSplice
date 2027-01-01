@@ -6,10 +6,10 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 
 ## Vorher prüfen
 
-- **Ist das derselbe Film?** Antwort in etwa 20 Sekunden, mit Passung in Prozent. Sagt auch, wie viel im Original bleiben wird, welche Tonspur des Originals sich zum Vergleichen besser eignet und wann der Ton kaum trägt (`--check-pair`)
+- **Ist das derselbe Film?** Antwort in etwa 20 Sekunden, mit Passung in Prozent. Sagt auch, wie viel im Original bleiben wird, welche Tonspur des Originals sich zum Vergleichen besser eignet und wann der Ton kaum trägt (`--check-pair`). Sind beide gleich geschnitten, steht das zuerst da, mit dem Versatz
 - **Quelle in sich versetzt?** Vergleicht an bis zu 14 Stellen Ton und Bild und warnt, bevor du anfängst, wenn in einer der beiden Dateien der Ton nicht zum eigenen Bild passt (gehört zu `--check-pair`)
 - **Tonquelle ohne Bild:** sucht daneben dieselbe Aufnahme mit Bild, verglichen am Ton, und bietet sie an
-- **Tonspuren bewerten:** etwa 10 Sekunden je Spur, mit Warnung bei falsch angegebener Sprache (`--rate`)
+- **Tonspuren bewerten:** etwa 10 Sekunden je Spur, mit Warnung bei falsch angegebener Sprache (`--rate`). Erkennt auch 5.1, bei dem aus allen Boxen dasselbe kommt
 - **Laufzeit und Originalsprache:** Ist eine Fassung gekürzt, hat die Referenz den Originalton? (`--film-facts`)
 - **Quelle am Bild vermuten:** VHS, DVD oder Fernsehen, im Zweifel ohne Vermutung (`--guess-source`)
 - **Testclip** von 30 Sekunden mit Bild und neuem Ton
@@ -63,7 +63,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Untertitel-Werkzeuge:** säubern (Hörgeschädigte, Werbung, Lesefehler), zweisprachig zusammenlegen, Forced herauslösen, umwandeln, Schriften prüfen und einbetten
 - **HDR und Kommentare:** HDR10, HLG und Dolby Vision erkennen und als SDR schreiben, Audiokommentare und Hörfassungen am Ton erkennen und kennzeichnen
 - **Abläufe:** mehrere Werkzeuge hintereinander, für eine Datei, einen Ordner oder von selbst für jede neue Datei (`--flows`, `--flow`)
-- **Spuren ordnen, für ganze Ordner:** Sprachen weglassen, Tonspuren und Untertitel einheitlich benennen (auch Atmos, DTS:X, Forced, SDH), eigene Sprache nach vorn, doppelte Spuren und Werbetexte entfernen, mit Vorschau (`--sort-tracks`)
+- **Spuren ordnen, für ganze Ordner:** Sprachen weglassen, Tonspuren und Untertitel einheitlich benennen (auch Atmos, DTS:X, Forced, SDH), eigene Sprache nach vorn, doppelte Spuren und Werbetexte entfernen, mit Vorschau (`--sort-tracks`). Auf Wunsch ist keine Spur Standard, dann gilt die Einstellung des Players (`--no-default`)
 - **Tonspur auffrischen, ganz ohne Anpassen:** Brummen, Pfeifton, Knackser, übersteuerte Spitzen und Rauschen in einem beliebigen Film oder einer Tondatei, auch nur in einem Abschnitt und mit eigenen Störtönen (`--refresh-sound`). Vorher eine Hörprobe, auch von dem, was entfernt wurde
 - **Einzelne Fehler beheben:** Netzbrummen, dauernde Pfeiftöne, Knackser und schiefe Balance, jeweils nur wenn messbar (`--fix-hum`, `--fix-clicks`, `--fix-balance`)
 - **Leiernden Ton glätten** am Originalton, ohne reine Sprachstellen anzufassen (`--steady`)
@@ -94,6 +94,8 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Mehrere Blöcke zusammen verschieben:** mit Cmd oder Strg wählen, dann mit „Verschieben“ ziehen oder unter „Versatz“ gemeinsam rücken
 - **Mehrere Blöcke wählen und herausschneiden:** Cmd oder Strg und Klick nimmt Blöcke dazu. „Herausschneiden“ oder Umschalt und Entf nimmt Bild und Ton ganz aus dem Film, etwa Intro oder Werbung. Ohne Neukodieren, erst beim Schreiben, bis dahin jederzeit rückgängig (`--cut-out 0:00-0:45`)
 - **Vorher und nachher:** Taste A gedrückt halten, und dieselbe Stelle klingt wie vor der letzten Änderung. Loslassen führt zurück
+- **Halbes Tempo:** Taste J. So ist leichter zu sehen, ob Lippen und Schläge zum Ton passen. Die Stimmen bleiben gleich hoch
+- **Schnitt holen:** Dort anhalten, wo er sitzen soll, und I drücken. Der nächstgelegene Schnitt, der in der Zeitleiste zu sehen ist, springt genau dorthin
 - **Pegelanzeige** neben dem Bild: links und rechts, mit Spitzenwert, für Ergebnis, Original oder Synchronfassung
 - **Ab hier abspielen:** läuft im Editor ab jeder Stelle ohne Pausen durch, die Zeitleiste läuft mit. Die Leertaste startet und hält an. Nach einer Änderung bleibt der Film stehen, auf Wunsch spielt er sie gleich an
 - **Problem melden:** packt Stelle, Beschreibung, Projekt und Protokoll in eine ZIP, ohne Ordner und Benutzernamen, auf Wunsch auch ohne Filmnamen. Verschickt wird nichts
@@ -107,6 +109,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 
 ## Ausgabe
 
+- **Ton unverändert übernehmen:** Ist nichts zu schneiden, kommen AC3, E-AC3, DTS und TrueHD ohne Neukodieren in den Film
 - **Gestrecktes Bild** erkennen und das Seitenverhältnis berichtigen, ohne neu zu kodieren (`--aspect 4:3`, `--fix-aspect`)
 - FLAC, AC3, E-AC3, DTS, AAC, Opus, MP3 oder WAV (16 oder 24 Bit) in Stereo, 5.1 oder 7.1, oder eine fertige MKV oder MP4
 - AC3, E-AC3 und DTS bleiben unverändert, wenn nichts geschnitten werden muss
@@ -150,6 +153,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Dein eigener Dub gegen den Vorschlag:** zeigt nur, wo beide abweichen, und spielt sie nacheinander vor, ohne Urteil (`--compare --own`)
 - **Rechtsklick im Finder oder Explorer:** „Mit DubSplice prüfen“, einzuschalten unter „Einstellungen“, „Allgemein“ (`--context-menu on`)
 - **Bericht** mit Ergebnis, Note und Hörprobe am Befund, auch auf Englisch (`--english-report`). Übersicht aller Filme auf einer Seite (`--overview`)
+- **Gleich laut wie das Original:** Ist die neue Spur mindestens 4 dB leiser oder lauter, gleicht ein Klick beim fertigen Film das an, ohne neue Analyse (`--match-level`)
 - **Fehlende Szenen:** Hat die andere Fassung ganze Szenen, die deinem Film fehlen, steht das mit Länge und Stelle beim fertigen Film. „Ansehen“ zeigt jede mit Bild, von dort geht es zur Langfassung
 - **Schnittbericht** mit Standbildern: Was fehlt, was ist zusätzlich? (`--cut-report`)
 - **Mitschrift** von Original und Synchronfassung nebeneinander (`--transcript`)
@@ -170,6 +174,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 
 ## Untertitel
 
+- **Gestaltete Untertitel (ASS):** Kommen sie aus der anderen Fassung, bleiben Farben, Plätze und Schriften erhalten, auch bei anderem Schnitt. Für Fernseher, die das nicht zeigen, auf Wunsch als einfacher Text (`--plain-subs`)
 - **Forced-Untertitel ergänzen:** Hat der fertige Film schon welche, auch als Bilder (PGS, VobSub), bleiben ihre Zeilen, und nur die fehlenden für Stellen im Original kommen dazu. Das Ergebnis ist eine SRT neben dem Film (`--gap-subs`)
 - Für Stellen, die im Original laufen, auch nachträglich, auf Wunsch übersetzt, offline oder mit DeepL oder DeepSeek und eigenem Schlüssel (`--gap-subs`)
 - **Direkt beim fertigen Film angeboten:** Laufen Szenen im Original, steht es dort, ein Klick erstellt die Untertitel

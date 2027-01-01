@@ -55,7 +55,7 @@ CHOICES = {"channels": ("auto", "stereo", "5.1", "7.1", "mono"), "sensitivity": 
            "restore": ("", "light", "strong"), "dynamics": ("", "speech", "night"),
            "cutter": ("", *SD.PROGRAMS), "fmt": tuple(O.FORMAT_NAMES), "container": ("mkv", "mp4"),
            "ref_lang": tuple(TR.BY_CODE), "adj_lang": tuple(TR.BY_CODE)}
-SWITCHES = ("no_cuts", "follow_picture", "grade", "keep_better", "mux_mkv", "keep_orig", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "fix_hum", "fix_clicks", "fix_balance", "clearer", "air", "de2_better", "film_folder", "checksum", "manifest", "media_files", "trim", "gentle", "dub_subs", "subs_text", "azimuth",
+SWITCHES = ("no_cuts", "follow_picture", "grade", "keep_better", "mux_mkv", "keep_orig", "no_default", "plain_subs", "loudness", "match_sound", "speech_cuts", "video_match", "tv_recording", "review", "dialog_check", "declip", "fix_hum", "fix_clicks", "fix_balance", "clearer", "air", "de2_better", "film_folder", "checksum", "manifest", "media_files", "trim", "gentle", "dub_subs", "subs_text", "azimuth",
             "tempo_auto", "keep_pitch", "allow_reorder", "detect_errors", "video_hw", "chapters", "previews", "debug")
 NUMBERS = {"xfade_ms": (0, 200), "maxshift_min": (2, 120), "speech_ext_s": (0, 15), "extra_gain_db": (-12, 12), "calm_inserts": (0, 600), "min_insert_s": (0, 30)}       # erlaubter Bereich
 KEEP = tuple(CHOICES) + tuple(NUMBERS) + tuple(s for s in SWITCHES if s not in ("tv_recording", "no_cuts", "follow_picture"))
@@ -1142,6 +1142,22 @@ class Queue:
             except ValueError as x:
                 raise D.DvdError(str(x)) from None
         self._side_start("Raumklang", run)
+
+    def level_start(self, q):
+        """Neue Spur so laut wie das Original, zu einem fertigen Film"""
+        e = _past(q)
+        if not e["has_project"]:
+            raise Problem("Zu diesem Film gibt es keine Projektdatei mehr.")
+
+        def run(P):
+            from . import moretools as MT
+            try:
+                r = MT.level(e["project"], P)
+            except ValueError as x:
+                raise D.DvdError(str(x)) from None
+            self.made = r["out"]
+            return dict(text=MT.told_level(r), name=os.path.basename(r["out"]))
+        self._side_start("Lautstärke angleichen", run)
 
     def gapsubs_start(self, q):
         """Untertitel für Stellen im Original, zu einem fertigen Film."""
@@ -5223,6 +5239,7 @@ ROUTES = {
     ("GET", "evidence"): lambda s, q: s.queue.proof(q),
     ("GET", "result_diff"): lambda s, q: _result_diff(q),
     ("POST", "surround"): lambda s, q: s.queue.surround_start(q),
+    ("POST", "level"): lambda s, q: s.queue.level_start(q),
     ("POST", "gapsubs"): lambda s, q: s.queue.gapsubs_start(q),
     ("POST", "film_subs"): lambda s, q: s.queue.film_subs_start(q),
     ("POST", "refresh"): lambda s, q: s.queue.refresh_start(q),

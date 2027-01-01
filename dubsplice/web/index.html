@@ -175,6 +175,7 @@
 </section>
 <section class="fg" aria-labelledby="g-speech-1"><h3 id="g-speech-1">Untertitel für den ganzen Film</h3>
 <label class="f x">Bild-Untertitel zusätzlich als Text<input type="checkbox" id="subs_text"></label>
+<label class="f x" title="Manche Fernseher zeigen gestaltete Untertitel (ASS) nicht an">Gestaltete Untertitel als einfachen Text<input type="checkbox" id="plain_subs"></label>
 <label class="f x">Synchronspur als Untertitel mitschreiben<input type="checkbox" id="dub_subs"></label>
 </section>
 <section class="fg" aria-labelledby="g-speech-2"><h3 id="g-speech-2">Spracherkennung</h3>
@@ -185,6 +186,7 @@
 <div class="fs" role="tabpanel" id="p-tracks" aria-labelledby="tab-tracks" data-title="Spuren" hidden>
 <section class="fg" aria-labelledby="g-tracks-0"><h3 id="g-tracks-0">Aus dem Film übernehmen</h3>
 <label class="f">Originalton und Untertitel behalten<input type="checkbox" id="keep_orig"></label>
+<label class="f x" title="Dann gilt, was in deinem Player als bevorzugte Sprache eingestellt ist">Keine Spur als Standard markieren<input type="checkbox" id="no_default"></label>
 <label class="f">Nur diese Sprachen aus dem Film übernehmen<input type="text" id="keep_langs" spellcheck="false" placeholder="alle, oder zum Beispiel de,en"></label>
 </section>
 <section class="fg" aria-labelledby="g-tracks-1"><h3 id="g-tracks-1">Namen</h3>
@@ -534,6 +536,7 @@
       <div class="set"><div><h3>Kommentare und Hörfassungen behalten</h3><p class="soft">Ausgeschaltet fallen sie weg, solange eine andere Tonspur bleibt.</p></div><div><label class="switch only"><input type="checkbox" id="ts-comments" checked aria-label="Kommentare und Hörfassungen behalten"></label></div></div>
       <div class="set"><div><h3>Doppelte Tonspuren weglassen</h3><p class="soft">Nur, wenn wirklich dieselben Daten zweimal in der Datei stecken.</p></div><div><label class="switch only"><input type="checkbox" id="ts-doubles" checked aria-label="Doppelte Tonspuren weglassen"></label></div></div>
       <div class="set"><div><h3>Werbetexte leeren</h3><p class="soft">Titel und Bemerkungen in der Datei, außer es ist schlicht der Filmtitel.</p></div><div><label class="switch only"><input type="checkbox" id="ts-clean" aria-label="Werbetexte leeren"></label></div></div>
+      <div class="set"><div><h3>Keine Spur als Standard</h3><p class="soft">Dann gilt, was in deinem Player als bevorzugte Sprache eingestellt ist.</p></div><div><label class="switch only"><input type="checkbox" id="ts-nodefault" aria-label="Keine Spur als Standard"></label></div></div>
       <div class="set"><div><h3>Spuren ohne Sprachangabe sind</h3><p class="soft">Gilt nur für Spuren, die gar keine Sprache nennen.</p></div><div><select id="ts-unknown" aria-label="Spuren ohne Sprachangabe sind"><option value="">Unbekannt lassen</option></select></div></div>
       <div class="set"><div><h3>Sprache des Bildes</h3><p class="soft">Manche Player zeigen sie an.</p></div><div><select id="ts-video" aria-label="Sprache des Bildes"><option value="">So lassen</option></select></div></div>
       </details>

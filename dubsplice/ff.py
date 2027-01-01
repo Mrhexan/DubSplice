@@ -376,6 +376,15 @@ def fmt_time(t, ms=True):
     return ("-" if neg else "") + txt
 
 
+def attached(path):
+    """Namen der angehängten Dateien, meist Schriften, in ihrer Reihenfolge"""
+    r = run([FFPROBE, "-v", "error", "-select_streams", "t", "-show_entries", "stream=index:stream_tags=filename", "-of", "json", path], check=False)
+    try:
+        return [(s.get("tags") or {}).get("filename") or f"#{s['index']}" for s in json.loads(r.stdout).get("streams", [])]
+    except ValueError:
+        return []
+
+
 def _ratio(txt):
     """„16:9“ -> 1.777…; ungültig/„0:1“ -> None."""
     try:

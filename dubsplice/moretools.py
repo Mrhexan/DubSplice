@@ -200,6 +200,48 @@ def _again(project, data, name, progress):
             os.remove(new)
 
 
+EQUAL = " - gleich laut"
+APART = 4               # dB: so viel muss es sein, damit es beim Umschalten stört
+
+
+def level(project, say=lambda f, t="": None):
+    """Die neue Spur so laut wie den Originalton machen: aus den Quellen neu geschrieben, ohne neue Analyse und ohne den Ton ein zweites Mal zu kodieren. -> dict(out, was, now) in dB gegen das Original"""
+    with open(project, encoding="utf-8") as f:
+        d = json.load(f)
+    film = PF.stem(project) + ".mkv"
+    for p in (film, d["job"]["en_path"], d["job"]["de_path"]):
+        if not os.path.isfile(p):
+            raise ValueError(f"{os.path.basename(p)} liegt nicht mehr an seinem Platz. Zum Angleichen braucht es den Film und beide Quellen.")
+    name = os.path.basename(PF.stem(project)) + EQUAL
+    if os.path.exists(os.path.join(os.path.dirname(film), name + ".mkv")):
+        raise ValueError(f"„{name}.mkv“ gibt es schon.")
+    d["job"].update(boost="ref", keep_better=False)
+    out = _again(project, d, name, lambda x: say(0.9 * x["overall"], x.get("step") or ""))
+    say(0.92, "Lautstärke wird nachgemessen")
+    return dict(out=out, was=_apart(film), now=_apart(out))
+
+
+def _apart(film):
+    """Um so viel dB ist die erste Tonspur lauter als die zweite, oder None"""
+    def one(k):
+        r = ff.run([ff.FFMPEG, "-hide_banner", "-nostdin", "-i", film, "-map", f"0:a:{k}", "-vn", "-af", "ebur128=framelog=quiet", "-f", "null", "-"], check=False).stderr
+        x = re.findall(r"I:\s+(-?[\d.]+) LUFS", r)
+        return float(x[-1]) if x else None
+    if len(ff.probe(film)["audio"]) < 2:
+        return None
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(2) as ex:
+        a, b = ex.map(one, (0, 1))
+    return None if a is None or b is None else round(a - b, 1)
+
+
+def told_level(r):
+    if r["was"] is None or r["now"] is None:
+        return "Die neue Spur ist an den Originalton angeglichen."
+    say = lambda x: f"{abs(x):.0f} dB {'lauter' if x > 0 else 'leiser'}" if abs(x) >= 1 else "gleich laut"
+    return f"Gegenüber dem Original war die neue Spur {say(r['was'])}, jetzt ist sie {say(r['now'])}." + (" Mehr ging nicht, sonst hätte sie übersteuert." if r["now"] < -2 else "")
+
+
 # ---------------------------------------------------------------------------- Kürzel auflösen
 def by_title(shown, secs, year=None):
     """Film am gelesenen Titel und an der Laufzeit finden, mit den IMDb-Listen auf diesem Rechner: Treffer oder None. year: Jahr aus dem Kürzel. Fast jedes Wort ist

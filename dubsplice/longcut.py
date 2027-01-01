@@ -1022,7 +1022,7 @@ def _render(p, line, xs, look, box, cols, out, say, names=None, extras=True, fit
         for k, s in enumerate(subs):
             cmd += [f"-metadata:s:s:{k}", f"language={s['lang']}"] + ([f"-metadata:s:s:{k}", f"title={s['title']}"] if s["title"] else [])
         say(0.95, "Datei wird geschrieben")
-        ff.run(cmd + ["-default_mode", "infer_no_subs", out])
+        ff.run(cmd + ["-default_mode", "passthrough", out])
     finally:
         own = adjs = None
         gc.collect()

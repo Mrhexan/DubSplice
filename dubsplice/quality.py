@@ -158,7 +158,25 @@ def _surround(pieces):
     low = S[:, f <= 200].sum(1).mean(0) + 1e-9
     L, R = x[:, 0] + 0.707 * x[:, 2] + 0.707 * x[:, 4], x[:, 1] + 0.707 * x[:, 2] + 0.707 * x[:, 5]
     parts = (x[:, 0] ** 2 + x[:, 1] ** 2 + x[:, 2] ** 2 + 0.5 * (x[:, 4] ** 2 + x[:, 5] ** 2)).mean()
-    return dict(center=db(e[2] / ((e[0] + e[1]) / 2)), bass=db(e[3] / low[3]), back=db((e[4] + e[5]) / (e[0] + e[1] + e[2])), mix=db(((L ** 2 + R ** 2).mean() + 1e-12) / (parts + 1e-12)))
+    return dict(center=db(e[2] / ((e[0] + e[1]) / 2)), bass=db(e[3] / low[3]), back=db((e[4] + e[5]) / (e[0] + e[1] + e[2])), mix=db(((L ** 2 + R ** 2).mean() + 1e-12) / (parts + 1e-12)), same=_alike(x))
+
+
+SAME = 0.97             # so ähnlich müssen sich alle Kanäle sein, damit es in Wahrheit einer ist
+
+
+def _alike(x):
+    """Wie ähnlich sind sich die Kanäle einer 5.1-Spur (0 bis 1)? Der kleinste Wert über alle Paare, Pegel und Klangfarbe zählen nicht. Leere Kanäle hinten bleiben außen vor"""
+    x = x[:, [0, 1, 2, 4, 5]]
+    n = len(x) // 1024 * 1024
+    Z = np.fft.rfft(x[:n].reshape(-1, 1024, 5) * np.hanning(1024)[None, :, None], axis=1)[:, 8:260]
+    P = (np.abs(Z) ** 2).mean(0)
+    e = P.sum(0)
+    on = [k for k in range(5) if e[k] > 10 ** -4.5 * e.max()]
+    if not {0, 1, 2} <= set(on):
+        return 0.0
+    w = P.sum(1)
+    pair = lambda a, b: float(((np.abs((Z[:, :, a] * Z[:, :, b].conj()).mean(0)) ** 2 / (P[:, a] * P[:, b] + 1e-20)) * w).sum() / w.sum())
+    return min(pair(a, b) for i, a in enumerate(on) for b in on[i + 1:])
 
 
 def _hum(pieces):
@@ -251,7 +269,7 @@ def judge(r):
     if r["corr"] is not None:
         if r["corr"] < -0.5:
             minus.append((30, "Die Kanäle sind gegeneinander verdreht", "Auf Geräten mit einem Lautsprecher wird der Ton fast stumm."))
-        elif r["side"] < -45:
+        elif r["side"] < -45 and r["channels"] == 2:
             notes.append("Mono: Beide Kanäle sind gleich.")
         if abs(r["lean"]) > 6 and r["corr"] >= -0.5:
             minus.append((8, f"{'Links' if r['lean'] > 0 else 'Rechts'} ist {abs(r['lean']):.0f} dB lauter", "Der Ton sitzt schief."))
@@ -274,7 +292,7 @@ def judge(r):
     if r["lra"] is not None and r["lra"] < 4.5:
         minus.append((6, "Kaum Unterschied zwischen laut und leise", "Vermutlich fürs Fernsehen zusammengedrückt."))
     if r["channels"] >= 6:
-        notes.append(f"Raumklang ({'7.1' if r['channels'] >= 8 else '5.1'}).")
+        notes.append("Aufgeblasenes 5.1: Aus allen Boxen kommt dasselbe, in Wahrheit ist es Mono." if s and s.get("same", 0) >= SAME else f"Raumklang ({'7.1' if r['channels'] >= 8 else '5.1'}).")
     if r["lufs"] is not None and r["lufs"] < -28:
         notes.append(f"Leise aufgenommen ({num(r['lufs'], 'LUFS')}), das lässt sich anheben.")
     if r.get("peak") is not None and r["peak"] > 0.5:

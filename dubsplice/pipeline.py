@@ -12,6 +12,7 @@ from dataclasses import asdict
 import numpy as np
 
 from . import adjsubs as AS, apart as APA, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, cutout as CO, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, picture as PIC, picturemove as PM, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, steady as SY, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from . import styled as SDS
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, _hidden_tempo, check_pair, ENV_HZ
 from .assemble import _air, _assemble, _level_plan, _own, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
@@ -545,6 +546,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     if da["codec"] == "truehd" or "MA" in (da.get("profile") or "") or "X" in (da.get("profile") or ""):
         warns.append("Die anzupassende Quelle ist ein HD-/Objekt-Format (TrueHD/Atmos/DTS-HD/DTS:X). "
                      "Es wird als PCM verarbeitet; Atmos-/DTS:X-Objektdaten können nicht erhalten werden.")
+        job._hd_note = warns[-1]
     _disk_check(job, en_info, ea["duration"] or en_info["duration"], fmt, C, SR, bitrate, log, ask, 1 + len(extra),
                 ea=ea, da=da)
     stem = safe_name(job.out_name) or default_name(job.en_path, job.adj_lang, job.de_path)
@@ -976,16 +978,23 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     sub_files = []
     for n, (cues, lang3, title, forced) in enumerate(sub_sets):
         if video_info:
-            pth = os.path.join(tmp, f"subs_{n}.srt")
-            O.write_srt(cues, pth)
+            pth = os.path.join(tmp, f"subs_{n}.{'ass' if SDS.is_styled(cues) else 'srt'}")
+            (SDS.write if SDS.is_styled(cues) else O.write_srt)(cues, pth)
         else:
             pth = os.path.join(tmp, f"{stem}.{'sdh.' if forced == 'sdh' else 'forced.' if forced else ''}{lang3}.srt")
             if any(pth == x[0] for x in sub_files):
                 pth = pth[:-4] + f".{n + 1}.srt"
-            O.write_srt([(a + eng_off, b + eng_off, t) for a, b, t in cues], pth)
+            if SDS.is_styled(cues):
+                pth = pth[:-4] + ".ass"
+                SDS.write(cues, pth, eng_off)
+            else:
+                O.write_srt([(a + eng_off, b + eng_off, t) for a, b, t in cues], pth)
         sub_files.append((pth, lang3, title, forced))
         log(f"Untertitel „{title}“: {len(cues)} Zeilen.")
     sub_files += image_subs
+    fonts = list(dict.fromkeys(c[0][2].sheet.fonts for c, *_ in sub_sets if SDS.is_styled(c) and c[0][2].sheet.fonts))
+    if fonts and video_info:
+        video_info["fonts"] = fonts                 # die Schriften gestalteter Untertitel kommen mit in den Film
     n_forced = sum(len(c) for c, _, _, f in sub_sets if f in (True, "forced"))
 
     # Alles entsteht im Zwischenordner und kommt erst nach der Kontrolle an seinen Platz: Ein Abbruch lässt so weder
@@ -1051,6 +1060,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                 leads[ti] = lead
                 audio_files.append((out_x, lang3, title))
                 if ti == 0:
+                    warns[:] = [w_ for w_ in warns if w_ != getattr(job, "_hd_note", None)]          # unverändert übernommen bleibt auch Atmos
                     n_out = segs[-1]["n1"]
                     res["copied"] = True
                 log((f"Spur {ti + 1}: " if len(tracks) > 1 else "") + f"Nichts zu schneiden: Der Ton wird unverändert übernommen, ohne Neukodieren (Versatz {d_copy:+.3f} s).")
@@ -1136,6 +1146,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             plan, gone = O.only_langs(plan, video_info, job.keep_langs)
             if gone:
                 log(f"Nur gewünschte Sprachen behalten: {gone} Spur(en) der Referenz weggelassen.")
+        if job.no_default:
+            plan = O.without_default(plan)
         if gone := sorted({s["lang"] for s in video_info["subs"] if s["codec"] in O.NOT_IN_MKV}) if job.keep_orig else []:
             warns.append("Der Videotext der Aufnahme kommt nicht mit in den Film, MKV kann ihn nicht speichern (" + ", ".join(TR.lang_name(TR.lang_from_tag(x)) if TR.lang_from_tag(x) else x for x in gone) + ").")
         if job.tracks:

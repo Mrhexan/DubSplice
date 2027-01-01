@@ -1012,6 +1012,32 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Beides läuft von Anfang an nebenher. An den Rechnungen selbst ist nichts geändert.
 - **Gemessen:** An 14 fertigen Filmen sind alle Werte gleich. An 13 davon zusammen gemessen dauerte es 549 statt 728 s, also 25 % weniger, bei einem Film mit drei Tonspuren 69 statt 117 s.
 
+### 168. „Passt ohne Schnitt“ nur, wenn es wirklich stimmt
+01.01.2027
+- **Lage:** Die häufigste Frage ist, ob eine Tonspur so passt, wie sie ist. Der Schnelltest nannte nur Zahlen.
+- **Entscheidung:** Ändert sich der Versatz nie, steht das zuerst da. Verlangt wird, dass 60 % des Films belegt sind und der Versatz höchstens 0,2 s schwankt.
+- **Gemessen:** Unter 18 Filmen trifft das auf drei zu, und bei allen dreien liegt auch der fertige Schnittplan überall gleich. Ohne die 0,2 s hätte es bei einem Film falsch dagestanden, der in kleinen Schritten um 0,7 s wandert.
+
+### 169. Aufgeblasenes 5.1 ist ein Hinweis, kein Abzug
+01.01.2027
+- **Lage:** Manche 5.1-Spur spielt in allen Boxen dasselbe. Wer nach der Zahl der Kanäle wählt, hält sie für die bessere.
+- **Entscheidung:** Sind sich alle belegten Kanäle zu 97 % gleich, steht das bei der Bewertung. Pegel und Klangfarbe dürfen verschieden sein. Punkte kostet es nicht, denn schlechter klingt die Spur dadurch nicht.
+- **Gemessen:** Von 15 Spuren mit 5.1 in der Sammlung ist eine betroffen, mit 99 % Gleichheit. Die übrigen vier nachgemessenen liegen unter 10 %.
+- **Grenze:** Kommt hinten derselbe Ton verzögert oder mit Hall, fällt es nicht auf.
+
+### 170. Gestaltete Untertitel behalten ihr Aussehen
+01.01.2027
+- **Lage:** ASS-Untertitel der anderen Fassung wurden zu einfachem Text. Übersetzte Schilder standen danach unten statt am Schild.
+- **Entscheidung:** Jede Zeile trägt ihr Aussehen mit, übertragen werden nur die Zeiten. Die Schriften kommen aus der Datei mit. Hat eine Spur nur einen Stil und nichts Gestaltetes, wird sie wie bisher SRT, denn das zeigt jeder Fernseher.
+- **Grenze:** Bewegungen in einer Zeile, etwa bei Liedtexten, zählen ab ihrem Beginn. Fällt der weg, bleibt die Zeile stehen, aber ohne Bewegung.
+
+### 171. TrueHD unverändert übernehmen
+01.01.2027
+- **Lage:** AC3, E-AC3 und DTS kamen ohne Neukodieren in den Film, wenn nichts zu schneiden war. TrueHD wurde zu FLAC, Atmos ging dabei verloren.
+- **Entscheidung:** TrueHD wird ebenso kopiert. Lesen lässt es sich nur ab einem Einstiegspunkt, deshalb beginnt die Kopie am letzten passenden oder am nächsten danach.
+- **Gemessen:** An einer echten Datei mit fünf verschiedenen Versätzen ist jeder Abtastwert gleich, zwischen den Einstiegspunkten lagen höchstens wenige Hundertstelsekunden.
+- **Grenze:** Muss geschnitten werden, wird es weiterhin FLAC.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

@@ -71,5 +71,19 @@ class Bewerten(Fall):
         self.assertIn("klingt nach Englisch", " ".join(DG.lines(r["res"]["diagnose"])))
 
 
+class Aufgeblasen(Fall):
+    def test_mono_in_fuenf_kanaelen(self):
+        """Fünfmal dasselbe, auch verschieden laut und verschieden hell, ist Mono. Echtes 5.1 mit Stimme in der Mitte und Musik links und rechts nicht"""
+        rng = np.random.default_rng(2)
+        n = 16000 * 40
+        a, b, c, d, e = (np.convolve(rng.normal(0, 0.1, n), np.ones(k) / k, "same") for k in (2, 3, 4, 5, 6))
+        lfe = np.zeros(n)
+        same = np.stack([a * 0.4, a * 0.4, a, lfe, np.convolve(a, [0.3, 0.2], "same"), a * 0.1], 1)
+        self.assertGreater(QL._alike(same), QL.SAME)
+        self.assertLess(QL._alike(np.stack([a + 0.3 * c, b + 0.3 * c, c, lfe, d, e], 1)), 0.5)
+        self.assertGreater(QL._alike(np.stack([a, a, a, lfe, lfe, lfe], 1)), QL.SAME)               # hinten leer
+        self.assertLess(QL._alike(np.stack([a, a, lfe, lfe, b, b], 1)), 0.5)                         # Mitte leer: hochgemischtes Stereo hat einen eigenen Hinweis
+
+
 if __name__ == "__main__":
     main()

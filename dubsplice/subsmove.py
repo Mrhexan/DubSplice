@@ -6,7 +6,7 @@ Zeilen und Fassungen mit fehlenden Szenen."""
 import os
 import time
 
-from . import adjsubs as AS, ff, filetools as FT, output as O, translate as TR
+from . import adjsubs as AS, ff, filetools as FT, output as O, styled as SD, translate as TR
 
 
 def _wanted(q, info):
@@ -42,7 +42,11 @@ def save(sets, images, folder, stem, off):
         base = f"{stem}.{TR.lang_from_tag(lang3) or lang3}" + (".forced" if flag in (True, "forced") else ".sdh" if flag == "sdh" else "")
         return FT.fresh(os.path.join(folder, base + end))
     for cues, lang3, _, flag in sets:
-        p = name(lang3, flag, ".srt")
+        p = name(lang3, flag, ".ass" if SD.is_styled(cues) else ".srt")
+        if SD.is_styled(cues):
+            SD.write(cues, p, off)
+            out.append(p)
+            continue
         O.write_srt([(max(0.0, a + off), b + off, t) for a, b, t in cues if b + off > 0], p)
         out.append(p)
     for mks, lang3, _, flag in images:

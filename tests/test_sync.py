@@ -177,6 +177,24 @@ class Sync(Fall):
         self.assertEqual(choice(-5.4, -9.0), ["en", "en"])
         self.assertEqual(choice(-7.0, -5.4), ["en", "en"])
 
+    def test_truehd_wird_kopiert(self):
+        """TrueHD kommt Bit für Bit in den Film, auch wenn der Beginn auf keinem Einstiegspunkt liegt. Muss geschnitten werden, wird es FLAC"""
+        en, de = film(5)
+        a = movie(self.path("a.mkv"), en, 5)
+        def go(name, x):
+            write(self.path(name + ".flac"), x)
+            ffmpeg("-i", self.path(name + ".flac"), "-c:a", "truehd", "-strict", "-2", "-ar", "48000", self.path(name + ".mkv"))
+            r, log = run(job(a, self.path(name + ".mkv"), self.path("o"), mux_mkv=True, out_name=name, save_project=False, fmt=O.SAME_AS_GERMAN, loudness=False, match_sound=False))
+            return ff.probe(r["output"])["audio"][0], ff.read_all_mono(r["output"], 0, SR), ff.read_all_mono(self.path(name + ".mkv"), 0, SR)
+        for late in (1.0, 0.7337):
+            n = int(late * SR)
+            t, y, x = go(f"spaet{n}", np.concatenate([np.zeros(n, np.float32), de]))
+            self.assertEqual(t["codec"], "truehd")
+            k = int(round(t["start_time"] * SR))
+            c = [np.abs(y[60 * SR + s:70 * SR + s] - x[60 * SR + n + k:70 * SR + n + k]).max() for s in range(-60, 61)]
+            self.assertLess(min(c), 1e-4)
+        self.assertEqual(go("schnitt", np.concatenate([de[:50 * SR], de[62 * SR:]]))[0]["codec"], "flac")
+
     def test_unveraenderter_ton_wird_kopiert(self):
         """Ist nichts zu schneiden, kommen die Ton-Pakete der Quelle bitgleich in die neue Datei und liegen richtig."""
         en, de = film(8)
@@ -246,6 +264,11 @@ class Prognose(Fall):
         vage = forecast_text(dict(orig=424.8, extra=133.8, cuts=13, seen=0.283, share=0.0673, worth="mittel"))          # doppelt gedrehter Film 25 % wurden es
         self.assertIn("Zwischen 7 und 30 %", vage)
         self.assertIn("(9 %)", forecast_text(dict(orig=555.7, extra=20.1, cuts=49, seen=0.61, share=0.091, worth="mittel")))
+        # Gleich geschnitten: Das steht zuerst da. Wandert der Versatz in kleinen Schritten oder ist zu wenig belegt, sagt es niemand
+        from dubsplice.align import fits
+        whole = lambda d: fits(forecast([(t, d(t)) for t in range(5, 3600, 8)], 3600.0, 3602.0))
+        self.assertEqual([whole(lambda t: 1.2 + 0.05 * (t % 3 - 1)), whole(lambda t: -0.5), whole(lambda t: 0.01)], ["Passt ohne Schnitt, der Ton liegt 1,20 s später.", "Passt ohne Schnitt, der Ton liegt 0,50 s früher.", "Passt ohne Schnitt und ohne Versatz."])
+        self.assertEqual([whole(lambda t: 9.0 + 0.3 * (t // 900)), whole(lambda t: 0.0 if t < 1800 else 4.0), fits(forecast([(t, 1.0) for t in range(5, 900, 8)], 3600.0, 3600.0)), fits(None)], ["", "", "", ""])
         q = forecast([(t, 0.0 if t < 900 else -1500.0) for t in [*range(5, 900, 8), *range(2408, 3600, 8)]], 3600.0, 2100.0)
         self.assertEqual(q["worth"], "schlecht")
 
