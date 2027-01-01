@@ -26,6 +26,7 @@ Begonnen hat DubSplice im Dezember 2026 auf der Grundlage von [DubSync 2.1 Beta 
 | **klein anfangen** | zeigt in der Ansicht „Einfach“ nur Film wählen, Ergebnis, Nacharbeit und Export, „Profi“ zeigt alles |
 | **wissen, ob es gut geworden ist** | benotet jeden fertigen Film, auch aus anderen Programmen, spielt Problemstellen ab und behebt Versatz |
 | **mehr aus zwei Fassungen machen** | setzt Szenen der langen Fassung ein, schneidet das bessere Bild nach der Synchronfassung oder baut 5.1 aus Stereo |
+| **eine ganze Serie anpassen** | liest alle Folgen einer Staffel von DVD aus und erkennt am Ton, welche Folge es ist |
 | **viele Filme bearbeiten** | erkennt in deiner Sammlung, welche Dateien zusammengehören, und rechnet über Nacht |
 | **im Schnittprogramm weiterarbeiten** | findet die Schnitte und legt auf Wunsch gleich ein Projekt für DaVinci Resolve, Premiere Pro, Shotcut, Nuendo, Cubase, Reaper oder Samplitude an, ohne Editor und ohne fertigen Film |
 | **eine einzelne Datei verbessern** | schneidet mit Zeitleiste und Tonkurve, frischt den Ton auf, ordnet Spuren und Untertitel, wandelt Formate um, für eine Datei oder ganze Ordner |

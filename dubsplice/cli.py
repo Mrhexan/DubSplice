@@ -1051,7 +1051,7 @@ def season(argv):
         only = {SER.code(k) for x in a.only.split(",") if (k := SE.episode_key(x.strip()))}
         rows = [x for x in r["rows"] if (x["code"] in only if a.only else x["sure"])]
         os.makedirs(a.do, exist_ok=True)
-        got = SER.read(a.folder, rows, a.do, print, say)
+        got = SER.read(r["folder"], rows, a.do, print, say)
         print(*got["bad"], sep="\n", end="\n" if got["bad"] else "")
 
         def work(p, out):

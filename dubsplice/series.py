@@ -176,10 +176,13 @@ def assign(M):
 
 def plan(folder, refs, ref_lang="en", adj_lang="de", say=lambda f, t="": None):
     """Die Folgen in folder denen in den Ordnern refs zuordnen, geschrieben wird nichts.
-    Rückgabe: dict(rows=[dict(code, ref, path, title, name, hit, sure, warn)], left=[Quellen ohne Folge], missing=[Folgen ohne Quelle], notes)"""
+    Rückgabe: dict(rows=[dict(code, ref, path, title, name, hit, sure, warn)], left=[Quellen ohne Folge], missing=[Folgen ohne Quelle], notes, folder, refs, swapped=waren die Ordner vertauscht?)"""
     folder, refs = os.path.abspath(os.path.expanduser(str(folder or ""))), [os.path.abspath(os.path.expanduser(str(r))) for r in refs if str(r or "").strip()]
     if not os.path.isdir(folder) or not refs or not all(os.path.isdir(r) for r in refs):
         raise SeriesError("Wähle den Ordner mit der Synchronfassung und den mit den Folgen der Referenz.")
+    swapped = len(refs) == 1 and not episodes(refs) and bool(episodes([folder]))          # leicht verwechselt: Die DVDs stehen im Feld der Referenz
+    if swapped:
+        folder, refs = refs[0], [folder]
     say(0.0, "Die Folgen werden gesucht")
     eps = []
     for x in episodes(refs):
@@ -190,7 +193,7 @@ def plan(folder, refs, ref_lang="en", adj_lang="de", say=lambda f, t="": None):
         if i["audio"] and i["duration"] > 60:
             eps.append(dict(x, title=None, dur=i["duration"], langs=[_lang(a["lang"]) for a in i["audio"]]))
     if not eps:
-        raise SeriesError("Im Ordner der Referenz gibt es keine Folgen. Erkannt werden Namen mit S01E02, 1x02 oder Folge 2.")
+        raise SeriesError(f"In „{os.path.basename(refs[0])}“ gibt es keine Folgen mit Nummer im Namen. Hierher gehören die Dateien mit dem Bild, zum Beispiel „Serie S01E02.mkv“." + (" Die DVDs gehören ins Feld daneben." if any(discs(r) for r in refs) else ""))
     own = {os.path.normcase(x["path"]) for x in eps}
     src, notes = sources(folder, eps)
     src = [x for x in src if os.path.normcase(x["path"]) not in own]
@@ -222,7 +225,7 @@ def plan(folder, refs, ref_lang="en", adj_lang="de", say=lambda f, t="": None):
         x, e = src[i], eps[k]
         warn = "" if adj_lang in x["langs"] or not any(x["langs"]) else f"Hier gibt es keine Tonspur auf {TR.lang_name(adj_lang)}."
         rows.append(dict(code=code(e["key"]), ref=e["path"], path=x["path"], title=x["title"], name=x["name"], hit=int(M[i, k]), sure=sure and not warn, warn=warn or ("" if sure else "Am Ton nicht sicher bestätigt.")))
-    return dict(rows=rows, left=[src[i]["name"] for i in a], missing=[code(eps[k]["key"]) for k in b], notes=notes)
+    return dict(rows=rows, left=[src[i]["name"] for i in a], missing=[code(eps[k]["key"]) for k in b], notes=notes, folder=folder, refs=refs, swapped=swapped)
 
 
 def place(folder, out):

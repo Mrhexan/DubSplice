@@ -820,7 +820,7 @@ class Queue:
                 for x in r["rows"]:
                     old = SH.needed_by(x["ref"])
                     x.update(ref_name=os.path.basename(x["ref"]), done=os.path.basename(old[0]["output"]) if old else "")
-                self.season = (folder, r["rows"])
+                self.season = (r["folder"], r["rows"])
                 return r
             return self._side_start("Folgen zuordnen", self._told(run))
         if q.get("what") != "read" or not getattr(self, "season", None):

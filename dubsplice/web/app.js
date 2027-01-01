@@ -3871,7 +3871,7 @@ function buildNav(nav) {
 for (const nav of ["co-nav", "vs-nav"]) buildNav(nav);
 buildShelves();
 for (const b of document.querySelectorAll(".to-stock")) b.addEventListener("click", () => { pickPlace($("stock")); $("sk-folder").focus(); });
-const reveal = e => { needPro(e); const t = e?.closest(".topic"), c = e?.closest(".place"); if (t) pickTopic(t); if (c) pickPlace(c); if (e?.closest("#set-body")) openSet(true); const m = e?.closest(".drop, #more-tests"); if (m) m.open = true; };
+const reveal = e => { needPro(e); const t = e?.closest(".topic"), c = e?.closest(".place"); if (t) pickTopic(t); if (c === $("season")) showSeason(true); else if (c) pickPlace(c); if (e?.closest("#set-body")) openSet(true); const m = e?.closest(".drop, #more-tests"); if (m) m.open = true; };
 for (const t of topicList) { const b = h("button", { type: "button", className: t.classList.contains("pro") ? "pro" : "", onclick: () => { pickTopic(t); if (scrollY > 200) scrollTo({ top: 0 }); } }, t.querySelector("h2").textContent); topicButton.set(t, b); $("set-nav").append(b); }
 $("set-find").addEventListener("input", () => {
   const words = $("set-find").value.toLowerCase().split(/\s+/).filter(Boolean); let n = 0;
@@ -3903,6 +3903,7 @@ function openMode(m) {
   document.body.dataset.mode = m;
   for (const x of MODES) $("mode-" + x).toggleAttribute("aria-current", false);
   $("mode-" + m).setAttribute("aria-current", "page");
+  if (m === "adapt") showSeason(false);
   if (m === "jobs") attempt(drawPast)();
   if (m === "program") cacheSize();
   if (m === "collection") { attempt(drawPlaces)(); stockResume().catch(() => {}); }
@@ -3910,7 +3911,7 @@ function openMode(m) {
 }
 for (const m of MODES) $("mode-" + m).addEventListener("click", () => openMode(m));
 // Wo eine Nebenarbeit angezeigt wird: Ein Klick oben führt dorthin, auch nach dem Neuladen der Seite
-const SIDE_AT = { "Grafikkarte testen": ["program", "gpubox"], "Neue Filme": ["collection", "sk-places"], "Titel lesen": ["adapt", "name-open"], "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "cudabox"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "sk-advice"], "Sammlung": ["compare", "co-go"], "Filme zuordnen": ["collection"],
+const SIDE_AT = { "Folgen zuordnen": ["adapt", "se-go"], "Folgen auslesen": ["adapt", "se-go"], "Grafikkarte testen": ["program", "gpubox"], "Neue Filme": ["collection", "sk-places"], "Titel lesen": ["adapt", "name-open"], "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "cudabox"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "sk-advice"], "Sammlung": ["compare", "co-go"], "Filme zuordnen": ["collection"],
   "Namen vorschlagen": ["tools", "ti-go"], "Vergleich": ["compare", "vs-go"], "Dub Doctor": ["compare", "dr-go"], "Bewertung": ["compare", "rt-go"], "Datei prüfen": ["tools", "fi-go"], "Untertitel": ["tools", "su-go"], "Tonspur auffrischen": ["tools", "rf-go"], "Spuren ordnen": ["tools", "ts-go"], "Ablauf": ["tools", "fl-new"], "Hörprobe": ["tools", "rf-go"] };
 let sideNow = null;
 $("live").addEventListener("click", () => {
@@ -3925,6 +3926,7 @@ async function sideResume() {
   if (!s.running) return;
   if (s.what === "Filmtitel") { openMode("program"); reveal($("titles-imdb")); $("titles-imdb").scrollIntoView({ block: "center" }); await titlesFollow(); }
   else if (s.what === "Filmbestand") openMode("collection");
+  else if (s.what === "Folgen auslesen") { openMode("adapt"); showSeason(true); const d = await seasonRun(() => follow($("se-bar"), $("se-text"))); if (d) seasonDone(d); }
   else if (s.what === "Vergleich") { openMode("compare"); pickPlace($("p-versus")); await versusRun(() => follow($("vs-bar"), $("vs-text"))); }
   else if (s.what === "Dub Doctor") { openMode("compare"); await doctor(null); }
 }
@@ -4399,21 +4401,27 @@ function drawPairs(r) {
       } catch (e) { $("fo-error").textContent = e.message; }
     } }, "Ausgewählte einreihen")) : "");
 }
-// Ganze Staffel: am Ton zuordnen, ansehen, auslesen und einreihen
+// Ganze Staffel: ein eigener Einstieg auf der ersten Seite. Am Ton zuordnen, ansehen, auslesen und einreihen
+const showSeason = on => { $("new").hidden = on; $("season").hidden = !on; };
+$("season-open").addEventListener("click", () => { showSeason(true); scrollTo({ top: 0 }); $("se-ref").focus(); });
+$("season-back").addEventListener("click", () => { showSeason(false); $("season-open").focus(); });
 $("se-add").addEventListener("click", () => { $("se-more").hidden = false; $("se-add").hidden = true; $("se-ref2").focus(); });
 $("se-stop").addEventListener("click", attempt(() => post("side_stop")));
-async function season(what, extra = {}) {
+const season = (what, extra = {}) => seasonRun(() => side("season", { what, folder: $("se-adj").value, refs: [$("se-ref").value, $("se-ref2").value], out: $("se-out").value, settings: settingsNow(), ...extra }, $("se-bar"), $("se-text")));
+async function seasonRun(work) {
   $("se-error").textContent = ""; $("se-text").textContent = "Startet …"; $("se-go").disabled = true; $("se-busy").hidden = $("se-stop").hidden = false;
-  try { return await side("season", { what, folder: $("se-adj").value, refs: [$("se-ref").value, $("se-ref2").value], out: $("se-out").value, settings: settingsNow(), ...extra }, $("se-bar"), $("se-text")); }
+  try { return await work(); }
   catch (e) { $("se-error").textContent = e.message; return null; }
   finally { $("se-go").disabled = false; $("se-busy").hidden = $("se-stop").hidden = true; }
 }
+const seasonDone = async d => { $("se-result").replaceChildren(h("p", {}, d.n === 1 ? "Eine Folge wurde eingereiht." : `${d.n} Folgen wurden eingereiht.`, d.stopped ? " Den Rest hast du abgebrochen." : "", " ", h("button", { type: "button", className: "quiet", onclick: () => openMode("jobs") }, "Zu den Aufträgen")), ...d.bad.map(t => h("p", { className: "error" }, t))); await poll(); };
 $("se-go").addEventListener("click", async () => {
   const box = $("se-result"); box.replaceChildren(); const r = await season("plan"); if (!r) return;
+  if (r.swapped) { $("se-ref").value = r.refs[0]; $("se-adj").value = r.folder; $("se-ref2").value = ""; r.notes.unshift("Die beiden Ordner waren vertauscht, DubSplice hat sie umgedreht."); }
   const on = r.rows.map(x => h("input", { type: "checkbox", checked: x.sure && !x.done, onchange: () => count() })), go = h("button", { type: "button", className: "primary" }), count = () => { const n = on.filter(c => c.checked).length; go.disabled = !n; go.textContent = n === 1 ? "Eine Folge anpassen" : `${n} Folgen anpassen`; };
   go.addEventListener("click", async () => {
     const d = await season("read", { codes: r.rows.filter((_, i) => on[i].checked).map(x => x.code) }); if (!d) return;
-    box.replaceChildren(h("p", {}, d.n === 1 ? "Eine Folge wurde eingereiht." : `${d.n} Folgen wurden eingereiht.`, d.stopped ? " Den Rest hast du abgebrochen." : ""), ...d.bad.map(t => h("p", { className: "error" }, t))); await poll();
+    await seasonDone(d);
   });
   count();
   box.replaceChildren(r.rows.length ? h("ul", { className: "pairs" }, ...r.rows.map((x, i) => h("li", {}, h("label", {}, on[i], h("span", {}, h("strong", { "data-own": "" }, x.code), h("span", { "data-own": "" }, x.ref_name), h("span", { className: "soft" }, `Ton aus ${x.name}`), x.done ? h("span", { className: "soft more" }, `Gibt es schon fertig: ${x.done}`) : "", x.warn ? h("span", { className: "soft more" }, x.warn) : ""))))) : h("p", {}, "Keine Folge passt zu einer anderen."),
@@ -5059,7 +5067,7 @@ const HELP = [
     ["Wie finde ich den Titel, wenn der Dateiname nichts verrät?", "Beide Fassungen wählen, dann „Name suchen“ und „Aus dem Film lesen“. DubSplice liest Vor- und Abspann und sucht den Film über die Personen.", "adapt", "name-open", "titel unbekannt vorspann abspann lesen texterkennung namenlos"],
     ["Was stelle ich bei einer Aufnahme vom Fernseher ein?", "Beide Fassungen wählen und bei „Ist das eine Aufnahme vom Fernseher?“ auf „Ja“ drücken. DubSplice sucht dann auch Empfangsfehler.", "adapt", "simple-tv", "tv aufnahme fernsehen receiver werbung empfangsfehler"],
     ["Wie speichere ich meine Einstellungen für später?", "Bei „Einstellungen“ neben dem Profil auf „Profile verwalten“, dann „Als Profil speichern“.", "adapt", "profile-save", "profil vorlage merken"],
-    ["Wie passe ich eine ganze Staffel an, zum Beispiel von DVD?", "Unter „Sammlung“, „Ganze Staffel anpassen“ den Ordner mit den DVDs und den mit den Folgen der Referenz wählen. Welche Folge es ist, erkennt DubSplice am Ton.", "collection", "season", "serie folgen staffel dvd episode tv"],
+    ["Wie passe ich eine ganze Staffel an, zum Beispiel von DVD?", "Unter „Neuer Film“ auf „Ganze Staffel“, dann den Ordner mit den DVDs und den mit den Folgen, die das Bild liefern, wählen. Welche Folge es ist, erkennt DubSplice am Ton.", "adapt", "se-ref", "serie folgen staffel dvd episode tv"],
     ["Wie passe ich ganze Ordner auf einmal an?", "Unter „Sammlung“, „Ganze Ordner anpassen“. Für die Nacht lässt sich die Rechenzeit eingrenzen.", "collection", "folders", "stapel mehrere viele ordner nacht automatisch"]]],
   ["Klang und Tempo", [
     ["Der Ton rauscht, brummt oder knackst. Was hilft?", "Unter „Neuer Film“, „Ton“, „Klang verbessern“ die passende Korrektur einschalten. Beim fertigen Film vergleicht „Klang auswählen“ mehrere Bearbeitungen.", "adapt", "tab-sound", "rauschen brummen knacken dumpf klang höhen entrauschen"],

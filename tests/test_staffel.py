@@ -69,6 +69,12 @@ class AnEchtemTon(Fall):
         r = S.plan(self.dubs, [self.refs])
         self.assertEqual((len(r["rows"]), r["missing"]), (2, ["S01E02"]))
 
+    def test_vertauschte_ordner(self):
+        """DVDs im Feld der Referenz: DubSplice dreht es um, statt einen Fehler zu melden"""
+        r = S.plan(self.refs, [self.dubs])
+        self.assertEqual((r["swapped"], r["folder"], r["refs"], len(r["rows"])), (True, self.dubs, [self.refs], 3))
+        self.assertTrue(r["rows"][0]["ref"].startswith(self.refs))
+
     def test_falsche_ordner(self):
         for a, b in (("", [self.refs]), (self.dubs, []), (self.dubs, [self.dubs]), (self.path("leer"), [self.refs])):
             with self.assertRaises(S.SeriesError):
