@@ -314,6 +314,16 @@
         <div id="fo-busy" role="status" hidden><p id="fo-text"></p><progress id="fo-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="fo-stop" hidden>Abbrechen</button></div>
       <div id="fo-result"></div>
     </section>
+    <section class="place" id="season" data-group="Ordner bearbeiten" aria-labelledby="h-season"><header><h2 id="h-season">Ganze Staffel anpassen</h2><p class="soft">DubSplice liest alle Folgen von DVD oder Blu-ray aus und erkennt am Ton, welche Folge es ist. Es gelten die Einstellungen unter „Neuer Film“, ohne Kontrolle vor dem Schreiben.</p></header>
+      <div class="grid three"><label>Folgen der Referenz (Bild und Länge)<span class="with-button"><input type="text" id="se-ref" spellcheck="false"><button type="button" data-pick="se-ref">Wählen</button></span></label>
+        <label>DVDs oder Folgen mit dem Ton<span class="with-button"><input type="text" id="se-adj" spellcheck="false"><button type="button" data-pick="se-adj">Wählen</button></span></label>
+        <label>Zielordner<span class="with-button"><input type="text" id="se-out" spellcheck="false"><button type="button" data-pick="se-out">Wählen</button></span></label>
+        <label id="se-more" hidden>Weitere Folgen der Referenz<span class="with-button"><input type="text" id="se-ref2" spellcheck="false"><button type="button" data-pick="se-ref2">Wählen</button></span></label></div>
+      <div class="row"><button type="button" class="primary" id="se-go">Folgen zuordnen</button><button type="button" class="quiet" id="se-add" title="Wenn die Folgen der Referenz in zwei Ordnern liegen">Zweiter Ordner mit Referenz</button></div>
+        <p id="se-error" class="error" role="alert"></p>
+        <div id="se-busy" role="status" hidden><p id="se-text"></p><progress id="se-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="se-stop" hidden>Abbrechen</button></div>
+      <div id="se-result"></div>
+    </section>
     <section class="place" id="clean" data-group="Ordner bearbeiten" aria-labelledby="h-clean"><header><h2 id="h-clean">Aufräumen</h2><p class="soft">Es passiert nur, was du ankreuzt. Weggeräumtes kommt in den Papierkorb, Ausgelagertes auf die andere Platte.</p></header>
       <label class="wide">Ordner <span class="with-button"><input type="text" id="cl-folder" spellcheck="false"><button type="button" data-pick="cl-folder">Wählen</button></span></label>
       <div class="set"><div><h3>Nicht mehr gebrauchte Dateien</h3><p class="soft">Zeigt, wofür der Platz draufgeht, welche Quellen kein fertiger Film mehr braucht und welche Fassungen überholt sind. Gebrauchte Quellen lassen sich dort auf eine andere Platte auslagern.</p></div><div><button type="button" class="primary" id="cl-scan">Was wird noch gebraucht?</button></div></div>

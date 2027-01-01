@@ -31,7 +31,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, apart as APA, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutout as CO, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, longproject as LP, mac as M, markers as MK, moretools as MT, namesearch as N, offload as OFF, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, saidwhere as SW, sample as SMP, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, spot as SPOT, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, twin as TW, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, apart as APA, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutout as CO, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, longproject as LP, mac as M, markers as MK, moretools as MT, namesearch as N, offload as OFF, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, saidwhere as SW, sample as SMP, series as SER, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, spot as SPOT, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, twin as TW, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -804,11 +804,56 @@ class Queue:
         n, bad = 0, []
         for p in pairs:
             try:
-                self.add(None, job=auto_job(p["ref"], p["adj"], out_dir, settings))
+                job = auto_job(p["ref"], p["adj"], out_dir, settings)
+                self.add(None, job=dataclasses.replace(job, out_name=default_name(job.en_path, job.adj_lang)) if p.get("season") else job)         # der Name der ausgelesenen Folge nennt nur die Scheibe
                 n += 1
             except Problem as e:
                 bad.append(f"{os.path.basename(p['adj'])}: {e}")
         return n, bad
+
+    def season_start(self, q):
+        """Ganze Staffel. what: plan (Folgen zuordnen) oder read (die angekreuzten auslesen und danach einreihen)"""
+        folder, out, st = str(q.get("folder") or ""), str(q.get("out") or "").strip(), q.get("settings") or {}
+        if q.get("what") == "plan":
+            def run(P):
+                r = SER.plan(folder, [str(x) for x in q.get("refs") or []], st.get("ref_lang") or "en", st.get("adj_lang") or "de", P)
+                for x in r["rows"]:
+                    old = SH.needed_by(x["ref"])
+                    x.update(ref_name=os.path.basename(x["ref"]), done=os.path.basename(old[0]["output"]) if old else "")
+                self.season = (folder, r["rows"])
+                return r
+            return self._side_start("Folgen zuordnen", self._told(run))
+        if q.get("what") != "read" or not getattr(self, "season", None):
+            raise Problem("Ordne zuerst die Folgen zu.")
+        out = os.path.abspath(os.path.expanduser(out)) if out else ""
+        if not os.path.isdir(out):
+            raise Problem("Wähle, wohin die fertigen Folgen sollen.")
+        rows = [x for x in self.season[1] if x["code"] in set(q.get("codes") or [])]
+        if not rows:
+            raise Problem("Kreuze mindestens eine Folge an.")
+
+        def read(P):
+            r = SER.read(self.season[0], rows, out, self.say, P)
+
+            def add(tries=20):                  # erst, wenn die Nebenaufgabe zu Ende ist
+                if self.side and self.side["running"] and tries:
+                    return threading.Timer(0.5, add, (tries - 1,)).start()
+                for t in self.pairs_add([dict(p, season=True) for p in r["pairs"]], out, st)[1]:
+                    self.say("Staffel: " + t)
+            if r["pairs"] and not self.closing:
+                threading.Timer(0.5, add).start()
+            return dict(n=len(r["pairs"]), bad=r["bad"], stopped=r["stopped"])
+        self._side_start("Folgen auslesen", self._told(read))
+
+    @staticmethod
+    def _told(fn):
+        """Fehler, deren Text der Nutzer sehen soll, unverändert weitergeben"""
+        def run(P):
+            try:
+                return fn(P)
+            except ValueError as x:
+                raise D.DvdError(str(x)) from None
+        return run
 
     def watch_view(self):
         w = self.watch
@@ -5214,6 +5259,7 @@ ROUTES = {
     ("POST", "shift"): lambda s, q: s.queue.shift(q["job"], int(q.get("by") or 0), q.get("before")),
     ("POST", "pause"): lambda s, q: s.queue.pause(q.get("on")),
     ("POST", "pairs"): lambda s, q: s.queue.pairs_start(q.get("ref"), q.get("adj")),
+    ("POST", "season"): lambda s, q: s.queue.season_start(q),
     ("POST", "pairs_add"): lambda s, q: dict(zip(("added", "errors"), s.queue.pairs_add(q["pairs"], q.get("out"), q.get("settings")))),
     ("POST", "watch"): lambda s, q: s.queue.watch_set(q),
     ("POST", "server"): lambda s, q: _server(q),

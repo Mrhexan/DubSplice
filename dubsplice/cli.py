@@ -72,6 +72,8 @@ def main(argv=None):
         return setup(argv[1:])
     if argv and argv[0] in ("--unneeded", "--sort-folder", "--group-folder", "--offload", "--wishlist"):
         return clean(argv[0], argv[1:])
+    if argv and argv[0] == "--season":
+        return season(argv[1:])
     if argv and argv[0] == "--mcp":
         from . import mcp
         return mcp.main(argv[1:])
@@ -1020,6 +1022,55 @@ def clean(what, argv):
         print(e)
         return 1
     return 0
+
+
+def season(argv):
+    """dubsplice --season ORDNER REFERENZ [REFERENZ2 …] [--do ZIEL] [--only S01E02,S01E03] [--langs de,en]
+    Eine ganze Staffel anpassen: ORDNER enthält DVDs, Blu-rays oder Folgen mit dem Ton, REFERENZ die Folgen mit Nummern im Namen. Zugeordnet wird am Ton.
+    Ohne --do nur zeigen. --langs: Sprache des Tons und der Referenz"""
+    from . import season as SE, series as SER, stock as ST
+    ap = argparse.ArgumentParser(prog="dubsplice --season", description=season.__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("folder", metavar="ORDNER")
+    ap.add_argument("refs", nargs="+", metavar="REFERENZ")
+    ap.add_argument("--do", metavar="ZIEL")
+    ap.add_argument("--only", default="")
+    ap.add_argument("--langs", default="de,en")
+    a, last = ap.parse_args(argv), [-1]
+    lang, orig = (a.langs.split(",") + ["en"])[:2]
+
+    def say(f, t=""):
+        if int(f * 20) != last[0]:
+            last[0] = int(f * 20)
+            print(f"[{f * 100:3.0f}%] {t}", flush=True)
+    try:
+        r = SER.plan(a.folder, a.refs, orig, lang, say)
+        print("\n".join(f"{x['code']}  {x['name']}  ->  {os.path.basename(x['ref'])}" + (f"  ({x['warn']})" if x["warn"] else "") for x in r["rows"]) or "Keine Folge passt zu einer anderen.")
+        print(*[f"Ohne Gegenstück: {x}" for x in r["left"] + r["missing"]], *r["notes"], sep="\n", end="\n" if r["left"] or r["missing"] or r["notes"] else "")
+        if not a.do:
+            return 0
+        only = {SER.code(k) for x in a.only.split(",") if (k := SE.episode_key(x.strip()))}
+        rows = [x for x in r["rows"] if (x["code"] in only if a.only else x["sure"])]
+        os.makedirs(a.do, exist_ok=True)
+        got = SER.read(a.folder, rows, a.do, print, say)
+        print(*got["bad"], sep="\n", end="\n" if got["bad"] else "")
+
+        def work(p, out):
+            x = main(["--en", p["ref"], "--de", p["adj"], "--out", out, "--ref-lang", orig, "--adj-lang", lang, "--out-name", default_name(p["ref"], lang), "--de-track", str(_track(p["adj"], lang)), "--en-track", str(_track(p["ref"], orig))])
+            if not isinstance(x, dict):
+                raise RuntimeError("Die Folge ließ sich nicht rechnen.")
+            return dict(output=x["output"], grade=x.get("grade"), why=(x.get("ampel") or ("", ""))[1])
+        if got["pairs"]:
+            print("Übersicht: " + ST.night([dict(p, name=os.path.splitext(os.path.basename(p["ref"]))[0], sure=True, done="", here=True) for p in got["pairs"]], a.do, work, len(got["pairs"])))
+    except (ValueError, OSError) as x:
+        print(x)
+        return 1
+    return 1 if got["bad"] else 0
+
+
+def _track(path, lang):
+    """Erste Tonspur in dieser Sprache, sonst die erste"""
+    from . import translate as TR
+    return next((t["rel"] for t in ff.probe(path)["audio"] if TR.lang_from_tag(t["lang"]) == lang), 0)
 
 
 def setup(argv):

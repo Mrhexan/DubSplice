@@ -4399,6 +4399,27 @@ function drawPairs(r) {
       } catch (e) { $("fo-error").textContent = e.message; }
     } }, "Ausgewählte einreihen")) : "");
 }
+// Ganze Staffel: am Ton zuordnen, ansehen, auslesen und einreihen
+$("se-add").addEventListener("click", () => { $("se-more").hidden = false; $("se-add").hidden = true; $("se-ref2").focus(); });
+$("se-stop").addEventListener("click", attempt(() => post("side_stop")));
+async function season(what, extra = {}) {
+  $("se-error").textContent = ""; $("se-text").textContent = "Startet …"; $("se-go").disabled = true; $("se-busy").hidden = $("se-stop").hidden = false;
+  try { return await side("season", { what, folder: $("se-adj").value, refs: [$("se-ref").value, $("se-ref2").value], out: $("se-out").value, settings: settingsNow(), ...extra }, $("se-bar"), $("se-text")); }
+  catch (e) { $("se-error").textContent = e.message; return null; }
+  finally { $("se-go").disabled = false; $("se-busy").hidden = $("se-stop").hidden = true; }
+}
+$("se-go").addEventListener("click", async () => {
+  const box = $("se-result"); box.replaceChildren(); const r = await season("plan"); if (!r) return;
+  const on = r.rows.map(x => h("input", { type: "checkbox", checked: x.sure && !x.done, onchange: () => count() })), go = h("button", { type: "button", className: "primary" }), count = () => { const n = on.filter(c => c.checked).length; go.disabled = !n; go.textContent = n === 1 ? "Eine Folge anpassen" : `${n} Folgen anpassen`; };
+  go.addEventListener("click", async () => {
+    const d = await season("read", { codes: r.rows.filter((_, i) => on[i].checked).map(x => x.code) }); if (!d) return;
+    box.replaceChildren(h("p", {}, d.n === 1 ? "Eine Folge wurde eingereiht." : `${d.n} Folgen wurden eingereiht.`, d.stopped ? " Den Rest hast du abgebrochen." : ""), ...d.bad.map(t => h("p", { className: "error" }, t))); await poll();
+  });
+  count();
+  box.replaceChildren(r.rows.length ? h("ul", { className: "pairs" }, ...r.rows.map((x, i) => h("li", {}, h("label", {}, on[i], h("span", {}, h("strong", { "data-own": "" }, x.code), h("span", { "data-own": "" }, x.ref_name), h("span", { className: "soft" }, `Ton aus ${x.name}`), x.done ? h("span", { className: "soft more" }, `Gibt es schon fertig: ${x.done}`) : "", x.warn ? h("span", { className: "soft more" }, x.warn) : ""))))) : h("p", {}, "Keine Folge passt zu einer anderen."),
+    r.missing.length ? h("p", { className: "soft" }, `Ohne Ton geblieben: ${r.missing.join(", ")}`) : "", r.left.length ? h("p", { className: "soft" }, `Ohne Gegenstück: ${r.left.join(", ")}`) : "", ...r.notes.map(t => h("p", { className: "soft" }, t)),
+    r.rows.length ? h("div", { className: "row" }, go) : "");
+});
 $("fo-watch").addEventListener("change", async e => {
   $("fo-error").textContent = "";
   try { await post("watch", { on: e.target.checked, ref: $("fo-ref").value, adj: $("fo-adj").value, out: $("fo-out").value, settings: settingsNow() }); }
@@ -5038,6 +5059,7 @@ const HELP = [
     ["Wie finde ich den Titel, wenn der Dateiname nichts verrät?", "Beide Fassungen wählen, dann „Name suchen“ und „Aus dem Film lesen“. DubSplice liest Vor- und Abspann und sucht den Film über die Personen.", "adapt", "name-open", "titel unbekannt vorspann abspann lesen texterkennung namenlos"],
     ["Was stelle ich bei einer Aufnahme vom Fernseher ein?", "Beide Fassungen wählen und bei „Ist das eine Aufnahme vom Fernseher?“ auf „Ja“ drücken. DubSplice sucht dann auch Empfangsfehler.", "adapt", "simple-tv", "tv aufnahme fernsehen receiver werbung empfangsfehler"],
     ["Wie speichere ich meine Einstellungen für später?", "Bei „Einstellungen“ neben dem Profil auf „Profile verwalten“, dann „Als Profil speichern“.", "adapt", "profile-save", "profil vorlage merken"],
+    ["Wie passe ich eine ganze Staffel an, zum Beispiel von DVD?", "Unter „Sammlung“, „Ganze Staffel anpassen“ den Ordner mit den DVDs und den mit den Folgen der Referenz wählen. Welche Folge es ist, erkennt DubSplice am Ton.", "collection", "season", "serie folgen staffel dvd episode tv"],
     ["Wie passe ich ganze Ordner auf einmal an?", "Unter „Sammlung“, „Ganze Ordner anpassen“. Für die Nacht lässt sich die Rechenzeit eingrenzen.", "collection", "folders", "stapel mehrere viele ordner nacht automatisch"]]],
   ["Klang und Tempo", [
     ["Der Ton rauscht, brummt oder knackst. Was hilft?", "Unter „Neuer Film“, „Ton“, „Klang verbessern“ die passende Korrektur einschalten. Beim fertigen Film vergleicht „Klang auswählen“ mehrere Bearbeitungen.", "adapt", "tab-sound", "rauschen brummen knacken dumpf klang höhen entrauschen"],

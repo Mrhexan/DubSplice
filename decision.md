@@ -1094,6 +1094,13 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Projekte bleiben unverändert.** Sie finden die Quelle über dasselbe Protokoll wie nach dem Umbenennen. Ist die Platte nicht angeschlossen, nennt DubSplice ihren Namen.
 - **Grenze:** DVD-Ordner lassen sich so noch nicht auslagern, nur einzelne Dateien.
 
+### 181. Ganze Staffeln am Ton zuordnen
+01.01.2027
+- **Lage:** Folgen einer Serie sind alle gleich lang, und eine DVD nennt keine Folgennummern. „Ganze Ordner anpassen“ lässt Serienfolgen deshalb aus.
+- **Entscheidung:** DubSplice vergleicht den Ton der ersten Viertelstunde, am liebsten in der Sprache der Referenz. Dafür liest es nur den Anfang jedes Titels, ausgelesen wird erst nach der Zusage.
+- **Gemessen:** 22 Folgen auf 4 DVDs, jede mit 57 Treffern bei der richtigen und höchstens 3 bei jeder anderen, in rund einer Minute. Nur mit dem deutschen Ton fanden sich 21 von 22 am Ton, die letzte blieb als einzige übrig.
+- **Verworfen:** nach der Reihenfolge auf der DVD zuordnen. Bei 8 der 22 Folgen wäre das falsch gewesen.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

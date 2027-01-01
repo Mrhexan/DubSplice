@@ -215,8 +215,9 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 
 ## Aufträge und Automatik
 
+- **Ganze Staffel:** alle Folgen von DVD oder Blu-ray in einem Zug auslesen, am Ton der richtigen Folge zuordnen und einreihen. Die Reihenfolge auf der DVD spielt keine Rolle (`--season`)
 - Warteschlange mit geschätzter Fertig-Uhrzeit, Reihenfolge durch Ziehen, Pause und Höchstdauer
-- Ganze Ordner zuordnen, Staffeln nacheinander, Ordner überwachen (Browser), sichere Paare über Nacht (`--stock-run`)
+- Ganze Ordner zuordnen, Ordner überwachen (Browser), sichere Paare über Nacht (`--stock-run`)
 - Nur nachts, nur am Strom oder mit halber Kraft rechnen
 - **Grafikkarte testen:** Rechnet sie wirklich, wie schnell und richtig? (`--gpu-test`)
 - Meldungen im Browser, auf dem Handy (ntfy) oder an eine eigene Adresse. Jellyfin, Emby und Plex lesen neu ein
