@@ -1,32 +1,37 @@
 {
-  "version": "3.8.16",
+  "version": "3.8.17",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2027-01-01",
-  "text": "Halbes Tempo und Schnitt holen im Editor, Lautstärke mit einem Klick angleichen, TrueHD unverändert, gestaltete Untertitel.",
+  "text": "Schneller fertig, DVD-Bild bleibt bei der Langfassung unverändert, Titel der Synchronfassung übernehmen, Wortsuche im Editor.",
   "builds": {
     "windows-amd64": {
-      "time": 1798766469,
-      "commit": "574c2a8",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.16-20270101-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "6e0ebc36f73a8124995c5fc7bad675322b612a6c465c84a521f68b27e9e43813",
+      "time": 1798797946,
+      "commit": "f60c66e",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.17-20270101-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "34738a9950fe5b09f0ae02e1c7f853fdb39368e5241dc2b5aa2424dc106d3473",
       "mb": 118
     },
     "windows-arm64": {
-      "time": 1798766469,
-      "commit": "574c2a8",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.16-20270101-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "0107f3e973170d58353d209b91f248f81b6a7e23da7365d6ae322c2f5d8213cf",
+      "time": 1798797946,
+      "commit": "f60c66e",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.17-20270101-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "e5c61c16093e971026f4cf92301f214f06319b2022e5184f2b6a8d598e4a39ed",
       "mb": 79
     },
     "mac-arm64": {
-      "time": 1798766469,
-      "commit": "574c2a8",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.16-20270101-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "f1d3ef98b0aae087995362b1fed311f1609631d54774d95b61dc0b6a722675d6",
+      "time": 1798797946,
+      "commit": "f60c66e",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.17-20270101-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "05963f930435b334116ca569d742a6b2be11a64d18b4926bfc1cd667e783cb28",
       "mb": 81
     }
   },
   "changes": {
+    "3.8.17": [
+      "Filme sind 13 bis 22 % früher fertig, mit demselben Ergebnis.",
+      "Langfassung bei DVDs: Nur die eingesetzten Szenen werden neu kodiert. Titel der Synchronfassung lassen sich übernehmen.",
+      "Editor: ein Wort in der ganzen Synchronfassung suchen, starke Pegelsprünge in der Liste. Spurnamen ändern sich in einem Augenblick."
+    ],
     "3.8.16": [
       "Editor: J spielt in halbem Tempo, I holt den nächsten Schnitt an die Abspielstelle.",
       "Ist die neue Spur leiser oder lauter als das Original, gleicht ein Klick das an.",
