@@ -14,24 +14,22 @@ DubSplice findet die Unterschiede selbst, schneidet die Tonspur zurecht, füllt 
 
 **English:** DubSplice puts the dubbed audio track of one version onto another cut of the same film. The whole browser interface is available in English: choose **EN** at the top right.
 
-Begonnen hat DubSplice im Dezember 2026 auf der Grundlage von [DubSync 2.1 Beta von xXMoMoHXx](https://github.com/xXMoMoHXx/DubSync), der Großteil des Codes ist seither neu. Einstellungen und Projekte aus DubSync gelten weiter.
+Grundlage war [DubSync 2.1 Beta von xXMoMoHXx](https://github.com/xXMoMoHXx/DubSync), siehe [Lizenz](#lizenz).
 
 ## Was DubSplice kann
 
 | Du willst … | DubSplice … |
 |---|---|
-| **eine andere Schnittfassung synchronisieren** | findet fehlende, zusätzliche und umgestellte Szenen an Ton und Bild und gleicht PAL-Tempo aus |
-| **eine alte Aufnahme retten** | füllt Aussetzer, mindert Rauschen, Brummen und Knackser, hellt dumpfe Bänder auf und glättet leiernden Ton. Vorher hörst du die Varianten im Vergleich |
-| **selbst entscheiden** | öffnet den Editor mit Bild und allen Spuren. Nummerierte Fähnchen zeigen, wo etwas auffällt, eine Taste springt hin, eine Antwort genügt |
-| **klein anfangen** | zeigt in der Ansicht „Einfach“ nur Film wählen, Ergebnis, Nacharbeit und Export, „Profi“ zeigt alles |
-| **wissen, ob es gut geworden ist** | benotet jeden fertigen Film, auch aus anderen Programmen, spielt Problemstellen ab und behebt Versatz |
+| **den Ton auf einen anderen Schnitt setzen** | findet fehlende, zusätzliche und umgestellte Szenen an Ton und Bild und gleicht PAL-Tempo aus |
+| **eine ganze Serie anpassen** | liest alle Folgen einer Staffel von DVD aus und erkennt am Ton, welche Folge es ist |
+| **selbst entscheiden** | zeigt im Editor mit Fähnchen, wo etwas auffällt. Eine Taste springt hin, eine Antwort genügt |
+| **wissen, ob es gut geworden ist** | benotet jeden fertigen Film, auch aus anderen Programmen, und behebt Versatz |
+| **eine alte Aufnahme retten** | füllt Aussetzer, mindert Rauschen, Brummen und Knackser und glättet leiernden Ton |
 | **mehr aus zwei Fassungen machen** | setzt Szenen der langen Fassung ein, schneidet das bessere Bild nach der Synchronfassung oder baut 5.1 aus Stereo |
 | **DVDs auslesen** | zeigt alle Titel vieler DVDs mit Bild und Laufzeit und macht aus den gewählten MKV-Dateien, ohne Kopierschutz |
-| **eine ganze Serie anpassen** | liest alle Folgen einer Staffel von DVD aus und erkennt am Ton, welche Folge es ist |
-| **viele Filme bearbeiten** | erkennt in deiner Sammlung, welche Dateien zusammengehören, und rechnet über Nacht |
-| **im Schnittprogramm weiterarbeiten** | findet die Schnitte und legt auf Wunsch gleich ein Projekt für DaVinci Resolve, Premiere Pro, Shotcut, Nuendo, Cubase, Reaper oder Samplitude an, ohne Editor und ohne fertigen Film |
-| **eine einzelne Datei verbessern** | schneidet mit Zeitleiste und Tonkurve, frischt den Ton auf, ordnet Spuren und Untertitel, wandelt Formate um, für eine Datei oder ganze Ordner |
-| **Ordnung bei den Namen** | erkennt den Film auch hinter Kürzeln oder an Vor- und Abspann und benennt sauber |
+| **eine Datei verbessern** | schneidet, frischt den Ton auf, ordnet Spuren und Untertitel, wandelt um |
+| **deine Sammlung ordnen** | erkennt, welche Dateien zusammengehören, benennt Filme und Folgen sauber und räumt auf |
+| **im Schnittprogramm weiterarbeiten** | legt ein Projekt an, etwa für DaVinci Resolve, Premiere Pro, Shotcut, Cubase oder Reaper |
 
 Es liest Filmdateien, DVD-Ordner und -Abbilder, Blu-ray-Ordner und mehrteilige Aufnahmen. Die Originaldateien ändert DubSplice nur, wenn du es ausdrücklich verlangst, etwa beim Umbenennen.
 
@@ -101,10 +99,10 @@ Beim ersten Start führt DubSplice in fünf kurzen Schritten durch die Einrichtu
 3. **Wie fertigstellen?** „Fertiger Film“ schreibt eine MKV. „Für mein Schnittprogramm“ legt stattdessen ein Projekt an.
 4. **Erst testen**, wenn du magst: eine Stelle wie `12:30` angeben. Nach etwa einer halben Minute siehst und hörst du 30 Sekunden mit dem neuen Ton.
 5. **Film erstellen:** Ein ganzer Film dauert meist 3 bis 6 Minuten (gemessen auf einem Apple M4 Pro).
-6. **Offene Stellen durchgehen:** Der Editor zeigt, was unsicher ist. `N` springt zur nächsten Stelle, dann anhören, eine Lösung wählen oder „Passt so“. Klingt etwas versetzt, dort `H` drücken: DubSplice misst neu und macht Vorschläge. `B` zeigt beide Fassungen nebeneinander. Oben rechts schreibt „Film erstellen“ den Film.
+6. **Offene Stellen durchgehen:** `N` springt zur nächsten, dann anhören, eine Lösung wählen oder „Passt so“. Klingt etwas versetzt, dort `H` drücken. Oben rechts schreibt „Film erstellen“ den Film.
 7. **Ergebnis ansehen:** Eine Note sagt, wie gut alles liegt, und nennt die Stellen zum Nachhören.
 
-Du kommst nicht weiter? Die **Hilfe** oben rechts (Taste `?`) beantwortet „Wie mache ich …?“ und führt an die richtige Stelle. Ausführlich steht alles in der [LIESMICH.txt](LIESMICH.txt).
+Mehrere auf einmal gehen auf derselben Seite über „Ganze Staffel“ und „Ganzer Ordner“. Die **Hilfe** oben rechts (Taste `?`) beantwortet „Wie mache ich …?“ und führt an die richtige Stelle.
 
 ## Kommandozeile
 
@@ -128,14 +126,11 @@ Alle Schalter zeigt `--help`, geordnet stehen sie bei den [Funktionen](FUNKTIONE
 ## Grenzen
 
 - Kopiergeschützte DVDs und Blu-rays kann DubSplice nicht lesen, auch nicht als ISO
-- In langen Dialogen ohne Musik und Geräusche haben zwei Sprachfassungen kaum etwas gemeinsam. Dort kann der Ton um Zehntelsekunden danebenliegen, vor allem ohne brauchbares Bild
-- Fehlt in der Aufnahme Ton, lässt er sich nicht zurückholen. Ein Wort kann abgeschnitten sein
-- Fehlende Sätze werden ab etwa einer Sekunde Länge gemeldet, einzelne kurze Wörter und Ausrufe nicht
-- Der Dub Doctor braucht den Originalton in derselben Datei. Eine Note ersetzt das Anhören nicht
-- Umgestellte Szenen unter etwa 10 Sekunden werden eventuell nicht erkannt
-- Bei ganz anderem Bildausschnitt (4:3 gegen 16:9) hilft das Bild weniger, dann zählt vor allem der Ton
-- Höhen, die auf einem Band fehlen, holt kein Filter zurück. In Dialogen bleibt so eine Aufnahme dumpfer als das Original
-- TrueHD, DTS-HD MA und Atmos werden gelesen, aber nicht in diesen Formaten neu geschrieben
+- In langen Dialogen ohne Musik und Geräusche kann der Ton um Zehntelsekunden danebenliegen, vor allem ohne brauchbares Bild
+- Was in der Aufnahme fehlt, lässt sich nicht zurückholen: weder Ton noch Höhen auf einem dumpfen Band
+- Einzelne kurze Wörter, die fehlen, und umgestellte Szenen unter etwa 10 Sekunden können durchrutschen
+- TrueHD, DTS-HD MA und Atmos werden gelesen, aber nach einem Schnitt nicht in diesen Formaten neu geschrieben
+- Eine Note ersetzt das Anhören nicht
 
 ## Fehler melden
 
@@ -144,7 +139,7 @@ Bitte [hier melden](https://github.com/Mrhexan/DubSplice/issues):
 1. Am fehlgeschlagenen Auftrag oder unter „Einstellungen“, „Programm“ den **Fehlerbericht speichern**. Benutzername, Ordner und Filmnamen entfernt DubSplice dabei selbst.
 2. Die ZIP anhängen und dazuschreiben, um welche Formate und welche Stelle im Film es geht.
 
-Entwickelt und im Alltag benutzt wird DubSplice auf dem Mac. Unter Windows laufen alle automatischen Tests, und das fertige Paket wird auf x64 und ARM64 gestartet und geprüft. Im Alltag ist es dort noch wenig erprobt, Rückmeldungen helfen also besonders. Was geprüft ist und was nicht, steht unter [Qualität](QUALITAET.md).
+Entwickelt und im Alltag benutzt wird DubSplice auf dem Mac. Unter Windows laufen alle automatischen Tests, im Alltag ist es dort noch wenig erprobt. Rückmeldungen helfen also besonders.
 
 ## Entwicklung
 
@@ -158,7 +153,7 @@ Entwickelt und im Alltag benutzt wird DubSplice auf dem Mac. Unter Windows laufe
 
 Was geprüft ist und was nicht, steht unter [Qualität](QUALITAET.md), was als Nächstes kommt, im [Fahrplan](ROADMAP.md). Willst du etwas beitragen, lies [Mithelfen](CONTRIBUTING.md).
 
-Wie hier gearbeitet wird, steht in [agent.md](agent.md), warum etwas so gebaut ist, in [decision.md](decision.md).
+Warum etwas so gebaut ist, steht in [decision.md](decision.md), wie hier gearbeitet wird, in [agent.md](agent.md).
 
 Wer selbst Commits macht, schaltet am besten die Git-Hooks ein. Sie erneuern die Ideenliste und halten Filme, Protokolle und persönliche Angaben aus dem Repository heraus:
 
@@ -170,7 +165,7 @@ git config core.hooksPath tools/hooks
 
 [GNU General Public License v3](LICENSE). Du darfst DubSplice frei nutzen, weitergeben und verändern. Veränderte Fassungen müssen ebenfalls unter der GPL v3 und mit Quelltext weitergegeben werden.
 
-- Grundlage: DubSync by MoMoH, von xXMoMoHXx, [github.com/xXMoMoHXx/DubSync](https://github.com/xXMoMoHXx/DubSync)
+- Grundlage: [DubSync 2.1 Beta](https://github.com/xXMoMoHXx/DubSync) by MoMoH, von xXMoMoHXx. Einstellungen und Projekte daraus gelten weiter, der Großteil des Codes ist seither neu
 - DubSplice: weiterentwickelt von MrHexan, seit Dezember 2026. Alle Änderungen stehen in der [Commit-Liste](https://github.com/Mrhexan/DubSplice/commits/macos)
 - Fremdsoftware (ffmpeg, Whisper, whisper.cpp und weitere): siehe [DRITTANBIETER.txt](DRITTANBIETER.txt)
 
