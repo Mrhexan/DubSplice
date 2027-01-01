@@ -253,6 +253,15 @@ def straighten(ref, ref_track, dub, dub_track, out=None, say=lambda f, t="": Non
     return r
 
 
+def ready(dub):
+    """Eine schon begradigte Fassung dieser Aufnahme, die nicht älter ist als sie selbst, sonst None"""
+    p = os.path.splitext(dub)[0] + " (Tempo begradigt).mkv"
+    try:
+        return p if os.path.getmtime(p) >= os.path.getmtime(dub) and ff.probe(p)["audio"] else None
+    except (OSError, RuntimeError, ValueError, KeyError):
+        return None
+
+
 def by_picture(ref, ie, dub, ig, say=lambda f: None):
     """Tempo am Bild, siehe pace.measure. None, wenn eine Datei kein Bild hat oder das Tempo überall gleich ist"""
     from . import pace as PC, video as VID

@@ -1133,7 +1133,7 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Entscheidung:** Zu jedem Bild der Referenz wird das passende der Aufnahme gesucht, der Anstieg dieser Linie ist das Tempo. Die Aufnahme wird danach begradigt, wie es für leiernde Bänder schon ging. Beschleunigte Szenen werden ohne Änderung der Tonhöhe gestreckt oder gekürzt, im natürlichen Tempo bleibt der Ton unberührt.
 - **Gemessen:** Note 88 statt 66, zum Nachhören bleiben 2,4 statt 15,7 Minuten.
 - **Vorsicht:** Begradigt wird nur, wenn zwei Stufen klar getrennt sind, jede längere Strecken trägt und fast der ganze Film messbar ist. Mit lockereren Regeln gab es an 27 normalen Filmpaaren 7 Fehlalarme, jetzt keinen.
-- **Von selbst** schreibt DubSplice nichts um. Zerfällt ein Film in auffällig viele Stücke, sieht es nach und rät zum Begradigen.
+- **Von selbst** schreibt DubSplice nichts um. Zerfällt ein Film in auffällig viele Stücke, sieht es nach und bietet „Begradigen und neu anpassen“ an, im Editor und beim fertigen Film. Der bisherige Auftrag weicht erst, wenn die begradigte Aufnahme fertig ist.
 
 ## Bewusst nicht gebaut
 

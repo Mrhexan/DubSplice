@@ -2701,7 +2701,20 @@ function drawReview(p, kept) {
   // Ohne Ton im Speicher gibt es keine Zeitleiste. Dann bleibt, was auffiel, als Liste, und der Knopf zum Erstellen
   if (!room) return h("div", { className: "panel" }, head, name, h("p", {}, "Für diesen Auftrag ließ sich der Editor nicht öffnen. Überall ist schon ein Vorschlag gewählt."), all.length ? openList(p, all, null) : null, ...hints, changesOf(p), finish);
   return h("div", { className: "panel" }, h("div", { className: "deskhead" }, h("div", { className: "deskfilm" }, h("strong", { title: p.name, "data-own": "" }, p.name),
-      all.length ? h("div", { className: "gauge" + (left ? "" : " full"), title: left ? `Noch ${left} offen` : "Alles angehört" }, h("progress", { max: all.length, value: ready, "aria-label": "Erledigte Stellen" }), h("span", {}, left ? `${ready} von ${all.length} erledigt` : "Alles erledigt")) : h("span", { className: "soft" }, "Alles eindeutig")), h("div", { className: "deskacts" }, shut, accept)), own, ...drawers());
+      all.length ? h("div", { className: "gauge" + (left ? "" : " full"), title: left ? `Noch ${left} offen` : "Alles angehört" }, h("progress", { max: all.length, value: ready, "aria-label": "Erledigte Stellen" }), h("span", {}, left ? `${ready} von ${all.length} erledigt` : "Alles erledigt")) : h("span", { className: "soft" }, "Alles eindeutig")), h("div", { className: "deskacts" }, shut, accept)), paceBar(p), own, ...drawers());
+}
+// Wechselt das Tempo von Szene zu Szene, hilft Nacharbeit im Editor wenig: erst begradigen, dann neu anpassen
+const PACED = "Das Tempo wechselt von Szene zu Szene";
+function paceBar(p) {
+  const v = p.view; if (!v.pace) return null;
+  const bar = h("progress", { max: 1, value: 0, hidden: true, "aria-label": "Fortschritt" }), said = h("span", { className: "soft", role: "status" });
+  const go = h("button", { type: "button", className: "primary", onclick: attempt(async () => {
+    if (v.undo && !confirm("Der Film wird neu angepasst. Deine Änderungen daran gehen dabei verloren. Fortfahren?")) return;
+    const id = p.job; await post("aside", { said: [], notes: [] }); for (let i = 0; i < 60; i++) { const s = await get("state"); if (!s.busy && s.jobs.some(j => j.id === id && j.status === "gemerkt")) break; await new Promise(r => setTimeout(r, 500)); }
+    banner("Das Tempo wird begradigt, danach beginnt der Film von selbst neu. Den Fortschritt siehst du oben rechts.", true); await poll();
+    try { const r = await side("even", { job: id }, bar, said); banner(r.text, true); await poll(); } catch (e) { banner(e.message); }
+  }) }, "Begradigen und neu anpassen");
+  return h("div", { className: "pacebar", role: "status" }, h("div", {}, h("strong", {}, PACED), h("p", {}, "Deshalb zerfällt der Film in viele kleine Stücke. Begradigt passt er viel besser, das lohnt sich vor jeder Nacharbeit.")), go);
 }
 // Was dem Programm auffiel, als Übersicht: je Befund eine Zeile, das Wichtigste oben. Ein Klick öffnet die Liste dazu
 const NOTES = [[/^(\d+) Dialogstelle/, "words", "Dialog wirkt versetzt", "Es wird zu anderen Zeiten gesprochen als im Original", "open", 1],
@@ -3978,7 +3991,7 @@ function openMode(m) {
 for (const m of MODES) $("mode-" + m).addEventListener("click", () => openMode(m));
 // Wo eine Nebenarbeit angezeigt wird: Ein Klick oben führt dorthin, auch nach dem Neuladen der Seite
 const SIDE_AT = { "Folgen zuordnen": ["adapt", "se-go"], "Folgen auslesen": ["adapt", "se-go"], "Grafikkarte testen": ["program", "gpubox"], "Neue Filme": ["collection", "sk-places"], "Titel lesen": ["adapt", "name-open"], "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "cudabox"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "sk-advice"], "Sammlung": ["compare", "co-go"], "Filme zuordnen": ["adapt", "fo-go"],
-  "Namen vorschlagen": ["tools", "ti-go"], "Vergleich": ["compare", "vs-go"], "Dub Doctor": ["compare", "dr-go"], "Bewertung": ["compare", "rt-go"], "Datei prüfen": ["tools", "fi-go"], "Untertitel": ["tools", "su-go"], "Tonspur auffrischen": ["tools", "rf-go"], "Spuren ordnen": ["tools", "ts-go"], "DVDs ansehen": ["tools", "di-go"], "DVDs auslesen": ["tools", "di-go"], "Ablauf": ["tools", "fl-new"], "Hörprobe": ["tools", "rf-go"] };
+  "Namen vorschlagen": ["tools", "ti-go"], "Vergleich": ["compare", "vs-go"], "Dub Doctor": ["compare", "dr-go"], "Bewertung": ["compare", "rt-go"], "Datei prüfen": ["tools", "fi-go"], "Untertitel": ["tools", "su-go"], "Tonspur auffrischen": ["tools", "rf-go"], "Spuren ordnen": ["tools", "ts-go"], "Tempo begradigen": ["jobs"], "DVDs ansehen": ["tools", "di-go"], "DVDs auslesen": ["tools", "di-go"], "Ablauf": ["tools", "fl-new"], "Hörprobe": ["tools", "rf-go"] };
 let sideNow = null;
 $("live").addEventListener("click", () => {
   const [mode, id] = sideNow ? SIDE_AT[sideNow] || [] : ["jobs"];
@@ -4270,8 +4283,8 @@ async function drawPast() {
       const all = x.there ? d.places || [] : [], time = ([a]) => h("button", { type: "button", title: "Stelle abspielen", "data-t": a, onclick: e => play(a, e.currentTarget) }, clock(a)), few = all.slice(0, 4).map(time);
       const rest = all.length > 4 ? h("button", { type: "button", className: "quiet", onclick: e => { e.currentTarget.replaceWith(...all.slice(4).map(time)); } }, `${all.length - 4} weitere`) : null;
       const more = h("div", { className: "why", hidden: true }, h("dl", {}, ...[["Ursache", d.cause], ["Was tun", d.advice]].filter(k => k[1]).flatMap(([k, t]) => [h("dt", {}, k), h("dd", {}, t)])), noteBox(d, { id: x.id }));
-      const tell = h("button", { type: "button", className: "quiet", "aria-expanded": "false", onclick: () => { more.hidden = !more.hidden; tell.setAttribute("aria-expanded", !more.hidden); } }, "Warum?"), mend = x.has_project && x.there && d.places?.length && !x.clip && !conf.phone ? fixButton(x.project, d.places) : null;
-      return h("li", { className: "task" + (d.level === "Bitte handeln" ? " must" : "") }, h("div", { className: "what" }, h("strong", {}, d.title), h("div", { className: "row" }, tell, mend)),
+      const tell = h("button", { type: "button", className: "quiet", "aria-expanded": "false", onclick: () => { more.hidden = !more.hidden; tell.setAttribute("aria-expanded", !more.hidden); } }, "Warum?"), even = d.title === PACED && x.has_project && x.there && !x.clip ? deed("Begradigen und neu anpassen", "Dauert so lange wie ein neuer Film. Der bessere von beiden bleibt.", [["Starten", work("even", { id: x.id }, async r => { await poll(); return r.text; })]]) : null, mend = x.has_project && x.there && d.places?.length && !x.clip && !conf.phone ? fixButton(x.project, d.places) : null;
+      return h("li", { className: "task" + (d.level === "Bitte handeln" ? " must" : "") }, h("div", { className: "what" }, h("strong", {}, d.title), h("div", { className: "row" }, tell, mend), even),
         h("div", { className: "places" }, ...few, rest, !all.length && d.where ? h("span", { className: "soft" }, d.where) : null), stateBox(d, { id: x.id }, () => attempt(drawPast)()), more);
     };
     const todo = x.diag.filter(isOpen).sort((a, b) => rank(a) - rank(b)), done = x.diag.filter(d => d.level !== "Gut zu wissen" && !isOpen(d)), known = x.diag.filter(d => d.level === "Gut zu wissen");

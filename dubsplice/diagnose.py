@@ -133,7 +133,7 @@ def findings(job, res, segs, warns, rn, an):
     if pace:
         add(ACT, "Das Tempo wechselt von Szene zu Szene",
             "Gemessen am Bild: Manche Szenen laufen mit " + f"{100 * pace[0]:.1f}".replace(".", ",") + " %, andere mit " + f"{100 * pace[1]:.1f}".replace(".", ",") + " % der Referenz. Manche Sender und Anbieter kürzen Filme so, ohne zu schneiden. Mit einem festen Tempo entstehen dabei viele kleine Stücke.",
-            "Unter „Neuer Film“ beide Dateien wählen und bei „Schwankt das Tempo?“ messen lassen. Die begradigte Aufnahme wird gleich ausgewählt, damit passt der Film viel besser.")
+            "„Begradigen und neu anpassen“ drücken. Die Aufnahme wird im Tempo der Referenz neu geschrieben, damit passt der Film viel besser.")
     av = res.get("avsync")
     if av:
         late = an if av["apart"] > 0 else rn          # Diese Fassung hat den späteren Ton

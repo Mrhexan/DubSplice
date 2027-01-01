@@ -5,7 +5,7 @@ Reihenfolge ohne Termine. Zuerst wird Vorhandenes zuverlässig, dann kommt Neues
 ## Jetzt: Zuverlässigkeit
 
 - Mehr echte Filme prüfen, vor allem schwierige: stark gekürzt, umgestellt, beschädigt
-- Ungeprüfte Formate prüfen: 4K, HDR, DTS-HD, TrueHD, Blu-ray-Ordner
+- Ungeprüfte Formate prüfen: 4K, HDR, TrueHD, Blu-ray-ISO
 - Schnelltest auch bei stark gekürzten Fassungen sicher machen
 
 ## Danach

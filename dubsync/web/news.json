@@ -1,5 +1,29 @@
 [
  {
+  "time": 1798841578,
+  "de": [
+   "Blu-ray-Ordner lassen sich wieder auslesen. Bisher meldete DubSplice bei großen Dateien fälschlich einen Kopierschutz."
+  ],
+  "en": [
+   "Blu-ray folders can be read again. Until now DubSplice wrongly reported copy protection for large files."
+  ],
+  "in": [
+   "program"
+  ]
+ },
+ {
+  "time": 1798841154,
+  "de": [
+   "Wechselt das Tempo im Film, bietet DubSplice im Editor und beim fertigen Film „Begradigen und neu anpassen“ an. Ein Klick genügt."
+  ],
+  "en": [
+   "If the speed changes within a film, DubSplice offers “Even out and fit again” in the editor and with the finished film. One click is enough."
+  ],
+  "in": [
+   "sound"
+  ]
+ },
+ {
   "time": 1798835616,
   "de": [
    "„Schwankt das Tempo?“ erkennt jetzt auch Filme, in denen einzelne Szenen schneller laufen, und begradigt sie. Gemessen wird am Bild, die Stimmen behalten ihre Höhe."

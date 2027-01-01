@@ -166,6 +166,19 @@ class Bluray(Fall):
         self.assertIsNone(BR.playlist(b"MPLS" + bytes(50)[:8]))
         self.assertIsNone(BR.root(self.dir))
 
+    def test_grosse_dateien_sind_nicht_von_selbst_geschuetzt(self):
+        p, unit = self.path("gross.m2ts"), (bytes(4) + b"\x47" + bytes(187)) * 32
+        for size in (600 << 20, 700 << 20):                                     # dünn belegt: geschrieben wird nur die geprüfte Gegend
+            with open(p, "wb") as f:
+                f.truncate(size // 6144 * 6144)
+                f.seek(((1 << 28) // 6144 - 100) * 6144)
+                f.write(unit * 300)
+            self.assertFalse(BR.locked(p))
+        with open(p, "r+b") as f:
+            f.seek(((1 << 28) // 6144 - 100) * 6144)
+            f.write(np.random.default_rng(1).bytes(6144 * 300))
+        self.assertTrue(BR.locked(p))
+
 
 class Lautstaerke(Fall):
     def test_angabe_lesen_und_uebernehmen(self):

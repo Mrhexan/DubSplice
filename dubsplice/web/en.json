@@ -6463,7 +6463,14 @@
 "Tempo wird am Bild gemessen": "Measuring the speed from the picture",
 "Das Tempo wechselt von Szene zu Szene": "The speed changes from scene to scene",
 "Gemessen am Bild: Manche Szenen laufen mit {} %, andere mit {} % der Referenz. Manche Sender und Anbieter kürzen Filme so, ohne zu schneiden. Mit einem festen Tempo entstehen dabei viele kleine Stücke.": "Measured from the picture: some scenes run at {} %, others at {} % of the reference. Some broadcasters and providers shorten films this way without cutting. With one fixed speed this results in many small pieces.",
-"Unter „Neuer Film“ beide Dateien wählen und bei „Schwankt das Tempo?“ messen lassen. Die begradigte Aufnahme wird gleich ausgewählt, damit passt der Film viel besser.": "Under “New film” choose both files and have “Does the speed drift?” measured. The evened-out recording is selected right away, the film then fits much better.",
+"„Begradigen und neu anpassen“ drücken. Die Aufnahme wird im Tempo der Referenz neu geschrieben, damit passt der Film viel besser.": "Press “Even out and fit again”. The recording is rewritten at the speed of the reference, the film then fits much better.",
 "Das Tempo wechselte {}-mal von Szene zu Szene, {}, gemessen am Bild. Die begradigte Aufnahme läuft durchgehend wie die Referenz, die Stimmen behalten ihre Höhe. Jetzt lässt sie sich normal anpassen.": "The speed changed {} times from scene to scene, {}, measured from the picture. The evened-out recording runs like the reference throughout, the voices keep their pitch. Now it can be fitted as usual.",
-"Achtung: Das Tempo wechselt {}-mal von Szene zu Szene, zwischen {} und {} %. Mit „Schwankt das Tempo?“ zuerst begradigen, dann passt es viel besser.": "Note: the speed changes {} times from scene to scene, between {} and {} %. Even it out first with “Does the speed drift?”, then it fits much better."
+"Achtung: Das Tempo wechselt {}-mal von Szene zu Szene, zwischen {} und {} %. Mit „Schwankt das Tempo?“ zuerst begradigen, dann passt es viel besser.": "Note: the speed changes {} times from scene to scene, between {} and {} %. Even it out first with “Does the speed drift?”, then it fits much better.",
+"Schließe den Film zuerst im Editor.": "Close the film in the editor first.",
+"Begradigt. Der Film wird jetzt neu angepasst.": "Evened out. The film is now being fitted again.",
+"Der Film wird neu angepasst. Deine Änderungen daran gehen dabei verloren. Fortfahren?": "The film will be fitted again. Your changes to it will be lost. Continue?",
+"Das Tempo wird begradigt, danach beginnt der Film von selbst neu. Den Fortschritt siehst du oben rechts.": "The speed is being evened out, then the film starts again by itself. You see the progress at the top right.",
+"Begradigen und neu anpassen": "Even out and fit again",
+"Deshalb zerfällt der Film in viele kleine Stücke. Begradigt passt er viel besser, das lohnt sich vor jeder Nacharbeit.": "That is why the film falls into many small pieces. Evened out it fits much better, so do this before any manual work.",
+"Dauert so lange wie ein neuer Film. Der bessere von beiden bleibt.": "Takes as long as a new film. The better of the two is kept."
 }

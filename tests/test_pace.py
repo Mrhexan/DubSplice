@@ -1,4 +1,6 @@
 """Tempo, das von Szene zu Szene wechselt: am Bild messen und begradigen, ohne die Stimmen höher oder tiefer zu machen."""
+import json
+import dataclasses
 import os
 import tempfile
 from unittest import main
@@ -100,6 +102,60 @@ class Tonhoehe(Fall):
             self.assertAlmostEqual(float(s.argmax()) / 4, 440, delta=1.0)
         self.assertLess(np.abs(np.diff(y)).max(), 0.03)                                 # höchster Sprung eines sauberen Sinus: 0,021
         self.assertLess(np.abs(y[:9 * sr] - x[:9 * sr] / 32768).max(), 1e-4)            # im natürlichen Tempo bleibt der Ton unberührt
+
+
+
+class Knopf(Fall):
+    """„Begradigen und neu anpassen“: der alte Auftrag geht erst, wenn der neue bereitsteht"""
+
+    def queue(self, out):
+        from unittest import mock
+        from dubsplice import webapp as WA
+        for n in ("r.mkv", "a.avi"):
+            with open(self.path(n), "w") as f:
+                f.write("x")
+        q = WA.Queue()
+        job = WA.Job(en_path=self.path("r.mkv"), en_track=0, de_path=self.path("a.avi"), de_track=2, out_dir=self.dir, out_name="Film", project_file=self.path("x.json"))
+        q.jobs.append(q._entry(job, "gemerkt"))
+        got = []
+        for p in (mock.patch.object(q, "add", lambda d, job=None: got.append(job)), mock.patch.object(q, "_keep", lambda: None), mock.patch.object(W, "ready", lambda p: None),
+                  mock.patch.object(W, "straighten", lambda *a, **k: dict(out=out, low=0.94, high=1.04, how="Bild", turns=3, share=1)), mock.patch.object(WA.threading, "Timer", lambda s, f, a=(): mock.Mock(start=lambda: f(*a)))):
+            p.start()
+            self.addCleanup(p.stop)
+        q._side_start = lambda what, fn, **k: setattr(q, "res", fn(lambda f, t="": None))
+        return q, got
+
+    def test_ersetzt_den_auftrag(self):
+        q, got = self.queue("/neu.mkv")
+        q.even_start(dict(job=q.jobs[0]["id"]))
+        self.assertTrue(q.res["started"])
+        self.assertEqual((q.jobs, got[0].de_path, got[0].de_track, got[0].project_file, got[0].out_name), ([], "/neu.mkv", 0, "", "Film"))
+
+    def test_gleichmaessig_laesst_alles(self):
+        q, got = self.queue(None)
+        q.even_start(dict(job=q.jobs[0]["id"]))
+        self.assertEqual((q.res["started"], len(q.jobs), got), (False, 1, []))
+
+    def test_fertiger_film(self):
+        from unittest import mock
+        from dubsplice import webapp as WA
+        q, got = self.queue("/neu.mkv")
+        old = q.jobs[0]["_job"]
+        pj = self.path("Film.dubsplice.json")
+        with open(pj, "w", encoding="utf-8") as f:
+            json.dump(dict(job=dataclasses.asdict(old)), f)
+        with mock.patch.object(WA, "_past", lambda d: dict(has_project=True, project=pj)):
+            q.even_start(dict(id="x"))
+        self.assertEqual((len(q.jobs), got[0].de_path, got[0].de_track, got[0].out_dir, got[0].out_name), (1, "/neu.mkv", 0, self.dir, "Film"))
+        with mock.patch.object(WA, "_past", lambda d: dict(has_project=False)), self.assertRaises(WA.Problem):
+            q.even_start(dict(id="x"))
+
+    def test_nur_geschlossene(self):
+        from dubsplice.webapp import Problem
+        q, _ = self.queue("/neu.mkv")
+        q.jobs[0]["status"] = "läuft"
+        with self.assertRaises(Problem):
+            q.even_start(dict(job=q.jobs[0]["id"]))
 
 
 if __name__ == "__main__":

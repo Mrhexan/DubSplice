@@ -91,7 +91,7 @@ def describe(path):
 def locked(path):
     """Verschlüsselt? In einer lesbaren M2TS steht alle 192 Byte die Kennung 0x47."""
     with open(path, "rb") as f:
-        f.seek(min(os.path.getsize(path) // 2 // 6144 * 6144, 1 << 28))
+        f.seek(min(os.path.getsize(path) // 2, 1 << 28) // 6144 * 6144)
         b = f.read(192 * 2000)
     x = b[4::192]
     return bool(x) and x.count(0x47) < 0.98 * len(x)

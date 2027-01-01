@@ -33,7 +33,7 @@ Geordnet wie die Rubriken im Programm. Das meiste geht im Browser und in der Kom
 - Berichtigt versetzten Dialog, wenn Sprechrhythmus und Geräusche denselben Versatz zeigen
 - Ordnet Sätze auf Wunsch nach ihrer Bedeutung zu: Beide Fassungen werden mitgeschrieben und übersetzt, alles auf dem eigenen Rechner
 - **Keine Schnitte:** für gleich geschnittene Fassungen, etwa dreimal so schnell
-- **Schwankendes Tempo begradigen:** bei leiernden Bändern am Ton gemessen, bei Filmen mit beschleunigten Szenen am Bild. Die Stimmen behalten dabei ihre Höhe (`--straighten`)
+- **Schwankendes Tempo begradigen:** bei leiernden Bändern am Ton gemessen, bei Filmen mit beschleunigten Szenen am Bild. Die Stimmen behalten dabei ihre Höhe. Fällt das wechselnde Tempo erst beim Anpassen auf, genügt dort ein Knopf (`--straighten`)
 
 ### Lücken und Übergänge
 

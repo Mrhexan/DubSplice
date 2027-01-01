@@ -1379,6 +1379,47 @@ class Queue:
             return dict(text=WP.told(r), path=r["out"], line=r["line"], dur=r["dur"])
         self._side_start("Tempo begradigen", run)
 
+    def even_start(self, q):
+        """Aufnahme begradigen und den Film damit neu anpassen. id: fertiger Film, oder job: geschlossener Auftrag aus dem Editor, er wird durch den neuen ersetzt"""
+        if q.get("id"):
+            e = _past(q)
+            if not e["has_project"]:
+                raise Problem("Zu diesem Film gibt es keine Projektdatei mehr.")
+            with open(e["project"], encoding="utf-8") as f:
+                old, jid = ST.job_from(json.load(f)["job"], out_dir=PF.home(e["project"]), out_name=os.path.basename(PF.stem(e["project"])), film_folder=False), None
+        else:
+            with self.lock:
+                j = self.get(q.get("job"))
+                if j["status"] != "gemerkt":
+                    raise Problem("Schließe den Film zuerst im Editor.")
+                old, jid = j["_job"], j["id"]
+        for p in (old.en_path, old.de_path):
+            if not os.path.isfile(p):
+                raise Problem(TN.gone(p))
+
+        def run(P):
+            out = WP.ready(old.de_path)
+            if out is None:
+                r = WP.straighten(old.en_path, old.en_track, old.de_path, old.de_track, say=P)
+                out = r["out"]
+                if out is None:
+                    return dict(text=WP.told(r), started=False)
+            job = dataclasses.replace(old, de_path=out, de_track=0, project_file="", carry="", tempo_auto=True)
+
+            def swap(tries=20):                 # erst, wenn die Nebenaufgabe zu Ende ist
+                if self.side and self.side["running"] and tries:
+                    return threading.Timer(0.5, swap, (tries - 1,)).start()
+                try:
+                    if jid is not None:
+                        self.remove(jid)
+                    self.add(None, job=job)
+                except Problem as x:
+                    self.say(f"Begradigen: {x}")
+            if not self.closing:
+                threading.Timer(0.5, swap).start()
+            return dict(text="Begradigt. Der Film wird jetzt neu angepasst.", started=True)
+        self._side_start("Tempo begradigen", self._told(run))
+
     def doctor_start(self, path, picture=False, source=None, own=False):
         p, src = inspect(path)["path"], inspect(source)["path"] if source else None
 
@@ -2606,7 +2647,7 @@ class Queue:
                     anchors=[dict(a=a, b=b, d=x) for a, b, x in d.get("_anchors") or []],
                     can_anchor=bool(getattr(hold, "sound", None) and d["frames"].get("en_video")),
                     splits=Queue._loose_ends(segs, d.get("_splits") or []), fades=d["res"].get("own_fades") or [], clips=d["res"].get("own_clips") or [], gone=d["res"].get("own_gone") or [], subs=d["res"].get("own_subs"),
-                    apart=[dict(a=x["a"], b=x["b"], sound=x["sound"], picture=x["picture"], heard=bool(x.get("heard"))) for x in d["res"].get("apart") or []],
+                    pace=d["res"].get("pace"), apart=[dict(a=x["a"], b=x["b"], sound=x["sound"], picture=x["picture"], heard=bool(x.get("heard"))) for x in d["res"].get("apart") or []],
                     pieces=[dict(trust=_trust(d["res"].get("plan") or [], s), src="alt" if s.get("alt") else s["src"], a=round(s["a"], 2), b=round(s["b"], 2), d=round(s["d"], 3) if s["src"] == "de" else None, gain=round(s.get("gain", 0.0), 1), own=bool(s.get("manual")), calm=bool(s.get("calm")))
                             for s in ED.with_splits(segs, d.get("_splits") or [])], undo=len(d.get("_undo") or []), again=len(d.get("_again") or []), small=[round(s["b"] - s["a"], 2) for i, s in enumerate(segs) if ED.is_small(segs, i, 30.0, d["res"].get("G_dur"))],
                     dur=d["res"]["E_dur"], segs=_seg_view(segs), spots=sorted((x for x in spots if not CO.inside(d["res"].get("own_gone"), x["t"])), key=lambda s: s["t"]), light=col, why=why, cuts=cuts,
@@ -5335,6 +5376,7 @@ ROUTES = {
     ("POST", "steady"): lambda s, q: s.queue.steady_start(q),
     ("POST", "signs"): lambda s, q: s.queue.signs_start(q),
     ("POST", "demo"): lambda s, q: s.queue.demo_start(q),
+    ("POST", "even"): lambda s, q: s.queue.even_start(q),
     ("POST", "with_ref"): lambda s, q: s.queue.with_ref(q),
     ("POST", "stand"): lambda s, q: s.queue.stand(q),
     ("POST", "problem"): lambda s, q: (s.queue.problem(q), "application/zip"),
