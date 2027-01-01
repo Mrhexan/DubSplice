@@ -1,32 +1,37 @@
 {
-  "version": "3.8.15",
+  "version": "3.8.16",
   "url": "https://github.com/Mrhexan/DubSplice",
   "date": "2027-01-01",
-  "text": "Ungewöhnliche Tempi, Hinweis auf fehlende Szenen, verlustfreier Ton bleibt verlustfrei, Forced-Untertitel ergänzen.",
+  "text": "Halbes Tempo und Schnitt holen im Editor, Lautstärke mit einem Klick angleichen, TrueHD unverändert, gestaltete Untertitel.",
   "builds": {
     "windows-amd64": {
-      "time": 1798760075,
-      "commit": "8aa64d2",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.15-20270101-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "2ac2f4db3bd5bc723961fd3f294b652a60804d37f77253d8975761cb5d8a01be",
+      "time": 1798766469,
+      "commit": "574c2a8",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.16-20270101-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "6e0ebc36f73a8124995c5fc7bad675322b612a6c465c84a521f68b27e9e43813",
       "mb": 118
     },
     "windows-arm64": {
-      "time": 1798760075,
-      "commit": "8aa64d2",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.15-20270101-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "5e4264db0deb4bf5dc6c51f1e7d39f7e8f52a0ac1449503f09d757f8c43a1d89",
+      "time": 1798766469,
+      "commit": "574c2a8",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.16-20270101-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "0107f3e973170d58353d209b91f248f81b6a7e23da7365d6ae322c2f5d8213cf",
       "mb": 79
     },
     "mac-arm64": {
-      "time": 1798760075,
-      "commit": "8aa64d2",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.15-20270101-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "78ac35add8d6a1f2d8f24d475dc8f1d230a5bc5a8a6c0f10cf4a87498ab33081",
+      "time": 1798766469,
+      "commit": "574c2a8",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.16-20270101-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "f1d3ef98b0aae087995362b1fed311f1609631d54774d95b61dc0b6a722675d6",
       "mb": 81
     }
   },
   "changes": {
+    "3.8.16": [
+      "Editor: J spielt in halbem Tempo, I holt den nächsten Schnitt an die Abspielstelle.",
+      "Ist die neue Spur leiser oder lauter als das Original, gleicht ein Klick das an.",
+      "„Passt ohne Schnitt“ im Schnelltest, TrueHD unverändert, gestaltete Untertitel bleiben erhalten."
+    ],
     "3.8.15": [
       "Ungewöhnliches Tempo wird am Bild gemessen. Bisher galten solche Fassungen als verschiedene Filme.",
       "Fehlt deinem Film eine ganze Szene der anderen Fassung, steht das jetzt mit Länge und Stelle da.",
