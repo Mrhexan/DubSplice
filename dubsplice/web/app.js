@@ -3545,10 +3545,16 @@ function toolPlace(t) {
   const place = h("section", { className: "place", id, "aria-labelledby": "h-" + id }, h("header", {}, h("h2", { id: "h-" + id }, t.name), h("p", { className: "soft" }, t.text)), toolSet(t.folder ? "Ordner" : t.subs ? "Untertitel-Datei oder Film" : "Datei", pick, said), again, film, line?.el || "", t.id === "cover" ? coverFinder(vals, () => path) : "", ...fields, h("div", { className: "row" }, go), error, busy, result);
   place.opened = offer; return place;
 }
+// Werkzeuge nehmen sich eine Datei vor. Was nur nachsieht, steht unter „Prüfen“, was viele Filme ordnet, unter „Sammlung“: [hinter diesem Bereich, Gruppe]
+const PLACED = { "ft-compare": ["p-rate", "Einzelne Datei"], "ft-device": ["p-rate", "Einzelne Datei"], "ft-silent": ["p-rate", "Einzelne Datei"], "ft-scan": ["inspect", "Ganze Ordner"], "ft-review": ["inspect", "Ganze Ordner"], "ft-sums": ["inspect", "Ganze Ordner"], "ft-lessons": ["inspect", "Ganze Ordner"], "ft-cryptic": ["tidy", "Ordnen"] };
 async function drawTools() {
   const { tools } = await get("filetools"), box = $("p-fresh").parentElement;
-  for (const t of tools) if (!$("ft-" + t.id)) { box.append(toolPlace(t)); SIDE_AT[t.name] = ["tools", `ft-${t.id}-go`]; }
-  buildShelves(); drawRecent(); drawFlows();
+  for (const t of tools) if (!$("ft-" + t.id)) {
+    box.append(toolPlace(t));
+    SIDE_AT[t.name] = ["tools", `ft-${t.id}-go`];
+  }
+  for (const [id, [at, group]] of Object.entries(PLACED).reverse()) { $(id).dataset.group = group; $(at).after($(id)); }
+  buildShelves(); for (const nav of ["co-nav", "vs-nav"]) buildNav(nav); drawRecent(); drawFlows();
 }
 async function drawRecent() {
   const { items } = await get("toolog");
@@ -3602,15 +3608,75 @@ function flowEdit(f) {
 }
 $("fl-new").addEventListener("click", () => flowEdit());
 // Suche: findet auch, was man nicht so nennt wie das Werkzeug
-const TOOL_WORDS = { "ft-voices": "dialoge lauter leise stimmen anheben verstehen musik trennen karaoke", "ft-silent": "stumm aussetzer lücke leise kein ton", "ft-pace": "lesen zu schnell zu kurz verschwinden zeichen", "ft-phone": "handy klein verkleinern unterwegs whatsapp", "ft-scene": "standbild screenshot foto stelle suchen", "p-fresh": "brummt pfeift knackt rauscht störgeräusch", "p-subs": "untertitel zu früh zu spät versatz srt", "p-forced": "forced übersetzen", "p-sort": "sprache entfernen löschen mkv stapel benennen atmos standard", tidy: "umbenennen name kürzel", "pr-file": "hängt stockt kaputt repariert", "p-recent": "rückgängig zurücknehmen papierkorb undo", "ft-chapters": "kapitelmarken", "ft-trim": "werbung trailer kürzen schneiden", "ft-split": "zerlegen cd1 cd2", "ft-join": "zusammenfügen cd1 cd2", "ft-snippet": "ausschnitt mp4 forum", "ft-sheet": "screenshots standbilder thumbnails", "ft-shift": "asynchron versatz zu früh zu spät delay lippen", "ft-convert": "dts truehd flac ac3 eac3 aac stumm fernseher", "ft-fit": "pal tempo zu lang zu kurz", "ft-louder": "lautstärke leise laut serie folgen normalisieren", "ft-extract": "demux speichern exportieren", "ft-add": "einfügen mux", "ft-cover": "poster bild kodi plex", "ft-aspect": "gestreckt gestaucht 16:9 4:3", "ft-crop": "schwarzer rand letterbox zuschneiden", "ft-fields": "interlaced deinterlace kammstreifen ruckelt pulldown", "ft-compare": "unterschied welche besser", "ft-device": "fernseher handy abspielen stumm geht nicht", "ft-sums": "sha256 kopie festplatte heil", "p-flows": "stapel automatisch nacheinander ordner überwachen kette", "ft-hdr": "dolby vision zu dunkel blass farben sdr", "ft-comments": "audiokommentar hörfilm", "ft-subclean": "hörgeschädigte sdh werbung ocr fehler", "ft-subtwo": "sprachen lernen dual", "ft-subforced": "erzwungen fremdsprache", "ft-subconvert": "ocr pgs vobsub bild text ass srt", "ft-fonts": "schriftart ass anime", "ft-patch": "loch dropout tonausfall lücke", "ft-even": "mittendrin leiser lauter", "ft-channel": "links rechts mono knistert", "ft-clicks": "knacken knistern", "ft-deess": "zischt scharf höhen", "ft-template": "lüfter summen geräusch probe", "ft-echo": "hall doppelt", "ft-night": "leise abends nachbarn explosionen dialog verständlich", "ft-speed": "leiert pal ntsc tonhöhe gleichlauf", "ft-scan": "sammlung brummen pfeifen durchsuchen", "ft-review": "neu rechnen verbesserung version aktualisieren", "ft-cryptic": "kürzel vorspann titel erkennen ordnen", "ft-steady": "leiert vhs band wow", "ft-room": "stille rauschen pumpt löcher atmo", "ft-subheard": "sdh mitschrift transkript gehörlose", "ft-rescue": "kratzer beschädigt lesefehler dvd retten" };
+const TOOL_WORDS = { "clean": "auslagern platz speicher löschen quellen verschieben papierkorb externe platte", "tidy": "umbenennen serie folgen staffel season plex jellyfin", "stock": "suchen festplatten liste archiv", "season": "serie folgen dvd", "folders": "stapel mehrere viele überwachen", "p-discs": "dvd blu-ray iso video_ts bdmv rippen ripper titel exportieren mkv folgen", "ft-voices": "dialoge lauter leise stimmen anheben verstehen musik trennen karaoke", "ft-silent": "stumm aussetzer lücke leise kein ton", "ft-pace": "lesen zu schnell zu kurz verschwinden zeichen", "ft-phone": "handy klein verkleinern unterwegs whatsapp", "ft-scene": "standbild screenshot foto stelle suchen", "p-fresh": "brummt pfeift knackt rauscht störgeräusch", "p-subs": "untertitel zu früh zu spät versatz srt", "p-forced": "forced übersetzen", "p-sort": "sprache entfernen löschen mkv stapel benennen atmos standard", tidy: "umbenennen name kürzel", "pr-file": "hängt stockt kaputt repariert", "p-recent": "rückgängig zurücknehmen papierkorb undo", "ft-chapters": "kapitelmarken", "ft-trim": "werbung trailer kürzen schneiden", "ft-split": "zerlegen cd1 cd2", "ft-join": "zusammenfügen cd1 cd2", "ft-snippet": "ausschnitt mp4 forum", "ft-sheet": "screenshots standbilder thumbnails", "ft-shift": "asynchron versatz zu früh zu spät delay lippen", "ft-convert": "dts truehd flac ac3 eac3 aac stumm fernseher", "ft-fit": "pal tempo zu lang zu kurz", "ft-louder": "lautstärke leise laut serie folgen normalisieren", "ft-extract": "demux speichern exportieren", "ft-add": "einfügen mux", "ft-cover": "poster bild kodi plex", "ft-aspect": "gestreckt gestaucht 16:9 4:3", "ft-crop": "schwarzer rand letterbox zuschneiden", "ft-fields": "interlaced deinterlace kammstreifen ruckelt pulldown", "ft-compare": "unterschied welche besser", "ft-device": "fernseher handy abspielen stumm geht nicht", "ft-sums": "sha256 kopie festplatte heil", "p-flows": "stapel automatisch nacheinander ordner überwachen kette", "ft-hdr": "dolby vision zu dunkel blass farben sdr", "ft-comments": "audiokommentar hörfilm", "ft-subclean": "hörgeschädigte sdh werbung ocr fehler", "ft-subtwo": "sprachen lernen dual", "ft-subforced": "erzwungen fremdsprache", "ft-subconvert": "ocr pgs vobsub bild text ass srt", "ft-fonts": "schriftart ass anime", "ft-patch": "loch dropout tonausfall lücke", "ft-even": "mittendrin leiser lauter", "ft-channel": "links rechts mono knistert", "ft-clicks": "knacken knistern", "ft-deess": "zischt scharf höhen", "ft-template": "lüfter summen geräusch probe", "ft-echo": "hall doppelt", "ft-night": "leise abends nachbarn explosionen dialog verständlich", "ft-speed": "leiert pal ntsc tonhöhe gleichlauf", "ft-scan": "sammlung brummen pfeifen durchsuchen", "ft-review": "neu rechnen verbesserung version aktualisieren", "ft-cryptic": "kürzel vorspann titel erkennen ordnen", "ft-steady": "leiert vhs band wow", "ft-room": "stille rauschen pumpt löcher atmo", "ft-subheard": "sdh mitschrift transkript gehörlose", "ft-rescue": "kratzer beschädigt lesefehler dvd retten" };
 const toolText = t => (t.querySelector("h2").textContent + " " + t.querySelector("header p").textContent + " " + (TOOL_WORDS[t.id] || "") + " " + tr(TOOL_WORDS[t.id] || "")).toLowerCase();
-const toolLine = t => h("li", {}, h("button", { type: "button", onclick: () => { pickPlace(t); if (scrollY > 200) scrollTo({ top: 0 }); } }, h("strong", {}, t.querySelector("h2").textContent), h("span", {}, t.querySelector("header p").textContent)));
+// In Listen genügt der erste Satz. Fragt er nur, kommt die Antwort dazu
+const firstWords = text => { const x = text.match(/[^.?!]+(?:[.?!](?=\S)[^.?!]*)*[.?!]/g) || [text]; return (x[0].endsWith("?") && x[1] ? x[0] + x[1] : x[0]).trim(); };
+const MODE_OF = [["tools", ".tools"], ["collection", ".collection"], ["compare", ".versus"], ["adapt", ".adapt"], ["jobs", ".jobs"], ["program", ".program"]], modeOf = e => MODE_OF.find(([, q]) => e?.closest("main > " + q))?.[0];
+const allPlaces = () => [...document.querySelectorAll("main > .tools .place, main > .versus .place, main > .collection .place, main > .place")];
+const goPlace = t => { const m = modeOf(t); if (m !== "tools") openMode(m); reveal(t); if (scrollY > 200) scrollTo({ top: 0 }); };
+const toolLine = t => { const m = modeOf(t); return h("li", {}, h("button", { type: "button", onclick: () => goPlace(t) }, h("strong", {}, t.querySelector("h2").textContent, m === "tools" ? null : h("small", {}, ` unter „${$("mode-" + m).firstChild.textContent}“`)), h("span", {}, firstWords(t.querySelector("header p").textContent)))); };
 $("tl-find").addEventListener("input", () => {
   const words = $("tl-find").value.toLowerCase().split(/\s+/).filter(Boolean); if (!words.length) return showShelf(shelfNow);
-  const hits = placesOf("tl-nav").filter(t => words.every(w => toolText(t).includes(w)));
-  shelfPage(hits.length ? "Passende Werkzeuge" : "Nichts gefunden", [["", hits]]); if (!hits.length) $("tl-shelf").append(h("p", { className: "soft" }, "Beschreib es anders, zum Beispiel „leise“, „ruckelt“ oder „zu lang“."));
+  const hits = allPlaces().filter(t => words.every(w => toolText(t).includes(w)));
+  shelfPage(hits.length ? "Gefunden" : "Nichts gefunden", [["", hits]]); shelfMark(""); if (!hits.length) $("tl-shelf").append(h("p", { className: "soft" }, "Beschreib es anders, zum Beispiel „leise“, „ruckelt“ oder „zu lang“."));
 });
 $("tl-find").addEventListener("keydown", e => { if (e.key === "Enter") $("tl-shelf").querySelector("li button")?.click(); });
+// ---------------------------------------------------------------- Viele DVDs auf einmal auslesen
+let discs = [], discRound = 0;
+const discOff = new Map(), discOn = new Map(), discPics = new Map(), discKey = (d, t) => `${d.path}\n${t.no}`;
+$("di-stop").addEventListener("click", attempt(() => post("side_stop")));
+async function discsRun(q) {
+  $("di-error").textContent = ""; $("di-done").replaceChildren(); $("di-text").textContent = "Startet …"; $("di-go").disabled = $("di-read").disabled = true; $("di-busy").hidden = $("di-stop").hidden = false;
+  try { return await side("discs", q, $("di-bar"), $("di-text")); }
+  catch (e) { $("di-error").textContent = e.message; return null; }
+  finally { $("di-go").disabled = false; $("di-busy").hidden = $("di-stop").hidden = true; discCount(); }
+}
+const discPicks = () => discs.flatMap(d => d.titles.filter(t => discOn.get(discKey(d, t))?.checked).map(t => [d, t]));
+// Jede Spur lässt sich bei ihrem Titel an- und abwählen, die Häkchen unten tun es bei allen zugleich. discOff: je Titel die abgewählten, „audio 0“
+const discLabel = x => x.replace(/ \([^)]*\)/g, ""), discTitles = () => discs.flatMap(d => d.titles.map(t => [discOff.get(discKey(d, t)) || discOff.set(discKey(d, t), new Set()).get(discKey(d, t)), t]));
+const discLast = (off, t, k, i) => k === "audio" && !off.has(`audio ${i}`) && t.audio.every((_, n) => n === i || off.has(`audio ${n}`));         // ganz ohne Ton geht ein Titel nicht
+const discTrack = (d, t, k, x, i) => { const key = discKey(d, t), c = h("input", { type: "checkbox", onchange: () => { discOff.get(key)[c.checked ? "delete" : "add"](`${k} ${i}`); discMark(); } }), box = h("label", { className: "track" }, c, " " + x); c.look = () => { const off = discOff.get(key), last = discLast(off, t, k, i); c.checked = !off.has(`${k} ${i}`); c.disabled = d.locked || last; box.classList.toggle("off", !c.checked); box.title = d.locked ? "" : last ? "Eine Tonspur braucht der Titel mindestens" : "Nur bei diesem Titel"; }; return box; };
+const discGroup = (d, t, k, name) => t[k].length ? h("div", { role: "group", "aria-label": name }, h("span", { className: "soft" }, name), ...t[k].map((x, i) => discTrack(d, t, k, x, i))) : null;
+function discMark() {
+  const all = discTitles(); for (const b of $("di-result").querySelectorAll(".track input")) b.look();
+  const row = (k, name) => {
+    const names = [...new Set(all.flatMap(([, t]) => t[k].map(discLabel)))]; if (!names.length) return "";
+    return h("fieldset", {}, h("legend", {}, name), h("div", { className: "row" }, ...names.map(x => {
+      const own = all.flatMap(([off, t]) => t[k].map((y, i) => [off, t, i, discLabel(y)])).filter(y => y[3] === x), on = own.filter(([off, , i]) => !off.has(`${k} ${i}`)).length;
+      const c = h("input", { type: "checkbox", checked: on === own.length, onchange: () => { for (const [off, t, i] of own) if (c.checked) off.delete(`${k} ${i}`); else if (!discLast(off, t, k, i)) off.add(`${k} ${i}`); discMark(); } }); c.indeterminate = on > 0 && on < own.length;
+      return h("label", { className: "switch" }, c, " " + tr(x)); })));
+  };
+  $("di-tracks").replaceChildren(row("audio", "Tonspuren bei allen Titeln"), row("subs", "Untertitel bei allen Titeln"));
+}
+function discCount() {
+  const xs = discPicks(); $("di-read").disabled = !xs.length; $("di-read").textContent = xs.length === 1 ? "Einen Titel auslesen" : `${xs.length} Titel auslesen`;
+  $("di-sum").textContent = xs.length ? size(xs.reduce((n, [, t]) => n + t.size, 0)) : "";
+}
+function drawDiscs(notes = []) {
+  const round = ++discRound, pics = [], was = new Map([...discOn].map(([k, c]) => [k, c.checked])); discOn.clear();
+  const row = (d, t) => {
+    const k = discKey(d, t), c = h("input", { type: "checkbox", checked: was.get(k) ?? t.take, disabled: d.locked, onchange: discCount }), pic = h("span", { className: "still" }); discOn.set(k, c);
+    if (discPics.has(k)) pic.append(h("img", { alt: "", src: discPics.get(k) })); else if (d.kind === "DVD" && !d.locked && !t.short) pics.push([pic, k, { path: d.path, title: t.no }]);
+    return h("li", {}, h("label", { className: "disctitle" }, c, pic, h("span", {}, h("strong", {}, `Titel ${t.no}`), h("small", {}, t.chapters === 1 ? "1 Kapitel" : `${t.chapters} Kapitel`), t.whole ? h("small", {}, "Enthält andere Titel am Stück") : null), h("span", { className: "num" }, clock(t.duration)), h("span", { className: "num" }, size(t.size))),
+      h("div", { className: "tracks" }, discGroup(d, t, "audio", "Ton") || h("span", { className: "soft" }, "Ohne Ton"), discGroup(d, t, "subs", "Untertitel")));
+  };
+  $("di-result").replaceChildren(...discs.map(d => { const few = d.titles.filter(t => t.short), all = h("button", { type: "button", className: "quiet", onclick: () => { const xs = d.titles.filter(t => !t.short && !t.whole).map(t => discOn.get(discKey(d, t))), v = !xs.every(c => c.checked); for (const c of xs) c.checked = v; discCount(); } }, "Alle oder keine");
+    return h("section", { className: "disc" }, h("header", {}, h("h3", { "data-own": "" }, d.name), h("span", { className: "soft" }, d.locked ? "Kopiergeschützt, lässt sich nicht auslesen" : d.kind), h("span", { className: "row" }, d.locked || d.titles.length - few.length < 2 ? null : all, h("button", { type: "button", className: "quiet", title: "Nur aus dieser Liste. Die DVD bleibt, wo sie ist.", "aria-label": `${d.name} aus der Liste nehmen`, onclick: () => { discs = discs.filter(x => x !== d); drawDiscs(); $("di-folder").focus({ preventScroll: true }); } }, "Entfernen"))), h("ul", {}, ...d.titles.filter(t => !t.short).map(t => row(d, t))),
+      few.length ? h("details", {}, h("summary", {}, few.length === 1 ? "Ein kurzer Titel" : `${few.length} kurze Titel`), h("ul", {}, ...few.map(t => row(d, t)))) : null); }), ...notes.map(t => h("p", { className: "soft" }, t)));
+  $("di-write").hidden = $("di-clear").hidden = !discs.length; discCount(); discMark();
+  (async () => { for (const [pic, k, q] of pics) { if (round !== discRound) return; try { discPics.set(k, URL.createObjectURL(await get("dvd_still", q))); pic.append(h("img", { alt: "", src: discPics.get(k) })); } catch { /* dann ohne Bild */ } } })();
+}
+$("di-go").addEventListener("click", async () => {
+  const places = [...new Set([...discs.map(d => d.path), $("di-folder").value.trim()])].filter(Boolean), r = await discsRun({ what: "list", places: places.length ? places : [""] }); if (!r) return;
+  discs = r.discs; $("di-folder").value = ""; drawDiscs(r.notes);
+});
+$("di-clear").addEventListener("click", () => { discs = []; drawDiscs(); $("di-done").replaceChildren(); $("di-folder").focus(); });
+$("di-read").addEventListener("click", async () => {
+  discRound++;                                     // die Bilder warten nicht auf derselben Platte
+  const r = await discsRun({ what: "read", picks: discPicks().map(([d, t]) => { const off = discOff.get(discKey(d, t)), gone = k => t[k].flatMap((_, i) => off.has(`${k} ${i}`) ? [i] : []); return [d.path, t.no, gone("audio"), gone("subs")]; }), out: $("di-out").value }); if (!r) return;
+  $("di-done").replaceChildren(h("p", {}, r.files.length === 1 ? "Ein Titel ist ausgelesen." : `${r.files.length} Titel sind ausgelesen.`, r.stopped ? " Den Rest hast du abgebrochen." : ""), h("ul", { className: "lines" }, ...r.files.map(f => h("li", { "data-own": "" }, f))), ...r.bad.map(t => h("p", { className: "error" }, t)));
+});
 // ---------------------------------------------------------------- Spuren vieler Dateien ordnen
 const TS_BOXES = ["names", "comments", "doubles", "clean", "nodefault"], TS_PICKS = ["first", "unknown", "video"];
 function tracksForm() {
@@ -3811,14 +3877,14 @@ const SHELVES = [
   { over: "Ton", nav: "Anpassen", name: "Ton anpassen", parts: [["Zeit und Länge", ["ft-shift", "ft-fit"]], ["Lautstärke", ["ft-voices", "ft-louder", "ft-even", "ft-night"]], ["Format", ["ft-convert"]]] },
   { over: "Ton", nav: "Reparieren", name: "Ton reparieren", parts: [["Das Wichtigste auf einmal", ["p-fresh"]], ["Störgeräusche", ["ft-clicks", "ft-template", "ft-deess", "ft-echo"]], ["Löcher und Ausfälle", ["ft-patch", "ft-channel", "ft-room"]], ["Bandlauf und Tempo", ["ft-steady", "ft-speed"]]] },
   { over: "Video", nav: "Schneiden", name: "Schneiden und teilen", parts: [["Kürzen", ["ft-trim", "ft-snippet", "ft-phone"]], ["Teilen und verbinden", ["ft-split", "ft-join"]], ["Kapitel", ["ft-chapters"]]] },
-  { over: "Video", nav: "Bild", name: "Bild", parts: [["Seitenverhältnis", ["ft-aspect", "ft-crop"]], ["Bildtechnik", ["ft-fields", "ft-hdr"]], ["Überblick", ["ft-sheet"]]] },
-  { over: "Spuren", nav: "Untertitel", name: "Untertitel", parts: [["An den Film anpassen", ["p-subs", "ft-submove"]], ["Vorhandene verbessern", ["ft-pace", "ft-subclean", "ft-subconvert", "ft-fonts"]], ["Neue erstellen", ["p-forced", "ft-subforced", "ft-subtwo", "ft-subheard"]]] },
+  { over: "Video", nav: "Bild", name: "Bild", parts: [["Seitenverhältnis", ["ft-aspect", "ft-crop"]], ["Bildtechnik", ["ft-fields", "ft-hdr"]], ["Zeigen und finden", ["ft-sheet", "ft-scene"]]] },
+  { over: "Spuren", nav: "Untertitel", name: "Untertitel", parts: [["An den Film anpassen", ["p-subs", "ft-submove", "ft-subseason"]], ["Vorhandene verbessern", ["ft-pace", "ft-subclean", "ft-subconvert", "ft-fonts"]], ["Neue erstellen", ["p-forced", "ft-subforced", "ft-subtwo", "ft-subheard"]]] },
   { over: "Spuren", nav: "Spuren und Titel", name: "Spuren und Titel", parts: [["Ton und Untertitel", ["ft-add", "ft-extract", "ft-comments"]], ["Angaben zum Film", ["ft-cover"]]] },
-  { over: "Dateien", nav: "Prüfen und retten", name: "Prüfen und retten", parts: [["Prüfen", ["ft-compare", "ft-device", "ft-sums"]], ["Finden", ["ft-silent", "ft-scene"]], ["Retten", ["pr-file", "ft-rescue"]]] },
-  { over: "Dateien", nav: "Ganze Ordner", name: "Ganze Ordner", parts: [["Benennen und ordnen", ["tidy", "ft-cryptic", "p-sort"]], ["Untertitel", ["ft-subseason"]], ["Durchsehen", ["ft-scan", "ft-review", "ft-lessons"]], ["Von selbst", ["p-flows"]]] },
+  { over: "Dateien", nav: "Retten", name: "Datei retten", parts: [["", ["pr-file", "ft-rescue"]]] },
 ];
+const ALONE = ["p-recent", "p-discs", "p-flows"];          // stehen selbst im Menü, ohne Regal davor
 let shelfNow = SHELVES.find(s => s.name === localStorage.getItem("shelf")) || SHELVES[0];
-const shelfOf = t => SHELVES.find(s => s.parts.some(x => x[1].includes(t.id))) || (t.id === "p-recent" ? null : SHELVES.at(-1));
+const shelfOf = t => SHELVES.find(s => s.parts.some(x => x[1].includes(t.id))) || (ALONE.includes(t.id) ? null : SHELVES.at(-1));
 const shelfMark = name => { for (const b of $("tl-nav").querySelectorAll("button")) { const on = b.dataset.shelf === name; b.toggleAttribute("aria-current", on); const bar = $("tl-nav"); if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = b.offsetLeft - bar.offsetLeft - 16; } };
 function shelfPage(title, parts) {
   for (const x of placesOf("tl-nav")) x.hidden = true;
@@ -3848,7 +3914,7 @@ function drawFavs() {
 }
 function buildShelves() {
   const go = (label, key, f) => h("button", { type: "button", "data-shelf": key, onclick: () => { f(); if (scrollY > 200) scrollTo({ top: 0 }); } }, label);
-  $("tl-nav").replaceChildren(h("div", { id: "tl-favs", role: "group", "aria-label": "Favoriten", hidden: true }), ...[...new Set(SHELVES.map(s => s.over))].map(o => h("div", { role: "group", "aria-label": o }, h("p", {}, o), ...SHELVES.filter(s => s.over === o).map(s => go(s.nav, s.name, () => showShelf(s))))), h("div", { className: "tl-last" }, go("Zuletzt geschrieben", "p-recent", () => showTool($("p-recent")))));
+  $("tl-nav").replaceChildren(h("div", { id: "tl-favs", role: "group", "aria-label": "Favoriten", hidden: true }), h("div", { role: "group", "aria-label": "DVD und Blu-ray" }, h("p", {}, "DVD und Blu-ray"), go("DVDs auslesen", "p-discs", () => showTool($("p-discs")))), ...[...new Set(SHELVES.map(s => s.over))].map(o => h("div", { role: "group", "aria-label": o }, h("p", {}, o), ...SHELVES.filter(s => s.over === o).map(s => go(s.nav, s.name, () => showShelf(s))))), h("div", { className: "tl-last" }, go("Abläufe", "p-flows", () => showTool($("p-flows"))), go("Zuletzt geschrieben", "p-recent", () => showTool($("p-recent")))));
   drawFavs();
   const last = $(localStorage.getItem("place tl-nav") || ""); if (last?.closest(".tools")) showTool(last); else showShelf(shelfNow);
 }
@@ -3871,7 +3937,7 @@ function buildNav(nav) {
 for (const nav of ["co-nav", "vs-nav"]) buildNav(nav);
 buildShelves();
 for (const b of document.querySelectorAll(".to-stock")) b.addEventListener("click", () => { pickPlace($("stock")); $("sk-folder").focus(); });
-const reveal = e => { needPro(e); const t = e?.closest(".topic"), c = e?.closest(".place"); if (t) pickTopic(t); if (c === $("season")) showSeason(true); else if (c) pickPlace(c); if (e?.closest("#set-body")) openSet(true); const m = e?.closest(".drop, #more-tests"); if (m) m.open = true; };
+const reveal = e => { needPro(e); const t = e?.closest(".topic"), c = e?.closest(".place"); if (t) pickTopic(t); if (c?.matches(".adapt")) startWith(c.id); else if (c) pickPlace(c); if (e?.closest("#set-body")) openSet(true); const m = e?.closest(".drop, #more-tests"); if (m) m.open = true; };
 for (const t of topicList) { const b = h("button", { type: "button", className: t.classList.contains("pro") ? "pro" : "", onclick: () => { pickTopic(t); if (scrollY > 200) scrollTo({ top: 0 }); } }, t.querySelector("h2").textContent); topicButton.set(t, b); $("set-nav").append(b); }
 $("set-find").addEventListener("input", () => {
   const words = $("set-find").value.toLowerCase().split(/\s+/).filter(Boolean); let n = 0;
@@ -3903,7 +3969,7 @@ function openMode(m) {
   document.body.dataset.mode = m;
   for (const x of MODES) $("mode-" + x).toggleAttribute("aria-current", false);
   $("mode-" + m).setAttribute("aria-current", "page");
-  if (m === "adapt") showSeason(false);
+  if (m === "adapt") startWith("new");
   if (m === "jobs") attempt(drawPast)();
   if (m === "program") cacheSize();
   if (m === "collection") { attempt(drawPlaces)(); stockResume().catch(() => {}); }
@@ -3911,13 +3977,13 @@ function openMode(m) {
 }
 for (const m of MODES) $("mode-" + m).addEventListener("click", () => openMode(m));
 // Wo eine Nebenarbeit angezeigt wird: Ein Klick oben führt dorthin, auch nach dem Neuladen der Seite
-const SIDE_AT = { "Folgen zuordnen": ["adapt", "se-go"], "Folgen auslesen": ["adapt", "se-go"], "Grafikkarte testen": ["program", "gpubox"], "Neue Filme": ["collection", "sk-places"], "Titel lesen": ["adapt", "name-open"], "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "cudabox"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "sk-advice"], "Sammlung": ["compare", "co-go"], "Filme zuordnen": ["collection"],
-  "Namen vorschlagen": ["tools", "ti-go"], "Vergleich": ["compare", "vs-go"], "Dub Doctor": ["compare", "dr-go"], "Bewertung": ["compare", "rt-go"], "Datei prüfen": ["tools", "fi-go"], "Untertitel": ["tools", "su-go"], "Tonspur auffrischen": ["tools", "rf-go"], "Spuren ordnen": ["tools", "ts-go"], "Ablauf": ["tools", "fl-new"], "Hörprobe": ["tools", "rf-go"] };
+const SIDE_AT = { "Folgen zuordnen": ["adapt", "se-go"], "Folgen auslesen": ["adapt", "se-go"], "Grafikkarte testen": ["program", "gpubox"], "Neue Filme": ["collection", "sk-places"], "Titel lesen": ["adapt", "name-open"], "Filmtitel": ["program", "titles-imdb"], "Neue Version": ["program", "update"], "Selbsttest": ["program", "update"], "NVIDIA-Unterstützung": ["program", "cudabox"], "Filmbestand": ["collection", "stock"], "Auswertung": ["collection", "sk-advice"], "Sammlung": ["compare", "co-go"], "Filme zuordnen": ["adapt", "fo-go"],
+  "Namen vorschlagen": ["tools", "ti-go"], "Vergleich": ["compare", "vs-go"], "Dub Doctor": ["compare", "dr-go"], "Bewertung": ["compare", "rt-go"], "Datei prüfen": ["tools", "fi-go"], "Untertitel": ["tools", "su-go"], "Tonspur auffrischen": ["tools", "rf-go"], "Spuren ordnen": ["tools", "ts-go"], "DVDs ansehen": ["tools", "di-go"], "DVDs auslesen": ["tools", "di-go"], "Ablauf": ["tools", "fl-new"], "Hörprobe": ["tools", "rf-go"] };
 let sideNow = null;
 $("live").addEventListener("click", () => {
   const [mode, id] = sideNow ? SIDE_AT[sideNow] || [] : ["jobs"];
   if (!mode) return;
-  openMode(mode);
+  openMode(modeOf($(id)) || mode);
   if (id) { reveal($(id)); $(id).scrollIntoView({ block: "center" }); }
 });
 // Läuft noch etwas vom letzten Besuch? Dann Fortschritt und Ergebnis wieder dort zeigen, wo es begonnen wurde
@@ -3926,7 +3992,7 @@ async function sideResume() {
   if (!s.running) return;
   if (s.what === "Filmtitel") { openMode("program"); reveal($("titles-imdb")); $("titles-imdb").scrollIntoView({ block: "center" }); await titlesFollow(); }
   else if (s.what === "Filmbestand") openMode("collection");
-  else if (s.what === "Folgen auslesen") { openMode("adapt"); showSeason(true); const d = await seasonRun(() => follow($("se-bar"), $("se-text"))); if (d) seasonDone(d); }
+  else if (s.what === "Folgen auslesen") { openMode("adapt"); startWith("season"); const d = await seasonRun(() => follow($("se-bar"), $("se-text"))); if (d) seasonDone(d); }
   else if (s.what === "Vergleich") { openMode("compare"); pickPlace($("p-versus")); await versusRun(() => follow($("vs-bar"), $("vs-text"))); }
   else if (s.what === "Dub Doctor") { openMode("compare"); await doctor(null); }
 }
@@ -4402,9 +4468,11 @@ function drawPairs(r) {
     } }, "Ausgewählte einreihen")) : "");
 }
 // Ganze Staffel: ein eigener Einstieg auf der ersten Seite. Am Ton zuordnen, ansehen, auslesen und einreihen
-const showSeason = on => { $("new").hidden = on; $("season").hidden = !on; };
-$("season-open").addEventListener("click", () => { showSeason(true); scrollTo({ top: 0 }); $("se-ref").focus(); });
-$("season-back").addEventListener("click", () => { showSeason(false); $("season-open").focus(); });
+const startWith = id => { for (const x of ["new", "season", "folders"]) $(x).hidden = x !== id; };
+const startAt = (id, first) => { startWith(id); scrollTo({ top: 0 }); $(first).focus(); };
+$("season-open").addEventListener("click", () => startAt("season", "se-ref"));
+$("folders-open").addEventListener("click", () => startAt("folders", "fo-ref"));
+for (const id of ["season", "folders"]) $(id).querySelector(".start-back").addEventListener("click", () => { startWith("new"); $(id + "-open").focus(); });
 $("se-add").addEventListener("click", () => { $("se-more").hidden = false; $("se-add").hidden = true; $("se-ref2").focus(); });
 $("se-stop").addEventListener("click", attempt(() => post("side_stop")));
 const season = (what, extra = {}) => seasonRun(() => side("season", { what, folder: $("se-adj").value, refs: [$("se-ref").value, $("se-ref2").value], out: $("se-out").value, settings: settingsNow(), ...extra }, $("se-bar"), $("se-text")));
@@ -4568,7 +4636,7 @@ stockAt("stock");
 async function stock(what, done, running, extra = {}) {
   stockAt(STOCK_AT[what] || "stock"); $("sk-result").replaceChildren();
   $("sk-error").textContent = ""; $("sk-text").textContent = "Startet …"; for (const b of document.querySelectorAll("#sk-read, #sk-pairs, #sk-news, #sk-versions, #sk-advice button")) b.disabled = true; $("sk-all").hidden = true; $("sk-busy").hidden = $("sk-stop").hidden = false;
-  try { done(await (running ? follow($("sk-bar"), $("sk-text")) : side("stock", { what, folder: $(what === "imdb" ? "sk-imdb" : "sk-folder").value, lang: $("sk-lang").value, eye: $("sk-eye").checked, ...extra }, $("sk-bar"), $("sk-text")))); }
+  try { done(await (running ? follow($("sk-bar"), $("sk-text")) : side("stock", { what, folder: $("sk-folder").value, lang: $("sk-lang").value, eye: $("sk-eye").checked, ...extra }, $("sk-bar"), $("sk-text")))); }
   catch (e) { $("sk-error").textContent = e.message; }
   $("sk-read").disabled = false; $("sk-busy").hidden = $("sk-stop").hidden = true;
   await drawPlaces().catch(() => {});
@@ -4594,13 +4662,13 @@ function tidyForm() {
 }
 $("ti-fields").append(...Object.entries(TIDY_FIELDS).map(([k, [n]]) => h("button", { type: "button", className: "quiet", onclick: () => { const e = $("ti-form"); e.setRangeText(`{${k}}`, e.selectionStart, e.selectionEnd, "end"); e.focus(); tidyForm(); } }, n)));
 $("ti-form").addEventListener("input", tidyForm);
-try { const old = JSON.parse(localStorage.getItem("tidy")); if (old) { for (const b of document.querySelectorAll("input[name=ti-part]")) b.checked = old.parts.includes(b.value); $("ti-dots").checked = old.dots; } } catch { /* nichts gemerkt */ }
-for (const b of document.querySelectorAll("#ti-parts input, #ti-dots")) b.addEventListener("change", () => { localStorage.setItem("tidy", JSON.stringify({ parts: tidyParts(), dots: $("ti-dots").checked })); tidyForm(); });
+try { const old = JSON.parse(localStorage.getItem("tidy")); if (old) { for (const b of document.querySelectorAll("input[name=ti-part]")) b.checked = old.parts.includes(b.value); $("ti-dots").checked = old.dots; $("ti-seasons").checked = !!old.seasons; } } catch { /* nichts gemerkt */ }
+for (const b of document.querySelectorAll("#ti-parts input, #ti-dots, #ti-seasons")) b.addEventListener("change", () => { localStorage.setItem("tidy", JSON.stringify({ parts: tidyParts(), dots: $("ti-dots").checked, seasons: $("ti-seasons").checked })); tidyForm(); });
 $("ti-go").addEventListener("click", async () => {
   const box = $("ti-result"), busy = on => { $("ti-busy").hidden = $("ti-stop").hidden = !on; $("ti-go").disabled = on; };
   $("ti-error").textContent = ""; $("ti-text").textContent = "Startet …"; box.replaceChildren(); busy(true);
   try {
-    const r = await side("tidy", { folder: $("ti-folder").value, parts: tidyParts(), dots: $("ti-dots").checked, online: $("ti-net").checked, listen: $("ti-listen").checked, template: $("ti-form").value.trim() }, $("ti-bar"), $("ti-text"));
+    const r = await side("tidy", { folder: $("ti-folder").value, parts: tidyParts(), dots: $("ti-dots").checked, seasons: $("ti-seasons").checked, online: $("ti-net").checked, listen: $("ti-listen").checked, template: $("ti-form").value.trim() }, $("ti-bar"), $("ti-text"));
     tidyList(r.files);
   } catch (e) { $("ti-error").textContent = e.message; }
   busy(false);
@@ -4626,8 +4694,8 @@ function tidyList(files) {
   const failed = xs => xs.length ? h("ul", { className: "lines" }, ...xs.map(([n, why]) => h("li", {}, h("span", { "data-own": "" }, n), h("div", { className: "soft" }, why)))) : "";
   count();
   box.replaceChildren(good.length ? h("div", { className: "row" }, go, h("button", { type: "button", className: "quiet", onclick: () => all(true) }, "Alle ankreuzen"), h("button", { type: "button", className: "quiet", onclick: () => all(false) }, "Keine"))
-    : h("p", {}, files.length ? "Zu keiner Datei fand sich ein eindeutiger Film." : "Hier gibt es nichts aufzuräumen."), said,
-  h("ul", { className: "tidy" }, ...rows.map(r => h("li", {}, r.on, h("p", { "data-own": "" }, r.x.old), r.name, r.x.why || r.x.source ? h("p", { className: "soft" }, r.x.why || r.x.source) : null, r.x.note ? h("p", { className: "soft" }, r.x.note) : null))),
+    : h("p", {}, files.length ? "Zu keiner Datei fand sich ein eindeutiger Film oder eine Folge." : "Hier gibt es nichts aufzuräumen."), said,
+  h("ul", { className: "tidy" }, ...rows.map(r => h("li", {}, r.on, h("p", { "data-own": "" }, r.x.old), r.name, r.x.where ? h("p", { className: "soft" }, "nach ", h("span", { "data-own": "" }, r.x.where + "/")) : null, r.x.why || r.x.source ? h("p", { className: "soft" }, r.x.why || r.x.source) : null, r.x.note ? h("p", { className: "soft" }, r.x.note) : null))),
   rest.length ? h("details", {}, h("summary", {}, `Ohne Vorschlag: ${rest.length}`), h("ul", { className: "lines" }, ...rest.map(x => h("li", {}, h("span", { "data-own": "" }, x.old), h("div", { className: "soft" }, x.why))))) : "");
 }
 const stockPairs = r => {
@@ -4700,7 +4768,12 @@ $("sk-queue").addEventListener("click", async () => {
 $("sk-read").addEventListener("click", () => stock("read", stockRead));
 $("sk-pairs").addEventListener("click", () => stock("pairs", stockPairs));
 $("sk-news").addEventListener("click", () => stock("news", stockPairs));
-$("sk-imdb-go").addEventListener("click", () => stock("imdb", stockRead));
+$("sk-imdb-go").addEventListener("click", async () => {
+  $("titles-bar").hidden = false; $("sk-imdb-go").disabled = true;
+  try { const r = await side("stock", { what: "imdb", folder: $("sk-imdb").value }, $("titles-bar"), $("titles-text")); $("titles-text").textContent = r.text; }
+  catch (e) { $("titles-text").textContent = e.message; }
+  $("titles-bar").hidden = true; $("sk-imdb-go").disabled = false;
+});
 // Läuft noch etwas vom letzten Besuch? Dann wieder anzeigen
 async function stockResume() {
   const s = await get("side");
@@ -5021,8 +5094,19 @@ const HELP = [
     ["Kann ich erst einmal üben?", "Ja. Oben in dieser Hilfe auf „Mit Beispielfilm üben“ drücken. DubSplice zeichnet dafür einen Film von zwei Minuten mit drei eingebauten Fehlern, geladen wird nichts.", "new", "lane-en", "üben probieren beispiel beispielfilm testen lernen anfang"],
     ["Passen die beiden Fassungen überhaupt zusammen?", "Beide wählen, dann „Ist das derselbe Film?“. Nach etwa 20 Sekunden steht da auch, wie viel im Original bleiben wird.", "adapt", "pair", "derselbe film vergleich prognose lohnt"],
     ["Wie teste ich erst ein kurzes Stück?", "Beide Filme wählen, dann unten „Erst testen“ öffnen. Dort eine Stelle wie 12:30 eintragen und „30 Sekunden“ drücken, oder drei Kostproben schreiben lassen.", "adapt", "clip-at", "probe testclip vorschau ausschnitt"],
+    ["Wie passe ich eine ganze Staffel an, zum Beispiel von DVD?", "Unter „Neuer Film“ auf „Ganze Staffel“, dann den Ordner mit den DVDs und den mit den Folgen, die das Bild liefern, wählen. Welche Folge es ist, erkennt DubSplice am Ton.", "adapt", "se-ref", "serie folgen staffel dvd episode tv"],
+    ["Wie passe ich ganze Ordner auf einmal an?", "Unter „Neuer Film“ auf „Ganzer Ordner“. Für die Nacht lässt sich die Rechenzeit eingrenzen.", "collection", "folders", "stapel mehrere viele ordner nacht automatisch"],
     ["Welche Dateien kann ich verwenden?", "MKV, MP4, AVI, MPG und TS, Aufnahmen vom Receiver (REC, TRP) sowie DVD- und Blu-ray-Ordner. Kopiergeschützte oder verschlüsselte Quellen liest DubSplice nicht.", "adapt", "lane-en", "format mkv avi dvd video_ts iso rec bluray kopierschutz"],
     ["Bleiben meine Originaldateien unverändert?", "Ja. DubSplice liest sie nur und schreibt immer eine neue Datei. Das Bild der Referenz wird kopiert, nicht neu kodiert.", "adapt", "lane-en", "original überschreiben sicher verändert qualität verlust"]]],
+  ["Vor dem Start einstellen", [
+    ["Wie füge ich eine zweite Synchronfassung hinzu?", "Unter „Neuer Film“ beide Dateien wählen, dann „Zweite Fassung für Lücken“. Sie füllt, was in der ersten fehlt.", "adapt", "gap-add", "lücken füllen zweite fassung"],
+    ["Wie bringe ich mehrere Sprachen in einen Film?", "Unter „Neuer Film“ beide Fassungen wählen, dann bei „Weitere Sprache“ auf „Hinzufügen“, so oft du willst. Alles kommt in denselben Film.", "adapt", "then-add", "mehrsprachig sprachen französisch dual multi audio"],
+    ["Wie nehme ich meine eigenen Untertitel mit?", "Unter „Neuer Film“, „Eigene Untertitel“ auf „Hinzufügen“. Es dürfen mehrere sein, jede mit Sprache und Art. Sie werden mit dem Ton angepasst.", "adapt", "adj-add", "srt ass sup idx sub extern mehrere forced sdh"],
+    ["Wie ändere ich Reihenfolge und Namen der Tonspuren?", "Unter „Neuer Film“, „Spuren“. Dort wählst du auch, welche Spuren mitkommen und welche von selbst läuft.", "adapt", "tab-tracks", "spuren standard default sortieren benennen reihenfolge"],
+    ["Welches der beiden Bilder ist besser?", "Beide Fassungen wählen, dann bei „Welches Bild ist besser?“ auf „Vergleichen“. Mit einem Klick nimmst du das andere.", "adapt", "picture-row", "bildqualität schärfe vergleichen tauschen besseres bild"],
+    ["Wie finde ich den Titel, wenn der Dateiname nichts verrät?", "Beide Fassungen wählen, dann „Name suchen“ und „Aus dem Film lesen“. DubSplice liest Vor- und Abspann und sucht den Film über die Personen.", "adapt", "name-open", "titel unbekannt vorspann abspann lesen texterkennung namenlos"],
+    ["Was stelle ich bei einer Aufnahme vom Fernseher ein?", "Beide Fassungen wählen und bei „Ist das eine Aufnahme vom Fernseher?“ auf „Ja“ drücken. DubSplice sucht dann auch Empfangsfehler.", "adapt", "simple-tv", "tv aufnahme fernsehen receiver werbung empfangsfehler"],
+    ["Wie speichere ich meine Einstellungen für später?", "Bei „Einstellungen“ neben dem Profil auf „Profile verwalten“, dann „Als Profil speichern“.", "adapt", "profile-save", "profil vorlage merken"]]],
   ["Im Editor", [
     ["Muss ich den ganzen Film anhören?", ["Nein. Die gelben Fähnchen zeigen, wo etwas auffällt. „Nächste Stelle“ oder die Taste N führt von einer zur nächsten.", "Unter „Stellen“ setzt „Wichtiges zuerst“ die deutlichsten nach oben. „Alle … so lassen“ erledigt gleiche Befunde auf einmal.", "Wer es genauer will: In der Ansicht „Profi“ zeigen unter „Mehr“ die „Belege“ grün, wo Geräusche oder Bild den Ton bestätigen."], "jobs", "attention", "anhören prüfen sicher belege fähnchen stellen gelb wichtig"],
     ["Wie schließe ich einen Film und mache später weiter?", "Im Editor oben rechts auf „Schließen“. Alles ist gespeichert, auch Lesezeichen und jede einzelne Änderung. Unter „Aufträge“ öffnet „Weiter bearbeiten“ den Film wieder, auch nach einem Neustart.", "jobs", "attention", "schließen später weiter beiseite pause fortsetzen zumachen unterbrechen"],
@@ -5050,7 +5134,7 @@ const HELP = [
     ["Viele Szenen laufen im Originalton. Was kann ich tun?", "Beim fertigen Film unter „Verbessern“ hilft „Synchronton ohne Lücke“, oder du nimmst eine zweite Synchronfassung dazu.", "jobs", "past", "original englisch lücke schnitt fehlende szenen"],
     ["Ich habe etwas falsch geändert. Wie nehme ich es zurück?", "Im Editor mit Strg Z, am Mac Cmd Z, oder einzeln unter „Änderungen“. Beim fertigen Film findest du ältere Stände unter „Verbessern“, „Früheren Schnittplan zurückholen“.", "jobs", "past", "rückgängig zurücknehmen falsch fehler undo früher schnittplan"],
     ["Ich habe den Film neu gerechnet. Was ist jetzt anders?", "Das steht beim fertigen Film von selbst unter „Gegenüber vorher“. Andere Ergebnisse vergleichst du unter „Berichte“, „Zwei Ergebnisse vergleichen“. Du hörst nur die Stellen, die sich unterscheiden.", "jobs", "past", "vergleichen unterschied alt neu ergebnis version neu gerechnet"],
-    ["Lohnt es sich, ältere Filme neu zu rechnen?", "Unter „Werkzeuge“ „Fertige Filme nachprüfen“ öffnen und den Ordner wählen. DubSplice nennt Filme, in denen eine frühere Version etwas falsch gemacht hat. Mit „Gleich daneben neu schreiben“ entsteht die bessere Fassung ohne neue Analyse, der alte Film bleibt.", "tools", "ft-review", "alte filme neu rechnen verbessern nachprüfen version update"],
+    ["Lohnt es sich, ältere Filme neu zu rechnen?", "Unter „Prüfen“ „Fertige Filme nachprüfen“ öffnen und den Ordner wählen. DubSplice nennt Filme, in denen eine frühere Version etwas falsch gemacht hat. Mit „Gleich daneben neu schreiben“ entsteht die bessere Fassung ohne neue Analyse, der alte Film bleibt.", "tools", "ft-review", "alte filme neu rechnen verbessern nachprüfen version update"],
     ["Wie nehme ich für einen fertigen Film ein besseres Bild?", "Beim fertigen Film unter „Verbessern“, „Besseres Bild verwenden“. Deine Änderungen wandern mit.", "jobs", "past", "neue referenz bluray besseres bild austauschen"],
     ["Das Bild ist zu breit oder zu schmal. Was hilft?", "Beim fertigen Film unter „Verbessern“, „Bildformat berichtigen“ 4:3 oder 16:9 wählen. Das Bild wird nicht neu kodiert.", "jobs", "past", "seitenverhältnis verzerrt gestreckt 4:3 16:9 format"],
     ["Wie baue ich eine Langfassung (Composite) aus beiden?", "Beim fertigen Film unter „Verbessern“, „Langfassung“, „Szenen ansehen und auswählen“. Jede Szene, die es nur in der anderen Fassung gibt, lässt sich ansehen und an- oder abwählen. „Kurzfassung“ lässt weg, was im Original läuft.", "jobs", "past", "uncut extended zusätzliche szenen langfassung kurzfassung"],
@@ -5058,17 +5142,6 @@ const HELP = [
     ["Wie bekomme ich 5.1 für eine Stereo-Synchronfassung?", "Beim fertigen Film unter „Verbessern“, „Raumklang 5.1“. Das Original muss selbst 5.1 haben: Von dort kommen Musik und Geräusche, die Stimmen aus der Synchronfassung.", "jobs", "past", "surround raumklang 5.1 stereo mehrkanal"],
     ["Wie bekomme ich Untertitel für Szenen, die im Original laufen?", "Beim fertigen Film unter „Verbessern“, „Untertitel für Szenen im Original“. Vor dem Start geht es unter „Sprache und Untertitel“.", "jobs", "past", "untertitel forced übersetzen automatisch lücken englisch"],
     ["Wie sehe ich, welche Szenen in einer Fassung fehlen?", "Beim fertigen Film unter „Berichte“, „Schnittbericht“. Er zeigt Szene für Szene mit Bild, was fehlt und was zusätzlich ist.", "jobs", "past", "schnittbericht zensur fehlende szenen unterschiede uncut"]]],
-  ["Vor dem Start einstellen", [
-    ["Wie füge ich eine zweite Synchronfassung hinzu?", "Unter „Neuer Film“ beide Dateien wählen, dann „Zweite Fassung für Lücken“. Sie füllt, was in der ersten fehlt.", "adapt", "gap-add", "lücken füllen zweite fassung"],
-    ["Wie bringe ich mehrere Sprachen in einen Film?", "Unter „Neuer Film“ beide Fassungen wählen, dann bei „Weitere Sprache“ auf „Hinzufügen“, so oft du willst. Alles kommt in denselben Film.", "adapt", "then-add", "mehrsprachig sprachen französisch dual multi audio"],
-    ["Wie nehme ich meine eigenen Untertitel mit?", "Unter „Neuer Film“, „Eigene Untertitel“ auf „Hinzufügen“. Es dürfen mehrere sein, jede mit Sprache und Art. Sie werden mit dem Ton angepasst.", "adapt", "adj-add", "srt ass sup idx sub extern mehrere forced sdh"],
-    ["Wie ändere ich Reihenfolge und Namen der Tonspuren?", "Unter „Neuer Film“, „Spuren“. Dort wählst du auch, welche Spuren mitkommen und welche von selbst läuft.", "adapt", "tab-tracks", "spuren standard default sortieren benennen reihenfolge"],
-    ["Welches der beiden Bilder ist besser?", "Beide Fassungen wählen, dann bei „Welches Bild ist besser?“ auf „Vergleichen“. Mit einem Klick nimmst du das andere.", "adapt", "picture-row", "bildqualität schärfe vergleichen tauschen besseres bild"],
-    ["Wie finde ich den Titel, wenn der Dateiname nichts verrät?", "Beide Fassungen wählen, dann „Name suchen“ und „Aus dem Film lesen“. DubSplice liest Vor- und Abspann und sucht den Film über die Personen.", "adapt", "name-open", "titel unbekannt vorspann abspann lesen texterkennung namenlos"],
-    ["Was stelle ich bei einer Aufnahme vom Fernseher ein?", "Beide Fassungen wählen und bei „Ist das eine Aufnahme vom Fernseher?“ auf „Ja“ drücken. DubSplice sucht dann auch Empfangsfehler.", "adapt", "simple-tv", "tv aufnahme fernsehen receiver werbung empfangsfehler"],
-    ["Wie speichere ich meine Einstellungen für später?", "Bei „Einstellungen“ neben dem Profil auf „Profile verwalten“, dann „Als Profil speichern“.", "adapt", "profile-save", "profil vorlage merken"],
-    ["Wie passe ich eine ganze Staffel an, zum Beispiel von DVD?", "Unter „Neuer Film“ auf „Ganze Staffel“, dann den Ordner mit den DVDs und den mit den Folgen, die das Bild liefern, wählen. Welche Folge es ist, erkennt DubSplice am Ton.", "adapt", "se-ref", "serie folgen staffel dvd episode tv"],
-    ["Wie passe ich ganze Ordner auf einmal an?", "Unter „Sammlung“, „Ganze Ordner anpassen“. Für die Nacht lässt sich die Rechenzeit eingrenzen.", "collection", "folders", "stapel mehrere viele ordner nacht automatisch"]]],
   ["Klang und Tempo", [
     ["Der Ton rauscht, brummt oder knackst. Was hilft?", "Unter „Neuer Film“, „Ton“, „Klang verbessern“ die passende Korrektur einschalten. Beim fertigen Film vergleicht „Klang auswählen“ mehrere Bearbeitungen.", "adapt", "tab-sound", "rauschen brummen knacken dumpf klang höhen entrauschen"],
     ["Dialoge sind zu leise. Was hilft?", "Unter „Ton“ die Einstellung „Leise Dialoge“ auf „Anheben“ stellen.", "adapt", "dynamics", "leise lauter lautstärke stimmen"],
@@ -5080,14 +5153,14 @@ const HELP = [
     ["Was bedeutet die Note?", "Der Dub Doctor prüft Lage, Vollständigkeit, Klang, Übergänge und Lautstärke. Die Zahl sagt, wie nah die Spur am Originalton liegt, nicht wie gut dein Dub ist. Stört dich ein Befund nicht, hak ihn mit „Kein Fehler“ ab, dann zählt er nicht mehr.", "compare", "dr-go", "note punkte doctor bewertung schwach"],
     ["Der Dub Doctor meldet zu viel oder zu wenig. Lässt sich das einstellen?", "Unter „Einstellungen“, „Qualität“ bei „Ab wann ein Versatz zählt“ die Millisekunden ändern. Einzelne Befunde hakst du mit „Kein Fehler“ ab.", "program", "tolbox", "toleranz millisekunden streng genau versatz schwelle"],
     ["Wie prüfe ich meinen eigenen Dub, ohne Note?", "Unter „Prüfen“ beim Dub Doctor „Eigener Dub“ einschalten und den Film wählen. Dub und Originalton müssen in derselben Datei liegen.", "compare", "dr-own", "eigener dub selbst gemacht ohne bewertung"],
-    ["Wie vergleiche ich meinen Dub mit einer anderen Fassung?", "Unter „Prüfen“, „Fassungen vergleichen“.", "compare", "vs-go", "eigener dub zwei fassungen versionen unterschied"],
+    ["Wie vergleiche ich meinen Dub mit einer anderen Fassung?", "Unter „Prüfen“, „Tonspuren vergleichen“.", "compare", "vs-go", "eigener dub zwei fassungen versionen unterschied"],
     ["Wie vergleiche ich beide Fassungen im Bild?", "Im Editor mit dem Knopf „Splitscreen“ in der Leiste oder der Taste B. Beim fertigen Film im Player „Beide nebeneinander“, auf Wunsch „Übereinander mit Schieber“. Den ganzen Film vergleicht der Schnittbericht unter „Berichte“.", "jobs", "past", "schnittbericht nebeneinander schieber unterschied"],
     ["Welche von mehreren Tonspuren ist die beste?", "Unter „Prüfen“, „Tonspuren bewerten“ die Dateien hinzufügen.", "compare", "rt-add", "beste tonspur vergleichen bewerten"],
     ["Wie prüfe ich einen Film direkt aus dem Finder oder Explorer?", "Unter „Einstellungen“, „Allgemein“ den Rechtsklick einschalten. Danach steht im Menü jeder Filmdatei „Mit DubSplice prüfen“.", "program", "rightclick-box", "rechtsklick kontextmenü finder explorer schnellaktion"],
     ["Kann DubSplice neue Filme meiner Sammlung von selbst prüfen?", "Unter „Einstellungen“, „Qualität“ einschalten. Gemeldet wird nur, was auffällt.", "program", "newcomers", "neue filme überwachen automatisch mediathek schwach"],
     ["Wie finde ich beschädigte Dateien in meiner Sammlung?", "Unter „Prüfen“, „Ordner prüfen“ den Ordner wählen und starten. Filme werden nur gelesen.", "compare", "co-pick", "defekt kaputt prüfsumme beschädigt verschwunden"]]],
   ["Werkzeuge und Untertitel", [
-    ["Wo finde ich das passende Werkzeug?", "Unter „Werkzeuge“ stehen sie nach Zweck geordnet: Ton, Video, Spuren und Dateien. Am schnellsten geht es über das Suchfeld, dort reicht ein Wort wie „brummt“ oder „teilen“.", "tools", "tl-find", "werkzeuge übersicht suchen funktionen liste"],
+    ["Wo finde ich das passende Werkzeug?", "„Werkzeuge“ ändern eine Datei, „Prüfen“ sieht nur nach, „Sammlung“ ordnet viele Filme. Das Suchfeld unter „Werkzeuge“ findet alles davon, ein Wort wie „brummt“ oder „teilen“ genügt.", "tools", "tl-find", "werkzeuge übersicht suchen funktionen liste"],
     ["Kann ich nur die Untertitel an einen Film anpassen, ohne den Ton?", "Ja. Unter „Werkzeuge“, „Untertitel aus einer anderen Fassung“ wählst du deinen Film und den, zu dem die Untertitel gehören. DubSplice vergleicht beide und passt nur die Untertitel an, auch von DVD und Blu-ray. Hast du nur eine SRT-Datei, nimm „Untertitel anpassen“.", "tools", "ft-submove", "nur untertitel srt sup idx bild andere fassung schnitt ohne ton"],
     ["Ich habe eine ganze Staffel mit Untertiteln für einen anderen Schnitt. Geht das auf einmal?", "Ja. Unter „Werkzeuge“, „Untertitel für eine ganze Staffel“ wählst du beide Ordner. Zugeordnet wird nach der Folgennummer im Namen.", "tools", "ft-subseason", "serie folgen staffel ordner untertitel alle"],
     ["Untertitel laufen zu früh oder zu spät. Was hilft?", "Unter „Werkzeuge“, „Untertitel anpassen“.", "tools", "su-add", "untertitel srt versatz"],
@@ -5096,16 +5169,18 @@ const HELP = [
     ["Wie schneide ich Anfang oder Ende ab?", "Unter „Werkzeuge“, „Anfang und Ende abschneiden“. Auf dem Filmstreifen ziehst du die beiden Marken an die richtige Stelle.", "tools", "ft-trim", "kürzen werbung trailer schneiden rand"],
     ["Wie mache ich aus CD1 und CD2 einen Film?", "Unter „Werkzeuge“, „Teile verbinden“. Den zweiten Teil findet DubSplice oft selbst.", "tools", "ft-join", "zusammenfügen verbinden teile cd1 cd2"],
     ["Ein Film bleibt im Player hängen. Lässt er sich reparieren?", "Unter „Werkzeuge“, „Datei reparieren“.", "tools", "fi-go", "hängt stockt reparieren mkv kaputt"],
-    ["Mein Fernseher spielt den Ton nicht. Was kann ich tun?", "Unter „Werkzeuge“ zeigt „Läuft das auf meinem Gerät?“, woran es liegen könnte. „Ton umwandeln“ macht daraus zum Beispiel AC3.", "tools", "ft-convert", "stumm kein ton dts truehd ac3 fernseher gerät"],
+    ["Wie lese ich mehrere DVDs oder ISO-Dateien auf einmal aus?", "Unter „Werkzeuge“, „DVDs auslesen“ den Ordner wählen. Du siehst alle Titel mit Laufzeit und Größe und kreuzt an, was eine MKV werden soll.", "tools", "di-folder", "dvd blu-ray iso video_ts rippen titel mkv exportieren"],
+    ["Mein Fernseher spielt den Ton nicht. Was kann ich tun?", "Unter „Prüfen“ zeigt „Läuft das auf meinem Gerät?“, woran es liegen könnte. „Ton umwandeln“ unter „Werkzeuge“ macht daraus zum Beispiel AC3.", "tools", "ft-convert", "stumm kein ton dts truehd ac3 fernseher gerät"],
     ["Wie bekomme ich Plakat und Titel in die Datei?", "Unter „Werkzeuge“, „Plakat und Titel“ die Datei wählen und „Film suchen“ drücken. Dafür braucht es einen kostenlosen TMDB-Schlüssel in den Einstellungen.", "tools", "ft-cover", "cover poster imdb tmdb metadaten kodi plex"],
     ["Kann ich mehrere Werkzeuge hintereinander laufen lassen?", "Ja, unter „Werkzeuge“, „Abläufe“. Ein Ablauf gilt für eine Datei, einen Ordner oder von selbst für jede neue Datei darin.", "tools", "fl-new", "ablauf automatisch stapel kette überwachen"],
     ["Wo liegt, was ein Werkzeug geschrieben hat?", "Neben der Quelle, die Quelle selbst bleibt unverändert. Unter „Werkzeuge“, „Zuletzt geschrieben“ siehst du alles und legst Unnötiges in den Papierkorb.", "tools", "tl-recent", "ergebnis gespeichert ort rückgängig papierkorb kopie"]]],
   ["Sammlung", [
-    ["Welche Fassungen in meiner Sammlung passen zusammen?", "Unter „Sammlung“, „Ordner und Suche“ den Ordner einlesen, dann unter „Passende Fassungen“ Paare vorschlagen lassen.", "collection", "sk-pairs", "bestand paare finden festplatte"],
+    ["Welche Fassungen in meiner Sammlung passen zusammen?", "Unter „Sammlung“, „Filmbestand“ den Ordner einlesen, dann unter „Passende Fassungen“ Paare vorschlagen lassen.", "collection", "sk-pairs", "bestand paare finden festplatte"],
     ["Welche Quellen kann ich löschen?", "Unter „Sammlung“, „Aufräumen“, „Was wird noch gebraucht?“.", "collection", "cl-folder", "platz speicher löschen papierkorb quellen"],
     ["Wie bekomme ich Quellen auf eine externe Platte, ohne sie zu verlieren?", "Unter „Sammlung“, „Aufräumen“ auf „Was wird noch gebraucht?“. Bei „Noch gebraucht“ ankreuzen, Ziel wählen, „Auslagern“. Die Filme lassen sich weiter bearbeiten, solange die Platte angeschlossen ist.", "collection", "cl-folder", "auslagern verschieben platz extern festplatte nas"],
-    ["Wie entferne ich Sprachen oder Untertitel aus vielen Filmen?", "Unter „Werkzeuge“, „Spuren ordnen“ den Ordner wählen. Du siehst zuerst für jede Datei, was wegfällt.", "tools", "ts-folder", "tonspuren untertitel entfernen löschen mkv stapel sprache benennen atmos forced standard"],
-    ["Wie benenne ich Dateien sauber?", "Unter „Werkzeuge“, „Dateinamen“. Ein Knopf nimmt alles zurück.", "tools", "ti-folder", "umbenennen name kürzel titel"],
+    ["Wie entferne ich Sprachen oder Untertitel aus vielen Filmen?", "Unter „Sammlung“, „Spuren ordnen“ den Ordner wählen. Du siehst zuerst für jede Datei, was wegfällt.", "tools", "ts-folder", "tonspuren untertitel entfernen löschen mkv stapel sprache benennen atmos forced standard"],
+    ["Wie benenne ich eine ganze Staffel für Plex oder Jellyfin?", "Unter „Sammlung“, „Dateinamen“ den Ordner wählen und „Serien in Ordner je Staffel legen“ ankreuzen. Die Folgentitel kommen aus dem Internet, mit einem TMDB-Schlüssel auf Deutsch.", "tools", "ti-folder", "serie folgen staffel season umbenennen plex jellyfin kodi episode titel"],
+    ["Wie benenne ich Dateien sauber?", "Unter „Sammlung“, „Dateinamen“. Ein Knopf nimmt alles zurück.", "tools", "ti-folder", "umbenennen name kürzel titel"],
     ["Wie sehe ich meine fertigen Filme als Plakate?", "Bei „Fertig“ von „Liste“ auf „Plakate“ umschalten. Ein Klick auf ein Plakat öffnet den Film.", "jobs", "past-view", "plakatwand ansicht raster cover kacheln"],
     ["Wie bekomme ich Filmplakate und Inhaltsangaben?", "Unter „Einstellungen“, „Filmdaten“ einen kostenlosen TMDB-Schlüssel eintragen und die Plakate einschalten.", "program", "key-tmdb", "plakat cover poster tmdb schlüssel"],
     ["Kann ich bei jedem Film eigene Seiten verlinken?", "Unter „Einstellungen“ bei „Eigene Links“ Name und Adresse eintragen, mit {titel}, {jahr} oder {imdb} als Platzhalter. Der Link steht dann bei jedem Film.", "program", "links-add", "eigene links seite webseite suche verknüpfen datenbank imdb"],
@@ -5127,7 +5202,7 @@ const HELP = [
     ["Wie erscheinen fertige Filme von selbst in Plex, Jellyfin oder Emby?", "Unter „Einstellungen“, „Verbindungen“ den Medienserver eintragen. Nach jedem Film liest er seine Mediathek neu ein.", "program", "serverbox", "plex jellyfin emby medienserver mediathek"],
     ["Werden meine Filme irgendwohin hochgeladen?", "Nein. Gerechnet wird auf deinem Rechner. Ins Netz gehen nur Dinge, die du selbst einschaltest, zum Beispiel Titelsuche, Plakate, Übersetzung mit DeepL oder DeepSeek und Meldungen aufs Handy.", "program", "set-links", "datenschutz privat internet cloud hochladen offline"],
     ["Etwas funktioniert nicht. Wie melde ich das?", "Unter „Einstellungen“ zuerst den Selbsttest starten, dann „Fehlerbericht speichern“. Er enthält keine Filmnamen.", "program", "bugreport", "fehler problem melden bericht kaputt"],
-    ["Wie wünsche ich mir eine neue Funktion?", "Unter „Einstellungen“, „Programm und Hilfe“ bei „Wünsche“. Dafür brauchst du den Zugangscode für Testende. Ohne ihn geht es über GitHub.", "program", "set-app", "wunsch idee vorschlag funktion entwickler"]]]
+    ["Wie wünsche ich mir eine neue Funktion?", "Unter „Einstellungen“, „Programm“ bei „Wünsche“. Dafür brauchst du den Zugangscode für Testende. Ohne ihn geht es über GitHub.", "program", "set-app", "wunsch idee vorschlag funktion entwickler"]]]
 ];
 function showSpot(e, m) {                                     // Stelle zeigen. Ist sie noch verborgen, sagen, wann sie erscheint
   reveal(e);
@@ -5150,7 +5225,7 @@ function editorMap() {
   return h("figure", { className: "editor-fig" }, svg, h("ol", {}, ...["Das Bild mit dem neuen Ton", "Das gewählte Stück. Fällt dort etwas auf, steht die Frage gleich darunter", "Was sich ändern lässt, daneben die Listen für den ganzen Film", "„Film erstellen“, wenn alles passt", "Die Zeitleiste: blau die Synchronfassung, rot das Original, gelb Stille. Fähnchen zeigen, was du anhören solltest"].map(t => h("li", {}, t))));
 }
 function helpItem(x, open, group) {
-  const go = () => { $("help").close(); openMode(x.m); const e = $(x.t); if (x.m === "adapt" && e?.closest(".fs")) openTab($(e.closest(".fs").getAttribute("aria-labelledby"))); showSpot(e, x.m); };
+  const go = () => { $("help").close(); const e = $(x.t); openMode(modeOf(e) || x.m); if (x.m === "adapt" && e?.closest(".fs")) openTab($(e.closest(".fs").getAttribute("aria-labelledby"))); showSpot(e, x.m); };
   return h("li", {}, h("details", { open }, h("summary", {}, x.q, group ? h("small", { className: "soft" }, x.g) : null), x.q === EDITOR_Q ? editorMap() : null, Array.isArray(x.a) ? h("ol", {}, ...x.a.map(t => h("li", {}, t))) : h("p", {}, x.a), h("button", { type: "button", onclick: go }, "Zeig mir die Stelle")));
 }
 function drawHelp() {

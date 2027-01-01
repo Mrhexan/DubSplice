@@ -254,12 +254,16 @@ class Namen(unittest.TestCase):
         from dubsplice import filetools
         web = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dubsplice", "web")
         with open(os.path.join(web, "app.js"), encoding="utf-8") as f:
-            block = re.search(r"const SHELVES = \[(.*?)\n\];", f.read(), re.S)[1]
+            js = f.read()
+        block, alone = re.search(r"const SHELVES = \[(.*?)\n\];", js, re.S)[1], re.findall(r'"([\w-]+)"', re.search(r"const ALONE = \[(.*?)\]", js)[1])
+        other = re.findall(r'"([\w-]+)": \[', re.search(r"const PLACED = \{(.*?)\};", js)[1])              # stehen unter „Prüfen“ oder „Sammlung“
+        for x in alone:                         # ohne Regal, dafür selbst im Menü
+            self.assertRegex(js, rf'go\("[^"]+", "{x}"')
         with open(os.path.join(web, "index.html"), encoding="utf-8") as f:
             page = f.read()
         fixed = re.findall(r'<section class="place" id="([\w-]+)"', page[page.index('<section class="tools">'):])
         listed = [x for ids in re.findall(r'\["[^"]*", \[(.*?)\]\]', block) for x in re.findall(r'"([\w-]+)"', ids)]
-        self.assertEqual(sorted(listed), sorted(["ft-" + k for k in filetools.TOOLS] + [x for x in fixed if x != "p-recent"]))
+        self.assertEqual(sorted(listed + other), sorted(["ft-" + k for k in filetools.TOOLS] + [x for x in fixed if x not in alone]))
 
     def test_hilfe_fuehrt_zu_vorhandenen_stellen(self):
         """„Zeig mir die Stelle“ braucht ein Ziel: Ein umbenanntes Feld oder Werkzeug ließe den Knopf ins Leere laufen"""

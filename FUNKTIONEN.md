@@ -210,11 +210,13 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - Welche Tonquelle passt zu welchem Film? (`--fit-matrix`) Welche Folge fällt aus der Reihe? (`--doctor-folder`)
 - Satz oder Tonstück in der ganzen Sammlung finden (`--find-text`, `--find-sound`), dieselbe Synchronfassung oder denselben Film wiedererkennen (`--same-dub`, `--same-films`)
 - Beschädigte, veränderte und doppelte Dateien melden (`--archive`, `--spot-check`), auch ohne Laufwerk durchsuchen (`--catalog`)
+- **Folgen benennen:** Folgentitel nachschlagen und auf Wunsch in „Serie (Jahr)/Season 01“ legen, wie es Plex, Jellyfin, Emby und Kodi erwarten (`--tidy-folder --seasons`)
 - **Aufräumen:** zeigen, wofür der Platz draufgeht, nicht mehr gebrauchte Quellen und überholte Fassungen nennen, Filme in Ordner legen, Suchliste fehlender Tonquellen (`--unneeded`, `--needed-by`, `--sort-folder`, `--wishlist`). Immer in den Papierkorb, nie endgültig
 - **Quellen auslagern:** gebrauchte Quellen auf eine andere Platte verschieben, jede Kopie wird vorher geprüft. Projekte finden sie dort weiter (`--offload`)
 
 ## Aufträge und Automatik
 
+- **DVDs auslesen:** alle Titel vieler DVDs, Blu-rays und ISO-Dateien mit Bild, Laufzeit, Größe und Spuren sehen und die gewählten mit den gewünschten Sprachen verlustfrei als MKV schreiben, ohne Kopierschutz (`--discs`)
 - **Ganze Staffel:** alle Folgen von DVD oder Blu-ray in einem Zug auslesen, am Ton der richtigen Folge zuordnen und einreihen. Die Reihenfolge auf der DVD spielt keine Rolle (`--season`)
 - Warteschlange mit geschätzter Fertig-Uhrzeit, Reihenfolge durch Ziehen, Pause und Höchstdauer
 - Ganze Ordner zuordnen, Ordner überwachen (Browser), sichere Paare über Nacht (`--stock-run`)

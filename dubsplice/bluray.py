@@ -97,8 +97,9 @@ def locked(path):
     return bool(x) and x.count(0x47) < 0.98 * len(x)
 
 
-def convert(path, log=lambda m: None, progress=None, out=None, title=None):
-    """Titel auslesen (title: Nummer aus describe, sonst der längste). Rückgabe: Pfad der MKV."""
+def convert(path, log=lambda m: None, progress=None, out=None, title=None, drop=None):
+    """Titel auslesen (title: Nummer aus describe, sonst der längste). drop: wie bei dvd.convert. Rückgabe: Pfad der MKV."""
+    from . import dvd as D
     d = root(path)
     ts = titles(d) if d else []
     if not ts:
@@ -113,12 +114,14 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None):
     where = os.path.dirname(top) if os.access(os.path.dirname(top), os.W_OK) else os.path.expanduser("~")
     out = out or os.path.join(where, os.path.basename(top) + (f" Titel {title:02d}" if title and title > 1 else "") + ".mkv")
     if os.path.isfile(out):
-        if abs(ff.probe(out)["duration"] - t["duration"]) < 5:
+        if abs(ff.probe(out)["duration"] - t["duration"]) < 5 and D.was_kept(out) == D.kept_note(drop):
             log(f"Blu-ray ist schon ausgelesen: {os.path.basename(out)}")
             return out
         raise BlurayError(f"Es gibt schon eine andere Datei „{os.path.basename(out)}“ neben der Blu-ray. Bitte umbenennen oder verschieben.")
     log(f"Blu-ray: Titel {title or 1}, {ff.fmt_time(t['duration'], ms=False)}, {len(clips)} Stück(e), {len(t['marks'])} Kapitel, wird verlustfrei ausgelesen …")
     info = ff.probe(clips[0])
+    # Weglassen geht nur, wenn die Datei dieselben Spuren nennt wie das Verzeichnis der Scheibe
+    take = {k: [i for i in range(len(info[k])) if not drop or len(t[k]) != len(info[k]) or i not in drop[k]] for k in ("audio", "subs")}
     with tempfile.TemporaryDirectory(prefix="dubsplice_") as td:
         lst, meta, tmp = os.path.join(td, "t.txt"), os.path.join(td, "k.txt"), out + ".teil"
         start = {p: ff.probe(p)["start_time"] for p in dict.fromkeys(clips)}
@@ -135,16 +138,17 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None):
                 b = t["marks"][i + 1] if i + 1 < len(t["marks"]) else t["duration"]
                 if b > a:
                     f.write(f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={int(a * 1000)}\nEND={int(b * 1000)}\ntitle=Kapitel {i + 1}\n")
-        cmd = [ff.FFMPEG, "-v", "error", "-y", "-nostdin", "-fflags", "+genpts", "-probesize", "80M", "-analyzeduration", "80M", "-f", "concat", "-safe", "0", "-i", lst, "-i", meta, "-map", "0:V:0", "-map", "0:a?", "-map", "0:s?",
-               "-map_chapters", "1", "-c", "copy"]
-        for i, a in enumerate(info["audio"]):
+        cmd = [ff.FFMPEG, "-v", "error", "-y", "-nostdin", "-fflags", "+genpts", "-probesize", "80M", "-analyzeduration", "80M", "-f", "concat", "-safe", "0", "-i", lst, "-i", meta, "-map", "0:V:0", *(x for k, n in (("a", "audio"), ("s", "subs")) for i in take[n] for x in ("-map", f"0:{k}:{i}")),
+               "-map_chapters", "1", "-c", "copy", *(["-metadata", f"{D.KEPT}={D.kept_note(drop)}"] if D.kept_note(drop) else [])]
+        for i, k in enumerate(take["audio"]):
+            a = info["audio"][k]
             if a["codec"].startswith("pcm"):
                 cmd += [f"-c:a:{i}", "flac"]
             if len(t["audio"]) == len(info["audio"]):
-                cmd += [f"-metadata:s:a:{i}", f"language={t['audio'][i]}"]
-        for i, _ in enumerate(info["subs"]):
+                cmd += [f"-metadata:s:a:{i}", f"language={t['audio'][k]}"]
+        for i, k in enumerate(take["subs"]):
             if len(t["subs"]) == len(info["subs"]):
-                cmd += [f"-metadata:s:s:{i}", f"language={t['subs'][i]}"]
+                cmd += [f"-metadata:s:s:{i}", f"language={t['subs'][k]}"]
         try:
             ff.run_progress(cmd + ["-f", "matroska", tmp], t["duration"], progress or (lambda f: None))
             if abs(ff.probe(tmp)["duration"] - t["duration"]) > max(5.0, 0.01 * t["duration"]):

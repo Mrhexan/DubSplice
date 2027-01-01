@@ -1,5 +1,32 @@
 [
  {
+  "time": 1798820700,
+  "de": [
+   "Rubriken neu geordnet: „Werkzeuge“ ändern eine Datei, „Prüfen“ sieht nur nach, „Sammlung“ ordnet viele Filme. Das Suchfeld unter „Werkzeuge“ findet alles."
+  ],
+  "en": [
+   "Sections reorganised: “Tools” change one file, “Check” only looks, “Collection” organises many films. The search field under “Tools” finds everything."
+  ],
+  "in": [
+   "program"
+  ]
+ },
+ {
+  "time": 1798818642,
+  "de": [
+   "Viele DVDs auf einmal auslesen: Unter „Werkzeuge“, „DVDs auslesen“ siehst du alle Titel mit Bild, Laufzeit und Größe und kreuzt an, was eine MKV werden soll.",
+   "Folgen einer Serie bekommen unter „Dateinamen“ ihren Folgentitel, auf Wunsch gleich im Ordner der Staffel."
+  ],
+  "en": [
+   "Read many DVDs at once: under “Tools”, “Read DVDs” you see all titles with picture, running time and size and tick what should become an MKV.",
+   "Under “File names” episodes of a series get their episode title, if you like straight in the season’s folder."
+  ],
+  "in": [
+   "player",
+   "collection"
+  ]
+ },
+ {
   "time": 1798816376,
   "de": [
    "Ganze Staffeln auf einmal: Unter „Neuer Film“, „Ganze Staffel“ liest DubSplice alle Folgen von DVD aus und erkennt am Ton, welche Folge es ist."

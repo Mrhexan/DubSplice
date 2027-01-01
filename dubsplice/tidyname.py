@@ -154,9 +154,50 @@ def _family(path):
     return d, stem, [os.path.basename(path), *more]
 
 
-def rename(path, new, busy=(), film=None, batch=None):
+def _finished(path):
+    """Der Eintrag im Verlauf, wenn das ein fertiger Film ist: Dann wandern Projekt, Bericht und Hörproben mit"""
+    from . import store as ST
+    return next((e for e in ST.history() if e["there"] and not e["clip"] and os.path.normcase(e["output"]) == os.path.normcase(path)), None)
+
+
+def _follow(old, new, pairs):
+    """Verlauf auf die neuen Namen umschreiben"""
+    from . import store as ST
+    at = {os.path.normcase(os.path.join(old, a)): os.path.join(new, b) for a, b in pairs}
+    xs = ST._read("verlauf.json")
+    hit = [(x, k) for x in xs for k in ("output", "report", "project") if os.path.normcase(x.get(k) or "") in at]
+    for x, k in hit:
+        x[k] = at[os.path.normcase(x[k])]
+    if hit:
+        ST._write("verlauf.json", xs)
+
+
+def _shift(pairs):
+    """[(alt, neu)] umbenennen, ganz oder gar nicht. OSError, wenn es nicht geht"""
+    done = []
+    try:
+        for a, b in pairs:
+            os.makedirs(os.path.dirname(b), exist_ok=True)
+            os.rename(a, b)
+            done.append((a, b))
+    except OSError:
+        for a, b in reversed(done):
+            os.rename(b, a)
+        raise
+
+
+def _swept(d, keep):
+    """Leer gewordene Ordner weg, höchstens drei Ebenen und nie einen, in dem keep liegt"""
+    for _ in range(3):
+        if not os.path.isdir(d) or os.listdir(d) or (os.path.abspath(keep) + os.sep).startswith(os.path.abspath(d) + os.sep):
+            return
+        os.rmdir(d)
+        d = os.path.dirname(d)
+
+
+def rename(path, new, busy=(), film=None, batch=None, to=None):
     """Umbenennen, new: Dateiname ohne Ordner. busy: Dateien, die gerade gebraucht werden. film: dict(id=IMDb-Nummer, title, year), das merkt sich
-    DubSplice zur Datei. batch: gemeinsame Kennung, wenn mehrere auf einmal drankommen. -> neuer Pfad"""
+    DubSplice zur Datei. batch: gemeinsame Kennung, wenn mehrere auf einmal drankommen. to: zugleich in diesen Ordner desselben Laufwerks legen. -> neuer Pfad"""
     path = os.path.abspath(path)
     if not can(path):
         raise NameError_("Umbenennen lassen sich nur einzelne Filmdateien in einem beschreibbaren Ordner.")
@@ -168,25 +209,27 @@ def rename(path, new, busy=(), film=None, batch=None):
     if os.path.basename(new) != new or safe_name(os.path.splitext(new)[0]) != os.path.splitext(new)[0] or len(os.path.splitext(new)[0].strip()) < 2 or len(new.encode()) > 240:
         raise NameError_("So kann die Datei nicht heißen. Erlaubt sind Buchstaben, Ziffern und die üblichen Satzzeichen, aber keine Schrägstriche und Doppelpunkte.")
     folder, stem, names = _family(path)
-    pairs = [(n, os.path.splitext(new)[0] + n[len(stem):] if i else new) for i, n in enumerate(names)]
-    if pairs[0][0] == new:
+    if _finished(path):
+        from . import shelf as SH
+        names = [os.path.basename(path), *(os.path.relpath(p, folder) for p in SH.family(path) if os.path.basename(p) != os.path.basename(path))]
+    to = os.path.abspath(to) if to else folder
+    pairs = [(n, os.path.join(os.path.dirname(n), os.path.splitext(new)[0] + os.path.basename(n)[len(stem):]) if i else new) for i, n in enumerate(names)]
+    if pairs[0][0] == new and to == folder:
         return path
     for a, b in pairs:
-        t = os.path.join(folder, b)
+        t = os.path.join(to, b)
         if os.path.exists(t) and not os.path.samefile(t, os.path.join(folder, a)):
             raise NameError_(f"Es gibt dort schon eine Datei „{b}“.")
-    done = []
     try:
-        for a, b in pairs:
-            os.rename(os.path.join(folder, a), os.path.join(folder, b))
-            done.append((a, b))
+        _shift([(os.path.join(folder, a), os.path.join(to, b)) for a, b in pairs])
     except OSError as e:
-        for a, b in reversed(done):             # ganz oder gar nicht
-            os.rename(os.path.join(folder, b), os.path.join(folder, a))
         raise NameError_(f"Umbenennen ging nicht: {e.strerror or e}") from None
-    _save([*entries(), dict(time=int(time.time()), folder=folder, files=pairs, size=os.path.getsize(os.path.join(folder, new)), film=film or None, **(dict(batch=batch) if batch else {}))])
+    _save([*entries(), dict(time=int(time.time()), folder=folder, files=pairs, size=os.path.getsize(os.path.join(to, new)), film=film or None, **(dict(to=to) if to != folder else {}), **(dict(batch=batch) if batch else {}))])
+    _follow(folder, to, pairs)
+    for d in {os.path.join(folder, os.path.dirname(a)) for a, _ in pairs if os.path.dirname(a)} | ({folder} if to != folder else set()):
+        _swept(d, to) if d != folder else os.listdir(d) or os.rmdir(d)
     ff.dbg(f"[Name] {len(pairs)} Datei(en) umbenannt")
-    return os.path.join(folder, new)
+    return os.path.join(to, new)
 
 
 def _place(r):
@@ -230,16 +273,60 @@ def undo(path, busy=()):
     todo = [(os.path.join(_place(x), b), os.path.join(x["folder"], a)) for a, b in x["files"] if os.path.exists(os.path.join(_place(x), b))]
     if any(os.path.exists(b) and not os.path.samefile(a, b) for a, b in todo):
         raise NameError_("Unter dem alten Namen gibt es inzwischen eine andere Datei.")
-    for a, b in todo:
-        os.rename(a, b)
+    try:
+        _shift(todo)
+    except OSError as e:
+        raise NameError_(f"Umbenennen ging nicht: {e.strerror or e}") from None
     _save([r for r in rows if r is not x])
+    _follow(_place(x), x["folder"], [(b, a) for a, b in x["files"]])
+    for d in sorted({os.path.dirname(a) for a, _ in todo}, key=len, reverse=True):
+        if os.path.normcase(d) != os.path.normcase(x["folder"]):
+            _swept(d, x["folder"])
     return os.path.join(x["folder"], x["files"][0][0])
 
 
-def scan(folder, key="", say=lambda f, t: None, tech=True, dots=True, online=True, most=2000, template="", listen=False, parts=None):
+def _episode(x, p, top, shows, how, seasons):
+    """Vorschlag für eine Folge in x eintragen. shows: {Serie: (Candidate oder None, Grund)}. how: (tech, dots, parts)"""
+    from . import seriesname as SN, titles as TT
+    path, (tech, dots, parts) = x["path"], how
+    show, why = shows[SN.key(p)]
+    if show is None or SN.title_of(show, p) is None:
+        x["why"] = why or f"die Folge {N.ep_code('S', p['season'], p['episode'])} steht nicht in der Folgenliste"
+        return
+    lang, info, groups = _lang(path), ff.probe(path), N.all_tags()
+    p["group"] = p["group"] or N.parse_release(x["old"])["group"]
+    marks = [N.LANG_TAGS[lang]] if lang in N.LANG_TAGS else []
+    if tech if parts is None else parts & {"resolution", "source", "audio", "codec"}:
+        a = info["audio"][0] if info["audio"] else None
+        marks = TT.tags(path if info["video"] else "", p, (SOUND.get(a["codec"]) or "") if a else "", a["channels"] if a else 0, lang)
+    if parts is not None:
+        marks = [t for t in marks if (_kind(t, groups) or "edition") in parts]
+    x.update(new=SN.build(show, p, marks, dots, p["group"] if parts and "group" in parts else "", os.path.splitext(path)[1].lower()), source=show.source, secs=info["duration"])
+    if seasons:
+        to = SN.home(top, path, show, p["season"])
+        if os.path.normcase(to) != os.path.normcase(os.path.dirname(os.path.abspath(path))):
+            x.update(to=to, where=os.path.relpath(to, os.path.abspath(top)))
+
+
+def _shows(files, top, key, online, say):
+    """{Datei: zerlegter Name} aller Folgen und die Serien dazu. Je Serie wird einmal nachgeschlagen"""
+    from . import seriesname as SN
+    eps = {f: p for f in files if (p := SN.of(f, top))}
+    codes, shows = {}, {}
+    for p in eps.values():
+        codes.setdefault(SN.key(p), (p, set()))[1].add((p["season"], p["episode"]))
+    for k, (p, have) in codes.items():
+        if ff.CANCEL.is_set():
+            raise ff.Cancelled()
+        say(0.0, f"Folgen von {p['title']} werden nachgeschlagen")
+        shows[k] = SN.find(p["title"], p["year"], have, key) if online else (None, "Serienfolge, Folgentitel gibt es nur aus dem Internet")
+    return eps, shows
+
+
+def scan(folder, key="", say=lambda f, t: None, tech=True, dots=True, online=True, most=2000, template="", listen=False, parts=None, seasons=False):
     """Vorschläge für alle Filmdateien eines Ordners samt Unterordnern, umbenannt wird hier nichts.
     -> [dict(path, old, new, film, source, why, note)]; new ist leer, wenn kein Film eindeutig passt. Was schon so heißt, fehlt.
-    listen: in jede Datei kurz hineinhören, ob die genannte Sprache stimmt."""
+    listen: in jede Datei kurz hineinhören, ob die genannte Sprache stimmt. seasons: Folgen in „Serie (Jahr)/Season 01“ legen (to und where im Ergebnis)."""
     template, parts = check_template(template), check_parts(parts)
     from concurrent.futures import ThreadPoolExecutor
     from . import titles as TT
@@ -249,6 +336,7 @@ def scan(folder, key="", say=lambda f, t: None, tech=True, dots=True, online=Tru
         files += [os.path.join(d, n) for n in sorted(names) if not n.startswith(".") and can(os.path.join(d, n)) and os.path.splitext(n)[1].lower() in PICTURES]
         if len(files) > most:
             raise NameError_(f"In diesem Ordner liegen mehr als {most} Filme. Wähle einen Unterordner.")
+    eps, shows = _shows(files, folder, key, online, say)
     done, how, one_at_a_time = [0], {}, threading.Lock()
 
     def one(p):
@@ -257,9 +345,11 @@ def scan(folder, key="", say=lambda f, t: None, tech=True, dots=True, online=Tru
         x = dict(path=p, old=os.path.basename(p), new="", film=None, source="", why="", note="")
         try:
             secs = ff.probe(p)["duration"]
-            c = TT.best(p, "", secs, key, online)
-            if c is None:
-                x["why"] = "Serienfolge, dafür gibt es die Suche beim Anpassen" if N.parse_release(x["old"])["code"] else "kein eindeutiger Film gefunden"
+            c = None if p in eps else TT.best(p, "", secs, key, online)
+            if p in eps:
+                _episode(x, eps[p], folder, shows, (tech, dots, parts), seasons)
+            elif c is None:
+                x["why"] = "kein eindeutiger Film gefunden"
             else:
                 lang, note, wrong = _lang(p), "", False
                 if listen:
@@ -282,10 +372,10 @@ def scan(folder, key="", say=lambda f, t: None, tech=True, dots=True, online=Tru
         taken = {}
         for x in out:
             if x["new"]:
-                taken.setdefault((os.path.dirname(x["path"]), x["new"].lower()), []).append(x)
+                taken.setdefault((x.get("to") or os.path.dirname(x["path"]), x["new"].lower()), []).append(x)
         return taken
     for xs in same().values():                  # verschieden lange Fassungen desselben Films: die Laufzeit unterscheidet sie
-        if len(xs) > 1 and len({round(x["secs"] / 60) for x in xs}) == len(xs):
+        if len(xs) > 1 and all(x["path"] in how for x in xs) and len({round(x["secs"] / 60) for x in xs}) == len(xs):
             for x in xs:
                 x["new"] = how[x["path"]](round(x["secs"] / 60))
                 x["note"] = ". ".join(t for t in (x["note"], "Mehrere Fassungen, deshalb steht die Laufzeit im Namen") if t)
@@ -294,7 +384,7 @@ def scan(folder, key="", say=lambda f, t: None, tech=True, dots=True, online=Tru
         if len(xs) > 1:
             for x in xs:
                 x["why"] = "mehrere Dateien bekämen denselben Namen"
-    return [x for x in out if x["new"] != x["old"]]
+    return [x for x in out if x["new"] != x["old"] or x.get("to")]
 
 
 def _lang(path):
@@ -305,11 +395,11 @@ def _lang(path):
 
 
 def rename_all(rows, busy=()):
-    """rows: [(Pfad, neuer Name, Film oder None)]. -> dict(batch, done=[(alt, neu)], failed=[(alt, Grund)])"""
+    """rows: [(Pfad, neuer Name, Film oder None[, Ordner])]. -> dict(batch, done=[(alt, neu)], failed=[(alt, Grund)])"""
     batch, done, failed = f"{time.time():.3f}", [], []
-    for p, new, film in rows:
+    for p, new, film, *to in rows:
         try:
-            q = rename(p, new, busy, film, batch)
+            q = rename(p, new, busy, film, batch, *to)
             if q != os.path.abspath(p):
                 done.append((os.path.basename(p), os.path.basename(q)))
         except NameError_ as e:

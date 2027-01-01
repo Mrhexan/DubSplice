@@ -26,6 +26,7 @@ Begonnen hat DubSplice im Dezember 2026 auf der Grundlage von [DubSync 2.1 Beta 
 | **klein anfangen** | zeigt in der Ansicht „Einfach“ nur Film wählen, Ergebnis, Nacharbeit und Export, „Profi“ zeigt alles |
 | **wissen, ob es gut geworden ist** | benotet jeden fertigen Film, auch aus anderen Programmen, spielt Problemstellen ab und behebt Versatz |
 | **mehr aus zwei Fassungen machen** | setzt Szenen der langen Fassung ein, schneidet das bessere Bild nach der Synchronfassung oder baut 5.1 aus Stereo |
+| **DVDs auslesen** | zeigt alle Titel vieler DVDs mit Bild und Laufzeit und macht aus den gewählten MKV-Dateien, ohne Kopierschutz |
 | **eine ganze Serie anpassen** | liest alle Folgen einer Staffel von DVD aus und erkennt am Ton, welche Folge es ist |
 | **viele Filme bearbeiten** | erkennt in deiner Sammlung, welche Dateien zusammengehören, und rechnet über Nacht |
 | **im Schnittprogramm weiterarbeiten** | findet die Schnitte und legt auf Wunsch gleich ein Projekt für DaVinci Resolve, Premiere Pro, Shotcut, Nuendo, Cubase, Reaper oder Samplitude an, ohne Editor und ohne fertigen Film |
@@ -140,7 +141,7 @@ Alle Schalter zeigt `--help`, geordnet stehen sie bei den [Funktionen](FUNKTIONE
 
 Bitte [hier melden](https://github.com/Mrhexan/DubSplice/issues):
 
-1. Am fehlgeschlagenen Auftrag oder unter „Einstellungen“, „Programm und Hilfe“ den **Fehlerbericht speichern**. Benutzername, Ordner und Filmnamen entfernt DubSplice dabei selbst.
+1. Am fehlgeschlagenen Auftrag oder unter „Einstellungen“, „Programm“ den **Fehlerbericht speichern**. Benutzername, Ordner und Filmnamen entfernt DubSplice dabei selbst.
 2. Die ZIP anhängen und dazuschreiben, um welche Formate und welche Stelle im Film es geht.
 
 Entwickelt und im Alltag benutzt wird DubSplice auf dem Mac. Unter Windows laufen alle automatischen Tests, und das fertige Paket wird auf x64 und ARM64 gestartet und geprüft. Im Alltag ist es dort noch wenig erprobt, Rückmeldungen helfen also besonders. Was geprüft ist und was nicht, steht unter [Qualität](QUALITAET.md).

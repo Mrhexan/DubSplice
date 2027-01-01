@@ -1101,6 +1101,25 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Gemessen:** 22 Folgen auf 4 DVDs, jede mit 57 Treffern bei der richtigen und höchstens 3 bei jeder anderen, in rund einer Minute. Nur mit dem deutschen Ton fanden sich 21 von 22 am Ton, die letzte blieb als einzige übrig.
 - **Verworfen:** nach der Reihenfolge auf der DVD zuordnen. Bei 8 der 22 Folgen wäre das falsch gewesen.
 
+### 182. Folgen benennen, wie es Medienserver erwarten
+01.01.2027
+- **Entscheidung:** „Dateinamen“ kennt jetzt auch Serien. Je Serie wird einmal nachgeschlagen: TMDB (mit Schlüssel, deutsche Folgentitel), TVmaze, Wikipedia. Genommen wird eine Serie nur, wenn Name und Folgen passen. Heißen mehrere so, entscheidet das Jahr im Dateinamen, sonst bleibt alles, wie es ist.
+- **Ordner:** „Serie (Jahr)/Season 01“, auf Wunsch. Plex verlangt das englische Wort auch auf Deutsch. Ein vorhandener Serienordner wird weiter benutzt.
+- **Fertige Filme und Folgen** wandern beim Umbenennen samt Projekt, Bericht, Hörproben und Untertiteln, und der Verlauf findet sie. Ein Klick nimmt alles zurück.
+
+### 183. Viele DVDs auf einmal auslesen
+01.01.2027
+- **Entscheidung:** Ein eigenes Werkzeug zeigt alle Titel vieler Scheiben mit Standbild, Laufzeit, Größe und Spuren. Vorgewählt ist der Film oder bei einer Serie jede Folge, nicht der Titel, der alle Folgen am Stück enthält.
+- **Spuren:** Jede Ton- und Untertitelspur lässt sich bei ihrem Titel abwählen, oder eine Sprache bei allen zugleich. Ganz ohne Ton geht kein Titel. Eine Datei mit weggelassenen Spuren trägt ein Kennzeichen, damit sie später nicht als vollständig gilt.
+- **Grenze:** Kopiergeschützte Scheiben werden erkannt und abgelehnt. Daran ändert sich nichts.
+
+### 184. Was unter „Prüfen“, „Werkzeuge“ und „Sammlung“ steht
+01.01.2027
+- **Lage:** Arbeit an ganzen Ordnern lag an drei Orten, und „Prüfen“ gab es zweimal. „Ganze Ordner anpassen“ stand unter „Sammlung“, obwohl dabei neue Filme entstehen.
+- **Regel:** „Neuer Film“ erzeugt Filme, auch viele auf einmal. „Werkzeuge“ ändern eine Datei. „Prüfen“ sieht nur nach. „Sammlung“ ordnet viele Filme. Neues kommt dorthin, wo diese Regel es hinstellt.
+- **Suche:** Das Suchfeld unter „Werkzeuge“ findet alles aus allen Rubriken, damit niemand die Regel kennen muss.
+- **Weniger Text:** In den Listen steht ein Satz je Werkzeug, der Rest im Werkzeug selbst. Begrüßung und Neuerungen stehen nur noch auf der ersten Seite.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

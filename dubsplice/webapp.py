@@ -31,7 +31,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, apart as APA, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutout as CO, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, longproject as LP, mac as M, markers as MK, moretools as MT, namesearch as N, offload as OFF, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, saidwhere as SW, sample as SMP, series as SER, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, spot as SPOT, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, twin as TW, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, apart as APA, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutout as CO, cutreport as CR, diagnose as DG, discread as DR, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, longproject as LP, mac as M, markers as MK, moretools as MT, namesearch as N, offload as OFF, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, saidwhere as SW, sample as SMP, series as SER, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, spot as SPOT, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, twin as TW, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -811,6 +811,23 @@ class Queue:
                 bad.append(f"{os.path.basename(p['adj'])}: {e}")
         return n, bad
 
+    def discs_start(self, q):
+        """Mehrere DVDs. what: list (Titel aller Scheiben in places zeigen) oder read (picks=[[Pfad, Nummer, Nummern der Tonspuren und der Untertitel, die wegbleiben]] nach out auslesen)"""
+        if q.get("what") == "list":
+            def run(P):
+                xs, notes = DR.scan(q.get("places") or [], P)
+                self.discs = xs
+                return dict(discs=xs, notes=notes)
+            return self._side_start("DVDs ansehen", self._told(run))
+        if q.get("what") != "read" or not getattr(self, "discs", None):
+            raise Problem("Zeige zuerst die Titel an.")
+
+        def read(P):
+            r = DR.read(q.get("picks") or [], self.discs, q.get("out"), self.say, P)
+            FT.remember("DVDs auslesen", os.path.dirname(r["files"][0]) if r["files"] else "", r["files"])
+            return r
+        self._side_start("DVDs auslesen", self._told(read))
+
     def season_start(self, q):
         """Ganze Staffel. what: plan (Folgen zuordnen) oder read (die angekreuzten auslesen und danach einreihen)"""
         folder, out, st = str(q.get("folder") or ""), str(q.get("out") or "").strip(), q.get("settings") or {}
@@ -1499,7 +1516,7 @@ class Queue:
 
         def run(P):
             try:
-                self.tidy = {x["path"]: x for x in TN.scan(folder, _keys().get("tmdb", ""), P, bool(q.get("tech", True)), bool(q.get("dots", True)), bool(q.get("online")), template=form, listen=bool(q.get("listen")), parts=parts)}
+                self.tidy = {x["path"]: x for x in TN.scan(folder, _keys().get("tmdb", ""), P, bool(q.get("tech", True)), bool(q.get("dots", True)), bool(q.get("online")), template=form, listen=bool(q.get("listen")), parts=parts, seasons=bool(q.get("seasons")))}
             except TN.NameError_ as e:
                 raise D.DvdError(str(e)) from None
             return dict(files=list(self.tidy.values()))
@@ -1510,7 +1527,7 @@ class Queue:
         if q.get("undo"):
             return TN.undo_all(str(q["undo"]), self._used())
         known = getattr(self, "tidy", None) or {}
-        rows = [(str(x.get("path")), str(x.get("new") or ""), known[x["path"]]["film"]) for x in q.get("files") or [] if x.get("path") in known]
+        rows = [(str(x.get("path")), str(x.get("new") or ""), known[x["path"]]["film"], known[x["path"]].get("to")) for x in q.get("files") or [] if x.get("path") in known]
         if not rows:
             raise Problem("Kreuze mindestens eine Datei an.")
         return TN.rename_all(rows, self._used())
@@ -5259,6 +5276,7 @@ ROUTES = {
     ("POST", "shift"): lambda s, q: s.queue.shift(q["job"], int(q.get("by") or 0), q.get("before")),
     ("POST", "pause"): lambda s, q: s.queue.pause(q.get("on")),
     ("POST", "pairs"): lambda s, q: s.queue.pairs_start(q.get("ref"), q.get("adj")),
+    ("POST", "discs"): lambda s, q: s.queue.discs_start(q),
     ("POST", "season"): lambda s, q: s.queue.season_start(q),
     ("POST", "pairs_add"): lambda s, q: dict(zip(("added", "errors"), s.queue.pairs_add(q["pairs"], q.get("out"), q.get("settings")))),
     ("POST", "watch"): lambda s, q: s.queue.watch_set(q),

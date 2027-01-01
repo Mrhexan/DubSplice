@@ -290,7 +290,7 @@ def _pts(x):
     return ((x[0] >> 1) & 7) << 30 | x[1] << 22 | (x[2] >> 1) << 15 | x[3] << 7 | x[4] >> 1
 
 
-def _subs(vobs, t, folder):
+def _subs(vobs, t, folder, skip=(), strays=True):
     """Untertitel als VobSub (.idx/.sub) herausschreiben: Dort stehen auch die Farben, die dem Datenstrom fehlen.
     Rückgabe: (idx-Datei, [Spuren mit Inhalt]). Zeiten zählen ab Filmbeginn und laufen über Abschnittsgrenzen weiter."""
     want = {s["id"]: s for s in t["subs"]}
@@ -323,6 +323,8 @@ def _subs(vobs, t, folder):
                         continue
                     n = blk[o + 22]
                     sid = blk[o + 23 + n]
+                    if sid in skip or sid not in want and not strays:
+                        continue
                     if sid not in want:
                         if not 0x20 <= sid <= 0x3F:
                             continue
@@ -365,13 +367,26 @@ def _feed(proc, blocks, total, progress):
             pass
 
 
-def convert(path, log=lambda m: None, progress=None, out=None, title=None):
+KEPT = "DUBSPLICE_OHNE"          # steht in der MKV, wenn Spuren weggelassen wurden
+
+
+def kept_note(drop):
+    """Kennzeichen für weggelassene Spuren, leer, wenn alle dabei sind"""
+    return " ".join([*(f"a{i}" for i in sorted(drop["audio"])), *(f"s{i}" for i in sorted(drop["subs"])), *(["rest"] if drop.get("rest") else [])]) if drop else ""
+
+
+def was_kept(path):
+    p = subprocess.run([ff.FFPROBE, "-v", "error", "-show_entries", f"format_tags={KEPT}", "-of", "default=nk=1:nw=1", path], capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, **ff._POPEN_KW)
+    return p.stdout.strip()
+
+
+def convert(path, log=lambda m: None, progress=None, out=None, title=None, drop=None):
     """Einen Titel auslesen (title: Nummer aus describe, sonst der längste). Rückgabe: Pfad der MKV. Eine schon
-    vorhandene, passende MKV wird wiederverwendet."""
+    vorhandene, passende MKV wird wiederverwendet. drop: dict(audio, subs: Nummern der Spuren, die wegbleiben, rest: auch nicht verzeichnete Untertitel)"""
     ff.check_tools()
     if BR.root(path):
         try:
-            return BR.convert(path, log, progress, out, title)
+            return BR.convert(path, log, progress, out, title, drop)
         except BR.BlurayError as e:
             raise DvdError(str(e)) from None
     folder = video_ts(path)
@@ -400,7 +415,7 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None):
     newest = max(os.path.getmtime(x[2]) for x in vobs.parts)
     if os.path.isfile(out):
         try:
-            same = abs(ff.probe(out)["duration"] - t["duration"]) < 5 and os.path.getmtime(out) >= newest
+            same = abs(ff.probe(out)["duration"] - t["duration"]) < 5 and os.path.getmtime(out) >= newest and was_kept(out) == kept_note(drop)
         except Exception:      # noqa: BLE001 – unlesbar, z. B. von einem Abbruch
             same = False
         if same:
@@ -431,8 +446,8 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None):
     th.join()
     if ff.CANCEL.is_set():
         raise ff.Cancelled()
-    audio = [a for a in t["audio"] if a["id"] in ids]
-    subs = t["subs"]
+    drop = drop or dict(audio=(), subs=())
+    audio = [a for i, a in enumerate(t["audio"]) if a["id"] in ids and i not in drop["audio"]]
     if not audio:
         raise DvdError("Auf der DVD wurde keine lesbare Tonspur gefunden.")
     tmp = out + ".teil"
@@ -451,7 +466,7 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None):
                 b = marks[i + 1] if i + 1 < len(marks) else pos
                 f.write(f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={int(a * 1000)}\nEND={int(b * 1000)}\ntitle=Kapitel {i + 1}\n")
         # Untertitel erscheinen oft erst nach vielen Minuten – ihre Spuren stehen deshalb in einer eigenen kleinen Datei
-        sub_file, found = _subs(vobs, t, td)
+        sub_file, found = _subs(vobs, dict(t, subs=[s for i, s in enumerate(t["subs"]) if i not in drop["subs"]]), td, {s["id"] for i, s in enumerate(t["subs"]) if i in drop["subs"]}, not drop.get("rest"))
         extra = [s for s in found if s.get("unlisted")]
         if extra:
             log(f"{len(extra)} Untertitelspur(en) stehen nicht im Verzeichnis der DVD, laufen aber im Film mit. Sie werden übernommen, ihre Sprache ist nicht angegeben.")
@@ -473,7 +488,7 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None):
                 cmd += [f"-metadata:s:a:{i}", f"language={ISO3.get(a['lang'], 'und')}"]
             if a["extra"] in (3, 4):
                 cmd += [f"-metadata:s:a:{i}", "title=Kommentar"]
-        cmd += ["-metadata", "SOURCE_MEDIUM=DVD", "-f", "matroska", tmp]
+        cmd += ["-metadata", "SOURCE_MEDIUM=DVD", *(["-metadata", f"{KEPT}={kept_note(drop)}"] if kept_note(drop) else []), "-f", "matroska", tmp]
         ff.dbg(f"[DVD] {ff.cmd_str(cmd)}")
         p = ff.popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **ff._POPEN_KW)
         err = []

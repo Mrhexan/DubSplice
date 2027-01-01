@@ -72,6 +72,8 @@ def main(argv=None):
         return setup(argv[1:])
     if argv and argv[0] in ("--unneeded", "--sort-folder", "--group-folder", "--offload", "--wishlist"):
         return clean(argv[0], argv[1:])
+    if argv and argv[0] == "--discs":
+        return discs(argv[1:])
     if argv and argv[0] == "--season":
         return season(argv[1:])
     if argv and argv[0] == "--mcp":
@@ -540,7 +542,7 @@ def sound_lab(what, argv):
 
 def tidy_name(what, argv):
     """dubsplice --tidy-name DATEI … [--partner DATEI] [--lang de] [--plain] [--spaces] [--do] – Originaldateien sauber benennen, ohne --do nur zeigen | --untidy-name DATEI (zurücknehmen) |
-    --tidy-folder ORDNER [--plain] [--spaces] [--template VORLAGE] [--parts LISTE] [--listen] [--offline] [--do] (alle Filme eines Ordners samt Unterordnern)"""
+    --tidy-folder ORDNER [--plain] [--spaces] [--template VORLAGE] [--parts LISTE] [--listen] [--offline] [--seasons] [--do] (alle Filme und Serienfolgen eines Ordners samt Unterordnern)"""
     from . import tidyname as TN, titles as TT
     try:
         if what == "--untidy-name" and len(argv) == 1:
@@ -554,15 +556,16 @@ def tidy_name(what, argv):
             ap.add_argument("--template", default="", help="eigener Aufbau, z. B. \"{title} ({year}) {edition} [{resolution} {audio}]\"")
             ap.add_argument("--parts", metavar="LISTE", help="nur diese Angaben im Namen, mit Komma: edition, language, resolution, source, audio, codec, group (der Gruppenname vom Ende des alten Namens)")
             ap.add_argument("--listen", action="store_true", help="in jede Datei hineinhören, ob die genannte Sprache stimmt")
+            ap.add_argument("--seasons", action="store_true", help="Folgen in „Serie (Jahr)/Season 01“ legen, wie es Plex, Jellyfin und Kodi erwarten")
             ap.add_argument("--offline", action="store_true", help="nur die Filmliste auf diesem Rechner fragen")
             ap.add_argument("--tmdb-key", default=os.environ.get("TMDB_KEY", ""))
             ap.add_argument("--do", action="store_true", help="alle eindeutigen wirklich umbenennen")
             a = ap.parse_args(argv)
-            xs = TN.scan(a.folder, a.tmdb_key, tech=not a.plain, dots=not a.spaces, online=not a.offline, template=a.template, listen=a.listen, parts=a.parts)
+            xs = TN.scan(a.folder, a.tmdb_key, tech=not a.plain, dots=not a.spaces, online=not a.offline, template=a.template, listen=a.listen, parts=a.parts, seasons=a.seasons)
             for x in xs:
-                print(f"{x['old']}\n   " + (f"→ {x['new']}  ({x['why'] or x['source']})" + (f"\n     {x['note']}" if x["note"] else "") if x["new"] else x["why"]))
+                print(f"{x['old']}\n   " + (f"→ {os.path.join(x['where'], x['new']) if x.get('where') else x['new']}  ({x['why'] or x['source']})" + (f"\n     {x['note']}" if x["note"] else "") if x["new"] else x["why"]))
             if a.do:
-                r = TN.rename_all([(x["path"], x["new"], x["film"]) for x in xs if x["new"] and not x["why"]])
+                r = TN.rename_all([(x["path"], x["new"], x["film"], x.get("to")) for x in xs if x["new"] and not x["why"]])
                 print(f"{len(r['done'])} Datei(en) umbenannt.", *(f"{n}: {why}" for n, why in r["failed"]), sep="\n")
             return 0
         ap = argparse.ArgumentParser(prog="dubsplice --tidy-name")
@@ -1022,6 +1025,50 @@ def clean(what, argv):
         print(e)
         return 1
     return 0
+
+
+def discs(argv):
+    """dubsplice --discs ORDNER|ISO … [--take auto|all|1,3] [--audio de,en] [--subs de|none] [--out ZIEL]
+    Alle Titel vieler DVDs und Blu-rays mit Laufzeit, Größe und Spuren zeigen. --take liest sie als MKV aus: auto nimmt den Film oder alle Folgen,
+    all alles über fünf Minuten, sonst Nummern, sie gelten für jede Scheibe. Ohne --out landen sie neben der DVD"""
+    from . import discread as DR, translate as TR
+    ap = argparse.ArgumentParser(prog="dubsplice --discs", description=discs.__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("places", nargs="+", metavar="ORDNER")
+    ap.add_argument("--take", default="")
+    ap.add_argument("--audio", help="nur Tonspuren in diesen Sprachen, als Kürzel mit Komma")
+    ap.add_argument("--subs", help="nur Untertitel in diesen Sprachen, none: keine")
+    ap.add_argument("--out", default="", metavar="ZIEL")
+    a, last = ap.parse_args(argv), [-1]
+    nos = {int(x) for x in a.take.split(",") if x.strip().isdigit()}
+    if a.take and a.take not in ("auto", "all") and not nos:
+        ap.error("--take braucht auto, all oder Nummern")
+
+    def say(f, t=""):
+        if int(f * 20) != last[0]:
+            last[0] = int(f * 20)
+            print(f"[{f * 100:3.0f}%] {t}", flush=True)
+    try:
+        xs, notes = DR.scan(a.places)
+        want = lambda t: t["take"] if a.take == "auto" else not t["short"] and not t["whole"] if a.take == "all" else t["no"] in nos
+        for x in xs:
+            print(f"{x['name']} ({x['kind']}{', kopiergeschützt' if x['locked'] else ''})")
+            for t in x["titles"]:
+                print(f"  {'*' if t['take'] else ' '} {t['no']:3}  {ff.fmt_time(t['duration'], ms=False)}  {t['size'] / 1e9:6.2f} GB  {t['chapters']:3} Kapitel  Ton: {', '.join(t['audio']) or 'keiner'}" + (f"  Untertitel: {', '.join(t['subs'])}" if t["subs"] else "") + ("  (enthält andere Titel am Stück)" if t["whole"] else ""))
+        print(*notes, sep="\n", end="\n" if notes else "")
+        if not a.take:
+            return 0
+
+        def langs(k):
+            if getattr(a, k) is None:
+                return None
+            names = {TR.lang_name(c.strip()) for c in getattr(a, k).split(",")}
+            return [y for x in xs for t in x["titles"] for y in map(DR.label, t[k]) if y.split(",")[0] in names]
+        r = DR.read([(x["path"], t["no"]) for x in xs if not x["locked"] for t in x["titles"] if want(t)], xs, a.out, print, say, dict(audio=langs("audio"), subs=langs("subs")))
+        print(*r["files"], *r["bad"], sep="\n")
+        return 1 if r["bad"] else 0
+    except (ValueError, OSError) as x:
+        print(x)
+        return 1
 
 
 def season(argv):

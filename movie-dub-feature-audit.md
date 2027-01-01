@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (523) | 509 | 10 | 4 | – |
+| Teil M, als Nächstes (525) | 511 | 10 | 4 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -907,6 +907,8 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Unabhängige Schritte laufen nebeneinander | Implementiert | ahead.py; pipeline.py; doctor.py; Test: tests/test_ahead.py | Schnittplan, Protokoll und Note bleiben gleich | – |
 | Gespeicherte Filme sofort im Editor öffnen | Implementiert | cache.py sound, worked_out; pipeline.py _ready_later; Test: tests/test_oeffnen.py | Ab dem zweiten Öffnen, oder gleich nach einer neuen Analyse. Hebt höchstens 2 GB Prüfton auf | – |
 | Projektdatei, Bericht und Hörproben je Film im Unterordner „DubSplice“, ältere Filme auf Knopfdruck umräumen | Implementiert | projectfile.py; cleanup.py group; --group-folder; Test: tests/test_unterordner.py | Untertitel bleiben beim Film, sonst fände der Player sie nicht | – |
+| Folgen einer Serie benennen: Folgentitel, auf Wunsch Ordner „Serie (Jahr)/Season 01“, fertige Folgen samt Projekt | Implementiert | seriesname.py; tidyname.py _episode, rename; --tidy-folder --seasons; Test: tests/test_serienname.py | TMDB auf Deutsch mit Schlüssel, sonst TVmaze, Wikipedia | – |
+| Viele DVDs und Blu-rays auf einmal: Titel mit Bild, Laufzeit, Größe und Spuren zeigen, gewählte mit den gewünschten Ton- und Untertitelsprachen als MKV auslesen | Implementiert | discread.py; webapp.py discs_start; --discs; Test: tests/test_scheiben.py | Nur ohne Kopierschutz. An fünf DVDs geprüft, an Blu-ray noch nicht | – |
 | Ganze Staffel von DVD, Blu-ray oder aus Dateien: Folgen am Ton zuordnen, in einem Zug auslesen, einreihen | Implementiert | series.py; webapp.py season_start; --season; Test: tests/test_staffel.py | An 22 Folgen auf 4 DVDs geprüft, an Blu-ray noch nicht. Folgen am Stück in einem einzigen Titel gehen nicht | – |
 | Quellen fertiger Filme auf eine andere Platte auslagern, Projekte finden sie dort | Implementiert | offload.py; cleanup.py scan; tidyname.py last; --offload; Test: tests/test_auslagern.py | Gelöscht wird erst nach geprüfter Kopie. DVD-Ordner noch nicht | – |
 | Installierte Version immer sichtbar neben dem Namen | Implementiert | web/index.html ver | Ein Klick zeigt die Neuerungen | – |

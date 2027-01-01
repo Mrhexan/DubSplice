@@ -31,7 +31,7 @@
 
   <form id="new" class="adapt" autocomplete="off">
     <header class="adapt-top"><div><h2 id="ask" title="Der fertige Film behält den Originalton und bekommt die neue Sprache dazu, passend zum Bild.">Film um eine weitere Sprache ergänzen</h2></div>
-      <button type="button" class="quiet" id="restart" title="Leert die Auswahl. Deine Dateien und gemerkten Einstellungen bleiben." hidden>Auswahl leeren</button><div class="entry" id="entry" role="group" aria-label="Anders beginnen"><button type="button" id="season-open" title="Alle Folgen auf einmal, zum Beispiel von DVD. Welche Folge es ist, erkennt DubSplice am Ton.">Ganze Staffel</button><button type="button" id="project-open" title="Einen fertigen Film ändern, ohne ihn neu zu analysieren">Projekt öffnen</button></div></header>
+      <button type="button" class="quiet" id="restart" title="Leert die Auswahl. Deine Dateien und gemerkten Einstellungen bleiben." hidden>Auswahl leeren</button><div class="entry" id="entry" role="group" aria-label="Anders beginnen"><button type="button" id="season-open" title="Alle Folgen auf einmal, zum Beispiel von DVD. Welche Folge es ist, erkennt DubSplice am Ton.">Ganze Staffel</button><button type="button" id="folders-open" class="pro" title="Viele Filme auf einmal: Welche zwei Dateien zusammengehören, erkennt DubSplice am Ton.">Ganzer Ordner</button><button type="button" id="project-open" title="Einen fertigen Film ändern, ohne ihn neu zu analysieren">Projekt öffnen</button></div></header>
     <section class="table sources" aria-labelledby="phase-1">
       <header class="phase"><h2 id="phase-1" class="hush">Quellen</h2></header>
       <div class="row" id="project"></div>
@@ -252,7 +252,18 @@
         <div id="clip-other"><label for="clip-with"><strong>Zum Vergleich</strong><small>Schreibt jede Probe ein zweites Mal, mit einem anderen Profil.</small></label><select id="clip-with"></select></div></div></details>
       <button class="primary" id="start">Film erstellen</button><p id="form-error" class="error" role="alert"></p><ul id="go-notes" role="status"></ul><p id="go-warn" role="status" hidden><span></span> <button type="button" class="quiet">Ansehen</button></p></div>
   </form>
-  <section class="place adapt" id="season" hidden aria-labelledby="h-season"><header><button type="button" class="quiet" id="season-back">Zurück zum einzelnen Film</button><h2 id="h-season">Ganze Staffel anpassen</h2><p class="soft">DubSplice liest alle Folgen von DVD oder Blu-ray aus und erkennt am Ton, welche Folge es ist. Es gelten die Einstellungen unter „Neuer Film“, ohne Kontrolle vor dem Schreiben.</p></header>
+  <section class="place adapt" id="folders" hidden aria-labelledby="h-folders"><header><button type="button" class="quiet start-back">Zurück zum einzelnen Film</button><h2 id="h-folders">Ganzen Ordner anpassen</h2><p class="soft">Ordnet Filme zweier Ordner einander zu, auch bei verschiedenen Titeln: Länge und Jahr grenzen ein, der Ton entscheidet. Es gelten die Einstellungen unter „Neuer Film“, ohne Kontrolle vor dem Schreiben.</p></header>
+    <div class="grid three"><label>Filme mit dem Bild<span class="with-button"><input type="text" id="fo-ref" spellcheck="false"><button type="button" data-pick="fo-ref">Wählen</button></span></label>
+      <label>Filme mit dem neuen Ton<span class="with-button"><input type="text" id="fo-adj" spellcheck="false"><button type="button" data-pick="fo-adj">Wählen</button></span></label>
+      <label>Zielordner<span class="with-button"><input type="text" id="fo-out" spellcheck="false"><button type="button" data-pick="fo-out">Wählen</button></span></label></div>
+    <div class="row"><button type="button" class="primary" id="fo-go">Filme zuordnen</button>
+      <label><input type="checkbox" id="fo-watch"> Ordner überwachen und neue Paare von selbst anpassen</label></div>
+    <p id="fo-watch-text" class="soft" role="status"></p>
+      <p id="fo-error" class="error" role="alert"></p>
+      <div id="fo-busy" role="status" hidden><p id="fo-text"></p><progress id="fo-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="fo-stop" hidden>Abbrechen</button></div>
+    <div id="fo-result"></div>
+  </section>
+  <section class="place adapt" id="season" hidden aria-labelledby="h-season"><header><button type="button" class="quiet start-back">Zurück zum einzelnen Film</button><h2 id="h-season">Ganze Staffel anpassen</h2><p class="soft">DubSplice liest alle Folgen von DVD oder Blu-ray aus und erkennt am Ton, welche Folge es ist. Es gelten die Einstellungen unter „Neuer Film“, ohne Kontrolle vor dem Schreiben.</p></header>
     <div class="grid three"><label>Folgen mit dem Bild<span class="with-button"><input type="text" id="se-ref" spellcheck="false"><button type="button" data-pick="se-ref">Wählen</button></span></label>
       <label>DVDs oder Folgen mit dem neuen Ton<span class="with-button"><input type="text" id="se-adj" spellcheck="false"><button type="button" data-pick="se-adj">Wählen</button></span></label>
       <label>Zielordner<span class="with-button"><input type="text" id="se-out" spellcheck="false"><button type="button" data-pick="se-out">Wählen</button></span></label>
@@ -286,7 +297,7 @@
   <section class="collection">
     <aside class="topics"><nav id="co-nav" aria-label="Bereiche der Sammlung"></nav></aside>
     <div class="topicbody">
-    <section class="place" id="stock" data-group="Bestand" aria-labelledby="h-stock"><header><h2 id="h-stock">Ordner und Suche</h2><p class="soft">Welche Filme DubSplice kennt. Der Bestand bleibt auf diesem Rechner, Filme werden nur gelesen.</p></header>
+    <section class="place" id="stock" data-group="Bestand" aria-labelledby="h-stock"><header><h2 id="h-stock">Filmbestand</h2><p class="soft">Welche Filme DubSplice kennt. Der Bestand bleibt auf diesem Rechner, Filme werden nur gelesen.</p></header>
       <div class="set"><div><h3>Ordner und Festplatten</h3><p class="soft">Beliebig viele, auch solche, die später nicht angeschlossen sind. Etwa drei Sekunden je Film.</p></div>
         <div><label class="field">Hinzufügen <span class="with-button"><input type="text" id="sk-folder" spellcheck="false"><button type="button" data-pick="sk-folder">Wählen</button></span></label><button type="button" class="primary" id="sk-read">Einlesen</button></div></div>
       <ul id="sk-places" class="places"></ul>
@@ -294,12 +305,9 @@
       <div class="set"><div><h3>Im Bestand suchen</h3><p class="soft">Findet auch Filme auf abgezogenen Festplatten.</p></div>
         <div><input type="search" id="sk-find" aria-label="Im Bestand suchen" spellcheck="false" placeholder="Zum Beispiel deutsch 1080p"></div></div>
       <ul id="sk-films" class="lines"></ul>
-      <div class="set"><div><h3>Titel aus den IMDb-Listen</h3><p class="soft">Nennt Originaltitel und deutschen Titel, ganz ohne Internet. Am einfachsten lädst du die Filmliste unter „Einstellungen“, „Filmdaten“.</p>
-          <details><summary>Listen selbst laden</summary><p class="soft">IMDb stellt die Listen nur für private, nicht kommerzielle Nutzung bereit. Lade title.basics.tsv.gz und title.akas.tsv.gz selbst von datasets.imdbws.com und wähle den Ordner. Das Einlesen dauert einige Minuten.</p>
-          <div class="row"><span class="with-button"><input type="text" id="sk-imdb" spellcheck="false" aria-label="Ordner mit den IMDb-Listen"><button type="button" data-pick="sk-imdb">Wählen</button></span><button type="button" id="sk-imdb-go">Einlesen</button></div></details></div><div></div></div>
     </section>
     <section class="place" id="pairs" data-group="Bestand" aria-labelledby="h-pairs"><header><h2 id="h-pairs">Passende Fassungen</h2><p class="soft">DubSplice findet am Ton heraus, welche zwei Dateien zusammen einen Film mit beiden Sprachen ergeben.</p></header>
-      <p class="need-stock hint" hidden>Lies zuerst unter „Ordner und Suche“ einen Ordner ein. <button type="button" class="quiet to-stock">Dorthin</button></p>
+      <p class="need-stock hint" hidden>Lies zuerst unter „Filmbestand“ einen Ordner ein. <button type="button" class="quiet to-stock">Dorthin</button></p>
       <div class="set"><div><h3>Paare für einen neuen Film</h3><p class="soft">Gutes Bild auf der einen Seite, gewünschter Ton auf der anderen.</p></div>
         <div><label class="field">Gesucht wird Ton in <select id="sk-lang"></select></label>
           <label class="switch" title="Hilft bei stark gekürzten Fassungen ohne gemeinsamen Ton. Dauert ein bis zwei Minuten je Film."><input type="checkbox" id="sk-eye"> Auch am Bild suchen (langsam)</label>
@@ -308,23 +316,43 @@
         <div><button type="button" id="sk-versions">Fassungen vergleichen</button></div></div>
     </section>
     <section class="place" id="advice" data-group="Bestand" aria-labelledby="h-advice"><header><h2 id="h-advice">Auswertungen</h2><p class="soft">Was fehlt, was sich lohnt und was beschädigt ist.</p></header>
-      <p class="need-stock hint" hidden>Lies zuerst unter „Ordner und Suche“ einen Ordner ein. <button type="button" class="quiet to-stock">Dorthin</button></p>
+      <p class="need-stock hint" hidden>Lies zuerst unter „Filmbestand“ einen Ordner ein. <button type="button" class="quiet to-stock">Dorthin</button></p>
       <div id="sk-advice"></div>
       <div class="set"><div><h3>Suchliste</h3><p class="soft">Tabelle für Excel oder Numbers mit Titel, Jahr und Laufzeit der Filme, denen Ton in deiner Sprache fehlt.</p></div>
         <div><button type="button" id="sk-wish">Suchliste speichern</button></div></div>
     </section>
-    <section class="place" id="folders" data-group="Ordner bearbeiten" aria-labelledby="h-folders"><header><h2 id="h-folders">Ganze Ordner anpassen</h2><p class="soft">Ordnet Filme zweier Ordner einander zu, auch bei verschiedenen Titeln: Länge und Jahr grenzen ein, der Ton entscheidet. Es gelten die Einstellungen unter „Neuer Film“, ohne Kontrolle vor dem Schreiben.</p></header>
-      <div class="grid three"><label>Referenz (Bild und Länge)<span class="with-button"><input type="text" id="fo-ref" spellcheck="false"><button type="button" data-pick="fo-ref">Wählen</button></span></label>
-        <label>Anzupassende Fassungen<span class="with-button"><input type="text" id="fo-adj" spellcheck="false"><button type="button" data-pick="fo-adj">Wählen</button></span></label>
-        <label>Zielordner<span class="with-button"><input type="text" id="fo-out" spellcheck="false"><button type="button" data-pick="fo-out">Wählen</button></span></label></div>
-      <div class="row"><button type="button" class="primary" id="fo-go">Filme zuordnen</button>
-        <label><input type="checkbox" id="fo-watch"> Ordner überwachen und neue Paare von selbst anpassen</label></div>
-      <p id="fo-watch-text" class="soft" role="status"></p>
-        <p id="fo-error" class="error" role="alert"></p>
-        <div id="fo-busy" role="status" hidden><p id="fo-text"></p><progress id="fo-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="fo-stop" hidden>Abbrechen</button></div>
-      <div id="fo-result"></div>
+    <section class="place" id="tidy" data-group="Ordnen" aria-labelledby="h-tidy"><header><h2 id="h-tidy">Dateinamen</h2><p class="soft">Sucht zu jeder Filmdatei den Film und schlägt einen sauberen Namen vor. Umbenannt wird nur, was du ankreuzt, und ein Knopf nimmt alles zurück. Folgen einer Serie bekommen ihren Folgentitel. DVD-Ordner bleiben, wie sie sind.</p></header>
+      <label class="wide">Ordner samt Unterordnern <span class="with-button"><input type="text" id="ti-folder" spellcheck="false"><button type="button" data-pick="ti-folder">Wählen</button></span></label>
+      <div class="twocol"><fieldset id="ti-parts"><legend>Was im Namen steht</legend><label class="switch"><input type="checkbox" name="ti-part" value="edition" checked> Schnittfassung</label><label class="switch"><input type="checkbox" name="ti-part" value="language" checked> Sprache</label><label class="switch"><input type="checkbox" name="ti-part" value="resolution" checked> Auflösung</label><label class="switch"><input type="checkbox" name="ti-part" value="source" checked> Quelle, zum Beispiel BluRay</label><label class="switch"><input type="checkbox" name="ti-part" value="audio" checked> Tonformat</label><label class="switch"><input type="checkbox" name="ti-part" value="codec" checked> Codec</label><label class="switch"><input type="checkbox" name="ti-part" value="group"> Gruppenname am Ende behalten</label></fieldset>
+        <fieldset><legend>So wird gesucht</legend><label class="switch" title="Übertragen werden nur die Titel aus den Dateinamen."><input type="checkbox" id="ti-net" checked> Auch im Internet suchen (Wikidata, Wikipedia, TVmaze)</label><label class="switch" title="Dauert je Datei einige Sekunden."><input type="checkbox" id="ti-listen"> Hineinhören, ob die Sprache stimmt</label><h3>Schreibweise</h3><label class="switch"><input type="checkbox" id="ti-dots" checked> Punkte statt Leerzeichen</label><label class="switch" title="Zum Beispiel „Serie (1998)/Season 01“. So finden Plex, Jellyfin, Emby und Kodi die Folgen. Das Wort „Season“ verlangt Plex auch auf Deutsch."><input type="checkbox" id="ti-seasons"> Serien in Ordner je Staffel legen</label></fieldset></div>
+      <p id="ti-own" class="soft" hidden>Dein eigener Aufbau des Namens gilt, deshalb zählen die Häkchen oben nicht. Leere die Vorlage, um sie wieder zu verwenden.</p>
+      <details class="how"><summary>Eigener Aufbau des Namens, nur für Filme</summary><label class="wide">Vorlage <input type="text" id="ti-form" spellcheck="false" placeholder="{title} ({year}) {edition} [{resolution} {audio}]" aria-describedby="ti-form-out"></label><div class="row chips" id="ti-fields"></div><p class="soft" id="ti-form-out"></p></details>
+      <p id="ti-sample"></p>
+      <div class="row"><button type="button" class="primary" id="ti-go">Namen vorschlagen</button></div>
+        <p id="ti-error" class="error" role="alert"></p>
+        <div id="ti-busy" role="status" hidden><p id="ti-text"></p><progress id="ti-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="ti-stop" hidden>Abbrechen</button></div>
+      <div id="ti-result"></div>
     </section>
-    <section class="place" id="clean" data-group="Ordner bearbeiten" aria-labelledby="h-clean"><header><h2 id="h-clean">Aufräumen</h2><p class="soft">Es passiert nur, was du ankreuzt. Weggeräumtes kommt in den Papierkorb, Ausgelagertes auf die andere Platte.</p></header>
+    <section class="place" id="p-sort" data-group="Ordnen" aria-labelledby="h-p-sort"><header><h2 id="h-p-sort">Spuren ordnen</h2><p class="soft">Für viele Filme auf einmal: Sprachen weglassen, Spuren einheitlich benennen und deine Sprache nach vorn stellen. Zuerst siehst du für jede Datei, was sich ändert. Bild und Ton werden nur kopiert.</p></header>
+      <label class="wide">Ordner samt Unterordnern <span class="with-button"><input type="text" id="ts-folder" spellcheck="false"><button type="button" data-pick="ts-folder">Wählen</button></span></label>
+      <div class="set"><div><h3>Deine Sprache</h3><p class="soft">Kommt nach vorn und läuft beim Öffnen. Passende Forced-Untertitel gehen von selbst an.</p></div><div><select id="ts-first" aria-label="Deine Sprache"><option value="">Reihenfolge lassen</option></select></div></div>
+      <div class="set"><div><h3>Tonspuren behalten</h3><p class="soft">Nichts angekreuzt heißt alle. Passt keine Spur, bleiben alle: Ohne Ton bleibt nie eine Datei.</p></div><div><div class="row chips" id="ts-audio"></div></div></div>
+      <div class="set"><div><h3>Untertitel behalten</h3><p class="soft">Nichts angekreuzt heißt alle Sprachen.</p></div><div><select id="ts-subs-mode" aria-label="Untertitel behalten"><option value="all">Alle Arten</option><option value="forced">Nur Forced</option><option value="none">Keine</option></select><div class="row chips" id="ts-subs"></div></div></div>
+      <div class="set"><div><h3>Einheitlich benennen</h3><p class="soft">Zum Beispiel „Deutsch Dolby Atmos 7.1“ oder „Englisch Forced“. Atmos, DTS:X, Forced, SDH und Kommentare werden erkannt.</p></div><div><label class="switch only"><input type="checkbox" id="ts-names" checked aria-label="Einheitlich benennen"></label></div></div>
+      <details><summary>Mehr: Kommentare, doppelte Spuren, Werbetexte, Sprachen</summary>
+      <div class="set"><div><h3>Kommentare und Hörfassungen behalten</h3><p class="soft">Ausgeschaltet fallen sie weg, solange eine andere Tonspur bleibt.</p></div><div><label class="switch only"><input type="checkbox" id="ts-comments" checked aria-label="Kommentare und Hörfassungen behalten"></label></div></div>
+      <div class="set"><div><h3>Doppelte Tonspuren weglassen</h3><p class="soft">Nur, wenn wirklich dieselben Daten zweimal in der Datei stecken.</p></div><div><label class="switch only"><input type="checkbox" id="ts-doubles" checked aria-label="Doppelte Tonspuren weglassen"></label></div></div>
+      <div class="set"><div><h3>Werbetexte leeren</h3><p class="soft">Titel und Bemerkungen in der Datei, außer es ist schlicht der Filmtitel.</p></div><div><label class="switch only"><input type="checkbox" id="ts-clean" aria-label="Werbetexte leeren"></label></div></div>
+      <div class="set"><div><h3>Keine Spur als Standard</h3><p class="soft">Dann gilt, was in deinem Player als bevorzugte Sprache eingestellt ist.</p></div><div><label class="switch only"><input type="checkbox" id="ts-nodefault" aria-label="Keine Spur als Standard"></label></div></div>
+      <div class="set"><div><h3>Spuren ohne Sprachangabe sind</h3><p class="soft">Gilt nur für Spuren, die gar keine Sprache nennen.</p></div><div><select id="ts-unknown" aria-label="Spuren ohne Sprachangabe sind"><option value="">Unbekannt lassen</option></select></div></div>
+      <div class="set"><div><h3>Sprache des Bildes</h3><p class="soft">Manche Player zeigen sie an.</p></div><div><select id="ts-video" aria-label="Sprache des Bildes"><option value="">So lassen</option></select></div></div>
+      </details>
+      <div class="row"><button type="button" class="primary" id="ts-go">Ansehen, was sich ändert</button></div>
+      <p id="ts-error" class="error" role="alert"></p>
+      <div id="ts-busy" role="status" hidden><p id="ts-text"></p><progress id="ts-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="ts-stop" hidden>Abbrechen</button></div>
+      <div id="ts-result"></div>
+    </section>
+    <section class="place" id="clean" data-group="Ordnen" aria-labelledby="h-clean"><header><h2 id="h-clean">Aufräumen</h2><p class="soft">Es passiert nur, was du ankreuzt. Weggeräumtes kommt in den Papierkorb, Ausgelagertes auf die andere Platte.</p></header>
       <label class="wide">Ordner <span class="with-button"><input type="text" id="cl-folder" spellcheck="false"><button type="button" data-pick="cl-folder">Wählen</button></span></label>
       <div class="set"><div><h3>Nicht mehr gebrauchte Dateien</h3><p class="soft">Zeigt, wofür der Platz draufgeht, welche Quellen kein fertiger Film mehr braucht und welche Fassungen überholt sind. Gebrauchte Quellen lassen sich dort auf eine andere Platte auslagern.</p></div><div><button type="button" class="primary" id="cl-scan">Was wird noch gebraucht?</button></div></div>
       <div class="set"><div><h3>Lose Filme einsortieren</h3><p class="soft">Ein Ordner je Film, zum Beispiel „Titel (Jahr)“.</p></div><div><button type="button" id="cl-plan">In Ordner je Titel legen</button></div></div>
@@ -364,7 +392,8 @@
           <div><label class="switch only"><input type="checkbox" id="titles-poster" aria-label="Filmplakate"></label></div></div>
         <div class="set"><div><h3>TMDB-Schlüssel</h3><p class="soft">Optional. Macht die Namenssuche genauer und holt Filmplakate. So bekommst du ihn: kostenloses Konto bei TMDB anlegen, dann dort unter „Einstellungen“, „API“ einen Schlüssel für private Nutzung anfordern. Der Schlüssel bleibt auf diesem Rechner.</p><p><a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">Schlüsselseite von TMDB öffnen</a></p></div>
           <div><label class="field">Schlüssel<input type="password" id="key-tmdb" autocomplete="off"></label><div class="row"><button type="button" id="save-tmdb" disabled>Speichern</button><button type="button" id="test-tmdb" hidden>Testen</button><button type="button" class="quiet" id="drop-tmdb" hidden>Eintrag löschen</button></div><p id="said-tmdb" class="soft" role="status"></p></div></div>
-        <div class="set"><div><h3>Filmliste von IMDb</h3><p class="soft">Lädt rund 760 MB, liest sie ein und frischt sie einmal im Monat auf. Danach findet DubSplice Titel ohne Internet, auch zu Kürzeln. IMDb erlaubt die Liste nur für private, nicht kommerzielle Nutzung.</p></div>
+        <div class="set"><div><h3>Filmliste von IMDb</h3><p class="soft">Lädt rund 760 MB, liest sie ein und frischt sie einmal im Monat auf. Danach findet DubSplice Titel ohne Internet, auch zu Kürzeln. IMDb erlaubt die Liste nur für private, nicht kommerzielle Nutzung.</p><details><summary>Listen selbst laden</summary><p class="soft">IMDb stellt die Listen nur für private, nicht kommerzielle Nutzung bereit. Lade title.basics.tsv.gz und title.akas.tsv.gz selbst von datasets.imdbws.com und wähle den Ordner. Das Einlesen dauert einige Minuten.</p>
+          <div class="row"><span class="with-button"><input type="text" id="sk-imdb" spellcheck="false" aria-label="Ordner mit den IMDb-Listen"><button type="button" data-pick="sk-imdb">Wählen</button></span><button type="button" id="sk-imdb-go">Einlesen</button></div></details></div>
           <div><label class="switch"><input type="checkbox" id="titles-imdb"> Laden und aktuell halten</label><p id="titles-text" class="soft" role="status"></p><progress id="titles-bar" max="1" value="0" aria-label="Fortschritt" hidden></progress></div></div>
         <div class="set"><div><h3>Was bei einem Film steht</h3><p class="soft">Gilt für alle fertigen Filme und die Auswahl unter „Neuer Film“.</p></div>
           <div id="film-info"><label class="switch"><input type="checkbox" value="grade"> Note des Dub Doctors</label><label class="switch"><input type="checkbox" value="facts"> Genre, Regie, Darsteller und Inhalt</label><label class="switch"><input type="checkbox" value="data"> TMDB, IMDb und OFDb</label><label class="switch"><input type="checkbox" value="dubs"> Synchronkartei</label><label class="switch"><input type="checkbox" value="cuts"> Schnittberichte und DVDCompare</label><label class="switch"><input type="checkbox" value="discs"> Blu-ray.com und Videotapes</label><label class="switch"><input type="checkbox" value="own"> Eigene Links</label></div></div>
@@ -427,7 +456,7 @@
           <div><label class="field">Adresse<input type="text" id="wh-url" spellcheck="false" placeholder="http://192.168.1.10:8123/api/webhook/film"></label><label class="field">Zugangsschlüssel (falls nötig)<input type="password" id="wh-token" autocomplete="off"></label><div class="row"><button type="button" id="wh-save">Verbindung prüfen und speichern</button><button type="button" class="quiet" id="wh-drop" hidden>Eintrag löschen</button></div><span id="wh-text" role="status"></span></div></div>
       </div>
     </section>
-    <section class="topic" id="set-app" aria-labelledby="pg-app"><header><h2 id="pg-app">Programm und Hilfe</h2><p class="soft">Version, Berichte und Beenden</p></header>
+    <section class="topic" id="set-app" aria-labelledby="pg-app"><header><h2 id="pg-app">Programm</h2><p class="soft">Version, Berichte und Beenden</p></header>
       <div>
         <div class="set"><div><h3>DubSplice</h3><p class="soft" id="version"></p></div>
           <div><div class="row"><button type="button" id="update">Nach neuer Version suchen</button><button type="button" class="quiet" id="news">Was ist neu?</button></div><label class="switch"><input type="checkbox" id="update-auto"> Einmal in der Woche von selbst nachsehen</label></div></div>
@@ -451,7 +480,7 @@
   <section class="versus">
     <aside class="topics"><nav id="vs-nav" aria-label="Bereiche zum Prüfen"></nav></aside>
     <div class="topicbody">
-    <section class="place" id="p-doctor" data-group="Fertige Filme" aria-labelledby="h-p-doctor"><header><h2 id="h-p-doctor">Dub Doctor</h2><p class="soft">Prüft einen fertigen Film mit zwei Tonspuren, auch wenn er nicht mit DubSplice gemacht ist. Dauert etwa eine halbe Minute.</p></header>
+    <section class="place" id="p-doctor" data-group="Film und Ton" aria-labelledby="h-p-doctor"><header><h2 id="h-p-doctor">Dub Doctor</h2><p class="soft">Prüft einen fertigen Film mit zwei Tonspuren, auch wenn er nicht mit DubSplice gemacht ist. Dauert etwa eine halbe Minute.</p></header>
       <div class="set"><div><h3>Film</h3><p class="soft">Synchronfassung und Originalton liegen in derselben Datei.</p></div><div><button type="button" class="primary" id="dr-go">Film wählen und prüfen</button></div></div>
       <div class="set"><div><h3>Eigener Dub</h3><p class="soft">Zeigt nur die Stellen und vergibt keine Note.</p></div><div><label class="switch only"><input type="checkbox" id="dr-own" aria-label="Eigener Dub"></label></div></div>
       <div class="set"><div><h3>Auch jedes Bild prüfen</h3><p class="soft">Standbild, Schwarzbild und durchlaufendes Bild. Dauert ein bis zwei Minuten länger.</p></div><div><label class="switch only"><input type="checkbox" id="dr-pic" aria-label="Auch jedes Bild prüfen"></label></div></div>
@@ -459,7 +488,7 @@
       <div id="dr-busy" role="status" hidden><p id="dr-text"></p><progress id="dr-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="dr-stop" hidden>Abbrechen</button></div>
       <div id="dr-result"></div>
     </section>
-    <section class="place" id="p-versus" data-group="Fertige Filme" aria-labelledby="h-p-versus"><header><h2 id="h-p-versus">Fassungen vergleichen</h2><p class="soft">Zeigt, wo sich zwei Tonspuren zum selben Film unterscheiden, und spielt dir beide nacheinander vor.</p></header>
+    <section class="place" id="p-versus" data-group="Film und Ton" aria-labelledby="h-p-versus"><header><h2 id="h-p-versus">Tonspuren vergleichen</h2><p class="soft">Zeigt, wo sich zwei Tonspuren zum selben Film unterscheiden, und spielt dir beide nacheinander vor.</p></header>
       <div class="slots"><button type="button" class="slot" id="vs-a">Fassung A wählen</button><button type="button" class="slot" id="vs-b">Fassung B wählen</button></div>
       <div class="set"><div><h3>A ist mein eigener Dub</h3><p class="soft">Nur Abweichungen zeigen, ohne Urteil.</p></div><div><label class="switch only"><input type="checkbox" id="vs-own" aria-label="A ist mein eigener Dub"></label></div></div>
       <div class="row"><button type="button" class="primary" id="vs-go" disabled>Vergleichen</button></div>
@@ -467,7 +496,7 @@
       <div id="vs-busy" role="status" hidden><p id="vs-text"></p><progress id="vs-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="vs-stop" hidden>Abbrechen</button></div>
       <div id="vs-result"></div>
     </section>
-    <section class="place" id="p-rate" data-group="Tonquellen" aria-labelledby="h-p-rate"><header><h2 id="h-p-rate">Tonspuren bewerten</h2><p class="soft">Hast du mehrere Fassungen mit dem gewünschten Ton? Hier siehst du vor dem Anpassen, welche am besten klingt und welche Sprache wirklich gesprochen wird.</p></header>
+    <section class="place" id="p-rate" data-group="Film und Ton" aria-labelledby="h-p-rate"><header><h2 id="h-p-rate">Tonspuren bewerten</h2><p class="soft">Hast du mehrere Fassungen mit dem gewünschten Ton? Hier siehst du vor dem Anpassen, welche am besten klingt und welche Sprache wirklich gesprochen wird.</p></header>
       <div class="slots"><button type="button" class="slot" id="rt-add">Datei hinzufügen</button></div>
       <ul id="rt-files" class="notes" hidden></ul>
       <div class="row"><button type="button" class="primary" id="rt-go" disabled>Bewerten</button><button type="button" class="quiet" id="rt-clear" hidden>Liste leeren</button></div>
@@ -475,7 +504,7 @@
       <div id="rt-busy" role="status" hidden><p id="rt-text"></p><progress id="rt-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="rt-stop" hidden>Abbrechen</button></div>
       <ol id="rt-result"></ol>
     </section>
-    <section class="place" id="inspect" data-group="Ganze Ordner" aria-labelledby="h-inspect"><header><h2 id="h-inspect">Ordner prüfen</h2><p class="soft">Filme werden nur gelesen. Merkzettel (dubsplice-archiv.json, dubsplice-noten.json) legt DubSplice in den Ordner.</p></header>
+    <section class="place" id="inspect" data-group="Ganze Ordner" aria-labelledby="h-inspect"><header><h2 id="h-inspect">Ordner prüfen</h2><p class="soft">Findet in einem Ordner Beschädigtes, Doppeltes, schwachen Klang oder einen gesuchten Satz. Filme werden nur gelesen. Merkzettel (dubsplice-archiv.json, dubsplice-noten.json) legt DubSplice in den Ordner.</p></header>
       <fieldset class="picktool" id="co-pick"><legend>Was möchtest du tun?</legend>
         <label><input type="radio" name="co" value="archive" checked><span><strong>Auf Schäden prüfen</strong><small>Beschädigt, verändert, verschwunden, falsch benannt</small></span></label>
         <label><input type="radio" name="co" value="doctor"><span><strong>Dub Doctor für alle Filme</strong><small>Klang und Lage, nennt Ausreißer</small></span></label>
@@ -537,36 +566,15 @@
       <p id="fs-result" role="status"></p>
       <div id="fs-list"></div>
     </section>
-    <section class="place" id="p-sort" aria-labelledby="h-p-sort"><header><h2 id="h-p-sort">Spuren ordnen</h2><p class="soft">Für viele Filme auf einmal: Sprachen weglassen, Spuren einheitlich benennen und deine Sprache nach vorn stellen. Zuerst siehst du für jede Datei, was sich ändert. Bild und Ton werden nur kopiert.</p></header>
-      <label class="wide">Ordner samt Unterordnern <span class="with-button"><input type="text" id="ts-folder" spellcheck="false"><button type="button" data-pick="ts-folder">Wählen</button></span></label>
-      <div class="set"><div><h3>Deine Sprache</h3><p class="soft">Kommt nach vorn und läuft beim Öffnen. Passende Forced-Untertitel gehen von selbst an.</p></div><div><select id="ts-first" aria-label="Deine Sprache"><option value="">Reihenfolge lassen</option></select></div></div>
-      <div class="set"><div><h3>Tonspuren behalten</h3><p class="soft">Nichts angekreuzt heißt alle. Passt keine Spur, bleiben alle: Ohne Ton bleibt nie eine Datei.</p></div><div><div class="row chips" id="ts-audio"></div></div></div>
-      <div class="set"><div><h3>Untertitel behalten</h3><p class="soft">Nichts angekreuzt heißt alle Sprachen.</p></div><div><select id="ts-subs-mode" aria-label="Untertitel behalten"><option value="all">Alle Arten</option><option value="forced">Nur Forced</option><option value="none">Keine</option></select><div class="row chips" id="ts-subs"></div></div></div>
-      <div class="set"><div><h3>Einheitlich benennen</h3><p class="soft">Zum Beispiel „Deutsch Dolby Atmos 7.1“ oder „Englisch Forced“. Atmos, DTS:X, Forced, SDH und Kommentare werden erkannt.</p></div><div><label class="switch only"><input type="checkbox" id="ts-names" checked aria-label="Einheitlich benennen"></label></div></div>
-      <details><summary>Mehr: Kommentare, doppelte Spuren, Werbetexte, Sprachen</summary>
-      <div class="set"><div><h3>Kommentare und Hörfassungen behalten</h3><p class="soft">Ausgeschaltet fallen sie weg, solange eine andere Tonspur bleibt.</p></div><div><label class="switch only"><input type="checkbox" id="ts-comments" checked aria-label="Kommentare und Hörfassungen behalten"></label></div></div>
-      <div class="set"><div><h3>Doppelte Tonspuren weglassen</h3><p class="soft">Nur, wenn wirklich dieselben Daten zweimal in der Datei stecken.</p></div><div><label class="switch only"><input type="checkbox" id="ts-doubles" checked aria-label="Doppelte Tonspuren weglassen"></label></div></div>
-      <div class="set"><div><h3>Werbetexte leeren</h3><p class="soft">Titel und Bemerkungen in der Datei, außer es ist schlicht der Filmtitel.</p></div><div><label class="switch only"><input type="checkbox" id="ts-clean" aria-label="Werbetexte leeren"></label></div></div>
-      <div class="set"><div><h3>Keine Spur als Standard</h3><p class="soft">Dann gilt, was in deinem Player als bevorzugte Sprache eingestellt ist.</p></div><div><label class="switch only"><input type="checkbox" id="ts-nodefault" aria-label="Keine Spur als Standard"></label></div></div>
-      <div class="set"><div><h3>Spuren ohne Sprachangabe sind</h3><p class="soft">Gilt nur für Spuren, die gar keine Sprache nennen.</p></div><div><select id="ts-unknown" aria-label="Spuren ohne Sprachangabe sind"><option value="">Unbekannt lassen</option></select></div></div>
-      <div class="set"><div><h3>Sprache des Bildes</h3><p class="soft">Manche Player zeigen sie an.</p></div><div><select id="ts-video" aria-label="Sprache des Bildes"><option value="">So lassen</option></select></div></div>
-      </details>
-      <div class="row"><button type="button" class="primary" id="ts-go">Ansehen, was sich ändert</button></div>
-      <p id="ts-error" class="error" role="alert"></p>
-      <div id="ts-busy" role="status" hidden><p id="ts-text"></p><progress id="ts-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="ts-stop" hidden>Abbrechen</button></div>
-      <div id="ts-result"></div>
-    </section>
-    <section class="place" id="tidy" aria-labelledby="h-tidy"><header><h2 id="h-tidy">Dateinamen</h2><p class="soft">Sucht zu jeder Filmdatei den Film und schlägt einen sauberen Namen vor. Umbenannt wird nur, was du ankreuzt, und ein Knopf nimmt alles zurück. DVD-Ordner und Serienfolgen bleiben, wie sie sind.</p></header>
-      <label class="wide">Ordner samt Unterordnern <span class="with-button"><input type="text" id="ti-folder" spellcheck="false"><button type="button" data-pick="ti-folder">Wählen</button></span></label>
-      <div class="twocol"><fieldset id="ti-parts"><legend>Was im Namen steht</legend><label class="switch"><input type="checkbox" name="ti-part" value="edition" checked> Schnittfassung</label><label class="switch"><input type="checkbox" name="ti-part" value="language" checked> Sprache</label><label class="switch"><input type="checkbox" name="ti-part" value="resolution" checked> Auflösung</label><label class="switch"><input type="checkbox" name="ti-part" value="source" checked> Quelle, zum Beispiel BluRay</label><label class="switch"><input type="checkbox" name="ti-part" value="audio" checked> Tonformat</label><label class="switch"><input type="checkbox" name="ti-part" value="codec" checked> Codec</label><label class="switch"><input type="checkbox" name="ti-part" value="group"> Gruppenname am Ende behalten</label></fieldset>
-        <fieldset><legend>So wird gesucht</legend><label class="switch" title="Übertragen werden nur die Titel aus den Dateinamen."><input type="checkbox" id="ti-net" checked> Auch im Internet suchen (Wikidata, Wikipedia)</label><label class="switch" title="Dauert je Datei einige Sekunden."><input type="checkbox" id="ti-listen"> Hineinhören, ob die Sprache stimmt</label><h3>Schreibweise</h3><label class="switch"><input type="checkbox" id="ti-dots" checked> Punkte statt Leerzeichen</label></fieldset></div>
-      <p id="ti-own" class="soft" hidden>Dein eigener Aufbau des Namens gilt, deshalb zählen die Häkchen oben nicht. Leere die Vorlage, um sie wieder zu verwenden.</p>
-      <details class="how"><summary>Eigener Aufbau des Namens</summary><label class="wide">Vorlage <input type="text" id="ti-form" spellcheck="false" placeholder="{title} ({year}) {edition} [{resolution} {audio}]" aria-describedby="ti-form-out"></label><div class="row chips" id="ti-fields"></div><p class="soft" id="ti-form-out"></p></details>
-      <p id="ti-sample"></p>
-      <div class="row"><button type="button" class="primary" id="ti-go">Namen vorschlagen</button></div>
-        <p id="ti-error" class="error" role="alert"></p>
-        <div id="ti-busy" role="status" hidden><p id="ti-text"></p><progress id="ti-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="ti-stop" hidden>Abbrechen</button></div>
-      <div id="ti-result"></div>
+    <section class="place" id="p-discs" aria-labelledby="h-p-discs"><header><h2 id="h-p-discs">DVDs auslesen</h2><p class="soft">Zeigt alle Titel vieler DVDs und Blu-rays mit Laufzeit, Größe und Spuren. Was du ankreuzt, wird verlustfrei eine MKV. Nur ohne Kopierschutz.</p></header>
+      <label class="wide">DVD, ISO oder ein Ordner mit mehreren davon <span class="with-button"><input type="text" id="di-folder" spellcheck="false"><button type="button" data-pick="di-folder">Wählen</button></span></label>
+      <div class="row"><button type="button" class="primary" id="di-go">Titel zeigen</button><button type="button" class="quiet" id="di-clear" hidden>Liste leeren</button></div>
+      <div id="di-result"></div>
+      <div id="di-write" hidden><div id="di-tracks"></div><label class="wide">Zielordner <span class="with-button"><input type="text" id="di-out" spellcheck="false" placeholder="Leer: neben der DVD"><button type="button" data-pick="di-out">Wählen</button></span></label>
+        <div class="row"><button type="button" class="primary" id="di-read"></button><span class="soft" id="di-sum" role="status"></span></div></div>
+      <p id="di-error" class="error" role="alert"></p>
+      <div id="di-busy" role="status" hidden><p id="di-text"></p><progress id="di-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="di-stop" hidden>Abbrechen</button></div>
+      <div id="di-done" role="status"></div>
     </section>
     <section class="place" id="pr-file" aria-labelledby="h-pr-file"><header><h2 id="h-pr-file">Datei reparieren</h2><p class="soft">Bleibt ein Film im Player hängen? DubSplice prüft Verzahnung, Zeitstempel und Coverbilder einer MKV.</p></header>
       <div class="set"><div><h3>Datei</h3><p class="soft">Sie wird nur gelesen.</p></div><div><button type="button" class="primary" id="fi-go">Datei wählen und prüfen</button></div></div>
