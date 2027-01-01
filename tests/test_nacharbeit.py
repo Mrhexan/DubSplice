@@ -579,7 +579,7 @@ class Kontrolle(Fall):
         q.review["control"].sound, q.review["control"].voices = (0, 0), (talk, talk)
         seen = []
 
-        def hits(sound, a, b, d, when):
+        def hits(sound, a, b, d, when, known=()):
             seen.append(a)
             t = np.arange(a + 2, b if d else 50.0, 4.0)
             return np.zeros(len(t)), t

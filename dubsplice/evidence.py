@@ -29,12 +29,16 @@ def pieces(segs):
 
 def sounds(segs, sound, memo, budget=None):
     """Geräusch-Belege je Stück in memo ergänzen: {Schlüssel: Zeiten}. budget: nach so vielen Sekunden aufhören"""
-    began = time.time()
+    began, ready = time.time(), {}
+    if not budget:                                  # alle auf einmal messen geht schneller
+        from . import track as TK
+        todo = {_key(s): s for s in pieces(segs) if _key(s) not in memo and s["b"] - s["a"] >= 6}
+        ready = dict(zip(todo, TK.measure(*sound, [(s["a"], s["b"], s["d"]) for s in todo.values()], reach=1.3))) if todo else {}
     for s in pieces(segs):
         if _key(s) not in memo:
             if ff.CANCEL.is_set():
                 raise ff.Cancelled()
-            off, when = CK.clear_hits(sound, s["a"], s["b"], s["d"], when=True)
+            off, when = CK.clear_hits(sound, s["a"], s["b"], s["d"], when=True, known=[ready[_key(s)]] if _key(s) in ready else ())
             memo[_key(s)] = [float(t) for o, t in zip(off, when) if abs(o) < 0.06]
             if budget and time.time() - began > budget:
                 break

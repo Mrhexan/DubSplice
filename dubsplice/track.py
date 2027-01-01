@@ -22,6 +22,12 @@ SLOPES = np.concatenate([[0.0], np.arange(-1200, 1201, 100) * 1e-6])    # Steigu
 
 def _curves(E, G, ts, d, reach=REACH):
     """Güte je Fenster und Versatz (Raster 1 ms): float32[Fenster, Versatz]."""
+    with ThreadPoolExecutor(8) as ex:
+        return np.stack(list(ex.map(_curve(E, G, d, reach), ts)))
+
+
+def _curve(E, G, d, reach):
+    """Funktion t -> Güte je Versatz für ein Fenster"""
     n_off = int(round(2 * reach * 1000)) + 1
     L, M = int(WIN * SR), int(reach * SR)
     N = 1 << int(np.ceil(np.log2(2 * L + 2 * M)))
@@ -45,12 +51,12 @@ def _curves(E, G, ts, d, reach=REACH):
             return np.zeros(n_off, np.float32)
         X = spec(g) * np.conj(spec(e))
         cc = np.fft.irfft(np.where(band, X / (np.abs(X) + 1e-12), 0), N)[:2 * M + 1]
-        cc = (cc - np.median(cc)) / (1.4826 * np.median(np.abs(cc - np.median(cc))) + 1e-12)
+        cc = cc - np.median(cc)
+        cc = cc / (1.4826 * np.median(np.abs(cc)) + 1e-12)
         p = SR // 1000                       # bester Wert je Millisekunde
         c = np.concatenate([np.full(p // 2, -9.0), cc, np.full(p, -9.0)])
         return c[:n_off * p].reshape(n_off, p).max(1).astype(np.float32)
-    with ThreadPoolExecutor(8) as ex:
-        return np.stack(list(ex.map(one, ts)))
+    return one
 
 
 def _shear(C, ts, slope):
@@ -101,11 +107,10 @@ def _sums(C, ts, slopes):
 
 def measure(E, G, ranges, reach=REACH):
     """Messkurven je Bereich. ranges: [(von, bis, bekannter Versatz)]"""
-    out = []
-    for a, b, d in ranges:
-        ts = np.arange(a + 0.1, b - WIN - 0.1, HOP)
-        out.append((ts, _curves(E, G, ts, d, reach)) if len(ts) >= 3 else None)
-    return out
+    plan = [np.arange(a + 0.1, b - WIN - 0.1, HOP) for a, b, _ in ranges]
+    with ThreadPoolExecutor(8) as ex:                       # alle Bereiche in einem Zug: Bei vielen kurzen stünden die Kerne sonst zwischendurch still
+        jobs = [ex.map(_curve(E, G, d, reach), ts) if len(ts) >= 3 else None for ts, (_, _, d) in zip(plan, ranges)]
+        return [None if j is None else (ts, np.stack(list(j))) for ts, j in zip(plan, jobs)]
 
 
 def find_slope(meas):

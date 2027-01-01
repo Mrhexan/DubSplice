@@ -555,15 +555,20 @@ def _ask_neighbours(res, sound, log):
     Läuft immer, auch wenn der Ton nur an wenigen Stellen vergleichbar ist. Gefahrlos ist das, weil nicht frei gesucht wird, sondern
     nur zwischen zwei bekannten Werten entschieden: Ein Zufallstreffer genau beim Nachbarn ist sehr unwahrscheinlich."""
     snd, plan, fixed = LS._Sound(*sound), res["plan"], []
+    with ThreadPoolExecutor(8) as ex:
+        _ask(snd, plan, fixed, ex)
+    if fixed:
+        log(f"Ton gegen Bild geprüft: {len(fixed)} Stück(e) liegen wie ihre Nachbarn, um bis zu {max(fixed):.0f} ms berichtigt.")
 
+
+def _ask(snd, plan, fixed, ex):
     def score(a, b, ds):
         """Güte je Versatz, über das ganze Stück zusammengezählt."""
         win = min(4.0, b - a)
         ts = np.arange(a, max(a + 0.1, b - win + 0.01), max(1.0, (b - a) / 40))
         lo, hi = min(ds) - 0.5, max(ds) + 0.5
         s = 0
-        for t in ts:
-            c, l0 = snd.curve(t, win, lo, hi)
+        for c, l0 in ex.map(lambda t: snd.curve(t, win, lo, hi), ts):
             s = s + np.minimum(c, 30)
         s = s / len(ts)
         at = [int(round((d - l0) * LS.SR)) for d in ds]
@@ -591,8 +596,6 @@ def _ask_neighbours(res, sound, log):
         if g[1 + i] >= max(NB_MIN, NB_BETTER * g[0], (NB_AGREE if both else NB_CLEAR) * other):
             fixed.append(abs(near[i] - d) * 1000)
             p.update(d_fine=near[i], by_picture=None, by_sound=True)
-    if fixed:
-        log(f"Ton gegen Bild geprüft: {len(fixed)} Stück(e) liegen wie ihre Nachbarn, um bis zu {max(fixed):.0f} ms berichtigt.")
 
 
 VOTE_LONG, VOTE_WIN = 40.0, 8.0     # s: ab dieser Länge stimmen Messfenster dieser Länge über den Versatz ab
@@ -609,8 +612,9 @@ def _vote_long(res, sound, log):
             continue
         ts = np.arange(a, b - VOTE_WIN + 0.01, max(VOTE_WIN, (b - a) / 40))
         got = []
-        for t in ts:
-            c, l0 = snd.curve(t, VOTE_WIN, d - SOUND_WIDE, d + SOUND_WIDE, 1.0)
+        with ThreadPoolExecutor(8) as ex:
+            curves = list(ex.map(lambda t, d=d: snd.curve(t, VOTE_WIN, d - SOUND_WIDE, d + SOUND_WIDE, 1.0), ts))
+        for c, l0 in curves:
             if len(c) and np.max(c) > 0:
                 got.append(l0 + int(np.argmax(np.convolve(c, np.ones(9), "same"))) / LS.SR)
         if len(got) < 5:

@@ -269,6 +269,14 @@ def _cut_out(job, final, path, gone, late, res, T, log, warns):
     return done
 
 
+def _rate_cuts(job, ea, final, rel, segs):
+    """Übergänge der fertigen Datei benoten"""
+    with ThreadPoolExecutor(2) as ex:
+        x = ex.submit(ff.read_all_mono, final, rel, TN.SR)
+        y = ex.submit(ff.read_all_mono, job.en_path, ea["rel"], TN.SR, en_pre(job))
+        return TN.rate(x.result(), y.result(), segs)
+
+
 def _grade_now(path, dub, home, tell):
     """Benoten, während die Datei noch kontrolliert wird. None: Dann benotet _grade sie am Schluss"""
     try:
@@ -1212,15 +1220,26 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         except Exception as e:      # noqa: BLE001
             ff.dbg(f"[Klangnote] {e}")
     log(f"Länge neue Spur: {ff.fmt_time(n_out / SR)} (Referenz: {ff.fmt_time(res['E_dur'])})")
-    with ThreadPoolExecutor(2) as ex:
-        fs = ex.submit(track_loudness, audio_files[0][0], 0), ex.submit(track_loudness, job.en_path, ea["rel"], en_pre(job))
-        res["loud"] = dict(new=fs[0].result(), ref=fs[1].result())
-    if None not in res["loud"].values():
-        gap = res["loud"]["new"] - res["loud"]["ref"]
-        log(f"Lautheit: neue Spur {res['loud']['new']:.1f} LUFS, Referenz {res['loud']['ref']:.1f} LUFS.")
+    def both_loud(tell=None, new_=audio_files[0][0]):
+        with ThreadPoolExecutor(2) as ex:
+            fs = ex.submit(track_loudness, new_, 0), ex.submit(track_loudness, job.en_path, ea["rel"], en_pre(job))
+            return dict(new=fs[0].result(), ref=fs[1].result())
+
+    def loud_told(loud, at_):
+        """Lautheit beider Spuren. at_: Stelle in den Hinweisen"""
+        res["loud"] = loud
+        if None in loud.values():
+            return
+        gap = loud["new"] - loud["ref"]
+        log(f"Lautheit: neue Spur {loud['new']:.1f} LUFS, Referenz {loud['ref']:.1f} LUFS.")
         if abs(gap) >= 4 and not job.boost:
-            warns.append(f"Die neue Spur ist {abs(gap):.0f} dB {'lauter' if gap > 0 else 'leiser'} als der Originalton. Mit der Einstellung "
+            warns.insert(at_, f"Die neue Spur ist {abs(gap):.0f} dB {'lauter' if gap > 0 else 'leiser'} als der Originalton. Mit der Einstellung "
                          "„So laut wie der Originalton“ gleicht DubSplice das an.")
+    loud_at = len(warns)
+    if job._ahead:
+        job._ahead.start("loud", both_loud)             # läuft, während die MKV entsteht
+    else:
+        loud_told(both_loud(), loud_at)
 
     # --- Kapitel + MKV -----------------------------------------------------
     final, plan = audio_files[0][0], None
@@ -1275,6 +1294,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         plan = _join(job, video_info, audio_files, eng_off, final, plan, sub_files, chap, T, meta, leads, tmp, stem, log, warns)
         T.update(1.0)
 
+    if job._ahead:
+        loud_told(job._ahead.take("loud"), loud_at)
     # --- Kontrolle der fertigen Datei, unbenutzte Teile, Ampel ---------------
     T.begin("verify", "Fertige Datei wird eingelesen")
     log("Kontrolle der fertigen Datei:")
@@ -1297,10 +1318,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     try:
         T.update(1.0, "Übergänge werden benotet")
         new_rel = next((i_ for i_, p_ in enumerate(plan[0]) if p_["new"] == 0), 0) if plan else 0
-        with ThreadPoolExecutor(2) as ex:
-            x_ = ex.submit(ff.read_all_mono, final, new_rel, TN.SR)
-            y_ = ex.submit(ff.read_all_mono, job.en_path, ea["rel"], TN.SR, en_pre(job))
-            res["cuts"] = TN.rate(x_.result(), y_.result(), segs)
+        res["cuts"] = _rate_cuts(job, ea, final, new_rel, segs)
         log(TN.summary(res["cuts"]))
     except ff.Cancelled:
         raise

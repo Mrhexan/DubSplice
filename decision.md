@@ -1075,6 +1075,12 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Ausnahme:** Fiel beim Lesen einer Spur etwas auf, wird sie jedes Mal neu gelesen, damit die Warnung nicht verloren geht.
 - **Gemessen:** Sechs Filme öffnen sich in 2,8 bis 4,1 statt 23 bis 67 Sekunden. Schnittliste und alle Prüfergebnisse sind gleich, und der daraus geschriebene Ton hat dieselbe Prüfsumme.
 
+### 178. Wo sich weiteres Beschleunigen noch lohnt
+01.01.2027
+- **Gemessen:** AVI-Dateien nach Tonlücken abzusuchen dauert 0,4 statt 3,5 bis 12 Sekunden, weil in großen Stücken gelesen wird. Tonvergleiche aller Stücke laufen in einem Zug, das spart in der Prüfrunde rund drei Sekunden, die Lautheit neben dem Zusammenfügen zwei.
+- **Ernüchterung:** Am ganzen Auftrag ändert das fast nichts. Die meiste Zeit liest DubSplice nebenher die Filmbilder, und die nutzen schon alle Kerne.
+- **Verworfen:** Fourier-Rechnungen gebündelt (bitgleich, aber nicht schneller). Übergänge und Note zugleich rechnen (beides wurde langsamer).
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

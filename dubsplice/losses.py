@@ -393,36 +393,43 @@ def bridge(segs, res):
 # ---------------------------------------------------------------------------
 # Aufnahmeprogramme schreiben für jedes verlorene Ton-Paket einen leeren Block. Player und ffmpeg überspringen ihn und schieben den
 # Ton zusammen. Mit den leeren Blöcken an ihrem Platz passt der Ton wieder genau zum Bild derselben Datei.
+AVI_PIECE = 1 << 20       # Bytes
+
+
 def avi_holes(path, info, stream):
     """Leere Ton-Blöcke einer AVI-Datei. Rückgabe: dict(step=Dauer eines Blocks in s, runs=[(Nummer, Anzahl)], n=Blöcke gesamt) oder None."""
     if "avi" not in info.get("format_name", "") or not info["video"]:
         return None
     name = b"%02dwb" % stream["index"]
     sizes, frames = [], 0
+    le, lists, kinds, pics = struct.Struct("<I").unpack_from, (b"RIFF", b"LIST"), (b"AVI ", b"AVIX", b"movi", b"rec "), (b"dc", b"db")
     try:
-        with open(path, "rb") as f:
+        with open(path, "rb", buffering=0) as f:
             size = f.seek(0, 2)
-            f.seek(0)
-            todo = [size]
+            todo, pos, base, b = [size], 0, 0, b""
             while todo:
-                pos = f.tell()
                 if pos + 8 > todo[-1]:
-                    f.seek(todo.pop())
+                    pos = todo.pop()
                     continue
-                h = f.read(8)
-                n = struct.unpack("<I", h[4:])[0]
-                end = min(pos + 8 + n + (n & 1), size)
-                if h[:4] in (b"RIFF", b"LIST"):
-                    if f.read(4) in (b"AVI ", b"AVIX", b"movi", b"rec "):
-                        todo.append(end)
+                at = pos - base
+                if at < 0 or at + 12 > len(b):                  # die Köpfe liegen dicht beieinander: ein großes Stück lesen und darin springen
+                    _stop()
+                    f.seek(pos)
+                    base, at, b = pos, 0, f.read(AVI_PIECE)
+                    if len(b) < 8:
+                        break
+                h = b[at:at + 4]
+                n = le(b, at + 4)[0]
+                if h in lists:
+                    if b[at + 8:at + 12] in kinds:
+                        todo.append(min(pos + 8 + n + (n & 1), size))
+                        pos += 12
                         continue
-                elif h[:4] == name:
+                elif h == name:
                     sizes.append(n)
-                elif h[2:4] in (b"dc", b"db") and h[:2].isdigit():
+                elif h[2:] in pics and h[:2].isdigit():
                     frames += 1
-                    if not frames % 20000:
-                        _stop()
-                f.seek(end)
+                pos = min(pos + 8 + n + (n & 1), size)
     except (OSError, struct.error) as e:
         ff.dbg(f"[Tonverlust] AVI nicht lesbar: {e}")
         return None

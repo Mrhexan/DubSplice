@@ -254,10 +254,10 @@ def _base_label(an):
 BLIND = 20.0            # s: ein längeres Stück braucht einen Beleg, ein kürzeres bleibt auch ohne
 
 
-def clear_hits(sound, a, b, d, reach=1.3, when=False):
-    """Wo liegen die Geräusche von a..b in der Fassung? Abweichungen (s) vom Versatz d, nur eindeutige Messungen. when: dazu ihre Zeiten"""
+def clear_hits(sound, a, b, d, reach=1.3, when=False, known=()):
+    """Wo liegen die Geräusche von a..b in der Fassung? Abweichungen (s) vom Versatz d, nur eindeutige Messungen. when: dazu ihre Zeiten. known: [Messung], wenn es sie schon gibt"""
     from . import track as TK
-    m = TK.measure(*sound, [(a, b, d)], reach=reach)[0] if sound is not None and b - a >= 6 else None
+    m = known[0] if known else TK.measure(*sound, [(a, b, d)], reach=reach)[0] if sound is not None and b - a >= 6 else None
     if m is None:
         return (np.zeros(0), np.zeros(0)) if when else np.zeros(0)
     z = m[1]
