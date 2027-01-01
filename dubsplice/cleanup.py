@@ -111,6 +111,35 @@ def _finished_beside(folder, shelves):
     return None
 
 
+def _sources(folders):
+    """Quellen nach den Projektdateien in diesen Ordnern: ({Pfad: [Filme]}, {(Name, Größe): [Filme]}). Der Verlauf allein genügt nicht: Er beginnt nach einer
+    Neueinrichtung leer und kennt Filme nicht, die auf einem anderen Rechner entstanden sind"""
+    by_path, by_look, seen = {}, {}, set()
+    for top in folders:
+        for d, dirs, names in os.walk(top):
+            if ff.CANCEL.is_set():
+                raise ff.Cancelled()
+            dirs[:] = [x for x in dirs if not x.startswith((".", "_", "$")) and not x.endswith("_Hoerproben")]
+            for n in names:
+                p = os.path.join(d, n)
+                if not PF.is_project(n) or p in seen:
+                    continue
+                seen.add(p)
+                try:
+                    with open(p, encoding="utf-8") as f:
+                        x = json.load(f)
+                    j, sizes = x["job"], {os.path.basename(s["path"]): s.get("size") for s in (x.get("sources") or {}).values() if s.get("path")}
+                    film = os.path.basename(PF.stem(p))
+                    for q in (j.get("en_path"), j.get("de_path"), j.get("video_path"), j.get("de2_path"), *(m[0] for m in j.get("de_more") or ())):
+                        if q:
+                            by_path.setdefault(_norm(TN.now(q)), []).append(film)
+                            if sizes.get(os.path.basename(q)):
+                                by_look.setdefault((os.path.normcase(os.path.basename(q)), sizes[os.path.basename(q)]), []).append(film)
+                except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):
+                    continue
+    return by_path, by_look
+
+
 def scan(folder, busy=(), say=lambda f, t="": None):
     """Was wird in diesem Ordner noch gebraucht? [dict(path, size, kind, why)], kind: free (kein fertiger Film braucht es), dvd (vollständig ausgelesen) oder used"""
     folder = os.path.abspath(os.path.expanduser(str(folder or "")))
@@ -124,6 +153,10 @@ def scan(folder, busy=(), say=lambda f, t="": None):
     for e in ST.history():
         for x in SH.sources(e):
             used.setdefault(_norm(x["path"]), []).append(os.path.splitext(os.path.basename(e["output"]))[0])
+    say(0.0, "Projektdateien werden gelesen")
+    more, moved = _sources([folder, *(h for h in homes | shelves if os.path.isdir(h) and os.path.dirname(h) != h and h != _norm(os.path.expanduser("~")))])
+    for k, names in more.items():
+        used.setdefault(k, []).extend(names)
     out = []
     for n, p in enumerate([*films, *dvds]):
         say((n + 1) / (len(films) + len(dvds) + 1), "Es wird nachgesehen, was noch gebraucht wird")
@@ -133,6 +166,8 @@ def scan(folder, busy=(), say=lambda f, t="": None):
         x = dict(path=p, name=os.path.relpath(p, folder), size=SH._size(p))
         mkv = _ripped(p) if p in dvds else None
         rip = _norm(_target(p)) if p in dvds and not mkv and _target(p) else None          # ausgelesene MKV schon gelöscht: Dann ist der DVD-Ordner selbst die Quelle
+        if k not in used and (was := moved.get((os.path.normcase(os.path.basename(p)), x["size"]))):          # von Hand verschoben, das Projekt kennt noch den alten Ort
+            used[k] = was
         if k in waits:
             out.append(dict(x, kind="used", why="Ein Auftrag wartet darauf."))
         elif k in used:

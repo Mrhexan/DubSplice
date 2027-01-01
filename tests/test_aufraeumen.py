@@ -85,6 +85,22 @@ class Aufraeumen(Fall):
         self.assertIn("nicht mehr da", got[d][1])
         self.assertIn("Alt (1980)", got[alt][1])
 
+    def test_quellen_aus_projektdateien(self):
+        """Der Verlauf ist leer, etwa nach einer Neueinrichtung: Dann sagen die Projektdateien, was noch gebraucht wird"""
+        big = CU.LEAST + 10
+        for n in ("Quellen/a.mkv", "Quellen/b.avi", "Quellen/frei.mkv", "woanders/c.avi", "Fertig/Film/Film.mkv", "Fertig/Film/DubSplice/x"):
+            p = self.path("F", *n.split("/"))
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "wb") as f:
+                f.truncate(big)
+        q = lambda *n: self.path("F", "Quellen", *n)
+        with open(self.path("F", "Fertig", "Film", "DubSplice", "Film.dubsplice.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(job=dict(en_path=q("a.mkv"), de_path=q("b.avi"), de2_path=q("c.avi")), segs=[], sources=dict(x=dict(path=q("c.avi"), size=big))), f)
+        got = {os.path.basename(x["path"]): (x["kind"], x["why"]) for x in CU.scan(self.path("F"))}
+        self.assertEqual({k: v[0] for k, v in got.items()}, {"a.mkv": "used", "b.avi": "used", "c.avi": "used", "frei.mkv": "free", "Film.mkv": "used"})
+        self.assertEqual(got["a.mkv"][1], "Quelle von: Film")
+        self.assertEqual(got["c.avi"][1], "Quelle von: Film")                            # von Hand verschoben, erkannt an Name und Größe
+
     def test_ueberholte_fassungen(self):
         """Mehrere fertige Filme aus denselben Quellen: Der beste bleibt, die anderen werden samt Projekt und Bericht vorgeschlagen"""
         a, b, c = (self.datei("Q", n) for n in ("a.mkv", "b.avi", "c.avi"))
