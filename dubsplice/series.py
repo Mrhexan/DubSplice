@@ -228,6 +228,32 @@ def plan(folder, refs, ref_lang="en", adj_lang="de", say=lambda f, t="": None):
     return dict(rows=rows, left=[src[i]["name"] for i in a], missing=[code(eps[k]["key"]) for k in b], notes=notes, folder=folder, refs=refs, swapped=swapped)
 
 
+def named(rows, tmdb=""):
+    """Jeder Zeile aus plan den Namen „Serie - S01E03 - Folgentitel“ geben (name_new) und merken, zu welcher Serie sie gehört (show, season). Fragt das Internet.
+    Rückgabe: [Hinweise], wo es nicht ging"""
+    from . import seriesname as SN
+    eps, found, notes = {x["code"]: SN.of(x["ref"]) for x in rows}, {}, []
+    for k in dict.fromkeys(SN.key(p) for p in eps.values() if p):
+        mine = [p for p in eps.values() if p and SN.key(p) == k]
+        found[k] = SN.find(mine[0]["title"], mine[0]["year"], {(p["season"], p["episode"]) for p in mine}, tmdb)
+        if found[k][0] is None:
+            notes.append(f"{mine[0]['title']}: {found[k][1]}. Die Folgen behalten deshalb ihren Namen.")
+    for x in rows:
+        p = eps[x["code"]]
+        show = found[SN.key(p)][0] if p else None
+        if show is not None and SN.title_of(show, p) is not None:
+            x.update(name_new=SN.build(show, p, dots=False, ext=""), show=show, season=p["season"])
+    return notes
+
+
+def home(row, out):
+    """Zielordner einer benannten Folge: „Serie (Jahr)/Season 01“ unter out. Heißt out schon so wie die Serie, genügt „Season 01“"""
+    from . import seriesname as SN
+    d = SN.home(out, os.path.join(out, "x"), row["show"], row["season"])
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
 def place(folder, out):
     """Ordner für die ausgelesenen Folgen: neben den DVDs, und wenn dort nichts geschrieben werden darf, im Zielordner"""
     d = os.path.join(folder if os.access(folder, os.W_OK) else out, SUB)
@@ -244,7 +270,7 @@ def _bytes(x):
 
 def read(folder, rows, out, log=lambda m: None, say=lambda f, t="": None):
     """Die gewählten Folgen von den Scheiben auslesen, was eine Datei ist, bleibt. Die neuen Dateien tragen die Folgennummer im Namen.
-    Rückgabe: dict(pairs=[dict(ref, adj)], bad=[Fehler], stopped)"""
+    Rückgabe: dict(pairs=[dict(ref, adj, row=Zeile aus plan)], bad=[Fehler], stopped)"""
     folder = os.path.abspath(os.path.expanduser(folder))
     todo, pairs, bad = [x for x in rows if x["title"]], [], []
     d = place(folder, out) if todo else ""
@@ -256,12 +282,12 @@ def read(folder, rows, out, log=lambda m: None, say=lambda f, t="": None):
     total, before, stopped = max(1, sum(sizes.values())), 0, False
     for x in rows:
         if not x["title"]:
-            pairs.append(dict(ref=x["ref"], adj=x["path"]))
+            pairs.append(dict(ref=x["ref"], adj=x["path"], row=x))
             continue
         try:
             n = len(pairs) + len(bad) + 1
             p = D.convert(x["path"], log, lambda f, t="", x=x, n=n: say((before + f * sizes[id(x)]) / total, f"{x['code']} wird ausgelesen, {n} von {len(rows)}"), name(x), x["title"])
-            pairs.append(dict(ref=x["ref"], adj=p))
+            pairs.append(dict(ref=x["ref"], adj=p, row=x))
         except ff.Cancelled:
             stopped = True
             break

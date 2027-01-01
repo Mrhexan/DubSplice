@@ -804,8 +804,8 @@ class Queue:
         n, bad = 0, []
         for p in pairs:
             try:
-                job = auto_job(p["ref"], p["adj"], out_dir, settings)
-                self.add(None, job=dataclasses.replace(job, out_name=default_name(job.en_path, job.adj_lang)) if p.get("season") else job)         # der Name der ausgelesenen Folge nennt nur die Scheibe
+                job = auto_job(p["ref"], p["adj"], p.get("out") or out_dir, settings)
+                self.add(None, job=dataclasses.replace(job, out_name=p.get("name") or default_name(job.en_path, job.adj_lang)) if p.get("season") else job)         # der Name der ausgelesenen Folge nennt nur die Scheibe
                 n += 1
             except Problem as e:
                 bad.append(f"{os.path.basename(p['adj'])}: {e}")
@@ -837,8 +837,11 @@ class Queue:
                 for x in r["rows"]:
                     old = SH.needed_by(x["ref"])
                     x.update(ref_name=os.path.basename(x["ref"]), done=os.path.basename(old[0]["output"]) if old else "")
+                if q.get("names"):
+                    P(0.95, "Folgentitel werden nachgeschlagen")
+                    r["notes"] += SER.named(r["rows"], _keys().get("tmdb", ""))
                 self.season = (r["folder"], r["rows"])
-                return r
+                return dict(r, rows=[{k: v for k, v in x.items() if k != "show"} for x in r["rows"]])
             return self._side_start("Folgen zuordnen", self._told(run))
         if q.get("what") != "read" or not getattr(self, "season", None):
             raise Problem("Ordne zuerst die Folgen zu.")
@@ -855,7 +858,7 @@ class Queue:
             def add(tries=20):                  # erst, wenn die Nebenaufgabe zu Ende ist
                 if self.side and self.side["running"] and tries:
                     return threading.Timer(0.5, add, (tries - 1,)).start()
-                for t in self.pairs_add([dict(p, season=True) for p in r["pairs"]], out, st)[1]:
+                for t in self.pairs_add([dict(ref=p["ref"], adj=p["adj"], season=True, **(dict(name=p["row"]["name_new"], out=SER.home(p["row"], out)) if p["row"].get("show") else {})) for p in r["pairs"]], out, st)[1]:
                     self.say("Staffel: " + t)
             if r["pairs"] and not self.closing:
                 threading.Timer(0.5, add).start()

@@ -268,7 +268,7 @@
       <label>DVDs oder Folgen mit dem neuen Ton<span class="with-button"><input type="text" id="se-adj" spellcheck="false"><button type="button" data-pick="se-adj">Wählen</button></span></label>
       <label>Zielordner<span class="with-button"><input type="text" id="se-out" spellcheck="false"><button type="button" data-pick="se-out">Wählen</button></span></label>
       <label id="se-more" hidden>Weitere Folgen mit dem Bild<span class="with-button"><input type="text" id="se-ref2" spellcheck="false"><button type="button" data-pick="se-ref2">Wählen</button></span></label></div>
-    <div class="row"><button type="button" class="primary" id="se-go">Folgen zuordnen</button><button type="button" class="quiet" id="se-add" title="Wenn die Folgen auf zwei Ordner verteilt sind">Zweiter Ordner mit dem Bild</button></div>
+    <div class="row"><button type="button" class="primary" id="se-go">Folgen zuordnen</button><label class="switch" title="Zum Beispiel „Serie - S01E03 - Folgentitel“ in „Serie (1998)/Season 01“. So finden Plex, Jellyfin, Emby und Kodi alles. Die Titel kommen aus dem Internet, übertragen wird nur der Name der Serie."><input type="checkbox" id="se-names"> Folgen benennen und in Staffelordner legen</label><button type="button" class="quiet" id="se-add" title="Wenn die Folgen auf zwei Ordner verteilt sind">Zweiter Ordner mit dem Bild</button></div>
       <p id="se-error" class="error" role="alert"></p>
       <div id="se-busy" role="status" hidden><p id="se-text"></p><progress id="se-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="se-stop" hidden>Abbrechen</button></div>
     <div id="se-result"></div>

@@ -87,7 +87,7 @@ Lesen geht mit `GET`, Ändern mit `POST` und JSON. Fehler kommen als `{"error": 
 | `GET film_card` | Kurzinfos zu einem Film (`id` oder `path`): Regie, Darsteller, Genre, Inhalt |
 | `GET film_posters`, `GET film_poster`, `POST film_poster` | Alle Plakate nennen, eines ansehen, eines nehmen (`path`) |
 | `POST discs` | Viele DVDs: `what` = `list` (Titel aller Scheiben in `places`) oder `read` (`picks` = `[[Pfad, Nummer, [Tonspuren], [Untertitel]]]` nach `out` auslesen; die Nummern der Spuren nennen, was wegbleibt) |
-| `POST season` | Ganze Staffel: `what` = `plan` (Folgen in `folder` denen in den Ordnern `refs` zuordnen) oder `read` (die Folgen `codes` auslesen und nach `out` einreihen), `settings` |
+| `POST season` | Ganze Staffel: `what` = `plan` (Folgen in `folder` denen in den Ordnern `refs` zuordnen) oder `read` (die Folgen `codes` auslesen und nach `out` einreihen), `settings`, `names` (Folgentitel nachschlagen, danach benennen und in Staffelordner legen) |
 | `POST clean`, `POST clean_drop` | Aufräumen: `what` = `scan` (was wird noch gebraucht?), `plan`, `sort` (Ordner je Titel), `group` (Projekt, Bericht und Hörproben je Film in den Unterordner), `offload` (gebrauchte Quellen aus `scan` nach `to` auf eine andere Platte), `folder`, `paths`, `to`. `clean_drop` legt Genanntes in den Papierkorb, nur was `scan` als frei gemeldet hat |
 | `GET wishlist` | Suchliste fehlender Tonquellen als CSV (`lang`) |
 | `POST marks` | Ab wann eine Note gut (`good`) und schwach (`weak`) ist |

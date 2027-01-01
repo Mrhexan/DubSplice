@@ -4473,9 +4473,10 @@ const startAt = (id, first) => { startWith(id); scrollTo({ top: 0 }); $(first).f
 $("season-open").addEventListener("click", () => startAt("season", "se-ref"));
 $("folders-open").addEventListener("click", () => startAt("folders", "fo-ref"));
 for (const id of ["season", "folders"]) $(id).querySelector(".start-back").addEventListener("click", () => { startWith("new"); $(id + "-open").focus(); });
+$("se-names").checked = localStorage.getItem("seasonnames") === "1"; $("se-names").addEventListener("change", () => { localStorage.setItem("seasonnames", $("se-names").checked ? "1" : ""); $("se-result").replaceChildren(); });
 $("se-add").addEventListener("click", () => { $("se-more").hidden = false; $("se-add").hidden = true; $("se-ref2").focus(); });
 $("se-stop").addEventListener("click", attempt(() => post("side_stop")));
-const season = (what, extra = {}) => seasonRun(() => side("season", { what, folder: $("se-adj").value, refs: [$("se-ref").value, $("se-ref2").value], out: $("se-out").value, settings: settingsNow(), ...extra }, $("se-bar"), $("se-text")));
+const season = (what, extra = {}) => seasonRun(() => side("season", { what, folder: $("se-adj").value, refs: [$("se-ref").value, $("se-ref2").value], out: $("se-out").value, names: $("se-names").checked, settings: settingsNow(), ...extra }, $("se-bar"), $("se-text")));
 async function seasonRun(work) {
   $("se-error").textContent = ""; $("se-text").textContent = "Startet …"; $("se-go").disabled = true; $("se-busy").hidden = $("se-stop").hidden = false;
   try { return await work(); }
@@ -4492,7 +4493,7 @@ $("se-go").addEventListener("click", async () => {
     await seasonDone(d);
   });
   count();
-  box.replaceChildren(r.rows.length ? h("ul", { className: "pairs" }, ...r.rows.map((x, i) => h("li", {}, h("label", {}, on[i], h("span", {}, h("strong", { "data-own": "" }, x.code), h("span", { "data-own": "" }, x.ref_name), h("span", { className: "soft" }, `Ton aus ${x.name}`), x.done ? h("span", { className: "soft more" }, `Gibt es schon fertig: ${x.done}`) : "", x.warn ? h("span", { className: "soft more" }, x.warn) : ""))))) : h("p", {}, "Keine Folge passt zu einer anderen."),
+  box.replaceChildren(r.rows.length ? h("ul", { className: "pairs" }, ...r.rows.map((x, i) => h("li", {}, h("label", {}, on[i], h("span", {}, h("strong", { "data-own": "" }, x.code), h("span", { "data-own": "" }, x.ref_name), h("span", { className: "soft" }, `Ton aus ${x.name}`), x.name_new ? h("span", { className: "soft more" }, "wird ", h("span", { "data-own": "" }, x.name_new)) : "", x.done ? h("span", { className: "soft more" }, `Gibt es schon fertig: ${x.done}`) : "", x.warn ? h("span", { className: "soft more" }, x.warn) : ""))))) : h("p", {}, "Keine Folge passt zu einer anderen."),
     r.missing.length ? h("p", { className: "soft" }, `Ohne Ton geblieben: ${r.missing.join(", ")}`) : "", r.left.length ? h("p", { className: "soft" }, `Ohne Gegenstück: ${r.left.join(", ")}`) : "", ...r.notes.map(t => h("p", { className: "soft" }, t)),
     r.rows.length ? h("div", { className: "row" }, go) : "");
 });

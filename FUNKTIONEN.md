@@ -10,7 +10,7 @@ Geordnet wie die Rubriken im Programm. Das meiste geht im Browser und in der Kom
 
 ### Mehrere auf einmal
 
-- **Ganze Staffel:** liest alle Folgen von DVD oder Blu-ray aus, erkennt am Ton, welche Folge es ist, und reiht sie ein. Die Reihenfolge auf der DVD spielt keine Rolle (`--season`)
+- **Ganze Staffel:** liest alle Folgen von DVD oder Blu-ray aus, erkennt am Ton, welche Folge es ist, und reiht sie ein. Die Reihenfolge auf der DVD spielt keine Rolle. Auf Wunsch gleich als „Serie - S01E03 - Folgentitel“ im Staffelordner (`--season`, `--names`)
 - **Ganzer Ordner:** ordnet Filme zweier Ordner am Ton zu und überwacht sie auf Wunsch (`--pair-folders`, Überwachen nur im Browser)
 - **Mehrere Sprachen** nacheinander in denselben Film
 

@@ -1105,6 +1105,7 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 01.01.2027
 - **Entscheidung:** „Dateinamen“ kennt jetzt auch Serien. Je Serie wird einmal nachgeschlagen: TMDB (mit Schlüssel, deutsche Folgentitel), TVmaze, Wikipedia. Genommen wird eine Serie nur, wenn Name und Folgen passen. Heißen mehrere so, entscheidet das Jahr im Dateinamen, sonst bleibt alles, wie es ist.
 - **Ordner:** „Serie (Jahr)/Season 01“, auf Wunsch. Plex verlangt das englische Wort auch auf Deutsch. Ein vorhandener Serienordner wird weiter benutzt.
+- **Gleich beim Anpassen:** „Ganze Staffel“ kann die Folgen schon so schreiben. Die neuen Namen stehen vorher in der Liste. Findet sich die Serie nicht, bleibt der bisherige Name.
 - **Fertige Filme und Folgen** wandern beim Umbenennen samt Projekt, Bericht, Hörproben und Untertiteln, und der Verlauf findet sie. Ein Klick nimmt alles zurück.
 
 ### 183. Viele DVDs auf einmal auslesen

@@ -116,6 +116,43 @@ class Auslesen(Fall):
             self.lesen(lambda *a: "", free=2000)
 
 
+class Benennen(Fall):
+    def rows(self, *names):
+        return [dict(code=f"S01E{k:02d}", ref=self.path(n)) for k, n in enumerate(names, 1)]
+
+    def serie(self):
+        from dubsplice import namesearch as N
+        c = N.Candidate("TVmaze", "Timber Tales", 1998, "tv", 7, {}, "", {})
+        c.episodes = [N.Episode("S", 1, 1, "Anfang"), N.Episode("S", 1, 2, "Mitte")]
+        return c
+
+    def test_name_und_ordner(self):
+        from dubsplice import seriesname as SN
+        rows = self.rows("timber.tales.s01e01.mkv", "timber.tales.s01e02.mkv", "timber.tales.s01e03.mkv")
+        with mock.patch.object(SN, "find", lambda *a: (self.serie(), "")):
+            self.assertEqual(S.named(rows), [])
+        self.assertEqual([x.get("name_new") for x in rows], ["Timber Tales - S01E01 - Anfang", "Timber Tales - S01E02 - Mitte", None])       # die dritte kennt die Liste nicht
+        for top, want in (("Ziel", ("Ziel", "Timber Tales (1998)", "Season 01")), ("Timber Tales (1998)", ("Timber Tales (1998)", "Season 01"))):
+            os.makedirs(self.path(top), exist_ok=True)
+            self.assertEqual(S.home(rows[0], self.path(top)), self.path(*want))
+            self.assertTrue(os.path.isdir(self.path(*want)))
+
+    def test_serie_unbekannt(self):
+        from dubsplice import seriesname as SN
+        rows = self.rows("timber.tales.s01e01.mkv")
+        with mock.patch.object(SN, "find", lambda *a: (None, "keine Serie gefunden")):
+            self.assertEqual(len(S.named(rows)), 1)
+        self.assertNotIn("name_new", rows[0])
+
+    def test_auftrag_bekommt_namen_und_ordner(self):
+        import dataclasses
+        from dubsplice import webapp as WA
+        job, got = WA.Job(en_path="/r.mkv", en_track=0, de_path="/a.mkv", de_track=0, out_dir="/alt", out_name=""), []
+        with mock.patch.object(WA, "auto_job", lambda r, a, out, s: dataclasses.replace(job, out_dir=out)), mock.patch.object(WA.Queue, "add", lambda me, d, job=None: got.append((job.out_dir, job.out_name))):
+            WA.Queue().pairs_add([dict(ref="/r.mkv", adj="/a.mkv", season=True, name="Serie - S01E01 - Anfang", out="/neu"), dict(ref="/r.mkv", adj="/a.mkv", season=True)], "/ziel", {})
+        self.assertEqual(got, [("/neu", "Serie - S01E01 - Anfang"), ("/ziel", "r.DE-angepasst")])
+
+
 class ImProgramm(Fall):
     def test_erst_zuordnen(self):
         from dubsplice.webapp import Problem, Queue

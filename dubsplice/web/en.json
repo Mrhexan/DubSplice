@@ -6446,5 +6446,10 @@
 "umbenennen serie folgen staffel season plex jellyfin": "rename series episodes season plex jellyfin",
 "suchen festplatten liste archiv": "search disks list archive",
 "serie folgen dvd": "series episodes dvd",
-"stapel mehrere viele überwachen": "batch several many watch"
+"stapel mehrere viele überwachen": "batch several many watch",
+"Zum Beispiel „Serie - S01E03 - Folgentitel“ in „Serie (1998)/Season 01“. So finden Plex, Jellyfin, Emby und Kodi alles. Die Titel kommen aus dem Internet, übertragen wird nur der Name der Serie.": "For example “Series - S01E03 - Episode title” in “Series (1998)/Season 01”. This is how Plex, Jellyfin, Emby and Kodi find everything. The titles come from the internet, only the name of the series is transmitted.",
+"Folgen benennen und in Staffelordner legen": "Name episodes and put them in season folders",
+"wird": "becomes",
+"Folgentitel werden nachgeschlagen": "Looking up episode titles",
+"{}: {}. Die Folgen behalten deshalb ihren Namen.": "{}: {}. The episodes therefore keep their names."
 }

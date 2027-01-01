@@ -1072,9 +1072,10 @@ def discs(argv):
 
 
 def season(argv):
-    """dubsplice --season ORDNER REFERENZ [REFERENZ2 …] [--do ZIEL] [--only S01E02,S01E03] [--langs de,en]
+    """dubsplice --season ORDNER REFERENZ [REFERENZ2 …] [--do ZIEL] [--only S01E02,S01E03] [--langs de,en] [--names]
     Eine ganze Staffel anpassen: ORDNER enthält DVDs, Blu-rays oder Folgen mit dem Ton, REFERENZ die Folgen mit Nummern im Namen. Zugeordnet wird am Ton.
-    Ohne --do nur zeigen. --langs: Sprache des Tons und der Referenz"""
+    Ohne --do nur zeigen. --langs: Sprache des Tons und der Referenz.
+    --names: „Serie - S01E03 - Folgentitel“ in „Serie (Jahr)/Season 01“, die Titel kommen aus dem Internet"""
     from . import season as SE, series as SER, stock as ST
     ap = argparse.ArgumentParser(prog="dubsplice --season", description=season.__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("folder", metavar="ORDNER")
@@ -1082,6 +1083,8 @@ def season(argv):
     ap.add_argument("--do", metavar="ZIEL")
     ap.add_argument("--only", default="")
     ap.add_argument("--langs", default="de,en")
+    ap.add_argument("--names", action="store_true")
+    ap.add_argument("--tmdb-key", default=os.environ.get("TMDB_KEY", ""))
     a, last = ap.parse_args(argv), [-1]
     lang, orig = (a.langs.split(",") + ["en"])[:2]
 
@@ -1091,7 +1094,9 @@ def season(argv):
             print(f"[{f * 100:3.0f}%] {t}", flush=True)
     try:
         r = SER.plan(a.folder, a.refs, orig, lang, say)
-        print("\n".join(f"{x['code']}  {x['name']}  ->  {os.path.basename(x['ref'])}" + (f"  ({x['warn']})" if x["warn"] else "") for x in r["rows"]) or "Keine Folge passt zu einer anderen.")
+        if a.names:
+            r["notes"] += SER.named(r["rows"], a.tmdb_key)
+        print("\n".join(f"{x['code']}  {x['name']}  ->  {x.get('name_new') or os.path.basename(x['ref'])}" + (f"  ({x['warn']})" if x["warn"] else "") for x in r["rows"]) or "Keine Folge passt zu einer anderen.")
         print(*[f"Ohne Gegenstück: {x}" for x in r["left"] + r["missing"]], *r["notes"], sep="\n", end="\n" if r["left"] or r["missing"] or r["notes"] else "")
         if not a.do:
             return 0
@@ -1102,7 +1107,7 @@ def season(argv):
         print(*got["bad"], sep="\n", end="\n" if got["bad"] else "")
 
         def work(p, out):
-            x = main(["--en", p["ref"], "--de", p["adj"], "--out", out, "--ref-lang", orig, "--adj-lang", lang, "--out-name", default_name(p["ref"], lang), "--de-track", str(_track(p["adj"], lang)), "--en-track", str(_track(p["ref"], orig))])
+            x = main(["--en", p["ref"], "--de", p["adj"], "--out", SER.home(p["row"], out) if p["row"].get("show") else out, "--ref-lang", orig, "--adj-lang", lang, "--out-name", p["row"].get("name_new") or default_name(p["ref"], lang), "--de-track", str(_track(p["adj"], lang)), "--en-track", str(_track(p["ref"], orig))])
             if not isinstance(x, dict):
                 raise RuntimeError("Die Folge ließ sich nicht rechnen.")
             return dict(output=x["output"], grade=x.get("grade"), why=(x.get("ampel") or ("", ""))[1])
