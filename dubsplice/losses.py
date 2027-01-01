@@ -8,6 +8,7 @@ Wissen lässt sich sein Verlauf am Ton verfolgen, auch wo nur einzelne Geräusch
 Eine AVI-Datei verrät die Stellen meist selbst (avi_holes). Dann wird nichts gemessen: patch setzt die Verluste als Stille wieder
 ein, alles Weitere läuft wie bei jeder Datei, und fill_holes füllt am Schluss die bekannten Lücken.
 """
+import functools
 import os
 import struct
 import subprocess
@@ -48,6 +49,18 @@ def picture_offset(vE, vG, E_dur):
     return m if np.mean(np.abs(np.array(hits) - m) <= 0.45) >= 0.8 else None
 
 
+@functools.lru_cache(32)
+def _window(n):
+    return np.hanning(n)
+
+
+@functools.lru_cache(16)
+def _outside(N):
+    """Was außerhalb von 80 bis 3500 Hz liegt: (bis hierher, ab hier)"""
+    f = np.fft.rfftfreq(N, 1 / SR)
+    return int(np.searchsorted(f, 80)), int(np.searchsorted(f, 3500, side="right"))
+
+
 class _Sound:
     def __init__(self, E, G):
         self.E, self.G = E, G
@@ -57,15 +70,16 @@ class _Sound:
         n, m = int(win * SR), SR // 4
         i, l0 = int(round(t * SR)), int(round(lo * SR))
         k = int(round(hi * SR)) - l0
-        e = _cut(self.E, i, n) * np.hanning(n)
+        e = _cut(self.E, i, n) * _window(n)
         g = _cut(self.G, i + l0 - m, k + 2 * m + n)
         if e.std() < 1e-5 or g.std() < 1e-5:
             return np.zeros(k, np.float32), l0 / SR
         N = 1 << int(np.ceil(np.log2(len(g) + n)))
         X = np.fft.rfft(g, N) * np.conj(np.fft.rfft(e.astype(np.float32), N))
-        f = np.fft.rfftfreq(N, 1 / SR)
-        X /= np.abs(X) ** power + 1e-9
-        X[(f < 80) | (f > 3500)] = 0
+        u, v = _outside(N)
+        X[:u] = X[v:] = 0
+        Y = X[u:v]
+        Y /= np.abs(Y) ** power + 1e-9
         c = np.abs(np.fft.irfft(X, N)[:k + 2 * m])
         return (c[m:m + k] / (c.std() + 1e-12)).astype(np.float32), l0 / SR
 

@@ -317,6 +317,19 @@ KINDS = {"commentary": "Vermutlich ein Audiokommentar: Es wird fast durchgehend 
          "described": "Vermutlich eine Hörfassung: derselbe Ton, dazu eine Stimme in den Pausen.", "same": "Derselbe Ton wie in der ersten Spur."}
 
 
+DEAD, GAP = 48.0, 14.0        # dB: So tief fallen die Pausen nur nach kräftigem Entrauschen, und so viel tiefer als in der anderen Spur
+
+
+def _scrubbed(rated):
+    """Zwei Spuren desselben Films in derselben Sprache, und in einer sind die Pausen viel stiller? Dann wurde sie vermutlich stark entrauscht. Nur ein Hinweis ohne Abzug:
+    An 24 Filmen erkannte das fast alle künstlich entrauschten Spuren, aber eine neue, saubere Aufnahme sieht genauso aus."""
+    code = lambda r: (r.get("heard") or [r.get("lang")])[0]
+    for r in rated:
+        rest = [x["snr"] for x in rated if x is not r and code(x) == code(r) and not x.get("silent") and abs(x["duration"] - r["duration"]) < 0.1 * r["duration"]]
+        if code(r) and not r.get("silent") and r["snr"] >= DEAD and rest and r["snr"] - min(rest) >= GAP:
+            r["notes"].append("In den Pausen ist es viel stiller als in der anderen Spur. Vermutlich wurde stark entrauscht: Hör, ob die Stimmen dumpf oder metallisch klingen.")
+
+
 def rate(items, progress=None, lang=True, log=lambda m: None):
     """Mehrere Spuren bewerten. items: [(Pfad, Spur)]. Rückgabe: Messwerte mit Urteil, die beste zuerst."""
     P, out = progress or (lambda f, t="": None), []
@@ -336,6 +349,7 @@ def rate(items, progress=None, lang=True, log=lambda m: None):
                     if r["path"] == path and r["rel"] == k and what in KINDS:
                         r["notes"].append(KINDS[what])
                         r["kind"] = what
+    _scrubbed(out)
     P(1.0, "Fertig")
     return sorted(out, key=lambda r: (r.get("kind") in ("commentary", "described"), -r["points"]))
 

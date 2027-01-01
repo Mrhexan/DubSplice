@@ -20,7 +20,7 @@ def _db(x):
 
 def measure(path, rel=0, voice=None, hz=31.25, progress=None, pre=()):
     """Messwerte je Fenster: dict(t=Beginn, level, speech, back, clear, treble, hiss, clips, side, bands). voice: Sprechwahrscheinlichkeit
-    dieser Spur, hz Werte je Sekunde. Pegel in dB, wo sich nichts messen lässt nan."""
+    dieser Spur, hz Werte je Sekunde, oder eine Funktion, die sie am Ende liefert (so läuft das Lesen schon, während die Stimmen noch gesucht werden). Pegel in dB, wo sich nichts messen lässt nan."""
     info = ff.probe(path)
     a = info["audio"][rel]
     ch = 2 if a["channels"] >= 2 else 1
@@ -39,14 +39,8 @@ def measure(path, rel=0, voice=None, hz=31.25, progress=None, pre=()):
         S = np.abs(np.fft.rfft(m[:per * NFFT].reshape(per, NFFT) * w, axis=1)) ** 2 / (NFFT * NFFT * 0.1875)
         e, t0 = S[:, talk].sum(1), k * WIN
         r = dict(t=t0, level=float(_db((x * x).mean())), speech=np.nan, back=np.nan, clear=np.nan, treble=np.nan, hiss=np.nan, side=np.nan, bands=np.full(len(band), np.nan))
-        if voice is not None and len(voice):
-            i = np.clip(((t0 + (np.arange(per) + 0.5) * NFFT / SR) * hz).astype(int), 0, len(voice) - 1)
-            on, off = voice[i] > 0.7, voice[i] < 0.15
-            if on.sum() >= 1.5 * SR / NFFT:
-                r["speech"] = float(_db(e[on].mean()))
-                if off.sum() >= 1.0 * SR / NFFT:
-                    r["back"] = float(_db(e[off].mean()))
-                    r["clear"] = r["speech"] - r["back"]
+        if voice is not None:
+            r["e"] = e
         if r["level"] > -60:
             loud, soft = S[e >= np.percentile(e, 60)].mean(0), S[e <= np.percentile(e, 10)].mean(0)
             r["bands"] = np.array([_db(loud[b].mean()) for b in band])
@@ -79,6 +73,18 @@ def measure(path, rel=0, voice=None, hz=31.25, progress=None, pre=()):
     finally:
         ex.shutdown(wait=True, cancel_futures=True)
         st.close()
+    said = voice() if callable(voice) else voice
+    for r in out:
+        e = r.pop("e", None)
+        if e is None or said is None or not len(said):
+            continue
+        i = np.clip(((r["t"] + (np.arange(per) + 0.5) * NFFT / SR) * hz).astype(int), 0, len(said) - 1)
+        on, off = said[i] > 0.7, said[i] < 0.15
+        if on.sum() >= 1.5 * SR / NFFT:
+            r["speech"] = float(_db(e[on].mean()))
+            if off.sum() >= 1.0 * SR / NFFT:
+                r["back"] = float(_db(e[off].mean()))
+                r["clear"] = r["speech"] - r["back"]
     keys = ("t", "level", "speech", "back", "clear", "treble", "hiss", "clips", "side")
     d = {q: np.array([x[q] for x in out], np.float64) for q in keys}
     d["bands"] = np.array([x["bands"] for x in out]).reshape(-1, len(band))

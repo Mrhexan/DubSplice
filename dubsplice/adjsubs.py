@@ -115,6 +115,9 @@ def carry(job, item, n, de_info, segs, ratio, de_off, voices, tmp, log, own_name
         cues = shaped
     else:
         cues = O.extract_sub_track(src, rel, tmp)
+        if not cues and s["codec"] == "dvb_teletext":
+            log("Im Videotext der Aufnahme stehen zu diesem Film keine Untertitel.")
+            return texts, images, warns
     if not own and cues and not images and voices is not None and kind != "forced" and len(cues) >= 30:         # eine fremde Datei passt oft nicht zum Film
         fit = SS.align([((a - de_off) * float(ratio), (b - de_off) * float(ratio), t) for a, b, t in cues], voices, CT.HZ)
         log(f"Untertitel-Datei {name} geprüft: " + SS.words(fit))

@@ -18,7 +18,7 @@ Die neuen Ideen (Teil A und C bis M) sind am Code nachgesehen und, wo sie dassel
 | Teil J, Werkzeuge für Erfahrene (16) | 14 | 0 | 2 | – |
 | Teil K, beheben statt nur finden (5) | 5 | 0 | 0 | – |
 | Teil L, alte Aufnahmen und Alltag (14) | 14 | 0 | 0 | – |
-| Teil M, als Nächstes (462) | 448 | 10 | 4 | – |
+| Teil M, als Nächstes (518) | 504 | 10 | 4 | – |
 | Teil B, bisheriger Katalog (161) | 151 | 0 | 0 | 10 |
 
 ## Empfohlene Reihenfolge
@@ -880,6 +880,7 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Ungewöhnliches Tempo erkennen, auch schon im Schnelltest | Implementiert | oddtempo.py; align.py _odd_tempo, check_pair; Test: tests/test_bild.py UngewoehnlichesTempo | Nur wenn keine bekannte Stufe passt. Braucht Bild in beiden Dateien, der Schnelltest dauert dann länger | – |
 | DTS-HD MA, TTA, APE und WavPack bleiben bei „automatisch“ verlustfrei (FLAC) | Implementiert | output.py resolve_format; Test: tests/test_kleinteile.py Tonformat | Bisher wurde nur der DTS-Kern geschrieben | – |
 | Vorhandene Forced-Untertitel um die Zeilen für Originalstellen ergänzen, auch wenn sie als Bilder vorliegen | Implementiert | gapsubs.py _marked, _there, wanted; Test: tests/test_langfassung.py test_vorhandene_forced_untertitel_ergaenzen | Bilder liest die Texterkennung, einzelne Buchstaben können falsch sein. Die Bildspur im Film bleibt unverändert | – |
+| Versteckte Untertitel amerikanischer DVDs und Sendungen (Closed Captions, CEA-608) für Originalstellen nutzen | Implementiert | ccaption.py; gapsubs.py _make; Test: tests/test_ccaption.py | An zwei echten DVDs geprüft, Zeiten höchstens 0,35 s neben den Stimmen. Nur Englisch. Steht alles in Großbuchstaben, werden Namen klein geschrieben. Nach neuem Kodieren des Bildes sind sie weg | – |
 | MK3D, ASF, MXF, QT, DivX, EVO, RealMedia, DV und DVR-MS als Quelle | Implementiert | webapp.py MEDIA, season.py MEDIA_EXT; Test: tests/test_kleinteile.py Tonformat | An 25 kurzen Beispieldateien aus der Sammlung von ffmpeg geprüft: Bei allen unbeschädigten kommt das Bild unverändert in die MKV, auch WMV3, VC-1, DivX und RealVideo. MK3D und QT ohne Beispiel | – |
 | Sagen, wenn dem Film ganze Szenen der anderen Fassung fehlen | Implementiert | longcut.py absent; diagnose.py; web/app.js usedBox; Test: tests/test_langfassung.py test_abspann_ist_keine_szene | Ab 20 s, ohne Vorspann, Abspann und schon vorhandene Szenen. Werbung lässt sich nicht sicher unterscheiden, darauf weist der Text hin | – |
 | Langfassung schlägt einen langsamer laufenden Abspann nicht mehr als Szene vor | Implementiert | longcut.py credits; Test: tests/test_langfassung.py test_abspann_ist_keine_szene | Von Hand lässt er sich weiterhin wählen | – |
@@ -894,6 +895,16 @@ Neu aufgenommen am 25.12.2026. Lücken, die beim Bauen aufgefallen sind, und Wü
 | Im Editor mit halbem Tempo abspielen | Implementiert | web/app.js slowly | Taste J, änderbar. Am Film ändert sich nichts | – |
 | Neue Spur beim fertigen Film mit einem Klick so laut wie das Original machen | Implementiert | moretools.py level; web/app.js usedBox; --match-level; Test: tests/test_letzteideen.py GleichLaut | Schreibt aus den Quellen neu, der bisherige Film bleibt | – |
 | Neujahrsgruß am 1. Januar beim ersten Öffnen | Implementiert | web/app.js newYear | Einmal im Jahr, 8 s, jeder Klick beendet ihn. Ohne Ton, ruhig bei „Bewegung reduzieren“ | – |
+| Untertitel aus dem Videotext von TV-Aufnahmen | Implementiert | teletext.py; output.py extract_sub_track; Test: tests/test_teletext.py | Eigener Leser, weil ffmpeg meist keinen hat. Zeichen und Zeiten an einer echten Aufnahme geprüft, Untertitelseiten nur an einer selbst gebauten Sendung: Die echte hatte keine | – |
+| Spurnamen, Sprachen und Kennzeichen direkt im Kopf der MKV ändern | Implementiert | mkvhead.py; tracksort.py _in_place; Test: tests/test_mkvhead.py | Nur beim Ersetzen und wenn sonst nichts zu ändern ist. Geht bei 107 von 116 geprüften Dateien, je 0,3 s. Alter Kopf gesichert, danach nachgeprüft | – |
+| Ein Wort in der ganzen Synchronfassung suchen und einsetzen | Implementiert | saidwhere.py; webapp.py anchor_say; web/app.js findSaid; Test: tests/test_saidwhere.py | Im Dialog „Andere Stelle suchen“. Beim ersten Mal wird der Ton mitgeschrieben | – |
+| Starke Pegelsprünge innerhalb der Synchronspur zum Anhören zeigen | Implementiert | steps.py; cutlist.py _control; web/app.js; Test: tests/test_steps.py | Nur ein Vorschlag, denn oft ist es so gemischt | – |
+| Langfassung und Schnitt bei DVD-Bild (MPEG-2) ohne ganzes Neukodieren | Implementiert | smartcut.py _closed; Test: tests/test_langfassung.py test_bild_bleibt_unveraendert | Nicht bei verkämmtem Bild und NTSC mit 3:2-Pulldown. Im Fernseher noch nicht geprüft | – |
+| Titel und Einblendungen der Synchronfassung ins Bild übernehmen, je Stelle mit beiden Bildern zur Wahl | Implementiert | longcut.py title_list, titles; web/app.js titleBox; --titles; Test: tests/test_langfassung.py test_titel_uebernehmen | Nur wo beide dieselbe Szene zeigen. Das Bild stammt dort aus der Synchronfassung, bei einer Kassette sieht man das | – |
+| Beim Vergleich zweier Spuren auf kräftiges Entrauschen hinweisen | Implementiert | quality.py _scrubbed; Test: tests/test_bewerten.py Entrauscht | Ohne Punktabzug. An 24 Filmen mit künstlich entrauschten Kopien gemessen | – |
+| Technischer Vergleich nennt, womit das Bild kodiert wurde, und lässt sich als Text kopieren | Implementiert | techinfo.py made_with; web/app.js; Test: tests/test_techinfo.py | x264 und x265 mit Einstellung, Xvid und DivX nur dem Namen nach | – |
+| Liegengebliebene Zwischendateien nach einem Absturz beim Start wegräumen | Implementiert | ff.py sweep; Test: tests/test_kleinteile.py | Nur eigene, an denen sich seit sieben Tagen nichts tat | – |
+| Unabhängige Schritte laufen nebeneinander | Implementiert | ahead.py; pipeline.py; doctor.py; Test: tests/test_ahead.py | Schnittplan, Protokoll und Note bleiben gleich | – |
 | Weitere Tonspuren der anzupassenden Datei: gleicher Schnitt samt Handarbeit, nachgerückt nur, wo sie in der Datei anders liegen | Implementiert | extratrack.py; pipeline.py _own_cuts, _own; Test: tests/test_weiterespuren.py | An echten DVDs mit solchen Sprüngen noch nicht geprüft | – |
 | Zur Meldung aus dem Editor auf Wunsch einen kurzen Ausschnitt beider Dateien samt passendem Schnittplan | Implementiert | sample.py; webapp.py problem; --sample-spot; Test: tests/test_ausschnitt_melden.py | Ohne Titel und Namen, nur auf Wunsch | – |
 | Im Editor Lücken mit der Maus oder einem Klick schließen | Implementiert | web/app.js pullCut, gapWays; webapp.py move; Test: tests/test_eigene.py test_luecke_schliessen | – | – |

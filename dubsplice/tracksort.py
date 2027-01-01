@@ -6,7 +6,7 @@ import json
 import os
 import re
 
-from . import cleanup as CU, ff, translate as TR
+from . import cleanup as CU, ff, mkvhead as MH, translate as TR
 
 FILES = (".mkv", ".mp4", ".m4v")
 DEFAULTS = dict(audio=[], subs=[], subs_mode="all", first="", unknown="", video="", names=True, comments=True, doubles=True, clean=False, nodefault=False)
@@ -183,6 +183,23 @@ def scan(folder, o, say=lambda f, t="": None):
     return out
 
 
+def _flags(x):
+    return [f for f, on in (("default", x["default"]), ("forced", x["forced"]), ("comment", x["role"] == "Kommentar"), ("original", "original" in (x.get("flags") or ())), ("visual_impaired", x["role"] == "Hörfassung"), ("hearing_impaired", x["role"] == "SDH")) if on]
+
+
+def _in_place(p):
+    """Ändern sich nur Namen, Sprachen und Kennzeichen, genügt der Kopf der Datei: Das dauert einen Augenblick statt Minuten"""
+    ks = [(x["kind"], x["i"]) for x in p["rows"]]
+    if not p["path"].lower().endswith(".mkv") or p["gone"] or p["video"] or p["clean"] or ks != sorted(ks) or ff.probe(p["path"])["covers"]:
+        return False
+    try:
+        MH.change(p["path"], {(x["kind"], x["i"]): dict(name=x["name"], lang=x["lang"], flags=_flags(x)) for x in p["rows"]})
+        return True
+    except (MH.NoRoom, OSError, RuntimeError) as e:
+        ff.dbg(f"[Spuren] Kopf nicht direkt änderbar, die Datei wird neu geschrieben: {e}")
+        return False
+
+
 def write(p, replace=False, say=lambda f, t="": None):
     """Einen Plan ausführen. Rückgabe: Pfad der neuen Datei"""
     src = p["path"]
@@ -204,7 +221,7 @@ def write(p, replace=False, say=lambda f, t="": None):
         cmd += [z for k in p["clean"] for z in ("-metadata", k + "=")]
     for k, xs in (("a", A), ("s", S)):
         for n, x in enumerate(xs):
-            flags = [f for f, on in (("default", x["default"]), ("forced", x["forced"]), ("comment", x["role"] == "Kommentar"), ("original", "original" in (x.get("flags") or ())), ("visual_impaired", x["role"] == "Hörfassung"), ("hearing_impaired", x["role"] == "SDH")) if on]
+            flags = _flags(x)
             cmd += [f"-metadata:s:{k}:{n}", f"language={TR.iso3(x['lang'])}", f"-metadata:s:{k}:{n}", f"title={x['name']}", f"-disposition:{k}:{n}", "+".join(flags) or "0"]
             if x["codec"] == "mov_text":
                 cmd += [f"-c:s:{n}", "srt"]
@@ -223,13 +240,17 @@ def write(p, replace=False, say=lambda f, t="": None):
 
 
 def run(plans, replace=False, say=lambda f, t="": None):
-    """Rückgabe: dict(done=[Pfade], bad=[Sätze])"""
-    done, bad = [], []
+    """Rückgabe: dict(done=[Pfade], bad=[Sätze], direct=so viele davon nur im Kopf geändert)"""
+    done, bad, direct = [], [], 0
     todo = [p for p in plans if not p.get("error") and not p["same"]]
     for n, p in enumerate(todo):
         if ff.CANCEL.is_set():
             raise ff.Cancelled()
         try:
+            if replace and _in_place(p):
+                direct += 1
+                done.append(p["path"])
+                continue
             done.append(write(p, replace, lambda f, t="", n=n: say((n + f) / len(todo), t)))
         except (ValueError, RuntimeError, OSError) as e:
             bad.append(f"{p['name']}: {str(e).splitlines()[0][:200]}")
@@ -237,7 +258,7 @@ def run(plans, replace=False, say=lambda f, t="": None):
     from . import filetools as FT
     for p in done if not replace else ():
         FT.remember("Spuren ordnen", p, [p])
-    return dict(done=done, bad=bad)
+    return dict(done=done, bad=bad, direct=direct)
 
 
 def told(p):

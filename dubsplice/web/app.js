@@ -611,6 +611,12 @@ async function choose(w, path) {
 }
 // ---------------------------------------------------------------- Technischer Vergleich
 let techNo = 0;
+const COPY = "Als Text kopieren";
+$("tech-copy").addEventListener("click", attempt(async () => {
+  const rows = [...$("tech-table").rows].map(r => [...r.cells].map(c => c.textContent)), wide = [0, 1].map(k => Math.max(...rows.map(r => r[k].length)) + 2);
+  const text = [pick.en?.path, pick.de?.path].map((x, k) => `${rows[0][k + 1]}: ${String(x || "").split(/[\\/]/).pop()}`).concat("", rows.map(r => (r[0].padEnd(wide[0]) + r[1].padEnd(wide[1]) + r[2]).trimEnd())).join("\n");
+  try { await navigator.clipboard.writeText(text); $("tech-copy").textContent = "Kopiert"; setTimeout(() => { $("tech-copy").textContent = COPY; }, 2000); } catch { prompt(COPY, text); }
+}));
 async function drawTech() {
   const no = ++techNo, both = pick.en && pick.de; $("picture-pair").hidden = true; $("picture-row").hidden = !(both && pick.en.video && pick.de.video);
   $("tech").hidden = true; $("tech-swap").replaceChildren(); $("tech-notes").replaceChildren();
@@ -2023,7 +2029,7 @@ function timeline(p, studio) {
   const lateFix = q => { const m = /^Dialog \(.+\) vermutlich um ([\d,]+) s zu (spät|früh)/.exec(q.title), s = pieceAt(v, q.t); if (!m || !v.editable || s.src !== "de" || s.own) return null; const by = +m[1].replace(",", ".") * (m[2] === "spät" ? -1 : 1);
     return btn(by < 0 ? `${m[1]} s früher` : `${m[1]} s später`, () => { rv.said.set(q.key, { kind: "moved", t: q.t, title: q.title, was: s.d }); keepRv(p); act("edit", { what: "slip", a: s.a, b: s.b, by }, q.t); }, `Verschiebt das ganze Stück, ${(s.b - s.a).toFixed(1).replace(".", ",")} s lang. Rückgängig nimmt es zurück`); };
   const drawAsk = q => { const c = v.cuts.find(c => Math.abs(c.t - q.t) < .05), found = q.check ? [q.title] : q.title.split(". "), loud = found.some(t => /^Die Lautstärke springt/.test(t));
-    const quiet = (icon, name, tip, fn) => h("button", { type: "button", className: "quiet", title: tip, onclick: fn }, icon ? ico(icon) : null, name), more = [q.fix && v.editable ? btn("Wiederholung weglassen", attempt(async () => { p.view = await post("edit", { a: q.fix.a, b: q.fix.b, what: "src", src: "en" }); decide(p, q, "en", { a: q.fix.a, b: q.fix.b, was: "de", skip: true }); }), q.fix.still ? "Im Original spricht dort niemand" : `Dort läuft ${v.ref_name}`) : null, loud && c ? evenOut(c) : null, lateFix(q), !q.check && v.editable && v.can_anchor && /^Im Original wird hier gesprochen/.test(q.title) && srcAt(v, q.t) !== "en" ? btn(`Hier ${v.ref_name} nehmen`, attempt(async () => { await repeatAt(p, q, { key: "en" }); keepRv(p); drawAttention(p, true); }), "Nur für diesen Satz. Rückgängig nimmt es zurück") : null].filter(Boolean);
+    const quiet = (icon, name, tip, fn) => h("button", { type: "button", className: "quiet", title: tip, onclick: fn }, icon ? ico(icon) : null, name), more = [q.fix?.db && v.editable ? btn(q.fix.db > 0 ? `Bis ${clock(q.fix.b)} ${q.fix.db} dB lauter` : `Bis ${clock(q.fix.b)} ${-q.fix.db} dB leiser`, () => { rv.said.set(q.key, { kind: "level", t: q.t, title: q.title }); keepRv(p); act("edit", { what: "gain", a: q.fix.a, b: q.fix.b, db: q.fix.db }, q.t); }, "So weit reicht die auffällige Stelle. Rückgängig nimmt es zurück") : null, q.fix && !q.fix.db && v.editable ? btn("Wiederholung weglassen", attempt(async () => { p.view = await post("edit", { a: q.fix.a, b: q.fix.b, what: "src", src: "en" }); decide(p, q, "en", { a: q.fix.a, b: q.fix.b, was: "de", skip: true }); }), q.fix.still ? "Im Original spricht dort niemand" : `Dort läuft ${v.ref_name}`) : null, loud && c ? evenOut(c) : null, lateFix(q), !q.check && v.editable && v.can_anchor && /^Im Original wird hier gesprochen/.test(q.title) && srcAt(v, q.t) !== "en" ? btn(`Hier ${v.ref_name} nehmen`, attempt(async () => { await repeatAt(p, q, { key: "en" }); keepRv(p); drawAttention(p, true); }), "Nur für diesen Satz. Rückgängig nimmt es zurück") : null].filter(Boolean);
     asked.replaceChildren(...[...found.map(t => h("div", { className: "ask-find", title: t }, h("strong", {}, noMs(meaning(t, q, c)[0])), meaning(t, q, c)[1] ? h("p", {}, noMs(meaning(t, q, c)[1])) : null)), choices.childElementCount ? choices : null, more.length ? h("div", { className: "ask-more" }, ...more) : null, asBefore(p, q, questions(p)),
       h("div", { className: "ask-acts" }, c ? quiet("play", "Anhören", "Den Übergang: drei Sekunden davor bis drei danach", () => hearCut(c.t)) : quiet("play", "Anhören", "Die Stelle: drei Sekunden davor bis drei danach", () => hearCut(q.a, q.b)), sameOk(p, q), h("button", { type: "button", className: "primary", title: "So lassen und weiter zur nächsten Stelle", onclick: () => { const q = openAt(); if (q) decide(p, q, "ok"); onward(); } }, "Passt so"))].filter(Boolean)); };
   // Schon beantwortet: Was wurde gesagt, und der Weg zurück
@@ -2320,7 +2326,7 @@ let around = false;
 const takeAlong = () => h("label", { className: "row", title: "Ungemessene Stücke daneben rücken um dieselbe Zeit mit, bis zur nächsten gemessenen Stelle" }, h("input", { type: "checkbox", checked: around, onchange: e => { around = e.target.checked; } }), "Ungemessene Stücke daneben mitnehmen");
 let anc = null, ancNo = 0, ancUrl = null;
 const parseClock = s => s.trim().replace(",", ".").split(":").reduce((n, x) => n * 60 + Number(x), 0);
-const WHY = { sound: "Gleiche Geräusche", now: "Wie jetzt", speech: "Gleicher Sprechrhythmus", picture: "Gleiches Bild", meaning: "Gleiche Bedeutung", near: "Wie ein Stück in der Nähe", own: "Eigene Einstellung" };
+const WHY = { sound: "Gleiche Geräusche", now: "Wie jetzt", speech: "Gleicher Sprechrhythmus", picture: "Gleiches Bild", meaning: "Gleiche Bedeutung", near: "Wie ein Stück in der Nähe", own: "Eigene Einstellung", said: "Hier wird es gesagt" };
 async function openAnchor(p, t, end) {
   spotOff(); anc = { ...end ? { a: t, b: end } : await get("anchor_at", { t }), items: null, sel: 0 };
   if (rv) rv.tool = rv.run ? "spots" : "lines";
@@ -2347,8 +2353,16 @@ async function findAnchor(p, far) {
   anc.items = null; fillAnchor(p);
   const r = await get("anchor_find", { a: anc.a, b: anc.b, ...far ? { far: 1 } : {} });
   if (no !== ancNo || !anc) return;
-  anc.items = r.items; anc.sel = 0; anc.far = !!far; anc.nowSrc = r.now_src;
+  anc.items = r.items; anc.sel = 0; anc.none = false; anc.far = !!far; anc.nowSrc = r.now_src;
   fillAnchor(p);
+}
+// Ein Wort in der ganzen Fassung suchen. Beim ersten Mal wird sie dafür mitgeschrieben
+async function findSaid(p, text) {
+  if (!text.trim()) throw new Error("Gib ein Wort oder einen Satz ein.");
+  const no = ++ancNo, was = anc.items; anc.say = text; anc.items = null; anc.wait = "Das Gesagte wird durchsucht. Beim ersten Mal wird dafür der ganze Ton mitgeschrieben, das dauert einige Minuten."; fillAnchor(p); let r;
+  try { r = await get("anchor_say", { a: anc.a, b: anc.b, text }); } catch (e) { if (no === ancNo && anc) { anc.items = was; anc.wait = ""; fillAnchor(p); } throw e; }
+  if (no !== ancNo || !anc) return;
+  anc.wait = ""; anc.items = [was[0], ...r.items]; anc.sel = r.items.length ? 1 : 0; anc.none = !r.items.length; if (r.items[0]) anc.b = r.items[0].b; fillAnchor(p);
 }
 function anchorBox(p) {
   const v = p.view, time = h("input", { type: "text", size: 9, placeholder: "0:19:33", "aria-label": "Zeit im Film" });
@@ -2391,7 +2405,7 @@ function fillAnchor(p) {
     video.onended = after ? () => { video.onended = over; if (no === ancNo) start(after, "Nachher"); } : over;
     await start(b, first ? "Vorher" : "Nachher");
   });
-  const pickIt = i => { anc.sel = i; if (anc.spot) Object.assign(anc, { a: anc.items[i].a, b: anc.items[i].b }); fillAnchor(p); };
+  const pickIt = i => { anc.sel = i; if (anc.items[i].why === "said") anc.b = anc.items[i].b; if (anc.spot) Object.assign(anc, { a: anc.items[i].a, b: anc.items[i].b }); fillAnchor(p); };
   const nudge = x => { const d = cur.d + x, own = { d, why: "own", score: null, a: anc.a, b: anc.b };
     if (cur.why === "own") anc.items[anc.sel] = own; else anc.sel = anc.items.push(own) - 1;
     fillAnchor(p); };
@@ -2424,11 +2438,13 @@ function fillAnchor(p) {
   }
   box.replaceChildren(run ? h("div", { className: "row" }, h("strong", {}, `Lücke ${rv.run.at + 1} von ${rv.spots.length}`), h("span", { className: "soft" }, "Tasten: 1 bis 9 wählt einen Vorschlag, Eingabe übernimmt ihn, W geht weiter"), !cur ? h("button", { type: "button", className: "quiet", onclick: () => endGaps(p) }, "Beenden (Esc)") : "") : "",
     h("div", { className: "row" }, edge("a", "Von"), edge("b", "bis")), instead || "",
-    !anc.items ? h("p", { className: "soft", role: "status" }, "Passende Stellen werden gesucht …") : h("div", { className: "anchor-grid" },
+    !anc.items ? h("p", { className: "soft", role: "status" }, anc.wait || "Passende Stellen werden gesucht …") : h("div", { className: "anchor-grid" },
       h("div", { className: "field" }, h("ul", { className: "picks" }, ...anc.items.map((x, i) => h("li", {}, h("label", {}, h("input", { type: "radio", name: "anc", checked: i === anc.sel, onchange: () => pickIt(i) }),
-        h("span", {}, h("strong", {}, i === 0 && anc.nowSrc === "en" ? `${p.view.adj_name} mit dem Versatz daneben` : WHY[x.why]), h("span", { className: "soft" }, " " + far(x.d))))))),
-        anc.items.length === 1 ? h("p", { className: "soft" }, "Keine Vorschläge gefunden. Verschiebe den Ton mit den Knöpfen.") : null,
+        h("span", {}, h("strong", {}, i === 0 && anc.nowSrc === "en" ? `${p.view.adj_name} mit dem Versatz daneben` : x.why === "said" ? h("span", { "data-own": "" }, `„${x.text}“`) : WHY[x.why]), h("span", { className: "soft" }, x.why === "said" ? ` bei ${clock(x.at, true)}` : " " + far(x.d))))))),
+        anc.none ? h("p", { className: "soft" }, "Das wird nirgends gesagt. Versuche nur den Anfang des Wortes.") : anc.items.length === 1 ? h("p", { className: "soft" }, "Keine Vorschläge gefunden. Verschiebe den Ton mit den Knöpfen.") : null,
         anc.far ? null : h("button", { type: "button", className: "quiet", title: "Bis zwei Minuten davor und danach", onclick: attempt(() => findAnchor(p, true)) }, "Weiter weg suchen"),
+        h("form", { className: "row", onsubmit: attempt(e => { e.preventDefault(); return findSaid(p, e.target.elements[0].value); }) }, h("input", { type: "text", value: anc.say || "", placeholder: "Wort oder Satz", "aria-label": "Wort oder Satz", size: 16 }),
+          h("button", { title: `Sucht in der ganzen Fassung, wo es gesagt wird. So lässt sich ein fehlender Satz aus vorhandenen Wörtern setzen` }, "Gesagtes suchen")),
         nudges()),
       h("div", { className: "field" }, video, h("div", { className: "row" }, h("span", { className: "seg", role: "group", "aria-label": "Anhören" }, ...heard), note), h("div", { className: "row" }, h("button", { type: "button", className: "primary", onclick: take }, "Diese Stelle nehmen"),
         ...run ? [h("button", { type: "button", onclick: () => nextGap(p, 1, true) }, "Weiter ohne Änderung (W)"), rv.run.at ? h("button", { type: "button", onclick: () => nextGap(p, -1) }, "Zurück (Z)") : null].filter(Boolean) : [takeAlong()],
@@ -2524,6 +2540,7 @@ function decision(p, q) {
   if (!x) return null;
   if (x.kind === "part") return "Selbst eingeteilt";
   if (x.kind === "calm") return pieceAt(v, (x.a + x.b) / 2)?.calm ? `${v.ref_name} ohne Stimme` : null;
+  if (x.kind === "level") return v.spots.some(s => s.t === x.t && s.fix?.db) ? null : "Lautstärke angeglichen";
   if (x.kind === "moved") { const s = pieceAt(v, x.t); return s?.d != null && Math.abs(s.d - x.was) > .01 ? "Verschoben" : null; }
   if (x.kind === "sil") return srcAt(v, (x.a + x.b) / 2) === "sil" ? "Stille" : null;
   if (x.kind === "en" || x.kind === "de") return srcAt(v, x.a === undefined ? x.t : (x.a + x.b) / 2) === x.kind ? `${x.kind === "en" ? v.ref_name : v.adj_name} genommen` : null;
@@ -2532,7 +2549,7 @@ function decision(p, q) {
 }
 // Was zuletzt entschieden wurde, lässt sich an gleichartigen Stellen wiederholen. how: ok, en, de, calm, skip (Wiederholung weglassen) oder die Wahl eines Prüfpunkts
 const howOf = (q, kind, more) => kind === "check" ? q.check && { key: q.check.choice, label: q.check.opts.find(o => o.key === q.check.choice)?.label } : more.skip ? { key: "skip" } : ["ok", "en", "de", "calm"].includes(kind) ? { key: kind } : null;
-const canRepeat = (p, q, how) => q.check ? !!q.check.opts.find(o => o.key === how.key) || how.key === "calm" && p.view.editable : how.key === "ok" || p.view.editable && (how.key === "skip" ? !!q.fix : how.key === "calm" ? srcAt(p.view, q.t) === "en" : ["en", "de"].includes(how.key) && srcAt(p.view, q.t) !== how.key);
+const canRepeat = (p, q, how) => q.check ? !!q.check.opts.find(o => o.key === how.key) || how.key === "calm" && p.view.editable : how.key === "ok" || p.view.editable && (how.key === "skip" ? !!q.fix && !q.fix.db : how.key === "calm" ? srcAt(p.view, q.t) === "en" : ["en", "de"].includes(how.key) && srcAt(p.view, q.t) !== how.key);
 async function repeatAt(p, q, how) {
   const v = p.view, was = srcAt(v, q.t), put = (kind, more = {}) => rv.said.set(q.key, { kind, t: q.t, title: q.title, ...more });
   if (q.check && how.key !== "calm") { const o = q.check.opts.find(o => o.key === how.key); if (o.key !== q.check.choice) p.view = await post("choose", { check: q.check.id, key: o.key }); return put("check"); }
@@ -3203,6 +3220,18 @@ function sceneBox(x, scenes, make, brief) {
   if (!scenes.length) return h("p", {}, what === "ads" ? "Keine Werbung gefunden." : brief ? "Der Film läuft schon überall in der neuen Sprache, es gibt nichts zu kürzen." : "Die andere Fassung hat keine zusätzlichen Szenen.");
   count(); return h("div", { className: "fitbox" }, h("div", { className: "row" }, h("button", { type: "button", onclick: all(true) }, "Alle"), h("button", { type: "button", onclick: all(false) }, "Keine"), sum), list, h("div", { className: "row" }, go, cutIt, lightly), tell, said);
 }
+// Titel und Einblendungen der Synchronfassung: je Stelle beide Bilder, angekreuzt wird, was übernommen werden soll
+function titleBox(x, scenes, make) {
+  const url = b64 => URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: "image/jpeg" })), ticks = [], sum = h("span", { role: "status" }), said = h("p", { className: "error", role: "alert" }), tell = h("p", { className: "soft", role: "status" });
+  const count = () => { const n = ticks.filter(t => t.checked).length; sum.textContent = n ? `${n} von ${scenes.length} gewählt` : "Keine Stelle gewählt"; go.disabled = !n; };
+  const go = h("button", { type: "button", className: "primary", onclick: async () => { go.disabled = true; said.textContent = tell.textContent = ""; try { tell.textContent = await make(scenes.filter((s, i) => ticks[i].checked).map(s => s.raw)); } catch (e) { said.textContent = e.message; } count(); } }, "Film mit diesen Titeln erstellen");
+  const row = (s, i) => { ticks[i] = h("input", { type: "checkbox", onchange: count, "aria-label": `Stelle ${i + 1} übernehmen` });
+    const pic = (b64, text, ask) => { const b = h("button", { type: "button", className: "scenepic", title: text + ": ansehen" }, b64 ? h("img", { src: url(b64), alt: text }) : null, ico("play"));
+      b.addEventListener("click", attempt(async () => { b.disabled = true; try { b.replaceWith(h("video", { controls: true, playsInline: true, autoplay: true, className: "scenepic", src: URL.createObjectURL(await get("long_clip", { id: x.id, ...ask })) })); } finally { b.disabled = false; } })); return b; };
+    return h("li", {}, pic(s.pic, "Film", { a: s.a, b: s.b, film: 1 }), pic(s.pic2, "Synchronfassung", { a: s.ga, b: s.gb }), h("div", {}, h("label", {}, ticks[i], h("span", {}, h("strong", {}, `Bei ${clock(s.at)}`, `, ${Math.max(1, Math.round(s.secs))} s`), s.text ? h("span", { className: "soft", "data-own": "" }, s.text.replace(/\n/g, " ").slice(0, 90)) : null)))); };
+  const list = h("ul", { className: "scenelist" }, ...scenes.map(row)), all = on => () => { for (const t of ticks) t.checked = on; count(); }; count(); list.classList.add("titles");
+  return h("div", { className: "fitbox" }, h("p", { className: "soft" }, "Links der Film, rechts die Synchronfassung. Stammt sie von einer Kassette, ist das Bild dort sichtbar schlechter."), h("div", { className: "row" }, h("button", { type: "button", onclick: all(true) }, "Alle"), h("button", { type: "button", onclick: all(false) }, "Keine"), sum), list, h("div", { className: "row" }, go), tell, said);
+}
 // Vor der langen Fassung: So sähen die eingesetzten Szenen aus, links im Film, rechts die Quelle. Gewählt wird an den Bildern
 function fitBox(r, make) {
   const names = { auto: ["Wie der Film", "Derselbe Ausschnitt wie in den gemeinsamen Szenen."], whole: ["Ganzes Bild", "Nichts wird abgeschnitten, dafür gibt es schwarze Balken."], fill: ["Fläche füllen", "Keine Balken, an den Rändern fehlt etwas."] };
@@ -3290,7 +3319,7 @@ function choices(x, play, gaps) {
     try { said.textContent = await work("recut", { id: x.id, keep: keep.value }, beside)(bar, said); sure.hidden = true; } catch (e) { said.textContent = e.message; said.className = "error"; }
     bar.hidden = true; write.disabled = false;
   });
-  const fits = h("div", {}), cuts2 = h("div", {}), cuts3 = h("div", {});
+  const fits = h("div", {}), cuts2 = h("div", {}), cuts3 = h("div", {}), heads = h("div", {});
   // Nach der langen Fassung: gleich ansehen, oder im Schnittbericht nachlesen, was dazugekommen ist
   const next = h("div", { className: "row", hidden: true }), long = ({ done, ...more }) => async (bar, said) => { next.hidden = true; const t = await work("long", { id: x.id, ...more }, r => { done?.(r); return beside(r); })(bar, said), tell = h("span", { className: "soft", role: "status" }); if (more.what === "project") return t;          // da gibt es noch keinen Film zum Abspielen
     next.replaceChildren(h("button", { type: "button", onclick: attempt(() => post("made_open", {})) }, "Neuen Film abspielen"), more.scenes || more.what ? "" : h("button", { type: "button", onclick: attempt(async e => { const b = e.currentTarget; b.disabled = true; try { tell.textContent = await work("cuts", { id: x.id, texts: false, long: true, english: ENGLISH }, r => `${r.missing} Szenen fehlen, ${r.extra} sind zusätzlich. Der Bericht ist geöffnet.`)(bar, tell); } finally { b.disabled = false; bar.hidden = true; } }) }, "Schnittbericht erstellen"), tell); next.hidden = false; return t; };
@@ -3301,7 +3330,10 @@ function choices(x, play, gaps) {
       deed("Raumklang 5.1", "Musik und Geräusche vom Original, Stimmen aus der Synchronfassung.", [["Erstellen", work("surround", { id: x.id })], ["Mit lauteren Stimmen", work("surround", { id: x.id, voices: 4 })]])),
     group("picture", "Bild", deed("Besseres Bild verwenden", "Der fertige Ton kommt auf eine andere Bilddatei, deine Änderungen wandern mit.", [["Datei wählen", async () => browse("file", "Neue Referenz wählen (Bild und Originalton)", conf.last_dir, async p => { await post("with_ref", { id: x.id, ref: p }); await poll(); scrollTo({ top: 0 }); })]]),
       deed("Bildformat berichtigen", "Wenn alles zu breit oder zu schmal wirkt. Das Bild wird nicht neu kodiert.", [["4:3", work("aspect", { id: x.id, shape: "4:3" }, beside)], ["16:9", work("aspect", { id: x.id, shape: "16:9" }, beside)]]),
-      deed("Gestörtes Bild ersetzen", "Sucht Bildfehler und nimmt dort das Bild der anderen Fassung.", [["Suchen", work("long", { id: x.id, what: "mend" }, beside)]])),
+      deed("Gestörtes Bild ersetzen", "Sucht Bildfehler und nimmt dort das Bild der anderen Fassung.", [["Suchen", work("long", { id: x.id, what: "mend" }, beside)]]),
+      deed("Titel der Synchronfassung übernehmen", "Findet Titel und Einblendungen, die nur die Synchronfassung übersetzt zeigt. Du siehst beide Bilder und wählst aus.", [["Suchen", async (bar, said) => {
+        const r = await work("long", { id: x.id, what: "titlelist" }, r => r)(bar, said); if (!r.scenes.length) return "Keine andere Schrift gefunden.";
+        heads.replaceChildren(titleBox(x, r.scenes, spans => work("long", { id: x.id, what: "titles", spans }, beside)(bar, said))); return ""; }]], heads)),
     group("cut", "Schnitt", deed("Stellen von Hand korrigieren", "Öffnet den Film im Editor: Sätze verschieben oder Originalton wählen, dann neu schreiben. Ohne neue Analyse.", [["Im Editor öffnen", async () => { await intoEditor(x.project); return ""; }]]),
       gaps ? null : recut, deed("Langfassung (Composite)", "Setzt Szenen ein, die es nur in der anderen Fassung gibt, samt Bild und Ton. Vorher siehst du jede Szene und wählst aus.", [["Szenen ansehen und auswählen", async (bar, said) => { const r = await work("long", { id: x.id, what: "list" }, r => r)(bar, said); fits.replaceChildren(sceneBox(x, r.scenes, more => long(more)(bar, said))); return ""; }], ["Alle neuen einsetzen", long({ sure: false })], ["Nur die Szenen einzeln", long({ scenes: true })], ["Bild vorher ansehen", async (bar, said) => { const r = await work("long", { id: x.id, what: "look" }, r => r)(bar, said); fits.replaceChildren(fitBox(r, fit => long({ sure: false, fit })(bar, said))); return ""; }]], h("div", {}, fits, next)),
       deed("Kurzfassung", "Lässt Stellen weg, die im Original laufen. Vorher siehst du jede und wählst aus.", [["Stellen ansehen und auswählen", async (bar, said) => { const r = await work("long", { id: x.id, what: "shortlist" }, r => r)(bar, said); cuts2.replaceChildren(sceneBox(x, r.scenes, more => long({ ...more, what: "short" })(bar, said), true)); return ""; }], ["Alle weglassen", long({ what: "short" })]], cuts2),
@@ -3611,9 +3643,9 @@ $("ts-go").addEventListener("click", async () => {
   const swap = h("input", { type: "checkbox", id: "ts-replace" }), go = h("button", { type: "button", className: "primary" }), count = () => { const n = [...on.values()].filter(b => b.checked).length; go.disabled = !n; go.textContent = n === 1 ? "Eine Datei schreiben" : `${n} Dateien schreiben`; };
   go.addEventListener("click", async () => {
     const paths = [...on].filter(([, b]) => b.checked).map(([p]) => p);
-    if (swap.checked && !confirm(`${paths.length === 1 ? "Die neue Datei ersetzt das Original" : `${paths.length} neue Dateien ersetzen die Originale`}. Diese kommen in den Papierkorb. Fortfahren?`)) return;
+    if (swap.checked && !confirm(`${paths.length === 1 ? "Die neue Datei ersetzt das Original" : `${paths.length} neue Dateien ersetzen die Originale`}. Diese kommen in den Papierkorb. Ändern sich nur Namen, Sprachen oder Kennzeichen, wird stattdessen die Datei selbst geändert, das dauert nur einen Augenblick. Fortfahren?`)) return;
     const d = await tracksRun({ what: "do", paths, replace: swap.checked }); if (!d) return;
-    out.replaceChildren(h("p", {}, d.done.length === 1 ? "Eine Datei geschrieben." : `${d.done.length} Dateien geschrieben.`), ...d.bad.map(t => h("p", { className: "error" }, t)));
+    out.replaceChildren(h("p", {}, d.done.length === 1 ? "Eine Datei geschrieben." : `${d.done.length} Dateien geschrieben.`, d.direct ? ` Davon direkt geändert, ohne neu zu schreiben: ${d.direct}.` : ""), ...d.bad.map(t => h("p", { className: "error" }, t)));
   });
   const said = [todo.length === 1 ? "Eine Datei ändert sich." : `${todo.length} Dateien ändern sich.`, same ? same === 1 ? "Bei einer ist nichts zu tun." : `Bei ${same} ist nichts zu tun.` : ""];
   out.replaceChildren(h("p", {}, said.filter(Boolean).join(" ")), ...bad.map(f => h("p", { className: "error" }, h("span", { "data-own": "" }, f.name), ": ", f.error)),

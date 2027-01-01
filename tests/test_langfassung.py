@@ -158,8 +158,9 @@ class LangeFassung(Fall):
         en, _ = film(4)
         gone, md5 = [(8.52, 15.0), (24.2, 27.88)], lambda p: [z.split(",")[-1].strip() for z in ff.run([ff.FFMPEG, "-v", "error", "-i", p, "-map", "0:V", "-f", "framemd5", "-"]).stdout.splitlines() if z[:1] != "#"]
         for name, extra, most, codec, pix in (("offen", "open-gop=1:keyint=48:min-keyint=48:scenecut=0:bframes=3", 23, "x264", "yuv420p"), ("zu", "keyint=60:bframes=2", 11, "x264", "yuv420p"),
-                                              ("h265", "open-gop=1:keyint=48:min-keyint=48:scenecut=0:bframes=3", 11, "x265", "yuv420p"), ("h265tief", "open-gop=1:keyint=60:bframes=4", 14, "x265", "yuv420p10le")):          # offene Gruppen fangen nirgends neu an: hinter dem ersten Schnitt wird alles kodiert
-            q = subprocess.run([ff.FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", "160x90", "-r", str(FPS), "-i", "pipe:0", "-c:v", "lib" + codec, "-crf", "12", "-pix_fmt", pix, f"-{codec}-params", extra + ":colorprim=bt709:transfer=bt709:colormatrix=bt709:range=" + ("tv" if codec == "x264" else "limited:log-level=error"), self.path("bild.mkv")], input=F.tobytes())
+                                              ("h265", "open-gop=1:keyint=48:min-keyint=48:scenecut=0:bframes=3", 11, "x265", "yuv420p"), ("h265tief", "open-gop=1:keyint=60:bframes=4", 14, "x265", "yuv420p10le"),
+                                              ("dvd", ["-g", "12", "-bf", "2"], 3, "mpeg2", "yuv420p"), ("dvd_halb", ["-g", "15", "-bf", "2", "-flags", "+ilme+ildct"], 3, "mpeg2", "yuv420p")):          # offene Gruppen fangen nirgends neu an: hinter dem ersten Schnitt wird alles kodiert
+            q = subprocess.run([ff.FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", "160x90", "-r", str(FPS), "-i", "pipe:0", *(["-c:v", "mpeg2video", "-q:v", "2", "-pix_fmt", pix, *extra] if codec == "mpeg2" else ["-c:v", "lib" + codec, "-crf", "12", "-pix_fmt", pix, f"-{codec}-params", extra + ":colorprim=bt709:transfer=bt709:colormatrix=bt709:range=" + ("tv" if codec == "x264" else "limited:log-level=error")]), self.path("bild.mkv")], input=F.tobytes())
             self.assertEqual(q.returncode, 0)
             ton = write(self.path("ton.flac"), en[:40 * SR])
             ff.run([ff.FFMPEG, "-v", "error", "-y", "-i", self.path("bild.mkv"), "-i", ton, "-c:v", "copy", "-c:a", "copy", self.path(f"{name}.mkv")])
@@ -287,6 +288,38 @@ class LangeFassung(Fall):
         self.assertLessEqual(abs(len(X) - len(W)), 1)
         self.assertLess(np.quantile(np.abs(X[:len(W)] - W[:len(X)]).mean(1), 0.98), 7)
         self.assertIn("Der Ton ist unverändert", LC.told(r))
+
+    def test_titel_uebernehmen(self):
+        """Die andere Fassung zeigt an einer Stelle einen Titel. Gefunden wird er mit seiner Einstellung, ersetzt nur, was gewählt ist"""
+        from dubsplice import texts as TX
+        F, _ = self.bilder()
+        en, de = film(4)
+        self.datei("Film.mkv", F, [de[:150 * SR], en[:150 * SR]])
+        T = np.concatenate([F[:50], F])
+        T[62 * FPS:66 * FPS, 30:60, 40:120] = 255
+        adj = self.datei("alt.mkv", T, [np.concatenate([de[:2 * SR], de[:150 * SR]])])
+        p = self.path("Film.dubsplice.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(dict(job=dict(en_path="weg", en_track=0, de_path=adj, de_track=0, adj_lang="de"), ratio=[1, 1], E_dur=150.0, G_dur=152.0, segs=[dict(src="de", a=0.0, b=150.0, d=2.0)]), f)
+        with mock.patch("dubsplice.ocr.engine", return_value=None), mock.patch.object(TX, "maps", return_value=None), mock.patch.object(TX, "find", return_value=[dict(a=60.0, b=64.0, where="Bild", kind="fehlt"), dict(a=100.0, b=102.0, where="Bild", kind="fehlt")]):
+            xs = LC.title_list(p)
+            self.assertEqual(len(xs), 2)
+            # Mit Texterkennung bleibt nur, wo wirklich etwas zu lesen ist
+            from dubsplice import ocr as OC
+            with mock.patch.object(OC, "engine", return_value="x"), mock.patch.object(OC, "read", side_effect=lambda P, *a, **k: [("Ein Titel" if q[300, 400] > 240 and q[300, 860] < 240 else "") for q in P]):
+                self.assertEqual([y["text"] for y in LC.title_list(p)], ["Ein Titel"])
+        x = xs[0]
+        self.assertTrue(60 - LC.TITLE_SHOT <= x["raw"][0] <= 60.5 and 63.5 <= x["raw"][1] <= 64 + LC.TITLE_SHOT, x)
+        self.assertAlmostEqual(x["other"] - x["shot"], 2.0, delta=0.05)
+        self.assertFalse(x["on"])
+        with self.assertRaises(ValueError):
+            LC.titles(p, [])
+        r = LC.titles(p, [x["raw"]])
+        self.assertIn("das Bild der Synchronfassung", LC.told(r))
+        X, W = self.lesen(r["out"]), F.reshape(len(F), 6, 15, 8, 20).mean((2, 4)).reshape(len(F), 48)
+        d = np.abs(X[:len(W)] - W[:len(X)]).mean(1)
+        self.assertGreater(d[61 * FPS:63 * FPS].mean(), 15)
+        self.assertLess(max(d[:50 * FPS].mean(), d[95 * FPS:].mean()), 4)
 
     def test_untertitel_fuer_stellen_im_original(self):
         """Nur dort, wo der Film im Original läuft. Vorhandene deutsche Untertitel gehen vor, sonst wird der Originaltext übersetzt."""

@@ -89,7 +89,7 @@ def main(argv=None):
         return gap_subs(argv[1:])
     if argv and argv[0] == "--match-level":
         return match_level(argv[1:])
-    if argv and argv[0] in ("--short-cut", "--mend-picture", "--cut-ads"):
+    if argv and argv[0] in ("--short-cut", "--mend-picture", "--cut-ads", "--titles"):
         return other_cut(argv[0], argv[1:])
     if argv and argv[0] in ("--share-times", "--share-project", "--tester-report", "--use-times", "--take-over", "--report-spot", "--sample-spot"):
         return times(argv[0], argv[1:])
@@ -831,7 +831,7 @@ def sort_tracks(argv):
     except (TSO.SortError, OSError, RuntimeError) as e:
         print(str(e).splitlines()[0])
         return 1
-    print("\n".join([f"{len(r['done'])} geschrieben", *r["done"], *r["bad"]]))
+    print("\n".join([f"{len(r['done'])} geschrieben" + (f", davon {r['direct']} direkt geändert" if r["direct"] else ""), *r["done"], *r["bad"]]))
     return 1 if r["bad"] else 0
 
 
@@ -1268,6 +1268,7 @@ def _shifts(xs):
 def other_cut(what, argv):
     """dubsplice --short-cut PROJEKT.dubsplice.json [--list | --pick 1,3-5] (Kurzfassung: Film ohne die Stellen, die im Original laufen. --list nennt sie mit Nummer, --pick lässt nur diese weg, --shift 2:3,-1 stellt Stelle 2 nach: Film 3 Bilder länger, weiter 1 Bild früher) |
     --mend-picture PROJEKT.dubsplice.json [VON-BIS …] (gestörtes Bild durch das der anderen Fassung ersetzen, Zeiten wie 0:32:24-0:32:36, ohne Angabe sucht DubSplice) |
+    --titles PROJEKT.dubsplice.json [VON-BIS …] (Titel und Einblendungen der Synchronfassung: ohne Zeiten auflisten, mit Zeiten übernehmen) |
     --cut-ads PROJEKT.dubsplice.json [VON-BIS …] (Werbeblöcke im Bild der Referenz: ohne Zeiten nur nennen, mit Zeiten herausschneiden, mit --exact genau dort statt am nächsten Kameraschnitt).
     Geschrieben wird eine neue Datei neben dem Film. Bei --short-cut und --cut-ads bleibt das Bild unverändert, neu kodiert werden nur wenige Bilder an den Schnitten. --full kodiert alles neu."""
     from . import longcut as LC
@@ -1322,7 +1323,13 @@ def other_cut(what, argv):
             if got:
                 print("Sieh dir die Stellen an. Herausschneiden: dieselbe Zeile mit den Zeiten dahinter.")
             return 0
-        r = LC.shorten(argv[0], say=say, spans=sorted(spans) or None, pick=pick, trim=moved, exact=exact, whole=full) if what != "--mend-picture" else LC.mend(argv[0], spans or None, say=say)
+        if what == "--titles" and not spans:
+            got = LC.title_list(argv[0], say)
+            print("\n".join(f"{ff.fmt_time(x['raw'][0])}-{ff.fmt_time(x['raw'][1])}  {x['secs']:.1f} s  {x['text'].replace(chr(10), ' ')[:60]}".rstrip() for x in got) or "Keine andere Schrift gefunden.")
+            if got:
+                print("Übernehmen: dieselbe Zeile mit den Zeiten dahinter.")
+            return 0
+        r = LC.titles(argv[0], sorted(spans), say) if what == "--titles" else LC.shorten(argv[0], say=say, spans=sorted(spans) or None, pick=pick, trim=moved, exact=exact, whole=full) if what != "--mend-picture" else LC.mend(argv[0], spans or None, say=say)
     except (RuntimeError, ValueError, KeyError, OSError) as e:
         print(str(e).splitlines()[0])
         return 1

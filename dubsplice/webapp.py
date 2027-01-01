@@ -31,7 +31,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from . import adjsubs as AS, advice as AD, anchor as AN, apart as APA, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutout as CO, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, longproject as LP, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, sample as SMP, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, spot as SPOT, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, twin as TW, warp as WP
+from . import adjsubs as AS, advice as AD, anchor as AN, apart as APA, archive as AR, aspect as AP, branding as B, bugreport as BR, cache as CA, captions as CAP, checks as CK, cleanup as CU, clearsound as CS, clip as CL, compare as CP, control as CT, cutout as CO, cutreport as CR, diagnose as DG, doctor as DO, dvd as D, dynamics as DY, edits as ED, english as EN, evidence as EV, ff, filetools as FT, flows as FW, filmcard as FC, filmfacts as FF, flutter as FL, gapsubs as GS, getff as GF, getgpu as GG, handoff as HO, imdb as IM, issues as IS, library as LI, longcut as LC, longproject as LP, mac as M, markers as MK, moretools as MT, namesearch as N, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, packets as PK, parts as PA, plans as PN, poster as PO, power as PW, practice as PRA, projectfile as PF, proofset as PS, quality as QL, refill as RF, refresh as RSH, release as RL, repair as RP, resultlist as RL2, restore as RS, saidwhere as SW, sample as SMP, sharing as SC, sharper as SHP, shelf as SH, wording as WO, oldreport as OR, overview as OV, report as RE, reportsend as SEND, studio as SD, signs as SG, soundlab as SL, spectrum as SX, speech as SP, spot as SPOT, stems as SM, stock as SO, store as ST, subcheck as SK, subsync as SS, surround as SU, techinfo as TI, tidyname as TN, tips as TP, titles as TT, transcript as TS, translate as TR, tracksort as TSO, twin as TW, warp as WP
 from .cutlist import seg_gain
 from .jobs import channel_filter
 from .assemble import shifted
@@ -983,6 +983,14 @@ class Queue:
                     return dict(ads=LC.ads(e["project"], P))
                 if q.get("what") == "look":
                     return LC.preview(e["project"], P)
+                if q.get("what") == "titlelist":                # zu jeder Stelle beide Bilder
+                    rows = LC.title_list(e["project"], lambda f, t="": P(0.85 * f, t))
+                    p = LC.load(e["project"])
+                    with ThreadPoolExecutor(6) as ex:
+                        for k, (x, one, two) in enumerate(zip(rows, ex.map(lambda x: CR._still(p["ref"], x["shot"]), rows), ex.map(lambda x: CR._still(p["adj"], x["other"]), rows))):
+                            x.update(pic=one, pic2=two)
+                            P(0.85 + 0.15 * (k + 1) / len(rows), "Standbilder werden geholt")
+                    return dict(scenes=rows)
                 if q.get("what") in ("list", "shortlist", "adlist"):
                     brief = q["what"] != "list"
                     rows = LC.ad_list(e["project"], lambda f, t="": P(0.8 * f, t)) if q["what"] == "adlist" else LC.short_list(e["project"]) if brief else LC.listed(e["project"], lambda f, t="": P(0.8 * f, t))
@@ -999,7 +1007,7 @@ class Queue:
                     r = LP.build(e["project"], [int(k) for k in q["pick"]] if isinstance(q.get("pick"), list) else None, trim, None, P)
                     open_path(os.path.join(r["folder"], "Liesmich.txt"), reveal=True)
                     return dict(name="", text=r["text"], where=[])
-                r = LC.shorten(e["project"], say=P, spans=spans or None, whole=bool(q.get("whole")), trim=trim, pick=[int(k) for k in q["pick"]] if isinstance(q.get("pick"), list) else None) if q.get("what") in ("short", "noads") else LC.mend(e["project"], say=P) if q.get("what") == "mend" else LC.build(e["project"], sure=bool(q.get("sure")), say=P, around=2.0 if q.get("scenes") else None, fit=q.get("fit") if q.get("fit") in LC.FITS else "auto", whole=bool(q.get("whole")), trim=trim, pick=[int(k) for k in q["pick"]] if isinstance(q.get("pick"), list) else None)
+                r = LC.shorten(e["project"], say=P, spans=spans or None, whole=bool(q.get("whole")), trim=trim, pick=[int(k) for k in q["pick"]] if isinstance(q.get("pick"), list) else None) if q.get("what") in ("short", "noads") else LC.mend(e["project"], say=P) if q.get("what") == "mend" else LC.titles(e["project"], spans, P) if q.get("what") == "titles" else LC.build(e["project"], sure=bool(q.get("sure")), say=P, around=2.0 if q.get("scenes") else None, fit=q.get("fit") if q.get("fit") in LC.FITS else "auto", whole=bool(q.get("whole")), trim=trim, pick=[int(k) for k in q["pick"]] if isinstance(q.get("pick"), list) else None)
             except ValueError as x:
                 raise D.DvdError(str(x)) from None
             self.made = r["out"]
@@ -2458,6 +2466,11 @@ class Queue:
                               sure=f"Ziemlich sicher: Das Original spricht dort {b - a:.0f} s lang." if b - a >= 4 else "Unsicher: Es geht nur um einen kurzen Satz oder Ausruf."))
         for t in d["res"].get("chopped") or []:
             spots.append(dict(t=round(t, 1), why="Am Schnitt wird gerade gesprochen, ein Wort kann abgeschnitten sein.", w=25, minor=True, sure="Unsicher: Oft ist nichts zu hören."))
+        ends = {x["b"] for x in d["res"].get("steps") or []}
+        for x in d["res"].get("steps") or []:
+            if x["t"] not in ends:                              # Wo es nur zurückspringt, ist die Frage mit dem Anfang beantwortet
+                spots.append(dict(t=x["t"], why=f"Die neue Spur wird hier plötzlich {abs(x['db']):.0f} dB {'lauter' if x['db'] > 0 else 'leiser'}, das Original nicht.", w=15 + abs(x["db"]), minor=abs(x["db"]) < 12,
+                                  sure="Ob es ein Fehler der Aufnahme ist oder so gemischt, entscheidet das Ohr.", **(dict(fix=dict(a=x["t"], b=x["b"], db=-round(x["db"]))) if x["b"] else {})))
         heard = getattr(d.get("control"), "voices", None)
         for first, again, said, end in CT.twice(segs, heard[1]) if heard else []:
             still = not (heard[0][int(again * CT.HZ):int(end * CT.HZ)] > 0.5).any()
@@ -2651,7 +2664,7 @@ class Queue:
         with self.review_lock:
             if self.review is not d or d["_state"] != state:
                 return dict(view=None)
-            d["res"].update({k: res[k] for k in ("dialog", "songs", "silent", "chopped", "why") if k in res})
+            d["res"].update({k: res[k] for k in ("dialog", "songs", "silent", "chopped", "why", "steps") if k in res})
             d["_due"] = False
             return dict(view=self._show(d))
 
@@ -3202,6 +3215,27 @@ class Queue:
                            AN.beside(d["segs"], (a + b) / 2, now), AN.FAR if q.get("far") else AN.REACH, cues)
             src = next((s["src"] for s in d["segs"] if s["a"] <= (a + b) / 2 < s["b"]), "de")
             return dict(items=r, now_src=src)
+
+    def anchor_say(self, q):
+        """Wo sagt die anzupassende Fassung ein Wort? Vorschläge wie anchor_find, jeder mit dem Ende des Wortes. Beim ersten Mal wird der Ton mitgeschrieben"""
+        with self.review_lock:
+            d, hold, a, b = self._anchor_data(q)
+            job, res, sound, now = d.get("job"), d["res"], hold.sound[1], self._offset_at(d["segs"], (a + b) / 2)
+        text = str(q.get("text") or "").strip()[:200]
+        if not SW.words(text):
+            raise Problem("Gib ein Wort oder einen Satz ein.")
+        if not job or not SP.whisper_available():
+            raise Problem("Dafür fehlt die Spracherkennung (faster-whisper).")
+        da, r = ff.probe(job.de_path)["audio"][job.de_track], float(res["ratio"])
+        lines = [(u * r, v * r, t) for u, v, t in TS.write(job.de_path, da["rel"], job.adj_lang, job.whisper_model, self.say)]
+        model = SP.get_model(job.whisper_model, self.say, job.whisper_device)
+
+        def hear(u, v):
+            u = max(0.0, u)
+            x = SP.resample_to_16k(sound[int(u * AN.TK.SR):int(v * AN.TK.SR)], AN.TK.SR)
+            return [(u + p, u + q_, w) for p, q_, w, _ in SP.transcribe_words(model, x, job.adj_lang)]
+        found = [x for x in SW.find(lines, text, hear) if a + (x["b"] - x["a"]) <= res["E_dur"]]
+        return dict(now=round(now, 3), items=[dict(d=round(x["a"] - a, 4), b=round(a + max(0.3, x["b"] - x["a"]), 3), why="said", score=None, text=x["text"], at=x["a"]) for x in found])
 
     def spot_find(self, q):
         """Hier stimmt's nicht: Was passt an der Stelle t besser? Mit a und b gilt genau dieser Bereich"""
@@ -5115,6 +5149,7 @@ ROUTES = {
     ("GET", "sentences"): lambda s, q: s.queue.sentences(q),
     ("GET", "anchor_at"): lambda s, q: s.queue.anchor_at(q.get("t")),
     ("GET", "anchor_find"): lambda s, q: s.queue.anchor_find(q),
+    ("GET", "anchor_say"): lambda s, q: s.queue.anchor_say(q),
     ("GET", "spot_find"): lambda s, q: s.queue.spot_find(q),
     ("GET", "anchor_clip"): lambda s, q: (s.queue.anchor_clip(q), "video/mp4"),
     ("POST", "anchor_set"): lambda s, q: s.queue.anchor_set(q),
@@ -5446,6 +5481,7 @@ def main(argv=()):
         webbrowser.open(srv.url)
     if "--idle-end" in argv:
         threading.Thread(target=srv.end_when_forgotten, daemon=True).start()
+    threading.Thread(target=ff.sweep, daemon=True).start()
     threading.Thread(target=srv.queue.spot_watch, daemon=True).start()
     threading.Thread(target=srv.queue.flow_watch, daemon=True).start()
     try:

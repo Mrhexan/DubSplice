@@ -205,10 +205,10 @@ SOUND_STEP = 0.024     # s: so fein wird eine Drift in kleine, unhörbare Schrit
 SOUND_FAR = 40.0       # s: so weit gilt eine Linie über ihre letzte sichere Messung hinaus
 
 
-def _read_sound(job, ea, da, res, T):
+def _read_sound(job, ea, da, res, tell):
     """Beide Tonspuren (mono, klein) für die Verfolgung des Versatzes."""
     from . import track as TK
-    share, tell = [0.0, 0.0], T.part(0.9, 0.96, "Tonverlauf wird gelesen")
+    share = [0.0, 0.0]
 
     def read(i, path, rel, pre):
         def part(f, *_):

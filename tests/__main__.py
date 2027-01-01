@@ -1,4 +1,4 @@
-"""Alle Tests, die Dateien gleichzeitig:  .venv/bin/python tests   (einzeln: … python tests spuren sync)"""
+"""Alle Tests, die Dateien gleichzeitig:  .venv/bin/python tests   (einzeln: … python tests spuren sync; verteilt auf zwei Rechner: … python tests 1/2)"""
 import glob
 import os
 import re
@@ -33,10 +33,13 @@ def one(x):
 
 
 files = sorted(glob.glob(os.path.join(HERE, "test_*.py")))
-if sys.argv[1:]:
-    files = [f for f in files if os.path.basename(f)[5:-3] in sys.argv[1:]]
+share = next((tuple(map(int, x.split("/"))) for x in sys.argv[1:] if re.fullmatch(r"\d+/\d+", x)), (1, 1))
+names = [x for x in sys.argv[1:] if "/" not in x]
+if names:
+    files = [f for f in files if os.path.basename(f)[5:-3] in names]
 bad = not files
 jobs = sorted((x for f in files for x in cut(f)), key=lambda x: -PARTS.get(os.path.basename(x[0])[5:-3], 1))           # die langen zuerst
+jobs = jobs[share[0] - 1::share[1]]
 got = {}
 with ThreadPoolExecutor(6 if (os.cpu_count() or 1) >= 12 else 4 if (os.cpu_count() or 1) >= 8 else 3) as ex:
     for f, rc, err, dt in ex.map(one, jobs):

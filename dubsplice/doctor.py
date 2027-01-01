@@ -475,7 +475,7 @@ def _picture(path, info, full):
     return PIC.findings("diesem Film", seen, r, True, info["duration"])
 
 
-def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=False, source=None):
+def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=False, source=None, home=None):
     """Film prüfen, mit picture auch jedes einzelne Bild. source: Quelle der Synchronfassung, um zu wissen, was dort schon im Original lief. Rückgabe: dict(total, grade, parts=[dict(name, points, text)], items=[wie diagnose.findings], …)."""
     P = progress or (lambda f, t="": None)
     ff.check_tools()
@@ -502,15 +502,15 @@ def check(path, dub=None, orig=None, progress=None, log=lambda m: None, picture=
     # Der Vergleich aller Sprachen braucht nichts von den übrigen Messungen und dauert am längsten: Er läuft von Anfang an nebenher
     more = ThreadPoolExecutor(1)
     all_ = more.submit(matrix, path, orig) if orig is not None and len(info["audio"]) > 2 else None
-    side = ThreadPoolExecutor(7)
+    side = ThreadPoolExecutor(9)
     try:
-        return _check(side, all_, path, info, dub, orig, a, scan, picture, source, items, notes, pts, text, add, n_, TX, P, log)
+        return _check(side, all_, path, info, dub, orig, a, scan, picture, source, items, notes, pts, text, add, n_, TX, P, log, home or path)
     finally:
         more.shutdown(wait=True, cancel_futures=True)
         side.shutdown(wait=True, cancel_futures=True)
 
 
-def _check(side, all_, path, info, dub, orig, a, scan, picture, source, items, notes, pts, text, add, n_, TX, P, log):
+def _check(side, all_, path, info, dub, orig, a, scan, picture, source, items, notes, pts, text, add, n_, TX, P, log, home):
     """Erster Teil von check: alles lesen"""
     with tempfile.TemporaryDirectory(prefix="dubsplice_") as td, ThreadPoolExecutor(5) as ex:
         pic = ex.submit(_picture, path, info, picture)
@@ -534,12 +534,13 @@ def _check(side, all_, path, info, dub, orig, a, scan, picture, source, items, n
     sec = len(D) / SR
     P(0.32, "Stimmen werden gesucht")
     # Was voneinander nichts wissen muss, wird gleichzeitig gemessen. Verwendet werden die Werte unten in derselben Reihenfolge wie immer
-    return _judge(side, all_, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX, items, notes, pts, text, add, n_, P, a, source, log)
+    return _judge(side, all_, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX, items, notes, pts, text, add, n_, P, a, source, log, home)
 
 
-def _judge(side, all_, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX, items, notes, pts, text, add, n_, P, a, source, log):
+def _judge(side, all_, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, texts, TX, items, notes, pts, text, add, n_, P, a, source, log, home):
     """Zweiter Teil von check: aus den gelesenen Spuren die Befunde und Noten bilden"""
     first = [side.submit(CT.voice, x) for x in (D, O) if x is not None]
+    rooms = [side.submit(SC.measure, path, k, v.result) for k, v in zip((dub, orig), first)]           # braucht die Stimmen erst ganz am Ende
     raw_ = side.submit(_offsets, D, O, min(sec, len(O) / SR), lambda f: None) if O is not None else None
     pD, pO = first[0].result(), first[1].result() if len(first) > 1 else None
     code_ = TR.lang_from_tag(info["audio"][dub]["lang"])
@@ -549,10 +550,7 @@ def _judge(side, all_, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, text
     tones_ = side.submit(lambda: SX.whistles(SX._pieces(path, dub, info["duration"] or 0.0), 48000))
 
     P(0.36, "Klang wird Stelle für Stelle gemessen")
-    with ThreadPoolExecutor(2) as ex:
-        fd = ex.submit(SC.measure, path, dub, pD)
-        fo = ex.submit(SC.measure, path, orig, pO) if orig is not None else None
-        sD, sO = fd.result(), fo.result() if fo else None
+    sD, sO = rooms[0].result(), rooms[1].result() if len(rooms) > 1 else None
 
     # --- Klang
     q = q.result()
@@ -659,7 +657,7 @@ def _judge(side, all_, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, text
             text["Synchronität"] = "Nicht messbar: zu wenig gemeinsame Geräusche"
         else:
             whole, found, text["Synchronität"] = _placed(good)
-            if _one_line(path, sec):
+            if _one_line(home, sec):
                 whole, wide = 0.0, []               # der mittlere Versatz stammt von der Musik und sagt hier nichts über die Spur
                 found = [_by_picture(x) for x in found if x["places"]]
             text["Synchronität"] += f". Messbar waren {100 * seen:.0f} % des Films"
@@ -683,7 +681,7 @@ def _judge(side, all_, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, text
         P(0.82, "Stimmen beider Fassungen werden verglichen")
         if pO is not None and pD is not None:
             both = both_.result()
-            own = _from_dub(path, sec)
+            own = _from_dub(home, sec)
             if both and source and not own:
                 P(0.83, "Lieder werden in der Quelle gesucht")
                 own = _in_source(both, O, source)
@@ -748,7 +746,7 @@ def _judge(side, all_, path, info, dub, orig, sec, D, lD, cD, O, lO, cO, q, text
     pts, total = _score(raw, items)
     P(1.0, "Fertig")
     items.sort(key=lambda x: -x["level"])
-    r = dict(path=path, dub=dub, orig=orig, name=os.path.basename(path), dub_name=_name(info, dub), orig_name=_name(info, orig) if orig is not None else "", dur=sec, total=total, lufs=q["lufs"], matrix=more,
+    r = dict(path=home, dub=dub, orig=orig, name=os.path.basename(home), dub_name=_name(info, dub), orig_name=_name(info, orig) if orig is not None else "", dur=sec, total=total, lufs=q["lufs"], matrix=more,
              grade=label(items), raw=raw, channels={a["rel"]: a["channels"] for a in info["audio"]}, tracks=_names(info), parts=[dict(name=p, points=pts[p], text=text.get(p, "")) for p in PARTS], items=items, notes=notes,
              scenes=dict(step=SC.WIN, points=[None if not np.isfinite(x) else int(x) for x in SC.points(sD)],
                          level=[round(float(x), 1) for x in sD["level"]], level_orig=[round(float(x), 1) for x in sO["level"]] if sO is not None else []))

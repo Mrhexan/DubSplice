@@ -1,5 +1,6 @@
 """Technische Daten zweier Quellen nebeneinander: was sie unterscheidet und was das für den Auftrag bedeutet."""
 import json
+import re
 from fractions import Fraction
 
 from . import ff, namesearch as N, translate as TR
@@ -25,6 +26,27 @@ def _bps(s):
 
 
 LOSSLESS = {"flac", "alac", "truehd", "mlp", "pcm_s16le", "pcm_s24le", "pcm_s32le", "pcm_s16be", "pcm_s24be", "pcm_bluray", "pcm_dvd"}
+
+
+def made_with(path):
+    """Womit das Bild kodiert wurde und wie, zum Beispiel „x264, CRF 18“. x264 und x265 schreiben das selbst an den Anfang des Bildes. "" ohne Angabe"""
+    try:
+        with open(path, "rb") as f:
+            b = f.read(8 << 20)
+    except OSError:
+        return ""
+    m = re.search(rb"(x26[45]) (?:- core|\(build) ?\d+.{0,300}?options: ([ -~]{20,4000})", b, re.S)
+    if m:
+        o = dict(x.split("=", 1) for x in m[2].decode("ascii", "replace").split() if "=" in x)
+        num = lambda k: de(float(o[k]), 1).replace(",0", "") if re.fullmatch(r"[\d.]+", o.get(k, "")) else ""
+        how = o.get("rc", "")
+        says = f"CRF {num('crf')}" if how == "crf" and num("crf") else f"feste Qualität {num('qp')}" if how == "cqp" and num("qp") else \
+            f"{'zwei Durchgänge' if how == '2pass' or int(num('stats-read') or 0) else 'ein Durchgang'}, {num('bitrate')} kbit/s" if num("bitrate") else ""
+        return m[1].decode() + (", " + says if says else "")
+    for mark, name in ((rb"XviD\d{4}", "Xvid"), (rb"DivX\d{3,4}(?:b|Build)\d+", "DivX")):
+        if re.search(mark, b):
+            return name
+    return ""
 
 
 def read(path):
@@ -58,7 +80,7 @@ def read(path):
                             range={"tv": "eingeschränkt (TV)", "pc": "voll (PC)"}.get(v.get("color_range"), ""), space=v.get("color_space") or "", level=v.get("level") or 0,
                             interlaced=(v.get("field_order") or "progressive") not in ("progressive", "unknown"),
                             bits=10 if "10" in (v.get("pix_fmt") or "") else 12 if "12" in (v.get("pix_fmt") or "") else 8,
-                            hdr=[t for t in N.video_tags_from_stream(v) if t in N.HDR_TAGS], bitrate=rate, bitrate_estimated=about)
+                            hdr=[t for t in N.video_tags_from_stream(v) if t in N.HDR_TAGS], bitrate=rate, bitrate_estimated=about, made=made_with(path))
     return out
 
 
@@ -105,6 +127,8 @@ def compare(a, b, ta=0, tb=0):
         row("Farbumfang", lambda v: " und ".join({"HDR": "HDR10", "DV": "Dolby Vision"}.get(t, t) for t in v["hdr"]) or "SDR")
         row("Farbraum", lambda v: ", ".join(x for x in ({"bt709": "BT.709", "bt470bg": "BT.601 (PAL)", "smpte170m": "BT.601 (NTSC)", "bt2020nc": "BT.2020"}.get(v["space"], v["space"]), v["range"]) if x and x != "unknown") or "nicht angegeben")
         row("Bitrate des Bildes", lambda v: _kbit(v["bitrate"], v["bitrate_estimated"]))
+        if any(v and v.get("made") for v in (va, vb)):
+            row("Bild kodiert mit", lambda v: v.get("made") or "keine Angabe")
     xa, xb = (x["audio"][t] if t < len(x["audio"]) else None for x, t in ((a, ta), (b, tb)))
     if xa and xb:
         add("Verwendete Tonspur", _audio(xa), _audio(xb))

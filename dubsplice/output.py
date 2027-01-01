@@ -158,6 +158,11 @@ def read_text_file(path):
 
 
 def extract_sub_track(video_path, rel, tmp_dir):
+    if video_path.lower().endswith(ff.AIR):
+        from . import teletext as TT                # den kann ffmpeg meist nicht lesen
+        subs = ff.probe(video_path)["subs"]
+        if rel < len(subs) and subs[rel]["codec"] == TT.CODEC:
+            return TT.read(video_path, rel)
     out = os.path.join(tmp_dir, f"subs_{rel}.srt")
     ff.run([ff.FFMPEG, "-v", "error", "-y", "-i", video_path, "-map", f"0:s:{rel}", "-c:s", "srt", out])
     return parse_srt(read_text_file(out))

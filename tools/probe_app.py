@@ -3,9 +3,11 @@
     python tools/probe_app.py PROGRAMM [DATEI]
 
 Bei einer .bat wird für den Zugang der KI-Programme (MCP) das Python daneben gestartet, so wie es deren Eintrag tut."""
+import atexit
 import glob
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -13,6 +15,7 @@ import time
 import urllib.request as u
 
 data = tempfile.mkdtemp(prefix="dubsplice_probe_")
+atexit.register(shutil.rmtree, data, ignore_errors=True)          # sonst bleibt je Lauf ein halbes GB liegen
 env = dict(os.environ, APPDATA=data)
 cmd = [os.path.abspath(sys.argv[1]), *sys.argv[2:]]             # cmd.exe verträgt keine Schrägstriche im Pfad
 by_bat = cmd[0].lower().endswith(".bat")            # die Startdatei kehrt sofort zurück, DubSplice läuft daneben weiter

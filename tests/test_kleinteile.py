@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import threading
+import time
 import urllib.error
 import urllib.request
 from fractions import Fraction
@@ -12,10 +13,25 @@ from unittest import TestCase, main, mock
 import numpy as np
 from hilfe import SR, Fall, film, rich_file
 from dubsplice import analysis as A, pipeline as PL
-from dubsplice import anchor as AN, control as CT, dvd, restore as RS, webapp as WA
+from dubsplice import anchor as AN, control as CT, dvd, ff, restore as RS, webapp as WA
 
 
 class Zwischenordner(Fall):
+    def test_liegengebliebenes_verschwindet(self):
+        """Nach einem Absturz bleiben Zwischendateien liegen. Weg kommen nur eigene, an denen sich seit Tagen nichts tat."""
+        d, long = self.path("tmp"), time.time() - 9 * 86400
+        for n in ("dubsplice_alt", "dubsplice_lebt", "fremd_alt"):
+            os.makedirs(os.path.join(d, n))
+            for f in (os.path.join(d, n, "ton.flac"), os.path.join(d, n)):
+                if f.endswith(".flac"):
+                    open(f, "w").close()
+                os.utime(f, (long, long))
+        os.utime(os.path.join(d, "dubsplice_lebt", "ton.flac"))
+        open(os.path.join(d, "dubsplice_ton_x.mka"), "w").close()
+        with mock.patch.object(ff.tempfile, "gettempdir", return_value=d):
+            self.assertEqual(ff.sweep(), 1)
+        self.assertEqual(sorted(os.listdir(d)), ["dubsplice_lebt", "dubsplice_ton_x.mka", "fremd_alt"])
+
     def test_haengendes_programm_haelt_nichts_fest(self):
         """Nach einem Abbruch wartet ffmpeg auf einen Leser, den es nicht mehr gibt. Unter Windows bliebe damit der Zwischenordner liegen"""
         from dubsplice import ff

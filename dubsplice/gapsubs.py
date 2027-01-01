@@ -1,14 +1,14 @@
 """Untertitel für Szenen, die im fertigen Film im Original laufen: nachträglich, aus der Projektdatei, als eigene Datei neben dem Film.
 
-Player laden „Film.de.forced.srt“ von selbst dazu. Quelle ist, was schon da ist: Untertitel in der Zielsprache, sonst Untertitel des Originals, sonst eine
-Mitschrift. Übersetzt wird auf dem eigenen Rechner oder, wenn ein Schlüssel eingetragen ist, mit DeepL (dann geht nur Text hinaus)."""
+Player laden „Film.de.forced.srt“ von selbst dazu. Quelle ist, was schon da ist: Untertitel in der Zielsprache, sonst Untertitel des Originals, auch versteckte im
+Bild amerikanischer DVDs, sonst eine Mitschrift. Übersetzt wird auf dem eigenen Rechner oder, wenn ein Schlüssel eingetragen ist, mit DeepL (dann geht nur Text hinaus)."""
 import json
 import os
 import re
 import tempfile
 
 from .cutlist import _wrap
-from . import ff, output as O, projectfile as PF, speech as SP, transcript as TS, translate as TR
+from . import ccaption as CC, ff, output as O, projectfile as PF, speech as SP, transcript as TS, translate as TR
 
 LEAST = 1.2             # s: kürzere Stücke im Original brauchen keinen Untertitel
 
@@ -130,6 +130,15 @@ def _make(film, info, where, lang, ref, orig, deepl_key, say, log):
                     break
             if cues:
                 break
+    if cues is None and "en" in (lang, ref) and CC.there(film):
+        say(0.1, "Versteckte Untertitel werden aus dem Bild gelesen")
+        try:
+            c = CC.read(film)
+        except (RuntimeError, OSError, ValueError) as e:
+            c = []
+            log(f"Hinweis: Die versteckten Untertitel im Bild ließen sich nicht lesen ({str(e).splitlines()[0]}). Der Originalton wird mitgeschrieben.")
+        if _full(c, info["duration"]):
+            cues, source, frm = [(a - lead, b - lead, t) for a, b, t in c], "versteckte Untertitel im Bild (Closed Captions)", "en"
     if cues is None:
         if orig is None:
             raise ValueError("Dem Film fehlt die Originalspur, aus der sich Untertitel machen ließen.")

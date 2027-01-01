@@ -6,7 +6,7 @@ from fractions import Fraction
 
 import numpy as np
 
-from . import checks as CK, control as CT, ff, losses as LS, speech as SP, transcript as TS, translate as TR
+from . import checks as CK, control as CT, ff, losses as LS, speech as SP, steps as STP, transcript as TS, translate as TR
 from .align import _quiet_cut, _video_verify, ENV_HZ, SOFT_MAX
 from .jobs import AN, de_pre, en_pre, RN
 
@@ -978,6 +978,8 @@ def _control(job, ea, da, res, sound, T, log):
         ff.dbg(f"[Dialoge] Kontrolle nicht möglich: {e}")
         return None
 
+    levels = []                     # Lautstärke beider Spuren, einmal gemessen
+
     def run(segs, res=res):
         ok = pE is not None and pG is not None
         res["dialog"] = CT.dialogs(pE, pG, segs, sound) if ok else []
@@ -991,6 +993,9 @@ def _control(job, ea, da, res, sound, T, log):
         res["silent"] = [x for x in CT.missing(pE, pG, segs, sound) if not song(*x)] if ok else []
         res["chopped"] = CT.chopped(segs, pG) if ok and not (res.get("lost") or {}).get("traced") else []
         res["why"] = CT.reasons(res, segs, sound, pE if ok else None, pG, AN(job))
+        if not levels:
+            levels.extend(STP.levels(x) for x in sound)
+        res["steps"] = [] if res.get("takes") else STP.find(*levels, segs)
         if ok:
             log("Sätze nachgeprüft: " + (f"An {len(res['silent'])} Stelle(n) fehlen Stimmen – " + ", ".join(ff.fmt_time(a, ms=False) for a, _ in res["silent"][:8])
                                          if res["silent"] else "keiner fehlt.") +

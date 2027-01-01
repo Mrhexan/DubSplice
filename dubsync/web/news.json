@@ -1,5 +1,47 @@
 [
  {
+  "time": 1798767117,
+  "de": [
+   "Filme sind deutlich schneller fertig, mit demselben Ergebnis.",
+   "Langfassung bei DVDs: Neu kodiert werden nur die eingesetzten Szenen, das übrige Bild bleibt unverändert.",
+   "Titel und Einblendungen der Synchronfassung lassen sich ins Bild übernehmen.",
+   "Editor: Unter „Andere Stelle suchen“ findest du jetzt auch ein Wort in der ganzen Synchronfassung.",
+   "Springt die Lautstärke der neuen Spur stark, zeigt der Editor die Stelle.",
+   "Untertitel aus dem Videotext von TV-Aufnahmen werden gelesen.",
+   "Spurnamen und Sprachen ganzer Ordner ändern sich in einem Augenblick, ohne die Filme neu zu schreiben."
+  ],
+  "en": [
+   "Films are finished considerably faster, with the same result.",
+   "Extended versions from DVDs: only the inserted scenes are re-encoded, the rest of the picture stays unchanged.",
+   "Titles and captions of the dubbed version can be taken into the picture.",
+   "Editor: under “Search another place” you can now also find a word in the whole dubbed version.",
+   "If the volume of the new track jumps strongly, the editor shows the place.",
+   "Subtitles from the teletext of TV recordings are read.",
+   "Track names and languages of whole folders change in an instant, without rewriting the films."
+  ],
+  "in": [
+   "program",
+   "look",
+   "look",
+   "cut",
+   "cut",
+   "program",
+   "collection"
+  ]
+ },
+ {
+  "time": 1798763914,
+  "de": [
+   "Untertitel für Stellen im Original nutzen jetzt auch die versteckten Untertitel amerikanischer DVDs (Closed Captions). Das geht schneller und ist genauer als eine Mitschrift."
+  ],
+  "en": [
+   "Subtitles for passages in the original now also use the hidden subtitles of American DVDs (closed captions). That is faster and more accurate than a transcript."
+  ],
+  "in": [
+   "program"
+  ]
+ },
+ {
   "time": 1798762410,
   "de": [
    "Ist die neue Spur viel leiser oder lauter als das Original, steht beim fertigen Film jetzt „Jetzt angleichen“. Ein Klick genügt, ohne neue Analyse."

@@ -305,6 +305,23 @@ def workdir(prefix, folder):
         remove_tree(td)
 
 
+def sweep(days=7):
+    """Zwischendateien wegräumen, die nach einem Absturz oder harten Beenden liegen blieben. Nur eigene, und nur wenn sich seit Tagen nichts mehr daran getan hat. -> Anzahl"""
+    n, root, old = 0, tempfile.gettempdir(), time.time() - days * 86400
+    with contextlib.suppress(OSError):
+        for e in os.scandir(root):
+            if not e.name.startswith("dubsplice_") or e.is_symlink():
+                continue
+            try:
+                new = max([e.stat().st_mtime, *(os.path.getmtime(os.path.join(d, x)) for d, ds, fs in os.walk(e.path) for x in ds + fs)])
+                if new < old:
+                    shutil.rmtree(e.path) if e.is_dir() else os.remove(e.path)
+                    n += 1
+            except OSError:
+                pass
+    return n
+
+
 def run(cmd, check=True):
     import time as _t
     t0 = _t.time()
@@ -451,7 +468,7 @@ def probe(path):
                         rel=len(info["audio"]))
             info["audio"].append(base)
         elif kind == "subtitle":
-            base.update(rel=len(info["subs"]), text=s.get("codec_name") in TEXT_SUBS,
+            base.update(rel=len(info["subs"]), text=s.get("codec_name") in TEXT_SUBS or s.get("codec_name") == "dvb_teletext" and "mpegts" in info["format_name"],
                         forced=bool((s.get("disposition") or {}).get("forced")))
             info["subs"].append(base)
         elif kind == "video" and (s.get("disposition") or {}).get("attached_pic"):
@@ -694,6 +711,8 @@ def prepare(path, a_rel, pre_filters, sr, out):
     pre = list(pre_filters)
     if not any(f.startswith(("asetrate", "atempo")) for f in pre):
         return
+    if os.path.exists(READY.get((_cache_key(path, a_rel), tuple(pre))) or ""):
+        return
     try:
         if shutil.disk_usage(os.path.dirname(out)).free < 6e9:
             return
@@ -887,7 +906,7 @@ def read_all_mono(path, a_rel, sr, pre_filters=(), expected_dur=None, progress=N
     miss = miss if miss > max(5.0, 0.005 * (expected_dur or 0)) else 0.0
     if first:                                # eine Kopie hat ihre Fehler schon gemeldet
         if lines or miss:
-            READ_NOTES[key] = dict(filled=GAPS.get(key, 0.0), n=len(lines), missing=miss, sample=anon(lines[0])[:120] if lines else "")
+            READ_NOTES[key] = dict(filled=GAPS.get(key, 0.0), n=len(lines), missing=miss, sample=re.sub(r" @ 0x[0-9a-f]+", "", anon(lines[0]))[:120] if lines else "")
         else:
             READ_NOTES.pop(key, None)
     if total == 0 or (expected_dur or 0) > 300 and total / sr < 0.02 * expected_dur:

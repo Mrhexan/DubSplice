@@ -63,7 +63,7 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Untertitel-Werkzeuge:** säubern (Hörgeschädigte, Werbung, Lesefehler), zweisprachig zusammenlegen, Forced herauslösen, umwandeln, Schriften prüfen und einbetten
 - **HDR und Kommentare:** HDR10, HLG und Dolby Vision erkennen und als SDR schreiben, Audiokommentare und Hörfassungen am Ton erkennen und kennzeichnen
 - **Abläufe:** mehrere Werkzeuge hintereinander, für eine Datei, einen Ordner oder von selbst für jede neue Datei (`--flows`, `--flow`)
-- **Spuren ordnen, für ganze Ordner:** Sprachen weglassen, Tonspuren und Untertitel einheitlich benennen (auch Atmos, DTS:X, Forced, SDH), eigene Sprache nach vorn, doppelte Spuren und Werbetexte entfernen, mit Vorschau (`--sort-tracks`). Auf Wunsch ist keine Spur Standard, dann gilt die Einstellung des Players (`--no-default`)
+- **Spuren ordnen, für ganze Ordner:** Sprachen weglassen, Tonspuren und Untertitel einheitlich benennen (auch Atmos, DTS:X, Forced, SDH), eigene Sprache nach vorn, doppelte Spuren und Werbetexte entfernen, mit Vorschau (`--sort-tracks`). Auf Wunsch ist keine Spur Standard, dann gilt die Einstellung des Players (`--no-default`). Ändern sich beim Ersetzen nur Namen, Sprachen und Kennzeichen, dauert das je Datei einen Augenblick, der Film wird nicht neu geschrieben
 - **Tonspur auffrischen, ganz ohne Anpassen:** Brummen, Pfeifton, Knackser, übersteuerte Spitzen und Rauschen in einem beliebigen Film oder einer Tondatei, auch nur in einem Abschnitt und mit eigenen Störtönen (`--refresh-sound`). Vorher eine Hörprobe, auch von dem, was entfernt wurde
 - **Einzelne Fehler beheben:** Netzbrummen, dauernde Pfeiftöne, Knackser und schiefe Balance, jeweils nur wenn messbar (`--fix-hum`, `--fix-clicks`, `--fix-balance`)
 - **Leiernden Ton glätten** am Originalton, ohne reine Sprachstellen anzufassen (`--steady`)
@@ -87,6 +87,8 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Zeitleiste:** Bilder und Ton beider Fassungen untereinander, hineinzoomen, mit der rechten Maustaste je Stück Synchronton, Original oder Stille wählen, je Bereich Quelle und Lautstärke ändern. Die Lautstärke eingesetzter Stellen lässt sich als Linie ziehen
 - **Belege:** Grün bestätigen gemeinsame Geräusche oder das Bild den Ton, gelb bleibt zum Anhören, mit einem Knopf zur nächsten Stelle. Auch beim fertigen Film und für ältere Filme (`--evidence`)
 - **Teilstück löschen und Blöcke verschieben:** Entf nimmt nur den Ton eines Stücks weg. „Verschieben“ zieht einen Block im Ergebnis an eine andere Stelle, er rastet an Kanten ein und behält Lautstärke und Blenden
+- **Gesagtes suchen:** unter „Andere Stelle suchen“ ein Wort oder einen Satz eintippen und sehen, wo die Synchronfassung es sagt. So lässt sich ein fehlender Satz aus vorhandenen Wörtern setzen.
+- **Plötzlich lauter oder leiser:** Springt die Lautstärke der neuen Spur mitten im Stück um 8 dB und mehr, das Original aber nicht, steht die Stelle in der Liste. Springt sie später zurück, gleicht ein Klick das Stück dazwischen an. Von selbst ändert sich nichts.
 - **Sätze und Übergänge als Listen,** anfangs nur die auffälligen. Ein Klick springt in der Zeitleiste hin und spielt die Stelle
 - **Bild auf dem zweiten Bildschirm:** im eigenen Fenster, in höherer Auflösung, mit den Untertiteln und eigener Bedienleiste, auch im Vollbild (Doppelklick). Alle Tasten des Editors gelten dort, der Platz im Editor geht an die Regler
 - **Lücken schließen:** Kante bis ans andere Ende der Lücke ziehen, sie rastet dort ein, oder an der Lücke „Davor verlängern“ und „Danach früher beginnen“
@@ -167,6 +169,8 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 - **Langfassung (Composite):** Szenen aus der anderen Fassung samt Bild und Ton einsetzen, vorher jede Szene ansehen und auswählen (`--long-cut`, `--list`, `--pick`). Was der Film schon zeigt, auch spiegelverkehrt oder nur mit anderem Ton, ist nicht angehakt, oder als eigene Datei (`--scenes-only`)
 - **Kurzfassung** ohne das, was im Original läuft. Jede Stelle lässt sich vorher ansehen und abwählen (`--short-cut`, `--list`, `--pick`)
 - **Langfassung als Projekt** für DaVinci Resolve, Premiere Pro und Shotcut: Szenen an ihrem Platz, beide Filme ganz dabei (`--long-cut --project`)
+- **Titel der Synchronfassung übernehmen:** findet Titel und Einblendungen, die nur sie übersetzt zeigt, und setzt dort nach deiner Wahl ihr Bild ein (`--titles`)
+- **DVD-Bild bleibt, wie es ist:** Auch bei MPEG-2 werden nur eingesetzte Szenen und wenige Bilder an den Schnitten neu kodiert
 - **Bild bleibt unverändert:** Bei Langfassung, Kurzfassung und Werbung werden nur die eingesetzten Szenen und wenige Bilder an den Schnitten neu kodiert, der übrige Film wird übernommen. Das geht bei H.264 und H.265 mit fester Bildrate, sonst wird wie bisher alles neu kodiert (`--full` erzwingt das)
 - **HDR und 10 Bit bleiben:** Lang- und Kurzfassung behalten Farbtiefe, Farbangaben und HDR10. Szenen aus einer SDR-Fassung werden auf den Kontrastumfang des Films umgerechnet, und umgekehrt
 - **Übergänge einstellen:** Bei Langfassung, Kurzfassung und Werbung zeigt „Übergang einstellen“ die letzten Bilder davor und die ersten danach. Verschoben wird bildweise, der Übergang lässt sich gleich abspielen (`--shift`, bei Werbung `--exact`)
@@ -176,6 +180,8 @@ Vollständige Liste, geordnet nach dem, was du vorhast. Die meisten Punkte gibt 
 
 - **Gestaltete Untertitel (ASS):** Kommen sie aus der anderen Fassung, bleiben Farben, Plätze und Schriften erhalten, auch bei anderem Schnitt. Für Fernseher, die das nicht zeigen, auf Wunsch als einfacher Text (`--plain-subs`)
 - **Forced-Untertitel ergänzen:** Hat der fertige Film schon welche, auch als Bilder (PGS, VobSub), bleiben ihre Zeilen, und nur die fehlenden für Stellen im Original kommen dazu. Das Ergebnis ist eine SRT neben dem Film (`--gap-subs`)
+- **Versteckte Untertitel (Closed Captions):** Amerikanische DVDs und Sendungen tragen oft englische Untertitel im Bild, die in keiner Spurliste stehen. Für Stellen im Original nutzt DubSplice sie vor der Spracherkennung, auch aus dem fertigen Film.
+- **Videotext:** Untertitel aus dem Videotext einer TV-Aufnahme erscheinen wie jede andere Untertitelspur und wandern angepasst in den Film. Beim Sender hieß die Seite meist 150, 149 oder 777.
 - Für Stellen, die im Original laufen, auch nachträglich, auf Wunsch übersetzt, offline oder mit DeepL oder DeepSeek und eigenem Schlüssel (`--gap-subs`)
 - **Direkt beim fertigen Film angeboten:** Laufen Szenen im Original, steht es dort, ein Klick erstellt die Untertitel
 - Für jeden fertigen Dub, auch von Hand gemacht: findet die Stellen mit Originalton und schreibt dafür übersetzte Untertitel (`--gap-subs FILM`)

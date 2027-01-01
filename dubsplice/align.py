@@ -7,7 +7,7 @@ from fractions import Fraction
 
 import numpy as np
 
-from . import analysis as A, ff, ownsync as OS, speech as SP, video as VID
+from . import ahead as AH, analysis as A, ff, ownsync as OS, speech as SP, video as VID
 from .loudness import integrated_loudness
 from .jobs import _fps_ratio, AN, de_pre, en_pre, RN
 
@@ -65,13 +65,29 @@ def _read_pictures(job):
     return VID.Reading([(job._vref_path, job._vref_info), (job.de_path, job._de_info)], job.video_hw)
 
 
+def _read_ref(job, ea, tell):
+    tmp = getattr(job, "_tmp", None)
+    return ff.read_all_mono(job.en_path, ea["rel"], A.AN_SR, pre_filters=en_pre(job), expected_dur=ea["duration"], progress=tell, copy_to=os.path.join(tmp, "ton_referenz.mka") if tmp else None)
+
+
+def _read_dub(job, ea, da, r, tell):
+    tmp = getattr(job, "_tmp", None)
+    return ff.read_all_mono(job.de_path, da["rel"], A.AN_SR, pre_filters=de_pre(job, r, da), expected_dur=(da["duration"] or ea["duration"]) * float(r), progress=tell, copy_to=os.path.join(tmp, "ton_anzupassen.mka") if tmp else None)
+
+
 def _analyze(job, ea, da, log, T, forced_ratio=None):
     if getattr(job, "_vid_ok", False) and getattr(job, "_vfp", None) is None and not getattr(job, "_reading", None) and not job.gentle:
         job._reading = _read_pictures(job)              # nebenher, der Ton braucht kaum Rechenleistung
     T.begin("en", "Ton wird dekodiert und analysiert")
-    tmp = getattr(job, "_tmp", None)
-    xe = ff.read_all_mono(job.en_path, ea["rel"], A.AN_SR, pre_filters=en_pre(job), expected_dur=ea["duration"],
-                          progress=T.part(0, 0.9), copy_to=os.path.join(tmp, "ton_referenz.mka") if tmp else None)
+    r = Fraction(forced_ratio) if forced_ratio else Fraction(1)
+    known = getattr(job, "_season", None) if forced_ratio is None and job.tempo_auto else None
+    if known and Fraction(known) != 1:                      # frühere Folgen liefen so: gleich so lesen, aber gegenprüfen
+        r = Fraction(known)
+    soon = AH.of(job)
+    if soon:                                                # beide Spuren nebeneinander, die Referenz ist meist schon unterwegs
+        soon.start("ref", lambda tell: _read_ref(job, ea, tell))
+        soon.start(f"dub {r}", lambda tell, r=r: _read_dub(job, ea, da, r, tell))
+    xe = soon.take("ref", T.part(0, 0.9)) if soon else _read_ref(job, ea, T.part(0, 0.9))
     E_dur = len(xe) / A.AN_SR
     envE = _envelope(xe)
     FE = A.features(xe)
@@ -83,10 +99,7 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
     feats = {}
 
     def load_de(r, P2):
-        flt = de_pre(job, r, da)
-        xg = ff.read_all_mono(job.de_path, da["rel"], A.AN_SR, pre_filters=flt,
-                              expected_dur=(da["duration"] or ea["duration"]) * float(r), progress=P2,
-                              copy_to=os.path.join(tmp, "ton_anzupassen.mka") if tmp else None)
+        xg = soon.take(f"dub {r}", P2) if soon and f"dub {r}" in soon else _read_dub(job, ea, da, r, P2)
         G_dur = len(xg) / A.AN_SR
         feats["envG"] = _envelope(xg)
         FG = A.features(xg)
@@ -94,12 +107,9 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
         feats["FG16"] = FG.astype(np.float16)
         return A.coarse_feat(FG), A.fine_feat(FG), G_dur
 
-    r = Fraction(forced_ratio) if forced_ratio else Fraction(1)
     tname = "manuell verfeinert" if forced_ratio else "keine"
     T.begin("de", "Ton wird dekodiert und analysiert")
-    known = getattr(job, "_season", None) if forced_ratio is None and job.tempo_auto else None
-    if known and Fraction(known) != 1:                      # frühere Folgen liefen so: gleich so lesen, aber gegenprüfen
-        r = Fraction(known)
+    if known and Fraction(known) != 1:
         CG, FGf, G_dur = load_de(r, T.part(0, 1, "Spur wird im Tempo der übrigen Folgen gelesen"))
         maxshift = int(max(job.maxshift_min * 60, abs(E_dur - G_dur) + 120) * A.FPS)
         if A.pair_verdict(*A.pair_score(CE, CG, maxshift)) == "same":
@@ -134,6 +144,8 @@ def _analyze(job, ea, da, log, T, forced_ratio=None):
         job._pair_ok = True
     vE = vG = None
     CEu, CGu = CE, CG
+    if getattr(job, "_soon", None):
+        job._soon(r)
     if getattr(job, "_vid_ok", False):
         try:
             if getattr(job, "_vfp", None) is None:

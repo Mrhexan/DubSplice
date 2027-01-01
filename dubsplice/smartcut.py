@@ -5,7 +5,9 @@ in die neue Datei. Neue Teile tragen eine eigene Kennung (sps-id), damit ihre An
 und der Film wird wie früher ganz neu kodiert.
 
 H.265 kennt keine eigene Kennung je Teil, dort stehen die Angaben des Kodierers vor jedem Schlüsselbild. Viele dieser Filme haben offene Bildgruppen, deren
-Schlüsselbilder (CRA) noch zu früheren Bildern gehören. Beginnt ein Stück mit so einem, wird es zu einem Neubeginn erklärt (BLA), wie es die Norm fürs Schneiden vorsieht."""
+Schlüsselbilder (CRA) noch zu früheren Bildern gehören. Beginnt ein Stück mit so einem, wird es zu einem Neubeginn erklärt (BLA), wie es die Norm fürs Schneiden vorsieht.
+
+MPEG-2 (DVD) ist einfacher: Die Angaben stehen vor jeder Bildgruppe. Auch dort sind die Gruppen meist offen, die erste eines Stücks wird deshalb zur geschlossenen."""
 import os
 import subprocess
 from fractions import Fraction
@@ -25,6 +27,11 @@ def possible(path, look):
         fps = look["fps"]
         even = all(int(v[k]) % 2 == 0 for k in ("width", "height"))
         steady = all(abs(float(Fraction(v[k])) - float(fps)) < 0.002 * float(fps) for k in ("r_frame_rate", "avg_frame_rate"))
+        if v["codec_name"] == "mpeg2video":                     # „verkämmt“ steht bei PAL-DVDs fast immer da, auch wenn es ganze Bilder sind. Was wirklich verkämmt ist, hat look["ref"]
+            if look["ref"] or not even or not steady or v["pix_fmt"] != "yuv420p":
+                return None
+            field = {"tt": "tff", "bb": "bff"}.get(v.get("field_order"), "")
+            return dict(codec="mpeg2video", field=field, args=["-flags", "+ilme+ildct"] if field else [])
         if v.get("field_order", "progressive") not in ("progressive", "unknown") or look["ref"] or not even or not steady:
             return None
         if v["codec_name"] == "hevc" and (v["profile"], v["pix_fmt"]) in (("Main", "yuv420p"), ("Main 10", "yuv420p10le")):
@@ -49,6 +56,8 @@ def _count(path):
 def _fresh_start(path, t, codec="h264"):
     """Lässt sich der Film bei diesem Schlüsselbild neu beginnen? Bei H.264 nur, wenn er dort wirklich neu ansetzt (IDR): Bei offenen Bildgruppen greifen Bilder
     dahinter noch auf frühere zurück, und neue Angaben dürfen dort nicht gelten. ffmpeg sähe darüber hinweg, manches Gerät nicht. Bei H.265 geht es auch dort, siehe _reborn"""
+    if codec == "mpeg2video":
+        return True                                             # siehe _closed
     # 0,14 s zu weit gesprungen landet ffmpeg bei Filmen mit B-Bildern genau auf dem Schlüsselbild, siehe cutout._parts
     r = subprocess.run([ff.FFMPEG, "-v", "error", "-nostdin", *(["-ss", f"{t + 0.14:.3f}"] if t > 0.01 else []), "-i", path, "-map", "0:V", "-c", "copy", "-frames:v", "1", "-bsf:v", f"{codec}_mp4toannexb", "-f", codec, "pipe:1"],
                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, **ff._POPEN_KW)
@@ -78,6 +87,36 @@ def _reborn(path, tmp):
             if b[u] >> 1 & 63 == 21:
                 f.seek(pos + u)
                 f.write(bytes([b[u] & 0x81 | 18 << 1]))
+    return out
+
+
+def _closed(path):
+    """Ein übernommenes Stück MPEG-2 so herrichten, dass es für sich steht: Die Bilder vor dem ersten Schlüsselbild sind schon weg, also zählt die Gruppe ab ihm, und sie gilt als geschlossen. -> neue Datei"""
+    out = path[:-4] + "_neu.mkv"
+    ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-i", path, "-map", "0:V", "-c", "copy", "-write_crc32", "0", out])
+    rows = ff.run([ff.FFPROBE, "-v", "error", "-select_streams", "V:0", "-read_intervals", "%+#60", "-show_entries", "packet=size,pos,flags", "-of", "csv=p=0", out]).stdout.split()
+    first = None
+    with open(out, "r+b") as f:
+        for n, r in enumerate(rows):
+            size, pos, flags = r.split(",")[:3]
+            if n and "K" in flags:                              # die nächste Gruppe
+                break
+            f.seek(int(pos))
+            b = bytearray(f.read(int(size) + 64))
+            at = b.find(b"\0\0\1\xb8", 0, int(size))          # dahinter beginnt schon das nächste Bild
+            if at >= 0:
+                b[at + 7] = b[at + 7] & 0x9F | 0x40
+            i = b.find(b"\0\0\1\0", 0, int(size))
+            if i < 0:
+                raise RuntimeError("Der Anfang eines Stücks ließ sich nicht lesen.")
+            k = b[i + 4] << 2 | b[i + 5] >> 6                   # die wievielte in der Gruppe
+            first = k if first is None else first
+            k = max(0, k - first)
+            b[i + 4], b[i + 5] = k >> 2, (k & 3) << 6 | b[i + 5] & 0x3F
+            f.seek(int(pos))
+            f.write(b)
+    if first is None:
+        raise RuntimeError("Der Anfang eines Stücks ließ sich nicht lesen.")
     return out
 
 
@@ -133,7 +172,7 @@ def write(p, line, codec, encode, out, tmp, say=lambda f: None):
             sub = os.path.join(tmp, f"teil{len(parts)}")
             os.makedirs(sub)
             f = CO._parts(path, video, [(k0, k1)], sub, lambda g: None, only_video=True)[0]
-            f = _reborn(f, sub) if codec["codec"] == "hevc" else f
+            f = _reborn(f, sub) if codec["codec"] == "hevc" else _closed(f) if codec["codec"] == "mpeg2video" else f
             m = _count(f)
             parts.append((f, m))
             n += m
@@ -146,7 +185,7 @@ def write(p, line, codec, encode, out, tmp, say=lambda f: None):
     with open(lst, "w", encoding="utf-8") as f:
         f.write("ffconcat version 1.0\n" + "".join("file '" + x.replace("\\", "/").replace("'", "'\\''") + f"'\nduration {n / q:.6f}\n" for x, n in parts))
     # Jedes Schlüsselbild bekommt die Angaben seines Kodierers mit, sonst gälten überall die des ersten Stücks
-    ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-map", "0:V", "-c", "copy", *([] if codec["codec"] == "hevc" else ["-bsf:v", "h264_mp4toannexb,dump_extra=freq=keyframe"]), out])
+    ff.run([ff.FFMPEG, "-v", "error", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-map", "0:V", "-c", "copy", *(["-bsf:v", "h264_mp4toannexb,dump_extra=freq=keyframe"] if codec["codec"] == "h264" else []), out])
     if _count(out) != line[-1]["n1"]:
         raise RuntimeError("Beim Zusammensetzen fehlen Bilder.")
     return fresh

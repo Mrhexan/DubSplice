@@ -1038,6 +1038,35 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Gemessen:** An einer echten Datei mit fünf verschiedenen Versätzen ist jeder Abtastwert gleich, zwischen den Einstiegspunkten lagen höchstens wenige Hundertstelsekunden.
 - **Grenze:** Muss geschnitten werden, wird es weiterhin FLAC.
 
+### 172. Was voneinander nichts braucht, läuft nebeneinander
+01.01.2027
+- **Lage:** Ein ganzer Auftrag dauerte 262 Sekunden. Oft wartete ein Schritt auf einen anderen, den er nicht brauchte.
+- **Entscheidung:** `ahead.py` beginnt früher, was feststeht: beide Tonspuren zugleich lesen, die Spur im neuen Tempo schreiben, während die Bilder verglichen werden, Stimmen suchen während des Feinabgleichs, benoten während der Dateikontrolle. Abgeholt wird jedes Ergebnis erst dort, wo es gebraucht wird. Bei „Andere Programme vorlassen“ bleibt alles nacheinander.
+- **Gemessen:** Derselbe Auftrag braucht 199 Sekunden. Schnittplan, Protokoll und Note sind bei allen verglichenen Filmen gleich.
+- **Verworfen:** Das Entschlüsseln des Bildes ist der größte Posten und nutzt schon alle Kerne. Schneller ginge es nur mit anderen Bildern.
+
+### 173. Spurnamen direkt im Kopf der MKV ändern
+01.01.2027
+- **Lage:** Für einen anderen Spurnamen wurde der ganze Film neu geschrieben.
+- **Entscheidung:** Soll die neue Datei das Original ersetzen und ändern sich nur Namen, Sprachen und Kennzeichen, wird der Kopf umgepackt: Freie Stellen wandern ans Ende und machen Platz. Der alte Kopf liegt daneben, bis Angaben und Stichproben der Pakete stimmen. Sonst wird wie bisher neu geschrieben.
+- **Gemessen:** Bei 107 von 116 Dateien reicht der Platz, das dauert 0,3 Sekunden.
+
+### 174. Pegelsprünge werden gezeigt, nicht geglättet
+01.01.2027
+- **Lage:** Von selbst lässt sich ein Fehler der Aufnahme nicht von einer anderen Abmischung unterscheiden.
+- **Entscheidung:** Gezeigt wird nur, wo die neue Spur mitten im Stück um mindestens 8 dB springt, davor und danach je 20 Sekunden gleichmäßig ist und das Original nicht springt. Ein Klick gleicht an.
+
+### 175. Videotext selbst lesen
+01.01.2027
+- **Lage:** Die meisten ffmpeg-Fassungen können Videotext nicht lesen.
+- **Entscheidung:** Ein eigener kleiner Leser holt nur die Untertitelseiten. Manche Sender stempeln den Videotext nach einer fremden Uhr, dann zählt wie bei ffmpeg die Uhr des Senders.
+- **Grenze:** Die Zeichen sind an einer echten Aufnahme geprüft. Sie hatte keine Untertitelseite, die ist nur an einer selbst gebauten Sendung geprüft.
+
+### 176. Starkes Entrauschen ist ein Hinweis, kein Abzug
+01.01.2027
+- **Gemessen:** An 24 Filmen wurden Kopien künstlich entrauscht. 21 davon fielen auf, aber auch eine von 46 echten Spuren. Eine saubere neue Aufnahme hat ebenso stille Pausen.
+- **Entscheidung:** Der Hinweis erscheint nur, wenn eine zweite Spur desselben Films in derselben Sprache deutlich mehr Hintergrund hat.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

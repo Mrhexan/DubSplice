@@ -85,5 +85,14 @@ class Aufgeblasen(Fall):
         self.assertLess(QL._alike(np.stack([a, a, lfe, lfe, b, b], 1)), 0.5)                         # Mitte leer: hochgemischtes Stereo hat einen eigenen Hinweis
 
 
+class Entrauscht(Fall):
+    def test_nur_im_vergleich(self):
+        """Viel stillere Pausen als in der anderen Spur desselben Films sind einen Hinweis wert, für sich allein sagen sie nichts"""
+        r = lambda snr, lang="de", dur=5400: dict(snr=snr, lang=lang, heard=None, duration=dur, notes=[], silent=False)
+        for xs, want in (([r(56), r(35)], [1, 0]), ([r(56)], [0]), ([r(56), r(50)], [0, 0]), ([r(40), r(20)], [0, 0]), ([r(56), r(35, "en")], [0, 0]), ([r(56), r(35, dur=3000)], [0, 0])):
+            QL._scrubbed(xs)
+            self.assertEqual([len(x["notes"]) for x in xs], want)
+
+
 if __name__ == "__main__":
     main()

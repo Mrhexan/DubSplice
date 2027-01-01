@@ -4,7 +4,7 @@ import shutil
 
 import numpy as np
 
-from . import analysis as A, checks as CK, dynamics as DY, ff, filecheck as FC, output as O, techinfo as TI, translate as TR
+from . import ahead as AH, analysis as A, checks as CK, dynamics as DY, ff, filecheck as FC, output as O, techinfo as TI, translate as TR
 from .align import _envelope, ENV_HZ
 from .jobs import de_pre, en_pre
 
@@ -92,6 +92,8 @@ def _verify_output(job, final, audio_files, video_info, plan, res, segs, log, P,
                     problems.append(f"Zeitstempel von „{title}“: " + "; ".join(pr) + f" – {why}")
                 for a_rel, txt in il.items():
                     problems.append(f"Verzahnung: {txt} – {why}. {FC.HANG}")
+            if AH.of(job):                                  # die Datei wird neu geschrieben: Eine schon begonnene Note gilt dann nicht mehr
+                AH.of(job).forget("grade")
             need = FC.space_needed(final)
             if shutil.disk_usage(os.path.dirname(os.path.abspath(final))).free < need:
                 fail(f"Korrektur nicht möglich, zu wenig freier Speicher ({need / 1e9:.1f} GB nötig)")

@@ -3,6 +3,7 @@
     python tools/probe_update.py ORDNER_ODER_APP [NEUE_FASSUNG]        (die erste wird verändert, also eine Kopie nehmen)
 
 Mit NEUE_FASSUNG wird der echte Fall geprüft: von einer schon veröffentlichten Fassung auf diese. Einstellungen müssen dabei mitkommen."""
+import atexit
 import glob
 import json
 import os
@@ -18,7 +19,9 @@ app = os.path.abspath(sys.argv[1])
 fresh = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else None
 mac = sys.platform == "darwin"
 home = os.path.dirname(app) if mac else app
-data = tempfile.mkdtemp(prefix="dubsplice_probe_")
+data, room = (tempfile.mkdtemp(prefix="dubsplice_probe_") for _ in range(2))
+for x in (data, room):
+    atexit.register(shutil.rmtree, x, ignore_errors=True)               # sonst bleibt je Lauf ein halbes GB liegen
 env = dict(os.environ, APPDATA=data)
 cmd = [os.path.join(app, "Contents", "MacOS", "DubSplice")] if mac else [os.path.join(app, "python", "pythonw.exe"), os.path.join(app, "DubSplice.pyw")]
 
@@ -55,7 +58,7 @@ def api(d, name, body=None):
         return json.load(a)
 
 
-spare = os.path.join(tempfile.mkdtemp(prefix="dubsplice_probe_"), os.path.basename(app))
+spare = os.path.join(room, os.path.basename(app))
 shutil.copytree(fresh or app, spare, symlinks=True)
 want = stamp(spare) if fresh else 2000000000
 if not fresh:

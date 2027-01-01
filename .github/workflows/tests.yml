@@ -15,13 +15,16 @@ concurrency:
 
 jobs:
   tests:
-    name: ${{ matrix.os }}
+    name: ${{ matrix.os }} ${{ matrix.part }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]          # auf dem Mac wird vor jedem Commit getestet, bei GitHub ist selten einer frei
+        include:                                     # Windows rechnet am längsten und teilt sich die Arbeit. Auf dem Mac wird vor jedem Commit getestet
+          - { os: windows-latest, part: 1/2 }
+          - { os: windows-latest, part: 2/2 }
+          - { os: ubuntu-latest, part: 1/1 }
     env:
       PYTHONUTF8: "1"
     steps:
@@ -45,4 +48,4 @@ jobs:
       - name: Alle Programmteile laden
         run: python -c "import dubsplice.cli, dubsplice.webapp, dubsplice.launcher; print('ok')"
       - name: Tests
-        run: python tests
+        run: python tests ${{ matrix.part }}

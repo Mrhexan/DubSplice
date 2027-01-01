@@ -13,6 +13,7 @@ Lücken: Für jede Stelle mit Referenz-Ton wird in allen noch unbenutzten Teilen
 Ton gesucht – und wenn nichts da ist, der Grund genannt.
 """
 import os
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -30,6 +31,7 @@ SEARCH_Z = 9.0              # Güte, ab der ein Tonstück als wiedergefunden gil
 
 
 _known = {}             # Kennung des Tons -> Sprachwerte, die letzten acht
+_busy, _gate = {}, threading.Lock()         # Kennung -> Schloss: Wird dieselbe Spur schon gehört, wartet der Zweite
 
 
 def voice(x8):
@@ -41,17 +43,23 @@ def voice(x8):
 
     from . import cache as CA
     key = hashlib.blake2b(np.ascontiguousarray(x8, np.float32).view(np.uint8), digest_size=16).hexdigest()
-    if key not in _known:
-        old = CA.by_key(key, "stimme")
-        v = old["v"].astype(np.float32) if old is not None and "v" in old else _voice(x8)
+    with _gate:
+        turn = _busy.setdefault(key, threading.Lock())
+    with turn:
+        v = _known.get(key)
         if v is None:
-            return None
-        if old is None and len(x8) > 8000 * 600:
-            CA.keep_key(key, "stimme", v=v.astype(np.float16))
-        while len(_known) >= 8:
-            _known.pop(next(iter(_known)))
-        _known[key] = v
-    return _known[key].copy()
+            old = CA.by_key(key, "stimme")
+            v = old["v"].astype(np.float32) if old is not None and "v" in old else _voice(x8)
+            if v is None:
+                return None
+            if old is None and len(x8) > 8000 * 600:
+                CA.keep_key(key, "stimme", v=v.astype(np.float16))
+            with _gate:
+                while len(_known) >= 8:
+                    _known.pop(next(iter(_known)))
+                _known[key] = v
+                _busy.pop(key, None)
+    return v.copy()
 
 
 def voices(a, b):

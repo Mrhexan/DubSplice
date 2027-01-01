@@ -115,6 +115,8 @@ def bridge(have, want):
 def encoder(k, crf, more=None):
     """Angaben für ffmpeg, um Bild der Art k zu kodieren. more: dict(args, params) für Teile, die zwischen unverändertem Bild stehen, siehe smartcut"""
     more = more or {}
+    if more.get("codec") == "mpeg2video":               # Teile zwischen dem unveränderten Bild einer DVD, mit so viel Daten wie dort üblich
+        return ["-c:v", "mpeg2video", "-q:v", "2", "-g", "12", "-bf", "2", "-maxrate", "9000k", "-bufsize", "1835k", "-pix_fmt", "yuv420p", *more.get("args", [])]
     marks = "".join(f":{a}={b}" for a, b in k["marks"].items())
     if more.get("codec", "hevc" if k["deep"] else "h264") == "h264":
         params = (more.get("params", "") + marks).strip(":")

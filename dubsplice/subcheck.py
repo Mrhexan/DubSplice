@@ -79,7 +79,7 @@ def check(cues, dur=None, voice=None, lang=None, full=True):
 
 def tracks(info):
     """Prüfbare Untertitel einer Datei: Text, höchstens sechs."""
-    return [s for s in info["subs"] if s["text"]][:6]
+    return [s for s in info["subs"] if s["text"] and s["codec"] != "dvb_teletext"][:6]
 
 
 def extract(path, subs, folder):

@@ -790,7 +790,7 @@ def _video(p, line, xs, look, box, cols, out, say, fit="auto", codec=None):
         vf = f"{flt}trim=start={max(0.0, lead - half / slow):.4f}:end={t1 - t0 + lead - half / slow:.4f},{pace},{crop},{'unsharp=5:5:0.5:3:3:0,' if s['kind'] != 'ref' and calm else ''}format={fmt}"
         return ff.popen([ff.FFMPEG, "-v", "error", "-nostdin", *(["-ss", f"{t0 - lead:.4f}"] if t0 > lead else []), "-t", f"{t1 - t0 + lead + 1:.3f}", "-i", path, "-map", "0:V:0", "-an", "-sn", "-vf", vf, "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1"],
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=size, **ff._POPEN_KW)
-    enc = ff.popen([ff.FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", fmt, "-s", f"{w}x{h}", "-r", str(fps), "-i", "pipe:0", "-vf", f"setsar={sar}", *DE.encoder(like, CRF, codec), out], stdin=subprocess.PIPE, stderr=subprocess.PIPE, **ff._POPEN_KW)
+    enc = ff.popen([ff.FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", fmt, "-s", f"{w}x{h}", "-r", str(fps), "-i", "pipe:0", "-vf", f"setsar={sar}" + (f",setfield={codec['field']}" if codec and codec.get("field") else ""), *DE.encoder(like, CRF, codec), out], stdin=subprocess.PIPE, stderr=subprocess.PIPE, **ff._POPEN_KW)
     ahead, done, off = [], 0, 0
     try:
         for k, s in enumerate(line):
@@ -1040,6 +1040,8 @@ def told(r):
     if "cut" in r:
         return (f"{r['cut']} Stelle{'n' if r['cut'] != 1 else ''} herausgenommen, zusammen {ff.fmt_time(r['seconds'], ms=False)}. Der Film ist jetzt {ff.fmt_time(r['dur'], ms=False)} lang. " + _kept(r)).strip()
     if "spans" in r:
+        if r.get("titles"):
+            return f"Hier steht jetzt das Bild der Synchronfassung, zusammen {r['seconds']:.0f} s: {', '.join(ff.fmt_time(a, ms=False) for a, _ in r['spans'][:8])}. Der Ton ist unverändert."
         return f"Gestörtes Bild an {len(r['spans'])} Stelle{'n' if len(r['spans']) != 1 else ''} ersetzt, zusammen {r['seconds']:.0f} s (bei {', '.join(ff.fmt_time(a, ms=False) for a, _ in r['spans'][:8])}). Der Ton ist unverändert."
     n, m = r["scenes"], sum(not w["sure"] for w in r["where"])
     if r["reel"]:
@@ -1289,11 +1291,90 @@ def broken(p, say=lambda f, t="": None):
     return [(max(0.0, a), min(p["data"]["E_dur"], b)) for a, b in out], vE, vG
 
 
-def mend(project, spans=None, out=None, say=lambda f, t="": None):
+TITLE_PAD, TITLE_SHOT = 0.6, 8.0           # s: so viel kommt um eine Schrift herum mit, und so weit darf ihre Einstellung darüber hinausgehen
+
+
+def title_list(project, say=lambda f, t="": None):
+    """Wo zeigt die Synchronfassung dieselbe Szene mit anderer Schrift: Titel, Einblendungen, Schilder. Zum Aussuchen: wie ad_list. Ersetzt wird möglichst die ganze
+    Einstellung, damit der Wechsel auf einem Schnitt liegt"""
+    from . import texts as TX
+    p = load(project)
+    done = [0.0, 0.0]
+
+    def read(k, f, i):
+        def tell(x):
+            done[k] = x
+            say(0.9 * min(done), "Schrift im Bild wird gesucht")
+        return TX.maps(f, i, tell)
+    with ThreadPoolExecutor(2) as ex:
+        a, b = ex.submit(read, 0, p["ref"], p["ie"]), ex.submit(read, 1, p["adj"], p["ig"])
+        found = TX.find(a.result(), b.result(), p["data"]["segs"], p["r"], p["oe"], p["og"])
+    say(0.92, "Einstellungen werden gesucht")
+    cuts = VID.VideoTrack(VID.fingerprints(p["ref"], p["ie"]), p["oe"], 1).cuts
+    de, got = [s for s in p["data"]["segs"] if s["src"] == "de" and not s.get("alt")], []
+    mids = []
+    for x in found:
+        s = next((s for s in de if s["a"] <= (x["a"] + x["b"]) / 2 < s["b"]), None)
+        if s is None:
+            continue
+        u, v = max((c for c in cuts if c <= x["a"] + 0.5), default=-1e9), min((c for c in cuts if c >= x["b"] - 0.5), default=1e9)
+        u = u if x["a"] - u <= TITLE_SHOT else x["a"] - TITLE_PAD
+        v = v if v - x["b"] <= TITLE_SHOT else x["b"] + TITLE_PAD
+        u, v = max(u, s["a"]), min(v, s["b"])
+        if got and u <= got[-1][1] + 0.05:
+            got[-1][1] = max(got[-1][1], v)
+        elif v - u >= 0.5:
+            got.append([float(u), float(v)])
+            mids.append(((x["a"] + x["b"]) / 2, s["d"]))
+    other = lambda t, d: (t + d) / p["r"] + p["og"]             # dieselbe Stelle in der Datei der anderen Fassung
+    words = _lettering(p, got, [d for _, d in mids], other, say)
+    if words:                                                   # Zahnräder und Gitter sehen aus wie Schrift, lesen lässt sich dort nichts
+        keep = [k for k in range(len(got)) if words[k][0]]
+        mids = [(words[k][1], mids[k][1]) for k in keep]
+        got, words = [got[k] for k in keep], [words[k][0] for k in keep]
+    return [dict(x, text=(words or [""] * len(got))[k], **more) for k, (x, more) in enumerate(_title_rows(p, got, mids, other))]
+
+
+def _lettering(p, got, offs, other, say):
+    """Was die andere Fassung an jeder Stelle zu lesen gibt und der Film nicht: [(Text, Zeitpunkt)], oder None ohne Texterkennung. Gelesen wird an drei Punkten"""
+    from . import ocr as OC, signs as SG
+    if not got or not OC.engine():
+        return None
+    at = [(k, a + (b - a) * f) for k, (a, b) in enumerate(got) for f in (0.25, 0.5, 0.75)]
+    say(0.94, "Text wird erkannt")
+    try:
+        with ThreadPoolExecutor(4) as ex:
+            G, E = list(ex.map(lambda q: SG._frame(p["adj"], other(q[1], offs[q[0]])), at)), list(ex.map(lambda q: SG._frame(p["ref"], q[1] + p["oe"]), at))
+        ok = [n for n in range(len(at)) if G[n] is not None and E[n] is not None]
+        T = OC.read([G[n] for n in ok] + [E[n] for n in ok], p["job"].get("adj_lang") or "de")
+    except (RuntimeError, ValueError, OSError) as e:
+        ff.dbg(f"[Titel] Text nicht lesbar: {e}")
+        return None
+    best = [("", (a + b) / 2) for a, b in got]
+    for m, n in enumerate(ok):
+        t, k = SG.new_lines(T[m], T[len(ok) + m]), at[n][0]
+        if len(t) > len(best[k][0]) and (sum(c.isalpha() for c in t) >= 5 or "ende" in t.lower()):          # drei, vier Buchstaben liest sie auch aus Hebeln und Rohren
+            best[k] = (t, at[n][1])
+    return best
+
+
+def _title_rows(p, got, mids, other):
+    return [(x, dict(raw=list(raw), on=False, shot=round(t + p["oe"], 3), other=round(other(t, d), 3), ga=round(other(raw[0], d), 3), gb=round(other(raw[1], d), 3))) for x, raw, (t, d) in zip(_rows(p, got), got, mids)]
+
+
+def titles(project, spans, say=lambda f, t="": None):
+    """An den gewählten Stellen das Bild der Synchronfassung einsetzen, der Ton bleibt. Rückgabe wie mend"""
+    if not spans:
+        raise ValueError("Wähle mindestens eine Stelle.")
+    r = mend(project, spans, PF.stem(project) + " - Titel der Synchronfassung.mkv", say, find=False)
+    return dict(r, titles=True)
+
+
+def mend(project, spans=None, out=None, say=lambda f, t="": None, find=True):
     """Gestörtes Bild der Referenz durch das der anderen Fassung ersetzen, der Ton bleibt. spans: [(von, bis)] in Zeit des Films, sonst sucht DubSplice.
     Rückgabe: dict(out, spans, seconds, dur)"""
     p = load(project)
-    found, _, _ = broken(p, lambda f, t="": say(0.15 * f, t))
+    found = broken(p, lambda f, t="": say(0.15 * f, t))[0] if find or not spans else []
     spans = [(max(0.0, a), min(p["data"]["E_dur"], b)) for a, b in spans if b - a > 0.2] if spans else found
     if not spans:
         raise ValueError("Es wurde kein gestörtes Bild gefunden, das die andere Fassung besser zeigt.")

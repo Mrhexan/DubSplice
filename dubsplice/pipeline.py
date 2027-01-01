@@ -11,10 +11,10 @@ from dataclasses import asdict
 
 import numpy as np
 
-from . import adjsubs as AS, apart as APA, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, cutout as CO, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, picture as PIC, picturemove as PM, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, steady as SY, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from . import adjsubs as AS, ahead as AH, apart as APA, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, cutout as CO, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, picture as PIC, picturemove as PM, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, steady as SY, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from . import styled as SDS
 from .loudness import track_loudness
-from .align import _analyze, _envelope, _fine, _hidden_tempo, check_pair, ENV_HZ
+from .align import _analyze, _envelope, _fine, _hidden_tempo, _read_pictures, _read_ref, check_pair, ENV_HZ
 from .assemble import _air, _assemble, _level_plan, _own, _tones, BOOST_PEAK, calibrate_delay, shifted, valid_boost
 from .cutlist import (_auto_subs, _better_tempo, _by_meaning, _control, _control_words, _only_sound, _foreign_ends, _loose, _NoTracker, _prefer_de, _soft_cuts,
     _speech_masks, build_segments, no_double)
@@ -57,6 +57,9 @@ def run_job(job: Job, log, progress, debug=None, ask=None, review=None):
     finally:
         if getattr(job, "_guard", None):
             job._guard.leave()
+        if getattr(job, "_ahead", None):
+            job._ahead.stop()
+        job._ahead = None
         if getattr(job, "_reading", None):          # abgebrochen, bevor die Bilder dran waren
             job._reading.stop()
             job._reading = None
@@ -263,13 +266,25 @@ def _cut_out(job, final, path, gone, late, res, T, log, warns):
     return done
 
 
+def _grade_now(path, dub, home, tell):
+    """Benoten, während die Datei noch kontrolliert wird. None: Dann benotet _grade sie am Schluss"""
+    try:
+        return DO.check(path, dub, progress=tell, home=home)
+    except ff.Cancelled:
+        raise
+    except Exception as e:      # noqa: BLE001
+        ff.dbg(f"[Doctor] nebenher nicht möglich: {e}")
+        return None
+
+
 def _grade(job, final, dub, res, log, T):
     """Den fertigen Film unabhängig prüfen und benoten. Eine schlechte Note gehört in die Befunde: Die Zuordnung kann sich sicher sein und trotzdem irren."""
     if len(ff.probe(final)["audio"]) < 2:
         return None
     T.begin("doctor", "Fertiger Film wird benotet")
     try:
-        r = DO.check(final, dub, progress=lambda f, t="": T.update(f, t or None))
+        r = job._ahead.take("grade", T.update) if job._ahead and "grade" in job._ahead else None
+        r = dict(r, path=final, name=os.path.basename(final)) if r else DO.check(final, dub, progress=lambda f, t="": T.update(f, t or None))
     except ff.Cancelled:                # der Film ist schon fertig, nur die Note entfällt
         log("Benotung abgebrochen. Der Film ist fertig.")
         ff.CANCEL.clear()
@@ -437,6 +452,31 @@ def _witnesses(job, most=3):
     return out
 
 
+def _tempo_soon(job, da, r, SR, out):
+    """Das Tempo steht fest: Die Spur schon umrechnen, während die Bilder verglichen werden"""
+    if job._ahead:
+        job._ahead.start("tempo", lambda tell: ff.prepare(job.de_path, da["rel"], de_pre(job, r, da), SR, out))
+
+
+def _tempo_ready(job, da, r, SR, out):
+    if job._ahead and "tempo" in job._ahead:
+        job._ahead.take("tempo")
+    ff.prepare(job.de_path, da["rel"], de_pre(job, r, da), SR, out)          # schon fertig, außer das Bild fand ein anderes Tempo
+
+
+def _sound_soon(job, ea, da, res):
+    """Tonverlauf lesen und Stimmen suchen, während der Versatz fein gemessen wird"""
+    if not job._ahead:
+        return
+
+    def work(tell):
+        sound = _read_sound(job, ea, da, res, tell)
+        if job.dialog_check:
+            job._ahead.start(f"voices {res['ratio']}", lambda _: CT.voices(*sound))
+        return sound
+    job._ahead.start(f"sound {res['ratio']}", work)
+
+
 def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     from . import versions as VS                # erst hier: versions.py ruft für jede weitere Fassung wieder diesen Auftrag auf
     again = getattr(job, "_open", "")              # fertige Analyse eines Films, der noch nicht geschrieben ist, siehe Queue._opened
@@ -500,6 +540,11 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             job._da_off = da["start_time"] - de_info["start_time"]
         else:
             log("Bildabgleich nicht möglich (eine der Dateien hat kein Video) – es wird nur der Ton verglichen.")
+    if getattr(job, "_ahead", None):
+        job._ahead.stop()
+    job._ahead = None if job.gentle else AH.Ahead()
+    if job._vid_ok and job._ahead:
+        job._reading = _read_pictures(job)              # dauert am längsten, also zuerst
     try:
         tech = TI.compare(TI.read(job.en_path), TI.read(job.de_path), job.en_track, job.de_track)
         for n_ in tech["notes"]:
@@ -563,6 +608,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     tmp = os.path.join(job.out_dir, f"_{stem}_tmp")
     os.makedirs(tmp, exist_ok=True)
     job._tmp = tmp
+    if job._ahead and not from_project:
+        job._ahead.start("ref", lambda tell: _read_ref(job, ea, tell))
     holes = _patch_audio(job, de_info, [da] + extra, tmp, log, T, warns)
 
     # --- Analyse ---------------------------------------------------------
@@ -571,10 +618,13 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         _to_samples(segs, SR)
         ff.prepare(job.de_path, da["rel"], de_pre(job, res["ratio"], da), SR, os.path.join(tmp, "tempo.flac"))
     else:
+        job._soon = lambda r: _tempo_soon(job, da, r, SR, os.path.join(tmp, "tempo_voraus.flac"))
         res = _analyze(job, ea, da, log, T, forced_ratio=getattr(job, "_ratio", None))
+        job._soon = None
         if getattr(job, "_ratio", None):
             res["tempo_name"] = f"individuell ({float(job._ratio):.6f})"
-        ff.prepare(job.de_path, da["rel"], de_pre(job, res["ratio"], da), SR, os.path.join(tmp, "tempo.flac"))
+        _tempo_ready(job, da, res["ratio"], SR, os.path.join(tmp, "tempo.flac"))
+        _sound_soon(job, ea, da, res)
         slope = _fine(job, ea, da, res, SR, layout, C, log, T, want_speech, want_subs)
         if straight:
             slope = _one_piece(job, res, slope)
@@ -586,6 +636,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             res = _analyze(job, ea, da, log, T, forced_ratio=newr)
             res["tempo_name"] = f"individuell ({float(newr):.6f})"
             ff.prepare(job.de_path, da["rel"], de_pre(job, res["ratio"], da), SR, os.path.join(tmp, "tempo2.flac"))
+            _sound_soon(job, ea, da, res)
             slope = _fine(job, ea, da, res, SR, layout, C, log, T, want_speech, want_subs)
             if straight:
                 slope = _one_piece(job, res, slope)
@@ -596,7 +647,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
         if abs(slope) > 4e-6:
             warns.append(f"Restliche Tempoabweichung von {slope * 1e6:+.1f} ppm (≈ "
                          f"{abs(slope) * res['E_dur'] * 1000:.0f} ms über den Film).")
-        sound = _read_sound(job, ea, da, res, T)
+        tell_ = T.part(0.9, 0.96, "Tonverlauf wird gelesen")
+        sound = job._ahead.take(f"sound {res['ratio']}", tell_) if job._ahead else _read_sound(job, ea, da, res, tell_)
         if _pitch(job, res, sound, log, warns, ask):
             ff.AUDIO_CACHE.clear()
             job._bar = T.shown()
@@ -1192,6 +1244,9 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     # --- Kontrolle der fertigen Datei, unbenutzte Teile, Ampel ---------------
     T.begin("verify", "Fertige Datei wird eingelesen")
     log("Kontrolle der fertigen Datei:")
+    if job._ahead and video_info and "doctor" in T.keys and not (job.trim or job.clip or job.container == "mp4" or res.get("own_gone")) and len(ff.probe(final)["audio"]) > 1:
+        new_ = next((i_ for i_, p_ in enumerate(plan[0]) if p_["new"] == 0), 0) if plan else 0          # an der Datei ändert sich nichts mehr, also gleich mit benoten
+        job._ahead.start("grade", lambda tell: _grade_now(final, new_, os.path.join(job.out_dir, os.path.basename(final)), tell))
     try:
         fc = _verify_output(job, final, audio_files, video_info, plan, res, OWN.hidden(segs, OWN.clean(res.get("own_clips"), res["E_dur"])), log,
                             lambda f, txt="Fertige Datei wird geprüft": T.update(f, txt), eng_off)
@@ -1250,6 +1305,15 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
                 warns.append("MP4 kann nicht alles aufnehmen, weggelassen wurde: " + ", ".join(gone) + ".")
         except RuntimeError as e:
             warns.append(f"Als MKV gespeichert, MP4 geht hier nicht: {str(e).splitlines()[0]}")
+    no_grade = False
+    if job._ahead and "grade" in job._ahead:            # gelesen wird die Datei dabei bis zuletzt, und Windows verschiebt keine offene
+        T.begin("doctor", "Fertiger Film wird benotet")
+        job._ahead.wait("grade", T.update)
+        if ff.CANCEL.is_set():                          # der Film ist schon fertig, nur die Note entfällt
+            log("Benotung abgebrochen. Der Film ist fertig.")
+            ff.CANCEL.clear()
+            job._ahead.drop("grade")
+            no_grade = True
     done = [final] if video_info else [a[0] for a in audio_files] + [s_[0] for s_ in sub_files]
     guard = getattr(job, "_guard", None)
     if guard and fc["ok"] and not gone and not any(s_.get("manual") for s_ in segs):         # eigene Entscheidungen in der Kontrolle gehen jeder Note vor
@@ -1298,7 +1362,7 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     warns = warns + [w_ for w_ in dyn if w_ not in warns]
     res["picture"] = PIC.job_findings(job, pics, en_info, de_info, segs, res["ratio"], (eng_off, da["start_time"] - de_info["start_time"]))
     res["diagnose"] = CO.left_over(DG.findings(job, res, segs, warns, RN(job), AN(job)), res.get("gone"))
-    res["grade"] = _grade(job, final, new_rel, res, log, T) if video_info and "doctor" in T.keys else None
+    res["grade"] = _grade(job, final, new_rel, res, log, T) if video_info and "doctor" in T.keys and not no_grade else None
     if res["grade"] and job.save_project and not job.project_file:
         PN.graded(PF.beside(os.path.join(job.out_dir, stem)), res["grade"])
     kept = guard.settle((res["grade"] or {}).get("full"), lambda f, t="": T.update(f, "Bisherige Fassung wird zum Vergleich benotet"), log) if guard else None
