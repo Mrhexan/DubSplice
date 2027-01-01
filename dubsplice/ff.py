@@ -705,23 +705,32 @@ def decode_cmd(path, a_rel, sr, layout=None, mono=False, pre_filters=(), copy_to
     return cmd + ["-map", f"0:a:{a_rel}", "-vn", "-sn", "-dn", "-af", ",".join(filters), "-f", "f32le", "pipe:1"]
 
 
-def prepare(path, a_rel, pre_filters, sr, out):
+def prepare(path, a_rel, pre_filters, sr, out, later=False):
     """Die Tempo-Umrechnung kostet je Durchgang bis zu einer Minute und wird für jeden Arbeitsschritt gebraucht. Hier läuft sie einmal, danach
-    lesen alle die fertige Datei (FLAC, 24 Bit, mit 6 dB Abstand, damit nichts übersteuert)."""
+    lesen alle die fertige Datei (FLAC, 24 Bit, mit 6 dB Abstand, damit nichts übersteuert). later: noch nicht freigeben, nur schreiben. Sonst hinge es vom
+    Zufall ab, ob ein Schritt, der gerade liest, schon die fertige Datei bekommt. Rückgabe: gab es etwas zu schreiben, und hat es geklappt?"""
     pre = list(pre_filters)
     if not any(f.startswith(("asetrate", "atempo")) for f in pre):
-        return
+        return False
     if os.path.exists(READY.get((_cache_key(path, a_rel), tuple(pre))) or ""):
-        return
+        return False
     try:
         if shutil.disk_usage(os.path.dirname(out)).free < 6e9:
-            return
+            return False
         src, rel = cached_audio(path, a_rel)
         run([FFMPEG, "-v", "error", "-nostdin", "-y", *inp(src), "-map", f"0:a:{rel}", "-vn", "-sn", "-dn", "-af", ",".join(gap_filter(path, a_rel, pre) + pre + [resample_filter(sr), "volume=0.5:precision=double", "aformat=sample_fmts=s32"]),
              "-c:a", "flac", "-compression_level", "0", out])
-        READY[(_cache_key(path, a_rel), tuple(pre))] = out
+        if not later:
+            release(path, a_rel, pre, out)
+        return True
     except (OSError, RuntimeError) as e:
         dbg(f"[Tempo] Zwischendatei nicht angelegt: {e}")
+        return False
+
+
+def release(path, a_rel, pre_filters, out):
+    """Die fertige Datei von prepare ab jetzt benutzen"""
+    READY[(_cache_key(path, a_rel), tuple(pre_filters))] = out
 
 
 class PCMStream:

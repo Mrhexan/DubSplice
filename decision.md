@@ -1041,8 +1041,9 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 ### 172. Was voneinander nichts braucht, läuft nebeneinander
 01.01.2027
 - **Lage:** Ein ganzer Auftrag dauerte 262 Sekunden. Oft wartete ein Schritt auf einen anderen, den er nicht brauchte.
-- **Entscheidung:** `ahead.py` beginnt früher, was feststeht: beide Tonspuren zugleich lesen, die Spur im neuen Tempo schreiben, während die Bilder verglichen werden, Stimmen suchen während des Feinabgleichs, benoten während der Dateikontrolle. Abgeholt wird jedes Ergebnis erst dort, wo es gebraucht wird. Bei „Andere Programme vorlassen“ bleibt alles nacheinander.
-- **Gemessen:** Derselbe Auftrag braucht 199 Sekunden. Schnittplan, Protokoll und Note sind bei allen verglichenen Filmen gleich.
+- **Entscheidung:** `ahead.py` beginnt früher, was feststeht: beide Tonspuren zugleich lesen, die Spur im neuen Tempo schreiben, während die Bilder verglichen werden, auch beim zweiten Mal nach einer feinen Korrektur des Tempos, Stimmen suchen während des Feinabgleichs, benoten während der Dateikontrolle. Abgeholt wird jedes Ergebnis erst dort, wo es gebraucht wird. Bei „Andere Programme vorlassen“ bleibt alles nacheinander.
+- **Gemessen:** Ohne Nebenlast brauchen sechs Filme 10 bis 24 % weniger Zeit, zum Beispiel 199 statt 262, 214 statt 255 und 236 statt 304 Sekunden. Schnittplan und Note sind bei acht ganzen Filmen gleich, das Protokoll auch.
+- **Feinheit:** Eine nebenher geschriebene Datei wird erst freigegeben, wenn der Ablauf so weit ist. Sonst hinge es vom Zufall ab, woraus ein Schritt liest.
 - **Verworfen:** Das Entschlüsseln des Bildes ist der größte Posten und nutzt schon alle Kerne. Schneller ginge es nur mit anderen Bildern.
 
 ### 173. Spurnamen direkt im Kopf der MKV ändern

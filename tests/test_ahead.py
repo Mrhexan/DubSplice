@@ -62,6 +62,21 @@ class Voraus(Fall):
             np.testing.assert_array_equal(a[k], b[k])
         self.assertTrue(np.isnan(SC.measure(p)["speech"]).all())
 
+    def test_umgerechnete_spur_erst_nach_freigabe(self):
+        """Nebenher geschrieben, aber noch nicht benutzt: Sonst läse derselbe Schritt mal die Quelle und mal die fertige Datei"""
+        from dubsplice import analysis as A, ff
+        en, _ = film(2)
+        p, out = write(self.path("a.flac"), en), self.path("t.flac")
+        pre = A.tempo_filters(A.Fraction(25025, 24000), SR, False)
+        with mock.patch.object(ff.shutil, "disk_usage", return_value=mock.Mock(free=1e12)):
+            self.assertTrue(ff.prepare(p, 0, pre, SR, out, later=True))
+            self.assertIn(p, ff.decode_cmd(p, 0, SR, pre_filters=pre))
+            ff.release(p, 0, pre, out)
+            self.assertIn(out, ff.decode_cmd(p, 0, SR, pre_filters=pre))
+            self.assertFalse(ff.prepare(p, 0, pre, SR, self.path("nie.flac")))          # schon fertig
+            self.assertFalse(ff.prepare(p, 0, [], SR, out))
+        ff.AUDIO_CACHE.clear()
+
 
 if __name__ == "__main__":
     main()

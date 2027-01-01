@@ -455,12 +455,14 @@ def _witnesses(job, most=3):
 def _tempo_soon(job, da, r, SR, out):
     """Das Tempo steht fest: Die Spur schon umrechnen, während die Bilder verglichen werden"""
     if job._ahead:
-        job._ahead.start("tempo", lambda tell: ff.prepare(job.de_path, da["rel"], de_pre(job, r, da), SR, out))
+        job._ahead.start("tempo", lambda tell: (ff.prepare(job.de_path, da["rel"], de_pre(job, r, da), SR, out, later=True), r, out))
 
 
 def _tempo_ready(job, da, r, SR, out):
     if job._ahead and "tempo" in job._ahead:
-        job._ahead.take("tempo")
+        done, at, ready = job._ahead.take("tempo")
+        if done and at == r:
+            ff.release(job.de_path, da["rel"], de_pre(job, r, da), ready)
     ff.prepare(job.de_path, da["rel"], de_pre(job, r, da), SR, out)          # schon fertig, außer das Bild fand ein anderes Tempo
 
 
@@ -633,9 +635,10 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
             log(f"Leichte Tempoabweichung erkannt ({slope * 1e6:+.1f} ppm) – Analyse wird mit Faktor "
                 f"{float(newr):.7f} wiederholt.")
             job._tempo_fixed = abs(slope) >= 150e-6
+            _tempo_soon(job, da, newr, SR, os.path.join(tmp, "tempo2_voraus.flac"))
             res = _analyze(job, ea, da, log, T, forced_ratio=newr)
             res["tempo_name"] = f"individuell ({float(newr):.6f})"
-            ff.prepare(job.de_path, da["rel"], de_pre(job, res["ratio"], da), SR, os.path.join(tmp, "tempo2.flac"))
+            _tempo_ready(job, da, res["ratio"], SR, os.path.join(tmp, "tempo2.flac"))
             _sound_soon(job, ea, da, res)
             slope = _fine(job, ea, da, res, SR, layout, C, log, T, want_speech, want_subs)
             if straight:
