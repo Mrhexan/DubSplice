@@ -1,32 +1,37 @@
 {
-  "version": "3.8.14",
+  "version": "3.8.15",
   "url": "https://github.com/Mrhexan/DubSplice",
-  "date": "2026-12-31",
-  "text": "Warnung vor versetzten Quellen, Vorher und Nachher auf einer Taste, HDR und H.265 in Lang- und Kurzfassung.",
+  "date": "2027-01-01",
+  "text": "Ungewöhnliche Tempi, Hinweis auf fehlende Szenen, verlustfreier Ton bleibt verlustfrei, Forced-Untertitel ergänzen.",
   "builds": {
     "windows-amd64": {
-      "time": 1798751124,
-      "commit": "f2d09c4",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.14-20261231-windows-1/DubSplice-Windows-x64.zip",
-      "sha256": "dc5b8c5d58965ca1cf4c4076b0d156d0a79861b9b2843f8e1c630f079038bd04",
+      "time": 1798760075,
+      "commit": "8aa64d2",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.15-20270101-windows-1/DubSplice-Windows-x64.zip",
+      "sha256": "2ac2f4db3bd5bc723961fd3f294b652a60804d37f77253d8975761cb5d8a01be",
       "mb": 118
     },
     "windows-arm64": {
-      "time": 1798751124,
-      "commit": "f2d09c4",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.14-20261231-windows-1/DubSplice-Windows-arm64.zip",
-      "sha256": "11b7da9d7d77e7ef30a700f77e7def8b09376773096ac310c5e88257d62d66b1",
+      "time": 1798760075,
+      "commit": "8aa64d2",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.15-20270101-windows-1/DubSplice-Windows-arm64.zip",
+      "sha256": "5e4264db0deb4bf5dc6c51f1e7d39f7e8f52a0ac1449503f09d757f8c43a1d89",
       "mb": 79
     },
     "mac-arm64": {
-      "time": 1798751124,
-      "commit": "f2d09c4",
-      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.14-20261231-mac-1/DubSplice-macOS-arm64.zip",
-      "sha256": "593a7a6e1ded248f55f27b9f697accb6675871ad79906b704cfc0a9a17e64a82",
+      "time": 1798760075,
+      "commit": "8aa64d2",
+      "url": "https://github.com/Mrhexan/DubSplice/releases/download/v3.8.15-20270101-mac-1/DubSplice-macOS-arm64.zip",
+      "sha256": "78ac35add8d6a1f2d8f24d475dc8f1d230a5bc5a8a6c0f10cf4a87498ab33081",
       "mb": 81
     }
   },
   "changes": {
+    "3.8.15": [
+      "Ungewöhnliches Tempo wird am Bild gemessen. Bisher galten solche Fassungen als verschiedene Filme.",
+      "Fehlt deinem Film eine ganze Szene der anderen Fassung, steht das jetzt mit Länge und Stelle da.",
+      "DTS-HD MA, TTA, APE und WavPack bleiben verlustfrei. Vorhandene Forced-Untertitel werden ergänzt."
+    ],
     "3.8.14": [
       "„Ist das derselbe Film?“ warnt, wenn in einer der beiden Dateien der Ton nicht zum eigenen Bild passt.",
       "Editor: Taste A gedrückt halten und hören, wie es vor der letzten Änderung klang.",
