@@ -41,7 +41,7 @@ def _take(ts, whole):
 def _size(path, t):
     if "cells" in t:
         return sum(c[1] - c[0] + 1 for c in t["cells"]) * D.SECTOR
-    return sum(os.path.getsize(os.path.join(BR.root(path), "STREAM", c + ".m2ts")) for c in {i[0] for i in t["items"]})
+    return BR.size(BR.root(path), [i[0] for i in t["items"]])
 
 
 def look(path):
@@ -51,8 +51,7 @@ def look(path):
     said, whole = D.describe(path), _whole(ts)
     take = _take(ts, whole)
     if root:
-        big = max((os.path.join(root, "STREAM", i[0] + ".m2ts") for t in ts[:1] for i in t["items"]), key=os.path.getsize, default=None)
-        locked = bool(big) and BR.locked(big)
+        locked = bool(ts) and BR.locked(root, [i[0] for i in ts[0]["items"]])
     else:
         main = max(ts, key=lambda t: t["duration"], default=None)
         locked = bool(main) and D._scrambled(D._Vobs(D.video_ts(path), main["vts"]), main["cells"])
@@ -88,7 +87,7 @@ def scan(places, say=lambda f, t="": None):
     return out, notes
 
 
-def _names(picks, known, out):
+def _names(picks, known, out, tail=""):
     """Zielpfad zu jeder Wahl. Ein einziger Titel heißt wie die Scheibe, mehrere tragen ihre Nummer. Gleichnamige Scheiben nennt der Ordner darüber"""
     plain = lambda p: os.path.splitext(os.path.basename(p))[0] if D.is_iso(p) else os.path.basename(p)
     stems = {}
@@ -101,7 +100,7 @@ def _names(picks, known, out):
             name = f"{os.path.basename(os.path.dirname(p))} {name}"
         one = sum(q == p for q, _ in picks) == 1 and no == max(known[p]["titles"], key=lambda t: t["duration"])["no"]
         d = out or os.path.dirname(D.target(p))
-        got[p, no] = os.path.join(d, name + ("" if one else f" Titel {no:02d}") + ".mkv")
+        got[p, no] = os.path.join(d, name + ("" if one else f" Titel {no:02d}") + tail + ".mkv")
     return got
 
 
@@ -120,8 +119,8 @@ def dropped(t, keep):
     return (out if any(out.values()) else None), mute
 
 
-def read(picks, found, out="", log=lambda m: None, say=lambda f, t="": None, keep=None):
-    """Die gewählten Titel auslesen. keep: nur diese Spuren, siehe dropped. picks: [(Pfad, Nummer[, Tonspuren, Untertitel, die wegbleiben])], found: Ergebnis von scan, out: Zielordner, leer: neben die DVD.
+def read(picks, found, out="", log=lambda m: None, say=lambda f, t="": None, keep=None, small=False):
+    """Die gewählten Titel auslesen. small: Gebraucht wird nur der Ton, das Bild wird klein und dient dem Vergleich. keep: nur diese Spuren, siehe dropped. picks: [(Pfad, Nummer[, Tonspuren, Untertitel, die wegbleiben])], found: Ergebnis von scan, out: Zielordner, leer: neben die DVD.
     Rückgabe: dict(files=[Pfade], bad=[Fehler], stopped)"""
     known, tracks = {x["path"]: x for x in found}, {(x["path"], t["no"]): t for x in found for t in x["titles"]}
     sizes = {(p, t["no"]): t["size"] for p, x in known.items() if not x["locked"] for t in x["titles"]}
@@ -132,7 +131,7 @@ def read(picks, found, out="", log=lambda m: None, say=lambda f, t="": None, kee
     out = os.path.abspath(os.path.expanduser(out)) if str(out or "").strip() else ""
     if out and not os.path.isdir(out):
         raise DiscError("Diesen Ordner gibt es nicht.")
-    to = _names(picks, known, out)
+    to = _names(picks, known, out, D.SMALL_NAME if small else "")
     need = {}
     for k in picks:
         if not os.path.exists(to[k]):
@@ -150,6 +149,8 @@ def read(picks, found, out="", log=lambda m: None, say=lambda f, t="": None, kee
             a, s = off[k]
             mute = bool(t["audio"]) and a >= set(range(len(t["audio"])))
             drop = dict(audio=set() if mute else a, subs=s, rest=bool(t["subs"]) and s >= set(range(len(t["subs"]))))
+        if small:
+            drop = dict(drop or dict(audio=set(), subs=set()), small=True)
         if mute:
             bad.append(f"{name}: Die gewählte Tonspur gibt es hier nicht, deshalb sind alle dabei.")
         try:

@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from . import cutout as CO, depth as DE, ff, projectfile as PF, smartcut as SC, translate as TR, video as VID
+from . import cutout as CO, depth as DE, ff, projectfile as PF, small as SMA, smartcut as SC, translate as TR, video as VID
 from .jobs import de_pre
 
 LEAST = 1.0             # s: Kürzeres einzusetzen lohnt nicht
@@ -37,6 +37,8 @@ def load(project):
     ie, ig = ff.probe(film), ff.probe(adj)
     if not ie["video"] or not ig["video"]:
         raise ValueError("Beide Fassungen brauchen ein Bild.")
+    if SMA.is_small(ig):
+        raise ValueError("Die Synchronfassung hat nur ein kleines Vergleichsbild. Lies die DVD oder Blu-ray dafür ganz aus.")
     if not ie["audio"] or data.get("patched"):
         raise ValueError("Mit dieser Aufnahme geht das nicht: Ihr fehlt laufend Ton.")
     return dict(project=project, data=data, job=j, ref=film, adj=adj, ie=ie, ig=ig, r=data["ratio"][0] / data["ratio"][1], oe=ie["audio"][0]["start_time"] - ie["start_time"],

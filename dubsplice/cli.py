@@ -1028,7 +1028,7 @@ def clean(what, argv):
 
 
 def discs(argv):
-    """dubsplice --discs ORDNER|ISO … [--take auto|all|1,3] [--audio de,en] [--subs de|none] [--out ZIEL]
+    """dubsplice --discs ORDNER|ISO … [--take auto|all|1,3] [--audio de,en] [--subs de|none] [--small] [--out ZIEL]
     Alle Titel vieler DVDs und Blu-rays mit Laufzeit, Größe und Spuren zeigen. --take liest sie als MKV aus: auto nimmt den Film oder alle Folgen,
     all alles über fünf Minuten, sonst Nummern, sie gelten für jede Scheibe. Ohne --out landen sie neben der DVD"""
     from . import discread as DR, translate as TR
@@ -1037,6 +1037,7 @@ def discs(argv):
     ap.add_argument("--take", default="")
     ap.add_argument("--audio", help="nur Tonspuren in diesen Sprachen, als Kürzel mit Komma")
     ap.add_argument("--subs", help="nur Untertitel in diesen Sprachen, none: keine")
+    ap.add_argument("--small", action="store_true", help="gebraucht wird nur der Ton: Das Bild wird klein. Beim Auslesen braucht es vorübergehend den vollen Platz, danach einen Bruchteil")
     ap.add_argument("--out", default="", metavar="ZIEL")
     a, last = ap.parse_args(argv), [-1]
     nos = {int(x) for x in a.take.split(",") if x.strip().isdigit()}
@@ -1063,7 +1064,7 @@ def discs(argv):
                 return None
             names = {TR.lang_name(c.strip()) for c in getattr(a, k).split(",")}
             return [y for x in xs for t in x["titles"] for y in map(DR.label, t[k]) if y.split(",")[0] in names]
-        r = DR.read([(x["path"], t["no"]) for x in xs if not x["locked"] for t in x["titles"] if want(t)], xs, a.out, print, say, dict(audio=langs("audio"), subs=langs("subs")))
+        r = DR.read([(x["path"], t["no"]) for x in xs if not x["locked"] for t in x["titles"] if want(t)], xs, a.out, print, say, dict(audio=langs("audio"), subs=langs("subs")), a.small)
         print(*r["files"], *r["bad"], sep="\n")
         return 1 if r["bad"] else 0
     except (ValueError, OSError) as x:

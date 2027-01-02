@@ -206,6 +206,15 @@ def _dvd_still(q):
     return got
 
 
+def _dvd_clip(q):
+    """Ein paar Sekunden aus einem Titel, damit man vor dem Auslesen weiß, was es ist"""
+    n, a = str(q.get("title") or ""), str(q.get("audio") or "0")
+    got = D.clip(str(q.get("path") or ""), int(n), _number(q.get("part"), 0, 1), int(a)) if n.isdigit() and a.isdigit() else None
+    if not got:
+        raise Problem("Dieser Titel lässt sich hier nicht abspielen.")
+    return got
+
+
 def is_project(name):
     return PF.is_project(name)
 
@@ -215,7 +224,7 @@ def browse(path):
     if os.path.isfile(path) and path.lower().endswith((".iso", ".img")):          # ein Abbild öffnet sich wie ein DVD-Ordner
         t = _dvd_titles(path)
         if t is None:
-            raise Problem("In diesem Abbild ist keine lesbare DVD.")
+            raise Problem("In diesem Abbild ist keine lesbare DVD oder Blu-ray.")
         return dict(path=path, up=os.path.dirname(path), places=places(), dvd=t, dirs=[], files=[], projects=[], texts=[], subs=[], images=[])
     if os.path.isfile(path):
         path = os.path.dirname(path)
@@ -823,7 +832,7 @@ class Queue:
             raise Problem("Zeige zuerst die Titel an.")
 
         def read(P):
-            r = DR.read(q.get("picks") or [], self.discs, q.get("out"), self.say, P)
+            r = DR.read(q.get("picks") or [], self.discs, q.get("out"), self.say, P, small=bool(q.get("small")))
             FT.remember("DVDs auslesen", os.path.dirname(r["files"][0]) if r["files"] else "", r["files"])
             return r
         self._side_start("DVDs auslesen", self._told(read))
@@ -5254,6 +5263,7 @@ ROUTES = {
     ("GET", "frame"): lambda s, q: (s.queue.frame(q.get("t"), q.get("side"), q.get("big") == "1"), "image/jpeg"),
     ("GET", "with_picture"): lambda s, q: dict(found=TW.find(str(q.get("path") or ""), int(q["track"]) if str(q.get("track") or "").isdigit() else 0)),
     ("GET", "dvd_still"): lambda s, q: (_dvd_still(q), "image/jpeg"),
+    ("GET", "dvd_clip"): lambda s, q: (_dvd_clip(q), "video/mp4"),
     ("GET", "side"): lambda s, q: s.queue.side_state(),
     ("POST", "side_stop"): lambda s, q: s.queue.side_stop(),
     ("POST", "dvd"): lambda s, q: s.queue.dvd_start(q.get("path"), q.get("title")),

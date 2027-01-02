@@ -3664,13 +3664,25 @@ function discMark() {
 }
 function discCount() {
   const xs = discPicks(); $("di-read").disabled = !xs.length; $("di-read").textContent = xs.length === 1 ? "Einen Titel auslesen" : `${xs.length} Titel auslesen`;
-  $("di-sum").textContent = xs.length ? size(xs.reduce((n, [, t]) => n + t.size, 0)) : "";
+  $("di-sum").textContent = !xs.length ? "" : $("di-small").checked ? "Nur ein Bruchteil der Größe, dauert dafür länger" : size(xs.reduce((n, [, t]) => n + t.size, 0));
+}
+// Kurz ansehen: ein paar Sekunden von vorn, aus der Mitte oder vom Ende, mit jeder Tonspur
+function discPeek(d, t, b) {
+  const li = b.closest("li"), old = li.querySelector(".foretaste"); b.setAttribute("aria-expanded", !old); if (old) { URL.revokeObjectURL(old.querySelector("video").src); return old.remove(); }
+  for (const x of $("di-result").querySelectorAll(".still[aria-expanded=true]")) if (x !== b) x.click();
+  let part = 0.5, ear = 0, no = 0; const v = h("video", { controls: true, autoplay: true }), said = h("p", { className: "soft", role: "status" });
+  const pick = (name, rows, now, set) => h("div", { className: "seg", role: "group", "aria-label": name }, ...rows.map(([x, text]) => { const c = h("button", { type: "button", "aria-pressed": x === now, onclick: () => { set(x); for (const y of c.parentNode.children) y.setAttribute("aria-pressed", y === c); load(); } }, text); return c; }));
+  const load = async () => {
+    const my = ++no; said.textContent = "wird geladen …";
+    try { const x = await get("dvd_clip", { path: d.path, title: t.no, part, audio: ear }); if (my !== no || !v.isConnected) return; URL.revokeObjectURL(v.src); v.src = URL.createObjectURL(x); said.textContent = ""; } catch (e) { if (my === no) said.textContent = e.message; }
+  };
+  li.append(h("div", { className: "foretaste" }, h("div", {}, v), h("div", {}, pick("Stelle", [[0, "Anfang"], [0.5, "Mitte"], [1, "Ende"]], part, x => { part = x; }), t.audio.length > 1 ? pick("Tonspur", t.audio.map((x, i) => [i, x]), ear, x => { ear = x; }) : null, said))); load();
 }
 function drawDiscs(notes = []) {
   const round = ++discRound, pics = [], was = new Map([...discOn].map(([k, c]) => [k, c.checked])); discOn.clear();
   const row = (d, t) => {
-    const k = discKey(d, t), c = h("input", { type: "checkbox", checked: was.get(k) ?? t.take, disabled: d.locked, onchange: discCount }), pic = h("span", { className: "still" }); discOn.set(k, c);
-    if (discPics.has(k)) pic.append(h("img", { alt: "", src: discPics.get(k) })); else if (d.kind === "DVD" && !d.locked && !t.short) pics.push([pic, k, { path: d.path, title: t.no }]);
+    const k = discKey(d, t), c = h("input", { type: "checkbox", checked: was.get(k) ?? t.take, disabled: d.locked, onchange: discCount }), pic = h("button", { type: "button", className: "still", title: "Kurz ansehen", "aria-label": `Titel ${t.no} kurz ansehen`, "aria-expanded": "false", disabled: d.locked, onclick: e => { e.preventDefault(); discPeek(d, t, pic); } }, h("i", { "aria-hidden": "true" }, "▶")); discOn.set(k, c);
+    if (discPics.has(k)) pic.append(h("img", { alt: "", src: discPics.get(k) })); else if (!d.locked && !t.short) pics.push([pic, k, { path: d.path, title: t.no }]);
     return h("li", {}, h("label", { className: "disctitle" }, c, pic, h("span", {}, h("strong", {}, `Titel ${t.no}`), h("small", {}, t.chapters === 1 ? "1 Kapitel" : `${t.chapters} Kapitel`), t.whole ? h("small", {}, "Enthält andere Titel am Stück") : null), h("span", { className: "num" }, clock(t.duration)), h("span", { className: "num" }, size(t.size))),
       h("div", { className: "tracks" }, discGroup(d, t, "audio", "Ton") || h("span", { className: "soft" }, "Ohne Ton"), discGroup(d, t, "subs", "Untertitel")));
   };
@@ -3684,10 +3696,11 @@ $("di-go").addEventListener("click", async () => {
   const places = [...new Set([...discs.map(d => d.path), $("di-folder").value.trim()])].filter(Boolean), r = await discsRun({ what: "list", places: places.length ? places : [""] }); if (!r) return;
   discs = r.discs; $("di-folder").value = ""; drawDiscs(r.notes);
 });
+$("di-small").addEventListener("change", discCount);
 $("di-clear").addEventListener("click", () => { discs = []; drawDiscs(); $("di-done").replaceChildren(); $("di-folder").focus(); });
 $("di-read").addEventListener("click", async () => {
   discRound++;                                     // die Bilder warten nicht auf derselben Platte
-  const r = await discsRun({ what: "read", picks: discPicks().map(([d, t]) => { const off = discOff.get(discKey(d, t)), gone = k => t[k].flatMap((_, i) => off.has(`${k} ${i}`) ? [i] : []); return [d.path, t.no, gone("audio"), gone("subs")]; }), out: $("di-out").value }); if (!r) return;
+  const r = await discsRun({ what: "read", picks: discPicks().map(([d, t]) => { const off = discOff.get(discKey(d, t)), gone = k => t[k].flatMap((_, i) => off.has(`${k} ${i}`) ? [i] : []); return [d.path, t.no, gone("audio"), gone("subs")]; }), out: $("di-out").value, small: $("di-small").checked }); if (!r) return;
   $("di-done").replaceChildren(h("p", {}, r.files.length === 1 ? "Ein Titel ist ausgelesen." : `${r.files.length} Titel sind ausgelesen.`, r.stopped ? " Den Rest hast du abgebrochen." : ""), h("ul", { className: "lines" }, ...r.files.map(f => h("li", { "data-own": "" }, f))), ...r.bad.map(t => h("p", { className: "error" }, t)));
 });
 // ---------------------------------------------------------------- Spuren vieler Dateien ordnen
@@ -5209,7 +5222,7 @@ const HELP = [
     ["Wie schneide ich Anfang oder Ende ab?", "Unter „Werkzeuge“, „Anfang und Ende abschneiden“. Auf dem Filmstreifen ziehst du die beiden Marken an die richtige Stelle.", "tools", "ft-trim", "kürzen werbung trailer schneiden rand"],
     ["Wie mache ich aus CD1 und CD2 einen Film?", "Unter „Werkzeuge“, „Teile verbinden“. Den zweiten Teil findet DubSplice oft selbst.", "tools", "ft-join", "zusammenfügen verbinden teile cd1 cd2"],
     ["Ein Film bleibt im Player hängen. Lässt er sich reparieren?", "Unter „Werkzeuge“, „Datei reparieren“.", "tools", "fi-go", "hängt stockt reparieren mkv kaputt"],
-    ["Wie lese ich mehrere DVDs oder ISO-Dateien auf einmal aus?", "Unter „Werkzeuge“, „DVDs auslesen“ den Ordner wählen. Du siehst alle Titel mit Laufzeit und Größe und kreuzt an, was eine MKV werden soll.", "tools", "di-folder", "dvd blu-ray iso video_ts rippen titel mkv exportieren"],
+    ["Wie lese ich mehrere DVDs oder ISO-Dateien auf einmal aus?", "Unter „Werkzeuge“, „DVDs auslesen“ den Ordner wählen. Du siehst alle Titel mit Laufzeit und Größe und kreuzt an, was eine MKV werden soll. Ein Klick auf das Bild spielt den Titel kurz an. Brauchst du nur den Ton, spart „Nur der Ton wird gebraucht“ viel Platz.", "tools", "di-folder", "dvd blu-ray iso video_ts rippen titel mkv exportieren"],
     ["Mein Fernseher spielt den Ton nicht. Was kann ich tun?", "Unter „Prüfen“ zeigt „Läuft das auf meinem Gerät?“, woran es liegen könnte. „Ton umwandeln“ unter „Werkzeuge“ macht daraus zum Beispiel AC3.", "tools", "ft-convert", "stumm kein ton dts truehd ac3 fernseher gerät"],
     ["Wie bekomme ich Plakat und Titel in die Datei?", "Unter „Werkzeuge“, „Plakat und Titel“ die Datei wählen und „Film suchen“ drücken. Dafür braucht es einen kostenlosen TMDB-Schlüssel in den Einstellungen.", "tools", "ft-cover", "cover poster imdb tmdb metadaten kodi plex"],
     ["Kann ich mehrere Werkzeuge hintereinander laufen lassen?", "Ja, unter „Werkzeuge“, „Abläufe“. Ein Ablauf gilt für eine Datei, einen Ordner oder von selbst für jede neue Datei darin.", "tools", "fl-new", "ablauf automatisch stapel kette überwachen"],

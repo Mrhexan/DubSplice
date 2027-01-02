@@ -141,7 +141,7 @@ def heard(x, lang):
     t, root = x["disc"], BR.root(x["path"])
     if root:
         clip, a, _ = t["items"][0]
-        return _print([ff.FFMPEG, "-v", "error", "-nostdin", "-i", os.path.join(root, "STREAM", clip + ".m2ts"), *_tail(f"0:a:{rel}")])
+        return _print([ff.FFMPEG, "-v", "error", "-nostdin", "-i", BR.source(root, clip), *_tail(f"0:a:{rel}")])
     vobs = D._Vobs(D.video_ts(x["path"]), t["vts"])
     return _print([ff.FFMPEG, "-v", "error", "-f", "mpeg", "-probesize", "20M", "-analyzeduration", "20M", "-i", "pipe:0", *_tail(f"0:i:{t['audio'][rel]['id']:#x}")], (b for a, z, *_ in t["cells"] for b in vobs.read(a, z)))
 
@@ -264,7 +264,7 @@ def place(folder, out):
 def _bytes(x):
     root = BR.root(x["path"])
     if root:
-        return sum(os.path.getsize(os.path.join(root, "STREAM", c + ".m2ts")) for c in {i[0] for i in BR.titles(root)[x["title"] - 1]["items"]})
+        return BR.size(root, [i[0] for i in BR.titles(root)[x["title"] - 1]["items"]])
     return sum(c[1] - c[0] + 1 for c in D.titles(D.video_ts(x["path"]))[x["title"] - 1]["cells"]) * D.SECTOR
 
 

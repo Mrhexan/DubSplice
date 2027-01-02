@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from . import adjsubs as AS, ahead as AH, apart as APA, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, cutout as CO, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, pace as PC, picture as PIC, picturemove as PM, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, steady as SY, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
+from . import adjsubs as AS, small as SMA, ahead as AH, apart as APA, aspect as AP, avsync as AV, azimuth as AZ, better as BT, checks as CK, control as CT, cutout as CO, diagnose as DG, doctor as DO, dynamics as DY, edits as ED, ff, learn as LR, library as LI, losses as LS, manifest as MF, mediafiles as MD, ocr as OC, output as O, ownclips as OWN, ownsubs as OSU, pace as PC, picture as PIC, picturemove as PM, pitch as PT, plans as PN, projectfile as PF, quality as QL, refill as RF, release as RL, remeasure as RM, report, restore as RS, shelf as SH, soundfix as SX, speech as SP, steady as SY, store as ST, subsync as SS, takes as TA, techinfo as TI, trackrules as TRR, transcript as TS, transitions as TN, translate as TR, video as VID
 from . import styled as SDS
 from .loudness import track_loudness
 from .align import _analyze, _envelope, _fine, _hidden_tempo, _read_pictures, _read_ref, check_pair, ENV_HZ
@@ -546,6 +546,8 @@ def _run_job(job, log, progress, dbg_lines, t_start, ask=None, review=None):
     warns = []
     en_info = ff.probe(job.en_path)
     de_info = ff.probe(job.de_path)
+    if SMA.is_small(en_info) or job.video_path and os.path.isfile(job.video_path) and SMA.is_small(ff.probe(job.video_path)):
+        raise RuntimeError("Diese Datei hat nur ein kleines Vergleichsbild. Sie taugt als Synchronfassung, nicht als Bild des Films.")
     job._fps_hint = _fps_ratio(en_info, de_info)
     if job.en_track >= len(en_info["audio"]) or job.de_track >= len(de_info["audio"]):
         raise RuntimeError("Gewählte Tonspur existiert nicht.")

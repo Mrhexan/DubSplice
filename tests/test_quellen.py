@@ -8,7 +8,7 @@ from unittest import main, mock
 
 import numpy as np
 from hilfe import SR, Fall, ffmpeg, film, job, movie, run, write
-from dubsplice import azimuth as AZ, bluray as BR, cutreport as CR, dvd, ff, output as O, parts as PA, pitch as PT, quality as QL, texts as TX, transcript as TS, webapp as WA
+from dubsplice import azimuth as AZ, bluray as BR, cutreport as CR, discread as DR, dvd, ff, output as O, parts as PA, pitch as PT, quality as QL, small as SMA, texts as TX, transcript as TS, udf as UDF, video as VID, webapp as WA
 
 
 def tune(dur=120, seed=1, sr=8000, hold=2):
@@ -119,6 +119,58 @@ class Mehrteilig(Fall):
             self.assertEqual([os.path.basename(p) for p in PA.siblings(self.path(m))], [n, m])
 
 
+def udf_image(out, folder, pieces=1):
+    """Kleines Abbild mit UDF 2.50 wie auf Blu-rays: Verzeichnisse in einem eigenen Bereich, kleine Dateien im Eintrag selbst, große auf Wunsch in Stücken"""
+    S, START, META = 2048, 300, 20                                  # META: Blöcke vor dem Verzeichnisbereich
+    data, meta = [], []                                             # Blöcke im Bereich selbst und im Verzeichnisbereich
+    tag = lambda n, at=0: struct.pack("<HHBBHHHI", n, 3, 0, 0, 0, 0, 0, at)
+
+    def put(where, b):
+        at = len(where)
+        b = b + bytes(-len(b) % S)
+        where += [b[i:i + S] for i in range(0, len(b), S)]
+        return at
+
+    def entry(kind, size, ads, how):
+        return (tag(266) + bytes(11) + bytes([kind]) + bytes(6) + struct.pack("<H", how) + bytes(20) + struct.pack("<Q", size)).ljust(208, b"\0") + struct.pack("<II", 0, len(ads)) + ads
+
+    def add(path):
+        """Blocknummer des Eintrags im Verzeichnisbereich"""
+        if os.path.isfile(path):
+            with open(path, "rb") as f:
+                b = f.read()
+            if len(b) < 1000:
+                return put(meta, entry(5, len(b), b, 3))
+            ads, step = b"", -(-len(b) // pieces // S) * S
+            for i in range(0, len(b), step):
+                ads += struct.pack("<IIHI", len(b[i:i + step]), put(data, b[i:i + step]) + 400, 0, 0).ljust(16, b"\0")
+                data.append(bytes(S))                               # Lücke, damit die Stücke nicht aneinander liegen
+            return put(meta, entry(5, len(b), ads, 1))
+        ids = tag(257) + struct.pack("<HBBIIHIHH", 1, 10, 0, S, 0, 1, 0, 0, 0).ljust(24, b"\0")
+        for n in sorted(os.listdir(path)):
+            k, name = add(os.path.join(path, n)), b"\x10" + n.encode("utf-16-be")
+            x = tag(257) + struct.pack("<HBB", 1, 2 if os.path.isdir(os.path.join(path, n)) else 0, len(name)) + struct.pack("<IIH", S, k, 1).ljust(16, b"\0") + struct.pack("<H", 0) + name
+            ids += x + bytes(-len(x) % 4)
+        return put(meta, entry(4, len(ids), struct.pack("<II", len(ids), put(meta, ids)), 0))
+    root = add(folder)
+    fsd = put(meta, tag(256).ljust(400, b"\0") + struct.pack("<IIH", S, root, 1))
+    assert len(meta) < 300
+    part = [bytes(S)] * META + meta + [bytes(S)] * (400 - META - len(meta)) + data
+    part[1] = entry(250, len(meta) * S, struct.pack("<II", len(meta) * S, META), 0).ljust(S, b"\0")
+    maps = struct.pack("<BBHH", 1, 6, 1, 0) + (struct.pack("<BB", 2, 64) + bytes(3) + b"*UDF Metadata Partition").ljust(36, b"\0") + struct.pack("<HHIII", 1, 0, 1, 1, 0).ljust(28, b"\0")
+    lvd = tag(6).ljust(212, b"\0") + struct.pack("<I", S) + bytes(32) + struct.pack("<IIH", S, fsd, 1).ljust(16, b"\0") + struct.pack("<II", len(maps), 2)
+    vds = [(tag(5) + struct.pack("<IHH", 0, 1, 0)).ljust(188, b"\0") + struct.pack("<II", START, len(part)), lvd.ljust(440, b"\0") + maps, tag(8)]
+    with open(out, "wb") as f:
+        for i, b in enumerate(vds):
+            f.seek((32 + i) * S)
+            f.write(b)
+        f.seek(256 * S)
+        f.write(tag(2, 256) + struct.pack("<II", len(vds) * S, 32))
+        f.seek(START * S)
+        f.write(b"".join(part) + bytes(S))
+    return out
+
+
 class Bluray(Fall):
     def disc(self, scramble=False):
         d = self.path("Film", "BDMV")
@@ -166,6 +218,56 @@ class Bluray(Fall):
         self.assertIsNone(BR.playlist(b"MPLS" + bytes(50)[:8]))
         self.assertIsNone(BR.root(self.dir))
 
+    def test_abbild(self):
+        d = self.disc()
+        for pieces in (1, 3):
+            iso = udf_image(self.path(f"Film{pieces}.iso"), d, pieces)
+            fs = UDF.files(iso)
+            self.assertEqual(set(fs), {"BDMV/PLAYLIST/00800.MPLS", "BDMV/STREAM/00001.M2TS", "BDMV/STREAM/00002.M2TS"})
+            self.assertEqual(len(fs["BDMV/STREAM/00001.M2TS"]), pieces)
+            for n, ext in fs.items():
+                with open(next(p for p in (os.path.join(d, *n.split("/")), os.path.join(d, *n[:-5].split("/")) + n[-5:].lower()) if os.path.isfile(p)), "rb") as f:
+                    b = f.read()
+                self.assertEqual(UDF.read(iso, ext), b)
+                self.assertEqual(UDF.read(iso, ext, 100, 300), b[100:400])
+            self.assertTrue(dvd.is_dvd(iso))
+            self.assertEqual(dvd.describe(iso), dvd.describe(d))
+            out = dvd.convert(iso)
+            self.assertEqual(out, self.path(f"Film{pieces}.mkv"))
+            x = ff.read_all_mono(out, 0, 8000)
+            self.assertEqual([round(np.abs(np.fft.rfft(x[int(t * 8000):int(t * 8000) + 8000])).argmax(), -1) for t in (20, 60)], [300, 500])
+        with open(self.path("leer.iso"), "wb") as f:
+            f.write(bytes(1 << 20))
+        self.assertFalse(dvd.is_dvd(self.path("leer.iso")))
+
+    def test_ohne_zielordner_und_klein(self):
+        d = self.disc()
+        xs, _ = DR.scan([self.dir])
+        r = DR.read([(d, 1)], xs)
+        self.assertEqual((r["files"], r["bad"]), ([self.path("Film.mkv")], []))
+        r = DR.read([(d, 1, [0], [])], xs, small=True)
+        self.assertEqual((r["files"], r["bad"]), ([self.path("Film (Ton und kleines Bild).mkv")], []))
+        i, whole = ff.probe(r["files"][0]), ff.probe(self.path("Film.mkv"))
+        self.assertEqual((i["video"][0]["height"], [a["lang"] for a in i["audio"]], len(i["chapters"])), (240, ["deu"], 2))
+        self.assertAlmostEqual(i["duration"], whole["duration"], delta=0.05)
+        self.assertEqual((SMA.is_small(i), SMA.is_small(whole)), (True, False))
+        fp = [VID.fingerprints(p, x) for p, x in ((self.path("Film.mkv"), whole), (r["files"][0], i))]
+        for k in ("times", "frames"):
+            self.assertTrue(np.array_equal(fp[0][k], fp[1][k]))
+        self.assertEqual(DR.read([(d, 1, [0], [])], xs, small=True)["bad"], [])         # noch einmal: schon da
+        self.assertFalse([n for n in os.listdir(self.dir) if "ganz" in n or n.endswith(".teil")])
+
+    def test_kurz_ansehen(self):
+        d = self.disc()
+        self.assertTrue(dvd.still(d, 1))
+        for part in (0, 0.5, 1):
+            with open(self.path("x.mp4"), "wb") as f:
+                f.write(dvd.clip(d, 1, part, 1, secs=4.0))
+            i = ff.probe(self.path("x.mp4"))
+            self.assertEqual((len(i["video"]), len(i["audio"])), (1, 1))
+            self.assertAlmostEqual(i["duration"], 4, delta=0.5)
+        self.assertIsNone(dvd.clip(d, 9))
+
     def test_grosse_dateien_sind_nicht_von_selbst_geschuetzt(self):
         p, unit = self.path("gross.m2ts"), (bytes(4) + b"\x47" + bytes(187)) * 32
         for size in (600 << 20, 700 << 20):                                     # dünn belegt: geschrieben wird nur die geprüfte Gegend
@@ -173,11 +275,11 @@ class Bluray(Fall):
                 f.truncate(size // 6144 * 6144)
                 f.seek(((1 << 28) // 6144 - 100) * 6144)
                 f.write(unit * 300)
-            self.assertFalse(BR.locked(p))
+            self.assertFalse(BR._locked(p))
         with open(p, "r+b") as f:
             f.seek(((1 << 28) // 6144 - 100) * 6144)
             f.write(np.random.default_rng(1).bytes(6144 * 300))
-        self.assertTrue(BR.locked(p))
+        self.assertTrue(BR._locked(p))
 
 
 class Lautstaerke(Fall):

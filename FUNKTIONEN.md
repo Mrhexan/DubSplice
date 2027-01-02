@@ -146,7 +146,7 @@ Er öffnet sich vor dem Schreiben und später beim fertigen Film.
 
 Sie ändern eine Datei. Das Original bleibt, das Ergebnis liegt daneben und steht unter „Zuletzt geschrieben“. Alle Werkzeuge nennt `--tools`, `--tool` startet eines.
 
-- **DVDs auslesen:** alle Titel vieler DVDs, Blu-rays und ISO-Dateien mit Bild, Laufzeit, Größe und Spuren. Die gewählten werden verlustfrei eine MKV, je Titel mit den gewünschten Ton- und Untertitelspuren, ohne Kopierschutz (`--discs`)
+- **DVDs auslesen:** alle Titel vieler DVDs, Blu-rays und ISO-Dateien mit Bild, Laufzeit, Größe und Spuren. Die gewählten werden verlustfrei eine MKV, je Titel mit den gewünschten Ton- und Untertitelspuren, ohne Kopierschutz (`--discs`). Ein Klick auf das Bild spielt vorher ein paar Sekunden ab. Wird nur der Ton gebraucht, wird das Bild klein und die Datei braucht viel weniger Platz (`--small`)
 - **Ton anpassen:** verschieben, einpassen, umwandeln, Stimmen und Musik getrennt mischen, Folgen gleich laut machen, Pegelwechsel ausgleichen, Nachtmodus
 - **Ton reparieren:** auffrischen ohne zweiten Film (`--refresh-sound`), Knackser einzeln, ein Störgeräusch lernen, S-Laute, Echo, Aussetzer, defekter Kanal, Raumton, Leiern, Tempo und Tonhöhe
 - **Schneiden:** Anfang und Ende, teilen, verbinden, Clip, Fassung fürs Handy, Kapitel

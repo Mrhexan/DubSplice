@@ -570,7 +570,7 @@
       <label class="wide">DVD, ISO oder ein Ordner mit mehreren davon <span class="with-button"><input type="text" id="di-folder" spellcheck="false"><button type="button" data-pick="di-folder">Wählen</button></span></label>
       <div class="row"><button type="button" class="primary" id="di-go">Titel zeigen</button><button type="button" class="quiet" id="di-clear" hidden>Liste leeren</button></div>
       <div id="di-result"></div>
-      <div id="di-write" hidden><div id="di-tracks"></div><label class="wide">Zielordner <span class="with-button"><input type="text" id="di-out" spellcheck="false" placeholder="Leer: neben der DVD"><button type="button" data-pick="di-out">Wählen</button></span></label>
+      <div id="di-write" hidden><div id="di-tracks"></div><label class="switch" title="Für eine Synchronfassung, von der nur der Ton gebraucht wird. Angepasst wird sie genau gleich wie die ganze Datei. Beim Auslesen braucht es vorübergehend den vollen Platz. Für eine Langfassung oder als Bild des Films taugt die Datei nicht."><input type="checkbox" id="di-small"> Nur der Ton wird gebraucht, das Bild wird klein</label><label class="wide">Zielordner <span class="with-button"><input type="text" id="di-out" spellcheck="false" placeholder="Leer: neben der DVD"><button type="button" data-pick="di-out">Wählen</button></span></label>
         <div class="row"><button type="button" class="primary" id="di-read"></button><span class="soft" id="di-sum" role="status"></span></div></div>
       <p id="di-error" class="error" role="alert"></p>
       <div id="di-busy" role="status" hidden><p id="di-text"></p><progress id="di-bar" max="1" value="0" aria-label="Fortschritt"></progress><button type="button" id="di-stop" hidden>Abbrechen</button></div>

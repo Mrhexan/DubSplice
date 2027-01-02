@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import threading
 
-from . import bluray as BR, ff, translate as TR
+from . import bluray as BR, ff, small as SMA, translate as TR
 
 SECTOR = 2048
 MIN_TITLE = 60.0        # s: kürzere Titel sind Menüs und Vorspänne
@@ -193,21 +193,52 @@ def films(ts):
     return [i for i, t in enumerate(ts) if t["duration"] >= max(2400.0, 0.75 * top)]
 
 
-def still(path, no, part=0.25):
-    """Ein Bild (JPEG) aus Titel no, nach einem Viertel der Länge, oder None"""
-    folder = video_ts(path) if not BR.root(path) else None
-    ts = titles(folder) if folder else []
+def _piece(path, no, part, secs):
+    """(Anfang des ffmpeg-Befehls, Daten für die Eingabe, Titel) zu einer Stelle in Titel no, oder None. part: 0 bis 1"""
+    root = BR.root(path)
+    folder = None if root else video_ts(path)
+    ts = BR.titles(root) if root else titles(folder) if folder else []
     if not 1 <= no <= len(ts):
         return None
     t = ts[no - 1]
-    vobs, want = _Vobs(folder, t["vts"]), int(part * sum(c[1] - c[0] + 1 for c in t["cells"]))
+    if root:
+        at = part * max(0.0, t["duration"] - secs)
+        for clip, a, b in t["items"]:
+            if at < b - a or clip == t["items"][-1][0]:
+                break
+            at -= b - a
+        return ["-ss", f"{max(0.0, min(at, b - a - secs)):.1f}", "-i", BR.source(root, clip)], None, t
+    vobs, total = _Vobs(folder, t["vts"]), sum(c[1] - c[0] + 1 for c in t["cells"])
+    n = max(2000, int(1.3 * secs * total / max(1.0, t["duration"])))
+    want = int(part * max(0, total - n))
     for a, b, *_ in t["cells"]:
         if want <= b - a:
             break
         want -= b - a + 1
     a = min(a + want, b)
-    p = subprocess.run([ff.FFMPEG, "-v", "error", "-f", "mpeg", "-i", "pipe:0", "-an", "-sn", "-vf", "yadif=deint=interlaced,scale='trunc(oh*dar/2)*2':180", "-frames:v", "1", "-q:v", "4", "-f", "image2pipe", "-c:v", "mjpeg", "pipe:1"],
-                       input=b"".join(vobs.read(a, min(b, a + 2000))), capture_output=True, check=False, timeout=30, **ff._POPEN_KW)
+    return ["-f", "mpeg", "-i", "pipe:0"], b"".join(vobs.read(a, min(vobs.total - 1, a + n))), t
+
+
+def still(path, no, part=0.25):
+    """Ein Bild (JPEG) aus Titel no, nach einem Viertel der Länge, oder None"""
+    x = _piece(path, no, part, 1.0)
+    if x is None:
+        return None
+    p = subprocess.run([ff.FFMPEG, "-v", "error", *x[0], "-an", "-sn", "-vf", "yadif=deint=interlaced,scale='trunc(oh*dar/2)*2':180", "-frames:v", "1", "-q:v", "4", "-f", "image2pipe", "-c:v", "mjpeg", "pipe:1"],
+                       **(dict(input=x[1]) if x[1] is not None else dict(stdin=subprocess.DEVNULL)), capture_output=True, check=False, timeout=30, **ff._POPEN_KW)
+    return p.stdout or None
+
+
+def clip(path, no, part=0.25, audio=0, secs=12.0):
+    """Ein kurzes Stück (MP4) aus Titel no mit einer seiner Tonspuren, zum Ansehen vor dem Auslesen, oder None"""
+    x = _piece(path, no, part, secs)
+    if x is None:
+        return None
+    t = x[2]
+    ear = [] if not 0 <= audio < len(t["audio"]) else ["-map", f"0:i:{t['audio'][audio]['id']:#x}?" if x[1] is not None else f"0:a:{audio}?"]
+    p = subprocess.run([ff.FFMPEG, "-v", "error", *x[0], "-map", "0:V:0", *ear, "-sn", "-dn", "-t", f"{secs:.1f}", "-vf", "yadif=deint=interlaced,scale='trunc(oh*dar/2)*2':360,setsar=1,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "25",
+                        "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"],
+                       **(dict(input=x[1]) if x[1] is not None else dict(stdin=subprocess.DEVNULL)), capture_output=True, check=False, timeout=60, **ff._POPEN_KW)
     return p.stdout or None
 
 
@@ -271,6 +302,8 @@ def _scrambled(vobs, cells):
 def target(path):
     """Wohin die MKV geschrieben wird: neben den DVD-Ordner, benannt nach ihm. Bei einer eingelegten DVD oder einem
     schreibgeschützten Ort in den Filme-Ordner."""
+    if BR.root(path):
+        return BR.target(path)
     d = video_ts(path)
     if is_iso(d):
         d = os.path.splitext(d)[0]
@@ -368,6 +401,7 @@ def _feed(proc, blocks, total, progress):
 
 
 KEPT = "DUBSPLICE_OHNE"          # steht in der MKV, wenn Spuren weggelassen wurden
+SMALL_NAME = " (Ton und kleines Bild)"
 
 
 def kept_note(drop):
@@ -382,8 +416,26 @@ def was_kept(path):
 
 def convert(path, log=lambda m: None, progress=None, out=None, title=None, drop=None):
     """Einen Titel auslesen (title: Nummer aus describe, sonst der längste). Rückgabe: Pfad der MKV. Eine schon
-    vorhandene, passende MKV wird wiederverwendet. drop: dict(audio, subs: Nummern der Spuren, die wegbleiben, rest: auch nicht verzeichnete Untertitel)"""
+    vorhandene, passende MKV wird wiederverwendet. drop: dict(audio, subs: Nummern der Spuren, die wegbleiben, rest: auch nicht verzeichnete Untertitel, small: nur der Ton zählt, das Bild wird klein)"""
     ff.check_tools()
+    if drop and drop.get("small"):
+        out, say = out or target(path)[:-4] + SMALL_NAME + ".mkv", progress or (lambda f: None)
+        if os.path.isfile(out):
+            i = ff.probe(out)
+            if SMA.is_small(i) and was_kept(out) == kept_note(drop) and any(abs(i["duration"] - t["duration"]) < 5 for t in describe(path)):
+                log(f"Schon ausgelesen: {os.path.basename(out)}")
+                return out
+            raise DvdError(f"Es gibt schon eine andere Datei „{os.path.basename(out)}“. Bitte umbenennen oder verschieben.")
+        whole = out[:-4] + " ganz.mkv"
+        if os.path.exists(whole):
+            raise DvdError(f"Es gibt schon eine andere Datei „{os.path.basename(whole)}“. Bitte umbenennen oder verschieben.")
+        try:
+            convert(path, log, lambda f: say(0.3 * f), whole, title, {k: x for k, x in drop.items() if k != "small"} if any(drop.get(k) for k in ("audio", "subs", "rest")) else None)
+            log("Das Bild wird klein geschrieben …")
+            return SMA.shrink(whole, out, lambda f: say(0.3 + 0.7 * f), [f"{KEPT}={kept_note(drop)}"] if kept_note(drop) else [])
+        finally:
+            if os.path.exists(whole):
+                os.remove(whole)
     if BR.root(path):
         try:
             return BR.convert(path, log, progress, out, title, drop)
@@ -518,7 +570,7 @@ def convert(path, log=lambda m: None, progress=None, out=None, title=None, drop=
 
 
 def is_dvd(path):
-    """DVD-Ordner, Abbild (ISO), IFO-Datei oder Blu-ray-Ordner. Eine einzelne VOB-Datei bleibt eine normale Videodatei."""
+    """DVD- oder Blu-ray-Ordner, Abbild (ISO) davon oder IFO-Datei. Eine einzelne VOB-Datei bleibt eine normale Videodatei."""
     return bool(path) and (os.path.isdir(path) or is_iso(path) or path.lower().endswith(".ifo")) and (video_ts(path) is not None or BR.root(path) is not None)
 
 

@@ -39,7 +39,7 @@ DER ERSTE FILM
 --------------
 1. "Film wählen": die Datei mit dem guten Bild. Sie bestimmt Bild und Länge.
 2. "Tonquelle wählen": die Datei mit dem gewünschten Ton. DVD-Ordner, ISO-Dateien und
-   Blu-ray-Ordner gehen auch, soweit sie nicht kopiergeschützt sind.
+   Blu-rays gehen auch, als Ordner oder ISO, soweit sie nicht kopiergeschützt sind.
 3. "Film erstellen". Ein ganzer Film dauert meist wenige Minuten.
 4. Der Editor öffnet sich und zeigt mit Fähnchen, was unsicher ist. N springt zur nächsten
    Stelle. Anhören, eine Lösung wählen oder "Passt so".

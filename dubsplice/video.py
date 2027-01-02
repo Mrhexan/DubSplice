@@ -15,7 +15,7 @@ import time
 
 import numpy as np
 
-from . import cache as CA, ff
+from . import cache as CA, ff, small as SMA
 
 VFPS = 25           # Abtastrate der Fingerabdrücke
 BW, BH = 16, 9      # Blockraster für die Vergleiche
@@ -73,6 +73,11 @@ def hw_pays(path, v, dur):
 def fingerprints(path, info, progress=None, hw=True, quit=None):
     """Liest das erste Video der Datei. Rückgabe dict(times=Sekunden (Dateizeit ab 0), frames=uint8[N,H,W])."""
     v = info["video"][0]
+    given = SMA.prints(path, info)
+    if given is not None and given["frames"].shape[1:] == (H, W):
+        if progress:
+            progress(1.0)
+        return given
     old = CA.get(path, f"bild{v['rel']}")
     if old is not None and {"times", "frames", "crop"} <= set(old) and old["frames"].shape[1:] == (H, W):
         if progress:

@@ -15,7 +15,7 @@ Diese Seite nennt gemessene Werte, keine Versprechen. Stand: Dezember 2026.
 | Beschädigte oder unvollständige Quellen | gut, noch jung | zwei echte defekte Dateien, neue Tests |
 | Stark gekürzte oder umgestellte Fassungen | brauchbar, bitte anhören | wenige echte Filme |
 | Ton ohne gemeinsame Geräusche (nur neue Musik und Sprache) | experimentell | ein echter Film, rund die Hälfte der Sätze nachweisbar richtig |
-| Untertitel von DVD in Text umwandeln | gut | zwei DVDs, vier Sprachen. Blu-ray nur künstlich geprüft |
+| Untertitel von DVD in Text umwandeln | gut | zwei DVDs, vier Sprachen, dazu 15 Minuten einer Blu-ray: 223 von 223 Einblendungen gelesen |
 | 5.1 aus Stereo und Originalton | brauchbar | künstlich 10 bis 15 dB weniger fremde Musik, an einer VHS-Aufnahme nur 2 dB |
 | Schwankendes Tempo begradigen | experimentell | künstlich auf etwa eine Zehntelsekunde genau, noch keine echte Aufnahme |
 | Übersetzte Schilder ablesen, neue Referenz, mehrere Sprachen | experimentell | nur automatische Tests |
@@ -84,7 +84,7 @@ Ohne künstliche Fehler änderte sich in diesen Filmen eine einzige Stelle. Was 
 
 | | An echten Filmen | Nur im automatischen Test | Ungeprüft |
 |---|---|---|---|
-| Datei | MKV, MP4, AVI, MPG, TS, kurze Beispiele von WMV, ASF, MXF, EVO, DV und RealMedia, DVD-Ordner (PAL und NTSC), DVD-ISO (eine angepasst), Blu-ray-Ordner (einer, H.264 mit DTS-HD und AC-3) | | Blu-ray-ISO |
+| Datei | MKV, MP4, AVI, MPG, TS, kurze Beispiele von WMV, ASF, MXF, EVO, DV und RealMedia, DVD-Ordner (PAL und NTSC), DVD-ISO (eine angepasst), Blu-ray-Ordner (einer, H.264 mit DTS-HD und AC-3), Blu-ray-ISO (aus diesem gebaut, UDF 2.50) | | Blu-rays mit mehreren Blickwinkeln oder 3D |
 | Bild | H.264, HEVC, MPEG-2, XviD, bis 1080p, auch 1080i | HDR10 in Lang- und Kurzfassung | 4K, HLG, Dolby Vision |
 | Ton lesen | AC3, E-AC3, AAC, MP2, MP3, bis 5.1 | FLAC, DTS (Kern), Opus, WAV, bis 7.1 | DTS-HD, TrueHD, Atmos |
 | Ton schreiben | AC3, E-AC3 | FLAC, AAC, Opus, MP3, WAV, DTS (Kern) | |

@@ -1135,6 +1135,13 @@ Aufbau: **Lage** (was war das Problem), **Entscheidung**, **Preis** (was wir daf
 - **Vorsicht:** Begradigt wird nur, wenn zwei Stufen klar getrennt sind, jede längere Strecken trägt und fast der ganze Film messbar ist. Mit lockereren Regeln gab es an 27 normalen Filmpaaren 7 Fehlalarme, jetzt keinen.
 - **Von selbst** schreibt DubSplice nichts um. Zerfällt ein Film in auffällig viele Stücke, sieht es nach und bietet „Begradigen und neu anpassen“ an, im Editor und beim fertigen Film. Der bisherige Auftrag weicht erst, wenn die begradigte Aufnahme fertig ist.
 
+### 187. Kleine Datei, gleicher Schnittplan
+02.01.2027
+- **Lage:** Von einer Blu-ray wird oft nur die Tonspur gebraucht, die Datei belegt trotzdem 25 GB. Zum Anpassen hilft aber das Bild.
+- **Gemessen:** Mit einem kleinen Bild allein kam ein anderer Schnittplan heraus, in einem Film 216 statt 2 Stücke. Mehr Qualität half nicht, schon die schwarzen Balken lassen sich im kleinen Bild nicht so genau messen.
+- **Entscheidung:** Die Bild-Fingerabdrücke des vollen Bildes liegen der Datei als Anhang bei. Damit ist der Schnittplan genau derselbe.
+- **Preis:** Beim Auslesen braucht es vorübergehend den vollen Platz und mehrere Minuten. Als Bild des Films und für eine Langfassung wird die Datei abgelehnt.
+
 ## Bewusst nicht gebaut
 
 Stand 26.12.2026. Neue Argumente sind willkommen.

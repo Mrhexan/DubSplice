@@ -1,5 +1,53 @@
 [
  {
+  "time": 1798888215,
+  "de": [
+   "„DVDs auslesen“: Wird nur der Ton gebraucht, wird das Bild klein. Das spart den größten Teil des Platzes."
+  ],
+  "en": [
+   "“Read DVDs”: if only the sound is needed, the picture becomes small. This saves most of the space."
+  ],
+  "in": [
+   "program"
+  ]
+ },
+ {
+  "time": 1798888214,
+  "de": [
+   "„DVDs auslesen“: Ein Klick auf das Bild spielt den Titel kurz an, mit jeder Tonspur."
+  ],
+  "en": [
+   "“Read DVDs”: a click on the picture plays a bit of the title, with any audio track."
+  ],
+  "in": [
+   "program"
+  ]
+ },
+ {
+  "time": 1798888213,
+  "de": [
+   "Blu-ray-Abbilder (ISO) lassen sich lesen, ohne sie einzuhängen."
+  ],
+  "en": [
+   "Blu-ray images (ISO) can be read without mounting them."
+  ],
+  "in": [
+   "program"
+  ]
+ },
+ {
+  "time": 1798888212,
+  "de": [
+   "Blu-rays ohne Zielordner auslesen klappt wieder, die MKV landet neben der Scheibe."
+  ],
+  "en": [
+   "Reading Blu-rays without a target folder works again, the MKV is saved next to the disc."
+  ],
+  "in": [
+   "program"
+  ]
+ },
+ {
   "time": 1798841578,
   "de": [
    "Blu-ray-Ordner lassen sich wieder auslesen. Bisher meldete DubSplice bei großen Dateien fälschlich einen Kopierschutz."

@@ -26,12 +26,12 @@ Grundlage war [DubSync 2.1 Beta von xXMoMoHXx](https://github.com/xXMoMoHXx/DubS
 | **wissen, ob es gut geworden ist** | benotet jeden fertigen Film, auch aus anderen Programmen, und behebt Versatz |
 | **eine alte Aufnahme retten** | füllt Aussetzer, mindert Rauschen, Brummen und Knackser und glättet leiernden Ton |
 | **mehr aus zwei Fassungen machen** | setzt Szenen der langen Fassung ein, schneidet das bessere Bild nach der Synchronfassung oder baut 5.1 aus Stereo |
-| **DVDs auslesen** | zeigt alle Titel vieler DVDs mit Bild und Laufzeit und macht aus den gewählten MKV-Dateien, ohne Kopierschutz |
+| **DVDs auslesen** | zeigt alle Titel vieler DVDs und Blu-rays, spielt sie kurz an und macht aus den gewählten MKV-Dateien, ohne Kopierschutz |
 | **eine Datei verbessern** | schneidet, frischt den Ton auf, ordnet Spuren und Untertitel, wandelt um |
 | **deine Sammlung ordnen** | erkennt, welche Dateien zusammengehören, benennt Filme und Folgen sauber und räumt auf |
 | **im Schnittprogramm weiterarbeiten** | legt ein Projekt an, etwa für DaVinci Resolve, Premiere Pro, Shotcut, Cubase oder Reaper |
 
-Es liest Filmdateien, DVD-Ordner und -Abbilder, Blu-ray-Ordner und mehrteilige Aufnahmen. Die Originaldateien ändert DubSplice nur, wenn du es ausdrücklich verlangst, etwa beim Umbenennen.
+Es liest Filmdateien, DVD- und Blu-ray-Ordner, Abbilder (ISO) davon und mehrteilige Aufnahmen. Die Originaldateien ändert DubSplice nur, wenn du es ausdrücklich verlangst, etwa beim Umbenennen.
 
 **[Alle Funktionen im Einzelnen](FUNKTIONEN.md)** · [Ideenliste: was geht, was fehlt](https://mrhexan.github.io/DubSplice/movie-dub-feature-audit.html)
 
